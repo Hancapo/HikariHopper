@@ -234,7 +234,7 @@ internal sealed unsafe partial class ViewportRenderer
             }
             WorldFamily family = rdr2 is not null ? rdr2.Water ? WorldFamily.Rdr2Water : WorldFamily.Rdr2
                 : material.Water is not null ? WorldFamily.GtaWater : material.Terrain ? WorldFamily.GtaTerrain
-                : material.Cable ? WorldFamily.GtaCable : WorldFamily.Gta;
+                : material.Cable ? WorldFamily.GtaCable : material.VertexLitGlass ? WorldFamily.GtaGlassPv : WorldFamily.Gta;
             if (!groups.TryGetValue(part.Material, out var group))
             {
                 CreateWorldFamily(family);

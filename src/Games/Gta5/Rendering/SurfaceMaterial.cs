@@ -114,6 +114,9 @@ internal sealed partial class SurfaceMaterial
     /// </summary>
     public bool MapGlass { get; private init; }
 
+    /// <summary>The map's vertex-lit glass (glass_pv, glass_pv_env), drawn by Gta5/glass_pv.wgsl.</summary>
+    public bool VertexLitGlass => MapGlass && Pattern(Shader, "glass_program") is "pv" or "pv_env";
+
     /// <summary>grass_fur_mask's colour over the diffuse map (DiffuseHfTex), on the third UV set.</summary>
     public Texture? DiffuseHf { get; private init; }
 
@@ -527,12 +530,12 @@ internal sealed partial class SurfaceMaterial
         }
 
         // The map's glass (Gta5/surface.wgsl's map_glass): which program (4 the megashader's forward glass, 5
-        // glass_breakable's, whole), whether it has the glass lighting and the alpha's fresnel adjust (glass_env and the
+        // glass_breakable's, whole, 6 and 7 glass_pv's and glass_pv_env's vertex-lit one, Gta5/glass_pv.wgsl), whether it has the glass lighting and the alpha's fresnel adjust (glass_env and the
         // breakable glass), whether it is glass_displacement (lit white, by the vertex alpha); and its reflection: the
         // sphere map as the _reflect shaders read it, the reflection map (3, the dynamic reflection), or none.
         void MapGlass(Span<float> v)
         {
-            v[92] = Pattern(shader, "glass_program") == "breakable" ? 5 : 4;
+            v[92] = Pattern(shader, "glass_program") switch { "breakable" => 5, "pv" => 6, "pv_env" => 7, _ => 4 };
             v[93] = Pattern(shader, "glass_lighting") == "true" ? 1 : 0;
             v[94] = Pattern(shader, "displacement") == "true" ? 1 : 0;
             if (Pattern(shader, "glass_reflect") == "dynamic")

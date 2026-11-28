@@ -18,6 +18,8 @@ internal sealed unsafe partial class ViewportRenderer
         Terrain,
         Fur,
         Cable,
+        /// <summary>GTA V's vertex-lit map glass (Gta5/glass_pv.wgsl).</summary>
+        GlassPv,
         /// <summary>Red Dead Redemption 2's material, RedFury's (Rdr2/surface.wgsl).</summary>
         Rdr2,
     }
@@ -36,7 +38,7 @@ internal sealed unsafe partial class ViewportRenderer
     private BindGroupLayout? terrainLayout;
     private RenderPipeline? terrainSurfaces, terrainReflected;
     private BindGroupLayout? furLayout, cableLayout;
-    private RenderPipeline? furSurfaces, furReflected, cableSurfaces;
+    private RenderPipeline? furSurfaces, furReflected, cableSurfaces, glassPvSurfaces;
     private Sampler? surfaceSampler;
     private int anisotropy = Core.GraphicsSettings.DefaultAnisotropy;
     // The materials shown, by index, to make their groups again with another sampler.
@@ -213,6 +215,10 @@ internal sealed unsafe partial class ViewportRenderer
         Lazy<ShaderModule> terrainShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Code = LitShader("Gta5/terrain.wgsl") }));
         Lazy<ShaderModule> furShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Code = LitShader("Gta5/fur.wgsl") }));
         Lazy<ShaderModule> cableShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Code = LitShader("Gta5/cable.wgsl") }));
+        Lazy<ShaderModule> glassPvShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
+        {
+            Code = LitShader("Gta5/trees.wgsl") + "\n" + Read("Gta5/surface.wgsl") + "\n" + Read("Gta5/glass_pv.wgsl"),
+        }));
         RenderPipeline Pipeline(CullMode cull, bool blend, bool reflected = false, PartKind kind = PartKind.Surface)
         {
             string name = kind.ToString().ToLowerInvariant();
@@ -221,6 +227,7 @@ internal sealed unsafe partial class ViewportRenderer
                 PartKind.Terrain => (terrainPipelineLayout, terrainReflectedLayout, terrainShader),
                 PartKind.Fur => (furPipelineLayout, furReflectedLayout, furShader),
                 PartKind.Cable => (cablePipelineLayout, cablePipelineLayout, cableShader),
+                PartKind.GlassPv => (layout, layout, glassPvShader),
                 _ => (layout, reflectedLayout, shader),
             };
             return gpu.Pipeline($"{name}/{cull}/{blend}/{reflected}/{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
@@ -293,6 +300,8 @@ internal sealed unsafe partial class ViewportRenderer
         furSurfaces = Pipeline(CullMode.None, blend: false, kind: PartKind.Fur);
         furReflected = Pipeline(CullMode.None, blend: false, reflected: true, kind: PartKind.Fur);
         cableSurfaces = Pipeline(CullMode.None, blend: true, kind: PartKind.Cable);
+        // The vertex-lit glass is blended with its back culled, as the other glass, and left out of the reflection map.
+        glassPvSurfaces = Pipeline(CullMode.Back, blend: true, kind: PartKind.GlassPv);
         surfaceSampler = SurfaceSampler();
         // A palette's texels are colours apart: each is read whole, and its edges don't wrap.
         paletteSampler = device.CreateSampler(new SamplerDescriptor
@@ -392,7 +401,8 @@ internal sealed unsafe partial class ViewportRenderer
         {
             SurfaceMaterial material = drawable.Materials[part.Material];
             PartKind kind = DrawsRdr2(material) ? PartKind.Rdr2
-                : material.Terrain ? PartKind.Terrain : material.Fur ? PartKind.Fur : material.Cable ? PartKind.Cable : PartKind.Surface;
+                : material.Terrain ? PartKind.Terrain : material.Fur ? PartKind.Fur : material.Cable ? PartKind.Cable
+                : material.VertexLitGlass ? PartKind.GlassPv : PartKind.Surface;
             AlphaMode mode = kind switch
             {
                 PartKind.Terrain or PartKind.Fur => AlphaMode.Opaque,
@@ -627,10 +637,10 @@ internal sealed unsafe partial class ViewportRenderer
         // reflection map, whose paraboloid mirrors the winding.
         Vector3 eye = Camera.Eye - origin;
         foreach (var (part, group, kind, culled) in surfaceParts.Where((p, i) => (p.Mode == AlphaMode.Blend || p.Fringe is not null) && partsShown[i]
-                && Drawn(p.Part, reflected) && !(reflected && p.Kind == PartKind.Cable))
+                && Drawn(p.Part, reflected) && !(reflected && p.Kind is PartKind.Cable or PartKind.GlassPv))
             .OrderByDescending(p => Vector3.DistanceSquared(p.Part.Center, eye)).Select(p => (p.Part, p.Fringe ?? p.Material, p.Kind, p.Culled)))
         {
-            pass.SetPipeline(kind == PartKind.Cable ? cableSurfaces!
+            pass.SetPipeline(kind == PartKind.Cable ? cableSurfaces! : kind == PartKind.GlassPv ? glassPvSurfaces!
                 : kind == PartKind.Rdr2 ? (reflected ? rdr2BlendedReflected! : rdr2Blended!)
                 : reflected ? blendedReflected! : culled ? blendedCulledSurfaces! : blendedSurfaces!);
             pass.SetBindGroup(1, group);

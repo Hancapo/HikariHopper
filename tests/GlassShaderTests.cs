@@ -67,6 +67,9 @@ public sealed class GlassShaderTests
     [InlineData(GameTarget.Legacy, "glass_breakable_crack", 5, 1, 3)]
     [InlineData(GameTarget.Enhanced, "glass_env", 4, 1, 3)]
     [InlineData(GameTarget.Enhanced, "glass_breakable", 5, 1, 3)]
+    [InlineData(GameTarget.Legacy, "glass_pv", 6, 1, 3)]
+    [InlineData(GameTarget.Legacy, "glass_pv_env", 7, 1, 3)]
+    [InlineData(GameTarget.Enhanced, "glass_pv", 6, 1, 3)]
     public void The_maps_glass_is_drawn_with_its_own_program_blended(GameTarget target, string shader, int program, int glassLit,
         int reflection)
     {
@@ -150,6 +153,7 @@ public sealed class GlassShaderTests
     [InlineData("vehicle_vehglass")]
     [InlineData("glass_env")]
     [InlineData("glass")]
+    [InlineData("glass_pv")]
     public void Glass_is_seen_from_its_front_and_culled_from_its_back_as_the_game_draws_it(string shader)
     {
         byte[] pane = Pane(GameTarget.Legacy, shader);
