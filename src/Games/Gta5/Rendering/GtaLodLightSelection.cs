@@ -6,12 +6,17 @@ namespace HikariHopper.Rendering;
 /// <summary>
 /// The LOD lights GTA V lights its world with near the camera at night (its LOD-light renderer's visibility pass, as the
 /// game does it each frame): cheap diffuse lights where the light of the high-detail model they stand in for isn't in the
-/// scene, which Scene/light.wgsl's gta_lod_lights adds to what the game lights deferred, outside interiors.
+/// scene, which Scene/light.wgsl's gta_lod_lights adds to what the game lights deferred, outside interiors. This chooses
+/// those in reach as the camera moves; each frame then keeps those in view, up to the game's caps, and leaves out those
+/// whose model's light it draws (LodLightFrame).
 /// </summary>
 internal static class GtaLodLightSelection
 {
-    /// <summary>The most the game draws at once, and of each type.</summary>
+    /// <summary>The most the game draws at once, and of each type, of those in view.</summary>
     internal const int Capacity = 6144, PointCapacity = 512, SpotCapacity = 6144, CapsuleCapacity = 384;
+
+    /// <summary>The most chosen in reach, in view or not.</summary>
+    internal const int ReachCapacity = 65536;
 
     // The bits of a LOD light's time and state flags: corona-only, and its type.
     private const uint CoronaOnly = 1u << 25;
@@ -32,15 +37,14 @@ internal static class GtaLodLightSelection
     }
 
     /// <summary>
-    /// The LOD lights for a camera at <paramref name="eye"/>, <paramref name="heightAboveGround"/> over the lowest ground
-    /// near it, at <paramref name="hours"/>, into <paramref name="into"/> (cleared first), at most
-    /// <see cref="Capacity"/>. Left out: by day (the game unloads its LOD-light maps from 07:00 to 19:00), the corona-only
-    /// lights, those whose map isn't streamed in, past their category's reach (and the large ones nearer than the medium
-    /// ones' corona range), off at the hour, and those whose map light is among <paramref name="sceneLights"/> (the game
-    /// matches them by a hash of the light's entity; here by where it is, as the coronas do).
+    /// The LOD lights in reach of a camera at <paramref name="eye"/>, <paramref name="heightAboveGround"/> over the lowest
+    /// ground near it, at <paramref name="hours"/>, into <paramref name="into"/> (cleared first), at most
+    /// <see cref="ReachCapacity"/>. Left out: by day (the game unloads its LOD-light maps from 07:00 to 19:00), the
+    /// corona-only lights, those whose map isn't streamed in, past their category's reach (and the large ones nearer than
+    /// the medium ones' corona range), and off at the hour.
     /// </summary>
     public static void Select(List<LocalLight> into, GtaLodLights lodLights, GtaCoronaVisuals visuals, Vector3 eye, float hours,
-        float heightAboveGround, IReadOnlyList<Vector3> sceneLights, float falloffMultiplier = 1, float mediumRangeMultiplier = 1)
+        float heightAboveGround, float falloffMultiplier = 1, float mediumRangeMultiplier = 1)
     {
         into.Clear();
         int hour = Math.Clamp((int)((hours % 24 + 24) % 24), 0, 23);
@@ -51,7 +55,6 @@ internal static class GtaLodLightSelection
         Vector3 reach = visuals.LodLightRange * expansion;
         reach.Y *= mediumRangeMultiplier;
         Vector3 fade = visuals.LodLightFade;
-        var taken = GtaCoronas.SceneLightKeys(sceneLights);
         var streamed = new bool[lodLights.Maps.Count];
         for (int map = 0; map < streamed.Length; map++)
         {
@@ -60,10 +63,9 @@ internal static class GtaLodLightSelection
         }
         var near = new List<GtaLodLights.Light>();
         lodLights.Near(eye, reach, near);
-        int points = 0, spots = 0, capsules = 0;
         foreach (GtaLodLights.Light light in near)
         {
-            if (into.Count >= Capacity)
+            if (into.Count >= ReachCapacity)
                 break;
             if ((light.TimeAndStateFlags & CoronaOnly) != 0 || light.Map >= 0 && light.Map < streamed.Length && !streamed[light.Map])
                 continue;
@@ -81,7 +83,7 @@ internal static class GtaLodLightSelection
                 distanceFade *= rise * rise;
             }
             float intensity = (light.Rgbi >> 24) * (GtaCoronas.LodIntensityRange / 255f) * TimeFade(light.TimeAndStateFlags & 0xffffff, hours) * distanceFade;
-            if (intensity <= 0 || light.Falloff <= 0 || GtaCoronas.IsSceneLight(taken, light.Position))
+            if (intensity <= 0 || light.Falloff <= 0)
                 continue;
             uint type = (light.TimeAndStateFlags >> 26) & 31;
             Vector3 colour = new((light.Rgbi >> 16) & 255, (light.Rgbi >> 8) & 255, light.Rgbi & 255);
@@ -92,21 +94,19 @@ internal static class GtaLodLightSelection
                 continue;
             switch (type)
             {
-                case 1 when points < PointCapacity:
-                    points++;
+                case 1:
                     into.Add(new LocalLight(LocalLightType.Point, light.Position, colour, intensity, radius, falloffExponent: exponent));
                     break;
-                case 2 when spots < SpotCapacity:
+                case 2:
                 {
-                    spots++;
-                    float outer = Math.Clamp(light.ConeOuterAngle * (GtaCoronas.LodConeRange / 255f), 1, 89);
+                    // At least 2 degrees, so the inner angle has room under it.
+                    float outer = Math.Clamp(light.ConeOuterAngle * (GtaCoronas.LodConeRange / 255f), 2, 89);
                     float inner = Math.Clamp(light.ConeInnerAngle * (GtaCoronas.LodConeRange / 255f), 1, outer - 1);
                     into.Add(new LocalLight(LocalLightType.Spot, light.Position, colour, intensity, radius, direction,
                         MathF.Cos(inner * MathF.PI / 180), MathF.Cos(outer * MathF.PI / 180), exponent));
                     break;
                 }
-                case 4 when capsules < CapsuleCapacity:
-                    capsules++;
+                case 4:
                     into.Add(new LocalLight(LocalLightType.Capsule, light.Position, colour, intensity, radius, direction, falloffExponent: exponent,
                         extent: light.ConeOuterAngle * (140f / 255)));
                     break;

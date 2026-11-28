@@ -64,8 +64,9 @@ internal sealed unsafe partial class ViewportRenderer
         queue.WriteBuffer(localLightTiles, 0, MemoryMarshal.AsBytes(localLightFrame.TileMasks));
         if (lodLightBuffer is null || lodLightTiles is null)
             return;
+        // Those whose model's light this frame draws are left out.
         lodLightFrame.Update(worldShown ? lodLights : [], Camera.Eye, Camera.Forward, worldShown ? WorldShadowCascades.Near : OrbitCamera.NearPlane, Aspect,
-            worldShown ? Camera.Eye : origin);
+            worldShown ? Camera.Eye : origin, localLightFrame.Selected);
         if (lodLightFrame.Count > 0)
             queue.WriteBuffer(lodLightBuffer, 0, lodLightFrame.LightData[..(lodLightFrame.Count * 64)]);
         queue.WriteBuffer(lodLightTiles, 0, MemoryMarshal.AsBytes(lodLightFrame.TileData));

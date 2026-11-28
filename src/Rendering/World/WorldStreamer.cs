@@ -83,11 +83,11 @@ internal sealed class WorldStreamer : IDisposable
     private IReadOnlyList<WorldCoronaLight> coronaLights = [];
     private IReadOnlyList<Vector3> coronaScene = [];
 
-    // GTA V's LOD lights: chosen again as the camera moves, the minutes pass or the scene's lights change.
+    // GTA V's LOD lights in reach: chosen again as the camera moves or the minutes pass.
     private readonly List<LocalLight> lodLights = [];
     private Vector3 lodEye = new(float.NaN);
     private float lodHours = float.NaN;
-    private IReadOnlyList<Vector3>? lodScene;
+    private Vector2 lodMultipliers = new(float.NaN);
     private Vector3 coronaEye = new(float.NaN);
     private int coronaHour = -1;
     private bool coronasShown, coronasDue;
@@ -559,14 +559,16 @@ internal sealed class WorldStreamer : IDisposable
         if (!coronas.IsCompletedSuccessfully || coronas.Result is not { } data)
             return;
         Vector3 eye = viewport.Camera.Eye;
-        if (ReferenceEquals(lodScene, coronaScene) && MathF.Abs(hours - lodHours) < LodLightMinutes
-            && Vector3.DistanceSquared(eye, lodEye) < LodLightMove * LodLightMove)
+        // The timecycle at the camera's place, with its area's modifiers, as the rest of the view is lit.
+        TimecycleSample sample = viewport.TimecycleSample;
+        var multipliers = new Vector2(sample.GetOr("light_falloff_mult", 1), sample.GetOr("lodlight_range_mult", 1));
+        if (MathF.Abs(hours - lodHours) < LodLightMinutes && Vector3.DistanceSquared(eye, lodEye) < LodLightMove * LodLightMove
+            && multipliers == lodMultipliers)
             return;
-        (lodEye, lodHours, lodScene) = (eye, hours, coronaScene);
+        (lodEye, lodHours, lodMultipliers) = (eye, hours, multipliers);
         float ground = data.HeightMap?.MinimumInterpolated(eye.X, eye.Y) ?? 0;
-        TimecycleSample sample = Timecycle.Sample(hours);
-        GtaLodLightSelection.Select(lodLights, data.LodLights, data.Visuals, eye, hours, MathF.Max(0, eye.Z - ground), coronaScene,
-            sample.GetOr("light_falloff_mult", 1), sample.GetOr("lodlight_range_mult", 1));
+        GtaLodLightSelection.Select(lodLights, data.LodLights, data.Visuals, eye, hours, MathF.Max(0, eye.Z - ground),
+            multipliers.X, multipliers.Y);
         viewport.SetLodLights(lodLights);
     }
 

@@ -82,9 +82,22 @@ struct LocalLight {
 @group(2) @binding(6) var<storage, read> local_light_tiles: array<u32, 9216>;
 
 // GTA V's LOD lights in a world (ViewportRenderer.LocalLights.cs, GtaLodLightSelection): at most 6144 as LocalLights,
-// and the same grid of the screen as a list of each tile's: its first light's place and how many, then the places.
+// and the clusters of the view (LodLightFrame: 64 by 36 tiles of the screen, 20 slices along the view) as a list of each
+// one's: its first light's place and how many, then the places.
 @group(2) @binding(11) var<storage, read> lod_lights: array<LocalLight, 6144>;
-@group(2) @binding(12) var<storage, read> lod_light_tiles: array<u32, 66688>;
+@group(2) @binding(12) var<storage, read> lod_light_tiles: array<u32, 616448>;
+
+// Where the cluster holding the pixel being shaded starts in lod_light_tiles: its slice by the depth along the view of
+// where it is (local_place, from the camera in a world), the first to 2 m, the rest further by a factor each to 12 km.
+fn lod_light_cluster() -> u32 {
+    let cell = min(vec2u(local_pixel / max(scene.viewport.zw, vec2f(1.0)) * vec2f(64.0, 36.0)), vec2u(63u, 35u));
+    let depth = dot(local_place, scene.forward.xyz);
+    var slice = 0u;
+    if (depth >= 2.0) {
+        slice = min(1u + u32(floor(log(depth / 2.0) * (19.0 / log(6000.0)))), 19u);
+    }
+    return ((slice * 36u + cell.y) * 64u + cell.x) * 2u;
+}
 
 // The scene behind the water, copied before water is drawn (ViewportRenderer.Water.cs): its colour and its depth.
 @group(2) @binding(7) var water_background: texture_2d<f32>;
@@ -160,8 +173,7 @@ fn gta_lod_lights(albedo: vec3f, kept: f32, normal: vec3f) -> vec3f {
     if (!local_lights_on || shaded_room.w > 0.5) {
         return vec3f(0.0);
     }
-    let cell = min(vec2u(local_pixel / max(scene.viewport.zw, vec2f(1.0)) * vec2f(32.0, 18.0)), vec2u(31u, 17u));
-    let tile = (cell.y * 32u + cell.x) * 2u;
+    let tile = lod_light_cluster();
     let first = lod_light_tiles[tile];
     let count = lod_light_tiles[tile + 1u];
     var radiance = vec3f(0.0);

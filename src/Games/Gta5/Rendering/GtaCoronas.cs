@@ -506,7 +506,7 @@ internal static class GtaCoronas
 
     // How close a LOD light has to be to a map light to be that light's (the game matches them by a hash of the light's
     // entity and its place among its effects; the LOD light is where that light is).
-    private const float SameLight = .1f;
+    internal const float SameLight = .1f;
 
     /// <summary>
     /// The coronas for a camera at <paramref name="eye"/> at <paramref name="hour"/>, into <paramref name="coronas"/>
@@ -535,7 +535,7 @@ internal static class GtaCoronas
         }
     }
 
-    private static (int, int, int) SameLightKey(Vector3 p) =>
+    internal static (int, int, int) SameLightKey(Vector3 p) =>
         ((int)MathF.Floor(p.X / SameLight), (int)MathF.Floor(p.Y / SameLight), (int)MathF.Floor(p.Z / SameLight));
 
     /// <summary>Where the scene's map lights are, as <see cref="IsSceneLight"/> looks them up.</summary>

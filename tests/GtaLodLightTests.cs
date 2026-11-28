@@ -37,10 +37,10 @@ public sealed class GtaLodLightTests
         LodLightCoronaRange = new(150, 180, 1250),
     };
 
-    private static List<LocalLight> Select(GtaLodLights lights, float hours = 23, IReadOnlyList<Vector3>? scene = null)
+    private static List<LocalLight> Select(GtaLodLights lights, float hours = 23)
     {
         var into = new List<LocalLight>();
-        GtaLodLightSelection.Select(into, lights, Visuals, Vector3.Zero, hours, 0, scene ?? []);
+        GtaLodLightSelection.Select(into, lights, Visuals, Vector3.Zero, hours, 0);
         return into;
     }
 
@@ -70,13 +70,72 @@ public sealed class GtaLodLightTests
     }
 
     [Fact]
-    public void A_light_whose_map_light_is_in_the_scene_or_whose_map_isnt_streamed_in_is_left_out()
+    public void A_light_whose_map_isnt_streamed_in_is_left_out()
     {
         var everywhere = new Aabb3(new Vector3(-10000), new Vector3(10000));
         var elsewhere = new Aabb3(new Vector3(5000), new Vector3(6000));
         var lights = new GtaLodLights([Light(new Vector3(10, 0, 0), 0, map: 0), Light(new Vector3(20, 0, 0), 0, map: 1)], [everywhere, elsewhere]);
         Assert.Single(Select(lights));
-        Assert.Empty(Select(lights, scene: [new Vector3(10.02f, 0, 0)]));
+    }
+
+    [Fact]
+    public void A_spot_with_no_cone_is_chosen_as_the_narrowest()
+    {
+        // Its outer angle stored as 0.
+        var spot = new GtaLodLights.Light(new Vector3(10, 0, 0), 0xFFFFFFFF, -Vector3.UnitZ, NightHours | 2u << 26, 0, 0, 0, 5, 1, 0);
+        LocalLight chosen = Assert.Single(Select(new GtaLodLights([spot])));
+        Assert.Equal(MathF.Cos(2 * MathF.PI / 180), chosen.OuterCos, 5);
+    }
+
+    private static LocalLight Point(Vector3 at) => new(LocalLightType.Point, at, Vector3.One, 10, 5, falloffExponent: 1);
+
+    [Fact]
+    public void A_frame_draws_the_lights_in_view_up_to_the_games_caps_but_those_whose_model_light_it_draws()
+    {
+        var frame = new LodLightFrame();
+        // Looking north from the origin: 600 points behind the camera, then 600 ahead; the cap of 512 points is the view's.
+        List<LocalLight> lights = [.. Enumerable.Range(0, 600).Select(i => Point(new Vector3(i % 30 - 15, -50 - i / 30, 0))),
+            .. Enumerable.Range(0, 600).Select(i => Point(new Vector3(i % 30 - 15, 50 + i / 30, 0)))];
+        frame.Update(lights, Vector3.Zero, Vector3.UnitY, .1f, 2, Vector3.Zero);
+        Assert.Equal(GtaLodLightSelection.PointCapacity, frame.Count);
+        // One ahead, where the frame draws its model's own light: left out.
+        frame.Update([Point(new Vector3(0, 50, 0))], Vector3.Zero, Vector3.UnitY, .1f, 2, Vector3.Zero, [Point(new Vector3(.02f, 50, 0))]);
+        Assert.Equal(0, frame.Count);
+        frame.Update([Point(new Vector3(0, 50, 0))], Vector3.Zero, Vector3.UnitY, .1f, 2, Vector3.Zero, [Point(new Vector3(9, 50, 0))]);
+        Assert.Equal(1, frame.Count);
+    }
+
+    // The lights listed in the cluster round a point ahead of the camera at the origin looking north, at the screen's middle.
+    private static uint[] Cluster(LodLightFrame frame, float depth)
+    {
+        int cluster = (LodLightFrame.Slice(depth) * LodLightFrame.Rows + LodLightFrame.Rows / 2) * LodLightFrame.Columns + LodLightFrame.Columns / 2;
+        ReadOnlySpan<uint> data = frame.TileData;
+        return data.Slice((int)data[cluster * 2], (int)data[cluster * 2 + 1]).ToArray();
+    }
+
+    [Fact]
+    public void A_pixel_is_lit_only_by_the_lights_near_it_along_the_view()
+    {
+        var frame = new LodLightFrame();
+        // Both straight ahead, one 10 m away, one 1 km: the same tile, but not the same slice.
+        frame.Update([Point(new Vector3(0, 10, 0)), Point(new Vector3(0, 1000, 0))], Vector3.Zero, Vector3.UnitY, .1f, 2, Vector3.Zero);
+        Assert.Equal([0u], Cluster(frame, 10));
+        Assert.Equal([1u], Cluster(frame, 1000));
+        Assert.Empty(Cluster(frame, 100));
+    }
+
+    [Fact]
+    public void Lights_wanting_more_room_than_there_is_leave_every_cluster_some()
+    {
+        var frame = new LodLightFrame();
+        // Spots round the camera reaching everything in view, far more places than there's room for.
+        List<LocalLight> lights = [.. Enumerable.Range(0, 40).Select(i => new LocalLight(LocalLightType.Spot, new Vector3(i * .1f, 5, 0),
+            Vector3.One, 10, 20000, Vector3.UnitY, .5f, .4f, 1))];
+        frame.Update(lights, Vector3.Zero, Vector3.UnitY, .1f, 2, Vector3.Zero);
+        Assert.True(frame.Wanted > LodLightFrame.IndexCapacity);
+        ReadOnlySpan<uint> data = frame.TileData;
+        for (int cluster = 0; cluster < LodLightFrame.Clusters; cluster++)
+            Assert.True(data[cluster * 2 + 1] > 0, $"cluster {cluster} left with none");
     }
 
     [Fact]
