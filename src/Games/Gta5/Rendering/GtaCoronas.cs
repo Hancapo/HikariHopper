@@ -77,6 +77,23 @@ internal sealed record GtaCoronaVisuals
     public Vector2 DistantLightHours { get; init; } = new(19, 6);
     public Vector2 DistantStreetLightHours { get; init; } = new(19, 6);
 
+    /// <summary>
+    /// The traffic's distant lights' settings (distantlights.*, single player's), with the game's code defaults: their HDR
+    /// intensity (carlight.HDRIntensity), their height over the road, the height below which the inland roads' fade,
+    /// each road speed class's speed, how much the speed and spacing vary, the spacing and speed multipliers
+    /// (carlight1.spacing.sp, carlight1.speed.sp), and the headlights' and tail-lights' colours.
+    /// </summary>
+    public float TrafficHdrIntensity { get; init; } = .5f;
+    public float TrafficZOffset { get; init; } = 2;
+    public float TrafficInlandHeight { get; init; } = 75;
+    public Vector4 TrafficSpeeds { get; init; } = new(.2f, .35f, .4f, .6f);
+    public float TrafficRandomizeSpeed { get; init; } = .5f;
+    public float TrafficRandomizeSpacing { get; init; } = .25f;
+    public float TrafficSpacing { get; init; } = 33;
+    public float TrafficSpeed { get; init; } = 43;
+    public Vector3 TrafficHeadlightColour { get; init; }
+    public Vector3 TrafficTaillightColour { get; init; }
+
     /// <summary>lights.cutoff.distance: where lights that aren't the map's fade out.</summary>
     public float LightCutoffDistance { get; init; } = 1000;
 
@@ -143,6 +160,17 @@ internal sealed record GtaCoronaVisuals
             DistantLightHours = new(Get("distantlights.hourStart", d.DistantLightHours.X), Get("distantlights.hourEnd", d.DistantLightHours.Y)),
             DistantStreetLightHours = new(Get("distantlights.streetLightHourStart", d.DistantStreetLightHours.X),
                 Get("distantlights.streetLightHourEnd", d.DistantStreetLightHours.Y)),
+            TrafficHdrIntensity = Get("distantlights.carlight.HDRIntensity", d.TrafficHdrIntensity),
+            TrafficZOffset = Get("distantlights.carlightZOffset", d.TrafficZOffset),
+            TrafficInlandHeight = Get("distantlights.inlandHeight", d.TrafficInlandHeight),
+            TrafficSpeeds = new(Get("distantlights.speed0", d.TrafficSpeeds.X), Get("distantlights.speed1", d.TrafficSpeeds.Y),
+                Get("distantlights.speed2", d.TrafficSpeeds.Z), Get("distantlights.speed3", d.TrafficSpeeds.W)),
+            TrafficRandomizeSpeed = Get("distantlights.randomizeSpeed.sp", d.TrafficRandomizeSpeed),
+            TrafficRandomizeSpacing = Get("distantlights.randomizeSpacing.sp", d.TrafficRandomizeSpacing),
+            TrafficSpacing = Get("distantlights.carlight1.spacing.sp", d.TrafficSpacing),
+            TrafficSpeed = Get("distantlights.carlight1.speed.sp", d.TrafficSpeed),
+            TrafficHeadlightColour = new(Get("distantlights.carlight1.color.red", 0), Get("distantlights.carlight1.color.green", 0), Get("distantlights.carlight1.color.blue", 0)),
+            TrafficTaillightColour = new(Get("distantlights.carlight2.color.red", 0), Get("distantlights.carlight2.color.green", 0), Get("distantlights.carlight2.color.blue", 0)),
         };
     }
 
@@ -372,7 +400,7 @@ internal sealed class GtaHeightMap
 
 /// <summary>What the coronas are drawn with, read from the game: graphics.ytd's two textures, the settings, the LOD lights and the height map.</summary>
 internal sealed record GtaCoronaData(GameTexture? Corona, GameTexture? Flare, GtaCoronaVisuals Visuals, GtaLodLights LodLights, GtaHeightMap? HeightMap,
-    GtaDistantLights? Distant = null, GameTexture? DistantLight = null, GameTexture? WaterNoise = null);
+    GtaDistantLights? Distant = null, GameTexture? DistantLight = null, GameTexture? WaterNoise = null, GtaTrafficLights? Traffic = null);
 
 /// <summary>
 /// One corona as the GPU draws it (Gta5/coronas.wgsl's Corona): where it is and what the game registers it from, a

@@ -8,7 +8,8 @@ namespace HikariHopper.Rendering;
 // GTA V's distant LOD lights over its world (Gta5/distant_lights.wgsl), drawn as the game draws them: after the world's
 // blended surfaces and before the coronas, added into the HDR target, tested against the scene's depth. Only with a
 // GTA V sky shown, once the world has given them with its coronas (ShowWorldCoronas); only the lights of the maps the
-// game has streamed in where the camera is, and only between the hours they fade in and out over.
+// game has streamed in where the camera is, and only between the hours they fade in and out over. And the traffic's distant
+// lights (GtaTrafficLights), laid out again each frame, drawn just before them in the same pass.
 internal sealed unsafe partial class ViewportRenderer
 {
     private Buffer? distantLights, distantUniforms;
@@ -22,17 +23,28 @@ internal sealed unsafe partial class ViewportRenderer
     private readonly List<(int First, int Count)> distantRuns = [];
     private readonly Vector4[] distantValues = new Vector4[DistantFrameBytes / 16];
 
+    // The traffic's: its roads, the frame's lights and their buffer, its own frame and group.
+    private GtaTrafficLights? trafficData;
+    private readonly List<GtaDistantLights.Light> trafficLights = [];
+    private Buffer? trafficBuffer, trafficUniforms;
+    private BindGroup? trafficGroup;
+    private readonly Vector4[] trafficValues = new Vector4[DistantFrameBytes / 16];
+
     // Gta5/distant_lights.wgsl's DistantFrame.
-    private const int DistantFrameBytes = 6 * 16;
+    private const int DistantFrameBytes = 7 * 16;
 
     /// <summary>The distant LOD lights drawn in the last frame; for tests.</summary>
     internal int WorldDistantLightsDrawn { get; private set; }
+
+    /// <summary>The traffic's distant lights drawn in the last frame; for tests.</summary>
+    internal int WorldTrafficLightsDrawn { get; private set; }
 
     // The distant lights the coronas' data brings, up once: their lights and the two textures they're drawn with.
     private void ShowDistantLights(GtaCoronaData data)
     {
         ClearDistantLights();
-        if (data.Distant is not { Lights.Length: > 0 } lights)
+        bool lods = data.Distant is { Lights.Length: > 0 }, traffic = data.Traffic is { Groups.Length: > 0 };
+        if (!lods && !traffic)
             return;
         var owned = new List<WebGpuSharp.Texture>();
         TextureView Own(FiveFury.Textures.Texture? source, TextureView fallback)
@@ -48,13 +60,25 @@ internal sealed unsafe partial class ViewportRenderer
         distantView = Own(data.DistantLight, clear!);
         waterNoiseView = Own(data.WaterNoise, white!);
         distantTextures = [.. owned];
-        distantLights = device.CreateBuffer(new BufferDescriptor
+        if (lods && data.Distant is { } lights)
         {
-            Size = (ulong)lights.Lights.Length * GtaDistantLights.Light.Bytes,
-            Usage = BufferUsage.Storage | BufferUsage.CopyDst,
-        });
-        queue.WriteBuffer(distantLights, 0, MemoryMarshal.AsBytes(lights.Lights.AsSpan()));
-        distantData = lights;
+            distantLights = device.CreateBuffer(new BufferDescriptor
+            {
+                Size = (ulong)lights.Lights.Length * GtaDistantLights.Light.Bytes,
+                Usage = BufferUsage.Storage | BufferUsage.CopyDst,
+            });
+            queue.WriteBuffer(distantLights, 0, MemoryMarshal.AsBytes(lights.Lights.AsSpan()));
+            distantData = lights;
+        }
+        if (traffic)
+        {
+            trafficBuffer = device.CreateBuffer(new BufferDescriptor
+            {
+                Size = (ulong)GtaTrafficLights.Capacity * GtaDistantLights.Light.Bytes,
+                Usage = BufferUsage.Storage | BufferUsage.CopyDst,
+            });
+            trafficData = data.Traffic;
+        }
     }
 
     // Their GPU memory goes now, not whenever the handles are collected.
@@ -69,6 +93,12 @@ internal sealed unsafe partial class ViewportRenderer
         distantGroup = null;
         distantData = null;
         WorldDistantLightsDrawn = 0;
+        trafficBuffer?.Destroy();
+        trafficBuffer = null;
+        trafficGroup = null;
+        trafficData = null;
+        trafficLights.Clear();
+        WorldTrafficLightsDrawn = 0;
     }
 
     /// <summary>
@@ -147,6 +177,7 @@ internal sealed unsafe partial class ViewportRenderer
             return;
         }
         distantUniforms ??= device.CreateBuffer(new BufferDescriptor { Size = DistantFrameBytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
+        trafficUniforms ??= device.CreateBuffer(new BufferDescriptor { Size = DistantFrameBytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
         Sampler Linear(AddressMode address) => device.CreateSampler(new SamplerDescriptor
         {
             AddressModeU = address,
@@ -186,41 +217,74 @@ internal sealed unsafe partial class ViewportRenderer
         values[3] = new Vector4(eye, time);
         values[4] = new Vector4(0, visuals.LodLightCoronaRange.Y, visuals.LodLightCoronaRange.Z, visuals.DistantLightFlicker);
         values[5] = new Vector4(others, street, twinkle, 0);
+        values[6] = Vector4.Zero;
     }
 
-    /// <summary>The distant lights, added over the world; nothing without a GTA V sky, by day, or with none streamed in.</summary>
+    /// <summary>
+    /// The traffic's frame: as the distant LOD lights' (<see cref="WriteDistantFrame"/>), but from 400 m (the game's
+    /// carLightFadeInStart), fading in over the next 600 m, its HDR intensity carlight.HDRIntensity's, and the hour's fade
+    /// already in the lights' colours.
+    /// </summary>
+    internal static void WriteTrafficFrame(Span<Vector4> values, GtaCoronaVisuals visuals, float hours, Vector3 eye, Vector3 right, Vector3 up,
+        Vector3 forward, float tanHalfHorizontal, double milliseconds, TimecycleSample sample)
+    {
+        WriteDistantFrame(values, visuals, hours, eye, right, up, forward, tanHalfHorizontal, milliseconds, sample);
+        values[2].W = visuals.TrafficHdrIntensity * sample.GetOr("sprite_brightness", 1);
+        values[4].X = 400;
+        values[5] = values[5] with { X = 255, Y = 255 };
+        values[6] = new Vector4(1, 400, 600, 0);
+    }
+
+    /// <summary>
+    /// The traffic's and the distant LOD lights, added over the world; nothing without a GTA V sky, by day, or with none
+    /// to draw.
+    /// </summary>
     private void DrawWorldDistantLights(CommandEncoder encoder)
     {
-        WorldDistantLightsDrawn = 0;
-        if (!worldShown || worldSky is null || coronaData is not { } data || distantData is not { } lights || distantLights is null
-            || hdrDepthView is null)
+        WorldDistantLightsDrawn = WorldTrafficLightsDrawn = 0;
+        if (!worldShown || worldSky is null || coronaData is not { } data || hdrDepthView is null || distantView is null)
             return;
         GtaCoronaVisuals visuals = data.Visuals;
-        if (GtaDistantLights.HourFade(Hours, visuals.DistantLightHours.X, visuals.DistantLightHours.Y) <= 0
-            && GtaDistantLights.HourFade(Hours, visuals.DistantStreetLightHours.X, visuals.DistantStreetLightHours.Y) <= 0)
-            return;
+        float others = GtaDistantLights.HourFade(Hours, visuals.DistantLightHours.X, visuals.DistantLightHours.Y);
+        float street = GtaDistantLights.HourFade(Hours, visuals.DistantStreetLightHours.X, visuals.DistantStreetLightHours.Y);
         Vector3 eye = Camera.Eye;
-        lights.Streamed(eye, distantRuns);
-        if (distantRuns.Count == 0)
+        distantRuns.Clear();
+        if (distantData is { } lights && distantLights is not null && (others > 0 || street > 0))
+            lights.Streamed(eye, distantRuns);
+        trafficLights.Clear();
+        if (trafficData is { } traffic && trafficBuffer is not null && others > 0)
+        {
+            Vector3 right = Camera.Right, up = Camera.Up, forward = Camera.Forward;
+            float tanY = OrbitCamera.TanHalf, tanX = tanY * Aspect;
+            // A sphere the view can see: in front of the camera and within the frustum's sides, widened by its radius.
+            bool InView(Vector3 centre, float radius)
+            {
+                Vector3 offset = centre - eye;
+                float z = Vector3.Dot(offset, forward);
+                if (z < -radius)
+                    return false;
+                float x = MathF.Abs(Vector3.Dot(offset, right)), y = MathF.Abs(Vector3.Dot(offset, up));
+                return x <= z * tanX + radius * MathF.Sqrt(1 + tanX * tanX) && y <= z * tanY + radius * MathF.Sqrt(1 + tanY * tanY);
+            }
+            traffic.Layout(trafficLights, visuals, eye, waterClock.Elapsed.TotalSeconds, Hours, InView);
+        }
+        if (distantRuns.Count == 0 && trafficLights.Count == 0)
             return;
         CreateDistantLightsPipeline();
-        distantGroup ??= device.CreateBindGroup(new BindGroupDescriptor
+        BindGroup Group(Buffer uniforms, Buffer lightBuffer, ulong lightBytes) => device.CreateBindGroup(new BindGroupDescriptor
         {
             Layout = distantLayout!,
             Entries =
             [
                 new BindGroupEntry { Binding = 0, Buffer = skyUniforms!, Size = GtaSky.Bytes },
-                new BindGroupEntry { Binding = 1, Buffer = distantUniforms!, Size = DistantFrameBytes },
-                new BindGroupEntry { Binding = 2, Buffer = distantLights, Size = (ulong)lights.Lights.Length * GtaDistantLights.Light.Bytes },
+                new BindGroupEntry { Binding = 1, Buffer = uniforms, Size = DistantFrameBytes },
+                new BindGroupEntry { Binding = 2, Buffer = lightBuffer, Size = lightBytes },
                 new BindGroupEntry { Binding = 3, TextureView = distantView! },
                 new BindGroupEntry { Binding = 4, TextureView = waterNoiseView! },
                 new BindGroupEntry { Binding = 5, Sampler = distantSampler! },
                 new BindGroupEntry { Binding = 6, Sampler = distantNoiseSampler! },
             ],
         });
-        WriteDistantFrame(distantValues, visuals, Hours, eye, Camera.Right, Camera.Up, Camera.Forward, OrbitCamera.TanHalf * Aspect,
-            waterClock.Elapsed.TotalMilliseconds, timecycle);
-        queue.WriteBuffer(distantUniforms!, 0, (ReadOnlySpan<Vector4>)distantValues);
         RenderPassEncoder pass = encoder.BeginRenderPass(new RenderPassDescriptor
         {
             ColorAttachments = [new RenderPassColorAttachment { View = hdrView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
@@ -228,11 +292,30 @@ internal sealed unsafe partial class ViewportRenderer
         });
         pass.SetPipeline(distantPipeline!);
         pass.SetBindGroup(0, sceneGroup);
-        pass.SetBindGroup(1, distantGroup);
-        foreach (var (first, count) in distantRuns)
+        // The traffic first, as the game draws it.
+        if (trafficLights.Count > 0)
         {
-            pass.Draw(4, (uint)count, 0, (uint)first);
-            WorldDistantLightsDrawn += count;
+            trafficGroup ??= Group(trafficUniforms!, trafficBuffer!, (ulong)GtaTrafficLights.Capacity * GtaDistantLights.Light.Bytes);
+            WriteTrafficFrame(trafficValues, visuals, Hours, eye, Camera.Right, Camera.Up, Camera.Forward, OrbitCamera.TanHalf * Aspect,
+                waterClock.Elapsed.TotalMilliseconds, timecycle);
+            queue.WriteBuffer(trafficUniforms!, 0, (ReadOnlySpan<Vector4>)trafficValues);
+            queue.WriteBuffer(trafficBuffer!, 0, MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(trafficLights)));
+            pass.SetBindGroup(1, trafficGroup);
+            pass.Draw(4, (uint)trafficLights.Count);
+            WorldTrafficLightsDrawn = trafficLights.Count;
+        }
+        if (distantRuns.Count > 0)
+        {
+            distantGroup ??= Group(distantUniforms!, distantLights!, (ulong)distantData!.Lights.Length * GtaDistantLights.Light.Bytes);
+            WriteDistantFrame(distantValues, visuals, Hours, eye, Camera.Right, Camera.Up, Camera.Forward, OrbitCamera.TanHalf * Aspect,
+                waterClock.Elapsed.TotalMilliseconds, timecycle);
+            queue.WriteBuffer(distantUniforms!, 0, (ReadOnlySpan<Vector4>)distantValues);
+            pass.SetBindGroup(1, distantGroup);
+            foreach (var (first, count) in distantRuns)
+            {
+                pass.Draw(4, (uint)count, 0, (uint)first);
+                WorldDistantLightsDrawn += count;
+            }
         }
         pass.End();
     }
