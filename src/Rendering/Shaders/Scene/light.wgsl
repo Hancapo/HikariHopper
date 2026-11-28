@@ -81,6 +81,11 @@ struct LocalLight {
 @group(2) @binding(5) var<storage, read> local_lights: array<LocalLight, 512>;
 @group(2) @binding(6) var<storage, read> local_light_tiles: array<u32, 9216>;
 
+// GTA V's LOD lights in a world (ViewportRenderer.LocalLights.cs, GtaLodLightSelection): at most 6144 as LocalLights,
+// and the same grid of the screen as a list of each tile's: its first light's place and how many, then the places.
+@group(2) @binding(11) var<storage, read> lod_lights: array<LocalLight, 6144>;
+@group(2) @binding(12) var<storage, read> lod_light_tiles: array<u32, 66688>;
+
 // The scene behind the water, copied before water is drawn (ViewportRenderer.Water.cs): its colour and its depth.
 @group(2) @binding(7) var water_background: texture_2d<f32>;
 @group(2) @binding(8) var water_depth: texture_depth_2d;
@@ -147,6 +152,39 @@ fn local_light_point(source: LocalLight) -> vec3f {
     let axis = source.direction_inner.xyz;
     let start = source.position_radius.xyz - axis * (extent * 0.5);
     return start + axis * (saturate(dot(local_place - start, axis) / max(extent, 1e-4)) * extent);
+}
+
+// GTA V's LOD lights (its LOD-light renderer's instanced light volumes, checked against Enhanced's): as the local lights
+// fall off and turn, diffuse only (they have no specular), by what the fresnel leaves; none inside an interior.
+fn gta_lod_lights(albedo: vec3f, kept: f32, normal: vec3f) -> vec3f {
+    if (!local_lights_on || shaded_room.w > 0.5) {
+        return vec3f(0.0);
+    }
+    let cell = min(vec2u(local_pixel / max(scene.viewport.zw, vec2f(1.0)) * vec2f(32.0, 18.0)), vec2u(31u, 17u));
+    let tile = (cell.y * 32u + cell.x) * 2u;
+    let first = lod_light_tiles[tile];
+    let count = lod_light_tiles[tile + 1u];
+    var radiance = vec3f(0.0);
+    for (var i = 0u; i < count; i++) {
+        let source = lod_lights[lod_light_tiles[first + i]];
+        let delta = local_light_point(source) - local_place;
+        let distance2 = dot(delta, delta);
+        let radius = source.position_radius.w;
+        let a = saturate(1.0 - distance2 / max(radius * radius, 1e-6));
+        if (a <= 0.0) { continue; }
+        let k = max(source.outer_falloff.y, 1e-6);
+        var attenuation = a / ((1.0 - k) * a + k);
+        let to_light = delta * inverseSqrt(max(distance2, 1e-8));
+        if (source.colour_type.w > 0.5 && source.colour_type.w < 1.5) {
+            let cosine = dot(to_light, -source.direction_inner.xyz);
+            let inner = source.direction_inner.w;
+            let outer = source.outer_falloff.x;
+            attenuation *= saturate((cosine - outer) / max(inner - outer, 1e-6));
+        }
+        if (attenuation < 1e-6) { continue; }
+        radiance += source.colour_type.rgb * attenuation * saturate(dot(normal, to_light)) * albedo * kept;
+    }
+    return radiance;
 }
 
 fn gta_local_lights(albedo: vec3f, kept: f32, spec: f32, exponent: f32, fresnel_value: f32, normal: vec3f, view: vec3f) -> vec3f {
@@ -393,7 +431,7 @@ fn gta_lit(stored: vec3f, normal: vec3f, view: vec3f, intensity: f32, power: f32
     // the G-buffer's last channel holds (one for all but peds, whose deferred shaders write their own).
     let reflection = gta_reflection(normal, view, exponent, 1.0 - kept) * ambient_scale * reflection_scale;
 
-    // The local lights, lit as the sun is, after their falloff.
-    let local = gta_local_lights(albedo, kept, spec, exponent, fresnel_value, normal, view);
+    // The local lights, lit as the sun is, after their falloff; and GTA V's LOD lights in a world.
+    let local = gta_local_lights(albedo, kept, spec, exponent, fresnel_value, normal, view) + gta_lod_lights(albedo, kept, normal);
     return sun + ambient + reflection + local;
 }

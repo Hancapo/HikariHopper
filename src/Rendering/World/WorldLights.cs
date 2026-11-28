@@ -101,7 +101,7 @@ internal sealed class LocalLightFrame
     private readonly double[] scores = new double[Capacity];
     private readonly TileBounds[] bounds = new TileBounds[Capacity];
 
-    private readonly record struct TileBounds(int Left, int Top, int Right, int Bottom);
+    internal readonly record struct TileBounds(int Left, int Top, int Right, int Bottom);
 
     internal int Count { get; private set; }
 
@@ -146,17 +146,7 @@ internal sealed class LocalLightFrame
         for (int i = 0; i < Count; i++)
         {
             LocalLight light = selected[i];
-            Span<float> target = data.Slice(i * 16, 16);
-            target.Clear();
-            (light.Position - relativeTo).CopyTo(target);
-            target[3] = light.Radius;
-            (light.Colour * light.Intensity).CopyTo(target[4..]);
-            target[7] = (float)light.Type;
-            light.Direction.CopyTo(target[8..]);
-            target[11] = light.InnerCos;
-            target[12] = light.OuterCos;
-            target[13] = light.FalloffExponent;
-            target[14] = light.Extent;
+            Write(light, relativeTo, data.Slice(i * 16, 16));
             TileBounds rectangle = bounds[i];
             uint mask = 1u << (i & 31);
             for (int y = rectangle.Top; y <= rectangle.Bottom; y++)
@@ -165,7 +155,22 @@ internal sealed class LocalLightFrame
         }
     }
 
-    private static bool Project(in LocalLight light, Vector3 eye, Vector3 forward, Vector3 right, Vector3 up, float near, float aspect,
+    // A light as Scene/light.wgsl's LocalLight lays it out, relative to where the scene is drawn from.
+    internal static void Write(in LocalLight light, Vector3 relativeTo, Span<float> target)
+    {
+        target.Clear();
+        (light.Position - relativeTo).CopyTo(target);
+        target[3] = light.Radius;
+        (light.Colour * light.Intensity).CopyTo(target[4..]);
+        target[7] = (float)light.Type;
+        light.Direction.CopyTo(target[8..]);
+        target[11] = light.InnerCos;
+        target[12] = light.OuterCos;
+        target[13] = light.FalloffExponent;
+        target[14] = light.Extent;
+    }
+
+    internal static bool Project(in LocalLight light, Vector3 eye, Vector3 forward, Vector3 right, Vector3 up, float near, float aspect,
         out TileBounds bounds, out double distance)
     {
         bounds = default;
@@ -194,6 +199,79 @@ internal sealed class LocalLightFrame
         static int Tile(double value, int count) => Math.Clamp((int)Math.Floor(Math.Clamp(value, 0, 1) * count), 0, count - 1);
         bounds = new TileBounds(Tile(left * .5 + .5, Columns), Tile(.5 - top * .5, Rows), Tile(rightEdge * .5 + .5, Columns), Tile(.5 - bottom * .5, Rows));
         return true;
+    }
+}
+
+/// <summary>
+/// The LOD lights a frame draws (GTA V's, GtaLodLightSelection): up to 6144, as the game draws at most, in the order
+/// chosen, each in the same screen grid as the local lights, but as a list of each tile's lights (their start and count
+/// in the first words, the lights' places after) rather than masks, so thousands cost a pixel only the few over it.
+/// </summary>
+internal sealed class LodLightFrame
+{
+    internal const int Capacity = GtaLodLightSelection.Capacity, Tiles = LocalLightFrame.Columns * LocalLightFrame.Rows, IndexCapacity = 65536,
+        LightBytes = Capacity * 64, TileWords = Tiles * 2 + IndexCapacity, TileBytes = TileWords * 4;
+
+    private readonly byte[] lightData = new byte[LightBytes];
+    private readonly uint[] tiles = new uint[TileWords];
+    private readonly LocalLightFrame.TileBounds[] bounds = new LocalLightFrame.TileBounds[Capacity];
+    private readonly int[] counts = new int[Tiles];
+
+    internal int Count { get; private set; }
+
+    /// <summary>How many of the lights' places in the tiles' lists the frame used (at most <see cref="IndexCapacity"/>).</summary>
+    internal int IndexCount { get; private set; }
+
+    internal ReadOnlySpan<byte> LightData => lightData;
+
+    internal ReadOnlySpan<uint> TileData => tiles.AsSpan(0, Tiles * 2 + IndexCount);
+
+    /// <summary>The lights in view for a camera at <paramref name="eye"/>, relative to <paramref name="relativeTo"/>.</summary>
+    internal void Update(IReadOnlyList<LocalLight> lights, Vector3 eye, Vector3 forward, float near, float aspect, Vector3 relativeTo)
+    {
+        Count = 0;
+        Array.Clear(counts);
+        Vector3 right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitZ)), up = Vector3.Cross(right, forward);
+        Span<float> data = MemoryMarshal.Cast<byte, float>(lightData.AsSpan());
+        foreach (LocalLight light in lights)
+        {
+            if (Count == Capacity)
+                break;
+            if (light.Radius <= 0 || light.Intensity <= 0 || light.Colour == Vector3.Zero || !VectorMath.IsFinite(light.Position - eye)
+                || !LocalLightFrame.Project(light, eye, forward, right, up, near, aspect, out LocalLightFrame.TileBounds rectangle, out _))
+                continue;
+            LocalLightFrame.Write(light, relativeTo, data.Slice(Count * 16, 16));
+            bounds[Count++] = rectangle;
+            for (int y = rectangle.Top; y <= rectangle.Bottom; y++)
+                for (int x = rectangle.Left; x <= rectangle.Right; x++)
+                    counts[y * LocalLightFrame.Columns + x]++;
+        }
+        // Each tile's start in the list, the tiles past its room left with what fits.
+        int start = 0;
+        for (int tile = 0; tile < Tiles; tile++)
+        {
+            int count = Math.Min(counts[tile], IndexCapacity - start);
+            tiles[tile * 2] = (uint)(Tiles * 2 + start);
+            tiles[tile * 2 + 1] = 0;
+            counts[tile] = count;
+            start += count;
+        }
+        IndexCount = start;
+        for (int i = 0; i < Count; i++)
+        {
+            LocalLightFrame.TileBounds rectangle = bounds[i];
+            for (int y = rectangle.Top; y <= rectangle.Bottom; y++)
+                for (int x = rectangle.Left; x <= rectangle.Right; x++)
+                {
+                    int tile = y * LocalLightFrame.Columns + x;
+                    uint filled = tiles[tile * 2 + 1];
+                    if (filled < counts[tile])
+                    {
+                        tiles[tiles[tile * 2] + filled] = (uint)i;
+                        tiles[tile * 2 + 1] = filled + 1;
+                    }
+                }
+        }
     }
 }
 
