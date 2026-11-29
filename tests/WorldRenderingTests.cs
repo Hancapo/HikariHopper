@@ -448,8 +448,8 @@ public sealed class WorldRenderingTests
         }
     }
 
-    // A flat square of a GTA V model, facing up, at a height, drawn by a shader.
-    private static Rendering.World.WorldAsset Square(RedFury.World.WorldAssetKey key, float size, float height, string shader)
+    // A flat square of a GTA V model, facing up, at a height, drawn by a shader in a render bucket (1, alpha, is blended).
+    private static Rendering.World.WorldAsset Square(RedFury.World.WorldAssetKey key, float size, float height, string shader, byte? bucket = null)
     {
         Vector3[] positions = [new(-size, -size, height), new(size, -size, height), new(size, size, height), new(-size, size, height)];
         var mesh = new FiveFury.Drawables.DrawableMeshInput(positions, [0, 1, 2, 0, 2, 3], "surface");
@@ -457,17 +457,21 @@ public sealed class WorldRenderingTests
         mesh.SetChannel(CommonFury.Vertices.VertexSemantic.Color0, [.. Enumerable.Repeat(Vector4.One, 4)]);
         mesh.SetChannel(CommonFury.Vertices.VertexSemantic.TexCoord0, [.. Enumerable.Repeat(Vector4.Zero, 4)]);
         var builder = new FiveFury.Drawables.DrawableBuilder { Name = "square" };
-        builder.Materials.Add(new FiveFury.Drawables.DrawableMaterialInput { Name = "surface", Shader = shader });
+        builder.Materials.Add(new FiveFury.Drawables.DrawableMaterialInput { Name = "surface", Shader = shader, RenderBucket = bucket });
         var model = new FiveFury.Drawables.DrawableModelInput();
         model.Meshes.Add(mesh);
         builder.Models.Add(model);
         FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(
             new FiveFury.Ydr.Ydr(builder.Build(FiveFury.GameTarget.Legacy), FiveFury.GameTarget.Legacy).Write()).Drawable;
-        return Rendering.World.WorldAsset.FromGta(key, DrawableScene.Build(drawable, []), [drawable]);
+        DrawableScene scene = DrawableScene.Build(drawable, []);
+        return Rendering.World.WorldAsset.FromGta(key, scene, [drawable]);
     }
 
-    [Fact]
-    public void A_decal_is_picked_over_what_it_lies_on()
+    [Theory]
+    // A decal a centimetre over the ground, and a pane of glass (blended, as the map's glass is) two metres over it.
+    [InlineData("decal", .01f, null)]
+    [InlineData("default", 2f, (byte)1)]
+    public void A_decal_or_a_pane_of_glass_is_picked_over_what_s_behind_it(string shader, float height, byte? bucket)
     {
         GpuDevice gpu = TestGpu.Device();
         lock (gpu.Gate)
@@ -486,25 +490,25 @@ public sealed class WorldRenderingTests
             renderer.Resize(64, 32);
             renderer.WorldShown = true;
             renderer.SetTime(14);
-            // Looking straight down from 10 m at a 40 m square of ground, a 4 m decal on it a centimetre up.
+            // Looking straight down from 10 m at a 40 m square of ground, a 4 m square over it.
             var eye = new Vector3(0, 0, 10);
             renderer.Camera.Frame(eye, 20);
             renderer.Camera.Free = true;
             renderer.Camera.Place(eye, -MathF.PI / 2, 1.5f);
-            RedFury.World.WorldAssetKey ground = new(1, 2), decal = new(2, 2);
+            RedFury.World.WorldAssetKey ground = new(1, 2), square = new(2, 2);
             // One at a time: each goes up before the next.
-            foreach (var (key, size, height, shader) in new[] { (ground, 20f, 0f, "default"), (decal, 2f, .01f, "decal") })
+            foreach (var (key, size, at, drawn, inBucket) in new[] { (ground, 20f, 0f, "default", (byte?)null), (square, 2f, height, shader, bucket) })
             {
-                Assert.True(renderer.AddWorldAsset(Square(key, size, height, shader), new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+                Assert.True(renderer.AddWorldAsset(Square(key, size, at, drawn, inBucket), new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
                 while (renderer.HasPendingWorldUpload)
                     renderer.ProcessWorldUploads();
             }
             RedFury.World.WorldLodNode Node(RedFury.World.WorldAssetKey key, int index) =>
                 new(new RedFury.World.WorldEntityId(1, index), null, key, Matrix4x4.Identity, Vector3.Zero, 30, 1000, 0, 0);
-            renderer.SetWorldSelection(new RedFury.World.WorldSelection([Node(ground, 0), Node(decal, 1)], [ground, decal]));
+            renderer.SetWorldSelection(new RedFury.World.WorldSelection([Node(ground, 0), Node(square, 1)], [ground, square]));
             renderer.RenderTo(target.CreateView());
-            // The middle is the decal's; the edge, past it, the ground's.
-            Assert.Equal(decal, renderer.PickWorldAt(32, 16)?.Asset);
+            // The middle is the square's; the edge, past it, the ground's.
+            Assert.Equal(square, renderer.PickWorldAt(32, 16)?.Asset);
             Assert.Equal(ground, renderer.PickWorldAt(2, 2)?.Asset);
             var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
             Assert.True(type == WebGpuSharp.ErrorType.NoError, message);

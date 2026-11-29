@@ -133,9 +133,9 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     /// <summary>
-    /// The placement under a pixel of the view, as the last frame drew it: the nearest solid surface there, cut-outs
-    /// where their alpha keeps them, and decals over what they lie on where they show; grass and other blended surfaces
-    /// left out; null for nothing.
+    /// The placement under a pixel of the view, as the last frame drew it: the nearest surface there, solid or blended
+    /// (glass is picked as a pane), cut-outs where their alpha keeps them, and decals over what they lie on where they
+    /// show; grass and water left out; null for nothing.
     /// </summary>
     public WorldPick? PickWorldAt(int x, int y)
     {
@@ -209,7 +209,7 @@ internal sealed unsafe partial class ViewportRenderer
                 foreach (WorldMesh mesh in asset.Meshes)
                 {
                     uint count = (uint)asset.LodCount[mesh.Level];
-                    if (count == 0 || !mesh.Part.Shown || mesh.Decal != (decals == 1) || !mesh.Decal && !mesh.Opaque)
+                    if (count == 0 || !mesh.Part.Shown || mesh.Decal != (decals == 1) || !mesh.Decal && !mesh.Opaque && !PickedBlended(mesh))
                         continue;
                     if (!bound)
                     {
@@ -242,6 +242,9 @@ internal sealed unsafe partial class ViewportRenderer
         Matrix4x4 transform = instance >= 0 ? node.Instances[instance].Transform : node.Transform;
         return new WorldPick(hit.Key, node, instance, transform);
     }
+
+    // A blended surface picked whole, as its pane: glass, and the like; not water, which is the world's, not a model's.
+    private static bool PickedBlended(WorldMesh mesh) => mesh.Blended && mesh.Family is not (WorldFamily.GtaWater or WorldFamily.Rdr2Water);
 
     /// <summary>The picked placement's outline over the frame, once the world is drawn and tone-mapped, when it's uploaded.</summary>
     private void DrawWorldOutline(CommandEncoder encoder)
