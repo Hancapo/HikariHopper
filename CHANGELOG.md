@@ -18,6 +18,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Both worlds free the draw lists they record again as models change detail, which they kept for good: 1.1 GB after two minutes of flying over GTA V's city. ([#340](https://github.com/Hancapo/HikariHopper/pull/340))
 - Shadows in both worlds hold steady after models are let go, instead of buildings' shadows flickering on and off with the camera still. ([#340](https://github.com/Hancapo/HikariHopper/pull/340))
 
+- GTA V's freeway signs are lettered, and the grooves and creases interiors lay on their walls bend their light, as the game draws its `distance_map` and `decal_normal_only` decals; the lettering was white blocks, and the grooves purple-blue strips of their normal maps. ([#359](https://github.com/Hancapo/HikariHopper/pull/359))
+
 ### Performance
 
 - Red Dead Redemption 2's world keeps 967 MB less in memory at Valentine by letting go of texture pixels once they're on the GPU, and puts 194 MB fewer textures on it. ([#339](https://github.com/Hancapo/HikariHopper/pull/339))
