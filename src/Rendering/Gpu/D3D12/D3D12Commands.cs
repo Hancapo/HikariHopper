@@ -35,6 +35,32 @@ internal sealed partial class Recorder : DrawRecorder
     private bool closed;
     private bool labelled;
 
+    // The last copies, clears, passes and bundle runs recorded, for when Direct3D 12 refuses the list.
+    private const int Crumbs = 64;
+    private readonly string[] crumbs = new string[Crumbs];
+    private int crumbCount;
+
+    private void Crumb(string what)
+    {
+        crumbs[crumbCount % Crumbs] = what;
+        crumbCount++;
+    }
+
+    /// <summary>Why Direct3D 12 refused the list when it was closed, with what was recorded last; null when it took it.</summary>
+    internal string? Refused { get; private set; }
+
+    // What was recorded last, oldest first.
+    private string Recent()
+    {
+        var text = new System.Text.StringBuilder();
+        int first = Math.Max(0, crumbCount - Crumbs);
+        if (first > 0)
+            text.Append($"\n  ({first} earlier)");
+        for (int i = first; i < crumbCount; i++)
+            text.Append("\n  ").Append(crumbs[i % Crumbs]);
+        return text.ToString();
+    }
+
     // Made once and used for list after list (Device.TakeRecorder), so what it keeps keeps its room.
     internal Recorder(Device device)
     {
@@ -47,6 +73,8 @@ internal sealed partial class Recorder : DrawRecorder
     /// <summary>Begins another list with what this recorder kept from the last: nothing tracked, nothing bound.</summary>
     internal void Reopen()
     {
+        crumbCount = 0;
+        Refused = null;
         id = Interlocked.Increment(ref lists);
         (allocator, List) = device.OpenList();
         closed = false;
@@ -203,8 +231,16 @@ internal sealed partial class Recorder : DrawRecorder
         buffers.Clear();
         bufferSlots.Clear();
         Flush();
-        List.Close();
         closed = true;
+        try
+        {
+            List.Close();
+        }
+        catch (SharpGen.Runtime.SharpGenException error)
+        {
+            // Refused, the list can't run: what it held is let go as if it had, and the device stops (Device.Refuse).
+            Refused = $"Direct3D 12 refused a list of {crumbCount} copies, clears, passes and bundle runs (0x{error.ResultCode.Code:X8}: {error.Message.Trim()}). Recorded last:{Recent()}";
+        }
     }
 
     /// <summary>Run by the submit of the given serial: what it used is the GPU's until that's done.</summary>
@@ -248,6 +284,7 @@ internal sealed partial class Recorder : DrawRecorder
     {
         if (size == 0)
             return;
+        Crumb($"copy {size} bytes from {sourceOffset} in a {source.Size}-byte buffer to {destinationOffset} in a {destination.Size}-byte one");
         Use(source, ResourceStates.CopySource);
         Use(destination, ResourceStates.CopyDest, write: true);
         Flush();
@@ -259,6 +296,7 @@ internal sealed partial class Recorder : DrawRecorder
     {
         if (size == 0)
             return;
+        Crumb($"zero {size} bytes from {offset} of a {buffer.Size}-byte buffer");
         BufferLife zeros = device.Zeros;
         Use(zeros, ResourceStates.CopySource);
         Use(buffer, ResourceStates.CopyDest, write: true);
@@ -271,6 +309,7 @@ internal sealed partial class Recorder : DrawRecorder
     internal void ClearTexture(TextureLife texture)
     {
         bool depth = D3D12Formats.IsDepth(texture.Format);
+        Crumb($"clear a new {texture.Width}×{texture.Height} {texture.Format} target, {texture.Mips} mips and {texture.Layers} layers");
         Use(texture, 0, texture.Mips, 0, texture.Layers, TextureAspect.All, depth ? ResourceStates.DepthWrite : ResourceStates.RenderTarget);
         Flush();
         for (uint mip = 0; mip < texture.Mips; mip++)
@@ -304,6 +343,9 @@ internal sealed partial class Recorder : DrawRecorder
         uint width = (size.Width + block - 1) / block * block, height = (size.Height + block - 1) / block * block;
         uint plane = texel.Aspect == TextureAspect.StencilOnly && texture.Planes > 1 ? 1u : 0u;
         bool volume = texture.Dimension == TextureDimension.D3;
+        Crumb($"copy {size.Width}×{size.Height}×{size.DepthOrArrayLayers} texels {(toTexture ? "into" : "out of")} mip {texel.MipLevel} of a "
+            + $"{texture.Width}×{texture.Height}, {texture.Mips}-mip, {texture.Layers}-layer {texture.Format} texture at ({texel.Origin.X}, {texel.Origin.Y}, "
+            + $"{texel.Origin.Z}), as {width}×{height} with rows {pitch} bytes apart, {rowsPerImage} rows an image, from {offset} in a {buffer.Size}-byte buffer");
         if (volume)
             Use(texture, texel.MipLevel, 1, 0, 1, texel.Aspect, toTexture ? ResourceStates.CopyDest : ResourceStates.CopySource);
         else
@@ -375,6 +417,9 @@ internal sealed partial class Recorder : DrawRecorder
     internal void CopyTextureToTexture(in TexelCopyTextureInfo source, in TexelCopyTextureInfo destination, in Extent3D size)
     {
         TextureLife from = source.Texture.Life, to = destination.Texture.Life;
+        Crumb($"copy {size.Width}×{size.Height}×{size.DepthOrArrayLayers} texels from mip {source.MipLevel} of a {from.Width}×{from.Height} {from.Format} "
+            + $"texture at ({source.Origin.X}, {source.Origin.Y}, {source.Origin.Z}) to mip {destination.MipLevel} of a {to.Width}×{to.Height} {to.Format} one "
+            + $"at ({destination.Origin.X}, {destination.Origin.Y}, {destination.Origin.Z})");
         (uint block, _) = D3D12Formats.Layout(from.Format);
         uint width = (size.Width + block - 1) / block * block, height = (size.Height + block - 1) / block * block;
         bool volume = from.Dimension == TextureDimension.D3;
@@ -415,6 +460,7 @@ internal sealed partial class Recorder : DrawRecorder
                 resolves.Add((view, resolve, slice));
             (width, height, _) = texture.Extent(view.BaseMip);
         }
+        Crumb($"begin a {width}×{height} pass into {count} colour targets{(descriptor.DepthStencilAttachment is null ? "" : " and a depth one")}{(descriptor.Label is { } named ? $" ({named})" : "")}");
         CpuDescriptorHandle? depthTarget = null;
         if (descriptor.DepthStencilAttachment is { } depth)
         {
