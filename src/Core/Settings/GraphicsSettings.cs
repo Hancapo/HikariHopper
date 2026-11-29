@@ -2,8 +2,8 @@ namespace HikariHopper.Core;
 
 /// <summary>
 /// How the 3D views draw, one set for every viewer: anti-aliasing (CMAA 2), bloom, the size the drawables are drawn at,
-/// the sun's shadows and their resolution, the reflections' resolution, and how sharply textures are filtered at a
-/// slant. Saved as they change; <see cref="Changed"/> tells
+/// whether the frame rate is the display's or unlocked, the sun's shadows and their resolution, the reflections'
+/// resolution, and how sharply textures are filtered at a slant. Saved as they change; <see cref="Changed"/> tells
 /// the open viewers, which draw with them at once.
 /// </summary>
 public static class GraphicsSettings
@@ -16,6 +16,7 @@ public static class GraphicsSettings
     public const string AnisotropyKey = "graphics/anisotropy";
     public const string RenderScaleKey = "graphics/renderScale";
     public const string ReflectionWidthKey = "graphics/reflectionWidth";
+    public const string UnlockedFrameRateKey = "graphics/unlockedFrameRate";
 
     /// <summary>The render scales to choose from, in percent of the window's size.</summary>
     public static IReadOnlyList<int> RenderScales { get; } = [75, 100, 150, 200];
@@ -82,6 +83,16 @@ public static class GraphicsSettings
     {
         get => Nearest(RenderScales, AppSettings.GetInt(RenderScaleKey, DefaultRenderScale));
         set => SetNumber(RenderScaleKey, RenderScale, Nearest(RenderScales, value));
+    }
+
+    /// <summary>
+    /// Whether the views draw as fast as the GPU can, tearing allowed, rather than in step with the display's refresh (or
+    /// a whole fraction of it, as frames take longer); off by default.
+    /// </summary>
+    public static bool UnlockedFrameRate
+    {
+        get => AppSettings.GetInt(UnlockedFrameRateKey, 0) != 0;
+        set => SetFlag(UnlockedFrameRateKey, UnlockedFrameRate, value);
     }
 
     /// <summary>The reflection map's width in texels: one of <see cref="ReflectionWidths"/>, 512 by default.</summary>
