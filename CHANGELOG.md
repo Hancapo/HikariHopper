@@ -10,6 +10,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Changed
+
+- GTA V's terrain softens its self-shadow with the pixels around it, as Enhanced's lighting does, so dark ground no longer speckles in and out of the sun at sunset. ([#363](https://github.com/Hancapo/HikariHopper/pull/363))
+
 ### Fixed
 
 - Title-bar menus opened over a world run their items when clicked, including menus already used on the Files side. ([#338](https://github.com/Hancapo/HikariHopper/pull/338))
