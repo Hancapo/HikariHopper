@@ -557,6 +557,13 @@ internal sealed unsafe partial class ViewportRenderer
         set => worldCull.Ambient = value;
     }
 
+    /// <summary>Each placement's ambient scales, natural and artificial, taken as it's first prepared; whole without.</summary>
+    public Func<WorldLodNode, Vector2>? WorldAmbientScale
+    {
+        get => worldCull.AmbientScale;
+        set => worldCull.AmbientScale = value;
+    }
+
     // GTA's level of detail fades (Scene/light.wgsl's lod_fade_keeps): the placements that came into the coverage fade in, and
     // those that left it stay drawn for the fade, fading out, in the same moment, so a model and the ones replacing it
     // share their pixels as one gives way to the other. When each began on the light's clock, and which way; those
