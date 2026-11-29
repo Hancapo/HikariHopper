@@ -18,6 +18,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Both worlds free the draw lists they record again as models change detail, which they kept for good: 1.1 GB after two minutes of flying over GTA V's city. ([#340](https://github.com/Hancapo/HikariHopper/pull/340))
 - Shadows in both worlds hold steady after models are let go, instead of buildings' shadows flickering on and off with the camera still. ([#340](https://github.com/Hancapo/HikariHopper/pull/340))
 
+- A right click in a world leaves the selection as it is and opens the selected model's menu, instead of selecting whatever is under the pointer. ([#357](https://github.com/Hancapo/HikariHopper/pull/357))
+
 ### Performance
 
 - Red Dead Redemption 2's world keeps 967 MB less in memory at Valentine by letting go of texture pixels once they're on the GPU, and puts 194 MB fewer textures on it. ([#339](https://github.com/Hancapo/HikariHopper/pull/339))
