@@ -872,10 +872,11 @@ public sealed unsafe class Device : GpuObject
     {
         if (size > UploadPage / 2)
         {
-            // Too big to share a page: one of its own, freed once copied.
+            // Too big to share a page: one of its own, freed once copied. Its last use (the next submit, which runs the
+            // copy) set before it's retired, or nothing yet holding it would free it now, under the write and the copy.
             BufferLife own = CreateUpload(size, "upload", out pointer);
-            Retire(own);
             own.LastUse = submitted + 1;
+            Retire(own);
             at = 0;
             return own;
         }

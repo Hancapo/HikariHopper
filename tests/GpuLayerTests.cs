@@ -67,6 +67,32 @@ public sealed class GpuLayerTests
     }
 
     [Fact]
+    public void A_write_too_big_to_share_an_upload_page_reaches_its_buffer()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            gpu.Device.PushErrorScope(ErrorFilter.Validation);
+            // 5 MB: more than half of an 8 MB upload page, so it's staged in memory of its own.
+            const int Size = 5 << 20;
+            byte[] data = [.. Enumerable.Range(0, Size).Select(i => (byte)(i * 7 + (i >> 16)))];
+            GpuBuffer buffer = gpu.Device.CreateBuffer(new BufferDescriptor { Size = Size, Usage = BufferUsage.CopyDst | BufferUsage.CopySrc });
+            GpuBuffer readback = gpu.Device.CreateBuffer(new BufferDescriptor { Size = Size, Usage = BufferUsage.CopyDst | BufferUsage.MapRead });
+            gpu.Queue.WriteBuffer(buffer, 0, data);
+            CommandEncoder encoder = gpu.Device.CreateCommandEncoder();
+            encoder.CopyBufferToBuffer(buffer, 0, readback, 0, Size);
+            gpu.Queue.Submit([encoder.Finish()]);
+            readback.MapSync(MapMode.Read);
+            byte[] read = readback.GetConstMappedRange<byte[], byte>(0, Size, span => span.ToArray());
+            readback.Unmap();
+            readback.Destroy();
+            buffer.Destroy();
+            Assert.Equal(NoError, gpu.Device.PopErrorScopeSync());
+            Assert.True(read.AsSpan().SequenceEqual(data), "the buffer doesn't hold what was written");
+        }
+    }
+
+    [Fact]
     public void A_buffer_mapped_at_creation_holds_what_was_written_once_unmapped()
     {
         GpuDevice gpu = TestGpu.Device();
