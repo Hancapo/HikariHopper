@@ -199,6 +199,32 @@ public sealed class TimecyclePlaceTests
     }
 
     [Fact]
+    public void A_placement_outdoors_takes_no_artificial_ambient_but_what_its_boxes_give()
+    {
+        uint dark = new Hash32("dark").Value, warm = new Hash32("warm").Value, blend = new Hash32("blend").Value;
+        var game = GameTimecycle.From(GameTimecycle.ParseWeather(Weather), new Dictionary<uint, GameTimecycleModifier>
+        {
+            [dark] = new(0, 0, new() { ["natural_ambient_multiplier"] = (.2f, 0) }),
+            [warm] = new(1, 0, new() { ["artificial_int_ambient_multiplier"] = (.8f, 0) }),
+            [blend] = new(2, GameTimecycleModifier.InterpolateAmbient, new() { ["artificial_int_ambient_multiplier"] = (.5f, 0) }),
+        });
+        var zones = new TimecycleZones(game,
+        [
+            new TimecycleBox(dark, new(0, 0, 0), new(10, 10, 10), 100, 20, 0, 0),
+            new TimecycleBox(warm, new(0, 0, 0), new(10, 10, 10), 50, 20, 0, 0),
+            new TimecycleBox(blend, new(100, 100, 0), new(110, 110, 10), 100, 20, 0, 0),
+        ]);
+        // Out of every box: whole natural ambient, no artificial.
+        Assert.Equal(new Vector2(1, 0), zones.AmbientScale(new Vector3(500, 500, 5), 2));
+        // In the first two: the natural one down to its box's, the artificial up to half the warm one's.
+        Vector2 inside = zones.AmbientScale(new Vector3(5, 5, 5), 2);
+        Assert.Equal(.2f, inside.X, 4);
+        Assert.Equal(.4f, inside.Y, 4);
+        // One flagged to interpolate blends its own over what's there.
+        Assert.Equal(new Vector2(1, .5f), zones.AmbientScale(new Vector3(105, 105, 5), 2));
+    }
+
+    [Fact]
     public void Without_an_urban_region_the_region_boxes_do_nothing()
     {
         var global = GameTimecycle.From(GameTimecycle.ParseWeather(Weather), []);
