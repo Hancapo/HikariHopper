@@ -210,7 +210,7 @@ internal sealed unsafe partial class ViewportRenderer
         PipelineLayout furPipelineLayout = Layout(furLayout, false), furReflectedLayout = Layout(furLayout, true);
         PipelineLayout cablePipelineLayout = Layout(cableLayout, false);
         Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Code = LitShader("Gta5/trees.wgsl") + "\n" + Read("Gta5/surface.wgsl") }));
-        Lazy<ShaderModule> terrainShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Code = LitShader("Gta5/terrain.wgsl") }));
+        Lazy<ShaderModule> terrainShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Code = LitShader("Gta5/terrain.wgsl") + "\n" + Read("Gta5/self_shadow.wgsl") }));
         Lazy<ShaderModule> furShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Code = LitShader("Gta5/fur.wgsl") }));
         Lazy<ShaderModule> cableShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Code = LitShader("Gta5/cable.wgsl") }));
         RenderPipeline Pipeline(CullMode cull, bool blend, bool reflected = false, PartKind kind = PartKind.Surface)

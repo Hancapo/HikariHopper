@@ -292,6 +292,21 @@ fn parallax(input: TerrainOutput, weights: vec3f) -> Parallax {
     return result;
 }
 
+// The bump self-shadow (BumpShadowApply) from the vertex's start for it and the albedo as stored: kept off where six
+// times its luminance is more than the start lacks.
+fn bump_self_shadow(start: f32, stored: vec3f) -> f32 {
+    return saturate(start - 0.5 + dot(stored, vec3f(1.2750001, 4.2923002, 0.43260002)));
+}
+
+// The self-shadow a pixel `near` (its distance's share of the 20 m the parallax reaches) writes: the bump self-shadow,
+// but for the _pxm shaders the parallax one within 16 m and the two blended up to 20.
+fn terrain_self_shadow(bump: f32, near: f32, parallax: f32) -> f32 {
+    if (terrain.layers.z > 0.5 && near != 1.0) {
+        return select(parallax, mix(parallax, bump, (near - 0.8) * 5.0), near > 0.8);
+    }
+    return bump;
+}
+
 fn shade_terrain(input: TerrainOutput) -> vec4f {
     // The weights, from where the shader takes them.
     let lookup = textureSample(lookup_map, terrain_sampler, input.uv.zw).rgb;
@@ -321,6 +336,15 @@ fn shade_terrain(input: TerrainOutput) -> vec4f {
     let h1 = textureSample(height1, terrain_sampler, rest);
     let h2 = textureSample(height2, terrain_sampler, rest);
     let h3 = textureSample(height3, terrain_sampler, rest);
+    // How what the self-shadow is made of moves from one pixel to the next, for the neighbours it's softened with.
+    let first_dx = dpdx(first);
+    let first_dy = dpdy(first);
+    let rest_dx = dpdx(rest);
+    let rest_dy = dpdy(rest);
+    let start_d = vec2f(dpdx(input.bump_shadow), dpdy(input.bump_shadow));
+    let distance_d = vec2f(dpdx(input.distance), dpdy(input.distance));
+    let depth = length(scene.eye.xyz - (input.place + scene.origin.xyz));
+    let depth_d = vec2f(dpdx(depth), dpdy(depth));
 
     // Albedo as stored: the layers mixed, by the tint palette's colour for the _tnt shaders.
     let stored = (d0.rgb * diffuse_shares.x + d1.rgb * diffuse_shares.y + d2.rgb * diffuse_shares.z + d3.rgb * diffuse_shares.w) * input.tint;
@@ -349,14 +373,31 @@ fn shade_terrain(input: TerrainOutput) -> vec4f {
     }
 
     // The self-shadow the directional pass multiplies the sun by: the bump self-shadow, kept off bright albedo; near
-    // the camera, the _pxm shaders' parallax self-shadow in its place.
-    let bump_shadow = saturate(input.bump_shadow - 0.5 + dot(stored, vec3f(1.2750001, 4.2923002, 0.43260002)));
-    var self_shadow = bump_shadow;
-    if (terrain.layers.z > 0.5) {
-        let near = saturate(input.distance * 0.05);
-        if (near != 1.0) {
-            self_shadow = select(par.shadow, mix(par.shadow, bump_shadow, (near - 0.8) * 5.0), near > 0.8);
+    // the camera, the _pxm shaders' parallax self-shadow in its place. Softened with its neighbours' (Gta5/
+    // self_shadow.wgsl) where the bump self-shadow takes part and isn't whole or none whatever the albedo (whose
+    // luminance it adds six times, so from nothing to six): only with the sun low, so not for most of the day.
+    let near = saturate(input.distance * 0.05);
+    var self_shadow = terrain_self_shadow(bump_self_shadow(input.bump_shadow, stored), near, par.shadow);
+    let start = input.bump_shadow - 0.5;
+    if (start < 1.0 && start + 6.0 > 0.0 && (terrain.layers.z < 0.5 || near > 0.8)) {
+        var neighbours: array<f32, 4>;
+        var depths: array<f32, 4>;
+        for (var i = 0; i < 4; i++) {
+            let off = soft_self_shadow_offset(i);
+            depths[i] = depth + dot(off, depth_d);
+            neighbours[i] = 1.0;
+            if (soft_self_shadow_takes(depth, depths[i])) {
+                let f = first + off.x * first_dx + off.y * first_dy;
+                let r = rest + off.x * rest_dx + off.y * rest_dy;
+                let albedo = (textureSampleGrad(diffuse0, terrain_sampler, f, first_dx, first_dy).rgb * diffuse_shares.x
+                    + textureSampleGrad(diffuse1, terrain_sampler, r, rest_dx, rest_dy).rgb * diffuse_shares.y
+                    + textureSampleGrad(diffuse2, terrain_sampler, r, rest_dx, rest_dy).rgb * diffuse_shares.z
+                    + textureSampleGrad(diffuse3, terrain_sampler, r, rest_dx, rest_dy).rgb * diffuse_shares.w) * input.tint;
+                let bump = bump_self_shadow(input.bump_shadow + dot(off, start_d), albedo);
+                neighbours[i] = terrain_self_shadow(bump, saturate((input.distance + dot(off, distance_d)) * 0.05), par.shadow);
+            }
         }
+        self_shadow = soft_self_shadow(self_shadow, depth, neighbours, depths);
     }
 
     // The natural ambient the program stores is the draw's ambient level plus the vertex red, unscaled (where the

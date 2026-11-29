@@ -222,7 +222,7 @@ internal sealed unsafe partial class ViewportRenderer
                 + Read("Rdr2/vertex.wgsl") + "\n" + instances + "\n" + Read("Rdr2/world.wgsl") + "\n" + Read("World/water_common.wgsl") + "\n"
                 + Read("Rdr2/water.wgsl"),
             WorldFamily.GtaWater => LitShader("World/water_common.wgsl") + "\n" + instances + "\n" + GtaFog() + Read("Gta5/water.wgsl"),
-            WorldFamily.GtaTerrain => LitShader("Gta5/terrain.wgsl") + "\n" + instances + "\n" + GtaFog() + Read("Gta5/world_terrain.wgsl"),
+            WorldFamily.GtaTerrain => LitShader("Gta5/terrain.wgsl") + "\n" + Read("Gta5/self_shadow.wgsl") + "\n" + instances + "\n" + GtaFog() + Read("Gta5/world_terrain.wgsl"),
             _ => LitShader("Gta5/trees.wgsl") + "\n" + Read("Gta5/surface.wgsl") + "\n" + instances + "\n" + GtaFog() + Read("Gta5/world.wgsl"),
         };
         // GTA V's fog over its world, which its shaders take (Gta5/world_fog.wgsl).
