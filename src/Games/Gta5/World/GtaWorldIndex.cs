@@ -31,8 +31,17 @@ internal sealed class GtaWorldIndex : WorldIndex
     private GtaWorldIndex(string root, int mapCount, WorldLodGraph lod, GameInstallation game, Dictionary<WorldEntityId, InteriorAmbient> ambients,
         Dictionary<WorldEntityId, (int Set, int Entity)> interiorEntities, GtaWorldWater water, GameVisualSettings? visuals, GameClouds? clouds,
         Rendering.TimecycleZones? zones)
-        : base(root, mapCount, lod) => (Game, this.ambients, this.interiorEntities, this.water, this.visuals, this.clouds, TimecycleZones) =
+        : base(root, mapCount, lod)
+    {
+        (Game, this.ambients, this.interiorEntities, this.water, this.visuals, this.clouds, TimecycleZones) =
             (game, ambients, interiorEntities, water, visuals, clouds, zones);
+        foreach (WorldLodNode node in lod.Nodes)
+            if ((node.ArchetypeFlags & (ulong)ArchetypeFlags.IsTree) != 0)
+                trees.Add(node.Asset);
+    }
+
+    // The models of the archetypes flagged trees, which the game draws as trees (WorldAsset.Tree).
+    private readonly HashSet<WorldAssetKey> trees = [];
 
     /// <summary>The timecycle's region boxes and the maps' modifier boxes, with the game's timecycle; none where it can't be read.</summary>
     public override Rendering.TimecycleZones? TimecycleZones { get; }
@@ -197,7 +206,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                     FoamScale = global.FoamScale,
                 };
             }
-        return WorldAsset.FromGta(key, scene, models.Select(model => model.Drawable), TextureId);
+        return WorldAsset.FromGta(key, scene, models.Select(model => model.Drawable), TextureId, trees.Contains(key));
     }
 
     // Where the game looks for the textures of a model whose archetype names a dictionary (as FiveFury's ResolveTexture):

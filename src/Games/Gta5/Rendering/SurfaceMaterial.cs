@@ -95,9 +95,13 @@ internal sealed partial class SurfaceMaterial
 
     /// <summary>
     /// Whether its back faces are culled: the tree shaders draw with the game's default raster state, which culls them,
-    /// all but trees_lod2's billboards, which draw both sides.
+    /// all but trees_lod2's billboards, which draw both sides. A tree's model (its archetype flagged a tree) has its
+    /// cut-out bucket drawn two-sided instead (<see cref="CutOutBucket"/>, World/WorldAsset's Tree).
     /// </summary>
     public bool CullsBack => Tree is TreeProgram.Foliage or TreeProgram.Lod;
+
+    /// <summary>Whether its render bucket is the cut-outs' (3), which a tree's model draws two-sided.</summary>
+    public bool CutOutBucket { get; private init; }
 
     /// <summary>Whether it is one of the cards the tree shaders turn to the camera (_camera_facing, _camera_aligned).</summary>
     public bool TreeCards => Tree == TreeProgram.Foliage && Uniforms[105] > 0;
@@ -365,6 +369,7 @@ internal sealed partial class SurfaceMaterial
                 _ => Pattern(shader, "alpha_mode") switch { "BLEND" => AlphaMode.Blend, "MASK" => AlphaMode.Mask, _ => AlphaMode.Opaque },
             },
             Decal = (material.RenderBucket & 7) == 2 || Pattern(shader, "render_pass") == "DECAL",
+            CutOutBucket = (material.RenderBucket & 7) == 3,
             MissingTextures = missing,
             MissingRoles = missingRoles,
         };
