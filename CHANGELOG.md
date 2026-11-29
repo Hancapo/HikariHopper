@@ -10,6 +10,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Added
+
+- The 3D views' frame rate can be unlocked (Settings > Graphics > Frame rate): drawn as fast as the GPU can and shown at once, tearing allowed, instead of in step with the display. ([#360](https://github.com/Hancapo/HikariHopper/pull/360))
+
 ### Fixed
 
 - Title-bar menus opened over a world run their items when clicked, including menus already used on the Files side. ([#338](https://github.com/Hancapo/HikariHopper/pull/338))
