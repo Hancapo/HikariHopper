@@ -297,6 +297,11 @@ public sealed unsafe class Device : GpuObject
 {
     private const ulong UploadPage = 8 << 20;
 
+    // How many submits the CPU may be ahead of the GPU before a submit waits for it. Nothing else holds it back where
+    // nothing presents, or a present doesn't block (a minimized window's): left to run ahead, hundreds of submits queue
+    // up with their uploads and retired memory, and Direct3D 12 removes the device.
+    private const ulong MostAhead = 8;
+
     private readonly Instance instance;
     private readonly Adapter adapter;
     private readonly HashSet<FeatureName> features;
@@ -471,6 +476,9 @@ public sealed unsafe class Device : GpuObject
     }
 
     internal ulong Completed => fence.CompletedValue;
+
+    /// <summary>The serial of the last submit.</summary>
+    internal ulong Submitted => Volatile.Read(ref submitted);
 
     /// <summary>Waits for the GPU to finish the submit of the given serial (all submitted, by default).</summary>
     internal void WaitFor(ulong serial)
@@ -823,9 +831,10 @@ public sealed unsafe class Device : GpuObject
     {
         if (IsLost)
             return;
+        ulong serial;
         lock (Sync)
         {
-            ulong serial = submitted + 1;
+            serial = submitted + 1;
             string? refused = null;
             if (pending is { } writes)
             {
@@ -858,6 +867,8 @@ public sealed unsafe class Device : GpuObject
             }
             dirtyPages.Clear();
         }
+        if (serial > MostAhead)
+            WaitFor(serial - MostAhead);
         CheckLost();
     }
 

@@ -239,6 +239,32 @@ public sealed class GpuLayerTests
             File.Delete(log);
         }
     }
+
+    [Fact]
+    public void Submits_keep_no_more_than_a_few_ahead_of_the_GPU()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            // Copies big enough that the GPU can't keep up with a CPU that only submits them.
+            const ulong Size = 64 << 20;
+            GpuBuffer from = gpu.Device.CreateBuffer(new BufferDescriptor { Size = Size, Usage = BufferUsage.CopySrc | BufferUsage.CopyDst });
+            GpuBuffer to = gpu.Device.CreateBuffer(new BufferDescriptor { Size = Size, Usage = BufferUsage.CopyDst });
+            ulong mostAhead = 0;
+            for (int i = 0; i < 64; i++)
+            {
+                CommandEncoder encoder = gpu.Device.CreateCommandEncoder();
+                for (int copy = 0; copy < 8; copy++)
+                    encoder.CopyBufferToBuffer(from, 0, to, 0, Size);
+                gpu.Queue.Submit([encoder.Finish()]);
+                mostAhead = Math.Max(mostAhead, gpu.Device.Submitted - gpu.Device.Completed);
+            }
+            gpu.Device.WaitIdle();
+            from.Destroy();
+            to.Destroy();
+            Assert.InRange(mostAhead, 1UL, 8UL);
+        }
+    }
 #endif
 
     [Fact]
