@@ -1,5 +1,5 @@
-// Red Dead Redemption 2's cut-outs in the world's picking: their holes aren't them, what's behind is picked. Put after
-// World/world_pick.wgsl and Rdr2/cutout.wgsl.
+// Red Dead Redemption 2's cut-outs in the world's picking: their holes aren't them, what's behind is picked; and its
+// decals, picked where they show. Put after World/world_pick.wgsl and Rdr2/cutout.wgsl.
 
 // The start of Rdr2/material.wgsl's MaterialUniforms, as Rdr2/world_shadow.wgsl reads it, for the cut-outs' test.
 struct Rdr2PickMaterial {
@@ -22,6 +22,15 @@ fn fs_world_pick_masked(input: PickOutput) -> @location(0) vec2u {
         alpha *= input.alpha;
     }
     if (!rdr2_cutout_picks(alpha, material.flags.w, material.emission_alpha_layers.y)) {
+        discard;
+    }
+    return vec2u(pick_asset.id.x, input.source);
+}
+
+// A decal is picked where its base colour shows it, at a quarter or more; what it lies on elsewhere.
+@fragment
+fn fs_world_pick_decal(input: PickOutput) -> @location(0) vec2u {
+    if (textureSample(base_texture, material_sampler, input.uv).a * material.base_colour_factor.a < 0.25) {
         discard;
     }
     return vec2u(pick_asset.id.x, input.source);

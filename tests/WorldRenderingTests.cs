@@ -448,5 +448,70 @@ public sealed class WorldRenderingTests
         }
     }
 
+    // A flat square of a GTA V model, facing up, at a height, drawn by a shader.
+    private static Rendering.World.WorldAsset Square(RedFury.World.WorldAssetKey key, float size, float height, string shader)
+    {
+        Vector3[] positions = [new(-size, -size, height), new(size, -size, height), new(size, size, height), new(-size, size, height)];
+        var mesh = new FiveFury.Drawables.DrawableMeshInput(positions, [0, 1, 2, 0, 2, 3], "surface");
+        mesh.SetChannel(CommonFury.Vertices.VertexSemantic.Normal, [.. Enumerable.Repeat(Vector4.UnitZ, 4)]);
+        mesh.SetChannel(CommonFury.Vertices.VertexSemantic.Color0, [.. Enumerable.Repeat(Vector4.One, 4)]);
+        mesh.SetChannel(CommonFury.Vertices.VertexSemantic.TexCoord0, [.. Enumerable.Repeat(Vector4.Zero, 4)]);
+        var builder = new FiveFury.Drawables.DrawableBuilder { Name = "square" };
+        builder.Materials.Add(new FiveFury.Drawables.DrawableMaterialInput { Name = "surface", Shader = shader });
+        var model = new FiveFury.Drawables.DrawableModelInput();
+        model.Meshes.Add(mesh);
+        builder.Models.Add(model);
+        FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(
+            new FiveFury.Ydr.Ydr(builder.Build(FiveFury.GameTarget.Legacy), FiveFury.GameTarget.Legacy).Write()).Drawable;
+        return Rendering.World.WorldAsset.FromGta(key, DrawableScene.Build(drawable, []), [drawable]);
+    }
+
+    [Fact]
+    public void A_decal_is_picked_over_what_it_lies_on()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            var renderer = new ViewportRenderer(gpu);
+            WebGpuSharp.Texture target = gpu.Device.CreateTexture(new WebGpuSharp.TextureDescriptor
+            {
+                Usage = WebGpuSharp.TextureUsage.RenderAttachment,
+                Dimension = WebGpuSharp.TextureDimension.D2,
+                Size = new WebGpuSharp.Extent3D(64, 32, 1),
+                Format = renderer.PresentFormat,
+                MipLevelCount = 1,
+                SampleCount = 1,
+            });
+            gpu.Device.PushErrorScope(WebGpuSharp.ErrorFilter.Validation);
+            renderer.Resize(64, 32);
+            renderer.WorldShown = true;
+            renderer.SetTime(14);
+            // Looking straight down from 10 m at a 40 m square of ground, a 4 m decal on it a centimetre up.
+            var eye = new Vector3(0, 0, 10);
+            renderer.Camera.Frame(eye, 20);
+            renderer.Camera.Free = true;
+            renderer.Camera.Place(eye, -MathF.PI / 2, 1.5f);
+            RedFury.World.WorldAssetKey ground = new(1, 2), decal = new(2, 2);
+            // One at a time: each goes up before the next.
+            foreach (var (key, size, height, shader) in new[] { (ground, 20f, 0f, "default"), (decal, 2f, .01f, "decal") })
+            {
+                Assert.True(renderer.AddWorldAsset(Square(key, size, height, shader), new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+                while (renderer.HasPendingWorldUpload)
+                    renderer.ProcessWorldUploads();
+            }
+            RedFury.World.WorldLodNode Node(RedFury.World.WorldAssetKey key, int index) =>
+                new(new RedFury.World.WorldEntityId(1, index), null, key, Matrix4x4.Identity, Vector3.Zero, 30, 1000, 0, 0);
+            renderer.SetWorldSelection(new RedFury.World.WorldSelection([Node(ground, 0), Node(decal, 1)], [ground, decal]));
+            renderer.RenderTo(target.CreateView());
+            // The middle is the decal's; the edge, past it, the ground's.
+            Assert.Equal(decal, renderer.PickWorldAt(32, 16)?.Asset);
+            Assert.Equal(ground, renderer.PickWorldAt(2, 2)?.Asset);
+            var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
+            Assert.True(type == WebGpuSharp.ErrorType.NoError, message);
+            renderer.Dispose();
+            target.Destroy();
+        }
+    }
+
     private const long WorldShadowCount = Rendering.World.WorldShadowCascades.Count;
 }

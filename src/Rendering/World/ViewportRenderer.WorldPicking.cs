@@ -22,7 +22,8 @@ internal sealed unsafe partial class ViewportRenderer
     private const int PickSlot = 256;
 
     private RenderPipeline? worldMask;
-    private readonly RenderPipeline?[] worldPick = new RenderPipeline?[WorldFamilies], worldMaskedPick = new RenderPipeline?[WorldFamilies];
+    private readonly RenderPipeline?[] worldPick = new RenderPipeline?[WorldFamilies], worldMaskedPick = new RenderPipeline?[WorldFamilies],
+        worldDecalPick = new RenderPipeline?[WorldFamilies];
     private BindGroupLayout? pickAssetLayout;
     private Texture? pickTexture, pickDepth;
     private Buffer? pickAssets, pickReadback, pickedInstance;
@@ -128,11 +129,13 @@ internal sealed unsafe partial class ViewportRenderer
         worldPick[f] = Pick("fs_world_pick");
         // Terrain is never cut out.
         worldMaskedPick[f] = family == WorldFamily.GtaTerrain ? worldPick[f] : Pick("fs_world_pick_masked");
+        worldDecalPick[f] = family == WorldFamily.GtaTerrain ? worldPick[f] : Pick("fs_world_pick_decal");
     }
 
     /// <summary>
     /// The placement under a pixel of the view, as the last frame drew it: the nearest solid surface there, cut-outs
-    /// where their alpha keeps them, grass and blended surfaces left out; null for nothing.
+    /// where their alpha keeps them, and decals over what they lie on where they show; grass and other blended surfaces
+    /// left out; null for nothing.
     /// </summary>
     public WorldPick? PickWorldAt(int x, int y)
     {
@@ -194,27 +197,36 @@ internal sealed unsafe partial class ViewportRenderer
         pass.SetBindGroup(0, sceneGroup);
         // Only the pixel asked for is needed.
         pass.SetScissorRect((uint)x, (uint)y, 1, 1);
-        for (int i = 0; i < listedAssets.Count; i++)
-        {
-            WorldGpuAsset asset = listedAssets[i];
-            if (asset.Vertices is null || asset.SourceGroup is null || asset.Instances is null || asset.Data.Count == 0)
-                continue;
-            pass.SetBindGroup(2, pickAssetGroup!, (uint)(i * PickSlot));
-            pass.SetBindGroup(3, asset.SourceGroup);
-            SetSlice(pass, 0, asset.Vertices.Value);
-            SetSlice(pass, 1, asset.Instances.Value);
-            SetIndexSlice(pass, asset.Indices!.Value);
-            foreach (WorldMesh mesh in asset.Meshes)
+        // The surfaces first, then the decals, which lie on them: drawn after, they win where they're as near, and
+        // only where they show.
+        for (int decals = 0; decals < 2; decals++)
+            for (int i = 0; i < listedAssets.Count; i++)
             {
-                uint count = (uint)asset.LodCount[mesh.Level];
-                if (!mesh.Opaque || count == 0)
+                WorldGpuAsset asset = listedAssets[i];
+                if (asset.Vertices is null || asset.SourceGroup is null || asset.Instances is null || asset.Data.Count == 0)
                     continue;
-                CreatePickFamily(mesh.Family);
-                pass.SetPipeline(mesh.Mode == AlphaMode.Mask ? worldMaskedPick[(int)mesh.Family]! : worldPick[(int)mesh.Family]!);
-                pass.SetBindGroup(1, mesh.Material);
-                pass.DrawIndexed(mesh.Part.IndexCount, count, mesh.Part.FirstIndex, 0, (uint)asset.LodStart[mesh.Level]);
+                bool bound = false;
+                foreach (WorldMesh mesh in asset.Meshes)
+                {
+                    uint count = (uint)asset.LodCount[mesh.Level];
+                    if (count == 0 || !mesh.Part.Shown || mesh.Decal != (decals == 1) || !mesh.Decal && !mesh.Opaque)
+                        continue;
+                    if (!bound)
+                    {
+                        pass.SetBindGroup(2, pickAssetGroup!, (uint)(i * PickSlot));
+                        pass.SetBindGroup(3, asset.SourceGroup);
+                        SetSlice(pass, 0, asset.Vertices.Value);
+                        SetSlice(pass, 1, asset.Instances.Value);
+                        SetIndexSlice(pass, asset.Indices!.Value);
+                        bound = true;
+                    }
+                    CreatePickFamily(mesh.Family);
+                    int f = (int)mesh.Family;
+                    pass.SetPipeline(mesh.Decal ? worldDecalPick[f]! : mesh.Mode == AlphaMode.Mask ? worldMaskedPick[f]! : worldPick[f]!);
+                    pass.SetBindGroup(1, mesh.Material);
+                    pass.DrawIndexed(mesh.Part.IndexCount, count, mesh.Part.FirstIndex, 0, (uint)asset.LodStart[mesh.Level]);
+                }
             }
-        }
         pass.End();
         encoder.CopyTextureToBuffer(new TexelCopyTextureInfo { Texture = pickTexture, Origin = new Origin3D((uint)x, (uint)y, 0) },
             new TexelCopyBufferInfo { Buffer = pickReadback!, Layout = new TexelCopyBufferLayout { BytesPerRow = 256, RowsPerImage = 1 } },
@@ -261,8 +273,10 @@ internal sealed unsafe partial class ViewportRenderer
         masked.SetVertexBuffer(0, asset.Vertices.Value.Buffer, asset.Vertices.Value.Offset, asset.Vertices.Value.Size);
         masked.SetVertexBuffer(1, pickedInstance!);
         masked.SetIndexBuffer(asset.Indices!.Value.Buffer, IndexFormat.Uint32, asset.Indices.Value.Offset, asset.Indices.Value.Size);
+        // Its shape without its decals, whose quads go past what they show; a model of decals alone, by them.
+        bool decalsOnly = !asset.Meshes.Any(mesh => mesh.Level == level && !mesh.Decal);
         foreach (WorldMesh mesh in asset.Meshes)
-            if (mesh.Level == level && !mesh.Decal)
+            if (mesh.Level == level && mesh.Decal == decalsOnly)
                 masked.DrawIndexed(mesh.Part.IndexCount, 1, mesh.Part.FirstIndex, 0, 0);
         masked.End();
         RenderPassEncoder outlined = encoder.BeginRenderPass(new RenderPassDescriptor
