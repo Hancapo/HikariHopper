@@ -1072,14 +1072,48 @@ internal sealed class CpuDescriptors(ID3D12Device device, DescriptorHeapType typ
 /// <summary>What Device Removed Extended Data says the GPU was doing when it lost the device, when it's kept.</summary>
 internal static unsafe class D3D12Dred
 {
+    // Of a list the GPU was running, how many operations either side of the last one it finished are told.
+    private const int Around = 6;
+
     internal static string Describe(ID3D12Device device)
     {
-        using ID3D12DeviceRemovedExtendedData? dred = device.QueryInterfaceOrNull<ID3D12DeviceRemovedExtendedData>();
+        using ID3D12DeviceRemovedExtendedData1? dred = device.QueryInterfaceOrNull<ID3D12DeviceRemovedExtendedData1>();
         if (dred is null)
             return " Set HIKARI_D3D12_DRED=1 to learn what the GPU was doing.";
         var text = new System.Text.StringBuilder();
-        if (dred.GetPageFaultAllocationOutput(out DredPageFaultOutput fault).Success && fault.PageFaultVA != 0)
+        using (ID3D12DeviceRemovedExtendedData2? state = device.QueryInterfaceOrNull<ID3D12DeviceRemovedExtendedData2>())
+            if (state is not null)
+                text.Append($" The GPU's state: {state.DeviceState}.");
+        if (dred.GetPageFaultAllocationOutput1(out DredPageFaultOutput1 fault).Success && fault.PageFaultVA != 0)
+        {
             text.Append($" The GPU faulted reading 0x{fault.PageFaultVA:X}.");
+            Allocations(text, "Near it, still alive", fault.HeadExistingAllocationNode);
+            Allocations(text, "Near it, freed lately", fault.HeadRecentFreedAllocationNode);
+        }
+        if (dred.GetAutoBreadcrumbsOutput1(out DredAutoBreadcrumbsOutput1 crumbs).Success)
+        {
+            int lists = 0, unfinished = 0;
+            for (AutoBreadcrumbNode1? node = crumbs.HeadAutoBreadcrumbNode; node is not null; node = node.Next)
+            {
+                lists++;
+                AutoBreadcrumbOp[] history = node.CommandHistory ?? [];
+                int done = node.LastBreadcrumbValue ?? 0;
+                if (done >= history.Length)
+                    continue;
+                unfinished++;
+                text.Append($"\n  Unfinished: {node.CommandListDebugName ?? "a list"} on {node.CommandQueueDebugName ?? "a queue"}, {done} of {history.Length} operations done:");
+                for (int i = Math.Max(0, done - Around); i < Math.Min(history.Length, done + Around); i++)
+                    text.Append($"\n    {(i == done ? "→" : " ")} {i}: {history[i]}");
+            }
+            text.Append($"\n  ({lists} lists in the breadcrumbs, {unfinished} unfinished.)");
+        }
         return text.Length == 0 ? " Device Removed Extended Data has nothing to add." : text.ToString();
+    }
+
+    private static void Allocations(System.Text.StringBuilder text, string what, DredAllocationNode1? node)
+    {
+        int count = 0;
+        for (; node is not null && count < 12; node = node.Next, count++)
+            text.Append($"\n  {what}: {node.ObjectName ?? "(unnamed)"} ({node.AllocationType})");
     }
 }
