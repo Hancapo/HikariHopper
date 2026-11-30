@@ -475,7 +475,7 @@ public sealed partial class ExplorerViewModel
             GameHolding = GameHolding(LoadedGameOfProvider(), GamePathOf(entry)),
             GamePaints = GamePaints(entry.Name),
             GameSky = LoadedGameOfProvider() is { } game ? SkyOf(game) : null,
-            OpenTextures = OpensTexturesOf(entry, data),
+            OpenTextures = OpenModelTextures,
             Nearby = NearbyDictionaries(entry),
             SaveTarget = SaveTargetOf(entry),
         });
@@ -624,88 +624,35 @@ public sealed partial class ExplorerViewModel
     }
 
     /// <summary>
-    /// A drawable's embedded textures in the texture viewer: a .ydr as it opens from the explorer, edited and saved back
-    /// into it; a .yft's or .ydd's, and any of Red Dead Redemption 2's, as a dictionary of their own, to look at and save
-    /// elsewhere, as their textures can't be written back yet.
+    /// A drawable's embedded textures from the 3D viewer, in the texture viewer, as the viewer has them: a GTA V .ydr as
+    /// the drawable it is, a .yft's or .ydd's as a dictionary of their own. Their saves go into the viewer's drawable,
+    /// not the file, which the viewer writes with its shader values when it is saved. Red Dead Redemption 2's, which
+    /// can't be written back yet, open as a dictionary of their own, to look at and save elsewhere.
     /// </summary>
-    internal void OpenEmbeddedTextures(EntryRecord entry, byte[] data, Action<SavedDocument>? afterSave = null)
+    internal void OpenModelTextures(EmbeddedTextures textures)
     {
-        // An RDR2 drawable's, as a dictionary of their own: they can't be written back into it yet.
-        if (entry.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase) && !Textures.Rdr2TextureSource.IsRdr2(data))
+        byte[] data = textures.Data;
+        if (Textures.Rdr2TextureSource.IsRdr2(data))
         {
-            OpenTextureDictionary(entry, afterSave);
+            OpenEmbeddedDictionary(textures.Name, data, null, textures.Saved, intoModel: false);
             return;
         }
-        OpenEmbeddedDictionary(entry.Name, data, afterSave);
+        if (textures.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase) && textures.Textures is null)
+        {
+            TextureViewer.OpenDictionary(textures.Name, "", data, sourceSaver: _ => { }, afterSave: textures.Saved);
+            SetStatus($"Opening the textures of {textures.Name}");
+            return;
+        }
+        OpenEmbeddedDictionary(textures.Name, data, textures.Textures, textures.Saved, intoModel: true);
     }
 
     /// <summary>
-    /// What opens a drawable's embedded textures from the 3D viewer. A .ydr in an RPF is read again where it lives each
-    /// time, with a reader of its own, as a search result is: a save into the RPF, from the texture editor or the
-    /// viewer, closes the archive the explorer read it from.
+    /// A drawable's embedded textures as a dictionary of their own, in the texture viewer: <paramref name="given"/>, or
+    /// the file's own. <paramref name="intoModel"/>, its saves go into the 3D viewer's drawable; otherwise it is saved
+    /// elsewhere (Save as).
     /// </summary>
-    private Action<Action<SavedDocument>> OpensTexturesOf(EntryRecord entry, byte[] data)
-    {
-        ArchiveEntryTarget? where = null;
-        string source = "";
-        // In an archive that can be changed: an RDR2 archive's drawable opens its textures as a dictionary of their own.
-        if (Provider.InArchive && Provider.ArchiveWritable && entry.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase))
-        {
-            try
-            {
-                where = Provider.GetArchiveEntryTarget(entry);
-                source = Provider.EntrySourcePath(entry);
-            }
-            catch (Exception error) when (OperationErrors.IsExpected(error))
-            {
-                where = null;
-            }
-        }
-        if (where is null)
-            return saved => OpenEmbeddedTextures(entry, data, saved);
-        return saved =>
-        {
-            try
-            {
-                // Replaced since by a bigger file, it is held to the limit it was opened under.
-                (byte[]? read, long size) = ReadArchived(where, ModelSizeLimit);
-                if (read is null)
-                {
-                    SetStatus($"{entry.Name} is too large to view ({Formatting.FormatSize(size)})");
-                    return;
-                }
-                OpenHitDictionary(entry.Name, (read, source, where), saved);
-            }
-            catch (Exception error) when (OperationErrors.IsExpected(error))
-            {
-                SetStatus($"Could not open texture dictionary: {error.Message}");
-            }
-        };
-    }
-
-    /// <summary>
-    /// An archived file read where it lives, with an archive of its own that is closed after, and its size; not read
-    /// (null) when it is bigger than <paramref name="limit"/>.
-    /// </summary>
-    private static (byte[]? Data, long Size) ReadArchived(ArchiveEntryTarget where, long limit)
-    {
-        ArchiveNode root = ArchiveNode.OpenRoot(where.RootPath, where.Crypto);
-        try
-        {
-            if (root.FindEntry(where.EntryPath) is not { Entry: { IsDirectory: false } file })
-                throw new FileNotFoundException($"{Path.GetFileName(where.EntryPath)} is no longer in {Path.GetFileName(where.RootPath)}");
-            // Its size as the explorer lists it.
-            long size = file.Size;
-            return (size > limit ? null : file.Read(), size);
-        }
-        finally
-        {
-            root.Close();
-        }
-    }
-
-    /// <summary>A .yft's or .ydd's embedded textures as a dictionary of their own, in the texture viewer.</summary>
-    private void OpenEmbeddedDictionary(string name, byte[] data, Action<SavedDocument>? afterSave = null)
+    private void OpenEmbeddedDictionary(string name, byte[] data, IReadOnlyList<FiveFury.Textures.Texture>? given,
+        Action<SavedDocument>? afterSave, bool intoModel)
     {
         byte[] dictionary;
         try
@@ -717,7 +664,7 @@ public sealed partial class ExplorerViewModel
             {
                 (IReadOnlyList<FiveFury.Textures.Texture> textures, FiveFury.GameTarget target) = Rendering.ModelContent.EmbeddedTextures(name, data);
                 var own = new FiveFury.Textures.TextureDictionary();
-                own.Textures.AddRange(textures);
+                own.Textures.AddRange(given ?? textures);
                 dictionary = new FiveFury.Ytd.Ytd(own, target).Write();
             }
         }
@@ -726,7 +673,7 @@ public sealed partial class ExplorerViewModel
             SetStatus($"Could not open the textures of {name}: {error.Message}");
             return;
         }
-        TextureViewer.OpenDictionary($"{name} textures", "", dictionary, afterSave: afterSave);
+        TextureViewer.OpenDictionary($"{name} textures", "", dictionary, sourceSaver: intoModel ? _ => { } : null, afterSave: afterSave);
         SetStatus($"Opening the textures of {name}");
     }
 

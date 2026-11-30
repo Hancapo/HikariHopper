@@ -66,6 +66,44 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
         return (textures, target);
     }
 
+    /// <summary>
+    /// Puts <paramref name="textures"/> into the drawables' own dictionaries, as <see cref="EmbeddedTextures"/> lists
+    /// them (each name once): one of a name a dictionary holds takes its place, one no longer among them is taken out,
+    /// and a new one goes into the first dictionary, made for the first drawable when none has one.
+    /// </summary>
+    internal static void PutEmbedded(IReadOnlyList<Drawable> drawables, IReadOnlyList<Texture> textures)
+    {
+        var named = new Dictionary<string, Texture>(StringComparer.OrdinalIgnoreCase);
+        foreach (Texture texture in textures)
+            if (texture.Name is { } name)
+                named[name] = texture;
+        List<TextureDictionary> dictionaries = [.. drawables.Select(drawable => drawable.TextureDictionary).OfType<TextureDictionary>()
+            .Distinct(ReferenceEqualityComparer.Instance).Cast<TextureDictionary>()];
+        var placed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (TextureDictionary dictionary in dictionaries)
+            for (int i = dictionary.Textures.Count - 1; i >= 0; i--)
+            {
+                if (dictionary.Textures[i].Name is { } name && named.TryGetValue(name, out Texture? edited))
+                {
+                    dictionary.Textures[i] = edited;
+                    placed.Add(name);
+                }
+                else
+                    dictionary.Textures.RemoveAt(i);
+            }
+        Texture[] added = [.. textures.Where(texture => texture.Name is { } name && !placed.Contains(name)).DistinctBy(texture => texture.Name, StringComparer.OrdinalIgnoreCase)];
+        if (added.Length == 0)
+            return;
+        if (dictionaries.Count == 0)
+        {
+            if (drawables.Count == 0)
+                return;
+            drawables[0].TextureDictionary = new TextureDictionary();
+            dictionaries.Add(drawables[0].TextureDictionary!);
+        }
+        dictionaries[0].Textures.AddRange(added);
+    }
+
     /// <exception cref="InvalidDataException">The file isn't one this can read.</exception>
     public static ModelContent Read(string name, ReadOnlySpan<byte> data, IReadOnlyList<byte[]>? dictionaries = null,
         IReadOnlyList<NearbyDictionary>? nearby = null, IReadOnlyList<FiveFury.Textures.Texture>? overrides = null,
@@ -110,6 +148,8 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
             DrawableScene scene = DrawableScene.Build(models, new TextureLookup(Parsed(dictionaries), nearby ?? [], overrides, elsewhere, beside),
                 fragment?.PhysicsLods.FirstOrDefault(lod => lod is not null)?.CompositeBound, fragment?.Lights);
             scene.Writer = writer;
+            Drawable[] own = [.. models.Select(model => model.Drawable)];
+            scene.PutTextures = textures => PutEmbedded(own, textures);
             return new ModelContent(scene.Box, new ViewportMesh(scene.Origin), scene);
         }
         if (name.EndsWith(".ybn", StringComparison.OrdinalIgnoreCase))

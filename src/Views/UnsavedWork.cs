@@ -10,7 +10,7 @@ namespace HikariHopper.Views;
 public sealed record UnsavedFile(string Name, string Where, ExplorerViewModel? Tab, Func<Task<bool>> Save, Action BringForward);
 
 /// <summary>
-/// What the session has unsaved, everywhere or in one tab: the text viewer's edits, the 3D viewer's shader values and
+/// What the session has unsaved, everywhere or in one tab: the text viewer's edits, the 3D viewer's shader values and textures, and
 /// each tab's texture document. It knows which saves are being written, waits for them, and saves the files as their
 /// own editors do.
 /// </summary>
@@ -35,7 +35,7 @@ internal sealed class UnsavedWork
         if (session.ModelViewer is { IsOpen: true, HasUnsavedChanges: true } model && Of(session.ModelViewerTab, tab))
         {
             ExplorerViewModel? owner = session.ModelViewerTab;
-            files.Add(new UnsavedFile(model.DocumentName, Where("3D viewer · shader parameters", owner), owner, model.SaveBeforeClosing,
+            files.Add(new UnsavedFile(model.DocumentName, Where("3D viewer", owner), owner, model.SaveBeforeClosing,
                 () => BringForward(owner, model)));
         }
         foreach (ExplorerViewModel each in session.Tabs.Tabs)

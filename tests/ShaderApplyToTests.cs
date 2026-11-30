@@ -51,7 +51,7 @@ public sealed class ShaderApplyToTests
         Assert.True(task.IsCompletedSuccessfully);
     }
 
-    private static Views.ModelViewer Open(byte[] ydr, SaveTarget? target = null, Action<Action<SavedDocument>>? textures = null)
+    private static Views.ModelViewer Open(byte[] ydr, SaveTarget? target = null, Action<EmbeddedTextures>? textures = null)
     {
         var viewer = new Views.ModelViewer(new ModelFile("pair.ydr", ydr) { SaveTarget = target, OpenTextures = textures });
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -210,11 +210,11 @@ public sealed class ShaderApplyToTests
     }
 
     [AvaloniaFact]
-    public void Textures_saved_while_a_split_is_unsaved_stop_a_save_over_them()
+    public void Textures_saved_while_a_split_is_unsaved_are_written_with_it()
     {
         Action<SavedDocument>? tell = null;
-        bool written = false;
-        Views.ModelViewer viewer = Open(TexturedPair(4), new SaveTarget(_ => written = true), saved => tell = saved);
+        byte[]? written = null;
+        Views.ModelViewer viewer = Open(TexturedPair(4), new SaveTarget(bytes => written = bytes), textures => tell = textures.Saved);
         PickLeft(viewer);
         Assert.True(viewer.OpenTextures());
         // Saved in the texture editor, and a split made while the drawable is read again with them.
@@ -223,38 +223,37 @@ public sealed class ShaderApplyToTests
         viewer.Card.ApplyToOne = true;
         Type(viewer.Card.Field("bumpiness")!, "3");
         Wait(viewer.TexturesSaved);
-        // The split stays, drawn as it was; written, it would put the 4-pixel texture back, so it isn't.
+        // The split stays, drawn as it was; saved, it is written with the 8-pixel texture all the same.
         Assert.Equal(2, viewer.Surfaces!.Sources.Count);
         Assert.Equal((3f, 1f), Drawn(viewer));
-        Assert.False(viewer.Save());
-        Assert.False(written);
-        Assert.Contains("textures were saved since it was read", viewer.StatusText.Text);
+        Assert.True(viewer.Save());
+        Wait(viewer.Saving);
+        Assert.True(viewer.Saving.Result, viewer.StatusText.Text);
+        FiveFury.Ydr.Ydr file = FiveFury.Ydr.Ydr.Read(written!);
+        Assert.Equal(2, file.Drawable.Materials.Count);
+        Assert.Equal(8, ModelContent.EmbeddedTextures("pair.ydr", written!).Textures.Single().Width);
     }
 
     [AvaloniaFact]
-    public void A_save_while_the_drawable_is_read_again_with_saved_textures_is_refused_until_they_show()
+    public void A_save_while_the_drawable_is_read_again_with_saved_textures_writes_them()
     {
         Action<SavedDocument>? tell = null;
         byte[]? written = null;
-        Views.ModelViewer viewer = Open(TexturedPair(4), new SaveTarget(bytes => written = bytes), saved => tell = saved);
+        Views.ModelViewer viewer = Open(TexturedPair(4), new SaveTarget(bytes => written = bytes), textures => tell = textures.Saved);
         PickLeft(viewer);
         Type(viewer.Card.Field("bumpiness")!, "2");
         Assert.True(viewer.OpenTextures());
         byte[] saved = TexturedPair(8);
         tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", saved).Textures], saved));
 
-        // Ctrl+S before the drawable is read again with them: written now, it would put the 4-pixel texture back.
-        Assert.False(viewer.Command('S'));
-        Assert.Null(written);
-        Assert.Contains("still being read again", viewer.StatusText.Text);
-
-        // Once they show, it saves them with the shader values.
-        Wait(viewer.TexturesSaved);
+        // Ctrl+S before the drawable is read again with them: the textures are put in what is written, with the values.
         Assert.True(viewer.Command('S'));
         Wait(viewer.Saving);
         Assert.True(viewer.Saving.Result, viewer.StatusText.Text);
         Assert.Equal(8, ModelContent.EmbeddedTextures("pair.ydr", written!).Textures.Single().Width);
         Assert.Equal(2f, ShaderEdits.Current(FiveFury.Ydr.Ydr.Read(written!).Drawable.Materials[0], "bumpiness")[0]);
+        Wait(viewer.TexturesSaved);
+        Assert.Equal("pair.ydr", viewer.TitleText.Text);
     }
 
     [AvaloniaFact]
@@ -339,7 +338,7 @@ public sealed class ShaderApplyToTests
         var viewer = new Views.ModelViewer(new ModelFile("pair.ydr", Mixed(4))
         {
             GameDictionaries = tables.Task,
-            OpenTextures = saved => tell = saved,
+            OpenTextures = textures => tell = textures.Saved,
             Nearby = [new NearbyDictionary("other.ytd", other.Length, () =>
             {
                 if (Volatile.Read(ref hold))
@@ -375,11 +374,11 @@ public sealed class ShaderApplyToTests
     }
 
     [AvaloniaFact]
-    public void Once_saved_as_another_file_its_embedded_textures_cant_be_opened()
+    public void Once_saved_as_another_file_its_embedded_textures_still_open_as_the_viewer_has_them()
     {
         using var folder = new Textures.TempFolder();
-        int opened = 0;
-        Views.ModelViewer viewer = Open(TexturedPair(4), textures: _ => opened++);
+        var opened = new List<EmbeddedTextures>();
+        Views.ModelViewer viewer = Open(TexturedPair(4), textures: textures => opened.Add(textures));
         var window = new Avalonia.Controls.Window { Width = 900, Height = 600, Content = viewer };
         window.Show();
         TestWait.Pump(50);
@@ -391,18 +390,17 @@ public sealed class ShaderApplyToTests
         }
         Assert.True(viewer.Parts.TexturesRow.IsVisible);
         PressT();
-        Assert.Equal(1, opened);
+        Assert.Single(opened);
         viewer.Dialogs = new Textures.FakeDialogs { SaveFile = folder.File("copy.ydr") };
         Task<bool> saving = viewer.SaveAs();
         Wait(saving);
         Assert.True(saving.Result, viewer.StatusText.Text);
 
-        // The texture editor would open the original's: T and the parts panel's row don't, and the row is gone.
+        // The texture editor opens what the viewer has, which is what the copy holds.
         PressT();
-        Assert.False(viewer.OpenTextures());
-        Assert.False(viewer.Parts.TexturesRow.IsVisible);
-        viewer.Parts.RequestTextures();
-        Assert.Equal(1, opened);
+        Assert.Equal(2, opened.Count);
+        Assert.True(viewer.Parts.TexturesRow.IsVisible);
+        Assert.Equal(File.ReadAllBytes(folder.File("copy.ydr")), opened[1].Data);
         window.Close();
     }
 

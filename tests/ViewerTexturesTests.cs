@@ -1,0 +1,108 @@
+using Avalonia.Headless.XUnit;
+using CommonFury.Textures;
+using HikariHopper.Rendering;
+using HikariHopper.ViewModels;
+using Texture = FiveFury.Textures.Texture;
+
+namespace HikariHopper.Tests;
+
+// A drawable's embedded textures edited from the 3D viewer: each save in the texture editor goes into the viewer's
+// drawable, an unsaved change the viewer writes with its shader values when it is saved.
+public sealed class ViewerTexturesTests
+{
+    private static Texture Diffuse(int size, string name = "tri_d") =>
+        new(name, size, size, TextureFormat.BC1Unorm, 1, new byte[size * size / 2]);
+
+    private static byte[] Triangle(int size) => TestDrawables.Triangle(diffuse: Diffuse(size));
+
+    private static void Wait(Task task)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (!task.IsCompleted && clock.ElapsedMilliseconds < 10_000)
+            TestWait.Pump(10);
+        Assert.True(task.IsCompletedSuccessfully);
+    }
+
+    private static Views.ModelViewer Open(string name, byte[] data, Action<byte[]> write, Action<EmbeddedTextures> textures)
+    {
+        var viewer = new Views.ModelViewer(new ModelFile(name, data) { SaveTarget = new SaveTarget(write), OpenTextures = textures });
+        Wait(viewer.Reading);
+        return viewer;
+    }
+
+    [AvaloniaFact]
+    public void A_drawables_textures_saved_in_the_editor_are_an_unsaved_change_written_by_its_save()
+    {
+        EmbeddedTextures? asked = null;
+        byte[]? written = null;
+        Views.ModelViewer viewer = Open("tri.ydr", Triangle(4), bytes => written = bytes, textures => asked = textures);
+        Assert.False(viewer.HasUnsavedChanges);
+
+        // The editor opens the drawable as the viewer reads it; its save comes back as the drawable with 8-pixel textures.
+        Assert.True(viewer.OpenTextures());
+        Assert.Equal("tri.ydr", asked!.Name);
+        Assert.Null(asked.Textures);
+        byte[] saved = Triangle(8);
+        asked.Saved(new SavedDocument([.. ModelContent.EmbeddedTextures("tri.ydr", saved).Textures], saved));
+        Wait(viewer.TexturesSaved);
+        Assert.Equal(8, viewer.Surfaces!.Materials.Single().Diffuse!.Width);
+        Assert.True(viewer.HasUnsavedChanges);
+        Assert.Equal("tri.ydr *", viewer.TitleText.Text);
+        Assert.Null(written);
+
+        Assert.True(viewer.Command('S'));
+        Wait(viewer.Saving);
+        Assert.True(viewer.Saving.Result, viewer.StatusText.Text);
+        Assert.Equal(8, ModelContent.EmbeddedTextures("tri.ydr", written!).Textures.Single().Width);
+        Assert.False(viewer.HasUnsavedChanges);
+        Assert.Equal("tri.ydr", viewer.TitleText.Text);
+
+        // Opened again, the editor has what the viewer saved.
+        Assert.True(viewer.OpenTextures());
+        Assert.Equal(written, asked.Data);
+    }
+
+    [AvaloniaFact]
+    public void A_dictionarys_textures_saved_in_the_editor_are_written_into_its_drawables_and_open_again_as_changed()
+    {
+        var dictionary = new FiveFury.Ydd.Ydd(FiveFury.GameTarget.Legacy);
+        dictionary.Drawables.Add(new FiveFury.Ydd.YddEntry(new CommonFury.Hashing.Hash32("tri"), FiveFury.Ydr.Ydr.Read(Triangle(4)).Drawable));
+        EmbeddedTextures? asked = null;
+        byte[]? written = null;
+        Views.ModelViewer viewer = Open("tri.ydd", dictionary.Write(), bytes => written = bytes, textures => asked = textures);
+
+        Assert.True(viewer.OpenTextures());
+        Assert.Null(asked!.Textures);
+        Texture edited = Diffuse(16);
+        asked.Saved(new SavedDocument([edited], []));
+        Wait(viewer.TexturesSaved);
+        Assert.Same(edited, viewer.Surfaces!.Materials.Single().Diffuse);
+        Assert.True(viewer.HasUnsavedChanges);
+
+        // The editor opens them as changed, not as the file has them.
+        Assert.True(viewer.OpenTextures());
+        Assert.Same(edited, Assert.Single(asked.Textures!));
+
+        Assert.True(viewer.Save());
+        Wait(viewer.Saving);
+        Assert.True(viewer.Saving.Result, viewer.StatusText.Text);
+        Assert.Equal(16, ModelContent.EmbeddedTextures("tri.ydd", written!).Textures.Single().Width);
+        Assert.False(viewer.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public void Textures_put_into_drawables_take_the_place_of_theirs_by_name_drop_the_rest_and_add_the_new_to_the_first()
+    {
+        FiveFury.Drawables.Drawable first = FiveFury.Ydr.Ydr.Read(Triangle(4)).Drawable;
+        first.TextureDictionary!.Textures.Add(Diffuse(4, "tri_n"));
+        FiveFury.Drawables.Drawable second = FiveFury.Ydr.Ydr.Read(Triangle(4)).Drawable;
+        Texture bigger = Diffuse(8), added = Diffuse(4, "tri_s");
+
+        ModelContent.PutEmbedded([first, second], [bigger, added]);
+
+        // tri_d is the 8-pixel one in both; tri_n, no longer among them, is gone; tri_s is added to the first.
+        Assert.Equal(["tri_d", "tri_s"], first.TextureDictionary!.Textures.Select(texture => texture.Name));
+        Assert.Same(bigger, first.TextureDictionary.Textures[0]);
+        Assert.Same(bigger, Assert.Single(second.TextureDictionary!.Textures));
+    }
+}

@@ -644,29 +644,9 @@ public sealed partial class ExplorerViewModel
                     () => RunReader([place], game, folder, (reader, records) => new[] { reader.ReadEntryBytes(records[0]) })[0],
                     place.InArchive ? Rendering.NearbyDictionary.KeyFor(place.RootFull, place.FromRoot) : Rendering.NearbyDictionary.KeyFor(place.LooseFull, ""));
             })],
-            OpenTextures = saved => OpenHitTextures(hit, saved),
+            OpenTextures = OpenModelTextures,
             SaveTarget = SaveTargetOf(file.Source, file.Target, name),
         };
-    }
-
-    /// <summary>
-    /// A drawable result's embedded textures: a .ydr's in the texture editor, saving back into it; a .yft's or .ydd's as
-    /// a dictionary of their own.
-    /// </summary>
-    private void OpenHitTextures(SearchHit hit, Action<SavedDocument>? afterSave = null)
-    {
-        try
-        {
-            var file = ReadHit(hit);
-            if (hit.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase))
-                OpenHitDictionary(hit.Name, file, afterSave);
-            else
-                OpenEmbeddedDictionary(hit.Name, file.Data, afterSave);
-        }
-        catch (Exception error) when (OperationErrors.IsExpected(error))
-        {
-            SetStatus($"Could not open the textures of {hit.Name}: {error.Message}");
-        }
     }
 
     /// <summary>Asks for a tab of its own at <c>path</c> (an RPF result, to browse it); the tabs open it.</summary>
