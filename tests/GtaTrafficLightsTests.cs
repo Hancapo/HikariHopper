@@ -17,6 +17,22 @@ public sealed class GtaTrafficLightsTests
         Assert.Equal([.38779f, .22389f, .59961f, .69178f], drawn, new Near());
     }
 
+    [Fact]
+    public void Counts_too_large_for_the_file_are_refused_rather_than_wrap_round_to_its_size()
+    {
+        // 6 points × 715,827,884 is 2^32 + 8: in 32 bits, the 8 bytes past the tables this file has.
+        const int tables = 8 + 3 * 32 * 32 * 4;
+        var points = new byte[tables + 8];
+        BinaryPrimitives.WriteInt32BigEndian(points, 715_827_884);
+        Assert.Throws<InvalidDataException>(() => GtaTrafficLights.Read(points));
+
+        // A block whose first group and counts add up past int's range, round to a negative.
+        var blocks = new byte[tables];
+        BinaryPrimitives.WriteInt32BigEndian(blocks.AsSpan(8), int.MaxValue);
+        BinaryPrimitives.WriteInt32BigEndian(blocks.AsSpan(8 + 32 * 32 * 4), 1);
+        Assert.Throws<InvalidDataException>(() => GtaTrafficLights.Read(blocks));
+    }
+
     // A distantlights_hd.dat of one group: a straight road of the given points, in block (16, 16) (around the origin),
     // with the given properties (density, speed, lanes, two-way) and seed.
     private static byte[] File(Vector3[] points, ushort properties, int seed, float distanceOffset = 0)

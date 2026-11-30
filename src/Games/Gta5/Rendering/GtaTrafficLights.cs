@@ -94,9 +94,11 @@ internal sealed class GtaTrafficLights
         if (data.Length < tables + 3 * table)
             throw new InvalidDataException("Too short for distant lights.");
         int pointCount = BinaryPrimitives.ReadInt32BigEndian(data), groupCount = BinaryPrimitives.ReadInt32BigEndian(data[4..]);
-        int pointsAt = tables + 3 * table, groupsAt = pointsAt + 6 * pointCount;
-        if (pointCount < 0 || groupCount < 0 || (long)groupsAt + 24L * groupCount != data.Length)
+        // Sized in 64 bits, so counts too large for the file can't wrap round to its size.
+        const int pointsAt = tables + 3 * table;
+        if (pointCount < 0 || groupCount < 0 || pointsAt + 6L * pointCount + 24L * groupCount != data.Length)
             throw new InvalidDataException("Distant lights' counts don't match its size.");
+        int groupsAt = pointsAt + 6 * pointCount;
         int Table(int which, int index) => BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(tables + which * table + index * 4));
         short Short(int at) => BinaryPrimitives.ReadInt16BigEndian(bytes.AsSpan(at));
         var points = new Vector3[pointCount];
@@ -110,7 +112,7 @@ internal sealed class GtaTrafficLights
                 int index = x * BlockCount + y, first = Table(0, index), coastal = Table(1, index), inlandCount = Table(2, index);
                 if (coastal + inlandCount == 0)
                     continue;
-                if (first < 0 || coastal < 0 || inlandCount < 0 || first + coastal + inlandCount > groupCount)
+                if (first < 0 || coastal < 0 || inlandCount < 0 || (long)first + coastal + inlandCount > groupCount)
                     throw new InvalidDataException("A distant lights block is out of its groups.");
                 for (int g = first + coastal; g < first + coastal + inlandCount; g++)
                     inland[g] = true;
