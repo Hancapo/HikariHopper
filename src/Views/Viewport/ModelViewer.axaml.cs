@@ -414,6 +414,16 @@ public partial class ModelViewer : UserControl, IModalContent
         return ReadAgain();
     }
 
+    // Whether a read of the drawable with its textures waits for a geometry's entry of its own to be saved or undone.
+    private bool readWaiting;
+
+    // The read that waited, once nothing holds it back.
+    private void ReadWaiting()
+    {
+        if (readWaiting && !closed && !shaderEdits.HasUnsavedSplits)
+            TexturesSaved = ReadAgain();
+    }
+
     // The drawable's embedded textures at a change of them, and which change that is (0 the file's own): just the
     // textures, so taking one back keeps what was done to the drawable since (a geometry's entry of its own, saved).
     private readonly record struct TextureState(IReadOnlyList<FiveFury.Textures.Texture> Textures, int Revision);
@@ -427,7 +437,7 @@ public partial class ModelViewer : UserControl, IModalContent
     // The textures as they were before or after a change, undone or done again, through the renames from those to
     // these: put into what a .ydr is read from as it is now, laid over a fragment's or a dictionary's; shown, and saved
     // as they are then.
-    private void PutBackTextures(TextureState state, IReadOnlyDictionary<string, string>? renamed)
+    private bool PutBackTextures(TextureState state, IReadOnlyDictionary<string, string>? renamed)
     {
         if (file.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase))
         {
@@ -441,7 +451,7 @@ public partial class ModelViewer : UserControl, IModalContent
                 or NotSupportedException or InvalidOperationException)
             {
                 StatusText.Text = $"Couldn't put the textures back: {error.Message}";
-                return;
+                return false;
             }
         }
         else
@@ -454,19 +464,29 @@ public partial class ModelViewer : UserControl, IModalContent
         renamedSinceShown = Renamed(renamedSinceShown, renamed);
         RefreshTitle();
         TexturesSaved = ReadAgain();
+        return true;
     }
 
-    // Renames the other way, from the new names to the old.
-    private static IReadOnlyDictionary<string, string>? Reversed(IReadOnlyDictionary<string, string>? renamed) =>
-        renamed is null ? null : renamed.ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.OrdinalIgnoreCase);
+    // Renames the other way, from the new names to the old; of two given the same name, the last.
+    private static IReadOnlyDictionary<string, string>? Reversed(IReadOnlyDictionary<string, string>? renamed)
+    {
+        if (renamed is null)
+            return null;
+        var back = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach ((string was, string now) in renamed)
+            back[now] = was;
+        return back;
+    }
 
     // The drawable read again from what it is read from now, with the textures laid over it, and shown as it was.
     private async Task ReadAgain()
     {
         int read = ++generation;
         // A geometry given an entry of its own isn't in the file until it's saved, so it isn't read again until then;
-        // the drawable shown has the textures as they were, and isn't saved over them.
-        if (shaderEdits.HasUnsavedSplits)
+        // the drawable shown has the textures as they were, and isn't saved over them. It is read once that's saved or
+        // undone (ReadWaiting).
+        readWaiting = shaderEdits.HasUnsavedSplits;
+        if (readWaiting)
             return;
         ModelContent? again;
         string? failure;
@@ -479,8 +499,13 @@ public partial class ModelViewer : UserControl, IModalContent
             game = gameDictionaries;
             (again, failure) = await Task.Run(() => Read(file, current, game, edited, renamed));
             // Nor when one was given while it was read, or the textures were saved again meanwhile: that read shows them.
-            if (closed || shaderEdits.HasUnsavedSplits || read != generation)
+            if (closed || read != generation)
                 return;
+            if (shaderEdits.HasUnsavedSplits)
+            {
+                readWaiting = true;
+                return;
+            }
         }
         // The game's dictionaries came meanwhile, and may be shown already: it is read again with them.
         while (!ReferenceEquals(game, gameDictionaries));
@@ -818,6 +843,7 @@ public partial class ModelViewer : UserControl, IModalContent
     {
         if (surfaces?.Rebuild() is { } after)
             ShowAgain(after, carry: false);
+        ReadWaiting();
     }
 
     /// <summary>An entry's values changed: every material drawn with it is drawn again with them.</summary>
@@ -1125,6 +1151,7 @@ public partial class ModelViewer : UserControl, IModalContent
                 shaderEdits.MarkSaved(saved);
                 savedTextureRevision = textures;
                 RefreshTitle();
+                ReadWaiting();
                 if (gameTexturesWaiting && !closed && !shaderEdits.HasUnsavedSplits)
                 {
                     gameTexturesWaiting = false;

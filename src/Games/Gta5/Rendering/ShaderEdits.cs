@@ -29,12 +29,15 @@ internal sealed class ShaderEdits
     private sealed record Change(DrawableMaterial Material, string Name, float[] Before, float[] After);
 
     // A step to undo: its changes, and for a geometry moved to an entry of its own, how to move it back; or another
-    // change to the drawable (its embedded textures), which undoes and redoes itself without building it again.
+    // change to the drawable (its embedded textures), which undoes and redoes itself without building it again, and
+    // says whether it could (Back, Again).
     private sealed class Step
     {
         public List<Change> Changes { get; init; } = [];
         public Action? Undo { get; init; }
         public Action? Redo { get; init; }
+        public Func<bool>? Back { get; init; }
+        public Func<bool>? Again { get; init; }
         public bool Structural { get; init; } = true;
     }
 
@@ -203,14 +206,15 @@ internal sealed class ShaderEdits
 
     /// <summary>
     /// Another change to the drawable, made already, as a step of its own among the values' (the embedded textures the
-    /// texture editor saved into it): undo and redo take it back and do it again themselves.
+    /// texture editor saved into it): undo and redo take it back and do it again themselves, false when they couldn't,
+    /// and then the step stays where it was.
     /// </summary>
-    public void Record(Action undo, Action redo)
+    public void Record(Func<bool> undo, Func<bool> redo)
     {
         Close();
         joinNext = false;
         undone.Clear();
-        steps.Add(new Step { Undo = undo, Redo = redo, Structural = false });
+        steps.Add(new Step { Back = undo, Again = redo, Structural = false });
     }
 
     /// <summary>Puts a value back as the file has it, as a step of its own.</summary>
@@ -267,6 +271,9 @@ internal sealed class ShaderEdits
             return false;
         joinNext = false;
         Step step = steps[^1];
+        // Not taken back, it's still the last step done.
+        if (step.Back is { } back && !back())
+            return false;
         steps.RemoveAt(steps.Count - 1);
         for (int i = step.Changes.Count - 1; i >= 0; i--)
             Apply(step.Changes[i].Material, step.Changes[i].Name, step.Changes[i].Before);
@@ -290,6 +297,9 @@ internal sealed class ShaderEdits
             return false;
         joinNext = false;
         Step step = undone[^1];
+        // Not done again, it's still the next to redo.
+        if (step.Again is { } again && !again())
+            return false;
         undone.RemoveAt(undone.Count - 1);
         // A geometry given an entry of its own gets it back first, then the changes made to it.
         if (step.Redo is { } redo)

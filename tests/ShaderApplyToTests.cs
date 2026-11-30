@@ -425,6 +425,30 @@ public sealed class ShaderApplyToTests
     }
 
     [AvaloniaFact]
+    public void A_texture_change_made_while_a_split_is_unsaved_shows_once_the_split_is_saved()
+    {
+        Action<SavedDocument>? tell = null;
+        byte[]? written = null;
+        Views.ModelViewer viewer = Open(TexturedPair(4), new SaveTarget(bytes => written = bytes), textures => tell = textures.Saved);
+        int Width() => viewer.Surfaces!.Materials.First(material => material.Diffuse is not null).Diffuse!.Width;
+        // The left triangle given an entry of its own, not saved; then 8-pixel textures from the editor.
+        PickLeft(viewer);
+        viewer.Card.ApplyToOne = true;
+        Type(viewer.Card.Field("bumpiness")!, "3");
+        Assert.True(viewer.OpenTextures());
+        tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", TexturedPair(8)).Textures], TexturedPair(8)));
+        Wait(viewer.TexturesSaved);
+        // Held back while the split isn't in the file, the drawable shows them once it's saved.
+        Assert.Equal(4, Width());
+        Assert.True(viewer.Save());
+        Wait(viewer.Saving);
+        Assert.True(viewer.Saving.Result, viewer.StatusText.Text);
+        Wait(viewer.TexturesSaved);
+        Assert.Equal(8, Width());
+        Assert.Equal(8, ModelContent.EmbeddedTextures("pair.ydr", written!).Textures.Single().Width);
+    }
+
+    [AvaloniaFact]
     public void Undoing_texture_changes_keeps_a_split_saved_between_them()
     {
         Action<SavedDocument>? tell = null;
