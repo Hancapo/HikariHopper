@@ -43,6 +43,10 @@ struct CableOutput {
     @location(4) width: vec2f,
     // Where it is, relative to the scene's origin.
     @location(5) place: vec3f,
+    // Its placement's room lighting (Scene/light.wgsl's use_room) and level of detail fade (lod_fade_keeps): none in
+    // the viewer.
+    @location(6) @interpolate(flat) room: vec4f,
+    @location(7) @interpolate(flat) lod_fade: vec2f,
 };
 
 // gCableParams[0].x, as the game sets it: the target's height over 2.25 tan(fov / 2), so a unit is about 1.1 pixels.
@@ -74,6 +78,8 @@ fn cable_vertex(p: vec3f, direction: vec3f, uv0: vec2f, colour0: vec4f) -> Cable
     output.back = cross(side, direction);
     output.width = vec2f(side_sign * half_width, half_width);
     output.place = place;
+    output.room = vec4f(0.0);
+    output.lod_fade = vec2f(0.0);
     return output;
 }
 
