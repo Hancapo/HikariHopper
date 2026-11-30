@@ -93,7 +93,8 @@ public sealed class ExplorerTabsViewModel : ObservableObject
     {
         string game = source.HasGame ? source.GamePath : "";
         string folder = source.HasFolder ? source.FolderPath : "";
-        string archive = source.HasGame ? "" : source.Provider.ArchivePath;
+        // An RPF from outside the game (or with no game), which the address starts with: opened too, with the game.
+        string archive = source.ArchiveIsRoot ? source.Provider.ArchivePath : "";
         int row = AddTab();
         ExplorerViewModel tab = tabs[row];
         if (after >= 0 && after + 1 < tabs.Count)
@@ -104,10 +105,8 @@ public sealed class ExplorerTabsViewModel : ObservableObject
             if (folder.Length > 0)
                 tab.OpenFolder(folder);
         }
-        else if (archive.Length > 0)
-        {
+        if (archive.Length > 0)
             tab.OpenArchive(archive);
-        }
         if (path.Length > 0)
             tab.GoToAddress(path);
         if (sameTree)
@@ -343,7 +342,7 @@ public sealed class ExplorerTabsViewModel : ObservableObject
             return;
         ExplorerViewModel kept = tabs[row];
         ActivateTab(row);
-        CloseInTurn([.. tabs.Where(tab => tab != kept)]);
+        CloseInTurn(Busiest([.. tabs.Where(tab => tab != kept)]));
     }
 
     /// <summary>Closes the tabs after the one at <paramref name="row"/>; each asks about what it has unsaved.</summary>
@@ -351,11 +350,18 @@ public sealed class ExplorerTabsViewModel : ObservableObject
     {
         if (row < 0 || row >= tabs.Count)
             return;
-        CloseInTurn([.. tabs.Skip(row + 1)]);
+        // Shown, so the tabs closing aren't each shown in turn as the one before goes.
+        if (activeIndex > row)
+            ActivateTab(row);
+        CloseInTurn(Busiest([.. tabs.Skip(row + 1)]));
     }
 
-    // Closes the tabs one after another, each once its unsaved changes are resolved; kept open, one stops the rest. The
-    // next is asked about once the last one's asking is over, since the view asks about one tab at a time.
+    // The tabs in the order they're closed: those loading a game or written to last, as each is waited for first.
+    private static List<ExplorerViewModel> Busiest(List<ExplorerViewModel> closing) => [.. closing.OrderBy(tab => tab.EntryOperationBusy)];
+
+    // Closes the tabs one after another, each once its unsaved changes are resolved; kept open, one stops the rest. One
+    // that still can't close once waited for is left open and the rest go on. The next is asked about once the last
+    // one's asking is over, since the view asks about one tab at a time.
     private void CloseInTurn(IReadOnlyList<ExplorerViewModel> closing, int next = 0)
     {
         while (next < closing.Count && !tabs.Contains(closing[next]))
@@ -363,11 +369,11 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         if (next >= closing.Count)
             return;
         ExplorerViewModel bridge = closing[next];
+        void Next() => Avalonia.Threading.Dispatcher.UIThread.Post(() => CloseInTurn(closing, next + 1));
         void Close()
         {
             CloseTabCore(bridge);
-            if (!tabs.Contains(bridge))
-                Avalonia.Threading.Dispatcher.UIThread.Post(() => CloseInTurn(closing, next + 1));
+            Next();
         }
         if (ConfirmClose is { } confirm)
         {
@@ -375,7 +381,10 @@ public sealed class ExplorerTabsViewModel : ObservableObject
             return;
         }
         if (bridge.EntryOperationBusy && !bridge.TextureViewer.Saving)
+        {
+            Next();
             return;
+        }
         bridge.TextureViewer.RequestDocumentChange(Close);
     }
 

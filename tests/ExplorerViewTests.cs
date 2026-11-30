@@ -395,9 +395,14 @@ public sealed class ExplorerViewTests : ExplorerTestBase
 
         // A right click on a tab, the one shown here: Ctrl+W beside Close tab, which closes it; tabs to its right to close.
         Assert.Equal([("Duplicate tab", ""), ("Close tab", "Ctrl+W"), ("Close other tabs", ""), ("Close tabs to the right", "")], Menu(1));
-        // Neither switches to the tab nor starts dragging it.
+        // Neither switches to the tab nor starts dragging it, one not shown either.
         Assert.Equal(1, ui.Tabs.ActiveIndex);
         Assert.False(strip.Dragging);
+        Menu(0);
+        Assert.Equal(1, ui.Tabs.ActiveIndex);
+        strip.TabMenu!.Close();
+        Pump();
+        Menu(1);
 
         // Duplicated: a tab just after it, shown, on the same game at the same place, with no start page on the way.
         // With the start page's fade on, as in the app: a start page shown on the way would fade out over the copy.
@@ -478,7 +483,20 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.Equal(["handling.meta"], copy.EntriesModel.Select(entry => entry.Name));
         Assert.Equal(Tree(source), Tree(copy));
 
-        // An RPF opened from outside a game: the same RPF, at the same folder.
+        // An RPF from outside the game opened in the game's tab: the copy has both, at the same folder of that RPF.
+        ui.Tabs.ActivateTab(ui.Tabs.Tabs.IndexOf(source));
+        source.OpenArchive(outside);
+        Settle(source);
+        source.GoToAddress(@"props.rpf\stream\props");
+        Settle(source);
+        Assert.True(source.HasGame && source.ArchiveIsRoot);
+        Assert.Equal(@"props.rpf\stream\props", source.AddressText);
+        copy = Duplicate();
+        Assert.True(copy.HasGame);
+        Assert.Equal(source.AddressText, copy.AddressText);
+        Assert.Equal(["prop.ydr"], copy.EntriesModel.Select(entry => entry.Name));
+
+        // And opened with no game: the same RPF, at the same folder.
         ui.Tabs.ActivateTab(ui.Tabs.Tabs.IndexOf(source));
         source.CloseWorkspace();
         source.OpenArchive(outside);
@@ -490,6 +508,50 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.False(copy.HasGame);
         Assert.Equal(source.AddressText, copy.AddressText);
         Assert.Equal(["prop.ydr"], copy.EntriesModel.Select(entry => entry.Name));
+    }
+
+    [AvaloniaFact]
+    public void ClosingTheTabsToTheRightShowsTheOneKeptAndClosesOneLoadingLast()
+    {
+        Explorer ui = OpenExplorer();
+        ExplorerViewModel kept = ui.Bridge;
+        ui.Tabs.NewTab();
+        ui.Tabs.NewTab();
+        ExplorerViewModel loading = ui.Bridge;
+        ui.Tabs.NewTab();
+        using var release = new ManualResetEventSlim();
+        Func<string, HikariHopper.Core.LoadedGame> loader = ExplorerViewModel.GameLoader;
+        ExplorerViewModel.GameLoader = path =>
+        {
+            release.Wait(TimeSpan.FromSeconds(10));
+            return loader(path);
+        };
+        try
+        {
+            loading.OpenGameAsync(Work);
+            TestWait.Until(() => loading.GameLoading, "the third tab's game to start loading");
+            // The last tab shown: closing those to the first's right shows the first, and none of those closing on the way.
+            var shown = new List<ExplorerViewModel>();
+            ui.Tabs.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ExplorerTabsViewModel.ActiveBridge))
+                    shown.Add(ui.Tabs.ActiveBridge);
+            };
+            ui.Tabs.CloseTabsToTheRight(0);
+            Pump(200);
+            // The loading one waits for its game, and is closed last: the one after it goes at once.
+            Assert.Equal([kept, loading], ui.Tabs.Tabs);
+            Assert.Same(kept, ui.Bridge);
+            Assert.All(shown, tab => Assert.Same(kept, tab));
+            release.Set();
+            TestWait.Until(() => ui.Tabs.Tabs.Count == 1, "the loading tab to close once its game is in");
+        }
+        finally
+        {
+            release.Set();
+            ExplorerViewModel.GameLoader = loader;
+            Settle(loading);
+        }
     }
 
     [AvaloniaFact]
