@@ -13,7 +13,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 ### Changed
 
 - File › Open game lists every game under its own heading, each install with its mark, as the start page does; one not set up leads to Settings. RPF archives and folders open from File › Open. ([#367](https://github.com/Hancapo/HikariHopper/pull/367))
-- A right click on a tab opens its menu: duplicate it, close it, close the other tabs, or close those to its right; each tab closed asks about its unsaved files in turn. Close tab moves there from the File menu, and Ctrl+W still closes the tab shown. ([#PR](https://github.com/Hancapo/HikariHopper/pull/PR))
+- A right click on a tab opens its menu: duplicate it, close it, close the other tabs, or close those to its right; each tab closed asks about its unsaved files in turn. Close tab moves there from the File menu, and Ctrl+W still closes the tab shown. ([#368](https://github.com/Hancapo/HikariHopper/pull/368))
 
 ### Fixed
 
