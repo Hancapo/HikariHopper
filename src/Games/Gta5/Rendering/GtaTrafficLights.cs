@@ -209,7 +209,8 @@ internal sealed class GtaTrafficLights
             // Which set of four cars it's at, and where its first is: the time since a point the pieces of a cut road agree on.
             (int Set, float Offset) Phase(float velocity, float spacing, bool backward)
             {
-                double travelled = (t - group.DistanceOffset / velocity) * velocity;
+                // As far as it went: the game's (t - offset / speed) * speed, which stopped traffic (no speed) can't divide by.
+                double travelled = t * velocity - group.DistanceOffset;
                 double sets = travelled / (4 * spacing);
                 double set = 4 * (sets - Math.Truncate(sets)), into = 4 * sets - Math.Truncate(4 * sets);
                 if (backward)

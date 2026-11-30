@@ -97,6 +97,22 @@ public sealed class GtaTrafficLightsTests
     }
 
     [Fact]
+    public void Stopped_traffic_keeps_its_lights_where_they_stand()
+    {
+        // The game's speed setting at nought: the cars stand still, rather than not being placed at all.
+        GtaTrafficLights traffic = GtaTrafficLights.Read(File([new(0, 600, 0), new(0, 2000, 0)], 0x0218, 0x0DCC0EA8, 47.75f));
+        var eye = new Vector3(0, 0, 100);
+        GtaCoronaVisuals stopped = Visuals with { TrafficSpeed = 0 };
+        var lights = new List<GtaDistantLights.Light>();
+        traffic.Layout(lights, stopped, eye, 50, 23, (_, _) => true);
+        Assert.NotEmpty(lights);
+        Assert.All(lights, light => Assert.True(float.IsFinite(light.Position.Y)));
+        var later = new List<GtaDistantLights.Light>();
+        traffic.Layout(later, stopped, eye, 52, 23, (_, _) => true);
+        Assert.Equal(lights.Select(light => light.Position), later.Select(light => light.Position));
+    }
+
+    [Fact]
     public void The_games_traffic_roads_are_read_from_its_files()
     {
         string root = TestGames.Legacy();
