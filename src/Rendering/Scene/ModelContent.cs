@@ -69,9 +69,12 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
     /// <summary>
     /// Puts <paramref name="textures"/> into the drawables' own dictionaries, as <see cref="EmbeddedTextures"/> lists
     /// them (each name once): one of a name a dictionary holds takes its place, one no longer among them is taken out,
-    /// and a new one goes into the first dictionary, made for the first drawable when none has one.
+    /// and a new one goes into the first dictionary, made for the first drawable when none has one. The materials that
+    /// referred to the dictionaries' textures refer to the ones put in, by name, or by the name it was given
+    /// (<paramref name="renamed"/>, by the name it had).
     /// </summary>
-    internal static void PutEmbedded(IReadOnlyList<Drawable> drawables, IReadOnlyList<Texture> textures)
+    internal static void PutEmbedded(IReadOnlyList<Drawable> drawables, IReadOnlyList<Texture> textures,
+        IReadOnlyDictionary<string, string>? renamed = null)
     {
         var named = new Dictionary<string, Texture>(StringComparer.OrdinalIgnoreCase);
         foreach (Texture texture in textures)
@@ -79,6 +82,17 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
                 named[name] = texture;
         List<TextureDictionary> dictionaries = [.. drawables.Select(drawable => drawable.TextureDictionary).OfType<TextureDictionary>()
             .Distinct(ReferenceEqualityComparer.Instance).Cast<TextureDictionary>()];
+        var own = new HashSet<string>(dictionaries.SelectMany(dictionary => dictionary.Textures).Select(texture => texture.Name).OfType<string>(),
+            StringComparer.OrdinalIgnoreCase);
+        foreach (DrawableMaterial material in drawables.SelectMany(drawable => drawable.Materials).Distinct(ReferenceEqualityComparer.Instance).Cast<DrawableMaterial>())
+            foreach (MaterialParameterValue value in material.GetParameters())
+            {
+                if (value.Texture is not { Name: { } was } reference || reference.EmbeddedTexture is null && !own.Contains(was))
+                    continue;
+                string now = renamed?.GetValueOrDefault(was, was) ?? was;
+                if (named.TryGetValue(now, out Texture? put))
+                    reference.Bind(put);
+            }
         var placed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (TextureDictionary dictionary in dictionaries)
             for (int i = dictionary.Textures.Count - 1; i >= 0; i--)
@@ -149,7 +163,7 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
                 fragment?.PhysicsLods.FirstOrDefault(lod => lod is not null)?.CompositeBound, fragment?.Lights);
             scene.Writer = writer;
             Drawable[] own = [.. models.Select(model => model.Drawable)];
-            scene.PutTextures = textures => PutEmbedded(own, textures);
+            scene.PutTextures = (textures, renamed) => PutEmbedded(own, textures, renamed);
             return new ModelContent(scene.Box, new ViewportMesh(scene.Origin), scene);
         }
         if (name.EndsWith(".ybn", StringComparison.OrdinalIgnoreCase))

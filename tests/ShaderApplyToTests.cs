@@ -25,12 +25,12 @@ public sealed class ShaderApplyToTests
     }
 
     // The pair with a texture of its own, as many pixels across as asked.
-    private static byte[] TexturedPair(int size)
+    private static byte[] TexturedPair(int size, string texture = "pair_d")
     {
         var builder = new DrawableBuilder { Name = "pair" };
         var material = new DrawableMaterialInput { Name = "surface", Shader = "normal_spec" };
         material.Textures["DiffuseSampler"] = new FiveFury.Textures.TextureReference(
-            new FiveFury.Textures.Texture("pair_d", size, size, CommonFury.Textures.TextureFormat.BC1Unorm, 1, new byte[size * size / 2]));
+            new FiveFury.Textures.Texture(texture, size, size, CommonFury.Textures.TextureFormat.BC1Unorm, 1, new byte[size * size / 2]));
         builder.Materials.Add(material);
         foreach (float x in new[] { 0f, 2f })
         {
@@ -217,9 +217,10 @@ public sealed class ShaderApplyToTests
         Views.ModelViewer viewer = Open(TexturedPair(4), new SaveTarget(bytes => written = bytes), textures => tell = textures.Saved);
         PickLeft(viewer);
         Assert.True(viewer.OpenTextures());
-        // Saved in the texture editor, and a split made while the drawable is read again with them.
-        byte[] saved = TexturedPair(8);
-        tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", saved).Textures], saved));
+        // Saved in the texture editor, renamed, and a split made while the drawable is read again with them.
+        byte[] saved = TexturedPair(8, "pair_x");
+        tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", saved).Textures], saved,
+            new Dictionary<string, string> { ["pair_d"] = "pair_x" }));
         viewer.Card.ApplyToOne = true;
         Type(viewer.Card.Field("bumpiness")!, "3");
         Wait(viewer.TexturesSaved);
@@ -231,7 +232,11 @@ public sealed class ShaderApplyToTests
         Assert.True(viewer.Saving.Result, viewer.StatusText.Text);
         FiveFury.Ydr.Ydr file = FiveFury.Ydr.Ydr.Read(written!);
         Assert.Equal(2, file.Drawable.Materials.Count);
-        Assert.Equal(8, ModelContent.EmbeddedTextures("pair.ydr", written!).Textures.Single().Width);
+        FiveFury.Textures.Texture embedded = ModelContent.EmbeddedTextures("pair.ydr", written!).Textures.Single();
+        Assert.Equal((8, "pair_x"), (embedded.Width, embedded.Name));
+        // Both entries, the split's too, refer to it by its new name.
+        Assert.All(file.Drawable.Materials, material =>
+            Assert.Equal("pair_x", material.GetParameters().Single(value => value.Texture is not null).Texture!.Name));
     }
 
     [AvaloniaFact]

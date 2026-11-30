@@ -516,6 +516,8 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         dictionary = null;
         ydrDocument = null;
         textureRenames = new(StringComparer.Ordinal);
+        renamesSaved = new(StringComparer.Ordinal);
+        renamesSaving = new(StringComparer.Ordinal);
         deletedTextureOrigins = new(StringComparer.Ordinal);
         sourceName = "";
         sourcePath = "";

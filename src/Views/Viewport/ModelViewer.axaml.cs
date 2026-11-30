@@ -397,6 +397,7 @@ public partial class ModelViewer : UserControl, IModalContent
         {
             modelTextures = saved.Textures;
             textureRevision++;
+            renamedSinceShown = Renamed(renamedSinceShown, saved.Renames);
             RefreshTitle();
         }
         int read = ++generation;
@@ -424,9 +425,31 @@ public partial class ModelViewer : UserControl, IModalContent
             ShowAgain(after);
             ShowTextures(after);
             ShowStats(after);
+            // A .ydr read again from what the editor saved has its materials as it left them, renames and all.
+            if (file.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase))
+                renamedSinceShown = null;
         }
         if (started)
             StatusText.Text = again?.Surfaces is not null ? Location : failure ?? Location;
+    }
+
+    // The embedded textures renamed since the drawable shown was read (by the names its materials know them by): what
+    // its materials follow when the textures are put into it to be written. A .ydr read again from what the editor saved
+    // has them already; a fragment's or a dictionary's, read from the file, until it is saved.
+    private Dictionary<string, string>? renamedSinceShown;
+
+    // Renames made since, over those before: one renamed again goes from its first name to its last.
+    private static Dictionary<string, string>? Renamed(Dictionary<string, string>? before, IReadOnlyDictionary<string, string>? since)
+    {
+        if (since is null || since.Count == 0)
+            return before;
+        var renamed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach ((string first, string was) in before ?? [])
+            renamed[first] = since.GetValueOrDefault(was, was);
+        foreach ((string was, string now) in since)
+            if (!(before ?? []).ContainsValue(was) && !renamed.ContainsKey(was))
+                renamed[was] = now;
+        return renamed;
     }
 
     /// <summary>Shows a fragment damaged, its damaged drawables in place of their intact ones, or intact; one with no damaged state stays intact.</summary>
@@ -954,31 +977,58 @@ public partial class ModelViewer : UserControl, IModalContent
     // Writes the file as it is now through a target, off the UI thread; then, once it is written, runs afterwards.
     private bool SaveTo(SaveTarget target, string name, Action? afterwards)
     {
-        if (surfaces?.Writer is not { } write)
+        if (surfaces?.Writer is null)
             return false;
+        // Textures given to it are being read into it (not while a geometry's entry of its own is unsaved, when they
+        // aren't): it is written once they show, from what was read, with the materials as the editor left them.
+        if (!TexturesSaved.IsCompleted && !shaderEdits.HasUnsavedSplits)
+        {
+            saving = true;
+            StatusText.Foreground = Ui.Theme.TextFaint;
+            StatusText.Text = $"Saving {name}…";
+            Saving = AfterRead();
+            return true;
+
+            async Task<bool> AfterRead()
+            {
+                await TexturesSaved;
+                saving = false;
+                return !closed && Write(target, name, afterwards) is { } written && await written;
+            }
+        }
+        if (Write(target, name, afterwards) is not { } writing)
+            return false;
+        Saving = writing;
+        return true;
+    }
+
+    // The drawable written as it is now and put where it lives, off the UI thread; null when it can't be.
+    private Task<bool>? Write(SaveTarget target, string name, Action? afterwards)
+    {
+        if (surfaces?.Writer is not { } write)
+            return null;
         // What is written is what the values and textures are now; a change made while it is put in place stays a
-        // change. The textures are put into the drawable shown, which may not be drawn with them yet (it is read again
-        // with them, or isn't while a geometry has an entry of its own not saved).
+        // change. The textures are put into the drawable shown, which isn't drawn with them while a geometry has an
+        // entry of its own not saved, with the materials' references following their renames.
         ShaderSnapshot saved = shaderEdits.Snapshot();
         int textures = textureRevision;
         byte[] bytes;
         try
         {
             if (modelTextures is { } given)
-                surfaces.PutTextures?.Invoke(given);
+                surfaces.PutTextures?.Invoke(given, renamedSinceShown);
             bytes = write();
             target.Prepare?.Invoke();
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {
             ShowSaveFailure(name, error.Message);
-            return false;
+            return null;
         }
         saving = true;
         StatusText.Foreground = Ui.Theme.TextFaint;
         StatusText.Text = $"Saving {name}…";
-        Saving = Finish();
-        return true;
+        return Finish();
 
         async Task<bool> Finish()
         {
@@ -995,12 +1045,16 @@ public partial class ModelViewer : UserControl, IModalContent
             if (failure is null)
             {
                 // Read again from what was saved, from now on: the drawable shown is what was written, and a read begun
-                // before it was isn't shown.
-                data = bytes;
-                bool current = shownGeneration == generation;
-                generation++;
-                if (current)
-                    shownGeneration = generation;
+                // before it was isn't shown. Not when its textures were changed meanwhile: what it is read from has them.
+                if (textureRevision == textures)
+                {
+                    data = bytes;
+                    renamedSinceShown = null;
+                    bool current = shownGeneration == generation;
+                    generation++;
+                    if (current)
+                        shownGeneration = generation;
+                }
                 afterwards?.Invoke();
                 shaderEdits.MarkSaved(saved);
                 savedTextureRevision = textures;

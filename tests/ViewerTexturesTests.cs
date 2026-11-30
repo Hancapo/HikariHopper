@@ -13,7 +13,7 @@ public sealed class ViewerTexturesTests
     private static Texture Diffuse(int size, string name = "tri_d") =>
         new(name, size, size, TextureFormat.BC1Unorm, 1, new byte[size * size / 2]);
 
-    private static byte[] Triangle(int size) => TestDrawables.Triangle(diffuse: Diffuse(size));
+    private static byte[] Triangle(int size, string name = "tri_d") => TestDrawables.Triangle(diffuse: Diffuse(size, name));
 
     private static void Wait(Task task)
     {
@@ -60,6 +60,27 @@ public sealed class ViewerTexturesTests
         // Opened again, the editor has what the viewer saved.
         Assert.True(viewer.OpenTextures());
         Assert.Equal(written, asked.Data);
+    }
+
+    [AvaloniaFact]
+    public void A_save_while_the_textures_are_read_in_writes_them_as_read_and_shows_them()
+    {
+        EmbeddedTextures? asked = null;
+        byte[]? written = null;
+        Views.ModelViewer viewer = Open("tri.ydr", Triangle(4), bytes => written = bytes, textures => asked = textures);
+        Assert.True(viewer.OpenTextures());
+        // Renamed and bigger, and saved at once, before the drawable is read again with it.
+        byte[] saved = Triangle(8, "tri_x");
+        asked!.Saved(new SavedDocument([.. ModelContent.EmbeddedTextures("tri.ydr", saved).Textures], saved,
+            new Dictionary<string, string> { ["tri_d"] = "tri_x" }));
+        Assert.True(viewer.Command('S'));
+        Wait(viewer.Saving);
+        Assert.True(viewer.Saving.Result, viewer.StatusText.Text);
+        // Written as read again: its material refers to the texture by its new name; and shown with it.
+        FiveFury.Ydr.Ydr file = FiveFury.Ydr.Ydr.Read(written!);
+        Assert.Equal("tri_x", file.Drawable.Materials.Single().GetParameters().Single(value => value.Texture is not null).Texture!.Name);
+        Assert.Equal(8, viewer.Surfaces!.Materials.Single().Diffuse!.Width);
+        Assert.False(viewer.HasUnsavedChanges);
     }
 
     [AvaloniaFact]
