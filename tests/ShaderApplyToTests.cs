@@ -425,6 +425,53 @@ public sealed class ShaderApplyToTests
     }
 
     [AvaloniaFact]
+    public void Undoing_texture_changes_keeps_a_split_saved_between_them()
+    {
+        Action<SavedDocument>? tell = null;
+        byte[]? written = null;
+        Views.ModelViewer viewer = Open(TexturedPair(4), new SaveTarget(bytes => written = bytes), textures => tell = textures.Saved);
+        int Width() => viewer.Surfaces!.Materials.First(material => material.Diffuse is not null).Diffuse!.Width;
+        void Textures(byte[] saved)
+        {
+            Assert.True(viewer.OpenTextures());
+            tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", saved).Textures], saved));
+            Wait(viewer.TexturesSaved);
+        }
+        void Save()
+        {
+            Assert.True(viewer.Save());
+            Wait(viewer.Saving);
+            Assert.True(viewer.Saving.Result, viewer.StatusText.Text);
+        }
+        // 8-pixel textures; then the left triangle given an entry of its own, and saved.
+        Textures(TexturedPair(8));
+        PickLeft(viewer);
+        viewer.Card.ApplyToOne = true;
+        Type(viewer.Card.Field("bumpiness")!, "3");
+        Save();
+        Assert.Equal(2, FiveFury.Ydr.Ydr.Read(written!).Drawable.Materials.Count);
+        // 16-pixel textures over the saved drawable, as the editor would give them.
+        FiveFury.Ydr.Ydr bigger = FiveFury.Ydr.Ydr.Read(written!);
+        ModelContent.PutEmbedded([bigger.Drawable], [.. ModelContent.EmbeddedTextures("pair.ydr", TexturedPair(16)).Textures]);
+        Textures(bigger.Write());
+        Assert.Equal(16, Width());
+
+        // Both texture changes undone: the 4-pixel textures, on the drawable as saved, its split kept.
+        Assert.True(viewer.Command('Z'));
+        Wait(viewer.TexturesSaved);
+        Assert.Equal(8, Width());
+        Assert.True(viewer.Command('Z'));
+        Wait(viewer.TexturesSaved);
+        Assert.Equal(4, Width());
+        Assert.Equal(2, viewer.Surfaces!.Sources.Count);
+        Assert.Equal((3f, 1f), Drawn(viewer));
+        Save();
+        FiveFury.Ydr.Ydr file = FiveFury.Ydr.Ydr.Read(written!);
+        Assert.Equal(2, file.Drawable.Materials.Count);
+        Assert.Equal(4, ModelContent.EmbeddedTextures("pair.ydr", written!).Textures.Single().Width);
+    }
+
+    [AvaloniaFact]
     public void Once_saved_as_another_file_its_embedded_textures_still_open_as_the_viewer_has_them()
     {
         using var folder = new Textures.TempFolder();
