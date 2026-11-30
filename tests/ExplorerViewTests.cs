@@ -330,6 +330,21 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.Equal(["# GRAND THEFT AUTO V", "Enhanced|enhanced||", "Legacy|legacy||Ctrl+O", "# RED DEAD REDEMPTION 2", "PC|rdr2||"],
             Shown(menus.OpenGameItem));
 
+        // A change while its rows are open waits until they close, so the rows under the pointer stay put.
+        object firstRow = menus.OpenGameItem.Items[1]!;
+        menus.OpenGameItem.IsSubMenuOpen = true;
+        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, "");
+        ui.Tabs.GamePathSettings.Refresh();
+        Pump();
+        Assert.Same(firstRow, menus.OpenGameItem.Items[1]);
+        menus.OpenGameItem.IsSubMenuOpen = false;
+        Pump();
+        Assert.Equal(["# GRAND THEFT AUTO V", "Enhanced|enhanced||", "Legacy|legacy||Ctrl+O", "# RED DEAD REDEMPTION 2", "Not set up|rdr2|dim|Settings…"],
+            Shown(menus.OpenGameItem));
+        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, rdr2);
+        ui.Tabs.GamePathSettings.Refresh();
+        Pump();
+
         // Choosing one opens it.
         Trigger(menus.OpenGameItem.Items.OfType<Views.Controls.RetroMenuItem>().First());
         Settle(ui.Bridge);

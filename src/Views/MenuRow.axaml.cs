@@ -40,6 +40,13 @@ public partial class MenuRow : UserControl
         Bind(GoButton, "GoMenu");
         Bind(HelpButton, "HelpMenu");
         OpenGameItem = menus[FileButton].Items.OfType<RetroMenuItem>().First(item => item.Tag is "OpenGame");
+        // A change while its rows are open (a game loading in another tab) waits until they close, so the rows under the
+        // pointer stay put.
+        OpenGameItem.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == MenuItem.IsSubMenuOpenProperty && !OpenGameItem.IsSubMenuOpen && gamesStale)
+                RefreshGames();
+        };
         RefreshGames();
         // A menu bar's clicks, pointing and keys, as the viewers' bars have them.
         bar = MenuBar.Attach(this, [.. menus.Select(pair => new MenuBar.Title(pair.Key, pair.Value,
@@ -112,8 +119,9 @@ public partial class MenuRow : UserControl
         RefreshGames();
     }
 
-    // The tabs whose games File › Open game lists.
+    // The tabs whose games File › Open game lists; whether they changed while its rows were open.
     private ExplorerTabsViewModel? gamesFrom;
+    private bool gamesStale;
 
     /// <summary>File › Open game: the games as the start page lists them, a heading each, their installs under it.</summary>
     internal RetroMenuItem OpenGameItem { get; }
@@ -130,6 +138,9 @@ public partial class MenuRow : UserControl
     // Ctrl+O is shown on the one it opens.
     private void RefreshGames()
     {
+        gamesStale = OpenGameItem.IsSubMenuOpen;
+        if (gamesStale)
+            return;
         ExplorerTabsViewModel? tabs = Tabs;
         GamePathSettings? paths = tabs?.GamePathSettings;
         string configured = tabs is not null && ConfiguredGameAvailable(tabs) ? GameSettings.ConfiguredGameRootToOpen() : "";
