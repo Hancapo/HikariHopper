@@ -302,7 +302,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         })];
 
         // Open game and Open, each a submenu, where the three Open items were.
-        Assert.Equal(["New tab", "-", "Open game", "Open", "-", "Close archive or folder", "-", "Close tab", "-", "Exit"],
+        Assert.Equal(["New tab", "-", "Open game", "Open", "-", "Close archive or folder", "-", "Exit"],
             file.Items.Select(item => (item as Views.Controls.RetroMenuItem)?.Text ?? "-"));
         Views.Controls.RetroMenuItem open = file.Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text == "Open");
         Assert.Equal(["RPF archive…|||Ctrl+Shift+O", "Folder…|||Ctrl+Shift+D"], Shown(open));
@@ -353,6 +353,78 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Settle(ui.Bridge);
         Pump();
         Assert.Equal(Path.GetFullPath(enhanced).TrimEnd(Path.DirectorySeparatorChar), ui.Bridge.GamePath);
+    }
+
+    [AvaloniaFact]
+    public void ATabsMenuDuplicatesItAndClosesTheOthersOrThoseToItsRight()
+    {
+        Explorer ui = OpenExplorer(openGame: false);
+        foreach (string folder in new[] { "x64", "update", "mods" })
+            Directory.CreateDirectory(Path.Combine(Work, folder));
+        MakeGame();
+        foreach (string folder in new[] { "x64", "update", "mods" })
+        {
+            if (folder != "x64")
+                ui.Tabs.NewTab();
+            ui.Bridge.OpenGame(Work);
+            Settle(ui.Bridge);
+            ui.Bridge.Navigate(folder);
+            Settle(ui.Bridge);
+        }
+        ui.Tabs.ActivateTab(1);
+        Pump();
+        TabStrip strip = ui.Find<TabStrip>();
+        List<string> Paths() => [.. ui.Tabs.Tabs.Select(tab => tab.CurrentPath)];
+        List<(string, string)> Menu(int index)
+        {
+            TabStripTab tab = strip.TabAt(index)!;
+            Point at = tab.TranslatePoint(new Point(tab.Bounds.Width / 2, tab.Bounds.Height / 2), ui.Window)!.Value;
+            ui.Window.MouseMove(at);
+            ui.Window.MouseDown(at, MouseButton.Right);
+            ui.Window.MouseUp(at, MouseButton.Right);
+            Pump(60);
+            Assert.NotNull(strip.TabMenu);
+            return [.. strip.TabMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().Select(item => (item.Text, item.Shortcut))];
+        }
+        void Choose(string text)
+        {
+            strip.TabMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().Single(item => item.Text == text).Trigger();
+            Pump();
+            Assert.Null(strip.TabMenu);
+        }
+
+        // A right click on a tab, the one shown here: Ctrl+W beside Close tab, which closes it; tabs to its right to close.
+        Assert.Equal([("Duplicate tab", ""), ("Close tab", "Ctrl+W"), ("Close other tabs", ""), ("Close tabs to the right", "")], Menu(1));
+        // Neither switches to the tab nor starts dragging it.
+        Assert.Equal(1, ui.Tabs.ActiveIndex);
+        Assert.False(strip.Dragging);
+
+        // Duplicated: a tab just after it, shown, on the same game at the same place.
+        Choose("Duplicate tab");
+        Settle(ui.Bridge);
+        Assert.Equal(["x64", "update", "update", "mods"], Paths());
+        Assert.Equal(2, ui.Tabs.ActiveIndex);
+        Assert.Equal(ui.Tabs.Tabs[1].GamePath, ui.Tabs.Tabs[2].GamePath);
+        Assert.NotSame(ui.Tabs.Tabs[1], ui.Tabs.Tabs[2]);
+
+        // The last tab has none to its right, so that row isn't there; Close tab has no key on a tab not shown.
+        Assert.Equal([("Duplicate tab", ""), ("Close tab", ""), ("Close other tabs", "")], Menu(3));
+        strip.TabMenu!.Close();
+        Pump();
+
+        Menu(1);
+        Choose("Close tabs to the right");
+        Assert.Equal(["x64", "update"], Paths());
+
+        // Closing the others shows the one kept.
+        Menu(0);
+        Choose("Close other tabs");
+        Assert.Equal(["x64"], Paths());
+        Assert.Equal(0, ui.Tabs.ActiveIndex);
+        // A lone tab has no others to close.
+        Assert.Equal([("Duplicate tab", ""), ("Close tab", "Ctrl+W")], Menu(0));
+        Choose("Close tab");
+        Assert.False(ui.Bridge.HasWorkspace);
     }
 
     [AvaloniaFact]

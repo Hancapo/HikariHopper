@@ -63,13 +63,39 @@ public sealed class ExplorerTabsViewModel : ObservableObject
     /// Opens <paramref name="path"/> (a path as the address bar takes it) in a new tab on <paramref name="source"/>'s
     /// game or RPF, and shows that tab; <paramref name="source"/> stays as it is.
     /// </summary>
-    private void OpenInNewTab(ExplorerViewModel source, string path)
+    private void OpenInNewTab(ExplorerViewModel source, string path) => OpenLike(source, path, after: -1);
+
+    /// <summary>
+    /// Opens a copy of the tab at <paramref name="row"/> just after it, and shows it: on the same game, folder or archive,
+    /// at the same place (on its Files side, from a world); an empty tab for one with nothing open.
+    /// </summary>
+    public void DuplicateTab(int row)
+    {
+        if (row < 0 || row >= tabs.Count)
+            return;
+        ExplorerViewModel source = tabs[row];
+        if (!source.HasWorkspace)
+        {
+            int added = NewTab();
+            if (row + 1 < tabs.Count)
+                MoveTab(added, row + 1);
+            return;
+        }
+        if (RefusedWhileWriting(source))
+            return;
+        OpenLike(source, source.CurrentPath, after: row);
+    }
+
+    // A new tab on what source has open, at path, after the tab at `after` (at the end for -1).
+    private void OpenLike(ExplorerViewModel source, string path, int after)
     {
         string game = source.HasGame ? source.GamePath : "";
         string folder = source.HasFolder ? source.FolderPath : "";
         string archive = source.HasGame ? "" : source.Provider.ArchivePath;
         int row = NewTab();
         ExplorerViewModel tab = tabs[row];
+        if (after >= 0 && after + 1 < tabs.Count)
+            MoveTab(row, after + 1);
         if (game.Length > 0)
         {
             tab.OpenGame(game);
@@ -290,6 +316,49 @@ public sealed class ExplorerTabsViewModel : ObservableObject
     }
 
     public void CloseActiveTab() => CloseTab(activeIndex);
+
+    /// <summary>Closes every tab but the one at <paramref name="row"/>, which is shown; each asks about what it has unsaved.</summary>
+    public void CloseOtherTabs(int row)
+    {
+        if (row < 0 || row >= tabs.Count)
+            return;
+        ExplorerViewModel kept = tabs[row];
+        ActivateTab(row);
+        CloseInTurn([.. tabs.Where(tab => tab != kept)]);
+    }
+
+    /// <summary>Closes the tabs after the one at <paramref name="row"/>; each asks about what it has unsaved.</summary>
+    public void CloseTabsToTheRight(int row)
+    {
+        if (row < 0 || row >= tabs.Count)
+            return;
+        CloseInTurn([.. tabs.Skip(row + 1)]);
+    }
+
+    // Closes the tabs one after another, each once its unsaved changes are resolved; kept open, one stops the rest. The
+    // next is asked about once the last one's asking is over, since the view asks about one tab at a time.
+    private void CloseInTurn(IReadOnlyList<ExplorerViewModel> closing, int next = 0)
+    {
+        while (next < closing.Count && !tabs.Contains(closing[next]))
+            next++;
+        if (next >= closing.Count)
+            return;
+        ExplorerViewModel bridge = closing[next];
+        void Close()
+        {
+            CloseTabCore(bridge);
+            if (!tabs.Contains(bridge))
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => CloseInTurn(closing, next + 1));
+        }
+        if (ConfirmClose is { } confirm)
+        {
+            confirm(bridge, Close);
+            return;
+        }
+        if (bridge.EntryOperationBusy && !bridge.TextureViewer.Saving)
+            return;
+        bridge.TextureViewer.RequestDocumentChange(Close);
+    }
 
     public void OpenRecentGame(string path) => ActiveBridge.OpenGameAsync(path);
 

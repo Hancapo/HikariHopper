@@ -277,8 +277,6 @@ public partial class MenuRow : UserControl
 
     private void OnCloseArchive(object? sender, RoutedEventArgs e) => Bridge?.CloseArchiveOrFolder();
 
-    private void OnCloseTab(object? sender, RoutedEventArgs e) => Tabs?.CloseActiveTab();
-
     private void OnExit(object? sender, RoutedEventArgs e)
     {
         // As the close button does: the window asks about unsaved files first, and the app ends when it has closed.
