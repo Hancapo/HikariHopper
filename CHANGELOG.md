@@ -10,6 +10,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Changed
+
+- A drawable's embedded textures edited from the 3D viewer are saved into it there, as an unsaved change the viewer writes with its shader values, and closing or quitting asks about it; a fragment's or a drawable dictionary's can now be written back into it. ([#365](https://github.com/Hancapo/HikariHopper/pull/365))
+
 ### Fixed
 
 - Title-bar menus opened over a world run their items when clicked, including menus already used on the Files side. ([#338](https://github.com/Hancapo/HikariHopper/pull/338))
