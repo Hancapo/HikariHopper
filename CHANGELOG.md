@@ -12,7 +12,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Changed
 
-- Red Dead Redemption 2's row on the start page is named Standard, instead of the store it was installed from (Steam, Epic Games, Rockstar Games Launcher or PC). ([#PR](https://github.com/Hancapo/HikariHopper/pull/PR))
+- Red Dead Redemption 2's row on the start page is named Standard, instead of the store it was installed from (Steam, Epic Games, Rockstar Games Launcher or PC). ([#370](https://github.com/Hancapo/HikariHopper/pull/370))
 
 ### Fixed
 
