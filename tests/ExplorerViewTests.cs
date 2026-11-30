@@ -327,7 +327,10 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.LastGameRootKey, legacy);
         ui.Tabs.GamePathSettings.Refresh();
         Pump();
-        Assert.Equal(["# GRAND THEFT AUTO V", "Enhanced|enhanced||", "Legacy|legacy||Ctrl+O", "# RED DEAD REDEMPTION 2", "PC|rdr2||"],
+        // RDR2's row named as the start page names it.
+        string rdr2Row = HikariHopper.Core.GameCatalog.Launcher(edition => edition == HikariHopper.Core.GameSettings.Rdr2Edition ? rdr2 : "", [])
+            .Single(group => group.Game.Id == HikariHopper.Core.GameCatalog.Rdr2).Entries.Single().Title;
+        Assert.Equal(["# GRAND THEFT AUTO V", "Enhanced|enhanced||", "Legacy|legacy||Ctrl+O", "# RED DEAD REDEMPTION 2", $"{rdr2Row}|rdr2||"],
             Shown(menus.OpenGameItem));
 
         // A change while its rows are open waits until they close, so the rows under the pointer stay put.
