@@ -18,7 +18,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Both worlds free the draw lists they record again as models change detail, which they kept for good: 1.1 GB after two minutes of flying over GTA V's city. ([#340](https://github.com/Hancapo/HikariHopper/pull/340))
 - Shadows in both worlds hold steady after models are let go, instead of buildings' shadows flickering on and off with the camera still. ([#340](https://github.com/Hancapo/HikariHopper/pull/340))
 
-- Decals, glass and other blended surfaces can be selected in both worlds: a decal where it shows, over the surface it lies on, and a window as its pane rather than what is behind it. A model made only of decals is outlined by them. ([#356](https://github.com/Hancapo/HikariHopper/pull/356))
+- Decals, glass and other blended surfaces can be selected in both worlds: a decal where it shows, over the surface it lies on, and a window as its pane rather than what is behind it. A model made only of decals is outlined by them. GTA V's night-only lights, drawn as nothing by day, are no longer selected then. ([#356](https://github.com/Hancapo/HikariHopper/pull/356))
 
 ### Performance
 

@@ -470,10 +470,12 @@ public sealed class WorldRenderingTests
 
     [Theory]
     // A decal a centimetre over the ground, and a pane of glass (blended, as the map's glass is) two metres over it; and
-    // a decal its vertex alpha leaves undrawn, which isn't picked: the ground under it is.
+    // a decal its vertex alpha leaves undrawn, which isn't picked: the ground under it is; nor is a night-only square by
+    // day, drawn as nothing.
     [InlineData("decal", .01f, null, 1f, true)]
     [InlineData("default", 2f, (byte)1, 1f, true)]
     [InlineData("decal", .01f, null, 0f, false)]
+    [InlineData("emissivenight_geomnightonly", 2f, null, 1f, false)]
     public void A_decal_or_a_pane_of_glass_is_picked_over_what_s_behind_it_where_it_shows(string shader, float height, byte? bucket,
         float vertexAlpha, bool shows)
     {

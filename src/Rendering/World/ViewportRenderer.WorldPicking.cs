@@ -198,7 +198,8 @@ internal sealed unsafe partial class ViewportRenderer
         }
         var slots = new uint[listedAssets.Count * PickSlot / 4];
         // Each with the day/night balance a night-only decal's alpha goes by (Gta5/world_pick.wgsl).
-        uint night = BitConverter.SingleToUInt32Bits(NightEmissives.Balance(Hours));
+        float balance = NightEmissives.Balance(Hours);
+        uint night = BitConverter.SingleToUInt32Bits(balance);
         for (int i = 0; i < listedAssets.Count; i++)
         {
             slots[i * PickSlot / 4] = (uint)listedAssets[i].Id;
@@ -234,6 +235,10 @@ internal sealed unsafe partial class ViewportRenderer
                 {
                     uint count = (uint)asset.LodCount[mesh.Level];
                     if (count == 0 || !mesh.Part.Shown || mesh.Decal != (decals == 1) || !mesh.Decal && !mesh.Opaque && !PickedBlended(mesh))
+                        continue;
+                    // Night-only, it's drawn as nothing while the day/night balance is nought (Gta5/surface.wgsl's
+                    // day_night_vertex_scale), and so isn't picked: what's behind it is.
+                    if (mesh.NightOnly && balance <= 0)
                         continue;
                     if (!bound)
                     {
@@ -303,6 +308,9 @@ internal sealed unsafe partial class ViewportRenderer
         // Its shape without its decals, whose quads go past what they show; a model of decals alone, by them where they
         // show, as they're picked (each through its game's decal test, with its material).
         bool decalsOnly = !asset.Meshes.Any(mesh => mesh.Level == level && !mesh.Decal);
+        // At the hour it is now, not the one it was picked at: a night-only decal's outline fades with it by day.
+        if (decalsOnly && pickAssets is not null)
+            queue.WriteBuffer(pickAssets, 4, (ReadOnlySpan<uint>)[BitConverter.SingleToUInt32Bits(NightEmissives.Balance(Hours))]);
         foreach (WorldMesh mesh in asset.Meshes)
         {
             if (mesh.Level != level || mesh.Decal != decalsOnly)
