@@ -275,7 +275,9 @@ public sealed partial class TextureViewerViewModel
         savedRevision = revision;
         SavedDocument? saved = savedNow;
         savedNow = null;
-        SetStatus($"Saved {label}");
+        // Saved into the 3D viewer as each change is made, the change's own status stays.
+        if (!savesEachChange)
+            SetStatus($"Saved {label}");
         EmitStateChanged();
         // Whoever opened it is told what it wrote now, while it stays open: a model shows its textures as saved.
         if (saved is not null)

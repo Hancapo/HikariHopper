@@ -310,15 +310,24 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     /// </summary>
     public void OpenDictionary(string name, string sourcePath, byte[] data,
         Action<byte[]>? sourceSaver = null, Action? sourcePrepare = null, string sourceRootPath = "",
-        Action<SavedDocument>? afterSave = null)
+        Action<SavedDocument>? afterSave = null, bool savesEachChange = false)
     {
         byte[] copy = data.ToArray();
         RequestDocumentChange(() =>
         {
             OpenDictionaryNow(name, sourcePath, copy, sourceSaver, sourcePrepare, sourceRootPath);
             this.afterSave = afterSave;
+            this.savesEachChange = savesEachChange;
         });
     }
+
+    // Whether each change is saved as soon as it is made: a drawable's textures opened from the 3D viewer, whose saves
+    // go into the viewer's drawable, which is what asks to be saved. Such a document is never left with changes of its own.
+    private bool savesEachChange;
+    private bool savePosted;
+
+    /// <summary>Whether each change is saved as it is made, into the 3D viewer that opened the textures.</summary>
+    public bool SavesEachChange => savesEachChange;
 
     /// <summary>Runs <paramref name="action"/> once unsaved changes are resolved (Python <c>request_document_change</c>).
     /// While saving, it runs after the save succeeds; with unsaved edits it waits for <see cref="ResolvePendingChanges"/>.</summary>
@@ -529,6 +538,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         revision = 0;
         savedRevision = 0;
         nextRevision = 0;
+        savesEachChange = false;
         error = "";
         SetTextures([]);
         SetStatus("No texture dictionary loaded");
@@ -840,6 +850,17 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         foreach (string name in StateProperties)
             OnPropertyChanged(name);
         EmitDerived();
+        // A change made, and nothing under way: saved into the 3D viewer at once, once this one is told.
+        if (savesEachChange && Modified && !OperationBusy && !savePosted)
+        {
+            savePosted = true;
+            Post(() =>
+            {
+                savePosted = false;
+                if (savesEachChange && Modified && !OperationBusy)
+                    SaveYtd();
+            });
+        }
     }
 
     private void EmitSelectionChanged()

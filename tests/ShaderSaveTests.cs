@@ -303,7 +303,7 @@ public sealed class SaveTargetTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void A_drawables_embedded_textures_open_as_the_viewer_has_them_and_save_into_it_not_its_rpf()
+    public void A_drawables_embedded_textures_open_as_the_viewer_has_them_and_each_change_goes_into_it_not_its_rpf()
     {
         static byte[] Textured(int size) => TestDrawables.Triangle(diffuse: new FiveFury.Textures.Texture("tri_d", size, size,
             CommonFury.Textures.TextureFormat.BC1Unorm, 1, new byte[size * size / 2]));
@@ -334,15 +334,26 @@ public sealed class SaveTargetTests : ExplorerTestBase
         Assert.Equal("tri.ydr", bridge.TextureViewer.SourceName);
         Assert.Equal("8 × 8", Assert.Single(bridge.TextureViewer.TexturesModel).Dimensions);
 
-        // Its save goes to the viewer, and the RPF is left as it was.
-        Assert.True(bridge.TextureViewer.SaveYtd());
+        // A change goes into the viewer as it is made, with nothing saved in the editor: closing it has nothing to ask.
+        // The RPF is left as it was; the viewer is what saves it.
+        Assert.True(bridge.TextureViewer.SavesEachChange);
+        Assert.True(bridge.TextureViewer.RenameSelected("tri_x"));
         clock.Restart();
-        while (told is null && clock.ElapsedMilliseconds < 10_000)
+        while ((told is null || bridge.TextureViewer.Modified) && clock.ElapsedMilliseconds < 10_000)
             TestWait.Pump(10);
         Assert.NotNull(told);
-        Assert.Equal(8, Assert.Single(told.Textures).Width);
-        Assert.Equal(8, Rendering.ModelContent.EmbeddedTextures("tri.ydr", told.Data).Textures.Single().Width);
+        Assert.Equal("tri_x", Assert.Single(told.Textures).Name);
+        Assert.Equal("tri_x", Rendering.ModelContent.EmbeddedTextures("tri.ydr", told.Data).Textures.Single().Name);
+        Assert.False(bridge.TextureViewer.Modified);
         Assert.Equal(before, File.ReadAllBytes(archivePath));
+
+        // Undone in the editor, that goes into the viewer too.
+        told = null;
+        Assert.True(bridge.TextureViewer.Undo());
+        clock.Restart();
+        while ((told is null || bridge.TextureViewer.Modified) && clock.ElapsedMilliseconds < 10_000)
+            TestWait.Pump(10);
+        Assert.Equal("tri_d", Assert.Single(told!.Textures).Name);
         Assert.False(bridge.TextureViewer.Modified);
     }
 }

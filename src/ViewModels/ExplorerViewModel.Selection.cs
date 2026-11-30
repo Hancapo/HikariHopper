@@ -639,7 +639,7 @@ public sealed partial class ExplorerViewModel
         }
         if (textures.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase) && textures.Textures is null)
         {
-            TextureViewer.OpenDictionary(textures.Name, "", data, sourceSaver: _ => { }, afterSave: textures.Saved);
+            TextureViewer.OpenDictionary(textures.Name, "", data, sourceSaver: _ => { }, afterSave: textures.Saved, savesEachChange: true);
             SetStatus($"Opening the textures of {textures.Name}");
             return;
         }
@@ -673,7 +673,8 @@ public sealed partial class ExplorerViewModel
             SetStatus($"Could not open the textures of {name}: {error.Message}");
             return;
         }
-        TextureViewer.OpenDictionary($"{name} textures", "", dictionary, sourceSaver: intoModel ? _ => { } : null, afterSave: afterSave);
+        TextureViewer.OpenDictionary($"{name} textures", "", dictionary, sourceSaver: intoModel ? _ => { } : null, afterSave: afterSave,
+            savesEachChange: intoModel);
         SetStatus($"Opening the textures of {name}");
     }
 
