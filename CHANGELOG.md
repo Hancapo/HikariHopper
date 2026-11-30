@@ -17,6 +17,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Fixed
 
+- A search result or a folder opened in a new tab shows it at once, instead of the start page fading out over it first. ([#368](https://github.com/Hancapo/HikariHopper/pull/368))
 - Title-bar menus opened over a world run their items when clicked, including menus already used on the Files side. ([#338](https://github.com/Hancapo/HikariHopper/pull/338))
 - GTA V trees and props cast their shadows in its world at every distance, instead of losing them between their most detailed model's reach and their low-detail stand-in's. ([#339](https://github.com/Hancapo/HikariHopper/pull/339))
 - Both worlds count each model's memory once, so they no longer reach their 4 GB limit and drop models, and the shadows they cast, while the camera moves. ([#339](https://github.com/Hancapo/HikariHopper/pull/339))

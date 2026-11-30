@@ -399,8 +399,23 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.Equal(1, ui.Tabs.ActiveIndex);
         Assert.False(strip.Dragging);
 
-        // Duplicated: a tab just after it, shown, on the same game at the same place.
-        Choose("Duplicate tab");
+        // Duplicated: a tab just after it, shown, on the same game at the same place, with no start page on the way.
+        // With the start page's fade on, as in the app: a start page shown on the way would fade out over the copy.
+        ExplorerScreen screen = ui.Find<ExplorerScreen>();
+        GameLoadingView.FadeDuration = TimeSpan.FromMilliseconds(320);
+        Ui.Motion.ReducedOverride = false;
+        try
+        {
+            strip.TabMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().Single(item => item.Text == "Duplicate tab").Trigger();
+            Assert.Null(screen.Leaving);
+            Assert.IsType<WorkspaceView>(screen.Page);
+            Pump();
+        }
+        finally
+        {
+            GameLoadingView.FadeDuration = TimeSpan.Zero;
+            Ui.Motion.ReducedOverride = null;
+        }
         Settle(ui.Bridge);
         Assert.Equal(["x64", "update", "update", "mods"], Paths());
         Assert.Equal(2, ui.Tabs.ActiveIndex);

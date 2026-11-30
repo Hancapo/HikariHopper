@@ -92,7 +92,7 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         string game = source.HasGame ? source.GamePath : "";
         string folder = source.HasFolder ? source.FolderPath : "";
         string archive = source.HasGame ? "" : source.Provider.ArchivePath;
-        int row = NewTab();
+        int row = AddTab();
         ExplorerViewModel tab = tabs[row];
         if (after >= 0 && after + 1 < tabs.Count)
             MoveTab(row, after + 1);
@@ -107,6 +107,7 @@ public sealed class ExplorerTabsViewModel : ObservableObject
             tab.OpenArchive(archive);
         }
         tab.GoToAddress(path);
+        ActivateTab(tabs.IndexOf(tab));
     }
 
     /// <summary>
@@ -118,13 +119,14 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         if (!source.HasGame || RefusedWhileWriting(source))
             return;
         string game = source.GamePath;
-        int row = NewTab();
+        int row = AddTab();
         ExplorerViewModel tab = tabs[row];
         int after = tabs.IndexOf(source);
         if (after >= 0 && after + 1 < tabs.Count)
             MoveTab(row, after + 1);
         tab.OpenGame(game);
         tab.GoToAddress(path);
+        ActivateTab(tabs.IndexOf(tab));
     }
 
     /// <summary>
@@ -144,17 +146,21 @@ public sealed class ExplorerTabsViewModel : ObservableObject
     public ExplorerViewModel OpenFolderInNewTab(string folder, string gameRoot, int after = -1)
     {
         bool loaded = tabs.Any(tab => tab.HasGame && SamePath(tab.GamePath, gameRoot));
-        int row = NewTab();
+        int row = AddTab();
         ExplorerViewModel opened = tabs[row];
         if (after >= 0 && after + 1 < tabs.Count)
             MoveTab(row, after + 1);
         if (loaded)
         {
+            // Open before it's shown, so no start page shows on the way.
             opened.OpenGame(gameRoot);
             opened.OpenFolder(folder);
+            ActivateTab(tabs.IndexOf(opened));
         }
         else
         {
+            // Shown first, over its loading view.
+            ActivateTab(tabs.IndexOf(opened));
             opened.OpenFolderWithGame(folder, gameRoot);
         }
         return opened;
@@ -194,6 +200,15 @@ public sealed class ExplorerTabsViewModel : ObservableObject
     /// <summary>Opens and activates an empty tab; returns its index.</summary>
     public int NewTab()
     {
+        int row = AddTab();
+        ActivateTab(row);
+        return row;
+    }
+
+    // An empty tab at the end, not shown: one that opens something at once is shown only once it has, so its start page
+    // never shows (and fades out) on the way.
+    private int AddTab()
+    {
         int row = tabs.Count;
         var bridge = new ExplorerViewModel();
         PropertyChangedEventHandler propertyChanged = (_, e) =>
@@ -232,7 +247,6 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         };
         tabs.Add(bridge);
         SynchronizeOperationState();
-        ActivateTab(row);
         return row;
     }
 
