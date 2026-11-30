@@ -23,7 +23,7 @@ internal sealed unsafe partial class ViewportRenderer
 
     private RenderPipeline? worldMask;
     private readonly RenderPipeline?[] worldPick = new RenderPipeline?[WorldFamilies], worldMaskedPick = new RenderPipeline?[WorldFamilies],
-        worldDecalPick = new RenderPipeline?[WorldFamilies];
+        worldDecalPick = new RenderPipeline?[WorldFamilies], worldDecalMask = new RenderPipeline?[WorldFamilies];
     private BindGroupLayout? pickAssetLayout;
     private Texture? pickTexture, pickDepth;
     private Buffer? pickAssets, pickReadback, pickedInstance;
@@ -113,7 +113,8 @@ internal sealed unsafe partial class ViewportRenderer
         {
             BindGroupLayouts = [sceneLayout, WorldMaterialLayout(family), pickAssetLayout!, worldInstanceLayout!],
         });
-        RenderPipeline Pick(string fragment) => gpu.Pipeline($"world-{family}-{fragment}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
+        // A decal's pushed towards the eye as the view's are (WorldBundles), so one it draws over its surface is picked over it.
+        RenderPipeline Pick(string fragment, bool decal = false) => gpu.Pipeline($"world-{family}-{fragment}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = layout,
             Vertex = new VertexState { Module = shader.Value, EntryPoint = "vs_world_pick", Buffers = [vertex, WorldInstanceLayout()] },
@@ -124,12 +125,30 @@ internal sealed unsafe partial class ViewportRenderer
                 EntryPoint = fragment,
                 Targets = new[] { new ColorTargetState { Format = TextureFormat.RG32Uint, WriteMask = ColorWriteMask.All } },
             },
-            DepthStencil = new DepthStencilState { Format = DepthFormat, DepthWriteEnabled = OptionalBool.True, DepthCompare = CompareFunction.GreaterEqual },
+            DepthStencil = new DepthStencilState
+            {
+                Format = DepthFormat,
+                DepthWriteEnabled = OptionalBool.True,
+                DepthCompare = CompareFunction.GreaterEqual,
+                DepthBias = decal ? 2 : 0,
+                DepthBiasSlopeScale = decal ? 1 : 0,
+            },
         }));
         worldPick[f] = Pick("fs_world_pick");
-        // Terrain is never cut out.
-        worldMaskedPick[f] = family == WorldFamily.GtaTerrain ? worldPick[f] : Pick("fs_world_pick_masked");
-        worldDecalPick[f] = family == WorldFamily.GtaTerrain ? worldPick[f] : Pick("fs_world_pick_decal");
+        // Only each game's surfaces are cut out or decals: GTA V's terrain and water never are, and their materials
+        // aren't a surface's to read the test from.
+        bool surfaces = family is WorldFamily.Gta or WorldFamily.Rdr2;
+        worldMaskedPick[f] = surfaces ? Pick("fs_world_pick_masked") : worldPick[f];
+        worldDecalPick[f] = surfaces ? Pick("fs_world_pick_decal", decal: true) : worldPick[f];
+        // A model of decals alone is outlined where they show, not by their quads.
+        if (surfaces)
+            worldDecalMask[f] = gpu.Pipeline($"world-{family}-mask-decal/{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
+            {
+                Layout = layout,
+                Vertex = new VertexState { Module = shader.Value, EntryPoint = "vs_world_pick", Buffers = [vertex, WorldInstanceLayout()] },
+                Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, CullMode = CullMode.None },
+                Fragment = new FragmentState { Module = shader.Value, EntryPoint = "fs_world_mask_decal", Targets = new[] { new ColorTargetState { Format = MaskFormat } } },
+            }));
     }
 
     /// <summary>
@@ -178,8 +197,13 @@ internal sealed unsafe partial class ViewportRenderer
             });
         }
         var slots = new uint[listedAssets.Count * PickSlot / 4];
+        // Each with the day/night balance a night-only decal's alpha goes by (Gta5/world_pick.wgsl).
+        uint night = BitConverter.SingleToUInt32Bits(NightEmissives.Balance(Hours));
         for (int i = 0; i < listedAssets.Count; i++)
+        {
             slots[i * PickSlot / 4] = (uint)listedAssets[i].Id;
+            slots[i * PickSlot / 4 + 1] = night;
+        }
         queue.WriteBuffer(pickAssets!, 0, (ReadOnlySpan<uint>)slots);
 
         CommandEncoder encoder = device.CreateCommandEncoder();
@@ -276,11 +300,21 @@ internal sealed unsafe partial class ViewportRenderer
         masked.SetVertexBuffer(0, asset.Vertices.Value.Buffer, asset.Vertices.Value.Offset, asset.Vertices.Value.Size);
         masked.SetVertexBuffer(1, pickedInstance!);
         masked.SetIndexBuffer(asset.Indices!.Value.Buffer, IndexFormat.Uint32, asset.Indices.Value.Offset, asset.Indices.Value.Size);
-        // Its shape without its decals, whose quads go past what they show; a model of decals alone, by them.
+        // Its shape without its decals, whose quads go past what they show; a model of decals alone, by them where they
+        // show, as they're picked (each through its game's decal test, with its material).
         bool decalsOnly = !asset.Meshes.Any(mesh => mesh.Level == level && !mesh.Decal);
         foreach (WorldMesh mesh in asset.Meshes)
-            if (mesh.Level == level && mesh.Decal == decalsOnly)
-                masked.DrawIndexed(mesh.Part.IndexCount, 1, mesh.Part.FirstIndex, 0, 0);
+        {
+            if (mesh.Level != level || mesh.Decal != decalsOnly)
+                continue;
+            if (decalsOnly && worldDecalMask[(int)mesh.Family] is { } decalMask && pickAssetGroup is not null)
+            {
+                masked.SetPipeline(decalMask);
+                masked.SetBindGroup(1, mesh.Material);
+                masked.SetBindGroup(2, pickAssetGroup, 0);
+            }
+            masked.DrawIndexed(mesh.Part.IndexCount, 1, mesh.Part.FirstIndex, 0, 0);
+        }
         masked.End();
         RenderPassEncoder outlined = encoder.BeginRenderPass(new RenderPassDescriptor
         {

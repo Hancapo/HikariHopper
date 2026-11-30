@@ -449,12 +449,13 @@ public sealed class WorldRenderingTests
     }
 
     // A flat square of a GTA V model, facing up, at a height, drawn by a shader in a render bucket (1, alpha, is blended).
-    private static Rendering.World.WorldAsset Square(RedFury.World.WorldAssetKey key, float size, float height, string shader, byte? bucket = null)
+    private static Rendering.World.WorldAsset Square(RedFury.World.WorldAssetKey key, float size, float height, string shader, byte? bucket = null,
+        float vertexAlpha = 1)
     {
         Vector3[] positions = [new(-size, -size, height), new(size, -size, height), new(size, size, height), new(-size, size, height)];
         var mesh = new FiveFury.Drawables.DrawableMeshInput(positions, [0, 1, 2, 0, 2, 3], "surface");
         mesh.SetChannel(CommonFury.Vertices.VertexSemantic.Normal, [.. Enumerable.Repeat(Vector4.UnitZ, 4)]);
-        mesh.SetChannel(CommonFury.Vertices.VertexSemantic.Color0, [.. Enumerable.Repeat(Vector4.One, 4)]);
+        mesh.SetChannel(CommonFury.Vertices.VertexSemantic.Color0, [.. Enumerable.Repeat(new Vector4(1, 1, 1, vertexAlpha), 4)]);
         mesh.SetChannel(CommonFury.Vertices.VertexSemantic.TexCoord0, [.. Enumerable.Repeat(Vector4.Zero, 4)]);
         var builder = new FiveFury.Drawables.DrawableBuilder { Name = "square" };
         builder.Materials.Add(new FiveFury.Drawables.DrawableMaterialInput { Name = "surface", Shader = shader, RenderBucket = bucket });
@@ -468,10 +469,13 @@ public sealed class WorldRenderingTests
     }
 
     [Theory]
-    // A decal a centimetre over the ground, and a pane of glass (blended, as the map's glass is) two metres over it.
-    [InlineData("decal", .01f, null)]
-    [InlineData("default", 2f, (byte)1)]
-    public void A_decal_or_a_pane_of_glass_is_picked_over_what_s_behind_it(string shader, float height, byte? bucket)
+    // A decal a centimetre over the ground, and a pane of glass (blended, as the map's glass is) two metres over it; and
+    // a decal its vertex alpha leaves undrawn, which isn't picked: the ground under it is.
+    [InlineData("decal", .01f, null, 1f, true)]
+    [InlineData("default", 2f, (byte)1, 1f, true)]
+    [InlineData("decal", .01f, null, 0f, false)]
+    public void A_decal_or_a_pane_of_glass_is_picked_over_what_s_behind_it_where_it_shows(string shader, float height, byte? bucket,
+        float vertexAlpha, bool shows)
     {
         GpuDevice gpu = TestGpu.Device();
         lock (gpu.Gate)
@@ -499,7 +503,8 @@ public sealed class WorldRenderingTests
             // One at a time: each goes up before the next.
             foreach (var (key, size, at, drawn, inBucket) in new[] { (ground, 20f, 0f, "default", (byte?)null), (square, 2f, height, shader, bucket) })
             {
-                Assert.True(renderer.AddWorldAsset(Square(key, size, at, drawn, inBucket), new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+                Assert.True(renderer.AddWorldAsset(Square(key, size, at, drawn, inBucket, key == square ? vertexAlpha : 1),
+                    new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
                 while (renderer.HasPendingWorldUpload)
                     renderer.ProcessWorldUploads();
             }
@@ -508,7 +513,7 @@ public sealed class WorldRenderingTests
             renderer.SetWorldSelection(new RedFury.World.WorldSelection([Node(ground, 0), Node(square, 1)], [ground, square]));
             renderer.RenderTo(target.CreateView());
             // The middle is the square's; the edge, past it, the ground's.
-            Assert.Equal(square, renderer.PickWorldAt(32, 16)?.Asset);
+            Assert.Equal(shows ? square : ground, renderer.PickWorldAt(32, 16)?.Asset);
             Assert.Equal(ground, renderer.PickWorldAt(2, 2)?.Asset);
             var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
             Assert.True(type == WebGpuSharp.ErrorType.NoError, message);

@@ -27,11 +27,25 @@ fn fs_world_pick_masked(input: PickOutput) -> @location(0) vec2u {
     return vec2u(pick_asset.id.x, input.source);
 }
 
-// A decal is picked where its base colour shows it, at a quarter or more; what it lies on elsewhere.
+// How much a decal shows, as Rdr2/material.wgsl draws it: its base colour's alpha by its opacity.
+fn rdr2_decal_coverage(input: PickOutput) -> f32 {
+    return textureSample(base_texture, material_sampler, input.uv).a * material.base_colour_factor.a * material.decal_opacity.x;
+}
+
+// A decal is picked where it shows, at a quarter or more; what it lies on elsewhere.
 @fragment
 fn fs_world_pick_decal(input: PickOutput) -> @location(0) vec2u {
-    if (textureSample(base_texture, material_sampler, input.uv).a * material.base_colour_factor.a < 0.25) {
+    if (rdr2_decal_coverage(input) < 0.25) {
         discard;
     }
     return vec2u(pick_asset.id.x, input.source);
+}
+
+// A model of decals alone is outlined where they show, as they're picked.
+@fragment
+fn fs_world_mask_decal(input: PickOutput) -> @location(0) vec4f {
+    if (rdr2_decal_coverage(input) < 0.25) {
+        discard;
+    }
+    return vec4f(1.0, 0.0, 0.0, 1.0);
 }
