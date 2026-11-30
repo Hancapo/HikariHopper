@@ -290,6 +290,10 @@ public sealed partial class TextureViewerViewModel
             sourceSaver = null;
             sourcePrepare = null;
             sourceRootPath = "";
+            // Saved as a file of its own, the document is that file's: its changes are no longer the 3D viewer's, and
+            // wait for a save as any file's do rather than overwrite it as they are made.
+            savesEachChange = false;
+            afterSave = null;
         }
         savedRevision = revision;
         renamesSaved = renamesSaving;
@@ -316,6 +320,8 @@ public sealed partial class TextureViewerViewModel
         saving = false;
         EndWork();
         SetStatus($"Could not save {label}: {message}");
+        if (savesEachChange)
+            failedEachChange = revision;
         EmitStateChanged();
         SaveFinished?.Invoke(this, false);
         _ = ResolvePendingChanges("cancel");

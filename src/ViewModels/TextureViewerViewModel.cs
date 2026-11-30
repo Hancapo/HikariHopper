@@ -318,6 +318,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
             OpenDictionaryNow(name, sourcePath, copy, sourceSaver, sourcePrepare, sourceRootPath);
             this.afterSave = afterSave;
             this.savesEachChange = savesEachChange;
+            failedEachChange = -1;
         });
     }
 
@@ -325,6 +326,9 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     // go into the viewer's drawable, which is what asks to be saved. Such a document is never left with changes of its own.
     private bool savesEachChange;
     private bool savePosted;
+    // The change whose save into the viewer failed: not tried again until another change is made, so a save that can't
+    // be made stops at its error rather than repeat; it can be undone, discarded or saved again by hand.
+    private int failedEachChange = -1;
 
     /// <summary>Whether each change is saved as it is made, into the 3D viewer that opened the textures.</summary>
     public bool SavesEachChange => savesEachChange;
@@ -853,13 +857,13 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
             OnPropertyChanged(name);
         EmitDerived();
         // A change made, and nothing under way: saved into the 3D viewer at once, once this one is told.
-        if (savesEachChange && Modified && !OperationBusy && !savePosted)
+        if (savesEachChange && Modified && !OperationBusy && !savePosted && revision != failedEachChange)
         {
             savePosted = true;
             Post(() =>
             {
                 savePosted = false;
-                if (savesEachChange && Modified && !OperationBusy)
+                if (savesEachChange && Modified && !OperationBusy && revision != failedEachChange)
                     SaveYtd();
             });
         }
