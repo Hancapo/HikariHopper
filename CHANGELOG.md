@@ -10,6 +10,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Changed
+
+- Red Dead Redemption 2's row on the start page is named Standard, instead of the store it was installed from (Steam, Epic Games, Rockstar Games Launcher or PC). ([#PR](https://github.com/Hancapo/HikariHopper/pull/PR))
+
 ### Fixed
 
 - Title-bar menus opened over a world run their items when clicked, including menus already used on the Files side. ([#338](https://github.com/Hancapo/HikariHopper/pull/338))
