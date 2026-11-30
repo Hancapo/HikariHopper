@@ -222,6 +222,14 @@ public sealed class TimecyclePlaceTests
         Assert.Equal(.4f, inside.Y, 4);
         // One flagged to interpolate blends its own over what's there.
         Assert.Equal(new Vector2(1, .5f), zones.AmbientScale(new Vector3(105, 105, 5), 2));
+
+        // Over the warm box at half strength, it goes half way from the warm one's .4 to its own .5.
+        var over = new TimecycleZones(game,
+        [
+            new TimecycleBox(warm, new(0, 0, 0), new(10, 10, 10), 50, 20, 0, 0),
+            new TimecycleBox(blend, new(0, 0, 0), new(10, 10, 10), 50, 20, 0, 0),
+        ]);
+        Assert.Equal(.45f, over.AmbientScale(new Vector3(5, 5, 5), 2).Y, 4);
     }
 
     [Fact]
