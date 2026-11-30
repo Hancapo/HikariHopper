@@ -97,12 +97,41 @@ public sealed class GtaDistantLightsTests
             Assert.Equal(0, renderer.WorldDistantLightsDrawn);
             float night = Middle(23);
             Assert.Equal(1, renderer.WorldDistantLightsDrawn);
+            Assert.True(night > day + .5f, $"{night} at night, {day} by day");
+
+            // A wall 100 m ahead, between the camera and the light: the light is behind it, and adds nothing.
+            RedFury.World.WorldAssetKey key = new(1, 2);
+            Assert.True(renderer.AddWorldAsset(Wall(key, eye + renderer.Camera.Forward * 100, -renderer.Camera.Forward), new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+            while (renderer.HasPendingWorldUpload)
+                renderer.ProcessWorldUploads();
+            var node = new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, Vector3.Zero, 1000, 1000, 0, 0);
+            renderer.SetWorldSelection(new RedFury.World.WorldSelection([node], [key]));
+            float hidden = Middle(23);
+            Assert.True(hidden < night - .5f, $"{hidden} behind the wall, {night} in the open");
             var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
             Assert.True(type == WebGpuSharp.ErrorType.NoError, message);
-            Assert.True(night > day + .5f, $"{night} at night, {day} by day");
             renderer.ClearWorld();
             renderer.Dispose();
             target.Destroy();
         }
+    }
+
+    // A 400 m square wall of a GTA V model, its middle at a place, facing a way.
+    private static Rendering.World.WorldAsset Wall(RedFury.World.WorldAssetKey key, Vector3 middle, Vector3 facing)
+    {
+        Vector3 across = Vector3.Normalize(Vector3.Cross(Vector3.UnitZ, facing)) * 200, up = Vector3.UnitZ * 200;
+        Vector3[] positions = [middle - across - up, middle + across - up, middle + across + up, middle - across + up];
+        var mesh = new FiveFury.Drawables.DrawableMeshInput(positions, [0, 1, 2, 0, 2, 3], "surface");
+        mesh.SetChannel(CommonFury.Vertices.VertexSemantic.Normal, [.. Enumerable.Repeat(new Vector4(facing, 0), 4)]);
+        mesh.SetChannel(CommonFury.Vertices.VertexSemantic.Color0, [.. Enumerable.Repeat(Vector4.One, 4)]);
+        mesh.SetChannel(CommonFury.Vertices.VertexSemantic.TexCoord0, [.. Enumerable.Repeat(Vector4.Zero, 4)]);
+        var builder = new FiveFury.Drawables.DrawableBuilder { Name = "wall" };
+        builder.Materials.Add(new FiveFury.Drawables.DrawableMaterialInput { Name = "surface", Shader = "default" });
+        var model = new FiveFury.Drawables.DrawableModelInput();
+        model.Meshes.Add(mesh);
+        builder.Models.Add(model);
+        FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(
+            new FiveFury.Ydr.Ydr(builder.Build(FiveFury.GameTarget.Legacy), FiveFury.GameTarget.Legacy).Write()).Drawable;
+        return Rendering.World.WorldAsset.FromGta(key, DrawableScene.Build(drawable, []), [drawable]);
     }
 }
