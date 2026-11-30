@@ -35,15 +35,81 @@ internal sealed partial class Recorder : DrawRecorder
     private bool closed;
     private bool labelled;
 
-    // The last copies, clears, passes and bundle runs recorded, for when Direct3D 12 refuses the list.
+    // The last copies, clears, passes and bundle runs recorded, for when Direct3D 12 refuses the list: their numbers and what they
+    // touched, put into words only then, so recording one costs no allocation.
     private const int Crumbs = 64;
-    private readonly string[] crumbs = new string[Crumbs];
+    private readonly Breadcrumb[] crumbs = new Breadcrumb[Crumbs];
     private int crumbCount;
 
-    private void Crumb(string what)
+    private enum CrumbKind : byte { CopyBuffer, ZeroBuffer, ClearTarget, CopyTexels, CopyTexture, BeginPass, RunBundles }
+
+    // Up to eight numbers (two 32-bit ones to a slot where they fit) and two things, by kind (Describe).
+    private struct Breadcrumb
     {
-        crumbs[crumbCount % Crumbs] = what;
-        crumbCount++;
+        public CrumbKind Kind;
+        public ulong A, B, C, D, E, F, G, H;
+        public object? First, Second;
+    }
+
+    private static ulong Pair(uint low, uint high) => low | (ulong)high << 32;
+
+    private static (uint Low, uint High) Split(ulong pair) => ((uint)pair, (uint)(pair >> 32));
+
+    private ref Breadcrumb Crumb(CrumbKind kind)
+    {
+        ref Breadcrumb crumb = ref crumbs[crumbCount++ % Crumbs];
+        crumb = default;
+        crumb.Kind = kind;
+        return ref crumb;
+    }
+
+    private static string Describe(in Breadcrumb crumb)
+    {
+        switch (crumb.Kind)
+        {
+            case CrumbKind.CopyBuffer:
+                return $"copy {crumb.A} bytes from {crumb.B} in a {crumb.C}-byte buffer to {crumb.D} in a {crumb.E}-byte one";
+            case CrumbKind.ZeroBuffer:
+                return $"zero {crumb.A} bytes from {crumb.B} of a {crumb.C}-byte buffer";
+            case CrumbKind.ClearTarget:
+            {
+                var texture = (TextureLife)crumb.First!;
+                return $"clear a new {texture.Width}×{texture.Height} {texture.Format} target, {texture.Mips} mips and {texture.Layers} layers";
+            }
+            case CrumbKind.CopyTexels:
+            {
+                var texture = (TextureLife)crumb.First!;
+                (uint w, uint h) = Split(crumb.A);
+                (uint d, uint mip) = Split(crumb.B);
+                (uint x, uint y) = Split(crumb.C);
+                (uint z, uint into) = Split(crumb.D);
+                (uint width, uint height) = Split(crumb.E);
+                (uint pitch, uint rows) = Split(crumb.F);
+                return $"copy {w}×{h}×{d} texels {(into != 0 ? "into" : "out of")} mip {mip} of a {texture.Width}×{texture.Height}, "
+                    + $"{texture.Mips}-mip, {texture.Layers}-layer {texture.Format} texture at ({x}, {y}, {z}), as {width}×{height} with rows "
+                    + $"{pitch} bytes apart, {rows} rows an image, from {crumb.G} in a {crumb.H}-byte buffer";
+            }
+            case CrumbKind.CopyTexture:
+            {
+                var from = (TextureLife)crumb.First!;
+                var to = (TextureLife)crumb.Second!;
+                (uint w, uint h) = Split(crumb.A);
+                (uint d, uint fromMip) = Split(crumb.B);
+                (uint fx, uint fy) = Split(crumb.C);
+                (uint fz, uint toMip) = Split(crumb.D);
+                (uint tx, uint ty) = Split(crumb.E);
+                return $"copy {w}×{h}×{d} texels from mip {fromMip} of a {from.Width}×{from.Height} {from.Format} texture at ({fx}, {fy}, {fz}) "
+                    + $"to mip {toMip} of a {to.Width}×{to.Height} {to.Format} one at ({tx}, {ty}, {crumb.F})";
+            }
+            case CrumbKind.RunBundles:
+                return $"run {crumb.A} bundles";
+            default:
+            {
+                (uint width, uint height) = Split(crumb.A);
+                return $"begin a {width}×{height} pass into {crumb.B} colour targets{(crumb.C != 0 ? " and a depth one" : "")}"
+                    + (crumb.First is string named ? $" ({named})" : "");
+            }
+        }
     }
 
     /// <summary>Why Direct3D 12 refused the list when it was closed, with what was recorded last; null when it took it.</summary>
@@ -57,7 +123,7 @@ internal sealed partial class Recorder : DrawRecorder
         if (first > 0)
             text.Append($"\n  ({first} earlier)");
         for (int i = first; i < crumbCount; i++)
-            text.Append("\n  ").Append(crumbs[i % Crumbs]);
+            text.Append("\n  ").Append(Describe(crumbs[i % Crumbs]));
         return text.ToString();
     }
 
@@ -73,6 +139,8 @@ internal sealed partial class Recorder : DrawRecorder
     /// <summary>Begins another list with what this recorder kept from the last: nothing tracked, nothing bound.</summary>
     internal void Reopen()
     {
+        // What the last list's breadcrumbs held let go of.
+        Array.Clear(crumbs);
         crumbCount = 0;
         Refused = null;
         id = Interlocked.Increment(ref lists);
@@ -252,7 +320,14 @@ internal sealed partial class Recorder : DrawRecorder
             Interlocked.Decrement(ref life.Recording);
         }
         touched.Clear();
-        device.Recycle(allocator, List, serial);
+        // A refused list never ran, and isn't one to reset and record into again: it goes, with its allocator.
+        if (Refused is not null)
+        {
+            List.Dispose();
+            allocator.Dispose();
+        }
+        else
+            device.Recycle(allocator, List, serial);
         device.GiveRecorder(this);
     }
 
@@ -284,7 +359,8 @@ internal sealed partial class Recorder : DrawRecorder
     {
         if (size == 0)
             return;
-        Crumb($"copy {size} bytes from {sourceOffset} in a {source.Size}-byte buffer to {destinationOffset} in a {destination.Size}-byte one");
+        ref Breadcrumb crumb = ref Crumb(CrumbKind.CopyBuffer);
+        (crumb.A, crumb.B, crumb.C, crumb.D, crumb.E) = (size, sourceOffset, source.Size, destinationOffset, destination.Size);
         Use(source, ResourceStates.CopySource);
         Use(destination, ResourceStates.CopyDest, write: true);
         Flush();
@@ -296,7 +372,8 @@ internal sealed partial class Recorder : DrawRecorder
     {
         if (size == 0)
             return;
-        Crumb($"zero {size} bytes from {offset} of a {buffer.Size}-byte buffer");
+        ref Breadcrumb crumb = ref Crumb(CrumbKind.ZeroBuffer);
+        (crumb.A, crumb.B, crumb.C) = (size, offset, buffer.Size);
         BufferLife zeros = device.Zeros;
         Use(zeros, ResourceStates.CopySource);
         Use(buffer, ResourceStates.CopyDest, write: true);
@@ -309,7 +386,7 @@ internal sealed partial class Recorder : DrawRecorder
     internal void ClearTexture(TextureLife texture)
     {
         bool depth = D3D12Formats.IsDepth(texture.Format);
-        Crumb($"clear a new {texture.Width}×{texture.Height} {texture.Format} target, {texture.Mips} mips and {texture.Layers} layers");
+        Crumb(CrumbKind.ClearTarget).First = texture;
         Use(texture, 0, texture.Mips, 0, texture.Layers, TextureAspect.All, depth ? ResourceStates.DepthWrite : ResourceStates.RenderTarget);
         Flush();
         for (uint mip = 0; mip < texture.Mips; mip++)
@@ -343,9 +420,14 @@ internal sealed partial class Recorder : DrawRecorder
         uint width = (size.Width + block - 1) / block * block, height = (size.Height + block - 1) / block * block;
         uint plane = texel.Aspect == TextureAspect.StencilOnly && texture.Planes > 1 ? 1u : 0u;
         bool volume = texture.Dimension == TextureDimension.D3;
-        Crumb($"copy {size.Width}×{size.Height}×{size.DepthOrArrayLayers} texels {(toTexture ? "into" : "out of")} mip {texel.MipLevel} of a "
-            + $"{texture.Width}×{texture.Height}, {texture.Mips}-mip, {texture.Layers}-layer {texture.Format} texture at ({texel.Origin.X}, {texel.Origin.Y}, "
-            + $"{texel.Origin.Z}), as {width}×{height} with rows {pitch} bytes apart, {rowsPerImage} rows an image, from {offset} in a {buffer.Size}-byte buffer");
+        ref Breadcrumb crumb = ref Crumb(CrumbKind.CopyTexels);
+        crumb.A = Pair(size.Width, size.Height);
+        crumb.B = Pair(size.DepthOrArrayLayers, texel.MipLevel);
+        crumb.C = Pair(texel.Origin.X, texel.Origin.Y);
+        crumb.D = Pair(texel.Origin.Z, toTexture ? 1u : 0u);
+        crumb.E = Pair(width, height);
+        crumb.F = Pair(pitch, rowsPerImage);
+        (crumb.G, crumb.H, crumb.First) = (offset, buffer.Size, texture);
         if (volume)
             Use(texture, texel.MipLevel, 1, 0, 1, texel.Aspect, toTexture ? ResourceStates.CopyDest : ResourceStates.CopySource);
         else
@@ -417,9 +499,13 @@ internal sealed partial class Recorder : DrawRecorder
     internal void CopyTextureToTexture(in TexelCopyTextureInfo source, in TexelCopyTextureInfo destination, in Extent3D size)
     {
         TextureLife from = source.Texture.Life, to = destination.Texture.Life;
-        Crumb($"copy {size.Width}×{size.Height}×{size.DepthOrArrayLayers} texels from mip {source.MipLevel} of a {from.Width}×{from.Height} {from.Format} "
-            + $"texture at ({source.Origin.X}, {source.Origin.Y}, {source.Origin.Z}) to mip {destination.MipLevel} of a {to.Width}×{to.Height} {to.Format} one "
-            + $"at ({destination.Origin.X}, {destination.Origin.Y}, {destination.Origin.Z})");
+        ref Breadcrumb crumb = ref Crumb(CrumbKind.CopyTexture);
+        crumb.A = Pair(size.Width, size.Height);
+        crumb.B = Pair(size.DepthOrArrayLayers, source.MipLevel);
+        crumb.C = Pair(source.Origin.X, source.Origin.Y);
+        crumb.D = Pair(source.Origin.Z, destination.MipLevel);
+        crumb.E = Pair(destination.Origin.X, destination.Origin.Y);
+        (crumb.F, crumb.First, crumb.Second) = (destination.Origin.Z, from, to);
         (uint block, _) = D3D12Formats.Layout(from.Format);
         uint width = (size.Width + block - 1) / block * block, height = (size.Height + block - 1) / block * block;
         bool volume = from.Dimension == TextureDimension.D3;
@@ -460,7 +546,9 @@ internal sealed partial class Recorder : DrawRecorder
                 resolves.Add((view, resolve, slice));
             (width, height, _) = texture.Extent(view.BaseMip);
         }
-        Crumb($"begin a {width}×{height} pass into {count} colour targets{(descriptor.DepthStencilAttachment is null ? "" : " and a depth one")}{(descriptor.Label is { } named ? $" ({named})" : "")}");
+        ref Breadcrumb crumb = ref Crumb(CrumbKind.BeginPass);
+        (crumb.A, crumb.B, crumb.C) = (Pair((uint)width, (uint)height), (ulong)count, descriptor.DepthStencilAttachment is null ? 0ul : 1ul);
+        crumb.First = descriptor.Label;
         CpuDescriptorHandle? depthTarget = null;
         if (descriptor.DepthStencilAttachment is { } depth)
         {

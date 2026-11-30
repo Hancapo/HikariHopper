@@ -339,7 +339,16 @@ public sealed unsafe class Device : GpuObject
             // leaves its account behind even when the app goes down with it (Windows 11's info queue; Drain logs them
             // on older ones).
             liveMessages = Native.QueryInterfaceOrNull<ID3D12InfoQueue1>();
-            liveMessages?.RegisterMessageCallback(Said);
+            try
+            {
+                liveMessages?.RegisterMessageCallback(Said);
+            }
+            catch (SharpGen.Runtime.SharpGenException)
+            {
+                // Refused, the messages are taken from the queue as on older Windows (Drain).
+                liveMessages?.Dispose();
+                liveMessages = null;
+            }
         }
         Zeros = CreateUpload(1 << 20, "zeros", out byte* zeros);
         NativeMemory.Clear(zeros, 1 << 20);
@@ -393,7 +402,8 @@ public sealed unsafe class Device : GpuObject
     {
         instance.Remove(this);
         liveMessages?.Dispose();
-        if (IsLost)
+        // Lost to a refused list, the GPU still runs what was submitted before it: that's waited out like any device's.
+        if (Removed)
             return;
         WaitQueue();
         lock (Sync)
@@ -477,16 +487,25 @@ public sealed unsafe class Device : GpuObject
     /// </summary>
     internal void WaitQueue()
     {
-        if (IsLost)
+        // Only a device Direct3D 12 removed has nothing left to wait for; one lost to a refused list (Refuse) still runs
+        // what was submitted before it, which is waited out before what it uses is let go.
+        if (Removed)
             return;
         ulong serial;
         lock (Sync)
         {
             serial = ++submitted;
-            Direct.Signal(fence, serial).CheckError();
+            if (Direct.Signal(fence, serial).Failure)
+            {
+                CheckLost();
+                return;
+            }
         }
         WaitFor(serial);
     }
+
+    // Whether Direct3D 12 removed the device, so its queue runs no more.
+    private bool Removed => Native.DeviceRemovedReason.Failure;
 
     /// <summary>Hands the device something the GPU may be using, to free once it's done with it.</summary>
     internal void Retire(D3D12Life life)
@@ -714,7 +733,7 @@ public sealed unsafe class Device : GpuObject
 
     // The info queue that tells Said each message as it's raised, kept while the device is (letting it go unregisters
     // the callback); null without the debug layer or on Windows before 11.
-    private readonly ID3D12InfoQueue1? liveMessages;
+    private ID3D12InfoQueue1? liveMessages;
 
     private bool messagesLive => liveMessages is not null;
 
