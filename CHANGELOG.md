@@ -12,7 +12,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Changed
 
-- File › Open game lists every game under its own heading, each install with its mark, as the start page does; one not set up leads to Settings. RPF archives and folders open from File › Open. ([#PR](https://github.com/Hancapo/HikariHopper/pull/PR))
+- File › Open game lists every game under its own heading, each install with its mark, as the start page does; one not set up leads to Settings. RPF archives and folders open from File › Open. ([#367](https://github.com/Hancapo/HikariHopper/pull/367))
 
 ### Fixed
 
