@@ -10,6 +10,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Added
+
+- Undo and redo in the 3D viewer take back and do again its embedded texture changes along with its shader values, in the order they were made, the texture editor open or not. ([#366](https://github.com/Hancapo/HikariHopper/pull/366))
+
 ### Changed
 
 - A drawable's embedded textures edited from the 3D viewer are saved into it there, as an unsaved change the viewer writes with its shader values, and closing or quitting asks about it; a fragment's or a drawable dictionary's can now be written back into it. ([#365](https://github.com/Hancapo/HikariHopper/pull/365))
