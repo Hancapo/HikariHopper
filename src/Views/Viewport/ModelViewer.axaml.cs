@@ -385,11 +385,12 @@ public partial class ModelViewer : UserControl, IModalContent
     /// The drawable read again with its textures as saved, shown in place of the one shown, as it was: a GTA V .ydr from
     /// the file it was saved as; a fragment's, a dictionary's or an RDR2 drawable's textures over its own.
     /// </summary>
-    private async Task ShowSaved(SavedDocument saved)
+    private Task ShowSaved(SavedDocument saved)
     {
         if (closed || surfaces is null)
-            return;
+            return Task.CompletedTask;
         bool rdr2 = Textures.Rdr2TextureSource.IsRdr2(data);
+        TextureState? before = rdr2 ? null : TexturesNow;
         // A GTA V .ydr takes them back into itself; a fragment's or a dictionary's, and RDR2's, which are a dictionary of
         // their own saved elsewhere, are laid over its own.
         if (file.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase) && !rdr2)
@@ -399,14 +400,69 @@ public partial class ModelViewer : UserControl, IModalContent
             savedTextures = saved.Textures;
             savedRenames = Renamed(savedRenames, saved.Renames);
         }
-        // A GTA V drawable's are its own, a change to save with it.
+        // A GTA V drawable's are its own, a change to save with it, and to undo among the shader values' changes.
         if (!rdr2)
         {
             modelTextures = saved.Textures;
-            textureRevision++;
+            textureRevision = ++textureChanges;
             renamedSinceShown = Renamed(renamedSinceShown, saved.Renames);
+            TextureState after = TexturesNow;
+            IReadOnlyDictionary<string, string>? renamed = saved.Renames, back = Reversed(saved.Renames);
+            shaderEdits.Record(() => PutBackTextures(before!.Value, back), () => PutBackTextures(after, renamed));
             RefreshTitle();
         }
+        return ReadAgain();
+    }
+
+    // The drawable's embedded textures at a change of them, and which change that is (0 the file's own): just the
+    // textures, so taking one back keeps what was done to the drawable since (a geometry's entry of its own, saved).
+    private readonly record struct TextureState(IReadOnlyList<FiveFury.Textures.Texture> Textures, int Revision);
+
+    private TextureState TexturesNow =>
+        new(modelTextures ?? savedTextures ?? ModelContent.EmbeddedTextures(file.Name, data).Textures, textureRevision);
+
+    // How many changes of the textures were made: each is numbered, so one undone and another made aren't taken for the same.
+    private int textureChanges;
+
+    // The textures as they were before or after a change, undone or done again, through the renames from those to
+    // these: put into what a .ydr is read from as it is now, laid over a fragment's or a dictionary's; shown, and saved
+    // as they are then.
+    private void PutBackTextures(TextureState state, IReadOnlyDictionary<string, string>? renamed)
+    {
+        if (file.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                FiveFury.Ydr.Ydr ydr = FiveFury.Ydr.Ydr.Read(data);
+                ModelContent.PutEmbedded([ydr.Drawable], state.Textures, renamed);
+                data = ydr.Write();
+            }
+            catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException
+                or NotSupportedException or InvalidOperationException)
+            {
+                StatusText.Text = $"Couldn't put the textures back: {error.Message}";
+                return;
+            }
+        }
+        else
+        {
+            savedTextures = state.Textures;
+            savedRenames = Renamed(savedRenames, renamed);
+        }
+        modelTextures = state.Textures;
+        textureRevision = state.Revision;
+        renamedSinceShown = Renamed(renamedSinceShown, renamed);
+        RefreshTitle();
+        TexturesSaved = ReadAgain();
+    }
+
+    // Renames the other way, from the new names to the old.
+    private static IReadOnlyDictionary<string, string>? Reversed(IReadOnlyDictionary<string, string>? renamed) =>
+        renamed is null ? null : renamed.ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.OrdinalIgnoreCase);
+
+    // The drawable read again from what it is read from now, with the textures laid over it, and shown as it was.
+    private async Task ReadAgain()
+    {
         int read = ++generation;
         // A geometry given an entry of its own isn't in the file until it's saved, so it isn't read again until then;
         // the drawable shown has the textures as they were, and isn't saved over them.
@@ -826,7 +882,7 @@ public partial class ModelViewer : UserControl, IModalContent
         return false;
     }
 
-    /// <summary>Takes the last change to the shader values back, and draws it at once.</summary>
+    /// <summary>Takes the last change to the shader values or the embedded textures back, and draws it at once.</summary>
     internal bool Undo()
     {
         bool undone = shaderEdits.Undo();

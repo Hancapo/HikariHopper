@@ -379,6 +379,52 @@ public sealed class ShaderApplyToTests
     }
 
     [AvaloniaFact]
+    public void Undo_takes_back_shader_values_and_embedded_textures_in_the_order_they_were_changed()
+    {
+        Action<SavedDocument>? tell = null;
+        byte[]? written = null;
+        Views.ModelViewer viewer = Open(TexturedPair(4), new SaveTarget(bytes => written = bytes), textures => tell = textures.Saved);
+        int Width() => viewer.Surfaces!.Materials.First(material => material.Diffuse is not null).Diffuse!.Width;
+        PickLeft(viewer);
+        Type(viewer.Card.Field("bumpiness")!, "2");
+        Assert.True(viewer.OpenTextures());
+        byte[] saved = TexturedPair(8);
+        tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", saved).Textures], saved));
+        Wait(viewer.TexturesSaved);
+        Assert.Equal(8, Width());
+        Assert.Equal((2f, 2f), Drawn(viewer));
+
+        // Ctrl+Z takes the textures back first, then the value: then nothing is left to save.
+        Assert.True(viewer.Command('Z'));
+        Wait(viewer.TexturesSaved);
+        Assert.Equal(4, Width());
+        Assert.Equal((2f, 2f), Drawn(viewer));
+        Assert.True(viewer.HasUnsavedChanges);
+        Assert.True(viewer.Command('Z'));
+        Assert.Equal((1f, 1f), Drawn(viewer));
+        Assert.False(viewer.HasUnsavedChanges);
+        Assert.Equal("pair.ydr", viewer.TitleText.Text);
+
+        // Ctrl+Y does both again, and Ctrl+S writes both.
+        Assert.True(viewer.Command('Y'));
+        Assert.True(viewer.Command('Y'));
+        Wait(viewer.TexturesSaved);
+        Assert.Equal(8, Width());
+        Assert.Equal((2f, 2f), Drawn(viewer));
+        Assert.True(viewer.Command('S'));
+        Wait(viewer.Saving);
+        Assert.True(viewer.Saving.Result, viewer.StatusText.Text);
+        Assert.Equal(8, ModelContent.EmbeddedTextures("pair.ydr", written!).Textures.Single().Width);
+        Assert.Equal(2f, ShaderEdits.Current(FiveFury.Ydr.Ydr.Read(written!).Drawable.Materials[0], "bumpiness")[0]);
+
+        // Undone once saved, the textures are a change again: the file has the 8-pixel ones.
+        Assert.True(viewer.Command('Z'));
+        Wait(viewer.TexturesSaved);
+        Assert.Equal(4, Width());
+        Assert.True(viewer.HasUnsavedChanges);
+    }
+
+    [AvaloniaFact]
     public void Once_saved_as_another_file_its_embedded_textures_still_open_as_the_viewer_has_them()
     {
         using var folder = new Textures.TempFolder();

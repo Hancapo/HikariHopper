@@ -28,12 +28,14 @@ internal sealed class ShaderEdits
 {
     private sealed record Change(DrawableMaterial Material, string Name, float[] Before, float[] After);
 
-    // A step to undo: its changes, and for a geometry moved to an entry of its own, how to move it back.
+    // A step to undo: its changes, and for a geometry moved to an entry of its own, how to move it back; or another
+    // change to the drawable (its embedded textures), which undoes and redoes itself without building it again.
     private sealed class Step
     {
         public List<Change> Changes { get; init; } = [];
         public Action? Undo { get; init; }
         public Action? Redo { get; init; }
+        public bool Structural { get; init; } = true;
     }
 
     // The values as read (or last saved), by entry and name, from their first change: what a reset goes back to.
@@ -199,6 +201,18 @@ internal sealed class ShaderEdits
     private static bool SameSplits(IReadOnlyCollection<DrawableMaterial> a, IReadOnlyCollection<DrawableMaterial> b) =>
         a.Count == b.Count && a.All(copy => b.Contains(copy, ReferenceEqualityComparer.Instance));
 
+    /// <summary>
+    /// Another change to the drawable, made already, as a step of its own among the values' (the embedded textures the
+    /// texture editor saved into it): undo and redo take it back and do it again themselves.
+    /// </summary>
+    public void Record(Action undo, Action redo)
+    {
+        Close();
+        joinNext = false;
+        undone.Clear();
+        steps.Add(new Step { Undo = undo, Redo = redo, Structural = false });
+    }
+
     /// <summary>Puts a value back as the file has it, as a step of its own.</summary>
     public void Reset(DrawableMaterial material, string name)
     {
@@ -259,7 +273,8 @@ internal sealed class ShaderEdits
         if (step.Undo is { } undo)
         {
             undo();
-            StructureChanged?.Invoke();
+            if (step.Structural)
+                StructureChanged?.Invoke();
         }
         undone.Add(step);
         foreach (DrawableMaterial material in step.Changes.Select(change => change.Material).Distinct(ReferenceEqualityComparer.Instance).Cast<DrawableMaterial>())
@@ -280,7 +295,8 @@ internal sealed class ShaderEdits
         if (step.Redo is { } redo)
         {
             redo();
-            StructureChanged?.Invoke();
+            if (step.Structural)
+                StructureChanged?.Invoke();
         }
         foreach (Change change in step.Changes)
         {
@@ -364,17 +380,25 @@ internal sealed class ShaderEdits
         splits.Clear();
         savedSplits = [];
         writingSplits?.Clear();
-        // Undone steps are forgotten, as a change forgets them.
-        undone.Clear();
-        for (int s = steps.Count - 1; s >= 0; s--)
-        {
-            List<Change> step = [.. steps[s].Changes.Where(change => map.ContainsKey(change.Material)).Select(change => change with { Material = map[change.Material] })];
-            if (step.Count == 0 || steps[s].Undo is not null)
-                steps.RemoveAt(s);
-            else
-                steps[s] = new Step { Changes = step };
-        }
+        // The steps to undo and redo go on with the entries read again; a split's go, and the textures' changes stay as
+        // they are (the drawable is read again when they're undone or done again, which is why it was read here).
+        CarrySteps(steps, map);
+        CarrySteps(undone, map);
         return carried;
+    }
+
+    private static void CarrySteps(List<Step> list, Dictionary<DrawableMaterial, DrawableMaterial> map)
+    {
+        for (int s = list.Count - 1; s >= 0; s--)
+        {
+            if (!list[s].Structural)
+                continue;
+            List<Change> step = [.. list[s].Changes.Where(change => map.ContainsKey(change.Material)).Select(change => change with { Material = map[change.Material] })];
+            if (step.Count == 0 || list[s].Undo is not null)
+                list.RemoveAt(s);
+            else
+                list[s] = new Step { Changes = step };
+        }
     }
 
     private void Remember(DrawableMaterial material, string name, float[] before)
