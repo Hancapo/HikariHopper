@@ -96,7 +96,8 @@ internal sealed unsafe partial class ViewportRenderer
         Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
         {
             Code = Shader("World/world_instances.wgsl") + "\n" + Read("World/world_pick.wgsl") + "\n"
-                + (family == WorldFamily.Rdr2 ? Read("Rdr2/cutout.wgsl") + "\n" + Read("Rdr2/world_pick.wgsl") : Read("Gta5/world_pick.wgsl")),
+                + (family == WorldFamily.Rdr2 ? Read("Rdr2/cutout.wgsl") + "\n" + Read("Rdr2/world_pick.wgsl")
+                    : family == WorldFamily.GtaFur ? Read("Gta5/world_pick_fur.wgsl") : Read("Gta5/world_pick.wgsl")),
         }));
         var vertex = new VertexBufferLayout
         {
@@ -112,10 +113,10 @@ internal sealed unsafe partial class ViewportRenderer
         {
             BindGroupLayouts = [sceneLayout, WorldMaterialLayout(family), pickAssetLayout!, worldInstanceLayout!],
         });
-        RenderPipeline Pick(string fragment) => gpu.Pipeline($"world-{family}-{fragment}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
+        RenderPipeline Pick(string fragment, string vertexEntry = "vs_world_pick") => gpu.Pipeline($"world-{family}-{fragment}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = layout,
-            Vertex = new VertexState { Module = shader.Value, EntryPoint = "vs_world_pick", Buffers = [vertex, WorldInstanceLayout()] },
+            Vertex = new VertexState { Module = shader.Value, EntryPoint = vertexEntry, Buffers = [vertex, WorldInstanceLayout()] },
             Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, CullMode = CullMode.None },
             Fragment = new FragmentState
             {
@@ -125,9 +126,9 @@ internal sealed unsafe partial class ViewportRenderer
             },
             DepthStencil = new DepthStencilState { Format = DepthFormat, DepthWriteEnabled = OptionalBool.True, DepthCompare = CompareFunction.GreaterEqual },
         }));
-        worldPick[f] = Pick("fs_world_pick");
-        // Terrain is never cut out, and cables are never picked (they blend), nor have a diffuse map; fur is picked as its
-        // whole surface.
+        // Fur as its surface where it's drawn at all: not past its fade's far end.
+        worldPick[f] = family == WorldFamily.GtaFur ? Pick("fs_world_pick_fur", "vs_world_pick_fur") : Pick("fs_world_pick");
+        // Terrain is never cut out, and cables are never picked (they blend), nor have a diffuse map; nor is fur.
         worldMaskedPick[f] = family is WorldFamily.GtaTerrain or WorldFamily.GtaCable or WorldFamily.GtaFur ? worldPick[f] : Pick("fs_world_pick_masked");
     }
 

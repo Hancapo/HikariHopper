@@ -21,7 +21,8 @@ fn vs_fur_world(input: FurInput, @location(8) source_index: u32) -> FurOutput {
     output.place = (model * vec4f(output.place, 1.0)).xyz - scene.origin.xyz;
     output.normal = normalize((instance_normal_matrix(instance) * vec4f(output.normal, 0.0)).xyz);
     output.tangent = (model * vec4f(output.tangent, 0.0)).xyz;
-    output.binormal = (model * vec4f(output.binormal, 0.0)).xyz * instance_handedness(instance);
+    // Built before the placement (Gta5/fur.wgsl's fur_vertex), the binormal mirrors with it: no handedness again.
+    output.binormal = (model * vec4f(output.binormal, 0.0)).xyz;
     output.room = instance_room(instance);
     output.lod_fade = instance_lod_fade(instance);
     output.position = scene.view_projection * vec4f(output.place, 1.0);

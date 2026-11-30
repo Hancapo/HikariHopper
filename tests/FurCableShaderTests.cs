@@ -227,6 +227,17 @@ public sealed class FurCableShaderTests
         int bareFar = WorldCover(gpu, bare, large, far, down), furFar = WorldCover(gpu, fur, large, far, down);
         Assert.True(bareFar > 100, $"{bareFar} pixels of the plain square");
         Assert.Equal(0, furFar);
+
+        // Picked where it's drawn: from 10 m above, inside its fade, but not from 45 m, where the plain square is.
+        bool Picked(Drawable drawable, Vector3 eye, float pitch)
+        {
+            var picked = new bool[1];
+            WorldCover(gpu, drawable, large, eye, pitch, picked);
+            return picked[0];
+        }
+        Assert.True(Picked(fur, new Vector3(5, 0, 9), MathF.Atan2(9, 5)));
+        Assert.False(Picked(fur, far, down));
+        Assert.True(Picked(bare, far, down));
     }
 
     private static GpuDevice? Gpu()
@@ -257,7 +268,7 @@ public sealed class FurCableShaderTests
     }
 
     // How many pixels a drawable placed in a world changes, seen from a camera looking north (+Y) at a pitch.
-    private static int WorldCover(GpuDevice gpu, Drawable drawable, Matrix4x4 placement, Vector3 eye, float pitch)
+    private static int WorldCover(GpuDevice gpu, Drawable drawable, Matrix4x4 placement, Vector3 eye, float pitch, bool[]? picked = null)
     {
         var key = new RedFury.World.WorldAssetKey(1, 2);
         var asset = Rendering.World.WorldAsset.FromGta(key, DrawableScene.Build(drawable, []), [drawable]);
@@ -313,6 +324,9 @@ public sealed class FurCableShaderTests
             var node = new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, 0), null, key, placement, middle, 20, 1000, 0, 0);
             renderer.SetWorldSelection(new RedFury.World.WorldSelection([node], [key]));
             drawn = Frame();
+            // And whether the middle of the view picks it.
+            if (picked is not null)
+                picked[0] = renderer.PickWorldAt(Size / 2, Size / 2) is not null;
             target.Destroy();
             renderer.Dispose();
             result = gpu.Device.PopErrorScopeSync(10_000_000_000);
