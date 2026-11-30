@@ -12,7 +12,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Changed
 
-- The start page lists only the games to open: Open RPF archive… and Settings… are gone from under them, and stay in the File and Edit menus. ([#PR](https://github.com/Hancapo/HikariHopper/pull/PR))
+- The start page lists only the games to open: Open RPF archive… and Settings… are gone from under them, and stay in the File and Edit menus. ([#369](https://github.com/Hancapo/HikariHopper/pull/369))
 
 ### Fixed
 
