@@ -341,6 +341,10 @@ public partial class ModelViewer : UserControl, IModalContent
     // saved for a fragment or dictionary, which can't take them back, over its own; and the game's dictionaries, once found.
     private byte[] data = [];
     private IReadOnlyList<FiveFury.Textures.Texture>? savedTextures;
+
+    // The textures renamed in the editor since the file was read, by the names the file gives them: how the drawable read
+    // from it again finds savedTextures, which have the names they have now.
+    private Dictionary<string, string>? savedRenames;
     private IReadOnlyList<NearbyDictionary> gameDictionaries = [];
 
     /// <summary>
@@ -391,7 +395,10 @@ public partial class ModelViewer : UserControl, IModalContent
         if (file.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase) && !rdr2)
             data = saved.Data;
         else
+        {
             savedTextures = saved.Textures;
+            savedRenames = Renamed(savedRenames, saved.Renames);
+        }
         // A GTA V drawable's are its own, a change to save with it.
         if (!rdr2)
         {
@@ -412,8 +419,9 @@ public partial class ModelViewer : UserControl, IModalContent
         {
             byte[] current = data;
             IReadOnlyList<FiveFury.Textures.Texture>? edited = savedTextures;
+            Dictionary<string, string>? renamed = savedRenames;
             game = gameDictionaries;
-            (again, failure) = await Task.Run(() => Read(file, current, game, edited));
+            (again, failure) = await Task.Run(() => Read(file, current, game, edited, renamed));
             // Nor when one was given while it was read, or the textures were saved again meanwhile: that read shows them.
             if (closed || shaderEdits.HasUnsavedSplits || read != generation)
                 return;
@@ -1050,6 +1058,8 @@ public partial class ModelViewer : UserControl, IModalContent
                 {
                     data = bytes;
                     renamedSinceShown = null;
+                    savedRenames = null;
+                    surfaces?.SettleTextureNames?.Invoke();
                     bool current = shownGeneration == generation;
                     generation++;
                     if (current)
@@ -1784,7 +1794,8 @@ public partial class ModelViewer : UserControl, IModalContent
                 int read = generation;
                 byte[] current = data;
                 IReadOnlyList<FiveFury.Textures.Texture>? edited = savedTextures;
-                (ModelContent? again, _) = await Task.Run(() => Read(file, current, game, edited));
+                Dictionary<string, string>? renamed = savedRenames;
+                (ModelContent? again, _) = await Task.Run(() => Read(file, current, game, edited, renamed));
                 // Saved meanwhile, here or in the texture editor: what was read is older than the file now, so it is
                 // read again from what was saved.
                 if (read != generation)
@@ -1835,7 +1846,7 @@ public partial class ModelViewer : UserControl, IModalContent
     }
 
     private static (ModelContent? Content, string? Failure) Read(ModelFile file, byte[] data, IReadOnlyList<NearbyDictionary> game,
-        IReadOnlyList<FiveFury.Textures.Texture>? savedTextures)
+        IReadOnlyList<FiveFury.Textures.Texture>? savedTextures, IReadOnlyDictionary<string, string>? renamed = null)
     {
         try
         {
@@ -1851,7 +1862,7 @@ public partial class ModelViewer : UserControl, IModalContent
                 {
                 }
             }
-            return (ModelContent.Read(file.Name, data, file.Dictionaries, game, savedTextures, file.GameHolding, file.Nearby, materials), null);
+            return (ModelContent.Read(file.Name, data, file.Dictionaries, game, savedTextures, file.GameHolding, file.Nearby, materials, renamed), null);
         }
         catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException
             or NotSupportedException or OverflowException)

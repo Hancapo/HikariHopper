@@ -112,6 +112,46 @@ public sealed class ViewerTexturesTests
     }
 
     [Fact]
+    public void Renames_go_from_the_names_read_so_putting_the_textures_in_again_changes_nothing_more()
+    {
+        DrawableScene scene = ModelContent.Read("tri.ydr", Triangle(4)).Surfaces!;
+        FiveFury.Textures.TextureReference Reference() => scene.Sources.SelectMany(material => material.GetParameters())
+            .Select(value => value.Texture).OfType<FiveFury.Textures.TextureReference>().Single();
+        Texture swapped = Diffuse(4, "tri_b"), other = Diffuse(4, "tri_d");
+        var swap = new Dictionary<string, string> { ["tri_d"] = "tri_b", ["tri_b"] = "tri_d" };
+
+        // Two names swapped: the material follows its texture to its new name, and again, as a save tried again after
+        // one that failed puts them in, it stays there rather than swap back.
+        scene.PutTextures!([swapped, other], swap);
+        Assert.Same(swapped, Reference().EmbeddedTexture);
+        scene.PutTextures!([swapped, other], swap);
+        Assert.Same(swapped, Reference().EmbeddedTexture);
+
+        // Written so, the names it has now are what later renames go from.
+        scene.SettleTextureNames!();
+        scene.PutTextures!([swapped, other], null);
+        Assert.Same(swapped, Reference().EmbeddedTexture);
+
+        // Its texture taken out, it refers to it by name, as the texture editor writes it; put back, it's embedded again.
+        scene.PutTextures!([other], null);
+        Assert.Null(Reference().EmbeddedTexture);
+        Assert.Equal("tri_b", Reference().Name);
+        Texture back = Diffuse(8, "tri_b");
+        scene.PutTextures!([back, other], null);
+        Assert.Same(back, Reference().EmbeddedTexture);
+    }
+
+    [Fact]
+    public void A_texture_the_editor_renamed_takes_the_place_of_the_one_the_file_still_names()
+    {
+        Texture renamed = Diffuse(8, "tri_x");
+        var lookup = new TextureLookup([], [], [renamed]) { Renamed = new Dictionary<string, string> { ["tri_d"] = "tri_x" } };
+        Assert.Same(renamed, lookup.Override("tri_d"));
+        Assert.Same(renamed, lookup.Override("tri_x"));
+        Assert.Null(lookup.Override("tri_n"));
+    }
+
+    [Fact]
     public void Textures_put_into_drawables_take_the_place_of_theirs_by_name_drop_the_rest_and_add_the_new_to_the_first()
     {
         FiveFury.Drawables.Drawable first = FiveFury.Ydr.Ydr.Read(Triangle(4)).Drawable;

@@ -89,6 +89,7 @@ internal sealed class DrawableScene
             return null;
         again.Writer = Writer;
         again.PutTextures = PutTextures;
+        again.SettleTextureNames = SettleTextureNames;
         return again;
     }
 
@@ -98,6 +99,12 @@ internal sealed class DrawableScene
     /// </summary>
     /// <remarks>Its second argument is the textures renamed since the drawables were read, by the name they had then.</remarks>
     public Action<IReadOnlyList<FiveFury.Textures.Texture>, IReadOnlyDictionary<string, string>?>? PutTextures { get; set; }
+
+    /// <summary>
+    /// Takes the names <see cref="PutTextures"/> gave the textures as theirs from now on: once the drawables are written
+    /// with them, later renames go from them, not from the names they were read with.
+    /// </summary>
+    public Action? SettleTextureNames { get; set; }
 
     /// <summary>How many geometries are drawn with a shader entry: what an edit of it changes.</summary>
     public int GeometriesUsing(DrawableMaterial material)

@@ -74,8 +74,11 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
     /// (<paramref name="renamed"/>, by the name it had).
     /// </summary>
     internal static void PutEmbedded(IReadOnlyList<Drawable> drawables, IReadOnlyList<Texture> textures,
-        IReadOnlyDictionary<string, string>? renamed = null)
+        IReadOnlyDictionary<string, string>? renamed = null, Dictionary<TextureReference, string>? first = null)
     {
+        // Each reference to an embedded texture by the name it had when read (kept from the first time across calls):
+        // what the renames go from, so putting the same textures in again changes nothing more.
+        first ??= new Dictionary<TextureReference, string>(ReferenceEqualityComparer.Instance);
         var named = new Dictionary<string, Texture>(StringComparer.OrdinalIgnoreCase);
         foreach (Texture texture in textures)
             if (texture.Name is { } name)
@@ -87,11 +90,21 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
         foreach (DrawableMaterial material in drawables.SelectMany(drawable => drawable.Materials).Distinct(ReferenceEqualityComparer.Instance).Cast<DrawableMaterial>())
             foreach (MaterialParameterValue value in material.GetParameters())
             {
-                if (value.Texture is not { Name: { } was } reference || reference.EmbeddedTexture is null && !own.Contains(was))
+                if (value.Texture is not { } reference)
                     continue;
+                if (!first.TryGetValue(reference, out string? was))
+                {
+                    if (reference.Name is not { } name || reference.EmbeddedTexture is null && !own.Contains(name))
+                        continue;
+                    first[reference] = was = name;
+                }
+                // Embedded again once its texture is back; one taken out, referred to by its name, as the texture
+                // editor writes it (YdrTextureDocument).
                 string now = renamed?.GetValueOrDefault(was, was) ?? was;
                 if (named.TryGetValue(now, out Texture? put))
                     reference.Bind(put);
+                else
+                    reference.ReferTo(now);
             }
         var placed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (TextureDictionary dictionary in dictionaries)
@@ -122,7 +135,7 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
     public static ModelContent Read(string name, ReadOnlySpan<byte> data, IReadOnlyList<byte[]>? dictionaries = null,
         IReadOnlyList<NearbyDictionary>? nearby = null, IReadOnlyList<FiveFury.Textures.Texture>? overrides = null,
         Func<string, IReadOnlyList<NearbyDictionary>?>? elsewhere = null, IReadOnlyList<NearbyDictionary>? beside = null,
-        RedFury.Collisions.CollisionMaterialCatalog? rdr2Materials = null)
+        RedFury.Collisions.CollisionMaterialCatalog? rdr2Materials = null, IReadOnlyDictionary<string, string>? renamed = null)
     {
         string extension = Path.GetExtension(name).ToLowerInvariant();
         // Red Dead Redemption 2's, read through RedFury: its textures from the dictionaries named for it, the game's for it
@@ -141,7 +154,7 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
                 (ViewportMesh mesh, Aabb3 box) = Rdr2CollisionMesh.Navmesh(RedFury.Ynv.Ynv.Read(data));
                 return new ModelContent(box, mesh);
             }
-            DrawableScene rdr2 = Rdr2Scene.Read(name, data, new TextureLookup(Parsed(dictionaries), nearby ?? [], overrides, null, beside));
+            DrawableScene rdr2 = Rdr2Scene.Read(name, data, new TextureLookup(Parsed(dictionaries), nearby ?? [], overrides, null, beside) { Renamed = renamed });
             return new ModelContent(rdr2.Box, new ViewportMesh(rdr2.Origin), rdr2);
         }
         Yft? fragment = extension == ".yft" ? Yft.Read(data) : null;
@@ -159,11 +172,18 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
             : fragment is not null ? () => fragment.Write() : null;
         if (models is not null)
         {
-            DrawableScene scene = DrawableScene.Build(models, new TextureLookup(Parsed(dictionaries), nearby ?? [], overrides, elsewhere, beside),
+            DrawableScene scene = DrawableScene.Build(models, new TextureLookup(Parsed(dictionaries), nearby ?? [], overrides, elsewhere, beside) { Renamed = renamed },
                 fragment?.PhysicsLods.FirstOrDefault(lod => lod is not null)?.CompositeBound, fragment?.Lights);
             scene.Writer = writer;
             Drawable[] own = [.. models.Select(model => model.Drawable)];
-            scene.PutTextures = (textures, renamed) => PutEmbedded(own, textures, renamed);
+            var first = new Dictionary<TextureReference, string>(ReferenceEqualityComparer.Instance);
+            scene.PutTextures = (textures, renamed) => PutEmbedded(own, textures, renamed, first);
+            // Written as they are, the names they have now are what later renames go from.
+            scene.SettleTextureNames = () =>
+            {
+                foreach (TextureReference reference in first.Keys.ToList())
+                    first[reference] = reference.Name ?? first[reference];
+            };
             return new ModelContent(scene.Box, new ViewportMesh(scene.Origin), scene);
         }
         if (name.EndsWith(".ybn", StringComparison.OrdinalIgnoreCase))

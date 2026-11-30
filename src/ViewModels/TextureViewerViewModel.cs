@@ -856,6 +856,9 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         foreach (string name in StateProperties)
             OnPropertyChanged(name);
         EmitDerived();
+        // Moved on from the change whose save failed (another made, or undone past it), a return to it is tried again.
+        if (failedEachChange != -1 && revision != failedEachChange)
+            failedEachChange = -1;
         // A change made, and nothing under way: saved into the 3D viewer at once, once this one is told.
         if (savesEachChange && Modified && !OperationBusy && !savePosted && revision != failedEachChange)
         {

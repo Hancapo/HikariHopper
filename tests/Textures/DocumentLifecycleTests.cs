@@ -46,6 +46,34 @@ public sealed class DocumentLifecycleTests
     }
 
     [AvaloniaFact]
+    public void Undone_back_to_a_change_whose_save_failed_it_is_tried_again()
+    {
+        int tries = 0;
+        bool refuse = true;
+        TextureViewerViewModel viewer = Viewer();
+        viewer.OpenDictionary("tri.ytd", "", Bytes(Dictionary("paint")), sourceSaver: _ =>
+        {
+            tries++;
+            if (refuse)
+                throw new IOException("the viewer is busy");
+        }, afterSave: _ => { }, savesEachChange: true);
+        Settle(viewer);
+        Assert.True(viewer.RenameSelected("tuned"));
+        Settle(viewer);
+        Assert.Equal(1, tries);
+
+        // The next change saves; undone back to the one that failed, that is tried again, and goes in.
+        refuse = false;
+        Assert.True(viewer.RenameSelected("retuned"));
+        Settle(viewer);
+        Assert.Equal(2, tries);
+        Assert.True(viewer.Undo());
+        Settle(viewer);
+        Assert.Equal(3, tries);
+        Assert.False(viewer.Modified);
+    }
+
+    [AvaloniaFact]
     public void Saved_as_a_file_of_its_own_the_viewers_textures_wait_for_a_save()
     {
         using var folder = new TempFolder();
