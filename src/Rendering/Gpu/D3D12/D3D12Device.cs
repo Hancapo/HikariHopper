@@ -483,8 +483,9 @@ public sealed unsafe class Device : GpuObject
     /// <summary>Waits for the GPU to finish the submit of the given serial (all submitted, by default).</summary>
     internal void WaitFor(ulong serial)
     {
-        if (fence.CompletedValue < serial)
-            fence.SetEventOnCompletion(serial, 0).CheckError();
+        // Removed while waiting, the device is told lost rather than the wait throw: every submit waits here (MostAhead).
+        if (fence.CompletedValue < serial && fence.SetEventOnCompletion(serial, 0).Failure)
+            CheckLost();
     }
 
     internal void WaitIdle() => WaitFor(Volatile.Read(ref submitted));
