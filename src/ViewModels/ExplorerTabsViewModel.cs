@@ -83,11 +83,13 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         }
         if (RefusedWhileWriting(source))
             return;
-        OpenLike(source, source.CurrentPath, after: row);
+        // Its address, which says the RPF it is in as well as the folder there; its tree's branches as they are.
+        OpenLike(source, source.AddressText, after: row, sameTree: true);
     }
 
-    // A new tab on what source has open, at path, after the tab at `after` (at the end for -1).
-    private void OpenLike(ExplorerViewModel source, string path, int after)
+    // A new tab on what source has open, at path, after the tab at `after` (at the end for -1); with sameTree, its tree's
+    // branches expanded as source's are.
+    private void OpenLike(ExplorerViewModel source, string path, int after, bool sameTree = false)
     {
         string game = source.HasGame ? source.GamePath : "";
         string folder = source.HasFolder ? source.FolderPath : "";
@@ -106,7 +108,10 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         {
             tab.OpenArchive(archive);
         }
-        tab.GoToAddress(path);
+        if (path.Length > 0)
+            tab.GoToAddress(path);
+        if (sameTree)
+            tab.ExpandTreeLike(source);
         ActivateTab(tabs.IndexOf(tab));
     }
 

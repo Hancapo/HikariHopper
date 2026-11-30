@@ -443,6 +443,56 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void ADuplicateIsWhereItsTabIsInsideAnRpfWithTheTreeAsItHasIt()
+    {
+        Explorer ui = OpenExplorer(openGame: false);
+        MakeGame();
+        Directory.CreateDirectory(Path.Combine(Work, "update", "x64"));
+        SaveArchive(Path.Combine(Work, "mods", "vehicles.rpf"), ("data/levels/handling.meta", "<Item />"), ("data/carcols.meta", "<Item />"));
+        string outside = SaveArchive(Path.Combine(Work, "..", "loose-" + Guid.NewGuid().ToString("N"), "props.rpf"), ("stream/props/prop.ydr", "x"));
+        ExplorerViewModel source = ui.Bridge;
+        source.OpenGame(Work);
+        Settle(source);
+        string Tree(ExplorerViewModel tab) =>
+            string.Join(", ", tab.TreeModel.Select(item => (item.Selected ? "*" : "") + (item.Expanded ? "+" : "") + item.Label));
+        ExplorerViewModel Duplicate()
+        {
+            ui.Tabs.DuplicateTab(ui.Tabs.Tabs.IndexOf(source));
+            ExplorerViewModel copy = ui.Bridge;
+            Settle(copy);
+            Pump();
+            Assert.NotSame(source, copy);
+            return copy;
+        }
+
+        // A folder in an RPF, with another branch of the tree left open: the copy is in that folder of that RPF, its tree
+        // as the tab's.
+        source.GoToAddress(@"update\x64");
+        Settle(source);
+        source.GoToAddress(@"mods\vehicles.rpf\data\levels");
+        Settle(source);
+        Assert.Contains("+mods, +vehicles.rpf, +data, *levels", Tree(source));
+        Assert.Contains("+update", Tree(source));
+        ExplorerViewModel copy = Duplicate();
+        Assert.Equal(@"mods\vehicles.rpf\data\levels", copy.AddressText);
+        Assert.Equal(["handling.meta"], copy.EntriesModel.Select(entry => entry.Name));
+        Assert.Equal(Tree(source), Tree(copy));
+
+        // An RPF opened from outside a game: the same RPF, at the same folder.
+        ui.Tabs.ActivateTab(ui.Tabs.Tabs.IndexOf(source));
+        source.CloseWorkspace();
+        source.OpenArchive(outside);
+        Settle(source);
+        source.GoToAddress(@"props.rpf\stream\props");
+        Settle(source);
+        Assert.Equal(@"props.rpf\stream\props", source.AddressText);
+        copy = Duplicate();
+        Assert.False(copy.HasGame);
+        Assert.Equal(source.AddressText, copy.AddressText);
+        Assert.Equal(["prop.ydr"], copy.EntriesModel.Select(entry => entry.Name));
+    }
+
+    [AvaloniaFact]
     public void AClosingModalShrinksAwayAsAPictureOfItself()
     {
         Explorer ui = OpenExplorer();
