@@ -9,9 +9,10 @@ public sealed class ViewportFrameRateTests
     [Fact]
     public void An_unlocked_frame_rate_presents_at_once_where_the_window_can_and_draws_as_before()
     {
+        // Skipped without a GPU to draw with, before there is a window to leave behind.
+        GpuDevice gpu = TestGpu.Device();
         nint window = CreateWindowExW(0, "STATIC", "frames", 0x80000000 /* WS_POPUP, never shown */, 0, 0, 320, 180, 0, 0, GetModuleHandleW(null), 0);
         Assert.NotEqual(0, window);
-        GpuDevice gpu = GpuDevice.Shared;
         try
         {
             lock (gpu.Gate)
@@ -29,7 +30,6 @@ public sealed class ViewportFrameRateTests
                     Assert.Equal(modes.Contains(WebGpuSharp.PresentMode.Immediate) ? WebGpuSharp.PresentMode.Immediate
                         : modes.Contains(WebGpuSharp.PresentMode.Mailbox) ? WebGpuSharp.PresentMode.Mailbox : WebGpuSharp.PresentMode.Fifo,
                         renderer.SurfacePresentMode);
-                    Assert.NotEqual(WebGpuSharp.PresentMode.Fifo, renderer.SurfacePresentMode);
                     for (int i = 0; i < 5; i++)
                         renderer.Draw();
                     renderer.UnlockedFrameRate = false;
