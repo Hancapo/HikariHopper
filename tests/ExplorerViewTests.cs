@@ -222,8 +222,9 @@ public sealed class ExplorerViewTests : ExplorerTestBase
             start.Rows.Select(row => (row.Entry.Game.Id, row.Entry.SetUp)));
         LauncherRow lone = start.Rows[0];
         Assert.Contains("Settings", string.Concat(lone.Detail.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(run => run.Text)));
-        // The row is the way to Settings: the button under the list doesn't say it a second time.
-        Assert.False(start.SettingsButton.IsVisible);
+        // The title and the games, and no buttons under them: an RPF archive opens from File › Open, Settings from Edit.
+        Assert.Equal(2, start.Launcher.Children.Count);
+        Assert.Empty(start.Launcher.GetVisualDescendants().OfType<Views.Controls.ChromeToolButton>());
         // A screen reader has the row as a button it can invoke, named for where it leads.
         var peer = Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(lone);
         Assert.Equal(Avalonia.Automation.Peers.AutomationControlType.Button, peer.GetAutomationControlType());
@@ -261,8 +262,6 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Pump();
         LauncherRow[] rows = [.. start.Rows];
         Assert.Equal([("Enhanced", enhanced), ("Legacy", other), ("PC", rdr2)], rows.Select(row => (row.Entry.Title, row.Entry.Path)));
-        // With every game set up, Settings is the button.
-        Assert.True(start.SettingsButton.IsVisible);
         Assert.Equal(HikariHopper.Ui.Theme.Selection, ((Views.Controls.EditionMark)rows[0].Mark).Fill);
         Assert.Equal(HikariHopper.Ui.Theme.LegacyMark, ((Views.Controls.EditionMark)rows[1].Mark).Fill);
         Assert.True(((Views.Controls.EditionMark)rows[2].Mark).IsRdr2);

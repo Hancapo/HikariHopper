@@ -10,6 +10,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Changed
+
+- The start page lists only the games to open: Open RPF archive… and Settings… are gone from under them, and stay in the File and Edit menus. ([#PR](https://github.com/Hancapo/HikariHopper/pull/PR))
+
 ### Fixed
 
 - Title-bar menus opened over a world run their items when clicked, including menus already used on the Files side. ([#338](https://github.com/Hancapo/HikariHopper/pull/338))
