@@ -253,7 +253,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         // same game joins it under its edition's name (Legacy here); the configured one isn't repeated.
         string enhanced = MakeGame("Enhanced", "GTA5_Enhanced.exe");
         string other = MakeGame("Modded GTA");
-        // And RDR2, its row named for the store it came from: none it can tell here.
+        // And RDR2, its row named Standard, its one edition.
         string rdr2 = MakeGame("RDR2", "RDR2.exe");
         HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, rdr2);
         HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.EnhancedGameRootKey, enhanced);
@@ -261,7 +261,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         ui.Tabs.GamePathSettings.Refresh();
         Pump();
         LauncherRow[] rows = [.. start.Rows];
-        Assert.Equal([("Enhanced", enhanced), ("Legacy", other), ("PC", rdr2)], rows.Select(row => (row.Entry.Title, row.Entry.Path)));
+        Assert.Equal([("Enhanced", enhanced), ("Legacy", other), ("Standard", rdr2)], rows.Select(row => (row.Entry.Title, row.Entry.Path)));
         Assert.Equal(HikariHopper.Ui.Theme.Selection, ((Views.Controls.EditionMark)rows[0].Mark).Fill);
         Assert.Equal(HikariHopper.Ui.Theme.LegacyMark, ((Views.Controls.EditionMark)rows[1].Mark).Fill);
         Assert.True(((Views.Controls.EditionMark)rows[2].Mark).IsRdr2);

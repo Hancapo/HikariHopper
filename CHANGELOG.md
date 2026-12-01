@@ -21,6 +21,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - File › Open game lists every game under its own heading, each install with its mark, as the start page does; one not set up leads to Settings. RPF archives and folders open from File › Open. ([#367](https://github.com/Hancapo/HikariHopper/pull/367))
 - A right click on a tab opens its menu: duplicate it (in the same folder, inside an RPF too, with its tree as it is), close it, close the other tabs, or close those to its right; each tab closed asks about its unsaved files in turn. Close tab moves there from the File menu, and Ctrl+W still closes the tab shown. ([#368](https://github.com/Hancapo/HikariHopper/pull/368))
 - The start page lists only the games to open: Open RPF archive… and Settings… are gone from under them, and stay in the File and Edit menus. ([#369](https://github.com/Hancapo/HikariHopper/pull/369))
+- Red Dead Redemption 2's row on the start page is named Standard, instead of the store it was installed from (Steam, Epic Games, Rockstar Games Launcher or PC). ([#370](https://github.com/Hancapo/HikariHopper/pull/370))
 
 ### Fixed
 

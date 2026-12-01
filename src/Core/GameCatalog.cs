@@ -76,7 +76,7 @@ public static class GameCatalog
             // Legion Square, from its south side, looking north across it.
             Landmark = new("Legion Square", new Vector3(195, -1030, 62), -MathF.PI / 2, .2f),
         },
-        // One edition, so it has no name of its own; its start page row is named for the store it came from.
+        // One edition, so it has no name of its own; its start page row is named Standard.
         new(Rdr2, "Red Dead Redemption 2", "RDR2",
         [
             new(GameSettings.Rdr2Edition, "", "RDR2.exe", GameSettings.Rdr2GameRootKey),
@@ -119,7 +119,7 @@ public static class GameCatalog
             {
                 string path = configuredPath(edition.Id);
                 if (GameSettings.IsGameRoot(path, edition.Id) && shown.Add(Normalize(path)))
-                    entries.Add(new LauncherEntry(game, edition.Id, RowTitle(edition, path), path));
+                    entries.Add(new LauncherEntry(game, edition.Id, RowTitle(edition), path));
             }
             foreach (string path in recents)
             {
@@ -127,7 +127,7 @@ public static class GameCatalog
                 if (game.Editions.FirstOrDefault(candidate => candidate.Id == edition) is not { } info || !shown.Add(Normalize(path)))
                     continue;
                 // Named for its edition, as a configured one is; by its folder only when that name is already taken.
-                string own = RowTitle(info, path);
+                string own = RowTitle(info);
                 string title = entries.Any(entry => entry.Title == own) ? System.IO.Path.GetFileName(Normalize(path)) : own;
                 entries.Add(new LauncherEntry(game, edition, title, path));
             }
@@ -140,23 +140,9 @@ public static class GameCatalog
 
     private static string Normalize(string path) => System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(path));
 
-    // A row's name: its edition's, or, for a game with one edition, the store it was installed from.
-    private static string RowTitle(GameEditionInfo edition, string path) => edition.Title.Length > 0 ? edition.Title : StoreName(path);
+    // A row's name: its edition's, or, for a game with one edition, Standard.
+    private static string RowTitle(GameEditionInfo edition) => edition.Title.Length > 0 ? edition.Title : StandardTitle;
 
-    /// <summary>
-    /// The store an installation at <paramref name="path"/> came from, by the folders the stores install into:
-    /// "Steam", "Epic Games" or "Rockstar Games Launcher"; "PC" when it can't tell.
-    /// </summary>
-    public static string StoreName(string path)
-    {
-        string folder = path.Replace('/', '\\');
-        bool Has(string part) => folder.Contains(part, StringComparison.OrdinalIgnoreCase);
-        if (Has(@"\steamapps\"))
-            return "Steam";
-        if (Has(@"\Epic Games\"))
-            return "Epic Games";
-        if (Has(@"\Rockstar Games\"))
-            return "Rockstar Games Launcher";
-        return "PC";
-    }
+    // The start page's name for the one edition of a game with only one (Red Dead Redemption 2).
+    private const string StandardTitle = "Standard";
 }
