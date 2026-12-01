@@ -322,6 +322,15 @@ public sealed partial class TextureViewerViewModel
                     textureRenames[originalName] = normalized;
             }
         }
+        else
+        {
+            // A dictionary's renames by the name each had first, for whoever opened it to follow (a 3D viewer's materials).
+            string original = textureRenames.FirstOrDefault(pair => pair.Value == record.Name).Key ?? record.Name ?? "";
+            if (normalized == original)
+                textureRenames.Remove(original);
+            else
+                textureRenames[original] = normalized;
+        }
         // A new name, the same pixels: the row keeps its thumbnail.
         ReplaceModelTexture(selectedIndex, renamed, samePixels: true);
         SetStatus($"Renamed {record.Name} to {normalized}");

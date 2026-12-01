@@ -222,8 +222,9 @@ public sealed class ExplorerViewTests : ExplorerTestBase
             start.Rows.Select(row => (row.Entry.Game.Id, row.Entry.SetUp)));
         LauncherRow lone = start.Rows[0];
         Assert.Contains("Settings", string.Concat(lone.Detail.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(run => run.Text)));
-        // The row is the way to Settings: the button under the list doesn't say it a second time.
-        Assert.False(start.SettingsButton.IsVisible);
+        // The title and the games, and no buttons under them: an RPF archive opens from File › Open, Settings from Edit.
+        Assert.Equal(2, start.Launcher.Children.Count);
+        Assert.Empty(start.Launcher.GetVisualDescendants().OfType<Views.Controls.ChromeToolButton>());
         // A screen reader has the row as a button it can invoke, named for where it leads.
         var peer = Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(lone);
         Assert.Equal(Avalonia.Automation.Peers.AutomationControlType.Button, peer.GetAutomationControlType());
@@ -252,7 +253,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         // same game joins it under its edition's name (Legacy here); the configured one isn't repeated.
         string enhanced = MakeGame("Enhanced", "GTA5_Enhanced.exe");
         string other = MakeGame("Modded GTA");
-        // And RDR2, its row named for the store it came from: none it can tell here.
+        // And RDR2, its row named Standard, its one edition.
         string rdr2 = MakeGame("RDR2", "RDR2.exe");
         HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, rdr2);
         HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.EnhancedGameRootKey, enhanced);
@@ -260,9 +261,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         ui.Tabs.GamePathSettings.Refresh();
         Pump();
         LauncherRow[] rows = [.. start.Rows];
-        Assert.Equal([("Enhanced", enhanced), ("Legacy", other), ("PC", rdr2)], rows.Select(row => (row.Entry.Title, row.Entry.Path)));
-        // With every game set up, Settings is the button.
-        Assert.True(start.SettingsButton.IsVisible);
+        Assert.Equal([("Enhanced", enhanced), ("Legacy", other), ("Standard", rdr2)], rows.Select(row => (row.Entry.Title, row.Entry.Path)));
         Assert.Equal(HikariHopper.Ui.Theme.Selection, ((Views.Controls.EditionMark)rows[0].Mark).Fill);
         Assert.Equal(HikariHopper.Ui.Theme.LegacyMark, ((Views.Controls.EditionMark)rows[1].Mark).Fill);
         Assert.True(((Views.Controls.EditionMark)rows[2].Mark).IsRdr2);
@@ -285,6 +284,273 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         ui.Tabs.CloseTab(0);
         Pump();
         Assert.False(ui.Find<TabStrip>().IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void FileOpenGameListsTheGamesAsTheLauncherDoes()
+    {
+        Explorer ui = OpenExplorer(openGame: false);
+        MenuRow menus = ui.Find<MenuRow>();
+        Views.Controls.RetroMenu file = menus.MenuFor(menus.FileButton);
+        void Trigger(Views.Controls.RetroMenuItem item) => item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        List<string> Shown(ItemsControl menu) => [.. menu.Items.Select(item => item switch
+        {
+            Views.Controls.RetroMenuSection section => "# " + section.Text,
+            Views.Controls.RetroMenuItem entry => $"{entry.Text}|{entry.Edition}|{(entry.Dimmed ? "dim" : "")}|{entry.ShortcutText}",
+            _ => "-",
+        })];
+
+        // Open game and Open, each a submenu, where the three Open items were.
+        Assert.Equal(["New tab", "-", "Open game", "Open", "-", "Close archive or folder", "-", "Exit"],
+            file.Items.Select(item => (item as Views.Controls.RetroMenuItem)?.Text ?? "-"));
+        Views.Controls.RetroMenuItem open = file.Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text == "Open");
+        Assert.Equal(["RPF archive…|||Ctrl+Shift+O", "Folder…|||Ctrl+Shift+D"], Shown(open));
+
+        // Nothing set up: each game's heading over one dimmed row, which goes to Settings.
+        Assert.Same(menus.OpenGameItem, file.Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text == "Open game"));
+        Assert.Equal(["# GRAND THEFT AUTO V", "Not set up|legacy|dim|Settings…", "# RED DEAD REDEMPTION 2", "Not set up|rdr2|dim|Settings…"],
+            Shown(menus.OpenGameItem));
+        Trigger(menus.OpenGameItem.Items.OfType<Views.Controls.RetroMenuItem>().First());
+        Pump();
+        Assert.True(menus.Settings!.IsOpen);
+        menus.Settings.Close();
+        Pump(250);
+
+        // Set up, a row per install under its game, as the launcher has them; Ctrl+O on the one it opens.
+        string enhanced = MakeGame("Enhanced", "GTA5_Enhanced.exe");
+        string legacy = MakeGame("Modded GTA");
+        string rdr2 = MakeGame("RDR2", "RDR2.exe");
+        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, rdr2);
+        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.EnhancedGameRootKey, enhanced);
+        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.LegacyGameRootKey, legacy);
+        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.LastGameRootKey, legacy);
+        ui.Tabs.GamePathSettings.Refresh();
+        Pump();
+        // RDR2's row named as the start page names it.
+        string rdr2Row = HikariHopper.Core.GameCatalog.Launcher(edition => edition == HikariHopper.Core.GameSettings.Rdr2Edition ? rdr2 : "", [])
+            .Single(group => group.Game.Id == HikariHopper.Core.GameCatalog.Rdr2).Entries.Single().Title;
+        Assert.Equal(["# GRAND THEFT AUTO V", "Enhanced|enhanced||", "Legacy|legacy||Ctrl+O", "# RED DEAD REDEMPTION 2", $"{rdr2Row}|rdr2||"],
+            Shown(menus.OpenGameItem));
+
+        // A change while its rows are open waits until they close, so the rows under the pointer stay put.
+        object firstRow = menus.OpenGameItem.Items[1]!;
+        menus.OpenGameItem.IsSubMenuOpen = true;
+        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, "");
+        ui.Tabs.GamePathSettings.Refresh();
+        Pump();
+        Assert.Same(firstRow, menus.OpenGameItem.Items[1]);
+        menus.OpenGameItem.IsSubMenuOpen = false;
+        Pump();
+        Assert.Equal(["# GRAND THEFT AUTO V", "Enhanced|enhanced||", "Legacy|legacy||Ctrl+O", "# RED DEAD REDEMPTION 2", "Not set up|rdr2|dim|Settings…"],
+            Shown(menus.OpenGameItem));
+        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, rdr2);
+        ui.Tabs.GamePathSettings.Refresh();
+        Pump();
+
+        // Choosing one opens it.
+        Trigger(menus.OpenGameItem.Items.OfType<Views.Controls.RetroMenuItem>().First());
+        Settle(ui.Bridge);
+        Pump();
+        Assert.Equal(Path.GetFullPath(enhanced).TrimEnd(Path.DirectorySeparatorChar), ui.Bridge.GamePath);
+    }
+
+    [AvaloniaFact]
+    public void ATabsMenuDuplicatesItAndClosesTheOthersOrThoseToItsRight()
+    {
+        Explorer ui = OpenExplorer(openGame: false);
+        foreach (string folder in new[] { "x64", "update", "mods" })
+            Directory.CreateDirectory(Path.Combine(Work, folder));
+        MakeGame();
+        foreach (string folder in new[] { "x64", "update", "mods" })
+        {
+            if (folder != "x64")
+                ui.Tabs.NewTab();
+            ui.Bridge.OpenGame(Work);
+            Settle(ui.Bridge);
+            ui.Bridge.Navigate(folder);
+            Settle(ui.Bridge);
+        }
+        ui.Tabs.ActivateTab(1);
+        Pump();
+        TabStrip strip = ui.Find<TabStrip>();
+        List<string> Paths() => [.. ui.Tabs.Tabs.Select(tab => tab.CurrentPath)];
+        List<(string, string)> Menu(int index)
+        {
+            TabStripTab tab = strip.TabAt(index)!;
+            Point at = tab.TranslatePoint(new Point(tab.Bounds.Width / 2, tab.Bounds.Height / 2), ui.Window)!.Value;
+            ui.Window.MouseMove(at);
+            ui.Window.MouseDown(at, MouseButton.Right);
+            ui.Window.MouseUp(at, MouseButton.Right);
+            Pump(60);
+            Assert.NotNull(strip.TabMenu);
+            return [.. strip.TabMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().Select(item => (item.Text, item.Shortcut))];
+        }
+        void Choose(string text)
+        {
+            strip.TabMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().Single(item => item.Text == text).Trigger();
+            Pump();
+            Assert.Null(strip.TabMenu);
+        }
+
+        // A right click on a tab, the one shown here: Ctrl+W beside Close tab, which closes it; tabs to its right to close.
+        Assert.Equal([("Duplicate tab", ""), ("Close tab", "Ctrl+W"), ("Close other tabs", ""), ("Close tabs to the right", "")], Menu(1));
+        // Neither switches to the tab nor starts dragging it, one not shown either.
+        Assert.Equal(1, ui.Tabs.ActiveIndex);
+        Assert.False(strip.Dragging);
+        Menu(0);
+        Assert.Equal(1, ui.Tabs.ActiveIndex);
+        strip.TabMenu!.Close();
+        Pump();
+        Menu(1);
+
+        // Duplicated: a tab just after it, shown, on the same game at the same place, with no start page on the way.
+        // With the start page's fade on, as in the app: a start page shown on the way would fade out over the copy.
+        ExplorerScreen screen = ui.Find<ExplorerScreen>();
+        GameLoadingView.FadeDuration = TimeSpan.FromMilliseconds(320);
+        Ui.Motion.ReducedOverride = false;
+        try
+        {
+            strip.TabMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().Single(item => item.Text == "Duplicate tab").Trigger();
+            Assert.Null(screen.Leaving);
+            Assert.IsType<WorkspaceView>(screen.Page);
+            Pump();
+        }
+        finally
+        {
+            GameLoadingView.FadeDuration = TimeSpan.Zero;
+            Ui.Motion.ReducedOverride = null;
+        }
+        Settle(ui.Bridge);
+        Assert.Equal(["x64", "update", "update", "mods"], Paths());
+        Assert.Equal(2, ui.Tabs.ActiveIndex);
+        Assert.Equal(ui.Tabs.Tabs[1].GamePath, ui.Tabs.Tabs[2].GamePath);
+        Assert.NotSame(ui.Tabs.Tabs[1], ui.Tabs.Tabs[2]);
+
+        // The last tab has none to its right, so that row isn't there; Close tab has no key on a tab not shown.
+        Assert.Equal([("Duplicate tab", ""), ("Close tab", ""), ("Close other tabs", "")], Menu(3));
+        strip.TabMenu!.Close();
+        Pump();
+
+        Menu(1);
+        Choose("Close tabs to the right");
+        Assert.Equal(["x64", "update"], Paths());
+
+        // Closing the others shows the one kept.
+        Menu(0);
+        Choose("Close other tabs");
+        Assert.Equal(["x64"], Paths());
+        Assert.Equal(0, ui.Tabs.ActiveIndex);
+        // A lone tab has no others to close.
+        Assert.Equal([("Duplicate tab", ""), ("Close tab", "Ctrl+W")], Menu(0));
+        Choose("Close tab");
+        Assert.False(ui.Bridge.HasWorkspace);
+    }
+
+    [AvaloniaFact]
+    public void ADuplicateIsWhereItsTabIsInsideAnRpfWithTheTreeAsItHasIt()
+    {
+        Explorer ui = OpenExplorer(openGame: false);
+        MakeGame();
+        Directory.CreateDirectory(Path.Combine(Work, "update", "x64"));
+        SaveArchive(Path.Combine(Work, "mods", "vehicles.rpf"), ("data/levels/handling.meta", "<Item />"), ("data/carcols.meta", "<Item />"));
+        string outside = SaveArchive(Path.Combine(Work, "..", "loose-" + Guid.NewGuid().ToString("N"), "props.rpf"), ("stream/props/prop.ydr", "x"));
+        ExplorerViewModel source = ui.Bridge;
+        source.OpenGame(Work);
+        Settle(source);
+        string Tree(ExplorerViewModel tab) =>
+            string.Join(", ", tab.TreeModel.Select(item => (item.Selected ? "*" : "") + (item.Expanded ? "+" : "") + item.Label));
+        ExplorerViewModel Duplicate()
+        {
+            ui.Tabs.DuplicateTab(ui.Tabs.Tabs.IndexOf(source));
+            ExplorerViewModel copy = ui.Bridge;
+            Settle(copy);
+            Pump();
+            Assert.NotSame(source, copy);
+            return copy;
+        }
+
+        // A folder in an RPF, with another branch of the tree left open: the copy is in that folder of that RPF, its tree
+        // as the tab's.
+        source.GoToAddress(@"update\x64");
+        Settle(source);
+        source.GoToAddress(@"mods\vehicles.rpf\data\levels");
+        Settle(source);
+        Assert.Contains("+mods, +vehicles.rpf, +data, *levels", Tree(source));
+        Assert.Contains("+update", Tree(source));
+        ExplorerViewModel copy = Duplicate();
+        Assert.Equal(@"mods\vehicles.rpf\data\levels", copy.AddressText);
+        Assert.Equal(["handling.meta"], copy.EntriesModel.Select(entry => entry.Name));
+        Assert.Equal(Tree(source), Tree(copy));
+
+        // An RPF from outside the game opened in the game's tab: the copy has both, at the same folder of that RPF.
+        ui.Tabs.ActivateTab(ui.Tabs.Tabs.IndexOf(source));
+        source.OpenArchive(outside);
+        Settle(source);
+        source.GoToAddress(@"props.rpf\stream\props");
+        Settle(source);
+        Assert.True(source.HasGame && source.ArchiveIsRoot);
+        Assert.Equal(@"props.rpf\stream\props", source.AddressText);
+        copy = Duplicate();
+        Assert.True(copy.HasGame);
+        Assert.Equal(source.AddressText, copy.AddressText);
+        Assert.Equal(["prop.ydr"], copy.EntriesModel.Select(entry => entry.Name));
+
+        // And opened with no game: the same RPF, at the same folder.
+        ui.Tabs.ActivateTab(ui.Tabs.Tabs.IndexOf(source));
+        source.CloseWorkspace();
+        source.OpenArchive(outside);
+        Settle(source);
+        source.GoToAddress(@"props.rpf\stream\props");
+        Settle(source);
+        Assert.Equal(@"props.rpf\stream\props", source.AddressText);
+        copy = Duplicate();
+        Assert.False(copy.HasGame);
+        Assert.Equal(source.AddressText, copy.AddressText);
+        Assert.Equal(["prop.ydr"], copy.EntriesModel.Select(entry => entry.Name));
+    }
+
+    [AvaloniaFact]
+    public void ClosingTheTabsToTheRightShowsTheOneKeptAndClosesOneLoadingLast()
+    {
+        Explorer ui = OpenExplorer();
+        ExplorerViewModel kept = ui.Bridge;
+        ui.Tabs.NewTab();
+        ui.Tabs.NewTab();
+        ExplorerViewModel loading = ui.Bridge;
+        ui.Tabs.NewTab();
+        using var release = new ManualResetEventSlim();
+        Func<string, HikariHopper.Core.LoadedGame> loader = ExplorerViewModel.GameLoader;
+        ExplorerViewModel.GameLoader = path =>
+        {
+            release.Wait(TimeSpan.FromSeconds(10));
+            return loader(path);
+        };
+        try
+        {
+            loading.OpenGameAsync(Work);
+            TestWait.Until(() => loading.GameLoading, "the third tab's game to start loading");
+            // The last tab shown: closing those to the first's right shows the first, and none of those closing on the way.
+            var shown = new List<ExplorerViewModel>();
+            ui.Tabs.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ExplorerTabsViewModel.ActiveBridge))
+                    shown.Add(ui.Tabs.ActiveBridge);
+            };
+            ui.Tabs.CloseTabsToTheRight(0);
+            Pump(200);
+            // The loading one waits for its game, and is closed last: the one after it goes at once.
+            Assert.Equal([kept, loading], ui.Tabs.Tabs);
+            Assert.Same(kept, ui.Bridge);
+            Assert.All(shown, tab => Assert.Same(kept, tab));
+            release.Set();
+            TestWait.Until(() => ui.Tabs.Tabs.Count == 1, "the loading tab to close once its game is in");
+        }
+        finally
+        {
+            release.Set();
+            ExplorerViewModel.GameLoader = loader;
+            Settle(loading);
+        }
     }
 
     [AvaloniaFact]

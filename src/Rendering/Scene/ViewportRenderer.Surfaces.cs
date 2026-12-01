@@ -31,7 +31,7 @@ internal sealed unsafe partial class ViewportRenderer
     private RenderPipeline? doubleSidedSurfaces;
     private RenderPipeline? blendedSurfaces;
     // Glass, blended with its back culled, as the game draws it: a vehicle's inside has glass of its own.
-    private RenderPipeline? blendedCulledSurfaces;
+    private RenderPipeline? blendedCulledSurfaces, modulatedSurfaces;
     private RenderPipeline? solidReflected, doubleSidedReflected, blendedReflected;
     private BindGroupLayout? terrainLayout;
     private RenderPipeline? terrainSurfaces, terrainReflected;
@@ -213,7 +213,7 @@ internal sealed unsafe partial class ViewportRenderer
         Lazy<ShaderModule> terrainShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Code = LitShader("Gta5/terrain.wgsl") }));
         Lazy<ShaderModule> furShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Code = LitShader("Gta5/fur.wgsl") }));
         Lazy<ShaderModule> cableShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Code = LitShader("Gta5/cable.wgsl") }));
-        RenderPipeline Pipeline(CullMode cull, bool blend, bool reflected = false, PartKind kind = PartKind.Surface)
+        RenderPipeline Pipeline(CullMode cull, bool blend, bool reflected = false, PartKind kind = PartKind.Surface, bool modulate = false)
         {
             string name = kind.ToString().ToLowerInvariant();
             (PipelineLayout own, PipelineLayout mirrored, Lazy<ShaderModule> module) = kind switch
@@ -223,7 +223,7 @@ internal sealed unsafe partial class ViewportRenderer
                 PartKind.Cable => (cablePipelineLayout, cablePipelineLayout, cableShader),
                 _ => (layout, reflectedLayout, shader),
             };
-            return gpu.Pipeline($"{name}/{cull}/{blend}/{reflected}/{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
+            return gpu.Pipeline($"{name}/{cull}/{blend}/{reflected}/{(modulate ? "modulate/" : "")}{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = reflected ? mirrored : own,
             Vertex = new VertexState
@@ -260,7 +260,11 @@ internal sealed unsafe partial class ViewportRenderer
                 {
                     // Linear HDR with coverage, for the tone map.
                     Format = HdrFormat,
-                    Blend = blend ? new BlendState
+                    Blend = modulate ? new BlendState
+                    {
+                        Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Dst, DstFactor = BlendFactor.Zero },
+                        Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Zero, DstFactor = BlendFactor.One },
+                    } : blend ? new BlendState
                     {
                         Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.SrcAlpha, DstFactor = BlendFactor.OneMinusSrcAlpha },
                         Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.OneMinusSrcAlpha },
@@ -281,6 +285,7 @@ internal sealed unsafe partial class ViewportRenderer
         doubleSidedSurfaces = Pipeline(CullMode.None, blend: false);
         blendedSurfaces = Pipeline(CullMode.None, blend: true);
         blendedCulledSurfaces = Pipeline(CullMode.Back, blend: true);
+        modulatedSurfaces = Pipeline(CullMode.None, blend: true, modulate: true);
         // Into the reflection map: nothing culled, as the paraboloid mirrors the winding and the map's halves differ.
         solidReflected = Pipeline(CullMode.None, blend: false, reflected: true);
         doubleSidedReflected = solidReflected;
@@ -399,7 +404,10 @@ internal sealed unsafe partial class ViewportRenderer
                 PartKind.Cable => AlphaMode.Blend,
                 _ => material.Decal ? AlphaMode.Blend : material.AlphaMode,
             };
-            return (part, groups[part.Material], mode, kind, fringes[part.Material], material.Glass || material.MapGlass || material.CullsBack);
+            // The viewer doesn't know the model's archetype: a tree shader in the cut-out bucket is taken as a tree's, as
+            // nearly all are, and drawn from both sides as the game draws a tree's (World/WorldAsset's Tree).
+            return (part, groups[part.Material], mode, kind, fringes[part.Material],
+                material.Glass || material.MapGlass || material.CullsBack && !material.CutOutBucket);
         })];
         partsShown = [.. drawable.Parts.Select(part => part.Primary)];
         partNightOnly = [.. drawable.Parts.Select(part => drawable.Materials[part.Material].NightOnly)];
@@ -626,18 +634,23 @@ internal sealed unsafe partial class ViewportRenderer
         // Cables among them, but not into the reflection map. Glass culls its back, as in the game, but into the
         // reflection map, whose paraboloid mirrors the winding.
         Vector3 eye = Camera.Eye - origin;
+        // decal_normal_only multiplies the frame, and is left out of the reflection map.
         foreach (var (part, group, kind, culled) in surfaceParts.Where((p, i) => (p.Mode == AlphaMode.Blend || p.Fringe is not null) && partsShown[i]
-                && Drawn(p.Part, reflected) && !(reflected && p.Kind == PartKind.Cable))
+                && Drawn(p.Part, reflected) && !(reflected && p.Kind == PartKind.Cable) && !(reflected && Modulates(p.Part)))
             .OrderByDescending(p => Vector3.DistanceSquared(p.Part.Center, eye)).Select(p => (p.Part, p.Fringe ?? p.Material, p.Kind, p.Culled)))
         {
             pass.SetPipeline(kind == PartKind.Cable ? cableSurfaces!
                 : kind == PartKind.Rdr2 ? (reflected ? rdr2BlendedReflected! : rdr2Blended!)
+                : Modulates(part) ? modulatedSurfaces!
                 : reflected ? blendedReflected! : culled ? blendedCulledSurfaces! : blendedSurfaces!);
             pass.SetBindGroup(1, group);
             pass.DrawIndexed(part.IndexCount, 1, part.FirstIndex, part.BaseVertex, 0);
         }
         return pass;
     }
+
+    // Whether a part is a decal multiplied over the frame (SurfaceMaterial.Modulates).
+    private bool Modulates(SurfacePart part) => shownMaterials is { } materials && part.Material < materials.Count && materials[part.Material].Modulates;
 
     // Whether a part's model is drawn into the main view, or into the reflection map, by its render mask.
     internal static bool Drawn(SurfacePart part, bool reflected) =>
