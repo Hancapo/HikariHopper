@@ -18,6 +18,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 ### Changed
 
 - A drawable's embedded textures edited from the 3D viewer are saved into it there, as an unsaved change the viewer writes with its shader values, and closing or quitting asks about it; a fragment's or a drawable dictionary's can now be written back into it. ([#365](https://github.com/Hancapo/HikariHopper/pull/365))
+- File › Open game lists every game under its own heading, each install with its mark, as the start page does; one not set up leads to Settings. RPF archives and folders open from File › Open. ([#367](https://github.com/Hancapo/HikariHopper/pull/367))
 
 ### Fixed
 

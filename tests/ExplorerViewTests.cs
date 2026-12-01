@@ -288,6 +288,74 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void FileOpenGameListsTheGamesAsTheLauncherDoes()
+    {
+        Explorer ui = OpenExplorer(openGame: false);
+        MenuRow menus = ui.Find<MenuRow>();
+        Views.Controls.RetroMenu file = menus.MenuFor(menus.FileButton);
+        void Trigger(Views.Controls.RetroMenuItem item) => item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        List<string> Shown(ItemsControl menu) => [.. menu.Items.Select(item => item switch
+        {
+            Views.Controls.RetroMenuSection section => "# " + section.Text,
+            Views.Controls.RetroMenuItem entry => $"{entry.Text}|{entry.Edition}|{(entry.Dimmed ? "dim" : "")}|{entry.ShortcutText}",
+            _ => "-",
+        })];
+
+        // Open game and Open, each a submenu, where the three Open items were.
+        Assert.Equal(["New tab", "-", "Open game", "Open", "-", "Close archive or folder", "-", "Close tab", "-", "Exit"],
+            file.Items.Select(item => (item as Views.Controls.RetroMenuItem)?.Text ?? "-"));
+        Views.Controls.RetroMenuItem open = file.Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text == "Open");
+        Assert.Equal(["RPF archive…|||Ctrl+Shift+O", "Folder…|||Ctrl+Shift+D"], Shown(open));
+
+        // Nothing set up: each game's heading over one dimmed row, which goes to Settings.
+        Assert.Same(menus.OpenGameItem, file.Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text == "Open game"));
+        Assert.Equal(["# GRAND THEFT AUTO V", "Not set up|legacy|dim|Settings…", "# RED DEAD REDEMPTION 2", "Not set up|rdr2|dim|Settings…"],
+            Shown(menus.OpenGameItem));
+        Trigger(menus.OpenGameItem.Items.OfType<Views.Controls.RetroMenuItem>().First());
+        Pump();
+        Assert.True(menus.Settings!.IsOpen);
+        menus.Settings.Close();
+        Pump(250);
+
+        // Set up, a row per install under its game, as the launcher has them; Ctrl+O on the one it opens.
+        string enhanced = MakeGame("Enhanced", "GTA5_Enhanced.exe");
+        string legacy = MakeGame("Modded GTA");
+        string rdr2 = MakeGame("RDR2", "RDR2.exe");
+        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, rdr2);
+        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.EnhancedGameRootKey, enhanced);
+        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.LegacyGameRootKey, legacy);
+        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.LastGameRootKey, legacy);
+        ui.Tabs.GamePathSettings.Refresh();
+        Pump();
+        // RDR2's row named as the start page names it.
+        string rdr2Row = HikariHopper.Core.GameCatalog.Launcher(edition => edition == HikariHopper.Core.GameSettings.Rdr2Edition ? rdr2 : "", [])
+            .Single(group => group.Game.Id == HikariHopper.Core.GameCatalog.Rdr2).Entries.Single().Title;
+        Assert.Equal(["# GRAND THEFT AUTO V", "Enhanced|enhanced||", "Legacy|legacy||Ctrl+O", "# RED DEAD REDEMPTION 2", $"{rdr2Row}|rdr2||"],
+            Shown(menus.OpenGameItem));
+
+        // A change while its rows are open waits until they close, so the rows under the pointer stay put.
+        object firstRow = menus.OpenGameItem.Items[1]!;
+        menus.OpenGameItem.IsSubMenuOpen = true;
+        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, "");
+        ui.Tabs.GamePathSettings.Refresh();
+        Pump();
+        Assert.Same(firstRow, menus.OpenGameItem.Items[1]);
+        menus.OpenGameItem.IsSubMenuOpen = false;
+        Pump();
+        Assert.Equal(["# GRAND THEFT AUTO V", "Enhanced|enhanced||", "Legacy|legacy||Ctrl+O", "# RED DEAD REDEMPTION 2", "Not set up|rdr2|dim|Settings…"],
+            Shown(menus.OpenGameItem));
+        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, rdr2);
+        ui.Tabs.GamePathSettings.Refresh();
+        Pump();
+
+        // Choosing one opens it.
+        Trigger(menus.OpenGameItem.Items.OfType<Views.Controls.RetroMenuItem>().First());
+        Settle(ui.Bridge);
+        Pump();
+        Assert.Equal(Path.GetFullPath(enhanced).TrimEnd(Path.DirectorySeparatorChar), ui.Bridge.GamePath);
+    }
+
+    [AvaloniaFact]
     public void AClosingModalShrinksAwayAsAPictureOfItself()
     {
         Explorer ui = OpenExplorer();

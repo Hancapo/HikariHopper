@@ -1,8 +1,10 @@
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia;
+using HikariHopper.Core;
 using HikariHopper.ViewModels;
 using HikariHopper.Views.Controls;
 
@@ -37,6 +39,15 @@ public partial class MenuRow : UserControl
         Bind(ViewButton, "ViewMenu");
         Bind(GoButton, "GoMenu");
         Bind(HelpButton, "HelpMenu");
+        OpenGameItem = menus[FileButton].Items.OfType<RetroMenuItem>().First(item => item.Tag is "OpenGame");
+        // A change while its rows are open (a game loading in another tab) waits until they close, so the rows under the
+        // pointer stay put.
+        OpenGameItem.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == MenuItem.IsSubMenuOpenProperty && !OpenGameItem.IsSubMenuOpen && gamesStale)
+                RefreshGames();
+        };
+        RefreshGames();
         // A menu bar's clicks, pointing and keys, as the viewers' bars have them.
         bar = MenuBar.Attach(this, [.. menus.Select(pair => new MenuBar.Title(pair.Key, pair.Value,
             () => pair.Value.IsOpen || windowTitle == pair.Key, () => Open(pair.Key), () => Close(pair.Key)))]);
@@ -94,7 +105,75 @@ public partial class MenuRow : UserControl
         base.OnDataContextChanged(e);
         foreach (RetroMenu menu in menus.Values)
             menu.DataContext = DataContext;
+        if (gamesFrom is not null)
+        {
+            gamesFrom.PropertyChanged -= OnTabsPropertyChanged;
+            gamesFrom.GamePathSettings.PathsChanged -= OnPathsChanged;
+        }
+        gamesFrom = Tabs;
+        if (gamesFrom is not null)
+        {
+            gamesFrom.PropertyChanged += OnTabsPropertyChanged;
+            gamesFrom.GamePathSettings.PathsChanged += OnPathsChanged;
+        }
+        RefreshGames();
     }
+
+    // The tabs whose games File › Open game lists; whether they changed while its rows were open.
+    private ExplorerTabsViewModel? gamesFrom;
+    private bool gamesStale;
+
+    /// <summary>File › Open game: the games as the start page lists them, a heading each, their installs under it.</summary>
+    internal RetroMenuItem OpenGameItem { get; }
+
+    private void OnTabsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ExplorerTabsViewModel.RecentGames))
+            RefreshGames();
+    }
+
+    private void OnPathsChanged(object? sender, EventArgs e) => RefreshGames();
+
+    // Each game's installs, as the start page has them: one set up opens; one that isn't is dimmed and goes to Settings.
+    // Ctrl+O is shown on the one it opens.
+    private void RefreshGames()
+    {
+        gamesStale = OpenGameItem.IsSubMenuOpen;
+        if (gamesStale)
+            return;
+        ExplorerTabsViewModel? tabs = Tabs;
+        GamePathSettings? paths = tabs?.GamePathSettings;
+        string configured = tabs is not null && ConfiguredGameAvailable(tabs) ? GameSettings.ConfiguredGameRootToOpen() : "";
+        OpenGameItem.Items.Clear();
+        foreach ((SupportedGame game, IReadOnlyList<LauncherEntry> entries) in
+            GameCatalog.Launcher(edition => paths?.PathFor(edition) ?? "", tabs?.RecentGames.Select(recent => recent.Path) ?? []))
+        {
+            OpenGameItem.Items.Add(new RetroMenuSection { Text = game.Title.ToUpperInvariant() });
+            foreach (LauncherEntry entry in entries)
+            {
+                var item = new RetroMenuItem
+                {
+                    Text = entry.Title,
+                    Edition = entry.Edition.Length > 0 ? entry.Edition : game.Editions[^1].Id,
+                    Dimmed = !entry.SetUp,
+                    ShortcutText = !entry.SetUp ? "Settings…"
+                        : configured.Length > 0 && SamePath(entry.Path, configured) ? "Ctrl+O" : "",
+                };
+                item.Triggered += (_, _) =>
+                {
+                    if (entry.SetUp)
+                        Bridge?.OpenGameAsync(entry.Path);
+                    else
+                        OpenSettings();
+                };
+                OpenGameItem.Items.Add(item);
+            }
+        }
+    }
+
+    private static bool SamePath(string a, string b) =>
+        string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)),
+            StringComparison.OrdinalIgnoreCase);
 
     private void OnMenuButton(object? sender, RoutedEventArgs e)
     {
@@ -191,8 +270,6 @@ public partial class MenuRow : UserControl
     }
 
     private void OnNewTab(object? sender, RoutedEventArgs e) => Tabs?.NewTab();
-
-    private void OnOpenConfiguredGame(object? sender, RoutedEventArgs e) => Bridge?.OpenConfiguredGame("");
 
     private void OnOpenArchive(object? sender, RoutedEventArgs e) => _ = Bridge?.OpenArchiveDialog();
 
