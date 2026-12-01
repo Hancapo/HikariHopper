@@ -10,7 +10,7 @@ namespace HikariHopper.Views;
 public sealed record UnsavedFile(string Name, string Where, ExplorerViewModel? Tab, Func<Task<bool>> Save, Action BringForward);
 
 /// <summary>
-/// What the session has unsaved, everywhere or in one tab: the text viewer's edits, the 3D viewer's shader values and
+/// What the session has unsaved, everywhere or in one tab: the text viewer's edits, the 3D viewer's shader values and textures, and
 /// each tab's texture document. It knows which saves are being written, waits for them, and saves the files as their
 /// own editors do.
 /// </summary>
@@ -32,16 +32,24 @@ internal sealed class UnsavedWork
             files.Add(new UnsavedFile(text.DocumentName, Where("Text editor", owner), owner, text.SaveBeforeClosing,
                 () => BringForward(owner, text)));
         }
-        if (session.ModelViewer is { IsOpen: true, HasUnsavedChanges: true } model && Of(session.ModelViewerTab, tab))
+        // The 3D viewer's, and a change its texture editor hasn't put into it yet, which is its to save: put in, then saved.
+        if (session.ModelViewer is { IsOpen: true } model && Of(session.ModelViewerTab, tab)
+            && (model.HasUnsavedChanges || model.CanSave && PutsInto(session.ModelViewerTab) is not null))
         {
             ExplorerViewModel? owner = session.ModelViewerTab;
-            files.Add(new UnsavedFile(model.DocumentName, Where("3D viewer · shader parameters", owner), owner, model.SaveBeforeClosing,
+            files.Add(new UnsavedFile(model.DocumentName, Where("3D viewer", owner), owner, async () =>
+                {
+                    if (PutsInto(owner) is { } pending && !await pending.SaveDocument())
+                        return false;
+                    return await model.SaveBeforeClosing();
+                },
                 () => BringForward(owner, model)));
         }
         foreach (ExplorerViewModel each in session.Tabs.Tabs)
         {
             TextureViewerViewModel textures = each.TextureViewer;
-            if (!Of(each, tab) || !textures.HasDocument || !textures.Modified)
+            // One that puts each change into the 3D viewer is the viewer's.
+            if (!Of(each, tab) || !textures.HasDocument || !textures.Modified || textures.SavesEachChange)
                 continue;
             files.Add(new UnsavedFile(textures.SourceName, Where("Texture editor", each), each, textures.SaveDocument,
                 () => BringForward(each, session.TextureEditors.GetValueOrDefault(each))));
@@ -76,6 +84,10 @@ internal sealed class UnsavedWork
         }
         return null;
     }
+
+    // A tab's texture editor with a change not yet put into the 3D viewer that opened it; none otherwise.
+    private static TextureViewerViewModel? PutsInto(ExplorerViewModel? owner) =>
+        owner?.TextureViewer is { HasDocument: true, Modified: true, SavesEachChange: true } textures ? textures : null;
 
     // A file in no tab of its own (a viewer opened without one) goes with every close.
     private static bool Of(ExplorerViewModel? owner, ExplorerViewModel? tab) => tab is null || owner == tab;

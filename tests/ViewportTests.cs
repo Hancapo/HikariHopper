@@ -627,7 +627,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
 
         // A .ydr: read again from the file as saved, its texture now 8 across.
         Action<SavedDocument>? tell = null;
-        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", Triangle(4)) { OpenTextures = saved => tell = saved });
+        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", Triangle(4)) { OpenTextures = textures => tell = textures.Saved });
         Settle(viewer);
         viewer.Viewport.SetTime(20);
         Assert.Equal(4, viewer.Surfaces!.Materials.Single().Diffuse!.Width);
@@ -644,7 +644,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         var dictionary = new FiveFury.Ydd.Ydd(FiveFury.GameTarget.Legacy);
         dictionary.Drawables.Add(new FiveFury.Ydd.YddEntry(new CommonFury.Hashing.Hash32("tri"), FiveFury.Ydr.Ydr.Read(Triangle(4)).Drawable));
         byte[] ydd = dictionary.Write();
-        var other = new Views.ModelViewer(new ModelFile("tri.ydd", ydd) { OpenTextures = saved => tellOther = saved });
+        var other = new Views.ModelViewer(new ModelFile("tri.ydd", ydd) { OpenTextures = textures => tellOther = textures.Saved });
         Settle(other);
         Assert.True(other.OpenTextures());
         var edited = new FiveFury.Textures.Texture("tri_d", 16, 16, CommonFury.Textures.TextureFormat.BC1Unorm, 1, new byte[128]);

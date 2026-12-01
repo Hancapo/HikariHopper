@@ -33,18 +33,13 @@ public sealed class Rdr2GameTests : ExplorerTestBase
     }
 
     [Fact]
-    public void Its_start_page_row_is_named_for_the_store_it_came_from()
+    public void Its_start_page_row_is_named_Standard_its_one_edition()
     {
-        Assert.Equal("Steam", GameCatalog.StoreName(@"C:\Program Files (x86)\Steam\steamapps\common\Red Dead Redemption 2"));
-        Assert.Equal("Epic Games", GameCatalog.StoreName(@"D:\Epic Games\RedDeadRedemption2"));
-        Assert.Equal("Rockstar Games Launcher", GameCatalog.StoreName(@"C:\Program Files\Rockstar Games\Red Dead Redemption 2"));
-        Assert.Equal("PC", GameCatalog.StoreName(@"E:\Games\RDR2"));
-
         string installed = FakeRdr2();
         var groups = GameCatalog.Launcher(edition => edition == GameSettings.Rdr2Edition ? installed : "", []);
         var (game, entries) = Assert.Single(groups, group => group.Game.Id == GameCatalog.Rdr2);
         LauncherEntry row = Assert.Single(entries);
-        Assert.Equal("PC", row.Title);
+        Assert.Equal("Standard", row.Title);
         Assert.Equal(GameSettings.Rdr2Edition, row.Edition);
     }
 
