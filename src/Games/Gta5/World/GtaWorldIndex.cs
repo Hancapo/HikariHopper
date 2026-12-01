@@ -166,7 +166,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     public override bool LoadsConcurrently => true;
 
     public override IReadOnlyList<Rendering.WorldFamily> Families { get; } = [Rendering.WorldFamily.Gta, Rendering.WorldFamily.GtaTerrain, Rendering.WorldFamily.GtaWater, Rendering.WorldFamily.GtaCable,
-        Rendering.WorldFamily.GtaFur];
+        Rendering.WorldFamily.GtaFur, Rendering.WorldFamily.GtaGlassPv];
 
     public override WorldAsset LoadAsset(WorldAssetKey key)
     {

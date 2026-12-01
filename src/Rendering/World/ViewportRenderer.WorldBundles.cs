@@ -218,6 +218,7 @@ internal sealed unsafe partial class ViewportRenderer
             WorldFamily.GtaWater => ("gta-water-world", "vs_gta_water", "fs_gta_water"),
             WorldFamily.GtaCable => ("gta-cable-world", "vs_cable_world", "fs_cable_world"),
             WorldFamily.GtaFur => ("gta-fur-world", "vs_fur_world", "fs_fur_world"),
+            WorldFamily.GtaGlassPv => ("gta-glass-pv-world", "vs_glass_pv_world", "fs_glass_pv_world"),
             _ => ("gta-world", "vs_surface_world", "fs_surface"),
         };
         string Code() => family switch
@@ -231,6 +232,8 @@ internal sealed unsafe partial class ViewportRenderer
             WorldFamily.GtaTerrain => LitShader("Gta5/terrain.wgsl") + "\n" + instances + "\n" + GtaFog() + Read("Gta5/world_terrain.wgsl"),
             WorldFamily.GtaCable => LitShader("Gta5/cable.wgsl") + "\n" + instances + "\n" + GtaFog() + Read("Gta5/world_cable.wgsl"),
             WorldFamily.GtaFur => LitShader("Gta5/fur.wgsl") + "\n" + instances + "\n" + Read("Gta5/world_fur.wgsl"),
+            WorldFamily.GtaGlassPv => LitShader("Gta5/trees.wgsl") + "\n" + Read("Gta5/surface.wgsl") + "\n" + Read("Gta5/glass_pv.wgsl") + "\n" + instances + "\n"
+                + GtaFog() + Read("Gta5/world_glass_pv.wgsl"),
             _ => LitShader("Gta5/trees.wgsl") + "\n" + Read("Gta5/surface.wgsl") + "\n" + instances + "\n" + GtaFog() + Read("Gta5/world.wgsl"),
         };
         // GTA V's fog over its world, which its shaders take (Gta5/world_fog.wgsl).
@@ -292,6 +295,13 @@ internal sealed unsafe partial class ViewportRenderer
         }
         // Fur is solid, seen from both sides, each of its shells cut out by its own pixels; only its first shell casts,
         // without its material.
+        // The vertex-lit glass only ever blends, with its back culled, and casts nothing.
+        if (family == WorldFamily.GtaGlassPv)
+        {
+            worldSolid[f] = worldUnculled[f] = worldDecal[f] = worldBlended[f] = Pipeline(CullMode.None, blend: true);
+            worldBlendedCulled[f] = Pipeline(CullMode.Back, blend: true);
+            return;
+        }
         if (family == WorldFamily.GtaFur)
         {
             worldSolid[f] = worldUnculled[f] = worldBlended[f] = worldDecal[f] = Pipeline(CullMode.None, blend: false);
