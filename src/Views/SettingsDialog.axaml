@@ -54,6 +54,9 @@
             <v:SettingsRow Title="Render scale">
               <c:SegmentedSwitch Name="ScaleSwitch" Height="26" />
             </v:SettingsRow>
+            <v:SettingsRow Title="Frame rate">
+              <c:SegmentedSwitch Name="FrameRateSwitch" Height="26" />
+            </v:SettingsRow>
           </v:SettingsCard>
           <TextBlock Classes="section" Text="LIGHTING" Margin="0,22,0,8" />
           <v:SettingsCard>

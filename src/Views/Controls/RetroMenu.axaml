@@ -54,6 +54,8 @@
                           HorizontalAlignment="Center" VerticalAlignment="Center" />
             <c:LucideIcon Name="PART_Icon" IconName="{TemplateBinding IconName}" Weight="1.6" Width="14" Height="14"
                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <c:EditionMark Name="PART_Mark" Edition="{TemplateBinding Edition}" Width="14" Height="14"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Panel>
           <DockPanel Name="PART_Content" Margin="32,0,10,0">
             <TextBlock Name="PART_Shortcut" DockPanel.Dock="Right" Margin="18,0,0,0" Text="{TemplateBinding ShortcutText}"
