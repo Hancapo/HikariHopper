@@ -43,15 +43,23 @@ public sealed class SceneGeometryTests
     }
 
     [Fact]
-    public void A_world_layout_moves_its_scenes_vertices_into_the_assets_space_without_copying_them()
+    public void A_world_layout_packs_its_scenes_vertices_in_the_assets_space()
     {
         FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
         DrawableScene scene = DrawableScene.Build(drawable, []);
         SurfaceVertex[] own = scene.Vertices;
-        Vector3[] relative = [.. own.Select(vertex => vertex.Position)];
         WorldLayout layout = WorldLayout.Of(scene);
-        Assert.Same(own, layout.Vertices);
-        Assert.Equal(relative.Select(position => position + scene.Origin), layout.Vertices.Select(vertex => vertex.Position));
+        Assert.Equal(own.Select(vertex => vertex.Position + scene.Origin), layout.Vertices.Select(vertex => vertex.Position));
+        // The normal and tangent as near as half floats hold them, neither normalised: a tree's billboard keeps its
+        // corner and size in its tangent.
+        for (int v = 0; v < own.Length; v++)
+        {
+            Assert.True(Vector3.Distance(own[v].Normal, layout.Vertices[v].Normal) < 1e-3f);
+            Assert.True(Vector4.Distance(own[v].Tangent, layout.Vertices[v].Tangent) < 1e-3f);
+        }
+        var billboard = new WorldVertex(own[0] with { Tangent = new Vector4(-6.5f, 12.25f, 0, 1) }, Vector3.Zero);
+        Assert.Equal(new Vector4(-6.5f, 12.25f, 0, 1), billboard.Tangent);
+        Assert.Equal(WorldVertex.Size, System.Runtime.CompilerServices.Unsafe.SizeOf<WorldVertex>());
     }
 
     [Theory]

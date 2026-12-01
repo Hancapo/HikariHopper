@@ -60,6 +60,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - The worlds record new draw lists within 2 ms of a frame, instead of up to twelve at once in up to 29 ms. ([#373](https://github.com/Hancapo/HikariHopper/pull/373))
 - Both worlds bind their models' lights in the background instead of on the frame's thread, where it took up to 33 ms. ([#374](https://github.com/Hancapo/HikariHopper/pull/374))
 - A new set of models to draw is prepared across the processor's cores: up to 7 ms of a frame instead of 16. ([#375](https://github.com/Hancapo/HikariHopper/pull/375))
+- Both worlds keep their models' vertices in 60 bytes instead of 72: about 130 MB less GPU memory after a flight over GTA V's city. ([#376](https://github.com/Hancapo/HikariHopper/pull/376))
 
 ## [0.3.0] - 2026-11-20
 

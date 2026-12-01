@@ -164,7 +164,7 @@ internal sealed unsafe partial class ViewportRenderer
             {
                 Module = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "world/shadow", Code = Module("world/shadow") }),
                 EntryPoint = "vs_world_shadow",
-                Buffers = [new VertexBufferLayout { ArrayStride = SurfaceVertex.Size, Attributes = new[] { new VertexAttribute { ShaderLocation = 0, Offset = 0, Format = VertexFormat.Float32x3 } } }, WorldInstanceLayout()],
+                Buffers = [WorldVertex.Layout(0), WorldInstanceLayout()],
             },
             Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, CullMode = CullMode.None },
             DepthStencil = CasterDepth(),
@@ -248,7 +248,7 @@ internal sealed unsafe partial class ViewportRenderer
         RenderPipelineDescriptor Describe(CullMode cull, bool blend, bool decal, bool modulate) => new()
         {
                 Layout = layout,
-                Vertex = new VertexState { Module = shader.Value, EntryPoint = vertex, Buffers = [SurfaceVertexLayout(), WorldInstanceLayout()] },
+                Vertex = new VertexState { Module = shader.Value, EntryPoint = vertex, Buffers = [WorldVertex.Layout(), WorldInstanceLayout()] },
                 // Both games' triangles face the camera when wound counter-clockwise.
                 Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, FrontFace = FrontFace.CCW, CullMode = cull },
                 Fragment = new FragmentState
@@ -327,26 +327,7 @@ internal sealed unsafe partial class ViewportRenderer
                     EntryPoint = gta ? "vs_gta_world_shadow_masked" : "vs_world_shadow_masked",
                     Buffers =
                     [
-                        new VertexBufferLayout
-                        {
-                            ArrayStride = SurfaceVertex.Size,
-                            Attributes = gta
-                                ? new[]
-                                {
-                                    new VertexAttribute { ShaderLocation = 0, Offset = 0, Format = VertexFormat.Float32x3 },
-                                    new VertexAttribute { ShaderLocation = 2, Offset = 24, Format = VertexFormat.Float32x4 },
-                                    new VertexAttribute { ShaderLocation = 3, Offset = 40, Format = VertexFormat.Float32x2 },
-                                    new VertexAttribute { ShaderLocation = 4, Offset = 48, Format = VertexFormat.Float32x2 },
-                                    new VertexAttribute { ShaderLocation = 5, Offset = 56, Format = VertexFormat.Unorm8x4 },
-                                    new VertexAttribute { ShaderLocation = 7, Offset = 64, Format = VertexFormat.Float32x2 },
-                                }
-                                : new[]
-                                {
-                                    new VertexAttribute { ShaderLocation = 0, Offset = 0, Format = VertexFormat.Float32x3 },
-                                    new VertexAttribute { ShaderLocation = 3, Offset = 40, Format = VertexFormat.Float32x2 },
-                                    new VertexAttribute { ShaderLocation = 5, Offset = 56, Format = VertexFormat.Unorm8x4 },
-                                },
-                        },
+                        gta ? WorldVertex.Layout(0, 2, 3, 4, 5, 7) : WorldVertex.Layout(0, 3, 5),
                         WorldInstanceLayout(),
                     ],
                 },
