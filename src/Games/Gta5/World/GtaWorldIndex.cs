@@ -231,7 +231,8 @@ internal sealed class GtaWorldIndex : WorldIndex
                     Bump = global.Bump,
                     WaveBump = global.WaveBump,
                     Noise = global.Noise,
-                    Foam = global.Foam,
+                    // A river's or shore's foam keeps its own.
+                    Foam = own.OverWater ? own.Foam : global.Foam,
                     FogMin = global.FogMin,
                     FogMax = global.FogMax,
                     FoamScale = global.FoamScale,

@@ -316,26 +316,35 @@ internal sealed partial class SurfaceMaterial
             return fallback;
         }
 
-        // A water shader's own fog texture and values (water_river.fxc's parameters); the foams are decals over it.
+        // A water shader's own fog texture and values (water_river.fxc's parameters); a river's or shore's foam's own foam
+        // texture. water_foam, which the game never shows, isn't drawn as water.
         GtaWater? water = null;
-        if (shader.StartsWith("water", StringComparison.OrdinalIgnoreCase) && !shader.Contains("foam", StringComparison.OrdinalIgnoreCase))
+        if (shader.StartsWith("water", StringComparison.OrdinalIgnoreCase) && !shader.StartsWith("water_foam", StringComparison.OrdinalIgnoreCase))
         {
             float Scalar(string name, float fallback) =>
                 values.TryGetValue(name, out MaterialParameterValue? value) && value.Values.Length > 0 && float.IsFinite(value.Values.Span[0]) ? value.Values.Span[0]
                 : definition?.FindParameter(name) is { Defaults.Count: > 0 } parameter ? parameter.Defaults[0] : fallback;
-            Texture? fog = values.TryGetValue("FogTexture", out MaterialParameterValue? fogValue) && fogValue.Texture is { } fogReference ? resolve(fogReference) : null;
-            Texture? flow = values.TryGetValue("FlowTexture", out MaterialParameterValue? flowValue) && flowValue.Texture is { } flowReference ? resolve(flowReference) : null;
+            // A material names its textures by their samplers (FogSampler), or by the textures they sample (FogTexture).
+            Texture? Sampled(string name) =>
+                (values.TryGetValue(name + "Sampler", out MaterialParameterValue? value) || values.TryGetValue(name + "Texture", out value))
+                && value.Texture is { } reference ? resolve(reference) : null;
+            Texture? fog = Sampled("Fog");
+            Texture? flow = Sampled("Flow");
             float[] colour = values.TryGetValue("FogColor", out MaterialParameterValue? colourValue) && colourValue.Values.Length >= 4
                 && colourValue.Values.Span[..4].ToArray().All(float.IsFinite) ? colourValue.Values.Span[..4].ToArray()
                 : definition?.FindParameter("FogColor") is { Defaults.Count: >= 4 } colourParameter ? [.. colourParameter.Defaults.Take(4)]
                 : [GtaWater.DefaultFountainColour.X, GtaWater.DefaultFountainColour.Y, GtaWater.DefaultFountainColour.Z, GtaWater.DefaultFountainColour.W];
+            Texture? foam = Sampled("Foam");
             water = new GtaWater
             {
                 Kind = GtaWater.KindOf(shader),
                 Fog = fog,
                 Flow = flow,
+                Foam = foam,
                 RippleSpeed = Scalar("RippleSpeed", 0),
                 FountainColour = new System.Numerics.Vector4(colour[0], colour[1], colour[2], colour[3]),
+                TerrainFoam = new System.Numerics.Vector4(Scalar("WaterHeight", 0), Scalar("HeightOpacity", 10), Scalar("WaveOffset", .25f),
+                    Scalar("WaveMovement", 1)),
                 WorldFog = fog is null,
                 RippleScale = Scalar("RippleScale", .04f),
                 Bumpiness = Scalar("RippleBumpiness", .356f),

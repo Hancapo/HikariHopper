@@ -28,6 +28,7 @@ internal sealed record GtaWater
 
     public Texture? Noise { get; init; }
 
+    /// <summary>The static foam (graphics.ytd's waterfoam); a river's foam's own (its FoamTexture).</summary>
     public Texture? Foam { get; init; }
 
     /// <summary>Whether <see cref="Fog"/> covers the map, <see cref="FogMin"/> to <see cref="FogMax"/>, by world position.</summary>
@@ -51,6 +52,15 @@ internal sealed record GtaWater
 
     /// <summary>A fountain's or pool's own colour and clarity (FogColor), in place of a fog map.</summary>
     public Vector4 FountainColour { get; init; } = DefaultFountainColour;
+
+    /// <summary>
+    /// A shore's foam's values: the water's height under it (WaterHeight), how opaque it grows with its height above
+    /// that (HeightOpacity), its foam's offset (WaveOffset) and how far the wet map moves it (WaveMovement).
+    /// </summary>
+    public Vector4 TerrainFoam { get; init; } = new(0, 10, .25f, 1);
+
+    /// <summary>Whether it's foam drawn over the water (a river's or the shore's).</summary>
+    public bool OverWater => Kind is GtaWaterKind.RiverFoam or GtaWaterKind.TerrainFoam;
 
     /// <summary>
     /// The ocean's values a river's mouth blends towards (water_riverocean, by its vertices' blue): its ripples' scale and
@@ -101,7 +111,8 @@ internal sealed record GtaWater
         WorldFog ? 1 : 0, RippleScale, StaticBumpiness, FogPierce,
         (float)Kind, RippleSpeed, OceanStaticBumpiness, Tessellated ? 1 : 0,
         OceanBumpiness, OceanRippleScale, OceanSpecularFalloff, OceanFogPierce,
-        FountainColour.X, FountainColour.Y, FountainColour.Z, FountainColour.W,
+        .. (Kind == GtaWaterKind.TerrainFoam ? new[] { TerrainFoam.X, TerrainFoam.Y, TerrainFoam.Z, TerrainFoam.W }
+            : [FountainColour.X, FountainColour.Y, FountainColour.Z, FountainColour.W]),
     ];
 
     /// <summary>The kind of water a water shader draws.</summary>
@@ -110,6 +121,8 @@ internal sealed record GtaWater
         var name when name.StartsWith("water_riverocean", StringComparison.Ordinal) => GtaWaterKind.RiverOcean,
         var name when name.StartsWith("water_rivershallow", StringComparison.Ordinal) => GtaWaterKind.RiverShallow,
         var name when name.StartsWith("water_fountain", StringComparison.Ordinal) || name.StartsWith("water_poolenv", StringComparison.Ordinal) => GtaWaterKind.Fountain,
+        var name when name.StartsWith("water_riverfoam", StringComparison.Ordinal) => GtaWaterKind.RiverFoam,
+        var name when name.StartsWith("water_terrainfoam", StringComparison.Ordinal) => GtaWaterKind.TerrainFoam,
         _ => GtaWaterKind.River,
     };
 }
@@ -131,4 +144,10 @@ internal enum GtaWaterKind
 
     /// <summary>water_fountain and water_poolenv: a colour of their own and still ripples.</summary>
     Fountain,
+
+    /// <summary>water_riverfoam: foam along a river, its own texture scrolling with the river, lit, over the water.</summary>
+    RiverFoam,
+
+    /// <summary>water_terrainfoam: foam on the shore, where the waves' wet map has wet it.</summary>
+    TerrainFoam,
 }

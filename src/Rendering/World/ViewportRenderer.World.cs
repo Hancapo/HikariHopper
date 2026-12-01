@@ -121,7 +121,7 @@ internal sealed unsafe partial class ViewportRenderer
     // out, day and night. Culls its back: a tree's foliage or stand-in, and glass, blended with its back culled as the
     // game draws it (a building's inside has glass of its own).
     private readonly record struct WorldMesh(SurfacePart Part, BindGroup Material, WorldSlice Uniforms, AlphaMode Mode, bool DoubleSided, bool Decal,
-        WorldFamily Family, bool NightOnly = false, bool CullsBack = false, bool Modulates = false)
+        WorldFamily Family, bool NightOnly = false, bool CullsBack = false, bool Modulates = false, bool OverWater = false)
     {
         internal int Level => Part.Lod is >= 0 and < WorldAsset.Lods ? Part.Lod : 0;
 
@@ -217,7 +217,8 @@ internal sealed unsafe partial class ViewportRenderer
         worldBlended = new RenderPipeline?[WorldFamilies], worldBlendedCulled = new RenderPipeline?[WorldFamilies], worldDecal = new RenderPipeline?[WorldFamilies],
         worldModulated = new RenderPipeline?[WorldFamilies],
         worldMaskedShadow = new RenderPipeline?[WorldFamilies];
-    private readonly List<WorldBlendedDraw> worldBlendedDraws = [], worldWaterDraws = [];
+    // River and shore foam, drawn over all the water as the game draws it after its rivers.
+    private readonly List<WorldBlendedDraw> worldBlendedDraws = [], worldWaterDraws = [], worldRiverFoamDraws = [];
     private bool worldShown;
     private int worldAssetIds;
 
@@ -678,6 +679,7 @@ internal sealed unsafe partial class ViewportRenderer
         listedAssets.Clear();
         worldBlendedDraws.Clear();
         worldWaterDraws.Clear();
+        worldRiverFoamDraws.Clear();
         worldPicked = null;
         WorldDrawnCount = 0;
         worldNodeAssetsDirty = worldSourcesDirty = worldVisibilityDirty = true;
@@ -1119,6 +1121,7 @@ internal sealed unsafe partial class ViewportRenderer
         int drawn = 0;
         worldBlendedDraws.Clear();
         worldWaterDraws.Clear();
+        worldRiverFoamDraws.Clear();
         foreach (WorldGpuAsset asset in listedAssets)
         {
             TrackBundleLods(asset);
@@ -1152,11 +1155,13 @@ internal sealed unsafe partial class ViewportRenderer
                     for (int i = asset.LodStart[mesh.Level], end = i + asset.LodCount[mesh.Level]; i < end; i++)
                     {
                         Vector3 center = Vector3.Transform(mesh.Part.Center, asset.Sources.Matrices[asset.Data.Values[i] * 2]);
-                        (mesh.Water ? worldWaterDraws : worldBlendedDraws).Add(new WorldBlendedDraw(asset, mesh, (uint)i, Vector3.DistanceSquared(center, eye)));
+                        (mesh.OverWater ? worldRiverFoamDraws : mesh.Water ? worldWaterDraws : worldBlendedDraws).Add(
+                            new WorldBlendedDraw(asset, mesh, (uint)i, Vector3.DistanceSquared(center, eye)));
                     }
         }
         worldBlendedDraws.Sort(static (a, b) => b.Distance.CompareTo(a.Distance));
         worldWaterDraws.Sort(static (a, b) => b.Distance.CompareTo(a.Distance));
+        worldRiverFoamDraws.Sort(static (a, b) => b.Distance.CompareTo(a.Distance));
         WorldDrawnCount = drawn;
         UpdateWorldArguments();
 

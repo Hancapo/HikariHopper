@@ -124,6 +124,14 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.Equal(1.1f, ocean.FogPierce, 5);
             Assert.Equal(.25f, ocean.StaticBumpiness, 5);
             Assert.InRange(ocean.Bumpiness, .25f, .5f);
+            // A river in Raton Canyon: its flow map and fog map, which its material names by their samplers, and its foam's own
+            // texture, scrolling as fast as its material says.
+            Rendering.World.WorldAsset canyon;
+            lock (index.Gate)
+                canyon = index.LoadAsset(new WorldAssetKey(2224240117, 4, 1854287114, 2224240117));
+            var waters = canyon.Layout.Kept.Select(kept => kept.Material.Water).OfType<Rendering.GtaWater>().ToList();
+            Assert.Contains(waters, water => water.Kind == Rendering.GtaWaterKind.River && water.Flow is not null && water.Fog is not null);
+            Assert.Contains(waters, water => water.Kind == Rendering.GtaWaterKind.RiverFoam && water.Foam is not null && water.RippleSpeed > 0);
             // The timecycle's boxes: the maps' modifier boxes (tunnels, zones), applied by the camera's place.
             Assert.True(index.TimecycleZones!.ModifierBoxes > 100, $"{index.TimecycleZones.ModifierBoxes} timecycle boxes");
             // The sky: the game's dome, a sphere of radius one, with every texture its sky is drawn with.

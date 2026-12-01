@@ -11,6 +11,8 @@
 //   - Shallows into the ocean (water_rivershallow): shallow flowing ripples blending into the ocean's.
 //   - Fountains and pools (water_fountain, water_poolenv): still ripples, flat, and a colour and clarity of their own
 //     (FogColor), squared before the water takes it.
+//   - A river's foam (water_riverfoam): its own foam texture scrolling along the river, lit, blended over the water.
+//   - The shore's foam (water_terrainfoam): white where the waves' wet map has wet the shore, over the water.
 //   - Light: the water's ambient colour (the natural ambient's down light and its base), and its directional colour by
 //     the sun's height and the shadow, through the fog colour squared: the colour the water scatters.
 //   - Bump: graphics.ytd's wave bump, tiled by the ripples' scale, each tile offset by the noise map to hide the
@@ -42,7 +44,8 @@ struct Water {
     extra: vec4f,
     // What a river's mouth blends towards: the ocean's bumpiness, ripples' scale, specular falloff and fog pierce.
     ocean: vec4f,
-    // A fountain's or pool's colour and clarity (FogColor).
+    // A fountain's or pool's colour and clarity (FogColor); a shore's foam's WaterHeight, HeightOpacity, WaveOffset and
+    // WaveMovement.
     fountain: vec4f,
 };
 
@@ -95,6 +98,23 @@ const WATER_RIVER: i32 = 1;
 const WATER_RIVER_OCEAN: i32 = 2;
 const WATER_RIVER_SHALLOW: i32 = 3;
 const WATER_FOUNTAIN: i32 = 4;
+const WATER_RIVER_FOAM: i32 = 5;
+const WATER_TERRAIN_FOAM: i32 = 6;
+
+// A river's foam, as water_riverfoam.fxc draws it over the river: its foam texture scrolling along it at its ripples'
+// speed, a tenth of a second at a time; lit by the ambient for its normal and the sun on it, shadowed; as opaque as
+// its vertices' green times the texture's alpha, squared.
+fn water_river_foam(input: WaterOutput, front: bool) -> vec4f {
+    let normal = input.normal * select(-1.0, 1.0, front);
+    let uv = input.uv + vec2f(light.water.x * 0.1 * water.extra.y, 0.0);
+    let foam = textureSample(foam_map, water_sampler, uv);
+    let sun = normalize(light.sun_direction.xyz);
+    let shadowed = sun_shadow(input.place, normal);
+    let shadow = min(shadowed * shadowed, 1.0);
+    let colour = gta_ambient(normal) + saturate(dot(normal, sun)) * light.sun_colour.rgb * shadow;
+    let alpha = pow(input.colour.g * foam.a, 2.0);
+    return gta_world_fogged(vec4f(colour, alpha), input.place, input.position.xy);
+}
 
 // The game's SampleBump: the ripple bump's two channels, its ripples as simulated this frame (Gta5/water_ripples.wgsl).
 fn water_ripples(uv: vec2f) -> vec2f {
@@ -266,7 +286,38 @@ fn fs_gta_water_grid(input: WaterOutput, @builtin(front_facing) front: bool) -> 
     return water_shaded(input, front);
 }
 
+// The shore's foam, as water_terrainfoam.fxc draws it over the terrain: white, lit as the shore is, where the waves'
+// wet map has wet it; its foam texture moved by the wetness and offset, its opacity that times the ripples, its height
+// above the water under it, its vertices' alpha and the wetness.
+fn water_terrain_foam(input: WaterOutput, front: bool) -> vec4f {
+    let world = input.place + scene.origin.xyz;
+    let wet_uv = (world.xy - light.water_window.xy) / 512.0;
+    var wetness = textureSampleLevel(water_wave_wetness, water_sampler, wet_uv, 0.0).r;
+    if (light.water_window.w < 0.5 || any(wet_uv < vec2f(0.0)) || any(wet_uv > vec2f(1.0))) {
+        wetness = 0.0;
+    }
+    let local = water.fountain;
+    let moved = wetness * 2.0 * local.w;
+    let foam_uv = input.uv - vec2f(0.0, moved) + local.z;
+    let intensity = max(world.z - local.x, 0.0) * local.y;
+    let foam = textureSample(foam_map, water_sampler, foam_uv).g;
+    let ripples = textureSample(water_ripple_map, water_sampler, input.uv + foam_uv).r;
+    let alpha = saturate(foam * ripples * intensity * input.colour.a * wetness);
+    let normal = input.normal * select(-1.0, 1.0, front);
+    let sun = normalize(light.sun_direction.xyz);
+    let shadowed = sun_shadow(input.place, normal);
+    let shadow = min(shadowed * shadowed, 1.0);
+    let colour = gta_ambient(normal) + saturate(dot(normal, sun)) * light.sun_colour.rgb * shadow;
+    return gta_world_fogged(vec4f(colour, alpha), input.place, input.position.xy);
+}
+
 fn water_shaded(input: WaterOutput, front: bool) -> vec4f {
+    if (i32(water.extra.x + 0.5) == WATER_RIVER_FOAM) {
+        return water_river_foam(input, front);
+    }
+    if (i32(water.extra.x + 0.5) == WATER_TERRAIN_FOAM) {
+        return water_terrain_foam(input, front);
+    }
     let world = input.place + scene.origin.xyz;
     let from_eye = input.place - (scene.eye.xyz - scene.origin.xyz);
     let view = normalize(from_eye);
