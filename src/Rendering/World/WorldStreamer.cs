@@ -86,6 +86,12 @@ internal sealed class WorldStreamer : IDisposable
     private readonly Task<GtaCoronaData?> coronas;
     private IReadOnlyList<WorldCoronaLight> coronaLights = [];
     private IReadOnlyList<Vector3> coronaScene = [];
+
+    // GTA V's LOD lights in reach: chosen again as the camera moves or the minutes pass.
+    private readonly List<LocalLight> lodLights = [];
+    private Vector3 lodEye = new(float.NaN);
+    private float lodHours = float.NaN;
+    private Vector2 lodMultipliers = new(float.NaN);
     private Vector3 coronaEye = new(float.NaN);
     private int coronaHour = -1;
     private bool coronasShown, coronasDue;
@@ -371,6 +377,7 @@ internal sealed class WorldStreamer : IDisposable
         if (cloudHats.IsCompletedSuccessfully && cloudHats.Result is { } hats && !viewport.HasWorldCloudHats)
             viewport.ShowWorldCloudHats(hats);
         UpdateCoronas(viewport, hours);
+        UpdateLodLights(viewport, hours);
         selectionTime += seconds;
         // Ten times a second, as RedFury's session has it (and at once for a new viewport); the uploads go on every frame.
         bool selectionDue = selectionTime >= .1f || firstSelection;
@@ -547,6 +554,29 @@ internal sealed class WorldStreamer : IDisposable
         lock (gate)
             foreach (string message in lighting.Diagnostics)
                 Note(message);
+    }
+
+    // How far the camera goes, and how long passes, before the LOD lights are chosen again: they fade by distance and
+    // turn on and off over a minute.
+    private const float LodLightMove = 2, LodLightMinutes = 1f / 60;
+
+    // The LOD lights near the camera that light the world (GtaLodLightSelection), once the coronas' data is read.
+    private void UpdateLodLights(ViewportRenderer viewport, float hours)
+    {
+        if (!coronas.IsCompletedSuccessfully || coronas.Result is not { } data)
+            return;
+        Vector3 eye = viewport.Camera.Eye;
+        // The timecycle at the camera's place, with its area's modifiers, as the rest of the view is lit.
+        TimecycleSample sample = viewport.TimecycleSample;
+        var multipliers = new Vector2(sample.GetOr("light_falloff_mult", 1), sample.GetOr("lodlight_range_mult", 1));
+        if (MathF.Abs(hours - lodHours) < LodLightMinutes && Vector3.DistanceSquared(eye, lodEye) < LodLightMove * LodLightMove
+            && multipliers == lodMultipliers)
+            return;
+        (lodEye, lodHours, lodMultipliers) = (eye, hours, multipliers);
+        float ground = data.HeightMap?.MinimumInterpolated(eye.X, eye.Y) ?? 0;
+        GtaLodLightSelection.Select(lodLights, data.LodLights, data.Visuals, eye, hours, MathF.Max(0, eye.Z - ground),
+            multipliers.X, multipliers.Y);
+        viewport.SetLodLights(lodLights);
     }
 
     // How far past their reach the LOD lights near the camera are taken, and how far the camera goes before they're

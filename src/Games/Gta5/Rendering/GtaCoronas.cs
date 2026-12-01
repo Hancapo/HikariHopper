@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using CommonFury.Numerics;
 using FiveFury.Drawables;
 using FiveFury.Ymap;
 using HikariHopper.Rendering.World;
@@ -49,6 +50,9 @@ internal sealed record GtaCoronaVisuals
 
     /// <summary>lodlight.{small,medium,large}.corona.range: how far each category's LOD lights have coronas.</summary>
     public Vector3 LodLightCoronaRange { get; init; } = new(150, 450, 1250);
+
+    /// <summary>lodlight.{small,medium,large}.fade: over how much of their reach each category's LOD lights fade out.</summary>
+    public Vector3 LodLightFade { get; init; } = new(50, 50, 50);
 
     public float LodLightCoronaSize { get; init; } = 1;
     public float SphereExpandSizeMultiplier { get; init; } = 1;
@@ -121,6 +125,7 @@ internal sealed record GtaCoronaVisuals
             LodLightRange = new(Get("lodlight.small.range", 150), Get("lodlight.medium.range", 450), Get("lodlight.large.range", 1250)),
             LodLightCoronaRange = new(Get("lodlight.small.corona.range", 150), Get("lodlight.medium.corona.range", 450), Get("lodlight.large.corona.range", 1250)),
             LodLightCoronaSize = Get("lodlight.corona.size", d.LodLightCoronaSize),
+            LodLightFade = new(Get("lodlight.small.fade", 50), Get("lodlight.medium.fade", 50), Get("lodlight.large.fade", 50)),
             SphereExpandSizeMultiplier = Get("lodlight.sphere.expand.size.mult", 1),
             SphereExpandStart = Get("lodlight.sphere.expand.start", 1),
             SphereExpandEnd = Get("lodlight.sphere.expand.end", 1),
@@ -170,8 +175,10 @@ internal sealed class GtaLodLights
 {
     public static GtaLodLights Empty { get; } = new([]);
 
+    /// <param name="Falloff">How far it reaches, in metres.</param>
+    /// <param name="Map">Its lodlights_* map, in <see cref="Maps"/>.</param>
     internal readonly record struct Light(Vector3 Position, uint Rgbi, Vector3 Direction, uint TimeAndStateFlags, byte ConeOuterAngle,
-        byte CoronaIntensity, byte Category);
+        byte CoronaIntensity, byte Category, float Falloff = 0, float FalloffExponent = 0, byte ConeInnerAngle = 0, int Map = -1);
 
     // The lights by category, then in cells of the ground, so those near the camera are found without visiting all of
     // them.
@@ -179,8 +186,12 @@ internal sealed class GtaLodLights
     private readonly Light[] lights;
     private readonly Dictionary<(int Category, int X, int Y), (int Start, int Count)> cells = [];
 
-    public GtaLodLights(IReadOnlyList<Light> lights)
+    /// <summary>Each lodlights_* map's streaming box: the game draws a map's LOD lights only while the camera is inside it.</summary>
+    public IReadOnlyList<Aabb3> Maps { get; }
+
+    public GtaLodLights(IReadOnlyList<Light> lights, IReadOnlyList<Aabb3>? maps = null)
     {
+        Maps = maps ?? [];
         this.lights = [.. lights.OrderBy(light => CellOf(light.Category, light.Position))];
         for (int i = 0; i < this.lights.Length;)
         {
@@ -221,6 +232,7 @@ internal sealed class GtaLodLights
     public static GtaLodLights From(IEnumerable<(Ymap Distant, Ymap Lod)> pairs)
     {
         var lights = new List<Light>();
+        var maps = new List<Aabb3>();
         foreach (var (distant, lod) in pairs)
         {
             List<DistantLodLight> places = distant.DistantLights.Lights;
@@ -228,14 +240,16 @@ internal sealed class GtaLodLights
             if (places.Count != values.Count)
                 continue;
             byte category = (byte)Math.Min((int)distant.DistantLights.Category, 2);
+            int map = maps.Count;
+            maps.Add(lod.StreamingExtents);
             for (int i = 0; i < values.Count; i++)
             {
                 LodLight light = values[i];
                 lights.Add(new Light(places[i].Position, places[i].Color.Packed, light.Direction, light.TimeAndStateFlags, light.ConeOuterAngleOrCapExtent,
-                    light.CoronaIntensity, category));
+                    light.CoronaIntensity, category, light.Falloff, light.FalloffExponent, light.ConeInnerAngle, map));
             }
         }
-        return new GtaLodLights(lights);
+        return new GtaLodLights(lights, maps);
     }
 }
 
@@ -492,7 +506,7 @@ internal static class GtaCoronas
 
     // How close a LOD light has to be to a map light to be that light's (the game matches them by a hash of the light's
     // entity and its place among its effects; the LOD light is where that light is).
-    private const float SameLight = .1f;
+    internal const float SameLight = .1f;
 
     /// <summary>
     /// The coronas for a camera at <paramref name="eye"/> at <paramref name="hour"/>, into <paramref name="coronas"/>
@@ -508,10 +522,7 @@ internal static class GtaCoronas
                 coronas.Add(corona);
         if (hour >= LodLightsOff && hour < LodLightsOn || lodLights.Count == 0)
             return;
-        var taken = new HashSet<(int, int, int)>(sceneLights.Count);
-        static (int, int, int) Key(Vector3 p) => ((int)MathF.Floor(p.X / SameLight), (int)MathF.Floor(p.Y / SameLight), (int)MathF.Floor(p.Z / SameLight));
-        foreach (Vector3 position in sceneLights)
-            taken.Add(Key(position));
+        HashSet<(int, int, int)> taken = SceneLightKeys(sceneLights);
         var near = new List<GtaLodLights.Light>();
         lodLights.Near(eye, visuals.LodLightCoronaRange + new Vector3(reachMargin), near);
         foreach (GtaLodLights.Light light in near)
@@ -519,15 +530,33 @@ internal static class GtaCoronas
             float range = visuals.LodLightCoronaRange[light.Category] + reachMargin;
             if (Vector3.DistanceSquared(light.Position, eye) > range * range || FromLodLight(light, hour) is not { } corona)
                 continue;
-            var (x, y, z) = Key(light.Position);
-            bool mapped = false;
-            for (int dz = -1; dz <= 1 && !mapped; dz++)
-                for (int dy = -1; dy <= 1 && !mapped; dy++)
-                    for (int dx = -1; dx <= 1 && !mapped; dx++)
-                        mapped = taken.Contains((x + dx, y + dy, z + dz));
-            if (!mapped)
+            if (!IsSceneLight(taken, light.Position))
                 coronas.Add(corona);
         }
+    }
+
+    internal static (int, int, int) SameLightKey(Vector3 p) =>
+        ((int)MathF.Floor(p.X / SameLight), (int)MathF.Floor(p.Y / SameLight), (int)MathF.Floor(p.Z / SameLight));
+
+    /// <summary>Where the scene's map lights are, as <see cref="IsSceneLight"/> looks them up.</summary>
+    internal static HashSet<(int, int, int)> SceneLightKeys(IReadOnlyList<Vector3> sceneLights)
+    {
+        var taken = new HashSet<(int, int, int)>(sceneLights.Count);
+        foreach (Vector3 position in sceneLights)
+            taken.Add(SameLightKey(position));
+        return taken;
+    }
+
+    /// <summary>Whether a LOD light is where one of the scene's map lights is: that light's, which is in the scene.</summary>
+    internal static bool IsSceneLight(HashSet<(int, int, int)> taken, Vector3 position)
+    {
+        var (x, y, z) = SameLightKey(position);
+        for (int dz = -1; dz <= 1; dz++)
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                    if (taken.Contains((x + dx, y + dy, z + dz)))
+                        return true;
+        return false;
     }
 
     /// <summary>The frame's constants' size: Gta5/coronas.wgsl's CoronaFrame.</summary>
