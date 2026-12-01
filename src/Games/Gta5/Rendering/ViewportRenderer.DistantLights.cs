@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-using WebGpuSharp;
-using Buffer = WebGpuSharp.Buffer;
+using HikariHopper.Gpu;
+using Buffer = HikariHopper.Gpu.Buffer;
 
 namespace HikariHopper.Rendering;
 
@@ -13,7 +13,7 @@ namespace HikariHopper.Rendering;
 internal sealed unsafe partial class ViewportRenderer
 {
     private Buffer? distantLights, distantUniforms;
-    private WebGpuSharp.Texture[] distantTextures = [];
+    private HikariHopper.Gpu.Texture[] distantTextures = [];
     private TextureView? distantView, waterNoiseView;
     private BindGroupLayout? distantLayout;
     private BindGroup? distantGroup;
@@ -46,7 +46,7 @@ internal sealed unsafe partial class ViewportRenderer
         bool lods = data.Distant is { Lights.Length: > 0 }, traffic = data.Traffic is { Groups.Length: > 0 };
         if (!lods && !traffic)
             return;
-        var owned = new List<WebGpuSharp.Texture>();
+        var owned = new List<HikariHopper.Gpu.Texture>();
         TextureView Own(FiveFury.Textures.Texture? source, TextureView fallback)
         {
             if (source is null || CreateTexture(source) is not var (texture, block))
@@ -84,7 +84,7 @@ internal sealed unsafe partial class ViewportRenderer
     // Their GPU memory goes now, not whenever the handles are collected.
     private void ClearDistantLights()
     {
-        foreach (WebGpuSharp.Texture texture in distantTextures)
+        foreach (HikariHopper.Gpu.Texture texture in distantTextures)
             texture.Destroy();
         distantTextures = [];
         distantView = waterNoiseView = null;

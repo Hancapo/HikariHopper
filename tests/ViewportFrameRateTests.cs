@@ -20,23 +20,23 @@ public sealed class ViewportFrameRateTests
                 var renderer = new ViewportRenderer(window, GetModuleHandleW(null), 320, 180);
                 try
                 {
-                    gpu.Device.PushErrorScope(WebGpuSharp.ErrorFilter.Validation);
-                    Assert.Equal(WebGpuSharp.PresentMode.Fifo, renderer.SurfacePresentMode);
+                    gpu.Device.PushErrorScope(HikariHopper.Gpu.ErrorFilter.Validation);
+                    Assert.Equal(HikariHopper.Gpu.PresentMode.Fifo, renderer.SurfacePresentMode);
                     for (int i = 0; i < 5; i++)
                         renderer.Draw();
                     renderer.UnlockedFrameRate = true;
                     // Immediately where the window can, else into a mailbox; only where it can do neither, as before.
-                    IReadOnlyList<WebGpuSharp.PresentMode> modes = renderer.SurfacePresentModes;
-                    Assert.Equal(modes.Contains(WebGpuSharp.PresentMode.Immediate) ? WebGpuSharp.PresentMode.Immediate
-                        : modes.Contains(WebGpuSharp.PresentMode.Mailbox) ? WebGpuSharp.PresentMode.Mailbox : WebGpuSharp.PresentMode.Fifo,
+                    IReadOnlyList<HikariHopper.Gpu.PresentMode> modes = renderer.SurfacePresentModes;
+                    Assert.Equal(modes.Contains(HikariHopper.Gpu.PresentMode.Immediate) ? HikariHopper.Gpu.PresentMode.Immediate
+                        : modes.Contains(HikariHopper.Gpu.PresentMode.Mailbox) ? HikariHopper.Gpu.PresentMode.Mailbox : HikariHopper.Gpu.PresentMode.Fifo,
                         renderer.SurfacePresentMode);
                     for (int i = 0; i < 5; i++)
                         renderer.Draw();
                     renderer.UnlockedFrameRate = false;
-                    Assert.Equal(WebGpuSharp.PresentMode.Fifo, renderer.SurfacePresentMode);
+                    Assert.Equal(HikariHopper.Gpu.PresentMode.Fifo, renderer.SurfacePresentMode);
                     renderer.Draw();
                     var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
-                    Assert.True(type == WebGpuSharp.ErrorType.NoError, message);
+                    Assert.True(type == HikariHopper.Gpu.ErrorType.NoError, message);
                 }
                 finally
                 {
