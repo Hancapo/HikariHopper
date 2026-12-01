@@ -25,6 +25,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - A right click in a world leaves the selection as it is and opens the selected model's menu, instead of selecting whatever is under the pointer. ([#357](https://github.com/Hancapo/HikariHopper/pull/357))
 
+- GTA V's trees show their leaves from both sides, as the game draws a tree's cut-outs, instead of looking half bare from wherever their leaf cards face away. ([#358](https://github.com/Hancapo/HikariHopper/pull/358))
+
 ### Performance
 
 - Red Dead Redemption 2's world keeps 967 MB less in memory at Valentine by letting go of texture pixels once they're on the GPU, and puts 194 MB fewer textures on it. ([#339](https://github.com/Hancapo/HikariHopper/pull/339))

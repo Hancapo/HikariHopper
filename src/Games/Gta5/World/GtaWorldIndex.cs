@@ -31,8 +31,17 @@ internal sealed class GtaWorldIndex : WorldIndex
     private GtaWorldIndex(string root, int mapCount, WorldLodGraph lod, GameInstallation game, Dictionary<WorldEntityId, InteriorAmbient> ambients,
         Dictionary<WorldEntityId, (int Set, int Entity)> interiorEntities, GtaWorldWater water, GameVisualSettings? visuals, GameClouds? clouds,
         Rendering.TimecycleZones? zones, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> scales)
-        : base(root, mapCount, lod) => (Game, this.ambients, this.interiorEntities, this.water, this.visuals, this.clouds, TimecycleZones, this.scales) =
+        : base(root, mapCount, lod)
+    {
+        (Game, this.ambients, this.interiorEntities, this.water, this.visuals, this.clouds, TimecycleZones, this.scales) =
             (game, ambients, interiorEntities, water, visuals, clouds, zones, scales);
+        foreach (WorldLodNode node in lod.Nodes)
+            if ((node.ArchetypeFlags & (ulong)ArchetypeFlags.IsTree) != 0)
+                trees.Add(node.Asset);
+    }
+
+    // The models of the archetypes flagged trees, which the game draws as trees (WorldAsset.Tree).
+    private readonly HashSet<WorldAssetKey> trees = [];
 
     // The ambient scales the maps give their entities whose archetypes take them, where they aren't left to the place.
     private readonly Dictionary<WorldEntityId, (byte Natural, byte Artificial)> scales;
@@ -220,7 +229,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                     FoamScale = global.FoamScale,
                 };
             }
-        return WorldAsset.FromGta(key, scene, models.Select(model => model.Drawable), TextureId);
+        return WorldAsset.FromGta(key, scene, models.Select(model => model.Drawable), TextureId, trees.Contains(key));
     }
 
     // Where the game looks for the textures of a model whose archetype names a dictionary (as FiveFury's ResolveTexture):
@@ -618,7 +627,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     };
 
     /// <summary>HikariHopper's GTA V world cache format: change it whenever what's cached changes.</summary>
-    private const string CacheVersion = "hh-gta-world-11";
+    private const string CacheVersion = "hh-gta-world-13";
 
     /// <summary>The index of the GTA V game at <paramref name="root"/>: read from the cache, or made and cached.</summary>
     public static GtaWorldIndex Build(string root, Rpf7Keys keys, Action<WorldProgress> report, CancellationToken cancellation)
@@ -755,8 +764,10 @@ internal static class GtaWorldCatalog
                         ? new WorldAssetKey(asset, 3, 0, archetype.TextureDictionary.Value)
                         : new WorldAssetKey(asset, 2, 0, archetype.TextureDictionary.Value);
                 uint hours = archetype is TimeArchetypeDef timed ? (uint)timed.TimeFlags : RedFury.Ytyp.TimeArchetype.AllHours;
+                // A tree by its flag, or by the special attribute the flag replaced, which the game still reads as one.
+                ArchetypeFlags flags = archetype.SpecialAttribute == ArchetypeSpecialAttribute.TreeDeprecated ? archetype.Flags | ArchetypeFlags.IsTree : archetype.Flags;
                 archetypes[name] = new Archetype(key, archetype.BoundingSphere.Center, archetype.BoundingSphere.Radius, archetype.LodDistance,
-                    archetype.Flags, archetype.AssetType, archetype.ClipDictionary.Value != 0 && (archetype.Flags & ArchetypeFlags.HasAnim) != 0, hours);
+                    flags, archetype.AssetType, archetype.ClipDictionary.Value != 0 && (archetype.Flags & ArchetypeFlags.HasAnim) != 0, hours);
             }
         }
         var nodes = new List<WorldLodNode>();

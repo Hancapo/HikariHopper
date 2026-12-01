@@ -399,7 +399,9 @@ internal sealed unsafe partial class ViewportRenderer
                 PartKind.Cable => AlphaMode.Blend,
                 _ => material.Decal ? AlphaMode.Blend : material.AlphaMode,
             };
-            return (part, groups[part.Material], mode, kind, fringes[part.Material], material.Glass || material.CullsBack);
+            // The viewer doesn't know the model's archetype: a tree shader in the cut-out bucket is taken as a tree's, as
+            // nearly all are, and drawn from both sides as the game draws a tree's (World/WorldAsset's Tree).
+            return (part, groups[part.Material], mode, kind, fringes[part.Material], material.Glass || material.CullsBack && !material.CutOutBucket);
         })];
         partsShown = [.. drawable.Parts.Select(part => part.Primary)];
         partNightOnly = [.. drawable.Parts.Select(part => drawable.Materials[part.Material].NightOnly)];
