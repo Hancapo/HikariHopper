@@ -63,24 +63,55 @@ public sealed class ExplorerTabsViewModel : ObservableObject
     /// Opens <paramref name="path"/> (a path as the address bar takes it) in a new tab on <paramref name="source"/>'s
     /// game or RPF, and shows that tab; <paramref name="source"/> stays as it is.
     /// </summary>
-    private void OpenInNewTab(ExplorerViewModel source, string path)
+    private void OpenInNewTab(ExplorerViewModel source, string path) => OpenLike(source, path, after: -1);
+
+    /// <summary>
+    /// Opens a copy of the tab at <paramref name="row"/> just after it, and shows it: on the same game, folder or archive,
+    /// at the same place (on its Files side, from a world); an empty tab for one with nothing open.
+    /// </summary>
+    public void DuplicateTab(int row)
+    {
+        if (row < 0 || row >= tabs.Count)
+            return;
+        ExplorerViewModel source = tabs[row];
+        if (!source.HasWorkspace)
+        {
+            int added = NewTab();
+            if (row + 1 < tabs.Count)
+                MoveTab(added, row + 1);
+            return;
+        }
+        if (RefusedWhileWriting(source))
+            return;
+        // Its address, which says the RPF it is in as well as the folder there; its tree's branches as they are.
+        OpenLike(source, source.AddressText, after: row, sameTree: true);
+    }
+
+    // A new tab on what source has open, at path, after the tab at `after` (at the end for -1); with sameTree, its tree's
+    // branches expanded as source's are.
+    private void OpenLike(ExplorerViewModel source, string path, int after, bool sameTree = false)
     {
         string game = source.HasGame ? source.GamePath : "";
         string folder = source.HasFolder ? source.FolderPath : "";
-        string archive = source.HasGame ? "" : source.Provider.ArchivePath;
-        int row = NewTab();
+        // An RPF from outside the game (or with no game), which the address starts with: opened too, with the game.
+        string archive = source.ArchiveIsRoot ? source.Provider.ArchivePath : "";
+        int row = AddTab();
         ExplorerViewModel tab = tabs[row];
+        if (after >= 0 && after + 1 < tabs.Count)
+            MoveTab(row, after + 1);
         if (game.Length > 0)
         {
             tab.OpenGame(game);
             if (folder.Length > 0)
                 tab.OpenFolder(folder);
         }
-        else if (archive.Length > 0)
-        {
+        if (archive.Length > 0)
             tab.OpenArchive(archive);
-        }
-        tab.GoToAddress(path);
+        if (path.Length > 0)
+            tab.GoToAddress(path);
+        if (sameTree)
+            tab.ExpandTreeLike(source);
+        ActivateTab(tabs.IndexOf(tab));
     }
 
     /// <summary>
@@ -92,13 +123,14 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         if (!source.HasGame || RefusedWhileWriting(source))
             return;
         string game = source.GamePath;
-        int row = NewTab();
+        int row = AddTab();
         ExplorerViewModel tab = tabs[row];
         int after = tabs.IndexOf(source);
         if (after >= 0 && after + 1 < tabs.Count)
             MoveTab(row, after + 1);
         tab.OpenGame(game);
         tab.GoToAddress(path);
+        ActivateTab(tabs.IndexOf(tab));
     }
 
     /// <summary>
@@ -118,17 +150,21 @@ public sealed class ExplorerTabsViewModel : ObservableObject
     public ExplorerViewModel OpenFolderInNewTab(string folder, string gameRoot, int after = -1)
     {
         bool loaded = tabs.Any(tab => tab.HasGame && SamePath(tab.GamePath, gameRoot));
-        int row = NewTab();
+        int row = AddTab();
         ExplorerViewModel opened = tabs[row];
         if (after >= 0 && after + 1 < tabs.Count)
             MoveTab(row, after + 1);
         if (loaded)
         {
+            // Open before it's shown, so no start page shows on the way.
             opened.OpenGame(gameRoot);
             opened.OpenFolder(folder);
+            ActivateTab(tabs.IndexOf(opened));
         }
         else
         {
+            // Shown first, over its loading view.
+            ActivateTab(tabs.IndexOf(opened));
             opened.OpenFolderWithGame(folder, gameRoot);
         }
         return opened;
@@ -168,6 +204,15 @@ public sealed class ExplorerTabsViewModel : ObservableObject
     /// <summary>Opens and activates an empty tab; returns its index.</summary>
     public int NewTab()
     {
+        int row = AddTab();
+        ActivateTab(row);
+        return row;
+    }
+
+    // An empty tab at the end, not shown: one that opens something at once is shown only once it has, so its start page
+    // never shows (and fades out) on the way.
+    private int AddTab()
+    {
         int row = tabs.Count;
         var bridge = new ExplorerViewModel();
         PropertyChangedEventHandler propertyChanged = (_, e) =>
@@ -206,7 +251,6 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         };
         tabs.Add(bridge);
         SynchronizeOperationState();
-        ActivateTab(row);
         return row;
     }
 
@@ -290,6 +334,59 @@ public sealed class ExplorerTabsViewModel : ObservableObject
     }
 
     public void CloseActiveTab() => CloseTab(activeIndex);
+
+    /// <summary>Closes every tab but the one at <paramref name="row"/>, which is shown; each asks about what it has unsaved.</summary>
+    public void CloseOtherTabs(int row)
+    {
+        if (row < 0 || row >= tabs.Count)
+            return;
+        ExplorerViewModel kept = tabs[row];
+        ActivateTab(row);
+        CloseInTurn(Busiest([.. tabs.Where(tab => tab != kept)]));
+    }
+
+    /// <summary>Closes the tabs after the one at <paramref name="row"/>; each asks about what it has unsaved.</summary>
+    public void CloseTabsToTheRight(int row)
+    {
+        if (row < 0 || row >= tabs.Count)
+            return;
+        // Shown, so the tabs closing aren't each shown in turn as the one before goes.
+        if (activeIndex > row)
+            ActivateTab(row);
+        CloseInTurn(Busiest([.. tabs.Skip(row + 1)]));
+    }
+
+    // The tabs in the order they're closed: those loading a game or written to last, as each is waited for first.
+    private static List<ExplorerViewModel> Busiest(List<ExplorerViewModel> closing) => [.. closing.OrderBy(tab => tab.EntryOperationBusy)];
+
+    // Closes the tabs one after another, each once its unsaved changes are resolved; kept open, one stops the rest. One
+    // that still can't close once waited for is left open and the rest go on. The next is asked about once the last
+    // one's asking is over, since the view asks about one tab at a time.
+    private void CloseInTurn(IReadOnlyList<ExplorerViewModel> closing, int next = 0)
+    {
+        while (next < closing.Count && !tabs.Contains(closing[next]))
+            next++;
+        if (next >= closing.Count)
+            return;
+        ExplorerViewModel bridge = closing[next];
+        void Next() => Avalonia.Threading.Dispatcher.UIThread.Post(() => CloseInTurn(closing, next + 1));
+        void Close()
+        {
+            CloseTabCore(bridge);
+            Next();
+        }
+        if (ConfirmClose is { } confirm)
+        {
+            confirm(bridge, Close);
+            return;
+        }
+        if (bridge.EntryOperationBusy && !bridge.TextureViewer.Saving)
+        {
+            Next();
+            return;
+        }
+        bridge.TextureViewer.RequestDocumentChange(Close);
+    }
 
     public void OpenRecentGame(string path) => ActiveBridge.OpenGameAsync(path);
 

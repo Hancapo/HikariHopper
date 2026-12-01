@@ -183,6 +183,50 @@ public partial class TabStrip : UserControl
             owner.CloseTab(index);
     }
 
+    /// <summary>The tab menu, while it is open.</summary>
+    internal DropdownWindow? TabMenu => tabMenu;
+
+    private DropdownWindow? tabMenu;
+
+    /// <summary>
+    /// A tab's menu, at <paramref name="at"/> in <paramref name="anchor"/>: duplicating it, and closing it, the others
+    /// and those to its right, each row there only when it has tabs to close. A window of its own, so it is drawn over a
+    /// world's view.
+    /// </summary>
+    internal void OpenTabMenu(ExplorerViewModel tab, Control anchor, Point at)
+    {
+        tabMenu?.Close();
+        if (Tabs is not { } owner || owner.Tabs.IndexOf(tab) is not (var index and >= 0))
+            return;
+        var items = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = Ui.Theme.MenuMinimumWidth };
+        void Item(string icon, string text, string shortcut, Action<int> action)
+        {
+            var row = new PartsPanel.MenuRowItem(icon, text, shortcut);
+            row.Triggered += () =>
+            {
+                tabMenu?.Close();
+                if (owner.Tabs.IndexOf(tab) is var now and >= 0)
+                    action(now);
+            };
+            items.Children.Add(row);
+        }
+        Item("copy-plus", "Duplicate tab", "", owner.DuplicateTab);
+        items.Children.Add(new RetroMenuSeparator());
+        // Ctrl+W closes the tab shown, so it is said on that one's.
+        Item("x", "Close tab", tab.TabActive ? "Ctrl+W" : "", owner.CloseTab);
+        if (owner.Tabs.Count > 1)
+            Item("copy-x", "Close other tabs", "", owner.CloseOtherTabs);
+        if (index < owner.Tabs.Count - 1)
+            Item("arrow-right-to-line", "Close tabs to the right", "", owner.CloseTabsToTheRight);
+        tabMenu = DropdownWindow.OpenAt(anchor, at, items);
+        if (tabMenu is { } shown)
+            shown.Closed += (_, _) =>
+            {
+                if (tabMenu == shown)
+                    tabMenu = null;
+            };
+    }
+
     internal void ActivateTab(ExplorerViewModel tab)
     {
         if (Tabs is { } owner && owner.Tabs.IndexOf(tab) is var index and >= 0)
@@ -732,6 +776,12 @@ public sealed class TabStripTab : Decorator
 
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
+        // A right click opens the tab's menu as it is let go.
+        if (e.GetCurrentPoint(clickArea).Properties.IsRightButtonPressed)
+        {
+            e.Handled = true;
+            return;
+        }
         if (!e.GetCurrentPoint(clickArea).Properties.IsLeftButtonPressed)
             return;
         pressed = true;
@@ -749,6 +799,12 @@ public sealed class TabStripTab : Decorator
 
     private void OnReleased(object? sender, PointerReleasedEventArgs e)
     {
+        if (!pressed && e.InitialPressMouseButton == MouseButton.Right && Tab is { } menuTab)
+        {
+            Strip?.OpenTabMenu(menuTab, clickArea, e.GetPosition(clickArea));
+            e.Handled = true;
+            return;
+        }
         if (!pressed || e.InitialPressMouseButton != MouseButton.Left)
             return;
         pressed = false;

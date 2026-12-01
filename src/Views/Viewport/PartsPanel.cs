@@ -1223,6 +1223,9 @@ internal sealed class PartsPanel : UserControl
         /// <summary>The item's label.</summary>
         public string Text { get; }
 
+        /// <summary>The key shown beside it; "" for none.</summary>
+        public string Shortcut => key.Text ?? "";
+
         public event Action? Triggered;
 
         /// <summary>Runs the item, as a click on it does, unless it's off.</summary>

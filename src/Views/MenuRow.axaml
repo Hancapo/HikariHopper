@@ -36,8 +36,6 @@
       <c:RetroMenuSeparator />
       <c:RetroMenuItem Text="Close archive or folder" IsEnabled="{Binding ActiveBridge.CanCloseArchiveOrFolder}" Triggered="OnCloseArchive" />
       <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Close tab" ShortcutText="Ctrl+W" Triggered="OnCloseTab" />
-      <c:RetroMenuSeparator />
       <c:RetroMenuItem Text="Exit" ShortcutText="Alt+F4" Triggered="OnExit" />
     </c:RetroMenu>
 
