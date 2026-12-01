@@ -461,6 +461,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         {
             worldShadowDraws = worldViewDraws = 0;
             recordsThisFrame = 0;
+            recordsUntil = System.Diagnostics.Stopwatch.GetTimestamp() + RecordTicks;
             if (!worldShadows)
                 SkipWorldShadows();
             UpdateWorldVisibility(worldCascades, worldShadows);
