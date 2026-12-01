@@ -57,6 +57,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Both worlds hitch less as they stream, the garbage collector now working on every core: a minute of flying over GTA V's map pauses for 0.5 s instead of 1.5 s, and half as many frames take twice as long as those around them. ([#346](https://github.com/Hancapo/HikariHopper/pull/346))
 - Both worlds choose which models to draw, and at which detail, in the background instead of on the frame's thread, where it took up to 38 ms ten times a second while the camera moved: a third fewer frames over 20 ms flying over GTA V's city. ([#371](https://github.com/Hancapo/HikariHopper/pull/371))
 - Both worlds' worst frames while flying, 85–100 ms, are gone: their draw arguments grow a chunk at a time instead of every model's draw lists being recorded again. ([#372](https://github.com/Hancapo/HikariHopper/pull/372))
+- The worlds record new draw lists within 2 ms of a frame, instead of up to twelve at once in up to 29 ms. ([#373](https://github.com/Hancapo/HikariHopper/pull/373))
 
 ## [0.3.0] - 2026-11-20
 

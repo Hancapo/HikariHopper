@@ -28,10 +28,13 @@ internal sealed unsafe partial class ViewportRenderer
     private readonly List<RenderBundle> executableBundles = [];
     private readonly List<WorldGpuAsset> directAssets = [];
 
-    // Bundles recorded a frame at most: a burst of new assets or levels of detail is recorded over a few frames, the
-    // assets waiting their turn drawn directly meanwhile, from the same counts.
+    // Bundles recorded a frame at most, and the time they may take: a burst of new assets or levels of detail is recorded
+    // over a few frames, the assets waiting their turn drawn directly meanwhile, from the same counts. A bundle takes a
+    // millisecond or two to record, so twelve could take 30 ms of a frame; at least one is recorded each frame.
     private const int RecordsPerFrame = 12;
+    private static readonly long RecordTicks = System.Diagnostics.Stopwatch.Frequency * 2 / 1000;
     private int recordsThisFrame;
+    private long recordsUntil;
 
     // The light group the colour bundles were recorded with: a new one (a new shadow map) records them again.
     private BindGroup? bundledLightGroup;
@@ -600,7 +603,7 @@ internal sealed unsafe partial class ViewportRenderer
                 continue;
             if (asset.Bundles[bundle] is null && asset.BundleLods[bundle] == 0)
             {
-                if (recordsThisFrame >= RecordsPerFrame)
+                if (recordsThisFrame >= RecordsPerFrame || recordsThisFrame > 0 && System.Diagnostics.Stopwatch.GetTimestamp() >= recordsUntil)
                 {
                     directAssets.Add(asset);
                     continue;
