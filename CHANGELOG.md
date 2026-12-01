@@ -14,6 +14,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - The 3D views' frame rate can be unlocked (Settings > Graphics > Frame rate): drawn as fast as the GPU can and shown at once, tearing allowed, instead of in step with the display. ([#360](https://github.com/Hancapo/HikariHopper/pull/360))
 - Undo and redo in the 3D viewer take back and do again its embedded texture changes along with its shader values, in the order they were made, the texture editor open or not. ([#366](https://github.com/Hancapo/HikariHopper/pull/366))
+- GTA V's world draws its distant LOD lights at night as the game does: the street and city lights of every medium and large distlodlights map the game has streamed in, as glowing points from past their coronas' reach out to the horizon. They never shrink below about 15 pixels at 2560 wide, grow brighter with distance, twinkle, and are fogged. They fade in from 19:00 to 20:00 and out from 05:00 to 06:00. ([#351](https://github.com/Hancapo/HikariHopper/pull/351))
 
 ### Changed
 
