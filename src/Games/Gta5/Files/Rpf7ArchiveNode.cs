@@ -122,20 +122,9 @@ public sealed class Rpf7ArchiveNode : ArchiveNode
             ? file.ReadStandalone()
             : throw new ArgumentException($"Cannot read a directory as a file: {Name}");
 
-        // A binary stored as it is (neither compressed nor encrypted: a nested RPF, most large files) is its stored
-        // bytes, streamed; anything else is read whole, however large.
-        public override void CopyTo(Stream output)
-        {
-            if (Native is RpfBinaryFileEntry { Compression: RpfBinaryCompression.None, EncryptionIdentifier: 0 } plain)
-            {
-                using Stream stored = plain.OpenStored();
-                OperationProgress.Current.Copy(stored, output);
-                return;
-            }
-            if (Native is not RpfFileEntry file)
-                throw new ArgumentException($"Cannot read a directory as a file: {Name}");
-            using var data = new MemoryStream(file.ReadStandalone(Array.MaxLength), writable: false);
-            OperationProgress.Current.Copy(data, output);
-        }
+        // FiveFury streams an uncompressed binary (a nested RPF, most large files) from the archive a megabyte at a time;
+        // anything else, which RPF7 keeps under 16 MB as stored, it decodes whole.
+        public override void CopyTo(Stream output) => (Native as RpfFileEntry
+            ?? throw new ArgumentException($"Cannot read a directory as a file: {Name}")).CopyStandaloneTo(OperationProgress.Current.Counting(output));
     }
 }
