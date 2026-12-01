@@ -135,7 +135,7 @@ internal sealed unsafe partial class ViewportRenderer
             },
         }));
         worldPick[f] = Pick("fs_world_pick");
-        // Only each game's surfaces are cut out or decals: GTA V's terrain and water never are, and their materials
+        // Only each game's surfaces are cut out or decals: GTA V's terrain, water and cables never are, and their materials
         // aren't a surface's to read the test from.
         bool surfaces = family is WorldFamily.Gta or WorldFamily.Rdr2;
         worldMaskedPick[f] = surfaces ? Pick("fs_world_pick_masked") : worldPick[f];
