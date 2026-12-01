@@ -28,6 +28,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Fixed
 
+- Dragging files out of an RPF starts at once and copies them as they're dropped, with the copy's progress over the tab (Escape cancels it), instead of extracting them all before the drag began, which froze the window with many files. Dropped where nothing takes them, nothing is copied. ([#392](https://github.com/Hancapo/HikariHopper/pull/392))
 - The 3D view keeps drawing after the window is minimized and restored, instead of freezing on its last frame until the window was resized. ([#364](https://github.com/Hancapo/HikariHopper/pull/364))
 - A search result or a folder opened in a new tab shows it at once, instead of the start page fading out over it first. ([#368](https://github.com/Hancapo/HikariHopper/pull/368))
 - Title-bar menus opened over a world run their items when clicked, including menus already used on the Files side. ([#338](https://github.com/Hancapo/HikariHopper/pull/338))

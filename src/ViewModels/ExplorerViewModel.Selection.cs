@@ -19,6 +19,8 @@ public sealed partial class ExplorerViewModel
     private HashSet<int> marqueeBaseSelection = [];
     private KeyModifiers marqueeModifiers;
     private DragStaging? dragStaging;
+    // What a drag out of an archive carries, written only once it's dropped (FinishEntryDrag).
+    private List<EntryRecord>? dragPending;
 
     /// <summary>"name" for one entry, "N items" for several, empty without a selection.</summary>
     public string SelectedName => selectedName;
@@ -289,8 +291,9 @@ public sealed partial class ExplorerViewModel
     /// <summary>
     /// Prepares a native drag of the selection (selecting <paramref name="row"/> first when it is not selected)
     /// and returns the local files to drag as copies, together with <see cref="EntryDragMimeType"/>. Archived
-    /// entries are extracted into a staging folder that lives until the next drag or until the tab closes.
-    /// Returns an empty list when nothing can be dragged.
+    /// entries are staged in a folder that lives until the next drag or until the tab closes: empty until the drop,
+    /// which writes them with <see cref="FinishEntryDrag"/>, so a drag of many starts at once. Returns an empty list when
+    /// nothing can be dragged.
     /// </summary>
     public IReadOnlyList<string> StartEntryDrag(int row)
     {
@@ -309,7 +312,8 @@ public sealed partial class ExplorerViewModel
             if (Provider.InArchive)
             {
                 dragStaging = new DragStaging();
-                paths = Provider.ExportEntries(selection, dragStaging.Name);
+                paths = Provider.StageEntries(selection, dragStaging.Name);
+                dragPending = selection;
             }
             else
             {
@@ -325,10 +329,35 @@ public sealed partial class ExplorerViewModel
         return paths;
     }
 
+    /// <summary>Whether the files of the drag started last are still to be written: it carries archived entries.</summary>
+    public bool EntryDragPending => dragPending is not null;
+
+    /// <summary>
+    /// Writes the files of the drag started last, as it's dropped: out of the archive into where it staged them, as an
+    /// operation of the tab, with its progress and Cancel. True once they are written, false when they couldn't be or
+    /// it was cancelled, so the drop doesn't happen; true at once with nothing to write.
+    /// </summary>
+    public Task<bool> FinishEntryDrag()
+    {
+        if (dragPending is not { } entries || dragStaging is not { } staging)
+            return Task.FromResult(true);
+        dragPending = null;
+        string noun = entries.Count == 1 ? entries[0].Name : $"{entries.Count} items";
+        var written = new TaskCompletionSource<bool>();
+        bool started = StartReadOperation($"Copying {noun}…", () => Provider.ExportEntries(entries, staging.Name), _ =>
+        {
+            SetStatus($"Dropped {noun}");
+            written.TrySetResult(true);
+        }, "copy", failed: () => written.TrySetResult(false),
+            cancelled: stopped => CancelledStatus($"Copying {noun}…", "nothing was dropped"));
+        return started ? written.Task : Task.FromResult(false);
+    }
+
     private void ReleaseDragStaging()
     {
         dragStaging?.Cleanup();
         dragStaging = null;
+        dragPending = null;
     }
 
     /// <summary>Whether the one selected item is something <see cref="ActivateEntry"/> opens.</summary>

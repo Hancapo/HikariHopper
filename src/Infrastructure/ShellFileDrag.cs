@@ -29,9 +29,14 @@ internal static partial class ShellFileDrag
     /// <paramref name="cursor"/> while a drop is possible and <paramref name="blockedCursor"/> while it isn't. Returns false
     /// without dragging when the shell can't describe them, so the caller can fall back.
     /// </summary>
-    public static bool TryDrag(IReadOnlyList<string> paths, string markerFormat, nint cursor, nint blockedCursor) =>
+    /// <param name="beforeDrop">
+    /// Run as the button is let go over a target that takes the files, before the target is told of the drop and reads
+    /// them: what writes them, so they are written only when dropped. False cancels the drop.
+    /// </param>
+    public static bool TryDrag(IReadOnlyList<string> paths, string markerFormat, nint cursor, nint blockedCursor,
+        Func<bool>? beforeDrop = null) =>
         WithDragObjects(paths, markerFormat, cursor, blockedCursor,
-            (data, source) => DoDragDrop(data, source, DropEffectCopy, out _) >= 0);
+            (data, source) => DoDragDrop(data, source, DropEffectCopy, out _) >= 0, beforeDrop);
 
     /// <summary>
     /// Everything a drag of <paramref name="path"/> uses short of Windows' drag loop, which waits for real input: the shell
@@ -60,7 +65,7 @@ internal static partial class ShellFileDrag
 
     /// <summary>Builds the shell data object and our drop source for <paramref name="paths"/>, hands both to <paramref name="use"/>, then releases them.</summary>
     private static bool WithDragObjects(IReadOnlyList<string> paths, string markerFormat, nint cursor, nint blockedCursor,
-        Func<nint, nint, bool> use)
+        Func<nint, nint, bool> use, Func<bool>? beforeDrop = null)
     {
         if (!OperatingSystem.IsWindows() || paths.Count == 0)
             return false;
@@ -88,7 +93,7 @@ internal static partial class ShellFileDrag
             if (!AddMarker(dataPointer, markerFormat))
                 return false;
 
-            var source = new CursorDropSource(cursor, blockedCursor);
+            var source = new CursorDropSource(cursor, blockedCursor, beforeDrop);
             nint unknown = Com.GetOrCreateComInterfaceForObject(source, CreateComInterfaceFlags.None);
             try
             {
@@ -186,13 +191,27 @@ internal static partial class ShellFileDrag
     }
 
     [GeneratedComClass]
-    internal sealed partial class CursorDropSource(nint cursor, nint blockedCursor) : IDropSource
+    internal sealed partial class CursorDropSource(nint cursor, nint blockedCursor, Func<bool>? beforeDrop = null) : IDropSource
     {
-        public int QueryContinueDrag(int escapePressed, uint keyState) =>
-            escapePressed != 0 ? DragDropSCancel : (keyState & MkLeftButton) == 0 ? DragDropSDrop : 0;
+        // The effect the target under the pointer last gave: none where nothing takes the files.
+        private uint lastEffect;
+
+        public int QueryContinueDrag(int escapePressed, uint keyState)
+        {
+            if (escapePressed != 0)
+                return DragDropSCancel;
+            if ((keyState & MkLeftButton) != 0)
+                return 0;
+            // Let go over a target that takes them: they are written now, before it reads them. Over nothing, they
+            // aren't.
+            if (lastEffect != 0 && beforeDrop is { } write && !write())
+                return DragDropSCancel;
+            return DragDropSDrop;
+        }
 
         public int GiveFeedback(uint effect)
         {
+            lastEffect = effect;
             nint shown = effect == 0 ? blockedCursor : cursor;
             if (shown == 0)
                 return DragDropSUseDefaultCursors;
@@ -325,6 +344,13 @@ internal static partial class ShellFileDrag
 
     [LibraryImport("user32.dll")]
     private static partial nint SetCursor(nint cursor);
+
+    /// <summary>Whether Escape is held down now, read straight from the keyboard: while a drop's files are written,
+    /// Windows' drag loop holds the mouse and waits.</summary>
+    public static bool EscapeHeld() => OperatingSystem.IsWindows() && (GetAsyncKeyState(0x1B) & 0x8000) != 0;
+
+    [LibraryImport("user32.dll")]
+    private static partial short GetAsyncKeyState(int key);
 
     [LibraryImport("kernel32.dll")]
     private static partial nint GlobalAlloc(uint flags, nuint size);
