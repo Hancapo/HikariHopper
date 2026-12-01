@@ -36,6 +36,8 @@ internal sealed partial class ViewportHost : NativeControlHost
     private nint hwnd;
     private nint previousProcedure;
     private volatile bool chained;
+    // When the last frame asked for the next itself (a Stopwatch timestamp), read by the pacer's thread.
+    private long chainedAt;
     // Read by the pacer's thread too.
     private volatile bool drawing;
 
@@ -448,9 +450,19 @@ internal sealed partial class ViewportHost : NativeControlHost
             blankWhileDrawing = true;
             return;
         }
-        if (!chained)
+        if (!chained || ChainLapsed(Volatile.Read(ref chainedAt), Stopwatch.GetTimestamp()))
             InvalidateRect(hwnd, 0, 0);
     }
+
+    /// <summary>
+    /// How long a frame's ask for the next (<see cref="chained"/>) keeps the pacer from asking. Its paint comes within
+    /// milliseconds; one that never comes, as in a minimized window (whose viewport is sent none, then none when it's
+    /// restored either), left the pacer never asking again and the view frozen until the window was resized.
+    /// </summary>
+    internal const double ChainPatience = .1;
+
+    /// <summary>Whether a frame that asked for the next at <paramref name="chainedAt"/> has had it by <paramref name="now"/> or never will.</summary>
+    internal static bool ChainLapsed(long chainedAt, long now) => Stopwatch.GetElapsedTime(chainedAt, now).TotalSeconds > ChainPatience;
 
     private void Draw()
     {
@@ -505,7 +517,10 @@ internal sealed partial class ViewportHost : NativeControlHost
             pacer?.FrameTook(took);
         chained = !stopped && (unlocked && drew || pacer is { } p && (took >= p.Period || blankWhileDrawing));
         if (chained)
+        {
+            Volatile.Write(ref chainedAt, Stopwatch.GetTimestamp());
             InvalidateRect(hwnd, 0, 0);
+        }
     }
 
     /// <summary>
