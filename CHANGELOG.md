@@ -19,6 +19,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Shadows in both worlds hold steady after models are let go, instead of buildings' shadows flickering on and off with the camera still. ([#340](https://github.com/Hancapo/HikariHopper/pull/340))
 - GTA V surfaces reflect their surroundings by the greater of their natural and artificial ambient scales, as the game does, instead of the natural one alone, so shiny surfaces the sky reaches less than street lights do (under awnings and bridges, in doorways) no longer reflect too little: a quarter as much where their vertex occlusion halved the sky's share. ([#347](https://github.com/Hancapo/HikariHopper/pull/347))
 
+- GTA V's props are lit at night as the game lights them, instead of glowing orange under roofs while the ground around them stays dark. Outdoors, a prop takes no artificial ambient but what the timecycle boxes it stands in give, and the map's own ambient scales where it sets them. ([#355](https://github.com/Hancapo/HikariHopper/pull/355))
+
 ### Performance
 
 - Red Dead Redemption 2's world keeps 967 MB less in memory at Valentine by letting go of texture pixels once they're on the GPU, and puts 194 MB fewer textures on it. ([#339](https://github.com/Hancapo/HikariHopper/pull/339))

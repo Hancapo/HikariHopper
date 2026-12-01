@@ -167,6 +167,9 @@ struct SurfaceOutput {
     @location(11) @interpolate(flat) lod_fade: vec2f,
     // The tint palette's alpha, which the trees' alpha takes.
     @location(12) tint_alpha: f32,
+    // How much of its natural and artificial ambient scales its placement takes away (one less the game's per-entity
+    // scales, World/world_instances.wgsl's instance_ambient_scales): nought in the viewer.
+    @location(13) @interpolate(flat) ambient_cut: vec2f,
 };
 
 // The camera's reflection map being drawn (ViewportRenderer.Reflections.cs): the eye relative to the scene's origin,
@@ -523,9 +526,11 @@ fn textured_surface(input: SurfaceOutput, diffuse: vec4f, specular_sample: vec4f
     surface.fresnel = material.specular.x;
     // Tinted shaders multiply the diffuse map by the palette's colour.
     surface.base = diffuse.rgb * input.tint;
-    // The vertex colour's red is the natural ambient (its green the artificial, which the viewer leaves out).
-    surface.ambient = occluded(input.colour0.r, light.natural_up.w);
-    surface.artificial = input.colour0.g;
+    // The vertex colour's red is the natural ambient (its green the artificial, which the viewer leaves out), each by
+    // its placement's scale, as the game's globalScalars carry them.
+    let scales = vec2f(1.0) - input.ambient_cut;
+    surface.ambient = occluded(input.colour0.r * scales.x, light.natural_up.w);
+    surface.artificial = input.colour0.g * scales.y;
     surface.reflection = 1.0;
     surface.alpha = diffuse.a * select(1.0, input.colour0.a, material.parallax_global.y > 0.5);
     // A night-only emissive decal fades with its emissive.
@@ -927,6 +932,9 @@ fn shade_tree(input: SurfaceOutput, diffuse: vec4f, bump: vec4f, specular_sample
         natural = input.colour0.a;
         artificial = input.colour0.a;
     }
+    // Each by its placement's scale.
+    natural *= 1.0 - input.ambient_cut.x;
+    artificial *= 1.0 - input.ambient_cut.y;
     let ambient = clamp(occluded(natural, light.natural_up.w), 0.0, 2.0);
     let artificial_scale = clamp(artificial, 0.0, 2.0);
     let view = normalize(scene.eye.xyz - (input.place + scene.origin.xyz));
