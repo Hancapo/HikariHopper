@@ -20,6 +20,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Changed
 
+- The title bar's File, Edit, Go and Help menus show an icon beside each item, as Delete's already did; the View menu keeps its check marks. ([#393](https://github.com/Hancapo/HikariHopper/pull/393))
 - A drawable's embedded textures edited from the 3D viewer are saved into it there, as an unsaved change the viewer writes with its shader values, and closing or quitting asks about it; a fragment's or a drawable dictionary's can now be written back into it. ([#365](https://github.com/Hancapo/HikariHopper/pull/365))
 - File › Open game lists every game under its own heading, each install with its mark, as the start page does; one not set up leads to Settings. RPF archives and folders open from File › Open. ([#367](https://github.com/Hancapo/HikariHopper/pull/367))
 - A right click on a tab opens its menu: duplicate it (in the same folder, inside an RPF too, with its tree as it is), close it, close the other tabs, or close those to its right; each tab closed asks about its unsaved files in turn. Close tab moves there from the File menu, and Ctrl+W still closes the tab shown. ([#368](https://github.com/Hancapo/HikariHopper/pull/368))
