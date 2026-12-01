@@ -116,6 +116,8 @@ fn lod_light_cluster() -> u32 {
 @group(2) @binding(14) var water_ripple_map: texture_2d<f32>;
 // GTA V's water waves' heights over their square, simulated each frame (Gta5/water_waves.wgsl).
 @group(2) @binding(15) var water_wave_heights: texture_2d<f32>;
+// The foam the waves raise over their square (Gta5/water_wet.wgsl).
+@group(2) @binding(16) var water_wave_foam: texture_2d<f32>;
 
 // Set by a fragment entry point that takes the local lights: the pixel and the point being shaded, relative to the
 // scene's origin. Left off where the screen's tiles don't apply (the reflection map).

@@ -33,7 +33,8 @@ internal readonly record struct TimecycleLight(
     float DirectionalIntensity = 0,
     float BakeRamp = 1,
     float CloudShadowOpacity = 0,
-    float WaterSpecular = 3);
+    float WaterSpecular = 3,
+    float WaterFoam = 1);
 
 /// <summary>
 /// GTA V's timecycle for clear weather (EXTRASUNNY, its global region, the same in both editions), interpolated
@@ -222,7 +223,8 @@ internal static class Timecycle
             Get("light_dir_mult"),
             tc.Get("light_ambient_bake_ramp", 1),
             tc.Get("cloud_shadow_opacity", 0),
-            tc.Get("water_specular_intensity", 3));
+            tc.Get("water_specular_intensity", 3),
+            tc.Get("water_foam_intensity_mult", 1));
     }
 
     /// <summary>
