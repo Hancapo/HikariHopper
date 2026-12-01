@@ -21,6 +21,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - GTA V's props are lit at night as the game lights them, instead of glowing orange under roofs while the ground around them stays dark. Outdoors, a prop takes no artificial ambient but what the timecycle boxes it stands in give, and the map's own ambient scales where it sets them. ([#355](https://github.com/Hancapo/HikariHopper/pull/355))
 
+- Decals, glass and other blended surfaces can be selected in both worlds: a decal where it shows, over the surface it lies on, and a window as its pane rather than what is behind it. A model made only of decals is outlined by them. GTA V's night-only lights, drawn as nothing by day, are no longer selected then. ([#356](https://github.com/Hancapo/HikariHopper/pull/356))
+
 ### Performance
 
 - Red Dead Redemption 2's world keeps 967 MB less in memory at Valentine by letting go of texture pixels once they're on the GPU, and puts 194 MB fewer textures on it. ([#339](https://github.com/Hancapo/HikariHopper/pull/339))
