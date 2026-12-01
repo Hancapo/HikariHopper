@@ -675,6 +675,8 @@ internal sealed unsafe partial class ViewportRenderer
         pass.SetBindGroup(0, sceneGroup);
         pass.SetBindGroup(2, lightGroup!);
         DrawBlended(pass, worldWaterDraws);
+        // The open water near the camera, as the waves raise it (ViewportRenderer.WaterWaves.cs).
+        DrawWaterGrid(pass);
         // RDR2's aerial perspective and height fog over the solid surfaces and the water, which writes no depth: it takes
         // the haze of what's under it.
         if (aerial)

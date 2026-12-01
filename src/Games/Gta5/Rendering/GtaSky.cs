@@ -24,6 +24,9 @@ internal sealed record GtaSkyDome(float[] Vertices, uint[] Indices, GameTexture?
     /// </summary>
     public GameTexture? WaterNoise { get; init; }
 
+    /// <summary>What the water's waves are simulated with (ViewportRenderer.WaterWaves.cs); none leaves the water flat.</summary>
+    public GtaWaterWaves? Waves { get; init; }
+
     /// <summary>The viewer's weather's ripples: how fast, how much velocity carries into height, and how hard the noise pushes.</summary>
     public (float Speed, float VelocityTransfer, float Disturb) Ripples { get; init; } = (20, .45f, .05f);
 

@@ -182,8 +182,81 @@ fn water_foam(value: f32) -> f32 {
     return smoothstep(0.5, 0.7, water_blend_u(value));
 }
 
+// A cell of the open water's fine grid near the camera (ViewportRenderer.WaterWaves.cs): a patch of a water.xml quad
+// over the waves' square, clipped to it, in cells of two metres.
+struct WaterPatch {
+    // The patch on the map (min x, min y, max x, max y), and the quad's, which its corners' alphas are spread over.
+    rectangle: vec4f,
+    quad: vec4f,
+    // The quad's corners' alphas: south-west, south-east, north-east, north-west.
+    alphas: vec4f,
+    // The quad's height, and the patch's cells across and down.
+    cells: vec4f,
+};
+
+@group(3) @binding(1) var<storage, read> water_patches: array<WaterPatch>;
+
+// The waves' height at a cell of their field, nought outside it.
+fn water_wave_height(cell: vec2i) -> f32 {
+    if (any(cell < vec2i(0)) || any(cell >= vec2i(256))) {
+        return 0.0;
+    }
+    return textureLoad(water_wave_heights, cell, 0).r;
+}
+
+// The open water near the camera as the game's tessellated water draws it (water.fxc's VSWaterCommon with its height
+// map): each corner raised by the waves' height there, faded out over the last ten metres of their square, pushed
+// sideways by the slope (the waves' chop) and lit by it, its normal turned up with the distance across the square.
+@vertex
+fn vs_gta_water_grid(@builtin(vertex_index) index: u32, @builtin(instance_index) patch_index: u32) -> WaterOutput {
+    let piece = water_patches[patch_index];
+    let corners = array<vec2f, 6>(vec2f(0.0, 0.0), vec2f(1.0, 0.0), vec2f(1.0, 1.0), vec2f(0.0, 0.0), vec2f(1.0, 1.0), vec2f(0.0, 1.0));
+    let cells_across = u32(piece.cells.y);
+    let cell = vec2f(f32((index / 6u) % cells_across), f32((index / 6u) / cells_across));
+    var world = vec3f(min(piece.rectangle.xy + (cell + corners[index % 6u]) * 2.0, piece.rectangle.zw), piece.cells.x);
+    let base = light.water_window.xy;
+    let extent = 512.0;
+    let clamp_xy = saturate((extent * 0.5 - abs(base + extent * 0.5 - world.xy)) / 10.0);
+    let scale = min(clamp_xy.x, clamp_xy.y);
+    let field = vec2i(floor((world.xy - base) / 2.0));
+    let height = water_wave_height(field) * scale;
+    world.z += height;
+    let heights = vec4f(water_wave_height(field + vec2i(-1, 0)), water_wave_height(field + vec2i(1, 0)),
+        water_wave_height(field + vec2i(0, -1)), water_wave_height(field + vec2i(0, 1))) * scale + height;
+    var normal = normalize(vec3f(heights.xz - heights.yw, 1.0));
+    let chop = -normalize(normal.xy + 0.00001) * (sqrt(4.0 * length(normal.xy + 0.00001) + 1.0) - 1.0);
+    world = vec3f(world.xy + chop * light.water_window.z, world.z);
+    let f = saturate(distance(world, scene.eye.xyz) / (extent * 0.5));
+    normal = normalize(mix(normal, vec3f(0.0, 0.0, 1.0), f * f));
+    // The corners' alphas spread over the quad.
+    let across = saturate((world.xy - piece.quad.xy) / max(piece.quad.zw - piece.quad.xy, vec2f(1.0)));
+    let south_north = mix(vec2f(piece.alphas.x, piece.alphas.w), vec2f(piece.alphas.y, piece.alphas.z), across.x);
+    var output: WaterOutput;
+    output.place = world - scene.origin.xyz;
+    output.normal = normal;
+    output.uv = world.xy;
+    output.colour = vec4f(1.0, 1.0, 1.0, mix(south_north.x, south_north.y, across.y));
+    output.position = scene.view_projection * vec4f(output.place, 1.0);
+    return output;
+}
+
 @fragment
 fn fs_gta_water(input: WaterOutput, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+    // An open water quad leaves the waves' square to its fine grid, as the game draws it there.
+    let place = input.place + scene.origin.xyz;
+    if (water.extra.w > 0.5 && light.water_window.w > 0.5
+        && all(place.xy >= light.water_window.xy) && all(place.xy < light.water_window.xy + 512.0)) {
+        discard;
+    }
+    return water_shaded(input, front);
+}
+
+@fragment
+fn fs_gta_water_grid(input: WaterOutput, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+    return water_shaded(input, front);
+}
+
+fn water_shaded(input: WaterOutput, front: bool) -> vec4f {
     let world = input.place + scene.origin.xyz;
     let from_eye = input.place - (scene.eye.xyz - scene.origin.xyz);
     let view = normalize(from_eye);

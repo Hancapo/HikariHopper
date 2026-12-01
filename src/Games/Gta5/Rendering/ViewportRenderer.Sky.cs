@@ -27,6 +27,12 @@ internal sealed unsafe partial class ViewportRenderer
 
         /// <summary>The weather's ripples: how fast, how much velocity carries into height, how hard the noise pushes.</summary>
         public (float Speed, float VelocityTransfer, float Disturb) Ripples { get; init; }
+
+        /// <summary>The ocean and shore wave textures the waves are simulated with; none, no waves (ViewportRenderer.WaterWaves.cs).</summary>
+        public (TextureView Ocean, TextureView Shore)? WaveTextures { get; init; }
+
+        /// <summary>The weather's waves and water.xml's calming and wave quads.</summary>
+        public GtaWaterWaves? Waves { get; init; }
     }
 
     private WorldSkyResources? worldSky;
@@ -200,6 +206,9 @@ internal sealed unsafe partial class ViewportRenderer
             stars = Own(dome.Stars, clear!), moon = Own(dome.Moon, clear!);
         // A missing water noise map reads a half: no push, the ripples still.
         TextureView waterNoise = Own(dome.WaterNoise, flat!);
+        // Without both wave textures, the water's waves aren't simulated.
+        (TextureView Ocean, TextureView Shore)? waveTextures = dome.Waves is { OceanWaves: { } oceanWaves, ShoreWaves: { } shoreWaves }
+            ? (Own(oceanWaves, flat!), Own(shoreWaves, flat!)) : null;
         Buffer vertices = Upload((ReadOnlySpan<float>)dome.Vertices, sizeof(float));
         Buffer indices = Upload((ReadOnlySpan<uint>)dome.Indices, sizeof(uint), BufferUsage.Index);
         BindGroup group = device.CreateBindGroup(new BindGroupDescriptor
@@ -231,7 +240,10 @@ internal sealed unsafe partial class ViewportRenderer
         {
             WaterNoise = waterNoise,
             Ripples = dome.Ripples,
+            WaveTextures = waveTextures,
+            Waves = dome.Waves,
         };
+        waveBaseSet = false;
         waterRippleGroups = null;
     }
 

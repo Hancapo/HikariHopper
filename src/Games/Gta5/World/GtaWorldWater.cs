@@ -17,8 +17,15 @@ namespace HikariHopper.Core;
 /// </summary>
 internal sealed class GtaWorldWater
 {
-    private GtaWorldWater(IReadOnlyList<(Vector3[] Corners, byte[] Alphas)> quads, GtaWater tuning, GameWeatherWater? weather) =>
-        (Quads, Tuning, Weather) = (quads, tuning, weather);
+    private GtaWorldWater(IReadOnlyList<(Vector3[] Corners, byte[] Alphas)> quads, GtaWater tuning, GameWeatherWater? weather,
+        IReadOnlyList<Rendering.GtaCalmingQuad> calming, IReadOnlyList<Rendering.GtaWaveQuad> waves) =>
+        (Quads, Tuning, Weather, Calming, Waves) = (quads, tuning, weather, calming, waves);
+
+    /// <summary>water.xml's calming quads: where the water's waves die down, and how fast.</summary>
+    public IReadOnlyList<Rendering.GtaCalmingQuad> Calming { get; }
+
+    /// <summary>water.xml's wave quads: where waves are driven onto the shore, how high and which way.</summary>
+    public IReadOnlyList<Rendering.GtaWaveQuad> Waves { get; }
 
     /// <summary>The viewer's weather's water (clear weather's), as weather.xml has it; null where it can't be read.</summary>
     public GameWeatherWater? Weather { get; }
@@ -47,11 +54,17 @@ internal sealed class GtaWorldWater
         var quads = new List<(Vector3[] Corners, byte[] Alphas)>();
         GtaWater tuning = new() { WorldFog = true, Kind = GtaWaterKind.Ocean, Bumpiness = .341f, StaticBumpiness = .25f, FogPierce = 1.1f };
         GameWeatherWater? weather = null;
+        var calming = new List<Rendering.GtaCalmingQuad>();
+        var waves = new List<Rendering.GtaWaveQuad>();
         try
         {
             if (GameFiles.ReadText(game, [("update/update.rpf", "common/data/levels/gta5/water.xml"), ("common.rpf", "data/levels/gta5/water.xml")]) is { } text)
             {
                 WaterData data = WaterData.Read(Encoding.UTF8.GetBytes(text));
+                foreach (WaterCalmingQuad quad in data.CalmingQuads)
+                    calming.Add(new Rendering.GtaCalmingQuad(new Vector4(quad.Bounds.MinX, quad.Bounds.MinY, quad.Bounds.MaxX, quad.Bounds.MaxY), quad.Dampening));
+                foreach (WaterWaveQuad quad in data.WaveQuads)
+                    waves.Add(new Rendering.GtaWaveQuad(new Vector4(quad.Bounds.MinX, quad.Bounds.MinY, quad.Bounds.MaxX, quad.Bounds.MaxY), quad.Amplitude, quad.Direction));
                 foreach (WaterQuad quad in data.Quads)
                     if (!quad.IsInvisible)
                     {
@@ -82,7 +95,7 @@ internal sealed class GtaWorldWater
         catch (Exception error) when (error is IOException or InvalidDataException or XmlException or ArgumentException or FormatException)
         {
         }
-        return new GtaWorldWater(quads, tuning, weather);
+        return new GtaWorldWater(quads, tuning, weather, calming, waves);
     }
 
     // watertune.xml's values over the defaults.
@@ -123,11 +136,25 @@ internal sealed class GtaWorldWater
     /// <summary>The asset a quad's surface is.</summary>
     public static WorldAssetKey Asset(int quad) => new(new CommonFury.Hashing.Hash32("hikarihopper_water").Value, Extension, (uint)quad, 0);
 
+    /// <summary>
+    /// A quad on the map, for the water's fine grid near the camera (ViewportRenderer.WaterWaves.cs): its rectangle, its
+    /// height and its corners' alphas; null for a triangle, which stays flat.
+    /// </summary>
+    public Rendering.GtaWaterQuad? QuadOnMap(int quad)
+    {
+        (Vector3[] corners, byte[] alphas) = Quads[quad];
+        if (corners.Length != 4)
+            return null;
+        Vector3 min = corners.Aggregate(Vector3.Min), max = corners.Aggregate(Vector3.Max);
+        return new Rendering.GtaWaterQuad(new Vector4(min.X, min.Y, max.X, max.Y), min.Z, new Vector4(alphas[0], alphas[1], alphas[2], alphas[3]) / 255);
+    }
+
     /// <summary>A quad's surface, relative to its middle, with the ocean's material.</summary>
     public DrawableScene Surface(int quad, GtaWater material)
     {
         (Vector3[] corners, byte[] alphas) = Quads[quad];
         Vector3 min = corners.Aggregate(Vector3.Min), max = corners.Aggregate(Vector3.Max), center = (min + max) * .5f;
+        material = material with { Tessellated = corners.Length == 4 };
         // A rectangle's corners go south-west, south-east, north-east, north-west; a triangle's are three of them.
         var vertices = new SurfaceVertex[corners.Length];
         for (int c = 0; c < corners.Length; c++)

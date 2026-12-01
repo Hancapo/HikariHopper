@@ -17,7 +17,7 @@ internal sealed unsafe partial class ViewportRenderer
     // A cascade's view: its matrix, then (for the world's grass) the camera it was fitted for.
     // Scene/light.wgsl's Light; the CPU writes all but its last, RDR2's sky's light, which the GPU writes from the sky
     // (ViewportRenderer.Rdr2Sky.cs).
-    private const int LightBytes = 784, LightWrittenBytes = 672, ShadowViewBytes = 80;
+    private const int LightBytes = 800, LightWrittenBytes = 688, ShadowViewBytes = 80;
     private int shadowResolution = Core.GraphicsSettings.DefaultShadowResolution;
     private Sampler? shadowCompare;
 
@@ -234,6 +234,12 @@ internal sealed unsafe partial class ViewportRenderer
                     Binding = 14,
                     Visibility = ShaderStage.Fragment,
                     Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
+                },
+                new BindGroupLayoutEntry
+                {
+                    Binding = 15,
+                    Visibility = ShaderStage.Vertex | ShaderStage.Fragment,
+                    Texture = new TextureBindingLayout { SampleType = TextureSampleType.UnfilterableFloat, ViewDimension = TextureViewDimension.D2 },
                 },
             ],
         });
@@ -626,6 +632,8 @@ internal sealed unsafe partial class ViewportRenderer
         // The view the water's reflection is drawn from (ViewportRenderer.WaterReflection.cs), for it to be read by.
         Matrix4x4 reflection = WaterReflectionViewProjection();
         MemoryMarshal.Write(MemoryMarshal.AsBytes(values[152..168]), in reflection);
+        // The water waves' square and whether they're simulated this frame (ViewportRenderer.WaterWaves.cs).
+        vectors[42] = new Vector4(WaveCorner(), 1, WavesSimulated ? 1 : 0);
         queue.WriteBuffer(lightBuffer!, 0, (ReadOnlySpan<float>)values);
     }
 
@@ -688,6 +696,7 @@ internal sealed unsafe partial class ViewportRenderer
                 new BindGroupEntry { Binding = 12, Buffer = lodLightTiles!, Size = World.LodLightFrame.TileBytes },
                 new BindGroupEntry { Binding = 13, TextureView = WaterReflectionView() },
                 new BindGroupEntry { Binding = 14, TextureView = WaterRippleView() },
+                new BindGroupEntry { Binding = 15, TextureView = WaveHeightView() },
             ],
         });
         lightGroup = LightGroup(sceneMap!.View);
