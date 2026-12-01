@@ -17,7 +17,11 @@ namespace HikariHopper.Core;
 /// </summary>
 internal sealed class GtaWorldWater
 {
-    private GtaWorldWater(IReadOnlyList<(Vector3[] Corners, byte[] Alphas)> quads, GtaWater tuning) => (Quads, Tuning) = (quads, tuning);
+    private GtaWorldWater(IReadOnlyList<(Vector3[] Corners, byte[] Alphas)> quads, GtaWater tuning, GameWeatherWater? weather) =>
+        (Quads, Tuning, Weather) = (quads, tuning, weather);
+
+    /// <summary>The viewer's weather's water (clear weather's), as weather.xml has it; null where it can't be read.</summary>
+    public GameWeatherWater? Weather { get; }
 
     /// <summary>Each quad's corners on the map, and their alphas.</summary>
     public IReadOnlyList<(Vector3[] Corners, byte[] Alphas)> Quads { get; }
@@ -42,6 +46,7 @@ internal sealed class GtaWorldWater
     {
         var quads = new List<(Vector3[] Corners, byte[] Alphas)>();
         GtaWater tuning = new() { WorldFog = true, Kind = GtaWaterKind.Ocean, Bumpiness = .341f, StaticBumpiness = .25f, FogPierce = 1.1f };
+        GameWeatherWater? weather = null;
         try
         {
             if (GameFiles.ReadText(game, [("update/update.rpf", "common/data/levels/gta5/water.xml"), ("common.rpf", "data/levels/gta5/water.xml")]) is { } text)
@@ -70,13 +75,14 @@ internal sealed class GtaWorldWater
             if (GameFiles.ReadText(game, [("update/update.rpf", "common/data/watertune.xml"), ("common.rpf", "data/watertune.xml")]) is { } tune)
                 tuning = Tune(tune, tuning);
             // The viewer's weather, clear (EXTRASUNNY), as the timecycle's.
-            if (GameWeatherWater.Read(game) is { } weather)
+            weather = GameWeatherWater.Read(game);
+            if (weather is not null)
                 tuning = tuning with { Bumpiness = weather.Bumpiness, StaticBumpiness = weather.OceanBumpiness };
         }
         catch (Exception error) when (error is IOException or InvalidDataException or XmlException or ArgumentException or FormatException)
         {
         }
-        return new GtaWorldWater(quads, tuning);
+        return new GtaWorldWater(quads, tuning, weather);
     }
 
     // watertune.xml's values over the defaults.

@@ -18,6 +18,15 @@ namespace HikariHopper.Rendering;
 internal sealed record GtaSkyDome(float[] Vertices, uint[] Indices, GameTexture? Noise, GameTexture? HighDetail, GameTexture? Dither,
     GameTexture? Stars, GameTexture? Moon, GtaSkyVisuals Visuals)
 {
+    /// <summary>
+    /// The water's noise map (graphics.ytd's waternoise), which pushes its ripples about as they're simulated
+    /// (ViewportRenderer.WaterRipples.cs); none leaves them still.
+    /// </summary>
+    public GameTexture? WaterNoise { get; init; }
+
+    /// <summary>The viewer's weather's ripples: how fast, how much velocity carries into height, and how hard the noise pushes.</summary>
+    public (float Speed, float VelocityTransfer, float Disturb) Ripples { get; init; } = (20, .45f, .05f);
+
     /// <summary>A vertex's bytes: its place, its clouds' coordinates and its stars' and dither's.</summary>
     public const int Stride = 28;
 

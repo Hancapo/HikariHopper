@@ -20,7 +20,14 @@ internal sealed unsafe partial class ViewportRenderer
 
     /// <summary>The sky's GPU side: the dome's buffers, its textures, and its groups.</summary>
     private sealed record WorldSkyResources(Buffer Vertices, Buffer Indices, uint IndexCount, HikariHopper.Gpu.Texture[] Textures, BindGroup Group,
-        BindGroup PerlinGroup, GtaSkyVisuals Visuals);
+        BindGroup PerlinGroup, GtaSkyVisuals Visuals)
+    {
+        /// <summary>The water's noise map, which pushes its ripples (ViewportRenderer.WaterRipples.cs).</summary>
+        public required TextureView WaterNoise { get; init; }
+
+        /// <summary>The weather's ripples: how fast, how much velocity carries into height, how hard the noise pushes.</summary>
+        public (float Speed, float VelocityTransfer, float Disturb) Ripples { get; init; }
+    }
 
     private WorldSkyResources? worldSky;
     private Buffer? skyUniforms;
@@ -191,6 +198,8 @@ internal sealed unsafe partial class ViewportRenderer
         }
         TextureView noise = Own(dome.Noise, clear!), detail = Own(dome.HighDetail, clear!), dither = Own(dome.Dither, clear!),
             stars = Own(dome.Stars, clear!), moon = Own(dome.Moon, clear!);
+        // A missing water noise map reads a half: no push, the ripples still.
+        TextureView waterNoise = Own(dome.WaterNoise, flat!);
         Buffer vertices = Upload((ReadOnlySpan<float>)dome.Vertices, sizeof(float));
         Buffer indices = Upload((ReadOnlySpan<uint>)dome.Indices, sizeof(uint), BufferUsage.Index);
         BindGroup group = device.CreateBindGroup(new BindGroupDescriptor
@@ -218,7 +227,12 @@ internal sealed unsafe partial class ViewportRenderer
                 new BindGroupEntry { Binding = 2, TextureView = noise },
             ],
         });
-        worldSky = new WorldSkyResources(vertices, indices, (uint)dome.Indices.Length, [.. owned], group, perlin, dome.Visuals);
+        worldSky = new WorldSkyResources(vertices, indices, (uint)dome.Indices.Length, [.. owned], group, perlin, dome.Visuals)
+        {
+            WaterNoise = waterNoise,
+            Ripples = dome.Ripples,
+        };
+        waterRippleGroups = null;
     }
 
     // The sky's GPU memory goes now, not whenever the handles are collected.

@@ -22,6 +22,9 @@ public sealed class GameWeatherWaterTests
               <RippleMaxBumpiness value="0.500000" />
               <RippleBumpinessWindScale value="0.500000" />
               <OceanBumpiness value="0.250000" />
+              <RippleSpeed value="20.000000" />
+              <RippleVelocityTransfer value="0.450000" />
+              <RippleDisturb value="0.050000" />
             </Item>
           </WeatherTypes>
         </CContentsOfWeatherXmlFile>
@@ -36,6 +39,8 @@ public sealed class GameWeatherWaterTests
         // 0.42 towards 0.42 x 0.625 by the wind scale, a half.
         Assert.Equal(.420f + (.420f * .625f - .420f) * .5f, clear.Bumpiness, 5);
         Assert.Equal(.25f, clear.OceanBumpiness);
+        // How its ripples are simulated.
+        Assert.Equal((20f, .45f, .05f), (clear.RippleSpeed, clear.RippleVelocityTransfer, clear.RippleDisturb));
         Assert.Null(GameWeatherWater.Parse(Xml, "THUNDER"));
     }
 
