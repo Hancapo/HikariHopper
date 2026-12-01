@@ -689,6 +689,38 @@ internal sealed unsafe partial class ViewportRenderer
         ClearWorldCoronas();
     }
 
+    /// <summary>The material groups an asset up draws with, and whether each samples with the surface sampler now.</summary>
+    internal IEnumerable<(BindGroup Group, bool Current)> WorldMaterialGroups(WorldAssetKey key) =>
+        worldAssets.TryGetValue(key, out WorldGpuAsset? asset)
+            ? asset.Meshes.Select(mesh => (mesh.Material, groupMakings.TryGetValue(mesh.Material, out GroupMaking? making)
+                && making.Entries.Any(entry => ReferenceEquals(entry.Sampler, surfaceSampler))))
+            : [];
+
+    // The world's material groups made again with another surface sampler (a change of anisotropy), each once, and the
+    // bundles that bind them recorded again; what's on its way up makes its groups once it's up, with the new one.
+    private void ResampleWorldGroups(Sampler from, Sampler to)
+    {
+        var made = new Dictionary<BindGroup, BindGroup>(ReferenceEqualityComparer.Instance);
+        foreach (WorldGpuAsset asset in worldAssets.Values)
+        {
+            bool changed = false;
+            for (int i = 0; i < asset.Meshes.Count; i++)
+            {
+                WorldMesh mesh = asset.Meshes[i];
+                if (!made.TryGetValue(mesh.Material, out BindGroup? group))
+                    made[mesh.Material] = group = Resampled(mesh.Material, from, to);
+                if (ReferenceEquals(group, mesh.Material))
+                    continue;
+                asset.Meshes[i] = mesh with { Material = group };
+                changed = true;
+            }
+            if (changed)
+                ReleaseAssetBundles(asset);
+        }
+        // The blended surfaces' draws, listed with their groups, are listed again.
+        worldVisibilityDirty = true;
+    }
+
     private void RemoveWorldAsset(WorldAssetKey key)
     {
         if (!worldAssets.Remove(key, out WorldGpuAsset? asset))
