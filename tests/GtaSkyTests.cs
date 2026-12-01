@@ -171,6 +171,10 @@ public sealed class GtaSkyTests
             renderer.ShowWorldSky(Octahedron());
             Assert.True(renderer.HasWorldSky);
             uint day = Middle();
+            // What the water reflects, the sky and its clouds, drawn from the mirrored view at twice the reflections' width.
+            Assert.NotNull(renderer.WaterReflection);
+            Assert.Equal(renderer.ReflectionWidth * 2, renderer.WaterReflection!.GetWidth());
+            Assert.Equal(renderer.ReflectionWidth, renderer.WaterReflection.GetHeight());
             renderer.SetTime(23);
             Middle();
             Assert.True(renderer.WorldSkyPasses.Stars);

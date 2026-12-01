@@ -257,12 +257,15 @@ internal sealed unsafe partial class ViewportRenderer
         return true;
     }
 
-    /// <summary>The sky, first in the HDR pass: the dome, the moon and the sun, as the game's passes say, then its cover.</summary>
-    private void DrawWorldSky(RenderPassEncoder pass)
+    /// <summary>
+    /// The sky, first in the HDR pass: the dome, the moon and the sun, as the game's passes say, then its cover; from the
+    /// view <paramref name="view"/> holds (the water reflection's), or the scene's.
+    /// </summary>
+    private void DrawWorldSky(RenderPassEncoder pass, BindGroup? view = null)
     {
         if (worldSky is not { } sky)
             return;
-        pass.SetBindGroup(0, sceneGroup);
+        pass.SetBindGroup(0, view ?? sceneGroup);
         pass.SetBindGroup(1, sky.Group);
         pass.SetPipeline(skyDome!);
         pass.SetVertexBuffer(0, sky.Vertices);
