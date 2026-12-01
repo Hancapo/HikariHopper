@@ -323,6 +323,13 @@ public sealed unsafe class Device : GpuObject
     private int lost;
     private long bufferBytes, textureBytes, allocations;
 
+    // What the GPU is done with, freed on a thread of its own: giving memory back to the system can take tens of
+    // milliseconds (a 64 MB page the world let go of took 40 ms of a frame), which mustn't be a frame's. Everything it
+    // frees takes its own locks; nothing waits for it while holding Sync, which a bundle's free takes.
+    private readonly BlockingCollection<D3D12Life> frees = new();
+    private readonly object freesIdle = new();
+    private int freesPending;
+
     internal Device(Adapter adapter, Instance instance, in DeviceDescriptor descriptor)
     {
         this.instance = instance;
@@ -355,6 +362,7 @@ public sealed unsafe class Device : GpuObject
                 liveMessages = null;
             }
         }
+        new Thread(FreeLoop) { IsBackground = true, Name = "GPU frees", Priority = ThreadPriority.BelowNormal }.Start();
         Zeros = CreateUpload(1 << 20, "zeros", out byte* zeros);
         NativeMemory.Clear(zeros, 1 << 20);
         Queue = new Queue(this);
@@ -413,6 +421,8 @@ public sealed unsafe class Device : GpuObject
         WaitQueue();
         lock (Sync)
             FreeRetired(fence.CompletedValue);
+        WaitForFrees();
+        frees.CompleteAdding();
     }
 
     public Queue Queue { get; }
@@ -468,6 +478,9 @@ public sealed unsafe class Device : GpuObject
                 (ready ??= []).Add((mapped, MapAsyncStatus.Success));
             }
         }
+        // Waited for, what it freed is gone too, as a caller waiting means to let it go now.
+        if (wait)
+            WaitForFrees();
         if (ready is not null)
             foreach ((Action<MapAsyncStatus, string> mapped, MapAsyncStatus status) in ready)
                 Report(() => mapped(status, ""));
@@ -524,7 +537,7 @@ public sealed unsafe class Device : GpuObject
             life.Released = true;
             // What no list holds and the GPU is done with (or never used) goes now; the rest once it's done.
             if (Volatile.Read(ref life.Recording) == 0 && life.LastUse <= fence.CompletedValue)
-                life.FreeNow();
+                FreeLater(life);
             else
                 retired.Add(life);
         }
@@ -539,8 +552,49 @@ public sealed unsafe class Device : GpuObject
                 continue;
             retired[i] = retired[^1];
             retired.RemoveAt(retired.Count - 1);
+            FreeLater(life);
+        }
+    }
+
+    // Freed on the frees' thread; at once once the device has let go of it.
+    private void FreeLater(D3D12Life life)
+    {
+        Interlocked.Increment(ref freesPending);
+        if (!frees.TryAdd(life))
+            Freed(life);
+    }
+
+    private void FreeLoop()
+    {
+        foreach (D3D12Life life in frees.GetConsumingEnumerable())
+            Freed(life);
+    }
+
+    private void Freed(D3D12Life life)
+    {
+        try
+        {
             life.FreeNow();
         }
+        catch (Exception error)
+        {
+            // On this thread, an exception would end the app: it's written to the GPU log instead.
+            D3D12Log.Write($"Freeing {life.GetType().Name} failed: {error.Message}");
+        }
+        finally
+        {
+            if (Interlocked.Decrement(ref freesPending) == 0)
+                lock (freesIdle)
+                    Monitor.PulseAll(freesIdle);
+        }
+    }
+
+    /// <summary>Waits until everything handed to the frees' thread is freed. Not under <see cref="Sync"/>.</summary>
+    internal void WaitForFrees()
+    {
+        lock (freesIdle)
+            while (Volatile.Read(ref freesPending) != 0)
+                Monitor.Wait(freesIdle, 100);
     }
 
     public Buffer CreateBuffer(in BufferDescriptor descriptor) => new(this, descriptor);
