@@ -287,6 +287,59 @@ internal sealed class TimecycleZones
             place.Modifiers.Sort(static (a, b) => a.Modifier.Order.CompareTo(b.Modifier.Order));
     }
 
+    /// <summary>
+    /// The ambient scales, natural and artificial, of a placement outside interiors at <paramref name="position"/> at
+    /// <paramref name="hours"/>, as the game works them out for one whose archetype takes them from where it is: natural
+    /// one and artificial nought, but where modifier boxes set natural_ambient_multiplier (the lowest wins) or
+    /// artificial_int_ambient_multiplier (the highest), each from that default by its box's strength; then the
+    /// modifiers flagged to interpolate their ambient blend theirs over that, a box at a time.
+    /// </summary>
+    public Vector2 AmbientScale(Vector3 position, float hours)
+    {
+        hours = Timecycle.WrapHours(hours);
+        int hour = Math.Clamp((int)hours, 0, 23);
+        float within = hours - hour;
+        float natural = 1, artificial = 0;
+        bool interpolated = false;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            foreach (Box box in modifierBoxes)
+            {
+                float range = box.Range + .1f;
+                if (position.X < box.Min.X - range || position.X > box.Max.X + range || position.Y < box.Min.Y - range
+                    || position.Y > box.Max.Y + range || position.Z < box.Min.Z - range || position.Z > box.Max.Z + range)
+                    continue;
+                float strength = Strength(box, position, hour, within) * box.Strength;
+                if (strength <= 0)
+                    continue;
+                GameTimecycleModifier modifier = modifiers[box.Modifier];
+                bool interpolates = (modifier.Flags & GameTimecycleModifier.InterpolateAmbient) != 0;
+                interpolated |= interpolates;
+                if (interpolates != (pass == 1))
+                    continue;
+                bool hasNatural = modifier.TryGetValue("natural_ambient_multiplier", out float naturalValue);
+                bool hasArtificial = modifier.TryGetValue("artificial_int_ambient_multiplier", out float artificialValue);
+                if (pass == 0)
+                {
+                    if (hasNatural)
+                        natural = MathF.Min(natural, (1 - strength) + naturalValue * strength);
+                    if (hasArtificial)
+                        artificial = MathF.Max(artificial, artificialValue * strength);
+                }
+                else
+                {
+                    if (hasNatural)
+                        natural += (naturalValue - natural) * strength;
+                    if (hasArtificial)
+                        artificial += (artificialValue - artificial) * strength;
+                }
+            }
+            if (!interpolated)
+                break;
+        }
+        return new Vector2(natural, artificial);
+    }
+
     // A box's strength: one less the distance outside the box (heights counted three times) over its range, by
     // how far into its hours the time is.
     private static float Strength(in Box box, Vector3 position, int hour, float within)

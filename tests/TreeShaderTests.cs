@@ -232,11 +232,27 @@ public sealed class TreeShaderTests
         Assert.InRange(max.X - min.X + 1, across - 2.5f, across + 2.5f);
     }
 
+    [Theory]
+    // A tree's model draws its cut-out bucket from both sides; the same card in another bucket, or on a model that isn't
+    // a tree, shows only its front.
+    [InlineData(true, (byte)3, true)]
+    [InlineData(true, (byte)0, false)]
+    [InlineData(false, (byte)3, false)]
+    public void A_tree_s_leaves_are_seen_from_behind_as_the_game_draws_them(bool tree, byte bucket, bool seen)
+    {
+        byte[] ydr = Tree(GameTarget.Legacy, "trees_normal_spec", Card(), material => material.RenderBucket = bucket);
+        // Turned away from the camera: it shows its back.
+        var (box, _, error) = Placed(ydr, Matrix4x4.CreateRotationZ(MathF.PI), tree);
+        Assert.Null(error);
+        Assert.Equal(seen, box is not null);
+    }
+
     private const int PlacedWidth = 384, PlacedHeight = 288;
 
     // A drawable placed once in an otherwise empty world, its frame against the world's without it: the box of the pixels
     // it changes, how a point of the world projects to the frame's pixels, and the frames' GPU error, if any.
-    private static ((Vector2 Min, Vector2 Max)? Box, Func<Vector3, Vector2> Project, string? Error) Placed(byte[] ydr, Matrix4x4 placement)
+    private static ((Vector2 Min, Vector2 Max)? Box, Func<Vector3, Vector2> Project, string? Error) Placed(byte[] ydr, Matrix4x4 placement,
+        bool tree = false)
     {
         GpuDevice gpu = TestGpu.Device();
         lock (gpu.Gate)
@@ -283,7 +299,7 @@ public sealed class TreeShaderTests
             byte[] empty = Frame();
             FiveFury.Drawables.Drawable drawable = Ydr.Read(ydr).Drawable;
             var key = new RedFury.World.WorldAssetKey(1, 2);
-            Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, DrawableScene.Build(drawable, []), [drawable]),
+            Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, DrawableScene.Build(drawable, []), [drawable], tree: tree),
                 new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();

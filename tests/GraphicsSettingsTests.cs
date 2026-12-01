@@ -22,6 +22,7 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
         Assert.Equal(8, GraphicsSettings.Anisotropy);
         Assert.Equal(100, GraphicsSettings.RenderScale);
         Assert.Equal(512, GraphicsSettings.ReflectionWidth);
+        Assert.False(GraphicsSettings.UnlockedFrameRate);
 
         int changes = 0;
         void Count() => changes++;
@@ -34,11 +35,13 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
             GraphicsSettings.Anisotropy = 16;
             GraphicsSettings.RenderScale = 150;
             GraphicsSettings.ReflectionWidth = 1024;
-            Assert.Equal(6, changes);
+            GraphicsSettings.UnlockedFrameRate = true;
+            Assert.Equal(7, changes);
             // Setting what is there already tells no one.
             GraphicsSettings.Anisotropy = 16;
             GraphicsSettings.Bloom = false;
-            Assert.Equal(6, changes);
+            GraphicsSettings.UnlockedFrameRate = true;
+            Assert.Equal(7, changes);
         }
         finally
         {
@@ -50,6 +53,7 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
         Assert.Equal(16, GraphicsSettings.Anisotropy);
         Assert.Equal(150, GraphicsSettings.RenderScale);
         Assert.Equal(1024, GraphicsSettings.ReflectionWidth);
+        Assert.True(GraphicsSettings.UnlockedFrameRate);
 
         // A value that isn't a choice, saved by hand, reads as the nearest one.
         AppSettings.SetInt(GraphicsSettings.ShadowResolutionKey, 3000);
@@ -81,6 +85,8 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
         Assert.Equal(2, settings.FilteringSwitch.SelectedIndex);
         Assert.Equal(["75%", "100%", "150%", "200%"], settings.ScaleSwitch.Sides.Select(side => side.Text));
         Assert.Equal(1, settings.ScaleSwitch.SelectedIndex);
+        Assert.Equal(["Display", "Unlocked"], settings.FrameRateSwitch.Sides.Select(side => side.Text));
+        Assert.Equal(0, settings.FrameRateSwitch.SelectedIndex);
         Assert.Equal(["Low", "Medium", "High"], settings.ReflectionSwitch.Sides.Select(side => side.Text));
         Assert.Equal(1, settings.ReflectionSwitch.SelectedIndex);
 
@@ -100,6 +106,8 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
         Assert.Equal(1, GraphicsSettings.Anisotropy);
         Pick(settings.ScaleSwitch, 3);
         Assert.Equal(200, GraphicsSettings.RenderScale);
+        Pick(settings.FrameRateSwitch, 1);
+        Assert.True(GraphicsSettings.UnlockedFrameRate);
         Pick(settings.ReflectionSwitch, 2);
         Assert.Equal(1024, GraphicsSettings.ReflectionWidth);
         window.Close();
@@ -111,6 +119,7 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
         Assert.Equal(3, again.ShadowSwitch.SelectedIndex);
         Assert.Equal(0, again.FilteringSwitch.SelectedIndex);
         Assert.Equal(3, again.ScaleSwitch.SelectedIndex);
+        Assert.Equal(1, again.FrameRateSwitch.SelectedIndex);
         Assert.Equal(2, again.ReflectionSwitch.SelectedIndex);
 
         // A side clicked.
