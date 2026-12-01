@@ -155,16 +155,19 @@ internal sealed class WorldView : UserControl
     internal DropdownWindow? Menu => menu;
 
     /// <summary>
-    /// Picks the placement under a pixel of the view and outlines it (nothing there outlines nothing); a right click
-    /// opens its menu there.
+    /// A left click picks the placement under a pixel of the view and outlines it (nothing there outlines nothing); a
+    /// right click leaves what's picked as it is and opens its menu there, none with nothing picked.
     /// </summary>
     private void PickAt(int x, int y, bool right)
     {
         if (bridge is not { InWorld: true } model || Viewport.Renderer is not { } renderer)
             return;
-        Rendering.WorldPick? pick = renderer.PickWorldAt(x, y);
-        renderer.PickWorld(pick);
-        if (right && pick is not null && model.DescribePlacement(pick) is { } placement)
+        if (!right)
+        {
+            renderer.PickWorld(renderer.PickWorldAt(x, y));
+            return;
+        }
+        if (renderer.WorldPicked is { } picked && model.DescribePlacement(picked) is { } placement)
         {
             double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
             OpenMenu(placement, new Point(x / scale, y / scale));

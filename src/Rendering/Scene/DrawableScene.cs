@@ -88,8 +88,23 @@ internal sealed class DrawableScene
         if (rebuild?.Invoke() is not { } again)
             return null;
         again.Writer = Writer;
+        again.PutTextures = PutTextures;
+        again.SettleTextureNames = SettleTextureNames;
         return again;
     }
+
+    /// <summary>
+    /// Puts a set of embedded textures into the drawables read, for <see cref="Writer"/> to write: the textures the 3D
+    /// viewer was given from the texture editor. None for a file whose textures aren't its own to write (RDR2's).
+    /// </summary>
+    /// <remarks>Its second argument is the textures renamed since the drawables were read, by the name they had then.</remarks>
+    public Action<IReadOnlyList<FiveFury.Textures.Texture>, IReadOnlyDictionary<string, string>?>? PutTextures { get; set; }
+
+    /// <summary>
+    /// Takes the names <see cref="PutTextures"/> gave the textures as theirs from now on: once the drawables are written
+    /// with them, later renames go from them, not from the names they were read with.
+    /// </summary>
+    public Action? SettleTextureNames { get; set; }
 
     /// <summary>How many geometries are drawn with a shader entry: what an edit of it changes.</summary>
     public int GeometriesUsing(DrawableMaterial material)

@@ -49,6 +49,12 @@ internal sealed class WorldAsset
     public WorldAssetKey Key { get; }
 
     /// <summary>
+    /// A tree's model, as its archetype says (GTA V's IsTree): the game draws its cut-out bucket with face culling off,
+    /// in one pass, the back faces lit with the front's normals.
+    /// </summary>
+    public bool Tree { get; private init; }
+
+    /// <summary>
     /// Its parts and their materials; its vertices are <see cref="Layout"/>'s, moved there into the asset's own space
     /// (no longer from <see cref="DrawableScene.Origin"/>).
     /// </summary>
@@ -135,7 +141,7 @@ internal sealed class WorldAsset
     /// furthest (unlimited where none says), and what its textures hold, the dictionaries' shared with other assets.
     /// </summary>
     public static WorldAsset FromGta(WorldAssetKey key, DrawableScene scene, IEnumerable<FiveFury.Drawables.Drawable> drawables,
-        Func<GameTexture, WorldTextureId?>? identify = null)
+        Func<GameTexture, WorldTextureId?>? identify = null, bool tree = false)
     {
         float[] distances = [0, 0, 0, 0];
         foreach (FiveFury.Drawables.Drawable drawable in drawables)
@@ -145,7 +151,7 @@ internal sealed class WorldAsset
         for (int lod = 0; lod < Lods; lod++)
             if (distances[lod] <= 0)
                 distances[lod] = float.MaxValue;
-        return new WorldAsset(key, scene, distances, WorldLightBones.Carrying(scene.Lights, scene.LightCoronas), identify);
+        return new WorldAsset(key, scene, distances, WorldLightBones.Carrying(scene.Lights, scene.LightCoronas), identify) { Tree = tree };
     }
 
     // Shared allocations are told apart by identity, so a texture several assets bind counts once: the same texture is
@@ -202,10 +208,10 @@ internal readonly record struct WorldTextureContent(ulong Pixels, string? Name, 
 
 /// <summary>
 /// An asset's surfaces as the world draws them, laid out for the GPU (RedFury's BufferLayout): RDR2's materials, water
-/// included, and GTA V's that Gta5/surface.wgsl, Gta5/terrain.wgsl and Gta5/water.wgsl draw (not yet its water foams, fur grass
-/// and cables, which the model viewer draws with shaders of their own), by level of detail, each level's solid surfaces first so they
-/// cast as one, the indexes made the vertices' own, and the vertices in the asset's own space (the scene has them from
-/// its middle), as the placements' matrices take them.
+/// included, and GTA V's that Gta5/surface.wgsl, Gta5/terrain.wgsl, Gta5/cable.wgsl, Gta5/fur.wgsl and Gta5/water.wgsl draw,
+/// glass among them (not yet its water foams), by level of detail, each level's solid surfaces first so they cast as one,
+/// the indexes made the vertices' own, and the vertices in the asset's own space (the scene has them from its middle), as
+/// the placements' matrices take them.
 /// </summary>
 internal sealed class WorldLayout
 {
@@ -225,7 +231,7 @@ internal sealed class WorldLayout
     // Whether the world draws a material yet.
     private static bool Drawn(SurfaceMaterial material) => material.Rdr2 is not null
         || material.Water is not null
-        || !material.Fur && !material.Cable && !material.Glass && !material.Shader.StartsWith("water", StringComparison.OrdinalIgnoreCase);
+        || !material.Shader.StartsWith("water", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Lays out a scene made for one asset, whose vertices it takes and moves into the asset's space.</summary>
     public static WorldLayout Of(DrawableScene scene)

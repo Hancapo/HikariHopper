@@ -210,11 +210,26 @@ internal sealed unsafe partial class ViewportRenderer
                     Visibility = ShaderStage.Fragment,
                     Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
                 },
+                // GTA V's LOD lights and their screen tiles' lists, as the local lights keep their size.
+                new BindGroupLayoutEntry
+                {
+                    Binding = 11,
+                    Visibility = ShaderStage.Fragment,
+                    Buffer = new BufferBindingLayout { Type = BufferBindingType.ReadOnlyStorage, MinBindingSize = World.LodLightFrame.LightBytes },
+                },
+                new BindGroupLayoutEntry
+                {
+                    Binding = 12,
+                    Visibility = ShaderStage.Fragment,
+                    Buffer = new BufferBindingLayout { Type = BufferBindingType.ReadOnlyStorage, MinBindingSize = World.LodLightFrame.TileBytes },
+                },
             ],
         });
         localLightBuffer = device.CreateBuffer(new BufferDescriptor { Size = World.LocalLightFrame.LightBytes, Usage = BufferUsage.Storage | BufferUsage.CopyDst });
         CreateWorldFogBuffer();
         localLightTiles = device.CreateBuffer(new BufferDescriptor { Size = World.LocalLightFrame.TileBytes, Usage = BufferUsage.Storage | BufferUsage.CopyDst });
+        lodLightBuffer = device.CreateBuffer(new BufferDescriptor { Size = World.LodLightFrame.LightBytes, Usage = BufferUsage.Storage | BufferUsage.CopyDst });
+        lodLightTiles = device.CreateBuffer(new BufferDescriptor { Size = World.LodLightFrame.TileBytes, Usage = BufferUsage.Storage | BufferUsage.CopyDst });
         CreateShadowMap();
 
         // The shadow map: depth only, from the sun, nearer is smaller.
@@ -591,8 +606,10 @@ internal sealed unsafe partial class ViewportRenderer
         // Without bloom, the tone map adds none.
         vectors[33] = Bloom ? Timecycle.BloomParameters(cycle) : Timecycle.BloomParameters(cycle) with { Y = 0 };
         vectors[34] = new Vector4(cycle.OcclusionPed, cycle.PedRim, 0, 0);
-        vectors[35] = new Vector4(cycle.ArtificialDown, 0);
-        vectors[36] = new Vector4(cycle.ArtificialUp, 0);
+        // With the timecycle's light_ambient_bake_ramp (gBakeAdjust), and what the game's alpha pass keeps of the sun
+        // (one less cloud_shadow_opacity: forward surfaces have no cloud shadow of their own).
+        vectors[35] = new Vector4(cycle.ArtificialDown, cycle.BakeRamp);
+        vectors[36] = new Vector4(cycle.ArtificialUp, 1 - cycle.CloudShadowOpacity);
         vectors[37] = new Vector4((float)waterTime, cycle.WaterFogLight, Camera.Near, (float)lodFadeTime);
         queue.WriteBuffer(lightBuffer!, 0, (ReadOnlySpan<float>)values);
     }
@@ -652,6 +669,8 @@ internal sealed unsafe partial class ViewportRenderer
                 new BindGroupEntry { Binding = 8, TextureView = WaterDepthView() },
                 new BindGroupEntry { Binding = 9, Buffer = worldFogBuffer!, Size = WorldFogBytes },
                 new BindGroupEntry { Binding = 10, TextureView = FogRayView() },
+                new BindGroupEntry { Binding = 11, Buffer = lodLightBuffer!, Size = World.LodLightFrame.LightBytes },
+                new BindGroupEntry { Binding = 12, Buffer = lodLightTiles!, Size = World.LodLightFrame.TileBytes },
             ],
         });
         lightGroup = LightGroup(sceneMap!.View);
