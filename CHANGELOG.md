@@ -61,6 +61,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Both worlds bind their models' lights in the background instead of on the frame's thread, where it took up to 33 ms. ([#374](https://github.com/Hancapo/HikariHopper/pull/374))
 - A new set of models to draw is prepared across the processor's cores: up to 7 ms of a frame instead of 16. ([#375](https://github.com/Hancapo/HikariHopper/pull/375))
 - Both worlds keep their models' vertices in 60 bytes instead of 72: about 130 MB less GPU memory after a flight over GTA V's city. ([#376](https://github.com/Hancapo/HikariHopper/pull/376))
+- The world no longer stutters for 35–55 ms when it lets go of what the camera left behind: the GPU's bundle arenas are reused rather than released, and what the GPU is done with is freed on a thread of its own. ([#377](https://github.com/Hancapo/HikariHopper/pull/377))
 
 ## [0.3.0] - 2026-11-20
 

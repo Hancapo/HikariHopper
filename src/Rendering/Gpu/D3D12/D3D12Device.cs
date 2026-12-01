@@ -323,6 +323,13 @@ public sealed unsafe class Device : GpuObject
     private int lost;
     private long bufferBytes, textureBytes, allocations;
 
+    // What the GPU is done with, freed on a thread of its own: giving memory back to the system can take tens of
+    // milliseconds (a 64 MB page the world let go of took 40 ms of a frame), which mustn't be a frame's. Everything it
+    // frees takes its own locks; nothing waits for it while holding Sync, which a bundle's free takes.
+    private readonly BlockingCollection<D3D12Life> frees = new();
+    private readonly object freesIdle = new();
+    private int freesPending;
+
     internal Device(Adapter adapter, Instance instance, in DeviceDescriptor descriptor)
     {
         this.instance = instance;
@@ -355,6 +362,7 @@ public sealed unsafe class Device : GpuObject
                 liveMessages = null;
             }
         }
+        new Thread(FreeLoop) { IsBackground = true, Name = "GPU frees" }.Start();
         Zeros = CreateUpload(1 << 20, "zeros", out byte* zeros);
         NativeMemory.Clear(zeros, 1 << 20);
         Queue = new Queue(this);
@@ -413,6 +421,11 @@ public sealed unsafe class Device : GpuObject
         WaitQueue();
         lock (Sync)
             FreeRetired(fence.CompletedValue);
+        WaitForFrees();
+        frees.CompleteAdding();
+        lock (Sync)
+            while (spareArenas.TryPop(out BundleArena? spare))
+                spare.FreeNow();
     }
 
     public Queue Queue { get; }
@@ -468,6 +481,9 @@ public sealed unsafe class Device : GpuObject
                 (ready ??= []).Add((mapped, MapAsyncStatus.Success));
             }
         }
+        // Waited for, what it freed is gone too, as a caller waiting means to let it go now.
+        if (wait)
+            WaitForFrees();
         if (ready is not null)
             foreach ((Action<MapAsyncStatus, string> mapped, MapAsyncStatus status) in ready)
                 Report(() => mapped(status, ""));
@@ -524,7 +540,7 @@ public sealed unsafe class Device : GpuObject
             life.Released = true;
             // What no list holds and the GPU is done with (or never used) goes now; the rest once it's done.
             if (Volatile.Read(ref life.Recording) == 0 && life.LastUse <= fence.CompletedValue)
-                life.FreeNow();
+                FreeLater(life);
             else
                 retired.Add(life);
         }
@@ -539,8 +555,49 @@ public sealed unsafe class Device : GpuObject
                 continue;
             retired[i] = retired[^1];
             retired.RemoveAt(retired.Count - 1);
+            FreeLater(life);
+        }
+    }
+
+    // Freed on the frees' thread; at once once the device has let go of it.
+    private void FreeLater(D3D12Life life)
+    {
+        Interlocked.Increment(ref freesPending);
+        if (!frees.TryAdd(life))
+            Freed(life);
+    }
+
+    private void FreeLoop()
+    {
+        foreach (D3D12Life life in frees.GetConsumingEnumerable())
+            Freed(life);
+    }
+
+    private void Freed(D3D12Life life)
+    {
+        try
+        {
             life.FreeNow();
         }
+        catch (Exception error)
+        {
+            // On this thread, an exception would end the app: it's written to the GPU log instead.
+            D3D12Log.Write($"Freeing {life.GetType().Name} failed: {error.Message}");
+        }
+        finally
+        {
+            if (Interlocked.Decrement(ref freesPending) == 0)
+                lock (freesIdle)
+                    Monitor.PulseAll(freesIdle);
+        }
+    }
+
+    /// <summary>Waits until everything handed to the frees' thread is freed. Not under <see cref="Sync"/>.</summary>
+    internal void WaitForFrees()
+    {
+        lock (freesIdle)
+            while (Volatile.Read(ref freesPending) != 0)
+                Monitor.Wait(freesIdle, 100);
     }
 
     public Buffer CreateBuffer(in BufferDescriptor descriptor) => new(this, descriptor);
@@ -592,29 +649,46 @@ public sealed unsafe class Device : GpuObject
     private BundleArena? bundleArena;
     private bool bundleOpen;
 
+    // Arenas whose bundles are all freed, reset for the bundles recorded next. Releasing one gives back what 128 bundles
+    // were recorded into, which takes the driver 35-50 ms, and recording a bundle meanwhile waits for it: the world's
+    // bundles, recorded again as it streams, would let go of and make arenas all the time. Only those over the spares
+    // kept are released.
+    private readonly Stack<BundleArena> spareArenas = new();
+    private const int SpareArenas = 32;
+
     /// <summary>
     /// A bundle's command list, from the arena bundles are recorded from now: a new arena once it's full, or while the
     /// last bundle from it is still being recorded (an allocator records one list at a time).
     /// </summary>
     internal (BundleArena Arena, ID3D12GraphicsCommandList List) OpenBundle()
     {
-        lock (Sync)
+        BundleArena? done = null;
+        try
         {
-            if (bundleArena is null || bundleOpen || bundleArena.Recorded >= BundleArena.Bundles)
+            lock (Sync)
             {
-                if (bundleArena is { } old)
+                if (bundleArena is null || bundleOpen || bundleArena.Recorded >= BundleArena.Bundles)
                 {
-                    old.Recorded = BundleArena.Bundles;
-                    if (old.Alive == 0 && !bundleOpen)
-                        old.FreeNow();
+                    if (bundleArena is { } old)
+                    {
+                        old.Recorded = BundleArena.Bundles;
+                        if (old.Alive == 0 && !bundleOpen)
+                            done = old;
+                    }
+                    bundleArena = spareArenas.TryPop(out BundleArena? spare) ? spare
+                        : new BundleArena(Native.CreateCommandAllocator(CommandListType.Bundle));
                 }
-                bundleArena = new BundleArena(Native.CreateCommandAllocator(CommandListType.Bundle));
+                BundleArena arena = bundleArena;
+                arena.Recorded++;
+                arena.Alive++;
+                bundleOpen = true;
+                return (arena, Native.CreateCommandList<ID3D12GraphicsCommandList>(CommandListType.Bundle, arena.Allocator, null));
             }
-            BundleArena arena = bundleArena;
-            arena.Recorded++;
-            arena.Alive++;
-            bundleOpen = true;
-            return (arena, Native.CreateCommandList<ID3D12GraphicsCommandList>(CommandListType.Bundle, arena.Allocator, null));
+        }
+        finally
+        {
+            if (done is not null)
+                SpareArena(done);
         }
     }
 
@@ -626,12 +700,42 @@ public sealed unsafe class Device : GpuObject
                 bundleOpen = false;
     }
 
-    /// <summary>A bundle freed (the GPU done with it): its arena too once it's full and none of its bundles is left.</summary>
+    /// <summary>A bundle freed (the GPU done with it): its arena is reset once it's full and none of its bundles is left.</summary>
     internal void BundleFreed(BundleArena arena)
     {
+        bool last;
         lock (Sync)
-            if (--arena.Alive == 0 && arena.Recorded >= BundleArena.Bundles && arena != bundleArena)
-                arena.FreeNow();
+            last = --arena.Alive == 0 && arena.Recorded >= BundleArena.Bundles && arena != bundleArena;
+        if (last)
+            SpareArena(arena);
+    }
+
+    // An arena none of whose bundles is left, reset (not under Sync: nothing else holds it) and kept for the next bundles;
+    // released on the frees' thread when enough are kept.
+    private void SpareArena(BundleArena arena)
+    {
+        if (Reset(arena))
+            lock (Sync)
+                if (spareArenas.Count < SpareArenas)
+                {
+                    arena.Recorded = arena.Alive = 0;
+                    spareArenas.Push(arena);
+                    return;
+                }
+        FreeLater(arena);
+
+        static bool Reset(BundleArena arena)
+        {
+            try
+            {
+                arena.Allocator.Reset();
+                return true;
+            }
+            catch (SharpGen.Runtime.SharpGenException)
+            {
+                return false;
+            }
+        }
     }
 
     public void PushErrorScope(ErrorFilter filter)
