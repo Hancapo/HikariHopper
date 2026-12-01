@@ -6,7 +6,11 @@ namespace HikariHopper.ViewModels;
 /// <summary>
 /// What a texture document saved: its textures, and its file as written (a .ytd, or a .ydr with its textures in it).
 /// </summary>
-public sealed record SavedDocument(IReadOnlyList<Texture> Textures, byte[] Data);
+/// <remarks>
+/// <see cref="Renames"/> are the textures renamed since the last save, by the name they had then: what a drawable's
+/// materials that refer to them follow (none for a dictionary's, whose renames aren't tracked).
+/// </remarks>
+public sealed record SavedDocument(IReadOnlyList<Texture> Textures, byte[] Data, IReadOnlyDictionary<string, string>? Renames = null);
 
 /// <summary>Result of writing an edited document back into its source file or RPF.</summary>
 public sealed record SourceWriteResult(string RootPath, bool Success);
