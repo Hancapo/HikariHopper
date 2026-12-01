@@ -67,7 +67,7 @@ internal sealed record GtaWater
     public float OceanFogPierce { get; init; } = 1.1f;
 
     /// <summary>
-    /// Whether it's a water.xml quad drawn as a fine grid near the camera (a rectangle; a triangle stays flat), which
+    /// Whether it's a water.xml quad drawn as a fine grid near the camera (a triangle's cut along its diagonal), which
     /// leaves the waves' square to it.
     /// </summary>
     public bool Tessellated { get; init; }

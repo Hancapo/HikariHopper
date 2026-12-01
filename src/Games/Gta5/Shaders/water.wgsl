@@ -192,6 +192,9 @@ struct WaterPatch {
     alphas: vec4f,
     // The quad's height, and the patch's cells across and down.
     cells: vec4f,
+    // A triangle's diagonal (y = slope x + offset) and the side of it it keeps: 1 the west, 2 the east; nought for a
+    // rectangle.
+    triangle: vec4f,
 };
 
 @group(3) @binding(1) var<storage, read> water_patches: array<WaterPatch>;
@@ -213,7 +216,14 @@ fn vs_gta_water_grid(@builtin(vertex_index) index: u32, @builtin(instance_index)
     let corners = array<vec2f, 6>(vec2f(0.0, 0.0), vec2f(1.0, 0.0), vec2f(1.0, 1.0), vec2f(0.0, 0.0), vec2f(1.0, 1.0), vec2f(0.0, 1.0));
     let cells_across = u32(piece.cells.y);
     let cell = vec2f(f32((index / 6u) % cells_across), f32((index / 6u) / cells_across));
-    var world = vec3f(min(piece.rectangle.xy + (cell + corners[index % 6u]) * 2.0, piece.rectangle.zw), piece.cells.x);
+    var corner_xy = min(piece.rectangle.xy + (cell + corners[index % 6u]) * 2.0, piece.rectangle.zw);
+    // A triangle's rows end at its diagonal, as the game's do: the cells past it fold onto it.
+    if (piece.triangle.z > 0.5) {
+        let diagonal = (corner_xy.y - piece.triangle.y) / piece.triangle.x;
+        corner_xy.x = clamp(select(max(corner_xy.x, diagonal), min(corner_xy.x, diagonal), piece.triangle.z < 1.5),
+            piece.rectangle.x, piece.rectangle.z);
+    }
+    var world = vec3f(corner_xy, piece.cells.x);
     let base = light.water_window.xy;
     let extent = 512.0;
     let clamp_xy = saturate((extent * 0.5 - abs(base + extent * 0.5 - world.xy)) / 10.0);

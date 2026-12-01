@@ -10,7 +10,7 @@ namespace HikariHopper.Rendering;
 // heights and velocities, 256 by 256 cells of two metres, over the 512 metres around the camera, its corner following the
 // camera two metres at a time. Two of each field, one read while the other is written; the heights the water reads
 // (light group, binding 15) copied out of them each frame. Within that square, the open water's quads (water.xml's) are
-// drawn as the game draws them there: a grid of two-metre cells over each, clipped to it, its corners raised by the
+// drawn as the game draws them there: a grid of two-metre cells over each, clipped to it (a triangle's rows to its diagonal), its corners raised by the
 // heights, pushed sideways by their slope and lit by it (Gta5/water.wgsl's vs_gta_water_grid); the quads' flat
 // surfaces leave that square to them.
 internal sealed unsafe partial class ViewportRenderer
@@ -18,7 +18,7 @@ internal sealed unsafe partial class ViewportRenderer
     private const int WaveCells = 256;
     private const float WaveCellSize = 2, WaveExtent = WaveCells * WaveCellSize;
     private const TextureFormat WaveFormat = TextureFormat.R32Float;
-    private const int WaveUniformBytes = 48, WaveQuadBytes = 32, WaterPatchBytes = 64, MaxWaterPatches = 256;
+    private const int WaveUniformBytes = 48, WaveQuadBytes = 32, WaterPatchBytes = 80, MaxWaterPatches = 256;
     // The world's bounds the deep ocean's scale is taken from (the game's world extents for its map).
     private const float WorldMinX = -4000, WorldMaxX = 4500, WorldMinY = -4000, WorldMaxY = 8000;
     private readonly Texture?[] waveHeight = new Texture?[2], waveVelocity = new Texture?[2];
@@ -314,6 +314,7 @@ internal sealed unsafe partial class ViewportRenderer
             (values[4], values[5], values[6], values[7]) = (r.X, r.Y, r.Z, r.W);
             (values[8], values[9], values[10], values[11]) = (quad.Alphas.X, quad.Alphas.Y, quad.Alphas.Z, quad.Alphas.W);
             (values[12], values[13], values[14], values[15]) = (quad.Height, across, down, 0);
+            (values[16], values[17], values[18], values[19]) = (quad.Diagonal.X, quad.Diagonal.Y, quad.Diagonal.Z, 0);
             waterPatchDraws.Add((patches, across * down));
             waterPatchMaterials.Add(draw.Mesh.Material);
             patches++;

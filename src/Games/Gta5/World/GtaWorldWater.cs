@@ -138,15 +138,25 @@ internal sealed class GtaWorldWater
 
     /// <summary>
     /// A quad on the map, for the water's fine grid near the camera (ViewportRenderer.WaterWaves.cs): its rectangle, its
-    /// height and its corners' alphas; null for a triangle, which stays flat.
+    /// height and its corners' alphas; a triangle's, the diagonal it's cut along and the side of it it keeps, the side
+    /// of its right-angled corner, opposite the rectangle's corner it hasn't.
     /// </summary>
-    public Rendering.GtaWaterQuad? QuadOnMap(int quad)
+    public Rendering.GtaWaterQuad QuadOnMap(int quad)
     {
         (Vector3[] corners, byte[] alphas) = Quads[quad];
-        if (corners.Length != 4)
-            return null;
         Vector3 min = corners.Aggregate(Vector3.Min), max = corners.Aggregate(Vector3.Max);
-        return new Rendering.GtaWaterQuad(new Vector4(min.X, min.Y, max.X, max.Y), min.Z, new Vector4(alphas[0], alphas[1], alphas[2], alphas[3]) / 255);
+        var rectangle = new Vector4(min.X, min.Y, max.X, max.Y);
+        Vector4 alpha = new Vector4(alphas[0], alphas[1], alphas[2], alphas[3]) / 255;
+        if (corners.Length != 3)
+            return new Rendering.GtaWaterQuad(rectangle, min.Z, alpha);
+        // The rectangle's corners, and the one the triangle hasn't.
+        Vector2[] all = [new(min.X, min.Y), new(max.X, min.Y), new(max.X, max.Y), new(min.X, max.Y)];
+        int missing = Array.FindIndex(all, corner => !corners.Any(c => MathF.Abs(c.X - corner.X) < .01f && MathF.Abs(c.Y - corner.Y) < .01f));
+        // Its diagonal runs between the missing corner's neighbours; it keeps the opposite corner's side.
+        Vector2 a = all[(missing + 1) % 4], b = all[(missing + 3) % 4], kept = all[(missing + 2) % 4];
+        float slope = (b.Y - a.Y) / (b.X - a.X), offset = a.Y - slope * a.X;
+        float side = kept.X < (kept.Y - offset) / slope ? 1 : 2;
+        return new Rendering.GtaWaterQuad(rectangle, min.Z, alpha, new Vector3(slope, offset, side));
     }
 
     /// <summary>A quad's surface, relative to its middle, with the ocean's material.</summary>
@@ -154,7 +164,7 @@ internal sealed class GtaWorldWater
     {
         (Vector3[] corners, byte[] alphas) = Quads[quad];
         Vector3 min = corners.Aggregate(Vector3.Min), max = corners.Aggregate(Vector3.Max), center = (min + max) * .5f;
-        material = material with { Tessellated = corners.Length == 4 };
+        material = material with { Tessellated = true };
         // A rectangle's corners go south-west, south-east, north-east, north-west; a triangle's are three of them.
         var vertices = new SurfaceVertex[corners.Length];
         for (int c = 0; c < corners.Length; c++)
