@@ -3,8 +3,8 @@
 // fountains), each placement drawn as the world draws its assets (World/world_instances.wgsl).
 //   - Light: the water's ambient colour (the natural ambient's down light and its base), and its directional colour by
 //     the sun's height and the shadow, through the fog colour squared: the colour the water scatters.
-//   - Bump: graphics.ytd's wave bump, tiled, each tile offset by the noise map to hide the tiling, then two static
-//     bumps drifting with time, which bend the normal by the ripple scale.
+//   - Bump: graphics.ytd's wave bump, tiled by the ripples' scale, each tile offset by the noise map to hide the
+//     tiling, then two static bumps drifting with time; together they bend the normal by the ripples' bumpiness.
 //   - The scene behind (the copy, Scene/light.wgsl's water_background and water_depth): seen through the water's depth,
 //     exp(-20e a^2 d) and, along the view, exp(-60e a^2 d |v.z|), with a the water's alpha, tinted by the fog colour
 //     (not squared); sunlight scattered back through the refracted view, by the fog colour too.
@@ -21,11 +21,12 @@
 struct Water {
     // FogMin and FogMax: the fog map's corners on the map, for the ocean.
     fog_region: vec4f,
-    // RippleScale, SpecularIntensity, SpecularFalloff and OceanFoamScale.
+    // The ripples' bumpiness, SpecularIntensity, SpecularFalloff and OceanFoamScale.
     scales: vec4f,
-    // Whether the fog map is read by world position, the wave bump's tiling, the static bump's strength, and the sun
-    // scattered back out (GtaWater).
+    // Whether the fog map is read by world position, the ripples' scale (RippleScale), the static bump's strength
+    // (OceanBumpiness) and the sunlight scattered back out (FogPierceIntensity) (GtaWater).
     options: vec4f,
+    // Whether it's the ocean, whose specular intensity is the timecycle's.
     extra: vec4f,
 };
 
@@ -133,6 +134,7 @@ fn fs_gta_water(input: WaterOutput, @builtin(front_facing) front: bool) -> @loca
     let static1 = textureSample(static_bump, water_sampler, world.yx * 0.002232 + drift).yw * 2.0 - 1.0;
     bump += (-static0 - static1) * water.options.z;
     let n = normalize(vec3f(bump * water.scales.x + geometric.xy, geometric.z));
+    let specular_intensity = select(water.scales.y, light.ped.z, water.extra.x > 0.5);
     let foam_factor = length(bump) * 0.27 + 0.44;
 
     // The view refracted into the water (eta 2/3), half-way between the bumped and the plain normal.
@@ -179,7 +181,7 @@ fn fs_gta_water(input: WaterOutput, @builtin(front_facing) front: bool) -> @loca
 
     // The sun's highlight.
     let half_vector = normalize(-view + sun);
-    let highlight = pow(saturate(dot(half_vector, n)), water.scales.z) * water.scales.y * shadow;
+    let highlight = pow(saturate(dot(half_vector, n)), water.scales.z) * specular_intensity * shadow;
     surface += directional * highlight;
     // The world's fog at the water's surface, as the game's fog pass takes the water (Gta5/world_fog.wgsl).
     return gta_world_fogged(vec4f(mix(colour, surface, shore), 1.0), input.place, input.position.xy);

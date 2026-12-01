@@ -6,10 +6,9 @@ namespace HikariHopper.Rendering;
 /// <summary>
 /// GTA V's water as Gta5/water.wgsl shades it, a port of water.fxc's PS_WaterSinglePass: the textures the game binds
 /// (graphics.ytd's waterfog, waterbump, waterbump2, waternoise and waterfoam; a river's own fog texture, read on its UVs)
-/// and the values it tunes it with (watertune.xml's, and a water shader's own RippleScale, SpecularIntensity and
-/// SpecularFalloff). The game's CPU sets three more that aren't found yet: the wave bump's tiling, the static bump's
-/// strength and the sunlight scattered back out of the water, here <see cref="WaveTiling"/>, <see cref="StaticBump"/>
-/// and <see cref="SunScatter"/>.
+/// and the values it tunes it with. The ocean's come from watertune.xml (its ripples' scale, specular falloff, foam
+/// scale and how much sunlight comes back out of it) and the weather (its ripples' bumpiness by the wind, and its static
+/// bumpiness), with the timecycle's specular intensity; a water shader's drawables have their own.
 /// </summary>
 internal sealed record GtaWater
 {
@@ -35,22 +34,26 @@ internal sealed record GtaWater
 
     public Vector2 FogMax { get; init; } = new(4500, 8000);
 
+    /// <summary>Whether it's the ocean (water.xml's), whose values come from watertune.xml, the weather and the timecycle.</summary>
+    public bool Ocean { get; init; }
+
+    /// <summary>The ripple bump's tiling, per metre.</summary>
     public float RippleScale { get; init; } = .04f;
+
+    /// <summary>How much the ripples bend the surface: the ocean's by the weather's wind, a drawable's its own.</summary>
+    public float Bumpiness { get; init; } = .356f;
+
+    /// <summary>How much the two drifting static bumps bend the ocean (the weather's OceanBumpiness); none on a drawable.</summary>
+    public float StaticBumpiness { get; init; }
+
+    /// <summary>How much sunlight comes back out through the water (watertune.xml's FogPierceIntensity): the ocean's alone.</summary>
+    public float FogPierce { get; init; }
 
     public float SpecularIntensity { get; init; } = 1;
 
     public float SpecularFalloff { get; init; } = 1118;
 
     public float FoamScale { get; init; } = .05f;
-
-    /// <summary>The wave bump's tiling, per metre (inferred).</summary>
-    public const float WaveTiling = 1 / 16f;
-
-    /// <summary>How much the two drifting static bumps bend the surface (inferred).</summary>
-    public const float StaticBump = .5f;
-
-    /// <summary>How much sunlight comes back out through the surface (inferred).</summary>
-    public const float SunScatter = 1;
 
     /// <summary>The textures it binds, for putting them up first.</summary>
     public IEnumerable<Texture?> Textures => [Fog, Bump, WaveBump, Noise, Foam];
@@ -59,8 +62,8 @@ internal sealed record GtaWater
     public float[] Uniforms() =>
     [
         FogMin.X, FogMin.Y, FogMax.X, FogMax.Y,
-        RippleScale, SpecularIntensity, SpecularFalloff, FoamScale,
-        WorldFog ? 1 : 0, WaveTiling, StaticBump, SunScatter,
-        0, 0, 0, 0,
+        Bumpiness, SpecularIntensity, SpecularFalloff, FoamScale,
+        WorldFog ? 1 : 0, RippleScale, StaticBumpiness, FogPierce,
+        Ocean ? 1 : 0, 0, 0, 0,
     ];
 }

@@ -605,7 +605,7 @@ internal sealed unsafe partial class ViewportRenderer
         vectors[32] = new Vector4(0, 0, ShadowResolution, shadows && key.Direction.Z > 0 ? 1 : 0);
         // Without bloom, the tone map adds none.
         vectors[33] = Bloom ? Timecycle.BloomParameters(cycle) : Timecycle.BloomParameters(cycle) with { Y = 0 };
-        vectors[34] = new Vector4(cycle.OcclusionPed, cycle.PedRim, 0, 0);
+        vectors[34] = new Vector4(cycle.OcclusionPed, cycle.PedRim, cycle.WaterSpecular, 0);
         // With the timecycle's light_ambient_bake_ramp (gBakeAdjust), and what the game's alpha pass keeps of the sun
         // (one less cloud_shadow_opacity: forward surfaces have no cloud shadow of their own).
         vectors[35] = new Vector4(cycle.ArtificialDown, cycle.BakeRamp);

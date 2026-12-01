@@ -44,7 +44,8 @@ struct Light {
     // The bloom (BloomParams): the exposed luminance its bright pass starts at, the timecycle's bloom intensity, and
     // one over the luminance range it fades in over.
     bloom: vec4f,
-    // The peds' ambient occlusion multiplier (light_amb_occ_mult_ped) and their rim light's (light_ped_rim_mult).
+    // The peds' ambient occlusion multiplier (light_amb_occ_mult_ped) and their rim light's (light_ped_rim_mult); then
+    // the ocean's specular intensity (water_specular_intensity).
     ped: vec4f,
     // The artificial ambient outside interiors, its down light and its base, as the natural ambient's
     // (light_artificial_ext_*); with the timecycle's light_ambient_bake_ramp (gBakeAdjust) in the first's w, and in the

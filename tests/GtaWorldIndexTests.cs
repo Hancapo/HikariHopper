@@ -117,6 +117,12 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.True(ocean.WorldFog);
             Assert.All(ocean.Textures, Assert.NotNull);
             Assert.Equal(1118, ocean.SpecularFalloff);
+            // The game's own tunings: watertune.xml's ripples' scale and fog pierce, and clear weather's bumpiness by its wind.
+            Assert.True(ocean.Ocean);
+            Assert.Equal(.04f, ocean.RippleScale, 5);
+            Assert.Equal(1.1f, ocean.FogPierce, 5);
+            Assert.Equal(.25f, ocean.StaticBumpiness, 5);
+            Assert.InRange(ocean.Bumpiness, .25f, .5f);
             // The timecycle's boxes: the maps' modifier boxes (tunnels, zones), applied by the camera's place.
             Assert.True(index.TimecycleZones!.ModifierBoxes > 100, $"{index.TimecycleZones.ModifierBoxes} timecycle boxes");
             // The sky: the game's dome, a sphere of radius one, with every texture its sky is drawn with.

@@ -329,6 +329,7 @@ internal sealed partial class SurfaceMaterial
                 Fog = fog,
                 WorldFog = fog is null,
                 RippleScale = Scalar("RippleScale", .04f),
+                Bumpiness = Scalar("RippleBumpiness", .356f),
                 SpecularIntensity = Scalar("SpecularIntensity", 1),
                 SpecularFalloff = Scalar("SpecularFalloff", 1118),
             };
