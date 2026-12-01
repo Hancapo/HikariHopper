@@ -38,10 +38,11 @@ public sealed record ModelFile(string Name, byte[] Data)
     internal Task<Rendering.CarPaints?>? GamePaints { get; init; }
 
     /// <summary>
-    /// Opens the file's embedded textures in the texture viewer, or none for a file that can't; the action given is
-    /// told what each save in the editor wrote, as it is made.
+    /// Opens the file's embedded textures in the texture viewer, as the 3D viewer has them now, or none for a file that
+    /// can't; each save in the editor goes into the 3D viewer's drawable (<see cref="EmbeddedTextures.Saved"/>), which
+    /// writes them when it is saved.
     /// </summary>
-    internal Action<Action<SavedDocument>>? OpenTextures { get; init; }
+    internal Action<EmbeddedTextures>? OpenTextures { get; init; }
 
     /// <summary>Where the viewer saves the file once its shader values are changed; none for one it can't save.</summary>
     internal SaveTarget? SaveTarget { get; init; }
@@ -82,3 +83,10 @@ public sealed record ModelFile(string Name, byte[] Data)
         return names;
     }
 }
+
+/// <summary>
+/// A drawable's embedded textures as the 3D viewer has them, for the texture editor: the file's name and the bytes the
+/// viewer reads it from, and for a fragment or a dictionary the textures given to it since (null while they're still the
+/// file's own). Each save in the editor is told to <see cref="Saved"/>, and goes into the viewer, not the file.
+/// </summary>
+internal sealed record EmbeddedTextures(string Name, byte[] Data, IReadOnlyList<FiveFury.Textures.Texture>? Textures, Action<SavedDocument> Saved);
