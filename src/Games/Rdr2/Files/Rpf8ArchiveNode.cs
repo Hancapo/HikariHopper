@@ -170,5 +170,18 @@ public sealed class Rpf8ArchiveNode : ArchiveNode
             stored.CopyTo(standalone, 16);
             return standalone;
         }
+
+        // A file stored as it is (not a resource, neither compressed nor encrypted nor signed) is its stored bytes,
+        // streamed; anything else is read whole.
+        public override void CopyTo(Stream output)
+        {
+            if (File is not null && !Record.IsResource && Record.CompressorId == 0 && Record.EncryptionKeyId == 255
+                && !Record.HasAuthentication)
+            {
+                File.Entry.CopyStoredTo(OperationProgress.Current.Counting(output));
+                return;
+            }
+            base.CopyTo(output);
+        }
     }
 }

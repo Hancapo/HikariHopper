@@ -15,6 +15,10 @@ public sealed class OperationProgress
     private readonly Action<OperationStep>? report;
     private readonly Action<string>? starting;
     private long extraBytes;
+    // The bytes it copies (Copy), of those it expects (ExpectBytes); and the item they are counted under.
+    private long bytesDone, bytesTotal;
+    private int itemIndex;
+    private string itemName = "";
 
     /// <param name="starting">Told as each item starts, and as a tracked write starts; tests hold it there to see an
     /// operation part way.</param>
@@ -67,19 +71,61 @@ public sealed class OperationProgress
     public void Item(string name)
     {
         Check();
-        Report(new OperationStep(Done, Total, name, Percent: false));
+        (itemIndex, itemName) = (Done, name);
+        Report(new OperationStep(itemIndex, Total, itemName, bytesDone, bytesTotal));
         starting?.Invoke(name);
         if (Total > 0)
             Done = Math.Min(Done + 1, Total);
+    }
+
+    /// <summary>
+    /// Adds <paramref name="bytes"/> to how many it will copy with <see cref="Copy"/>, so its reports say how much of
+    /// all of it is done: a large file's copy moves along as it goes, not only once it ends.
+    /// </summary>
+    public void ExpectBytes(long bytes) => bytesTotal += Math.Max(0, bytes);
+
+    /// <summary>
+    /// Copies <paramref name="input"/> to <paramref name="output"/> a megabyte at a time, reporting each one toward
+    /// <see cref="ExpectBytes"/> under the item in hand, and stopping between them once asked to.
+    /// </summary>
+    public void Copy(Stream input, Stream output)
+    {
+        // A chunk at a time whatever the input: a MemoryStream's own CopyTo writes all of itself at once.
+        Stream counted = Counting(output);
+        byte[] buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(CopyChunk);
+        try
+        {
+            int read;
+            while ((read = input.Read(buffer, 0, CopyChunk)) > 0)
+                counted.Write(buffer, 0, read);
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="output"/>, counting what is written to it as <see cref="Copy"/> does: for a copy something else
+    /// makes, into it.
+    /// </summary>
+    public Stream Counting(Stream output) => ReferenceEquals(this, None) ? output : new CountingStream(output, this);
+
+    private const int CopyChunk = 1024 * 1024;
+
+    private void Copied(int bytes)
+    {
+        bytesDone += bytes;
+        Report(new OperationStep(itemIndex, Total, itemName, bytesDone, bytesTotal));
     }
 
     /// <summary>Bytes an archive's rewrite will write besides the archive's own: what an import adds to it.</summary>
     public void ExpectExtraBytes(long bytes) => extraBytes += Math.Max(0, bytes);
 
     /// <summary>
-    /// <paramref name="output"/>, reporting what has been written to it as a share of <paramref name="expected"/> bytes
-    /// (and any <see cref="ExpectExtraBytes"/>), and stopping a write once asked to. The share stops short of all of it,
-    /// as the result may come out a little larger than expected.
+    /// <paramref name="output"/>, reporting what has been written to it of <paramref name="expected"/> bytes (and any
+    /// <see cref="ExpectExtraBytes"/>), and stopping a write once asked to. What it reports stops short of all of it, as
+    /// the result may come out a little larger than expected.
     /// </summary>
     public Stream Track(Stream output, long expected, string name) =>
         ReferenceEquals(this, None) ? output : new TrackedStream(output, this, Math.Max(1, expected + extraBytes), name);
@@ -89,6 +135,35 @@ public sealed class OperationProgress
     private sealed class Restore(Action restore) : IDisposable
     {
         public void Dispose() => restore();
+    }
+
+    // Writes through to the file, stopping before a write once asked to and counting each one.
+    private sealed class CountingStream(Stream inner, OperationProgress progress) : Stream
+    {
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => inner.Length;
+
+        public override long Position
+        {
+            get => inner.Position;
+            set => throw new NotSupportedException();
+        }
+
+        public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            progress.Check();
+            inner.Write(buffer);
+            progress.Copied(buffer.Length);
+        }
+
+        public override void Flush() => inner.Flush();
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
     }
 
     private sealed class TrackedStream(Stream inner, OperationProgress progress, long expected, string name) : Stream
@@ -114,15 +189,14 @@ public sealed class OperationProgress
             if (!begun)
             {
                 begun = true;
-                progress.Report(new OperationStep(0, 1000, name, Percent: true));
+                progress.Report(new OperationStep(0, 0, name, 0, expected));
                 progress.starting?.Invoke(name);
             }
             progress.Check();
             inner.Write(buffer);
             written += buffer.Length;
-            // Per mille of what's expected, held under all of it until the write is done.
-            int share = (int)Math.Min(990, written * 1000 / expected);
-            progress.Report(new OperationStep(share, 1000, name, Percent: true));
+            // Held under all of what's expected until the write is done.
+            progress.Report(new OperationStep(0, 0, name, Math.Min(written, expected * 99 / 100), expected));
         }
 
         public override void Flush() => inner.Flush();
@@ -140,7 +214,8 @@ public sealed class OperationProgress
 }
 
 /// <summary>
-/// One report of an operation's progress: <paramref name="Done"/> of <paramref name="Total"/> items, on
-/// <paramref name="Current"/>; or, with <paramref name="Percent"/>, per mille of the bytes it expects to write.
+/// One report of an operation's progress: on item <paramref name="Done"/> of <paramref name="Total"/> (none counted when
+/// zero), <paramref name="Current"/>; and <paramref name="Bytes"/> of the <paramref name="BytesTotal"/> it expects to copy
+/// or write (none when zero).
 /// </summary>
-public readonly record struct OperationStep(int Done, int Total, string Current, bool Percent);
+public readonly record struct OperationStep(int Done, int Total, string Current, long Bytes = 0, long BytesTotal = 0);

@@ -20,6 +20,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Changed
 
+- A paste, copy or extract shows how much of it is copied, by the bytes rather than the files: the bar fills as a large file goes and reads "1.24 / 2.00 GB", and under it the file in hand, which of how many, and about how long is left. Cancel stops it within a large file, which is taken away rather than left cut short. A write into an RPF shows its bytes the same way. ([#391](https://github.com/Hancapo/HikariHopper/pull/391))
 - A drawable's embedded textures edited from the 3D viewer are saved into it there, as an unsaved change the viewer writes with its shader values, and closing or quitting asks about it; a fragment's or a drawable dictionary's can now be written back into it. ([#365](https://github.com/Hancapo/HikariHopper/pull/365))
 - File › Open game lists every game under its own heading, each install with its mark, as the start page does; one not set up leads to Settings. RPF archives and folders open from File › Open. ([#367](https://github.com/Hancapo/HikariHopper/pull/367))
 - A right click on a tab opens its menu: duplicate it (in the same folder, inside an RPF too, with its tree as it is), close it, close the other tabs, or close those to its right; each tab closed asks about its unsaved files in turn. Close tab moves there from the File menu, and Ctrl+W still closes the tab shown. ([#368](https://github.com/Hancapo/HikariHopper/pull/368))
@@ -28,6 +29,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Fixed
 
+- Files over 256 MB inside an RPF can be copied, extracted and dragged out, streamed to disk as they are stored, instead of being refused ("RPF decoded binary exceeds the allocation limit"). ([#391](https://github.com/Hancapo/HikariHopper/pull/391))
 - The 3D view keeps drawing after the window is minimized and restored, instead of freezing on its last frame until the window was resized. ([#364](https://github.com/Hancapo/HikariHopper/pull/364))
 - A search result or a folder opened in a new tab shows it at once, instead of the start page fading out over it first. ([#368](https://github.com/Hancapo/HikariHopper/pull/368))
 - Title-bar menus opened over a world run their items when clicked, including menus already used on the Files side. ([#338](https://github.com/Hancapo/HikariHopper/pull/338))
