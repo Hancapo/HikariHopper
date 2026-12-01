@@ -27,6 +27,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - GTA V's trees show their leaves from both sides, as the game draws a tree's cut-outs, instead of looking half bare from wherever their leaf cards face away. ([#358](https://github.com/Hancapo/HikariHopper/pull/358))
 
+- GTA V's freeway signs are lettered, and the grooves and creases interiors lay on their walls bend their light, as the game draws its `distance_map` and `decal_normal_only` decals; the lettering was white blocks, and the grooves purple-blue strips of their normal maps. ([#359](https://github.com/Hancapo/HikariHopper/pull/359))
+
 ### Performance
 
 - Red Dead Redemption 2's world keeps 967 MB less in memory at Valentine by letting go of texture pixels once they're on the GPU, and puts 194 MB fewer textures on it. ([#339](https://github.com/Hancapo/HikariHopper/pull/339))

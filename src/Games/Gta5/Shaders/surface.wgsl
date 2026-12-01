@@ -84,6 +84,9 @@ struct Material {
     tree_shade: vec4f,
     tree_size: vec4f,
     tree_normal: vec4f,
+    // The decals the game writes only part of its G-buffer for (SurfaceMaterial.DecalKind): 1 decal_normal_only, 2
+    // distance_map, with distance_map's fillColor.
+    decal: vec4f,
 };
 
 fn tree_settings() -> TreeSettings {
@@ -374,6 +377,13 @@ fn shade_surface(original: SurfaceOutput, front: bool, in_view: bool) -> vec4f {
 
     let view = normalize(scene.eye.xyz - (input.place + scene.origin.xyz));
     let to_light = normalize(light.sun_direction.xyz);
+    let decal_kind = u32(material.decal.x + 0.5);
+    if (decal_kind == 1u) {
+        return normal_only_decal(input, front, normal, bump.a, to_light);
+    }
+    if (decal_kind == 2u) {
+        return distance_map_decal(input, front, uv_dx, uv_dy, view, to_light);
+    }
     var surface: Surface;
     if (ped != 0u) {
         surface = ped_surface(input, ped, diffuse, specular_sample, noise1, noise2, normal, view);
@@ -400,6 +410,48 @@ fn shade_surface(original: SurfaceOutput, front: bool, in_view: bool) -> vec4f {
     // With the parallax self-shadow, which the game's directional pass multiplies the sun by.
     let shadow = sun_shadow(input.place, select(-1.0, 1.0, front) * normalize(input.normal)) * self_shadow;
     return vec4f(lit(input, surface, diffuse, view, to_light, shadow), surface.alpha);
+}
+
+// decal_normal_only: the game blends its normal map's normal into the G-buffer by the map's alpha times the vertex alpha,
+// leaving the colour, the specular and the ambient of what it lies on, which its lights then light. Drawn forward, it
+// is multiplied over the frame (SurfaceMaterial.Modulates): by how much more or less light the sun and the ambient give
+// the bent normal than the surface's own, as far as it covers. The light a surface's specular and local lights give
+// it isn't bent.
+fn normal_only_decal(input: SurfaceOutput, front: bool, bent: vec3f, normal_alpha: f32, to_light: vec3f) -> vec4f {
+    let own = select(-1.0, 1.0, front) * normalize(input.normal);
+    let shadow = sun_shadow(input.place, own);
+    let coverage = saturate(normal_alpha * input.colour0.a);
+    let ratio = decal_light(bent, shadow, to_light) / max(decal_light(own, shadow, to_light), vec3f(1e-4));
+    return vec4f(mix(vec3f(1.0), clamp(ratio, vec3f(0.0), vec3f(4.0)), coverage), 1.0);
+}
+
+// The light a surface's normal is given by the sun and the ambient, for normal_only_decal.
+fn decal_light(normal: vec3f, shadow: f32, to_light: vec3f) -> vec3f {
+    return light.sun_colour.rgb * shadow * saturate(dot(normal, to_light)) + gta_ambient(normal) + gta_artificial_ambient(normal);
+}
+
+// distance_map (PS_Textured_deferred, checked against the game's): fillColor, lit as it lies, unbumped and with no
+// specular (the game leaves the normal and specular of what's beneath), its ambient by the vertex red and green; its
+// alpha the distance field's red at its top level, stepped smoothly across half, over ten times the farthest the UVs
+// move to the next pixel.
+fn distance_map_decal(input: SurfaceOutput, front: bool, uv_dx: vec2f, uv_dy: vec2f, view: vec3f, to_light: vec3f) -> vec4f {
+    let distance = textureSampleLevel(diffuse_map, surface_sampler, input.uv0, 0.0).r;
+    let spread = max(abs(uv_dx), abs(uv_dy));
+    let epsilon = max(max(spread.x, spread.y) * 10.0, 1e-5);
+    let coverage = smoothstep(0.5 - epsilon, 0.5 + epsilon, distance);
+    let normal = select(-1.0, 1.0, front) * normalize(input.normal);
+    var surface: Surface;
+    surface.base = material.decal.yzw;
+    surface.normal = normal;
+    surface.intensity = 0.0;
+    surface.power = 0.0;
+    surface.fresnel = material.specular.x;
+    surface.ambient = occluded(input.colour0.r, light.natural_up.w);
+    surface.artificial = input.colour0.g;
+    surface.reflection = 1.0;
+    surface.alpha = coverage;
+    let shadow = sun_shadow(input.place, normal);
+    return vec4f(lit(input, surface, vec4f(material.decal.yzw, 1.0), view, to_light, shadow), coverage);
 }
 
 // PS_DeferredTextured_SubSampleAlpha's cut, checked against Enhanced's: the alpha hardened by HardAlphaBlend towards a
