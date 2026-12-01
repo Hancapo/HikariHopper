@@ -25,6 +25,10 @@ internal sealed class WorldStreamingBudget(long limit)
 
     internal long Revision { get; private set; }
 
+    // For a snapshot, the revision of the budget it was copied from, and that budget.
+    private long copiedRevision = -1;
+    private WorldStreamingBudget? copiedFrom;
+
     /// <summary>
     /// The cut of the graph the budget allows from <paramref name="eye"/>, and whether it had to leave anything out.
     /// Run on a snapshot only: it reads nothing the loader changes.
@@ -45,7 +49,13 @@ internal sealed class WorldStreamingBudget(long limit)
     /// </summary>
     internal WorldStreamingBudget Snapshot(WorldStreamingBudget? reuse = null)
     {
+        // Copied already at this revision: the costs are as they were (they change only with it).
+        if (reuse is not null && reuse.copiedRevision == Revision && reuse.copiedFrom == this)
+            return reuse;
         WorldStreamingBudget snapshot = reuse ?? new WorldStreamingBudget(Limit);
+        snapshot.copiedRevision = Revision;
+        snapshot.copiedFrom = this;
+        snapshot.replacementBytes = replacementBytes;
         snapshot.costs.Clear();
         snapshot.footprints.Clear();
         foreach (var pair in costs)
