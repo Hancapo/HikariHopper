@@ -13,6 +13,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 ### Added
 
 - The 3D views' frame rate can be unlocked (Settings > Graphics > Frame rate): drawn as fast as the GPU can and shown at once, tearing allowed, instead of in step with the display. ([#360](https://github.com/Hancapo/HikariHopper/pull/360))
+- Undo and redo in the 3D viewer take back and do again its embedded texture changes along with its shader values, in the order they were made, the texture editor open or not. ([#366](https://github.com/Hancapo/HikariHopper/pull/366))
 
 ### Changed
 
