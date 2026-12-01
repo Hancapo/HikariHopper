@@ -182,7 +182,7 @@ internal sealed class WorldAsset
     // evicted while holding 1.7 GB, and RDR2's stood at it in Valentine holding 1.5 GB, its plan turning detail away.
     private static WorldMemoryCost Estimate(WorldLayout layout, Dictionary<GameTexture, object> textures)
     {
-        long owned = (long)layout.Vertices.Length * SurfaceVertex.Size + (long)layout.Indices.Length * sizeof(uint)
+        long owned = (long)layout.Vertices.Length * WorldVertex.Size + (long)layout.Indices.Length * sizeof(uint)
             + (long)layout.Kept.Select(kept => kept.Part.Material).Distinct().Count() * Math.Max(Rdr2Material.UniformBytes, SurfaceMaterial.UniformBytes) + 1024;
         // Two of the objects it read can be one texture: the larger says what it takes.
         var shared = textures.GroupBy(texture => IdentityOf(texture.Value))
@@ -218,7 +218,7 @@ internal sealed class WorldLayout
     /// <summary>Each surface's part with its indexes where they're laid out, and its middle in the asset's space.</summary>
     public SurfacePart[] Placed { get; private set; } = [];
 
-    public SurfaceVertex[] Vertices { get; private set; } = [];
+    public WorldVertex[] Vertices { get; private set; } = [];
 
     public uint[] Indices { get; private set; } = [];
 
@@ -250,12 +250,12 @@ internal sealed class WorldLayout
             layout.Placed[i] = part with { FirstIndex = next, BaseVertex = 0, Center = part.Center + scene.Origin };
             next += part.IndexCount;
         }
-        // Moved into the asset's space where they are: the scene was built for this asset alone, and nothing reads its
-        // vertices from its middle after (a copy was most of what laying an asset out allocated).
+        // Packed as the world keeps them (WorldVertex), moved into the asset's space: the scene's go once it's laid out.
         SurfaceVertex[] vertices = scene.Vertices;
+        var packed = new WorldVertex[vertices.Length];
         for (int v = 0; v < vertices.Length; v++)
-            vertices[v] = vertices[v] with { Position = vertices[v].Position + scene.Origin };
-        layout.Vertices = vertices;
+            packed[v] = new WorldVertex(vertices[v], scene.Origin);
+        layout.Vertices = packed;
         return layout;
     }
 }

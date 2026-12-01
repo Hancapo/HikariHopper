@@ -146,7 +146,7 @@ public sealed class WorldRenderingTests
         Rendering.World.WorldAsset first = Read(1), second = Read(2);
         long pixels = first.Scene.Materials.Single().Diffuse!.Data.Length;
         // Its vertices and indexes once, its material's values, and its texture's pixels once: not what reading it took.
-        long geometry = (long)first.Layout.Vertices.Length * SurfaceVertex.Size + first.Layout.Indices.Length * sizeof(uint);
+        long geometry = (long)first.Layout.Vertices.Length * Rendering.World.WorldVertex.Size + first.Layout.Indices.Length * sizeof(uint);
         Assert.Equal(geometry + Math.Max(Rdr2Material.UniformBytes, SurfaceMaterial.UniformBytes) + 1024 + first.LightBones.Bytes, first.MemoryCost.OwnedBytes);
         Assert.Equal([pixels], first.MemoryCost.Shared.Select(shared => shared.Bytes));
         Assert.Equal(first.MemoryCost.OwnedBytes + pixels, first.Bytes);

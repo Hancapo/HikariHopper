@@ -77,7 +77,7 @@ internal sealed unsafe partial class ViewportRenderer
             {
                 Module = shader.Value,
                 EntryPoint = "vs_world_mask",
-                Buffers = [new VertexBufferLayout { ArrayStride = SurfaceVertex.Size, Attributes = new[] { new VertexAttribute { ShaderLocation = 0, Offset = 0, Format = VertexFormat.Float32x3 } } }, instance],
+                Buffers = [WorldVertex.Layout(0), instance],
             },
             Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, CullMode = CullMode.None },
             Fragment = new FragmentState { Module = shader.Value, EntryPoint = "fs_world_mask", Targets = new[] { new ColorTargetState { Format = MaskFormat } } },
@@ -98,16 +98,7 @@ internal sealed unsafe partial class ViewportRenderer
             Label = family == WorldFamily.Rdr2 ? "world/rdr2-pick" : "world/gta-pick",
             Code = Module(family == WorldFamily.Rdr2 ? "world/rdr2-pick" : "world/gta-pick"),
         }));
-        var vertex = new VertexBufferLayout
-        {
-            ArrayStride = SurfaceVertex.Size,
-            Attributes = new[]
-            {
-                new VertexAttribute { ShaderLocation = 0, Offset = 0, Format = VertexFormat.Float32x3 },
-                new VertexAttribute { ShaderLocation = 3, Offset = 40, Format = VertexFormat.Float32x2 },
-                new VertexAttribute { ShaderLocation = 5, Offset = 56, Format = VertexFormat.Unorm8x4 },
-            },
-        };
+        VertexBufferLayout vertex = WorldVertex.Layout(0, 3, 5);
         PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor
         {
             BindGroupLayouts = [sceneLayout, WorldMaterialLayout(family), pickAssetLayout!, worldInstanceLayout!],

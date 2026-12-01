@@ -43,14 +43,22 @@ public sealed class SceneGeometryTests
     }
 
     [Fact]
-    public void A_world_layout_moves_its_scenes_vertices_into_the_assets_space_without_copying_them()
+    public void A_world_layout_packs_its_scenes_vertices_in_the_assets_space()
     {
         FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
         DrawableScene scene = DrawableScene.Build(drawable, []);
         SurfaceVertex[] own = scene.Vertices;
-        Vector3[] relative = [.. own.Select(vertex => vertex.Position)];
         WorldLayout layout = WorldLayout.Of(scene);
-        Assert.Same(own, layout.Vertices);
-        Assert.Equal(relative.Select(position => position + scene.Origin), layout.Vertices.Select(vertex => vertex.Position));
+        Assert.Equal(own.Select(vertex => vertex.Position + scene.Origin), layout.Vertices.Select(vertex => vertex.Position));
+        // The normal and tangent as near as sixteen and eight bits hold them, the binormal's handedness exact.
+        for (int v = 0; v < own.Length; v++)
+        {
+            Assert.True(Vector3.Distance(Vector3.Normalize(own[v].Normal), layout.Vertices[v].Normal) < 1e-4f);
+            Vector4 tangent = own[v].Tangent;
+            Assert.True(Vector3.Distance(Vector3.Normalize(new Vector3(tangent.X, tangent.Y, tangent.Z)),
+                new Vector3(layout.Vertices[v].Tangent.X, layout.Vertices[v].Tangent.Y, layout.Vertices[v].Tangent.Z)) < .01f);
+            Assert.Equal(MathF.Sign(tangent.W) is 0 ? 1 : MathF.Sign(tangent.W), layout.Vertices[v].Tangent.W);
+        }
+        Assert.Equal(56, System.Runtime.CompilerServices.Unsafe.SizeOf<WorldVertex>());
     }
 }

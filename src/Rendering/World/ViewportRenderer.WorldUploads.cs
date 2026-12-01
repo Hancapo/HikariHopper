@@ -124,13 +124,13 @@ internal sealed unsafe partial class ViewportRenderer
                 return;
             if (pending.Layout.Vertices.Length > 0)
             {
-                pending.VertexBuffer ??= VertexPages.Allocate(((ulong)pending.Layout.Vertices.Length * SurfaceVertex.Size + 3) & ~3UL);
+                pending.VertexBuffer ??= VertexPages.Allocate(((ulong)pending.Layout.Vertices.Length * WorldVertex.Size + 3) & ~3UL);
                 pending.IndexBuffer ??= IndexPages.Allocate((ulong)pending.Layout.Indices.Length * sizeof(uint));
                 WorldSlice vertexSlice = pending.VertexBuffer.Value, indexSlice = pending.IndexBuffer.Value;
                 ReadOnlySpan<byte> vertices = MemoryMarshal.AsBytes(pending.Layout.Vertices.AsSpan());
                 ReadOnlySpan<byte> indices = MemoryMarshal.AsBytes(pending.Layout.Indices.AsSpan());
                 // Whole vertices and indexes a chunk, as writes go in fours.
-                long vertexChunk = ChunkBytes / SurfaceVertex.Size * SurfaceVertex.Size;
+                long vertexChunk = ChunkBytes / WorldVertex.Size * WorldVertex.Size;
                 while (pending.VertexOffset < vertices.Length && !Spent())
                 {
                     int count = (int)Math.Min(vertexChunk, vertices.Length - pending.VertexOffset);
