@@ -47,7 +47,8 @@ struct Light {
     // The peds' ambient occlusion multiplier (light_amb_occ_mult_ped) and their rim light's (light_ped_rim_mult).
     ped: vec4f,
     // The artificial ambient outside interiors, its down light and its base, as the natural ambient's
-    // (light_artificial_ext_*).
+    // (light_artificial_ext_*); with the timecycle's light_ambient_bake_ramp (gBakeAdjust) in the first's w, and in the
+    // second's what the game's alpha pass keeps of the directional light (one less cloud_shadow_opacity).
     artificial_down: vec4f,
     artificial_up: vec4f,
     // The water's: seconds since the view began (its ripples' time), the timecycle's water_foglight, and the frame's
@@ -80,6 +81,24 @@ struct LocalLight {
 
 @group(2) @binding(5) var<storage, read> local_lights: array<LocalLight, 512>;
 @group(2) @binding(6) var<storage, read> local_light_tiles: array<u32, 9216>;
+
+// GTA V's LOD lights in a world (ViewportRenderer.LocalLights.cs, GtaLodLightSelection): at most 6144 as LocalLights,
+// and the clusters of the view (LodLightFrame: 64 by 36 tiles of the screen, 20 slices along the view) as a list of each
+// one's: its first light's place and how many, then the places.
+@group(2) @binding(11) var<storage, read> lod_lights: array<LocalLight, 6144>;
+@group(2) @binding(12) var<storage, read> lod_light_tiles: array<u32, 616448>;
+
+// Where the cluster holding the pixel being shaded starts in lod_light_tiles: its slice by the depth along the view of
+// where it is (local_place, from the camera in a world), the first to 2 m, the rest further by a factor each to 12 km.
+fn lod_light_cluster() -> u32 {
+    let cell = min(vec2u(local_pixel / max(scene.viewport.zw, vec2f(1.0)) * vec2f(64.0, 36.0)), vec2u(63u, 35u));
+    let depth = dot(local_place, scene.forward.xyz);
+    var slice = 0u;
+    if (depth >= 2.0) {
+        slice = min(1u + u32(floor(log(depth / 2.0) * (19.0 / log(6000.0)))), 19u);
+    }
+    return ((slice * 36u + cell.y) * 64u + cell.x) * 2u;
+}
 
 // The scene behind the water, copied before water is drawn (ViewportRenderer.Water.cs): its colour and its depth.
 @group(2) @binding(7) var water_background: texture_2d<f32>;
@@ -149,7 +168,52 @@ fn local_light_point(source: LocalLight) -> vec3f {
     return start + axis * (saturate(dot(local_place - start, axis) / max(extent, 1e-4)) * extent);
 }
 
+// GTA V's LOD lights (its LOD-light renderer's instanced light volumes, checked against Enhanced's): as the local lights
+// fall off and turn, diffuse only (they have no specular), by what the fresnel leaves; none inside an interior.
+fn gta_lod_lights(albedo: vec3f, kept: f32, normal: vec3f) -> vec3f {
+    if (!local_lights_on || shaded_room.w > 0.5) {
+        return vec3f(0.0);
+    }
+    let tile = lod_light_cluster();
+    let first = lod_light_tiles[tile];
+    let count = lod_light_tiles[tile + 1u];
+    var radiance = vec3f(0.0);
+    for (var i = 0u; i < count; i++) {
+        let source = lod_lights[lod_light_tiles[first + i]];
+        let delta = local_light_point(source) - local_place;
+        let distance2 = dot(delta, delta);
+        let radius = source.position_radius.w;
+        let a = saturate(1.0 - distance2 / max(radius * radius, 1e-6));
+        if (a <= 0.0) { continue; }
+        let k = max(source.outer_falloff.y, 1e-6);
+        var attenuation = a / ((1.0 - k) * a + k);
+        let to_light = delta * inverseSqrt(max(distance2, 1e-8));
+        if (source.colour_type.w > 0.5 && source.colour_type.w < 1.5) {
+            let cosine = dot(to_light, -source.direction_inner.xyz);
+            let inner = source.direction_inner.w;
+            let outer = source.outer_falloff.x;
+            attenuation *= saturate((cosine - outer) / max(inner - outer, 1e-6));
+        }
+        if (attenuation < 1e-6) { continue; }
+        radiance += source.colour_type.rgb * attenuation * saturate(dot(normal, to_light)) * albedo * kept;
+    }
+    return radiance;
+}
+
 fn gta_local_lights(albedo: vec3f, kept: f32, spec: f32, exponent: f32, fresnel_value: f32, normal: vec3f, view: vec3f) -> vec3f {
+    return local_lights_by(albedo, kept, spec, exponent, fresnel_value, normal, view, -1.0);
+}
+
+// The local lights as the forward glass takes them (USE_GLASS_LIGHTING): each light's cosine from |N.L| towards N.L by
+// the glass's alpha, so a clear pane is lit from either side.
+fn gta_local_lights_glass(albedo: vec3f, kept: f32, spec: f32, exponent: f32, fresnel_value: f32, normal: vec3f, view: vec3f,
+    alpha: f32) -> vec3f {
+    return local_lights_by(albedo, kept, spec, exponent, fresnel_value, normal, view, saturate(alpha));
+}
+
+// Either: the glass's alpha, or below nought for the cosine as it is.
+fn local_lights_by(albedo: vec3f, kept: f32, spec: f32, exponent: f32, fresnel_value: f32, normal: vec3f, view: vec3f,
+    glass_alpha: f32) -> vec3f {
     let tile = local_light_tile();
     var radiance = vec3f(0.0);
     for (var word = 0u; word < 16u; word++) {
@@ -174,7 +238,11 @@ fn gta_local_lights(albedo: vec3f, kept: f32, spec: f32, exponent: f32, fresnel_
             }
             if (attenuation < 1e-6) { continue; }
             let half_vector = normalize(to_light + view);
-            let n_dot_l = saturate(dot(normal, to_light));
+            let cosine = dot(normal, to_light);
+            var n_dot_l = saturate(cosine);
+            if (glass_alpha >= 0.0) {
+                n_dot_l = abs(cosine) + glass_alpha * (n_dot_l - abs(cosine));
+            }
             let h_dot_l = saturate(dot(half_vector, to_light));
             let n_dot_h = saturate(dot(normal, half_vector));
             let highlight = (exponent + 2.0) / 8.0 * pow(n_dot_h + 1e-8, exponent) * fresnel(fresnel_value, h_dot_l);
@@ -324,7 +392,7 @@ fn paraboloid_uv(r: vec3f) -> vec2f {
 // PS_directional_ambient's reflection: the map in the reflected direction, at a mip chosen by gloss (the specular
 // exponent over 1500) with the game's curve, times what the surface reflects at this angle (fresnel times specular
 // intensity), and an energy term that runs from 1/pi for dull surfaces to one for glossy ones (the exponent over 563).
-// The caller scales it by the ambient scale, as the game does.
+// The caller scales it by the greater of the natural and artificial ambient scales, as the game does.
 fn gta_reflection(normal: vec3f, view: vec3f, exponent: f32, reflected_share: f32) -> vec3f {
     let direction = reflect(-view, normal);
     let rough = 1.0 - saturate(exponent / 1500.0);
@@ -389,11 +457,12 @@ fn gta_lit(stored: vec3f, normal: vec3f, view: vec3f, intensity: f32, power: f32
     // Its vertex occlusion is in the ambient scales already.
     occludable(ambient, 1.0, normal, albedo);
 
-    // Reflection: what the surface reflects (the share the diffuse loses), scaled as the ambient is, and by the scale
-    // the G-buffer's last channel holds (one for all but peds, whose deferred shaders write their own).
-    let reflection = gta_reflection(normal, view, exponent, 1.0 - kept) * ambient_scale * reflection_scale;
+    // Reflection: what the surface reflects (the share the diffuse loses), by the greater of the natural and artificial
+    // ambient scales, and by the scale the G-buffer's last channel holds (one for all but peds, whose deferred shaders
+    // write their own).
+    let reflection = gta_reflection(normal, view, exponent, 1.0 - kept) * max(ambient_scale, artificial_scale) * reflection_scale;
 
-    // The local lights, lit as the sun is, after their falloff.
-    let local = gta_local_lights(albedo, kept, spec, exponent, fresnel_value, normal, view);
+    // The local lights, lit as the sun is, after their falloff; and GTA V's LOD lights in a world.
+    let local = gta_local_lights(albedo, kept, spec, exponent, fresnel_value, normal, view) + gta_lod_lights(albedo, kept, normal);
     return sun + ambient + reflection + local;
 }

@@ -101,13 +101,16 @@ internal sealed class LocalLightFrame
     private readonly double[] scores = new double[Capacity];
     private readonly TileBounds[] bounds = new TileBounds[Capacity];
 
-    private readonly record struct TileBounds(int Left, int Top, int Right, int Bottom);
+    internal readonly record struct TileBounds(int Left, int Top, int Right, int Bottom);
 
     internal int Count { get; private set; }
 
     internal ReadOnlySpan<byte> LightData => lightData;
 
     internal ReadOnlySpan<uint> TileMasks => tileMasks;
+
+    /// <summary>The lights the frame draws.</summary>
+    internal ReadOnlySpan<LocalLight> Selected => selected.AsSpan(0, Count);
 
     /// <summary>
     /// The lights for a camera at <paramref name="eye"/>, positions relative to <paramref name="relativeTo"/>, where the
@@ -146,17 +149,7 @@ internal sealed class LocalLightFrame
         for (int i = 0; i < Count; i++)
         {
             LocalLight light = selected[i];
-            Span<float> target = data.Slice(i * 16, 16);
-            target.Clear();
-            (light.Position - relativeTo).CopyTo(target);
-            target[3] = light.Radius;
-            (light.Colour * light.Intensity).CopyTo(target[4..]);
-            target[7] = (float)light.Type;
-            light.Direction.CopyTo(target[8..]);
-            target[11] = light.InnerCos;
-            target[12] = light.OuterCos;
-            target[13] = light.FalloffExponent;
-            target[14] = light.Extent;
+            Write(light, relativeTo, data.Slice(i * 16, 16));
             TileBounds rectangle = bounds[i];
             uint mask = 1u << (i & 31);
             for (int y = rectangle.Top; y <= rectangle.Bottom; y++)
@@ -165,7 +158,22 @@ internal sealed class LocalLightFrame
         }
     }
 
-    private static bool Project(in LocalLight light, Vector3 eye, Vector3 forward, Vector3 right, Vector3 up, float near, float aspect,
+    // A light as Scene/light.wgsl's LocalLight lays it out, relative to where the scene is drawn from.
+    internal static void Write(in LocalLight light, Vector3 relativeTo, Span<float> target)
+    {
+        target.Clear();
+        (light.Position - relativeTo).CopyTo(target);
+        target[3] = light.Radius;
+        (light.Colour * light.Intensity).CopyTo(target[4..]);
+        target[7] = (float)light.Type;
+        light.Direction.CopyTo(target[8..]);
+        target[11] = light.InnerCos;
+        target[12] = light.OuterCos;
+        target[13] = light.FalloffExponent;
+        target[14] = light.Extent;
+    }
+
+    internal static bool Project(in LocalLight light, Vector3 eye, Vector3 forward, Vector3 right, Vector3 up, float near, float aspect,
         out TileBounds bounds, out double distance)
     {
         bounds = default;
@@ -195,6 +203,162 @@ internal sealed class LocalLightFrame
         bounds = new TileBounds(Tile(left * .5 + .5, Columns), Tile(.5 - top * .5, Rows), Tile(rightEdge * .5 + .5, Columns), Tile(.5 - bottom * .5, Rows));
         return true;
     }
+}
+
+/// <summary>
+/// The LOD lights a frame draws (GTA V's, GtaLodLightSelection): of those in view, in the order chosen, up to the game's
+/// caps (6144, of them 512 points and 384 capsules), less those whose model's light the frame draws (as the game hides
+/// a LOD light whose high-detail light it added to the scene: here matched by where it is). Each in the clusters it
+/// reaches: the screen in 64 by 36 tiles, each cut along the view into 20 slices, the first to 2 m and the rest each
+/// further by the same factor to 12 km; the light's sphere within a slice projected for its tiles there. As a list of
+/// each cluster's lights (their start and count in the first words, the lights' places after), so a pixel loops only
+/// over those near it in depth too: the game draws them as volumes, which cost only the pixels inside them.
+/// </summary>
+internal sealed class LodLightFrame
+{
+    internal const int Capacity = GtaLodLightSelection.Capacity, Columns = 64, Rows = 36, Slices = 20,
+        Clusters = Columns * Rows * Slices, IndexCapacity = 1 << 19,
+        LightBytes = Capacity * 64, TileWords = Clusters * 2 + IndexCapacity, TileBytes = TileWords * 4;
+
+    /// <summary>The first slice's far depth, and the last's (light.wgsl's lod_light_cluster has both).</summary>
+    internal const float FirstSlice = 2, LastSlice = 12000;
+
+    // Slices per e-fold of depth past the first.
+    private static readonly double SliceScale = (Slices - 1) / Math.Log(LastSlice / FirstSlice);
+
+    private readonly byte[] lightData = new byte[LightBytes];
+    private readonly uint[] tiles = new uint[TileWords];
+    // Each light's centre in the view (right, up, along) and radius.
+    private readonly (double X, double Y, double Z, double Radius)[] views = new (double, double, double, double)[Capacity];
+    private readonly int[] counts = new int[Clusters];
+    private readonly HashSet<(int, int, int)> taken = [];
+    private double tangent, aspect;
+
+    internal int Count { get; private set; }
+
+    /// <summary>How many places in the clusters' lists the frame's lights asked for.</summary>
+    internal long Wanted { get; private set; }
+
+    /// <summary>How many of the lights' places in the clusters' lists the frame used (at most <see cref="IndexCapacity"/>).</summary>
+    internal int IndexCount { get; private set; }
+
+    internal ReadOnlySpan<byte> LightData => lightData;
+
+    internal ReadOnlySpan<uint> TileData => tiles.AsSpan(0, Clusters * 2 + IndexCount);
+
+    /// <summary>The slice a depth along the view falls in.</summary>
+    internal static int Slice(double depth) =>
+        depth < FirstSlice ? 0 : Math.Min(Slices - 1, 1 + (int)Math.Floor(Math.Log(depth / FirstSlice) * SliceScale));
+
+    private static double SliceStart(int slice) => slice == 0 ? 0 : FirstSlice * Math.Exp((slice - 1) / SliceScale);
+
+    private static double SliceEnd(int slice) => slice == Slices - 1 ? double.MaxValue : FirstSlice * Math.Exp(slice / SliceScale);
+
+    /// <summary>
+    /// The lights in view for a camera at <paramref name="eye"/>, relative to <paramref name="relativeTo"/>, but those
+    /// where one of <paramref name="drawn"/> (the frame's local lights) is.
+    /// </summary>
+    internal void Update(IReadOnlyList<LocalLight> lights, Vector3 eye, Vector3 forward, float near, float aspect, Vector3 relativeTo,
+        ReadOnlySpan<LocalLight> drawn = default)
+    {
+        Count = 0;
+        Array.Clear(counts);
+        taken.Clear();
+        // Round them, the box past which no LOD light is where one of them is: most are, so few are looked up.
+        Vector3 takenMin = new(float.MaxValue), takenMax = new(float.MinValue), margin = new(2 * Rendering.GtaCoronas.SameLight);
+        foreach (LocalLight light in drawn)
+        {
+            taken.Add(Rendering.GtaCoronas.SameLightKey(light.Position));
+            takenMin = Vector3.Min(takenMin, light.Position - margin);
+            takenMax = Vector3.Max(takenMax, light.Position + margin);
+        }
+        (tangent, this.aspect) = (OrbitCamera.TanHalf, aspect);
+        int points = 0, capsules = 0;
+        Vector3 right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitZ)), up = Vector3.Cross(right, forward);
+        Span<float> data = MemoryMarshal.Cast<byte, float>(lightData.AsSpan());
+        foreach (LocalLight light in lights)
+        {
+            if (Count == Capacity)
+                break;
+            if (light.Type == LocalLightType.Point && points == GtaLodLightSelection.PointCapacity
+                || light.Type == LocalLightType.Capsule && capsules == GtaLodLightSelection.CapsuleCapacity)
+                continue;
+            if (light.Radius <= 0 || light.Intensity <= 0 || light.Colour == Vector3.Zero || !VectorMath.IsFinite(light.Position - eye)
+                || !LocalLightFrame.Project(light, eye, forward, right, up, near, aspect, out _, out _)
+                || Vector3.Clamp(light.Position, takenMin, takenMax) == light.Position && Rendering.GtaCoronas.IsSceneLight(taken, light.Position))
+                continue;
+            if (light.Type == LocalLightType.Point)
+                points++;
+            else if (light.Type == LocalLightType.Capsule)
+                capsules++;
+            LocalLightFrame.Write(light, relativeTo, data.Slice(Count * 16, 16));
+            double dx = (double)light.Position.X - eye.X, dy = (double)light.Position.Y - eye.Y, dz = (double)light.Position.Z - eye.Z;
+            views[Count] = (dx * right.X + dy * right.Y + dz * right.Z, dx * up.X + dy * up.Y + dz * up.Z,
+                dx * forward.X + dy * forward.Y + dz * forward.Z, light.Radius + light.Extent * .5);
+            Visit(Count++, near, fill: false);
+        }
+        long wanted = 0;
+        for (int cluster = 0; cluster < Clusters; cluster++)
+            wanted += counts[cluster];
+        Wanted = wanted;
+        // Each cluster's start in the list: all it asks for, or its share of the room when there's too little.
+        double share = wanted > IndexCapacity ? (double)IndexCapacity / wanted : 1;
+        int start = 0;
+        for (int cluster = 0; cluster < Clusters; cluster++)
+        {
+            int count = Math.Min((int)(counts[cluster] * share), IndexCapacity - start);
+            tiles[cluster * 2] = (uint)(Clusters * 2 + start);
+            tiles[cluster * 2 + 1] = 0;
+            counts[cluster] = count;
+            start += count;
+        }
+        IndexCount = start;
+        for (int i = 0; i < Count; i++)
+            Visit(i, near, fill: true);
+    }
+
+    // Each cluster light i reaches: counted, or its place written in the cluster's list while there's room.
+    private void Visit(int i, float near, bool fill)
+    {
+        (double x, double y, double z, double radius) = views[i];
+        double from = Math.Max(z - radius, near), to = z + radius;
+        if (from > to)
+            return;
+        for (int slice = Slice(from), last = Slice(to); slice <= last; slice++)
+        {
+            // The sphere within the slice: as wide as it is where it's nearest the centre.
+            double a = Math.Max(from, SliceStart(slice)), b = Math.Min(to, SliceEnd(slice));
+            if (a > b)
+                continue;
+            double off = z < a ? a - z : z > b ? z - b : 0, half = Math.Sqrt(Math.Max(radius * radius - off * off, 0));
+            double left = Math.Min((x - half) / a, (x - half) / b) / (tangent * aspect);
+            double rightEdge = Math.Max((x + half) / a, (x + half) / b) / (tangent * aspect);
+            double bottom = Math.Min((y - half) / a, (y - half) / b) / tangent;
+            double top = Math.Max((y + half) / a, (y + half) / b) / tangent;
+            if (left > 1 || rightEdge < -1 || bottom > 1 || top < -1)
+                continue;
+            int x0 = Tile(left * .5 + .5, Columns), x1 = Tile(rightEdge * .5 + .5, Columns);
+            int y0 = Tile(.5 - top * .5, Rows), y1 = Tile(.5 - bottom * .5, Rows);
+            for (int row = y0; row <= y1; row++)
+                for (int column = x0; column <= x1; column++)
+                {
+                    int cluster = (slice * Rows + row) * Columns + column;
+                    if (!fill)
+                    {
+                        counts[cluster]++;
+                        continue;
+                    }
+                    uint filled = tiles[cluster * 2 + 1];
+                    if (filled < counts[cluster])
+                    {
+                        tiles[tiles[cluster * 2] + filled] = (uint)i;
+                        tiles[cluster * 2 + 1] = filled + 1;
+                    }
+                }
+        }
+    }
+
+    private static int Tile(double value, int count) => Math.Clamp((int)Math.Floor(Math.Clamp(value, 0, 1) * count), 0, count - 1);
 }
 
 /// <summary>

@@ -39,7 +39,7 @@ internal sealed partial class SurfaceMaterial
     /// The bytes of Gta5/surface.wgsl's Material uniform; Gta5/terrain.wgsl's Terrain uniform is its first 112, Gta5/fur.wgsl's Fur its
     /// first 144 and Gta5/cable.wgsl's Cable its first 64.
     /// </summary>
-    public const int UniformBytes = 480;
+    public const int UniformBytes = 496;
 
     /// <summary>The Material uniform, as floats: see Gta5/surface.wgsl; for terrain, the Terrain uniform of Gta5/terrain.wgsl.</summary>
     public float[] Uniforms { get; } = new float[UniformBytes / sizeof(float)];
@@ -95,9 +95,13 @@ internal sealed partial class SurfaceMaterial
 
     /// <summary>
     /// Whether its back faces are culled: the tree shaders draw with the game's default raster state, which culls them,
-    /// all but trees_lod2's billboards, which draw both sides.
+    /// all but trees_lod2's billboards, which draw both sides. A tree's model (its archetype flagged a tree) has its
+    /// cut-out bucket drawn two-sided instead (<see cref="CutOutBucket"/>, World/WorldAsset's Tree).
     /// </summary>
     public bool CullsBack => Tree is TreeProgram.Foliage or TreeProgram.Lod;
+
+    /// <summary>Whether its render bucket is the cut-outs' (3), which a tree's model draws two-sided.</summary>
+    public bool CutOutBucket { get; private init; }
 
     /// <summary>Whether it is one of the cards the tree shaders turn to the camera (_camera_facing, _camera_aligned).</summary>
     public bool TreeCards => Tree == TreeProgram.Foliage && Uniforms[105] > 0;
@@ -108,17 +112,27 @@ internal sealed partial class SurfaceMaterial
     /// <summary>grass_fur_mask's mask over its fur, on the second UV set.</summary>
     public Texture? FurMask { get; private init; }
 
+    /// <summary>
+    /// The map's glass (glass, glass_env, glass_breakable and the rest), forward and blended with its back culled, lit as it
+    /// is drawn (Gta5/surface.wgsl's map_glass).
+    /// </summary>
+    public bool MapGlass { get; private init; }
+
+    /// <summary>The map's vertex-lit glass (glass_pv, glass_pv_env), drawn by Gta5/glass_pv.wgsl.</summary>
+    public bool VertexLitGlass => MapGlass && Pattern(Shader, "glass_program") is "pv" or "pv_env";
+
     /// <summary>grass_fur_mask's colour over the diffuse map (DiffuseHfTex), on the third UV set.</summary>
     public Texture? DiffuseHf { get; private init; }
 
     public AlphaMode AlphaMode { get; private init; }
 
     /// <summary>
-    /// The textures its group binds, as Gta5/surface.wgsl or Gta5/terrain.wgsl read them (fur's and cables' aside): what the
-    /// world puts up before it draws the material.
+    /// The textures its group binds, as Gta5/surface.wgsl, Gta5/terrain.wgsl or Gta5/fur.wgsl read them (cables read none):
+    /// what the world puts up before it draws the material.
     /// </summary>
     internal IEnumerable<Texture?> BoundTextures() => Water is { } water ? water.Textures : Terrain
         ? [.. Layers, Lookup, TintPalette]
+        : Fur ? [Diffuse, Normal, Specular, .. FurHeights, FurMask, DiffuseHf, TintPalette]
         : [Diffuse, Normal, Specular, TintPalette, Dirt, DiffuseRamp, DiffuseLayer, Detail, Height, HairNoise, DiffuseMask, Environment];
 
     /// <summary>
@@ -160,6 +174,16 @@ internal sealed partial class SurfaceMaterial
 
     /// <summary>A decal: drawn over the surface it sits on, without writing depth.</summary>
     public bool Decal { get; private init; }
+
+    /// <summary>
+    /// What a decal leaves of the surface it lies on, where it isn't an ordinary one (DecalKind): decal_normal_only only
+    /// bends its normal, so it's drawn multiplied over the frame (<see cref="Modulates"/>); distance_map lays a colour
+    /// cut out by a distance field.
+    /// </summary>
+    public DecalKind DecalKind { get; private init; }
+
+    /// <summary>Whether it's drawn multiplied over what's beneath (the frame times its colour), not blended: decal_normal_only.</summary>
+    public bool Modulates => DecalKind == DecalKind.NormalOnly;
 
     public Texture? Diffuse { get; private init; }
     public Texture? Normal { get; private init; }
@@ -222,6 +246,8 @@ internal sealed partial class SurfaceMaterial
     private static readonly HashSet<string> Textured = Family("textured");
     private static readonly HashSet<string> Vehicles = Family("vehicle");
     private static readonly HashSet<string> Glasses = Family("glass");
+    private static readonly HashSet<string> DistanceMaps = Family("distance_map");
+    private static readonly HashSet<string> MapGlasses = Family("map_glass");
     private static readonly HashSet<string> Terrains = Family("terrain");
     private static readonly HashSet<string> ApproximateTerrains = Family("terrain_approximate");
     private static readonly HashSet<string> Peds = Family("ped");
@@ -312,9 +338,10 @@ internal sealed partial class SurfaceMaterial
         // unread, as a missing one is.
         Texture? environment = null;
         var reflection = EnvironmentKind.None;
-        if (Textured.Contains(shader) && Pattern(shader, "reflect") is "sphere" or "cube" && Texture("environment") is { } found)
+        string? reflect = MapGlasses.Contains(shader) ? Pattern(shader, "glass_reflect") : Textured.Contains(shader) ? Pattern(shader, "reflect") : null;
+        if (reflect is "sphere" or "cube" && Texture("environment") is { } found)
         {
-            bool cube = Pattern(shader, "reflect") == "cube";
+            bool cube = reflect == "cube";
             bool isCube = found.Shape.Dimension == CommonFury.Textures.TextureDimension.Cube && found.Shape.ArraySize == 1;
             bool isPlane = found.Shape.IsSingleImage;
             if (cube ? isCube : isPlane)
@@ -327,9 +354,11 @@ internal sealed partial class SurfaceMaterial
             Shader = shader,
             Rebuilt = Textured.Contains(shader) || Vehicles.Contains(shader) || Terrains.Contains(shader) || Peds.Contains(shader)
                 || PedsDiffuse.Contains(shader) || PedsHair.Contains(shader) || Furs.Contains(shader) || Cables.Contains(shader)
-                || Glasses.Contains(shader) || Trees.Contains(shader) || TreeLods.Contains(shader) || TreeBillboards.Contains(shader),
+                || Glasses.Contains(shader) || MapGlasses.Contains(shader) || Trees.Contains(shader) || TreeLods.Contains(shader)
+                || TreeBillboards.Contains(shader) || DistanceMaps.Contains(shader),
             Vehicle = Vehicles.Contains(shader),
             Glass = Glasses.Contains(shader),
+            MapGlass = MapGlasses.Contains(shader),
             Terrain = Terrains.Contains(shader) || ApproximateTerrains.Contains(shader),
             Ped = Peds.Contains(shader) || PedsDiffuse.Contains(shader) || PedsHair.Contains(shader) || ApproximatePeds.Contains(shader),
             Fur = Furs.Contains(shader),
@@ -357,14 +386,18 @@ internal sealed partial class SurfaceMaterial
             Reflection = reflection,
             NightOnly = Textured.Contains(shader) && Pattern(shader, "geometry_night") == "true",
             // The trees are always cut out, by their own alpha test.
-            AlphaMode = Glasses.Contains(shader) ? AlphaMode.Blend
+            AlphaMode = Glasses.Contains(shader) || MapGlasses.Contains(shader) ? AlphaMode.Blend
                 : Trees.Contains(shader) || TreeLods.Contains(shader) || TreeBillboards.Contains(shader) ? AlphaMode.Mask : (material.RenderBucket & 7) switch
             {
                 1 => AlphaMode.Blend,
                 3 => AlphaMode.Mask,
                 _ => Pattern(shader, "alpha_mode") switch { "BLEND" => AlphaMode.Blend, "MASK" => AlphaMode.Mask, _ => AlphaMode.Opaque },
             },
-            Decal = (material.RenderBucket & 7) == 2 || Pattern(shader, "render_pass") == "DECAL",
+            // distance_map is a decal too, though its name doesn't say so.
+            Decal = (material.RenderBucket & 7) == 2 || Pattern(shader, "render_pass") == "DECAL" || DistanceMaps.Contains(shader),
+            DecalKind = shader.Equals("decal_normal_only", StringComparison.OrdinalIgnoreCase) ? DecalKind.NormalOnly
+                : DistanceMaps.Contains(shader) ? DecalKind.DistanceMap : DecalKind.None,
+            CutOutBucket = (material.RenderBucket & 7) == 3,
             MissingTextures = missing,
             MissingRoles = missingRoles,
         };
@@ -450,7 +483,7 @@ internal sealed partial class SurfaceMaterial
         // by the day/night balance (globalScalars2.y); _geomnightonly collapses its vertices by day.
         u[100] = (float)result.Reflection;
         u[101] = result.Reflection != EnvironmentKind.None ? Constant("reflectivity", .45f)[0] : 0;
-        u[102] = Textured.Contains(shader) && Pattern(shader, "emissive_night") == "true" ? 1 : 0;
+        u[102] = (Textured.Contains(shader) || MapGlasses.Contains(shader)) && Pattern(shader, "emissive_night") == "true" ? 1 : 0;
         u[103] = result.NightOnly ? 1 : 0;
         // The _detail shaders: detailSettings (how much the detail darkens, how much it bumps, its tiling), and what
         // masks it: the specular map's alpha, the diffuse map's for the diffspec shaders, or nothing.
@@ -471,8 +504,15 @@ internal sealed partial class SurfaceMaterial
             Ped(u);
         if (result.Glass)
             Glass(u);
+        if (result.MapGlass)
+            MapGlass(u);
         if (result.Tree != TreeProgram.None)
             TreeUniforms(u);
+        // The decals the game writes only some of its G-buffer for: which (1 decal_normal_only, 2 distance_map), and
+        // distance_map's fillColor.
+        u[120] = (float)result.DecalKind;
+        if (result.DecalKind == DecalKind.DistanceMap)
+            Fill(u[121..124], Constant("fill_colour", 0, 0, 1));
         return result;
 
         // The game's tree shaders, checked against Enhanced's. What PS_PropFoliageDeferred_AlphaClipNC,
@@ -511,6 +551,22 @@ internal sealed partial class SurfaceMaterial
             // trees_lod2d's billboards (the drawables' LODs) take their placement's turn and scale as the game's do.
             v[115] = shader.Equals("trees_lod2d", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
             Fill(v[116..119], Constant("tree_lod2_normal", 0, 0, 1));
+        }
+
+        // The map's glass (Gta5/surface.wgsl's map_glass): which program (4 the megashader's forward glass, 5
+        // glass_breakable's, whole, 6 and 7 glass_pv's and glass_pv_env's vertex-lit one, Gta5/glass_pv.wgsl), whether it has the glass lighting and the alpha's fresnel adjust (glass_env and the
+        // breakable glass), whether it is glass_displacement (lit white, by the vertex alpha); and its reflection: the
+        // sphere map as the _reflect shaders read it, the reflection map (3, the dynamic reflection), or none.
+        void MapGlass(Span<float> v)
+        {
+            v[92] = Pattern(shader, "glass_program") switch { "breakable" => 5, "pv" => 6, "pv_env" => 7, _ => 4 };
+            v[93] = Pattern(shader, "glass_lighting") == "true" ? 1 : 0;
+            v[94] = Pattern(shader, "displacement") == "true" ? 1 : 0;
+            if (Pattern(shader, "glass_reflect") == "dynamic")
+            {
+                v[100] = 3;
+                v[101] = 0;
+            }
         }
 
         // PS_VehicleTextured, as vehicle_vehglass and its _crack and _inner compile it: matDiffuseColor, dirtLevelMod and
@@ -598,7 +654,8 @@ internal sealed partial class SurfaceMaterial
         }
 
         // Gta5/fur.wgsl's Fur uniform, PS_FurDeferredTextured's constants: the specular, furLayerParams, furUvScales, which of
-        // the three shaders, the tint palette's row, and each shell's clip and shade (furAlphaClip03/47, furShadow03/47).
+        // the three shaders, the tint palette's row, each shell's clip and shade (furAlphaClip03/47, furShadow03/47), and
+        // furAlphaDistance (with the shell a world's copy draws, nought here).
         void FurUniforms(Span<float> v)
         {
             v[0] = Constant("fresnel", .97f)[0];
@@ -614,6 +671,7 @@ internal sealed partial class SurfaceMaterial
             Fill(v[24..28], Constant("fur_clip47", 20 / 255f, 25 / 255f, 30 / 255f, 34 / 255f));
             Fill(v[28..32], Constant("fur_shade03", 90 / 255f, 118 / 255f, 148 / 255f, 168 / 255f));
             Fill(v[32..36], Constant("fur_shade47", 200 / 255f, 220 / 255f, 238 / 255f, 1));
+            Fill(v[36..38], Constant("fur_alpha_distance", 15, 30));
         }
 
         // Gta5/cable.wgsl's Cable uniform: shader_radiusScale, shader_fadeExponent, shader_cableEmissive and the game's alpha
@@ -747,4 +805,17 @@ internal enum TreeProgram
     Lod,
     /// <summary>VS_PropFoliageDeferredLod2 and PS_PropFoliageDeferredLod2: trees_lod2's billboards.</summary>
     Billboard,
+}
+
+/// <summary>The decals GTA V writes only part of its G-buffer for (SurfaceMaterial.DecalKind).</summary>
+internal enum DecalKind
+{
+    /// <summary>Not one of them: an ordinary decal, or no decal.</summary>
+    None,
+
+    /// <summary>decal_normal_only: the normal alone, blended by the normal map's alpha times the vertex alpha.</summary>
+    NormalOnly,
+
+    /// <summary>distance_map: fillColor and the ambient, cut out by a distance field; the normal and specular left as they are.</summary>
+    DistanceMap,
 }

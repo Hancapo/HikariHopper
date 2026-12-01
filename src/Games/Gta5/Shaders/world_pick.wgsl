@@ -1,13 +1,13 @@
 // GTA V's cut-outs in the world's picking: their holes aren't them, what's behind is picked, where the alpha is under
-// their reference (hair's, at half).
+// their reference (hair's, at half); and its decals, picked (and outlined) where they show, as Gta5/surface.wgsl's decal
+// alpha has them: the diffuse map's, by the vertex alpha for the decal shaders, and for a night-only decal by the
+// day/night balance (the pick asset's id.y).
 // Put after World/world_pick.wgsl.
 
-// The start of Gta5/surface.wgsl's Material: the alpha reference is extra.x.
+// Gta5/surface.wgsl's Material, as far as environment: the alpha reference is extra.x (the fourth); whether the
+// vertex alpha is a decal's, parallax_global.y (the nineteenth); whether a decal is night-only, environment.z (the 26th).
 struct GtaPickMaterial {
-    specular: vec4f,
-    mask: vec4f,
-    options: vec4f,
-    extra: vec4f,
+    values: array<vec4f, 26>,
 };
 
 @group(1) @binding(0) var<uniform> material: GtaPickMaterial;
@@ -16,8 +16,38 @@ struct GtaPickMaterial {
 
 @fragment
 fn fs_world_pick_masked(input: PickOutput) -> @location(0) vec2u {
-    if (textureSample(diffuse_map, surface_sampler, input.uv).a < min(material.extra.x, 128.5 / 255.0)) {
+    if (textureSample(diffuse_map, surface_sampler, input.uv).a < min(material.values[3].x, 128.5 / 255.0)) {
         discard;
     }
     return vec2u(pick_asset.id.x, input.source);
+}
+
+// How much a decal shows, as it's drawn.
+fn gta_decal_coverage(input: PickOutput) -> f32 {
+    var alpha = textureSample(diffuse_map, surface_sampler, input.uv).a;
+    if (material.values[18].y > 0.5) {
+        alpha *= input.alpha;
+        if (material.values[25].z > 0.5) {
+            alpha *= bitcast<f32>(pick_asset.id.y);
+        }
+    }
+    return alpha;
+}
+
+// A decal is picked where it shows, at a quarter or more; what it lies on elsewhere.
+@fragment
+fn fs_world_pick_decal(input: PickOutput) -> @location(0) vec2u {
+    if (gta_decal_coverage(input) < 0.25) {
+        discard;
+    }
+    return vec2u(pick_asset.id.x, input.source);
+}
+
+// A model of decals alone is outlined where they show, as they're picked.
+@fragment
+fn fs_world_mask_decal(input: PickOutput) -> @location(0) vec4f {
+    if (gta_decal_coverage(input) < 0.25) {
+        discard;
+    }
+    return vec4f(1.0, 0.0, 0.0, 1.0);
 }

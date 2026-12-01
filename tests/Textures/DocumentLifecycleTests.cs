@@ -20,6 +20,90 @@ public sealed class DocumentLifecycleTests
 
     private static IReadOnlyList<string> SavedNames(string path) => YtdSaving.Read(File.ReadAllBytes(path)).Names;
 
+    [AvaloniaFact]
+    public void A_change_that_fails_to_go_into_the_viewer_is_tried_once_until_the_next_change()
+    {
+        int tries = 0;
+        TextureViewerViewModel viewer = Viewer();
+        viewer.OpenDictionary("tri.ytd", "", Bytes(Dictionary("paint")),
+            sourceSaver: _ => { tries++; throw new IOException("the viewer is gone"); }, afterSave: _ => { }, savesEachChange: true);
+        Settle(viewer);
+
+        // It stops at its error, the change kept, rather than try again and again.
+        Assert.True(viewer.RenameSelected("tuned"));
+        Settle(viewer);
+        Settle(viewer);
+        Assert.Equal(1, tries);
+        Assert.True(viewer.Modified);
+        Assert.False(viewer.OperationBusy);
+        Assert.Contains("Could not save tri.ytd", viewer.Status);
+
+        // Another change is tried once more.
+        Assert.True(viewer.RenameSelected("tuned again"));
+        Settle(viewer);
+        Settle(viewer);
+        Assert.Equal(2, tries);
+    }
+
+    [AvaloniaFact]
+    public void Undone_back_to_a_change_whose_save_failed_it_is_tried_again()
+    {
+        int tries = 0;
+        bool refuse = true;
+        TextureViewerViewModel viewer = Viewer();
+        viewer.OpenDictionary("tri.ytd", "", Bytes(Dictionary("paint")), sourceSaver: _ =>
+        {
+            tries++;
+            if (refuse)
+                throw new IOException("the viewer is busy");
+        }, afterSave: _ => { }, savesEachChange: true);
+        Settle(viewer);
+        Assert.True(viewer.RenameSelected("tuned"));
+        Settle(viewer);
+        Assert.Equal(1, tries);
+
+        // The next change saves; undone back to the one that failed, that is tried again, and goes in.
+        refuse = false;
+        Assert.True(viewer.RenameSelected("retuned"));
+        Settle(viewer);
+        Assert.Equal(2, tries);
+        Assert.True(viewer.Undo());
+        Settle(viewer);
+        Assert.Equal(3, tries);
+        Assert.False(viewer.Modified);
+    }
+
+    [AvaloniaFact]
+    public void Saved_as_a_file_of_its_own_the_viewers_textures_wait_for_a_save()
+    {
+        using var folder = new TempFolder();
+        string copy = folder.File("copy.ytd");
+        int saves = 0, told = 0;
+        TextureViewerViewModel viewer = Viewer(dialogs: new FakeDialogs { SaveFile = copy });
+        viewer.OpenDictionary("tri.ytd", "", Bytes(Dictionary("paint")), sourceSaver: _ => saves++, afterSave: _ => told++,
+            savesEachChange: true);
+        Settle(viewer);
+        Assert.True(viewer.RenameSelected("tuned"));
+        Settle(viewer);
+        Assert.Equal((1, 1), (saves, told));
+
+        Assert.True(viewer.SaveYtdAs().GetAwaiter().GetResult());
+        Settle(viewer);
+        Assert.Equal("copy.ytd", viewer.SourceName);
+        Assert.False(viewer.SavesEachChange);
+        byte[] written = File.ReadAllBytes(copy);
+
+        // A change after it, an undo too, is the file's, waiting for a save: neither the file nor the viewer gets it.
+        Assert.True(viewer.RenameSelected("retuned"));
+        Settle(viewer);
+        Assert.True(viewer.Undo());
+        Assert.True(viewer.Undo());
+        Settle(viewer);
+        Assert.True(viewer.Modified);
+        Assert.Equal(written, File.ReadAllBytes(copy));
+        Assert.Equal((1, 1), (saves, told));
+    }
+
     [AvaloniaTheory]
     [InlineData("cancel")]
     [InlineData("discard")]

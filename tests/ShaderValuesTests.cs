@@ -75,6 +75,32 @@ public sealed class ShaderValuesTests
     }
 
     [Fact]
+    public void Another_change_that_cant_be_taken_back_stays_the_last_step_done()
+    {
+        DrawableMaterial material = Material();
+        var edits = new ShaderEdits();
+        edits.Set(material, "bumpiness", [3, 0, 0, 0]);
+        edits.Close();
+        bool takes = false;
+        int back = 0, again = 0;
+        edits.Record(() => { back++; return takes; }, () => { again++; return true; });
+
+        // It couldn't be taken back: it's still the step to undo, and the value change under it isn't undone past it.
+        Assert.False(edits.Undo());
+        Assert.Equal(1, back);
+        Assert.True(edits.CanUndo);
+        Assert.False(edits.CanRedo);
+        Assert.Equal(3, ShaderEdits.Current(material, "bumpiness")[0]);
+
+        // Taken back, it's the one to redo.
+        takes = true;
+        Assert.True(edits.Undo());
+        Assert.True(edits.CanRedo);
+        Assert.True(edits.Redo());
+        Assert.Equal(1, again);
+    }
+
+    [Fact]
     public void A_reset_puts_the_files_value_back_and_reset_all_every_one_in_one_step()
     {
         DrawableMaterial material = Material();

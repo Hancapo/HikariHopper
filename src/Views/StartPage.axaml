@@ -8,8 +8,8 @@
              x:DataType="vm:ExplorerViewModel"
              Background="{x:Static ui:Theme.WindowBg}">
   <!-- The launcher of a tab with nothing open. None of the explorer's chrome: no path bar, no
-       search, no column header, no status line, only the games to open, grouped by game, and a
-       standalone RPF. -->
+       search, no column header, no status line, only the games to open, grouped by game. An RPF
+       archive or a folder opens from File › Open, and Settings from Edit. -->
   <Panel>
     <!-- Behind it, the railway pattern, drifting up its rows; still while the tab loads a game. -->
     <v:RailPattern Name="Pattern" IsRunning="{Binding !GameLoading}" />
@@ -28,13 +28,6 @@
         <Border Background="{x:Static ui:Theme.PanelBg}" CornerRadius="{x:Static ui:Theme.PanelCorner}" Padding="4,2,4,4">
           <StackPanel Name="Groups" />
         </Border>
-
-        <StackPanel Orientation="Horizontal" Spacing="6">
-          <c:ChromeToolButton Name="StandaloneButton" Width="168" Height="28" Raised="True"
-                              Text="Open RPF archive…" Click="OnOpenStandalone" />
-          <c:ChromeToolButton Name="SettingsButton" Width="84" Height="28" Bordered="False"
-                              Text="Settings…" Click="OnSettings" />
-        </StackPanel>
       </StackPanel>
     </v:StartPickerHost>
   </Panel>

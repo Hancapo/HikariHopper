@@ -18,6 +18,8 @@ internal sealed unsafe partial class ViewportRenderer
         Terrain,
         Fur,
         Cable,
+        /// <summary>GTA V's vertex-lit map glass (Gta5/glass_pv.wgsl).</summary>
+        GlassPv,
         /// <summary>Red Dead Redemption 2's material, RedFury's (Rdr2/surface.wgsl).</summary>
         Rdr2,
     }
@@ -31,12 +33,12 @@ internal sealed unsafe partial class ViewportRenderer
     private RenderPipeline? doubleSidedSurfaces;
     private RenderPipeline? blendedSurfaces;
     // Glass, blended with its back culled, as the game draws it: a vehicle's inside has glass of its own.
-    private RenderPipeline? blendedCulledSurfaces;
+    private RenderPipeline? blendedCulledSurfaces, modulatedSurfaces;
     private RenderPipeline? solidReflected, doubleSidedReflected, blendedReflected;
     private BindGroupLayout? terrainLayout;
     private RenderPipeline? terrainSurfaces, terrainReflected;
     private BindGroupLayout? furLayout, cableLayout;
-    private RenderPipeline? furSurfaces, furReflected, cableSurfaces;
+    private RenderPipeline? furSurfaces, furReflected, cableSurfaces, glassPvSurfaces;
     private Sampler? surfaceSampler;
     private int anisotropy = Core.GraphicsSettings.DefaultAnisotropy;
     // The materials shown, by index, to make their groups again with another sampler.
@@ -213,7 +215,8 @@ internal sealed unsafe partial class ViewportRenderer
         Lazy<ShaderModule> terrainShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/terrain", Code = Module("gta5/terrain") }));
         Lazy<ShaderModule> furShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/fur", Code = Module("gta5/fur") }));
         Lazy<ShaderModule> cableShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/cable", Code = Module("gta5/cable") }));
-        RenderPipeline Pipeline(CullMode cull, bool blend, bool reflected = false, PartKind kind = PartKind.Surface)
+        Lazy<ShaderModule> glassPvShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/glass-pv", Code = Module("gta5/glass-pv") }));
+        RenderPipeline Pipeline(CullMode cull, bool blend, bool reflected = false, PartKind kind = PartKind.Surface, bool modulate = false)
         {
             string name = kind.ToString().ToLowerInvariant();
             (PipelineLayout own, PipelineLayout mirrored, Lazy<ShaderModule> module) = kind switch
@@ -221,9 +224,10 @@ internal sealed unsafe partial class ViewportRenderer
                 PartKind.Terrain => (terrainPipelineLayout, terrainReflectedLayout, terrainShader),
                 PartKind.Fur => (furPipelineLayout, furReflectedLayout, furShader),
                 PartKind.Cable => (cablePipelineLayout, cablePipelineLayout, cableShader),
+                PartKind.GlassPv => (layout, layout, glassPvShader),
                 _ => (layout, reflectedLayout, shader),
             };
-            return gpu.Pipeline($"{name}/{cull}/{blend}/{reflected}/{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
+            return gpu.Pipeline($"{name}/{cull}/{blend}/{reflected}/{(modulate ? "modulate/" : "")}{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = reflected ? mirrored : own,
             Vertex = new VertexState
@@ -260,7 +264,11 @@ internal sealed unsafe partial class ViewportRenderer
                 {
                     // Linear HDR with coverage, for the tone map.
                     Format = HdrFormat,
-                    Blend = blend ? new BlendState
+                    Blend = modulate ? new BlendState
+                    {
+                        Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Dst, DstFactor = BlendFactor.Zero },
+                        Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Zero, DstFactor = BlendFactor.One },
+                    } : blend ? new BlendState
                     {
                         Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.SrcAlpha, DstFactor = BlendFactor.OneMinusSrcAlpha },
                         Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.OneMinusSrcAlpha },
@@ -281,6 +289,7 @@ internal sealed unsafe partial class ViewportRenderer
         doubleSidedSurfaces = Pipeline(CullMode.None, blend: false);
         blendedSurfaces = Pipeline(CullMode.None, blend: true);
         blendedCulledSurfaces = Pipeline(CullMode.Back, blend: true);
+        modulatedSurfaces = Pipeline(CullMode.None, blend: true, modulate: true);
         // Into the reflection map: nothing culled, as the paraboloid mirrors the winding and the map's halves differ.
         solidReflected = Pipeline(CullMode.None, blend: false, reflected: true);
         doubleSidedReflected = solidReflected;
@@ -293,6 +302,8 @@ internal sealed unsafe partial class ViewportRenderer
         furSurfaces = Pipeline(CullMode.None, blend: false, kind: PartKind.Fur);
         furReflected = Pipeline(CullMode.None, blend: false, reflected: true, kind: PartKind.Fur);
         cableSurfaces = Pipeline(CullMode.None, blend: true, kind: PartKind.Cable);
+        // The vertex-lit glass is blended with its back culled, as the other glass, and left out of the reflection map.
+        glassPvSurfaces = Pipeline(CullMode.Back, blend: true, kind: PartKind.GlassPv);
         surfaceSampler = SurfaceSampler();
         // A palette's texels are colours apart: each is read whole, and its edges don't wrap.
         paletteSampler = device.CreateSampler(new SamplerDescriptor
@@ -392,14 +403,18 @@ internal sealed unsafe partial class ViewportRenderer
         {
             SurfaceMaterial material = drawable.Materials[part.Material];
             PartKind kind = DrawsRdr2(material) ? PartKind.Rdr2
-                : material.Terrain ? PartKind.Terrain : material.Fur ? PartKind.Fur : material.Cable ? PartKind.Cable : PartKind.Surface;
+                : material.Terrain ? PartKind.Terrain : material.Fur ? PartKind.Fur : material.Cable ? PartKind.Cable
+                : material.VertexLitGlass ? PartKind.GlassPv : PartKind.Surface;
             AlphaMode mode = kind switch
             {
                 PartKind.Terrain or PartKind.Fur => AlphaMode.Opaque,
                 PartKind.Cable => AlphaMode.Blend,
                 _ => material.Decal ? AlphaMode.Blend : material.AlphaMode,
             };
-            return (part, groups[part.Material], mode, kind, fringes[part.Material], material.Glass || material.CullsBack);
+            // The viewer doesn't know the model's archetype: a tree shader in the cut-out bucket is taken as a tree's, as
+            // nearly all are, and drawn from both sides as the game draws a tree's (World/WorldAsset's Tree).
+            return (part, groups[part.Material], mode, kind, fringes[part.Material],
+                material.Glass || material.MapGlass || material.CullsBack && !material.CutOutBucket);
         })];
         partsShown = [.. drawable.Parts.Select(part => part.Primary)];
         partNightOnly = [.. drawable.Parts.Select(part => drawable.Materials[part.Material].NightOnly)];
@@ -516,7 +531,7 @@ internal sealed unsafe partial class ViewportRenderer
     private const int TerrainUniformBytes = 112;
 
     /// <summary>The bytes of Gta5/fur.wgsl's Fur uniform and of Gta5/cable.wgsl's Cable uniform, the start of the material's.</summary>
-    private const int FurUniformBytes = 144, CableUniformBytes = 64;
+    private const int FurUniformBytes = 160, CableUniformBytes = 64;
 
     private Buffer MaterialUniforms(SurfaceMaterial material)
     {
@@ -528,12 +543,12 @@ internal sealed unsafe partial class ViewportRenderer
 
     // A missing combo height map has no fur, so only the first shell shows; a missing mask, no fur at all; a missing
     // colour map changes nothing.
-    private BindGroup FurGroup(SurfaceMaterial material, Buffer? had = null) => device.CreateBindGroup(new BindGroupDescriptor
+    private BindGroup FurGroup(SurfaceMaterial material, Buffer? had = null, ulong offset = 0) => device.CreateBindGroup(new BindGroupDescriptor
     {
         Layout = furLayout!,
         Entries =
         [
-            new BindGroupEntry { Binding = 0, Buffer = had ?? MaterialUniforms(material), Size = SurfaceMaterial.UniformBytes },
+            new BindGroupEntry { Binding = 0, Buffer = had ?? MaterialUniforms(material), Offset = offset, Size = SurfaceMaterial.UniformBytes },
             new BindGroupEntry { Binding = 1, Sampler = surfaceSampler! },
             new BindGroupEntry { Binding = 2, TextureView = View(material.Diffuse) ?? (material.MissingRoles.Contains("diffuse") ? missing! : white!) },
             new BindGroupEntry { Binding = 3, TextureView = View(material.Normal) ?? flat! },
@@ -549,10 +564,10 @@ internal sealed unsafe partial class ViewportRenderer
         ],
     });
 
-    private BindGroup CableGroup(SurfaceMaterial material, Buffer? had = null) => device.CreateBindGroup(new BindGroupDescriptor
+    private BindGroup CableGroup(SurfaceMaterial material, Buffer? had = null, ulong offset = 0) => device.CreateBindGroup(new BindGroupDescriptor
     {
         Layout = cableLayout!,
-        Entries = [new BindGroupEntry { Binding = 0, Buffer = had ?? MaterialUniforms(material), Size = SurfaceMaterial.UniformBytes }],
+        Entries = [new BindGroupEntry { Binding = 0, Buffer = had ?? MaterialUniforms(material), Offset = offset, Size = SurfaceMaterial.UniformBytes }],
     });
 
     private BindGroup TerrainGroup(SurfaceMaterial material, Buffer? had = null, ulong offset = 0)
@@ -626,18 +641,23 @@ internal sealed unsafe partial class ViewportRenderer
         // Cables among them, but not into the reflection map. Glass culls its back, as in the game, but into the
         // reflection map, whose paraboloid mirrors the winding.
         Vector3 eye = Camera.Eye - origin;
+        // decal_normal_only multiplies the frame, and is left out of the reflection map.
         foreach (var (part, group, kind, culled) in surfaceParts.Where((p, i) => (p.Mode == AlphaMode.Blend || p.Fringe is not null) && partsShown[i]
-                && Drawn(p.Part, reflected) && !(reflected && p.Kind == PartKind.Cable))
+                && Drawn(p.Part, reflected) && !(reflected && p.Kind is PartKind.Cable or PartKind.GlassPv) && !(reflected && Modulates(p.Part)))
             .OrderByDescending(p => Vector3.DistanceSquared(p.Part.Center, eye)).Select(p => (p.Part, p.Fringe ?? p.Material, p.Kind, p.Culled)))
         {
-            pass.SetPipeline(kind == PartKind.Cable ? cableSurfaces!
+            pass.SetPipeline(kind == PartKind.Cable ? cableSurfaces! : kind == PartKind.GlassPv ? glassPvSurfaces!
                 : kind == PartKind.Rdr2 ? (reflected ? rdr2BlendedReflected! : rdr2Blended!)
+                : Modulates(part) ? modulatedSurfaces!
                 : reflected ? blendedReflected! : culled ? blendedCulledSurfaces! : blendedSurfaces!);
             pass.SetBindGroup(1, group);
             pass.DrawIndexed(part.IndexCount, 1, part.FirstIndex, part.BaseVertex, 0);
         }
         return pass;
     }
+
+    // Whether a part is a decal multiplied over the frame (SurfaceMaterial.Modulates).
+    private bool Modulates(SurfacePart part) => shownMaterials is { } materials && part.Material < materials.Count && materials[part.Material].Modulates;
 
     // Whether a part's model is drawn into the main view, or into the reflection map, by its render mask.
     internal static bool Drawn(SurfacePart part, bool reflected) =>
