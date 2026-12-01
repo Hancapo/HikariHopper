@@ -362,7 +362,7 @@ public sealed class GtaCoronaTests
         return new GtaSkyDome(vertices, indices, null, null, null, null, null, GtaSkyVisuals.From(null));
     }
 
-    private static float HdrRed(GpuDevice gpu, ViewportRenderer renderer, int x, int y)
+    internal static float HdrRed(GpuDevice gpu, ViewportRenderer renderer, int x, int y)
     {
         var hdr = (WebGpuSharp.Texture)typeof(ViewportRenderer).GetField("hdr", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
             .GetValue(renderer)!;

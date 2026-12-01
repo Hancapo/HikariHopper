@@ -39,7 +39,7 @@ internal sealed partial class SurfaceMaterial
     /// The bytes of Gta5/surface.wgsl's Material uniform; Gta5/terrain.wgsl's Terrain uniform is its first 112, Gta5/fur.wgsl's Fur its
     /// first 144 and Gta5/cable.wgsl's Cable its first 64.
     /// </summary>
-    public const int UniformBytes = 480;
+    public const int UniformBytes = 496;
 
     /// <summary>The Material uniform, as floats: see Gta5/surface.wgsl; for terrain, the Terrain uniform of Gta5/terrain.wgsl.</summary>
     public float[] Uniforms { get; } = new float[UniformBytes / sizeof(float)];
@@ -95,9 +95,13 @@ internal sealed partial class SurfaceMaterial
 
     /// <summary>
     /// Whether its back faces are culled: the tree shaders draw with the game's default raster state, which culls them,
-    /// all but trees_lod2's billboards, which draw both sides.
+    /// all but trees_lod2's billboards, which draw both sides. A tree's model (its archetype flagged a tree) has its
+    /// cut-out bucket drawn two-sided instead (<see cref="CutOutBucket"/>, World/WorldAsset's Tree).
     /// </summary>
     public bool CullsBack => Tree is TreeProgram.Foliage or TreeProgram.Lod;
+
+    /// <summary>Whether its render bucket is the cut-outs' (3), which a tree's model draws two-sided.</summary>
+    public bool CutOutBucket { get; private init; }
 
     /// <summary>Whether it is one of the cards the tree shaders turn to the camera (_camera_facing, _camera_aligned).</summary>
     public bool TreeCards => Tree == TreeProgram.Foliage && Uniforms[105] > 0;
@@ -161,6 +165,16 @@ internal sealed partial class SurfaceMaterial
     /// <summary>A decal: drawn over the surface it sits on, without writing depth.</summary>
     public bool Decal { get; private init; }
 
+    /// <summary>
+    /// What a decal leaves of the surface it lies on, where it isn't an ordinary one (DecalKind): decal_normal_only only
+    /// bends its normal, so it's drawn multiplied over the frame (<see cref="Modulates"/>); distance_map lays a colour
+    /// cut out by a distance field.
+    /// </summary>
+    public DecalKind DecalKind { get; private init; }
+
+    /// <summary>Whether it's drawn multiplied over what's beneath (the frame times its colour), not blended: decal_normal_only.</summary>
+    public bool Modulates => DecalKind == DecalKind.NormalOnly;
+
     public Texture? Diffuse { get; private init; }
     public Texture? Normal { get; private init; }
     public Texture? Specular { get; private init; }
@@ -222,6 +236,7 @@ internal sealed partial class SurfaceMaterial
     private static readonly HashSet<string> Textured = Family("textured");
     private static readonly HashSet<string> Vehicles = Family("vehicle");
     private static readonly HashSet<string> Glasses = Family("glass");
+    private static readonly HashSet<string> DistanceMaps = Family("distance_map");
     private static readonly HashSet<string> Terrains = Family("terrain");
     private static readonly HashSet<string> ApproximateTerrains = Family("terrain_approximate");
     private static readonly HashSet<string> Peds = Family("ped");
@@ -327,7 +342,8 @@ internal sealed partial class SurfaceMaterial
             Shader = shader,
             Rebuilt = Textured.Contains(shader) || Vehicles.Contains(shader) || Terrains.Contains(shader) || Peds.Contains(shader)
                 || PedsDiffuse.Contains(shader) || PedsHair.Contains(shader) || Furs.Contains(shader) || Cables.Contains(shader)
-                || Glasses.Contains(shader) || Trees.Contains(shader) || TreeLods.Contains(shader) || TreeBillboards.Contains(shader),
+                || Glasses.Contains(shader) || Trees.Contains(shader) || TreeLods.Contains(shader) || TreeBillboards.Contains(shader)
+                || DistanceMaps.Contains(shader),
             Vehicle = Vehicles.Contains(shader),
             Glass = Glasses.Contains(shader),
             Terrain = Terrains.Contains(shader) || ApproximateTerrains.Contains(shader),
@@ -364,7 +380,11 @@ internal sealed partial class SurfaceMaterial
                 3 => AlphaMode.Mask,
                 _ => Pattern(shader, "alpha_mode") switch { "BLEND" => AlphaMode.Blend, "MASK" => AlphaMode.Mask, _ => AlphaMode.Opaque },
             },
-            Decal = (material.RenderBucket & 7) == 2 || Pattern(shader, "render_pass") == "DECAL",
+            // distance_map is a decal too, though its name doesn't say so.
+            Decal = (material.RenderBucket & 7) == 2 || Pattern(shader, "render_pass") == "DECAL" || DistanceMaps.Contains(shader),
+            DecalKind = shader.Equals("decal_normal_only", StringComparison.OrdinalIgnoreCase) ? DecalKind.NormalOnly
+                : DistanceMaps.Contains(shader) ? DecalKind.DistanceMap : DecalKind.None,
+            CutOutBucket = (material.RenderBucket & 7) == 3,
             MissingTextures = missing,
             MissingRoles = missingRoles,
         };
@@ -473,6 +493,11 @@ internal sealed partial class SurfaceMaterial
             Glass(u);
         if (result.Tree != TreeProgram.None)
             TreeUniforms(u);
+        // The decals the game writes only some of its G-buffer for: which (1 decal_normal_only, 2 distance_map), and
+        // distance_map's fillColor.
+        u[120] = (float)result.DecalKind;
+        if (result.DecalKind == DecalKind.DistanceMap)
+            Fill(u[121..124], Constant("fill_colour", 0, 0, 1));
         return result;
 
         // The game's tree shaders, checked against Enhanced's. What PS_PropFoliageDeferred_AlphaClipNC,
@@ -747,4 +772,17 @@ internal enum TreeProgram
     Lod,
     /// <summary>VS_PropFoliageDeferredLod2 and PS_PropFoliageDeferredLod2: trees_lod2's billboards.</summary>
     Billboard,
+}
+
+/// <summary>The decals GTA V writes only part of its G-buffer for (SurfaceMaterial.DecalKind).</summary>
+internal enum DecalKind
+{
+    /// <summary>Not one of them: an ordinary decal, or no decal.</summary>
+    None,
+
+    /// <summary>decal_normal_only: the normal alone, blended by the normal map's alpha times the vertex alpha.</summary>
+    NormalOnly,
+
+    /// <summary>distance_map: fillColor and the ambient, cut out by a distance field; the normal and specular left as they are.</summary>
+    DistanceMap,
 }
