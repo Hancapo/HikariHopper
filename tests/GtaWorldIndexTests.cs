@@ -115,7 +115,8 @@ public sealed class GtaWorldIndexTests : IDisposable
                 quad = index.LoadAsset(sea.Asset);
             Rendering.GtaWater ocean = Assert.Single(quad.Layout.Kept).Material.Water!;
             Assert.True(ocean.WorldFog);
-            Assert.All(ocean.Textures, Assert.NotNull);
+            Assert.All(new[] { ocean.Fog, ocean.Bump, ocean.WaveBump, ocean.Noise, ocean.Foam }, Assert.NotNull);
+            Assert.Null(ocean.Flow);
             Assert.Equal(1118, ocean.SpecularFalloff);
             // The game's own tunings: watertune.xml's ripples' scale and fog pierce, and clear weather's bumpiness by its wind.
             Assert.True(ocean.Ocean);

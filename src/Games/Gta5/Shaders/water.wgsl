@@ -1,6 +1,16 @@
-// GTA V's water, as water.fxc's PS_WaterSinglePass shades it (the same arithmetic in Enhanced's program as in Legacy's,
-// whose constants are named): the ocean, lakes and pools of water.xml, and the water shaders' drawables (rivers,
-// fountains), each placement drawn as the world draws its assets (World/world_instances.wgsl).
+// GTA V's water, as its water shaders' single-pass programs shade it (the same arithmetic in Enhanced's programs as in
+// Legacy's, whose constants are named): the ocean, lakes and pools of water.xml (water.fx), and the water shaders'
+// drawables, each placement drawn as the world draws its assets (World/world_instances.wgsl). They differ in their
+// ripples, where their colour comes from and what their vertices hold (GtaWaterKind):
+//   - The ocean: the wave bump tiled over the map with the static bumps; its corners' alpha, its clarity.
+//   - Rivers (water_river, water_riverlod, water_shallow): ripples flowing along the flow map on their UVs, two phases
+//     a second apart faded into each other; their fog texture on their UVs; their vertices' red, how bumpy, and green,
+//     how clear.
+//   - A river's mouth (water_riverocean): the river's ripples blending into the ocean's by its vertices' blue, and with
+//     them its bumpiness, highlight and the sunlight back out; flat.
+//   - Shallows into the ocean (water_rivershallow): shallow flowing ripples blending into the ocean's.
+//   - Fountains and pools (water_fountain, water_poolenv): still ripples, flat, and a colour and clarity of their own
+//     (FogColor), squared before the water takes it.
 //   - Light: the water's ambient colour (the natural ambient's down light and its base), and its directional colour by
 //     the sun's height and the shadow, through the fog colour squared: the colour the water scatters.
 //   - Bump: graphics.ytd's wave bump, tiled by the ripples' scale, each tile offset by the noise map to hide the
@@ -26,8 +36,13 @@ struct Water {
     // Whether the fog map is read by world position, the ripples' scale (RippleScale), the static bump's strength
     // (OceanBumpiness) and the sunlight scattered back out (FogPierceIntensity) (GtaWater).
     options: vec4f,
-    // Whether it's the ocean, whose specular intensity is the timecycle's.
+    // Which water it is (GtaWaterKind: 0 the ocean, 1 a river, 2 a river's mouth, 3 shallows into the ocean, 4 a
+    // fountain or pool), how fast a river's ripples flow (RippleSpeed), and the ocean's static bumpiness.
     extra: vec4f,
+    // What a river's mouth blends towards: the ocean's bumpiness, ripples' scale, specular falloff and fog pierce.
+    ocean: vec4f,
+    // A fountain's or pool's colour and clarity (FogColor).
+    fountain: vec4f,
 };
 
 @group(1) @binding(0) var<uniform> water: Water;
@@ -37,6 +52,7 @@ struct Water {
 @group(1) @binding(4) var wave_bump: texture_2d<f32>;
 @group(1) @binding(5) var noise_map: texture_2d<f32>;
 @group(1) @binding(6) var foam_map: texture_2d<f32>;
+@group(1) @binding(7) var flow_map: texture_2d<f32>;
 
 struct WaterInput {
     @location(0) position: vec3f,
@@ -55,8 +71,9 @@ struct WaterOutput {
     @location(0) place: vec3f,
     @location(1) normal: vec3f,
     @location(2) uv: vec2f,
-    // The water's alpha (water.xml's corners'), which sets how fast it fogs.
-    @location(3) alpha: f32,
+    // The vertices' colour: the ocean's alpha (water.xml's corners'), how fast it fogs; a river's red, how bumpy, its
+    // green, how clear, and a river's mouth's blue, how much of the ocean.
+    @location(3) colour: vec4f,
 };
 
 @vertex
@@ -67,9 +84,82 @@ fn vs_gta_water(input: WaterInput, @location(8) source_index: u32) -> WaterOutpu
     output.place = (model * vec4f(input.position, 1.0)).xyz - scene.origin.xyz;
     output.normal = normalize((instance_normal_matrix(instance) * vec4f(input.normal, 0.0)).xyz);
     output.uv = input.uv0;
-    output.alpha = input.colour0.a;
+    output.colour = input.colour0;
     output.position = scene.view_projection * vec4f(output.place, 1.0);
     return output;
+}
+
+const WATER_OCEAN: i32 = 0;
+const WATER_RIVER: i32 = 1;
+const WATER_RIVER_OCEAN: i32 = 2;
+const WATER_RIVER_SHALLOW: i32 = 3;
+const WATER_FOUNTAIN: i32 = 4;
+
+// The game's SampleBump: the ripple bump's two channels (the game's own ripples where it simulates them, graphics.ytd's
+// waterbump2 where it doesn't, as here).
+fn water_ripples(uv: vec2f) -> vec2f {
+    return textureSample(wave_bump, water_sampler, uv).xy;
+}
+
+// gFlowParams, as the game's CalcFlowParams makes it of its elapsed seconds times two: two phases of the flow a second
+// apart, each running from -1 to 1 over two seconds, and how much each counts, most half-way through it.
+fn water_flow_params() -> vec4f {
+    let s = light.water.x * 2.0;
+    let t = vec2f(s, s + 1.0) % vec2f(2.0) - 1.0;
+    let c = 1.0 - abs(t);
+    return vec4f(t, c / length(c));
+}
+
+// The ocean's ripples and their strength: the wave bump's tiles, offset by the noise map and blended across their
+// edges (or, in detail, the wave bump over a finer copy of itself), then the two drifting static bumps.
+fn water_ocean_bump(world: vec2f, scale: f32, static_strength: f32, bumpiness: f32, detail: bool) -> vec3f {
+    let wave_uv = world * scale;
+    var bump: vec2f;
+    if (detail) {
+        bump = water_ripples(wave_uv) * 2.0 - 1.0 + water_ripples(wave_uv * 3.7) * 2.0 - 1.0;
+    } else {
+        // The noise read at each tile's corner, point sampled as the game samples it.
+        let noise_size = vec2i(textureDimensions(noise_map));
+        let noise_texel = vec2i(floor(floor(wave_uv) / 256.0 * vec2f(noise_size))) % noise_size;
+        let noise = textureLoad(noise_map, (noise_texel + noise_size) % noise_size, 0);
+        let shifted = water_ripples(noise.wy * 100.0 + wave_uv) * 2.0 - 1.0;
+        let plain = water_ripples(wave_uv) * 2.0 - 1.0;
+        let cell = abs(0.5 - fract(wave_uv)) * 2.0;
+        bump = mix(shifted, plain, pow(max(cell.x, cell.y), 32.0));
+    }
+    // A tenth of the game's scaled time, a hundredth of a second.
+    let drift = light.water.x * 0.01;
+    let static0 = textureSample(static_bump, water_sampler, world * 0.001953 - drift).wy * 2.0 - 1.0;
+    let static1 = textureSample(static_bump, water_sampler, world.yx * 0.002232 + drift).yw * 2.0 - 1.0;
+    bump += (-static0 - static1) * static_strength;
+    return vec3f(bump, bumpiness);
+}
+
+// A river's ripples: its two phases' ripples drifting back along the flow (or, in detail, finer, with the plain ripple
+// bump over them as fast as the flow is), each counting as much as its phase does.
+fn water_river_bump(world: vec2f, flow: vec2f, detail: bool) -> vec3f {
+    let f = water_flow_params();
+    var uv = (world.xyxy - flow.xyxy * f.xxyy) * water.options.y;
+    uv = vec4f(uv.xy, uv.zw + 0.5);
+    var bump: vec4f;
+    if (detail) {
+        bump = vec4f(water_ripples(uv.xy * 2.3), water_ripples(uv.zw * 2.3));
+        bump = mix(bump + 0.5, bump + bump, saturate(length(flow))) * 2.0 - 2.0;
+    } else {
+        bump = vec4f(water_ripples(uv.xy), water_ripples(uv.zw)) * 2.0 - 1.0;
+    }
+    bump *= f.zzww;
+    return vec3f(bump.xy + bump.zw, water.scales.x);
+}
+
+// Shallow water's ripples: a coarse and a fine copy flowing as fast as the flow, each phase as much as it counts.
+fn water_shallow_bump(world: vec2f, flow: vec2f) -> vec3f {
+    let f = water_flow_params();
+    var uv = world.xyxy + water.extra.y * length(flow) * vec4f(1.0, 0.0, 1.0, 0.0) * f.xxyy;
+    uv = vec4f(uv.xy, uv.zw + 0.5);
+    var bump = vec4f(water_ripples(uv.xy * 4.0), water_ripples(uv.zw * 4.0)) + vec4f(water_ripples(uv.xy), water_ripples(uv.zw));
+    bump = (bump * 2.0 - 2.0) * f.zzww;
+    return vec3f(bump.xy + bump.zw, water.scales.x);
 }
 
 // BlendSampler: the game's 128 texels, each at its centre u, filtered between them and clamped at the ends.
@@ -101,7 +191,12 @@ fn fs_gta_water(input: WaterOutput, @builtin(front_facing) front: bool) -> @loca
     let sun = normalize(light.sun_direction.xyz);
     let ambient = light.natural_down.rgb + light.natural_up.rgb;
     let directional = light.sun_colour.rgb;
-    let geometric = input.normal * select(-1.0, 1.0, front);
+    let kind = i32(water.extra.x + 0.5);
+    // A river's mouth and a fountain lie flat whatever their vertices say.
+    let flat_kind = kind == WATER_RIVER_OCEAN || kind == WATER_FOUNTAIN;
+    let geometric = select(input.normal * select(-1.0, 1.0, front), vec3f(0.0, 0.0, 1.0), flat_kind);
+    // How much of the ocean a river's mouth or shallows are, eased.
+    let blend = select(0.0, smoothstep(0.0, 1.0, input.colour.b), kind == WATER_RIVER_OCEAN || kind == WATER_RIVER_SHALLOW);
 
     // The sun's shadow, squared as the game takes it.
     let shadowed = sun_shadow(input.place, geometric);
@@ -113,28 +208,51 @@ fn fs_gta_water(input: WaterOutput, @builtin(front_facing) front: bool) -> @loca
         fog_uv = vec2f((world.x - water.fog_region.x) / (water.fog_region.z - water.fog_region.x),
             (water.fog_region.w - world.y) / (water.fog_region.w - water.fog_region.y));
     }
-    // Squared for the colour the water scatters; as it is for the tint of what's seen through it.
-    let tint = textureSample(fog_map, water_sampler, fog_uv).rgb;
+    // Squared for the colour the water scatters; as it is for the tint of what's seen through it. A fountain's own
+    // colour is squared before that, and so is its clarity.
+    var tint = textureSample(fog_map, water_sampler, fog_uv).rgb;
+    var clarity = select(input.colour.g, input.colour.a, kind == WATER_OCEAN);
+    if (kind == WATER_FOUNTAIN) {
+        tint = water.fountain.rgb * water.fountain.rgb;
+        clarity = water.fountain.a;
+    }
     let fog = tint * tint;
     var colour = lighting * fog;
 
-    // The bump: the wave bump's tiles, offset by the noise map, blended across their edges; then the static bumps.
-    let wave_uv = world.xy * water.options.y;
-    // The noise read at each tile's corner, point sampled as the game samples it.
-    let noise_size = vec2i(textureDimensions(noise_map));
-    let noise_texel = vec2i(floor(floor(wave_uv) / 256.0 * vec2f(noise_size))) % noise_size;
-    let noise = textureLoad(noise_map, (noise_texel + noise_size) % noise_size, 0);
-    let shifted = textureSample(wave_bump, water_sampler, noise.wy * 100.0 + wave_uv).xy * 2.0 - 1.0;
-    let plain = textureSample(wave_bump, water_sampler, wave_uv).xy * 2.0 - 1.0;
-    let cell = abs(0.5 - fract(wave_uv)) * 2.0;
-    var bump = mix(shifted, plain, pow(max(cell.x, cell.y), 32.0));
-    // A tenth of the game's scaled time, a hundredth of a second.
-    let drift = light.water.x * 0.01;
-    let static0 = textureSample(static_bump, water_sampler, world.xy * 0.001953 - drift).wy * 2.0 - 1.0;
-    let static1 = textureSample(static_bump, water_sampler, world.yx * 0.002232 + drift).yw * 2.0 - 1.0;
-    bump += (-static0 - static1) * water.options.z;
-    let n = normalize(vec3f(bump * water.scales.x + geometric.xy, geometric.z));
-    let specular_intensity = select(water.scales.y, light.ped.z, water.extra.x > 0.5);
+    // The ripples, and how strongly they bend the surface: a river's by its vertices' red (all of it at a river's mouth
+    // as far as it's the ocean's).
+    let flow = (textureSample(flow_map, water_sampler, input.uv).xy * 2.0 - 1.0) * water.extra.y;
+    var flat_normal: vec3f;
+    var bump_intensity = 1.0;
+    switch kind {
+        case WATER_RIVER: {
+            flat_normal = water_river_bump(world.xy, flow, false);
+            bump_intensity = input.colour.r;
+        }
+        case WATER_RIVER_OCEAN: {
+            flat_normal = mix(water_river_bump(world.xy, vec2f(0.0), true),
+                water_ocean_bump(world.xy, water.ocean.y, water.extra.z, water.ocean.x, true), blend);
+            bump_intensity = mix(input.colour.r, 1.0, input.colour.b);
+        }
+        case WATER_RIVER_SHALLOW: {
+            flat_normal = mix(water_shallow_bump(world.xy, flow),
+                water_ocean_bump(world.xy, water.ocean.y, water.extra.z, water.ocean.x, false), blend);
+            bump_intensity = input.colour.r;
+        }
+        case WATER_FOUNTAIN: {
+            flat_normal = vec3f(water_ripples(world.xy * water.options.y) * 2.0 - 1.0, water.scales.x);
+        }
+        default: {
+            flat_normal = water_ocean_bump(world.xy, water.options.y, water.options.z, water.scales.x, false);
+        }
+    }
+    let bump = flat_normal.xy;
+    let n = normalize(vec3f(bump * flat_normal.z * bump_intensity + geometric.xy, geometric.z));
+    // The ocean's highlight is the timecycle's; a river's mouth's blends towards it, as its falloff and the sunlight
+    // back out blend towards the ocean's.
+    let specular_intensity = select(mix(water.scales.y, light.ped.z, blend), light.ped.z, kind == WATER_OCEAN);
+    let specular_falloff = mix(water.scales.z, water.ocean.z, blend);
+    let fog_pierce = mix(water.options.w, water.ocean.w, blend);
     let foam_factor = length(bump) * 0.27 + 0.44;
 
     // The view refracted into the water (eta 2/3), half-way between the bumped and the plain normal.
@@ -154,14 +272,14 @@ fn fs_gta_water(input: WaterOutput, @builtin(front_facing) front: bool) -> @loca
     // Nothing behind: deep water over the sky the view meets (the copy holds no sky, which the tone map adds later).
     let thickness = select(max(water_view_distance(scene_depth) - depth, 0.0), 100.0, scene_depth == 0.0);
     sun_through *= min(thickness * 0.1, 1.0);
-    sun_through = sun_through * sun_through * water.options.w;
+    sun_through = sun_through * sun_through * fog_pierce;
     colour = colour * light.water.y + tint * directional * sun_through;
     var behind = water_background_at(pixel);
     if (scene_depth == 0.0) {
         behind = textureSampleLevel(reflection_map, reflection_sampler, paraboloid_uv(refracted), 0.0).rgb;
     }
     let fogged = tint * behind * 2.0;
-    let a2 = input.alpha * input.alpha;
+    let a2 = clarity * clarity;
     let through = exp(-54.365637 * a2 * thickness);
     let along = exp(-163.096910 * a2 * thickness * abs(view.z));
     colour = mix(colour, along * (behind - fogged) + fogged, through);
@@ -181,7 +299,7 @@ fn fs_gta_water(input: WaterOutput, @builtin(front_facing) front: bool) -> @loca
 
     // The sun's highlight.
     let half_vector = normalize(-view + sun);
-    let highlight = pow(saturate(dot(half_vector, n)), water.scales.z) * specular_intensity * shadow;
+    let highlight = pow(saturate(dot(half_vector, n)), specular_falloff) * specular_intensity * shadow;
     surface += directional * highlight;
     // The world's fog at the water's surface, as the game's fog pass takes the water (Gta5/world_fog.wgsl).
     return gta_world_fogged(vec4f(mix(colour, surface, shore), 1.0), input.place, input.position.xy);
