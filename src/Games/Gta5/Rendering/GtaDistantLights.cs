@@ -25,8 +25,8 @@ internal sealed class GtaDistantLights
     /// <summary>A map's lights, where they are in the list, its category (1 medium, 2 large) and its streaming box.</summary>
     internal readonly record struct Map(int First, int Count, int Category, Aabb3 Streaming);
 
-    // A light's kind: its category in the low bits, then whether it is a street light.
-    internal const uint KindStreet = 1 << 4;
+    // A light's kind: its category in the low bits (3 for the traffic's, GtaTrafficLights), then whether it is a street light.
+    internal const uint KindStreet = 1 << 4, KindTraffic = 3;
 
     public GtaDistantLights(Light[] lights, Map[] maps) => (Lights, Maps) = (lights, maps);
 
