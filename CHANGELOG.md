@@ -20,6 +20,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Changed
 
+- GTA V's waves foam where they crest: whitecaps build on swells over about a metre near the camera and fade as they pass, from the game's own wet map, as strongly as the weather's foam intensity says. ([#387](https://github.com/Hancapo/HikariHopper/pull/387))
 - GTA V's open water swells near the camera: its waves are simulated as the game simulates them, rolling in from the ocean and onto the shore, calmed in harbours and pools, and within 256 m the water rises and falls with them and is lit by their slopes. ([#386](https://github.com/Hancapo/HikariHopper/pull/386))
 - GTA V's water ripples move: they're simulated every frame as the game simulates them, pushed about by its water noise at the weather's pace, so pools and the sea ripple instead of standing still. ([#385](https://github.com/Hancapo/HikariHopper/pull/385))
 - GTA V's water reflects its sky and clouds: the sky's clouds, the sun, the moon and the cloud hats show in the ocean, rivers and pools, mirrored where the water's ripples bend them, instead of only the sky's colours. ([#384](https://github.com/Hancapo/HikariHopper/pull/384))
