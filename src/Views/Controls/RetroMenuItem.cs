@@ -31,6 +31,14 @@ public class RetroMenuItem : MenuItem
     public static readonly StyledProperty<string> IconNameProperty =
         AvaloniaProperty.Register<RetroMenuItem, string>(nameof(IconName), "");
 
+    /// <summary>A game edition whose mark the item shows where an icon goes (Controls/EditionMark); "" for none.</summary>
+    public static readonly StyledProperty<string> EditionProperty =
+        AvaloniaProperty.Register<RetroMenuItem, string>(nameof(Edition), "");
+
+    /// <summary>Dimmed, though it can be chosen: a game that isn't set up, which goes to Settings.</summary>
+    public static readonly StyledProperty<bool> DimmedProperty =
+        AvaloniaProperty.Register<RetroMenuItem, bool>(nameof(Dimmed));
+
     public static readonly StyledProperty<bool> CheckableProperty =
         AvaloniaProperty.Register<RetroMenuItem, bool>(nameof(Checkable));
 
@@ -41,6 +49,7 @@ public class RetroMenuItem : MenuItem
     private Control? indicator;
     private ChromeIcon? check;
     private LucideIcon? icon;
+    private EditionMark? editionMark;
     private ChromeIcon? arrow;
     private TextBlock? label;
     private TextBlock? shortcut;
@@ -64,6 +73,18 @@ public class RetroMenuItem : MenuItem
     {
         get => GetValue(ShortcutTextProperty);
         set => SetValue(ShortcutTextProperty, value);
+    }
+
+    public string Edition
+    {
+        get => GetValue(EditionProperty);
+        set => SetValue(EditionProperty, value);
+    }
+
+    public bool Dimmed
+    {
+        get => GetValue(DimmedProperty);
+        set => SetValue(DimmedProperty, value);
     }
 
     public string IconName
@@ -94,6 +115,7 @@ public class RetroMenuItem : MenuItem
         indicator = e.NameScope.Find<Control>("PART_Indicator");
         check = e.NameScope.Find<ChromeIcon>("PART_Check");
         icon = e.NameScope.Find<LucideIcon>("PART_Icon");
+        editionMark = e.NameScope.Find<EditionMark>("PART_Mark");
         arrow = e.NameScope.Find<ChromeIcon>("PART_Arrow");
         label = e.NameScope.Find<TextBlock>("PART_Text");
         shortcut = e.NameScope.Find<TextBlock>("PART_Shortcut");
@@ -130,6 +152,7 @@ public class RetroMenuItem : MenuItem
         if (change.Property == IsSelectedProperty || change.Property == IsCheckedProperty
             || change.Property == IsEffectivelyEnabledProperty || change.Property == CheckableProperty
             || change.Property == IconNameProperty || change.Property == ShortcutTextProperty
+            || change.Property == EditionProperty || change.Property == DimmedProperty
             || change.Property == ItemCountProperty)
             Refresh();
     }
@@ -195,14 +218,19 @@ public class RetroMenuItem : MenuItem
         bool enabled = IsEffectivelyEnabled;
         IBrush mark = highlighted ? Ui.Theme.Text : Ui.Theme.TextDim;
         background.Background = highlighted ? Ui.Theme.HoverChrome : Brushes.Transparent;
-        indicator.IsVisible = Checkable || IconName.Length > 0;
+        indicator.IsVisible = Checkable || IconName.Length > 0 || Edition.Length > 0;
         check.IsVisible = IsChecked;
         check.Stroke = mark;
         icon.IsVisible = !Checkable && IconName.Length > 0;
         icon.Stroke = mark;
+        if (editionMark is not null)
+        {
+            editionMark.IsVisible = !Checkable && IconName.Length == 0 && Edition.Length > 0;
+            editionMark.Opacity = Dimmed ? 0.45 : 1;
+        }
         arrow.IsVisible = HasSubMenu;
         arrow.Stroke = mark;
-        label.Foreground = !enabled ? Ui.Theme.TextFaint : highlighted ? Ui.Theme.Text : Ui.Theme.TextRow;
+        label.Foreground = !enabled ? Ui.Theme.TextFaint : highlighted ? Ui.Theme.Text : Dimmed ? Ui.Theme.TextDim : Ui.Theme.TextRow;
         shortcut.IsVisible = ShortcutText.Length > 0;
         // Dim, not faint: the menu is a raised surface, where faint ink is too light to read at this size.
         shortcut.Foreground = enabled ? Ui.Theme.TextDim : Ui.Theme.TextFaint;

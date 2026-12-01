@@ -30,9 +30,41 @@ internal sealed class GtaWorldIndex : WorldIndex
 {
     private GtaWorldIndex(string root, int mapCount, WorldLodGraph lod, GameInstallation game, Dictionary<WorldEntityId, InteriorAmbient> ambients,
         Dictionary<WorldEntityId, (int Set, int Entity)> interiorEntities, GtaWorldWater water, GameVisualSettings? visuals, GameClouds? clouds,
-        Rendering.TimecycleZones? zones)
-        : base(root, mapCount, lod) => (Game, this.ambients, this.interiorEntities, this.water, this.visuals, this.clouds, TimecycleZones) =
-            (game, ambients, interiorEntities, water, visuals, clouds, zones);
+        Rendering.TimecycleZones? zones, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> scales)
+        : base(root, mapCount, lod)
+    {
+        (Game, this.ambients, this.interiorEntities, this.water, this.visuals, this.clouds, TimecycleZones, this.scales) =
+            (game, ambients, interiorEntities, water, visuals, clouds, zones, scales);
+        foreach (WorldLodNode node in lod.Nodes)
+            if ((node.ArchetypeFlags & (ulong)ArchetypeFlags.IsTree) != 0)
+                trees.Add(node.Asset);
+    }
+
+    // The models of the archetypes flagged trees, which the game draws as trees (WorldAsset.Tree).
+    private readonly HashSet<WorldAssetKey> trees = [];
+
+    // The ambient scales the maps give their entities whose archetypes take them, where they aren't left to the place.
+    private readonly Dictionary<WorldEntityId, (byte Natural, byte Artificial)> scales;
+
+    /// <summary>
+    /// A placement's ambient scales, natural and artificial, at <paramref name="hours"/>, as the game sets each entity's
+    /// when it makes its drawable: whole for one whose archetype doesn't take them (or inside an interior, whose rooms
+    /// light it); the map's (its entity's ambientOcclusionMultiplier and artificialAmbientOcclusion) where it gives the
+    /// natural one below 255; else the timecycle's at where it stands, which outdoors is no artificial ambient but what
+    /// the boxes there give.
+    /// </summary>
+    public override Vector2 AmbientScaleOf(WorldLodNode node, float hours)
+    {
+        if ((node.ArchetypeFlags & (ulong)ArchetypeFlags.UseAmbientScale) == 0 || ambients.ContainsKey(node.Id))
+            return Vector2.One;
+        if (scales.TryGetValue(node.Id, out var own))
+            return new Vector2(own.Natural, own.Artificial) / 255;
+        Vector3 at = node.Instances.Count == 0 ? node.Transform.Translation : node.Center;
+        Vector2 scale = TimecycleZones?.AmbientScale(at, hours) ?? new Vector2(1, 0);
+        // Kept a byte each, as the game keeps them.
+        scale = Vector2.Clamp(scale, Vector2.Zero, Vector2.One) * 255;
+        return new Vector2(MathF.Floor(scale.X), MathF.Floor(scale.Y)) / 255;
+    }
 
     /// <summary>The timecycle's region boxes and the maps' modifier boxes, with the game's timecycle; none where it can't be read.</summary>
     public override Rendering.TimecycleZones? TimecycleZones { get; }
@@ -133,7 +165,8 @@ internal sealed class GtaWorldIndex : WorldIndex
     /// </summary>
     public override bool LoadsConcurrently => true;
 
-    public override IReadOnlyList<Rendering.WorldFamily> Families { get; } = [Rendering.WorldFamily.Gta, Rendering.WorldFamily.GtaTerrain, Rendering.WorldFamily.GtaWater];
+    public override IReadOnlyList<Rendering.WorldFamily> Families { get; } = [Rendering.WorldFamily.Gta, Rendering.WorldFamily.GtaTerrain, Rendering.WorldFamily.GtaWater, Rendering.WorldFamily.GtaCable,
+        Rendering.WorldFamily.GtaFur, Rendering.WorldFamily.GtaGlassPv];
 
     public override WorldAsset LoadAsset(WorldAssetKey key)
     {
@@ -197,7 +230,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                     FoamScale = global.FoamScale,
                 };
             }
-        return WorldAsset.FromGta(key, scene, models.Select(model => model.Drawable), TextureId);
+        return WorldAsset.FromGta(key, scene, models.Select(model => model.Drawable), TextureId, trees.Contains(key));
     }
 
     // Where the game looks for the textures of a model whose archetype names a dictionary (as FiveFury's ResolveTexture):
@@ -325,7 +358,8 @@ internal sealed class GtaWorldIndex : WorldIndex
     /// What the coronas are drawn with, as the game loads it: graphics.ytd's "corona" and "flare_animorphic",
     /// visualsettings.dat's settings, the LOD lights of lodlights.rpf's maps (each lodlights_* map with
     /// the distlodlights_* map it names as its parent, as the game pairs them) and the world height map
-    /// (heightmap.dat).
+    /// (heightmap.dat); and the distant LOD lights of the medium and large distlodlights_* maps, with graphics.ytd's
+    /// "distant_light" and "waternoise" they're drawn with; and the traffic's distant lights' roads (distantlights_hd.dat).
     /// </summary>
     public override GtaCoronaData? LoadCoronas()
     {
@@ -368,7 +402,20 @@ internal sealed class GtaWorldIndex : WorldIndex
             }
         }
         var pairs = lod.Where(map => distant.ContainsKey(map.Parent.Value)).Select(map => (distant[map.Parent.Value], map));
-        return new GtaCoronaData(Named("corona"), Named("flare_animorphic"), GtaCoronaVisuals.From(visuals), GtaLodLights.From(pairs), heightMap);
+        GtaTrafficLights? traffic = null;
+        lock (Gate)
+        {
+            try
+            {
+                if (Game.FileSystem.Resolve("common:/data/levels/gta5/distantlights_hd.dat").Value?.ReadStandalone() is { } bytes)
+                    traffic = GtaTrafficLights.Read(bytes);
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or EndOfStreamException or ArgumentException or NotSupportedException)
+            {
+            }
+        }
+        return new GtaCoronaData(Named("corona"), Named("flare_animorphic"), GtaCoronaVisuals.From(visuals), GtaLodLights.From(pairs), heightMap,
+            GtaDistantLights.From(distant.Values.Distinct()), Named("distant_light"), Named("waternoise"), traffic);
     }
 
     /// <summary>
@@ -595,7 +642,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     };
 
     /// <summary>HikariHopper's GTA V world cache format: change it whenever what's cached changes.</summary>
-    private const string CacheVersion = "hh-gta-world-10";
+    private const string CacheVersion = "hh-gta-world-13";
 
     /// <summary>The index of the GTA V game at <paramref name="root"/>: read from the cache, or made and cached.</summary>
     public static GtaWorldIndex Build(string root, Rpf7Keys keys, Action<WorldProgress> report, CancellationToken cancellation)
@@ -611,7 +658,7 @@ internal sealed class GtaWorldIndex : WorldIndex
         {
             string fingerprint = GameWorld.Fingerprint(root, $"{CacheVersion}|{target}"), cache = GameWorld.CachePath(root, "gta-world");
             (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, InteriorAmbient> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
-        TimecycleBox[] Boxes)? catalog = null;
+        TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales)? catalog = null;
             if (File.Exists(cache))
             {
                 report(new WorldProgress("Reading the world from the cache", null));
@@ -639,7 +686,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
                     GtaWorldCache.Write(cache, fingerprint, catalog.Value.Maps, catalog.Value.Nodes, catalog.Value.Ambients, catalog.Value.Interiors,
-                        catalog.Value.Boxes);
+                        catalog.Value.Boxes, catalog.Value.Scales);
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
@@ -652,7 +699,8 @@ internal sealed class GtaWorldIndex : WorldIndex
             lod = new WorldLodGraph([.. catalog.Value.Nodes, .. water.Nodes()]);
             report(new WorldProgress("Ready", 1));
             Rendering.TimecycleZones? zones = timecycle is null ? null : new Rendering.TimecycleZones(timecycle, catalog.Value.Boxes);
-            return new GtaWorldIndex(root, catalog.Value.Maps, lod, game, catalog.Value.Ambients, catalog.Value.Interiors, water, visuals, clouds, zones);
+            return new GtaWorldIndex(root, catalog.Value.Maps, lod, game, catalog.Value.Ambients, catalog.Value.Interiors, water, visuals, clouds, zones,
+                catalog.Value.Scales);
         }
         catch
         {
@@ -673,10 +721,11 @@ internal static class GtaWorldCatalog
         bool Animated, uint TimeFlags);
 
     public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, InteriorAmbient> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
-        TimecycleBox[] Boxes)
+        TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales)
         Load(GameFileSystem files, GameTimecycle? timecycle, Action<WorldProgress> report, CancellationToken cancellation)
     {
         var ambients = new Dictionary<WorldEntityId, InteriorAmbient>();
+        var scales = new Dictionary<WorldEntityId, (byte Natural, byte Artificial)>();
         var boxes = new List<TimecycleBox>();
         var interiorEntities = new Dictionary<WorldEntityId, (int Set, int Entity)>();
         // How many more children each LOD model an interior is placed under has than it expects.
@@ -730,8 +779,10 @@ internal static class GtaWorldCatalog
                         ? new WorldAssetKey(asset, 3, 0, archetype.TextureDictionary.Value)
                         : new WorldAssetKey(asset, 2, 0, archetype.TextureDictionary.Value);
                 uint hours = archetype is TimeArchetypeDef timed ? (uint)timed.TimeFlags : RedFury.Ytyp.TimeArchetype.AllHours;
+                // A tree by its flag, or by the special attribute the flag replaced, which the game still reads as one.
+                ArchetypeFlags flags = archetype.SpecialAttribute == ArchetypeSpecialAttribute.TreeDeprecated ? archetype.Flags | ArchetypeFlags.IsTree : archetype.Flags;
                 archetypes[name] = new Archetype(key, archetype.BoundingSphere.Center, archetype.BoundingSphere.Radius, archetype.LodDistance,
-                    archetype.Flags, archetype.AssetType, archetype.ClipDictionary.Value != 0 && (archetype.Flags & ArchetypeFlags.HasAnim) != 0, hours);
+                    flags, archetype.AssetType, archetype.ClipDictionary.Value != 0 && (archetype.Flags & ArchetypeFlags.HasAnim) != 0, hours);
             }
         }
         var nodes = new List<WorldLodNode>();
@@ -784,6 +835,11 @@ internal static class GtaWorldCatalog
                     ArchetypeFlags = (ulong)type.Flags,
                     TimeFlags = type.TimeFlags,
                 });
+                // The map's own ambient scales, kept where the archetype takes them and the natural one isn't whole
+                // (whole leaves both to where it stands).
+                int natural = Math.Clamp(entity.AmbientOcclusionMultiplier, 0, 255);
+                if ((type.Flags & ArchetypeFlags.UseAmbientScale) != 0 && natural != 255)
+                    scales[new WorldEntityId(map, i)] = ((byte)natural, (byte)Math.Clamp(entity.ArtificialAmbientOcclusion, 0, 255));
             }
             int next = AddInstances(ymap, map, archetypes, nodes);
             foreach (var (instance, parent) in placedInteriors)
@@ -797,7 +853,7 @@ internal static class GtaWorldCatalog
                     nodes[n] = nodes[n] with { ExpectedChildren = Math.Max(0, nodes[n].ExpectedChildren + extra) };
         if (nodes.Count == 0)
             throw new InvalidDataException("No readable world placements were found in the game's maps.");
-        return (read, [.. nodes], ambients, interiorEntities, [.. boxes]);
+        return (read, [.. nodes], ambients, interiorEntities, [.. boxes], scales);
     }
 
     /// <summary>The longest a grass batch is drawn from, whatever it says (RedFury's near-field tier).</summary>
@@ -1014,7 +1070,8 @@ internal static class GtaWorldCache
     private const uint Magic = 0x57474848; // "HHGW"
 
     public static void Write(string path, string fingerprint, int maps, IReadOnlyList<WorldLodNode> nodes, IReadOnlyDictionary<WorldEntityId, InteriorAmbient> ambients,
-        IReadOnlyDictionary<WorldEntityId, (int Set, int Entity)> interiors, IReadOnlyList<TimecycleBox> boxes)
+        IReadOnlyDictionary<WorldEntityId, (int Set, int Entity)> interiors, IReadOnlyList<TimecycleBox> boxes,
+        IReadOnlyDictionary<WorldEntityId, (byte Natural, byte Artificial)> scales)
     {
         string temporary = path + ".tmp";
         using (var writer = new BinaryWriter(File.Create(temporary)))
@@ -1102,6 +1159,14 @@ internal static class GtaWorldCache
                 writer.Write(box.StartHour);
                 writer.Write(box.EndHour);
             }
+            writer.Write(scales.Count);
+            foreach (var (id, scale) in scales)
+            {
+                writer.Write(id.Map);
+                writer.Write(id.Index);
+                writer.Write(scale.Natural);
+                writer.Write(scale.Artificial);
+            }
         }
         File.Move(temporary, path, overwrite: true);
     }
@@ -1117,7 +1182,7 @@ internal static class GtaWorldCache
 
     /// <summary>The cached index; null when there's none for the game as it is, or it can't be read.</summary>
     public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, InteriorAmbient> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
-        TimecycleBox[] Boxes)? Read(
+        TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales)? Read(
         string path, string fingerprint)
     {
         try
@@ -1184,7 +1249,13 @@ internal static class GtaWorldCache
             var boxes = new TimecycleBox[boxCount];
             for (int i = 0; i < boxCount; i++)
                 boxes[i] = new TimecycleBox(reader.ReadUInt32(), Read(reader), Read(reader), reader.ReadSingle(), reader.ReadSingle(), reader.ReadInt32(), reader.ReadInt32());
-            return (maps, nodes, ambients, interiors, boxes);
+            int scaled = reader.ReadInt32();
+            if (scaled is < 0 or > 50_000_000)
+                return null;
+            var scales = new Dictionary<WorldEntityId, (byte Natural, byte Artificial)>(scaled);
+            for (int i = 0; i < scaled; i++)
+                scales[new WorldEntityId(reader.ReadUInt32(), reader.ReadInt32())] = (reader.ReadByte(), reader.ReadByte());
+            return (maps, nodes, ambients, interiors, boxes, scales);
         }
         catch (Exception error) when (error is IOException or EndOfStreamException or UnauthorizedAccessException or ArgumentException)
         {

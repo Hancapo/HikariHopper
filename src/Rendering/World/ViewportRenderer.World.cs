@@ -117,9 +117,10 @@ internal sealed unsafe partial class ViewportRenderer
 
     // A surface of an asset: its part (with indexes into the asset's vertices as they are), and how it's drawn.
     // Night-only: a _geomnightonly shader's, gone by day (SurfaceMaterial.NightOnly), which the shadow's bundles leave
-    // out, day and night.
+    // out, day and night. Culls its back: a tree's foliage or stand-in, and glass, blended with its back culled as the
+    // game draws it (a building's inside has glass of its own).
     private readonly record struct WorldMesh(SurfacePart Part, BindGroup Material, WorldSlice Uniforms, AlphaMode Mode, bool DoubleSided, bool Decal,
-        WorldFamily Family, bool NightOnly = false, bool CullsBack = false)
+        WorldFamily Family, bool NightOnly = false, bool CullsBack = false, bool Modulates = false)
     {
         internal int Level => Part.Lod is >= 0 and < WorldAsset.Lods ? Part.Lod : 0;
 
@@ -210,9 +211,10 @@ internal sealed unsafe partial class ViewportRenderer
     private RenderPipeline? worldShadow;
 
     // Each family's pipelines (see WorldFamily).
-    private const int WorldFamilies = 5;
+    private const int WorldFamilies = 8;
     private readonly RenderPipeline?[] worldSolid = new RenderPipeline?[WorldFamilies], worldUnculled = new RenderPipeline?[WorldFamilies],
-        worldBlended = new RenderPipeline?[WorldFamilies], worldDecal = new RenderPipeline?[WorldFamilies],
+        worldBlended = new RenderPipeline?[WorldFamilies], worldBlendedCulled = new RenderPipeline?[WorldFamilies], worldDecal = new RenderPipeline?[WorldFamilies],
+        worldModulated = new RenderPipeline?[WorldFamilies],
         worldMaskedShadow = new RenderPipeline?[WorldFamilies];
     private readonly List<WorldBlendedDraw> worldBlendedDraws = [], worldWaterDraws = [];
     private bool worldShown;
@@ -555,6 +557,13 @@ internal sealed unsafe partial class ViewportRenderer
     {
         get => worldCull.Ambient;
         set => worldCull.Ambient = value;
+    }
+
+    /// <summary>Each placement's ambient scales, natural and artificial, taken as it's first prepared; whole without.</summary>
+    public Func<WorldLodNode, Vector2>? WorldAmbientScale
+    {
+        get => worldCull.AmbientScale;
+        set => worldCull.AmbientScale = value;
     }
 
     // GTA's level of detail fades (Scene/light.wgsl's lod_fade_keeps): the placements that came into the coverage fade in, and
@@ -1196,8 +1205,8 @@ internal sealed unsafe partial class ViewportRenderer
 }
 
 /// <summary>
-/// Which world shaders draw a surface: RDR2's material, GTA V's Gta5/surface.wgsl or Gta5/terrain.wgsl, or either game's water
-/// (Rdr2/water.wgsl, Gta5/water.wgsl).
+/// Which world shaders draw a surface: RDR2's material, GTA V's Gta5/surface.wgsl, Gta5/terrain.wgsl, Gta5/cable.wgsl,
+/// Gta5/fur.wgsl or Gta5/glass_pv.wgsl, or either game's water (Rdr2/water.wgsl, Gta5/water.wgsl).
 /// </summary>
 internal enum WorldFamily
 {
@@ -1206,4 +1215,7 @@ internal enum WorldFamily
     GtaTerrain,
     Rdr2Water,
     GtaWater,
+    GtaCable,
+    GtaFur,
+    GtaGlassPv,
 }

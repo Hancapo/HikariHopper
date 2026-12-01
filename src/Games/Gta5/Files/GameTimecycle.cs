@@ -26,6 +26,9 @@ internal sealed record GameTimecycleModifier(int Order, uint Flags, Dictionary<s
     /// <summary>The modifier applies only inside an interior (its second).</summary>
     public const uint InteriorOnly = 2;
 
+    /// <summary>The modifier's ambient scales blend over those of the boxes before it rather than join them (its fourth).</summary>
+    public const uint InterpolateAmbient = 8;
+
     /// <summary>The first value of a field it sets.</summary>
     public bool TryGetValue(string name, out float value)
     {

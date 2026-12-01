@@ -132,6 +132,13 @@ public sealed partial class ExplorerViewModel
             ToggleTreeNode(item.Path);
     }
 
+    /// <summary>The tree's branches expanded and collapsed as <paramref name="other"/>'s are, for a copy of its tab.</summary>
+    internal void ExpandTreeLike(ExplorerViewModel other)
+    {
+        expandedNodes = new HashSet<string>(other.expandedNodes, StringComparer.Ordinal);
+        RefreshTree();
+    }
+
     /// <summary>Expands or collapses a node; collapsed archives open first.</summary>
     public void ToggleTreeNode(string path)
     {
