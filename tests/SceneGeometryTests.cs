@@ -50,15 +50,15 @@ public sealed class SceneGeometryTests
         SurfaceVertex[] own = scene.Vertices;
         WorldLayout layout = WorldLayout.Of(scene);
         Assert.Equal(own.Select(vertex => vertex.Position + scene.Origin), layout.Vertices.Select(vertex => vertex.Position));
-        // The normal and tangent as near as sixteen and eight bits hold them, the binormal's handedness exact.
+        // The normal and tangent as near as half floats hold them, neither normalised: a tree's billboard keeps its
+        // corner and size in its tangent.
         for (int v = 0; v < own.Length; v++)
         {
-            Assert.True(Vector3.Distance(Vector3.Normalize(own[v].Normal), layout.Vertices[v].Normal) < 1e-4f);
-            Vector4 tangent = own[v].Tangent;
-            Assert.True(Vector3.Distance(Vector3.Normalize(new Vector3(tangent.X, tangent.Y, tangent.Z)),
-                new Vector3(layout.Vertices[v].Tangent.X, layout.Vertices[v].Tangent.Y, layout.Vertices[v].Tangent.Z)) < .01f);
-            Assert.Equal(MathF.Sign(tangent.W) is 0 ? 1 : MathF.Sign(tangent.W), layout.Vertices[v].Tangent.W);
+            Assert.True(Vector3.Distance(own[v].Normal, layout.Vertices[v].Normal) < 1e-3f);
+            Assert.True(Vector4.Distance(own[v].Tangent, layout.Vertices[v].Tangent) < 1e-3f);
         }
-        Assert.Equal(56, System.Runtime.CompilerServices.Unsafe.SizeOf<WorldVertex>());
+        var billboard = new WorldVertex(own[0] with { Tangent = new Vector4(-6.5f, 12.25f, 0, 1) }, Vector3.Zero);
+        Assert.Equal(new Vector4(-6.5f, 12.25f, 0, 1), billboard.Tangent);
+        Assert.Equal(WorldVertex.Size, System.Runtime.CompilerServices.Unsafe.SizeOf<WorldVertex>());
     }
 }
