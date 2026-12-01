@@ -329,7 +329,9 @@ public sealed class WorldMemoryTests
         lock (gpu.Gate)
         {
             const ulong Megabyte = 1024 * 1024;
-            // What other renderers destroyed is gone before counting.
+            // What other renderers destroyed, or left to be collected, is gone before counting.
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
             Submit(gpu);
             ulong before = DeviceBytes(gpu);
             var pages = new WorldBufferPages(gpu.Device, HikariHopper.Gpu.BufferUsage.Vertex | HikariHopper.Gpu.BufferUsage.CopyDst);

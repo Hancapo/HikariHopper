@@ -203,7 +203,7 @@ internal sealed class WorldStreamer : IDisposable
         get
         {
             lock (gate)
-                return !sky.IsCompleted || !lensFlare.IsCompleted || !cloudHats.IsCompleted || planning is not null || selecting is not null || loading.Count > 0 || loadingGrass is not null || !prepared.IsEmpty || uploadPending
+                return !sky.IsCompleted || !lensFlare.IsCompleted || !cloudHats.IsCompleted || planning is not null || selecting is not null || binding is not null || loading.Count > 0 || loadingGrass is not null || !prepared.IsEmpty || uploadPending
                     || wanted.Any(key => !resident.Contains(key) && !failed.Contains(key) && !deferred.Contains(key))
                     || wantedGrass.Any(node => !readyGrass.ContainsKey(node.Id) && !failedGrass.Contains(node.Id));
         }
@@ -358,6 +358,7 @@ internal sealed class WorldStreamer : IDisposable
             selectedReady = lightReady = residentRevision = signalledRevision = memoryRevision = -1;
         }
         clock += Math.Clamp(seconds, 0, 1);
+        TakeLights(viewport);
         Apply(viewport);
         // The timecycle at the camera's place, every frame as the game works it out; the view takes it only where it changed.
         // A world without them (RDR2's) has GLOBAL's alone, whatever world the view showed before.
@@ -585,11 +586,40 @@ internal sealed class WorldStreamer : IDisposable
     private (WorldSelection Display, Vector3 Eye, int Hour)? lightDisplay;
 
     // The cut's lights bound to their placements, with their coronas' once those can be drawn.
+    // The cut's lights, bound in the background (up to 30 ms of a frame, over a few thousand placements): from each
+    // uploaded asset's bones as they are when it begins, which don't change once it's uploaded. One at a time; one asked
+    // for meanwhile begins once it's done, the latest only.
+    private Task<(WorldLightBinding Lighting, bool Coronas)>? binding;
+    private (WorldSelection Display, Vector3 Eye, int Hour)? bindNext;
+
     private void BindLights(ViewportRenderer viewport, WorldSelection display, Vector3 eye, int hour, long ready)
     {
+        // Asked for: not asked again for the same.
+        lightEye = eye;
+        lightHour = hour;
+        lightCoverage = display.Coverage;
+        lightReady = ready;
+        if (binding is not null)
+        {
+            bindNext = (display, eye, hour);
+            return;
+        }
+        var bones = new Dictionary<WorldAssetKey, WorldLightBones>();
+        foreach (WorldLodNode node in display.Coverage)
+            if (!bones.ContainsKey(node.Asset) && viewport.WorldAssetLightBones(node.Asset) is { } own)
+                bones.Add(node.Asset, own);
         bool withCoronas = coronas.IsCompletedSuccessfully && coronas.Result is not null;
-        WorldLightBinding lighting = WorldLightBinding.Resolve(display, viewport.WorldAssetLightBones, eye, hour: hour,
-            interior: withCoronas ? index.IsInInterior : null);
+        Func<WorldLodNode, bool>? interior = withCoronas ? index.IsInInterior : null;
+        binding = Task.Run(() => (WorldLightBinding.Resolve(display, key => bones.GetValueOrDefault(key), eye, hour: hour, interior: interior), withCoronas));
+    }
+
+    // The lights bound in the background, once they are, given to the view; then the next asked for meanwhile.
+    private void TakeLights(ViewportRenderer viewport)
+    {
+        if (binding?.IsCompleted != true)
+            return;
+        (WorldLightBinding lighting, bool withCoronas) = binding.GetAwaiter().GetResult();
+        binding = null;
         viewport.SetLocalLights(lighting.Lights);
         if (withCoronas)
         {
@@ -599,13 +629,14 @@ internal sealed class WorldStreamer : IDisposable
         }
         LightCount = lighting.Lights.Count;
         lightsTruncated = lighting.IsTruncated;
-        lightEye = eye;
-        lightHour = hour;
-        lightCoverage = display.Coverage;
-        lightReady = ready;
         lock (gate)
             foreach (string message in lighting.Diagnostics)
                 Note(message);
+        if (bindNext is var (display, eye, hour))
+        {
+            bindNext = null;
+            BindLights(viewport, display, eye, hour, lightReady);
+        }
     }
 
     // How far the camera goes, and how long passes, before the LOD lights are chosen again: they fade by distance and
