@@ -341,23 +341,36 @@ public partial class ModelViewer : UserControl, IModalContent
     // saved for a fragment or dictionary, which can't take them back, over its own; and the game's dictionaries, once found.
     private byte[] data = [];
     private IReadOnlyList<FiveFury.Textures.Texture>? savedTextures;
+
+    // The textures renamed in the editor since the file was read, by the names the file gives them: how the drawable read
+    // from it again finds savedTextures, which have the names they have now.
+    private Dictionary<string, string>? savedRenames;
     private IReadOnlyList<NearbyDictionary> gameDictionaries = [];
 
     /// <summary>
-    /// Opens the drawable's embedded textures in the texture viewer, over this viewer; each time it saves, the drawable is
-    /// shown with them as saved.
+    /// Opens the drawable's embedded textures in the texture viewer, over this viewer, as they are here: each time it
+    /// saves, they go into the drawable, which is shown with them and has them to write when it is saved.
     /// </summary>
     internal bool OpenTextures()
     {
         // Nor while a save is being written, which the editor's would race.
         if (!TexturesOpenable || saving || file.OpenTextures is not { } open)
             return false;
-        open(saved => TexturesSaved = ShowSaved(saved));
+        // A .ydr's are in what it is read from; a fragment's or a dictionary's, once changed, are laid over its own.
+        bool inData = file.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase);
+        open(new EmbeddedTextures(file.Name, data, inData ? null : modelTextures, saved => TexturesSaved = ShowSaved(saved)));
         return true;
     }
 
-    // Saved as another file, the texture editor would still open the original's textures, so they can't be opened.
-    private bool TexturesOpenable => texturesAvailable && !savedElsewhere;
+    private bool TexturesOpenable => texturesAvailable;
+
+    // The embedded textures the texture editor saved into the drawable (null while they're the file's own), and which
+    // change of them is shown, and which was last saved: the drawable has unsaved changes while those differ.
+    private IReadOnlyList<FiveFury.Textures.Texture>? modelTextures;
+    private int textureRevision, savedTextureRevision;
+
+    /// <summary>Whether shader values or embedded textures are changed and not saved.</summary>
+    private bool Dirty => shaderEdits.Dirty || textureRevision != savedTextureRevision;
 
     /// <summary>Done once the drawable is shown with the textures last saved in the texture viewer.</summary>
     internal Task TexturesSaved { get; private set; } = Task.CompletedTask;
@@ -372,19 +385,108 @@ public partial class ModelViewer : UserControl, IModalContent
     /// The drawable read again with its textures as saved, shown in place of the one shown, as it was: a GTA V .ydr from
     /// the file it was saved as; a fragment's, a dictionary's or an RDR2 drawable's textures over its own.
     /// </summary>
-    private async Task ShowSaved(SavedDocument saved)
+    private Task ShowSaved(SavedDocument saved)
     {
         if (closed || surfaces is null)
-            return;
-        // A GTA V .ydr takes them back into itself; RDR2's are a dictionary of their own, saved elsewhere, laid over it.
-        if (file.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase) && !Textures.Rdr2TextureSource.IsRdr2(data))
+            return Task.CompletedTask;
+        bool rdr2 = Textures.Rdr2TextureSource.IsRdr2(data);
+        TextureState? before = rdr2 ? null : TexturesNow;
+        // A GTA V .ydr takes them back into itself; a fragment's or a dictionary's, and RDR2's, which are a dictionary of
+        // their own saved elsewhere, are laid over its own.
+        if (file.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase) && !rdr2)
             data = saved.Data;
         else
+        {
             savedTextures = saved.Textures;
+            savedRenames = Renamed(savedRenames, saved.Renames);
+        }
+        // A GTA V drawable's are its own, a change to save with it, and to undo among the shader values' changes.
+        if (!rdr2)
+        {
+            modelTextures = saved.Textures;
+            textureRevision = ++textureChanges;
+            renamedSinceShown = Renamed(renamedSinceShown, saved.Renames);
+            TextureState after = TexturesNow;
+            IReadOnlyDictionary<string, string>? renamed = saved.Renames, back = Reversed(saved.Renames);
+            shaderEdits.Record(() => PutBackTextures(before!.Value, back), () => PutBackTextures(after, renamed));
+            RefreshTitle();
+        }
+        return ReadAgain();
+    }
+
+    // Whether a read of the drawable with its textures waits for a geometry's entry of its own to be saved or undone.
+    private bool readWaiting;
+
+    // The read that waited, once nothing holds it back.
+    private void ReadWaiting()
+    {
+        if (readWaiting && !closed && !shaderEdits.HasUnsavedSplits)
+            TexturesSaved = ReadAgain();
+    }
+
+    // The drawable's embedded textures at a change of them, and which change that is (0 the file's own): just the
+    // textures, so taking one back keeps what was done to the drawable since (a geometry's entry of its own, saved).
+    private readonly record struct TextureState(IReadOnlyList<FiveFury.Textures.Texture> Textures, int Revision);
+
+    private TextureState TexturesNow =>
+        new(modelTextures ?? savedTextures ?? ModelContent.EmbeddedTextures(file.Name, data).Textures, textureRevision);
+
+    // How many changes of the textures were made: each is numbered, so one undone and another made aren't taken for the same.
+    private int textureChanges;
+
+    // The textures as they were before or after a change, undone or done again, through the renames from those to
+    // these: put into what a .ydr is read from as it is now, laid over a fragment's or a dictionary's; shown, and saved
+    // as they are then.
+    private bool PutBackTextures(TextureState state, IReadOnlyDictionary<string, string>? renamed)
+    {
+        if (file.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                FiveFury.Ydr.Ydr ydr = FiveFury.Ydr.Ydr.Read(data);
+                ModelContent.PutEmbedded([ydr.Drawable], state.Textures, renamed);
+                data = ydr.Write();
+            }
+            catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException
+                or NotSupportedException or InvalidOperationException)
+            {
+                StatusText.Text = $"Couldn't put the textures back: {error.Message}";
+                return false;
+            }
+        }
+        else
+        {
+            savedTextures = state.Textures;
+            savedRenames = Renamed(savedRenames, renamed);
+        }
+        modelTextures = state.Textures;
+        textureRevision = state.Revision;
+        renamedSinceShown = Renamed(renamedSinceShown, renamed);
+        RefreshTitle();
+        TexturesSaved = ReadAgain();
+        return true;
+    }
+
+    // Renames the other way, from the new names to the old; of two given the same name, the last.
+    private static IReadOnlyDictionary<string, string>? Reversed(IReadOnlyDictionary<string, string>? renamed)
+    {
+        if (renamed is null)
+            return null;
+        var back = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach ((string was, string now) in renamed)
+            back[now] = was;
+        return back;
+    }
+
+    // The drawable read again from what it is read from now, with the textures laid over it, and shown as it was.
+    private async Task ReadAgain()
+    {
         int read = ++generation;
         // A geometry given an entry of its own isn't in the file until it's saved, so it isn't read again until then;
-        // the drawable shown has the textures as they were, and isn't saved over them.
-        if (shaderEdits.HasUnsavedSplits)
+        // the drawable shown has the textures as they were, and isn't saved over them. It is read once that's saved or
+        // undone (ReadWaiting).
+        readWaiting = shaderEdits.HasUnsavedSplits;
+        if (readWaiting)
             return;
         ModelContent? again;
         string? failure;
@@ -393,11 +495,17 @@ public partial class ModelViewer : UserControl, IModalContent
         {
             byte[] current = data;
             IReadOnlyList<FiveFury.Textures.Texture>? edited = savedTextures;
+            Dictionary<string, string>? renamed = savedRenames;
             game = gameDictionaries;
-            (again, failure) = await Task.Run(() => Read(file, current, game, edited));
+            (again, failure) = await Task.Run(() => Read(file, current, game, edited, renamed));
             // Nor when one was given while it was read, or the textures were saved again meanwhile: that read shows them.
-            if (closed || shaderEdits.HasUnsavedSplits || read != generation)
+            if (closed || read != generation)
                 return;
+            if (shaderEdits.HasUnsavedSplits)
+            {
+                readWaiting = true;
+                return;
+            }
         }
         // The game's dictionaries came meanwhile, and may be shown already: it is read again with them.
         while (!ReferenceEquals(game, gameDictionaries));
@@ -406,9 +514,31 @@ public partial class ModelViewer : UserControl, IModalContent
             ShowAgain(after);
             ShowTextures(after);
             ShowStats(after);
+            // A .ydr read again from what the editor saved has its materials as it left them, renames and all.
+            if (file.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase))
+                renamedSinceShown = null;
         }
         if (started)
             StatusText.Text = again?.Surfaces is not null ? Location : failure ?? Location;
+    }
+
+    // The embedded textures renamed since the drawable shown was read (by the names its materials know them by): what
+    // its materials follow when the textures are put into it to be written. A .ydr read again from what the editor saved
+    // has them already; a fragment's or a dictionary's, read from the file, until it is saved.
+    private Dictionary<string, string>? renamedSinceShown;
+
+    // Renames made since, over those before: one renamed again goes from its first name to its last.
+    private static Dictionary<string, string>? Renamed(Dictionary<string, string>? before, IReadOnlyDictionary<string, string>? since)
+    {
+        if (since is null || since.Count == 0)
+            return before;
+        var renamed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach ((string first, string was) in before ?? [])
+            renamed[first] = since.GetValueOrDefault(was, was);
+        foreach ((string was, string now) in since)
+            if (!(before ?? []).ContainsValue(was) && !renamed.ContainsKey(was))
+                renamed[was] = now;
+        return renamed;
     }
 
     /// <summary>Shows a fragment damaged, its damaged drawables in place of their intact ones, or intact; one with no damaged state stays intact.</summary>
@@ -713,6 +843,7 @@ public partial class ModelViewer : UserControl, IModalContent
     {
         if (surfaces?.Rebuild() is { } after)
             ShowAgain(after, carry: false);
+        ReadWaiting();
     }
 
     /// <summary>An entry's values changed: every material drawn with it is drawn again with them.</summary>
@@ -777,7 +908,7 @@ public partial class ModelViewer : UserControl, IModalContent
         return false;
     }
 
-    /// <summary>Takes the last change to the shader values back, and draws it at once.</summary>
+    /// <summary>Takes the last change to the shader values or the embedded textures back, and draws it at once.</summary>
     internal bool Undo()
     {
         bool undone = shaderEdits.Undo();
@@ -796,16 +927,15 @@ public partial class ModelViewer : UserControl, IModalContent
     // The file's name as shown, and where Save puts it: as opened, until it is saved as another file.
     private string documentName;
     private SaveTarget? saveTarget;
-    private bool savedElsewhere;
 
     /// <summary>The file's name in the title, marked with an asterisk while it has unsaved changes.</summary>
-    private void RefreshTitle() => TitleText.Text = shaderEdits.Dirty ? $"{documentName} *" : documentName;
+    private void RefreshTitle() => TitleText.Text = Dirty ? $"{documentName} *" : documentName;
 
     /// <summary>Whether the file can be saved where it lives: it was opened from one, and can be written again.</summary>
     internal bool CanSave => saveTarget is not null && surfaces?.Writer is not null;
 
-    /// <summary>Whether shader values are changed and not saved, in a file that can be saved: what closing asks about.</summary>
-    internal bool HasUnsavedChanges => shaderEdits.Dirty && CanSave;
+    /// <summary>Whether shader values or embedded textures are changed and not saved, in a file that can be saved: what closing asks about.</summary>
+    internal bool HasUnsavedChanges => Dirty && CanSave;
 
     /// <summary>The file's name as shown: as opened, or as it was last saved as.</summary>
     internal string DocumentName => documentName;
@@ -817,7 +947,7 @@ public partial class ModelViewer : UserControl, IModalContent
     /// Saves the changed shader values before the app or a tab closes; true once all of them are in the file. A value
     /// changed while it was written isn't, and stays unsaved: then it is false, and the closing stops.
     /// </summary>
-    internal async Task<bool> SaveBeforeClosing() => Save() && await Saving && !shaderEdits.Dirty;
+    internal async Task<bool> SaveBeforeClosing() => Save() && await Saving && !Dirty;
 
     /// <summary>Closes the viewer without asking, its changes let go: its tab closes, and was told not to save them.</summary>
     internal void CloseWithoutAsking()
@@ -839,7 +969,7 @@ public partial class ModelViewer : UserControl, IModalContent
     /// </summary>
     internal bool Save()
     {
-        if (saving || !shaderEdits.Dirty || saveTarget is not { } target)
+        if (saving || !Dirty || saveTarget is not { } target)
             return false;
         return SaveTo(target, documentName, null);
     }
@@ -875,9 +1005,6 @@ public partial class ModelViewer : UserControl, IModalContent
                 // From now on it is that file: Save saves there, and the title says so.
                 saveTarget = target;
                 documentName = name;
-                savedElsewhere = true;
-                if (surfaces is not null)
-                    ShowTextures(surfaces);
                 RefreshTitle();
             }))
             return false;
@@ -930,7 +1057,6 @@ public partial class ModelViewer : UserControl, IModalContent
             }
             // From now on it is that file, as a drawable saved as another is: the title says so.
             documentName = name;
-            savedElsewhere = true;
             RefreshTitle();
             if (!closed)
                 StatusText.Text = $"Saved {name}";
@@ -941,33 +1067,58 @@ public partial class ModelViewer : UserControl, IModalContent
     // Writes the file as it is now through a target, off the UI thread; then, once it is written, runs afterwards.
     private bool SaveTo(SaveTarget target, string name, Action? afterwards)
     {
-        if (surfaces?.Writer is not { } write)
+        if (surfaces?.Writer is null)
             return false;
-        if (shownGeneration != generation)
+        // Textures given to it are being read into it (not while a geometry's entry of its own is unsaved, when they
+        // aren't): it is written once they show, from what was read, with the materials as the editor left them.
+        if (!TexturesSaved.IsCompleted && !shaderEdits.HasUnsavedSplits)
         {
-            ShowSaveFailure(name, TexturesSaved.IsCompleted
-                ? "its textures were saved since it was read, and saving it now would put the old ones back. Open it again to save its shader parameters"
-                : "it is still being read again with the textures just saved. Save it once they show");
-            return false;
+            saving = true;
+            StatusText.Foreground = Ui.Theme.TextFaint;
+            StatusText.Text = $"Saving {name}…";
+            Saving = AfterRead();
+            return true;
+
+            async Task<bool> AfterRead()
+            {
+                await TexturesSaved;
+                saving = false;
+                return !closed && Write(target, name, afterwards) is { } written && await written;
+            }
         }
-        // What is written is what the values are now; a change made while it is put in place stays a change.
+        if (Write(target, name, afterwards) is not { } writing)
+            return false;
+        Saving = writing;
+        return true;
+    }
+
+    // The drawable written as it is now and put where it lives, off the UI thread; null when it can't be.
+    private Task<bool>? Write(SaveTarget target, string name, Action? afterwards)
+    {
+        if (surfaces?.Writer is not { } write)
+            return null;
+        // What is written is what the values and textures are now; a change made while it is put in place stays a
+        // change. The textures are put into the drawable shown, which isn't drawn with them while a geometry has an
+        // entry of its own not saved, with the materials' references following their renames.
         ShaderSnapshot saved = shaderEdits.Snapshot();
+        int textures = textureRevision;
         byte[] bytes;
         try
         {
+            if (modelTextures is { } given)
+                surfaces.PutTextures?.Invoke(given, renamedSinceShown);
             bytes = write();
             target.Prepare?.Invoke();
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {
             ShowSaveFailure(name, error.Message);
-            return false;
+            return null;
         }
         saving = true;
         StatusText.Foreground = Ui.Theme.TextFaint;
         StatusText.Text = $"Saving {name}…";
-        Saving = Finish();
-        return true;
+        return Finish();
 
         async Task<bool> Finish()
         {
@@ -984,14 +1135,23 @@ public partial class ModelViewer : UserControl, IModalContent
             if (failure is null)
             {
                 // Read again from what was saved, from now on: the drawable shown is what was written, and a read begun
-                // before it was isn't shown.
-                data = bytes;
-                bool current = shownGeneration == generation;
-                generation++;
-                if (current)
-                    shownGeneration = generation;
+                // before it was isn't shown. Not when its textures were changed meanwhile: what it is read from has them.
+                if (textureRevision == textures)
+                {
+                    data = bytes;
+                    renamedSinceShown = null;
+                    savedRenames = null;
+                    surfaces?.SettleTextureNames?.Invoke();
+                    bool current = shownGeneration == generation;
+                    generation++;
+                    if (current)
+                        shownGeneration = generation;
+                }
                 afterwards?.Invoke();
                 shaderEdits.MarkSaved(saved);
+                savedTextureRevision = textures;
+                RefreshTitle();
+                ReadWaiting();
                 if (gameTexturesWaiting && !closed && !shaderEdits.HasUnsavedSplits)
                 {
                     gameTexturesWaiting = false;
@@ -1091,7 +1251,7 @@ public partial class ModelViewer : UserControl, IModalContent
         : new(
         ("File",
         [
-            new("Save", "Ctrl+S", () => Save(), () => CanSave && shaderEdits.Dirty && !saving),
+            new("Save", "Ctrl+S", () => Save(), () => CanSave && Dirty && !saving),
             new("Save as…", "Ctrl+Shift+S", () => _ = SaveAs(), () => surfaces?.Writer is not null && !saving),
             null,
             new("Embedded textures…", "T", () => OpenTextures(), () => TexturesOpenable && !saving),
@@ -1717,7 +1877,8 @@ public partial class ModelViewer : UserControl, IModalContent
                 int read = generation;
                 byte[] current = data;
                 IReadOnlyList<FiveFury.Textures.Texture>? edited = savedTextures;
-                (ModelContent? again, _) = await Task.Run(() => Read(file, current, game, edited));
+                Dictionary<string, string>? renamed = savedRenames;
+                (ModelContent? again, _) = await Task.Run(() => Read(file, current, game, edited, renamed));
                 // Saved meanwhile, here or in the texture editor: what was read is older than the file now, so it is
                 // read again from what was saved.
                 if (read != generation)
@@ -1768,7 +1929,7 @@ public partial class ModelViewer : UserControl, IModalContent
     }
 
     private static (ModelContent? Content, string? Failure) Read(ModelFile file, byte[] data, IReadOnlyList<NearbyDictionary> game,
-        IReadOnlyList<FiveFury.Textures.Texture>? savedTextures)
+        IReadOnlyList<FiveFury.Textures.Texture>? savedTextures, IReadOnlyDictionary<string, string>? renamed = null)
     {
         try
         {
@@ -1784,7 +1945,7 @@ public partial class ModelViewer : UserControl, IModalContent
                 {
                 }
             }
-            return (ModelContent.Read(file.Name, data, file.Dictionaries, game, savedTextures, file.GameHolding, file.Nearby, materials), null);
+            return (ModelContent.Read(file.Name, data, file.Dictionaries, game, savedTextures, file.GameHolding, file.Nearby, materials, renamed), null);
         }
         catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException
             or NotSupportedException or OverflowException)
@@ -1945,7 +2106,7 @@ public partial class ModelViewer : UserControl, IModalContent
                 _ = CloseOnceSaved(request);
                 return;
             }
-            if (shaderEdits.Dirty && CanSave)
+            if (Dirty && CanSave)
             {
                 AskToSave();
                 return;
