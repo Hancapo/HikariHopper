@@ -118,7 +118,11 @@ internal sealed partial class ViewportHost : NativeControlHost
         renderer.Anisotropy = Core.GraphicsSettings.Anisotropy;
         renderer.RenderScale = Core.GraphicsSettings.RenderScale / 100f;
         renderer.ReflectionWidth = (uint)Core.GraphicsSettings.ReflectionWidth;
+        renderer.UnlockedFrameRate = unlocked = Core.GraphicsSettings.UnlockedFrameRate;
     }
+
+    // Frames drawn one after another, as fast as they go, rather than at the pacer's ticks (GraphicsSettings.UnlockedFrameRate).
+    private volatile bool unlocked;
 
     private void OnGraphicsChanged()
     {
@@ -495,10 +499,11 @@ internal sealed partial class ViewportHost : NativeControlHost
         }
         // The pacer's rate follows how long frames take. A frame slower than a tick asks for the next at once rather
         // than sleeping until the next; input still comes first, as WM_PAINT waits for the message queue to drain.
+        // Unlocked, a frame drawn asks for the next at once, the pacer's ticks only starting them again after a pause.
         double took = Stopwatch.GetElapsedTime(start).TotalSeconds;
-        if (drew)
+        if (drew && !unlocked)
             pacer?.FrameTook(took);
-        chained = !stopped && pacer is { } p && (took >= p.Period || blankWhileDrawing);
+        chained = !stopped && (unlocked && drew || pacer is { } p && (took >= p.Period || blankWhileDrawing));
         if (chained)
             InvalidateRect(hwnd, 0, 0);
     }
