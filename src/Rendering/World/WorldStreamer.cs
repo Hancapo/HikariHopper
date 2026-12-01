@@ -57,6 +57,10 @@ internal sealed class WorldStreamer : IDisposable
 
     private readonly WorldIndex index;
     private readonly Func<WorldLodNode, InteriorAmbient?> ambient;
+
+    // A placement's ambient scales at the hour it's first prepared, as the game sets them when it makes its drawable.
+    private readonly Func<WorldLodNode, Vector2> ambientScale;
+    private float ambientHours;
     private readonly CancellationTokenSource stop = new();
     private readonly Lock gate = new();
     private readonly SemaphoreSlim workAvailable;
@@ -155,6 +159,7 @@ internal sealed class WorldStreamer : IDisposable
     public WorldStreamer(WorldIndex index)
     {
         ambient = index.AmbientOf;
+        ambientScale = node => index.AmbientScaleOf(node, ambientHours);
         this.index = index;
         observe = budget.Observe;
         // Half the cores, at most four, leave the UI thread and the GPU's driver theirs.
@@ -340,6 +345,7 @@ internal sealed class WorldStreamer : IDisposable
     /// <param name="hours">The time of day, which time archetypes (lights on at night, say) follow.</param>
     public void Update(ViewportRenderer viewport, float seconds, float hours)
     {
+        ambientHours = hours;
         if (!ReferenceEquals(renderer, viewport))
         {
             // Another viewport (the native view was made again): it holds nothing yet. The game's pipelines start
@@ -513,6 +519,7 @@ internal sealed class WorldStreamer : IDisposable
             return;
         applying = null;
         viewport.WorldAmbient = ambient;
+        viewport.WorldAmbientScale = ambientScale;
         viewport.SetWorldSelection(display);
         // The lights again when the cut or its uploads changed, the hour did, or the camera moved and some were left out.
         long ready = viewport.WorldReadyRevision;

@@ -8,7 +8,7 @@ using HikariHopper.Views;
 
 namespace HikariHopper.Tests;
 
-/// <summary>File › Open folder… and folders dropped on the tab strip: a folder in a tab of its own, with a game.</summary>
+/// <summary>File › Open › Folder… and folders dropped on the tab strip: a folder in a tab of its own, with a game.</summary>
 [Collection(ExplorerCollection.Name)]
 public sealed class OpenFolderTests : ExplorerTestBase
 {

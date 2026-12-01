@@ -47,6 +47,10 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
     // The swap chain's format, and the sRGB view of it that frames are shown through; frames are drawn to a texture of
     // their own first (ViewportRenderer.Antialiasing.cs), in the frame format every pass's pipeline is made for.
     private readonly TextureFormat surfaceFormat;
+
+    // How the window's surface can present (Fifo always), and whether frames are unlocked.
+    private readonly PresentMode[] presentModes = [PresentMode.Fifo];
+    private bool unlockedFrameRate;
     private readonly TextureFormat presentFormat;
     private readonly TextureFormat viewFormat = FrameFormat;
     private readonly float[] scene = new float[SceneBytes / sizeof(float)];
@@ -96,6 +100,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
                 // drawn through an sRGB view of it.
                 SurfaceCapabilities capabilities = surface.GetCapabilities(adapter) ?? throw new NotSupportedException("The window's capabilities are unknown.");
                 ReadOnlySpan<TextureFormat> formats = capabilities.Formats;
+                presentModes = [.. capabilities.PresentModes];
                 surfaceFormat = formats.Contains(TextureFormat.BGRA8UnormSrgb) ? TextureFormat.BGRA8UnormSrgb
                     : formats.Contains(TextureFormat.BGRA8Unorm) ? TextureFormat.BGRA8Unorm
                     : formats.Contains(TextureFormat.RGBA8Unorm) ? TextureFormat.RGBA8Unorm
@@ -332,6 +337,32 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         return buffer;
     }
 
+    /// <summary>
+    /// Whether frames are shown as soon as they're drawn, tearing allowed, rather than at the display's next refresh: the
+    /// surface presents immediately where it can, else into a mailbox, else (where it can only wait) as before. Set, the
+    /// swap chain is configured again.
+    /// </summary>
+    public bool UnlockedFrameRate
+    {
+        get => unlockedFrameRate;
+        set
+        {
+            if (unlockedFrameRate == value)
+                return;
+            unlockedFrameRate = value;
+            if (width > 0 && height > 0)
+                Resize(width, height);
+        }
+    }
+
+    /// <summary>How the window's surface can present.</summary>
+    internal IReadOnlyList<PresentMode> SurfacePresentModes => presentModes;
+
+    /// <summary>How the surface presents: in step with the display, or as unlocked as it can.</summary>
+    internal PresentMode SurfacePresentMode => !unlockedFrameRate ? PresentMode.Fifo
+        : presentModes.Contains(PresentMode.Immediate) ? PresentMode.Immediate
+        : presentModes.Contains(PresentMode.Mailbox) ? PresentMode.Mailbox : PresentMode.Fifo;
+
     /// <summary>Reconfigures the swap chain for a window resized to these pixels; an empty window draws nothing.</summary>
     public void Resize(int width, int height)
     {
@@ -349,7 +380,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             ViewFormats = surfaceFormat == presentFormat ? [] : [presentFormat],
             Width = (uint)width,
             Height = (uint)height,
-            PresentMode = PresentMode.Fifo,
+            PresentMode = SurfacePresentMode,
         });
         depth?.Destroy();
         depth = device.CreateTexture(new TextureDescriptor
