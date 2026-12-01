@@ -228,8 +228,8 @@ internal sealed unsafe partial class ViewportRenderer
         // GTA V's fog over its world, which its shaders take (Gta5/world_fog.wgsl).
         static string GtaFog() => Read("Gta5/fog.wgsl") + "\n" + Read("Gta5/world_fog.wgsl") + "\n";
         Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Code = Code() }));
-        RenderPipeline Pipeline(CullMode cull, bool blend, bool decal = false) =>
-            Compile($"{name}/{cull}/{blend}/{decal}/{viewFormat}", () => Describe(cull, blend, decal), prepare);
+        RenderPipeline Pipeline(CullMode cull, bool blend, bool decal = false, bool modulate = false) =>
+            Compile($"{name}/{cull}/{blend}/{decal}/{(modulate ? "modulate/" : "")}{viewFormat}", () => Describe(cull, blend, decal, modulate), prepare);
         // GTA V's blended surfaces are drawn after its world's fog pass, and take the fog themselves.
         string Fragment(bool blend, bool decal) => (family, blend && !decal) switch
         {
@@ -238,7 +238,8 @@ internal sealed unsafe partial class ViewportRenderer
             _ => fragment,
         };
         // Decals are pulled towards the camera a little, as RedFury's are, over the surface they lie on.
-        RenderPipelineDescriptor Describe(CullMode cull, bool blend, bool decal) => new()
+        // A modulating decal (decal_normal_only) multiplies the frame by its colour, its alpha left as it was.
+        RenderPipelineDescriptor Describe(CullMode cull, bool blend, bool decal, bool modulate) => new()
         {
                 Layout = layout,
                 Vertex = new VertexState { Module = shader.Value, EntryPoint = vertex, Buffers = [SurfaceVertexLayout(), WorldInstanceLayout()] },
@@ -252,7 +253,11 @@ internal sealed unsafe partial class ViewportRenderer
                     Targets = HdrTargets(new ColorTargetState
                     {
                         Format = HdrFormat,
-                        Blend = blend ? new BlendState
+                        Blend = modulate ? new BlendState
+                        {
+                            Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Dst, DstFactor = BlendFactor.Zero },
+                            Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Zero, DstFactor = BlendFactor.One },
+                        } : blend ? new BlendState
                         {
                             Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.SrcAlpha, DstFactor = BlendFactor.OneMinusSrcAlpha },
                             Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.OneMinusSrcAlpha },
@@ -274,13 +279,14 @@ internal sealed unsafe partial class ViewportRenderer
         // Water is only ever blended over the copy of what's behind it.
         if (family is WorldFamily.Rdr2Water or WorldFamily.GtaWater)
         {
-            worldSolid[f] = worldUnculled[f] = worldDecal[f] = worldBlended[f] = Pipeline(CullMode.None, blend: true);
+            worldSolid[f] = worldUnculled[f] = worldDecal[f] = worldModulated[f] = worldBlended[f] = Pipeline(CullMode.None, blend: true);
             return;
         }
         worldSolid[f] = Pipeline(CullMode.Back, blend: false);
         worldUnculled[f] = Pipeline(CullMode.None, blend: false);
         worldBlended[f] = Pipeline(CullMode.None, blend: true);
         worldDecal[f] = Pipeline(CullMode.None, blend: true, decal: true);
+        worldModulated[f] = Pipeline(CullMode.None, blend: true, decal: true, modulate: true);
 
         // Cut-outs into the shadow through their material's alpha; terrain is never cut out.
         if (family == WorldFamily.GtaTerrain)
@@ -482,7 +488,7 @@ internal sealed unsafe partial class ViewportRenderer
             {
                 if (!mesh.Decal || !mesh.Part.Shown)
                     continue;
-                pipeline = worldDecal[family];
+                pipeline = mesh.Modulates ? worldModulated[family] : worldDecal[family];
             }
             else
             {

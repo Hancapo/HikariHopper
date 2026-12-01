@@ -245,6 +245,26 @@ public partial class SettingsDialog : ModalSheet
             GraphicsSettings.RenderScale = GraphicsSettings.RenderScales[side];
             RefreshGraphics();
         };
+        FrameRateSwitch.Sides.Add(new Controls.SwitchSide
+        {
+            Text = "Display",
+            Width = 72,
+            Label = "The display's frame rate",
+            ToolTip = "Display: in step with the display's refresh, or a whole fraction of it when frames take longer",
+        });
+        FrameRateSwitch.Sides.Add(new Controls.SwitchSide
+        {
+            Text = "Unlocked",
+            Width = 80,
+            Label = "An unlocked frame rate",
+            ToolTip = "Unlocked: as fast as the GPU draws, tearing allowed",
+        });
+        FrameRateSwitch.RefreshSides();
+        FrameRateSwitch.SideRequested += (_, side) =>
+        {
+            GraphicsSettings.UnlockedFrameRate = side == 1;
+            RefreshGraphics();
+        };
         foreach ((string name, int width) in new[] { "Low", "Medium", "High" }.Zip(GraphicsSettings.ReflectionWidths))
             ReflectionSwitch.Sides.Add(new Controls.SwitchSide
             {
@@ -276,6 +296,7 @@ public partial class SettingsDialog : ModalSheet
         Avalonia.Automation.AutomationProperties.SetName(BloomSwitch, "Bloom");
         Avalonia.Automation.AutomationProperties.SetName(ShadowSwitch, "Shadows");
         Avalonia.Automation.AutomationProperties.SetName(ScaleSwitch, "Render scale");
+        Avalonia.Automation.AutomationProperties.SetName(FrameRateSwitch, "Frame rate");
         Avalonia.Automation.AutomationProperties.SetName(ReflectionSwitch, "Reflections");
         Avalonia.Automation.AutomationProperties.SetName(FilteringSwitch, "Texture filtering");
     }
@@ -288,6 +309,7 @@ public partial class SettingsDialog : ModalSheet
             ? 1 + IndexOf(GraphicsSettings.ShadowResolutions, GraphicsSettings.ShadowResolution) : 0;
         FilteringSwitch.SelectedIndex = IndexOf(GraphicsSettings.Anisotropies, GraphicsSettings.Anisotropy);
         ScaleSwitch.SelectedIndex = IndexOf(GraphicsSettings.RenderScales, GraphicsSettings.RenderScale);
+        FrameRateSwitch.SelectedIndex = GraphicsSettings.UnlockedFrameRate ? 1 : 0;
         ReflectionSwitch.SelectedIndex = IndexOf(GraphicsSettings.ReflectionWidths, GraphicsSettings.ReflectionWidth);
 
         static int IndexOf(IReadOnlyList<int> values, int value) => Math.Max(0, values.ToList().IndexOf(value));
