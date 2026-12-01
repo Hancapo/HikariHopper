@@ -50,6 +50,11 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.NotNull(index.Locate(placed.Asset.Hash, placed.Asset.Extension));
             Assert.EndsWith(".ymap", index.Locate(placed.Id.Map, 73)!.Name);
             Assert.DoesNotContain("0x", index.NameOf(placed.Id.Map));
+            // Its props take their ambient scales from where they stand: outdoors, no artificial ambient; the buildings
+            // whose archetypes don't take them keep all of theirs.
+            WorldLodNode[] props = [.. near.Where(node => (node.ArchetypeFlags & (ulong)FiveFury.Ytyp.ArchetypeFlags.UseAmbientScale) != 0)];
+            Assert.Contains(props, node => index.AmbientScaleOf(node, 2) == new Vector2(1, 0));
+            Assert.All(near.Except(props).Take(50), node => Assert.Equal(Vector2.One, index.AmbientScaleOf(node, 2)));
             // Its roads: their own dictionary holds only some of their textures, the rest are its gtxd parents'
             // (downtownrd, then globalroads); all of them are found, and the surfaces are drawn.
             WorldLodNode road = near.First(node => node.Asset.TextureDictionary == new CommonFury.Hashing.Hash32("dt1_rd1_1").Value);

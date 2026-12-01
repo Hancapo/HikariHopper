@@ -17,6 +17,15 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Both worlds count each model's memory once, so they no longer reach their 4 GB limit and drop models, and the shadows they cast, while the camera moves. ([#339](https://github.com/Hancapo/HikariHopper/pull/339))
 - Both worlds free the draw lists they record again as models change detail, which they kept for good: 1.1 GB after two minutes of flying over GTA V's city. ([#340](https://github.com/Hancapo/HikariHopper/pull/340))
 - Shadows in both worlds hold steady after models are let go, instead of buildings' shadows flickering on and off with the camera still. ([#340](https://github.com/Hancapo/HikariHopper/pull/340))
+- GTA V surfaces reflect their surroundings by the greater of their natural and artificial ambient scales, as the game does, instead of the natural one alone, so shiny surfaces the sky reaches less than street lights do (under awnings and bridges, in doorways) no longer reflect too little: a quarter as much where their vertex occlusion halved the sky's share. ([#347](https://github.com/Hancapo/HikariHopper/pull/347))
+
+- GTA V's props are lit at night as the game lights them, instead of glowing orange under roofs while the ground around them stays dark. Outdoors, a prop takes no artificial ambient but what the timecycle boxes it stands in give, and the map's own ambient scales where it sets them. ([#355](https://github.com/Hancapo/HikariHopper/pull/355))
+
+- Decals, glass and other blended surfaces can be selected in both worlds: a decal where it shows, over the surface it lies on, and a window as its pane rather than what is behind it. A model made only of decals is outlined by them. GTA V's night-only lights, drawn as nothing by day, are no longer selected then. ([#356](https://github.com/Hancapo/HikariHopper/pull/356))
+
+- A right click in a world leaves the selection as it is and opens the selected model's menu, instead of selecting whatever is under the pointer. ([#357](https://github.com/Hancapo/HikariHopper/pull/357))
+
+- GTA V's trees show their leaves from both sides, as the game draws a tree's cut-outs, instead of looking half bare from wherever their leaf cards face away. ([#358](https://github.com/Hancapo/HikariHopper/pull/358))
 
 - GTA V's freeway signs are lettered, and the grooves and creases interiors lay on their walls bend their light, as the game draws its `distance_map` and `decal_normal_only` decals; the lettering was white blocks, and the grooves purple-blue strips of their normal maps. ([#359](https://github.com/Hancapo/HikariHopper/pull/359))
 
@@ -25,6 +34,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Red Dead Redemption 2's world keeps 967 MB less in memory at Valentine by letting go of texture pixels once they're on the GPU, and puts 194 MB fewer textures on it. ([#339](https://github.com/Hancapo/HikariHopper/pull/339))
 - Both worlds let go of the models the camera left behind half a minute ago, so their memory comes back down: back at Legion Square after a 3.5 km flight out, the process holds 5.3 GB instead of 8.2 GB and the GPU 2.2 GB instead of 4.5 GB. ([#340](https://github.com/Hancapo/HikariHopper/pull/340))
 - Moving through a world allocates 11–14 MB a second instead of 80, and standing still none instead of 29. ([#340](https://github.com/Hancapo/HikariHopper/pull/340))
+- Both worlds hitch less as they stream, the garbage collector now working on every core: a minute of flying over GTA V's map pauses for 0.5 s instead of 1.5 s, and half as many frames take twice as long as those around them. ([#346](https://github.com/Hancapo/HikariHopper/pull/346))
 
 ## [0.3.0] - 2026-11-20
 
