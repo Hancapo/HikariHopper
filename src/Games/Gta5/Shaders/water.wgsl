@@ -1,19 +1,20 @@
 // GTA V's water, as water.fxc's PS_WaterSinglePass shades it (the same arithmetic in Enhanced's program as in Legacy's,
 // whose constants are named): the ocean, lakes and pools of water.xml, and the water shaders' drawables (rivers,
 // fountains), each placement drawn as the world draws its assets (World/world_instances.wgsl).
-//   - Light: the water's ambient colour, and its directional colour by the sun's height and the shadow, through the fog
-//     colour (squared, as the map is stored): the colour the water scatters.
+//   - Light: the water's ambient colour (the natural ambient's down light and its base), and its directional colour by
+//     the sun's height and the shadow, through the fog colour squared: the colour the water scatters.
 //   - Bump: graphics.ytd's wave bump, tiled, each tile offset by the noise map to hide the tiling, then two static
 //     bumps drifting with time, which bend the normal by the ripple scale.
 //   - The scene behind (the copy, Scene/light.wgsl's water_background and water_depth): seen through the water's depth,
-//     exp(-78.4 a^2 d) and, along the view, exp(-235.3 a^2 d |v.z|), with a the water's alpha; sunlight scattered back
-//     through the refracted view.
-//   - Foam over the shallows, then the reflection map (the same paraboloid) by a fresnel on N.V, and the sun's highlight
-//     by the specular falloff, all faded in over the first metre of depth.
+//     exp(-20e a^2 d) and, along the view, exp(-60e a^2 d |v.z|), with a the water's alpha, tinted by the fog colour
+//     (not squared); sunlight scattered back through the refracted view, by the fog colour too.
+//   - Foam over the shallows, then the reflection map (the same paraboloid) by the water's fresnel, and the sun's
+//     highlight by the specular falloff, all faded in over the first metre of depth.
 //   - Then the world's fog along the view to the surface: the game draws its water before its fog pass, which fogs the
 //     water by its depth; here the fog pass goes first and the water, which covers what's behind it, fogs itself.
-// The game's ambient and directional water colours are taken as the timecycle's natural ambient and sun colour; its
-// BlendSampler (the fresnel and foam curves) as Schlick's fresnel and a steep foam ramp; its wet map isn't read.
+// The game's directional water colour is taken as the timecycle's sun colour. Its BlendSampler, a table of the fresnel
+// and foam curves the game draws each frame, is worked out here as the table holds it. Its wet map (the foam that
+// boats and the shore stir up) isn't made: without it the static foam stays under the foam curve, as in the game.
 // Put after Scene/scene.wgsl, Scene/light.wgsl, World/water_common.wgsl, World/world_instances.wgsl, Gta5/fog.wgsl
 // and Gta5/world_fog.wgsl.
 
@@ -70,16 +71,24 @@ fn vs_gta_water(input: WaterInput, @location(8) source_index: u32) -> WaterOutpu
     return output;
 }
 
-// BlendSampler's red: the fresnel the game reads at (1 - N.V) * 0.3 + N.V, Schlick's for water here.
-fn water_fresnel(ndotv: f32) -> f32 {
-    let c = saturate(ndotv);
-    return 0.02 + 0.98 * pow(1.0 - c, 5.0);
+// BlendSampler: the game's 128 texels, each at its centre u, filtered between them and clamped at the ends.
+fn water_blend_u(value: f32) -> f32 {
+    return clamp(value, 0.5 / 128.0, 127.5 / 128.0);
 }
 
-// BlendSampler's green: the foam the game keeps of a value; a steep ramp over the strongest foam here (the game makes
-// its curve on the CPU).
+// BlendSampler's red: light reflected off water (n 1.33) polarised across the plane of incidence, at the cosine u.
+// The game reads it at mix(N.-V, 1, 0.3), so it never reaches grazing: at most about 0.26.
+fn water_fresnel(ndotv: f32) -> f32 {
+    let c = water_blend_u(mix(ndotv, 1.0, 0.3)) + 0.0001;
+    let s = sqrt(max(1.0 - c * c, 0.0)) / 1.33;
+    let t = 1.33 * sqrt(max(1.0 - s * s, 0.0));
+    let r = (c - t) / (c + t);
+    return r * r;
+}
+
+// BlendSampler's green: the foam kept of a value.
 fn water_foam(value: f32) -> f32 {
-    return smoothstep(0.17, 0.25, value);
+    return smoothstep(0.5, 0.7, water_blend_u(value));
 }
 
 @fragment
@@ -89,7 +98,7 @@ fn fs_gta_water(input: WaterOutput, @builtin(front_facing) front: bool) -> @loca
     let view = normalize(from_eye);
     let depth = dot(from_eye, scene.forward.xyz);
     let sun = normalize(light.sun_direction.xyz);
-    let ambient = light.natural_down.rgb;
+    let ambient = light.natural_down.rgb + light.natural_up.rgb;
     let directional = light.sun_colour.rgb;
     let geometric = input.normal * select(-1.0, 1.0, front);
 
@@ -103,19 +112,23 @@ fn fs_gta_water(input: WaterOutput, @builtin(front_facing) front: bool) -> @loca
         fog_uv = vec2f((world.x - water.fog_region.x) / (water.fog_region.z - water.fog_region.x),
             (water.fog_region.w - world.y) / (water.fog_region.w - water.fog_region.y));
     }
-    let fog_sample = textureSample(fog_map, water_sampler, fog_uv).rgb;
-    let fog = fog_sample * fog_sample;
+    // Squared for the colour the water scatters; as it is for the tint of what's seen through it.
+    let tint = textureSample(fog_map, water_sampler, fog_uv).rgb;
+    let fog = tint * tint;
     var colour = lighting * fog;
 
     // The bump: the wave bump's tiles, offset by the noise map, blended across their edges; then the static bumps.
     let wave_uv = world.xy * water.options.y;
-    let tile = floor(wave_uv) / 256.0;
-    let noise = textureSampleLevel(noise_map, water_sampler, tile, 0.0);
+    // The noise read at each tile's corner, point sampled as the game samples it.
+    let noise_size = vec2i(textureDimensions(noise_map));
+    let noise_texel = vec2i(floor(floor(wave_uv) / 256.0 * vec2f(noise_size))) % noise_size;
+    let noise = textureLoad(noise_map, (noise_texel + noise_size) % noise_size, 0);
     let shifted = textureSample(wave_bump, water_sampler, noise.wy * 100.0 + wave_uv).xy * 2.0 - 1.0;
     let plain = textureSample(wave_bump, water_sampler, wave_uv).xy * 2.0 - 1.0;
     let cell = abs(0.5 - fract(wave_uv)) * 2.0;
     var bump = mix(shifted, plain, pow(max(cell.x, cell.y), 32.0));
-    let drift = light.water.x * 0.1;
+    // A tenth of the game's scaled time, a hundredth of a second.
+    let drift = light.water.x * 0.01;
     let static0 = textureSample(static_bump, water_sampler, world.xy * 0.001953 - drift).wy * 2.0 - 1.0;
     let static1 = textureSample(static_bump, water_sampler, world.yx * 0.002232 + drift).yw * 2.0 - 1.0;
     bump += (-static0 - static1) * water.options.z;
@@ -140,20 +153,21 @@ fn fs_gta_water(input: WaterOutput, @builtin(front_facing) front: bool) -> @loca
     let thickness = select(max(water_view_distance(scene_depth) - depth, 0.0), 100.0, scene_depth == 0.0);
     sun_through *= min(thickness * 0.1, 1.0);
     sun_through = sun_through * sun_through * water.options.w;
-    colour = colour * light.water.y + fog * directional * sun_through;
+    colour = colour * light.water.y + tint * directional * sun_through;
     var behind = water_background_at(pixel);
     if (scene_depth == 0.0) {
         behind = textureSampleLevel(reflection_map, reflection_sampler, paraboloid_uv(refracted), 0.0).rgb;
     }
-    let fogged = fog * behind * 2.0;
+    let fogged = tint * behind * 2.0;
     let a2 = input.alpha * input.alpha;
-    let through = exp(-78.433037 * a2 * thickness);
-    let along = exp(-235.299103 * a2 * thickness * abs(view.z));
+    let through = exp(-54.365637 * a2 * thickness);
+    let along = exp(-163.096910 * a2 * thickness * abs(view.z));
     colour = mix(colour, along * (behind - fogged) + fogged, through);
     let shore = min(thickness, 1.0);
 
     // Foam over the shallows, lit as the surface is.
     let foam_light = saturate(dot(n, sun) * 0.7 + 0.3) * directional * shadow + ambient;
+    // With no wet map, nothing adds to the static foam.
     let foam = water_foam(textureSample(foam_map, water_sampler, world.xy * water.scales.w).y * 0.35 * foam_factor);
     colour += foam_light * shore * foam;
 
