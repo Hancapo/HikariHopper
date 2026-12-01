@@ -334,6 +334,40 @@ public sealed class ClosePromptTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void ClosingTheOtherTabsAsksAboutEachOnesFilesInTurn()
+    {
+        Explorer explorer = Open();
+        ExplorerTabsViewModel tabs = explorer.Session.Tabs;
+        tabs.NewTab();
+        string second = EditTextures(tabs.ActiveBridge, "second.ytd");
+        tabs.NewTab();
+        tabs.NewTab();
+        string fourth = EditTextures(tabs.ActiveBridge, "fourth.ytd");
+
+        // Kept open, the first that asks stops the rest: the empty third tab stays too.
+        tabs.CloseOtherTabs(0);
+        Assert.Same(tabs.Tabs[0], tabs.ActiveBridge);
+        UnsavedFilesDialog prompt = Prompt(explorer);
+        Assert.Equal([("second.ytd", "Texture editor · tab 2")], Rows(prompt));
+        Click(prompt.CancelButton);
+        TestWait.Until(() => explorer.Session.UnsavedPrompt is null, "the prompt to go");
+        Pump(100);
+        Assert.Equal(4, tabs.Tabs.Count);
+
+        // Each asks in turn, and the tabs with nothing unsaved close without asking.
+        tabs.CloseOtherTabs(0);
+        Click(Prompt(explorer).SaveButton);
+        TestWait.Until(() => tabs.Tabs.Count == 2, "the second tab to close once its file is saved, and the empty third after it");
+        prompt = Prompt(explorer);
+        Assert.Equal([("fourth.ytd", "Texture editor · tab 2")], Rows(prompt));
+        Click(prompt.DiscardButton);
+        TestWait.Until(() => tabs.Tabs.Count == 1, "the last tab to close");
+        Assert.Equal(["tuned"], SavedNames(second));
+        Assert.Equal(["paint"], SavedNames(fourth));
+        Assert.False(explorer.Closed);
+    }
+
+    [AvaloniaFact]
     public void ATabWithNothingUnsavedClosesAtOnce()
     {
         Explorer explorer = Open();

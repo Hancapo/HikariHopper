@@ -140,7 +140,7 @@ public sealed class Rdr2ModelTests
         (string name, byte[] data) = Find(".ydr", (_, data) => RedFury.Ydr.Ydr.Read(data).Drawable.EmbeddedTextures is { Textures.Count: > 0 })
             ?? throw new InvalidOperationException("None of the archives searched holds a drawable with textures of its own");
         Action<ViewModels.SavedDocument>? tell = null;
-        var viewer = new Views.ModelViewer(new ViewModels.ModelFile(name, data) { OpenTextures = saved => tell = saved });
+        var viewer = new Views.ModelViewer(new ViewModels.ModelFile(name, data) { OpenTextures = textures => tell = textures.Saved });
         void Wait(Task task)
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();

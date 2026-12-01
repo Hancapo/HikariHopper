@@ -167,6 +167,9 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     /// <summary>The ambient of the interior room a placement is in; null for one outside, or a game without rooms' ambients.</summary>
     public virtual InteriorAmbient? AmbientOf(WorldLodNode node) => null;
 
+    /// <summary>A placement's ambient scales, natural and artificial, at <paramref name="hours"/>: whole unless the game sets them.</summary>
+    public virtual System.Numerics.Vector2 AmbientScaleOf(WorldLodNode node, float hours) => System.Numerics.Vector2.One;
+
     /// <summary>
     /// Where in its map a placement is, as the right-click menu says it (after the map's name), for one that isn't simply
     /// the map's entity of its number (a GTA V interior's); null for those that are.

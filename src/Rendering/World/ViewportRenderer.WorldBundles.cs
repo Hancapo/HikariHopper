@@ -178,19 +178,23 @@ internal sealed unsafe partial class ViewportRenderer
         Attributes = [new VertexAttribute { ShaderLocation = 8, Offset = 0, Format = VertexFormat.Uint32 }],
     };
 
-    // A family's material group's layout: RDR2's material, GTA V's Gta5/surface.wgsl or Gta5/terrain.wgsl.
+    // A family's material group's layout: RDR2's material, GTA V's Gta5/surface.wgsl, Gta5/terrain.wgsl, Gta5/cable.wgsl or
+    // Gta5/fur.wgsl.
     private BindGroupLayout WorldMaterialLayout(WorldFamily family) => family switch
     {
         WorldFamily.Rdr2 or WorldFamily.Rdr2Water => rdr2Layout!,
         WorldFamily.GtaTerrain => terrainLayout!,
         WorldFamily.GtaWater => GtaWaterLayout(),
+        WorldFamily.GtaCable => cableLayout!,
+        WorldFamily.GtaFur => furLayout!,
         _ => materialLayout!,
     };
 
     /// <summary>
     /// A family's pipelines, made the first time one of its surfaces comes in: its surfaces drawn solid (back faces
-    /// culled), unculled, blended and as decals, and its cut-outs into the shadow. With <paramref name="prepare"/>, they
-    /// only start compiling in the background (GpuDevice.Prepare), for when the family's first surface comes in.
+    /// culled), unculled, blended (unculled, or with their back culled, as glass is) and as decals, and its cut-outs into
+    /// the shadow. With <paramref name="prepare"/>, they only start compiling in the background (GpuDevice.Prepare), for
+    /// when the family's first surface comes in.
     /// </summary>
     internal void CreateWorldFamily(WorldFamily family, bool prepare = false)
     {
@@ -212,6 +216,9 @@ internal sealed unsafe partial class ViewportRenderer
             WorldFamily.Rdr2Water => ("rdr2-water-world", "vs_rdr2_world", "fs_rdr2_world_water"),
             WorldFamily.GtaTerrain => ("gta-terrain-world", "vs_terrain_world", "fs_terrain"),
             WorldFamily.GtaWater => ("gta-water-world", "vs_gta_water", "fs_gta_water"),
+            WorldFamily.GtaCable => ("gta-cable-world", "vs_cable_world", "fs_cable_world"),
+            WorldFamily.GtaFur => ("gta-fur-world", "vs_fur_world", "fs_fur_world"),
+            WorldFamily.GtaGlassPv => ("gta-glass-pv-world", "vs_glass_pv_world", "fs_glass_pv_world"),
             _ => ("gta-world", "vs_surface_world", "fs_surface"),
         };
         string Code() => family switch
@@ -223,13 +230,17 @@ internal sealed unsafe partial class ViewportRenderer
                 + Read("Rdr2/water.wgsl"),
             WorldFamily.GtaWater => LitShader("World/water_common.wgsl") + "\n" + instances + "\n" + GtaFog() + Read("Gta5/water.wgsl"),
             WorldFamily.GtaTerrain => LitShader("Gta5/terrain.wgsl") + "\n" + instances + "\n" + GtaFog() + Read("Gta5/world_terrain.wgsl"),
+            WorldFamily.GtaCable => LitShader("Gta5/cable.wgsl") + "\n" + instances + "\n" + GtaFog() + Read("Gta5/world_cable.wgsl"),
+            WorldFamily.GtaFur => LitShader("Gta5/fur.wgsl") + "\n" + instances + "\n" + Read("Gta5/world_fur.wgsl"),
+            WorldFamily.GtaGlassPv => LitShader("Gta5/trees.wgsl") + "\n" + Read("Gta5/surface.wgsl") + "\n" + Read("Gta5/glass_pv.wgsl") + "\n" + instances + "\n"
+                + GtaFog() + Read("Gta5/world_glass_pv.wgsl"),
             _ => LitShader("Gta5/trees.wgsl") + "\n" + Read("Gta5/surface.wgsl") + "\n" + instances + "\n" + GtaFog() + Read("Gta5/world.wgsl"),
         };
         // GTA V's fog over its world, which its shaders take (Gta5/world_fog.wgsl).
         static string GtaFog() => Read("Gta5/fog.wgsl") + "\n" + Read("Gta5/world_fog.wgsl") + "\n";
         Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Code = Code() }));
-        RenderPipeline Pipeline(CullMode cull, bool blend, bool decal = false) =>
-            Compile($"{name}/{cull}/{blend}/{decal}/{viewFormat}", () => Describe(cull, blend, decal), prepare);
+        RenderPipeline Pipeline(CullMode cull, bool blend, bool decal = false, bool modulate = false) =>
+            Compile($"{name}/{cull}/{blend}/{decal}/{(modulate ? "modulate/" : "")}{viewFormat}", () => Describe(cull, blend, decal, modulate), prepare);
         // GTA V's blended surfaces are drawn after its world's fog pass, and take the fog themselves.
         string Fragment(bool blend, bool decal) => (family, blend && !decal) switch
         {
@@ -238,7 +249,8 @@ internal sealed unsafe partial class ViewportRenderer
             _ => fragment,
         };
         // Decals are pulled towards the camera a little, as RedFury's are, over the surface they lie on.
-        RenderPipelineDescriptor Describe(CullMode cull, bool blend, bool decal) => new()
+        // A modulating decal (decal_normal_only) multiplies the frame by its colour, its alpha left as it was.
+        RenderPipelineDescriptor Describe(CullMode cull, bool blend, bool decal, bool modulate) => new()
         {
                 Layout = layout,
                 Vertex = new VertexState { Module = shader.Value, EntryPoint = vertex, Buffers = [SurfaceVertexLayout(), WorldInstanceLayout()] },
@@ -252,15 +264,19 @@ internal sealed unsafe partial class ViewportRenderer
                     Targets = HdrTargets(new ColorTargetState
                     {
                         Format = HdrFormat,
-                        Blend = blend ? new BlendState
+                        Blend = modulate ? new BlendState
+                        {
+                            Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Dst, DstFactor = BlendFactor.Zero },
+                            Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Zero, DstFactor = BlendFactor.One },
+                        } : blend ? new BlendState
                         {
                             Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.SrcAlpha, DstFactor = BlendFactor.OneMinusSrcAlpha },
                             Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.OneMinusSrcAlpha },
                         } : null,
                         WriteMask = ColorWriteMask.All,
-                    }, subSampled: !blend && family is WorldFamily.Gta or WorldFamily.GtaTerrain,
+                    }, subSampled: !blend && family is WorldFamily.Gta or WorldFamily.GtaTerrain or WorldFamily.GtaFur,
                         // The solid surfaces leave what the ambient occlusion takes out; water and the blended don't.
-                        occludable: !blend && family is WorldFamily.Gta or WorldFamily.GtaTerrain or WorldFamily.Rdr2),
+                        occludable: !blend && family is WorldFamily.Gta or WorldFamily.GtaTerrain or WorldFamily.Rdr2 or WorldFamily.GtaFur),
                 },
                 DepthStencil = new DepthStencilState
                 {
@@ -271,16 +287,32 @@ internal sealed unsafe partial class ViewportRenderer
                     DepthBiasSlopeScale = decal ? 1 : 0,
                 },
             };
-        // Water is only ever blended over the copy of what's behind it.
-        if (family is WorldFamily.Rdr2Water or WorldFamily.GtaWater)
+        // Water is only ever blended over the copy of what's behind it; cables are only ever blended, and cast nothing.
+        if (family is WorldFamily.Rdr2Water or WorldFamily.GtaWater or WorldFamily.GtaCable)
+        {
+            worldSolid[f] = worldUnculled[f] = worldDecal[f] = worldModulated[f] = worldBlended[f] = worldBlendedCulled[f] = Pipeline(CullMode.None, blend: true);
+            return;
+        }
+        // Fur is solid, seen from both sides, each of its shells cut out by its own pixels; only its first shell casts,
+        // without its material.
+        // The vertex-lit glass only ever blends, with its back culled, and casts nothing.
+        if (family == WorldFamily.GtaGlassPv)
         {
             worldSolid[f] = worldUnculled[f] = worldDecal[f] = worldBlended[f] = Pipeline(CullMode.None, blend: true);
+            worldBlendedCulled[f] = Pipeline(CullMode.Back, blend: true);
+            return;
+        }
+        if (family == WorldFamily.GtaFur)
+        {
+            worldSolid[f] = worldUnculled[f] = worldBlended[f] = worldDecal[f] = Pipeline(CullMode.None, blend: false);
             return;
         }
         worldSolid[f] = Pipeline(CullMode.Back, blend: false);
         worldUnculled[f] = Pipeline(CullMode.None, blend: false);
         worldBlended[f] = Pipeline(CullMode.None, blend: true);
+        worldBlendedCulled[f] = Pipeline(CullMode.Back, blend: true);
         worldDecal[f] = Pipeline(CullMode.None, blend: true, decal: true);
+        worldModulated[f] = Pipeline(CullMode.None, blend: true, decal: true, modulate: true);
 
         // Cut-outs into the shadow through their material's alpha; terrain is never cut out.
         if (family == WorldFamily.GtaTerrain)
@@ -354,6 +386,7 @@ internal sealed unsafe partial class ViewportRenderer
             CreateSkyPipelines(prepare: true);
             CreateCloudHatPipeline(prepare: true);
             CreateCoronaPipeline(prepare: true);
+            CreateDistantLightsPipeline(prepare: true);
             CreateWorldFogPipeline(prepare: true);
         }
     }
@@ -482,7 +515,7 @@ internal sealed unsafe partial class ViewportRenderer
             {
                 if (!mesh.Decal || !mesh.Part.Shown)
                     continue;
-                pipeline = worldDecal[family];
+                pipeline = mesh.Modulates ? worldModulated[family] : worldDecal[family];
             }
             else
             {
@@ -687,7 +720,7 @@ internal sealed unsafe partial class ViewportRenderer
         BindGroup? boundMaterial = null;
         foreach (WorldBlendedDraw draw in draws)
         {
-            if (worldBlended[(int)draw.Mesh.Family] is not { } blended)
+            if ((draw.Mesh.CullsBack ? worldBlendedCulled : worldBlended)[(int)draw.Mesh.Family] is not { } blended)
                 continue;
             if (blended != current)
             {

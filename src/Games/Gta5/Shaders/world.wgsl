@@ -40,6 +40,7 @@ fn vs_surface_world(original: SurfaceInput, @location(8) source_index: u32) -> S
         output.colour0 = vec4f(instance.n3.w, 0.0, 0.0, 1.0);
     }
     output.room = instance_room(instance);
+    output.ambient_cut = vec2f(1.0) - instance_ambient_scales(instance);
     output.lod_fade = instance_lod_fade(instance);
     output.position = scene.view_projection * vec4f(placed.position, 1.0) * day_night_vertex_scale();
     return output;

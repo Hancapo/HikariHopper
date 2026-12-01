@@ -31,6 +31,9 @@ internal sealed class WorldCullSet
     /// <summary>The room ambient of a placement inside an interior; null outside (GtaWorldIndex knows GTA V's).</summary>
     internal Func<WorldLodNode, InteriorAmbient?>? Ambient { get; set; }
 
+    /// <summary>A placement's ambient scales, natural and artificial; whole where there's none (GtaWorldIndex knows GTA V's).</summary>
+    internal Func<WorldLodNode, Vector2>? AmbientScale { get; set; }
+
     // Only the current coverage keeps its prepared placements; the arrays keep their largest size.
     private Dictionary<WorldLodNode, PreparedNode> prepared = new(ReferenceEqualityComparer.Instance);
     private Dictionary<WorldLodNode, PreparedNode> nextPrepared = new(ReferenceEqualityComparer.Instance);
@@ -49,7 +52,7 @@ internal sealed class WorldCullSet
         // How many of its placements are mirrored: an asset with any is drawn without culling either face.
         internal int Reflected;
 
-        internal PreparedNode(WorldLodNode node, InteriorAmbient? room = null)
+        internal PreparedNode(WorldLodNode node, InteriorAmbient? room = null, Vector2? scale = null)
         {
             int capacity = node.Instances.Count == 0 ? (node.Grass is null ? 1 : 0) : node.Instances.Count;
             World = new Matrix4x4[capacity];
@@ -63,19 +66,19 @@ internal sealed class WorldCullSet
             if (node.Instances.Count == 0)
             {
                 if (node.Grass is null)
-                    Add(node.Transform, node.Center, node.Radius, float.PositiveInfinity, null, node.TintValue, -1, room);
+                    Add(node.Transform, node.Center, node.Radius, float.PositiveInfinity, null, node.TintValue, -1, room, scale);
             }
             else
                 for (int i = 0; i < node.Instances.Count; i++)
                 {
                     WorldInstance instance = node.Instances[i];
                     float reach = node.Distance + instance.Radius;
-                    Add(instance.Transform, instance.Center, instance.Radius, reach * reach, instance.Grass, 0, i);
+                    Add(instance.Transform, instance.Center, instance.Radius, reach * reach, instance.Grass, 0, i, scale: scale);
                 }
         }
 
         private void Add(Matrix4x4 transform, Vector3 center, float radius, float reach2, WorldGrassAttributes? grass, uint tint, int index,
-            InteriorAmbient? room = null)
+            InteriorAmbient? room = null, Vector2? scale = null)
         {
             // Degenerate or non-invertible transforms were never drawn.
             if (transform == default || !Matrix4x4.Invert(transform, out Matrix4x4 inverse))
@@ -95,8 +98,9 @@ internal sealed class WorldCullSet
             // An affine inverse transpose leaves M41 to M43 at zero, which the normals never read: an ordinary
             // placement's tint palette row rides there (0 keeps the material's), and an interior one's room ambient
             // (World/world_instances.wgsl's instance_room): its artificial ambient from above and below packed, and minus
-            // one less its natural multiplier, which no plant's marker can be. M14 to M34 (the inverse's translation,
-            // which the normals don't read either) carry its level of detail fade, none until the renderer sets one.
+            // one less its natural multiplier, which no plant's marker can be; any other's ambient scales (instance_ambient_scales)
+            // as what they take away, so nought is whole. M14 to M34 (the inverse's translation, which the normals don't read
+            // either) carry its level of detail fade, none until the renderer sets one.
             else
             {
                 normal.M14 = normal.M24 = normal.M34 = 0;
@@ -106,6 +110,11 @@ internal sealed class WorldCullSet
                     normal.M42 = InteriorAmbient.Pack(ambient.Down);
                     normal.M43 = -1 - Math.Max(0, ambient.Natural);
                     normal.M44 = InteriorAmbient.Pack(ambient.Up);
+                }
+                else if (scale is { } scales)
+                {
+                    normal.M42 = 1 - scales.X;
+                    normal.M44 = 1 - scales.Y;
                 }
             }
             if (transform.GetDeterminant() < 0)
@@ -168,7 +177,7 @@ internal sealed class WorldCullSet
             Nodes[n] = node;
             Passes[n] = WorldVisibility.Resolve(node.EntityFlags, node.ArchetypeFlags);
             if (!prepared.TryGetValue(node, out PreparedNode? block) && !nextPrepared.TryGetValue(node, out block))
-                block = new PreparedNode(node, Ambient?.Invoke(node));
+                block = new PreparedNode(node, Ambient?.Invoke(node), AmbientScale?.Invoke(node));
             nextPrepared[node] = block;
             Blocks[n] = block;
             int count = block.Count;

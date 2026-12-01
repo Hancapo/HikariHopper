@@ -10,19 +10,51 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Added
+
+- The 3D views' frame rate can be unlocked (Settings > Graphics > Frame rate): drawn as fast as the GPU can and shown at once, tearing allowed, instead of in step with the display. ([#360](https://github.com/Hancapo/HikariHopper/pull/360))
+- Undo and redo in the 3D viewer take back and do again its embedded texture changes along with its shader values, in the order they were made, the texture editor open or not. ([#366](https://github.com/Hancapo/HikariHopper/pull/366))
+- GTA V's world draws its distant LOD lights at night as the game does: the street and city lights of every medium and large distlodlights map the game has streamed in, as glowing points from past their coronas' reach out to the horizon. They never shrink below about 15 pixels at 2560 wide, grow brighter with distance, twinkle, and are fogged. They fade in from 19:00 to 20:00 and out from 05:00 to 06:00. ([#351](https://github.com/Hancapo/HikariHopper/pull/351))
+- GTA V's world is lit at night by its LOD lights as the game lights it: the lodlights maps' lights near the camera (250 m for the small ones, 750 m for the medium, 2.5 km for the large, further with height) light the ground and buildings, diffuse only and never inside interiors, up to 6,144 of those in view (of them 512 point lights and 384 capsules), but those whose model's own light the frame draws. Each pixel is lit by those near it along the view as well as on screen, so they light all of it however many cover the screen. They fade out at their reach's end, and come on and go off over the last minute before their hours. ([#352](https://github.com/Hancapo/HikariHopper/pull/352))
+- GTA V's world draws its far-off traffic at night as the game does: the headlights and tail-lights moving along its roads (distantlights_hd.dat's), white coming and red going, spaced and driving by each road's density and speed, in their lanes, from past where real traffic would be (500 m) out to 2.5 km and more, fading in up to 1 km. ([#354](https://github.com/Hancapo/HikariHopper/pull/354))
+
+### Changed
+
+- A drawable's embedded textures edited from the 3D viewer are saved into it there, as an unsaved change the viewer writes with its shader values, and closing or quitting asks about it; a fragment's or a drawable dictionary's can now be written back into it. ([#365](https://github.com/Hancapo/HikariHopper/pull/365))
+- File › Open game lists every game under its own heading, each install with its mark, as the start page does; one not set up leads to Settings. RPF archives and folders open from File › Open. ([#367](https://github.com/Hancapo/HikariHopper/pull/367))
+- A right click on a tab opens its menu: duplicate it (in the same folder, inside an RPF too, with its tree as it is), close it, close the other tabs, or close those to its right; each tab closed asks about its unsaved files in turn. Close tab moves there from the File menu, and Ctrl+W still closes the tab shown. ([#368](https://github.com/Hancapo/HikariHopper/pull/368))
+- The start page lists only the games to open: Open RPF archive… and Settings… are gone from under them, and stay in the File and Edit menus. ([#369](https://github.com/Hancapo/HikariHopper/pull/369))
+- Red Dead Redemption 2's row on the start page is named Standard, instead of the store it was installed from (Steam, Epic Games, Rockstar Games Launcher or PC). ([#370](https://github.com/Hancapo/HikariHopper/pull/370))
+
 ### Fixed
 
+- The 3D view keeps drawing after the window is minimized and restored, instead of freezing on its last frame until the window was resized. ([#364](https://github.com/Hancapo/HikariHopper/pull/364))
+- A search result or a folder opened in a new tab shows it at once, instead of the start page fading out over it first. ([#368](https://github.com/Hancapo/HikariHopper/pull/368))
 - Title-bar menus opened over a world run their items when clicked, including menus already used on the Files side. ([#338](https://github.com/Hancapo/HikariHopper/pull/338))
 - GTA V trees and props cast their shadows in its world at every distance, instead of losing them between their most detailed model's reach and their low-detail stand-in's. ([#339](https://github.com/Hancapo/HikariHopper/pull/339))
 - Both worlds count each model's memory once, so they no longer reach their 4 GB limit and drop models, and the shadows they cast, while the camera moves. ([#339](https://github.com/Hancapo/HikariHopper/pull/339))
 - Both worlds free the draw lists they record again as models change detail, which they kept for good: 1.1 GB after two minutes of flying over GTA V's city. ([#340](https://github.com/Hancapo/HikariHopper/pull/340))
 - Shadows in both worlds hold steady after models are let go, instead of buildings' shadows flickering on and off with the camera still. ([#340](https://github.com/Hancapo/HikariHopper/pull/340))
+- GTA V surfaces reflect their surroundings by the greater of their natural and artificial ambient scales, as the game does, instead of the natural one alone, so shiny surfaces the sky reaches less than street lights do (under awnings and bridges, in doorways) no longer reflect too little: a quarter as much where their vertex occlusion halved the sky's share. ([#347](https://github.com/Hancapo/HikariHopper/pull/347))
+- GTA V's props are lit at night as the game lights them, instead of glowing orange under roofs while the ground around them stays dark. Outdoors, a prop takes no artificial ambient but what the timecycle boxes it stands in give, and the map's own ambient scales where it sets them. ([#355](https://github.com/Hancapo/HikariHopper/pull/355))
+- Decals, glass and other blended surfaces can be selected in both worlds: a decal where it shows, over the surface it lies on, and a window as its pane rather than what is behind it. A model made only of decals is outlined by them. GTA V's night-only lights, drawn as nothing by day, are no longer selected then. ([#356](https://github.com/Hancapo/HikariHopper/pull/356))
+- A right click in a world leaves the selection as it is and opens the selected model's menu, instead of selecting whatever is under the pointer. ([#357](https://github.com/Hancapo/HikariHopper/pull/357))
+- GTA V's trees show their leaves from both sides, as the game draws a tree's cut-outs, instead of looking half bare from wherever their leaf cards face away. ([#358](https://github.com/Hancapo/HikariHopper/pull/358))
+- GTA V's freeway signs are lettered, and the grooves and creases interiors lay on their walls bend their light, as the game draws its `distance_map` and `decal_normal_only` decals; the lettering was white blocks, and the grooves purple-blue strips of their normal maps. ([#359](https://github.com/Hancapo/HikariHopper/pull/359))
+- GTA V's world draws its cables (power lines, telephone and tram wires), which it left out, faded and fogged by the fog in front of them as the game does. ([#348](https://github.com/Hancapo/HikariHopper/pull/348))
+- GTA V cables take the artificial ambient by their own scale, as well as the natural, as the game lights them. ([#348](https://github.com/Hancapo/HikariHopper/pull/348))
+- GTA V's world draws its fur grass (the grass_fur lawns of parks, gardens and the golf club), which it left out: its eight shells near the camera, fading out between the material's fur alpha distances as the game fades it. ([#349](https://github.com/Hancapo/HikariHopper/pull/349))
+- GTA V's map glass (phone boxes, newspaper stands, bank doors, lamps and the rest: glass, glass_env, glass_breakable and their kin) is drawn with the game's own forward glass lighting, in the 3D viewer and the world, instead of as a plain blended surface. Clear panes are lit from either side and turn opaque at grazing angles, the shiny ones reflect the sky or their sphere map, and the emissive ones glow (the night-only ones by night). ([#350](https://github.com/Hancapo/HikariHopper/pull/350))
+- GTA V's vertex-lit map glass (glass_pv, glass_pv_env: phone boxes, electrical boxes, glass roofs, showers and the like) is drawn as the game draws it, in the 3D viewer and the world: the sun and ambient lit at each vertex with its baked ambient scales, lit from either side by how clear it is, turning opaque at grazing angles, reflecting the sky, and lit by local lights from its front and back. ([#353](https://github.com/Hancapo/HikariHopper/pull/353))
+- GTA V's world draws vehicle glass on map props, which it left out, blended with its back culled. ([#350](https://github.com/Hancapo/HikariHopper/pull/350))
+- GTA V vehicle glass takes the sun as the game's alpha pass does, less the timecycle's cloud shadow opacity. ([#350](https://github.com/Hancapo/HikariHopper/pull/350))
 
 ### Performance
 
 - Red Dead Redemption 2's world keeps 967 MB less in memory at Valentine by letting go of texture pixels once they're on the GPU, and puts 194 MB fewer textures on it. ([#339](https://github.com/Hancapo/HikariHopper/pull/339))
 - Both worlds let go of the models the camera left behind half a minute ago, so their memory comes back down: back at Legion Square after a 3.5 km flight out, the process holds 5.3 GB instead of 8.2 GB and the GPU 2.2 GB instead of 4.5 GB. ([#340](https://github.com/Hancapo/HikariHopper/pull/340))
 - Moving through a world allocates 11–14 MB a second instead of 80, and standing still none instead of 29. ([#340](https://github.com/Hancapo/HikariHopper/pull/340))
+- Both worlds hitch less as they stream, the garbage collector now working on every core: a minute of flying over GTA V's map pauses for 0.5 s instead of 1.5 s, and half as many frames take twice as long as those around them. ([#346](https://github.com/Hancapo/HikariHopper/pull/346))
 
 ## [0.3.0] - 2026-11-20
 

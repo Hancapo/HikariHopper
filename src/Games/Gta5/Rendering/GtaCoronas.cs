@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using CommonFury.Numerics;
 using FiveFury.Drawables;
 using FiveFury.Ymap;
 using HikariHopper.Rendering.World;
@@ -50,10 +51,48 @@ internal sealed record GtaCoronaVisuals
     /// <summary>lodlight.{small,medium,large}.corona.range: how far each category's LOD lights have coronas.</summary>
     public Vector3 LodLightCoronaRange { get; init; } = new(150, 450, 1250);
 
+    /// <summary>lodlight.{small,medium,large}.fade: over how much of their reach each category's LOD lights fade out.</summary>
+    public Vector3 LodLightFade { get; init; } = new(50, 50, 50);
+
     public float LodLightCoronaSize { get; init; } = 1;
     public float SphereExpandSizeMultiplier { get; init; } = 1;
     public float SphereExpandStart { get; init; } = 1;
     public float SphereExpandEnd { get; init; } = 1;
+
+    /// <summary>
+    /// The distant LOD lights' settings (distantlights.*), with the game's code defaults: the sprites' radius in metres,
+    /// the smallest they're drawn (sizeMin, sizeUpscale), how they grow with the camera's height (sizeDistStart,
+    /// sizeDist), their HDR intensity (streetlight.HDRIntensity, for every distant LOD light), their flicker and twinkle,
+    /// and the hours they fade in and out over, the street lights' and the others'.
+    /// </summary>
+    public float DistantLightSize { get; init; } = .8f;
+    public float DistantLightSizeMin { get; init; } = 6;
+    public float DistantLightSizeUpscale { get; init; } = 1;
+    public float DistantLightSizeDistStart { get; init; } = 40;
+    public float DistantLightSizeDist { get; init; } = 70;
+    public float DistantLightHdrIntensity { get; init; } = 4;
+    public float DistantLightFlicker { get; init; } = .33f;
+    public float DistantLightTwinkleAmount { get; init; }
+    public float DistantLightTwinkleSpeed { get; init; } = 1;
+    public Vector2 DistantLightHours { get; init; } = new(19, 6);
+    public Vector2 DistantStreetLightHours { get; init; } = new(19, 6);
+
+    /// <summary>
+    /// The traffic's distant lights' settings (distantlights.*, single player's), with the game's code defaults: their HDR
+    /// intensity (carlight.HDRIntensity), their height over the road, the height below which the inland roads' fade,
+    /// each road speed class's speed, how much the speed and spacing vary, the spacing and speed multipliers
+    /// (carlight1.spacing.sp, carlight1.speed.sp), and the headlights' and tail-lights' colours.
+    /// </summary>
+    public float TrafficHdrIntensity { get; init; } = .5f;
+    public float TrafficZOffset { get; init; } = 2;
+    public float TrafficInlandHeight { get; init; } = 75;
+    public Vector4 TrafficSpeeds { get; init; } = new(.2f, .35f, .4f, .6f);
+    public float TrafficRandomizeSpeed { get; init; } = .5f;
+    public float TrafficRandomizeSpacing { get; init; } = .25f;
+    public float TrafficSpacing { get; init; } = 33;
+    public float TrafficSpeed { get; init; } = 43;
+    public Vector3 TrafficHeadlightColour { get; init; }
+    public Vector3 TrafficTaillightColour { get; init; }
 
     /// <summary>lights.cutoff.distance: where lights that aren't the map's fade out.</summary>
     public float LightCutoffDistance { get; init; } = 1000;
@@ -103,11 +142,35 @@ internal sealed record GtaCoronaVisuals
             LodLightRange = new(Get("lodlight.small.range", 150), Get("lodlight.medium.range", 450), Get("lodlight.large.range", 1250)),
             LodLightCoronaRange = new(Get("lodlight.small.corona.range", 150), Get("lodlight.medium.corona.range", 450), Get("lodlight.large.corona.range", 1250)),
             LodLightCoronaSize = Get("lodlight.corona.size", d.LodLightCoronaSize),
+            LodLightFade = new(Get("lodlight.small.fade", 50), Get("lodlight.medium.fade", 50), Get("lodlight.large.fade", 50)),
             SphereExpandSizeMultiplier = Get("lodlight.sphere.expand.size.mult", 1),
             SphereExpandStart = Get("lodlight.sphere.expand.start", 1),
             SphereExpandEnd = Get("lodlight.sphere.expand.end", 1),
             LightCutoffDistance = Get("lights.cutoff.distance", d.LightCutoffDistance),
             MapLightFadeDistance = Get("lights.cutoff.map.distance", d.MapLightFadeDistance),
+            DistantLightSize = Get("distantlights.size", d.DistantLightSize),
+            DistantLightSizeMin = Get("distantlights.sizeMin", d.DistantLightSizeMin),
+            DistantLightSizeUpscale = Get("distantlights.sizeUpscale", d.DistantLightSizeUpscale),
+            DistantLightSizeDistStart = Get("distantlights.sizeDistStart", d.DistantLightSizeDistStart),
+            DistantLightSizeDist = Get("distantlights.sizeDist", d.DistantLightSizeDist),
+            DistantLightHdrIntensity = Get("distantlights.streetlight.HDRIntensity", d.DistantLightHdrIntensity),
+            DistantLightFlicker = Get("distantlights.flicker", d.DistantLightFlicker),
+            DistantLightTwinkleAmount = Get("distantlights.twinkleAmount", d.DistantLightTwinkleAmount),
+            DistantLightTwinkleSpeed = Get("distantlights.twinkleSpeed", d.DistantLightTwinkleSpeed),
+            DistantLightHours = new(Get("distantlights.hourStart", d.DistantLightHours.X), Get("distantlights.hourEnd", d.DistantLightHours.Y)),
+            DistantStreetLightHours = new(Get("distantlights.streetLightHourStart", d.DistantStreetLightHours.X),
+                Get("distantlights.streetLightHourEnd", d.DistantStreetLightHours.Y)),
+            TrafficHdrIntensity = Get("distantlights.carlight.HDRIntensity", d.TrafficHdrIntensity),
+            TrafficZOffset = Get("distantlights.carlightZOffset", d.TrafficZOffset),
+            TrafficInlandHeight = Get("distantlights.inlandHeight", d.TrafficInlandHeight),
+            TrafficSpeeds = new(Get("distantlights.speed0", d.TrafficSpeeds.X), Get("distantlights.speed1", d.TrafficSpeeds.Y),
+                Get("distantlights.speed2", d.TrafficSpeeds.Z), Get("distantlights.speed3", d.TrafficSpeeds.W)),
+            TrafficRandomizeSpeed = Get("distantlights.randomizeSpeed.sp", d.TrafficRandomizeSpeed),
+            TrafficRandomizeSpacing = Get("distantlights.randomizeSpacing.sp", d.TrafficRandomizeSpacing),
+            TrafficSpacing = Get("distantlights.carlight1.spacing.sp", d.TrafficSpacing),
+            TrafficSpeed = Get("distantlights.carlight1.speed.sp", d.TrafficSpeed),
+            TrafficHeadlightColour = new(Get("distantlights.carlight1.color.red", 0), Get("distantlights.carlight1.color.green", 0), Get("distantlights.carlight1.color.blue", 0)),
+            TrafficTaillightColour = new(Get("distantlights.carlight2.color.red", 0), Get("distantlights.carlight2.color.green", 0), Get("distantlights.carlight2.color.blue", 0)),
         };
     }
 
@@ -140,8 +203,10 @@ internal sealed class GtaLodLights
 {
     public static GtaLodLights Empty { get; } = new([]);
 
+    /// <param name="Falloff">How far it reaches, in metres.</param>
+    /// <param name="Map">Its lodlights_* map, in <see cref="Maps"/>.</param>
     internal readonly record struct Light(Vector3 Position, uint Rgbi, Vector3 Direction, uint TimeAndStateFlags, byte ConeOuterAngle,
-        byte CoronaIntensity, byte Category);
+        byte CoronaIntensity, byte Category, float Falloff = 0, float FalloffExponent = 0, byte ConeInnerAngle = 0, int Map = -1);
 
     // The lights by category, then in cells of the ground, so those near the camera are found without visiting all of
     // them.
@@ -149,8 +214,12 @@ internal sealed class GtaLodLights
     private readonly Light[] lights;
     private readonly Dictionary<(int Category, int X, int Y), (int Start, int Count)> cells = [];
 
-    public GtaLodLights(IReadOnlyList<Light> lights)
+    /// <summary>Each lodlights_* map's streaming box: the game draws a map's LOD lights only while the camera is inside it.</summary>
+    public IReadOnlyList<Aabb3> Maps { get; }
+
+    public GtaLodLights(IReadOnlyList<Light> lights, IReadOnlyList<Aabb3>? maps = null)
     {
+        Maps = maps ?? [];
         this.lights = [.. lights.OrderBy(light => CellOf(light.Category, light.Position))];
         for (int i = 0; i < this.lights.Length;)
         {
@@ -191,6 +260,7 @@ internal sealed class GtaLodLights
     public static GtaLodLights From(IEnumerable<(Ymap Distant, Ymap Lod)> pairs)
     {
         var lights = new List<Light>();
+        var maps = new List<Aabb3>();
         foreach (var (distant, lod) in pairs)
         {
             List<DistantLodLight> places = distant.DistantLights.Lights;
@@ -198,14 +268,16 @@ internal sealed class GtaLodLights
             if (places.Count != values.Count)
                 continue;
             byte category = (byte)Math.Min((int)distant.DistantLights.Category, 2);
+            int map = maps.Count;
+            maps.Add(lod.StreamingExtents);
             for (int i = 0; i < values.Count; i++)
             {
                 LodLight light = values[i];
                 lights.Add(new Light(places[i].Position, places[i].Color.Packed, light.Direction, light.TimeAndStateFlags, light.ConeOuterAngleOrCapExtent,
-                    light.CoronaIntensity, category));
+                    light.CoronaIntensity, category, light.Falloff, light.FalloffExponent, light.ConeInnerAngle, map));
             }
         }
-        return new GtaLodLights(lights);
+        return new GtaLodLights(lights, maps);
     }
 }
 
@@ -327,7 +399,8 @@ internal sealed class GtaHeightMap
 }
 
 /// <summary>What the coronas are drawn with, read from the game: graphics.ytd's two textures, the settings, the LOD lights and the height map.</summary>
-internal sealed record GtaCoronaData(GameTexture? Corona, GameTexture? Flare, GtaCoronaVisuals Visuals, GtaLodLights LodLights, GtaHeightMap? HeightMap);
+internal sealed record GtaCoronaData(GameTexture? Corona, GameTexture? Flare, GtaCoronaVisuals Visuals, GtaLodLights LodLights, GtaHeightMap? HeightMap,
+    GtaDistantLights? Distant = null, GameTexture? DistantLight = null, GameTexture? WaterNoise = null, GtaTrafficLights? Traffic = null);
 
 /// <summary>
 /// One corona as the GPU draws it (Gta5/coronas.wgsl's Corona): where it is and what the game registers it from, a
@@ -461,7 +534,7 @@ internal static class GtaCoronas
 
     // How close a LOD light has to be to a map light to be that light's (the game matches them by a hash of the light's
     // entity and its place among its effects; the LOD light is where that light is).
-    private const float SameLight = .1f;
+    internal const float SameLight = .1f;
 
     /// <summary>
     /// The coronas for a camera at <paramref name="eye"/> at <paramref name="hour"/>, into <paramref name="coronas"/>
@@ -477,10 +550,7 @@ internal static class GtaCoronas
                 coronas.Add(corona);
         if (hour >= LodLightsOff && hour < LodLightsOn || lodLights.Count == 0)
             return;
-        var taken = new HashSet<(int, int, int)>(sceneLights.Count);
-        static (int, int, int) Key(Vector3 p) => ((int)MathF.Floor(p.X / SameLight), (int)MathF.Floor(p.Y / SameLight), (int)MathF.Floor(p.Z / SameLight));
-        foreach (Vector3 position in sceneLights)
-            taken.Add(Key(position));
+        HashSet<(int, int, int)> taken = SceneLightKeys(sceneLights);
         var near = new List<GtaLodLights.Light>();
         lodLights.Near(eye, visuals.LodLightCoronaRange + new Vector3(reachMargin), near);
         foreach (GtaLodLights.Light light in near)
@@ -488,15 +558,33 @@ internal static class GtaCoronas
             float range = visuals.LodLightCoronaRange[light.Category] + reachMargin;
             if (Vector3.DistanceSquared(light.Position, eye) > range * range || FromLodLight(light, hour) is not { } corona)
                 continue;
-            var (x, y, z) = Key(light.Position);
-            bool mapped = false;
-            for (int dz = -1; dz <= 1 && !mapped; dz++)
-                for (int dy = -1; dy <= 1 && !mapped; dy++)
-                    for (int dx = -1; dx <= 1 && !mapped; dx++)
-                        mapped = taken.Contains((x + dx, y + dy, z + dz));
-            if (!mapped)
+            if (!IsSceneLight(taken, light.Position))
                 coronas.Add(corona);
         }
+    }
+
+    internal static (int, int, int) SameLightKey(Vector3 p) =>
+        ((int)MathF.Floor(p.X / SameLight), (int)MathF.Floor(p.Y / SameLight), (int)MathF.Floor(p.Z / SameLight));
+
+    /// <summary>Where the scene's map lights are, as <see cref="IsSceneLight"/> looks them up.</summary>
+    internal static HashSet<(int, int, int)> SceneLightKeys(IReadOnlyList<Vector3> sceneLights)
+    {
+        var taken = new HashSet<(int, int, int)>(sceneLights.Count);
+        foreach (Vector3 position in sceneLights)
+            taken.Add(SameLightKey(position));
+        return taken;
+    }
+
+    /// <summary>Whether a LOD light is where one of the scene's map lights is: that light's, which is in the scene.</summary>
+    internal static bool IsSceneLight(HashSet<(int, int, int)> taken, Vector3 position)
+    {
+        var (x, y, z) = SameLightKey(position);
+        for (int dz = -1; dz <= 1; dz++)
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                    if (taken.Contains((x + dx, y + dy, z + dz)))
+                        return true;
+        return false;
     }
 
     /// <summary>The frame's constants' size: Gta5/coronas.wgsl's CoronaFrame.</summary>

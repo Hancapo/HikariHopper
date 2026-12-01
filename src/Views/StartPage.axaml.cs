@@ -5,7 +5,6 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using HikariHopper.Core;
@@ -95,8 +94,6 @@ public partial class StartPage : UserControl
             foreach (LauncherEntry entry in entries)
                 Groups.Children.Add(new LauncherRow(entry, Activate, OpenWorld));
         }
-        // A game that isn't set up already says "Settings…", and goes there: the button under it would say it twice.
-        SettingsButton.IsVisible = Entries.All(group => group.Entries.All(entry => entry.SetUp));
     }
 
     private void Activate(LauncherEntry entry)
@@ -114,9 +111,6 @@ public partial class StartPage : UserControl
             Bridge?.OpenGameOnWorld(entry.Path);
     }
 
-    private void OnOpenStandalone(object? sender, RoutedEventArgs e) => _ = Bridge?.OpenArchiveDialog();
-
-    private void OnSettings(object? sender, RoutedEventArgs e) => SettingsRequested?.Invoke(this, EventArgs.Empty);
 }
 
 /// <summary>
