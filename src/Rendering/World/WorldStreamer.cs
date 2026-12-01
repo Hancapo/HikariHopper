@@ -203,7 +203,7 @@ internal sealed class WorldStreamer : IDisposable
         get
         {
             lock (gate)
-                return !sky.IsCompleted || !lensFlare.IsCompleted || !cloudHats.IsCompleted || planning is not null || loading.Count > 0 || loadingGrass is not null || !prepared.IsEmpty || uploadPending
+                return !sky.IsCompleted || !lensFlare.IsCompleted || !cloudHats.IsCompleted || planning is not null || selecting is not null || loading.Count > 0 || loadingGrass is not null || !prepared.IsEmpty || uploadPending
                     || wanted.Any(key => !resident.Contains(key) && !failed.Contains(key) && !deferred.Contains(key))
                     || wantedGrass.Any(node => !readyGrass.ContainsKey(node.Id) && !failedGrass.Contains(node.Id));
         }
@@ -354,6 +354,7 @@ internal sealed class WorldStreamer : IDisposable
             viewport.PrepareWorldFamilies(index.Families);
             selectionPending = true;
             firstSelection = true;
+            discardSelection = selecting is not null;
             selectedReady = lightReady = residentRevision = signalledRevision = memoryRevision = -1;
         }
         clock += Math.Clamp(seconds, 0, 1);
@@ -380,12 +381,16 @@ internal sealed class WorldStreamer : IDisposable
         UpdateLodLights(viewport, hours);
         selectionTime += seconds;
         // Ten times a second, as RedFury's session has it (and at once for a new viewport); the uploads go on every frame.
-        bool selectionDue = selectionTime >= .1f || firstSelection;
+        // A selection begun in the background is taken up as soon as it's done; another begins at the next tick.
+        bool tick = selectionTime >= .1f || firstSelection;
+        bool selectionDue = tick || selecting?.IsCompleted == true;
         firstSelection = false;
         if (selectionDue)
         {
             float elapsed = selectionTime;
-            selectionTime = 0;
+            if (tick)
+                selectionTime = 0;
+            selectionTick = tick;
             UpdateSelection(viewport, elapsed, Math.Clamp((int)hours, 0, 23));
         }
         UploadPrepared(viewport);
@@ -399,6 +404,55 @@ internal sealed class WorldStreamer : IDisposable
         if (selectionDue)
             Status = string.Create(System.Globalization.CultureInfo.CurrentCulture,
                 $"{viewport.WorldDrawnCount:N0} entities · {viewport.WorldBytes / 1048576:N0} MB streamed");
+    }
+
+    // A selection of the graph's cut, made in the background (Select took up to 40 ms of a frame while the camera moved):
+    // from the assets ready, the costs and what failed as they were when it began, which is what it's compared with
+    // when it's taken up. One at a time, as Select keeps state of its own between selections, and so does the filter.
+    private readonly record struct Selection(WorldSelection Selected, bool Pressure, bool PendingSwitches, Vector3 Eye, long Revision,
+        IReadOnlySet<WorldEntityId> Plan, long Ready, int Failures, int Hour, long GrassRevision);
+
+    private Task<Selection>? selecting;
+    private bool discardSelection, pendingSwitches, selectionTick;
+
+    // What the selection in the background reads, each filled again only once no selection reads it.
+    private WorldStreamingBudget? selectCosts;
+    private readonly HashSet<WorldAssetKey> selectReady = [], selectFailed = [];
+
+    private void StartSelection(ViewportRenderer viewport, WorldLodGraph graph, Vector3 eye, int hour, long ready)
+    {
+        HashSet<WorldAssetKey> readyKeys = selectReady, unavailable = selectFailed;
+        viewport.CopyWorldReady(readyKeys);
+        unavailable.Clear();
+        unavailable.UnionWith(failed);
+        WorldStreamingBudget costs = selectCosts = budget.Snapshot(selectCosts);
+        IReadOnlyList<WorldAssetKey> shown = selected.Requested;
+        IReadOnlySet<WorldEntityId> chosen = plan;
+        long revision = budget.Revision, grass = grassRevision;
+        int failures = failed.Count;
+        float aspect = viewport.Aspect;
+        Vector3 forward = viewport.Camera.Forward;
+        WorldTimeFilter filter = timeFilter;
+        selecting = Task.Run(() =>
+        {
+            // The whole cut near the camera stays, not only what's in view.
+            costs.Pin(shown.Where(readyKeys.Contains));
+            bool pressure = false;
+            bool Admit(WorldRefinement group)
+            {
+                if (group.Required.Any(unavailable.Contains))
+                    return false;
+                bool allowed = costs.Allows(group);
+                pressure |= !allowed;
+                return allowed;
+            }
+            // Time archetypes out of their hours are left out; those that mustn't switch in view wait until they're out of it.
+            filter.Hour = hour;
+            filter.InView = (center, radius) => new CameraFrustum(eye, forward, aspect).IsVisible(center, radius);
+            filter.BeginSelection();
+            WorldSelection result = graph.Select(eye, readyKeys.Contains, null, Admit, unavailable.Contains, chosen, MaxRefinementGroups, filter.IsActive);
+            return new Selection(result, pressure, filter.HasPendingSwitches, eye, revision, chosen, ready, failures, hour, grass);
+        });
     }
 
     private void UpdateSelection(ViewportRenderer viewport, float elapsed, int hour)
@@ -432,40 +486,38 @@ internal sealed class WorldStreamer : IDisposable
                 planning = Task.Run(() => costs.Plan(graph, eye, unavailable.Contains, hour));
             }
             long ready = viewport.WorldReadyRevision;
-            selectionChanged = selectionPending || selectedPosition != eye || selectedRevision != budget.Revision
-                || !ReferenceEquals(selectedPlan, plan) || selectedFailures != failed.Count || selectedReady != ready
-                || selectedHour != hour || timeFilter.HasPendingSwitches || selectedGrassRevision != grassRevision;
-            if (selectionChanged)
+            // The selection made in the background, taken up: what follows works with it from now. One begun for another
+            // viewport is let go, as nothing it was made from holds any more.
+            selectionChanged = false;
+            if (selecting?.IsCompleted == true)
             {
-                // The whole cut near the camera stays, not only what's in view.
-                budget.Pin(selected.Requested.Where(viewport.IsWorldReady));
-                IReadOnlyList<WorldAssetKey> previousRequests = selected.Requested;
-                admissionPressure = false;
-                bool Admit(WorldRefinement group)
+                Selection done = selecting.GetAwaiter().GetResult();
+                selecting = null;
+                if (discardSelection)
+                    discardSelection = false;
+                else
                 {
-                    if (group.Required.Any(failed.Contains))
-                        return false;
-                    bool allowed = budget.Allows(group);
-                    admissionPressure |= !allowed;
-                    return allowed;
+                    IReadOnlyList<WorldAssetKey> previousRequests = selected.Requested;
+                    selected = done.Selected;
+                    admissionPressure = done.Pressure;
+                    pendingSwitches = done.PendingSwitches;
+                    // A replaced parent can free room even when nothing uploaded changed.
+                    selectionPending = !previousRequests.SequenceEqual(selected.Requested);
+                    selectedPosition = done.Eye;
+                    selectedRevision = done.Revision;
+                    selectedPlan = done.Plan;
+                    selectedReady = done.Ready;
+                    selectedFailures = done.Failures;
+                    selectedHour = done.Hour;
+                    selectedGrassRevision = done.GrassRevision;
+                    selectionChanged = true;
                 }
-                // Time archetypes out of their hours are left out; those that mustn't switch in view wait until they're out of it.
-                float aspect = viewport.Aspect;
-                Vector3 forward = viewport.Camera.Forward;
-                timeFilter.Hour = hour;
-                timeFilter.InView = (center, radius) => new CameraFrustum(eye, forward, aspect).IsVisible(center, radius);
-                timeFilter.BeginSelection();
-                selected = graph.Select(eye, viewport.IsWorldReady, null, Admit, failed.Contains, plan, MaxRefinementGroups, timeFilter.IsActive);
-                // A replaced parent can free room even when nothing uploaded changed.
-                selectionPending = !previousRequests.SequenceEqual(selected.Requested);
-                selectedPosition = eye;
-                selectedRevision = budget.Revision;
-                selectedPlan = plan;
-                selectedReady = ready;
-                selectedFailures = failed.Count;
-                selectedHour = hour;
-                selectedGrassRevision = grassRevision;
             }
+            bool due = selectionPending || selectedPosition != eye || selectedRevision != budget.Revision
+                || !ReferenceEquals(selectedPlan, plan) || selectedFailures != failed.Count || selectedReady != ready
+                || selectedHour != hour || pendingSwitches || selectedGrassRevision != grassRevision;
+            if (due && selecting is null && selectionTick)
+                StartSelection(viewport, graph, eye, hour, ready);
         }
         if (selectionChanged)
         {

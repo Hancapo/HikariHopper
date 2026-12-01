@@ -247,6 +247,14 @@ internal sealed unsafe partial class ViewportRenderer
     /// <see cref="WorldResident"/> into a set that's kept, for the streamer: it asks ten times a second, and a set made
     /// each time for a city's assets was most of what the world allocated while nothing was loading.
     /// </summary>
+    /// <summary>Fills <paramref name="into"/> with the assets uploaded: what <see cref="IsWorldReady"/> says of each.</summary>
+    public void CopyWorldReady(HashSet<WorldAssetKey> into)
+    {
+        into.Clear();
+        foreach (WorldAssetKey key in worldAssets.Keys)
+            into.Add(key);
+    }
+
     public void CopyWorldResident(HashSet<WorldAssetKey> into)
     {
         into.Clear();

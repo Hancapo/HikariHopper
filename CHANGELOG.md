@@ -55,6 +55,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Both worlds let go of the models the camera left behind half a minute ago, so their memory comes back down: back at Legion Square after a 3.5 km flight out, the process holds 5.3 GB instead of 8.2 GB and the GPU 2.2 GB instead of 4.5 GB. ([#340](https://github.com/Hancapo/HikariHopper/pull/340))
 - Moving through a world allocates 11–14 MB a second instead of 80, and standing still none instead of 29. ([#340](https://github.com/Hancapo/HikariHopper/pull/340))
 - Both worlds hitch less as they stream, the garbage collector now working on every core: a minute of flying over GTA V's map pauses for 0.5 s instead of 1.5 s, and half as many frames take twice as long as those around them. ([#346](https://github.com/Hancapo/HikariHopper/pull/346))
+- Both worlds choose which models to draw, and at which detail, in the background instead of on the frame's thread, where it took up to 38 ms ten times a second while the camera moved: a third fewer frames over 20 ms flying over GTA V's city. ([#371](https://github.com/Hancapo/HikariHopper/pull/371))
 
 ## [0.3.0] - 2026-11-20
 
