@@ -49,6 +49,12 @@ internal sealed class WorldAsset
     public WorldAssetKey Key { get; }
 
     /// <summary>
+    /// A tree's model, as its archetype says (GTA V's IsTree): the game draws its cut-out bucket with face culling off,
+    /// in one pass, the back faces lit with the front's normals.
+    /// </summary>
+    public bool Tree { get; private init; }
+
+    /// <summary>
     /// Its parts and their materials; its vertices are <see cref="Layout"/>'s, moved there into the asset's own space
     /// (no longer from <see cref="DrawableScene.Origin"/>).
     /// </summary>
@@ -135,7 +141,7 @@ internal sealed class WorldAsset
     /// furthest (unlimited where none says), and what its textures hold, the dictionaries' shared with other assets.
     /// </summary>
     public static WorldAsset FromGta(WorldAssetKey key, DrawableScene scene, IEnumerable<FiveFury.Drawables.Drawable> drawables,
-        Func<GameTexture, WorldTextureId?>? identify = null)
+        Func<GameTexture, WorldTextureId?>? identify = null, bool tree = false)
     {
         float[] distances = [0, 0, 0, 0];
         foreach (FiveFury.Drawables.Drawable drawable in drawables)
@@ -145,7 +151,7 @@ internal sealed class WorldAsset
         for (int lod = 0; lod < Lods; lod++)
             if (distances[lod] <= 0)
                 distances[lod] = float.MaxValue;
-        return new WorldAsset(key, scene, distances, WorldLightBones.Carrying(scene.Lights, scene.LightCoronas), identify);
+        return new WorldAsset(key, scene, distances, WorldLightBones.Carrying(scene.Lights, scene.LightCoronas), identify) { Tree = tree };
     }
 
     // Shared allocations are told apart by identity, so a texture several assets bind counts once: the same texture is

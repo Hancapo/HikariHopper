@@ -120,7 +120,7 @@ internal sealed unsafe partial class ViewportRenderer
     // out, day and night. Culls its back: a tree's foliage or stand-in, and glass, blended with its back culled as the
     // game draws it (a building's inside has glass of its own).
     private readonly record struct WorldMesh(SurfacePart Part, BindGroup Material, WorldSlice Uniforms, AlphaMode Mode, bool DoubleSided, bool Decal,
-        WorldFamily Family, bool NightOnly = false, bool CullsBack = false)
+        WorldFamily Family, bool NightOnly = false, bool CullsBack = false, bool Modulates = false)
     {
         internal int Level => Part.Lod is >= 0 and < WorldAsset.Lods ? Part.Lod : 0;
 
@@ -214,6 +214,7 @@ internal sealed unsafe partial class ViewportRenderer
     private const int WorldFamilies = 8;
     private readonly RenderPipeline?[] worldSolid = new RenderPipeline?[WorldFamilies], worldUnculled = new RenderPipeline?[WorldFamilies],
         worldBlended = new RenderPipeline?[WorldFamilies], worldBlendedCulled = new RenderPipeline?[WorldFamilies], worldDecal = new RenderPipeline?[WorldFamilies],
+        worldModulated = new RenderPipeline?[WorldFamilies],
         worldMaskedShadow = new RenderPipeline?[WorldFamilies];
     private readonly List<WorldBlendedDraw> worldBlendedDraws = [], worldWaterDraws = [];
     private bool worldShown;
@@ -556,6 +557,13 @@ internal sealed unsafe partial class ViewportRenderer
     {
         get => worldCull.Ambient;
         set => worldCull.Ambient = value;
+    }
+
+    /// <summary>Each placement's ambient scales, natural and artificial, taken as it's first prepared; whole without.</summary>
+    public Func<WorldLodNode, Vector2>? WorldAmbientScale
+    {
+        get => worldCull.AmbientScale;
+        set => worldCull.AmbientScale = value;
     }
 
     // GTA's level of detail fades (Scene/light.wgsl's lod_fade_keeps): the placements that came into the coverage fade in, and

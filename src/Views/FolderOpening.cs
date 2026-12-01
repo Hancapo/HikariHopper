@@ -34,7 +34,7 @@ internal static class FolderOpening
         dialog.Open(anchor);
     }
 
-    /// <summary>File › Open folder…: a folder picked, then opened after the active tab with its game, or the one asked for.</summary>
+    /// <summary>File › Open › Folder…: a folder picked, then opened after the active tab with its game, or the one asked for.</summary>
     public static async Task Pick(Control anchor, ExplorerTabsViewModel tabs)
     {
         ExplorerViewModel active = tabs.ActiveBridge;
