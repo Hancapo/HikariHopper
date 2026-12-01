@@ -34,6 +34,9 @@ internal sealed class WorldCullSet
     /// <summary>A placement's ambient scales, natural and artificial; whole where there's none (GtaWorldIndex knows GTA V's).</summary>
     internal Func<WorldLodNode, Vector2>? AmbientScale { get; set; }
 
+    // The coverage's nodes with no block yet, by index, at each update.
+    private readonly List<int> missing = [];
+
     // Only the current coverage keeps its prepared placements; the arrays keep their largest size.
     private Dictionary<WorldLodNode, PreparedNode> prepared = new(ReferenceEqualityComparer.Instance);
     private Dictionary<WorldLodNode, PreparedNode> nextPrepared = new(ReferenceEqualityComparer.Instance);
@@ -170,29 +173,55 @@ internal sealed class WorldCullSet
             Node = new int[capacity];
             Instance = new int[capacity];
         }
-        int entry = 0;
+        // Each node's block, kept from the coverage before or prepared now: those prepared now across cores, as a grass
+        // batch's thousands of placements each have a matrix inverted (a new coverage took up to 16 ms of a frame).
+        missing.Clear();
         for (int n = 0; n < Nodes.Length; n++)
         {
             WorldLodNode node = coverage[n];
             Nodes[n] = node;
             Passes[n] = WorldVisibility.Resolve(node.EntityFlags, node.ArchetypeFlags);
-            if (!prepared.TryGetValue(node, out PreparedNode? block) && !nextPrepared.TryGetValue(node, out block))
-                block = new PreparedNode(node, Ambient?.Invoke(node), AmbientScale?.Invoke(node));
-            nextPrepared[node] = block;
-            Blocks[n] = block;
-            int count = block.Count;
-            First[n] = entry;
-            Count[n] = count;
-            // A block at a time.
-            Array.Copy(block.X, 0, X, entry, count);
-            Array.Copy(block.Y, 0, Y, entry, count);
-            Array.Copy(block.Z, 0, Z, entry, count);
-            Array.Copy(block.R, 0, R, entry, count);
-            Array.Copy(block.Reach2, 0, Reach2, entry, count);
-            Array.Copy(block.Index, 0, Instance, entry, count);
-            Node.AsSpan(entry, count).Fill(n);
-            entry += count;
+            if (prepared.TryGetValue(node, out PreparedNode? block) || nextPrepared.TryGetValue(node, out block))
+                nextPrepared[node] = Blocks[n] = block;
+            else
+                missing.Add(n);
         }
+        if (missing.Count > 0)
+        {
+            Func<WorldLodNode, InteriorAmbient?>? ambient = Ambient;
+            Func<WorldLodNode, Vector2>? scale = AmbientScale;
+            Parallel.For(0, missing.Count, i =>
+            {
+                WorldLodNode node = coverage[missing[i]];
+                Blocks[missing[i]] = new PreparedNode(node, ambient?.Invoke(node), scale?.Invoke(node));
+            });
+            foreach (int n in missing)
+                nextPrepared[coverage[n]] = Blocks[n];
+        }
+        int entry = 0;
+        for (int n = 0; n < Nodes.Length; n++)
+        {
+            First[n] = entry;
+            Count[n] = Blocks[n].Count;
+            entry += Count[n];
+        }
+        // Then their entries, a run of nodes to a core.
+        int runs = Math.Min(Environment.ProcessorCount * 2, Math.Max(1, entry / 16384));
+        Parallel.For(0, runs, run =>
+        {
+            for (int n = (int)((long)Nodes.Length * run / runs), end = (int)((long)Nodes.Length * (run + 1) / runs); n < end; n++)
+            {
+                PreparedNode block = Blocks[n];
+                int first = First[n], count = Count[n];
+                Array.Copy(block.X, 0, X, first, count);
+                Array.Copy(block.Y, 0, Y, first, count);
+                Array.Copy(block.Z, 0, Z, first, count);
+                Array.Copy(block.R, 0, R, first, count);
+                Array.Copy(block.Reach2, 0, Reach2, first, count);
+                Array.Copy(block.Index, 0, Instance, first, count);
+                Node.AsSpan(first, count).Fill(n);
+            }
+        });
         (prepared, nextPrepared) = (nextPrepared, prepared);
         // The nodes no longer covered, and their prepared arrays, go now.
         nextPrepared.Clear();

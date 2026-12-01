@@ -59,6 +59,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Both worlds' worst frames while flying, 85–100 ms, are gone: their draw arguments grow a chunk at a time instead of every model's draw lists being recorded again. ([#372](https://github.com/Hancapo/HikariHopper/pull/372))
 - The worlds record new draw lists within 2 ms of a frame, instead of up to twelve at once in up to 29 ms. ([#373](https://github.com/Hancapo/HikariHopper/pull/373))
 - Both worlds bind their models' lights in the background instead of on the frame's thread, where it took up to 33 ms. ([#374](https://github.com/Hancapo/HikariHopper/pull/374))
+- A new set of models to draw is prepared across the processor's cores: up to 7 ms of a frame instead of 16. ([#375](https://github.com/Hancapo/HikariHopper/pull/375))
 
 ## [0.3.0] - 2026-11-20
 
