@@ -28,6 +28,9 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Fixed
 
+- A right click on a row of the 3D viewer's parts panel while its menu is open opens the menu for that row, and a click on a row then picks it, instead of doing nothing. ([#389](https://github.com/Hancapo/HikariHopper/pull/389))
+- The 3D viewer's keys (M, H, Delete and the others) work right after one of its menus is used, instead of doing nothing until something in the viewer was clicked. ([#389](https://github.com/Hancapo/HikariHopper/pull/389))
+- The parts panel's Shader parameters… is greyed out, and M does nothing, for a geometry whose shader has no values to edit (cpv_only), instead of opening an empty card. ([#389](https://github.com/Hancapo/HikariHopper/pull/389))
 - The 3D view keeps drawing after the window is minimized and restored, instead of freezing on its last frame until the window was resized. ([#364](https://github.com/Hancapo/HikariHopper/pull/364))
 - A search result or a folder opened in a new tab shows it at once, instead of the start page fading out over it first. ([#368](https://github.com/Hancapo/HikariHopper/pull/368))
 - Title-bar menus opened over a world run their items when clicked, including menus already used on the Files side. ([#338](https://github.com/Hancapo/HikariHopper/pull/338))
