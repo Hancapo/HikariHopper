@@ -151,8 +151,8 @@ internal sealed unsafe partial class ViewportRenderer
         });
         Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
         {
-            Code = Read("Scene/scene.wgsl") + "\n" + Read("Gta5/sky_system.wgsl") + "\n" + Read("Gta5/fog.wgsl") + "\n" + Read("Gta5/sky.wgsl") + "\n"
-                + Read("Gta5/distant_lights.wgsl"),
+            Label = "gta5/distant-lights",
+            Code = Module("gta5/distant-lights"),
         }));
         PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [sceneLayout, distantLayout] });
         // Added (ONE + ONE), over whatever's there; the HDR target's alpha, the sky's cover, is left as it is.
