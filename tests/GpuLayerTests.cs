@@ -169,6 +169,52 @@ public sealed class GpuLayerTests
         }
     }
 
+#if GPU_D3D12
+    [Fact]
+    public void A_list_Direct3D_refuses_loses_the_device_saying_what_it_held_and_is_logged()
+    {
+        string log = Path.Combine(Path.GetTempPath(), $"hh-gpu-{Guid.NewGuid():N}.log");
+        string? previous = D3D12Log.Path;
+        D3D12Log.Path = log;
+        try
+        {
+            // A device of its own, as this one is lost.
+            Instance instance = Instance.Create();
+            Adapter adapter = instance.RequestAdapterSync(new RequestAdapterOptions { BackendType = BackendType.D3D12, PowerPreference = PowerPreference.HighPerformance })!;
+            if (!adapter.HasFeature(FeatureName.TextureCompressionBC))
+                Assert.Skip("The GPU samples no BC textures.");
+            string? lost = null;
+            Device device = adapter.RequestDeviceSync(new DeviceDescriptor
+            {
+                RequiredFeatures = [FeatureName.TextureCompressionBC],
+                DeviceLostCallback = (_, message) => lost ??= message,
+            })!;
+            Texture texture = device.CreateTexture(new TextureDescriptor
+            {
+                Usage = TextureUsage.TextureBinding | TextureUsage.CopyDst,
+                Size = new Extent3D(16, 16, 1),
+                Format = TextureFormat.BC1RGBAUnorm,
+            });
+            // A block's texels written off its block: Direct3D 12 takes the copy, and refuses the list when it's closed.
+            device.GetQueue().WriteTexture(new TexelCopyTextureInfo { Texture = texture, Origin = new Origin3D(2, 2, 0) }, new byte[8],
+                new TexelCopyBufferLayout { BytesPerRow = 8, RowsPerImage = 1 }, new Extent3D(4, 4, 1));
+            device.GetQueue().Submit([]);
+            Assert.NotNull(lost);
+            Assert.Contains("refused", lost);
+            Assert.Contains("copy 4×4×1 texels into mip 0 of a 16×16, 1-mip, 1-layer BC1RGBAUnorm texture at (2, 2, 0)", lost);
+            Assert.Contains("refused", File.ReadAllText(log));
+            texture.Destroy();
+            device.Dispose();
+            instance.Dispose();
+        }
+        finally
+        {
+            D3D12Log.Path = previous;
+            File.Delete(log);
+        }
+    }
+#endif
+
     [Fact]
     public void Depth_cleared_in_a_pass_reads_back()
     {

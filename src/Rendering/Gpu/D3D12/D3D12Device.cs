@@ -333,7 +333,23 @@ public sealed unsafe class Device : GpuObject
         Rtv = new CpuDescriptors(Native, DescriptorHeapType.RenderTargetView);
         Dsv = new CpuDescriptors(Native, DescriptorHeapType.DepthStencilView);
         if (instance.Debug)
+        {
             messages = Native.QueryInterfaceOrNull<ID3D12InfoQueue>();
+            // Each message written to the GPU log as the debug layer raises it, so a refused list or a removed device
+            // leaves its account behind even when the app goes down with it (Windows 11's info queue; Drain logs them
+            // on older ones).
+            liveMessages = Native.QueryInterfaceOrNull<ID3D12InfoQueue1>();
+            try
+            {
+                liveMessages?.RegisterMessageCallback(Said);
+            }
+            catch (SharpGen.Runtime.SharpGenException)
+            {
+                // Refused, the messages are taken from the queue as on older Windows (Drain).
+                liveMessages?.Dispose();
+                liveMessages = null;
+            }
+        }
         Zeros = CreateUpload(1 << 20, "zeros", out byte* zeros);
         NativeMemory.Clear(zeros, 1 << 20);
         Queue = new Queue(this);
@@ -385,7 +401,9 @@ public sealed unsafe class Device : GpuObject
     private protected override void Release()
     {
         instance.Remove(this);
-        if (IsLost)
+        liveMessages?.Dispose();
+        // Lost to a refused list, the GPU still runs what was submitted before it: that's waited out like any device's.
+        if (Removed)
             return;
         WaitQueue();
         lock (Sync)
@@ -469,16 +487,25 @@ public sealed unsafe class Device : GpuObject
     /// </summary>
     internal void WaitQueue()
     {
-        if (IsLost)
+        // Only a device Direct3D 12 removed has nothing left to wait for; one lost to a refused list (Refuse) still runs
+        // what was submitted before it, which is waited out before what it uses is let go.
+        if (Removed)
             return;
         ulong serial;
         lock (Sync)
         {
             serial = ++submitted;
-            Direct.Signal(fence, serial).CheckError();
+            if (Direct.Signal(fence, serial).Failure)
+            {
+                CheckLost();
+                return;
+            }
         }
         WaitFor(serial);
     }
+
+    // Whether Direct3D 12 removed the device, so its queue runs no more.
+    private bool Removed => Native.DeviceRemovedReason.Failure;
 
     /// <summary>Hands the device something the GPU may be using, to free once it's done with it.</summary>
     internal void Retire(D3D12Life life)
@@ -658,6 +685,8 @@ public sealed unsafe class Device : GpuObject
                 Message message = messages.GetMessage(i);
                 if (message.Severity is MessageSeverity.Corruption or MessageSeverity.Error)
                     (errors ??= []).Add(message.Description);
+                if (!messagesLive && message.Severity is MessageSeverity.Corruption or MessageSeverity.Error or MessageSeverity.Warning)
+                    D3D12Log.Write($"Debug layer {message.Severity} {message.Id}: {message.Description}");
             }
             messages.ClearStoredMessages();
         }
@@ -681,8 +710,58 @@ public sealed unsafe class Device : GpuObject
         if (reason.Success || Interlocked.Exchange(ref lost, 1) != 0)
             return IsLost;
         string message = $"Direct3D 12 removed the device ({reason.Description.Trim()}, 0x{reason.Code:X8}).{D3D12Dred.Describe(Native)}";
+        D3D12Log.Write(message);
         Report(() => lostCallback?.Invoke(DeviceLostReason.Unknown, message));
         return true;
+    }
+
+    /// <summary>
+    /// A list Direct3D 12 refused: nothing more is run, and the device is told lost with why (and what the debug layer
+    /// said, when it's on), written to the GPU log, rather than the refusal ending the app.
+    /// </summary>
+    internal void Refuse(string why)
+    {
+        string said = Said();
+        string message = said.Length > 0 ? $"{why}\nThe debug layer said:{said}" : why + "\n(Run with HIKARI_D3D12_DEBUG=1 for the debug layer's account.)";
+        D3D12Log.Write(message);
+        if (D3D12Log.Path is { } path)
+            message += $"\nWritten to {path}.";
+        if (Interlocked.Exchange(ref lost, 1) != 0)
+            return;
+        Report(() => lostCallback?.Invoke(DeviceLostReason.Unknown, message));
+    }
+
+    // The info queue that tells Said each message as it's raised, kept while the device is (letting it go unregisters
+    // the callback); null without the debug layer or on Windows before 11.
+    private ID3D12InfoQueue1? liveMessages;
+
+    private bool messagesLive => liveMessages is not null;
+
+    private static void Said(MessageCategory category, MessageSeverity severity, MessageId id, string description)
+    {
+        if (severity is MessageSeverity.Info or MessageSeverity.Message)
+            return;
+        D3D12Log.Write($"Debug layer {severity} {id} ({category}): {description}");
+    }
+
+    // The debug layer's stored errors and warnings, taken out of its queue; none without it.
+    private string Said()
+    {
+        if (messages is null)
+            return "";
+        var text = new System.Text.StringBuilder();
+        lock (messages)
+        {
+            ulong count = messages.NumStoredMessages;
+            for (ulong i = 0; i < count; i++)
+            {
+                Message message = messages.GetMessage(i);
+                if (message.Severity is MessageSeverity.Corruption or MessageSeverity.Error or MessageSeverity.Warning)
+                    text.Append($"\n  {message.Severity} {message.Id}: {message.Description}");
+            }
+            messages.ClearStoredMessages();
+        }
+        return text.ToString();
     }
 
     // Never unwinding into what called back.
@@ -747,19 +826,28 @@ public sealed unsafe class Device : GpuObject
         lock (Sync)
         {
             ulong serial = submitted + 1;
+            string? refused = null;
             if (pending is { } writes)
             {
                 pending = null;
                 writes.Close();
-                Direct.ExecuteCommandList(writes.List);
+                if (writes.Refused is { } why)
+                    refused = "The queue's writes: " + why;
+                else
+                    Direct.ExecuteCommandList(writes.List);
                 writes.Submitted(serial);
             }
             foreach (CommandBuffer command in commands)
             {
                 Recorder recorder = command.Take();
-                Direct.ExecuteCommandList(recorder.List);
+                if (recorder.Refused is { } why)
+                    refused ??= why;
+                else if (refused is null)
+                    Direct.ExecuteCommandList(recorder.List);
                 recorder.Submitted(serial);
             }
+            if (refused is not null)
+                Refuse(refused);
             Direct.Signal(fence, serial).CheckError();
             Volatile.Write(ref submitted, serial);
             // Free again once this submit is done.

@@ -181,6 +181,7 @@ internal sealed partial class Recorder : DrawRecorder
     /// </summary>
     internal void ExecuteBundles(ReadOnlySpan<RenderBundle> bundles)
     {
+        Crumb(CrumbKind.RunBundles).A = (ulong)bundles.Length;
         // The bundles' descriptor tables index the heaps the pass has.
         SetHeaps();
         foreach (RenderBundle bundle in bundles)
