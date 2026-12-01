@@ -19,9 +19,12 @@ internal sealed unsafe partial class ViewportRenderer
     // Recorded bundles keep levels of detail no longer drawn (zero-count draws) for this many updates before shrinking.
     private const int LodSurplusUpdates = 120;
 
-    private Buffer? worldArgumentsBuffer;
+    // The arguments in chunks, each a buffer of its own that an asset's bundles read: room for more is another chunk,
+    // and no bundle is recorded again for it (one buffer grown took every bundle with it, and up to 90 ms of a frame).
+    private const int ArgumentChunk = 65536;
+    private readonly List<Buffer> worldArgumentChunks = [];
     private WorldDrawArguments[] worldArguments = [];
-    private readonly WorldArgumentAllocator worldArgumentAllocator = new();
+    private readonly WorldArgumentAllocator worldArgumentAllocator = new(ArgumentChunk);
     private readonly List<RenderBundle> executableBundles = [];
     private readonly List<WorldGpuAsset> directAssets = [];
 
@@ -124,15 +127,10 @@ internal sealed unsafe partial class ViewportRenderer
         }
         if (!IndirectWorld)
             return;
-        if (worldArgumentsBuffer is null || (ulong)worldArguments.Length * 20 > worldArgumentsBuffer.GetSize())
-        {
-            // Bundles read this buffer, so a new one records them all again.
-            worldArgumentsBuffer?.Destroy();
-            worldArgumentsBuffer = device.CreateBuffer(new BufferDescriptor { Size = (ulong)worldArguments.Length * 20, Usage = BufferUsage.Indirect | BufferUsage.CopyDst });
-            foreach (WorldGpuAsset asset in worldAssets.Values)
-                ReleaseAssetBundles(asset);
-        }
-        queue.WriteBuffer(worldArgumentsBuffer, 0, (ReadOnlySpan<WorldDrawArguments>)worldArguments.AsSpan(0, length));
+        while (worldArgumentChunks.Count * ArgumentChunk < length)
+            worldArgumentChunks.Add(device.CreateBuffer(new BufferDescriptor { Size = ArgumentChunk * 20UL, Usage = BufferUsage.Indirect | BufferUsage.CopyDst }));
+        for (int c = 0, start = 0; start < length; c++, start += ArgumentChunk)
+            queue.WriteBuffer(worldArgumentChunks[c], 0, (ReadOnlySpan<WorldDrawArguments>)worldArguments.AsSpan(start, Math.Min(ArgumentChunk, length - start)));
     }
 
     internal void CreateWorldPipelines()
@@ -379,7 +377,7 @@ internal sealed unsafe partial class ViewportRenderer
         void Draw(int argument);
     }
 
-    private readonly struct BundleTarget(RenderBundleEncoder encoder, Buffer arguments) : IWorldTarget
+    private readonly struct BundleTarget(RenderBundleEncoder encoder, List<Buffer> arguments) : IWorldTarget
     {
         public void SetPipeline(RenderPipeline pipeline) => encoder.SetPipeline(pipeline);
 
@@ -389,7 +387,8 @@ internal sealed unsafe partial class ViewportRenderer
 
         public void SetIndexBuffer(WorldSlice slice) => encoder.SetIndexBuffer(slice.Buffer, IndexFormat.Uint32, slice.Offset, slice.Size);
 
-        public void Draw(int argument) => encoder.DrawIndexedIndirect(arguments, (ulong)argument * 20);
+        // From the chunk the argument is in: an asset's are all in one.
+        public void Draw(int argument) => encoder.DrawIndexedIndirect(arguments[argument / ArgumentChunk], (ulong)(argument % ArgumentChunk) * 20);
     }
 
     // Nowhere: only how many draws there would be is wanted.
@@ -516,7 +515,7 @@ internal sealed unsafe partial class ViewportRenderer
             DepthStencilFormat = DepthFormat,
             SampleCount = 1,
         });
-        var target = new BundleTarget(encoder, worldArgumentsBuffer!);
+        var target = new BundleTarget(encoder, worldArgumentChunks);
         if (shadow)
         {
             target.SetBindGroup(0, shadowGroups[bundle - ShadowBundle]);

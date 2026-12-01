@@ -204,6 +204,23 @@ public sealed class WorldShadowTests
         Assert.Equal(30, allocator.Length);
     }
 
+    [Fact]
+    public void No_range_of_arguments_crosses_a_chunk()
+    {
+        var allocator = new WorldArgumentAllocator(16);
+        Assert.Equal(0, allocator.Allocate(10));
+        // Six left in the first chunk: eight go at the start of the next, and the six are free.
+        Assert.Equal(16, allocator.Allocate(8));
+        Assert.Equal(24, allocator.Length);
+        Assert.Equal(10, allocator.Allocate(6));
+        // Freed either side of the boundary, the two ranges aren't joined: twelve don't fit in either.
+        allocator.Free(10, 6);
+        allocator.Free(16, 8);
+        Assert.Equal(32, allocator.Allocate(12));
+        Assert.Equal(16, allocator.Allocate(8));
+        Assert.Throws<ArgumentOutOfRangeException>(() => allocator.Allocate(17));
+    }
+
     private static ShadowCascade Cascade(float texel) =>
         new(Matrix4x4.CreateTranslation(0, 0, -10), Matrix4x4.Identity, Vector3.Zero, 100, 200, 100, texel);
 
