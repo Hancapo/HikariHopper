@@ -10,8 +10,8 @@ namespace HikariHopper.Core;
 internal sealed record WorldLevel(DlcLevel Level, string Name, string Folder);
 
 /// <summary>
-/// The DLC levels GTA V's world can be shown at: the base game, each content pack in the order the game loads them, and
-/// all DLC. The patch packs (patchdayNng, patch20xx_xx) load before every content pack whatever the level, so they
+/// The DLC levels GTA V's world can be shown at: the base game, and each content pack in the order the game loads them,
+/// up to the last, which is all DLC. The patch packs (patchdayNng, patch20xx_xx) load before every content pack whatever the level, so they
 /// aren't levels of their own; a pack's Enhanced companion (its folder with _g9ec), which loads right after it, goes
 /// with it.
 /// </summary>
@@ -19,13 +19,14 @@ internal static class GtaDlcLevels
 {
     public static WorldLevel Base { get; } = new(DlcLevel.Base, "Base game", "");
 
-    public static WorldLevel All { get; } = new(DlcLevel.All, "All DLC", "");
-
-    /// <summary>The levels of a mounted game, newest first: all DLC, the content packs, the base game.</summary>
+    /// <summary>The levels of a mounted game, last loaded first: the content packs, the base game.</summary>
     public static IReadOnlyList<WorldLevel> Of(GameInstallation game) =>
         From(game.DlcLoadOrder.Select(pack => (pack.ListPath.TrimEnd('/').Split('/')[^1], IsContent(pack.Setup.EffectivePackType))));
 
-    /// <summary>The levels of a load order, as each pack's folder and whether it's a content pack, newest first.</summary>
+    /// <summary>
+    /// The levels of a load order, as each pack's folder and whether it's a content pack, last loaded first. The first,
+    /// up to the last pack, mounts what all DLC does: it is all DLC, so the world goes on to a pack the game adds later.
+    /// </summary>
     public static IReadOnlyList<WorldLevel> From(IEnumerable<(string Folder, bool Content)> loadOrder)
     {
         var packs = new List<WorldLevel>();
@@ -40,7 +41,9 @@ internal static class GtaDlcLevels
                 packs.Add(new WorldLevel(DlcLevel.Through(folder), Names.GetValueOrDefault(folder, folder), folder));
         }
         packs.Reverse();
-        return [All, .. packs, Base];
+        if (packs.Count > 0)
+            packs[0] = packs[0] with { Level = DlcLevel.All };
+        return [.. packs, Base];
     }
 
     private static bool IsContent(DlcPackType type) => type.Value is "EXTRACONTENT_COMPAT_PACK" or "EXTRACONTENT_PAID_PACK";

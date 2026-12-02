@@ -631,12 +631,13 @@ public sealed class WorldFaceTests : ExplorerTestBase
         TestWait.Pump(100);
         StatusBar status = Find<StatusBar>(window);
         Assert.True(status.LevelWell.IsVisible);
-        Assert.Equal("All DLC", status.LevelButton.Text);
+        // All DLC: the last pack loaded, Cayo Perico's here.
+        Assert.Equal("The Cayo Perico Heist", status.LevelButton.Text);
         var first = (LevelledWorld)tab.WorldIndex!;
         TestWait.Until(() => Find<WorkspaceView>(window).World!.Streamer is not null, "the world to stream");
 
-        // Its menu: all DLC, the updates newest first by their names (Cayo Perico's Enhanced companion with it, the
-        // patch packs left out), the base game; the level shown ticked.
+        // Its menu: the updates last loaded first by their names (Cayo Perico's Enhanced companion with it, the patch packs
+        // left out), then the base game; the level shown ticked.
         status.ToggleLevels();
         TestWait.Pump(50);
         Assert.NotNull(status.LevelMenu);
@@ -653,8 +654,8 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.True(Math.Abs(right - wellRight) <= 1, $"menu's right edge at {right}, well's at {wellRight}");
         Assert.True(menu.ClientSize.Height > 4 * Ui.Theme.MenuItemHeight, $"menu {menu.ClientSize.Height} tall");
         PartsPanel.MenuRowItem[] rows = [.. status.LevelMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
-        Assert.Equal(["All DLC", "The Cayo Perico Heist", "Further Adventures in Finance and Felony", "Beach Bum", "Base game"], rows.Select(row => row.Text));
-        Assert.Equal(["", "mpheist4", "mpexecutive", "mpbeach", ""], rows.Select(row => row.Shortcut));
+        Assert.Equal(["The Cayo Perico Heist", "Further Adventures in Finance and Felony", "Beach Bum", "Base game"], rows.Select(row => row.Text));
+        Assert.Equal(["mpheist4", "mpexecutive", "mpbeach", ""], rows.Select(row => row.Shortcut));
 
         // Picking one makes its index, the camera kept, and lets go of the last once its streamer stopped.
         WorldSpot spot = tab.WorldSpot;
@@ -662,15 +663,15 @@ public sealed class WorldFaceTests : ExplorerTestBase
         TestWait.Pump(50);
         Assert.Null(status.LevelMenu);
         TestWait.Until(() => tab.WorldReady && tab.WorldIndex != first, "the level's index");
-        Assert.Equal("The Cayo Perico Heist", status.LevelButton.Text);
-        Assert.Equal([FiveFury.Assets.DlcLevel.All, FiveFury.Assets.DlcLevel.Through("mpheist4_g9ec")], built);
+        Assert.Equal("Further Adventures in Finance and Felony", status.LevelButton.Text);
+        Assert.Equal([FiveFury.Assets.DlcLevel.All, FiveFury.Assets.DlcLevel.Through("mpexecutive")], built);
         Assert.Equal(spot, tab.WorldSpot);
         TestWait.Until(() => first.Closed, "the last level's index to close");
         Assert.False(((LevelledWorld)tab.WorldIndex!).Closed);
 
         // The level is the folder's: the world opens at it next time.
         GameWorld.ForgetAll();
-        Assert.Equal(FiveFury.Assets.DlcLevel.Through("mpheist4_g9ec"), GameWorld.ForGame(tab.WorldIndex!.Root, Rdr2Keys.Bundled).Level);
+        Assert.Equal(FiveFury.Assets.DlcLevel.Through("mpexecutive"), GameWorld.ForGame(tab.WorldIndex!.Root, Rdr2Keys.Bundled).Level);
         window.Close();
     }
 

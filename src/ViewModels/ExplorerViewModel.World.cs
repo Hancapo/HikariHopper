@@ -98,17 +98,15 @@ public sealed partial class ExplorerViewModel
             nameof(WorldLevel), nameof(WorldLevels)];
 
     /// <summary>
-    /// The DLC levels the world can be shown at, newest first (all DLC, each update, the base game), once its index has
-    /// found them; none before, or for a game without them.
+    /// The DLC levels the world can be shown at, last loaded first (each update, the first of them all DLC, then the base
+    /// game), once its index has found them; none before, or for a game without them.
     /// </summary>
     internal IReadOnlyList<WorldLevel> WorldLevels => world?.Levels ?? [];
 
     /// <summary>The level the world is shown at, as its menu names it: its update's name, or its pack's folder.</summary>
     internal WorldLevel? WorldLevel => world is null ? null
         : WorldLevels.FirstOrDefault(level => level.Level == world.Level)
-            ?? (world.Level == FiveFury.Assets.DlcLevel.Base ? GtaDlcLevels.Base
-                : world.Level == FiveFury.Assets.DlcLevel.All ? GtaDlcLevels.All
-                : new WorldLevel(world.Level, world.Level.PackName!, world.Level.PackName!));
+            ?? (world.Level.PackName is { } pack ? new WorldLevel(world.Level, pack, pack) : null);
 
     /// <summary>
     /// Shows the world at another DLC level, for every tab of the game: its loading screen while that level's index is

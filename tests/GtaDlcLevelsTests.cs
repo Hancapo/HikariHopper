@@ -7,18 +7,19 @@ namespace HikariHopper.Tests;
 public sealed class GtaDlcLevelsTests
 {
     [Fact]
-    public void The_content_packs_are_levels_newest_first_between_all_DLC_and_the_base_game()
+    public void The_content_packs_are_levels_last_loaded_first_the_first_all_DLC_then_the_base_game()
     {
         // Patch packs load before every content pack; an Enhanced companion right after its pack goes with it, one that
         // isn't stays a level of its own.
         IReadOnlyList<WorldLevel> levels = GtaDlcLevels.From([("patchday1ng", false), ("mpbeach", true), ("mpsum2", true), ("mpsum2_g9ec", true),
             ("mp2099_01", true), ("patch2099_01", false), ("mpbeach_g9ec", true)]);
-        Assert.Equal(["All DLC", "mpbeach_g9ec", "mp2099_01", "The Criminal Enterprises", "Beach Bum", "Base game"], levels.Select(level => level.Name));
-        Assert.Equal(["", "mpbeach_g9ec", "mp2099_01", "mpsum2", "mpbeach", ""], levels.Select(level => level.Folder));
-        Assert.Equal([DlcLevel.All, DlcLevel.Through("mpbeach_g9ec"), DlcLevel.Through("mp2099_01"), DlcLevel.Through("mpsum2_g9ec"),
-            DlcLevel.Through("mpbeach"), DlcLevel.Base], levels.Select(level => level.Level));
-        // Nothing but the two ends without packs.
-        Assert.Equal([GtaDlcLevels.All, GtaDlcLevels.Base], GtaDlcLevels.From([]));
+        Assert.Equal(["mpbeach_g9ec", "mp2099_01", "The Criminal Enterprises", "Beach Bum", "Base game"], levels.Select(level => level.Name));
+        Assert.Equal(["mpbeach_g9ec", "mp2099_01", "mpsum2", "mpbeach", ""], levels.Select(level => level.Folder));
+        // The last pack loaded is all DLC: it mounts the same, and goes on to packs the game adds.
+        Assert.Equal([DlcLevel.All, DlcLevel.Through("mp2099_01"), DlcLevel.Through("mpsum2_g9ec"), DlcLevel.Through("mpbeach"), DlcLevel.Base],
+            levels.Select(level => level.Level));
+        // Only the base game without packs.
+        Assert.Equal([GtaDlcLevels.Base], GtaDlcLevels.From([]));
     }
 
     [Fact]
