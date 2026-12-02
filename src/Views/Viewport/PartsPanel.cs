@@ -206,8 +206,8 @@ internal sealed class PartsPanel : UserControl
         {
             Children = { header, tools, TexturesRow, Scroller(rows) },
         };
-        GotFocus += (_, _) => Refresh();
-        LostFocus += (_, _) => Refresh();
+        GotFocus += (_, _) => RefreshLater();
+        LostFocus += (_, _) => RefreshLater();
     }
 
     private static ChromeToolButton ToolButton(string icon) => new()
@@ -265,7 +265,7 @@ internal sealed class PartsPanel : UserControl
 
     /// <summary>
     /// Whether the menu offers the picked geometry's shader values: null for none (a collision, a navmesh), else
-    /// whether they can be shown for what is picked. <see cref="ShaderValuesRequested"/> shows them.
+    /// whether there are any to edit for what is picked. <see cref="ShaderValuesRequested"/> shows them.
     /// </summary>
     internal Func<bool?>? ShaderValues { get; set; }
 
@@ -677,6 +677,26 @@ internal sealed class PartsPanel : UserControl
     private bool Matches(PartNode node, string filter) =>
         node.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) || node.Children.Any(child => Matches(child, filter));
 
+    private bool refreshPending;
+
+    /// <summary>
+    /// Draws the rows again once the input pending has been handled, for what only changes their look: the keyboard
+    /// coming or going, the menu closing. A click on a row while the menu was open gave the window back the keyboard,
+    /// whose rows, drawn again at once, weren't yet where the click is tested against (that is done on what was last
+    /// rendered): it fell through them to the list, and picked nothing and opened no menu.
+    /// </summary>
+    private void RefreshLater()
+    {
+        if (refreshPending)
+            return;
+        refreshPending = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            refreshPending = false;
+            Refresh();
+        }, DispatcherPriority.Background);
+    }
+
     /// <summary>Lists the rows again, after the level, the filter or what is shown or selected changed.</summary>
     public void Refresh()
     {
@@ -1059,7 +1079,8 @@ internal sealed class PartsPanel : UserControl
             };
             items.Children.Add(row);
         }
-        // First, the shader values of the one geometry picked; there but off for anything else picked.
+        // First, the shader values of the one geometry picked; there but off for anything else picked, and for a shader
+        // with none to edit.
         if (ShaderValues?.Invoke() is { } canShow)
         {
             Item("palette", "Shader parameters…", "M", () => ShaderValuesRequested?.Invoke(), enabled: canShow);
@@ -1079,7 +1100,7 @@ internal sealed class PartsPanel : UserControl
             menu.Closed += (_, _) =>
             {
                 menu = null;
-                Refresh();
+                RefreshLater();
             };
         Refresh();
     }
