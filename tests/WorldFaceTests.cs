@@ -403,7 +403,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     public void Until_its_index_is_ready_the_world_shows_its_loading_screen_and_opens_by_itself()
     {
         using var release = new ManualResetEventSlim();
-        GameWorld.Builder = (root, _, report, _) =>
+        GameWorld.Builder = (root, _, _, report, _) =>
         {
             report(new WorldProgress("Reading the maps", .42));
             release.Wait(TimeSpan.FromSeconds(20));
@@ -601,7 +601,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     [AvaloniaFact]
     public void A_world_that_cant_be_prepared_says_why()
     {
-        GameWorld.Builder = (_, _, _, _) => throw new InvalidDataException("The game's content files couldn't be read");
+        GameWorld.Builder = (_, _, _, _, _) => throw new InvalidDataException("The game's content files couldn't be read");
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
         TestWait.Until(() => tab.WorldFailure is not null, "the world's index to fail");
@@ -613,5 +613,125 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.Equal("The game's content files couldn't be read", world.Loading.Detail);
         Assert.False(world.Loading.IsRunning);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_world_with_DLC_levels_is_shown_at_the_one_picked_above_the_status_bar_and_lets_go_of_the_last()
+    {
+        var built = new System.Collections.Concurrent.ConcurrentQueue<FiveFury.Assets.DlcLevel>();
+        GameWorld.Builder = (root, _, level, _, _) =>
+        {
+            built.Enqueue(level);
+            return new LevelledWorld(root);
+        };
+        var (window, session) = OpenWindow();
+        ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        TestWait.Until(() => tab.WorldReady, "the world's index");
+        tab.ShowWorld();
+        TestWait.Pump(100);
+        StatusBar status = Find<StatusBar>(window);
+        Assert.True(status.LevelWell.IsVisible);
+        // All DLC: the latest update, Cayo Perico here.
+        Assert.Equal("The Cayo Perico Heist", status.LevelButton.Text);
+        var first = (LevelledWorld)tab.WorldIndex!;
+        TestWait.Until(() => Find<WorkspaceView>(window).World!.Streamer is not null, "the world to stream");
+
+        // Its menu: the base game, then the updates in the order they came out, by their names (Cayo Perico's Enhanced
+        // companion with it, the patch packs left out); the level shown ticked.
+        status.ToggleLevels();
+        TestWait.Pump(50);
+        Assert.NotNull(status.LevelMenu);
+        Assert.True(status.LevelButton.Sunken);
+        // Above its button, the whole menu, rows and all.
+        HikariHopper.Views.Controls.DropdownWindow menu = status.LevelMenu!;
+        double scale = window.RenderScaling;
+        PixelPoint well = status.LevelWell.PointToScreen(new Point(0, 0));
+        double bottom = menu.Position.Y + (menu.ClientSize.Height - Ui.Theme.MenuShadowMargin.Bottom) * scale;
+        Assert.True(bottom <= well.Y, $"menu {menu.Position.Y} to {bottom}, well at {well.Y}");
+        // Its right edge on the well's, so it covers nothing beside it (the time of day).
+        double right = menu.Position.X + (menu.ClientSize.Width - Ui.Theme.MenuShadowMargin.Right) * scale;
+        double wellRight = well.X + status.LevelWell.Bounds.Width * scale;
+        Assert.True(Math.Abs(right - wellRight) <= 1, $"menu's right edge at {right}, well's at {wellRight}");
+        Assert.True(menu.ClientSize.Height > 4 * Ui.Theme.MenuItemHeight, $"menu {menu.ClientSize.Height} tall");
+        PartsPanel.MenuRowItem[] rows = [.. status.LevelMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
+        Assert.Equal(["Base game", "Beach Bum", "Further Adventures in Finance and Felony", "The Cayo Perico Heist"], rows.Select(row => row.Text));
+        Assert.Equal(["", "mpbeach", "mpexecutive", "mpheist4"], rows.Select(row => row.Shortcut));
+
+        // Picking one makes its index, the camera kept, and lets go of the last once its streamer stopped.
+        WorldSpot spot = tab.WorldSpot;
+        rows[2].Trigger();
+        TestWait.Pump(50);
+        Assert.Null(status.LevelMenu);
+        TestWait.Until(() => tab.WorldReady && tab.WorldIndex != first, "the level's index");
+        Assert.Equal("Further Adventures in Finance and Felony", status.LevelButton.Text);
+        Assert.Equal([FiveFury.Assets.DlcLevel.All, FiveFury.Assets.DlcLevel.Through("mpexecutive")], built);
+        Assert.Equal(spot, tab.WorldSpot);
+        TestWait.Until(() => first.Closed, "the last level's index to close");
+        Assert.False(((LevelledWorld)tab.WorldIndex!).Closed);
+
+        // The level is the folder's: the world opens at it next time.
+        GameWorld.ForgetAll();
+        Assert.Equal(FiveFury.Assets.DlcLevel.Through("mpexecutive"), GameWorld.ForGame(tab.WorldIndex!.Root, Rdr2Keys.Bundled).Level);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_DLC_levels_menu_scrolls_with_the_apps_scrollbar_from_the_level_shown()
+    {
+        // The game's content packs, in their load order.
+        string[] packs = ("mpbeach mpchristmas mpvalentines mpbusiness mpbusiness2 mphipster mpindependence mppilot mplts mpchristmas2 mpheist mpluxe "
+            + "mpluxe2 mpreplay mplowrider mphalloween mpapartment mpxmas_604490 mpjanuary2016 mpvalentines2 mplowrider2 mpexecutive mpstunt mpbiker "
+            + "mpimportexport mpspecialraces mpgunrunning mpairraces mpsmuggler mpchristmas2017 mpassault mpbattle mpchristmas2018 mpvinewood mpheist3 "
+            + "mpsum mpheist4 mptuner mpsecurity mpg9ec mpsum2 mpchristmas3 mp2023_01 mp2023_02 mp2024_01 mp2024_02 spupgrade").Split(' ');
+        GameWorld.Builder = (root, _, _, _, _) => new LevelledWorld(root, [.. packs.Select(pack => (pack, true))]);
+        var (window, session) = OpenWindow();
+        ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        TestWait.Until(() => tab.WorldReady, "the world's index");
+        tab.SetWorldLevel(tab.WorldLevels.Single(level => level.Folder == "mpsmuggler"));
+        TestWait.Until(() => tab.WorldReady, "the level's index");
+        tab.ShowWorld();
+        TestWait.Pump(100);
+        StatusBar status = Find<StatusBar>(window);
+        status.ToggleLevels();
+        TestWait.Pump(100);
+        HikariHopper.Views.Controls.DropdownWindow menu = status.LevelMenu!;
+        ScrollViewer scroller = menu.GetVisualDescendants().OfType<ScrollViewer>().Single();
+        HikariHopper.Views.Controls.QuietScrollBar bar = scroller.GetVisualDescendants().OfType<HikariHopper.Views.Controls.QuietScrollBar>().Single();
+        // Scrolled to the level shown, which is in view.
+        Assert.True(scroller.Offset.Y > 0, $"offset {scroller.Offset.Y}");
+        PartsPanel.MenuRowItem shown = menu.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().Single(row => row.Shortcut == "mpsmuggler");
+        double top = shown.TranslatePoint(new Point(0, 0), scroller)!.Value.Y;
+        Assert.InRange(top, 0, scroller.Bounds.Height - shown.Bounds.Height);
+        // Its thumb dragged to the bottom shows the oldest levels.
+        Point start = bar.TranslatePoint(new Point(bar.Bounds.Width / 2, bar.Bounds.Height * (scroller.Offset.Y + scroller.Viewport.Height / 2) / scroller.Extent.Height), menu)!.Value;
+        Point end = bar.TranslatePoint(new Point(bar.Bounds.Width / 2, bar.Bounds.Height - 1), menu)!.Value;
+        menu.MouseDown(start, MouseButton.Left);
+        menu.MouseMove(new Point(start.X, (start.Y + end.Y) / 2), RawInputModifiers.LeftMouseButton);
+        menu.MouseMove(end, RawInputModifiers.LeftMouseButton);
+        menu.MouseUp(end, MouseButton.Left);
+        TestWait.Pump(50);
+        Assert.Equal(scroller.Extent.Height - scroller.Viewport.Height, scroller.Offset.Y, 1);
+        window.Close();
+    }
+
+    // A world with DLC levels and nothing in it, which says when it's closed.
+    private sealed class LevelledWorld(string root, (string Folder, bool Content)[]? packs = null) : WorldIndex(root, 0, new RedFury.World.WorldLodGraph([]))
+    {
+        public volatile bool Closed;
+
+        public override IReadOnlyList<WorldLevel> Levels { get; } =
+            GtaDlcLevels.From(packs ?? [("patchday1ng", false), ("mpbeach", true), ("mpexecutive", true), ("mpheist4", true), ("mpheist4_g9ec", true)]);
+
+        public override IReadOnlyList<Rendering.WorldFamily> Families => [];
+
+        public override WorldAsset LoadAsset(RedFury.World.WorldAssetKey key) => throw new FileNotFoundException();
+
+        public override Func<RedFury.World.WorldLodNode, CancellationToken, RedFury.World.WorldLodNode>? CreateGrass() => null;
+
+        public override WorldFile? Locate(uint hash, byte extension) => null;
+
+        public override string NameOf(uint hash) => $"0x{hash:X8}";
+
+        protected override void Close() => Closed = true;
     }
 }

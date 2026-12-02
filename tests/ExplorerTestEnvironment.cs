@@ -33,7 +33,7 @@ public abstract class ExplorerTestBase : IDisposable
     private readonly Func<string, GameTarget, GameCrypto, GameTextures.Tables> previousTableBuilder;
     private readonly TimeSpan previousFade;
     private readonly Func<string, string, long, long, GameTarget, GameCrypto?, GameTextureDirectory.Part> previousScanner;
-    private readonly Func<string, ArchiveKeys, Action<WorldProgress>, CancellationToken, WorldIndex> previousWorldBuilder;
+    private readonly Func<string, ArchiveKeys, FiveFury.Assets.DlcLevel, Action<WorldProgress>, CancellationToken, WorldIndex> previousWorldBuilder;
     private readonly Func<Task> previousGpuReady;
     private readonly int previousSearchDelay = ExplorerViewModel.SearchDelay;
     private readonly IClipboardService previousClipboard;
@@ -73,7 +73,7 @@ public abstract class ExplorerTestBase : IDisposable
         GameTextureDirectory.ForgetAll();
         // Nor RDR2's world, whose index would be made from a whole game: an empty world, at once, unless a test says.
         previousWorldBuilder = GameWorld.Builder;
-        GameWorld.Builder = (root, _, _, _) => EmptyWorld(root);
+        GameWorld.Builder = (root, _, _, _, _) => EmptyWorld(root);
         // The GPU's pipelines are ready: a GPU test's warm-up may still be compiling the worlds' in the background.
         previousGpuReady = HikariHopper.Views.WorldView.GpuReady;
         HikariHopper.Views.WorldView.GpuReady = () => Task.CompletedTask;

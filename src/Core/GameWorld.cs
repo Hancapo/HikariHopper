@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using FiveFury.Assets;
 using HikariHopper.Rendering.World;
 using RedFury.Rpf;
 using RedFury.Textures;
@@ -15,7 +16,8 @@ namespace HikariHopper.Core;
 /// built in the background the first time (a minute or two, saying how far it has got) and cached on disk until the
 /// game's archives change, then read back in a few seconds. Red Dead Redemption 2's is RedFury's (<see cref="Rdr2WorldIndex"/>),
 /// GTA V's HikariHopper's own (<see cref="GtaWorldIndex"/>); both feed RedFury.World's LOD graph, which the one streamer
-/// and renderer draw. One per game folder, shared by its tabs.
+/// and renderer draw. One per game folder, shared by its tabs; GTA V's at the DLC level chosen for the folder
+/// (<see cref="SetLevel"/>), each level indexed and cached on its own.
 /// </summary>
 internal sealed class GameWorld
 {
@@ -25,8 +27,16 @@ internal sealed class GameWorld
     private readonly ArchiveKeys keys;
     private readonly object gate = new();
     private WorldProgress progress = new("", null);
+    private DlcLevel level;
+    private IReadOnlyList<WorldLevel> levels = [];
+    // The build of the index being made, cancelled when another level is chosen meanwhile.
+    private CancellationTokenSource? building;
 
-    internal GameWorld(string root, ArchiveKeys keys) => (this.root, this.keys) = (root, keys);
+    internal GameWorld(string root, ArchiveKeys keys)
+    {
+        (this.root, this.keys) = (root, keys);
+        level = GtaDlcLevels.Parse(AppSettings.GetString(LevelKey));
+    }
 
     /// <summary>The world of the game at <paramref name="root"/>, shared by every caller.</summary>
     public static GameWorld ForGame(string root, ArchiveKeys keys) =>
@@ -37,14 +47,14 @@ internal sealed class GameWorld
 
     /// <summary>
     /// Builds the index from the game's archives, by the game its keys are for; tests replace it. Given the game folder,
-    /// its keys, a report of how far it has got, and a cancellation.
+    /// its keys, the DLC level (GTA V's), a report of how far it has got, and a cancellation.
     /// </summary>
-    internal static Func<string, ArchiveKeys, Action<WorldProgress>, CancellationToken, WorldIndex> Builder { get; set; } = Build;
+    internal static Func<string, ArchiveKeys, DlcLevel, Action<WorldProgress>, CancellationToken, WorldIndex> Builder { get; set; } = Build;
 
-    private static WorldIndex Build(string root, ArchiveKeys keys, Action<WorldProgress> report, CancellationToken cancellation) => keys switch
+    private static WorldIndex Build(string root, ArchiveKeys keys, DlcLevel level, Action<WorldProgress> report, CancellationToken cancellation) => keys switch
     {
         Rdr2Keys rdr2 => Rdr2WorldIndex.Build(root, rdr2.Crypto, report, cancellation),
-        Rpf7Keys gta => GtaWorldIndex.Build(root, gta, report, cancellation),
+        Rpf7Keys gta => GtaWorldIndex.Build(root, gta, level, report, cancellation),
         _ => throw new NotSupportedException("This game has no world HikariHopper shows yet."),
     };
 
@@ -53,6 +63,54 @@ internal sealed class GameWorld
 
     /// <summary>Where the index has got, while it's being made; raised on the thread making it.</summary>
     public event Action<WorldProgress>? ProgressChanged;
+
+    /// <summary>Raised when the index is done (or failed), and when another level drops it; on any thread.</summary>
+    public event Action? IndexChanged;
+
+    /// <summary>The DLC level the world is shown at (GTA V's): all DLC unless another was chosen for the folder.</summary>
+    public DlcLevel Level
+    {
+        get
+        {
+            lock (gate)
+                return level;
+        }
+    }
+
+    /// <summary>The levels the world can be shown at, as the last index made found them; none before.</summary>
+    public IReadOnlyList<WorldLevel> Levels
+    {
+        get
+        {
+            lock (gate)
+                return levels;
+        }
+    }
+
+    /// <summary>
+    /// Shows the world at another DLC level, kept for the folder: the index of the level shown goes (its archives close
+    /// once nothing streams from it), and the new level's is made, or read from its cache, in the background.
+    /// </summary>
+    public void SetLevel(DlcLevel value)
+    {
+        lock (gate)
+        {
+            if (value == level)
+                return;
+            level = value;
+            AppSettings.SetString(LevelKey, GtaDlcLevels.Key(value));
+            building?.Cancel();
+            if (index is { IsCompletedSuccessfully: true } shown)
+                shown.Result.Release();
+            index = null;
+            progress = new WorldProgress("", null);
+        }
+        IndexChanged?.Invoke();
+        Load();
+    }
+
+    // The level chosen for the folder.
+    private string LevelKey => $"worldLevels/{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))[..16]}";
 
     /// <summary>Where the index has got.</summary>
     public WorldProgress Progress
@@ -76,14 +134,42 @@ internal sealed class GameWorld
     public Task<WorldIndex> Load()
     {
         lock (gate)
-            return index ??= Task.Run(() => Builder(root, keys, Report, CancellationToken.None));
-    }
-
-    private void Report(WorldProgress value)
-    {
-        lock (gate)
-            progress = value;
-        ProgressChanged?.Invoke(value);
+        {
+            if (index is not null)
+                return index;
+            var cancellation = building = new CancellationTokenSource();
+            DlcLevel at = level;
+            Task<WorldIndex>? made = null;
+            void Report(WorldProgress value)
+            {
+                lock (gate)
+                {
+                    if (index != made)
+                        return;
+                    progress = value;
+                }
+                ProgressChanged?.Invoke(value);
+            }
+            made = Task.Run(() => Builder(root, keys, at, Report, cancellation.Token), cancellation.Token);
+            index = made;
+            made.ContinueWith(done =>
+            {
+                lock (gate)
+                {
+                    if (index != done)
+                    {
+                        // Another level was chosen while this one was made.
+                        if (done.IsCompletedSuccessfully)
+                            done.Result.Release();
+                        return;
+                    }
+                    if (done.IsCompletedSuccessfully)
+                        levels = done.Result.Levels;
+                }
+                IndexChanged?.Invoke();
+            }, TaskScheduler.Default);
+            return made;
+        }
     }
 
     /// <summary>
@@ -137,6 +223,33 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
 
     /// <summary>Held while the game's archives are read: by whichever streamer reads them, and for finding files.</summary>
     public object Gate { get; } = new();
+
+    // Held by its world while it's the one shown, and by each streamer streaming it; the last to let go closes it.
+    private int holds = 1;
+
+    /// <summary>Holds the index open for a streamer; false once it's closed.</summary>
+    public bool Hold()
+    {
+        for (int seen = Volatile.Read(ref holds); seen > 0; seen = Volatile.Read(ref holds))
+            if (Interlocked.CompareExchange(ref holds, seen + 1, seen) == seen)
+                return true;
+        return false;
+    }
+
+    /// <summary>Lets go of a hold: the last closes the game's archives (<see cref="Close"/>).</summary>
+    public void Release()
+    {
+        if (Interlocked.Decrement(ref holds) == 0)
+            Close();
+    }
+
+    /// <summary>Closes what the index reads from, once nothing holds it.</summary>
+    protected virtual void Close()
+    {
+    }
+
+    /// <summary>The DLC levels its world can be shown at (GTA V's), newest first; none for a world without them.</summary>
+    public virtual IReadOnlyList<WorldLevel> Levels => [];
 
     /// <summary>
     /// Whether <see cref="LoadAsset"/> can be called from several threads at once, taking <see cref="Gate"/> itself only

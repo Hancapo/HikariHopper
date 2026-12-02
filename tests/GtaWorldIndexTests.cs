@@ -34,7 +34,7 @@ public sealed class GtaWorldIndexTests : IDisposable
         string executable = Path.Combine(root, File.Exists(Path.Combine(root, "GTA5.exe")) ? "GTA5.exe" : "GTA5_Enhanced.exe");
         var keys = new Rpf7Keys(GameKeys.Load(executable));
         var made = Stopwatch.StartNew();
-        GtaWorldIndex index = GtaWorldIndex.Build(root, keys, _ => { }, CancellationToken.None);
+        GtaWorldIndex index = GtaWorldIndex.Build(root, keys, FiveFury.Assets.DlcLevel.Base, _ => { }, CancellationToken.None);
         made.Stop();
         try
         {
@@ -159,7 +159,7 @@ public sealed class GtaWorldIndexTests : IDisposable
 
         // The second time reads the cache, the same placements.
         var read = Stopwatch.StartNew();
-        GtaWorldIndex cached = GtaWorldIndex.Build(root, keys, _ => { }, CancellationToken.None);
+        GtaWorldIndex cached = GtaWorldIndex.Build(root, keys, FiveFury.Assets.DlcLevel.Base, _ => { }, CancellationToken.None);
         read.Stop();
         try
         {
