@@ -13,7 +13,10 @@ namespace HikariHopper.Rendering;
 internal sealed record GtaWater
 {
     /// <summary>The bytes of Gta5/water.wgsl's Water uniform.</summary>
-    public const int UniformBytes = 64;
+    public const int UniformBytes = 96;
+
+    /// <summary>The fountains' and pools' colour where their material has none (water_fountain's FogColor default).</summary>
+    public static readonly Vector4 DefaultFountainColour = new(.416f, .6f, .631f, .055f);
 
     /// <summary>The fog colour: over the whole map by world position (the ocean's), or a river's own on its UVs.</summary>
     public Texture? Fog { get; init; }
@@ -35,7 +38,33 @@ internal sealed record GtaWater
     public Vector2 FogMax { get; init; } = new(4500, 8000);
 
     /// <summary>Whether it's the ocean (water.xml's), whose values come from watertune.xml, the weather and the timecycle.</summary>
-    public bool Ocean { get; init; }
+    public bool Ocean => Kind == GtaWaterKind.Ocean;
+
+    /// <summary>Which of the game's water shaders it's drawn as.</summary>
+    public GtaWaterKind Kind { get; init; }
+
+    /// <summary>A river's flow map (its FlowTexture), read on its UVs: which way and how fast its ripples flow.</summary>
+    public Texture? Flow { get; init; }
+
+    /// <summary>How fast a river's ripples flow along its flow map (RippleSpeed).</summary>
+    public float RippleSpeed { get; init; }
+
+    /// <summary>A fountain's or pool's own colour and clarity (FogColor), in place of a fog map.</summary>
+    public Vector4 FountainColour { get; init; } = DefaultFountainColour;
+
+    /// <summary>
+    /// The ocean's values a river's mouth blends towards (water_riverocean, by its vertices' blue): its ripples' scale and
+    /// bumpiness, its static bumpiness, its specular falloff and the sunlight back out of it.
+    /// </summary>
+    public float OceanRippleScale { get; init; } = .04f;
+
+    public float OceanBumpiness { get; init; } = .341f;
+
+    public float OceanStaticBumpiness { get; init; } = .25f;
+
+    public float OceanSpecularFalloff { get; init; } = 1118;
+
+    public float OceanFogPierce { get; init; } = 1.1f;
 
     /// <summary>The ripple bump's tiling, per metre.</summary>
     public float RippleScale { get; init; } = .04f;
@@ -56,7 +85,7 @@ internal sealed record GtaWater
     public float FoamScale { get; init; } = .05f;
 
     /// <summary>The textures it binds, for putting them up first.</summary>
-    public IEnumerable<Texture?> Textures => [Fog, Bump, WaveBump, Noise, Foam];
+    public IEnumerable<Texture?> Textures => [Fog, Bump, WaveBump, Noise, Foam, Flow];
 
     /// <summary>Gta5/water.wgsl's Water uniform.</summary>
     public float[] Uniforms() =>
@@ -64,6 +93,36 @@ internal sealed record GtaWater
         FogMin.X, FogMin.Y, FogMax.X, FogMax.Y,
         Bumpiness, SpecularIntensity, SpecularFalloff, FoamScale,
         WorldFog ? 1 : 0, RippleScale, StaticBumpiness, FogPierce,
-        Ocean ? 1 : 0, 0, 0, 0,
+        (float)Kind, RippleSpeed, OceanStaticBumpiness, 0,
+        OceanBumpiness, OceanRippleScale, OceanSpecularFalloff, OceanFogPierce,
+        FountainColour.X, FountainColour.Y, FountainColour.Z, FountainColour.W,
     ];
+
+    /// <summary>The kind of water a water shader draws.</summary>
+    public static GtaWaterKind KindOf(string shader) => shader.ToLowerInvariant() switch
+    {
+        var name when name.StartsWith("water_riverocean", StringComparison.Ordinal) => GtaWaterKind.RiverOcean,
+        var name when name.StartsWith("water_rivershallow", StringComparison.Ordinal) => GtaWaterKind.RiverShallow,
+        var name when name.StartsWith("water_fountain", StringComparison.Ordinal) || name.StartsWith("water_poolenv", StringComparison.Ordinal) => GtaWaterKind.Fountain,
+        _ => GtaWaterKind.River,
+    };
+}
+
+/// <summary>Which of GTA V's water shaders a water is drawn as, as Gta5/water.wgsl tells them apart.</summary>
+internal enum GtaWaterKind
+{
+    /// <summary>water.xml's ocean, lakes and pools (water.fx).</summary>
+    Ocean,
+
+    /// <summary>water_river, water_riverlod and water_shallow: ripples flowing along a flow map.</summary>
+    River,
+
+    /// <summary>water_riverocean: a river's ripples blending into the ocean's by its vertices' blue.</summary>
+    RiverOcean,
+
+    /// <summary>water_rivershallow: shallow flowing ripples blending into the ocean's.</summary>
+    RiverShallow,
+
+    /// <summary>water_fountain and water_poolenv: a colour of their own and still ripples.</summary>
+    Fountain,
 }

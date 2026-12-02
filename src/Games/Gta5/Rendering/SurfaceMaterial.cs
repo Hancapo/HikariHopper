@@ -324,9 +324,18 @@ internal sealed partial class SurfaceMaterial
                 values.TryGetValue(name, out MaterialParameterValue? value) && value.Values.Length > 0 && float.IsFinite(value.Values.Span[0]) ? value.Values.Span[0]
                 : definition?.FindParameter(name) is { Defaults.Count: > 0 } parameter ? parameter.Defaults[0] : fallback;
             Texture? fog = values.TryGetValue("FogTexture", out MaterialParameterValue? fogValue) && fogValue.Texture is { } fogReference ? resolve(fogReference) : null;
+            Texture? flow = values.TryGetValue("FlowTexture", out MaterialParameterValue? flowValue) && flowValue.Texture is { } flowReference ? resolve(flowReference) : null;
+            float[] colour = values.TryGetValue("FogColor", out MaterialParameterValue? colourValue) && colourValue.Values.Length >= 4
+                && colourValue.Values.Span[..4].ToArray().All(float.IsFinite) ? colourValue.Values.Span[..4].ToArray()
+                : definition?.FindParameter("FogColor") is { Defaults.Count: >= 4 } colourParameter ? [.. colourParameter.Defaults.Take(4)]
+                : [GtaWater.DefaultFountainColour.X, GtaWater.DefaultFountainColour.Y, GtaWater.DefaultFountainColour.Z, GtaWater.DefaultFountainColour.W];
             water = new GtaWater
             {
+                Kind = GtaWater.KindOf(shader),
                 Fog = fog,
+                Flow = flow,
+                RippleSpeed = Scalar("RippleSpeed", 0),
+                FountainColour = new System.Numerics.Vector4(colour[0], colour[1], colour[2], colour[3]),
                 WorldFog = fog is null,
                 RippleScale = Scalar("RippleScale", .04f),
                 Bumpiness = Scalar("RippleBumpiness", .356f),

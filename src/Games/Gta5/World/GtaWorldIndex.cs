@@ -229,6 +229,11 @@ internal sealed class GtaWorldIndex : WorldIndex
                     FogMin = global.FogMin,
                     FogMax = global.FogMax,
                     FoamScale = global.FoamScale,
+                    OceanRippleScale = global.RippleScale,
+                    OceanBumpiness = global.Bumpiness,
+                    OceanStaticBumpiness = global.StaticBumpiness,
+                    OceanSpecularFalloff = global.SpecularFalloff,
+                    OceanFogPierce = global.FogPierce,
                 };
             }
         return WorldAsset.FromGta(key, scene, models.Select(model => model.Drawable), TextureId, trees.Contains(key));

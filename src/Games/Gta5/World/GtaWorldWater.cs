@@ -41,7 +41,7 @@ internal sealed class GtaWorldWater
     public static GtaWorldWater Read(LoadedGame game)
     {
         var quads = new List<(Vector3[] Corners, byte[] Alphas)>();
-        GtaWater tuning = new() { WorldFog = true, Ocean = true, Bumpiness = .341f, StaticBumpiness = .25f, FogPierce = 1.1f };
+        GtaWater tuning = new() { WorldFog = true, Kind = GtaWaterKind.Ocean, Bumpiness = .341f, StaticBumpiness = .25f, FogPierce = 1.1f };
         try
         {
             if (GameFiles.ReadText(game, [("update/update.rpf", "common/data/levels/gta5/water.xml"), ("common.rpf", "data/levels/gta5/water.xml")]) is { } text)
