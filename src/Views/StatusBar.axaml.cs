@@ -45,8 +45,8 @@ public partial class StatusBar : UserControl
     internal Controls.DropdownWindow? LevelMenu => levelDropdown;
 
     /// <summary>
-    /// Opens the DLC levels' menu above their button (mockup A), or closes it: each update, last loaded first (the first
-    /// is all DLC), then the base game, the level shown ticked and scrolled to, each update by its name with its pack's folder beside it.
+    /// Opens the DLC levels' menu above their button (mockup A), or closes it: the base game, then each update in the
+    /// order they came out (the latest is all DLC), the level shown ticked and scrolled to, each update by its name with its pack's folder beside it.
     /// Picking one shows the world at it.
     /// </summary>
     internal void ToggleLevels()

@@ -631,13 +631,13 @@ public sealed class WorldFaceTests : ExplorerTestBase
         TestWait.Pump(100);
         StatusBar status = Find<StatusBar>(window);
         Assert.True(status.LevelWell.IsVisible);
-        // All DLC: the last pack loaded, Cayo Perico's here.
+        // All DLC: the latest update, Cayo Perico here.
         Assert.Equal("The Cayo Perico Heist", status.LevelButton.Text);
         var first = (LevelledWorld)tab.WorldIndex!;
         TestWait.Until(() => Find<WorkspaceView>(window).World!.Streamer is not null, "the world to stream");
 
-        // Its menu: the updates last loaded first by their names (Cayo Perico's Enhanced companion with it, the patch packs
-        // left out), then the base game; the level shown ticked.
+        // Its menu: the base game, then the updates in the order they came out, by their names (Cayo Perico's Enhanced
+        // companion with it, the patch packs left out); the level shown ticked.
         status.ToggleLevels();
         TestWait.Pump(50);
         Assert.NotNull(status.LevelMenu);
@@ -654,12 +654,12 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.True(Math.Abs(right - wellRight) <= 1, $"menu's right edge at {right}, well's at {wellRight}");
         Assert.True(menu.ClientSize.Height > 4 * Ui.Theme.MenuItemHeight, $"menu {menu.ClientSize.Height} tall");
         PartsPanel.MenuRowItem[] rows = [.. status.LevelMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
-        Assert.Equal(["The Cayo Perico Heist", "Further Adventures in Finance and Felony", "Beach Bum", "Base game"], rows.Select(row => row.Text));
-        Assert.Equal(["mpheist4", "mpexecutive", "mpbeach", ""], rows.Select(row => row.Shortcut));
+        Assert.Equal(["Base game", "Beach Bum", "Further Adventures in Finance and Felony", "The Cayo Perico Heist"], rows.Select(row => row.Text));
+        Assert.Equal(["", "mpbeach", "mpexecutive", "mpheist4"], rows.Select(row => row.Shortcut));
 
         // Picking one makes its index, the camera kept, and lets go of the last once its streamer stopped.
         WorldSpot spot = tab.WorldSpot;
-        rows[1].Trigger();
+        rows[2].Trigger();
         TestWait.Pump(50);
         Assert.Null(status.LevelMenu);
         TestWait.Until(() => tab.WorldReady && tab.WorldIndex != first, "the level's index");

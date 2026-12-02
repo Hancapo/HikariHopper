@@ -672,7 +672,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     };
 
     /// <summary>HikariHopper's GTA V world cache format: change it whenever what's cached changes.</summary>
-    private const string CacheVersion = "hh-gta-world-14";
+    private const string CacheVersion = "hh-gta-world-15";
 
     /// <summary>How many levels' caches are kept for a game: the ones read or made last.</summary>
     internal const int CachedLevels = 3;
@@ -686,12 +686,20 @@ internal sealed class GtaWorldIndex : WorldIndex
     {
         report(new WorldProgress("Reading the game's content", null));
         GameTarget target = GameSettings.GameEditionForPath(root) == GameSettings.EnhancedEdition ? GameTarget.Enhanced : GameTarget.Legacy;
+        var index = new GameIndexCache(GameTextures.IndexFolder);
+        // A level that goes up to an update mounts the packs released up to it, which the game's load order says (every
+        // listed pack, read from the base game alone).
+        IReadOnlyList<string>? packs = null;
+        if (level.Kind == DlcLevelKind.Through)
+            using (GameInstallation listed = GameInstallation.Open(root, target, keys.Crypto, new GameInstallationOptions { DlcLevel = DlcLevel.Base, IndexCache = index }))
+                packs = GtaDlcLevels.Packs(level.PackName!, GtaDlcLevels.LoadOrder(listed));
         GameInstallation game = GameInstallation.Open(root, target, keys.Crypto, new GameInstallationOptions
         {
-            DlcLevel = level,
+            DlcLevel = level.Kind == DlcLevelKind.Base ? DlcLevel.Base : DlcLevel.All,
+            DlcPacks = packs,
             Groups = GameTextures.Tables.MountGroups,
             MapName = GameTextures.Tables.MapName,
-            IndexCache = new GameIndexCache(GameTextures.IndexFolder),
+            IndexCache = index,
         });
         try
         {
@@ -741,7 +749,7 @@ internal sealed class GtaWorldIndex : WorldIndex
             report(new WorldProgress("Ready", 1));
             Rendering.TimecycleZones? zones = timecycle is null ? null : new Rendering.TimecycleZones(timecycle, catalog.Value.Boxes);
             return new GtaWorldIndex(root, catalog.Value.Maps, lod, game, catalog.Value.Ambients, catalog.Value.Interiors, water, visuals, clouds, zones,
-                catalog.Value.Scales, GtaDlcLevels.Of(game));
+                catalog.Value.Scales, GtaDlcLevels.From(GtaDlcLevels.LoadOrder(game)));
         }
         catch
         {

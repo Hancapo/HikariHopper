@@ -7,19 +7,27 @@ namespace HikariHopper.Tests;
 public sealed class GtaDlcLevelsTests
 {
     [Fact]
-    public void The_content_packs_are_levels_last_loaded_first_the_first_all_DLC_then_the_base_game()
+    public void The_updates_are_levels_in_the_order_they_came_out_after_the_base_game_the_latest_all_DLC()
     {
         // Patch packs load before every content pack; an Enhanced companion right after its pack goes with it, one that
-        // isn't stays a level of its own.
-        IReadOnlyList<WorldLevel> levels = GtaDlcLevels.From([("patchday1ng", false), ("mpbeach", true), ("mpsum2", true), ("mpsum2_g9ec", true),
-            ("mp2099_01", true), ("patch2099_01", false), ("mpbeach_g9ec", true)]);
-        Assert.Equal(["mpbeach_g9ec", "mp2099_01", "The Criminal Enterprises", "Beach Bum", "Base game"], levels.Select(level => level.Name));
-        Assert.Equal(["mpbeach_g9ec", "mp2099_01", "mpsum2", "mpbeach", ""], levels.Select(level => level.Folder));
-        // The last pack loaded is all DLC: it mounts the same, and goes on to packs the game adds.
-        Assert.Equal([DlcLevel.All, DlcLevel.Through("mp2099_01"), DlcLevel.Through("mpsum2_g9ec"), DlcLevel.Through("mpbeach"), DlcLevel.Base],
-            levels.Select(level => level.Level));
+        // isn't stays a level of its own; the story mode upgrade loads last but came out after Last Team Standing.
+        (string, bool)[] loadOrder = [("patchday1ng", false), ("mpbeach", true), ("mplts", true), ("mpheist", true), ("mpsum2", true),
+            ("mpsum2_g9ec", true), ("mp2099_01", true), ("patch2099_01", false), ("mpbeach_g9ec", true), ("spupgrade", true)];
+        IReadOnlyList<WorldLevel> levels = GtaDlcLevels.From(loadOrder);
+        Assert.Equal(["Base game", "Beach Bum", "Last Team Standing", "Story Mode Upgrade", "Heists", "The Criminal Enterprises", "mp2099_01",
+            "mpbeach_g9ec"], levels.Select(level => level.Name));
+        Assert.Equal(["", "mpbeach", "mplts", "spupgrade", "mpheist", "mpsum2", "mp2099_01", "mpbeach_g9ec"], levels.Select(level => level.Folder));
+        // The latest is all DLC: it mounts the same, and goes on to updates the game adds.
+        Assert.Equal([DlcLevel.Base, DlcLevel.Through("mpbeach"), DlcLevel.Through("mplts"), DlcLevel.Through("spupgrade"), DlcLevel.Through("mpheist"),
+            DlcLevel.Through("mpsum2_g9ec"), DlcLevel.Through("mp2099_01"), DlcLevel.All], levels.Select(level => level.Level));
         // Only the base game without packs.
         Assert.Equal([GtaDlcLevels.Base], GtaDlcLevels.From([]));
+
+        // A level mounts every patch pack and the updates released up to it, in the game's load order.
+        Assert.Equal(["patchday1ng", "mpbeach", "mplts", "mpheist", "patch2099_01", "spupgrade"], GtaDlcLevels.Packs("mpheist", loadOrder));
+        Assert.Equal(["patchday1ng", "mpbeach", "mplts", "patch2099_01", "spupgrade"], GtaDlcLevels.Packs("spupgrade", loadOrder));
+        Assert.Equal(["patchday1ng", "mpbeach", "patch2099_01"], GtaDlcLevels.Packs("mpbeach", loadOrder));
+        Assert.Null(GtaDlcLevels.Packs("mpabsent", loadOrder));
     }
 
     [Fact]

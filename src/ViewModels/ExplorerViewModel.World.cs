@@ -98,8 +98,8 @@ public sealed partial class ExplorerViewModel
             nameof(WorldLevel), nameof(WorldLevels)];
 
     /// <summary>
-    /// The DLC levels the world can be shown at, last loaded first (each update, the first of them all DLC, then the base
-    /// game), once its index has found them; none before, or for a game without them.
+    /// The DLC levels the world can be shown at, oldest first (the base game, then each update, the latest of them all
+    /// DLC), once its index has found them; none before, or for a game without them.
     /// </summary>
     internal IReadOnlyList<WorldLevel> WorldLevels => world?.Levels ?? [];
 

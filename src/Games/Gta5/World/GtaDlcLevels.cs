@@ -4,47 +4,85 @@ using FiveFury.Assets;
 namespace HikariHopper.Core;
 
 /// <summary>A DLC level a world can be shown at, as its menu names it.</summary>
-/// <param name="Level">What the game is opened at.</param>
+/// <param name="Level">The base game, all DLC, or every update released up to a pack (through its folder).</param>
 /// <param name="Name">The update's name, or its pack's folder when it has none here.</param>
 /// <param name="Folder">The pack's folder, shown beside the name; "" for the base game and all DLC.</param>
 internal sealed record WorldLevel(DlcLevel Level, string Name, string Folder);
 
 /// <summary>
-/// The DLC levels GTA V's world can be shown at: the base game, and each content pack in the order the game loads them,
-/// up to the last, which is all DLC. The patch packs (patchdayNng, patch20xx_xx) load before every content pack whatever the level, so they
-/// aren't levels of their own; a pack's Enhanced companion (its folder with _g9ec), which loads right after it, goes
-/// with it.
+/// The DLC levels GTA V's world can be shown at: the base game, then each update in the order they came out, each with
+/// every update before it, up to the latest, which is all DLC. The updates came out in the order the game loads their
+/// packs, except the story mode upgrade (spupgrade), which came out after Last Team Standing and loads after every
+/// other pack. The patch packs (patchdayNng, patch20xx_xx) load before every content pack whatever the level, so they
+/// aren't levels of their own and every level has them; a pack's Enhanced companion (its folder with _g9ec), which
+/// loads right after it, goes with it.
 /// </summary>
 internal static class GtaDlcLevels
 {
     public static WorldLevel Base { get; } = new(DlcLevel.Base, "Base game", "");
 
-    /// <summary>The levels of a mounted game, last loaded first: the content packs, the base game.</summary>
-    public static IReadOnlyList<WorldLevel> Of(GameInstallation game) =>
-        From(game.DlcLoadOrder.Select(pack => (pack.ListPath.TrimEnd('/').Split('/')[^1], IsContent(pack.Setup.EffectivePackType))));
+    /// <summary>A mounted game's packs in its load order: each one's folder, and whether it's a content pack.</summary>
+    public static IReadOnlyList<(string Folder, bool Content)> LoadOrder(GameInstallation game) =>
+        [.. game.DlcLoadOrder.Select(pack => (pack.ListPath.TrimEnd('/').Split('/')[^1], IsContent(pack.Setup.EffectivePackType)))];
 
     /// <summary>
-    /// The levels of a load order, as each pack's folder and whether it's a content pack, last loaded first. The first,
-    /// up to the last pack, mounts what all DLC does: it is all DLC, so the world goes on to a pack the game adds later.
+    /// The levels of a load order, oldest first: the base game, then each update. The latest mounts what all DLC does:
+    /// it is all DLC, so the world goes on to an update the game adds later.
     /// </summary>
     public static IReadOnlyList<WorldLevel> From(IEnumerable<(string Folder, bool Content)> loadOrder)
     {
-        var packs = new List<WorldLevel>();
+        List<string[]> updates = Released(loadOrder);
+        var levels = new List<WorldLevel> { Base };
+        for (int i = 0; i < updates.Count; i++)
+            levels.Add(new WorldLevel(i == updates.Count - 1 ? DlcLevel.All : DlcLevel.Through(updates[i][^1]),
+                Names.GetValueOrDefault(updates[i][0], updates[i][0]), updates[i][0]));
+        return levels;
+    }
+
+    /// <summary>
+    /// The packs a level that goes up to <paramref name="through"/> mounts, from the game's load order: every patch pack,
+    /// and the content packs of the updates released up to that one; null when it names no update of the game.
+    /// </summary>
+    public static IReadOnlyList<string>? Packs(string through, IReadOnlyList<(string Folder, bool Content)> loadOrder)
+    {
+        List<string[]> updates = Released(loadOrder);
+        int last = updates.FindIndex(update => update.Contains(through, StringComparer.OrdinalIgnoreCase));
+        if (last < 0)
+            return null;
+        var later = new HashSet<string>(updates.Skip(last + 1).SelectMany(update => update), StringComparer.OrdinalIgnoreCase);
+        return [.. loadOrder.Select(pack => pack.Folder).Where(folder => !later.Contains(folder))];
+    }
+
+    // The updates in the order they came out, each as its content packs' folders (a pack, then its Enhanced companion).
+    private static List<string[]> Released(IEnumerable<(string Folder, bool Content)> loadOrder)
+    {
+        var updates = new List<List<string>>();
         foreach ((string folder, bool content) in loadOrder)
         {
             if (!content)
                 continue;
-            if (packs.Count > 0 && folder.EndsWith("_g9ec", StringComparison.OrdinalIgnoreCase)
-                && string.Equals(folder[..^"_g9ec".Length], packs[^1].Folder, StringComparison.OrdinalIgnoreCase))
-                packs[^1] = packs[^1] with { Level = DlcLevel.Through(folder) };
+            if (updates.Count > 0 && folder.EndsWith("_g9ec", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(folder[..^"_g9ec".Length], updates[^1][0], StringComparison.OrdinalIgnoreCase))
+                updates[^1].Add(folder);
             else
-                packs.Add(new WorldLevel(DlcLevel.Through(folder), Names.GetValueOrDefault(folder, folder), folder));
+                updates.Add([folder]);
         }
-        packs.Reverse();
-        if (packs.Count > 0)
-            packs[0] = packs[0] with { Level = DlcLevel.All };
-        return [.. packs, Base];
+        foreach ((string late, string after) in ReleasedAfter)
+        {
+            int at = updates.FindIndex(update => string.Equals(update[0], late, StringComparison.OrdinalIgnoreCase));
+            if (at < 0)
+                continue;
+            List<string> moved = updates[at];
+            updates.RemoveAt(at);
+            int before = updates.FindIndex(update => string.Equals(update[0], after, StringComparison.OrdinalIgnoreCase));
+            // Where it loads, in a game without the update it came out after.
+            updates.Insert(before < 0 ? at : before + 1, moved);
+        }
+        return [.. updates.Select(update => update.ToArray())];
     }
+
+    // The updates the game loads out of the order they came out in, by their pack's folder: the one each came out after.
+    private static readonly (string Late, string After)[] ReleasedAfter = [("spupgrade", "mplts")];
 
     private static bool IsContent(DlcPackType type) => type.Value is "EXTRACONTENT_COMPAT_PACK" or "EXTRACONTENT_PAID_PACK";
 
@@ -113,5 +151,6 @@ internal static class GtaDlcLevels
         ["mp2024_01"] = "Bottom Dollar Bounties",
         ["mp2024_02"] = "Agents of Sabotage",
         ["mp2025_01"] = "Money Fronts",
+        ["spupgrade"] = "Story Mode Upgrade",
     };
 }
