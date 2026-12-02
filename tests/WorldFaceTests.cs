@@ -641,6 +641,13 @@ public sealed class WorldFaceTests : ExplorerTestBase
         TestWait.Pump(50);
         Assert.NotNull(status.LevelMenu);
         Assert.True(status.LevelButton.Sunken);
+        // Above its button, the whole menu, rows and all.
+        HikariHopper.Views.Controls.DropdownWindow menu = status.LevelMenu!;
+        double scale = window.RenderScaling;
+        PixelPoint well = status.LevelWell.PointToScreen(new Point(0, 0));
+        double bottom = menu.Position.Y + (menu.ClientSize.Height - Ui.Theme.MenuShadowMargin.Bottom) * scale;
+        Assert.True(bottom <= well.Y, $"menu {menu.Position.Y} to {bottom}, well at {well.Y}");
+        Assert.True(menu.ClientSize.Height > 4 * Ui.Theme.MenuItemHeight, $"menu {menu.ClientSize.Height} tall");
         PartsPanel.MenuRowItem[] rows = [.. status.LevelMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
         Assert.Equal(["All DLC", "The Cayo Perico Heist", "Beach Bum", "Base game"], rows.Select(row => row.Text));
         Assert.Equal(["", "mpheist4", "mpbeach", ""], rows.Select(row => row.Shortcut));

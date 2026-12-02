@@ -82,7 +82,9 @@ public partial class StatusBar : UserControl
                 new Controls.RetroMenuSection { Text = "DLC LEVEL" },
                 new ScrollViewer
                 {
-                    MaxHeight = LevelRows * Ui.Theme.MenuItemHeight,
+                    // A height of its own: the menu is placed above the button by the size it measures before it's shown,
+                    // and a scroll viewer not yet shown measures none of its rows.
+                    Height = Math.Min(model.WorldLevels.Count, LevelRows) * Ui.Theme.MenuItemHeight,
                     HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
                     Content = rows,
                 },
