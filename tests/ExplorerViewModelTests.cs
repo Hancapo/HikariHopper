@@ -742,9 +742,19 @@ public sealed class ExplorerViewModelTests : ExplorerTestBase
         string folder = Assert.Single(first);
         Assert.Equal("data", Path.GetFileName(folder));
         Assert.StartsWith("HikariHopper-", Path.GetFileName(Path.GetDirectoryName(folder)));
+        Assert.Equal("Dragging one item as a copy", bridge.Status);
+        // Empty while it's dragged: written only as it's dropped.
+        Assert.True(bridge.EntryDragPending);
+        Assert.Empty(Directory.GetFileSystemEntries(folder));
+        Task<bool> dropped = bridge.FinishEntryDrag();
+        Settle(bridge);
+        Assert.True(dropped.Result);
+        Assert.False(bridge.EntryDragPending);
         Assert.Equal("root", File.ReadAllText(Path.Combine(folder, "root.txt")));
         Assert.Equal("child", File.ReadAllText(Path.Combine(folder, "nested", "child.txt")));
-        Assert.Equal("Dragging one item as a copy", bridge.Status);
+        Assert.Equal("Dropped data", bridge.Status);
+        // Written once: a second drop of the same drag has nothing more to write.
+        Assert.True(bridge.FinishEntryDrag().Result);
 
         bridge.SelectAllEntries();
         IReadOnlyList<string> second = bridge.StartEntryDrag(0);
@@ -760,6 +770,59 @@ public sealed class ExplorerViewModelTests : ExplorerTestBase
         IReadOnlyList<string> paths = bridge.StartEntryDrag(RowFor(bridge, "a.txt"));
         Assert.Equal([Path.Combine(Work, "a.txt")], paths);
         Assert.Equal(1, bridge.SelectionCount);
+        Assert.False(bridge.EntryDragPending);
+    }
+
+    [AvaloniaFact]
+    public void An_archived_drag_stands_in_with_empty_files_and_a_cancelled_drop_writes_nothing()
+    {
+        string archive = SaveArchive(Path.Combine(Work, "sample.rpf"), ("one.txt", "one"), ("two.txt", "two"));
+        var bridge = new ExplorerViewModel();
+        bridge.OpenArchive(archive);
+        bridge.SelectAllEntries();
+        IReadOnlyList<string> paths = bridge.StartEntryDrag(0);
+        Assert.Equal(["one.txt", "two.txt"], paths.Select(Path.GetFileName));
+        Assert.All(paths, path => Assert.Equal(0, new FileInfo(path).Length));
+
+        // Cancelled as it starts writing: the drop doesn't happen, and says why.
+        using var gate = new SemaphoreSlim(0);
+        bridge.WorkStarting = _ => Assert.True(gate.Wait(TimeSpan.FromSeconds(10)));
+        Task<bool> dropped = bridge.FinishEntryDrag();
+        Assert.True(bridge.CancelWork());
+        gate.Release(5);
+        Settle(bridge);
+        Assert.False(dropped.Result);
+        Assert.Equal("Cancelled copying 2 items: nothing was dropped", bridge.Status);
+    }
+
+    [AvaloniaFact]
+    public void A_drag_out_writes_its_files_when_let_go_over_a_target_that_takes_them()
+    {
+        int writes = 0;
+        bool written = true;
+        var source = new Infrastructure.ShellFileDrag.CursorDropSource(0, 0, () =>
+        {
+            writes++;
+            return written;
+        });
+        // Held: the drag goes on, nothing is written.
+        source.GiveFeedback(1);
+        Assert.Equal(0, source.QueryContinueDrag(0, 1));
+        Assert.Equal(0, writes);
+        // Let go over nothing that takes it: no drop to write for.
+        source.GiveFeedback(0);
+        Assert.Equal(0x00040100, source.QueryContinueDrag(0, 0));
+        Assert.Equal(0, writes);
+        // Let go over a folder: written, then dropped.
+        source.GiveFeedback(1);
+        Assert.Equal(0x00040100, source.QueryContinueDrag(0, 0));
+        Assert.Equal(1, writes);
+        // Not written (cancelled, or failed): the drop is called off.
+        written = false;
+        Assert.Equal(0x00040101, source.QueryContinueDrag(0, 0));
+        // Escape cancels before anything is written.
+        Assert.Equal(0x00040101, source.QueryContinueDrag(1, 1));
+        Assert.Equal(2, writes);
     }
 
     [AvaloniaFact]

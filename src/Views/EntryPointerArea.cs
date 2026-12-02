@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using HikariHopper.ViewModels;
 
 namespace HikariHopper.Views;
@@ -106,9 +107,9 @@ public sealed class EntryPointerArea
     }
 
     /// <summary>
-    /// <c>bridge.startEntryDrag(row)</c>: the view model exports the selection and the view starts the
+    /// <c>bridge.startEntryDrag(row)</c>: the view model stages the selection and the view starts the
     /// native drag (Python's <c>QDrag.exec(CopyAction)</c>) with the files plus the internal marker
-    /// format, so the explorer's own drop area refuses it.
+    /// format, so the explorer's own drop area refuses it. Archived files are written as they are dropped.
     /// </summary>
     private async Task StartDragAsync(PointerPressedEventArgs press, int row)
     {
@@ -118,7 +119,13 @@ public sealed class EntryPointerArea
         IReadOnlyList<string> paths = model.StartEntryDrag(row);
         if (paths.Count == 0 || TopLevel.GetTopLevel(focusTarget()) is not { } top)
             return;
-        if (DragWithBadgeCursor(press, top, paths))
+        if (DragWithBadgeCursor(press, top, paths, model.EntryDragPending ? () => WaitFor(model, model.FinishEntryDrag()) : null))
+        {
+            OnCanceled();
+            return;
+        }
+        // Avalonia's drag can't wait for the drop: what it carries is written before it starts.
+        if (model.EntryDragPending && !await model.FinishEntryDrag())
         {
             OnCanceled();
             return;
@@ -145,10 +152,33 @@ public sealed class EntryPointerArea
     }
 
     /// <summary>
+    /// Waits, inside Windows' drag loop, for a drop's files to be written: the app goes on meanwhile, showing the copy's
+    /// progress, and Escape cancels it (the loop holds the mouse, so Cancel can't be clicked).
+    /// </summary>
+    private static bool WaitFor(ExplorerViewModel model, Task<bool> writing)
+    {
+        if (!writing.IsCompleted)
+        {
+            var frame = new DispatcherFrame();
+            _ = writing.ContinueWith(_ => Dispatcher.UIThread.Post(() => frame.Continue = false), TaskScheduler.Default);
+            var escape = new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Input, (_, _) =>
+            {
+                if (Infrastructure.ShellFileDrag.EscapeHeld())
+                    model.CancelWork();
+            });
+            escape.Start();
+            Dispatcher.UIThread.PushFrame(frame);
+            escape.Stop();
+        }
+        return writing.Result;
+    }
+
+    /// <summary>
     /// Windows: drags the files with the badge as the cursor (<see cref="DragCountBadge"/>). False where that isn't
     /// possible (headless, another platform, items without a shared parent folder), leaving the plain drag to the caller.
     /// </summary>
-    private static bool DragWithBadgeCursor(PointerPressedEventArgs press, TopLevel top, IReadOnlyList<string> paths)
+    private static bool DragWithBadgeCursor(PointerPressedEventArgs press, TopLevel top, IReadOnlyList<string> paths,
+        Func<bool>? beforeDrop)
     {
         if (!OperatingSystem.IsWindows() || Application.Current?.ApplicationLifetime is null)
             return false;
@@ -165,7 +195,7 @@ public sealed class EntryPointerArea
         {
             // Windows' drag loop takes the mouse from here; the press must not stay captured.
             press.Pointer.Capture(null);
-            return Infrastructure.ShellFileDrag.TryDrag(paths, ExplorerViewModel.EntryDragMime, cursor, blockedCursor);
+            return Infrastructure.ShellFileDrag.TryDrag(paths, ExplorerViewModel.EntryDragMime, cursor, blockedCursor, beforeDrop);
         }
         finally
         {

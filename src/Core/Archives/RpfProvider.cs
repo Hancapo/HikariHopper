@@ -406,6 +406,27 @@ public sealed class RpfProvider
         return new EntryDeletionTarget(location, loosePaths, []);
     }
 
+    /// <summary>
+    /// Where <see cref="ExportEntries"/> will write <paramref name="entries"/> into <paramref name="outputDirectory"/>, each
+    /// made there empty (a file, or a folder) for a drag to carry until the drop writes them.
+    /// </summary>
+    public List<string> StageEntries(IReadOnlyList<EntryRecord> entries, string outputDirectory)
+    {
+        string root = Path.GetFullPath(outputDirectory);
+        Directory.CreateDirectory(root);
+        var staged = new List<string>();
+        foreach (EntryRecord entry in entries)
+        {
+            string destination = SafeExportChild(root, entry.Name);
+            if (entry.IsDirectory)
+                Directory.CreateDirectory(destination);
+            else
+                File.Create(destination).Dispose();
+            staged.Add(destination);
+        }
+        return staged;
+    }
+
     /// <summary>Materializes entries for a native file drag, using standalone RPF bytes.</summary>
     public List<string> ExportEntries(IReadOnlyList<EntryRecord> entries, string outputDirectory)
     {
