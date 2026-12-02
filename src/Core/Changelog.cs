@@ -9,12 +9,20 @@ public sealed record ChangelogRelease(string Version, string Date, IReadOnlyList
     public bool IsUnreleased => Version.Equals("Unreleased", StringComparison.OrdinalIgnoreCase);
 }
 
-/// <summary>A group of changes ("Added", "Fixed"…) and its entries, as plain text.</summary>
-public sealed record ChangelogGroup(string Name, IReadOnlyList<string> Entries);
+/// <summary>
+/// A group of changes ("Added", "Fixed"…): its entries for the whole app, as plain text, then a game's (a "#### GTA V"
+/// heading's) for each game it has changes for.
+/// </summary>
+public sealed record ChangelogGroup(string Name, IReadOnlyList<string> Entries)
+{
+    /// <summary>The group's changes to each game, by the game's name, in the order the file has them; none for most.</summary>
+    public IReadOnlyList<ChangelogGroup> Games { get; init; } = [];
+}
 
 /// <summary>
-/// The app's <c>CHANGELOG.md</c> (Keep a Changelog), read for showing in the app: versions, their groups and
-/// their entries, with the markdown taken out. Empty groups, and versions with nothing in them, are left out.
+/// The app's <c>CHANGELOG.md</c> (Keep a Changelog), read for showing in the app: versions, their groups, each game's
+/// changes in them (under a "#### " heading of its name) and their entries, with the markdown taken out. Empty groups,
+/// and versions with nothing in them, are left out.
 /// </summary>
 public static partial class Changelog
 {
@@ -24,15 +32,27 @@ public static partial class Changelog
         var releases = new List<ChangelogRelease>();
         string? version = null, date = "";
         var groups = new List<ChangelogGroup>();
-        string? group = null;
+        string? group = null, game = null;
         var entries = new List<string>();
+        var games = new List<ChangelogGroup>();
+        var gameEntries = new List<string>();
+
+        void EndGame()
+        {
+            if (game is not null && gameEntries.Count > 0)
+                games.Add(new ChangelogGroup(game, [.. gameEntries]));
+            game = null;
+            gameEntries.Clear();
+        }
 
         void EndGroup()
         {
-            if (group is not null && entries.Count > 0)
-                groups.Add(new ChangelogGroup(group, [.. entries]));
+            EndGame();
+            if (group is not null && (entries.Count > 0 || games.Count > 0))
+                groups.Add(new ChangelogGroup(group, [.. entries]) { Games = [.. games] });
             group = null;
             entries.Clear();
+            games.Clear();
         }
 
         void EndRelease()
@@ -59,14 +79,19 @@ public static partial class Changelog
                 EndGroup();
                 group = line[4..].Trim();
             }
+            else if (line.StartsWith("#### ", StringComparison.Ordinal) && group is not null)
+            {
+                EndGame();
+                game = line[5..].Trim();
+            }
             else if (line.StartsWith("- ", StringComparison.Ordinal) && group is not null)
             {
-                entries.Add(Plain(line[2..]));
+                (game is null ? entries : gameEntries).Add(Plain(line[2..]));
             }
-            else if (line.StartsWith("  ", StringComparison.Ordinal) && line.Trim().Length > 0 && entries.Count > 0)
+            else if (line.StartsWith("  ", StringComparison.Ordinal) && line.Trim().Length > 0 && (game is null ? entries : gameEntries) is { Count: > 0 } wrapped)
             {
                 // A wrapped entry carries on.
-                entries[^1] = $"{entries[^1]} {Plain(line.Trim())}";
+                wrapped[^1] = $"{wrapped[^1]} {Plain(line.Trim())}";
             }
         }
         EndRelease();
