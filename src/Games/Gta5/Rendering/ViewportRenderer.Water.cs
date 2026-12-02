@@ -93,7 +93,7 @@ internal sealed unsafe partial class ViewportRenderer
 
     /// <summary>
     /// GTA V's water's material group (Gta5/water.wgsl): its values, a repeating sampler, then its fog map, its static
-    /// bump, its wave bump, its noise and its foam.
+    /// bump, its wave bump, its noise, its foam and a river's flow map.
     /// </summary>
     private BindGroupLayout GtaWaterLayout()
     {
@@ -116,7 +116,7 @@ internal sealed unsafe partial class ViewportRenderer
                     Buffer = new BufferBindingLayout { Type = BufferBindingType.Uniform, MinBindingSize = GtaWater.UniformBytes },
                 },
                 new BindGroupLayoutEntry { Binding = 1, Visibility = ShaderStage.Fragment, Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering } },
-                Map(2), Map(3), Map(4), Map(5), Map(6),
+                Map(2), Map(3), Map(4), Map(5), Map(6), Map(7),
             ],
         });
         return gtaWaterLayout;
@@ -149,6 +149,8 @@ internal sealed unsafe partial class ViewportRenderer
                 new BindGroupEntry { Binding = 4, TextureView = View(water.WaveBump) ?? flat! },
                 new BindGroupEntry { Binding = 5, TextureView = View(water.Noise) ?? clear! },
                 new BindGroupEntry { Binding = 6, TextureView = View(water.Foam) ?? clear! },
+                // No flow map: still water, its ripples flowing nowhere.
+                new BindGroupEntry { Binding = 7, TextureView = View(water.Flow) ?? flat! },
             ],
         });
     }

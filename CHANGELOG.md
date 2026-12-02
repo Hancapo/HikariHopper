@@ -20,6 +20,13 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Changed
 
+- GTA V's rivers flow along their flow maps in their own colours, their foam scrolls over them with the current, the shore foams where the waves wet it, and the white strips along riverbanks and shores are gone (specular-only decals, which add no colour in the game, are no longer drawn). ([#388](https://github.com/Hancapo/HikariHopper/pull/388))
+- GTA V's waves foam where they crest: whitecaps build on swells over about a metre near the camera and fade as they pass, from the game's own wet map, as strongly as the weather's foam intensity says. ([#387](https://github.com/Hancapo/HikariHopper/pull/387))
+- GTA V's open water swells near the camera: its waves are simulated as the game simulates them, rolling in from the ocean and onto the shore, calmed in harbours and pools, and within 256 m the water rises and falls with them and is lit by their slopes. ([#386](https://github.com/Hancapo/HikariHopper/pull/386))
+- GTA V's water ripples move: they're simulated every frame as the game simulates them, pushed about by its water noise at the weather's pace, so pools and the sea ripple instead of standing still. ([#385](https://github.com/Hancapo/HikariHopper/pull/385))
+- GTA V's water reflects its sky and clouds: the sky's clouds, the sun, the moon and the cloud hats show in the ocean, rivers and pools, mirrored where the water's ripples bend them, instead of only the sky's colours. ([#384](https://github.com/Hancapo/HikariHopper/pull/384))
+- GTA V's rivers, river mouths, shallows, fountains and pools are drawn as their own water shaders draw them, instead of as the ocean: rivers are clear down to their beds where their vertices say so, their ripples flow along their flow maps, river mouths blend into the ocean, and fountains and pools take their own colour. ([#383](https://github.com/Hancapo/HikariHopper/pull/383))
+- GTA V's water takes its ripples, static waves and highlights from the game's own tunings: its ripples tile at watertune.xml's scale and are as bumpy as clear weather's wind makes them, its static waves are the weather's, sunlight comes back out of the ocean alone by watertune's strength, and the ocean's highlight follows the timecycle. ([#381](https://github.com/Hancapo/HikariHopper/pull/381))
 - A drawable's embedded textures edited from the 3D viewer are saved into it there, as an unsaved change the viewer writes with its shader values, and closing or quitting asks about it; a fragment's or a drawable dictionary's can now be written back into it. ([#365](https://github.com/Hancapo/HikariHopper/pull/365))
 - File › Open game lists every game under its own heading, each install with its mark, as the start page does; one not set up leads to Settings. RPF archives and folders open from File › Open. ([#367](https://github.com/Hancapo/HikariHopper/pull/367))
 - A right click on a tab opens its menu: duplicate it (in the same folder, inside an RPF too, with its tree as it is), close it, close the other tabs, or close those to its right; each tab closed asks about its unsaved files in turn. Close tab moves there from the File menu, and Ctrl+W still closes the tab shown. ([#368](https://github.com/Hancapo/HikariHopper/pull/368))
@@ -28,6 +35,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Fixed
 
+- GTA V's water fogs, tints and reflects as the game's water does: what's seen through it fogs as deep as it should (it fogged 44% too fast), open water at a low angle reflects at most about a quarter of the sky instead of nearly all of it, the static ripples drift at the game's pace, and the white blotches over open water are gone. ([#380](https://github.com/Hancapo/HikariHopper/pull/380))
 - Changing Texture filtering in Settings applies to a world already open, instead of only to the models streamed in after it. ([#379](https://github.com/Hancapo/HikariHopper/pull/379))
 - The 3D view keeps drawing after the window is minimized and restored, instead of freezing on its last frame until the window was resized. ([#364](https://github.com/Hancapo/HikariHopper/pull/364))
 - A search result or a folder opened in a new tab shows it at once, instead of the start page fading out over it first. ([#368](https://github.com/Hancapo/HikariHopper/pull/368))

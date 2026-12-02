@@ -20,7 +20,20 @@ internal sealed unsafe partial class ViewportRenderer
 
     /// <summary>The sky's GPU side: the dome's buffers, its textures, and its groups.</summary>
     private sealed record WorldSkyResources(Buffer Vertices, Buffer Indices, uint IndexCount, HikariHopper.Gpu.Texture[] Textures, BindGroup Group,
-        BindGroup PerlinGroup, GtaSkyVisuals Visuals);
+        BindGroup PerlinGroup, GtaSkyVisuals Visuals)
+    {
+        /// <summary>The water's noise map, which pushes its ripples (ViewportRenderer.WaterRipples.cs).</summary>
+        public required TextureView WaterNoise { get; init; }
+
+        /// <summary>The weather's ripples: how fast, how much velocity carries into height, how hard the noise pushes.</summary>
+        public (float Speed, float VelocityTransfer, float Disturb) Ripples { get; init; }
+
+        /// <summary>The ocean and shore wave textures the waves are simulated with; none, no waves (ViewportRenderer.WaterWaves.cs).</summary>
+        public (TextureView Ocean, TextureView Shore)? WaveTextures { get; init; }
+
+        /// <summary>The weather's waves and water.xml's calming and wave quads.</summary>
+        public GtaWaterWaves? Waves { get; init; }
+    }
 
     private WorldSkyResources? worldSky;
     private Buffer? skyUniforms;
@@ -191,6 +204,11 @@ internal sealed unsafe partial class ViewportRenderer
         }
         TextureView noise = Own(dome.Noise, clear!), detail = Own(dome.HighDetail, clear!), dither = Own(dome.Dither, clear!),
             stars = Own(dome.Stars, clear!), moon = Own(dome.Moon, clear!);
+        // A missing water noise map reads a half: no push, the ripples still.
+        TextureView waterNoise = Own(dome.WaterNoise, flat!);
+        // Without both wave textures, the water's waves aren't simulated.
+        (TextureView Ocean, TextureView Shore)? waveTextures = dome.Waves is { OceanWaves: { } oceanWaves, ShoreWaves: { } shoreWaves }
+            ? (Own(oceanWaves, flat!), Own(shoreWaves, flat!)) : null;
         Buffer vertices = Upload((ReadOnlySpan<float>)dome.Vertices, sizeof(float));
         Buffer indices = Upload((ReadOnlySpan<uint>)dome.Indices, sizeof(uint), BufferUsage.Index);
         BindGroup group = device.CreateBindGroup(new BindGroupDescriptor
@@ -218,7 +236,15 @@ internal sealed unsafe partial class ViewportRenderer
                 new BindGroupEntry { Binding = 2, TextureView = noise },
             ],
         });
-        worldSky = new WorldSkyResources(vertices, indices, (uint)dome.Indices.Length, [.. owned], group, perlin, dome.Visuals);
+        worldSky = new WorldSkyResources(vertices, indices, (uint)dome.Indices.Length, [.. owned], group, perlin, dome.Visuals)
+        {
+            WaterNoise = waterNoise,
+            Ripples = dome.Ripples,
+            WaveTextures = waveTextures,
+            Waves = dome.Waves,
+        };
+        waveBaseSet = false;
+        waterRippleGroups = null;
     }
 
     // The sky's GPU memory goes now, not whenever the handles are collected.
@@ -257,12 +283,15 @@ internal sealed unsafe partial class ViewportRenderer
         return true;
     }
 
-    /// <summary>The sky, first in the HDR pass: the dome, the moon and the sun, as the game's passes say, then its cover.</summary>
-    private void DrawWorldSky(RenderPassEncoder pass)
+    /// <summary>
+    /// The sky, first in the HDR pass: the dome, the moon and the sun, as the game's passes say, then its cover; from the
+    /// view <paramref name="view"/> holds (the water reflection's), or the scene's.
+    /// </summary>
+    private void DrawWorldSky(RenderPassEncoder pass, BindGroup? view = null)
     {
         if (worldSky is not { } sky)
             return;
-        pass.SetBindGroup(0, sceneGroup);
+        pass.SetBindGroup(0, view ?? sceneGroup);
         pass.SetBindGroup(1, sky.Group);
         pass.SetPipeline(skyDome!);
         pass.SetVertexBuffer(0, sky.Vertices);

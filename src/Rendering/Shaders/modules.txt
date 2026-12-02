@@ -29,6 +29,10 @@ gta5/coronas = Scene/scene.wgsl Gta5/sky_system.wgsl Gta5/fog.wgsl Gta5/sky.wgsl
 gta5/lens-flare = Scene/scene.wgsl Gta5/sky_system.wgsl Gta5/fog.wgsl Gta5/sky.wgsl Gta5/lens_flare.wgsl
 gta5/reflection-map = Gta5/sky_system.wgsl Gta5/reflection_map.wgsl
 gta5/subsample-alpha = Gta5/subsample_alpha.wgsl
+gta5/water-ripples = Gta5/water_ripples.wgsl
+gta5/water-ripple-mip = Gta5/water_ripple_mip.wgsl
+gta5/water-waves = Gta5/water_waves.wgsl
+gta5/water-wet = Gta5/water_wet.wgsl
 gta5/world-fog = Scene/scene.wgsl Scene/light.wgsl Gta5/fog.wgsl Gta5/world_fog.wgsl Gta5/world_fog_pass.wgsl
 
 rdr2/surface = Scene/scene.wgsl Scene/light.wgsl Rdr2/light.wgsl Rdr2/terrain_blending.wgsl Rdr2/cutout.wgsl Rdr2/material.wgsl Rdr2/vertex.wgsl Rdr2/surface.wgsl
