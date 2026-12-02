@@ -23,8 +23,9 @@ internal sealed unsafe partial class ViewportRenderer
     private const float WorldMinX = -4000, WorldMaxX = 4500, WorldMinY = -4000, WorldMaxY = 8000;
     private readonly Texture?[] waveHeight = new Texture?[2], waveVelocity = new Texture?[2];
     // The wet map, read while the other is written, and the foam made from it that the water and the shore's foam read
-    // (binding 16).
-    private const TextureFormat WetFormat = TextureFormat.RG32Float, FoamFormat = TextureFormat.R8Unorm;
+    // (binding 16). The foam in half floats, not the game's eight bits: the shore's foam slides its texture by it, and
+    // in eight bits it steps up and down the beach a few centimetres at a time as the foam fades.
+    private const TextureFormat WetFormat = TextureFormat.RG32Float, FoamFormat = TextureFormat.R16Float;
     private readonly Texture?[] waveWet = new Texture?[2];
     private Texture? waveFoam;
     private TextureView? waveFoamView;
