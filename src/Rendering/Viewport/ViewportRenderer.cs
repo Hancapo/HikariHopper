@@ -548,8 +548,9 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             if (sky)
             {
                 DrawWaterReflection(encoder);
-                // And its ripples, stepped on for the frame (ViewportRenderer.WaterRipples.cs).
+                // And its ripples and waves, stepped on for the frame (ViewportRenderer.WaterRipples.cs, .WaterWaves.cs).
                 DrawWaterRipples(encoder);
+                DrawWaterWaves(encoder);
             }
             bool rdr2 = !sky && PrepareRdr2Sky(encoder);
             RenderPassEncoder hdrPass = encoder.BeginRenderPass(new RenderPassDescriptor
@@ -755,6 +756,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         subSampled?.Destroy();
         DestroyWaterReflection();
         DestroyWaterRipples();
+        DestroyWaterWaves();
         DestroyAmbientOcclusionTargets();
         bloom?.Destroy();
         bloomUnfiltered?.Destroy();

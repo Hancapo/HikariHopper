@@ -66,6 +66,12 @@ internal sealed record GtaWater
 
     public float OceanFogPierce { get; init; } = 1.1f;
 
+    /// <summary>
+    /// Whether it's a water.xml quad drawn as a fine grid near the camera (a triangle's cut along its diagonal), which
+    /// leaves the waves' square to it.
+    /// </summary>
+    public bool Tessellated { get; init; }
+
     /// <summary>The ripple bump's tiling, per metre.</summary>
     public float RippleScale { get; init; } = .04f;
 
@@ -93,7 +99,7 @@ internal sealed record GtaWater
         FogMin.X, FogMin.Y, FogMax.X, FogMax.Y,
         Bumpiness, SpecularIntensity, SpecularFalloff, FoamScale,
         WorldFog ? 1 : 0, RippleScale, StaticBumpiness, FogPierce,
-        (float)Kind, RippleSpeed, OceanStaticBumpiness, 0,
+        (float)Kind, RippleSpeed, OceanStaticBumpiness, Tessellated ? 1 : 0,
         OceanBumpiness, OceanRippleScale, OceanSpecularFalloff, OceanFogPierce,
         FountainColour.X, FountainColour.Y, FountainColour.Z, FountainColour.W,
     ];

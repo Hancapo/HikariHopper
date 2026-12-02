@@ -93,6 +93,10 @@ internal sealed class GtaWorldIndex : WorldIndex
     private readonly GtaWorldWater water;
     private GtaWater? waterTextures;
 
+    // A texture of graphics.ytd, the game's dictionary of shared textures; null where it has none of that name.
+    private FiveFury.Textures.Texture? GraphicsTexture(string name) =>
+        Dictionary(new Hash32("graphics").Value)?.Textures.FirstOrDefault(texture => string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase));
+
     // The game's own water textures, with watertune.xml's values: the ocean's material, whose textures a water
     // shader's drawables share.
     private GtaWater WaterTextures()
@@ -175,7 +179,9 @@ internal sealed class GtaWorldIndex : WorldIndex
         {
             if (key.Member >= water.Quads.Count)
                 throw new FileNotFoundException($"Asset {key} not found.");
-            return WorldAsset.FromGta(key, water.Surface((int)key.Member, WaterTextures()), [], TextureId);
+            WorldAsset quad = WorldAsset.FromGta(key, water.Surface((int)key.Member, WaterTextures()), [], TextureId);
+            quad.WaterQuad = water.QuadOnMap((int)key.Member);
+            return quad;
         }
         GameFileType type = TypeOf(key.Extension) is { } known and not GameFileType.Ymap ? known
             : throw new NotSupportedException($"Unsupported world asset {key}.");
@@ -451,6 +457,8 @@ internal sealed class GtaWorldIndex : WorldIndex
             return sky is null ? null : sky with
             {
                 WaterNoise = WaterTextures().Noise,
+                Waves = new GtaWaterWaves(GraphicsTexture("oceanwaves"), GraphicsTexture("shorewaves"), weather ?? new GameWeatherWater(.25f, 1, .42f, .25f, .5f, .5f, .25f),
+                    water.Calming, water.Waves),
                 Ripples = weather is null ? sky.Ripples : (weather.RippleSpeed, weather.RippleVelocityTransfer, weather.RippleDisturb),
             };
         }

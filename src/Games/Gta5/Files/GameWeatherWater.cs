@@ -11,6 +11,24 @@ internal sealed record GameWeatherWater(float WindMin, float WindMax, float Ripp
     float RippleMaxBumpiness, float RippleBumpinessWindScale, float OceanBumpiness, float RippleSpeed = 20,
     float RippleVelocityTransfer = .45f, float RippleDisturb = .05f)
 {
+    /// <summary>
+    /// The ocean's swell (OceanWaveAmplitude, its wind scale, least and most), how much more the deep ocean far from the
+    /// map swells (DeepOceanScale), and the least its noise pushes the water (OceanNoiseMinAmplitude).
+    /// </summary>
+    public (float Amplitude, float WindScale, float Min, float Max, float DeepScale, float NoiseMin) OceanWaves { get; init; } =
+        (3.56f, .7f, 3, 18, 2.72f, 17.1f);
+
+    /// <summary>The waves water.xml's wave quads drive onto the shore (ShoreWaveAmplitude, its wind scale, least and most).</summary>
+    public (float Amplitude, float WindScale, float Min, float Max) ShoreWaves { get; init; } = (1.8f, .7f, .2f, 1.5f);
+
+    /// <summary>How strongly the ocean swells for the wind, as the game sets it, before the deep ocean's scale.</summary>
+    public float OceanWaveMult => Math.Clamp(OceanWaves.Amplitude + (OceanWaves.Amplitude * Wind - OceanWaves.Amplitude) * OceanWaves.WindScale,
+        OceanWaves.Min, OceanWaves.Max);
+
+    /// <summary>How strongly the shore's waves push for the wind, as the game sets it.</summary>
+    public float ShoreWaveMult => Math.Clamp(ShoreWaves.Amplitude + (ShoreWaves.Amplitude * Wind - ShoreWaves.Amplitude) * ShoreWaves.WindScale,
+        ShoreWaves.Min, ShoreWaves.Max);
+
     private static readonly (string Archive, string Path)[] Places =
         [("update/update.rpf", "common/data/levels/gta5/weather.xml"), ("common.rpf", "data/levels/gta5/weather.xml")];
 
@@ -51,7 +69,13 @@ internal sealed record GameWeatherWater(float WindMin, float WindMax, float Ripp
                     ? value : fallback;
             return new GameWeatherWater(Value("WindMin", 0), Value("WindMax", 0), Value("RippleBumpiness", .356f), Value("RippleMinBumpiness", 0),
                 Value("RippleMaxBumpiness", 1), Value("RippleBumpinessWindScale", 0), Value("OceanBumpiness", .25f), Value("RippleSpeed", 20),
-                Value("RippleVelocityTransfer", .45f), Value("RippleDisturb", .05f));
+                Value("RippleVelocityTransfer", .45f), Value("RippleDisturb", .05f))
+            {
+                OceanWaves = (Value("OceanWaveAmplitude", 3.56f), Value("OceanWaveWindScale", .7f), Value("OceanWaveMinAmplitude", 3),
+                    Value("OceanWaveMaxAmplitude", 18), Value("DeepOceanScale", 2.72f), Value("OceanNoiseMinAmplitude", 17.1f)),
+                ShoreWaves = (Value("ShoreWaveAmplitude", 1.8f), Value("ShoreWaveWindScale", .7f), Value("ShoreWaveMinAmplitude", .2f),
+                    Value("ShoreWaveMaxAmplitude", 1.5f)),
+            };
         }
         return null;
     }
