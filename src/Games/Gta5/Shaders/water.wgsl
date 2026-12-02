@@ -371,10 +371,12 @@ fn water_shaded(input: WaterOutput, front: bool) -> vec4f {
     // Foam over the shallows, lit as the surface is.
     let foam_light = saturate(dot(n, sun) * 0.7 + 0.3) * directional * shadow + ambient;
     // The foam the waves raise over their square (its wet map's, a 0.65 share), fading out over 512 metres of depth,
-    // over the static foam (a 0.35 share); a fountain or pool has none.
+    // over the static foam (a 0.35 share); a fountain or pool has none. None outside the square: the sampler repeats,
+    // which would bring the foam near the camera back further out.
     let wet_uv = (world.xy - light.water_window.xy) / 512.0 + 0.5 / 256.0;
+    let in_square = all(wet_uv >= vec2f(0.0)) && all(wet_uv <= vec2f(1.0));
     let wet_foam = textureSample(water_wave_foam, water_sampler, wet_uv).r * 0.65 * saturate((512.0 - depth) / 512.0)
-        * select(0.0, 1.0, light.water_window.w > 0.5);
+        * select(0.0, 1.0, light.water_window.w > 0.5 && in_square);
     let foam = select(water_foam(textureSample(foam_map, water_sampler, world.xy * water.scales.w).y * 0.35 * foam_factor + wet_foam), 0.0,
         kind == WATER_FOUNTAIN);
     colour += foam_light * shore * foam;
