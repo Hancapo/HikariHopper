@@ -57,6 +57,8 @@ struct Water {
 @group(1) @binding(5) var noise_map: texture_2d<f32>;
 @group(1) @binding(6) var foam_map: texture_2d<f32>;
 @group(1) @binding(7) var flow_map: texture_2d<f32>;
+// The shore's foam's sampler, as the game's: wrapping across the shore, clamped along it.
+@group(1) @binding(8) var shore_foam_sampler: sampler;
 
 struct WaterInput {
     @location(0) position: vec3f,
@@ -300,7 +302,8 @@ fn water_terrain_foam(input: WaterOutput, front: bool) -> vec4f {
     let moved = wetness * 2.0 * local.w;
     let foam_uv = input.uv - vec2f(0.0, moved) + local.z;
     let intensity = max(world.z - local.x, 0.0) * local.y;
-    let foam = textureSample(foam_map, water_sampler, foam_uv).g;
+    // One band, clamped along the shore, which the foam slides up and down the beach, not the texture over again.
+    let foam = textureSample(foam_map, shore_foam_sampler, foam_uv).g;
     let ripples = textureSample(water_ripple_map, water_sampler, input.uv + foam_uv).r;
     let alpha = saturate(foam * ripples * intensity * input.colour.a * wetness);
     let normal = input.normal * select(-1.0, 1.0, front);
