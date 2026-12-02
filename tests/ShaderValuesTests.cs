@@ -504,6 +504,60 @@ public sealed class ShaderValuesTests
     }
 
     [AvaloniaFact]
+    public void A_shader_with_nothing_to_edit_has_its_item_off_and_M_does_nothing()
+    {
+        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", Triangle("cpv_only")));
+        var window = new Avalonia.Controls.Window { Width = 1000, Height = 700, Content = viewer };
+        window.Show();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (!viewer.Reading.IsCompleted && clock.ElapsedMilliseconds < 10_000)
+            TestWait.Pump(10);
+        Assert.True(viewer.PickAt(new Vector3(.2f, .2f, 3), -Vector3.UnitZ));
+
+        // The one geometry picked, but its shader (vertex colour only) has no values: the item is there, faded and off.
+        viewer.Parts.OpenMenu(viewer.Parts, new Point(20, 40));
+        Views.PartsPanel.MenuRowItem item = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(viewer.Parts.Menu!)
+            .OfType<Views.PartsPanel.MenuRowItem>().First();
+        Assert.Equal("Shader parameters…", item.Text);
+        Assert.False(item.IsEnabled);
+        Assert.Equal(Views.Controls.ChromeToolButton.DisabledOpacity, item.Opacity);
+        item.Trigger();
+        Assert.NotNull(viewer.Parts.Menu);
+        viewer.Parts.Menu!.Close();
+        // Nor does its key open the card.
+        Assert.False(viewer.Shortcut('M'));
+        Assert.False(viewer.ShaderValuesOpen);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_rows_stay_as_they_are_while_the_keyboard_comes_and_goes_until_input_is_handled()
+    {
+        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", Triangle()));
+        var window = new Avalonia.Controls.Window { Width = 1000, Height = 700, Content = viewer };
+        window.Show();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (!viewer.Reading.IsCompleted && clock.ElapsedMilliseconds < 10_000)
+            TestWait.Pump(10);
+        viewer.SetPartsShown(true);
+        TestWait.Pump(100);
+        Avalonia.Controls.Control[] Rows() => [.. Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(viewer.Parts)
+            .OfType<Avalonia.Controls.Border>().Where(border => border.Child is Avalonia.Controls.Grid { ColumnDefinitions.Count: 6 })];
+        Avalonia.Controls.Control[] before = Rows();
+        Assert.NotEmpty(before);
+
+        // A click that gives the panel the keyboard (one on a row while its menu is open, which closes the menu) is
+        // tested against the rows last rendered: drawn again at once, they weren't there for it, and it picked nothing.
+        // They're drawn again once the input pending is handled, with the selection's look for the keyboard there.
+        viewer.Parts.Focus();
+        Assert.True(viewer.Parts.IsKeyboardFocusWithin);
+        Assert.Equal(before, Rows());
+        TestWait.Pump(50);
+        Assert.NotEqual(before, Rows());
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void A_value_reset_on_the_card_puts_back_the_files()
     {
         Views.ModelViewer viewer = Open(Triangle());

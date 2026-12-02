@@ -20,6 +20,7 @@ internal sealed unsafe partial class ViewportRenderer
     private sealed class WorldGpuAsset(WorldAsset source)
     {
         internal readonly WorldAssetKey Key = source.Key;
+        internal readonly GtaWaterQuad? WaterQuad = source.WaterQuad;
         internal WorldMemoryCost MemoryCost = source.MemoryCost;
         internal readonly byte LodMask = source.LodMask;
 
@@ -120,7 +121,7 @@ internal sealed unsafe partial class ViewportRenderer
     // out, day and night. Culls its back: a tree's foliage or stand-in, and glass, blended with its back culled as the
     // game draws it (a building's inside has glass of its own).
     private readonly record struct WorldMesh(SurfacePart Part, BindGroup Material, WorldSlice Uniforms, AlphaMode Mode, bool DoubleSided, bool Decal,
-        WorldFamily Family, bool NightOnly = false, bool CullsBack = false, bool Modulates = false)
+        WorldFamily Family, bool NightOnly = false, bool CullsBack = false, bool Modulates = false, bool OverWater = false)
     {
         internal int Level => Part.Lod is >= 0 and < WorldAsset.Lods ? Part.Lod : 0;
 
@@ -216,7 +217,8 @@ internal sealed unsafe partial class ViewportRenderer
         worldBlended = new RenderPipeline?[WorldFamilies], worldBlendedCulled = new RenderPipeline?[WorldFamilies], worldDecal = new RenderPipeline?[WorldFamilies],
         worldModulated = new RenderPipeline?[WorldFamilies],
         worldMaskedShadow = new RenderPipeline?[WorldFamilies];
-    private readonly List<WorldBlendedDraw> worldBlendedDraws = [], worldWaterDraws = [];
+    // River and shore foam, drawn over all the water as the game draws it after its rivers.
+    private readonly List<WorldBlendedDraw> worldBlendedDraws = [], worldWaterDraws = [], worldRiverFoamDraws = [];
     private bool worldShown;
     private int worldAssetIds;
 
@@ -677,6 +679,7 @@ internal sealed unsafe partial class ViewportRenderer
         listedAssets.Clear();
         worldBlendedDraws.Clear();
         worldWaterDraws.Clear();
+        worldRiverFoamDraws.Clear();
         worldPicked = null;
         WorldDrawnCount = 0;
         worldNodeAssetsDirty = worldSourcesDirty = worldVisibilityDirty = true;
@@ -687,6 +690,38 @@ internal sealed unsafe partial class ViewportRenderer
         ClearWorldLensFlare();
         ClearWorldCloudHats();
         ClearWorldCoronas();
+    }
+
+    /// <summary>The material groups an asset up draws with, and whether each samples with the surface sampler now.</summary>
+    internal IEnumerable<(BindGroup Group, bool Current)> WorldMaterialGroups(WorldAssetKey key) =>
+        worldAssets.TryGetValue(key, out WorldGpuAsset? asset)
+            ? asset.Meshes.Select(mesh => (mesh.Material, groupMakings.TryGetValue(mesh.Material, out GroupMaking? making)
+                && making.Entries.Any(entry => ReferenceEquals(entry.Sampler, surfaceSampler))))
+            : [];
+
+    // The world's material groups made again with another surface sampler (a change of anisotropy), each once, and the
+    // bundles that bind them recorded again; what's on its way up makes its groups once it's up, with the new one.
+    private void ResampleWorldGroups(Sampler from, Sampler to)
+    {
+        var made = new Dictionary<BindGroup, BindGroup>(ReferenceEqualityComparer.Instance);
+        foreach (WorldGpuAsset asset in worldAssets.Values)
+        {
+            bool changed = false;
+            for (int i = 0; i < asset.Meshes.Count; i++)
+            {
+                WorldMesh mesh = asset.Meshes[i];
+                if (!made.TryGetValue(mesh.Material, out BindGroup? group))
+                    made[mesh.Material] = group = Resampled(mesh.Material, from, to);
+                if (ReferenceEquals(group, mesh.Material))
+                    continue;
+                asset.Meshes[i] = mesh with { Material = group };
+                changed = true;
+            }
+            if (changed)
+                ReleaseAssetBundles(asset);
+        }
+        // The blended surfaces' draws, listed with their groups, are listed again.
+        worldVisibilityDirty = true;
     }
 
     private void RemoveWorldAsset(WorldAssetKey key)
@@ -1118,6 +1153,7 @@ internal sealed unsafe partial class ViewportRenderer
         int drawn = 0;
         worldBlendedDraws.Clear();
         worldWaterDraws.Clear();
+        worldRiverFoamDraws.Clear();
         foreach (WorldGpuAsset asset in listedAssets)
         {
             TrackBundleLods(asset);
@@ -1151,11 +1187,13 @@ internal sealed unsafe partial class ViewportRenderer
                     for (int i = asset.LodStart[mesh.Level], end = i + asset.LodCount[mesh.Level]; i < end; i++)
                     {
                         Vector3 center = Vector3.Transform(mesh.Part.Center, asset.Sources.Matrices[asset.Data.Values[i] * 2]);
-                        (mesh.Water ? worldWaterDraws : worldBlendedDraws).Add(new WorldBlendedDraw(asset, mesh, (uint)i, Vector3.DistanceSquared(center, eye)));
+                        (mesh.OverWater ? worldRiverFoamDraws : mesh.Water ? worldWaterDraws : worldBlendedDraws).Add(
+                            new WorldBlendedDraw(asset, mesh, (uint)i, Vector3.DistanceSquared(center, eye)));
                     }
         }
         worldBlendedDraws.Sort(static (a, b) => b.Distance.CompareTo(a.Distance));
         worldWaterDraws.Sort(static (a, b) => b.Distance.CompareTo(a.Distance));
+        worldRiverFoamDraws.Sort(static (a, b) => b.Distance.CompareTo(a.Distance));
         WorldDrawnCount = drawn;
         UpdateWorldArguments();
 
