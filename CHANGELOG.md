@@ -24,6 +24,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Changed
 
+- The changelog groups each version's changes by game, the whole app's first. ([#397](https://github.com/Hancapo/HikariHopper/pull/397))
 - Settings has Display and Graphics as groups of their own, with the graphics card the 3D views draw with under Display. ([#382](https://github.com/Hancapo/HikariHopper/pull/382))
 - Copying, pasting and extracting show their progress by size, with the file in hand and about how long is left, and stop within a large file when cancelled. ([#391](https://github.com/Hancapo/HikariHopper/pull/391))
 - Embedded textures edited from the 3D viewer are saved with its other changes, and a fragment's or a drawable dictionary's can now be saved too. ([#365](https://github.com/Hancapo/HikariHopper/pull/365))
