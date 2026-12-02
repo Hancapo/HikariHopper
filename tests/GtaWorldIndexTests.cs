@@ -124,6 +124,17 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.Equal(1.1f, ocean.FogPierce, 5);
             Assert.Equal(.25f, ocean.StaticBumpiness, 5);
             Assert.InRange(ocean.Bumpiness, .25f, .5f);
+            // Read from the game's files, not the defaults, which are the same values: both files found, and the ocean's
+            // values the ones they give.
+            LoadedGame loaded = RpfProvider.LoadGame(root);
+            GameWeatherWater weather = Assert.IsType<GameWeatherWater>(GameWeatherWater.Read(loaded));
+            Assert.Equal(weather.Bumpiness, ocean.Bumpiness, 5);
+            Assert.Equal(weather.OceanBumpiness, ocean.StaticBumpiness, 5);
+            var tune = new System.Xml.XmlDocument();
+            tune.LoadXml(Assert.IsType<string>(GameFiles.ReadText(loaded, [("update/update.rpf", "common/data/watertune.xml"), ("common.rpf", "data/watertune.xml")])));
+            float Tuned(string name) => float.Parse(tune.SelectSingleNode($"//{name}/@value")!.Value!, System.Globalization.CultureInfo.InvariantCulture);
+            Assert.Equal(Tuned("RippleScale"), ocean.RippleScale, 5);
+            Assert.Equal(Tuned("FogPierceIntensity"), ocean.FogPierce, 5);
             // A river in Raton Canyon: its flow map and fog map, which its material names by their samplers, and its foam's own
             // texture, scrolling as fast as its material says.
             Rendering.World.WorldAsset canyon;
