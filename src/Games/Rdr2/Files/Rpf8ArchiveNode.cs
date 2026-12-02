@@ -178,10 +178,43 @@ public sealed class Rpf8ArchiveNode : ArchiveNode
             if (File is not null && !Record.IsResource && Record.CompressorId == 0 && Record.EncryptionKeyId == 255
                 && !Record.HasAuthentication)
             {
-                File.Entry.CopyStoredTo(OperationProgress.Current.Counting(output));
+                File.Entry.CopyStoredTo(new FirstBytes(OperationProgress.Current.Counting(output), (long)Record.LogicalSize));
                 return;
             }
             base.CopyTo(output);
         }
+    }
+
+    // RedFury copies the whole stored allocation, padded to 16 bytes: only the file's own length goes on, as a read
+    // gives it.
+    private sealed class FirstBytes(Stream inner, long length) : Stream
+    {
+        private long left = length;
+
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            int take = (int)Math.Min(left, buffer.Length);
+            if (take > 0)
+                inner.Write(buffer[..take]);
+            left -= take;
+        }
+
+        public override void Flush() => inner.Flush();
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
     }
 }
