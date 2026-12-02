@@ -217,6 +217,7 @@ internal sealed class GtaWorldIndex : WorldIndex
             if (material.Water is { } own)
             {
                 GtaWater global = WaterTextures();
+                // Not the ocean: a drawable's own ripples, no static bump, and none of the sunlight back out.
                 material.Water = own with
                 {
                     Fog = own.Fog ?? global.Fog,

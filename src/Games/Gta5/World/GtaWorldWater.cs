@@ -41,7 +41,7 @@ internal sealed class GtaWorldWater
     public static GtaWorldWater Read(LoadedGame game)
     {
         var quads = new List<(Vector3[] Corners, byte[] Alphas)>();
-        GtaWater tuning = new() { WorldFog = true };
+        GtaWater tuning = new() { WorldFog = true, Ocean = true, Bumpiness = .341f, StaticBumpiness = .25f, FogPierce = 1.1f };
         try
         {
             if (GameFiles.ReadText(game, [("update/update.rpf", "common/data/levels/gta5/water.xml"), ("common.rpf", "data/levels/gta5/water.xml")]) is { } text)
@@ -69,6 +69,9 @@ internal sealed class GtaWorldWater
             }
             if (GameFiles.ReadText(game, [("update/update.rpf", "common/data/watertune.xml"), ("common.rpf", "data/watertune.xml")]) is { } tune)
                 tuning = Tune(tune, tuning);
+            // The viewer's weather, clear (EXTRASUNNY), as the timecycle's.
+            if (GameWeatherWater.Read(game) is { } weather)
+                tuning = tuning with { Bumpiness = weather.Bumpiness, StaticBumpiness = weather.OceanBumpiness };
         }
         catch (Exception error) when (error is IOException or InvalidDataException or XmlException or ArgumentException or FormatException)
         {
@@ -93,6 +96,7 @@ internal sealed class GtaWorldWater
             RippleScale = Value("RippleScale", tuning.RippleScale),
             SpecularFalloff = Value("SpecularFalloff", tuning.SpecularFalloff),
             FoamScale = Value("OceanFoamScale", tuning.FoamScale),
+            FogPierce = Value("FogPierceIntensity", tuning.FogPierce),
             FogMin = Point("FogMin", tuning.FogMin),
             FogMax = Point("FogMax", tuning.FogMax),
         };
