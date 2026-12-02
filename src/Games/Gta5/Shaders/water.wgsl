@@ -24,8 +24,8 @@
 //   - Then the world's fog along the view to the surface: the game draws its water before its fog pass, which fogs the
 //     water by its depth; here the fog pass goes first and the water, which covers what's behind it, fogs itself.
 // The game's directional water colour is taken as the timecycle's sun colour. Its BlendSampler, a table of the fresnel
-// and foam curves the game draws each frame, is worked out here as the table holds it. Its wet map (the foam that
-// boats and the shore stir up) isn't made: without it the static foam stays under the foam curve, as in the game.
+// and foam curves the game draws each frame, is worked out here as the table holds it. Its foam over the waves comes
+// from its wet map (Gta5/water_wet.wgsl).
 // Put after Scene/scene.wgsl, Scene/light.wgsl, World/water_common.wgsl, World/world_instances.wgsl, Gta5/fog.wgsl
 // and Gta5/world_fog.wgsl.
 
@@ -370,8 +370,15 @@ fn water_shaded(input: WaterOutput, front: bool) -> vec4f {
 
     // Foam over the shallows, lit as the surface is.
     let foam_light = saturate(dot(n, sun) * 0.7 + 0.3) * directional * shadow + ambient;
-    // With no wet map, nothing adds to the static foam.
-    let foam = water_foam(textureSample(foam_map, water_sampler, world.xy * water.scales.w).y * 0.35 * foam_factor);
+    // The foam the waves raise over their square (its wet map's, a 0.65 share), fading out over 512 metres of depth,
+    // over the static foam (a 0.35 share); a fountain or pool has none. None outside the square: the sampler repeats,
+    // which would bring the foam near the camera back further out.
+    let wet_uv = (world.xy - light.water_window.xy) / 512.0 + 0.5 / 256.0;
+    let in_square = all(wet_uv >= vec2f(0.0)) && all(wet_uv <= vec2f(1.0));
+    let wet_foam = textureSample(water_wave_foam, water_sampler, wet_uv).r * 0.65 * saturate((512.0 - depth) / 512.0)
+        * select(0.0, 1.0, light.water_window.w > 0.5 && in_square);
+    let foam = select(water_foam(textureSample(foam_map, water_sampler, world.xy * water.scales.w).y * 0.35 * foam_factor + wet_foam), 0.0,
+        kind == WATER_FOUNTAIN);
     colour += foam_light * shore * foam;
 
     // What it reflects (the sky and the clouds: World/water_common.wgsl's water_reflected), by the normal turned most of

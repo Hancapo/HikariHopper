@@ -18,6 +18,9 @@ internal sealed record GameWeatherWater(float WindMin, float WindMax, float Ripp
     public (float Amplitude, float WindScale, float Min, float Max, float DeepScale, float NoiseMin) OceanWaves { get; init; } =
         (3.56f, .7f, 3, 18, 2.72f, 17.1f);
 
+    /// <summary>How much foam the waves' crests raise (OceanFoamIntensity).</summary>
+    public float OceanFoamIntensity { get; init; } = .14f;
+
     /// <summary>The waves water.xml's wave quads drive onto the shore (ShoreWaveAmplitude, its wind scale, least and most).</summary>
     public (float Amplitude, float WindScale, float Min, float Max) ShoreWaves { get; init; } = (1.8f, .7f, .2f, 1.5f);
 
@@ -75,6 +78,7 @@ internal sealed record GameWeatherWater(float WindMin, float WindMax, float Ripp
                     Value("OceanWaveMaxAmplitude", 18), Value("DeepOceanScale", 2.72f), Value("OceanNoiseMinAmplitude", 17.1f)),
                 ShoreWaves = (Value("ShoreWaveAmplitude", 1.8f), Value("ShoreWaveWindScale", .7f), Value("ShoreWaveMinAmplitude", .2f),
                     Value("ShoreWaveMaxAmplitude", 1.5f)),
+                OceanFoamIntensity = Value("OceanFoamIntensity", .14f),
             };
         }
         return null;
