@@ -11,8 +11,8 @@ using T = HikariHopper.Ui.Theme;
 namespace HikariHopper.Views;
 
 /// <summary>
-/// The app's changelog, as a sheet: each version with its date, its groups in the sheets' small caps, and
-/// their entries. It is the repository's <c>CHANGELOG.md</c> (see <see cref="Infrastructure.ChangelogSource"/>):
+/// The app's changelog, as a sheet: each version with its date, its groups in the sheets' small caps, and their
+/// entries, the whole app's first, then each game's under its name and mark, a step in. It is the repository's <c>CHANGELOG.md</c> (see <see cref="Infrastructure.ChangelogSource"/>):
 /// shown at once from the last copy read, or the one built into the app, and brought up to date when the
 /// repository's arrives.
 /// </summary>
@@ -123,7 +123,13 @@ public sealed class ChangelogDialog : ModalSheet
         return panel;
     }
 
-    /// <summary>Adds a version's groups, in small caps, and their entries to <paramref name="panel"/>.</summary>
+    // How far a game's entries sit in from its group's: as far as an entry's text from its bullet.
+    private const double GameIndent = 14;
+
+    /// <summary>
+    /// Adds a version's groups, in small caps, and their entries to <paramref name="panel"/>: the whole app's, then each
+    /// game's, under its name and mark, a step in.
+    /// </summary>
     internal static void AddGroups(Panel panel, ChangelogRelease release)
     {
         foreach (ChangelogGroup group in release.Groups)
@@ -133,17 +139,46 @@ public sealed class ChangelogDialog : ModalSheet
                 Text = group.Name.ToUpperInvariant(), Foreground = T.TextFaint, FontFamily = T.MonoFont, FontSize = 9,
                 FontWeight = FontWeight.Bold, LetterSpacing = 1.2, Margin = new Thickness(0, 6, 0, 6),
             });
-            foreach (string entry in group.Entries)
+            AddEntries(panel, group.Entries, 0);
+            foreach (ChangelogGroup game in group.Games)
             {
-                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("14,*"), Margin = new Thickness(0, 0, 0, 6) };
-                row.Children.Add(new TextBlock { Text = "•", Foreground = T.TextFaint, FontSize = T.FontSize, LineHeight = 18 });
-                row.Children.Add(new TextBlock
+                var heading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Margin = new Thickness(0, 4, 0, 6) };
+                if (MarkOf(game.Name) is { } edition)
+                    heading.Children.Add(new EditionMark { Edition = edition, Width = 12, Height = 12, VerticalAlignment = VerticalAlignment.Center });
+                heading.Children.Add(new TextBlock
                 {
-                    Text = entry, Foreground = T.TextRow, FontFamily = T.UiFont, FontSize = T.FontSize, LineHeight = 18,
-                    TextWrapping = TextWrapping.Wrap, [Grid.ColumnProperty] = 1,
+                    Text = game.Name, Foreground = T.Text, FontFamily = T.UiFont, FontSize = T.FontSize, FontWeight = FontWeight.SemiBold,
+                    VerticalAlignment = VerticalAlignment.Center,
                 });
-                panel.Children.Add(row);
+                panel.Children.Add(heading);
+                AddEntries(panel, game.Entries, GameIndent);
             }
         }
     }
+
+    private static void AddEntries(Panel panel, IReadOnlyList<string> entries, double indent)
+    {
+        foreach (string entry in entries)
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("14,*"), Margin = new Thickness(indent, 0, 0, 6) };
+            row.Children.Add(new TextBlock { Text = "•", Foreground = T.TextFaint, FontSize = T.FontSize, LineHeight = 18 });
+            row.Children.Add(new TextBlock
+            {
+                Text = entry, Foreground = T.TextRow, FontFamily = T.UiFont, FontSize = T.FontSize, LineHeight = 18,
+                TextWrapping = TextWrapping.Wrap, [Grid.ColumnProperty] = 1,
+            });
+            panel.Children.Add(row);
+        }
+    }
+
+    // A game's mark by the name its heading gives it (its short title or its title): GTA V's V, RDR2's II; none for a
+    // heading that names no game.
+    private static string? MarkOf(string name) =>
+        GameCatalog.Games.FirstOrDefault(game => name.Equals(game.ShortTitle, StringComparison.OrdinalIgnoreCase)
+            || name.Equals(game.Title, StringComparison.OrdinalIgnoreCase))?.Id switch
+        {
+            GameCatalog.GtaV => GameSettings.EnhancedEdition,
+            GameCatalog.Rdr2 => GameSettings.Rdr2Edition,
+            _ => null,
+        };
 }
