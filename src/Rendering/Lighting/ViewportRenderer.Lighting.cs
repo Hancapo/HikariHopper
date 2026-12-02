@@ -229,6 +229,12 @@ internal sealed unsafe partial class ViewportRenderer
                     Visibility = ShaderStage.Fragment,
                     Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
                 },
+                new BindGroupLayoutEntry
+                {
+                    Binding = 14,
+                    Visibility = ShaderStage.Fragment,
+                    Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
+                },
             ],
         });
         localLightBuffer = device.CreateBuffer(new BufferDescriptor { Size = World.LocalLightFrame.LightBytes, Usage = BufferUsage.Storage | BufferUsage.CopyDst });
@@ -681,6 +687,7 @@ internal sealed unsafe partial class ViewportRenderer
                 new BindGroupEntry { Binding = 11, Buffer = lodLightBuffer!, Size = World.LodLightFrame.LightBytes },
                 new BindGroupEntry { Binding = 12, Buffer = lodLightTiles!, Size = World.LodLightFrame.TileBytes },
                 new BindGroupEntry { Binding = 13, TextureView = WaterReflectionView() },
+                new BindGroupEntry { Binding = 14, TextureView = WaterRippleView() },
             ],
         });
         lightGroup = LightGroup(sceneMap!.View);

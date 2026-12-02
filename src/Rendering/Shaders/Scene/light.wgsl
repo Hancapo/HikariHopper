@@ -109,6 +109,8 @@ fn lod_light_cluster() -> u32 {
 @group(2) @binding(8) var water_depth: texture_depth_2d;
 // What GTA V's water reflects: its sky and clouds, drawn from the mirrored view (light.water_reflection).
 @group(2) @binding(13) var water_reflection_map: texture_2d<f32>;
+// GTA V's water ripples, simulated each frame (Gta5/water_ripples.wgsl): the bump all its water reads.
+@group(2) @binding(14) var water_ripple_map: texture_2d<f32>;
 
 // Set by a fragment entry point that takes the local lights: the pixel and the point being shaded, relative to the
 // scene's origin. Left off where the screen's tiles don't apply (the reflection map).

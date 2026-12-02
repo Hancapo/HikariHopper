@@ -96,10 +96,9 @@ const WATER_RIVER_OCEAN: i32 = 2;
 const WATER_RIVER_SHALLOW: i32 = 3;
 const WATER_FOUNTAIN: i32 = 4;
 
-// The game's SampleBump: the ripple bump's two channels (the game's own ripples where it simulates them, graphics.ytd's
-// waterbump2 where it doesn't, as here).
+// The game's SampleBump: the ripple bump's two channels, its ripples as simulated this frame (Gta5/water_ripples.wgsl).
 fn water_ripples(uv: vec2f) -> vec2f {
-    return textureSample(wave_bump, water_sampler, uv).xy;
+    return textureSample(water_ripple_map, water_sampler, uv).xy;
 }
 
 // gFlowParams, as the game's CalcFlowParams makes it of its elapsed seconds times two: two phases of the flow a second

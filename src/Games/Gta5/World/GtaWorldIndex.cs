@@ -445,7 +445,14 @@ internal sealed class GtaWorldIndex : WorldIndex
             FiveFury.Drawables.Drawable? dome = (drawables.FirstOrDefault(entry => entry.Name.Value == name.Value) ?? drawables.FirstOrDefault())?.Drawable;
             if (dome is null)
                 return null;
-            return GtaSkyDome.From(dome, textures is null ? null : FiveFury.Ytd.Ytd.Read(textures).Dictionary, GtaSkyVisuals.From(visuals));
+            GtaSkyDome? sky = GtaSkyDome.From(dome, textures is null ? null : FiveFury.Ytd.Ytd.Read(textures).Dictionary, GtaSkyVisuals.From(visuals));
+            // The water's ripples are simulated with the sky shown: its noise map and the weather's ripples come with it.
+            GameWeatherWater? weather = water.Weather;
+            return sky is null ? null : sky with
+            {
+                WaterNoise = WaterTextures().Noise,
+                Ripples = weather is null ? sky.Ripples : (weather.RippleSpeed, weather.RippleVelocityTransfer, weather.RippleDisturb),
+            };
         }
         catch (Exception error) when (error is IOException or InvalidDataException or EndOfStreamException or ArgumentException or NotSupportedException
             or OverflowException)

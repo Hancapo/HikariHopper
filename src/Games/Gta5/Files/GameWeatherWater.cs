@@ -4,10 +4,12 @@ namespace HikariHopper.Core;
 
 /// <summary>
 /// What a GTA V weather type sets of its water, as weather.xml has it: its wind, between the least and the most it
-/// blows, and the ripples' bumpiness and the ocean's static bumpiness it tunes the water with.
+/// blows, the ripples' bumpiness and the ocean's static bumpiness it tunes the water with, and how its ripples are
+/// simulated (how fast, how much of their velocity carries into their height, and how hard the noise pushes them).
 /// </summary>
 internal sealed record GameWeatherWater(float WindMin, float WindMax, float RippleBumpiness, float RippleMinBumpiness,
-    float RippleMaxBumpiness, float RippleBumpinessWindScale, float OceanBumpiness)
+    float RippleMaxBumpiness, float RippleBumpinessWindScale, float OceanBumpiness, float RippleSpeed = 20,
+    float RippleVelocityTransfer = .45f, float RippleDisturb = .05f)
 {
     private static readonly (string Archive, string Path)[] Places =
         [("update/update.rpf", "common/data/levels/gta5/weather.xml"), ("common.rpf", "data/levels/gta5/weather.xml")];
@@ -48,7 +50,8 @@ internal sealed record GameWeatherWater(float WindMin, float WindMax, float Ripp
                 item[name]?.GetAttribute("value") is { Length: > 0 } text && float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
                     ? value : fallback;
             return new GameWeatherWater(Value("WindMin", 0), Value("WindMax", 0), Value("RippleBumpiness", .356f), Value("RippleMinBumpiness", 0),
-                Value("RippleMaxBumpiness", 1), Value("RippleBumpinessWindScale", 0), Value("OceanBumpiness", .25f));
+                Value("RippleMaxBumpiness", 1), Value("RippleBumpinessWindScale", 0), Value("OceanBumpiness", .25f), Value("RippleSpeed", 20),
+                Value("RippleVelocityTransfer", .45f), Value("RippleDisturb", .05f));
         }
         return null;
     }
