@@ -45,6 +45,12 @@ public sealed class GtaWorldIndexTests : IDisposable
             WorldLodNode[] near = [.. index.Lod.Nodes.Where(node => Vector2.Distance(new(node.Center.X, node.Center.Y), new(landmark.Eye.X, landmark.Eye.Y)) < 150)];
             Assert.True(near.Length > 200, $"{near.Length} placements near Legion Square");
             Assert.Contains(near, node => node.Parent is not null);
+            // The grass of the largest grass maps, such as ch3_06_grass_0 (about 226,000 plants over its batches), is
+            // placed too: their maps used to fail to read.
+            uint grassMap = new CommonFury.Hashing.Hash32("ch3_06_grass_0").Value;
+            WorldLodNode[] largeGrass = [.. index.Lod.Nodes.Where(node => node.Id.Map == grassMap && node.Grass is not null)];
+            Assert.NotEmpty(largeGrass);
+            Assert.True(largeGrass.Sum(node => node.Grass!.InstanceCount) > 200_000, $"{largeGrass.Sum(node => node.Grass!.InstanceCount)} plants");
             // A placement's model and map are among the game's files.
             WorldLodNode placed = near.First(node => node.Asset.Extension == 2);
             Assert.NotNull(index.Locate(placed.Asset.Hash, placed.Asset.Extension));

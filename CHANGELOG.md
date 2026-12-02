@@ -40,6 +40,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Fixed
 
+- GTA V's world has the grass of the game's largest grass maps, which was missing from 199 of them. ([#396](https://github.com/Hancapo/HikariHopper/pull/396))
 - GTA V's water fogs, tints and reflects as the game's water does: what's seen through it fogs as deep as it should (it fogged 44% too fast), open water at a low angle reflects at most about a quarter of the sky instead of nearly all of it, the static ripples drift at the game's pace, and the white blotches over open water are gone. ([#380](https://github.com/Hancapo/HikariHopper/pull/380))
 - Changing Texture filtering in Settings applies to a world already open, instead of only to the models streamed in after it. ([#379](https://github.com/Hancapo/HikariHopper/pull/379))
 - A right click on a row of the 3D viewer's parts panel while its menu is open opens the menu for that row, and a click on a row then picks it, instead of doing nothing. ([#389](https://github.com/Hancapo/HikariHopper/pull/389))
