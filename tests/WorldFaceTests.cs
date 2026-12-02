@@ -403,7 +403,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     public void Until_its_index_is_ready_the_world_shows_its_loading_screen_and_opens_by_itself()
     {
         using var release = new ManualResetEventSlim();
-        GameWorld.Builder = (root, _, report, _) =>
+        GameWorld.Builder = (root, _, _, report, _) =>
         {
             report(new WorldProgress("Reading the maps", .42));
             release.Wait(TimeSpan.FromSeconds(20));
@@ -601,7 +601,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     [AvaloniaFact]
     public void A_world_that_cant_be_prepared_says_why()
     {
-        GameWorld.Builder = (_, _, _, _) => throw new InvalidDataException("The game's content files couldn't be read");
+        GameWorld.Builder = (_, _, _, _, _) => throw new InvalidDataException("The game's content files couldn't be read");
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
         TestWait.Until(() => tab.WorldFailure is not null, "the world's index to fail");
@@ -613,5 +613,74 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.Equal("The game's content files couldn't be read", world.Loading.Detail);
         Assert.False(world.Loading.IsRunning);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_world_with_DLC_levels_is_shown_at_the_one_picked_above_the_status_bar_and_lets_go_of_the_last()
+    {
+        var built = new System.Collections.Concurrent.ConcurrentQueue<FiveFury.Assets.DlcLevel>();
+        GameWorld.Builder = (root, _, level, _, _) =>
+        {
+            built.Enqueue(level);
+            return new LevelledWorld(root);
+        };
+        var (window, session) = OpenWindow();
+        ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        TestWait.Until(() => tab.WorldReady, "the world's index");
+        tab.ShowWorld();
+        TestWait.Pump(100);
+        StatusBar status = Find<StatusBar>(window);
+        Assert.True(status.LevelWell.IsVisible);
+        Assert.Equal("All DLC", status.LevelButton.Text);
+        var first = (LevelledWorld)tab.WorldIndex!;
+        TestWait.Until(() => Find<WorkspaceView>(window).World!.Streamer is not null, "the world to stream");
+
+        // Its menu: all DLC, the updates newest first by their names (Cayo Perico's Enhanced companion with it, the
+        // patch packs left out), the base game; the level shown ticked.
+        status.ToggleLevels();
+        TestWait.Pump(50);
+        Assert.NotNull(status.LevelMenu);
+        Assert.True(status.LevelButton.Sunken);
+        PartsPanel.MenuRowItem[] rows = [.. status.LevelMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
+        Assert.Equal(["All DLC", "The Cayo Perico Heist", "Beach Bum", "Base game"], rows.Select(row => row.Text));
+        Assert.Equal(["", "mpheist4", "mpbeach", ""], rows.Select(row => row.Shortcut));
+
+        // Picking one makes its index, the camera kept, and lets go of the last once its streamer stopped.
+        WorldSpot spot = tab.WorldSpot;
+        rows[1].Trigger();
+        TestWait.Pump(50);
+        Assert.Null(status.LevelMenu);
+        TestWait.Until(() => tab.WorldReady && tab.WorldIndex != first, "the level's index");
+        Assert.Equal("The Cayo Perico Heist", status.LevelButton.Text);
+        Assert.Equal([FiveFury.Assets.DlcLevel.All, FiveFury.Assets.DlcLevel.Through("mpheist4_g9ec")], built);
+        Assert.Equal(spot, tab.WorldSpot);
+        TestWait.Until(() => first.Closed, "the last level's index to close");
+        Assert.False(((LevelledWorld)tab.WorldIndex!).Closed);
+
+        // The level is the folder's: the world opens at it next time.
+        GameWorld.ForgetAll();
+        Assert.Equal(FiveFury.Assets.DlcLevel.Through("mpheist4_g9ec"), GameWorld.ForGame(tab.WorldIndex!.Root, Rdr2Keys.Bundled).Level);
+        window.Close();
+    }
+
+    // A world with DLC levels and nothing in it, which says when it's closed.
+    private sealed class LevelledWorld(string root) : WorldIndex(root, 0, new RedFury.World.WorldLodGraph([]))
+    {
+        public volatile bool Closed;
+
+        public override IReadOnlyList<WorldLevel> Levels { get; } =
+            GtaDlcLevels.From([("patchday1ng", false), ("mpbeach", true), ("mpheist4", true), ("mpheist4_g9ec", true)]);
+
+        public override IReadOnlyList<Rendering.WorldFamily> Families => [];
+
+        public override WorldAsset LoadAsset(RedFury.World.WorldAssetKey key) => throw new FileNotFoundException();
+
+        public override Func<RedFury.World.WorldLodNode, CancellationToken, RedFury.World.WorldLodNode>? CreateGrass() => null;
+
+        public override WorldFile? Locate(uint hash, byte extension) => null;
+
+        public override string NameOf(uint hash) => $"0x{hash:X8}";
+
+        protected override void Close() => Closed = true;
     }
 }

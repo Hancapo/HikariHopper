@@ -94,7 +94,32 @@ public sealed partial class ExplorerViewModel
     private GameWorld? world;
 
     private static readonly string[] WorldIndexProperties =
-        [nameof(WorldReady), nameof(WorldPreparing), nameof(WorldStage), nameof(WorldProgress), nameof(WorldStatus), nameof(WorldFailure)];
+        [nameof(WorldReady), nameof(WorldPreparing), nameof(WorldStage), nameof(WorldProgress), nameof(WorldStatus), nameof(WorldFailure),
+            nameof(WorldLevel), nameof(WorldLevels)];
+
+    /// <summary>
+    /// The DLC levels the world can be shown at, newest first (all DLC, each update, the base game), once its index has
+    /// found them; none before, or for a game without them.
+    /// </summary>
+    internal IReadOnlyList<WorldLevel> WorldLevels => world?.Levels ?? [];
+
+    /// <summary>The level the world is shown at, as its menu names it: its update's name, or its pack's folder.</summary>
+    internal WorldLevel? WorldLevel => world is null ? null
+        : WorldLevels.FirstOrDefault(level => level.Level == world.Level)
+            ?? (world.Level == FiveFury.Assets.DlcLevel.Base ? GtaDlcLevels.Base
+                : world.Level == FiveFury.Assets.DlcLevel.All ? GtaDlcLevels.All
+                : new WorldLevel(world.Level, world.Level.PackName!, world.Level.PackName!));
+
+    /// <summary>
+    /// Shows the world at another DLC level, for every tab of the game: its loading screen while that level's index is
+    /// made, the first time, or read from its cache, the camera kept where it is.
+    /// </summary>
+    internal void SetWorldLevel(WorldLevel level)
+    {
+        if (world is null || level.Level == world.Level)
+            return;
+        world.SetLevel(level.Level);
+    }
 
     /// <summary>Whether the world's index is ready, so the world can be shown.</summary>
     public bool WorldReady => world?.Index is not null;
@@ -128,24 +153,26 @@ public sealed partial class ExplorerViewModel
             return;
         world = GameWorld.ForGame(Provider.GamePath, keys);
         world.ProgressChanged += OnWorldProgress;
-        GameWorld started = world;
-        _ = started.Load().ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-        {
-            if (world == started)
-                PublishWorldIndex();
-        }), TaskScheduler.Default);
+        world.IndexChanged += OnWorldIndexChanged;
+        world.Load();
         PublishWorldIndex();
     }
 
     private void DetachWorld()
     {
         if (world is not null)
+        {
             world.ProgressChanged -= OnWorldProgress;
+            world.IndexChanged -= OnWorldIndexChanged;
+        }
         world = null;
     }
 
     // Raised on the thread making the index: told on the UI thread.
     private void OnWorldProgress(WorldProgress progress) =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(PublishWorldIndex);
+
+    private void OnWorldIndexChanged() =>
         Avalonia.Threading.Dispatcher.UIThread.Post(PublishWorldIndex);
 
     private void PublishWorldIndex()

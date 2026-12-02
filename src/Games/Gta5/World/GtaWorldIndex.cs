@@ -20,8 +20,8 @@ using RedFury.World;
 namespace HikariHopper.Core;
 
 /// <summary>
-/// GTA V's world, as HikariHopper shows it: the base game's maps (no DLC packs: FiveFury's base content, the update
-/// included), every entity placed in them, its archetype's model and its levels of detail, as RedFury.World's LOD graph
+/// GTA V's world, as HikariHopper shows it at a DLC level: the maps of the base game (the update included) and of the
+/// DLC packs up to that level, as the game has them once its map is loaded, every entity placed in them, its archetype's model and its levels of detail, as RedFury.World's LOD graph
 /// takes them, built after RedFury's WorldCatalog. GTA V is RAGE too: its entity flags (the LOD parent in the parent
 /// map, the passes an entity is drawn in), its archetypes' shadow flags and its time archetypes' hours are RDR2's.
 /// Interiors, grass and lights come in later; the installation stays open for reading the world's assets.
@@ -30,11 +30,11 @@ internal sealed class GtaWorldIndex : WorldIndex
 {
     private GtaWorldIndex(string root, int mapCount, WorldLodGraph lod, GameInstallation game, Dictionary<WorldEntityId, InteriorAmbient> ambients,
         Dictionary<WorldEntityId, (int Set, int Entity)> interiorEntities, GtaWorldWater water, GameVisualSettings? visuals, GameClouds? clouds,
-        Rendering.TimecycleZones? zones, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> scales)
+        Rendering.TimecycleZones? zones, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> scales, IReadOnlyList<WorldLevel> levels)
         : base(root, mapCount, lod)
     {
-        (Game, this.ambients, this.interiorEntities, this.water, this.visuals, this.clouds, TimecycleZones, this.scales) =
-            (game, ambients, interiorEntities, water, visuals, clouds, zones, scales);
+        (Game, this.ambients, this.interiorEntities, this.water, this.visuals, this.clouds, TimecycleZones, this.scales, Levels) =
+            (game, ambients, interiorEntities, water, visuals, clouds, zones, scales, levels);
         foreach (WorldLodNode node in lod.Nodes)
             if ((node.ArchetypeFlags & (ulong)ArchetypeFlags.IsTree) != 0)
                 trees.Add(node.Asset);
@@ -124,8 +124,16 @@ internal sealed class GtaWorldIndex : WorldIndex
 
     public override InteriorAmbient? AmbientOf(WorldLodNode node) => ambients.TryGetValue(node.Id, out InteriorAmbient ambient) ? ambient : null;
 
-    /// <summary>The base game, mounted.</summary>
+    /// <summary>The game, mounted at the world's DLC level.</summary>
     public GameInstallation Game { get; }
+
+    public override IReadOnlyList<WorldLevel> Levels { get; }
+
+    protected override void Close()
+    {
+        lock (Gate)
+            Game.Dispose();
+    }
 
     // The base game's dictionaries' parents (gtxd.meta and the maps' manifests), made the first time an asset is read,
     // and each dictionary's chain as found; and the dictionaries read lately, by name hash, shared by the assets that
@@ -664,21 +672,31 @@ internal sealed class GtaWorldIndex : WorldIndex
     };
 
     /// <summary>HikariHopper's GTA V world cache format: change it whenever what's cached changes.</summary>
-    private const string CacheVersion = "hh-gta-world-13";
+    private const string CacheVersion = "hh-gta-world-14";
 
-    /// <summary>The index of the GTA V game at <paramref name="root"/>: read from the cache, or made and cached.</summary>
-    public static GtaWorldIndex Build(string root, Rpf7Keys keys, Action<WorldProgress> report, CancellationToken cancellation)
+    /// <summary>How many levels' caches are kept for a game: the ones read or made last.</summary>
+    internal const int CachedLevels = 3;
+
+    /// <summary>
+    /// The index of the GTA V game at <paramref name="root"/> at a DLC level: read from that level's cache, or made and
+    /// cached. The DLC packs' map updates are run, as the game runs them when it loads its map (the texture tables'
+    /// <see cref="GameTextures.Tables.MountGroups"/>).
+    /// </summary>
+    public static GtaWorldIndex Build(string root, Rpf7Keys keys, DlcLevel level, Action<WorldProgress> report, CancellationToken cancellation)
     {
         report(new WorldProgress("Reading the game's content", null));
         GameTarget target = GameSettings.GameEditionForPath(root) == GameSettings.EnhancedEdition ? GameTarget.Enhanced : GameTarget.Legacy;
         GameInstallation game = GameInstallation.Open(root, target, keys.Crypto, new GameInstallationOptions
         {
-            DlcLevel = DlcLevel.Base,
+            DlcLevel = level,
+            Groups = GameTextures.Tables.MountGroups,
+            MapName = GameTextures.Tables.MapName,
             IndexCache = new GameIndexCache(GameTextures.IndexFolder),
         });
         try
         {
-            string fingerprint = GameWorld.Fingerprint(root, $"{CacheVersion}|{target}"), cache = GameWorld.CachePath(root, "gta-world");
+            string key = GtaDlcLevels.Key(level);
+            string fingerprint = GameWorld.Fingerprint(root, $"{CacheVersion}|{target}|{key}"), cache = GameWorld.CachePath(root, $"gta-world-{key}");
             (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, InteriorAmbient> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
         TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales)? catalog = null;
             if (File.Exists(cache))
@@ -714,6 +732,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                 {
                 }
             }
+            KeepLevelCaches(root, cache);
             // The open water, read from the game each time (its placements are none of the cache's).
             GtaWorldWater water = GtaWorldWater.Read(new LoadedGame(root, target, keys.Crypto));
             GameVisualSettings? visuals = GameVisualSettings.Read(new LoadedGame(root, target, keys.Crypto));
@@ -722,12 +741,31 @@ internal sealed class GtaWorldIndex : WorldIndex
             report(new WorldProgress("Ready", 1));
             Rendering.TimecycleZones? zones = timecycle is null ? null : new Rendering.TimecycleZones(timecycle, catalog.Value.Boxes);
             return new GtaWorldIndex(root, catalog.Value.Maps, lod, game, catalog.Value.Ambients, catalog.Value.Interiors, water, visuals, clouds, zones,
-                catalog.Value.Scales);
+                catalog.Value.Scales, GtaDlcLevels.Of(game));
         }
         catch
         {
             game.Dispose();
             throw;
+        }
+    }
+
+    // Each level's cache is about as big as the base game's: only the ones used last are kept, this one among them, and
+    // the one from before the levels (named without one) goes.
+    private static void KeepLevelCaches(string root, string used)
+    {
+        try
+        {
+            if (File.Exists(used))
+                File.SetLastWriteTimeUtc(used, DateTime.UtcNow);
+            File.Delete(GameWorld.CachePath(root, "gta-world"));
+            string pattern = Path.GetFileName(GameWorld.CachePath(root, "gta-world-*"));
+            foreach (FileInfo stale in new DirectoryInfo(Path.GetDirectoryName(used)!).EnumerateFiles(pattern)
+                .OrderByDescending(file => file.LastWriteTimeUtc).Skip(CachedLevels))
+                stale.Delete();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
         }
     }
 }

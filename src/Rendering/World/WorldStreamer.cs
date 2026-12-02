@@ -156,8 +156,12 @@ internal sealed class WorldStreamer : IDisposable
     // The camera's place in the world's timecycle, worked out each frame into the same one.
     private readonly TimecyclePlace place = new();
 
+    private readonly bool held;
+
     public WorldStreamer(WorldIndex index)
     {
+        // Its archives stay open until the work below is done, though another DLC level drops it meanwhile.
+        held = index.Hold();
         ambient = index.AmbientOf;
         ambientScale = node => index.AmbientScaleOf(node, ambientHours);
         this.index = index;
@@ -807,11 +811,13 @@ internal sealed class WorldStreamer : IDisposable
         lock (gate)
             closing = true;
         stop.Cancel();
-        _ = Task.WhenAll(workers).ContinueWith(_ =>
+        _ = Task.WhenAll([.. workers, sky, rdr2Sky, lensFlare, cloudHats, coronas]).ContinueWith(_ =>
         {
             prepared.Clear();
             workAvailable.Dispose();
             stop.Dispose();
+            if (held)
+                index.Release();
         }, TaskScheduler.Default);
     }
 }

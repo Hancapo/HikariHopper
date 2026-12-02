@@ -29,7 +29,80 @@ public partial class StatusBar : UserControl
         Dial.Moved += hours => Bridge?.SetWorldHours(hours);
         timeBody = new Border { Padding = new Avalonia.Thickness(12, 10, 12, 12), Child = Dial };
         Avalonia.Automation.AutomationProperties.SetName(Dial, "Time of day");
+        // GTA V's DLC level, in a menu above its button.
+        LevelButton.Click += (_, _) => ToggleLevels();
+        Controls.ThemedToolTip.Set(LevelButton, "DLC level");
         Refresh();
+    }
+
+    // How many of the levels' menu rows show at once; the rest scroll.
+    private const int LevelRows = 11;
+
+    private Controls.DropdownWindow? levelDropdown;
+    private long levelClosedAt;
+
+    /// <summary>The DLC levels' menu, while it's open.</summary>
+    internal Controls.DropdownWindow? LevelMenu => levelDropdown;
+
+    /// <summary>
+    /// Opens the DLC levels' menu above their button (mockup A), or closes it: all DLC, each update newest first, the
+    /// base game, the level shown ticked and scrolled to, each update by its name with its pack's folder beside it.
+    /// Picking one shows the world at it.
+    /// </summary>
+    internal void ToggleLevels()
+    {
+        if (levelDropdown is not null)
+        {
+            levelDropdown.Close();
+            return;
+        }
+        if (Ui.MotionClock.Since(levelClosedAt).TotalMilliseconds < 400 || Bridge is not { } model || model.WorldLevels.Count == 0)
+            return;
+        var rows = new StackPanel();
+        PartsPanel.MenuRowItem? current = null;
+        foreach (Core.WorldLevel level in model.WorldLevels)
+        {
+            bool shown = level == model.WorldLevel;
+            var row = new PartsPanel.MenuRowItem(shown ? "check" : "", level.Name, level.Folder);
+            row.Triggered += () =>
+            {
+                levelDropdown?.Close();
+                model.SetWorldLevel(level);
+            };
+            rows.Children.Add(row);
+            if (shown)
+                current = row;
+        }
+        var body = new StackPanel
+        {
+            Margin = Ui.Theme.MenuInset,
+            MinWidth = 300,
+            Children =
+            {
+                new Controls.RetroMenuSection { Text = "DLC LEVEL" },
+                new ScrollViewer
+                {
+                    MaxHeight = LevelRows * Ui.Theme.MenuItemHeight,
+                    HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+                    Content = rows,
+                },
+            },
+        };
+        levelDropdown = Controls.DropdownWindow.OpenAbove(LevelWell, body, 4, right: true);
+        if (levelDropdown is null)
+            return;
+        LevelButton.Sunken = true;
+        // The level shown in the middle of the rows, once they're laid out.
+        if (current is not null)
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => current.BringIntoView(
+                new Avalonia.Rect(0, -(LevelRows / 2) * Ui.Theme.MenuItemHeight, current.Bounds.Width, LevelRows * Ui.Theme.MenuItemHeight)),
+                Avalonia.Threading.DispatcherPriority.Loaded);
+        levelDropdown.Closed += (_, _) =>
+        {
+            levelDropdown = null;
+            levelClosedAt = Ui.MotionClock.Timestamp;
+            LevelButton.Sunken = false;
+        };
     }
 
     /// <summary>The World side's time of day, in its dropdown: a dial of the day, the sun or moon on it, in quarter hours.</summary>
@@ -97,7 +170,7 @@ public partial class StatusBar : UserControl
         if (e.PropertyName is nameof(ExplorerViewModel.Status) or nameof(ExplorerViewModel.GameEdition)
             or nameof(ExplorerViewModel.SelectionCount) or nameof(ExplorerViewModel.SelectedSize) or nameof(ExplorerViewModel.InWorld)
             or nameof(ExplorerViewModel.HasWorld) or nameof(ExplorerViewModel.ShowsItemCount) or nameof(ExplorerViewModel.HasWorkspace)
-            or nameof(ExplorerViewModel.WorldHours))
+            or nameof(ExplorerViewModel.WorldHours) or nameof(ExplorerViewModel.WorldLevel) or nameof(ExplorerViewModel.WorldLevels))
             Refresh();
     }
 
@@ -121,6 +194,16 @@ public partial class StatusBar : UserControl
         TimeWell.IsVisible = world;
         if (!world)
             timeDropdown?.Close();
+        // The DLC level, for a world that has them (GTA V's), once its first index found them.
+        bool levels = world && Bridge!.WorldLevels.Count > 0;
+        LevelWell.IsVisible = levels;
+        LevelButton.Text = levels ? Bridge!.WorldLevel?.Name ?? "" : "";
+        // The button keeps a fixed size of its own: as wide as the name, between the icon and the chevron.
+        var name = new TextBlock { Text = LevelButton.Text, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize };
+        name.Measure(Avalonia.Size.Infinity);
+        LevelButton.Width = Math.Ceiling(name.DesiredSize.Width) + LevelButton.Padding.Left + LevelButton.Padding.Right;
+        if (!levels)
+            levelDropdown?.Close();
         float hours = Bridge?.WorldHours ?? Rendering.DayCycle.DefaultHours;
         TimeButton.Text = TimeDial.Clock(hours);
         Dial.Hours = TimeGlyph.Hours = hours;

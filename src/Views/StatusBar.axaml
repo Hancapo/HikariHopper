@@ -39,6 +39,21 @@
       </Panel>
     </Border>
 
+    <!-- On GTA V's World side, left of the time: the DLC level the world is shown at, which opens their menu above it. -->
+    <Border Name="LevelWell" DockPanel.Dock="Right" Margin="14,0,0,0" Padding="2" VerticalAlignment="Center" IsVisible="False"
+            Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}">
+      <Panel>
+        <c:ChromeToolButton Name="LevelButton" Height="18" Padding="27,0,21,0" Bordered="False" InWell="True"
+                            CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="DLC level" />
+        <c:LucideIcon IconName="layers" Width="12" Height="12" Margin="9,0,0,0" Weight="1.6"
+                      HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"
+                      Stroke="{x:Static ui:Theme.TextDim}" />
+        <c:LucideIcon IconName="chevron-up" Width="9" Height="9" Margin="0,0,8,0" Weight="1.6"
+                      HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False"
+                      Stroke="{x:Static ui:Theme.TextDim}" />
+      </Panel>
+    </Border>
+
     <!-- What is selected: how many, and how big. -->
     <TextBlock Name="SelectionText" DockPanel.Dock="Right" Margin="14,0,0,0" />
 
