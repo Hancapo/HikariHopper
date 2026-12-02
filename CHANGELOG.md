@@ -36,6 +36,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 ### Fixed
 
 - GTA V's water fogs, tints and reflects as the game's water does: what's seen through it fogs as deep as it should (it fogged 44% too fast), open water at a low angle reflects at most about a quarter of the sky instead of nearly all of it, the static ripples drift at the game's pace, and the white blotches over open water are gone. ([#380](https://github.com/Hancapo/HikariHopper/pull/380))
+- Changing Texture filtering in Settings applies to a world already open, instead of only to the models streamed in after it. ([#379](https://github.com/Hancapo/HikariHopper/pull/379))
 - The 3D view keeps drawing after the window is minimized and restored, instead of freezing on its last frame until the window was resized. ([#364](https://github.com/Hancapo/HikariHopper/pull/364))
 - A search result or a folder opened in a new tab shows it at once, instead of the start page fading out over it first. ([#368](https://github.com/Hancapo/HikariHopper/pull/368))
 - Title-bar menus opened over a world run their items when clicked, including menus already used on the Files side. ([#338](https://github.com/Hancapo/HikariHopper/pull/338))
