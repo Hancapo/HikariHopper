@@ -82,10 +82,12 @@ public partial class StatusBar : UserControl
                 new Controls.RetroMenuSection { Text = "DLC LEVEL" },
                 new ScrollViewer
                 {
-                    // A height of its own: the menu is placed above the button by the size it measures before it's shown,
-                    // and a scroll viewer not yet shown measures none of its rows.
+                    // The app's own scrollbar, in its gutter beside the rows.
+                    Theme = Avalonia.Application.Current?.FindResource("QuietScrollViewer") as Avalonia.Styling.ControlTheme,
+                    // A size of its own, its rows' and the gutter's: the menu is placed above the button by the size it
+                    // measures before it's shown, and a scroll viewer not yet shown measures none of its rows.
+                    Width = MeasuredWidth(rows) + Ui.Theme.ScrollbarWidth,
                     Height = Math.Min(model.WorldLevels.Count, LevelRows) * Ui.Theme.MenuItemHeight,
-                    HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
                     Content = rows,
                 },
             },
@@ -142,6 +144,12 @@ public partial class StatusBar : UserControl
             timeClosedAt = Ui.MotionClock.Timestamp;
             TimeButton.Sunken = false;
         };
+    }
+
+    private static double MeasuredWidth(Control rows)
+    {
+        rows.Measure(Avalonia.Size.Infinity);
+        return Math.Ceiling(rows.DesiredSize.Width);
     }
 
     /// <summary>The status message shown after the count, or "" when there is none worth showing.</summary>

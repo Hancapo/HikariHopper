@@ -647,10 +647,14 @@ public sealed class WorldFaceTests : ExplorerTestBase
         PixelPoint well = status.LevelWell.PointToScreen(new Point(0, 0));
         double bottom = menu.Position.Y + (menu.ClientSize.Height - Ui.Theme.MenuShadowMargin.Bottom) * scale;
         Assert.True(bottom <= well.Y, $"menu {menu.Position.Y} to {bottom}, well at {well.Y}");
+        // Its right edge on the well's, so it covers nothing beside it (the time of day).
+        double right = menu.Position.X + (menu.ClientSize.Width - Ui.Theme.MenuShadowMargin.Right) * scale;
+        double wellRight = well.X + status.LevelWell.Bounds.Width * scale;
+        Assert.True(Math.Abs(right - wellRight) <= 1, $"menu's right edge at {right}, well's at {wellRight}");
         Assert.True(menu.ClientSize.Height > 4 * Ui.Theme.MenuItemHeight, $"menu {menu.ClientSize.Height} tall");
         PartsPanel.MenuRowItem[] rows = [.. status.LevelMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
-        Assert.Equal(["All DLC", "The Cayo Perico Heist", "Beach Bum", "Base game"], rows.Select(row => row.Text));
-        Assert.Equal(["", "mpheist4", "mpbeach", ""], rows.Select(row => row.Shortcut));
+        Assert.Equal(["All DLC", "The Cayo Perico Heist", "Further Adventures in Finance and Felony", "Beach Bum", "Base game"], rows.Select(row => row.Text));
+        Assert.Equal(["", "mpheist4", "mpexecutive", "mpbeach", ""], rows.Select(row => row.Shortcut));
 
         // Picking one makes its index, the camera kept, and lets go of the last once its streamer stopped.
         WorldSpot spot = tab.WorldSpot;
@@ -670,13 +674,52 @@ public sealed class WorldFaceTests : ExplorerTestBase
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void The_DLC_levels_menu_scrolls_with_the_apps_scrollbar_from_the_level_shown()
+    {
+        // The game's content packs, in their load order.
+        string[] packs = ("mpbeach mpchristmas mpvalentines mpbusiness mpbusiness2 mphipster mpindependence mppilot mplts mpchristmas2 mpheist mpluxe "
+            + "mpluxe2 mpreplay mplowrider mphalloween mpapartment mpxmas_604490 mpjanuary2016 mpvalentines2 mplowrider2 mpexecutive mpstunt mpbiker "
+            + "mpimportexport mpspecialraces mpgunrunning mpairraces mpsmuggler mpchristmas2017 mpassault mpbattle mpchristmas2018 mpvinewood mpheist3 "
+            + "mpsum mpheist4 mptuner mpsecurity mpg9ec mpsum2 mpchristmas3 mp2023_01 mp2023_02 mp2024_01 mp2024_02 spupgrade").Split(' ');
+        GameWorld.Builder = (root, _, _, _, _) => new LevelledWorld(root, [.. packs.Select(pack => (pack, true))]);
+        var (window, session) = OpenWindow();
+        ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        TestWait.Until(() => tab.WorldReady, "the world's index");
+        tab.SetWorldLevel(tab.WorldLevels.Single(level => level.Folder == "mpsmuggler"));
+        TestWait.Until(() => tab.WorldReady, "the level's index");
+        tab.ShowWorld();
+        TestWait.Pump(100);
+        StatusBar status = Find<StatusBar>(window);
+        status.ToggleLevels();
+        TestWait.Pump(100);
+        HikariHopper.Views.Controls.DropdownWindow menu = status.LevelMenu!;
+        ScrollViewer scroller = menu.GetVisualDescendants().OfType<ScrollViewer>().Single();
+        HikariHopper.Views.Controls.QuietScrollBar bar = scroller.GetVisualDescendants().OfType<HikariHopper.Views.Controls.QuietScrollBar>().Single();
+        // Scrolled to the level shown, which is in view.
+        Assert.True(scroller.Offset.Y > 0, $"offset {scroller.Offset.Y}");
+        PartsPanel.MenuRowItem shown = menu.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().Single(row => row.Shortcut == "mpsmuggler");
+        double top = shown.TranslatePoint(new Point(0, 0), scroller)!.Value.Y;
+        Assert.InRange(top, 0, scroller.Bounds.Height - shown.Bounds.Height);
+        // Its thumb dragged to the bottom shows the oldest levels.
+        Point start = bar.TranslatePoint(new Point(bar.Bounds.Width / 2, bar.Bounds.Height * (scroller.Offset.Y + scroller.Viewport.Height / 2) / scroller.Extent.Height), menu)!.Value;
+        Point end = bar.TranslatePoint(new Point(bar.Bounds.Width / 2, bar.Bounds.Height - 1), menu)!.Value;
+        menu.MouseDown(start, MouseButton.Left);
+        menu.MouseMove(new Point(start.X, (start.Y + end.Y) / 2), RawInputModifiers.LeftMouseButton);
+        menu.MouseMove(end, RawInputModifiers.LeftMouseButton);
+        menu.MouseUp(end, MouseButton.Left);
+        TestWait.Pump(50);
+        Assert.Equal(scroller.Extent.Height - scroller.Viewport.Height, scroller.Offset.Y, 1);
+        window.Close();
+    }
+
     // A world with DLC levels and nothing in it, which says when it's closed.
-    private sealed class LevelledWorld(string root) : WorldIndex(root, 0, new RedFury.World.WorldLodGraph([]))
+    private sealed class LevelledWorld(string root, (string Folder, bool Content)[]? packs = null) : WorldIndex(root, 0, new RedFury.World.WorldLodGraph([]))
     {
         public volatile bool Closed;
 
         public override IReadOnlyList<WorldLevel> Levels { get; } =
-            GtaDlcLevels.From([("patchday1ng", false), ("mpbeach", true), ("mpheist4", true), ("mpheist4_g9ec", true)]);
+            GtaDlcLevels.From(packs ?? [("patchday1ng", false), ("mpbeach", true), ("mpexecutive", true), ("mpheist4", true), ("mpheist4_g9ec", true)]);
 
         public override IReadOnlyList<Rendering.WorldFamily> Families => [];
 
