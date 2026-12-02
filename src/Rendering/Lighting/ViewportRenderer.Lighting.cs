@@ -17,7 +17,7 @@ internal sealed unsafe partial class ViewportRenderer
     // A cascade's view: its matrix, then (for the world's grass) the camera it was fitted for.
     // Scene/light.wgsl's Light; the CPU writes all but its last, RDR2's sky's light, which the GPU writes from the sky
     // (ViewportRenderer.Rdr2Sky.cs).
-    private const int LightBytes = 720, LightWrittenBytes = 608, ShadowViewBytes = 80;
+    private const int LightBytes = 800, LightWrittenBytes = 688, ShadowViewBytes = 80;
     private int shadowResolution = Core.GraphicsSettings.DefaultShadowResolution;
     private Sampler? shadowCompare;
 
@@ -222,6 +222,36 @@ internal sealed unsafe partial class ViewportRenderer
                     Binding = 12,
                     Visibility = ShaderStage.Fragment,
                     Buffer = new BufferBindingLayout { Type = BufferBindingType.ReadOnlyStorage, MinBindingSize = World.LodLightFrame.TileBytes },
+                },
+                new BindGroupLayoutEntry
+                {
+                    Binding = 13,
+                    Visibility = ShaderStage.Fragment,
+                    Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
+                },
+                new BindGroupLayoutEntry
+                {
+                    Binding = 14,
+                    Visibility = ShaderStage.Fragment,
+                    Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
+                },
+                new BindGroupLayoutEntry
+                {
+                    Binding = 15,
+                    Visibility = ShaderStage.Vertex | ShaderStage.Fragment,
+                    Texture = new TextureBindingLayout { SampleType = TextureSampleType.UnfilterableFloat, ViewDimension = TextureViewDimension.D2 },
+                },
+                new BindGroupLayoutEntry
+                {
+                    Binding = 16,
+                    Visibility = ShaderStage.Fragment,
+                    Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
+                },
+                new BindGroupLayoutEntry
+                {
+                    Binding = 17,
+                    Visibility = ShaderStage.Fragment,
+                    Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
                 },
             ],
         });
@@ -605,12 +635,17 @@ internal sealed unsafe partial class ViewportRenderer
         vectors[32] = new Vector4(0, 0, ShadowResolution, shadows && key.Direction.Z > 0 ? 1 : 0);
         // Without bloom, the tone map adds none.
         vectors[33] = Bloom ? Timecycle.BloomParameters(cycle) : Timecycle.BloomParameters(cycle) with { Y = 0 };
-        vectors[34] = new Vector4(cycle.OcclusionPed, cycle.PedRim, 0, 0);
+        vectors[34] = new Vector4(cycle.OcclusionPed, cycle.PedRim, cycle.WaterSpecular, 0);
         // With the timecycle's light_ambient_bake_ramp (gBakeAdjust), and what the game's alpha pass keeps of the sun
         // (one less cloud_shadow_opacity: forward surfaces have no cloud shadow of their own).
         vectors[35] = new Vector4(cycle.ArtificialDown, cycle.BakeRamp);
         vectors[36] = new Vector4(cycle.ArtificialUp, 1 - cycle.CloudShadowOpacity);
         vectors[37] = new Vector4((float)waterTime, cycle.WaterFogLight, Camera.Near, (float)lodFadeTime);
+        // The view the water's reflection is drawn from (ViewportRenderer.WaterReflection.cs), for it to be read by.
+        Matrix4x4 reflection = WaterReflectionViewProjection();
+        MemoryMarshal.Write(MemoryMarshal.AsBytes(values[152..168]), in reflection);
+        // The water waves' square and whether they're simulated this frame (ViewportRenderer.WaterWaves.cs).
+        vectors[42] = new Vector4(WaveCorner(), 1, WavesSimulated ? 1 : 0);
         queue.WriteBuffer(lightBuffer!, 0, (ReadOnlySpan<float>)values);
     }
 
@@ -671,6 +706,11 @@ internal sealed unsafe partial class ViewportRenderer
                 new BindGroupEntry { Binding = 10, TextureView = FogRayView() },
                 new BindGroupEntry { Binding = 11, Buffer = lodLightBuffer!, Size = World.LodLightFrame.LightBytes },
                 new BindGroupEntry { Binding = 12, Buffer = lodLightTiles!, Size = World.LodLightFrame.TileBytes },
+                new BindGroupEntry { Binding = 13, TextureView = WaterReflectionView() },
+                new BindGroupEntry { Binding = 14, TextureView = WaterRippleView() },
+                new BindGroupEntry { Binding = 15, TextureView = WaveHeightView() },
+                new BindGroupEntry { Binding = 16, TextureView = WaveFoamView() },
+                new BindGroupEntry { Binding = 17, TextureView = WaveWetnessView() },
             ],
         });
         lightGroup = LightGroup(sceneMap!.View);

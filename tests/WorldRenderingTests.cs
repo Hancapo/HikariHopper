@@ -448,6 +448,52 @@ public sealed class WorldRenderingTests
         }
     }
 
+    [Fact]
+    public void A_change_of_texture_filtering_reaches_the_assets_already_up()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            var renderer = new ViewportRenderer(gpu);
+            HikariHopper.Gpu.Texture target = gpu.Device.CreateTexture(new HikariHopper.Gpu.TextureDescriptor
+            {
+                Usage = HikariHopper.Gpu.TextureUsage.RenderAttachment,
+                Dimension = HikariHopper.Gpu.TextureDimension.D2,
+                Size = new HikariHopper.Gpu.Extent3D(64, 32, 1),
+                Format = renderer.PresentFormat,
+                MipLevelCount = 1,
+                SampleCount = 1,
+            });
+            HikariHopper.Gpu.TextureView view = target.CreateView();
+            renderer.Resize(64, 32);
+            renderer.WorldShown = true;
+            renderer.Anisotropy = 16;
+            renderer.Camera.Frame(new Vector3(0, -5, 1), 20);
+            renderer.Camera.Free = true;
+            renderer.Camera.Place(new Vector3(0, -5, 1), -MathF.PI / 2, 0);
+            gpu.Device.PushErrorScope(HikariHopper.Gpu.ErrorFilter.Validation);
+            var key = new RedFury.World.WorldAssetKey(1, 2);
+            Assert.True(renderer.AddWorldAsset(Square(key, 1, 0, "default"), new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+            while (renderer.HasPendingWorldUpload)
+                renderer.ProcessWorldUploads();
+            var node = new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, Vector3.Zero, 1, 100, 0, 0);
+            renderer.SetWorldSelection(new RedFury.World.WorldSelection([node], [key]));
+            renderer.RenderTo(view);
+            HikariHopper.Gpu.BindGroup[] before = [.. renderer.WorldMaterialGroups(key).Select(made => made.Group)];
+            Assert.NotEmpty(before);
+            Assert.All(renderer.WorldMaterialGroups(key), made => Assert.True(made.Current));
+            // Its textures' pixels are long gone: its groups are made again from what they bound, with the new sampler.
+            renderer.Anisotropy = 1;
+            Assert.All(renderer.WorldMaterialGroups(key), made => Assert.True(made.Current));
+            Assert.DoesNotContain(renderer.WorldMaterialGroups(key), made => before.Contains(made.Group));
+            renderer.RenderTo(view);
+            var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
+            Assert.True(type == HikariHopper.Gpu.ErrorType.NoError, message);
+            renderer.Dispose();
+            target.Destroy();
+        }
+    }
+
     // A flat square of a GTA V model, facing up, at a height, drawn by a shader in a render bucket (1, alpha, is blended).
     private static Rendering.World.WorldAsset Square(RedFury.World.WorldAssetKey key, float size, float height, string shader, byte? bucket = null,
         float vertexAlpha = 1)
