@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using HikariHopper.Gpu;
 using Buffer = HikariHopper.Gpu.Buffer;
 using GameFormat = CommonFury.Textures.TextureFormat;
@@ -41,12 +42,18 @@ internal sealed unsafe partial class ViewportRenderer
     private RenderPipeline? furSurfaces, furReflected, cableSurfaces, glassPvSurfaces;
     private Sampler? surfaceSampler;
     private int anisotropy = Core.GraphicsSettings.DefaultAnisotropy;
+
+    // What each material group was made with, to make it again with another surface sampler: the world's groups can't
+    // be made from their materials again, as their textures' pixels are let go once they're up.
+    private sealed record GroupMaking(BindGroupLayout Layout, BindGroupEntry[] Entries);
+    private readonly ConditionalWeakTable<BindGroup, GroupMaking> groupMakings = new();
     // The materials shown, by index, to make their groups again with another sampler.
     private IReadOnlyList<SurfaceMaterial>? shownMaterials;
 
     /// <summary>
     /// The textures' anisotropic filtering, 1 (trilinear alone) to 16 (Core.GraphicsSettings.Anisotropies); a change
-    /// makes the shown materials' groups again with the new sampler, from the textures and values they have.
+    /// makes the shown materials' groups again with the new sampler, from the textures and values they have, and the
+    /// world's from what they bound.
     /// </summary>
     public int Anisotropy
     {
@@ -57,11 +64,32 @@ internal sealed unsafe partial class ViewportRenderer
             if (value == anisotropy)
                 return;
             anisotropy = value;
-            if (surfaceSampler is null)
+            if (surfaceSampler is not { } was)
                 return;
             surfaceSampler = SurfaceSampler();
             RebuildMaterialGroups();
+            ResampleWorldGroups(was, surfaceSampler);
         }
+    }
+
+    // A material's group, remembered as made (groupMakings).
+    private BindGroup MaterialBindGroup(BindGroupDescriptor descriptor)
+    {
+        BindGroup group = device.CreateBindGroup(descriptor);
+        groupMakings.AddOrUpdate(group, new GroupMaking(descriptor.Layout, descriptor.Entries));
+        return group;
+    }
+
+    // The group made again with another sampler where it binds the one given; itself where it doesn't.
+    private BindGroup Resampled(BindGroup group, Sampler from, Sampler to)
+    {
+        if (!groupMakings.TryGetValue(group, out GroupMaking? making) || !making.Entries.Any(entry => ReferenceEquals(entry.Sampler, from)))
+            return group;
+        return MaterialBindGroup(new BindGroupDescriptor
+        {
+            Layout = making.Layout,
+            Entries = [.. making.Entries.Select(entry => ReferenceEquals(entry.Sampler, from) ? entry with { Sampler = to } : entry)],
+        });
     }
 
     // Repeating, trilinear, at the anisotropy asked for.
@@ -502,7 +530,7 @@ internal sealed unsafe partial class ViewportRenderer
             materialBuffers.Add(uniforms);
             queue.WriteBuffer(uniforms, 0, (ReadOnlySpan<float>)values);
         }
-        return device.CreateBindGroup(new BindGroupDescriptor
+        return MaterialBindGroup(new BindGroupDescriptor
         {
             Layout = materialLayout!,
             Entries =
@@ -543,7 +571,7 @@ internal sealed unsafe partial class ViewportRenderer
 
     // A missing combo height map has no fur, so only the first shell shows; a missing mask, no fur at all; a missing
     // colour map changes nothing.
-    private BindGroup FurGroup(SurfaceMaterial material, Buffer? had = null, ulong offset = 0) => device.CreateBindGroup(new BindGroupDescriptor
+    private BindGroup FurGroup(SurfaceMaterial material, Buffer? had = null, ulong offset = 0) => MaterialBindGroup(new BindGroupDescriptor
     {
         Layout = furLayout!,
         Entries =
@@ -596,7 +624,7 @@ internal sealed unsafe partial class ViewportRenderer
         entries.Add(new BindGroupEntry { Binding = 12, Sampler = paletteSampler! });
         for (int i = 0; i < 4; i++)
             entries.Add(new BindGroupEntry { Binding = (uint)(13 + i), TextureView = View(material.Layers[8 + i]) ?? white! });
-        return device.CreateBindGroup(new BindGroupDescriptor { Layout = terrainLayout!, Entries = [.. entries] });
+        return MaterialBindGroup(new BindGroupDescriptor { Layout = terrainLayout!, Entries = [.. entries] });
     }
 
     // In the main view (with the frame's encoder), the pass goes on after RDR2's sub-sampled cut-outs are put together,

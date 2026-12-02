@@ -59,6 +59,12 @@ internal sealed class GpuDevice
         Queue = Device.GetQueue();
     }
 
+    /// <summary>
+    /// The app's GPU if it's been made and not lost; null before, without making it, nor waiting while it's made (the
+    /// warm-up makes it at startup, and the settings ask meanwhile).
+    /// </summary>
+    internal static GpuDevice? Made => Volatile.Read(ref shared) is { lost: false } made ? made : null;
+
     /// <summary>The app's GPU, made on first use, and again if the device was lost (a driver reset, say).</summary>
     internal static GpuDevice Shared
     {

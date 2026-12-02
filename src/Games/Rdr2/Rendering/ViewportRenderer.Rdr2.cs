@@ -203,7 +203,7 @@ internal sealed unsafe partial class ViewportRenderer
             entries.Add(new BindGroupEntry { Binding = (uint)(slot + 2), TextureView = view });
         }
         entries.Add(new BindGroupEntry { Binding = 26, Sampler = clampSampler! });
-        return device.CreateBindGroup(new BindGroupDescriptor { Layout = rdr2Layout!, Entries = [.. entries] });
+        return MaterialBindGroup(new BindGroupDescriptor { Layout = rdr2Layout!, Entries = [.. entries] });
     }
 
     // A format's sRGB variant, where it has one.

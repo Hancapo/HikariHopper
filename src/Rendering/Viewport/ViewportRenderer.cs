@@ -542,7 +542,16 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         if (lit)
         {
             DrawSceneReflections(encoder);
+            cloudHatsPrepared = false;
             bool sky = DrawWorldSkyNoise(encoder);
+            // What GTA V's water reflects, its sky and clouds, before the water is drawn (ViewportRenderer.WaterReflection.cs).
+            if (sky)
+            {
+                DrawWaterReflection(encoder);
+                // And its ripples and waves, stepped on for the frame (ViewportRenderer.WaterRipples.cs, .WaterWaves.cs).
+                DrawWaterRipples(encoder);
+                DrawWaterWaves(encoder);
+            }
             bool rdr2 = !sky && PrepareRdr2Sky(encoder);
             RenderPassEncoder hdrPass = encoder.BeginRenderPass(new RenderPassDescriptor
             {
@@ -745,6 +754,9 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         hdr?.Destroy();
         hdrDepth?.Destroy();
         subSampled?.Destroy();
+        DestroyWaterReflection();
+        DestroyWaterRipples();
+        DestroyWaterWaves();
         DestroyAmbientOcclusionTargets();
         bloom?.Destroy();
         bloomUnfiltered?.Destroy();

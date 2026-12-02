@@ -20,6 +20,10 @@ internal sealed unsafe partial class ViewportRenderer
     private WorldCloudHatResources? worldCloudHats;
     private BindGroupLayout? cloudHatLayout, cloudHatDepthLayout;
     private RenderPipeline? cloudHatPipeline;
+    // The same for the water reflection, whose mirrored view winds every triangle the other way.
+    private RenderPipeline? cloudHatMirrored;
+    // Whether this frame's cloud hats are stepped on and written yet, and whether any is drawn.
+    private bool cloudHatsPrepared, cloudHatsReady;
     private Sampler? cloudHatClampAlong, cloudHatWrap;
     private BindGroup? cloudHatDepthGroup;
     private TextureView? cloudHatDepthOf;
@@ -88,7 +92,7 @@ internal sealed unsafe partial class ViewportRenderer
             return;
         CreateSkyLayouts();
         CreateCloudHatLayouts();
-        RenderPipelineDescriptor Describe()
+        RenderPipelineDescriptor Describe(bool mirrored)
         {
             ShaderModule shader = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
             {
@@ -121,7 +125,12 @@ internal sealed unsafe partial class ViewportRenderer
                     ],
                 },
                 // The game's default raster state: back faces culled, its triangles wound as the world's.
-                Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, FrontFace = FrontFace.CCW, CullMode = CullMode.Back },
+                Primitive = new PrimitiveState
+                {
+                    Topology = PrimitiveTopology.TriangleList,
+                    FrontFace = mirrored ? FrontFace.CW : FrontFace.CCW,
+                    CullMode = CullMode.Back,
+                },
                 Fragment = new FragmentState
                 {
                     Module = shader,
@@ -142,9 +151,10 @@ internal sealed unsafe partial class ViewportRenderer
                 DepthStencil = new DepthStencilState { Format = DepthFormat, DepthWriteEnabled = OptionalBool.False, DepthCompare = CompareFunction.GreaterEqual },
             };
         }
-        cloudHatPipeline = Compile("gta-cloud-hats", Describe, prepare);
+        cloudHatPipeline = Compile("gta-cloud-hats", () => Describe(false), prepare);
+        cloudHatMirrored = Compile("gta-cloud-hats-mirrored", () => Describe(true), prepare);
         if (prepare)
-            cloudHatPipeline = null;
+            cloudHatPipeline = cloudHatMirrored = null;
     }
 
     /// <summary>Shows this cloud hat over the world's sky, in place of any before; null shows none.</summary>
@@ -237,23 +247,8 @@ internal sealed unsafe partial class ViewportRenderer
     private RenderPassEncoder DrawCloudHats(RenderPassEncoder pass, CommandEncoder encoder, bool depthCopied)
     {
         WorldCloudHatDraws = 0;
-        if (!worldShown || worldSky is not { } sky || worldCloudHats is not { } hats || cloudHatPipeline is null)
+        if (!PrepareCloudHats() || cloudHatPipeline is null)
             return pass;
-        // The animation steps on by the renderer's clock.
-        double now = waterClock.Elapsed.TotalSeconds;
-        float step = double.IsNaN(cloudHatClock) ? 0 : (float)(now - cloudHatClock);
-        cloudHatClock = now;
-        Vector3 camera = Camera.Eye;
-        cloudHatAnimation.Advance(hats.Hats, step, hats.Hats.Wind(camera.Z, Hours, timecycle));
-        CloudFrame frame = GtaCloudHats.Frame(hats.Hats.Settings, Hours, Sky, timecycle);
-        bool[] drawn = cloudHatDrawn;
-        if (hats.Hats.Write(cloudHatValues, drawn, frame, cloudHatAnimation, camera, Camera.Near, GtaSky.WaterLevel) == 0)
-            return pass;
-        int slot = GtaCloudHats.Bytes / 16;
-        for (int i = 0; i < drawn.Length; i++)
-            if (drawn[i])
-                queue.WriteBuffer(hats.Draws[i].Uniforms, 0, (ReadOnlySpan<Vector4>)cloudHatValues.AsSpan(i * slot, slot));
-
         if (!depthCopied)
         {
             pass.End();
@@ -280,10 +275,52 @@ internal sealed unsafe partial class ViewportRenderer
                 Entries = [new BindGroupEntry { Binding = 0, TextureView = waterDepthView! }],
             });
         }
-        pass.SetPipeline(cloudHatPipeline);
+        WorldCloudHatDraws = DrawCloudHatMeshes(pass, cloudHatPipeline, sceneGroup, cloudHatDepthGroup);
         pass.SetBindGroup(0, sceneGroup);
+        pass.SetBindGroup(2, lightGroup!);
+        return pass;
+    }
+
+    /// <summary>
+    /// This frame's cloud hats, once a frame: their animation stepped on by the renderer's clock, and each drawn one's
+    /// constants written. Whether any is drawn.
+    /// </summary>
+    private bool PrepareCloudHats()
+    {
+        if (cloudHatsPrepared)
+            return cloudHatsReady;
+        cloudHatsPrepared = true;
+        cloudHatsReady = false;
+        if (!worldShown || worldSky is null || worldCloudHats is not { } hats || cloudHatPipeline is null)
+            return false;
+        // The animation steps on by the renderer's clock.
+        double now = waterClock.Elapsed.TotalSeconds;
+        float step = double.IsNaN(cloudHatClock) ? 0 : (float)(now - cloudHatClock);
+        cloudHatClock = now;
+        Vector3 camera = Camera.Eye;
+        cloudHatAnimation.Advance(hats.Hats, step, hats.Hats.Wind(camera.Z, Hours, timecycle));
+        CloudFrame frame = GtaCloudHats.Frame(hats.Hats.Settings, Hours, Sky, timecycle);
+        bool[] drawn = cloudHatDrawn;
+        if (hats.Hats.Write(cloudHatValues, drawn, frame, cloudHatAnimation, camera, Camera.Near, GtaSky.WaterLevel) == 0)
+            return false;
+        int slot = GtaCloudHats.Bytes / 16;
+        for (int i = 0; i < drawn.Length; i++)
+            if (drawn[i])
+                queue.WriteBuffer(hats.Draws[i].Uniforms, 0, (ReadOnlySpan<Vector4>)cloudHatValues.AsSpan(i * slot, slot));
+        return cloudHatsReady = true;
+    }
+
+    /// <summary>The cloud hats drawn this frame, with this pipeline, from this view, fading against this depth; how many.</summary>
+    private int DrawCloudHatMeshes(RenderPassEncoder pass, RenderPipeline pipeline, BindGroup view, BindGroup depth)
+    {
+        if (worldSky is not { } sky || worldCloudHats is not { } hats)
+            return 0;
+        bool[] drawn = cloudHatDrawn;
+        int count = 0;
+        pass.SetPipeline(pipeline);
+        pass.SetBindGroup(0, view);
         pass.SetBindGroup(1, sky.Group);
-        pass.SetBindGroup(3, cloudHatDepthGroup);
+        pass.SetBindGroup(3, depth);
         for (int i = 0; i < drawn.Length; i++)
         {
             if (!drawn[i])
@@ -293,10 +330,8 @@ internal sealed unsafe partial class ViewportRenderer
             pass.SetVertexBuffer(0, draw.Vertices);
             pass.SetIndexBuffer(draw.Indices, IndexFormat.Uint32);
             pass.DrawIndexed(draw.IndexCount);
-            WorldCloudHatDraws++;
+            count++;
         }
-        pass.SetBindGroup(0, sceneGroup);
-        pass.SetBindGroup(2, lightGroup!);
-        return pass;
+        return count;
     }
 }
