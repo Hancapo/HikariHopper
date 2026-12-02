@@ -770,19 +770,11 @@ internal static class GtaWorldCatalog
             if (++done % 64 == 0 || done == total)
                 report(new WorldProgress(stage, Math.Clamp(done / (double)total, 0, 1)));
         }
-        foreach (GameFile file in types)
+        foreach ((_, Ytyp? ytyp) in Decoded(types, data => Ytyp.Read(data), cancellation))
         {
-            cancellation.ThrowIfCancellationRequested();
             Progress("Reading the archetypes");
-            Ytyp ytyp;
-            try
-            {
-                ytyp = Ytyp.Read(file.ReadStandalone());
-            }
-            catch (Exception error) when (error is IOException or InvalidDataException or ArgumentException or NotSupportedException or OverflowException)
-            {
+            if (ytyp is null)
                 continue;
-            }
             foreach (YtypArchetype value in ytyp.Archetypes)
             {
                 // Interiors' archetypes (MLOs) are their entities, placed where an instance of one is; those without a
@@ -809,19 +801,11 @@ internal static class GtaWorldCatalog
         }
         var nodes = new List<WorldLodNode>();
         int read = 0;
-        foreach (GameFile file in maps)
+        foreach ((GameFile file, Ymap? ymap) in Decoded(maps, data => Ymap.Read(data), cancellation))
         {
-            cancellation.ThrowIfCancellationRequested();
             Progress("Reading the maps");
-            Ymap ymap;
-            try
-            {
-                ymap = Ymap.Read(file.ReadStandalone());
-            }
-            catch (Exception error) when (error is IOException or InvalidDataException or ArgumentException or NotSupportedException or OverflowException)
-            {
+            if (ymap is null)
                 continue;
-            }
             // By its file's name, which finds it again: two files can carry the same name inside.
             uint map = file.NameHash.Value, parentMap = ymap.Parent.Value;
             read++;
@@ -876,6 +860,39 @@ internal static class GtaWorldCatalog
         if (nodes.Count == 0)
             throw new InvalidDataException("No readable world placements were found in the game's maps.");
         return (read, [.. nodes], ambients, interiorEntities, [.. boxes], scales);
+    }
+
+    // How many files are decoded at once: enough to keep every core busy, few enough that their models don't pile up.
+    private const int DecodeChunk = 256;
+
+    /// <summary>
+    /// The files, each read and decoded (null where it can't be), in their order: a chunk at a time on every core, as
+    /// decoding is most of the work and the files don't depend on one another; what's made of them is made in order.
+    /// </summary>
+    private static IEnumerable<(GameFile File, T? Value)> Decoded<T>(List<GameFile> files, Func<byte[], T> read, CancellationToken cancellation)
+        where T : class
+    {
+        var decoded = new T?[Math.Min(DecodeChunk, files.Count)];
+        for (int start = 0; start < files.Count; start += DecodeChunk)
+        {
+            int count = Math.Min(DecodeChunk, files.Count - start);
+            Parallel.For(0, count, new ParallelOptions { CancellationToken = cancellation }, i =>
+            {
+                try
+                {
+                    decoded[i] = read(files[start + i].ReadStandalone());
+                }
+                catch (Exception error) when (error is IOException or InvalidDataException or ArgumentException or NotSupportedException or OverflowException)
+                {
+                    decoded[i] = null;
+                }
+            });
+            for (int i = 0; i < count; i++)
+            {
+                yield return (files[start + i], decoded[i]);
+                decoded[i] = null;
+            }
+        }
     }
 
     /// <summary>The longest a grass batch is drawn from, whatever it says (RedFury's near-field tier).</summary>
