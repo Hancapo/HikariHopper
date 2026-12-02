@@ -25,6 +25,14 @@ fn water_depth_at(pixel: vec2i) -> f32 {
     return textureLoad(water_depth, clamp(pixel, vec2i(0), limit), 0);
 }
 
+// What the water reflects in a direction: where that direction meets the water reflection, drawn from the mirrored view,
+// projected as the game projects it (with no position, w nought).
+fn water_reflected(direction: vec3f) -> vec3f {
+    let clip = light.water_reflection * vec4f(direction, 0.0);
+    let uv = clip.xy / max(clip.w, 1e-6) * vec2f(0.5, -0.5) + 0.5;
+    return textureSampleLevel(water_reflection_map, reflection_sampler, uv, 0.0).rgb;
+}
+
 fn water_background_at(pixel: vec2i) -> vec3f {
     let limit = vec2i(textureDimensions(water_background)) - vec2i(1);
     return textureLoad(water_background, clamp(pixel, vec2i(0), limit), 0).rgb;

@@ -18,8 +18,9 @@
 //   - The scene behind (the copy, Scene/light.wgsl's water_background and water_depth): seen through the water's depth,
 //     exp(-20e a^2 d) and, along the view, exp(-60e a^2 d |v.z|), with a the water's alpha, tinted by the fog colour
 //     (not squared); sunlight scattered back through the refracted view, by the fog colour too.
-//   - Foam over the shallows, then the reflection map (the same paraboloid) by the water's fresnel, and the sun's
-//     highlight by the specular falloff, all faded in over the first metre of depth.
+//   - Foam over the shallows, then what it reflects, the sky and the clouds (as the game's planar reflection would
+//     have them, without the world), by the water's fresnel, and the sun's highlight by the specular falloff, all
+//     faded in over the first metre of depth.
 //   - Then the world's fog along the view to the surface: the game draws its water before its fog pass, which fogs the
 //     water by its depth; here the fog pass goes first and the water, which covers what's behind it, fogs itself.
 // The game's directional water colour is taken as the timecycle's sun colour. Its BlendSampler, a table of the fresnel
@@ -291,9 +292,13 @@ fn fs_gta_water(input: WaterOutput, @builtin(front_facing) front: bool) -> @loca
     let foam = water_foam(textureSample(foam_map, water_sampler, world.xy * water.scales.w).y * 0.35 * foam_factor);
     colour += foam_light * shore * foam;
 
-    // The reflection map, by the normal turned most of the way up, and the fresnel.
+    // What it reflects (the sky and the clouds: World/water_common.wgsl's water_reflected), by the normal turned most of
+    // the way up, kept from dipping below the view's own mirror, as the game's planar reflection is read; and the
+    // fresnel.
     let reflect_normal = normalize(mix(n, vec3f(0.0, 0.0, 1.0), 0.833333));
-    let environment = textureSampleLevel(reflection_map, reflection_sampler, paraboloid_uv(reflect(view, reflect_normal)), 0.0).rgb;
+    var reflected = reflect(view, reflect_normal);
+    reflected.z = -view.z + abs(-view.z - reflected.z);
+    let environment = water_reflected(reflected);
     let fresnel = water_fresnel(dot(-view, n));
     var surface = mix(colour, environment, fresnel);
 

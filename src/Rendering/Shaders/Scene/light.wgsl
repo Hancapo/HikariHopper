@@ -55,6 +55,9 @@ struct Light {
     // The water's: seconds since the view began (its ripples' time), the timecycle's water_foglight, and the frame's
     // near plane (depth is near over distance); then the level of detail fades' clock (lod_fade_keeps).
     water: vec4f,
+    // The view GTA V's water reflection is drawn from, the scene's mirrored in the water's plane, from origin-relative
+    // positions to clip space (ViewportRenderer.WaterReflection.cs).
+    water_reflection: mat4x4<f32>,
     // Red Dead Redemption 2's sky's light on its world, in its own units, written each frame on the GPU
     // (Rdr2/sky.wgsl's cs_rdr2_sky_light): the key light's illuminance, with one in w where it's given (none outside an
     // RDR2 world with its sky); then its ambient cube (+x, -x, +z, +y, -y, -z), the irradiance over pi on what faces each.
@@ -104,6 +107,8 @@ fn lod_light_cluster() -> u32 {
 // The scene behind the water, copied before water is drawn (ViewportRenderer.Water.cs): its colour and its depth.
 @group(2) @binding(7) var water_background: texture_2d<f32>;
 @group(2) @binding(8) var water_depth: texture_depth_2d;
+// What GTA V's water reflects: its sky and clouds, drawn from the mirrored view (light.water_reflection).
+@group(2) @binding(13) var water_reflection_map: texture_2d<f32>;
 
 // Set by a fragment entry point that takes the local lights: the pixel and the point being shaded, relative to the
 // scene's origin. Left off where the screen's tiles don't apply (the reflection map).

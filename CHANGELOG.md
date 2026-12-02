@@ -20,6 +20,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Changed
 
+- GTA V's water reflects its sky and clouds: the sky's clouds, the sun, the moon and the cloud hats show in the ocean, rivers and pools, mirrored where the water's ripples bend them, instead of only the sky's colours. ([#384](https://github.com/Hancapo/HikariHopper/pull/384))
 - GTA V's rivers, river mouths, shallows, fountains and pools are drawn as their own water shaders draw them, instead of as the ocean: rivers are clear down to their beds where their vertices say so, their ripples flow along their flow maps, river mouths blend into the ocean, and fountains and pools take their own colour. ([#383](https://github.com/Hancapo/HikariHopper/pull/383))
 - GTA V's water takes its ripples, static waves and highlights from the game's own tunings: its ripples tile at watertune.xml's scale and are as bumpy as clear weather's wind makes them, its static waves are the weather's, sunlight comes back out of the ocean alone by watertune's strength, and the ocean's highlight follows the timecycle. ([#381](https://github.com/Hancapo/HikariHopper/pull/381))
 - A drawable's embedded textures edited from the 3D viewer are saved into it there, as an unsaved change the viewer writes with its shader values, and closing or quitting asks about it; a fragment's or a drawable dictionary's can now be written back into it. ([#365](https://github.com/Hancapo/HikariHopper/pull/365))

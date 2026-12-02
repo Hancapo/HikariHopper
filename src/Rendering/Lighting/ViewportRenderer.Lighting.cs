@@ -17,7 +17,7 @@ internal sealed unsafe partial class ViewportRenderer
     // A cascade's view: its matrix, then (for the world's grass) the camera it was fitted for.
     // Scene/light.wgsl's Light; the CPU writes all but its last, RDR2's sky's light, which the GPU writes from the sky
     // (ViewportRenderer.Rdr2Sky.cs).
-    private const int LightBytes = 720, LightWrittenBytes = 608, ShadowViewBytes = 80;
+    private const int LightBytes = 784, LightWrittenBytes = 672, ShadowViewBytes = 80;
     private int shadowResolution = Core.GraphicsSettings.DefaultShadowResolution;
     private Sampler? shadowCompare;
 
@@ -222,6 +222,12 @@ internal sealed unsafe partial class ViewportRenderer
                     Binding = 12,
                     Visibility = ShaderStage.Fragment,
                     Buffer = new BufferBindingLayout { Type = BufferBindingType.ReadOnlyStorage, MinBindingSize = World.LodLightFrame.TileBytes },
+                },
+                new BindGroupLayoutEntry
+                {
+                    Binding = 13,
+                    Visibility = ShaderStage.Fragment,
+                    Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
                 },
             ],
         });
@@ -611,6 +617,9 @@ internal sealed unsafe partial class ViewportRenderer
         vectors[35] = new Vector4(cycle.ArtificialDown, cycle.BakeRamp);
         vectors[36] = new Vector4(cycle.ArtificialUp, 1 - cycle.CloudShadowOpacity);
         vectors[37] = new Vector4((float)waterTime, cycle.WaterFogLight, Camera.Near, (float)lodFadeTime);
+        // The view the water's reflection is drawn from (ViewportRenderer.WaterReflection.cs), for it to be read by.
+        Matrix4x4 reflection = WaterReflectionViewProjection();
+        MemoryMarshal.Write(MemoryMarshal.AsBytes(values[152..168]), in reflection);
         queue.WriteBuffer(lightBuffer!, 0, (ReadOnlySpan<float>)values);
     }
 
@@ -671,6 +680,7 @@ internal sealed unsafe partial class ViewportRenderer
                 new BindGroupEntry { Binding = 10, TextureView = FogRayView() },
                 new BindGroupEntry { Binding = 11, Buffer = lodLightBuffer!, Size = World.LodLightFrame.LightBytes },
                 new BindGroupEntry { Binding = 12, Buffer = lodLightTiles!, Size = World.LodLightFrame.TileBytes },
+                new BindGroupEntry { Binding = 13, TextureView = WaterReflectionView() },
             ],
         });
         lightGroup = LightGroup(sceneMap!.View);
