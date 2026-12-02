@@ -37,6 +37,18 @@ public sealed partial class GtaShoreFoamTests
         Assert.Contains("@group(1) @binding(8) var shore_foam_sampler: sampler;", water);
     }
 
+    [Theory]
+    [InlineData("water_terrainfoam", true, false)]
+    [InlineData("water_riverfoam", false, true)]
+    [InlineData("water_river", false, false)]
+    public void The_shore_foam_is_drawn_on_the_ground_and_the_river_foam_over_the_water(string shader, bool onGround, bool overWater)
+    {
+        // The game's water_terrainfoam is a decal on the terrain: the water over the shore covers it, as it covers the sand.
+        var water = new GtaWater { Kind = GtaWater.KindOf(shader) };
+        Assert.Equal(onGround, water.OnGround);
+        Assert.Equal(overWater, water.OverWater);
+    }
+
     [Fact]
     public void The_waves_give_the_scene_their_heights_and_their_foam_and_nothing_else()
     {

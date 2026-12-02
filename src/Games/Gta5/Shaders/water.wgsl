@@ -311,7 +311,8 @@ fn water_terrain_foam(input: WaterOutput, front: bool) -> vec4f {
     let shadowed = sun_shadow(input.place, normal);
     let shadow = min(shadowed * shadowed, 1.0);
     let colour = gta_ambient(normal) + saturate(dot(normal, sun)) * light.sun_colour.rgb * shadow;
-    return gta_world_fogged(vec4f(colour, alpha), input.place, input.position.xy);
+    // Drawn with the ground, before the world's fog, which fogs it with the ground under it.
+    return vec4f(colour, alpha);
 }
 
 fn water_shaded(input: WaterOutput, front: bool) -> vec4f {
