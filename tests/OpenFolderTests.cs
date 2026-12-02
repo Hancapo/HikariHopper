@@ -114,17 +114,33 @@ public sealed class OpenFolderTests : ExplorerTestBase
         ExplorerViewModel opened = tabs.ActiveBridge;
         var model = new WorldFile("x64/props.rpf/sign.ydr", 6);
 
-        // Open model: the game's.
+        // Open model: the game's, in a tab of the game's own beside it, as if opened from its folder there (selected in
+        // it); the folder's tab stays as it was.
         ModelFile? file = null;
-        opened.ModelFileOpened += (_, opening) => file = opening;
+        ExplorerViewModel? openedIn = null;
+        tabs.Tabs.CollectionChanged += (_, e) =>
+        {
+            foreach (ExplorerViewModel added in e.NewItems?.OfType<ExplorerViewModel>() ?? [])
+                added.ModelFileOpened += (sender, opening) => (file, openedIn) = (opening, (ExplorerViewModel?)sender);
+        };
         opened.OpenWorldModel(model);
-        Settle(opened);
+        Settle(tabs);
         Assert.Equal("game's", System.Text.Encoding.UTF8.GetString(Assert.IsType<ModelFile>(file).Data));
+        Assert.Equal(3, tabs.Tabs.Count);
+        Assert.Same(tabs.Tabs[2], openedIn);
+        Assert.Same(openedIn, tabs.ActiveBridge);
+        Assert.False(openedIn!.HasFolder);
+        Assert.Equal(game, openedIn.GamePath);
+        Assert.Equal(["sign.ydr"], openedIn.EntriesModel.Where(item => item.Selected).Select(item => item.Name));
+        Assert.True(opened.HasFolder);
+        Assert.Equal(["stream", "x64", "dlc.rpf"], ListedNames(opened));
+        // Saved where it is, as one opened from its folder.
+        Assert.NotNull(file!.SaveTarget);
 
         // Shown in Files: in a tab of the game's own beside it, selected; the folder's tab stays as it was.
         opened.ShowWorldFile(model);
         Settle(tabs);
-        Assert.Equal(3, tabs.Tabs.Count);
+        Assert.Equal(4, tabs.Tabs.Count);
         ExplorerViewModel shown = tabs.Tabs[2];
         Assert.Same(shown, tabs.ActiveBridge);
         Assert.False(shown.HasFolder);
@@ -139,13 +155,14 @@ public sealed class OpenFolderTests : ExplorerTestBase
         saving.Prepare!();
         opened.ShowWorldFile(model);
         Assert.Null(tabs.OpenFolders([folder], game));
-        Assert.Equal(3, tabs.Tabs.Count);
+        opened.OpenWorldModel(model);
+        Assert.Equal(4, tabs.Tabs.Count);
         Assert.Contains("write under way", tabs.ActiveBridge.Status);
         saving.Finished!(true);
         Settle(tabs);
         opened.ShowWorldFile(model);
         Settle(tabs);
-        Assert.Equal(4, tabs.Tabs.Count);
+        Assert.Equal(5, tabs.Tabs.Count);
     }
 
     [AvaloniaFact]

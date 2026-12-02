@@ -66,7 +66,7 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void The_graphics_page_shows_and_sets_them()
+    public void The_display_and_graphics_pages_show_and_set_them()
     {
         var settings = new SettingsDialog();
         var window = new Window { Width = 880, Height = 640, Content = settings };
@@ -76,9 +76,10 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
         Assert.Equal("Graphics", settings.Group);
         Assert.True(settings.GraphicsPage.IsVisible);
         Assert.False(settings.GamesPage.IsVisible);
-        // As drawn now: CMAA and bloom on, High shadows, 8× filtering.
+        // As drawn now: CMAA, bloom and ambient occlusion on, High shadows, 8× filtering.
         Assert.True(settings.AntialiasingSwitch.IsOn);
         Assert.True(settings.BloomSwitch.IsOn);
+        Assert.True(settings.AmbientOcclusionSwitch.IsOn);
         Assert.Equal(["Off", "Medium", "High", "Ultra"], settings.ShadowSwitch.Sides.Select(side => side.Text));
         Assert.Equal(2, settings.ShadowSwitch.SelectedIndex);
         Assert.Equal(["Trilinear", "4×", "8×", "16×"], settings.FilteringSwitch.Sides.Select(side => side.Text));
@@ -92,8 +93,10 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
 
         settings.AntialiasingSwitch.IsOn = false;
         settings.BloomSwitch.IsOn = false;
+        settings.AmbientOcclusionSwitch.IsOn = false;
         Assert.False(GraphicsSettings.Antialiasing);
         Assert.False(GraphicsSettings.Bloom);
+        Assert.False(GraphicsSettings.AmbientOcclusion);
         // Off turns the shadows off and keeps their resolution for when they're back; another side picks one.
         Pick(settings.ShadowSwitch, 0);
         Assert.False(GraphicsSettings.Shadows);
@@ -104,18 +107,26 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
         Assert.Equal(4096, GraphicsSettings.ShadowResolution);
         Pick(settings.FilteringSwitch, 0);
         Assert.Equal(1, GraphicsSettings.Anisotropy);
+        Pick(settings.ReflectionSwitch, 2);
+        Assert.Equal(1024, GraphicsSettings.ReflectionWidth);
+        // The render scale and the frame rate are the display's, with the graphics card.
+        settings.DisplayGroup.Choose();
+        TestWait.Pump(50);
+        Assert.Equal("Display", settings.Group);
+        Assert.True(settings.DisplayPage.IsVisible);
+        Assert.False(settings.GraphicsPage.IsVisible);
+        Assert.False(string.IsNullOrEmpty(settings.AdapterText.Text));
         Pick(settings.ScaleSwitch, 3);
         Assert.Equal(200, GraphicsSettings.RenderScale);
         Pick(settings.FrameRateSwitch, 1);
         Assert.True(GraphicsSettings.UnlockedFrameRate);
-        Pick(settings.ReflectionSwitch, 2);
-        Assert.Equal(1024, GraphicsSettings.ReflectionWidth);
         window.Close();
 
         // Opened again, it shows them as they were left.
         var again = new SettingsDialog();
         Assert.False(again.AntialiasingSwitch.IsOn);
         Assert.False(again.BloomSwitch.IsOn);
+        Assert.False(again.AmbientOcclusionSwitch.IsOn);
         Assert.Equal(3, again.ShadowSwitch.SelectedIndex);
         Assert.Equal(0, again.FilteringSwitch.SelectedIndex);
         Assert.Equal(3, again.ScaleSwitch.SelectedIndex);

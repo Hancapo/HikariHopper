@@ -93,6 +93,10 @@ internal sealed class GtaWorldIndex : WorldIndex
     private readonly GtaWorldWater water;
     private GtaWater? waterTextures;
 
+    // A texture of graphics.ytd, the game's dictionary of shared textures; null where it has none of that name.
+    private FiveFury.Textures.Texture? GraphicsTexture(string name) =>
+        Dictionary(new Hash32("graphics").Value)?.Textures.FirstOrDefault(texture => string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase));
+
     // The game's own water textures, with watertune.xml's values: the ocean's material, whose textures a water
     // shader's drawables share.
     private GtaWater WaterTextures()
@@ -175,7 +179,9 @@ internal sealed class GtaWorldIndex : WorldIndex
         {
             if (key.Member >= water.Quads.Count)
                 throw new FileNotFoundException($"Asset {key} not found.");
-            return WorldAsset.FromGta(key, water.Surface((int)key.Member, WaterTextures()), [], TextureId);
+            WorldAsset quad = WorldAsset.FromGta(key, water.Surface((int)key.Member, WaterTextures()), [], TextureId);
+            quad.WaterQuad = water.QuadOnMap((int)key.Member);
+            return quad;
         }
         GameFileType type = TypeOf(key.Extension) is { } known and not GameFileType.Ymap ? known
             : throw new NotSupportedException($"Unsupported world asset {key}.");
@@ -217,6 +223,7 @@ internal sealed class GtaWorldIndex : WorldIndex
             if (material.Water is { } own)
             {
                 GtaWater global = WaterTextures();
+                // Not the ocean: a drawable's own ripples, no static bump, and none of the sunlight back out.
                 material.Water = own with
                 {
                     Fog = own.Fog ?? global.Fog,
@@ -224,10 +231,16 @@ internal sealed class GtaWorldIndex : WorldIndex
                     Bump = global.Bump,
                     WaveBump = global.WaveBump,
                     Noise = global.Noise,
-                    Foam = global.Foam,
+                    // A river's or shore's foam keeps its own.
+                    Foam = own.OverWater ? own.Foam : global.Foam,
                     FogMin = global.FogMin,
                     FogMax = global.FogMax,
                     FoamScale = global.FoamScale,
+                    OceanRippleScale = global.RippleScale,
+                    OceanBumpiness = global.Bumpiness,
+                    OceanStaticBumpiness = global.StaticBumpiness,
+                    OceanSpecularFalloff = global.SpecularFalloff,
+                    OceanFogPierce = global.FogPierce,
                 };
             }
         return WorldAsset.FromGta(key, scene, models.Select(model => model.Drawable), TextureId, trees.Contains(key));
@@ -439,7 +452,16 @@ internal sealed class GtaWorldIndex : WorldIndex
             FiveFury.Drawables.Drawable? dome = (drawables.FirstOrDefault(entry => entry.Name.Value == name.Value) ?? drawables.FirstOrDefault())?.Drawable;
             if (dome is null)
                 return null;
-            return GtaSkyDome.From(dome, textures is null ? null : FiveFury.Ytd.Ytd.Read(textures).Dictionary, GtaSkyVisuals.From(visuals));
+            GtaSkyDome? sky = GtaSkyDome.From(dome, textures is null ? null : FiveFury.Ytd.Ytd.Read(textures).Dictionary, GtaSkyVisuals.From(visuals));
+            // The water's ripples are simulated with the sky shown: its noise map and the weather's ripples come with it.
+            GameWeatherWater? weather = water.Weather;
+            return sky is null ? null : sky with
+            {
+                WaterNoise = WaterTextures().Noise,
+                Waves = new GtaWaterWaves(GraphicsTexture("oceanwaves"), GraphicsTexture("shorewaves"), weather ?? new GameWeatherWater(.25f, 1, .42f, .25f, .5f, .5f, .25f),
+                    water.Calming, water.Waves),
+                Ripples = weather is null ? sky.Ripples : (weather.RippleSpeed, weather.RippleVelocityTransfer, weather.RippleDisturb),
+            };
         }
         catch (Exception error) when (error is IOException or InvalidDataException or EndOfStreamException or ArgumentException or NotSupportedException
             or OverflowException)
