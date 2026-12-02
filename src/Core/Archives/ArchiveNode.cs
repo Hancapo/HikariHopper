@@ -214,6 +214,21 @@ public abstract class ArchiveEntry
 
     /// <summary>A file's bytes as a standalone file: decrypted and, for a binary file, decompressed.</summary>
     public abstract byte[] Read();
+
+    /// <summary>
+    /// Writes a file as <see cref="Read"/> gives it to <paramref name="output"/>, counted on the operation running
+    /// (<see cref="OperationProgress.Copy"/>). An archive streams one it stores as it is, so a large file (a nested
+    /// RPF) isn't read into memory first, nor refused for its size.
+    /// </summary>
+    public virtual void CopyTo(Stream output)
+    {
+        using var data = new MemoryStream(Read(), writable: false);
+        OperationProgress.Current.Copy(data, output);
+    }
+
+    /// <summary>About how many bytes <see cref="CopyTo"/> writes: a resource's as stored (it stays compressed), any
+    /// other file's once read.</summary>
+    public long CopySize => IsDirectory ? 0 : IsResource ? StoredSize : Size;
 }
 
 /// <summary>An entry together with the opened archive that owns it.</summary>

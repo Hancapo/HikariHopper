@@ -176,8 +176,42 @@ public sealed partial class ExplorerViewModel
         return new WorldPlacement(name, detail, model, map, pick.Position);
     }
 
-    /// <summary>Opens a placement's model in the 3D viewer, its textures found as from its folder.</summary>
+    /// <summary>
+    /// Asks for a placement's model to be opened in a tab of the game's own beside this one (<see cref="OpenWorldModelInFiles"/>):
+    /// the world stays as it is in its tab.
+    /// </summary>
+    internal event EventHandler<WorldFile>? OpenModelInTabRequested;
+
+    /// <summary>
+    /// Opens a placement's model in a tab of its own, as it would be opened from its folder there; in this tab, read from
+    /// the game, when there are no tabs to open it in.
+    /// </summary>
     internal void OpenWorldModel(WorldFile model)
+    {
+        if (OpenModelInTabRequested is { } openInTab)
+        {
+            openInTab(this, model);
+            return;
+        }
+        OpenGameModel(model);
+    }
+
+    /// <summary>
+    /// Shows a placement's model in its folder on this tab's Files side, selected, and opens it there as Enter would;
+    /// read from the game when it can't be shown there.
+    /// </summary>
+    internal void OpenWorldModelInFiles(WorldFile model)
+    {
+        if (GoToAddress(model.Path) && selectedRows.Count == 1 && selectedRows.First() is int row
+            && EntryAt(row) is { IsDirectory: false } entry && IsModelName(entry.Name))
+        {
+            ActivateEntry(row);
+            return;
+        }
+        OpenGameModel(model);
+    }
+
+    private void OpenGameModel(WorldFile model)
     {
         // The world's files are the game's, wherever the tab's files are (a folder open with the game).
         gameHits = true;

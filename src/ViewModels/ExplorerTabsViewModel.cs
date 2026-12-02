@@ -134,6 +134,26 @@ public sealed class ExplorerTabsViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Opens a world's model in a new tab just after <paramref name="source"/>, on its game alone, as if it had been opened
+    /// there from its folder: shown selected in it, and opened in the 3D viewer over that tab. The world stays as it was
+    /// in its own.
+    /// </summary>
+    private void OpenModelInGameTab(ExplorerViewModel source, WorldFile model)
+    {
+        if (!source.HasGame || RefusedWhileWriting(source))
+            return;
+        string game = source.GamePath;
+        int row = AddTab();
+        ExplorerViewModel tab = tabs[row];
+        int after = tabs.IndexOf(source);
+        if (after >= 0 && after + 1 < tabs.Count)
+            MoveTab(row, after + 1);
+        tab.OpenGame(game);
+        ActivateTab(tabs.IndexOf(tab));
+        tab.OpenWorldModelInFiles(model);
+    }
+
+    /// <summary>
     /// The games a folder can be opened with: each edition whose installation is set up, with its folder, in the order
     /// the start page lists them.
     /// </summary>
@@ -232,6 +252,7 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         EventHandler<string> archiveWrite = (_, rootPath) => PrepareArchiveWrite(rootPath);
         EventHandler<string> newTab = (_, path) => OpenInNewTab(bridge, path);
         EventHandler<string> gameTab = (_, path) => OpenInGameTab(bridge, path);
+        EventHandler<WorldFile> modelTab = (_, model) => OpenModelInGameTab(bridge, model);
         bridge.PropertyChanged += propertyChanged;
         bridge.GameOpened += gameOpened;
         bridge.LooseFilesAboutToBeDeleted += looseFiles;
@@ -239,6 +260,7 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         bridge.ArchiveWriteRequested += archiveWrite;
         bridge.OpenInNewTabRequested += newTab;
         bridge.OpenInGameTabRequested += gameTab;
+        bridge.OpenModelInTabRequested += modelTab;
         unsubscribers[bridge] = () =>
         {
             bridge.PropertyChanged -= propertyChanged;
@@ -248,6 +270,7 @@ public sealed class ExplorerTabsViewModel : ObservableObject
             bridge.ArchiveWriteRequested -= archiveWrite;
             bridge.OpenInNewTabRequested -= newTab;
             bridge.OpenInGameTabRequested -= gameTab;
+            bridge.OpenModelInTabRequested -= modelTab;
         };
         tabs.Add(bridge);
         SynchronizeOperationState();

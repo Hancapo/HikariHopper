@@ -68,7 +68,7 @@ public partial class ModelViewer : UserControl, IModalContent
         // Closed, the card goes; the pick stays.
         card.CloseRequested += CloseShaderValues;
         // The parts panel's menu offers the picked geometry's shader values, for a drawable.
-        Parts.ShaderValues = () => surfaces is null ? null : PickedMaterial() is not null;
+        Parts.ShaderValues = () => surfaces is null ? null : EditableMaterial() is not null;
         Parts.ShaderValuesRequested += () => OpenShaderValues();
         Parts.CloseShaderValues = () =>
         {
@@ -722,10 +722,17 @@ public partial class ModelViewer : UserControl, IModalContent
             && node.Parts.Select(part => scene.Parts[part].Material).Distinct().ToArray() is [int index] && index < scene.Sources.Count
             ? scene.Sources[index] : null;
 
-    /// <summary>Opens the shader values card for the geometry picked; false when there's none to show.</summary>
+    /// <summary>
+    /// The shader entry of the one geometry picked when it has values to edit; none for a shader without any (cpv_only),
+    /// whose menu item is off, and M does nothing.
+    /// </summary>
+    private FiveFury.Drawables.DrawableMaterial? EditableMaterial() =>
+        PickedMaterial() is { } material && ShaderEdits.ValuesOf(material).Count > 0 ? material : null;
+
+    /// <summary>Opens the shader values card for the geometry picked; false when it has none to show.</summary>
     internal bool OpenShaderValues()
     {
-        if (PickedMaterial() is null)
+        if (EditableMaterial() is null)
             return false;
         cardOpen = true;
         ShowCard();

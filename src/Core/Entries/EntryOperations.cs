@@ -183,8 +183,10 @@ public static class EntryOperations
                 .Select(item => (item.Source, Destination: Path.Combine(folderAt, item.Name), item.Replace)).ToList();
             var created = new List<string>();
             var replaced = new List<(string Original, string Backup)>();
-            // Counted file by file; stopped between files, what was copied is undone as for a failure.
+            // Counted file by file and byte by byte; stopped between files or within one, what was copied is undone as
+            // for a failure.
             OperationProgress.Current.Expect(destinations.Sum(item => FileCount(item.Source)));
+            OperationProgress.Current.ExpectBytes(destinations.Sum(item => ByteCount(item.Source)));
             try
             {
                 foreach (var (source, destination, replace) in destinations)
@@ -332,9 +334,11 @@ public static class EntryOperations
         {
             string staging = destination + ".hikari-replace";
             string backup = destination + ".hikari-backup";
-            File.Copy(source, staging, overwrite: true);
             try
             {
+                using (FileStream input = OpenSource(source))
+                using (var output = new FileStream(staging, FileMode.Create, FileAccess.Write, FileShare.None, 1024 * 1024))
+                    OperationProgress.Current.Copy(input, output);
                 CopyStat(source, staging);
                 GameTextures.WaitForArchiveReaders(destination);
                 File.Move(destination, backup, overwrite: true);
@@ -361,11 +365,11 @@ public static class EntryOperations
         }
         if (File.Exists(source))
         {
-            using (FileStream input = File.OpenRead(source))
+            using (FileStream input = OpenSource(source))
             using (var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1024 * 1024))
             {
                 created.Add(destination);
-                input.CopyTo(output, 1024 * 1024);
+                OperationProgress.Current.Copy(input, output);
             }
             CopyStat(source, destination);
             return;
@@ -391,6 +395,10 @@ public static class EntryOperations
             CopyLoose(folder, Path.Combine(destination, Path.GetFileName(folder)), created, replaced, replace);
         }
     }
+
+    // A file to copy, read from start to end.
+    private static FileStream OpenSource(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
 
     /// <summary>
     /// Adds a file at <paramref name="path"/> in the archive, or a folder there with everything in it. With

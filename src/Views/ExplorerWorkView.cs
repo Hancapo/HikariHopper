@@ -72,10 +72,10 @@ public sealed class ExplorerWorkView : UserControl
             return;
         }
         Overlay.Title = work.Title;
-        Overlay.Detail = work.Current;
+        Overlay.Detail = work.Detail;
         Overlay.Progress = work.Fraction;
         Overlay.ProgressText = work.Count;
-        AutomationProperties.SetName(this, $"{work.Title} {work.Current}");
+        AutomationProperties.SetName(this, $"{work.Title} {work.Detail}");
         if (IsVisible)
             return;
         if (revealNow || RevealDelay <= TimeSpan.Zero)

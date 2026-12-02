@@ -27,7 +27,8 @@
             BorderBrush="{x:Static ui:Theme.BorderHard}" BorderThickness="0,0,1,0">
       <StackPanel Spacing="2">
         <v:SettingsGroupRow Name="GamesGroup" Label="Games" Icon="box" Selected="True" />
-        <v:SettingsGroupRow Name="GraphicsGroup" Label="Graphics" Icon="monitor" />
+        <v:SettingsGroupRow Name="DisplayGroup" Label="Display" Icon="monitor" />
+        <v:SettingsGroupRow Name="GraphicsGroup" Label="Graphics" Icon="sparkles" />
         <v:SettingsGroupRow Name="StartupGroup" Label="Startup" Icon="zap" />
         <v:SettingsGroupRow Name="UpdatesGroup" Label="Updates" Icon="download" />
         <v:SettingsGroupRow Name="CacheGroup" Label="Cache" Icon="database" />
@@ -41,6 +42,27 @@
           <StackPanel Name="GameRows" />
         </StackPanel>
 
+        <!-- What the 3D views draw on and how often, the same in every viewer. -->
+        <StackPanel Name="DisplayPage" IsVisible="False">
+          <TextBlock Classes="section" Text="OUTPUT" Margin="0,2,0,8" />
+          <v:SettingsCard>
+            <v:SettingsRow Title="Graphics card">
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Right">
+                <TextBlock Name="AdapterText" HorizontalAlignment="Right" FontSize="12"
+                           Foreground="{x:Static ui:Theme.TextDim}" />
+                <TextBlock Name="BackendText" HorizontalAlignment="Right" FontSize="10"
+                           Foreground="{x:Static ui:Theme.TextFaint}" />
+              </StackPanel>
+            </v:SettingsRow>
+            <v:SettingsRow Title="Render scale">
+              <c:SegmentedSwitch Name="ScaleSwitch" Height="26" />
+            </v:SettingsRow>
+            <v:SettingsRow Title="Frame rate">
+              <c:SegmentedSwitch Name="FrameRateSwitch" Height="26" />
+            </v:SettingsRow>
+          </v:SettingsCard>
+        </StackPanel>
+
         <!-- How the 3D views draw, the same in every viewer. -->
         <StackPanel Name="GraphicsPage" IsVisible="False">
           <TextBlock Classes="section" Text="IMAGE" Margin="0,2,0,8" />
@@ -51,11 +73,8 @@
             <v:SettingsRow Title="Bloom">
               <c:OnOffSwitch Name="BloomSwitch" />
             </v:SettingsRow>
-            <v:SettingsRow Title="Render scale">
-              <c:SegmentedSwitch Name="ScaleSwitch" Height="26" />
-            </v:SettingsRow>
-            <v:SettingsRow Title="Frame rate">
-              <c:SegmentedSwitch Name="FrameRateSwitch" Height="26" />
+            <v:SettingsRow Title="Ambient occlusion">
+              <c:OnOffSwitch Name="AmbientOcclusionSwitch" />
             </v:SettingsRow>
           </v:SettingsCard>
           <TextBlock Classes="section" Text="LIGHTING" Margin="0,22,0,8" />
@@ -67,7 +86,7 @@
               <c:SegmentedSwitch Name="ReflectionSwitch" Height="26" />
             </v:SettingsRow>
           </v:SettingsCard>
-          <TextBlock Classes="section" Text="DETAIL" Margin="0,22,0,8" />
+          <TextBlock Classes="section" Text="TEXTURES" Margin="0,22,0,8" />
           <v:SettingsCard>
             <v:SettingsRow Title="Texture filtering">
               <c:SegmentedSwitch Name="FilteringSwitch" Height="26" />

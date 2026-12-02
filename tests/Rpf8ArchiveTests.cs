@@ -49,6 +49,12 @@ public sealed class Rpf8ArchiveTests : ExplorerTestBase
             Assert.Equal(5, hello.Size);
             Assert.Equal("hello"u8.ToArray(), hello.Read());
             Assert.Same(hello, root.EntryAt(hello.Path));
+            // Copied out (streamed, as it's stored as it is) as a read gives it: without the archive's padding to 16 bytes.
+            using (var copy = new MemoryStream())
+            {
+                hello.CopyTo(copy);
+                Assert.Equal("hello"u8.ToArray(), copy.ToArray());
+            }
 
             ArchiveEntry drawable = root.EntryAt("0x00C0FFEE.ydr")!;
             Assert.True(drawable.IsResource);
@@ -58,6 +64,11 @@ public sealed class Rpf8ArchiveTests : ExplorerTestBase
 
             ArchiveEntry inner = root.EntryAt("0x0000000A.rpf")!;
             Assert.True(inner.IsBinaryFile);
+            using (var copy = new MemoryStream())
+            {
+                inner.CopyTo(copy);
+                Assert.Equal(inner.Read(), copy.ToArray());
+            }
             ArchiveNode nested = root.OpenNested(inner);
             Assert.Same(nested, root.OpenNested(inner));
             Assert.Equal("0x0000000A.rpf", nested.Prefix);
