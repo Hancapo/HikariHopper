@@ -9,8 +9,9 @@ namespace HikariHopper.Views;
 
 /// <summary>
 /// Settings, shown as a sheet over the main window, a group at a time: Games lists every installation of the
-/// games in <see cref="GameCatalog"/>, bound to the shared <see cref="Core.GamePathSettings"/>; Graphics has how the 3D
-/// views draw (<see cref="GraphicsSettings"/>), the same in every viewer; Startup has what
+/// games in <see cref="GameCatalog"/>, bound to the shared <see cref="Core.GamePathSettings"/>; Display has what the 3D
+/// views draw on (the graphics card), their render scale and frame rate, and Graphics how they draw
+/// (<see cref="GraphicsSettings"/>), both the same in every viewer; Startup has what
 /// the app does when it starts, and the start page's recent games; Updates has the version, Check now and the
 /// check at startup; Cache rebuilds or deletes the texture and search indexes.
 /// Every change is saved as it is made.
@@ -67,7 +68,7 @@ public partial class SettingsDialog : ModalSheet
     }
 
     /// <summary>The rail's groups, top to bottom.</summary>
-    internal IReadOnlyList<SettingsGroupRow> Groups => [GamesGroup, GraphicsGroup, StartupGroup, UpdatesGroup, CacheGroup];
+    internal IReadOnlyList<SettingsGroupRow> Groups => [GamesGroup, DisplayGroup, GraphicsGroup, StartupGroup, UpdatesGroup, CacheGroup];
 
     /// <summary>The group shown, by its label.</summary>
     internal string Group => Groups.First(group => group.Selected).Label;
@@ -78,6 +79,7 @@ public partial class SettingsDialog : ModalSheet
         foreach (SettingsGroupRow each in Groups)
             each.Selected = each == group;
         GamesPage.IsVisible = group == GamesGroup;
+        DisplayPage.IsVisible = group == DisplayGroup;
         GraphicsPage.IsVisible = group == GraphicsGroup;
         StartupPage.IsVisible = group == StartupGroup;
         UpdatesPage.IsVisible = group == UpdatesGroup;
@@ -209,11 +211,13 @@ public partial class SettingsDialog : ModalSheet
         RefreshGameRows();
     }
 
-    // The graphics page's switches: each side of Shadows past Off a resolution, each of Texture filtering an anisotropy.
+    // The display and graphics pages' switches: each side of Shadows past Off a resolution, each of Texture filtering an
+    // anisotropy.
     private void BuildGraphics()
     {
         AntialiasingSwitch.Toggled += (_, _) => GraphicsSettings.Antialiasing = AntialiasingSwitch.IsOn;
         BloomSwitch.Toggled += (_, _) => GraphicsSettings.Bloom = BloomSwitch.IsOn;
+        AmbientOcclusionSwitch.Toggled += (_, _) => GraphicsSettings.AmbientOcclusion = AmbientOcclusionSwitch.IsOn;
         ShadowSwitch.Sides.Add(new Controls.SwitchSide { Text = "Off", Width = 44, Label = "No shadows" });
         foreach ((string name, int resolution) in new[] { "Medium", "High", "Ultra" }.Zip(GraphicsSettings.ShadowResolutions))
             ShadowSwitch.Sides.Add(new Controls.SwitchSide
@@ -294,6 +298,7 @@ public partial class SettingsDialog : ModalSheet
         };
         Avalonia.Automation.AutomationProperties.SetName(AntialiasingSwitch, "Anti-aliasing");
         Avalonia.Automation.AutomationProperties.SetName(BloomSwitch, "Bloom");
+        Avalonia.Automation.AutomationProperties.SetName(AmbientOcclusionSwitch, "Ambient occlusion");
         Avalonia.Automation.AutomationProperties.SetName(ShadowSwitch, "Shadows");
         Avalonia.Automation.AutomationProperties.SetName(ScaleSwitch, "Render scale");
         Avalonia.Automation.AutomationProperties.SetName(FrameRateSwitch, "Frame rate");
@@ -305,6 +310,7 @@ public partial class SettingsDialog : ModalSheet
     {
         AntialiasingSwitch.IsOn = GraphicsSettings.Antialiasing;
         BloomSwitch.IsOn = GraphicsSettings.Bloom;
+        AmbientOcclusionSwitch.IsOn = GraphicsSettings.AmbientOcclusion;
         ShadowSwitch.SelectedIndex = GraphicsSettings.Shadows
             ? 1 + IndexOf(GraphicsSettings.ShadowResolutions, GraphicsSettings.ShadowResolution) : 0;
         FilteringSwitch.SelectedIndex = IndexOf(GraphicsSettings.Anisotropies, GraphicsSettings.Anisotropy);
@@ -315,10 +321,35 @@ public partial class SettingsDialog : ModalSheet
         static int IndexOf(IReadOnlyList<int> values, int value) => Math.Max(0, values.ToList().IndexOf(value));
     }
 
+    /// <summary>
+    /// The graphics card the views draw with, and through which API, as a line each; before any view has made the GPU,
+    /// that it's chosen when the first 3D view opens.
+    /// </summary>
+    internal void RefreshAdapter()
+    {
+        if (Rendering.GpuDevice.Made is { } gpu)
+        {
+            HikariHopper.Gpu.AdapterInfo info = gpu.Adapter.GetInfo();
+            AdapterText.Text = info.Device;
+            BackendText.Text = info.BackendType switch
+            {
+                HikariHopper.Gpu.BackendType.D3D12 => "Direct3D 12",
+                HikariHopper.Gpu.BackendType.Vulkan => "Vulkan",
+                var other => other.ToString(),
+            };
+        }
+        else
+        {
+            AdapterText.Text = "Not chosen yet";
+            BackendText.Text = "When a 3D view first opens";
+        }
+    }
+
     private void Refresh()
     {
         GamePaths.Refresh();
         RefreshGraphics();
+        RefreshAdapter();
         RefreshGameRows();
         OpenLastGame.IsOn = GameSettings.OpenLastGameOnStartup;
         RefreshRecents();
