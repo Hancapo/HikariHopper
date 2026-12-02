@@ -115,5 +115,5 @@ public sealed partial class ExplorerViewModel
 
     /// <summary>What a cancelled extract says: the files it wrote stay where they are.</summary>
     private static Func<OperationProgress, string> ExtractCancelled(string progress) =>
-        stopped => CancelledStatus(progress, $"{stopped.Done} of {stopped.Total} files were written");
+        stopped => CancelledStatus(progress, $"{stopped.Succeeded} of {stopped.Total} files were written");
 }

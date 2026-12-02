@@ -43,6 +43,25 @@ internal sealed class DropdownWindow : Window
     }
 
     /// <summary>
+    /// Shows it over <paramref name="owner"/>, which gets the keyboard back once it closes: its window takes the
+    /// keyboard while open, and the owner, active again, had nothing focused, so the viewer's keys (M, H, Delete) did
+    /// nothing until something in it was clicked. What had the keyboard gets it again, unless what was picked in it gave
+    /// it to something else (a field, a dialog), or another window is active by then: a menu opened in its place, which
+    /// taking the keyboard back from would close.
+    /// </summary>
+    private void ShowOver(Window owner)
+    {
+        IInputElement? focused = owner.FocusManager?.GetFocusedElement();
+        Closed += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (owner.IsActive && focused is Visual visual && TopLevel.GetTopLevel(visual) == owner
+                && owner.FocusManager?.GetFocusedElement() is null)
+                focused.Focus();
+        }, Avalonia.Threading.DispatcherPriority.Input);
+        Show(owner);
+    }
+
+    /// <summary>
     /// Opens a menu hanging from a menu bar's title, as the texture editor's do: its frame's open top edge one pixel up
     /// into the title, which draws the rest of the outline; none when the title isn't in a window. A window of its own,
     /// so it is drawn over the 3D viewport.
@@ -61,7 +80,7 @@ internal sealed class DropdownWindow : Window
         double scale = owner.RenderScaling;
         PixelPoint corner = title.PointToScreen(new Point(0, title.Bounds.Height - 1));
         dropdown.Position = new PixelPoint((int)Math.Round(corner.X - margin.Left * scale), (int)Math.Round(corner.Y - margin.Top * scale));
-        dropdown.Show(owner);
+        dropdown.ShowOver(owner);
         return dropdown;
     }
 
@@ -83,7 +102,7 @@ internal sealed class DropdownWindow : Window
         if (owner.Screens.ScreenFromPoint(corner)?.WorkingArea is { } screen)
             position = new PixelPoint(Math.Min(position.X, screen.Right - size.Width), Math.Min(position.Y, screen.Bottom - size.Height));
         dropdown.Position = new PixelPoint((int)Math.Round(position.X - margin.Left * scale), (int)Math.Round(position.Y - margin.Top * scale));
-        dropdown.Show(owner);
+        dropdown.ShowOver(owner);
         return dropdown;
     }
 
@@ -103,7 +122,7 @@ internal sealed class DropdownWindow : Window
         double x = right ? corner.X - (body.DesiredSize.Width + margin.Left) * scale : corner.X - margin.Left * scale;
         double y = corner.Y - (gap + body.DesiredSize.Height + margin.Top) * scale;
         dropdown.Position = new PixelPoint((int)Math.Round(x), (int)Math.Round(y));
-        dropdown.Show(owner);
+        dropdown.ShowOver(owner);
         return dropdown;
     }
 
@@ -124,7 +143,7 @@ internal sealed class DropdownWindow : Window
         double width = body.DesiredSize.Width + margin.Left + margin.Right;
         dropdown.Position = new PixelPoint((int)Math.Round(corner.X - (width - margin.Right) * scale),
             (int)Math.Round(corner.Y + (gap - margin.Top) * scale));
-        dropdown.Show(owner);
+        dropdown.ShowOver(owner);
         return dropdown;
     }
 }

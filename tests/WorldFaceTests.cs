@@ -565,6 +565,40 @@ public sealed class WorldFaceTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void Open_model_opens_it_in_a_tab_of_its_own_and_the_world_stays()
+    {
+        var (window, session) = OpenWindow();
+        ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        TestWait.Until(() => tab.WorldReady || tab.WorldFailure is not null, "the world's index");
+        SaveArchive(Path.Combine(tab.Provider.GamePath, "x64", "props.rpf"), ("sign.ydr", ShaderValuesTests.Triangle()));
+        tab.ShowWorld();
+        TestWait.Pump(50);
+        WorldStreamer streamer = Find<WorkspaceView>(window).World!.Streamer!;
+
+        // As if opened from its folder in a tab of its own: shown there selected, the viewer over that tab.
+        tab.OpenWorldModel(new WorldFile("x64/props.rpf/sign.ydr", 1));
+        Settle([.. session.Tabs.Tabs]);
+        TestWait.Pump(50);
+        Assert.Equal(2, session.Tabs.Tabs.Count);
+        ExplorerViewModel opened = session.Tabs.Tabs[1];
+        Assert.Same(opened, session.Tabs.ActiveBridge);
+        Assert.Same(opened, session.ModelViewerTab);
+        Assert.NotNull(session.ModelViewer);
+        Assert.False(opened.InWorld);
+        Assert.Equal(["sign.ydr"], opened.EntriesModel.Where(item => item.Selected).Select(item => item.Name));
+        // The world stays in its tab, streamed as it was.
+        Assert.True(tab.InWorld);
+        Assert.True(tab.WorldReady);
+        // Back on its tab, closed the viewer, it's where it was.
+        session.ModelViewer!.Close();
+        session.Tabs.ActivateTab(0);
+        TestWait.Pump(50);
+        Assert.True(tab.InWorld);
+        Assert.Same(streamer, Find<WorkspaceView>(window).World!.Streamer);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void A_world_that_cant_be_prepared_says_why()
     {
         GameWorld.Builder = (_, _, _, _) => throw new InvalidDataException("The game's content files couldn't be read");

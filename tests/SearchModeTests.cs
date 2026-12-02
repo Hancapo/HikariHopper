@@ -88,8 +88,9 @@ public sealed class SearchModeTests : ExplorerTestBase
         Assert.True(bridge.CancelWork());
         gate.Release(5);
         Settle(bridge);
-        Assert.Equal(2, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
-        Assert.Equal("Cancelled extracting 3 items: 2 of 3 files were written", bridge.Status);
+        // The second, stopped as it started, is taken away: only the first is written.
+        Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
+        Assert.Equal("Cancelled extracting 3 items: 1 of 3 files were written", bridge.Status);
     }
 
     [AvaloniaFact]

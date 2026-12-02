@@ -436,6 +436,7 @@ public sealed class RpfProvider
         Directory.CreateDirectory(root);
         var exported = new List<string>();
         OperationProgress.Current.Expect(entries.Sum(FileCount));
+        OperationProgress.Current.ExpectBytes(entries.Sum(ByteCount));
         foreach (EntryRecord entry in entries)
         {
             string destination = SafeExportChild(root, entry.Name);
@@ -455,8 +456,10 @@ public sealed class RpfProvider
         string root = Path.GetFullPath(destination);
         Directory.CreateDirectory(root);
         var written = new List<string>();
-        // Counted file by file, and stopped between files; what was written stays.
+        // Counted file by file and byte by byte, and stopped between files or within one; what was written stays, but
+        // for a file stopped part way.
         OperationProgress.Current.Expect(entries.Sum(FileCount));
+        OperationProgress.Current.ExpectBytes(entries.Sum(ByteCount));
         foreach (EntryRecord entry in entries)
         {
             string target = FreeChild(root, SafeExportChild(root, entry.Name), entry.IsDirectory);
@@ -510,6 +513,17 @@ public sealed class RpfProvider
             ExportArchiveEntry(child, SafeExportChild(target, child.Name));
     }
 
+    /// <summary>About how many bytes copying <paramref name="entry"/> out writes: a folder's files all together.</summary>
+    private long ByteCount(EntryRecord entry)
+    {
+        if (entry.ArchiveItem is { } item)
+            return entry.IsDirectory ? ArchiveRecords(item.Node, item.LocalPath).Sum(ByteCount) : item.Entry.CopySize;
+        string path = GameEntryCandidate(entry);
+        return Directory.Exists(path)
+            ? new DirectoryInfo(path).EnumerateFiles("*", SearchOption.AllDirectories).Sum(file => file.Length)
+            : File.Exists(path) ? new FileInfo(path).Length : 0;
+    }
+
     /// <summary>How many files <paramref name="entry"/> is: one for a file, everything in a folder for a folder.</summary>
     private int FileCount(EntryRecord entry)
     {
@@ -550,7 +564,15 @@ public sealed class RpfProvider
             if (EntryOperations.IsLinkedPath(source))
                 throw new ArgumentException("Extraction through linked files or folders is not supported");
             OperationProgress.Current.Item(Path.GetFileName(source));
-            File.Copy(source, target);
+            if (File.Exists(target))
+                throw new IOException($"{Path.GetFileName(target)} already exists");
+            WriteFile(target, output =>
+            {
+                using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
+                OperationProgress.Current.Copy(input, output);
+            });
+            File.SetLastWriteTimeUtc(target, File.GetLastWriteTimeUtc(source));
+            OperationProgress.Current.Succeed();
             return;
         }
         string from = Path.TrimEndingDirectorySeparator(Path.GetFullPath(source));
@@ -955,7 +977,28 @@ public sealed class RpfProvider
             throw new ArgumentException($"Archive entry is unavailable: {entry.Name}");
         OperationProgress.Current.Item(entry.Name);
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        File.WriteAllBytes(destination, file.Read());
+        WriteFile(destination, file.CopyTo);
+        OperationProgress.Current.Succeed();
+    }
+
+    /// <summary>
+    /// Writes a file at <paramref name="destination"/> through <paramref name="write"/>; one stopped or failed part way
+    /// is taken away, not left cut short.
+    /// </summary>
+    private static void WriteFile(string destination, Action<Stream> write)
+    {
+        try
+        {
+            using var output = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, 1024 * 1024);
+            write(output);
+        }
+        catch
+        {
+            try
+            { File.Delete(destination); }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
+            throw;
+        }
     }
 
     private string GameEntryPath(EntryRecord entry)
