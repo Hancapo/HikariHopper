@@ -121,5 +121,10 @@ public sealed class Rpf7ArchiveNode : ArchiveNode
         public override byte[] Read() => Native is RpfFileEntry file
             ? file.ReadStandalone()
             : throw new ArgumentException($"Cannot read a directory as a file: {Name}");
+
+        // FiveFury streams an uncompressed binary (a nested RPF, most large files) from the archive a megabyte at a time;
+        // anything else, which RPF7 keeps under 16 MB as stored, it decodes whole.
+        public override void CopyTo(Stream output) => (Native as RpfFileEntry
+            ?? throw new ArgumentException($"Cannot read a directory as a file: {Name}")).CopyStandaloneTo(OperationProgress.Current.Counting(output));
     }
 }

@@ -10,6 +10,10 @@ public sealed partial class ExplorerViewModel
     private WorkProgress? work;
     private CancellationTokenSource? workCancel;
     private int workSession;
+    // When the running operation's byte count was first seen, and how many it had then: how fast it goes, for the time
+    // left.
+    private long workBytesSince;
+    private long workBytesFrom;
 
     /// <summary>
     /// The operation the tab's queue is running: what it is, how far it has got and whether it can stop; none when
@@ -45,6 +49,7 @@ public sealed partial class ExplorerViewModel
         var latest = new LatestStep(step => WorkReached(session, step));
         var progress = new OperationProgress(cancel.Token, latest.Push, WorkStarting);
         work = new WorkProgress(title, 0, 0, detail, cancellable);
+        workBytesSince = 0;
         OnPropertyChanged(nameof(Work));
         return progress;
     }
@@ -53,9 +58,42 @@ public sealed partial class ExplorerViewModel
     {
         if (session != workSession || work is null)
             return;
-        work = work with { Done = step.Done, Total = step.Total, Current = step.Current, Percent = step.Percent };
+        work = work with
+        {
+            Done = step.Done,
+            Total = step.Total,
+            Current = step.Current,
+            Bytes = step.Bytes,
+            BytesTotal = step.BytesTotal,
+            Left = TimeLeft(step),
+        };
         OnPropertyChanged(nameof(Work));
     }
+
+    /// <summary>
+    /// How long the bytes still to go will take at the pace since they were first counted; none until there's enough of
+    /// it to tell (<see cref="TimeLeftAfter"/>), or with under a second left.
+    /// </summary>
+    private TimeSpan? TimeLeft(OperationStep step)
+    {
+        if (step.BytesTotal <= 0)
+            return null;
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (workBytesSince == 0)
+        {
+            (workBytesSince, workBytesFrom) = (now, step.Bytes);
+            return null;
+        }
+        double seconds = System.Diagnostics.Stopwatch.GetElapsedTime(workBytesSince, now).TotalSeconds;
+        long moved = step.Bytes - workBytesFrom;
+        if (seconds < TimeLeftAfter.TotalSeconds || moved <= 0)
+            return null;
+        double left = (step.BytesTotal - step.Bytes) / (moved / seconds);
+        return left < 1 ? null : TimeSpan.FromSeconds(left);
+    }
+
+    /// <summary>How long bytes are counted before the time left shows; tests set it.</summary>
+    internal static TimeSpan TimeLeftAfter { get; set; } = TimeSpan.FromSeconds(2);
 
     /// <summary>Stops showing the operation, however it ended.</summary>
     private void EndWork()
