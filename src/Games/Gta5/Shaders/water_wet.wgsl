@@ -44,12 +44,21 @@ fn fs_water_wet(@builtin(position) position: vec4f) -> @location(0) vec4f {
     return vec4f(mix(value, goal, blend), 0.0, 0.0);
 }
 
-// The foam the water reads (the game's FoamRT): the tension four times over, faded out from the square's middle.
+struct FoamOut {
+    // The foam the water reads (the game's FoamRT): the tension four times over, faded out from the square's middle.
+    @location(0) foam: vec4f,
+    // The wetness alone, which the shore's foam reads.
+    @location(1) wetness: vec4f,
+};
+
 @fragment
-fn fs_water_foam(@builtin(position) position: vec4f) -> @location(0) vec4f {
+fn fs_water_foam(@builtin(position) position: vec4f) -> FoamOut {
     let cell = vec2i(position.xy);
     let tex = (vec2f(cell) + 0.5) / f32(WET_CELLS);
     let fade = saturate(0.5 - length(tex - 0.5)) * 2.0;
-    let foam = saturate(textureLoad(wet_previous, cell, 0).g * 4.0) * pow(fade, 0.25);
-    return vec4f(foam, 0.0, 0.0, 0.0);
+    let value = textureLoad(wet_previous, cell, 0).rg;
+    var out: FoamOut;
+    out.foam = vec4f(saturate(value.y * 4.0) * pow(fade, 0.25), 0.0, 0.0, 0.0);
+    out.wetness = vec4f(value.x, 0.0, 0.0, 0.0);
+    return out;
 }

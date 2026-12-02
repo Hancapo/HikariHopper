@@ -232,9 +232,12 @@ internal sealed class WorldLayout
     public uint[] Indices { get; private set; } = [];
 
     // Whether the world draws a material yet.
+    // A GTA V decal that changes only the specular of what's under it (decal_spec_only: the wet rock along a river or
+    // the shore) writes no colour, and isn't drawn: drawn, it would cover what's under it in its missing diffuse's white.
     private static bool Drawn(SurfaceMaterial material) => material.Rdr2 is not null
         || material.Water is not null
-        || !material.Shader.StartsWith("water", StringComparison.OrdinalIgnoreCase);
+        || !material.Shader.StartsWith("water", StringComparison.OrdinalIgnoreCase)
+        && !material.Shader.Equals("decal_spec_only", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Lays out a scene made for one asset, whose vertices it takes and moves into the asset's space.</summary>
     public static WorldLayout Of(DrawableScene scene)

@@ -649,10 +649,10 @@ internal sealed unsafe partial class ViewportRenderer
         // The water over what's behind it, which it refracts and reflects: the pass ends while that's copied. With the
         // fog it ends here anyway, and the depth is copied for the cloud hats to fade against.
         bool depthCopied = false;
-        if (worldWaterDraws.Count > 0 || overlaid)
+        if (worldWaterDraws.Count > 0 || worldRiverFoamDraws.Count > 0 || overlaid)
         {
             pass.End();
-            if (worldWaterDraws.Count > 0)
+            if (worldWaterDraws.Count > 0 || worldRiverFoamDraws.Count > 0)
                 CopyWaterBackground(encoder);
             else
                 encoder.CopyTextureToTexture(new TexelCopyTextureInfo { Texture = hdrDepth!, Aspect = TextureAspect.DepthOnly },
@@ -670,13 +670,15 @@ internal sealed unsafe partial class ViewportRenderer
             if (fog)
                 DrawWorldFog(pass);
         }
-        worldViewDraws += worldWaterDraws.Count + worldBlendedDraws.Count;
+        worldViewDraws += worldWaterDraws.Count + worldRiverFoamDraws.Count + worldBlendedDraws.Count;
         // Bundles leave the pass's bindings cleared.
         pass.SetBindGroup(0, sceneGroup);
         pass.SetBindGroup(2, lightGroup!);
         DrawBlended(pass, worldWaterDraws);
-        // The open water near the camera, as the waves raise it (ViewportRenderer.WaterWaves.cs).
+        // The open water near the camera, as the waves raise it (ViewportRenderer.WaterWaves.cs); then the rivers' foam over
+        // all of it.
         DrawWaterGrid(pass);
+        DrawBlended(pass, worldRiverFoamDraws);
         // RDR2's aerial perspective and height fog over the solid surfaces and the water, which writes no depth: it takes
         // the haze of what's under it.
         if (aerial)
