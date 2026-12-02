@@ -17,14 +17,14 @@
   </UserControl.Styles>
   <UserControl.Resources>
     <c:RetroMenu x:Key="FileMenu" x:DataType="vm:ExplorerTabsViewModel">
-      <c:RetroMenuItem Text="New tab" ShortcutText="Ctrl+T" Triggered="OnNewTab" />
+      <c:RetroMenuItem Text="New tab" IconName="plus" ShortcutText="Ctrl+T" Triggered="OnNewTab" />
       <c:RetroMenuSeparator />
       <!-- The games as the start page lists them, filled in from the catalog (MenuRow.RefreshGames). -->
-      <c:RetroMenuItem Tag="OpenGame" Text="Open game" />
-      <c:RetroMenuItem Text="Open">
-        <c:RetroMenuItem Text="RPF archive…" ShortcutText="Ctrl+Shift+O" Triggered="OnOpenArchive" />
+      <c:RetroMenuItem Tag="OpenGame" Text="Open game" IconName="gamepad-2" />
+      <c:RetroMenuItem Text="Open" IconName="folder-open">
+        <c:RetroMenuItem Text="RPF archive…" IconName="file-archive" ShortcutText="Ctrl+Shift+O" Triggered="OnOpenArchive" />
         <!-- With the tab's game, or one asked for when it has none. -->
-        <c:RetroMenuItem Text="Folder…" ShortcutText="Ctrl+Shift+D" Triggered="OnOpenFolder">
+        <c:RetroMenuItem Text="Folder…" IconName="folder" ShortcutText="Ctrl+Shift+D" Triggered="OnOpenFolder">
           <c:RetroMenuItem.IsEnabled>
             <MultiBinding Converter="{x:Static BoolConverters.Or}">
               <Binding Path="ActiveBridge.HasGame" />
@@ -34,18 +34,18 @@
         </c:RetroMenuItem>
       </c:RetroMenuItem>
       <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Close archive or folder" IsEnabled="{Binding ActiveBridge.CanCloseArchiveOrFolder}" Triggered="OnCloseArchive" />
+      <c:RetroMenuItem Text="Close archive or folder" IconName="folder-x" IsEnabled="{Binding ActiveBridge.CanCloseArchiveOrFolder}" Triggered="OnCloseArchive" />
       <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Exit" ShortcutText="Alt+F4" Triggered="OnExit" />
+      <c:RetroMenuItem Text="Exit" IconName="log-out" ShortcutText="Alt+F4" Triggered="OnExit" />
     </c:RetroMenu>
 
     <c:RetroMenu x:Key="EditMenu" x:DataType="vm:ExplorerTabsViewModel">
-      <c:RetroMenuItem Text="Copy" ShortcutText="Ctrl+C" IsEnabled="{Binding ActiveBridge.HasSelection}" Triggered="OnCopy" />
-      <c:RetroMenuItem Text="Paste" ShortcutText="Ctrl+V" IsEnabled="{Binding ActiveBridge.CanCreateHere}" Triggered="OnPaste" />
+      <c:RetroMenuItem Text="Copy" IconName="copy" ShortcutText="Ctrl+C" IsEnabled="{Binding ActiveBridge.HasSelection}" Triggered="OnCopy" />
+      <c:RetroMenuItem Text="Paste" IconName="clipboard-paste" ShortcutText="Ctrl+V" IsEnabled="{Binding ActiveBridge.CanCreateHere}" Triggered="OnPaste" />
       <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Copy name" IsEnabled="{Binding ActiveBridge.HasSelection}" Triggered="OnCopyName" />
-      <c:RetroMenuItem Text="Copy path" ShortcutText="Ctrl+Shift+C" IsEnabled="{Binding ActiveBridge.HasSelection}" Triggered="OnCopyPath" />
-      <c:RetroMenuItem Text="Delete" ShortcutText="Del" IconName="trash-2" Triggered="OnDelete">
+      <c:RetroMenuItem Text="Copy name" IconName="type" IsEnabled="{Binding ActiveBridge.HasSelection}" Triggered="OnCopyName" />
+      <c:RetroMenuItem Text="Copy path" IconName="link" ShortcutText="Ctrl+Shift+C" IsEnabled="{Binding ActiveBridge.HasSelection}" Triggered="OnCopyPath" />
+      <c:RetroMenuItem Text="Delete" IconName="trash-2" ShortcutText="Del" Triggered="OnDelete">
         <c:RetroMenuItem.IsEnabled>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="ActiveBridge.SelectionDeletable" />
@@ -54,11 +54,11 @@
         </c:RetroMenuItem.IsEnabled>
       </c:RetroMenuItem>
       <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Select all" ShortcutText="Ctrl+A" IsEnabled="{Binding ActiveBridge.VisibleCount, Converter={x:Static v:ViewConverters.IsPositive}}" Triggered="OnSelectAll" />
+      <c:RetroMenuItem Text="Select all" IconName="square-dashed-mouse-pointer" ShortcutText="Ctrl+A" IsEnabled="{Binding ActiveBridge.VisibleCount, Converter={x:Static v:ViewConverters.IsPositive}}" Triggered="OnSelectAll" />
       <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Search current location…" ShortcutText="F3" IsEnabled="{Binding ActiveBridge.HasWorkspace}" Triggered="OnSearch" />
+      <c:RetroMenuItem Text="Search current location…" IconName="search" ShortcutText="F3" IsEnabled="{Binding ActiveBridge.HasWorkspace}" Triggered="OnSearch" />
       <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Settings…" Triggered="OnSettings" />
+      <c:RetroMenuItem Text="Settings…" IconName="settings" Triggered="OnSettings" />
     </c:RetroMenu>
 
     <c:RetroMenu x:Key="ViewMenu" x:DataType="vm:ExplorerTabsViewModel">
@@ -76,17 +76,17 @@
     </c:RetroMenu>
 
     <c:RetroMenu x:Key="GoMenu" x:DataType="vm:ExplorerTabsViewModel">
-      <c:RetroMenuItem Text="Back" ShortcutText="Alt+Left" IsEnabled="{Binding ActiveBridge.CanGoBack}" Triggered="OnBack" />
-      <c:RetroMenuItem Text="Forward" ShortcutText="Alt+Right" IsEnabled="{Binding ActiveBridge.CanGoForward}" Triggered="OnForward" />
+      <c:RetroMenuItem Text="Back" IconName="arrow-left" ShortcutText="Alt+Left" IsEnabled="{Binding ActiveBridge.CanGoBack}" Triggered="OnBack" />
+      <c:RetroMenuItem Text="Forward" IconName="arrow-right" ShortcutText="Alt+Right" IsEnabled="{Binding ActiveBridge.CanGoForward}" Triggered="OnForward" />
       <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Up one level" ShortcutText="Backspace" IsEnabled="{Binding ActiveBridge.CanGoUp}" Triggered="OnUp" />
+      <c:RetroMenuItem Text="Up one level" IconName="arrow-up" ShortcutText="Backspace" IsEnabled="{Binding ActiveBridge.CanGoUp}" Triggered="OnUp" />
     </c:RetroMenu>
 
     <c:RetroMenu x:Key="HelpMenu" x:DataType="vm:ExplorerTabsViewModel">
-      <c:RetroMenuItem Text="Keyboard shortcuts" Triggered="OnShortcuts" />
-      <c:RetroMenuItem Text="Check for updates…" Triggered="OnCheckForUpdates" />
+      <c:RetroMenuItem Text="Keyboard shortcuts" IconName="keyboard" Triggered="OnShortcuts" />
+      <c:RetroMenuItem Text="Check for updates…" IconName="refresh-cw" Triggered="OnCheckForUpdates" />
       <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="About HikariHopper" Triggered="OnAbout" />
+      <c:RetroMenuItem Text="About HikariHopper" IconName="info" Triggered="OnAbout" />
     </c:RetroMenu>
   </UserControl.Resources>
 

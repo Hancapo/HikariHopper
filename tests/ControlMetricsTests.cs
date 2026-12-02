@@ -446,6 +446,14 @@ public sealed class ControlMetricsTests
             Assert.True(LucideIcons.Paths.ContainsKey(name), name);
         foreach (string kind in new[] { "RPF Package", "Application", "Ped Definitions", "File" })
             Assert.True(LucideIcons.Paths.ContainsKey(FileGlyph.Resolve("file", kind).Icon), kind);
+        // The title bar's menus: every item that names an icon names a vendored one, and the actions have theirs.
+        var row = new MenuRow();
+        RetroMenuItem[] items = [.. row.Resources.Values.OfType<RetroMenu>()
+            .SelectMany(menu => Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(menu).OfType<RetroMenuItem>())];
+        foreach (RetroMenuItem item in items.Where(item => item.IconName.Length > 0))
+            Assert.True(LucideIcons.Paths.ContainsKey(item.IconName), $"{item.Text}: {item.IconName}");
+        Assert.Equal(21, items.Count(item => item.IconName.Length > 0));
+        Assert.All(items.Where(item => item.Checkable), item => Assert.Empty(item.IconName));
     }
 
     [AvaloniaFact]
