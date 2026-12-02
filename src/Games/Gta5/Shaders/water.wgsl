@@ -286,13 +286,13 @@ fn fs_gta_water_grid(input: WaterOutput, @builtin(front_facing) front: bool) -> 
     return water_shaded(input, front);
 }
 
-// The shore's foam, as water_terrainfoam.fxc draws it over the terrain: white, lit as the shore is, where the waves'
-// wet map has wet it; its foam texture moved by the wetness and offset, its opacity that times the ripples, its height
-// above the water under it, its vertices' alpha and the wetness.
+// The shore's foam, as water_terrainfoam.fxc draws it over the terrain: white, lit as the shore is, where the waves
+// foam (the foam the water reads, which the game gives the shore as its wet texture); its foam texture moved by that
+// and offset, its opacity that times the ripples, its height above the water under it, its vertices' alpha and the foam.
 fn water_terrain_foam(input: WaterOutput, front: bool) -> vec4f {
     let world = input.place + scene.origin.xyz;
     let wet_uv = (world.xy - light.water_window.xy) / 512.0;
-    var wetness = textureSampleLevel(water_wave_wetness, water_sampler, wet_uv, 0.0).r;
+    var wetness = textureSampleLevel(water_wave_foam, water_sampler, wet_uv, 0.0).r;
     if (light.water_window.w < 0.5 || any(wet_uv < vec2f(0.0)) || any(wet_uv > vec2f(1.0))) {
         wetness = 0.0;
     }

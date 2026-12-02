@@ -36,7 +36,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### GTA V
 
-- The water moves as the game's does: its ripples drift, and near the camera its waves swell and foam where they crest. ([#385](https://github.com/Hancapo/HikariHopper/pull/385), [#386](https://github.com/Hancapo/HikariHopper/pull/386), [#387](https://github.com/Hancapo/HikariHopper/pull/387))
+- The water moves as the game's does: its ripples drift, and near the camera its waves swell and foam where they crest, their foam washing up the beaches only where they break. ([#385](https://github.com/Hancapo/HikariHopper/pull/385), [#386](https://github.com/Hancapo/HikariHopper/pull/386), [#387](https://github.com/Hancapo/HikariHopper/pull/387), [#398](https://github.com/Hancapo/HikariHopper/pull/398))
 - The water reflects the sky and clouds, and rivers, river mouths, pools and fountains each have their own water, rivers flowing in their own colours. ([#383](https://github.com/Hancapo/HikariHopper/pull/383), [#384](https://github.com/Hancapo/HikariHopper/pull/384), [#388](https://github.com/Hancapo/HikariHopper/pull/388))
 - The water's ripples, waves and highlights follow the game's own water tunings and the weather. ([#381](https://github.com/Hancapo/HikariHopper/pull/381))
 

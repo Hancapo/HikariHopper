@@ -22,12 +22,12 @@ internal sealed unsafe partial class ViewportRenderer
     // The world's bounds the deep ocean's scale is taken from (the game's world extents for its map).
     private const float WorldMinX = -4000, WorldMaxX = 4500, WorldMinY = -4000, WorldMaxY = 8000;
     private readonly Texture?[] waveHeight = new Texture?[2], waveVelocity = new Texture?[2];
-    // The wet map, read while the other is written, and the foam made from it that the water reads (binding 16).
-    private const TextureFormat WetFormat = TextureFormat.RG32Float, FoamFormat = TextureFormat.R8Unorm, WetnessFormat = TextureFormat.R16Float;
+    // The wet map, read while the other is written, and the foam made from it that the water and the shore's foam read
+    // (binding 16).
+    private const TextureFormat WetFormat = TextureFormat.RG32Float, FoamFormat = TextureFormat.R8Unorm;
     private readonly Texture?[] waveWet = new Texture?[2];
-    // And the wet map's wetness alone, which the shore's foam reads (binding 17).
-    private Texture? waveFoam, waveWetness;
-    private TextureView? waveFoamView, waveWetnessView;
+    private Texture? waveFoam;
+    private TextureView? waveFoamView;
     private Buffer? wetUniforms;
     private BindGroupLayout? wetLayout;
     private RenderPipeline? wetPipeline, foamPipeline;
@@ -68,14 +68,7 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>The field's corner on the map, its square's south-west; what the light uniform gives the water.</summary>
     internal Vector2 WaveBase => waveBase;
 
-    /// <summary>The wet map's wetness over the waves' square for the shore's foam to read; made with the waves' fields.</summary>
-    private TextureView WaveWetnessView()
-    {
-        WaveHeightView();
-        return waveWetnessView!;
-    }
-
-    /// <summary>The foam over the waves' square for the water to read; made with the waves' fields.</summary>
+    /// <summary>The foam over the waves' square for the water and the shore's foam to read; made with the waves' fields.</summary>
     private TextureView WaveFoamView()
     {
         WaveHeightView();
@@ -116,10 +109,8 @@ internal sealed unsafe partial class ViewportRenderer
         waveWet[1] = Map(WetFormat);
         waveFoam = Map(FoamFormat);
         waveFoamView = waveFoam.CreateView();
-        waveWetness = Map(WetnessFormat);
-        waveWetnessView = waveWetness.CreateView();
         CommandEncoder encoder = device.CreateCommandEncoder();
-        foreach (Texture field in new[] { waveHeight[0]!, waveHeight[1]!, waveVelocity[0]!, waveVelocity[1]!, waveHeightOut, waveWet[0]!, waveWet[1]!, waveFoam, waveWetness })
+        foreach (Texture field in new[] { waveHeight[0]!, waveHeight[1]!, waveVelocity[0]!, waveVelocity[1]!, waveHeightOut, waveWet[0]!, waveWet[1]!, waveFoam })
             ClearField(encoder, field);
         queue.Submit(encoder.Finish());
         return waveHeightOutView;
@@ -143,9 +134,8 @@ internal sealed unsafe partial class ViewportRenderer
         foreach (Texture? map in waveWet)
             map?.Destroy();
         waveFoam?.Destroy();
-        waveWetness?.Destroy();
-        waveHeight[0] = waveHeight[1] = waveVelocity[0] = waveVelocity[1] = waveHeightOut = waveWet[0] = waveWet[1] = waveFoam = waveWetness = null;
-        waveHeightOutView = waveFoamView = waveWetnessView = null;
+        waveHeight[0] = waveHeight[1] = waveVelocity[0] = waveVelocity[1] = waveHeightOut = waveWet[0] = waveWet[1] = waveFoam = null;
+        waveHeightOutView = waveFoamView = null;
     }
 
     private void CreateWaterWavePipelines()
@@ -226,7 +216,7 @@ internal sealed unsafe partial class ViewportRenderer
             },
         });
         wetPipeline = Wet("fs_water_wet", WetFormat);
-        foamPipeline = Wet("fs_water_foam", FoamFormat, WetnessFormat);
+        foamPipeline = Wet("fs_water_foam", FoamFormat);
         wetUniforms = device.CreateBuffer(new BufferDescriptor { Size = 16, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
         waveVelocityPipeline = Pass("vs_water_waves", "fs_water_wave_velocity");
         waveHeightPipeline = Pass("vs_water_waves", "fs_water_wave_height");
@@ -349,11 +339,7 @@ internal sealed unsafe partial class ViewportRenderer
         Draw(waveWet[written]!, wetPipeline!, WetGroup(waveWet[read]!), load: false);
         RenderPassEncoder foamPass = encoder.BeginRenderPass(new RenderPassDescriptor
         {
-            ColorAttachments =
-            [
-                new RenderPassColorAttachment { View = waveFoamView!, LoadOp = LoadOp.Clear, StoreOp = StoreOp.Store },
-                new RenderPassColorAttachment { View = waveWetnessView!, LoadOp = LoadOp.Clear, StoreOp = StoreOp.Store },
-            ],
+            ColorAttachments = [new RenderPassColorAttachment { View = waveFoamView!, LoadOp = LoadOp.Clear, StoreOp = StoreOp.Store }],
         });
         foamPass.SetPipeline(foamPipeline!);
         foamPass.SetBindGroup(0, WetGroup(waveWet[written]!));
