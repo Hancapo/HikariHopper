@@ -123,6 +123,17 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.Equal(1.1f, ocean.FogPierce, 5);
             Assert.Equal(.25f, ocean.StaticBumpiness, 5);
             Assert.InRange(ocean.Bumpiness, .25f, .5f);
+            // Read from the game's files, not the defaults, which are the same values: both files found, and the ocean's
+            // values the ones they give.
+            LoadedGame loaded = RpfProvider.LoadGame(root);
+            GameWeatherWater weather = Assert.IsType<GameWeatherWater>(GameWeatherWater.Read(loaded));
+            Assert.Equal(weather.Bumpiness, ocean.Bumpiness, 5);
+            Assert.Equal(weather.OceanBumpiness, ocean.StaticBumpiness, 5);
+            var tune = new System.Xml.XmlDocument();
+            tune.LoadXml(Assert.IsType<string>(GameFiles.ReadText(loaded, [("update/update.rpf", "common/data/watertune.xml"), ("common.rpf", "data/watertune.xml")])));
+            float Tuned(string name) => float.Parse(tune.SelectSingleNode($"//{name}/@value")!.Value!, System.Globalization.CultureInfo.InvariantCulture);
+            Assert.Equal(Tuned("RippleScale"), ocean.RippleScale, 5);
+            Assert.Equal(Tuned("FogPierceIntensity"), ocean.FogPierce, 5);
             // The timecycle's boxes: the maps' modifier boxes (tunnels, zones), applied by the camera's place.
             Assert.True(index.TimecycleZones!.ModifierBoxes > 100, $"{index.TimecycleZones.ModifierBoxes} timecycle boxes");
             // The sky: the game's dome, a sphere of radius one, with every texture its sky is drawn with.
