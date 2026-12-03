@@ -312,13 +312,13 @@ public sealed class WorldMemoryTests
         }
     }
 
-    // wgpu's own count of the memory its device's buffers and textures hold.
+    // The GPU layer's own count of the memory its device's buffers and textures hold.
     private static ulong DeviceBytes(GpuDevice gpu)
     {
         gpu.Device.Poll(wait: true);
         var (buffers, textures, allocations) = gpu.Device.MemoryCounters();
         if (allocations == 0 && buffers == 0)
-            Assert.Skip("This build of wgpu doesn't count what its device holds.");
+            Assert.Skip("The GPU layer counted nothing its device holds.");
         return (ulong)(buffers + textures);
     }
 
@@ -368,7 +368,7 @@ public sealed class WorldMemoryTests
     [DllImport("kernel32")]
     private static extern int HeapSummary(nint heap, uint flags, ref HeapSummaryInfo summary);
 
-    // What's allocated in the process's own heaps, where wgpu keeps what isn't the GPU's.
+    // What's allocated in the process's own heaps, where the GPU layer keeps what isn't the GPU's.
     private static long HeapBytes()
     {
         var heaps = new nint[256];

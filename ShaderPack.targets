@@ -3,24 +3,24 @@
        ShaderFile items (each named by its ShaderName metadata, as its modules name it), through tools/ShaderCompiler
        (Naga to HLSL, DXC to DXIL; it needs Rust's cargo), embedded as one pack named ShaderPackResource. The app finds
        a module's code in any loaded assembly's pack. -->
-  <PropertyGroup Condition="'$(GpuBackend)' == 'D3D12'">
+  <PropertyGroup>
     <ShaderCompilerRoot>$(MSBuildThisFileDirectory)tools/ShaderCompiler/</ShaderCompilerRoot>
     <ShaderCompiler>$(ShaderCompilerRoot)target/release/shader-compiler.exe</ShaderCompiler>
   </PropertyGroup>
-  <ItemGroup Condition="'$(GpuBackend)' == 'D3D12'">
+  <ItemGroup>
     <ShaderCompilerSource Include="$(ShaderCompilerRoot)src/**/*.rs" />
   </ItemGroup>
-  <Target Name="BuildShaderCompiler" Condition="'$(GpuBackend)' == 'D3D12'"
+  <Target Name="BuildShaderCompiler"
           Inputs="$(ShaderCompilerRoot)Cargo.toml;$(ShaderCompilerRoot)Cargo.lock;@(ShaderCompilerSource)" Outputs="$(ShaderCompiler)">
     <Exec Command="cargo build --release --quiet --manifest-path &quot;$(ShaderCompilerRoot)Cargo.toml&quot;" />
     <Touch Files="$(ShaderCompiler)" />
   </Target>
-  <Target Name="ShaderPackPath" Condition="'$(GpuBackend)' == 'D3D12'">
+  <Target Name="ShaderPackPath">
     <PropertyGroup>
       <ShaderPack>$(ProjectDir)$(IntermediateOutputPath)shaders.dxil.pack</ShaderPack>
     </PropertyGroup>
   </Target>
-  <Target Name="CompileShaders" BeforeTargets="BeforeBuild" DependsOnTargets="BuildShaderCompiler;ShaderPackPath" Condition="'$(GpuBackend)' == 'D3D12'"
+  <Target Name="CompileShaders" BeforeTargets="BeforeBuild" DependsOnTargets="BuildShaderCompiler;ShaderPackPath"
           Inputs="@(ShaderFile);$(ShaderManifest);$(ShaderCompiler)" Outputs="$(ShaderPack)">
     <ItemGroup>
       <ShaderLine Include="@(ShaderFile->'%(ShaderName)=%(FullPath)')" />

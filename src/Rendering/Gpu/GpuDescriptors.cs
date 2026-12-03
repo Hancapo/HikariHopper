@@ -1,7 +1,7 @@
 namespace HikariHopper.Gpu;
 
-// What the renderer asks the GPU for, in managed form: arrays and strings, the defaults webgpu.h gives. Marshalled to
-// wgpu's structs in one place (GpuObjects.cs) as each call is made.
+// What the renderer asks the GPU for, in managed form: arrays and strings, the defaults webgpu.h gives, which the
+// Direct3D 12 layer (D3D12/) reads as each call is made.
 
 public record struct Extent3D(uint Width, uint Height = 1, uint DepthOrArrayLayers = 1);
 

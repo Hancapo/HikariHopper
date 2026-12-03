@@ -34,7 +34,10 @@ Write-Host "Publishing $name (Native AOT)..."
 # Marked as a release build, which hides the changelog's Unreleased notes; any other build is a dev build that shows them.
 $log = & dotnet publish $project -c Release -r win-x64 -p:PublishReferencesDocumentationFiles=false -p:HikariHopperRelease=true -o $build 2>&1
 if ($LASTEXITCODE -ne 0) { $log | Write-Host; throw 'Publish failed' }
-$warnings = $log | Select-String 'warning IL\d+' | Sort-Object -Unique
+# Every warning but SharpGen.Runtime's (Vortice's interop), whose are all in how it registers, from reflection, managed
+# objects that implement a COM interface. The app implements none: its one callback, the debug layer's messages, is a
+# function pointer. Its newest release, 2.4.2-beta, which Vortice 3.8.3 takes, still has them.
+$warnings = $log | Select-String 'warning IL\d+' | Where-Object { $_.Line -notmatch "warning IL2104: Assembly 'SharpGen\.Runtime' produced trim warnings" } | Sort-Object -Unique
 if ($warnings) { $warnings | Write-Host; throw 'The AOT compiler reported warnings; any of them can fail at runtime' }
 # Third-party notices are shown in the app instead; debug symbols aren't shipped.
 Remove-Item (Join-Path $build 'licenses') -Recurse -Force -ErrorAction SilentlyContinue

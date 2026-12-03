@@ -24,12 +24,12 @@
   </ItemGroup>
   <!-- The tests use the game libraries directly too, from the same place as the app. -->
   <Import Project="../GameLibraries.props" />
-  <!-- Direct3D 12 builds compile the tests' own modules, of Shaders/modules.txt, as the app's are (ShaderPack.targets). -->
+  <!-- The tests' own modules, of Shaders/modules.txt, are compiled as the app's are (ShaderPack.targets). -->
   <PropertyGroup>
     <ShaderManifest>$(MSBuildProjectDirectory)/Shaders/modules.txt</ShaderManifest>
     <ShaderPackResource>HikariHopper.Tests.Shaders.dxil.pack</ShaderPackResource>
   </PropertyGroup>
-  <ItemGroup Condition="'$(GpuBackend)' == 'D3D12'">
+  <ItemGroup>
     <ShaderFile Include="../src/Rendering/Shaders/Scene/*.wgsl" ShaderName="Scene/%(Filename)%(Extension)" />
     <ShaderFile Include="../src/Rendering/Shaders/Post/*.wgsl" ShaderName="Post/%(Filename)%(Extension)" />
     <ShaderFile Include="../src/Rendering/Shaders/World/*.wgsl" ShaderName="World/%(Filename)%(Extension)" />
