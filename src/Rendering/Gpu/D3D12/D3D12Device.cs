@@ -759,7 +759,7 @@ public sealed unsafe class Device : GpuObject
     }
 
     /// <summary>
-    /// An error the GPU layer met, as wgpu's validation would report it: caught by the innermost scope that filters it,
+    /// An error the GPU layer met, as WebGPU's validation would report it: caught by the innermost scope that filters it,
     /// or the uncaptured error callback's.
     /// </summary>
     internal void Error(ErrorType type, string message)

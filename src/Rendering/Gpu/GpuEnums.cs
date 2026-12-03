@@ -1,5 +1,5 @@
-// Generated from WGpuFury's enums (WGPU prefix dropped, dimensions named D1/D2/D3/D2Array): the same values, so
-// a cast passes one to wgpu as it is.
+// WebGPU's enums, as webgpu.h numbers them (WGPU prefix dropped, dimensions named D1/D2/D3/D2Array), which the
+// Direct3D 12 layer (D3D12/) maps to its own.
 
 namespace HikariHopper.Gpu;
 

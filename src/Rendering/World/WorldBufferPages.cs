@@ -14,9 +14,9 @@ internal readonly record struct WorldSlice(Buffer Buffer, ulong Offset, ulong Si
 /// </summary>
 /// <remarks>
 /// A page, and a buffer of its own, is bigger than 4 MB, so that destroying it gives its memory back. Direct3D 12
-/// allocators keep small buffers and textures in heaps they reuse (Dawn, which the app drew with before wgpu, kept every
-/// one up to 4 MB for the device's life): a small buffer destroyed can leave the process holding what it held, while a
-/// bigger one is an allocation of its own, freed with it.
+/// allocators keep small buffers and textures in heaps they reuse (Dawn, which the app once drew with, kept every one up
+/// to 4 MB for the device's life): a small buffer destroyed can leave the process holding what it held, while a bigger
+/// one is an allocation of its own, freed with it.
 /// </remarks>
 internal sealed class WorldBufferPages(Device device, BufferUsage usage, ulong pageBytes = WorldBufferPages.DefaultPageBytes)
 {

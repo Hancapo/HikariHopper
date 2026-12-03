@@ -8,7 +8,7 @@ using Buffer = HikariHopper.Gpu.Buffer;
 namespace HikariHopper.Rendering;
 
 /// <summary>
-/// Draws the 3D viewport into a window's swap chain with WebGPU (wgpu through WGpuFury, on Direct3D 12): the backdrop, a sky and the
+/// Draws the 3D viewport into a window's swap chain with Direct3D 12, through the app's GPU layer: the backdrop, a sky and the
 /// ground grid, and in front of it a mesh of triangles or a drawable's textured surfaces, seen through the
 /// <see cref="Camera"/>.
 /// </summary>

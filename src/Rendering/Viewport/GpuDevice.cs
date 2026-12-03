@@ -44,7 +44,7 @@ internal sealed class GpuDevice
 
     private GpuDevice()
     {
-        // Direct3D 12 alone; Direct3D 12's removal data kept when WGPU_D3D12_DRED=1, for a lost device to say what the GPU
+        // Direct3D 12 alone; Direct3D 12's removal data kept when HIKARI_D3D12_DRED=1, for a lost device to say what the GPU
         // was doing.
         Instance = Instance.Create();
         // Any window can be drawn into from the Direct3D 12 adapter, so none is needed to pick it.
@@ -236,7 +236,7 @@ internal sealed class GpuDevice
             RequiredFeatures = [.. compressedTextures ? [FeatureName.TextureCompressionBC] : Array.Empty<FeatureName>(),
                 .. indirectFirstInstance ? [FeatureName.IndirectFirstInstance] : Array.Empty<FeatureName>()],
             UncapturedErrorCallback = (type, message) => failed($"WebGPU {type}: {message}"),
-            // Its reason with it: Direct3D 12's removal reason, and with WGPU_D3D12_DRED=1 what the GPU was doing. A device
+            // Its reason with it: Direct3D 12's removal reason, and with HIKARI_D3D12_DRED=1 what the GPU was doing. A device
             // let go of, or destroyed, isn't lost.
             DeviceLostCallback = (reason, message) =>
             {

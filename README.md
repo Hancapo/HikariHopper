@@ -55,7 +55,8 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), this reposito
 CommonFury submodule (`git submodule update --init`), and checkouts of FiveFury.NET and
 RedFury.NET beside this repository's parent folder (`..\..\FiveFury.NET`,
 `..\..\RedFury.NET`), or point `FIVEFURY_ROOT` and `REDFURY_ROOT` at them. Both build on
-this repository's CommonFury, so their own submodules aren't needed.
+this repository's CommonFury, so their own submodules aren't needed. The shaders are compiled
+for Direct3D 12 as the app is built, which needs [Rust](https://rustup.rs) (`cargo`).
 
 ```sh
 dotnet build HikariHopper.slnx -c Release

@@ -71,7 +71,7 @@ internal sealed unsafe partial class ViewportRenderer
         return (asset.ShadowCount[c] | asset.ShadowCount[c + 1] | asset.ShadowCount[c + 2] | asset.ShadowCount[c + 3]) != 0;
     }
 
-    // Its bundles are let go of here and now: a pass that executed one this frame keeps it in wgpu until it's drawn.
+    // Its bundles are let go of here and now: a pass that executed one this frame keeps it in the GPU layer until it's drawn.
     private static void ReleaseAssetBundles(WorldGpuAsset asset)
     {
         foreach (RenderBundle? bundle in asset.Bundles)

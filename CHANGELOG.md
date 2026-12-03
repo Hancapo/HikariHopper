@@ -24,6 +24,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Changed
 
+- The 3D views draw with Direct3D 12 directly, instead of through WebGPU. ([#342](https://github.com/Hancapo/HikariHopper/pull/342), [#343](https://github.com/Hancapo/HikariHopper/pull/343), [#344](https://github.com/Hancapo/HikariHopper/pull/344), [#345](https://github.com/Hancapo/HikariHopper/pull/345), [#361](https://github.com/Hancapo/HikariHopper/pull/361), [#362](https://github.com/Hancapo/HikariHopper/pull/362), [#378](https://github.com/Hancapo/HikariHopper/pull/378), [#399](https://github.com/Hancapo/HikariHopper/pull/399))
 - The changelog groups each version's changes by game, the whole app's first. ([#397](https://github.com/Hancapo/HikariHopper/pull/397))
 - Settings has Display and Graphics as groups of their own, with the graphics card the 3D views draw with under Display. ([#382](https://github.com/Hancapo/HikariHopper/pull/382))
 - Copying, pasting and extracting show their progress by size, with the file in hand and about how long is left, and stop within a large file when cancelled. ([#391](https://github.com/Hancapo/HikariHopper/pull/391))

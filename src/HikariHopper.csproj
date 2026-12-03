@@ -56,17 +56,12 @@
   </ItemGroup>
   <!-- FiveFury (GTA V), RedFury (RDR2) and the CommonFury they share. -->
   <Import Project="../GameLibraries.props" />
-  <!-- The GPU layer's implementation for the backend built (Directory.Build.props). -->
-  <ItemGroup>
-    <Compile Remove="Rendering/Gpu/D3D12/**" Condition="'$(GpuBackend)' != 'D3D12'" />
-    <Compile Remove="Rendering/Gpu/Wgpu/**" Condition="'$(GpuBackend)' != 'Wgpu'" />
-  </ItemGroup>
-  <!-- Direct3D 12 builds compile every module of Shaders/modules.txt as they're built (ShaderPack.targets). -->
+  <!-- Every module of Shaders/modules.txt is compiled to DXIL as the app is built (ShaderPack.targets). -->
   <PropertyGroup>
     <ShaderManifest>$(MSBuildProjectDirectory)/Rendering/Shaders/modules.txt</ShaderManifest>
     <ShaderPackResource>HikariHopper.Shaders.dxil.pack</ShaderPackResource>
   </PropertyGroup>
-  <ItemGroup Condition="'$(GpuBackend)' == 'D3D12'">
+  <ItemGroup>
     <ShaderFile Include="Rendering/Shaders/Scene/*.wgsl" ShaderName="Scene/%(Filename)%(Extension)" />
     <ShaderFile Include="Rendering/Shaders/Post/*.wgsl" ShaderName="Post/%(Filename)%(Extension)" />
     <ShaderFile Include="Rendering/Shaders/World/*.wgsl" ShaderName="World/%(Filename)%(Extension)" />

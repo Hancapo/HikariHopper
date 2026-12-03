@@ -131,8 +131,8 @@ public sealed class ViewportRecoveryTests
                 {
                     renderer.Show((ViewportMesh?)null);
                     Assert.True(renderer.Draw());
-                    // What lost Dawn's device for good (the app drew with Dawn before): a second surface for the window,
-                    // configured. wgpu refuses its swap chain with a validation error, and nothing else changes.
+                    // What lost Dawn's device for good (the app once drew with Dawn): a second surface for the window,
+                    // configured. The GPU layer refuses its swap chain with a validation error, and nothing else changes.
                     gpu.Device.PushErrorScope(ErrorFilter.Validation);
                     Surface second = gpu.Instance.CreateSurface(window, module)!;
                     second.Configure(new SurfaceConfiguration { Device = gpu.Device, Format = TextureFormat.BGRA8Unorm, Width = 320, Height = 240 });

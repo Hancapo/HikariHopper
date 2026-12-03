@@ -195,7 +195,6 @@ public sealed class GpuLayerTests
         }
     }
 
-#if GPU_D3D12
     [Fact]
     public void A_list_Direct3D_refuses_loses_the_device_saying_what_it_held_and_is_logged()
     {
@@ -265,7 +264,6 @@ public sealed class GpuLayerTests
             Assert.InRange(mostAhead, 1UL, 8UL);
         }
     }
-#endif
 
     [Fact]
     public void Depth_cleared_in_a_pass_reads_back()
