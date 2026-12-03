@@ -10,6 +10,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-03
+
 ### Added
 
 - The 3D views' frame rate can be unlocked in Settings, to draw as fast as the GPU can instead of in step with the display. ([#360](https://github.com/Hancapo/HikariHopper/pull/360))
@@ -445,7 +447,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Explorer for GTA V Legacy and Enhanced game files, with nested RPF archives, a folder tree, list and grid views, search and tabs.
 - Texture editor for YTD dictionaries and textures embedded in YDR drawables.
 
-[Unreleased]: https://github.com/Hancapo/HikariHopper/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Hancapo/HikariHopper/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Hancapo/HikariHopper/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Hancapo/HikariHopper/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/Hancapo/HikariHopper/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Hancapo/HikariHopper/compare/v0.1.0...v0.2.0
