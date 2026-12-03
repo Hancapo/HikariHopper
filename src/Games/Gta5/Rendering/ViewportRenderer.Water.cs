@@ -13,7 +13,7 @@ internal sealed unsafe partial class ViewportRenderer
     private Texture? waterBackground, waterDepth, waterPlaceholder, waterDepthPlaceholder;
     private TextureView? waterBackgroundView, waterDepthView;
     private BindGroupLayout? gtaWaterLayout;
-    private Sampler? waterSampler;
+    private Sampler? waterSampler, shoreFoamSampler;
     private readonly Stopwatch waterClock = Stopwatch.StartNew();
 
     // The water's time: seconds since the view began, within an hour, so it stays precise.
@@ -93,7 +93,7 @@ internal sealed unsafe partial class ViewportRenderer
 
     /// <summary>
     /// GTA V's water's material group (Gta5/water.wgsl): its values, a repeating sampler, then its fog map, its static
-    /// bump, its wave bump, its noise, its foam and a river's flow map.
+    /// bump, its wave bump, its noise, its foam, a river's flow map, and the shore's foam's sampler, clamped along the shore.
     /// </summary>
     private BindGroupLayout GtaWaterLayout()
     {
@@ -117,6 +117,7 @@ internal sealed unsafe partial class ViewportRenderer
                 },
                 new BindGroupLayoutEntry { Binding = 1, Visibility = ShaderStage.Fragment, Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering } },
                 Map(2), Map(3), Map(4), Map(5), Map(6), Map(7),
+                new BindGroupLayoutEntry { Binding = 8, Visibility = ShaderStage.Fragment, Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering } },
             ],
         });
         return gtaWaterLayout;
@@ -129,6 +130,19 @@ internal sealed unsafe partial class ViewportRenderer
         {
             AddressModeU = AddressMode.Repeat,
             AddressModeV = AddressMode.Repeat,
+            AddressModeW = AddressMode.Repeat,
+            MagFilter = FilterMode.Linear,
+            MinFilter = FilterMode.Linear,
+            MipmapFilter = MipmapFilterMode.Linear,
+            LodMinClamp = 0,
+            LodMaxClamp = 32,
+            MaxAnisotropy = 8,
+        });
+        // The shore's foam's (water_terrainfoam's FoamSampler): wrapping across the shore, clamped along it.
+        shoreFoamSampler ??= device.CreateSampler(new SamplerDescriptor
+        {
+            AddressModeU = AddressMode.Repeat,
+            AddressModeV = AddressMode.ClampToEdge,
             AddressModeW = AddressMode.Repeat,
             MagFilter = FilterMode.Linear,
             MinFilter = FilterMode.Linear,
@@ -151,6 +165,7 @@ internal sealed unsafe partial class ViewportRenderer
                 new BindGroupEntry { Binding = 6, TextureView = View(water.Foam) ?? clear! },
                 // No flow map: still water, its ripples flowing nowhere.
                 new BindGroupEntry { Binding = 7, TextureView = View(water.Flow) ?? flat! },
+                new BindGroupEntry { Binding = 8, Sampler = shoreFoamSampler },
             ],
         });
     }

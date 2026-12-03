@@ -623,9 +623,9 @@ internal sealed unsafe partial class ViewportRenderer
 
     /// <summary>
     /// The placements in view, as RedFury draws them: the solid surfaces, each instanced over its level's placements;
-    /// the decals over them, the same way, as each lies on its own placement; then the water, over a copy of the scene
-    /// behind it, the sky's cloud hat, and the other blended surfaces, one placement at a time, far to near. Returns the
-    /// pass to go on with.
+    /// the decals over them, the same way, as each lies on its own placement, and GTA V's shore foam with them; then the
+    /// water, over a copy of the scene behind it, the sky's cloud hat, and the other blended surfaces, one placement at a
+    /// time, far to near. Returns the pass to go on with.
     /// </summary>
     private RenderPassEncoder DrawWorld(RenderPassEncoder pass, CommandEncoder encoder)
     {
@@ -639,6 +639,14 @@ internal sealed unsafe partial class ViewportRenderer
         if (AmbientOcclusion)
             pass = ApplyAmbientOcclusion(pass, encoder);
         DrawWorldPass(pass, DecalBundle);
+        // GTA V's shore foam on the ground, as the game's decal on the terrain: before the water, which covers it where
+        // it's under the water, and the fog, which fogs it with the ground.
+        if (worldShoreFoamDraws.Count > 0)
+        {
+            pass.SetBindGroup(0, sceneGroup);
+            pass.SetBindGroup(2, lightGroup!);
+            DrawBlended(pass, worldShoreFoamDraws);
+        }
         // GTA V's fog over what's drawn so far, once its sky is shown (ViewportRenderer.WorldFog.cs): the rest of the
         // pass reads the depth, which nothing after writes.
         bool fog = worldSky is not null;
@@ -670,7 +678,7 @@ internal sealed unsafe partial class ViewportRenderer
             if (fog)
                 DrawWorldFog(pass);
         }
-        worldViewDraws += worldWaterDraws.Count + worldRiverFoamDraws.Count + worldBlendedDraws.Count;
+        worldViewDraws += worldShoreFoamDraws.Count + worldWaterDraws.Count + worldRiverFoamDraws.Count + worldBlendedDraws.Count;
         // Bundles leave the pass's bindings cleared.
         pass.SetBindGroup(0, sceneGroup);
         pass.SetBindGroup(2, lightGroup!);

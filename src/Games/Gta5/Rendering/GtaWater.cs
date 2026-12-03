@@ -59,8 +59,14 @@ internal sealed record GtaWater
     /// </summary>
     public Vector4 TerrainFoam { get; init; } = new(0, 10, .25f, 1);
 
-    /// <summary>Whether it's foam drawn over the water (a river's or the shore's).</summary>
-    public bool OverWater => Kind is GtaWaterKind.RiverFoam or GtaWaterKind.TerrainFoam;
+    /// <summary>Whether it's foam drawn over the water (a river's).</summary>
+    public bool OverWater => Kind is GtaWaterKind.RiverFoam;
+
+    /// <summary>
+    /// Whether it's foam drawn on the ground before the water (the shore's): the game's water_terrainfoam is a decal on
+    /// the terrain, so the water over the shore covers it, as it covers the sand.
+    /// </summary>
+    public bool OnGround => Kind is GtaWaterKind.TerrainFoam;
 
     /// <summary>
     /// The ocean's values a river's mouth blends towards (water_riverocean, by its vertices' blue): its ripples' scale and
@@ -148,6 +154,6 @@ internal enum GtaWaterKind
     /// <summary>water_riverfoam: foam along a river, its own texture scrolling with the river, lit, over the water.</summary>
     RiverFoam,
 
-    /// <summary>water_terrainfoam: foam on the shore, where the waves' wet map has wet it.</summary>
+    /// <summary>water_terrainfoam: foam on the shore where the waves foam, drawn on the ground before the water.</summary>
     TerrainFoam,
 }

@@ -57,6 +57,8 @@ struct Water {
 @group(1) @binding(5) var noise_map: texture_2d<f32>;
 @group(1) @binding(6) var foam_map: texture_2d<f32>;
 @group(1) @binding(7) var flow_map: texture_2d<f32>;
+// The shore's foam's sampler, as the game's: wrapping across the shore, clamped along it.
+@group(1) @binding(8) var shore_foam_sampler: sampler;
 
 struct WaterInput {
     @location(0) position: vec3f,
@@ -286,13 +288,13 @@ fn fs_gta_water_grid(input: WaterOutput, @builtin(front_facing) front: bool) -> 
     return water_shaded(input, front);
 }
 
-// The shore's foam, as water_terrainfoam.fxc draws it over the terrain: white, lit as the shore is, where the waves'
-// wet map has wet it; its foam texture moved by the wetness and offset, its opacity that times the ripples, its height
-// above the water under it, its vertices' alpha and the wetness.
+// The shore's foam, as water_terrainfoam.fxc draws it over the terrain: white, lit as the shore is, where the waves
+// foam (the foam the water reads, which the game gives the shore as its wet texture); its foam texture moved by that
+// and offset, its opacity that times the ripples, its height above the water under it, its vertices' alpha and the foam.
 fn water_terrain_foam(input: WaterOutput, front: bool) -> vec4f {
     let world = input.place + scene.origin.xyz;
     let wet_uv = (world.xy - light.water_window.xy) / 512.0;
-    var wetness = textureSampleLevel(water_wave_wetness, water_sampler, wet_uv, 0.0).r;
+    var wetness = textureSampleLevel(water_wave_foam, water_sampler, wet_uv, 0.0).r;
     if (light.water_window.w < 0.5 || any(wet_uv < vec2f(0.0)) || any(wet_uv > vec2f(1.0))) {
         wetness = 0.0;
     }
@@ -300,7 +302,8 @@ fn water_terrain_foam(input: WaterOutput, front: bool) -> vec4f {
     let moved = wetness * 2.0 * local.w;
     let foam_uv = input.uv - vec2f(0.0, moved) + local.z;
     let intensity = max(world.z - local.x, 0.0) * local.y;
-    let foam = textureSample(foam_map, water_sampler, foam_uv).g;
+    // One band, clamped along the shore, which the foam slides up and down the beach, not the texture over again.
+    let foam = textureSample(foam_map, shore_foam_sampler, foam_uv).g;
     let ripples = textureSample(water_ripple_map, water_sampler, input.uv + foam_uv).r;
     let alpha = saturate(foam * ripples * intensity * input.colour.a * wetness);
     let normal = input.normal * select(-1.0, 1.0, front);
@@ -308,7 +311,8 @@ fn water_terrain_foam(input: WaterOutput, front: bool) -> vec4f {
     let shadowed = sun_shadow(input.place, normal);
     let shadow = min(shadowed * shadowed, 1.0);
     let colour = gta_ambient(normal) + saturate(dot(normal, sun)) * light.sun_colour.rgb * shadow;
-    return gta_world_fogged(vec4f(colour, alpha), input.place, input.position.xy);
+    // Drawn with the ground, before the world's fog, which fogs it with the ground under it.
+    return vec4f(colour, alpha);
 }
 
 fn water_shaded(input: WaterOutput, front: bool) -> vec4f {
