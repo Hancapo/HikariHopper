@@ -69,6 +69,11 @@ public sealed class GpuDeviceTests
             gpu.Device.PushErrorScope(HikariHopper.Gpu.ErrorFilter.Validation);
             new ViewportRenderer(gpu).Dispose();
             result = gpu.Device.PopErrorScopeSync(10_000_000_000);
+            // The worlds' pipelines back as the warm-up left them, which runs once for every test: the warm-up's own test,
+            // run after this one, checks they're there.
+            var warm = new ViewportRenderer(gpu);
+            warm.PrepareWorldFamilies(Enum.GetValues<WorldFamily>());
+            warm.Dispose();
         }
         Assert.True(result.Type == HikariHopper.Gpu.ErrorType.NoError, $"{result.Type}: {result.Message}");
     }
