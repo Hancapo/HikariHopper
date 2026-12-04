@@ -132,6 +132,8 @@ internal static class GtaDlcLevels
         ["mpimportexport"] = "Import/Export",
         ["mpspecialraces"] = "Special Vehicle Circuit",
         ["mpgunrunning"] = "Gunrunning",
+        // No update came out under this name: a small pack between Gunrunning and Smuggler's Run, named for its folder.
+        ["mpairraces"] = "Air Races",
         ["mpsmuggler"] = "Smuggler's Run",
         ["mpchristmas2017"] = "The Doomsday Heist",
         ["mpassault"] = "Super Sport Series",
@@ -151,6 +153,8 @@ internal static class GtaDlcLevels
         ["mp2024_01"] = "Bottom Dollar Bounties",
         ["mp2024_02"] = "Agents of Sabotage",
         ["mp2025_01"] = "Money Fronts",
+        ["mp2025_02"] = "A Safehouse in the Hills",
+        ["mp2026_01"] = "The Kortz Center Heist",
         ["spupgrade"] = "Story Mode Upgrade",
     };
 }

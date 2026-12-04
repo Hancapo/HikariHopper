@@ -31,6 +31,24 @@ public sealed class GtaDlcLevelsTests
     }
 
     [Fact]
+    public void Every_update_of_the_installed_games_has_a_name()
+    {
+        // Legacy, and Enhanced where it's installed: a level shown by its folder is an update the names table lacks.
+        const string EnhancedRoot = @"C:\Program Files (x86)\Steam\steamapps\common\Grand Theft Auto V Enhanced";
+        var roots = new List<(string Root, bool Enhanced)> { (TestGames.Legacy(), false) };
+        if (File.Exists(Path.Combine(EnhancedRoot, "GTA5_Enhanced.exe")))
+            roots.Add((EnhancedRoot, true));
+        foreach ((string root, bool enhanced) in roots)
+        {
+            var keys = new Rpf7Keys(GameKeys.Load(Path.Combine(root, enhanced ? "GTA5_Enhanced.exe" : "GTA5.exe")));
+            using GameInstallation game = GameInstallation.Open(root, enhanced ? FiveFury.GameTarget.Enhanced : FiveFury.GameTarget.Legacy, keys.Crypto);
+            IReadOnlyList<WorldLevel> levels = GtaDlcLevels.From(GtaDlcLevels.LoadOrder(game));
+            Assert.True(levels.Count > 40, $"{root}: {levels.Count} levels");
+            Assert.Empty(levels.Where(level => level.Name == level.Folder).Select(level => level.Folder));
+        }
+    }
+
+    [Fact]
     public void A_level_is_kept_as_text_and_read_back()
     {
         foreach (DlcLevel level in new[] { DlcLevel.All, DlcLevel.Base, DlcLevel.Through("mpheist4") })
