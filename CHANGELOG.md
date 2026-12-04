@@ -10,6 +10,12 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Fixed
+
+#### GTA V
+
+- The DLC level menu names its three newest levels, A Safehouse in the Hills and The Kortz Center Heist among them, instead of showing their folders. ([#402](https://github.com/Hancapo/HikariHopper/pull/402))
+
 ## [0.4.0] - 2026-12-03
 
 ### Added
