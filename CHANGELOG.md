@@ -10,6 +10,12 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Changed
+
+#### GTA V
+
+- The world opens at the base game, until another DLC level is picked. ([#408](https://github.com/Hancapo/HikariHopper/pull/408))
+
 ### Fixed
 
 #### GTA V

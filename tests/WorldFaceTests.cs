@@ -631,8 +631,8 @@ public sealed class WorldFaceTests : ExplorerTestBase
         TestWait.Pump(100);
         StatusBar status = Find<StatusBar>(window);
         Assert.True(status.LevelWell.IsVisible);
-        // All DLC: the latest update, Cayo Perico here.
-        Assert.Equal("The Cayo Perico Heist", status.LevelButton.Text);
+        // None picked yet: the base game.
+        Assert.Equal("Base game", status.LevelButton.Text);
         var first = (LevelledWorld)tab.WorldIndex!;
         TestWait.Until(() => Find<WorkspaceView>(window).World!.Streamer is not null, "the world to stream");
 
@@ -664,7 +664,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.Null(status.LevelMenu);
         TestWait.Until(() => tab.WorldReady && tab.WorldIndex != first, "the level's index");
         Assert.Equal("Further Adventures in Finance and Felony", status.LevelButton.Text);
-        Assert.Equal([FiveFury.Assets.DlcLevel.All, FiveFury.Assets.DlcLevel.Through("mpexecutive")], built);
+        Assert.Equal([FiveFury.Assets.DlcLevel.Base, FiveFury.Assets.DlcLevel.Through("mpexecutive")], built);
         Assert.Equal(spot, tab.WorldSpot);
         TestWait.Until(() => first.Closed, "the last level's index to close");
         Assert.False(((LevelledWorld)tab.WorldIndex!).Closed);
