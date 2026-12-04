@@ -585,6 +585,8 @@ internal sealed record WorldLightBinding(IReadOnlyList<LocalLight> Lights, IRead
             // minute before an hour it comes on at, which it fades in over (GtaLightRules.TimeFade).
             if (hour is { } h && !(gta is null ? ActiveAt(definition, h) : GtaLightRules.OnDuring(definition.TimeFlags, h)))
                 return;
+            // Its corona only in an hour it's on: the coronas don't fade with the hours.
+            bool coronaOn = hour is not { } now || ActiveAt(definition, now);
             if (definition.LightType is not (1 or 2 or 4))
             {
                 candidates.Diagnose(prefix, $"Unsupported local light type {definition.LightType}.");
@@ -613,7 +615,7 @@ internal sealed record WorldLightBinding(IReadOnlyList<LocalLight> Lights, IRead
                     else
                         candidates.Diagnose(prefix, "Local light contains invalid geometry, cone or photometric values; light omitted.");
                 }
-                if (coronas)
+                if (coronas && coronaOn)
                 {
                     Vector3 position = Vector3.Transform(definition.Position, transform);
                     if (!VectorMath.IsFinite(position))

@@ -134,7 +134,7 @@ public sealed class GtaLightRulesTests
     }
 
     [Fact]
-    public void A_gta_light_is_bound_the_hour_before_it_comes_on_and_another_games_isnt()
+    public void A_gta_light_is_bound_the_hour_before_it_comes_on_but_not_its_corona_and_another_games_isnt()
     {
         var node = new WorldLodNode(new(1, 0), null, new(2, 2), Matrix4x4.Identity, Vector3.Zero, 10, 100, 0, 0);
         var selection = new WorldSelection([], [node.Asset]) { Coverage = [node] };
@@ -142,6 +142,15 @@ public sealed class GtaLightRulesTests
         Assert.Single(WorldLightBinding.Resolve(selection, _ => WorldLightBones.Carrying(night, null, [NoValues]), hour: 19).Lights);
         Assert.Empty(WorldLightBinding.Resolve(selection, _ => WorldLightBones.Carrying(night), hour: 19).Lights);
         Assert.Empty(WorldLightBinding.Resolve(selection, _ => WorldLightBones.Carrying(night, null, [NoValues]), hour: 18).Lights);
+        // Its corona waits for its hour.
+        var corona = new DrawableLightCorona(1, 1, 0);
+        WorldLightBinding before = WorldLightBinding.Resolve(selection, _ => WorldLightBones.Carrying(night, [corona], [NoValues]), hour: 19,
+            interior: _ => false, coronas: true);
+        Assert.Single(before.Lights);
+        Assert.Empty(before.Coronas);
+        Assert.Empty(before.Positions);
+        Assert.Single(WorldLightBinding.Resolve(selection, _ => WorldLightBones.Carrying(night, [corona], [NoValues]), hour: 20,
+            interior: _ => false, coronas: true).Coronas);
     }
 
     [Fact]
