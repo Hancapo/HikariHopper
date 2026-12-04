@@ -16,6 +16,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - The DLC level menu names its three newest levels, A Safehouse in the Hills and The Kortz Center Heist among them, instead of showing their folders. ([#402](https://github.com/Hancapo/HikariHopper/pull/402))
 
+### Performance
+
+- A game open only for its files takes about 240 MB instead of 3.4 to 4 GB (GTA V Legacy, peaking at 4 GB as it opened): its world is prepared the first time it's shown, behind its loading screen, rather than as the game opens. ([#415](https://github.com/Hancapo/HikariHopper/pull/415))
+
 ## [0.4.0] - 2026-12-03
 
 ### Added

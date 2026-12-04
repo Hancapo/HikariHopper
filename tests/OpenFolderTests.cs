@@ -63,9 +63,9 @@ public sealed class OpenFolderTests : ExplorerTestBase
         Assert.False(opened.ArchiveIsRoot);
         Assert.Equal(["data"], ListedNames(opened));
 
-        // Its game's world stays its own, F6 away.
+        // Its game's world stays its own, F6 away; made only once it's shown.
         Assert.True(opened.HasWorld);
-        Assert.True(opened.WorldReady || opened.WorldPreparing);
+        Assert.False(opened.WorldPreparing);
 
         // The game's own tab is as it was.
         Assert.False(gameTab.HasFolder);

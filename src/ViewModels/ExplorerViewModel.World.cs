@@ -141,13 +141,26 @@ public sealed partial class ExplorerViewModel
     internal WorldIndex? WorldIndex => world?.Index;
 
     /// <summary>
-    /// Starts the tab's game's world on its way, in the background, when the game has one: its index is made, or read
-    /// from the cache, as the game opens, so it's ready (or nearly) by the time the world is shown.
+    /// As a game opens: the world of the game before it goes. The new game's isn't started until its world is first
+    /// shown (<see cref="EnsureWorld"/>): its index holds every placement of the map, gigabytes a tab that only browses
+    /// files has no use for. One another tab of the game started already is this tab's too, at no cost.
     /// </summary>
     private void PrepareWorld()
     {
         DetachWorld();
-        if (!HasWorld || Provider.Keys is not { } keys)
+        if (HasWorld && GameWorld.Started(Provider.GamePath))
+            EnsureWorld();
+        else
+            PublishWorldIndex();
+    }
+
+    /// <summary>
+    /// The tab's game's world on its way the first time it's shown: its index made, or read from the cache, in the
+    /// background, behind the world's loading screen. Shared with the game's other tabs, kept once made.
+    /// </summary>
+    internal void EnsureWorld()
+    {
+        if (world is not null || !HasWorld || Provider.Keys is not { } keys)
             return;
         world = GameWorld.ForGame(Provider.GamePath, keys);
         world.ProgressChanged += OnWorldProgress;
@@ -391,6 +404,9 @@ public sealed partial class ExplorerViewModel
         // Leaving the world: where its camera is, for the installation.
         if (face == TabFace.World)
             StoreSpot();
+        // Shown for the first time: its index starts now.
+        if (value == TabFace.World)
+            EnsureWorld();
         face = value;
         RaiseAll(FaceProperties);
     }
