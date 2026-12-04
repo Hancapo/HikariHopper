@@ -28,6 +28,7 @@ internal readonly record struct GtaLightValues(Vector4 CullingPlane, byte LightF
 /// <item>On at the hours it's on, fading in over the last minute before an hour it comes on at, and out over the last
 /// before one it goes off at.</item>
 /// <item>Fading out over the last 10 m before its light fade distance, and its specular before its specular one.</item>
+/// <item>Flashing by its flashiness (GtaLightFlash).</item>
 /// </list>
 /// </summary>
 internal static class GtaLightRules
@@ -113,6 +114,7 @@ internal static class GtaLightRules
             FadeDistance = values.LightFadeDistance,
             SpecularFadeDistance = values.SpecularFadeDistance,
             CullPlane = plane,
+            Flashiness = definition.Flashiness,
         };
     }
 }

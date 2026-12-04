@@ -17,6 +17,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - The DLC level menu names its three newest levels, A Safehouse in the Hills and The Kortz Center Heist among them, instead of showing their folders. ([#402](https://github.com/Hancapo/HikariHopper/pull/402))
 - An interior's lights light only what's inside it, and the outside's only what's outside, as in the game; lights that are only a corona, or that only the distant city lights draw, no longer light the world. ([#409](https://github.com/Hancapo/HikariHopper/pull/409))
 - Lights come on and go off over the last minute before their hour, fade out at their fade distance, light only the front of their culling plane and leave out the specular highlight where the game does, in the world and the 3D viewer. ([#409](https://github.com/Hancapo/HikariHopper/pull/409))
+- Lights flash as the game flashes them: candles and fires flicker, neon flickers and buzzes, alarms, strobes and blinking signs flash, and cycling lights fade through their colours, their coronas with them; a light's corona also fades in and out with its hours. ([#410](https://github.com/Hancapo/HikariHopper/pull/410))
 
 ## [0.4.0] - 2026-12-03
 
