@@ -15,6 +15,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 #### GTA V
 
 - The DLC level menu names its three newest levels, A Safehouse in the Hills and The Kortz Center Heist among them, instead of showing their folders. ([#402](https://github.com/Hancapo/HikariHopper/pull/402))
+- An interior's lights light only what's inside it, and the outside's only what's outside, as in the game; lights that are only a corona, or that only the distant city lights draw, no longer light the world. ([#409](https://github.com/Hancapo/HikariHopper/pull/409))
+- Lights come on and go off over the last minute before their hour, fade out at their fade distance, light only the front of their culling plane and leave out the specular highlight where the game does, in the world and the 3D viewer. ([#409](https://github.com/Hancapo/HikariHopper/pull/409))
 
 ## [0.4.0] - 2026-12-03
 

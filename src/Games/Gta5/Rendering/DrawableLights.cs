@@ -33,6 +33,19 @@ internal static class DrawableLights
         return lights;
     }
 
+    /// <summary>Each light's GTA V values (its culling plane and fade distances), in the order <see cref="Of"/> gives the lights.</summary>
+    public static IReadOnlyList<GtaLightValues> ValuesOf(IReadOnlyList<SceneModel> models, IReadOnlyList<DrawableLight>? fragmentLights = null)
+    {
+        var values = new List<GtaLightValues>();
+        foreach (SceneModel model in models)
+            foreach (DrawableLight light in model.Drawable.Lights)
+                values.Add(GtaLightValues.From(light.Attributes));
+        if (fragmentLights is { Count: > 0 } && models.Count > 0)
+            foreach (DrawableLight light in fragmentLights)
+                values.Add(GtaLightValues.From(light.Attributes));
+        return values;
+    }
+
     /// <summary>Each light's corona values, in the order <see cref="Of"/> gives the lights.</summary>
     public static IReadOnlyList<DrawableLightCorona> CoronasOf(IReadOnlyList<SceneModel> models, IReadOnlyList<DrawableLight>? fragmentLights = null)
     {

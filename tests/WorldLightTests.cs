@@ -48,7 +48,7 @@ public sealed class WorldLightTests
         Assert.Equal(LocalLightFrame.Capacity, frame.Count);
         ReadOnlySpan<float> packed = MemoryMarshal.Cast<byte, float>(frame.LightData);
         Assert.Equal(61, packed[1]);
-        Assert.Equal(60 + LocalLightFrame.Capacity, packed[(LocalLightFrame.Capacity - 1) * 16 + 1]);
+        Assert.Equal(60 + LocalLightFrame.Capacity, packed[(LocalLightFrame.Capacity - 1) * LocalLightFrame.Floats + 1]);
     }
 
     [Fact]
