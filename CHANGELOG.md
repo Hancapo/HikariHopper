@@ -10,6 +10,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Changed
+
+- The world keeps at most half of the memory Windows gives the app on the graphics card, between 1 and 4 GB, instead of 4 GB on every card: on cards with less than 8 GB it no longer fills the card past what the frame itself needs. ([#417](https://github.com/Hancapo/HikariHopper/pull/417))
+
 ### Fixed
 
 #### GTA V
