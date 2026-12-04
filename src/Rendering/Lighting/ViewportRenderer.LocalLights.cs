@@ -23,6 +23,8 @@ internal sealed unsafe partial class ViewportRenderer
 
     // The model's lights, in its own coordinates, and those lit at the hour last drawn.
     private IReadOnlyList<WorldLightDefinition> modelLights = [];
+    // Their GTA V values (GtaLightRules), in their order; none for another game's.
+    private IReadOnlyList<GtaLightValues> modelLightValues = [];
     private (int Hour, LocalLight[] Lights)? modelLit;
 
     /// <summary>The world's lights, copied: each frame draws at most 512, nearest the camera; none removes them all.</summary>
@@ -37,16 +39,24 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>The LOD lights drawn in the last frame.</summary>
     internal int LodLightCount => lodLightFrame.Count;
 
-    // The shown model's lights that are on at the viewer's hour, where they are in it.
+    // The shown model's lights that are on at the viewer's hour, where they are in it: a GTA V light by the game's rules
+    // (GtaLightRules), outside an interior, kept through the last minute before an hour it comes on at.
     private LocalLight[] ModelLights()
     {
         int hour = Math.Clamp((int)MathF.Floor(Hours), 0, 23);
         if (modelLit is { } lit && lit.Hour == hour)
             return lit.Lights;
         var lights = new List<LocalLight>();
-        foreach (WorldLightDefinition definition in modelLights)
-            if (WorldLightBinding.ActiveAt(definition, hour) && WorldLightBinding.ToLocal(definition, System.Numerics.Matrix4x4.Identity) is { } light)
+        bool gta = modelLightValues.Count == modelLights.Count && modelLights.Count > 0;
+        for (int i = 0; i < modelLights.Count; i++)
+        {
+            WorldLightDefinition definition = modelLights[i];
+            GtaLightValues? values = gta ? modelLightValues[i] : null;
+            bool on = values is null ? WorldLightBinding.ActiveAt(definition, hour)
+                : GtaLightRules.OnDuring(definition.TimeFlags, hour) && GtaLightRules.LightsScene(definition.Flags);
+            if (on && WorldLightBinding.ToLocal(definition, System.Numerics.Matrix4x4.Identity, values) is { } light)
                 lights.Add(light);
+        }
         modelLit = (hour, [.. lights]);
         return modelLit.Value.Lights;
     }
@@ -58,9 +68,9 @@ internal sealed unsafe partial class ViewportRenderer
             return;
         IReadOnlyList<LocalLight> lights = worldShown ? localLights : surfaceVertices is not null ? ModelLights() : [];
         localLightFrame.Update(lights, Camera.Eye, Camera.Forward, worldShown ? WorldShadowCascades.Near : OrbitCamera.NearPlane, Aspect,
-            worldShown ? Camera.Eye : origin);
+            worldShown ? Camera.Eye : origin, Hours);
         if (localLightFrame.Count > 0)
-            queue.WriteBuffer(localLightBuffer, 0, localLightFrame.LightData[..(localLightFrame.Count * 64)]);
+            queue.WriteBuffer(localLightBuffer, 0, localLightFrame.LightData[..(localLightFrame.Count * LocalLightFrame.Bytes)]);
         queue.WriteBuffer(localLightTiles, 0, MemoryMarshal.AsBytes(localLightFrame.TileMasks));
         if (lodLightBuffer is null || lodLightTiles is null)
             return;
@@ -68,7 +78,7 @@ internal sealed unsafe partial class ViewportRenderer
         lodLightFrame.Update(worldShown ? lodLights : [], Camera.Eye, Camera.Forward, worldShown ? WorldShadowCascades.Near : OrbitCamera.NearPlane, Aspect,
             worldShown ? Camera.Eye : origin, localLightFrame.Selected);
         if (lodLightFrame.Count > 0)
-            queue.WriteBuffer(lodLightBuffer, 0, lodLightFrame.LightData[..(lodLightFrame.Count * 64)]);
+            queue.WriteBuffer(lodLightBuffer, 0, lodLightFrame.LightData[..(lodLightFrame.Count * LocalLightFrame.Bytes)]);
         queue.WriteBuffer(lodLightTiles, 0, MemoryMarshal.AsBytes(lodLightFrame.TileData));
     }
 }

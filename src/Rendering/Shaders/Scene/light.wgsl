@@ -77,14 +77,24 @@ struct Light {
 // The local lights drawables are lit by (ViewportRenderer.LocalLights.cs): a model's own in the 3D viewer, the cut's in
 // a world. At most 512 nearest the camera that reach the screen, each a position relative to the scene's origin and
 // its radius, its colour times its intensity and its type (1 a spot, 2 a capsule), its direction and a spot's inner
-// cosine, then its outer cosine, falloff exponent and a capsule's length; and a 32 by 18 grid of the screen, each
-// tile's lights as a 512-bit mask.
+// cosine, then its outer cosine, falloff exponent and a capsule's length; a plane it lights only the front of (its
+// normal and offset from the scene's origin; none at zero); and its flags (LocalLightFlags) and how much of its specular
+// is left (GTA V's rules, GtaLightRules); and a 32 by 18 grid of the screen, each tile's lights as a 512-bit mask.
 struct LocalLight {
     position_radius: vec4f,
     colour_type: vec4f,
     direction_inner: vec4f,
     outer_falloff: vec4f,
+    cull_plane: vec4f,
+    flags_specular: vec4f,
 };
+
+// LocalLightFlags.
+const LOCAL_LIGHT_INTERIOR_ONLY: u32 = 1u;
+const LOCAL_LIGHT_EXTERIOR_ONLY: u32 = 2u;
+const LOCAL_LIGHT_NO_SPECULAR: u32 = 4u;
+const LOCAL_LIGHT_NO_ALPHA: u32 = 8u;
+const LOCAL_LIGHT_FROM_SUN: u32 = 16u;
 
 @group(2) @binding(5) var<storage, read> local_lights: array<LocalLight, 512>;
 @group(2) @binding(6) var<storage, read> local_light_tiles: array<u32, 9216>;
@@ -237,6 +247,16 @@ fn local_lights_by(albedo: vec3f, kept: f32, spec: f32, exponent: f32, fresnel_v
             let index = word * 32u + firstTrailingBit(mask);
             mask &= mask - 1u;
             let source = local_lights[index];
+            // GTA V's rules (the deferred lights' programs): an interior's lights light only what's inside it, the
+            // outside's only what's out; one kept off see-through surfaces doesn't light the glass; and a light lights
+            // only the front of its culling plane.
+            let flags = u32(source.flags_specular.x);
+            let inside = shaded_room.w > 0.5;
+            if (((flags & LOCAL_LIGHT_INTERIOR_ONLY) != 0u && !inside) || ((flags & LOCAL_LIGHT_EXTERIOR_ONLY) != 0u && inside)
+                || ((flags & LOCAL_LIGHT_NO_ALPHA) != 0u && glass_alpha >= 0.0)) {
+                continue;
+            }
+            if (any(source.cull_plane != vec4f(0.0)) && dot(vec4f(local_place, 1.0), source.cull_plane) < 0.0) { continue; }
             let delta = local_light_point(source) - local_place;
             let distance2 = dot(delta, delta);
             let radius = source.position_radius.w;
@@ -260,8 +280,12 @@ fn local_lights_by(albedo: vec3f, kept: f32, spec: f32, exponent: f32, fresnel_v
             }
             let h_dot_l = saturate(dot(half_vector, to_light));
             let n_dot_h = saturate(dot(normal, half_vector));
-            let highlight = (exponent + 2.0) / 8.0 * pow(n_dot_h + 1e-8, exponent) * fresnel(fresnel_value, h_dot_l);
-            radiance += source.colour_type.rgb * attenuation * n_dot_l * (albedo * kept + vec3f(spec * highlight));
+            // Its specular as far as its specular fade leaves it; none for a light without one.
+            let specular = select(source.flags_specular.y, 0.0, (flags & LOCAL_LIGHT_NO_SPECULAR) != 0u);
+            let highlight = (exponent + 2.0) / 8.0 * pow(n_dot_h + 1e-8, exponent) * fresnel(fresnel_value, h_dot_l) * specular;
+            // A light made from the sun takes the directional light's colour.
+            let colour = select(source.colour_type.rgb, source.colour_type.rgb * light.sun_colour.rgb, (flags & LOCAL_LIGHT_FROM_SUN) != 0u);
+            radiance += colour * attenuation * n_dot_l * (albedo * kept + vec3f(spec * highlight));
         }
     }
     return radiance;
