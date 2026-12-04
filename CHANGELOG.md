@@ -10,6 +10,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Added
+
+- Search results can be dragged out of the app like any other files, from wherever they are in the game: written as they're dropped, with the copy's progress, and a later file of a name already dragged numbered " (2)". ([#414](https://github.com/Hancapo/HikariHopper/pull/414))
+
 ### Fixed
 
 #### GTA V
