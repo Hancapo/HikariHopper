@@ -99,7 +99,9 @@ const LOCAL_LIGHT_NO_ALPHA: u32 = 8u;
 const LOCAL_LIGHT_FROM_SUN: u32 = 16u;
 
 @group(2) @binding(5) var<storage, read> local_lights: array<LocalLight, 512>;
-@group(2) @binding(6) var<storage, read> local_light_tiles: array<u32, 9216>;
+// The clusters of the view (LocalLightFrame: 32 by 18 tiles of the screen, 24 slices along the view) as a list of each
+// one's lights: its first light's place and how many, then the places.
+@group(2) @binding(6) var<storage, read> local_light_tiles: array<u32, 158720>;
 
 // GTA V's LOD lights in a world (ViewportRenderer.LocalLights.cs, GtaLodLightSelection): at most 6144 as LocalLights,
 // and the clusters of the view (LodLightFrame: 64 by 36 tiles of the screen, 20 slices along the view) as a list of each
@@ -160,23 +162,22 @@ fn use_local_lights(pixel: vec2f, place: vec3f) {
     local_place = place;
 }
 
-// Where the tile holding the pixel being shaded starts in the masks, sixteen words of them: past the end (no lights)
-// unless use_local_lights was called.
-fn local_light_tile() -> u32 {
+// The lights that can reach the pixel being shaded: where its cluster's list starts in local_light_tiles and how many
+// it has; none unless use_local_lights was called. Its tile of the frame the surfaces are drawn into
+// (scene.viewport.zw), its slice by its depth along the view from the camera (the viewer draws from the model's middle),
+// the first to 1 m, the rest further by a factor each to 2 km.
+fn local_light_list() -> vec2u {
     if (!local_lights_on) {
-        return 9216u;
+        return vec2u(0u);
     }
-    // The tiles cover the frame the surfaces are drawn into (scene.viewport.zw).
-    let tile = min(vec2u(local_pixel / max(scene.viewport.zw, vec2f(1.0)) * vec2f(32.0, 18.0)), vec2u(31u, 17u));
-    return (tile.y * 32u + tile.x) * 16u;
-}
-
-// One word of the pixel's tile's mask: the lights 32 * word to 32 * word + 31 that reach it.
-fn local_light_word(tile: u32, word: u32) -> u32 {
-    if (tile >= 9216u) {
-        return 0u;
+    let cell = min(vec2u(local_pixel / max(scene.viewport.zw, vec2f(1.0)) * vec2f(32.0, 18.0)), vec2u(31u, 17u));
+    let depth = dot(local_place + scene.origin.xyz - scene.eye.xyz, scene.forward.xyz);
+    var slice = 0u;
+    if (depth >= 1.0) {
+        slice = min(1u + u32(floor(log(depth) * (23.0 / log(2000.0)))), 23u);
     }
-    return local_light_tiles[tile + word];
+    let cluster = ((slice * 18u + cell.y) * 32u + cell.x) * 2u;
+    return vec2u(local_light_tiles[cluster], local_light_tiles[cluster + 1u]);
 }
 
 // GTA's local lights over what a deferred shader wrote, as PS_pointCM_standard and PS_spotCM_standard light it (in
@@ -265,14 +266,11 @@ fn projected_light(source: LocalLight, light_to_surface: vec3f) -> vec3f {
 // Either: the glass's alpha, or below nought for the cosine as it is.
 fn local_lights_by(albedo: vec3f, kept: f32, spec: f32, exponent: f32, fresnel_value: f32, normal: vec3f, view: vec3f,
     glass_alpha: f32) -> vec3f {
-    let tile = local_light_tile();
+    let list = local_light_list();
     var radiance = vec3f(0.0);
-    for (var word = 0u; word < 16u; word++) {
-        var mask = local_light_word(tile, word);
-        while (mask != 0u) {
-            let index = word * 32u + firstTrailingBit(mask);
-            mask &= mask - 1u;
-            let source = local_lights[index];
+    for (var i = 0u; i < list.y; i++) {
+        {
+            let source = local_lights[local_light_tiles[list.x + i]];
             // GTA V's rules (the deferred lights' programs): an interior's lights light only what's inside it, the
             // outside's only what's out; one kept off see-through surfaces doesn't light the glass; and a light lights
             // only the front of its culling plane.
