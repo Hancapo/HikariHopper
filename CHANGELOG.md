@@ -20,6 +20,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Lights flash as the game flashes them: candles and fires flicker, neon flickers and buzzes, alarms, strobes and blinking signs flash, and cycling lights fade through their colours, their coronas with them; a light's corona also fades in and out with its hours. ([#410](https://github.com/Hancapo/HikariHopper/pull/410))
 - Lights with a projected texture cast it, a spot across its cone and a point light all round, as the game finds it in the model's texture dictionaries. ([#411](https://github.com/Hancapo/HikariHopper/pull/411))
 
+### Performance
+
+- Local lights cost only the pixels near them along the view, not every pixel their sphere covers on screen: in an interior full of lights a frame takes half as long (Michael's house at 2512×1252, 18.5 ms to 9.3 ms looking its busiest way), and a city street at night a third less (15.0 ms to 10.1 ms). ([#412](https://github.com/Hancapo/HikariHopper/pull/412))
+
 ## [0.4.0] - 2026-12-03
 
 ### Added
