@@ -247,6 +247,14 @@ internal sealed unsafe partial class ViewportRenderer
                     Visibility = ShaderStage.Fragment,
                     Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
                 },
+                // GTA V's lights' projected textures (ViewportRenderer.LightTextures).
+                new BindGroupLayoutEntry
+                {
+                    Binding = 17,
+                    Visibility = ShaderStage.Fragment,
+                    Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2Array },
+                },
+                new BindGroupLayoutEntry { Binding = 18, Visibility = ShaderStage.Fragment, Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering } },
             ],
         });
         localLightBuffer = device.CreateBuffer(new BufferDescriptor { Size = World.LocalLightFrame.LightBytes, Usage = BufferUsage.Storage | BufferUsage.CopyDst });
@@ -254,6 +262,7 @@ internal sealed unsafe partial class ViewportRenderer
         localLightTiles = device.CreateBuffer(new BufferDescriptor { Size = World.LocalLightFrame.TileBytes, Usage = BufferUsage.Storage | BufferUsage.CopyDst });
         lodLightBuffer = device.CreateBuffer(new BufferDescriptor { Size = World.LodLightFrame.LightBytes, Usage = BufferUsage.Storage | BufferUsage.CopyDst });
         lodLightTiles = device.CreateBuffer(new BufferDescriptor { Size = World.LodLightFrame.TileBytes, Usage = BufferUsage.Storage | BufferUsage.CopyDst });
+        CreateLightTextures();
         CreateShadowMap();
 
         // The shadow map: depth only, from the sun, nearer is smaller.
@@ -704,6 +713,8 @@ internal sealed unsafe partial class ViewportRenderer
                 new BindGroupEntry { Binding = 14, TextureView = WaterRippleView() },
                 new BindGroupEntry { Binding = 15, TextureView = WaveHeightView() },
                 new BindGroupEntry { Binding = 16, TextureView = WaveFoamView() },
+                new BindGroupEntry { Binding = 17, TextureView = lightTexturesView! },
+                new BindGroupEntry { Binding = 18, Sampler = lightTextureSampler! },
             ],
         });
         lightGroup = LightGroup(sceneMap!.View);

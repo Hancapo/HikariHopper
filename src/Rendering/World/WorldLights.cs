@@ -83,6 +83,12 @@ internal readonly record struct LocalLight
     /// <summary>How it flashes (GTA V's flashiness, GtaLightFlash); steady by default.</summary>
     public byte Flashiness { get; init; }
 
+    /// <summary>The texture it projects across its light (GTA V's); none by default.</summary>
+    public FiveFury.Textures.Texture? ProjectedTexture { get; init; }
+
+    /// <summary>The way up its projected texture, a unit across <see cref="Direction"/>; none without one.</summary>
+    public Vector3 Tangent { get; init; }
+
     /// <exception cref="ArgumentOutOfRangeException">A value that isn't finite or is out of its range.</exception>
     public LocalLight(LocalLightType type, Vector3 position, Vector3 colour, float intensity, float radius,
         Vector3 direction = default, float innerCos = 1, float outerCos = 0, float falloffExponent = 2, float extent = 0)
@@ -127,8 +133,8 @@ internal readonly record struct LocalLight
 /// </summary>
 internal sealed class LocalLightFrame
 {
-    // Each light 96 bytes (24 floats), as Scene/light.wgsl's LocalLight.
-    internal const int Floats = 24, Bytes = Floats * 4;
+    // Each light 112 bytes (28 floats), as Scene/light.wgsl's LocalLight.
+    internal const int Floats = 28, Bytes = Floats * 4;
     internal const int Capacity = 512, Columns = 32, Rows = 18, Words = Capacity / 32, LightBytes = Capacity * Bytes, TileBytes = Columns * Rows * Words * 4;
 
     private readonly byte[] lightData = new byte[LightBytes];
@@ -156,8 +162,12 @@ internal sealed class LocalLightFrame
     /// </summary>
     /// <param name="hours">The time of day (0 to 24), which a light's hours fade it by.</param>
     /// <param name="milliseconds">The clock a light flashes by (GtaLightFlash).</param>
+    /// <param name="textureLayer">
+    /// Where a kept light's projected texture is for the shader this frame: its layer of the light textures, or below
+    /// nought for none (the light lit plain).
+    /// </param>
     internal void Update(IReadOnlyList<LocalLight> lights, Vector3 eye, Vector3 forward, float near, float aspect, Vector3 relativeTo, float hours = 12,
-        uint milliseconds = 0)
+        uint milliseconds = 0, Func<FiveFury.Textures.Texture, int>? textureLayer = null)
     {
         Count = 0;
         Array.Clear(tileMasks);
@@ -198,7 +208,8 @@ internal sealed class LocalLightFrame
         for (int i = 0; i < Count; i++)
         {
             LocalLight light = selected[i];
-            Write(light, relativeTo, data.Slice(i * Floats, Floats), fades[i].Light, fades[i].Specular);
+            int layer = light.ProjectedTexture is { } texture && textureLayer is not null ? textureLayer(texture) : -1;
+            Write(light, relativeTo, data.Slice(i * Floats, Floats), fades[i].Light, fades[i].Specular, layer);
             TileBounds rectangle = bounds[i];
             uint mask = 1u << (i & 31);
             for (int y = rectangle.Top; y <= rectangle.Bottom; y++)
@@ -208,8 +219,9 @@ internal sealed class LocalLightFrame
     }
 
     // A light as Scene/light.wgsl's LocalLight lays it out, relative to where the scene is drawn from: faded by
-    // <paramref name="fade"/>, its specular by <paramref name="specular"/>.
-    internal static void Write(in LocalLight light, Vector3 relativeTo, Span<float> target, float fade = 1, float specular = 1)
+    // <paramref name="fade"/>, its specular by <paramref name="specular"/>, its projected texture at
+    // <paramref name="textureLayer"/> of the light textures (none below nought).
+    internal static void Write(in LocalLight light, Vector3 relativeTo, Span<float> target, float fade = 1, float specular = 1, int textureLayer = -1)
     {
         target.Clear();
         (light.Position - relativeTo).CopyTo(target);
@@ -230,6 +242,12 @@ internal sealed class LocalLightFrame
         }
         target[20] = light.Flags;
         target[21] = specular;
+        // Its projected texture's way up, and its layer counted from one (none at nought).
+        if (textureLayer >= 0)
+        {
+            light.Tangent.CopyTo(target[24..]);
+            target[27] = textureLayer + 1;
+        }
     }
 
     internal static bool Project(in LocalLight light, Vector3 eye, Vector3 forward, Vector3 right, Vector3 up, float near, float aspect,
