@@ -287,6 +287,34 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void HelpOpensTheLogFolder()
+    {
+        Explorer ui = OpenExplorer(openGame: false);
+        MenuRow menus = ui.Find<MenuRow>();
+        Views.Controls.RetroMenuItem logs = menus.MenuFor(menus.HelpButton).Items.OfType<Views.Controls.RetroMenuItem>()
+            .Single(item => item.Text == "Open log folder");
+        string folder = Infrastructure.AppLog.Folder;
+        Func<TopLevel?, DirectoryInfo, Task> open = SettingsDialog.OpenFolder;
+        var opened = new List<string>();
+        SettingsDialog.OpenFolder = (_, shown) => { opened.Add(shown.FullName); return Task.CompletedTask; };
+        try
+        {
+            Infrastructure.AppLog.Folder = Path.Combine(Path.GetTempPath(), $"hh-logs-{Guid.NewGuid():N}");
+            logs.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            Pump();
+            // Made if nothing has been written there yet, and shown.
+            Assert.Equal([Infrastructure.AppLog.Folder], opened);
+            Assert.True(Directory.Exists(Infrastructure.AppLog.Folder));
+            Directory.Delete(Infrastructure.AppLog.Folder);
+        }
+        finally
+        {
+            SettingsDialog.OpenFolder = open;
+            Infrastructure.AppLog.Folder = folder;
+        }
+    }
+
+    [AvaloniaFact]
     public void FileOpenGameListsTheGamesAsTheLauncherDoes()
     {
         Explorer ui = OpenExplorer(openGame: false);

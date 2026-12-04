@@ -13,11 +13,20 @@ internal static class Program
     {
         // First of all: an update being installed runs the app with Velopack's arguments, which this answers and exits.
         Velopack.VelopackApp.Build().Run();
-        if (args is not ["--self-test", .. var rest])
-            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
-        // A WinExe has no console of its own; report to the terminal it was started from.
-        AttachConsole(AttachParentProcess);
-        return SelfTest.Run(rest is [var root, ..] ? root : GameSettings.ConfiguredGameRootToOpen(), Console.Out);
+        // The log, from here on, with whatever takes the app down (Infrastructure/AppLog.cs).
+        AppLog.Start(args is ["--self-test", ..] ? "self-test" : "app");
+        try
+        {
+            if (args is not ["--self-test", .. var rest])
+                return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            // A WinExe has no console of its own; report to the terminal it was started from.
+            AttachConsole(AttachParentProcess);
+            return SelfTest.Run(rest is [var root, ..] ? root : GameSettings.ConfiguredGameRootToOpen(), Console.Out);
+        }
+        finally
+        {
+            AppLog.Stop();
+        }
     }
 
     private const int AttachParentProcess = -1;
