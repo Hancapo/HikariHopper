@@ -10,6 +10,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Changed
+
+- The search box says where it searches, Folder, RPF or Game, in a dropdown at its end, and reads in the interface's font; while searching, an X beside it leaves the search. ([#413](https://github.com/Hancapo/HikariHopper/pull/413))
+
 ### Fixed
 
 #### GTA V
