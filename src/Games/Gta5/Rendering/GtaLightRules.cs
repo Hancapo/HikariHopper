@@ -2,18 +2,22 @@ using System.Numerics;
 using FiveFury.Extensions;
 using HikariHopper.Rendering.World;
 using RedFury.World;
+using VectorMath = CommonFury.Numerics.VectorMath;
 
 namespace HikariHopper.Rendering;
 
 /// <summary>
 /// What a GTA V drawable light carries beside RedFury's light values, in the order its drawables give their lights (as
-/// <see cref="DrawableLightCorona"/>): its culling plane, in its own coordinates, and how far off its light and its
-/// specular fade out, in metres (none at nought).
+/// <see cref="DrawableLightCorona"/>): its culling plane, in its own coordinates, how far off its light and its
+/// specular fade out, in metres (none at nought), and the texture it projects, found by its key in its archetype's
+/// dictionaries (none without one, or where they haven't it).
 /// </summary>
-internal readonly record struct GtaLightValues(Vector4 CullingPlane, byte LightFadeDistance, byte SpecularFadeDistance)
+internal readonly record struct GtaLightValues(Vector4 CullingPlane, byte LightFadeDistance, byte SpecularFadeDistance,
+    FiveFury.Textures.Texture? ProjectedTexture = null)
 {
-    public static GtaLightValues From(LightAttrDef light) =>
-        new(light.CullingPlane, light.LightFadeDistance, light.SpecularFadeDistance);
+    public static GtaLightValues From(LightAttrDef light, TextureLookup? lookup = null) =>
+        new(light.CullingPlane, light.LightFadeDistance, light.SpecularFadeDistance,
+            light.ProjectedTextureKey != 0 ? lookup?.FindHash(light.ProjectedTextureKey) : null);
 }
 
 /// <summary>
@@ -29,6 +33,7 @@ internal readonly record struct GtaLightValues(Vector4 CullingPlane, byte LightF
 /// before one it goes off at.</item>
 /// <item>Fading out over the last 10 m before its light fade distance, and its specular before its specular one.</item>
 /// <item>Flashing by its flashiness (GtaLightFlash).</item>
+/// <item>A point or spot light's projected texture across its light, turned by its tangent (a capsule projects none).</item>
 /// </list>
 /// </summary>
 internal static class GtaLightRules
@@ -79,6 +84,16 @@ internal static class GtaLightRules
         return (clampedInner, clampedOuter);
     }
 
+    // The light's tangent placed, as the game turns its projected texture by (its own tangent normalised when longer
+    // than a unit); up its y where it has none.
+    private static Vector3 Tangent(Vector3 tangent, Matrix4x4 transform)
+    {
+        if (tangent.LengthSquared() > 1)
+            tangent = Vector3.Normalize(tangent);
+        Vector3 placed = Vector3.TransformNormal(tangent, transform);
+        return placed.LengthSquared() > 1e-12f && VectorMath.IsFinite(placed) ? Vector3.Normalize(placed) : Vector3.UnitY;
+    }
+
     /// <summary>
     /// The light with the game's rules on it: where it's lit (inside or outside, from its placement being in an
     /// interior), its shader flags, its hours, fades and culling plane, placed by <paramref name="transform"/>.
@@ -115,6 +130,8 @@ internal static class GtaLightRules
             SpecularFadeDistance = values.SpecularFadeDistance,
             CullPlane = plane,
             Flashiness = definition.Flashiness,
+            ProjectedTexture = light.Type == LocalLightType.Capsule ? null : values.ProjectedTexture,
+            Tangent = values.ProjectedTexture is null ? default : Tangent(definition.Tangent, transform),
         };
     }
 }

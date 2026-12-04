@@ -78,8 +78,9 @@ struct Light {
 // a world. At most 512 nearest the camera that reach the screen, each a position relative to the scene's origin and
 // its radius, its colour times its intensity and its type (1 a spot, 2 a capsule), its direction and a spot's inner
 // cosine, then its outer cosine, falloff exponent and a capsule's length; a plane it lights only the front of (its
-// normal and offset from the scene's origin; none at zero); and its flags (LocalLightFlags) and how much of its specular
-// is left (GTA V's rules, GtaLightRules); and a 32 by 18 grid of the screen, each tile's lights as a 512-bit mask.
+// normal and offset from the scene's origin; none at zero); its flags (LocalLightFlags) and how much of its specular
+// is left (GTA V's rules, GtaLightRules); and its projected texture's way up and its layer of light_textures counted
+// from one (none at nought); and a 32 by 18 grid of the screen, each tile's lights as a 512-bit mask.
 struct LocalLight {
     position_radius: vec4f,
     colour_type: vec4f,
@@ -87,6 +88,7 @@ struct LocalLight {
     outer_falloff: vec4f,
     cull_plane: vec4f,
     flags_specular: vec4f,
+    tangent_texture: vec4f,
 };
 
 // LocalLightFlags.
@@ -128,6 +130,9 @@ fn lod_light_cluster() -> u32 {
 @group(2) @binding(15) var water_wave_heights: texture_2d<f32>;
 // The foam the waves raise over their square, which the water and the shore's foam read (Gta5/water_wet.wgsl).
 @group(2) @binding(16) var water_wave_foam: texture_2d<f32>;
+// GTA V's lights' projected textures in use, one a layer (ViewportRenderer.LightTextures), read clamped at their top mip.
+@group(2) @binding(17) var light_textures: texture_2d_array<f32>;
+@group(2) @binding(18) var light_texture_sampler: sampler;
 
 // Set by a fragment entry point that takes the local lights: the pixel and the point being shaded, relative to the
 // scene's origin. Left off where the screen's tiles don't apply (the reflection map).
@@ -236,6 +241,27 @@ fn gta_local_lights_glass(albedo: vec3f, kept: f32, spec: f32, exponent: f32, fr
     return local_lights_by(albedo, kept, spec, exponent, fresnel_value, normal, view, saturate(alpha));
 }
 
+// What a light's projected texture lets through towards a point, from the light to it (PS_spot's and PS_point's
+// textured passes): across a spot's cone, to its outer angle's edge; round a point light as a paraboloid about its
+// direction; turned by its tangent, the texture's colour squared as the game takes diffuse colours.
+fn projected_light(source: LocalLight, light_to_surface: vec3f) -> vec3f {
+    let direction = source.direction_inner.xyz;
+    let tangent = source.tangent_texture.xyz;
+    var uv = vec3f(dot(cross(-direction, tangent), light_to_surface), dot(tangent, light_to_surface), dot(-direction, light_to_surface));
+    var at: vec2f;
+    if (source.colour_type.w > 0.5) {
+        let outer = source.outer_falloff.x;
+        let t = outer / sqrt(max(1.0 - outer * outer, 1e-8));
+        at = saturate(uv.xy * (0.5 * t / uv.z) + 0.5);
+    } else {
+        let distance = length(light_to_surface);
+        at = uv.xy / max(distance - uv.z, 1e-6) * 0.5 + 0.5;
+    }
+    let layer = i32(source.tangent_texture.w + 0.5) - 1;
+    let texel = textureSampleLevel(light_textures, light_texture_sampler, at, layer, 0.0).rgb;
+    return texel * texel;
+}
+
 // Either: the glass's alpha, or below nought for the cosine as it is.
 fn local_lights_by(albedo: vec3f, kept: f32, spec: f32, exponent: f32, fresnel_value: f32, normal: vec3f, view: vec3f,
     glass_alpha: f32) -> vec3f {
@@ -284,7 +310,10 @@ fn local_lights_by(albedo: vec3f, kept: f32, spec: f32, exponent: f32, fresnel_v
             let specular = select(source.flags_specular.y, 0.0, (flags & LOCAL_LIGHT_NO_SPECULAR) != 0u);
             let highlight = (exponent + 2.0) / 8.0 * pow(n_dot_h + 1e-8, exponent) * fresnel(fresnel_value, h_dot_l) * specular;
             // A light made from the sun takes the directional light's colour.
-            let colour = select(source.colour_type.rgb, source.colour_type.rgb * light.sun_colour.rgb, (flags & LOCAL_LIGHT_FROM_SUN) != 0u);
+            var colour = select(source.colour_type.rgb, source.colour_type.rgb * light.sun_colour.rgb, (flags & LOCAL_LIGHT_FROM_SUN) != 0u);
+            if (source.tangent_texture.w > 0.5) {
+                colour *= projected_light(source, -delta);
+            }
             radiance += colour * attenuation * n_dot_l * (albedo * kept + vec3f(spec * highlight));
         }
     }
