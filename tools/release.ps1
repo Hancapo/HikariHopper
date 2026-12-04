@@ -39,9 +39,13 @@ if ($LASTEXITCODE -ne 0) { $log | Write-Host; throw 'Publish failed' }
 # function pointer. Its newest release, 2.4.2-beta, which Vortice 3.8.3 takes, still has them.
 $warnings = $log | Select-String 'warning IL\d+' | Where-Object { $_.Line -notmatch "warning IL2104: Assembly 'SharpGen\.Runtime' produced trim warnings" } | Sort-Object -Unique
 if ($warnings) { $warnings | Write-Host; throw 'The AOT compiler reported warnings; any of them can fail at runtime' }
-# Third-party notices are shown in the app instead; debug symbols aren't shipped.
+# Third-party notices are shown in the app instead; debug symbols aren't shipped, but kept beside the release
+# (artifacts\HikariHopper-<version>-symbols), to read the crash dumps a user sends (the log folder's dumps).
 Remove-Item (Join-Path $build 'licenses') -Recurse -Force -ErrorAction SilentlyContinue
-Get-ChildItem $build -Filter *.pdb | Remove-Item
+$symbols = Join-Path $Output "HikariHopper-$version-symbols"
+if (Test-Path $symbols) { Remove-Item $symbols -Recurse -Force }
+New-Item -ItemType Directory -Force $symbols | Out-Null
+Get-ChildItem $build -Filter *.pdb | Move-Item -Destination $symbols
 
 # Nothing shipped may name this machine's folders, such as a PDB path in a binary's debug directory.
 $private = @($env:USERPROFILE, (Resolve-Path (Join-Path $PSScriptRoot '..')).Path) | Where-Object { $_ }

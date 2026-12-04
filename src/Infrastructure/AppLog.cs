@@ -7,9 +7,11 @@ namespace HikariHopper.Infrastructure;
 
 /// <summary>
 /// The app's log (Serilog): a file a day in <see cref="Folder"/>, the last two weeks kept, each line written through as
-/// it's logged so a crash can't lose it. It starts with what was run where (the version, Windows, .NET, the processor),
-/// and takes every exception nothing caught: on the UI thread, on any other, and in a task nobody awaited. The GPU's
-/// own record of what it was asked for and what Direct3D said stays in gpu.log beside it.
+/// it's logged so a crash can't lose it. It starts with what was run where (the version, Windows, .NET, the processor)
+/// and what became of the sessions before (<see cref="CrashHistory"/>), and takes every exception nothing caught: on
+/// the UI thread, on any other, in a task nobody awaited, and native crashes .NET never sees, each with a minidump
+/// (<see cref="CrashDumps"/>). The GPU's own record of what it was asked for and what Direct3D said stays in gpu.log
+/// beside it.
 /// </summary>
 internal static class AppLog
 {
@@ -19,9 +21,9 @@ internal static class AppLog
     private static Exception? lastUnhandled;
     private static bool started;
 
-    /// <summary>Where the logs are: %LOCALAPPDATA%\HikariHopper\logs.</summary>
-    public static string Folder { get; set; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HikariHopper", "logs");
+    /// <summary>Where the logs are: %LOCALAPPDATA%\HikariHopper\logs, or HIKARI_LOG_FOLDER (a test's).</summary>
+    public static string Folder { get; set; } = Environment.GetEnvironmentVariable("HIKARI_LOG_FOLDER") is { Length: > 0 } folder ? folder
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HikariHopper", "logs");
 
     /// <summary>
     /// Starts the log: from here on, <see cref="For{T}"/> loggers write to it, and exceptions nothing caught are
@@ -49,6 +51,8 @@ internal static class AppLog
             Views.StartPage.AppVersion, BuildInfo.IsRelease ? "release" : "dev build", mode, RuntimeInformation.OSDescription,
             RuntimeInformation.FrameworkDescription, RuntimeInformation.ProcessArchitecture.ToString(), Environment.ProcessorCount,
             System.Globalization.CultureInfo.CurrentCulture.Name);
+        CrashDumps.Install();
+        CrashHistory.Begin(Log.ForContext(Constants.SourceContextPropertyName, "Sessions"));
     }
 
     /// <summary>Takes the UI thread's exceptions too, once Avalonia's dispatcher is running.</summary>
@@ -64,6 +68,7 @@ internal static class AppLog
         if (!started)
             return;
         Log.ForContext(Constants.SourceContextPropertyName, "App").Information("Exited");
+        CrashHistory.End();
         Log.CloseAndFlush();
         started = false;
     }
@@ -77,8 +82,10 @@ internal static class AppLog
         if (error is not null && ReferenceEquals(error, lastUnhandled))
             return;
         lastUnhandled = error;
+        // Going down, a dump of where every thread was.
+        string? dump = terminating ? CrashDumps.WriteNow() : null;
         Log.ForContext(Constants.SourceContextPropertyName, "Crash").Fatal(error, "Unhandled exception on {Where}{Terminating}", where,
-            terminating ? ", the app is closing" : "");
+            terminating ? $", the app is closing; dump {dump ?? "not written"}" : "");
         if (terminating)
             Log.CloseAndFlush();
     }

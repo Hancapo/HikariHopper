@@ -17,6 +17,9 @@ internal static class Program
         AppLog.Start(args is ["--self-test", ..] ? "self-test" : "app");
         try
         {
+            // The crash tests' crashes (CrashDumpTests), only with HIKARI_CRASH_TEST=1 set.
+            if (args is ["--crash-test", var kind] && Environment.GetEnvironmentVariable("HIKARI_CRASH_TEST") == "1")
+                return CrashTest.Run(kind);
             if (args is not ["--self-test", .. var rest])
                 return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
             // A WinExe has no console of its own; report to the terminal it was started from.
