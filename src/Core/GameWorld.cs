@@ -40,7 +40,12 @@ internal sealed class GameWorld
 
     /// <summary>The world of the game at <paramref name="root"/>, shared by every caller.</summary>
     public static GameWorld ForGame(string root, ArchiveKeys keys) =>
-        Shared.GetOrAdd(Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)), path => new GameWorld(path, keys));
+        Shared.GetOrAdd(Normalized(root), path => new GameWorld(path, keys));
+
+    /// <summary>Whether the world of the game at <paramref name="root"/> was started already, by a tab that showed it.</summary>
+    public static bool Started(string root) => Shared.ContainsKey(Normalized(root));
+
+    private static string Normalized(string root) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
 
     /// <summary>Forgets every shared instance; for tests.</summary>
     internal static void ForgetAll() => Shared.Clear();
@@ -82,8 +87,9 @@ internal sealed class GameWorld
     {
         get
         {
+            // The index shown's own as soon as it's ready, before its completion has kept them.
             lock (gate)
-                return levels;
+                return index is { IsCompletedSuccessfully: true } done ? done.Result.Levels : levels;
         }
     }
 
