@@ -10,6 +10,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Added
+
+- A log of what the app does, with the full detail of any error or crash, kept for two weeks in a folder the Help menu opens. ([#405](https://github.com/Hancapo/HikariHopper/pull/405))
+
 ### Fixed
 
 #### GTA V
