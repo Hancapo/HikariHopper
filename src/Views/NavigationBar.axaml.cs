@@ -440,8 +440,8 @@ public partial class NavigationBar : UserControl
     private static readonly (ViewModels.SearchScope Scope, string Icon, string Name, string Covers)[] Scopes =
     [
         (ViewModels.SearchScope.Folder, "folder", "Folder", "This folder; its subfolders too with the toggle in the box · Ctrl+F"),
-        (ViewModels.SearchScope.Archive, "package", "RPF", "The RPF you're in, nested ones included"),
-        (ViewModels.SearchScope.Everywhere, "house", "Game", "The whole game · Ctrl+Shift+F"),
+        (ViewModels.SearchScope.Archive, "package", "This RPF", "The RPF you're in, nested ones included"),
+        (ViewModels.SearchScope.Everywhere, "house", "Whole game", "Everything in the game · Ctrl+Shift+F"),
     ];
 
     private ViewModels.SearchScope ShownScope => Bridge is { IsSearching: true } model ? model.SearchScopeValue : ViewModels.SearchScope.Folder;

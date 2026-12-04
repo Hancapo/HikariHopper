@@ -51,7 +51,7 @@ public sealed class SearchViewTests : ExplorerTestBase
         Assert.False(navigation.SearchField.IsVisible);
         Assert.True(navigation.QueryField.IsKeyboardFocusWithin);
         Assert.Equal("house", navigation.ScopeIcon.IconName);
-        Assert.Equal("Game", navigation.ScopeButton.Text);
+        Assert.Equal("Whole game", navigation.ScopeButton.Text);
         Assert.Same(navigation.SearchScopeSlot, navigation.ScopeWell.Parent);
         // Open with nothing typed, the folders stay as they were.
         Assert.True(workspace.ShowsFolders);
@@ -105,7 +105,7 @@ public sealed class SearchViewTests : ExplorerTestBase
         var menu = Assert.IsType<Views.Controls.RetroMenu>(navigation.ScopeMenu);
         var items = menu.Items.OfType<Views.Controls.RetroMenuItem>().ToArray();
         // The names only, with icons; what each covers is a tooltip.
-        Assert.Equal(["Folder", "RPF", "Game"], items.Select(item => item.Text));
+        Assert.Equal(["Folder", "This RPF", "Whole game"], items.Select(item => item.Text));
         Assert.Equal(["folder", "package", "house"], items.Select(item => item.IconName));
         Assert.All(items, item => Assert.Equal("", item.ShortcutText));
         Assert.False(items[1].IsEnabled);
@@ -117,7 +117,7 @@ public sealed class SearchViewTests : ExplorerTestBase
         Assert.Equal("readme", bridge.SearchText);
         Assert.Equal("1 file", bridge.TabTitle);
         Assert.Equal("house", navigation.ScopeIcon.IconName);
-        Assert.Equal("Game", navigation.ScopeButton.Text);
+        Assert.Equal("Whole game", navigation.ScopeButton.Text);
         window.Close();
     }
 
@@ -170,16 +170,17 @@ public sealed class SearchViewTests : ExplorerTestBase
         Assert.Equal(["mods/readme.txt"], bridge.EntriesModel.Select(item => item.Path));
         Assert.True(((EntryTable)workspace.EntriesView!).LocationWidth > 0);
 
-        // Only the folder has subfolders to add: with Game the toggle isn't there, and the query takes its room.
-        double withToggle = navigation.QueryField.TrailingSpace;
+        // Only the folder has subfolders to add: with the whole game the toggle isn't there. Either way the query keeps
+        // clear of what sits at its end, the scope's name as wide as it is.
+        Assert.Equal(navigation.SearchTools.Bounds.Width + 9, navigation.QueryField.TrailingSpace, 1);
         bridge.BeginSearch(SearchScope.Everywhere);
         TestWait.Settle();
         Assert.False(navigation.SubfoldersToggle.IsVisible);
-        Assert.True(navigation.QueryField.TrailingSpace < withToggle);
+        Assert.Equal(navigation.SearchTools.Bounds.Width + 9, navigation.QueryField.TrailingSpace, 1);
         bridge.BeginSearch(SearchScope.Folder);
         TestWait.Settle();
         Assert.True(navigation.SubfoldersToggle.IsVisible);
-        Assert.Equal(withToggle, navigation.QueryField.TrailingSpace);
+        Assert.Equal(navigation.SearchTools.Bounds.Width + 9, navigation.QueryField.TrailingSpace, 1);
         window.Close();
     }
 
