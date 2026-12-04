@@ -497,7 +497,10 @@ internal sealed partial class ViewportHost : NativeControlHost
                 renderer.FrameSeconds = seconds;
                 drew = renderer.Draw();
                 if (drew)
+                {
                     frameTimes.Add(seconds);
+                    FrameDrawnForPerformance();
+                }
                 if ((renderer.Camera.Yaw, renderer.Camera.Pitch) != turned)
                 {
                     turned = (renderer.Camera.Yaw, renderer.Camera.Pitch);

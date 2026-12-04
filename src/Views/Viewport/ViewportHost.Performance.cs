@@ -1,4 +1,4 @@
-using Avalonia.Threading;
+using System.Diagnostics;
 using HikariHopper.Core;
 using HikariHopper.Infrastructure;
 
@@ -7,16 +7,22 @@ namespace HikariHopper.Views;
 /// <summary>
 /// The viewport's debug overlay (<see cref="PerformanceOverlay"/>), shown at its top left while
 /// <see cref="DebugSettings.Overlay"/> is on: a window of its own over the viewport (<see cref="ViewportOverlay"/>),
-/// its readings taken four times a second, the usage twice.
+/// its readings taken as frames are drawn, four times a second, the usage twice. Not by a dispatcher timer: with the
+/// frame rate unlocked, frames are drawn back to back and the dispatcher's idle work (a timer at Background priority)
+/// waited for a pause that never came, so the readings changed only when the window was resized.
 /// </summary>
 internal sealed partial class ViewportHost
 {
     private readonly FrameTimes frameTimes = new();
     private ViewportOverlay? performance;
     private PerformanceOverlay? performancePanel;
-    private DispatcherTimer? performanceTimer;
+    // When the readings were last taken (a Stopwatch timestamp).
+    private long performanceRead;
     private ProcessUsage? usage;
     private (double Cpu, double? Gpu)? usageRead;
+    // The usage sample under way off the UI thread: Windows' GPU counters take milliseconds to collect, which a frame
+    // would show as a spike in the overlay's own graph.
+    private Task? usageSampling;
     private int performanceTicks;
 
     /// <summary>How far in from the viewport's left the debug overlay sits: past the model viewer's parts tab there.</summary>
@@ -48,8 +54,6 @@ internal sealed partial class ViewportHost
         {
             performancePanel = new PerformanceOverlay();
             performance = new ViewportOverlay(this, performancePanel, left: PerformanceOverlayLeft, top: Ui.Theme.ToolStripInset);
-            performanceTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => ReadPerformance());
-            performanceTimer.Start();
             ReadPerformance();
         }
         performancePanel!.Refresh();
@@ -59,24 +63,47 @@ internal sealed partial class ViewportHost
 
     private void ClosePerformance()
     {
-        performanceTimer?.Stop();
-        performanceTimer = null;
         performance?.Close();
         performance = null;
         performancePanel = null;
-        usage?.Dispose();
+        // Let go of once a sample under way is done with it.
+        ProcessUsage? sampler = usage;
+        if (usageSampling is { IsCompleted: false } sampling)
+            sampling.ContinueWith(_ => sampler?.Dispose(), TaskScheduler.Default);
+        else
+            sampler?.Dispose();
         usage = null;
         usageRead = null;
+        usageSampling = null;
     }
 
     // The overlay's readings: the frames as drawn, the usage every other tick (the counters measure since their last
     // sample), the video memory the card reports, and where the camera looks.
+    /// <summary>A frame was drawn: the readings are taken again once a quarter second has gone by.</summary>
+    private void FrameDrawnForPerformance()
+    {
+        if (performancePanel is not null && Stopwatch.GetElapsedTime(performanceRead).TotalSeconds >= .25)
+            ReadPerformance();
+    }
+
     private void ReadPerformance()
     {
         if (performancePanel is null)
             return;
-        if (DebugSettings.Usage && performanceTicks++ % 2 == 0)
-            usageRead = (usage ??= new ProcessUsage()).Sample();
+        performanceRead = Stopwatch.GetTimestamp();
+        if (DebugSettings.Usage && performanceTicks++ % 2 == 0 && usageSampling is not { IsCompleted: false })
+        {
+            ProcessUsage sampler = usage ??= new ProcessUsage();
+            usageSampling = Task.Run(() =>
+            {
+                (double Cpu, double? Gpu) read = sampler.Sample();
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    if (ReferenceEquals(usage, sampler))
+                        usageRead = read;
+                });
+            });
+        }
         (double Fps, double Milliseconds)? recent = frameTimes.Recent();
         double refresh = pacer?.RefreshPeriod ?? 0;
         performancePanel.Reading = new PerformanceReading(
