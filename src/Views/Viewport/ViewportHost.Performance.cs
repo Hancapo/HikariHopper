@@ -77,8 +77,6 @@ internal sealed partial class ViewportHost
         usageSampling = null;
     }
 
-    // The overlay's readings: the frames as drawn, the usage every other tick (the counters measure since their last
-    // sample), the video memory the card reports, and where the camera looks.
     /// <summary>A frame was drawn: the readings are taken again once a quarter second has gone by.</summary>
     private void FrameDrawnForPerformance()
     {
@@ -86,6 +84,8 @@ internal sealed partial class ViewportHost
             ReadPerformance();
     }
 
+    // The overlay's readings: the frames as drawn, the usage every other time (the counters measure since their last
+    // sample, off the UI thread), the video memory the card reports, and where the camera looks.
     private void ReadPerformance()
     {
         if (performancePanel is null)
