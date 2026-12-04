@@ -14,6 +14,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### GTA V
 
+- The world no longer crashes after a few minutes of drawing its water at a high frame rate. ([#406](https://github.com/Hancapo/HikariHopper/pull/406))
 - The DLC level menu names its three newest levels, A Safehouse in the Hills and The Kortz Center Heist among them, instead of showing their folders. ([#402](https://github.com/Hancapo/HikariHopper/pull/402))
 
 ## [0.4.0] - 2026-12-03
