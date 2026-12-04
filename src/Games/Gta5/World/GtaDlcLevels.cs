@@ -94,11 +94,11 @@ internal static class GtaDlcLevels
         _ => level.PackName!,
     };
 
-    /// <summary>A level kept by <see cref="Key"/>; all DLC for none.</summary>
+    /// <summary>A level kept by <see cref="Key"/>; the base game for none, the world's level until another is picked.</summary>
     public static DlcLevel Parse(string? key) => key switch
     {
-        null or "" or "all" => DlcLevel.All,
-        "base" => DlcLevel.Base,
+        null or "" or "base" => DlcLevel.Base,
+        "all" => DlcLevel.All,
         _ => DlcLevel.Through(key),
     };
 
