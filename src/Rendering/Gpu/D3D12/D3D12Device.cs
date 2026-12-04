@@ -224,7 +224,32 @@ public sealed class Adapter : GpuObject
 
     internal IDXGIAdapter1 Native { get; }
 
-    private protected override void Release() => Native.Dispose();
+    // For the video memory it reports (Windows 10 and later have it).
+    private IDXGIAdapter3? memory;
+    private bool memoryAsked;
+
+    private protected override void Release()
+    {
+        memory?.Dispose();
+        Native.Dispose();
+    }
+
+    /// <summary>
+    /// The video memory the process holds on the card, and the budget Windows gives it there, in bytes; none where the
+    /// adapter doesn't report them.
+    /// </summary>
+    public (ulong Used, ulong Budget)? VideoMemory()
+    {
+        if (!memoryAsked)
+        {
+            memoryAsked = true;
+            memory = Native.QueryInterfaceOrNull<IDXGIAdapter3>();
+        }
+        if (memory is null)
+            return null;
+        QueryVideoMemoryInfo info = memory.QueryVideoMemoryInfo(0, MemorySegmentGroup.Local);
+        return (info.CurrentUsage, info.Budget);
+    }
 
     /// <summary>
     /// The adapter's device, made once: Direct3D 12 gives one device an adapter in a process, so every <see cref="Device"/>
