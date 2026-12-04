@@ -30,6 +30,12 @@ internal sealed partial class Recorder : DrawRecorder
     private readonly Dictionary<TextureLife, ResourceStates[]> textures = [];
     private readonly List<(BufferLife Buffer, ResourceStates State, bool Written)> buffers = [];
     private readonly Dictionary<BufferLife, int> bufferSlots = [];
+    // Each tracked buffer's ranges written since its last barrier, by its slot: writes to ranges apart need none between
+    // them (a world's uploads write many chunks of one buffer a frame), overlapping ones do. Kept for list after list.
+    private readonly List<List<(ulong Start, ulong End)>> writtenRanges = [];
+
+    /// <summary>How many barriers between writes to one buffer every list put in; for tests.</summary>
+    internal static long WriteBarriers;
     private readonly List<ResourceBarrier> barriers = [];
     private readonly List<(TextureView From, TextureView To, uint Slice)> resolves = [];
     private bool closed;
@@ -165,8 +171,11 @@ internal sealed partial class Recorder : DrawRecorder
 
     private static bool Reads(ResourceStates state) => state != ResourceStates.Common && (state & Writes) == 0;
 
-    /// <summary>The buffer used in the given state (written, if <paramref name="write"/>) by the next command.</summary>
-    internal void Use(BufferLife buffer, ResourceStates state, bool write = false)
+    /// <summary>
+    /// The buffer used in the given state (written, if <paramref name="write"/>: its <paramref name="size"/> bytes from
+    /// <paramref name="offset"/>, all of it unless said) by the next command.
+    /// </summary>
+    internal void Use(BufferLife buffer, ResourceStates state, bool write = false, ulong offset = 0, ulong size = ulong.MaxValue)
     {
         Touch(buffer);
         // Memory the CPU writes or reads stays in the one state it was made in.
@@ -181,22 +190,67 @@ internal sealed partial class Recorder : DrawRecorder
             bufferSlots[buffer] = buffers.Count;
             buffer.Tracker = id;
             buffer.TrackedSlot = buffers.Count;
+            if (writtenRanges.Count == buffers.Count)
+                writtenRanges.Add([]);
             buffers.Add((buffer, state, write));
+            if (write)
+                writtenRanges[buffer.TrackedSlot].Add(Range(offset, size));
             return;
         }
         buffer.Tracker = id;
         buffer.TrackedSlot = slot;
         var now = buffers[slot];
+        List<(ulong Start, ulong End)> written = writtenRanges[slot];
         if (now.State == state || (Reads(now.State) && (now.State & state) == state))
         {
             if (write && now.Written)
-                barriers.Add(state == ResourceStates.UnorderedAccess ? ResourceBarrier.BarrierUnorderedAccessView(buffer.Resource) : ResourceBarrier.BarrierAliasing(null, null));
+            {
+                (ulong start, ulong end) = Range(offset, size);
+                if (state == ResourceStates.UnorderedAccess)
+                {
+                    barriers.Add(ResourceBarrier.BarrierUnorderedAccessView(buffer.Resource));
+                    written.Clear();
+                }
+                else if (Overlaps(written, start, end))
+                {
+                    // Writing over what an earlier command wrote: after it.
+                    barriers.Add(ResourceBarrier.BarrierAliasing(null, null));
+                    Interlocked.Increment(ref WriteBarriers);
+                    written.Clear();
+                }
+            }
+            if (write)
+                written.Add(Range(offset, size));
             buffers[slot] = (buffer, now.State, now.Written | write);
             return;
         }
         ResourceStates after = Reads(now.State) && Reads(state) ? now.State | state : state;
         barriers.Add(ResourceBarrier.BarrierTransition(buffer.Resource, now.State, after));
+        written.Clear();
+        if (write)
+            written.Add(Range(offset, size));
         buffers[slot] = (buffer, after, write);
+    }
+
+    private static bool Overlaps(List<(ulong Start, ulong End)> ranges, ulong start, ulong end)
+    {
+        foreach ((ulong from, ulong to) in ranges)
+            if (from < end && start < to)
+                return true;
+        return false;
+    }
+
+    // The bytes from offset, as a half-open range; to the end of everything for all of it.
+    private static (ulong Start, ulong End) Range(ulong offset, ulong size) =>
+        (offset, size > ulong.MaxValue - offset ? ulong.MaxValue : offset + size);
+
+    // The tracked buffers forgotten: their ranges' lists emptied, kept for the next list's.
+    private void ForgetBuffers()
+    {
+        for (int i = 0; i < buffers.Count; i++)
+            writtenRanges[i].Clear();
+        buffers.Clear();
+        bufferSlots.Clear();
     }
 
     /// <summary>The texture's mips, layers and planes used in the given state by the next command.</summary>
@@ -296,8 +350,7 @@ internal sealed partial class Recorder : DrawRecorder
         foreach (TextureLife texture in textures.Keys)
             texture.TrackedStates = null;
         textures.Clear();
-        buffers.Clear();
-        bufferSlots.Clear();
+        ForgetBuffers();
         Flush();
         closed = true;
         try
@@ -344,8 +397,7 @@ internal sealed partial class Recorder : DrawRecorder
         foreach (TextureLife texture in textures.Keys)
             texture.TrackedStates = null;
         textures.Clear();
-        buffers.Clear();
-        bufferSlots.Clear();
+        ForgetBuffers();
         barriers.Clear();
         resolves.Clear();
         touched.Clear();
@@ -362,7 +414,7 @@ internal sealed partial class Recorder : DrawRecorder
         ref Breadcrumb crumb = ref Crumb(CrumbKind.CopyBuffer);
         (crumb.A, crumb.B, crumb.C, crumb.D, crumb.E) = (size, sourceOffset, source.Size, destinationOffset, destination.Size);
         Use(source, ResourceStates.CopySource);
-        Use(destination, ResourceStates.CopyDest, write: true);
+        Use(destination, ResourceStates.CopyDest, write: true, destinationOffset, size);
         Flush();
         List.CopyBufferRegion(destination.Resource, destinationOffset, source.Resource, sourceOffset, size);
     }
@@ -376,7 +428,7 @@ internal sealed partial class Recorder : DrawRecorder
         (crumb.A, crumb.B, crumb.C) = (size, offset, buffer.Size);
         BufferLife zeros = device.Zeros;
         Use(zeros, ResourceStates.CopySource);
-        Use(buffer, ResourceStates.CopyDest, write: true);
+        Use(buffer, ResourceStates.CopyDest, write: true, offset, size);
         Flush();
         for (ulong done = 0; done < size; done += zeros.Size)
             List.CopyBufferRegion(buffer.Resource, offset + done, zeros.Resource, 0, Math.Min(zeros.Size, size - done));
