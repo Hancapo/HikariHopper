@@ -80,6 +80,9 @@ internal readonly record struct LocalLight
     /// <summary>A plane, in the world, it lights only the front of (its normal and offset); none at zero.</summary>
     public Vector4 CullPlane { get; init; }
 
+    /// <summary>How it flashes (GTA V's flashiness, GtaLightFlash); steady by default.</summary>
+    public byte Flashiness { get; init; }
+
     /// <exception cref="ArgumentOutOfRangeException">A value that isn't finite or is out of its range.</exception>
     public LocalLight(LocalLightType type, Vector3 position, Vector3 colour, float intensity, float radius,
         Vector3 direction = default, float innerCos = 1, float outerCos = 0, float falloffExponent = 2, float extent = 0)
@@ -152,7 +155,9 @@ internal sealed class LocalLightFrame
     /// scene is drawn from (the camera in a world, the model's middle in the viewer).
     /// </summary>
     /// <param name="hours">The time of day (0 to 24), which a light's hours fade it by.</param>
-    internal void Update(IReadOnlyList<LocalLight> lights, Vector3 eye, Vector3 forward, float near, float aspect, Vector3 relativeTo, float hours = 12)
+    /// <param name="milliseconds">The clock a light flashes by (GtaLightFlash).</param>
+    internal void Update(IReadOnlyList<LocalLight> lights, Vector3 eye, Vector3 forward, float near, float aspect, Vector3 relativeTo, float hours = 12,
+        uint milliseconds = 0)
     {
         Count = 0;
         Array.Clear(tileMasks);
@@ -164,6 +169,8 @@ internal sealed class LocalLightFrame
                 continue;
             float away = Vector3.Distance(light.Position, eye);
             float fade = GtaLightRules.TimeFade(light.TimeFlags, hours) * GtaLightRules.DistanceFade(light.FadeDistance, away);
+            if (fade > 0 && light.Flashiness != GtaLightFlash.Constant)
+                fade *= GtaLightFlash.Multiplier(light.Flashiness, milliseconds, light.Position);
             if (fade <= 0)
                 continue;
             if (!Project(light, eye, forward, right, up, near, aspect, out TileBounds rectangle, out double distance))
@@ -585,7 +592,7 @@ internal sealed record WorldLightBinding(IReadOnlyList<LocalLight> Lights, IRead
             // minute before an hour it comes on at, which it fades in over (GtaLightRules.TimeFade).
             if (hour is { } h && !(gta is null ? ActiveAt(definition, h) : GtaLightRules.OnDuring(definition.TimeFlags, h)))
                 return;
-            // Its corona only in an hour it's on: the coronas don't fade with the hours.
+            // Where it is hides a LOD light's corona only in an hour it's on; its own corona fades in with it.
             bool coronaOn = hour is not { } now || ActiveAt(definition, now);
             if (definition.LightType is not (1 or 2 or 4))
             {
@@ -615,12 +622,13 @@ internal sealed record WorldLightBinding(IReadOnlyList<LocalLight> Lights, IRead
                     else
                         candidates.Diagnose(prefix, "Local light contains invalid geometry, cone or photometric values; light omitted.");
                 }
-                if (coronas && coronaOn)
+                if (coronas)
                 {
                     Vector3 position = Vector3.Transform(definition.Position, transform);
                     if (!VectorMath.IsFinite(position))
                         return;
-                    candidates.Positions.Add(position);
+                    if (coronaOn)
+                        candidates.Positions.Add(position);
                     if (corona is { } values)
                         candidates.Coronas.Add(new WorldCoronaLight(position, Vector3.TransformNormal(definition.Direction, transform), definition, values, inside));
                 }
