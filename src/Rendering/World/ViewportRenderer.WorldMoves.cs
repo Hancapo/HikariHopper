@@ -15,6 +15,11 @@ internal sealed unsafe partial class ViewportRenderer
     // with the map, as GTA V's heist maps are), drawn twice in one spot, moves as one, wherever its copies stream in.
     private readonly Dictionary<(uint Asset, uint Member, Vector3 At), Matrix4x4> worldTwinMoves = [];
 
+    // The spheres of the nodes moved since the last frame, where they were and where they are: the shadow cascades they
+    // touch are cast again in the next frame, not in their turn, or a placement dragged through one would be shadowed
+    // by itself where it stood (FitWorldShadows).
+    private readonly List<(Vector3 Center, float Radius)> worldMovedSpheres = [];
+
     /// <summary>The placements moved in the session, by entity and instance (-1 for one without), and where each stands now.</summary>
     internal IReadOnlyDictionary<(WorldEntityId Id, int Instance), Matrix4x4> WorldMoves => worldMoves;
 
@@ -45,7 +50,9 @@ internal sealed unsafe partial class ViewportRenderer
             WorldLodNode covered = set.Nodes[n];
             if (covered != node && !(covered.Asset.Hash == node.Asset.Hash && covered.Asset.Member == node.Asset.Member && Places(covered, twin)))
                 continue;
+            worldMovedSpheres.Add((set.Center[n], set.Radius[n]));
             WorldCullSet.PreparedNode block = set.Move(n);
+            worldMovedSpheres.Add((set.Center[n], set.Radius[n]));
             if (worldAssets.TryGetValue(covered.Asset, out WorldGpuAsset? asset) && asset.Slots.TryGetValue(covered, out WorldSourceSlot slot)
                 && asset.SourceInstances is { } storage)
             {
