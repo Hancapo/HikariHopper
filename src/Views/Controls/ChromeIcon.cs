@@ -69,6 +69,15 @@ public class ChromeIcon : Control
         ["collapse-all"] = "chevrons-down-up",
         ["show-all"] = "eye",
         ["link"] = "link",
+        ["select"] = "mouse-pointer-2",
+        ["move"] = "move",
+        ["rotate"] = "rotate-cw",
+        ["scale"] = "scale-3d",
+        ["space-local"] = "box",
+        ["snap"] = "magnet",
+        ["undo"] = "undo-2",
+        ["redo"] = "redo-2",
+        ["toolbar"] = "wrench",
     };
 
     static ChromeIcon()

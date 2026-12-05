@@ -37,6 +37,13 @@ public partial class MenuRow : UserControl
         Bind(FileButton, "FileMenu");
         Bind(EditButton, "EditMenu");
         Bind(ViewButton, "ViewMenu");
+        // The toolbar's item is ticked as the setting is, which T and the status bar's switch change too.
+        var viewMenu = (RetroMenu)Resources["ViewMenu"]!;
+        viewMenu.Opening += (_, _) =>
+        {
+            foreach (RetroMenuItem item in viewMenu.Items.OfType<RetroMenuItem>().Where(item => item.Text == "Toolbar"))
+                item.IsChecked = Core.WorldToolSettings.Toolbar;
+        };
         Bind(GoButton, "GoMenu");
         Bind(HelpButton, "HelpMenu");
         OpenGameItem = menus[FileButton].Items.OfType<RetroMenuItem>().First(item => item.Tag is "OpenGame");
@@ -335,6 +342,13 @@ public partial class MenuRow : UserControl
             Bridge?.ShowWorld();
         else
             Bridge?.ShowFiles();
+    }
+
+    // The World side's toolbar, for every tab: the item's own state says which.
+    private void OnToolbarToggled(object? sender, RoutedEventArgs e)
+    {
+        if (sender is RetroMenuItem item)
+            Core.WorldToolSettings.Toolbar = item.IsChecked;
     }
 
     private void OnFoldersToggled(object? sender, RoutedEventArgs e)
