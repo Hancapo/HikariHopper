@@ -29,6 +29,11 @@ public partial class StatusBar : UserControl
         Dial.Moved += hours => Bridge?.SetWorldHours(hours);
         timeBody = new Border { Padding = new Avalonia.Thickness(12, 10, 12, 12), Child = Dial };
         Avalonia.Automation.AutomationProperties.SetName(Dial, "Time of day");
+        // The World side's toolbar, shown or hidden for every tab.
+        ToolbarButton.Click += (_, _) => Core.WorldToolSettings.Toolbar = !Core.WorldToolSettings.Toolbar;
+        Controls.ThemedToolTip.Set(ToolbarButton, "Toolbar  T");
+        AttachedToVisualTree += (_, _) => Core.WorldToolSettings.Changed += Refresh;
+        DetachedFromVisualTree += (_, _) => Core.WorldToolSettings.Changed -= Refresh;
         // GTA V's DLC level, in a menu above its button.
         LevelButton.Click += (_, _) => ToggleLevels();
         Controls.ThemedToolTip.Set(LevelButton, "DLC level");
@@ -202,6 +207,9 @@ public partial class StatusBar : UserControl
         ItemCountText.IsVisible = Bridge?.ShowsItemCount == true && !world;
         WorldText.IsVisible = world;
         TimeWell.IsVisible = world;
+        ToolbarWell.IsVisible = world;
+        ToolbarButton.Raised = Core.WorldToolSettings.Toolbar;
+        ToolbarButton.Foreground = Core.WorldToolSettings.Toolbar ? Ui.Theme.Text : Ui.Theme.TextDim;
         if (!world)
             timeDropdown?.Close();
         // The DLC level, for a world that has them (GTA V's), once its first index found them.

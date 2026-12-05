@@ -1,0 +1,64 @@
+namespace HikariHopper.Core;
+
+/// <summary>The World side's tools: what they move a placement by.</summary>
+public enum WorldTool
+{
+    /// <summary>A click picks a placement; nothing moves.</summary>
+    Select,
+    Move,
+    Rotate,
+    Scale,
+}
+
+/// <summary>
+/// The World side's toolbar, one set for every tab: whether it's shown, the tool in hand, whether its gizmo follows the
+/// placement's own axes or the world's, and whether it snaps. Saved as they change; <see cref="Changed"/> tells the
+/// open worlds.
+/// </summary>
+public static class WorldToolSettings
+{
+    public const string ToolbarKey = "world/toolbar";
+    public const string ToolKey = "world/tool";
+    public const string LocalKey = "world/localSpace";
+    public const string SnapKey = "world/snap";
+
+    /// <summary>A setting changed; the worlds show the toolbar and the tool as they now are.</summary>
+    public static event Action? Changed;
+
+    /// <summary>Whether the toolbar is shown over the world; off by default.</summary>
+    public static bool Toolbar
+    {
+        get => AppSettings.GetInt(ToolbarKey, 0) != 0;
+        set => Set(ToolbarKey, Toolbar ? 1 : 0, value ? 1 : 0);
+    }
+
+    /// <summary>The tool in hand; Select by default, and while the toolbar is hidden.</summary>
+    public static WorldTool Tool
+    {
+        get => AppSettings.GetInt(ToolKey, 0) is var tool && Enum.IsDefined((WorldTool)tool) ? (WorldTool)tool : WorldTool.Select;
+        set => Set(ToolKey, (int)Tool, (int)value);
+    }
+
+    /// <summary>Whether the gizmo follows the placement's own axes rather than the world's; off by default.</summary>
+    public static bool Local
+    {
+        get => AppSettings.GetInt(LocalKey, 0) != 0;
+        set => Set(LocalKey, Local ? 1 : 0, value ? 1 : 0);
+    }
+
+    /// <summary>Whether the tools snap to their steps (half a metre, 15°, a tenth); off by default.</summary>
+    public static bool Snap
+    {
+        get => AppSettings.GetInt(SnapKey, 0) != 0;
+        set => Set(SnapKey, Snap ? 1 : 0, value ? 1 : 0);
+    }
+
+    // Saved and told only when it changes.
+    private static void Set(string key, int was, int value)
+    {
+        if (was == value)
+            return;
+        AppSettings.SetInt(key, value);
+        Changed?.Invoke();
+    }
+}
