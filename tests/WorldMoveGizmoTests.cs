@@ -57,6 +57,14 @@ public sealed class WorldMoveGizmoTests
         Assert.Equal(GizmoHandle.Z, gizmo.HandleAt(camera, Width, Height, onZ + new Vector2(4, 0)));
         Assert.Equal(GizmoHandle.XZ, gizmo.HandleAt(camera, Width, Height, inXZ));
         Assert.Equal(GizmoHandle.None, gizmo.HandleAt(camera, Width, Height, onX + new Vector2(0, 40)));
+        // The ring at the centre moves in the view's plane: a drag there follows the pointer across the view.
+        Vector2 centre = Screen(camera, Vector3.Zero);
+        Assert.Equal(GizmoHandle.View, gizmo.HandleAt(camera, Width, Height, centre + new Vector2(3, -2)));
+        Vector3 from = gizmo.PointOn(GizmoHandle.View, camera, Width, Height, centre)!.Value;
+        Vector3 across = gizmo.PointOn(GizmoHandle.View, camera, Width, Height, centre + new Vector2(80, 0))!.Value;
+        Assert.True(Vector3.Distance(from, Vector3.Zero) < .02f);
+        Assert.True(MathF.Abs(Vector3.Dot(across - from, camera.Forward)) < 1e-3f);
+        Assert.True(gizmo.Offset(GizmoHandle.View, from, across, null).X > 0);
 
         // The pointer's ray meets the X axis where it points: a drag from there along it moves along X only.
         Vector3 pressed = gizmo.PointOn(GizmoHandle.X, camera, Width, Height, onX)!.Value;

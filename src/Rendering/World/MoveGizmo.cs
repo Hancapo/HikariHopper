@@ -2,7 +2,10 @@ using System.Numerics;
 
 namespace HikariHopper.Rendering;
 
-/// <summary>A part of the move gizmo the pointer can take: an axis's arrow, or the square between two axes.</summary>
+/// <summary>
+/// A part of the move gizmo the pointer can take: an axis's arrow, the square between two axes, or the ring at its
+/// centre, which moves in the view's plane.
+/// </summary>
 internal enum GizmoHandle
 {
     None,
@@ -12,30 +15,52 @@ internal enum GizmoHandle
     XY,
     XZ,
     YZ,
+    View,
 }
 
 /// <summary>
-/// The World side's move gizmo over a placement: a solid arrow along each axis, red for X, green for Y and blue for Z,
-/// and a filled square between each two that moves it in their plane, the same size on screen however far it is. The
-/// axes are the world's, or with <c>local</c> the placement's own. It's drawn solid and lit over everything, and taken
-/// by the pointer within a few pixels of an arrow or inside a square; a drag moves the placement by where the pointer's ray meets the axis or the
-/// plane, against where it met it when pressed.
+/// The World side's move gizmo over a placement, drawn as Blender draws its own: a thin arrow along each axis with a cone
+/// at its tip, in Blender's red, green and blue for X, Y and Z; a small see-through square between each two axes, in the
+/// third's colour, that moves it in their plane; and a white ring facing the camera at the centre, which moves it in the
+/// view's plane. All in flat colours, the same size on screen however far it is; the handle under the pointer or taken
+/// brightens. The axes are the world's, or with <c>local</c> the placement's own. It's taken by the pointer within a few
+/// pixels of an arrow or the ring, or inside a square; a drag moves the placement by where the pointer's ray meets the
+/// axis or the plane, against where it met it when pressed.
 /// </summary>
 internal readonly record struct MoveGizmo(Vector3 Origin, Vector3 X, Vector3 Y, Vector3 Z, float Length)
 {
     /// <summary>How long each arrow is on screen, in pixels.</summary>
-    public const float ScreenLength = 130;
+    public const float ScreenLength = 120;
 
-    /// <summary>How near its lines the pointer takes a handle, in pixels.</summary>
-    public const float Reach = 9;
+    /// <summary>How near an arrow or the ring the pointer takes it, in pixels.</summary>
+    public const float Reach = 8;
+
+    /// <summary>Where an arrow's shaft starts, past the ring, and where its cone starts, as shares of its length.</summary>
+    private const float ShaftStart = .2f, ConeStart = .84f;
 
     /// <summary>Where the squares between the axes sit along them, as shares of an arrow.</summary>
-    private const float SquareNear = .22f, SquareFar = .42f;
+    private const float SquareNear = .26f, SquareFar = .4f;
 
-    public static readonly uint XColour = ViewportMesh.Pack(229, 83, 75);
-    public static readonly uint YColour = ViewportMesh.Pack(123, 201, 111);
-    public static readonly uint ZColour = ViewportMesh.Pack(94, 139, 208);
-    public static readonly uint TakenColour = ViewportMesh.Pack(240, 205, 90);
+    /// <summary>The ring at the centre: its radius, and its line's half width, as shares of an arrow.</summary>
+    private const float RingRadius = .16f, RingHalfWidth = .009f;
+
+    // As Blender does: an arrow pointing nearly along the view, which couldn't be dragged along, is hidden, and so is a
+    // square seen nearly edge-on.
+    private bool Shown(Vector3 axis, OrbitCamera camera) => MathF.Abs(Vector3.Dot(axis, Toward(camera))) < .96f;
+
+    private bool Shown(GizmoHandle square, OrbitCamera camera)
+    {
+        (Vector3 u, Vector3 v) = Plane(square);
+        return MathF.Abs(Vector3.Dot(Vector3.Normalize(Vector3.Cross(u, v)), Toward(camera))) > .2f;
+    }
+
+    private Vector3 Toward(OrbitCamera camera) => Vector3.Normalize(camera.Eye - Origin) is var toward && float.IsFinite(toward.X) ? toward : -camera.Forward;
+
+    // Blender's axis colours.
+    public static readonly uint XColour = ViewportMesh.Pack(255, 51, 82);
+    public static readonly uint YColour = ViewportMesh.Pack(139, 220, 0);
+    public static readonly uint ZColour = ViewportMesh.Pack(40, 144, 255);
+    public static readonly uint RingColour = ViewportMesh.Pack(255, 255, 255);
 
     /// <summary>
     /// The gizmo over a placement's transform, seen by <paramref name="camera"/> in a view <paramref name="height"/>
@@ -71,73 +96,79 @@ internal readonly record struct MoveGizmo(Vector3 Origin, Vector3 X, Vector3 Y, 
     };
 
     /// <summary>
-    /// Its solid shapes as lit triangles, relative to <paramref name="eye"/> as the gizmo pass draws them: a shaft and a
-    /// cone for each arrow, a filled square between each two axes and a cube at the centre; the handle taken or hovered
-    /// in yellow.
+    /// Its shapes as flat triangles, relative to the camera's eye as the gizmo pass draws them: the arrows' shafts and
+    /// cones and the ring, solid; the squares, see-through. The handle taken or under the pointer, <paramref name="lit"/>,
+    /// brightens.
     /// </summary>
-    public void Triangles(List<ViewportVertex> output, Vector3 eye, GizmoHandle lit)
+    public void Triangles(List<ViewportVertex> solid, List<ViewportVertex> seeThrough, OrbitCamera camera, GizmoHandle lit)
     {
-        Vector3 o = Origin - eye;
+        Vector3 o = Origin - camera.Eye;
         foreach (var (handle, axis, colour) in new[] { (GizmoHandle.X, X, XColour), (GizmoHandle.Y, Y, YColour), (GizmoHandle.Z, Z, ZColour) })
         {
-            uint ink = Solid(lit == handle ? TakenColour : colour);
+            if (!Shown(axis, camera))
+                continue;
+            uint ink = Flat(lit == handle ? Bright(colour) : colour);
             Vector3 side = Vector3.Normalize(Vector3.Cross(axis, MathF.Abs(Vector3.Dot(axis, Vector3.UnitZ)) < .9f ? Vector3.UnitZ : Vector3.UnitX));
             Vector3 other = Vector3.Cross(axis, side);
-            float shaft = Length * (lit == handle ? .042f : .034f);
-            Cylinder(output, o + axis * Length * .08f, o + axis * Length * .76f, axis, side, other, shaft, ink);
-            Cone(output, o + axis * Length * .74f, o + axis * Length, axis, side, other, Length * .1f, ink);
+            float shaft = Length * (lit == handle ? .016f : .011f);
+            Cylinder(solid, o + axis * Length * ShaftStart, o + axis * Length * ConeStart, side, other, shaft, ink);
+            Cone(solid, o + axis * Length * ConeStart, o + axis * Length, axis, side, other, Length * (lit == handle ? .06f : .052f), ink);
         }
         foreach (var (handle, colour) in new[] { (GizmoHandle.XY, ZColour), (GizmoHandle.XZ, YColour), (GizmoHandle.YZ, XColour) })
         {
+            if (!Shown(handle, camera))
+                continue;
             (Vector3 u, Vector3 v) = Plane(handle);
-            uint ink = Solid(lit == handle ? TakenColour : colour);
+            uint ink = Flat(lit == handle ? Bright(colour) : colour);
             Vector3 normal = Vector3.Normalize(Vector3.Cross(u, v));
-            Vector3 a = o + (u * SquareNear + v * SquareNear) * Length, b = o + (u * SquareFar + v * SquareNear) * Length;
-            Vector3 c = o + (u * SquareFar + v * SquareFar) * Length, d = o + (u * SquareNear + v * SquareFar) * Length;
-            Quad(output, a, b, c, d, normal, ink);
+            Quad(lit == handle ? solid : seeThrough, o + (u * SquareNear + v * SquareNear) * Length, o + (u * SquareFar + v * SquareNear) * Length,
+                o + (u * SquareFar + v * SquareFar) * Length, o + (u * SquareNear + v * SquareFar) * Length, normal, ink);
         }
-        Cube(output, o, Length * .07f, Solid(ViewportMesh.Pack(235, 235, 240)));
+        // The ring faces the camera.
+        float width = Length * RingHalfWidth * (lit == GizmoHandle.View ? 1.6f : 1);
+        uint ring = Flat(lit == GizmoHandle.View ? ViewportMesh.Pack(255, 236, 140) : RingColour);
+        const int Segments = 48;
+        for (int k = 0; k < Segments; k++)
+        {
+            float a0 = k * MathF.Tau / Segments, a1 = (k + 1) * MathF.Tau / Segments;
+            Vector3 d0 = camera.Right * MathF.Cos(a0) + camera.Up * MathF.Sin(a0), d1 = camera.Right * MathF.Cos(a1) + camera.Up * MathF.Sin(a1);
+            float inner = Length * RingRadius - width, outer = Length * RingRadius + width;
+            Quad(solid, o + d0 * inner, o + d1 * inner, o + d1 * outer, o + d0 * outer, -camera.Forward, ring);
+        }
     }
 
-    // Triangles carry no edge lines (their colour's alpha), as a gizmo's shapes are smooth.
-    private static uint Solid(uint colour) => colour & 0x00FFFFFF;
+    // Triangles carry no edge lines (their colour's alpha).
+    private static uint Flat(uint colour) => colour & 0x00FFFFFF;
 
-    private const int Sides = 16;
+    // A handle under the pointer or taken: its colour halfway to white.
+    private static uint Bright(uint colour)
+    {
+        byte Lift(uint channel) => (byte)(channel + (255 - channel) / 2);
+        return ViewportMesh.Pack(Lift(colour & 0xFF), Lift((colour >> 8) & 0xFF), Lift((colour >> 16) & 0xFF));
+    }
 
-    private static void Cylinder(List<ViewportVertex> output, Vector3 from, Vector3 to, Vector3 axis, Vector3 side, Vector3 other, float radius, uint ink)
+    private const int Sides = 12;
+
+    private static void Cylinder(List<ViewportVertex> output, Vector3 from, Vector3 to, Vector3 side, Vector3 other, float radius, uint ink)
     {
         for (int k = 0; k < Sides; k++)
         {
             float a0 = k * MathF.Tau / Sides, a1 = (k + 1) * MathF.Tau / Sides;
             Vector3 n0 = side * MathF.Cos(a0) + other * MathF.Sin(a0), n1 = side * MathF.Cos(a1) + other * MathF.Sin(a1);
-            Vector3 p0 = from + n0 * radius, p1 = from + n1 * radius, q0 = to + n0 * radius, q1 = to + n1 * radius;
-            output.Add(new(p0, n0, ink));
-            output.Add(new(p1, n1, ink));
-            output.Add(new(q1, n1, ink));
-            output.Add(new(p0, n0, ink));
-            output.Add(new(q1, n1, ink));
-            output.Add(new(q0, n0, ink));
-            // The far end's cap.
-            output.Add(new(from, -axis, ink));
-            output.Add(new(p1, -axis, ink));
-            output.Add(new(p0, -axis, ink));
+            Quad(output, from + n0 * radius, from + n1 * radius, to + n1 * radius, to + n0 * radius, n0, ink);
         }
     }
 
     private static void Cone(List<ViewportVertex> output, Vector3 baseCentre, Vector3 tip, Vector3 axis, Vector3 side, Vector3 other, float radius, uint ink)
     {
-        float height = Vector3.Distance(baseCentre, tip);
-        for (int k = 0; k < Sides; k++)
+        for (int k = 0; k < Sides * 2; k++)
         {
-            float a0 = k * MathF.Tau / Sides, a1 = (k + 1) * MathF.Tau / Sides, mid = (a0 + a1) / 2;
-            Vector3 r0 = side * MathF.Cos(a0) + other * MathF.Sin(a0), r1 = side * MathF.Cos(a1) + other * MathF.Sin(a1);
-            Vector3 rm = side * MathF.Cos(mid) + other * MathF.Sin(mid);
-            // The slant's normal: out from the axis, tipped towards the point.
-            Vector3 Slant(Vector3 r) => Vector3.Normalize(r * height + axis * radius);
-            Vector3 p0 = baseCentre + r0 * radius, p1 = baseCentre + r1 * radius;
-            output.Add(new(p0, Slant(r0), ink));
-            output.Add(new(p1, Slant(r1), ink));
-            output.Add(new(tip, Slant(rm), ink));
+            float a0 = k * MathF.PI / Sides, a1 = (k + 1) * MathF.PI / Sides;
+            Vector3 p0 = baseCentre + (side * MathF.Cos(a0) + other * MathF.Sin(a0)) * radius;
+            Vector3 p1 = baseCentre + (side * MathF.Cos(a1) + other * MathF.Sin(a1)) * radius;
+            output.Add(new(p0, axis, ink));
+            output.Add(new(p1, axis, ink));
+            output.Add(new(tip, axis, ink));
             output.Add(new(baseCentre, -axis, ink));
             output.Add(new(p1, -axis, ink));
             output.Add(new(p0, -axis, ink));
@@ -154,20 +185,10 @@ internal readonly record struct MoveGizmo(Vector3 Origin, Vector3 X, Vector3 Y, 
         output.Add(new(d, normal, ink));
     }
 
-    private static void Cube(List<ViewportVertex> output, Vector3 centre, float half, uint ink)
-    {
-        foreach (Vector3 n in new[] { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ })
-        {
-            Vector3 u = MathF.Abs(n.Z) > .5f ? Vector3.UnitX : Vector3.UnitZ;
-            Vector3 v = Vector3.Cross(n, u);
-            Vector3 f = centre + n * half;
-            Quad(output, f - u * half - v * half, f + u * half - v * half, f + u * half + v * half, f - u * half + v * half, n, ink);
-        }
-    }
-
     /// <summary>
     /// The handle under a pixel of a view <paramref name="width"/> by <paramref name="height"/>: a square the pointer is
-    /// inside, else the arrow whose line it's nearest within <see cref="Reach"/> pixels; none otherwise.
+    /// inside, else the arrow whose line it's nearest within <see cref="Reach"/> pixels, else the ring when it's on it or
+    /// inside it; none otherwise.
     /// </summary>
     public GizmoHandle HandleAt(OrbitCamera camera, float width, float height, Vector2 pointer)
     {
@@ -181,6 +202,8 @@ internal readonly record struct MoveGizmo(Vector3 Origin, Vector3 X, Vector3 Y, 
         }
         foreach (GizmoHandle handle in new[] { GizmoHandle.XY, GizmoHandle.XZ, GizmoHandle.YZ })
         {
+            if (!Shown(handle, camera))
+                continue;
             (Vector3 u, Vector3 v) = Plane(handle);
             Vector2?[] corners =
             [
@@ -194,7 +217,9 @@ internal readonly record struct MoveGizmo(Vector3 Origin, Vector3 X, Vector3 Y, 
         float nearest = Reach;
         foreach (GizmoHandle handle in new[] { GizmoHandle.X, GizmoHandle.Y, GizmoHandle.Z })
         {
-            if (Screen(Origin) is not { } from || Screen(Origin + Axis(handle) * Length) is not { } to)
+            if (!Shown(Axis(handle), camera))
+                continue;
+            if (Screen(Origin + Axis(handle) * Length * ShaftStart) is not { } from || Screen(Origin + Axis(handle) * Length) is not { } to)
                 continue;
             float distance = DistanceToSegment(pointer, from, to);
             if (distance < nearest)
@@ -203,6 +228,9 @@ internal readonly record struct MoveGizmo(Vector3 Origin, Vector3 X, Vector3 Y, 
                 best = handle;
             }
         }
+        if (best == GizmoHandle.None && Screen(Origin) is { } centre && Screen(Origin + camera.Right * Length * RingRadius) is { } rim
+            && Vector2.Distance(pointer, centre) <= Vector2.Distance(rim, centre) + Reach / 2)
+            best = GizmoHandle.View;
         return best;
     }
 
@@ -226,8 +254,14 @@ internal readonly record struct MoveGizmo(Vector3 Origin, Vector3 X, Vector3 Y, 
         }
         if (handle == GizmoHandle.None)
             return null;
-        (Vector3 u, Vector3 v) = Plane(handle);
-        Vector3 normal = Vector3.Normalize(Vector3.Cross(u, v));
+        Vector3 normal;
+        if (handle == GizmoHandle.View)
+            normal = camera.Forward;
+        else
+        {
+            (Vector3 u, Vector3 v) = Plane(handle);
+            normal = Vector3.Normalize(Vector3.Cross(u, v));
+        }
         float facing = Vector3.Dot(normal, direction);
         if (MathF.Abs(facing) < 1e-4f)
             return null;
@@ -250,6 +284,7 @@ internal readonly record struct MoveGizmo(Vector3 Origin, Vector3 X, Vector3 Y, 
             GizmoHandle.XY => [X, Y],
             GizmoHandle.XZ => [X, Z],
             GizmoHandle.YZ => [Y, Z],
+            GizmoHandle.View => [X, Y, Z],
             _ => [],
         };
         Vector3 offset = Vector3.Zero;

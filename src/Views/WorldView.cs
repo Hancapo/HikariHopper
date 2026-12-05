@@ -457,18 +457,18 @@ internal sealed class WorldView : UserControl
         {
             if (taken == Rendering.GizmoHandle.None && hoverPointer is { } over)
                 hovered = shown.HandleAt(renderer.Camera, width, height, new Vector2(over.X, over.Y));
-            var triangles = new List<Rendering.ViewportVertex>();
-            shown.Triangles(triangles, renderer.Camera.Eye, taken != Rendering.GizmoHandle.None ? taken : hovered);
-            if (!gizmoShown || !triangles.SequenceEqual(gizmoTriangles))
+            List<Rendering.ViewportVertex> solid = [], seeThrough = [];
+            shown.Triangles(solid, seeThrough, renderer.Camera, taken != Rendering.GizmoHandle.None ? taken : hovered);
+            if (!gizmoShown || solid.Count + seeThrough.Count != gizmoTriangles.Length || !solid.Concat(seeThrough).SequenceEqual(gizmoTriangles))
             {
-                gizmoTriangles = [.. triangles];
-                renderer.ShowGizmo(gizmoTriangles);
+                gizmoTriangles = [.. solid, .. seeThrough];
+                renderer.ShowGizmo(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(solid), System.Runtime.InteropServices.CollectionsMarshal.AsSpan(seeThrough));
             }
             gizmoShown = true;
         }
         else if (gizmoShown)
         {
-            renderer.ShowGizmo([]);
+            renderer.ShowGizmo([], []);
             gizmoTriangles = [];
             gizmoShown = false;
             hovered = Rendering.GizmoHandle.None;
