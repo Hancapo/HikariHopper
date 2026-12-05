@@ -10,6 +10,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Added
+
+- The 3D viewer shows models with their high-definition textures, as the games swap them in up close. ([#420](https://github.com/Hancapo/HikariHopper/pull/420))
+
 ### Fixed
 
 #### GTA V
