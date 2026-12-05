@@ -1218,12 +1218,14 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Explorer ui = OpenExplorer(files: 3);
         EntryTable table = ui.Find<EntryTable>();
         Point size = new(TableLeft + 16 + table.NameWidth + 200 + 60, 143);
+        // The first click on SIZE lists the largest files first; the second, the smallest.
         Click(ui.Window, size);
         Assert.Equal("size", ui.Bridge.SortColumn);
-        Assert.True(ui.Bridge.SortAscending);
-        Click(ui.Window, size);
         Assert.False(ui.Bridge.SortAscending);
         Assert.Equal("file000.txt", ui.Bridge.EntriesModel[^1].Name);
+        Click(ui.Window, size);
+        Assert.True(ui.Bridge.SortAscending);
+        Assert.NotEqual("file000.txt", ui.Bridge.EntriesModel[^1].Name);
         Click(ui.Window, new Point(TableLeft + 40, 143));
         Assert.Equal("name", ui.Bridge.SortColumn);
     }

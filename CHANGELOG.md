@@ -10,6 +10,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Changed
+
+- Sorting by size lists the largest files first, and the smallest on a second click. ([#419](https://github.com/Hancapo/HikariHopper/pull/419))
+
 ### Fixed
 
 #### GTA V

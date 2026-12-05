@@ -369,17 +369,18 @@ public sealed partial class ExplorerViewModel : ObservableObject
             _ => ByName,
         };
 
-        // Folders always sort by name; LINQ ordering is stable like Python's sorted(reverse=...).
-        IEnumerable<EntryRecord> Order(IEnumerable<EntryRecord> items, Comparison<EntryRecord> comparison)
+        // Folders always sort by name, and from A while the files sort by size; LINQ ordering is stable like Python's
+        // sorted(reverse=...).
+        static IEnumerable<EntryRecord> Order(IEnumerable<EntryRecord> items, Comparison<EntryRecord> comparison, bool ascending)
         {
             var comparer = Comparer<EntryRecord>.Create(comparison);
-            return sortAscending
+            return ascending
                 ? items.OrderBy(item => item, comparer)
                 : items.OrderByDescending(item => item, comparer);
         }
 
-        return Order(records.Where(entry => entry.IsDirectory), ByName)
-            .Concat(Order(records.Where(entry => !entry.IsDirectory), fileOrder))
+        return Order(records.Where(entry => entry.IsDirectory), ByName, sortAscending || sortColumn == "size")
+            .Concat(Order(records.Where(entry => !entry.IsDirectory), fileOrder, sortAscending))
             .ToList();
     }
 
@@ -887,7 +888,8 @@ public sealed partial class ExplorerViewModel : ObservableObject
         else
         {
             sortColumn = normalized;
-            sortAscending = true;
+            // Sizes start from the largest, as Windows Explorer's do; the other columns from A.
+            sortAscending = normalized != "size";
         }
         RaiseAll(SortProperties);
         RefreshEntries();
