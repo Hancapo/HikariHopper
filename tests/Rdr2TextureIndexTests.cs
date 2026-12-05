@@ -16,13 +16,15 @@ public sealed class Rdr2TextureIndexTests
     public void A_models_dictionaries_come_high_definition_first_then_its_archetypes_and_its_own_each_with_its_parents()
     {
         var common = new Rdr2TextureIndex.Part("common_0.rpf", 1, 1,
-            [Ytd("shared_parent", 0), Ytd("arch_txd", 1), Ytd("barrel", 2), Ytd("barrel_hd", 3), Ytd("unrelated", 4)],
+            [Ytd("shared_parent", 0), Ytd("arch_txd", 1), Ytd("barrel", 2), Ytd("barrel_hd", 3), Ytd("unrelated", 4), Ytd("arch_txd+hi", 5)],
             [new Rdr2TextureIndex.Ytyp(H("props"), [(H("barrel"), H("arch_txd"))])],
             [(H("arch_txd"), H("shared_parent"))],
-            // The manifest binds an HD dictionary to the drawable (RedFury's YmfAssetType 1).
-            [(H("barrel"), 1, H("barrel_hd"))]);
+            // The manifest binds an HD dictionary to the drawable (RedFury's YmfAssetType 1) and one to its dictionary (0).
+            [(H("barrel"), 1, H("barrel_hd")), (H("arch_txd"), 0, H("arch_txd+hi"))]);
         var found = Rdr2TextureIndex.DictionariesFor([common], H("barrel"), 2);
-        Assert.Equal([3, 1, 0, 2], found.Select(dictionary => dictionary.Indices[0]));
+        Assert.Equal([3, 5, 1, 0, 2], found.Select(dictionary => dictionary.Indices[0]));
+        // Only the drawable's own takes the place of the textures it embeds.
+        Assert.Equal([true, false, false, false, false], found.Select(dictionary => dictionary.OwnHighDefinition));
         Assert.All(found, dictionary => Assert.Equal("common_0.rpf", dictionary.Archive));
     }
 

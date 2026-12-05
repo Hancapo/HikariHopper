@@ -11,6 +11,12 @@ namespace HikariHopper.Rendering;
 internal sealed record NearbyDictionary(string Name, long Size, Func<byte[]> Read, string? Key = null)
 {
     /// <summary>
+    /// Whether it's the model's own high-definition dictionary (a +hidr, +hifr or +hidd): its textures take the place
+    /// of the model's own of their names, as the game swaps them in up close.
+    /// </summary>
+    public bool OwnHighDefinition { get; init; }
+
+    /// <summary>
     /// What names a dictionary's contents: the file it lives in (a root RPF, or the dictionary itself when loose) with
     /// that file's size and write time, and its path inside it; none when the file isn't there.
     /// </summary>
@@ -54,6 +60,8 @@ internal sealed class TextureLookup
     private readonly Dictionary<string, Texture> textures = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Texture> overrides = new(StringComparer.OrdinalIgnoreCase);
     private readonly Search nearby, beside;
+    private readonly IReadOnlyList<NearbyDictionary> ownHigh;
+    private Dictionary<string, Texture>? highTextures;
     private readonly Func<string, IReadOnlyList<NearbyDictionary>?>? elsewhere;
     private readonly HashSet<string> read = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> diagnostics = [];
@@ -63,7 +71,10 @@ internal sealed class TextureLookup
     public static TextureLookup None { get; } = new([], []);
 
     /// <param name="named">The dictionaries named for the model, read already, in the order they're looked in.</param>
-    /// <param name="nearby">The game's dictionaries for it, searched in this order when a texture is still missing.</param>
+    /// <param name="nearby">
+    /// The game's dictionaries for it, searched in this order when a texture is still missing; its own high-definition
+    /// ones among them are looked in first, even before its own textures (<see cref="HighDefinition"/>).
+    /// </param>
     /// <param name="overrides">
     /// Textures that take the place of those of their names, even the model's own: a fragment's embedded textures as
     /// edited and saved in the texture editor, which can't write them back into it.
@@ -78,7 +89,8 @@ internal sealed class TextureLookup
     {
         foreach (TextureDictionary dictionary in named)
             Add(dictionary);
-        this.nearby = new Search(nearby);
+        this.nearby = new Search([.. nearby.Where(dictionary => !dictionary.OwnHighDefinition)]);
+        ownHigh = [.. nearby.Where(dictionary => dictionary.OwnHighDefinition)];
         this.beside = new Search(beside ?? []);
         this.elsewhere = elsewhere;
         foreach (Texture texture in overrides ?? [])
@@ -94,6 +106,26 @@ internal sealed class TextureLookup
 
     /// <summary>The texture taking the place of this name's, even a model's own, if there is one.</summary>
     public Texture? Override(string name) => overrides.GetValueOrDefault(Renamed?.GetValueOrDefault(name, name) ?? name);
+
+    /// <summary>
+    /// The texture of this name in the model's own high-definition dictionaries, which takes the place of the model's
+    /// own; null when it has none or they hold none of the name. They're read the first time one is asked for.
+    /// </summary>
+    public Texture? HighDefinition(string name)
+    {
+        if (ownHigh.Count == 0)
+            return null;
+        if (highTextures is null)
+        {
+            highTextures = new Dictionary<string, Texture>(StringComparer.OrdinalIgnoreCase);
+            foreach (NearbyDictionary dictionary in ownHigh)
+                if (Parse(dictionary) is { } parsed)
+                    foreach (Texture texture in parsed.Textures)
+                        if (texture.Name is { } textureName)
+                            highTextures.TryAdd(textureName, texture);
+        }
+        return highTextures.GetValueOrDefault(name);
+    }
 
     /// <summary>What the search ran into: dictionaries that couldn't be read, or the limit.</summary>
     public IReadOnlyList<string> Diagnostics => diagnostics;
@@ -153,18 +185,25 @@ internal sealed class TextureLookup
     private bool Read(NearbyDictionary dictionary)
     {
         read.Add(dictionary.Key ?? dictionary.Name);
+        if (Parse(dictionary) is not { } parsed)
+            return false;
+        Add(parsed);
+        return true;
+    }
+
+    private TextureDictionary? Parse(NearbyDictionary dictionary)
+    {
         try
         {
             // Parsed once for every model that reads it, when it says what it holds; either game's.
-            Add(dictionary.Key is { } key ? ParsedDictionaries.Get(key, () => Rdr2Textures.Parse(dictionary.Read()))
-                : Rdr2Textures.Parse(dictionary.Read()));
-            return true;
+            return dictionary.Key is { } key ? ParsedDictionaries.Get(key, () => Rdr2Textures.Parse(dictionary.Read()))
+                : Rdr2Textures.Parse(dictionary.Read());
         }
         catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException or NotSupportedException
             or IOException or UnauthorizedAccessException)
         {
             diagnostics.Add($"{dictionary.Name} couldn't be read: {error.Message}");
-            return false;
+            return null;
         }
     }
 
