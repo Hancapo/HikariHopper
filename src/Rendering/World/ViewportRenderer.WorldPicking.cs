@@ -262,8 +262,7 @@ internal sealed unsafe partial class ViewportRenderer
         if (id == 0 || worldAssets.Values.FirstOrDefault(asset => asset.Id == id) is not { } hit || source >= hit.Placements.Count)
             return null;
         var (node, instance) = hit.Placements[(int)source];
-        Matrix4x4 transform = instance >= 0 ? node.Instances[instance].Transform : node.Transform;
-        return new WorldPick(hit.Key, node, instance, transform);
+        return new WorldPick(hit.Key, node, instance, WorldTransformOf(node, instance));
     }
 
     // A blended surface picked whole, as its pane: glass, and the like; not water, which is the world's, not a model's.

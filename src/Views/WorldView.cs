@@ -52,6 +52,20 @@ internal sealed class WorldView : UserControl
     // The toolbar over the top of the view and the strip at its foot, each a window of its own over the viewport.
     private readonly ViewportOverlay toolbarOverlay;
     private readonly ViewportOverlay stripOverlay;
+
+    // The session's moves, for undo and redo; and the move gizmo: the handle under the pointer, the one a press took, and
+    // where it took it (the gizmo then, the point on its handle, the placement's transform and the move it had).
+    private readonly Rendering.WorldEditHistory edits = new();
+    private Rendering.GizmoHandle hovered, taken;
+    private Rendering.MoveGizmo takenGizmo;
+    private Vector3 takenAt;
+    private Matrix4x4 takenTransform;
+    private Matrix4x4? takenMove;
+    private (int X, int Y)? hoverPointer, dragPointer;
+    private bool gizmoShown;
+    // The gizmo's triangles last uploaded: the same again, with the camera and the placement still, go up no more.
+    private Rendering.ViewportVertex[] gizmoTriangles = [];
+    private string? selectionName;
     // The GPU's pipelines, compiling in the background since the app started: until they're done, a viewport would wait
     // for them on the UI thread, which would stop the whole window. The loading screen stays up meanwhile.
     private Task? shaders;
@@ -61,7 +75,22 @@ internal sealed class WorldView : UserControl
         Viewport = new ViewportHost { FreeCamera = true, World = true };
         // Settings and the other sheets open over it in a pane of their own, so it keeps drawing under them.
         ModalOverlay.SetKeepsDrawing(Viewport, true);
-        Viewport.Drawing += (renderer, seconds) => streamer?.Update(renderer, seconds, bridge?.WorldHours ?? Rendering.DayCycle.DefaultHours);
+        Viewport.Drawing += (renderer, seconds) =>
+        {
+            streamer?.Update(renderer, seconds, bridge?.WorldHours ?? Rendering.DayCycle.DefaultHours);
+            DrawGizmo(renderer);
+        };
+        Viewport.HandlePressed = PressGizmo;
+        Viewport.HandleDragged = (x, y) => dragPointer = (x, y);
+        Viewport.HandleReleased = ReleaseGizmo;
+        Viewport.PointerMoved = (x, y) => hoverPointer = (x, y);
+        Viewport.CommandPressed += (key, shift) =>
+        {
+            if (key == 'Z' && !shift)
+                Undo();
+            else if (key == 'Y' || key == 'Z' && shift)
+                Redo();
+        };
         Viewport.Failed += error =>
         {
             viewFailure = error.Message;
@@ -70,6 +99,8 @@ internal sealed class WorldView : UserControl
         Viewport.PixelClicked += PickAt;
         Toolbar = new WorldToolbar();
         Toolbar.FrameRequested += FrameSelection;
+        Toolbar.UndoRequested += Undo;
+        Toolbar.RedoRequested += Redo;
         Strip = new WorldValuesStrip();
         toolbarOverlay = new ViewportOverlay(Viewport, Toolbar, left: null, top: Ui.Theme.ToolStripInset);
         stripOverlay = new ViewportOverlay(Viewport, Strip, left: null, bottom: Ui.Theme.ToolStripInset);
@@ -347,10 +378,121 @@ internal sealed class WorldView : UserControl
     private void ShowSelection()
     {
         Rendering.WorldPick? picked = Viewport.Renderer?.WorldPicked;
-        WorldPlacement? placement = picked is not null ? bridge?.DescribePlacement(picked) : null;
-        Strip.Show(placement?.Name, picked?.Transform);
+        selectionName = picked is not null ? bridge?.DescribePlacement(picked)?.Name : null;
+        ShowValues();
+    }
+
+    // The strip's values as the picked placement now stands, and what the toolbar can do.
+    private void ShowValues()
+    {
+        Rendering.WorldPick? picked = Viewport.Renderer?.WorldPicked;
+        Strip.Show(picked is not null ? selectionName : null, picked?.Transform);
         Toolbar.Frame.IsEnabled = picked is not null;
-        Toolbar.Undo.IsEnabled = Toolbar.Redo.IsEnabled = false;
+        Toolbar.Undo.IsEnabled = edits.CanUndo;
+        Toolbar.Redo.IsEnabled = edits.CanRedo;
+    }
+
+    /// <summary>Whether the move gizmo is over the picked placement: the toolbar shown, the move tool in hand.</summary>
+    private bool GizmoOn => WorldToolSettings.Toolbar && WorldToolSettings.Tool == WorldTool.Move && bridge is { InWorld: true }
+        && Viewport.Renderer?.WorldPicked is not null;
+
+    /// <summary>The gizmo over the picked placement as it stands now, for the camera as it is.</summary>
+    private Rendering.MoveGizmo? Gizmo()
+    {
+        if (!GizmoOn || Viewport.Renderer is not { WorldPicked: { } picked } renderer)
+            return null;
+        return Rendering.MoveGizmo.For(picked.Transform, WorldToolSettings.Local, renderer.Camera, Viewport.SurfaceSize.Height);
+    }
+
+    /// <summary>A left press on the view: a gizmo handle under it takes it, to drag the placement; else it's the camera's.</summary>
+    private bool PressGizmo(int x, int y)
+    {
+        if (Gizmo() is not { } gizmo || Viewport.Renderer is not { WorldPicked: { } picked } renderer)
+            return false;
+        (int width, int height) = Viewport.SurfaceSize;
+        Rendering.GizmoHandle handle = gizmo.HandleAt(renderer.Camera, width, height, new Vector2(x, y));
+        if (handle == Rendering.GizmoHandle.None || gizmo.PointOn(handle, renderer.Camera, width, height, new Vector2(x, y)) is not { } at)
+            return false;
+        taken = handle;
+        takenGizmo = gizmo;
+        takenAt = at;
+        takenTransform = picked.Transform;
+        takenMove = renderer.WorldMoves.TryGetValue((picked.Node.Id, picked.Instance), out Matrix4x4 moved) ? moved : null;
+        dragPointer = null;
+        return true;
+    }
+
+    /// <summary>The drag ends: the move it made is kept, to undo.</summary>
+    private void ReleaseGizmo()
+    {
+        if (taken == Rendering.GizmoHandle.None)
+            return;
+        taken = Rendering.GizmoHandle.None;
+        if (Viewport.Renderer is { WorldPicked: { } picked } renderer
+            && renderer.WorldMoves.TryGetValue((picked.Node.Id, picked.Instance), out Matrix4x4 now) && now != takenTransform)
+            edits.Add(new Rendering.WorldEdit(picked.Node, picked.Instance, takenMove, now));
+        ShowValues();
+    }
+
+    /// <summary>
+    /// Before each frame: the drag under way moves the placement to where the pointer now is on its handle (in whole
+    /// half metres with snap on), the handle under the pointer lights, and the gizmo is drawn over the placement. Done
+    /// here rather than in the window's messages, which a frame's waits can let through while it draws.
+    /// </summary>
+    private void DrawGizmo(Rendering.ViewportRenderer renderer)
+    {
+        (int width, int height) = Viewport.SurfaceSize;
+        if (taken != Rendering.GizmoHandle.None && dragPointer is { } pointer && renderer.WorldPicked is { } picked)
+        {
+            dragPointer = null;
+            if (takenGizmo.PointOn(taken, renderer.Camera, width, height, new Vector2(pointer.X, pointer.Y)) is { } at)
+            {
+                Vector3 offset = takenGizmo.Offset(taken, takenAt, at, WorldToolSettings.Snap ? 0.5f : null);
+                renderer.MoveWorldPlacement(picked.Node, picked.Instance, takenTransform * Matrix4x4.CreateTranslation(offset));
+                ShowValues();
+            }
+        }
+        Rendering.MoveGizmo? gizmo = Gizmo();
+        if (gizmo is { } shown)
+        {
+            if (taken == Rendering.GizmoHandle.None && hoverPointer is { } over)
+                hovered = shown.HandleAt(renderer.Camera, width, height, new Vector2(over.X, over.Y));
+            List<Rendering.ViewportVertex> solid = [], seeThrough = [];
+            shown.Triangles(solid, seeThrough, renderer.Camera, taken != Rendering.GizmoHandle.None ? taken : hovered);
+            if (!gizmoShown || solid.Count + seeThrough.Count != gizmoTriangles.Length || !solid.Concat(seeThrough).SequenceEqual(gizmoTriangles))
+            {
+                gizmoTriangles = [.. solid, .. seeThrough];
+                renderer.ShowGizmo(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(solid), System.Runtime.InteropServices.CollectionsMarshal.AsSpan(seeThrough));
+            }
+            gizmoShown = true;
+        }
+        else if (gizmoShown)
+        {
+            renderer.ShowGizmo([], []);
+            gizmoTriangles = [];
+            gizmoShown = false;
+            hovered = Rendering.GizmoHandle.None;
+        }
+    }
+
+    /// <summary>Takes back the last move: its placement goes where it stood before.</summary>
+    private void Undo()
+    {
+        if (taken == Rendering.GizmoHandle.None && edits.Undo() is { } edit)
+            Apply(edit.Node, edit.Instance, edit.Before);
+    }
+
+    /// <summary>Makes the last move undone again.</summary>
+    private void Redo()
+    {
+        if (taken == Rendering.GizmoHandle.None && edits.Redo() is { } edit)
+            Apply(edit.Node, edit.Instance, edit.After);
+    }
+
+    private void Apply(RedFury.World.WorldLodNode node, int instance, Matrix4x4? transform)
+    {
+        Viewport.Renderer?.MoveWorldPlacement(node, instance, transform);
+        ShowValues();
     }
 
     /// <summary>
@@ -411,6 +553,9 @@ internal sealed class WorldView : UserControl
         streamer = null;
         streamed = index;
         Viewport.Renderer?.ClearWorld();
+        // What was moved went with the world.
+        edits.Clear();
+        taken = Rendering.GizmoHandle.None;
         if (index is not null)
             streamer = new WorldStreamer(index);
     }
