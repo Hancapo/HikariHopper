@@ -1178,6 +1178,54 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void ADragFromARowPastItsNameDrawsABoxAndAltDrawsOneFromTheName()
+    {
+        Explorer ui = OpenExplorer(files: 10);
+        EntryTable table = ui.Find<EntryTable>();
+        double type = TableLeft + table.Bounds.Width - 200;
+        double name = TableLeft + 60;
+        int[] Selected() => [.. ui.Bridge.EntriesModel.Select((item, index) => (item, index)).Where(pair => pair.item.Selected).Select(pair => pair.index)];
+
+        // Past the name, a click still selects the row and Ctrl adds it.
+        Click(ui.Window, Row(2, type));
+        Click(ui.Window, Row(4, type), modifiers: RawInputModifiers.Control);
+        Assert.Equal([2, 4], Selected());
+
+        // A drag from there draws a box over the rows it crosses, the pressed one included.
+        ui.Window.MouseMove(Row(2, type));
+        ui.Window.MouseDown(Row(2, type), MouseButton.Left);
+        ui.Window.MouseMove(Row(6, type + 40), RawInputModifiers.LeftMouseButton);
+        Pump();
+        Assert.True(table.MarqueeActive);
+        Assert.Equal([2, 3, 4, 5, 6], Selected());
+        ui.Window.MouseUp(Row(6, type + 40), MouseButton.Left);
+        Pump();
+        Assert.False(table.MarqueeVisual.IsVisible);
+        Assert.Equal([2, 3, 4, 5, 6], Selected());
+
+        // From the name it takes the file, as before.
+        ui.Window.MouseMove(Row(8, name));
+        ui.Window.MouseDown(Row(8, name), MouseButton.Left);
+        ui.Window.MouseMove(Row(10, name + 40), RawInputModifiers.LeftMouseButton);
+        Pump();
+        Assert.False(table.MarqueeActive);
+        Assert.Equal([8], Selected());
+        ui.Window.MouseUp(Row(10, name + 40), MouseButton.Left);
+        Pump();
+
+        // With Alt held, a drag from the name draws a box too.
+        ui.Window.MouseMove(Row(3, name), RawInputModifiers.Alt);
+        ui.Window.MouseDown(Row(3, name), MouseButton.Left, RawInputModifiers.Alt);
+        ui.Window.MouseMove(Row(7, name + 40), RawInputModifiers.LeftMouseButton | RawInputModifiers.Alt);
+        Pump();
+        Assert.True(table.MarqueeActive);
+        Assert.Equal([3, 4, 5, 6, 7], Selected());
+        ui.Window.MouseUp(Row(7, name + 40), MouseButton.Left, RawInputModifiers.Alt);
+        Pump();
+        Assert.Equal([3, 4, 5, 6, 7], Selected());
+    }
+
+    [AvaloniaFact]
     public void ArrowKeysMoveAndShiftExtendTheSelection()
     {
         Explorer ui = OpenExplorer();
@@ -1693,6 +1741,44 @@ public sealed class ExplorerViewTests : ExplorerTestBase
             TableLeft + 10 + 148 + 160 - TableLeft - 10, right - TableLeft - 10, 40, 120);
         Assert.Equal(expected.Count, ui.Bridge.SelectionCount);
         ui.Window.MouseUp(new Point(TableLeft + 300, GridTop + 120), MouseButton.Left);
+    }
+
+    [AvaloniaFact]
+    public void AGridDragFromACellsCornerDrawsABoxAndAltDrawsOneFromTheIcon()
+    {
+        Explorer ui = OpenExplorer(files: 30);
+        ui.Bridge.SetViewMode("grid");
+        Pump();
+        EntryGrid grid = ui.Find<EntryGrid>();
+        int columns = grid.ColumnsVisible;
+        Point At(int index, double x, double y) => grid.CellAt(index)!.TranslatePoint(new Point(x, y), ui.Window)!.Value;
+
+        // A cell's corner is off its icon and name: a click selects the cell, a drag draws a box from it.
+        Click(ui.Window, At(1, 6, 6));
+        Assert.Equal(1, ui.Bridge.SelectedIndex);
+        Assert.Equal(1, ui.Bridge.SelectionCount);
+        Point corner = At(0, 6, 6);
+        Point across = At(columns + 1, 74, 56);
+        ui.Window.MouseMove(corner);
+        ui.Window.MouseDown(corner, MouseButton.Left);
+        ui.Window.MouseMove(across, RawInputModifiers.LeftMouseButton);
+        Pump();
+        Assert.True(grid.MarqueeActive);
+        Assert.Equal(4, ui.Bridge.SelectionCount);
+        ui.Window.MouseUp(across, MouseButton.Left);
+        Pump();
+
+        // From the icon, Alt held, a drag draws a box too.
+        Point icon = At(2, 74, 33);
+        Point below = At(columns + 2, 80, 60);
+        ui.Window.MouseMove(icon, RawInputModifiers.Alt);
+        ui.Window.MouseDown(icon, MouseButton.Left, RawInputModifiers.Alt);
+        ui.Window.MouseMove(below, RawInputModifiers.LeftMouseButton | RawInputModifiers.Alt);
+        Pump();
+        Assert.True(grid.MarqueeActive);
+        Assert.Equal(2, ui.Bridge.SelectionCount);
+        ui.Window.MouseUp(below, MouseButton.Left, RawInputModifiers.Alt);
+        Pump();
     }
 
     [AvaloniaFact]
@@ -2629,7 +2715,8 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     public void DraggingAnEntryStagesItAsACopy()
     {
         Explorer ui = OpenExplorer();
-        Point start = Row(3);
+        // The press is on the name: the rest of the row draws a box.
+        Point start = Row(3, TableLeft + 60);
         ui.Window.MouseMove(start);
         ui.Window.MouseDown(start, MouseButton.Left);
         ui.Window.MouseMove(new Point(start.X + 6, start.Y), RawInputModifiers.LeftMouseButton);
