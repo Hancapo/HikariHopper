@@ -239,7 +239,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
             Assert.Equal("prop_ls_sculpture_01   |   Rotation   X 0.0°   Y 0.0°   Z 90.0°   World", strip.Text);
             WorldToolSettings.Tool = WorldTool.Scale;
             strip.Show("prop_ls_sculpture_01", transform);
-            Assert.Equal("prop_ls_sculpture_01   |   Scale   X 2.00   Y 2.00   Z 3.00   uniform", strip.Text);
+            Assert.Equal("prop_ls_sculpture_01   |   Scale   X 2.00   Y 2.00   Z 3.00   Local", strip.Text);
             strip.Show(null, null);
             Assert.Equal("Click a placement to select it", strip.Text);
         }
