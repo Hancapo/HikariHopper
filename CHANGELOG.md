@@ -12,7 +12,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Changed
 
-- A selection box can be drawn from anywhere on a row except its icon and name, or from anywhere at all with Alt held, so a full folder can be box-selected too. ([#418](https://github.com/Hancapo/HikariHopper/pull/418))
+- A selection box can be drawn from a row past its name, or from anywhere with Alt held, so a full folder can be box-selected too. ([#418](https://github.com/Hancapo/HikariHopper/pull/418))
 
 ### Fixed
 

@@ -11,9 +11,9 @@ namespace HikariHopper.Views;
 /// <summary>
 /// The icon field (port of <c>EntryGrid.qml</c>); its DataContext is the active tab's view model.
 /// GridView geometry: <see cref="Ui.Theme.GridCellWidth"/>×<see cref="Ui.Theme.GridCellHeight"/> cells
-/// after a <see cref="Ui.Theme.GridContentInset"/> margin, as many columns as fit. A press on a cell's icon or name
-/// takes the entry; one on the rest of the cell, between the cells or anywhere with Alt held draws a box, and on a
-/// cell, a click that never became a box selects it.
+/// after a <see cref="Ui.Theme.GridContentInset"/> margin, as many columns as fit. A press on a selected cell or on a
+/// cell's icon or name takes the entry; one on the rest of an unselected cell, between the cells or anywhere with Alt
+/// held draws a box, and on a cell, a click that never became a box selects it.
 /// </summary>
 public partial class EntryGrid : UserControl, IEntryItemsView
 {
@@ -215,7 +215,7 @@ public partial class EntryGrid : UserControl, IEntryItemsView
         {
             if (CellAt(index) is not { } cell)
                 return;
-            if (EntryTable.StartsBox(e, properties, cell.GrabsAt(e.GetPosition(cell))))
+            if (EntryTable.StartsBox(e, properties, model.EntriesModel[index].Selected || cell.GrabsAt(e.GetPosition(cell))))
             {
                 pressed = index;
             }

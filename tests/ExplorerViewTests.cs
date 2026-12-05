@@ -1178,7 +1178,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void ADragFromARowPastItsNameDrawsABoxAndAltDrawsOneFromTheName()
+    public void ADragFromARowPastItsNameDrawsABoxASelectedRowDragsAndAltDrawsABoxFromTheName()
     {
         Explorer ui = OpenExplorer(files: 10);
         EntryTable table = ui.Find<EntryTable>();
@@ -1191,17 +1191,28 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Click(ui.Window, Row(4, type), modifiers: RawInputModifiers.Control);
         Assert.Equal([2, 4], Selected());
 
-        // A drag from there draws a box over the rows it crosses, the pressed one included.
-        ui.Window.MouseMove(Row(2, type));
-        ui.Window.MouseDown(Row(2, type), MouseButton.Left);
+        // A drag from there on an unselected row draws a box over the rows it crosses, the pressed one included.
+        ui.Window.MouseMove(Row(3, type));
+        ui.Window.MouseDown(Row(3, type), MouseButton.Left);
         ui.Window.MouseMove(Row(6, type + 40), RawInputModifiers.LeftMouseButton);
         Pump();
         Assert.True(table.MarqueeActive);
-        Assert.Equal([2, 3, 4, 5, 6], Selected());
+        Assert.Equal([3, 4, 5, 6], Selected());
         ui.Window.MouseUp(Row(6, type + 40), MouseButton.Left);
         Pump();
         Assert.False(table.MarqueeVisual.IsVisible);
-        Assert.Equal([2, 3, 4, 5, 6], Selected());
+        Assert.Equal([3, 4, 5, 6], Selected());
+
+        // A selected row is taken from anywhere on it: the drag carries the selection out.
+        ui.Window.MouseMove(Row(5, type));
+        ui.Window.MouseDown(Row(5, type), MouseButton.Left);
+        ui.Window.MouseMove(Row(8, type + 40), RawInputModifiers.LeftMouseButton);
+        Pump();
+        Assert.False(table.MarqueeActive);
+        Assert.Equal([3, 4, 5, 6], Selected());
+        Assert.Equal("Dragging 4 items as copies", ui.Bridge.Status);
+        ui.Window.MouseUp(Row(8, type + 40), MouseButton.Left);
+        Pump();
 
         // From the name it takes the file, as before.
         ui.Window.MouseMove(Row(8, name));
@@ -1744,7 +1755,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void AGridDragFromACellsCornerDrawsABoxAndAltDrawsOneFromTheIcon()
+    public void AGridDragFromACellsCornerDrawsABoxASelectedCellDragsAndAltDrawsABoxFromTheIcon()
     {
         Explorer ui = OpenExplorer(files: 30);
         ui.Bridge.SetViewMode("grid");
@@ -1765,6 +1776,17 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Pump();
         Assert.True(grid.MarqueeActive);
         Assert.Equal(4, ui.Bridge.SelectionCount);
+        ui.Window.MouseUp(across, MouseButton.Left);
+        Pump();
+
+        // A selected cell's corner takes the selection instead.
+        Point selected = At(1, 140, 104);
+        ui.Window.MouseMove(selected);
+        ui.Window.MouseDown(selected, MouseButton.Left);
+        ui.Window.MouseMove(across, RawInputModifiers.LeftMouseButton);
+        Pump();
+        Assert.False(grid.MarqueeActive);
+        Assert.Equal("Dragging 4 items as copies", ui.Bridge.Status);
         ui.Window.MouseUp(across, MouseButton.Left);
         Pump();
 

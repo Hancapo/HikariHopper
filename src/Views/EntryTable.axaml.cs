@@ -14,9 +14,10 @@ namespace HikariHopper.Views;
 
 /// <summary>
 /// The details list (port of <c>EntryTable.qml</c>); its DataContext is the active tab's view model.
-/// Rows are virtualized; a press on a row's icon or name is routed to the row (<see cref="EntryPointerArea"/>),
-/// and one on the rest of a row, on the background (below the rows and the panel's side insets) or anywhere with
-/// Alt held, to the marquee; on a row, a click that never became a box selects the row.
+/// Rows are virtualized; a press on a selected row or on a row's icon or name is routed to the row
+/// (<see cref="EntryPointerArea"/>), and one on the rest of an unselected row, on the background (below the rows and the
+/// panel's side insets) or anywhere with Alt held, to the marquee; on a row, a click that never became a box selects
+/// the row.
 /// </summary>
 public partial class EntryTable : UserControl, IEntryItemsView
 {
@@ -330,7 +331,7 @@ public partial class EntryTable : UserControl, IEntryItemsView
         {
             if (EntryList.ContainerFromIndex(index) is not EntryRow row)
                 return;
-            if (StartsBox(e, properties, row.GrabsAt(e.GetPosition(row))))
+            if (StartsBox(e, properties, model.EntriesModel[index].Selected || row.GrabsAt(e.GetPosition(row))))
             {
                 pressed = index;
             }
@@ -433,8 +434,9 @@ public partial class EntryTable : UserControl, IEntryItemsView
     }
 
     /// <summary>
-    /// Whether a press on an entry draws a box rather than taking the entry: a left press off its icon and name, or
-    /// one with Alt held. The second press of a double-click stays the entry's, which opens it.
+    /// Whether a press on an entry draws a box rather than taking the entry: a left press on an unselected entry off
+    /// its icon and name, or one with Alt held. A selected entry is taken from anywhere on it, so the selection can be
+    /// dragged out; the second press of a double-click stays the entry's, which opens it.
     /// </summary>
     internal static bool StartsBox(PointerPressedEventArgs e, PointerPointProperties properties, bool onGrab) =>
         properties.IsLeftButtonPressed && e.ClickCount % 2 == 1 && (!onGrab || e.KeyModifiers.HasFlag(KeyModifiers.Alt));
