@@ -10,7 +10,7 @@ namespace HikariHopper.Rendering;
 // caster into every cascade each frame would cost most of a moving frame: while stale, the nearest cascade is cast
 // every frame, the second every other and the far pair every fourth, in turn. A cascade waiting its turn is read with
 // the view it was cast with, moved to the camera as it is now, so it stays right; slices that turned out of it only lose
-// distant shadow for three frames at most.
+// distant shadow for three frames at most. A cascade holding a placement moved in the session is cast in the frame it moves.
 internal sealed unsafe partial class ViewportRenderer
 {
     private readonly ShadowCascade[] shadowRendered = new ShadowCascade[WorldShadowCascades.Count];
@@ -58,7 +58,7 @@ internal sealed unsafe partial class ViewportRenderer
         Span<float> depths = stackalloc float[WorldShadowCascades.Count];
         for (int c = 0; c < WorldShadowCascades.Count; c++)
         {
-            shadowRenderNow[c] = !shadowsValid || shadowStale[c] && WorldShadowCascades.Due(c, slot);
+            shadowRenderNow[c] = !shadowsValid || shadowStale[c] && (WorldShadowCascades.Due(c, slot) || Moved(fitted[c], eye));
             ShadowCascade sampled;
             if (shadowRenderNow[c])
             {
@@ -79,6 +79,7 @@ internal sealed unsafe partial class ViewportRenderer
             texels[c] = sampled.TexelSize;
             depths[c] = sampled.Depth;
         }
+        worldMovedSpheres.Clear();
         shadowsValid = true;
         worldCascades = fitted;
         shadowSplits = new Vector4(splits[0], splits[1], splits[2], splits[3]);
@@ -86,9 +87,20 @@ internal sealed unsafe partial class ViewportRenderer
         shadowDepths = new Vector4(depths[0], depths[1], depths[2], depths[3]);
     }
 
+    // Whether a cascade holds a placement moved since the last frame, where it was or where it is: it's cast now, whatever
+    // its turn, so what's dragged through it isn't shadowed by itself where it stood.
+    private bool Moved(ShadowCascade cascade, Vector3 eye)
+    {
+        foreach (var (center, radius) in worldMovedSpheres)
+            if (cascade.Intersects(center - eye, radius))
+                return true;
+        return false;
+    }
+
     /// <summary>No world shadow this frame (they're off, or the sun is down): every cascade is cast again when there is.</summary>
     private void SkipWorldShadows()
     {
+        worldMovedSpheres.Clear();
         Array.Clear(shadowRenderNow);
         shadowsValid = false;
     }
