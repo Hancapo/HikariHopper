@@ -213,8 +213,10 @@ internal sealed class DrawableScene
             foreach (Texture texture in dictionary.Textures)
                 if (texture.Name is { } name)
                     own.TryAdd(name, texture);
+        // An edit in the texture editor first, then the model's own high-definition texture, which takes the place of
+        // the one it embeds, as the game swaps it in up close.
         Texture? Resolve(TextureReference reference) =>
-            (reference.Name ?? reference.EmbeddedTexture?.Name) is { } key && lookup.Override(key) is { } edited ? edited
+            (reference.Name ?? reference.EmbeddedTexture?.Name) is { } key && (lookup.Override(key) ?? lookup.HighDefinition(key)) is { } replaced ? replaced
                 : reference.EmbeddedTexture ?? (reference.Name is { } name ? own.GetValueOrDefault(name) ?? lookup.Find(name) : null);
 
         var diagnostics = new List<string>();

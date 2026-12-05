@@ -549,8 +549,9 @@ public sealed partial class ExplorerViewModel
 
     /// <summary>
     /// Red Dead Redemption 2's dictionaries for a model, in the order RedFury looks in them (<see cref="Rdr2TextureIndex"/>):
-    /// the high-definition ones bound to it, then its archetypes' and the one sharing its name, each with its parents;
-    /// each read when the search reaches it, and parsed once for every model that reads it.
+    /// the high-definition ones bound to it (its own taking the place of the textures it embeds), then its archetypes'
+    /// and the one sharing its name, each with its parents; each read when the search reaches it, and parsed once for
+    /// every model that reads it.
     /// </summary>
     private static async Task<IReadOnlyList<Rendering.NearbyDictionary>> Rdr2Dictionaries(Rdr2TextureIndex index, string modelName)
     {
@@ -566,7 +567,8 @@ public sealed partial class ExplorerViewModel
             string inside = string.Join('/', dictionary.Indices);
             return new Rendering.NearbyDictionary($"{dictionary.Archive}[{inside}]", dictionary.Size,
                 () => index.ReadDictionary(dictionary.Archive, dictionary.Indices),
-                Rendering.NearbyDictionary.KeyFor(Path.Combine(index.Root, dictionary.Archive), inside));
+                Rendering.NearbyDictionary.KeyFor(Path.Combine(index.Root, dictionary.Archive), inside))
+            { OwnHighDefinition = dictionary.OwnHighDefinition };
         })];
     }
 
@@ -578,7 +580,8 @@ public sealed partial class ExplorerViewModel
 
     private static Rendering.NearbyDictionary GameFileDictionary(LoadedGame game, GameDictionary dictionary) =>
         new(Path.GetFileName(dictionary.Path), dictionary.Size, () => ReadGameFile(game, dictionary.Path),
-            Rendering.NearbyDictionary.KeyForGameFile(game.Root, dictionary.Path));
+            Rendering.NearbyDictionary.KeyForGameFile(game.Root, dictionary.Path))
+        { OwnHighDefinition = dictionary.OwnHighDefinition };
 
     /// <summary>How many of the dictionaries holding a texture of a name are tried for it, nearest first.</summary>
     internal const int HoldersTried = 4;
