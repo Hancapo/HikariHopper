@@ -365,6 +365,28 @@ internal sealed partial class ViewportHost : NativeControlHost
     /// <summary>A letter or digit was pressed while the viewport had the keyboard, without Ctrl or Alt: a shortcut.</summary>
     public event Action<char>? ShortcutPressed;
 
+    // A press the view's own handle took (HandlePressed), dragged until the button goes up or the capture is lost.
+    private bool handleDragging;
+
+    /// <summary>
+    /// Asked on a left press, with its pixel in the swap chain: true takes it for a handle of the view's own (the world's
+    /// gizmo), which <see cref="HandleDragged"/> then follows, rather than for the camera. Called inside the window's
+    /// message, so only quick and with no drawing.
+    /// </summary>
+    internal Func<int, int, bool>? HandlePressed { get; set; }
+
+    /// <summary>The pointer moved, in swap chain pixels, while a press <see cref="HandlePressed"/> took is held.</summary>
+    internal Action<int, int>? HandleDragged { get; set; }
+
+    /// <summary>The press <see cref="HandlePressed"/> took ended: its button went up, or the capture was lost.</summary>
+    internal Action? HandleReleased { get; set; }
+
+    /// <summary>The pointer moved over the view, in swap chain pixels, with no button held.</summary>
+    internal Action<int, int>? PointerMoved { get; set; }
+
+    /// <summary>The swap chain's size in pixels, which the pointer's pixels are in.</summary>
+    internal (int Width, int Height) SurfaceSize => (surfaceWidth, surfaceHeight);
+
     /// <summary>
     /// A key the window's shortcuts handle (F6, Alt+Left, Alt+Right) was pressed while the viewport had the keyboard, which
     /// the window never sees then: named as <see cref="WindowShortcut"/> names it.
@@ -727,6 +749,21 @@ internal sealed partial class ViewportHost : NativeControlHost
             return null;
         switch (message)
         {
+            // A press on something of the view's own (the world's gizmo), before the camera takes it.
+            case LeftDown when HandlePressed is { } pressed && Point(lParam) is var (handleX, handleY) && pressed(handleX, handleY):
+                handleDragging = true;
+                SetFocus(window);
+                SetCapture(window);
+                return 0;
+            case MouseMove when handleDragging:
+                (int dragX, int dragY) = Point(lParam);
+                HandleDragged?.Invoke(dragX, dragY);
+                return 0;
+            case LeftUp when handleDragging:
+                handleDragging = false;
+                ReleaseCapture();
+                HandleReleased?.Invoke();
+                return 0;
             case LeftDown:
             case RightDown when r.Camera.Free:
                 (mouseX, mouseY) = Point(lParam);
@@ -786,6 +823,15 @@ internal sealed partial class ViewportHost : NativeControlHost
             case CancelMode:
                 dragging = false;
                 EndLook();
+                if (handleDragging)
+                {
+                    handleDragging = false;
+                    HandleReleased?.Invoke();
+                }
+                return null;
+            case MouseMove when !dragging:
+                (int overX, int overY) = Point(lParam);
+                PointerMoved?.Invoke(overX, overY);
                 return null;
             case Wheel when r.Camera.Free:
                 r.Camera.Accelerate((short)((wParam >> 16) & 0xffff) / 120f);

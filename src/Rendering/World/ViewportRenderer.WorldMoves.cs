@@ -1,0 +1,95 @@
+using System.Numerics;
+using HikariHopper.Rendering.World;
+using RedFury.World;
+
+namespace HikariHopper.Rendering;
+
+// Placements moved in the session: where each stands now, in place of its map's transform. A move rewrites the
+// placement's rows in its asset's storage where they are, and its node's culling spheres; nothing is written to the
+// game's files or the world's cache.
+internal sealed unsafe partial class ViewportRenderer
+{
+    private readonly Dictionary<(WorldEntityId Id, int Instance), Matrix4x4> worldMoves = [];
+
+    // The same moves by what's placed and where it stood: a placement two maps both hold (a DLC's copy of a map shown
+    // with the map, as GTA V's heist maps are), drawn twice in one spot, moves as one, wherever its copies stream in.
+    private readonly Dictionary<(uint Asset, uint Member, Vector3 At), Matrix4x4> worldTwinMoves = [];
+
+    /// <summary>The placements moved in the session, by entity and instance (-1 for one without), and where each stands now.</summary>
+    internal IReadOnlyDictionary<(WorldEntityId Id, int Instance), Matrix4x4> WorldMoves => worldMoves;
+
+    /// <summary>
+    /// Moves a placement (a node, and which of its instances, -1 for none) to a transform, or with none back to its map's;
+    /// with it any copy of it another map places at the same spot. Shown from the next frame: their rows in their
+    /// assets' storage, their culling and shadows, and the outline when it's the one picked.
+    /// </summary>
+    public void MoveWorldPlacement(WorldLodNode node, int instance, Matrix4x4? transform)
+    {
+        Matrix4x4 original = Original(node, instance);
+        var twin = TwinKey(node.Asset, original);
+        if (transform is { } moved)
+        {
+            worldMoves[(node.Id, instance)] = moved;
+            worldTwinMoves[twin] = moved;
+        }
+        else
+        {
+            worldMoves.Remove((node.Id, instance));
+            worldTwinMoves.Remove(twin);
+        }
+        worldCull.Moves = worldMoves.Count > 0 || worldTwinMoves.Count > 0 ? MoveOf : null;
+        // The node, and the covered nodes placing the same thing at the same spot, prepared again where they are now.
+        WorldCullSet set = worldCull;
+        for (int n = 0; n < set.Nodes.Length; n++)
+        {
+            WorldLodNode covered = set.Nodes[n];
+            if (covered != node && !(covered.Asset.Hash == node.Asset.Hash && covered.Asset.Member == node.Asset.Member && Places(covered, twin)))
+                continue;
+            WorldCullSet.PreparedNode block = set.Move(n);
+            if (worldAssets.TryGetValue(covered.Asset, out WorldGpuAsset? asset) && asset.Slots.TryGetValue(covered, out WorldSourceSlot slot)
+                && asset.SourceInstances is { } storage)
+            {
+                int count = Math.Min(slot.Count, block.Count);
+                for (int i = 0; i < count; i++)
+                    asset.Sources.Set(slot.First + i, block.World[i], WithWorldFade(block.Normal[i], covered));
+                queue.WriteBuffer(storage.Buffer, storage.Offset + (ulong)slot.First * 128,
+                    (ReadOnlySpan<Matrix4x4>)asset.Sources.Matrices.AsSpan(slot.First * 2, count * 2));
+            }
+        }
+        worldVisibilityDirty = true;
+        if (worldPicked is { } picked && picked.Node == node && picked.Instance == instance)
+            worldPicked = picked with { Transform = transform ?? original };
+    }
+
+    /// <summary>Where a placement stands now: where the session moved it, or its map's transform.</summary>
+    internal Matrix4x4 WorldTransformOf(WorldLodNode node, int instance)
+    {
+        Matrix4x4 original = Original(node, instance);
+        return MoveOf(node, instance, original) ?? original;
+    }
+
+    // Where the session moved a placement, by its entity, or by what it places and where (a copy in another map).
+    private Matrix4x4? MoveOf(WorldLodNode node, int instance, Matrix4x4 original) =>
+        worldMoves.TryGetValue((node.Id, instance), out Matrix4x4 moved) || worldTwinMoves.TryGetValue(TwinKey(node.Asset, original), out moved)
+            ? moved : null;
+
+    // Whether a node places something at the spot of a twin key.
+    private static bool Places(WorldLodNode node, (uint Asset, uint Member, Vector3 At) twin)
+    {
+        if (node.Instances.Count == 0)
+            return TwinKey(node.Asset, node.Transform) == twin;
+        for (int i = 0; i < node.Instances.Count; i++)
+            if (TwinKey(node.Asset, node.Instances[i].Transform) == twin)
+                return true;
+        return false;
+    }
+
+    // What's placed and where, to the centimetre.
+    private static (uint Asset, uint Member, Vector3 At) TwinKey(WorldAssetKey asset, Matrix4x4 original)
+    {
+        Vector3 at = original.Translation;
+        return (asset.Hash, asset.Member, new Vector3(MathF.Round(at.X * 100), MathF.Round(at.Y * 100), MathF.Round(at.Z * 100)));
+    }
+
+    private static Matrix4x4 Original(WorldLodNode node, int instance) => instance >= 0 ? node.Instances[instance].Transform : node.Transform;
+}
