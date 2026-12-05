@@ -15,16 +15,16 @@ internal enum GizmoHandle
 }
 
 /// <summary>
-/// The World side's move gizmo over a placement: an arrow along each axis, red for X, green for Y and blue for Z, and
-/// a square between each two that moves it in their plane, the same size on screen however far it is. The axes are the
-/// world's, or with <c>local</c> the placement's own. It's drawn as overlay lines, over everything, and taken by the
-/// pointer within a few pixels of its lines; a drag moves the placement by where the pointer's ray meets the axis or the
+/// The World side's move gizmo over a placement: a solid arrow along each axis, red for X, green for Y and blue for Z,
+/// and a filled square between each two that moves it in their plane, the same size on screen however far it is. The
+/// axes are the world's, or with <c>local</c> the placement's own. It's drawn solid and lit over everything, and taken
+/// by the pointer within a few pixels of an arrow or inside a square; a drag moves the placement by where the pointer's ray meets the axis or the
 /// plane, against where it met it when pressed.
 /// </summary>
 internal readonly record struct MoveGizmo(Vector3 Origin, Vector3 X, Vector3 Y, Vector3 Z, float Length)
 {
     /// <summary>How long each arrow is on screen, in pixels.</summary>
-    public const float ScreenLength = 110;
+    public const float ScreenLength = 130;
 
     /// <summary>How near its lines the pointer takes a handle, in pixels.</summary>
     public const float Reach = 9;
@@ -70,38 +70,98 @@ internal readonly record struct MoveGizmo(Vector3 Origin, Vector3 X, Vector3 Y, 
         _ => (Y, Z),
     };
 
-    /// <summary>Its lines, relative to <paramref name="eye"/> as the overlay draws them; the handle taken or hovered in yellow.</summary>
-    public void Segments(List<ViewportSegment> output, Vector3 eye, GizmoHandle lit)
+    /// <summary>
+    /// Its solid shapes as lit triangles, relative to <paramref name="eye"/> as the gizmo pass draws them: a shaft and a
+    /// cone for each arrow, a filled square between each two axes and a cube at the centre; the handle taken or hovered
+    /// in yellow.
+    /// </summary>
+    public void Triangles(List<ViewportVertex> output, Vector3 eye, GizmoHandle lit)
     {
         Vector3 o = Origin - eye;
         foreach (var (handle, axis, colour) in new[] { (GizmoHandle.X, X, XColour), (GizmoHandle.Y, Y, YColour), (GizmoHandle.Z, Z, ZColour) })
         {
-            uint ink = lit == handle ? TakenColour : colour;
-            Vector3 tip = o + axis * Length;
-            output.Add(new(o, tip, ink, lit == handle ? 4 : 3));
-            // The arrow's head: a cone of lines from its tip back around the axis.
-            Vector3 side = Vector3.Normalize(Vector3.Cross(axis, MathF.Abs(axis.Z) < .9f ? Vector3.UnitZ : Vector3.UnitX));
+            uint ink = Solid(lit == handle ? TakenColour : colour);
+            Vector3 side = Vector3.Normalize(Vector3.Cross(axis, MathF.Abs(Vector3.Dot(axis, Vector3.UnitZ)) < .9f ? Vector3.UnitZ : Vector3.UnitX));
             Vector3 other = Vector3.Cross(axis, side);
-            Vector3 back = tip - axis * Length * .16f;
-            float spread = Length * .055f;
-            for (int k = 0; k < 8; k++)
-            {
-                float angle = k * MathF.PI / 4;
-                Vector3 rim = back + (side * MathF.Cos(angle) + other * MathF.Sin(angle)) * spread;
-                output.Add(new(tip, rim, ink, 2));
-            }
+            float shaft = Length * (lit == handle ? .042f : .034f);
+            Cylinder(output, o + axis * Length * .08f, o + axis * Length * .76f, axis, side, other, shaft, ink);
+            Cone(output, o + axis * Length * .74f, o + axis * Length, axis, side, other, Length * .1f, ink);
         }
         foreach (var (handle, colour) in new[] { (GizmoHandle.XY, ZColour), (GizmoHandle.XZ, YColour), (GizmoHandle.YZ, XColour) })
         {
             (Vector3 u, Vector3 v) = Plane(handle);
-            uint ink = lit == handle ? TakenColour : colour;
-            float width = lit == handle ? 3 : 2;
+            uint ink = Solid(lit == handle ? TakenColour : colour);
+            Vector3 normal = Vector3.Normalize(Vector3.Cross(u, v));
             Vector3 a = o + (u * SquareNear + v * SquareNear) * Length, b = o + (u * SquareFar + v * SquareNear) * Length;
             Vector3 c = o + (u * SquareFar + v * SquareFar) * Length, d = o + (u * SquareNear + v * SquareFar) * Length;
-            output.Add(new(a, b, ink, width));
-            output.Add(new(b, c, ink, width));
-            output.Add(new(c, d, ink, width));
-            output.Add(new(d, a, ink, width));
+            Quad(output, a, b, c, d, normal, ink);
+        }
+        Cube(output, o, Length * .07f, Solid(ViewportMesh.Pack(235, 235, 240)));
+    }
+
+    // Triangles carry no edge lines (their colour's alpha), as a gizmo's shapes are smooth.
+    private static uint Solid(uint colour) => colour & 0x00FFFFFF;
+
+    private const int Sides = 16;
+
+    private static void Cylinder(List<ViewportVertex> output, Vector3 from, Vector3 to, Vector3 axis, Vector3 side, Vector3 other, float radius, uint ink)
+    {
+        for (int k = 0; k < Sides; k++)
+        {
+            float a0 = k * MathF.Tau / Sides, a1 = (k + 1) * MathF.Tau / Sides;
+            Vector3 n0 = side * MathF.Cos(a0) + other * MathF.Sin(a0), n1 = side * MathF.Cos(a1) + other * MathF.Sin(a1);
+            Vector3 p0 = from + n0 * radius, p1 = from + n1 * radius, q0 = to + n0 * radius, q1 = to + n1 * radius;
+            output.Add(new(p0, n0, ink));
+            output.Add(new(p1, n1, ink));
+            output.Add(new(q1, n1, ink));
+            output.Add(new(p0, n0, ink));
+            output.Add(new(q1, n1, ink));
+            output.Add(new(q0, n0, ink));
+            // The far end's cap.
+            output.Add(new(from, -axis, ink));
+            output.Add(new(p1, -axis, ink));
+            output.Add(new(p0, -axis, ink));
+        }
+    }
+
+    private static void Cone(List<ViewportVertex> output, Vector3 baseCentre, Vector3 tip, Vector3 axis, Vector3 side, Vector3 other, float radius, uint ink)
+    {
+        float height = Vector3.Distance(baseCentre, tip);
+        for (int k = 0; k < Sides; k++)
+        {
+            float a0 = k * MathF.Tau / Sides, a1 = (k + 1) * MathF.Tau / Sides, mid = (a0 + a1) / 2;
+            Vector3 r0 = side * MathF.Cos(a0) + other * MathF.Sin(a0), r1 = side * MathF.Cos(a1) + other * MathF.Sin(a1);
+            Vector3 rm = side * MathF.Cos(mid) + other * MathF.Sin(mid);
+            // The slant's normal: out from the axis, tipped towards the point.
+            Vector3 Slant(Vector3 r) => Vector3.Normalize(r * height + axis * radius);
+            Vector3 p0 = baseCentre + r0 * radius, p1 = baseCentre + r1 * radius;
+            output.Add(new(p0, Slant(r0), ink));
+            output.Add(new(p1, Slant(r1), ink));
+            output.Add(new(tip, Slant(rm), ink));
+            output.Add(new(baseCentre, -axis, ink));
+            output.Add(new(p1, -axis, ink));
+            output.Add(new(p0, -axis, ink));
+        }
+    }
+
+    private static void Quad(List<ViewportVertex> output, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, uint ink)
+    {
+        output.Add(new(a, normal, ink));
+        output.Add(new(b, normal, ink));
+        output.Add(new(c, normal, ink));
+        output.Add(new(a, normal, ink));
+        output.Add(new(c, normal, ink));
+        output.Add(new(d, normal, ink));
+    }
+
+    private static void Cube(List<ViewportVertex> output, Vector3 centre, float half, uint ink)
+    {
+        foreach (Vector3 n in new[] { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ })
+        {
+            Vector3 u = MathF.Abs(n.Z) > .5f ? Vector3.UnitX : Vector3.UnitZ;
+            Vector3 v = Vector3.Cross(n, u);
+            Vector3 f = centre + n * half;
+            Quad(output, f - u * half - v * half, f + u * half - v * half, f + u * half + v * half, f - u * half + v * half, n, ink);
         }
     }
 

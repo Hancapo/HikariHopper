@@ -44,6 +44,8 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
     private RenderPipeline overlayMeshes = null!;
     private Buffer? solidBuffer;
     private uint solidCount;
+    private Buffer? gizmoBuffer;
+    private uint gizmoCount;
 
     /// <summary>How much of a drawable's solid collision covers it: enough to read, the model still seen through.</summary>
     private const double SolidOpacity = .75;
@@ -305,6 +307,21 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             segmentBuffer = Upload((ReadOnlySpan<ViewportSegment>)segments, ViewportSegment.Size);
             segmentCount = (uint)segments.Length;
         }
+    }
+
+    /// <summary>
+    /// Draws these triangles over everything, solid and lit, as the world's gizmo, relative to the scene's origin (the
+    /// eye in the world), in place of any before; none draws none.
+    /// </summary>
+    public void ShowGizmo(ReadOnlySpan<ViewportVertex> triangles)
+    {
+        gizmoBuffer?.Destroy();
+        gizmoBuffer = null;
+        gizmoCount = 0;
+        if (triangles.Length == 0)
+            return;
+        gizmoBuffer = Upload(triangles, ViewportVertex.Size);
+        gizmoCount = (uint)triangles.Length;
     }
 
     /// <summary>Draws these triangles over a drawable, its collision, relative to its origin, in place of any before; none draws none.</summary>
@@ -622,6 +639,27 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
                 solid.SetVertexBuffer(0, solidBuffer);
                 solid.Draw(solidCount);
                 solid.End();
+            }
+            // The gizmo, solid over everything: its own depth, so its parts hide one another but nothing else hides it.
+            if (gizmoBuffer is not null)
+            {
+                RenderPassEncoder gizmo = encoder.BeginRenderPass(new RenderPassDescriptor
+                {
+                    ColorAttachments = [new RenderPassColorAttachment { View = frameView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
+                    DepthStencilAttachment = new RenderPassDepthStencilAttachment
+                    {
+                        View = depthView,
+                        DepthLoadOp = LoadOp.Clear,
+                        DepthStoreOp = StoreOp.Discard,
+                        DepthClearValue = 0,
+                    },
+                });
+                gizmo.SetBindGroup(0, sceneGroup);
+                gizmo.SetPipeline(overlayMeshes);
+                gizmo.SetBlendConstant(new Color(1, 1, 1, 1));
+                gizmo.SetVertexBuffer(0, gizmoBuffer);
+                gizmo.Draw(gizmoCount);
+                gizmo.End();
             }
             if (overlayBuffer is not null)
             {

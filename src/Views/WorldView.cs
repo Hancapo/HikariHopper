@@ -63,8 +63,8 @@ internal sealed class WorldView : UserControl
     private Matrix4x4? takenMove;
     private (int X, int Y)? hoverPointer, dragPointer;
     private bool gizmoShown;
-    // The gizmo's lines last uploaded: the same again, with the camera and the placement still, go up no more.
-    private Rendering.ViewportSegment[] gizmoLines = [];
+    // The gizmo's triangles last uploaded: the same again, with the camera and the placement still, go up no more.
+    private Rendering.ViewportVertex[] gizmoTriangles = [];
     private string? selectionName;
     // The GPU's pipelines, compiling in the background since the app started: until they're done, a viewport would wait
     // for them on the UI thread, which would stop the whole window. The loading screen stays up meanwhile.
@@ -457,19 +457,19 @@ internal sealed class WorldView : UserControl
         {
             if (taken == Rendering.GizmoHandle.None && hoverPointer is { } over)
                 hovered = shown.HandleAt(renderer.Camera, width, height, new Vector2(over.X, over.Y));
-            var segments = new List<Rendering.ViewportSegment>();
-            shown.Segments(segments, renderer.Camera.Eye, taken != Rendering.GizmoHandle.None ? taken : hovered);
-            if (!gizmoShown || !segments.SequenceEqual(gizmoLines))
+            var triangles = new List<Rendering.ViewportVertex>();
+            shown.Triangles(triangles, renderer.Camera.Eye, taken != Rendering.GizmoHandle.None ? taken : hovered);
+            if (!gizmoShown || !triangles.SequenceEqual(gizmoTriangles))
             {
-                gizmoLines = [.. segments];
-                renderer.ShowOverlays(gizmoLines);
+                gizmoTriangles = [.. triangles];
+                renderer.ShowGizmo(gizmoTriangles);
             }
             gizmoShown = true;
         }
         else if (gizmoShown)
         {
-            renderer.ShowOverlays([]);
-            gizmoLines = [];
+            renderer.ShowGizmo([]);
+            gizmoTriangles = [];
             gizmoShown = false;
             hovered = Rendering.GizmoHandle.None;
         }
