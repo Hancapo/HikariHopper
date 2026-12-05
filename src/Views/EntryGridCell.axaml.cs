@@ -34,6 +34,19 @@ public partial class EntryGridCell : UserControl
 
     public EntryItem? Item => item;
 
+    /// <summary>
+    /// Whether <paramref name="point"/> (in the cell) is on its icon or name, from where a press takes the entry; the
+    /// rest of the cell draws a box. The name counts as wide as its longest line.
+    /// </summary>
+    internal bool GrabsAt(Point point)
+    {
+        Rect name = NameText.Bounds;
+        double lineWidth = Math.Min(name.Width, NameText.TextLayout.WidthIncludingTrailingWhitespace);
+        double nameHeight = Math.Min(name.Height, NameText.TextLayout.Height);
+        Rect text = new(name.X + (name.Width - lineWidth) / 2, name.Y, lineWidth, nameHeight);
+        return Glyph.Bounds.Union(text).Contains(point);
+    }
+
     /// <summary>The model index of this cell, or -1 when it is an empty slot of the last row.</summary>
     public int Index { get; private set; } = -1;
 
