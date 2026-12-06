@@ -45,6 +45,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - A game open only for its files takes about 240 MB instead of 3.4 to 4 GB (GTA V Legacy, peaking at 4 GB as it opened): its world is prepared the first time it's shown, behind its loading screen, rather than as the game opens. ([#415](https://github.com/Hancapo/HikariHopper/pull/415))
 
+### Performance
+
+- Writes to separate parts of one GPU buffer no longer make the GPU finish everything in between: the world's uploads asked for about 58 such waits a frame while flying over GTA V's city, and now only where writes overlap. ([#416](https://github.com/Hancapo/HikariHopper/pull/416))
+
 ## [0.4.0] - 2026-12-03
 
 ### Added
