@@ -69,7 +69,7 @@ internal sealed class GameWorld
     /// <summary>Raised when the index is done (or failed), and when another level drops it; on any thread.</summary>
     public event Action? IndexChanged;
 
-    /// <summary>The DLC level the world is shown at (GTA V's): all DLC unless another was chosen for the folder.</summary>
+    /// <summary>The DLC level the world is shown at (GTA V's): the base game unless another was chosen for the folder.</summary>
     public DlcLevel Level
     {
         get
