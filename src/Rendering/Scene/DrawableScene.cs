@@ -361,7 +361,7 @@ internal sealed class DrawableScene
             Overlays = DrawableOverlays.Build(models, fragmentBound, origin, box.IsEmpty ? 1 : box.Size.Length() / 2, fragmentLights),
             Lights = DrawableLights.Of(models, fragmentLights),
             LightCoronas = DrawableLights.CoronasOf(models, fragmentLights),
-            LightValues = DrawableLights.ValuesOf(models, fragmentLights),
+            LightValues = DrawableLights.ValuesOf(models, fragmentLights, lookup),
             Materials = materials,
             Sources = sources,
             SourceLists = sourceLists,

@@ -27,6 +27,14 @@ internal sealed unsafe partial class ViewportRenderer
     private IReadOnlyList<GtaLightValues> modelLightValues = [];
     private (int Hour, LocalLight[] Lights)? modelLit;
 
+    // The clock GTA V's lights and coronas flash by (GtaLightFlash).
+    private readonly System.Diagnostics.Stopwatch flashClock = System.Diagnostics.Stopwatch.StartNew();
+
+    private uint FlashMilliseconds => unchecked((uint)flashClock.ElapsedMilliseconds);
+
+    // LightTextureLayer, made once.
+    private Func<FiveFury.Textures.Texture, int>? lightTextureLayer;
+
     /// <summary>The world's lights, copied: each frame draws at most 512, nearest the camera; none removes them all.</summary>
     public void SetLocalLights(IReadOnlyList<LocalLight> lights) => localLights = [.. lights];
 
@@ -61,17 +69,19 @@ internal sealed unsafe partial class ViewportRenderer
         return modelLit.Value.Lights;
     }
 
-    // This frame's lights and tiles, relative to where the scene is drawn from, before anything lit is drawn.
-    private void WriteLocalLights()
+    // This frame's lights and tiles, relative to where the scene is drawn from, before anything lit is drawn; the
+    // projected textures they want drawn into their layers with the frame's encoder.
+    private void WriteLocalLights(CommandEncoder encoder)
     {
         if (localLightBuffer is null || localLightTiles is null)
             return;
+        BeginLightTextures(encoder);
         IReadOnlyList<LocalLight> lights = worldShown ? localLights : surfaceVertices is not null ? ModelLights() : [];
         localLightFrame.Update(lights, Camera.Eye, Camera.Forward, worldShown ? WorldShadowCascades.Near : OrbitCamera.NearPlane, Aspect,
-            worldShown ? Camera.Eye : origin, Hours);
+            worldShown ? Camera.Eye : origin, Hours, FlashMilliseconds, lightTextureLayer ??= LightTextureLayer);
         if (localLightFrame.Count > 0)
             queue.WriteBuffer(localLightBuffer, 0, localLightFrame.LightData[..(localLightFrame.Count * LocalLightFrame.Bytes)]);
-        queue.WriteBuffer(localLightTiles, 0, MemoryMarshal.AsBytes(localLightFrame.TileMasks));
+        queue.WriteBuffer(localLightTiles, 0, MemoryMarshal.AsBytes(localLightFrame.TileData));
         if (lodLightBuffer is null || lodLightTiles is null)
             return;
         // Those whose model's light this frame draws are left out.
