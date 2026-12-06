@@ -40,6 +40,8 @@ public partial class ModelViewer : UserControl, IModalContent
         WindowToolTip.SetIsEnabled(this, true);
         ToolsHolder.Children.Clear();
         partsTab = new ViewportOverlay(Viewport, PartsTab, top: Ui.Theme.PartsTabTop);
+        // The debug overlay past the parts tab, where the shader card starts.
+        Viewport.PerformanceOverlayLeft = Ui.Theme.ShaderCardLeft;
         // Centred across the view's top.
         toolStrip = new ViewportOverlay(Viewport, ToolStrip, left: null, top: Ui.Theme.ToolStripInset);
         gizmo = new ViewportOverlay(Viewport, Gizmo, top: Ui.Theme.GizmoInset, right: Ui.Theme.GizmoInset);
