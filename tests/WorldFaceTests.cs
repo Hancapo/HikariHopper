@@ -299,9 +299,10 @@ public sealed class WorldFaceTests : ExplorerTestBase
     [AvaloniaFact]
     public void The_files_items_of_the_Edit_and_View_menus_and_their_shortcuts_are_off_over_the_world()
     {
+        // Which side the tab is on decides the items, not whether its world is prepared, which since #415 starts only
+        // once the world is first shown.
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
-        TestWait.Until(() => tab.WorldReady || tab.WorldFailure is not null, "the world's index");
         MenuRow menus = Find<MenuRow>(window);
         HikariHopper.Views.Controls.RetroMenuItem Item(HikariHopper.Views.Controls.MenuBarButton title, string text) => menus.MenuFor(title).Items
             .OfType<HikariHopper.Views.Controls.RetroMenuItem>().Single(item => item.Text == text);
