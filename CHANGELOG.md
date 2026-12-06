@@ -10,11 +10,40 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
-### Fixed
+### Added
+
+- A performance overlay over the 3D views shows the frame rate with a graph of the last frames' times, GPU and CPU usage, video memory and the camera's rotation, each of them switched on or off in Settings. ([#403](https://github.com/Hancapo/HikariHopper/pull/403))
+- A log of what the app does, with the full detail of any error or crash and a dump of it, kept for two weeks in a folder the Help menu opens. ([#405](https://github.com/Hancapo/HikariHopper/pull/405), [#407](https://github.com/Hancapo/HikariHopper/pull/407))
+- Search results can be dragged out of the app like any other files, from wherever they are in the game: written as they're dropped, with the copy's progress, and a later file of a name already dragged numbered " (2)". ([#414](https://github.com/Hancapo/HikariHopper/pull/414))
+
+### Changed
+
+- The search box says where it searches, Folder, This RPF or Whole game, in a dropdown at its end, and reads in the interface's font; while searching, an X beside it leaves the search. ([#413](https://github.com/Hancapo/HikariHopper/pull/413))
 
 #### GTA V
 
+- The world opens at the base game, until another DLC level is picked. ([#408](https://github.com/Hancapo/HikariHopper/pull/408))
+
+### Fixed
+
+- The Edit and View menus' file commands, such as Paste, Select all and Search, and their shortcuts are greyed out while a tab shows its world. ([#404](https://github.com/Hancapo/HikariHopper/pull/404))
+
+#### GTA V
+
+- The world no longer crashes after a few minutes of drawing its water at a high frame rate. ([#406](https://github.com/Hancapo/HikariHopper/pull/406))
 - The DLC level menu names its three newest levels, A Safehouse in the Hills and The Kortz Center Heist among them, instead of showing their folders. ([#402](https://github.com/Hancapo/HikariHopper/pull/402))
+- An interior's lights light only what's inside it, and the outside's only what's outside, as in the game; lights that are only a corona, or that only the distant city lights draw, no longer light the world. ([#409](https://github.com/Hancapo/HikariHopper/pull/409))
+- Lights come on and go off over the last minute before their hour, fade out at their fade distance, light only the front of their culling plane and leave out the specular highlight where the game does, in the world and the 3D viewer. ([#409](https://github.com/Hancapo/HikariHopper/pull/409))
+- Lights flash as the game flashes them: candles and fires flicker, neon flickers and buzzes, alarms, strobes and blinking signs flash, and cycling lights fade through their colours, their coronas with them; a light's corona also fades in and out with its hours. ([#410](https://github.com/Hancapo/HikariHopper/pull/410))
+- Lights with a projected texture cast it, a spot across its cone and a point light all round, as the game finds it in the model's texture dictionaries. ([#411](https://github.com/Hancapo/HikariHopper/pull/411))
+
+### Performance
+
+- Local lights cost only the pixels near them along the view, not every pixel their sphere covers on screen: in an interior full of lights a frame takes half as long (Michael's house at 2512×1252, 18.5 ms to 9.3 ms looking its busiest way), and a city street at night a third less (15.0 ms to 10.1 ms). ([#412](https://github.com/Hancapo/HikariHopper/pull/412))
+
+### Performance
+
+- A game open only for its files takes about 240 MB instead of 3.4 to 4 GB (GTA V Legacy, peaking at 4 GB as it opened): its world is prepared the first time it's shown, behind its loading screen, rather than as the game opens. ([#415](https://github.com/Hancapo/HikariHopper/pull/415))
 
 ### Performance
 
