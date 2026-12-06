@@ -81,7 +81,7 @@ internal sealed unsafe partial class ViewportRenderer
             worldShown ? Camera.Eye : origin, Hours, FlashMilliseconds, lightTextureLayer ??= LightTextureLayer);
         if (localLightFrame.Count > 0)
             queue.WriteBuffer(localLightBuffer, 0, localLightFrame.LightData[..(localLightFrame.Count * LocalLightFrame.Bytes)]);
-        queue.WriteBuffer(localLightTiles, 0, MemoryMarshal.AsBytes(localLightFrame.TileMasks));
+        queue.WriteBuffer(localLightTiles, 0, MemoryMarshal.AsBytes(localLightFrame.TileData));
         if (lodLightBuffer is null || lodLightTiles is null)
             return;
         // Those whose model's light this frame draws are left out.
