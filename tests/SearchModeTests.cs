@@ -59,6 +59,44 @@ public sealed class SearchModeTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public async Task ResultsAreDraggedOutStagedInOneFolderAndWrittenAsTheyreDropped()
+    {
+        ExplorerViewModel bridge = Game();
+        bridge.BeginSearch();
+        bridge.SetSearchText("readme");
+        await Searched(bridge);
+        Assert.True(bridge.SearchShowsLocation);
+        bridge.SelectAllEntries();
+        // Three of one name from three places: one folder for the shell's drag, the later ones numbered.
+        IReadOnlyList<string> paths = bridge.StartEntryDrag(0);
+        Assert.Equal(3, paths.Count);
+        Assert.Single(paths.Select(Path.GetDirectoryName).Distinct());
+        Assert.Equal(["readme.txt", "readme (2).txt", "readme (3).txt"], paths.Select(Path.GetFileName));
+        Assert.All(paths, path => Assert.Equal(0, new FileInfo(path).Length));
+        Assert.True(bridge.EntryDragPending);
+        Assert.Equal("Dragging 3 items as copies", bridge.Status);
+
+        Task<bool> dropped = bridge.FinishEntryDrag();
+        Settle(bridge);
+        Assert.True(dropped.Result);
+        Assert.False(bridge.EntryDragPending);
+        Assert.Equal("Dropped 3 items", bridge.Status);
+        // Each result in the place staged for it, out of its archive or copied from the game folder, which keeps its own.
+        var contents = new Dictionary<string, string>
+        {
+            ["mods/readme.txt"] = "loose readme",
+            ["x64i.rpf/levels/gta5/readme.txt"] = "archived readme",
+            ["x64i.rpf/levels/gta5/props/v_street.rpf/notes/readme.txt"] = "nested readme",
+        };
+        string[] results = [.. Names(bridge)];
+        for (int i = 0; i < results.Length; i++)
+            Assert.Equal(contents[results[i]], File.ReadAllText(paths[i]));
+        Assert.Equal("loose readme", File.ReadAllText(Path.Combine(Work, "mods", "readme.txt")));
+        // Written once.
+        Assert.True(bridge.FinishEntryDrag().Result);
+    }
+
+    [AvaloniaFact]
     public async Task ACancelledExtractOfResultsCountsEveryPlaceTheyCameFrom()
     {
         ExplorerViewModel bridge = Game();

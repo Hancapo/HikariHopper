@@ -116,6 +116,7 @@ public sealed partial class TextureViewerViewModel
         }
         catch (Exception exception) when (IsFileError(exception))
         {
+            Logger.Warning(exception, "Couldn't extract a texture");
             SetStatus($"Could not extract texture: {exception.Message}");
             return;
         }
@@ -163,6 +164,7 @@ public sealed partial class TextureViewerViewModel
             }
             catch (Exception exception)
             {
+                Logger.Warning(exception, "Couldn't extract textures");
                 string message = exception.Message;
                 Post(() => ExtractFinished(token, 0, items.Length, message, cancelled: false));
                 return;
@@ -255,6 +257,7 @@ public sealed partial class TextureViewerViewModel
         }
         catch (Exception exception) when (IsFileError(exception))
         {
+            Logger.Error(exception, "Couldn't save a texture dictionary");
             SaveFailed(generation, label, exception.Message);
             return false;
         }
@@ -267,6 +270,7 @@ public sealed partial class TextureViewerViewModel
             }
             catch (Exception exception)
             {
+                Logger.Error(exception, "Couldn't save a texture dictionary");
                 Post(() => SaveFailed(token, label, exception.Message));
                 return;
             }

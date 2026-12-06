@@ -148,7 +148,7 @@ public sealed class GtaCoronaTests
         var selection = new WorldSelection([], [node.Asset]) { Coverage = [node] };
         WorldLightDefinition on = Light() with { Position = Vector3.UnitX }, off = Light() with { TimeFlags = 1u << 3 };
         WorldLightBones bones = WorldLightBones.Carrying([on, off], [new DrawableLightCorona(2, .5f, 0), new DrawableLightCorona(1, 1, 0)]);
-        WorldLightBinding bound = WorldLightBinding.Resolve(selection, _ => bones, hour: 22, interior: _ => true);
+        WorldLightBinding bound = WorldLightBinding.Resolve(selection, _ => bones, hour: 22, interior: _ => true, coronas: true);
         WorldCoronaLight corona = Assert.Single(bound.Coronas);
         Assert.Equal(new Vector3(11, 20, 30), corona.Position);
         Assert.Equal(new DrawableLightCorona(2, .5f, 0), corona.Corona);

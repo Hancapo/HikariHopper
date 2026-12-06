@@ -16,6 +16,8 @@ namespace HikariHopper.ViewModels;
 /// the generation counter changed meanwhile. All state is touched on the UI thread only.</remarks>
 public sealed partial class TextureViewerViewModel : ObservableObject, ITexturePreviewSource
 {
+    private static readonly Serilog.ILogger Logger = Infrastructure.AppLog.For<TextureViewerViewModel>();
+
     private const int UndoLimit = 24;
     private const int PriorityThumbnail = 0, PriorityMips = 1, PriorityPreview = 2, PriorityTransform = 3, PrioritySave = 4;
 
@@ -499,6 +501,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
             }
             catch (Exception exception)
             {
+                Logger.Warning(exception, "Couldn't read a texture dictionary");
                 Post(() => DictionaryFailed(token, exception.Message));
             }
         }, PriorityPreview);
@@ -645,6 +648,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
             }
             catch (Exception exception)
             {
+                Logger.Warning(exception, "Couldn't decode a texture");
                 Post(() => ImageFailed(token, row, thumbnail, mode, mip, exception.Message));
                 return;
             }
