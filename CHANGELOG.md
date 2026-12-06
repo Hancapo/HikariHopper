@@ -13,6 +13,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 ### Added
 
 - A performance overlay over the 3D views shows the frame rate with a graph of the last frames' times, GPU and CPU usage, video memory and the camera's rotation, each of them switched on or off in Settings. ([#403](https://github.com/Hancapo/HikariHopper/pull/403))
+- A log of what the app does, with the full detail of any error or crash and a dump of it, kept for two weeks in a folder the Help menu opens. ([#405](https://github.com/Hancapo/HikariHopper/pull/405), [#407](https://github.com/Hancapo/HikariHopper/pull/407))
 
 ### Fixed
 
