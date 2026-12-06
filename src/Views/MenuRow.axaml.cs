@@ -355,4 +355,12 @@ public partial class MenuRow : UserControl
     private void OnCheckForUpdates(object? sender, RoutedEventArgs e) => _ = Updates.CheckByHand();
 
     private void OnAbout(object? sender, RoutedEventArgs e) => (aboutDialog ??= new AboutDialog()).Present(this);
+
+    // The app's logs in Explorer (Infrastructure/AppLog.cs), the folder made if nothing has been written there yet.
+    private async void OnOpenLogs(object? sender, RoutedEventArgs e)
+    {
+        var folder = new DirectoryInfo(Infrastructure.AppLog.Folder);
+        folder.Create();
+        await SettingsDialog.OpenFolder(TopLevel.GetTopLevel(this), folder);
+    }
 }

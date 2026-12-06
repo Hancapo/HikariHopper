@@ -15,6 +15,8 @@ namespace HikariHopper.Rendering.World;
 /// </summary>
 internal sealed class WorldStreamer : IDisposable
 {
+    private static readonly Serilog.ILogger Logger = HikariHopper.Infrastructure.AppLog.For<WorldStreamer>();
+
     /// <summary>What the world may keep, fixed for now.</summary>
     internal const long ResidenceBytes = 4L * 1024 * 1024 * 1024;
 
@@ -791,6 +793,7 @@ internal sealed class WorldStreamer : IDisposable
 
     private void MarkFailed(WorldAssetKey key, Exception error)
     {
+        Logger.Warning(error, "Couldn't load {Asset} into the world", key);
         lock (gate)
         {
             failed.Add(key);

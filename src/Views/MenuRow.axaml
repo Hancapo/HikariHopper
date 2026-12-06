@@ -138,6 +138,7 @@
     <c:RetroMenu x:Key="HelpMenu" x:DataType="vm:ExplorerTabsViewModel">
       <c:RetroMenuItem Text="Keyboard shortcuts" IconName="keyboard" Triggered="OnShortcuts" />
       <c:RetroMenuItem Text="Check for updates…" IconName="refresh-cw" Triggered="OnCheckForUpdates" />
+      <c:RetroMenuItem Text="Open log folder" IconName="file-text" Triggered="OnOpenLogs" />
       <c:RetroMenuSeparator />
       <c:RetroMenuItem Text="About HikariHopper" IconName="info" Triggered="OnAbout" />
     </c:RetroMenu>

@@ -28,6 +28,8 @@ namespace HikariHopper.Views;
 /// </remarks>
 internal sealed partial class ViewportHost : NativeControlHost
 {
+    private static readonly Serilog.ILogger Logger = Infrastructure.AppLog.For<ViewportHost>();
+
     // The hosts by their window, for the window procedure, which is a static entry point.
     private static readonly Dictionary<nint, ViewportHost> Hosts = [];
 
@@ -659,6 +661,7 @@ internal sealed partial class ViewportHost : NativeControlHost
     // Not started again in place: a lost device takes every viewport on it with it, and the message says to restart.
     private void Fail(Exception error)
     {
+        Logger.Error(error, "The 3D view failed");
         if (Rendering.GpuDevice.IsLost(error) && error.Message != Rendering.GpuDevice.LostMessage)
         {
             renderer?.Gpu.Lose(error.Message);

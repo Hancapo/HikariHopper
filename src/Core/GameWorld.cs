@@ -21,6 +21,8 @@ namespace HikariHopper.Core;
 /// </summary>
 internal sealed class GameWorld
 {
+    private static readonly Serilog.ILogger Logger = HikariHopper.Infrastructure.AppLog.For<GameWorld>();
+
     private static readonly ConcurrentDictionary<string, GameWorld> Shared = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly string root;
@@ -166,6 +168,10 @@ internal sealed class GameWorld
                     if (done.IsCompletedSuccessfully)
                         levels = done.Result.Levels;
                 }
+                if (done.IsFaulted)
+                    Logger.Error(done.Exception!.GetBaseException(), "Couldn't prepare the world of {Root}", root);
+                else if (done.IsCompletedSuccessfully)
+                    Logger.Information("Prepared the world of {Root} at {Level}", root, at);
                 IndexChanged?.Invoke();
             }, TaskScheduler.Default);
             return made;
