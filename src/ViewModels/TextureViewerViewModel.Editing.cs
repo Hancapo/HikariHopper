@@ -188,6 +188,7 @@ public sealed partial class TextureViewerViewModel
         catch (Exception exception) when (exception is IOException or ArgumentException or UnauthorizedAccessException
             or NotSupportedException)
         {
+            Logger.Warning(exception, "Couldn't import images");
             SetStatus($"Could not import images: {exception.Message}");
             return false;
         }
@@ -531,6 +532,7 @@ public sealed partial class TextureViewerViewModel
             }
             catch (Exception exception)
             {
+                Logger.Warning(exception, "Couldn't paste an image");
                 Post(() => TransformFailed(request.Generation, "Paste", exception.Message));
                 return;
             }
@@ -560,6 +562,7 @@ public sealed partial class TextureViewerViewModel
             }
             catch (Exception exception)
             {
+                Logger.Warning(exception, "Couldn't copy an image");
                 Post(() => CopyImageFailed(token, exception.Message));
                 return;
             }
