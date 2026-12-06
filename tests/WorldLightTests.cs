@@ -16,7 +16,7 @@ public sealed class WorldLightTests
         frame.Update(lights, eye, forward ?? Vector3.UnitY, .1f, 1, eye);
 
     [Fact]
-    public void Lights_are_packed_relative_to_the_camera_their_tiles_follow_it_and_removed_lights_clear()
+    public void Lights_are_packed_relative_to_the_camera_their_clusters_follow_it_and_removed_lights_clear()
     {
         var frame = new LocalLightFrame();
         Vector3 eye = new(10000, 20000, 30000);
@@ -30,11 +30,14 @@ public sealed class WorldLightTests
         Assert.Equal(10, packed[4]);
         Assert.Equal(5, packed[5]);
         Assert.Equal(2.5f, packed[6]);
-        Assert.NotEqual(0u, frame.TileMasks[(9 * LocalLightFrame.Columns + 16) * LocalLightFrame.Words]);
-        Assert.Equal(0u, frame.TileMasks[0]);
+        // In the middle of the screen 10 m along, not in a corner nor nearer or further along the view.
+        Assert.Equal([0u], frame.LightsIn(frame.Slice(10), LocalLightFrame.Rows / 2, LocalLightFrame.Columns / 2).ToArray());
+        Assert.True(frame.LightsIn(frame.Slice(10), 0, 0).IsEmpty);
+        Assert.True(frame.LightsIn(frame.Slice(3), LocalLightFrame.Rows / 2, LocalLightFrame.Columns / 2).IsEmpty);
+        Assert.True(frame.LightsIn(frame.Slice(40), LocalLightFrame.Rows / 2, LocalLightFrame.Columns / 2).IsEmpty);
         Update(frame, [Point(eye + new Vector3(0, 10, 0))], eye, -Vector3.UnitY);
         Assert.Equal(0, frame.Count);
-        Assert.All(frame.TileMasks.ToArray(), mask => Assert.Equal(0u, mask));
+        AssertEmpty(frame);
         Update(frame, [], eye);
         Assert.Equal(0, frame.Count);
     }
@@ -48,7 +51,7 @@ public sealed class WorldLightTests
         Assert.Equal(LocalLightFrame.Capacity, frame.Count);
         ReadOnlySpan<float> packed = MemoryMarshal.Cast<byte, float>(frame.LightData);
         Assert.Equal(61, packed[1]);
-        Assert.Equal(60 + LocalLightFrame.Capacity, packed[(LocalLightFrame.Capacity - 1) * 16 + 1]);
+        Assert.Equal(60 + LocalLightFrame.Capacity, packed[(LocalLightFrame.Capacity - 1) * LocalLightFrame.Floats + 1]);
     }
 
     [Fact]
@@ -58,7 +61,9 @@ public sealed class WorldLightTests
         var frame = new LocalLightFrame();
         Update(frame, [spot]);
         Assert.Equal(Vector3.UnitY, spot.Direction);
-        Assert.All(frame.TileMasks.ToArray().Where((_, index) => index % LocalLightFrame.Words == 0), mask => Assert.Equal(1u, mask));
+        for (int row = 0; row < LocalLightFrame.Rows; row++)
+            for (int column = 0; column < LocalLightFrame.Columns; column++)
+                Assert.Equal([0u], frame.LightsIn(0, row, column).ToArray());
         ReadOnlySpan<float> packed = MemoryMarshal.Cast<byte, float>(frame.LightData);
         Assert.Equal(1, packed[7]);
         Assert.Equal(.9f, packed[11]);
@@ -67,21 +72,40 @@ public sealed class WorldLightTests
     }
 
     [Fact]
-    public void The_tile_masks_use_every_word_and_clear_those_no_longer_used()
+    public void The_clusters_list_every_light_reaching_them_and_drop_those_no_longer_drawn()
+    {
+        LocalLight[] lights = [.. Enumerable.Repeat(Point(Vector3.Zero, 2), 64)];
+        var frame = new LocalLightFrame();
+        Update(frame, lights);
+        for (int row = 0; row < LocalLightFrame.Rows; row++)
+            for (int column = 0; column < LocalLightFrame.Columns; column++)
+                Assert.Equal(Enumerable.Range(0, 64).Select(i => (uint)i), frame.LightsIn(0, row, column).ToArray());
+        Update(frame, [.. lights.Take(33)]);
+        for (int row = 0; row < LocalLightFrame.Rows; row++)
+            for (int column = 0; column < LocalLightFrame.Columns; column++)
+                Assert.Equal(33, frame.LightsIn(0, row, column).Length);
+        // Past where they reach, none.
+        Assert.True(frame.LightsIn(frame.Slice(10), 0, 0).IsEmpty);
+    }
+
+    [Fact]
+    public void Lights_wanting_more_room_than_the_lists_have_leave_every_cluster_its_share()
     {
         LocalLight[] lights = [.. Enumerable.Repeat(Point(Vector3.Zero, 2), LocalLightFrame.Capacity)];
         var frame = new LocalLightFrame();
         Update(frame, lights);
-        Assert.All(frame.TileMasks.ToArray(), mask => Assert.Equal(uint.MaxValue, mask));
-        Update(frame, [.. lights.Take(33)]);
-        ReadOnlySpan<uint> masks = frame.TileMasks;
-        for (int tile = 0; tile < LocalLightFrame.Columns * LocalLightFrame.Rows; tile++)
-        {
-            Assert.Equal(uint.MaxValue, masks[tile * LocalLightFrame.Words]);
-            Assert.Equal(1u, masks[tile * LocalLightFrame.Words + 1]);
-            for (int word = 2; word < LocalLightFrame.Words; word++)
-                Assert.Equal(0u, masks[tile * LocalLightFrame.Words + word]);
-        }
+        Assert.Equal(LocalLightFrame.Capacity, frame.Count);
+        Assert.True(frame.TileData.Length <= LocalLightFrame.TileWords);
+        for (int row = 0; row < LocalLightFrame.Rows; row++)
+            for (int column = 0; column < LocalLightFrame.Columns; column++)
+                Assert.False(frame.LightsIn(0, row, column).IsEmpty);
+    }
+
+    private static void AssertEmpty(LocalLightFrame frame)
+    {
+        ReadOnlySpan<uint> data = frame.TileData;
+        for (int cluster = 0; cluster < LocalLightFrame.Clusters; cluster++)
+            Assert.Equal(0u, data[cluster * 2 + 1]);
     }
 
     [Fact]

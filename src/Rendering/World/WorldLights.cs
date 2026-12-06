@@ -15,6 +15,22 @@ internal enum LocalLightType
     Capsule,
 }
 
+/// <summary>How a light is drawn beyond its shape, as Scene/light.wgsl reads its flags (GTA V's rules, GtaLightRules).</summary>
+internal static class LocalLightFlags
+{
+    /// <summary>It lights only what's inside an interior, or only what's outside.</summary>
+    public const uint InteriorOnly = 1, ExteriorOnly = 2;
+
+    /// <summary>No specular highlight.</summary>
+    public const uint NoSpecular = 4;
+
+    /// <summary>Not on see-through surfaces (the forward glass).</summary>
+    public const uint NoAlpha = 8;
+
+    /// <summary>Its colour times the directional light's (the sun's or the moon's).</summary>
+    public const uint FromSun = 16;
+}
+
 /// <summary>
 /// A finite light without a shadow, in the world's Z-up coordinates (RedFury's LocalLight, copied): distances in the
 /// geometry's units.
@@ -48,6 +64,30 @@ internal readonly record struct LocalLight
 
     /// <summary>A capsule's length along its direction; nought for the others.</summary>
     public float Extent { get; }
+
+    /// <summary>How it's drawn beyond its shape (<see cref="LocalLightFlags"/>); none by default.</summary>
+    public uint Flags { get; init; }
+
+    /// <summary>The hours it's on, a bit each (GTA V's); every hour by default.</summary>
+    public uint TimeFlags { get; init; } = (1u << 24) - 1;
+
+    /// <summary>How far off it fades out, over its last 10 m, in metres; nought for never.</summary>
+    public float FadeDistance { get; init; }
+
+    /// <summary>How far off its specular fades out, over its last 10 m, in metres; nought for never.</summary>
+    public float SpecularFadeDistance { get; init; }
+
+    /// <summary>A plane, in the world, it lights only the front of (its normal and offset); none at zero.</summary>
+    public Vector4 CullPlane { get; init; }
+
+    /// <summary>How it flashes (GTA V's flashiness, GtaLightFlash); steady by default.</summary>
+    public byte Flashiness { get; init; }
+
+    /// <summary>The texture it projects across its light (GTA V's); none by default.</summary>
+    public FiveFury.Textures.Texture? ProjectedTexture { get; init; }
+
+    /// <summary>The way up its projected texture, a unit across <see cref="Direction"/>; none without one.</summary>
+    public Vector3 Tangent { get; init; }
 
     /// <exception cref="ArgumentOutOfRangeException">A value that isn't finite or is out of its range.</exception>
     public LocalLight(LocalLightType type, Vector3 position, Vector3 colour, float intensity, float radius,
@@ -88,18 +128,27 @@ internal readonly record struct LocalLight
 
 /// <summary>
 /// The local lights a frame draws (RedFury's LocalLightFrame, copied): the 512 nearest the camera that reach the screen,
-/// and a fixed grid of it, whose bindings stay put whatever the size, each tile a 512-bit mask of its lights. Spheres
-/// overestimate spots on purpose.
+/// each in the clusters it reaches (<see cref="LightClusters"/>): the screen in 32 by 18 tiles, each cut along the view
+/// into 24 slices, the first to 1 m and the rest each further by the same factor to 2 km. A pixel loops only over the
+/// lights near it in depth too, so an interior's lights behind its walls cost the pixels in front of them nothing.
+/// Spheres overestimate spots on purpose.
 /// </summary>
 internal sealed class LocalLightFrame
 {
-    internal const int Capacity = 512, Columns = 32, Rows = 18, Words = Capacity / 32, LightBytes = Capacity * 64, TileBytes = Columns * Rows * Words * 4;
+    // Each light 112 bytes (28 floats), as Scene/light.wgsl's LocalLight.
+    internal const int Floats = 28, Bytes = Floats * 4;
+    internal const int Capacity = 512, Columns = 32, Rows = 18, Slices = 24, Clusters = Columns * Rows * Slices, IndexCapacity = 1 << 17,
+        LightBytes = Capacity * Bytes, TileWords = Clusters * 2 + IndexCapacity, TileBytes = TileWords * 4;
+
+    /// <summary>The first slice's far depth, and the last's (light.wgsl's local_light_cluster has both).</summary>
+    internal const float FirstSlice = 1, LastSlice = 2000;
 
     private readonly byte[] lightData = new byte[LightBytes];
-    private readonly uint[] tileMasks = new uint[TileBytes / 4];
+    private readonly LightClusters clusters = new(Columns, Rows, Slices, FirstSlice, LastSlice, IndexCapacity, Capacity);
     private readonly LocalLight[] selected = new LocalLight[Capacity];
     private readonly double[] scores = new double[Capacity];
-    private readonly TileBounds[] bounds = new TileBounds[Capacity];
+    // Each kept light's fades this frame: its hours' and its distance's, and its specular's.
+    private readonly (float Light, float Specular)[] fades = new (float, float)[Capacity];
 
     internal readonly record struct TileBounds(int Left, int Top, int Right, int Bottom);
 
@@ -107,7 +156,14 @@ internal sealed class LocalLightFrame
 
     internal ReadOnlySpan<byte> LightData => lightData;
 
-    internal ReadOnlySpan<uint> TileMasks => tileMasks;
+    /// <summary>Each cluster's start and count in the first words, then the lights' places (light.wgsl's local_light_tiles).</summary>
+    internal ReadOnlySpan<uint> TileData => clusters.TileData;
+
+    /// <summary>The lights of a cluster (by slice, row and column), as the shader walks them.</summary>
+    internal ReadOnlySpan<uint> LightsIn(int slice, int row, int column) => clusters.LightsIn(slice, row, column);
+
+    /// <summary>The slice a depth along the view falls in.</summary>
+    internal int Slice(double depth) => clusters.Slice(depth);
 
     /// <summary>The lights the frame draws.</summary>
     internal ReadOnlySpan<LocalLight> Selected => selected.AsSpan(0, Count);
@@ -116,17 +172,29 @@ internal sealed class LocalLightFrame
     /// The lights for a camera at <paramref name="eye"/>, positions relative to <paramref name="relativeTo"/>, where the
     /// scene is drawn from (the camera in a world, the model's middle in the viewer).
     /// </summary>
-    internal void Update(IReadOnlyList<LocalLight> lights, Vector3 eye, Vector3 forward, float near, float aspect, Vector3 relativeTo)
+    /// <param name="hours">The time of day (0 to 24), which a light's hours fade it by.</param>
+    /// <param name="milliseconds">The clock a light flashes by (GtaLightFlash).</param>
+    /// <param name="textureLayer">
+    /// Where a kept light's projected texture is for the shader this frame: its layer of the light textures, or below
+    /// nought for none (the light lit plain).
+    /// </param>
+    internal void Update(IReadOnlyList<LocalLight> lights, Vector3 eye, Vector3 forward, float near, float aspect, Vector3 relativeTo, float hours = 12,
+        uint milliseconds = 0, Func<FiveFury.Textures.Texture, int>? textureLayer = null)
     {
         Count = 0;
-        Array.Clear(tileMasks);
         Vector3 right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitZ)), up = Vector3.Cross(right, forward);
         foreach (LocalLight light in lights)
         {
             // A default light is off; positions out of float range from the camera can't reach the shader.
             if (light.Radius <= 0 || light.Intensity <= 0 || light.Colour == Vector3.Zero || !VectorMath.IsFinite(light.Position - eye))
                 continue;
-            if (!Project(light, eye, forward, right, up, near, aspect, out TileBounds rectangle, out double distance))
+            float away = Vector3.Distance(light.Position, eye);
+            float fade = GtaLightRules.TimeFade(light.TimeFlags, hours) * GtaLightRules.DistanceFade(light.FadeDistance, away);
+            if (fade > 0 && light.Flashiness != GtaLightFlash.Constant)
+                fade *= GtaLightFlash.Multiplier(light.Flashiness, milliseconds, light.Position);
+            if (fade <= 0)
+                continue;
+            if (!Project(light, eye, forward, right, up, near, aspect, out _, out double distance))
                 continue;
             int insertion = Count;
             while (insertion > 0 && distance < scores[insertion - 1])
@@ -138,39 +206,55 @@ internal sealed class LocalLightFrame
             {
                 selected[i] = selected[i - 1];
                 scores[i] = scores[i - 1];
-                bounds[i] = bounds[i - 1];
+                fades[i] = fades[i - 1];
             }
             selected[insertion] = light;
             scores[insertion] = distance;
-            bounds[insertion] = rectangle;
+            fades[insertion] = (fade, GtaLightRules.DistanceFade(light.SpecularFadeDistance, away));
             Count = Math.Min(Count + 1, Capacity);
         }
         Span<float> data = MemoryMarshal.Cast<byte, float>(lightData.AsSpan());
+        clusters.Begin(OrbitCamera.TanHalf, aspect);
         for (int i = 0; i < Count; i++)
         {
             LocalLight light = selected[i];
-            Write(light, relativeTo, data.Slice(i * 16, 16));
-            TileBounds rectangle = bounds[i];
-            uint mask = 1u << (i & 31);
-            for (int y = rectangle.Top; y <= rectangle.Bottom; y++)
-                for (int x = rectangle.Left; x <= rectangle.Right; x++)
-                    tileMasks[(y * Columns + x) * Words + i / 32] |= mask;
+            int layer = light.ProjectedTexture is { } texture && textureLayer is not null ? textureLayer(texture) : -1;
+            Write(light, relativeTo, data.Slice(i * Floats, Floats), fades[i].Light, fades[i].Specular, layer);
+            clusters.Add(light, eye, forward, right, up, near);
         }
+        clusters.Finish(near);
     }
 
-    // A light as Scene/light.wgsl's LocalLight lays it out, relative to where the scene is drawn from.
-    internal static void Write(in LocalLight light, Vector3 relativeTo, Span<float> target)
+    // A light as Scene/light.wgsl's LocalLight lays it out, relative to where the scene is drawn from: faded by
+    // <paramref name="fade"/>, its specular by <paramref name="specular"/>, its projected texture at
+    // <paramref name="textureLayer"/> of the light textures (none below nought).
+    internal static void Write(in LocalLight light, Vector3 relativeTo, Span<float> target, float fade = 1, float specular = 1, int textureLayer = -1)
     {
         target.Clear();
         (light.Position - relativeTo).CopyTo(target);
         target[3] = light.Radius;
-        (light.Colour * light.Intensity).CopyTo(target[4..]);
+        (light.Colour * (light.Intensity * fade)).CopyTo(target[4..]);
         target[7] = (float)light.Type;
         light.Direction.CopyTo(target[8..]);
         target[11] = light.InnerCos;
         target[12] = light.OuterCos;
         target[13] = light.FalloffExponent;
         target[14] = light.Extent;
+        // The plane, as the scene's coordinates from where it's drawn have it.
+        if (light.CullPlane != Vector4.Zero)
+        {
+            var normal = new Vector3(light.CullPlane.X, light.CullPlane.Y, light.CullPlane.Z);
+            normal.CopyTo(target[16..]);
+            target[19] = light.CullPlane.W + Vector3.Dot(normal, relativeTo);
+        }
+        target[20] = light.Flags;
+        target[21] = specular;
+        // Its projected texture's way up, and its layer counted from one (none at nought).
+        if (textureLayer >= 0)
+        {
+            light.Tangent.CopyTo(target[24..]);
+            target[27] = textureLayer + 1;
+        }
     }
 
     internal static bool Project(in LocalLight light, Vector3 eye, Vector3 forward, Vector3 right, Vector3 up, float near, float aspect,
@@ -218,41 +302,31 @@ internal sealed class LodLightFrame
 {
     internal const int Capacity = GtaLodLightSelection.Capacity, Columns = 64, Rows = 36, Slices = 20,
         Clusters = Columns * Rows * Slices, IndexCapacity = 1 << 19,
-        LightBytes = Capacity * 64, TileWords = Clusters * 2 + IndexCapacity, TileBytes = TileWords * 4;
+        LightBytes = Capacity * LocalLightFrame.Bytes, TileWords = Clusters * 2 + IndexCapacity, TileBytes = TileWords * 4;
 
     /// <summary>The first slice's far depth, and the last's (light.wgsl's lod_light_cluster has both).</summary>
     internal const float FirstSlice = 2, LastSlice = 12000;
 
-    // Slices per e-fold of depth past the first.
-    private static readonly double SliceScale = (Slices - 1) / Math.Log(LastSlice / FirstSlice);
+    private static readonly LightClusters Shape = new(Columns, Rows, Slices, FirstSlice, LastSlice, 0, 0);
 
     private readonly byte[] lightData = new byte[LightBytes];
-    private readonly uint[] tiles = new uint[TileWords];
-    // Each light's centre in the view (right, up, along) and radius.
-    private readonly (double X, double Y, double Z, double Radius)[] views = new (double, double, double, double)[Capacity];
-    private readonly int[] counts = new int[Clusters];
+    private readonly LightClusters clusters = new(Columns, Rows, Slices, FirstSlice, LastSlice, IndexCapacity, Capacity);
     private readonly HashSet<(int, int, int)> taken = [];
-    private double tangent, aspect;
 
     internal int Count { get; private set; }
 
     /// <summary>How many places in the clusters' lists the frame's lights asked for.</summary>
-    internal long Wanted { get; private set; }
+    internal long Wanted => clusters.Wanted;
 
     /// <summary>How many of the lights' places in the clusters' lists the frame used (at most <see cref="IndexCapacity"/>).</summary>
-    internal int IndexCount { get; private set; }
+    internal int IndexCount => clusters.IndexCount;
 
     internal ReadOnlySpan<byte> LightData => lightData;
 
-    internal ReadOnlySpan<uint> TileData => tiles.AsSpan(0, Clusters * 2 + IndexCount);
+    internal ReadOnlySpan<uint> TileData => clusters.TileData;
 
     /// <summary>The slice a depth along the view falls in.</summary>
-    internal static int Slice(double depth) =>
-        depth < FirstSlice ? 0 : Math.Min(Slices - 1, 1 + (int)Math.Floor(Math.Log(depth / FirstSlice) * SliceScale));
-
-    private static double SliceStart(int slice) => slice == 0 ? 0 : FirstSlice * Math.Exp((slice - 1) / SliceScale);
-
-    private static double SliceEnd(int slice) => slice == Slices - 1 ? double.MaxValue : FirstSlice * Math.Exp(slice / SliceScale);
+    internal static int Slice(double depth) => Shape.Slice(depth);
 
     /// <summary>
     /// The lights in view for a camera at <paramref name="eye"/>, relative to <paramref name="relativeTo"/>, but those
@@ -262,7 +336,6 @@ internal sealed class LodLightFrame
         ReadOnlySpan<LocalLight> drawn = default)
     {
         Count = 0;
-        Array.Clear(counts);
         taken.Clear();
         // Round them, the box past which no LOD light is where one of them is: most are, so few are looked up.
         Vector3 takenMin = new(float.MaxValue), takenMax = new(float.MinValue), margin = new(2 * Rendering.GtaCoronas.SameLight);
@@ -272,7 +345,7 @@ internal sealed class LodLightFrame
             takenMin = Vector3.Min(takenMin, light.Position - margin);
             takenMax = Vector3.Max(takenMax, light.Position + margin);
         }
-        (tangent, this.aspect) = (OrbitCamera.TanHalf, aspect);
+        clusters.Begin(OrbitCamera.TanHalf, aspect);
         int points = 0, capsules = 0;
         Vector3 right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitZ)), up = Vector3.Cross(right, forward);
         Span<float> data = MemoryMarshal.Cast<byte, float>(lightData.AsSpan());
@@ -291,29 +364,102 @@ internal sealed class LodLightFrame
                 points++;
             else if (light.Type == LocalLightType.Capsule)
                 capsules++;
-            LocalLightFrame.Write(light, relativeTo, data.Slice(Count * 16, 16));
-            double dx = (double)light.Position.X - eye.X, dy = (double)light.Position.Y - eye.Y, dz = (double)light.Position.Z - eye.Z;
-            views[Count] = (dx * right.X + dy * right.Y + dz * right.Z, dx * up.X + dy * up.Y + dz * up.Z,
-                dx * forward.X + dy * forward.Y + dz * forward.Z, light.Radius + light.Extent * .5);
-            Visit(Count++, near, fill: false);
+            LocalLightFrame.Write(light, relativeTo, data.Slice(Count * LocalLightFrame.Floats, LocalLightFrame.Floats));
+            clusters.Add(light, eye, forward, right, up, near);
+            Count++;
         }
+        clusters.Finish(near);
+    }
+}
+
+/// <summary>
+/// Lights binned into the clusters of a camera's view: the screen in tiles, each cut along the view into slices, the
+/// first to a depth and the rest each further by the same factor to the last's; a light's sphere within a slice
+/// projected for its tiles there. As a list of each cluster's lights: its start and count in the first words, the
+/// lights' places after, at most an index capacity of them, each cluster given its share when they want more.
+/// </summary>
+internal sealed class LightClusters
+{
+    private readonly int columns, rows, slices, clusterCount, indexCapacity;
+    private readonly double firstSlice, lastSlice, sliceScale;
+    private readonly uint[] tiles;
+    // Each light's centre in the view (right, up, along) and radius.
+    private readonly (double X, double Y, double Z, double Radius)[] views;
+    private readonly int[] counts;
+    private double tangent, aspect;
+    private int count;
+
+    internal LightClusters(int columns, int rows, int slices, double firstSlice, double lastSlice, int indexCapacity, int capacity)
+    {
+        (this.columns, this.rows, this.slices, this.firstSlice, this.lastSlice, this.indexCapacity) = (columns, rows, slices, firstSlice, lastSlice, indexCapacity);
+        clusterCount = columns * rows * slices;
+        // Slices per e-fold of depth past the first.
+        sliceScale = (slices - 1) / Math.Log(lastSlice / firstSlice);
+        tiles = capacity == 0 ? [] : new uint[clusterCount * 2 + indexCapacity];
+        views = new (double, double, double, double)[capacity];
+        counts = capacity == 0 ? [] : new int[clusterCount];
+    }
+
+    /// <summary>How many places in the clusters' lists the lights asked for.</summary>
+    internal long Wanted { get; private set; }
+
+    /// <summary>How many of the lights' places in the lists were used.</summary>
+    internal int IndexCount { get; private set; }
+
+    internal ReadOnlySpan<uint> TileData => tiles.AsSpan(0, clusterCount * 2 + IndexCount);
+
+    /// <summary>The lights of a cluster.</summary>
+    internal ReadOnlySpan<uint> LightsIn(int slice, int row, int column)
+    {
+        int cluster = (slice * rows + row) * columns + column;
+        return tiles.AsSpan((int)tiles[cluster * 2], (int)tiles[cluster * 2 + 1]);
+    }
+
+    /// <summary>The slice a depth along the view falls in.</summary>
+    internal int Slice(double depth) =>
+        depth < firstSlice ? 0 : Math.Min(slices - 1, 1 + (int)Math.Floor(Math.Log(depth / firstSlice) * sliceScale));
+
+    private double SliceStart(int slice) => slice == 0 ? 0 : firstSlice * Math.Exp((slice - 1) / sliceScale);
+
+    private double SliceEnd(int slice) => slice == slices - 1 ? double.MaxValue : firstSlice * Math.Exp(slice / sliceScale);
+
+    /// <summary>A new frame's lights, for a view <paramref name="tangent"/> (tan of half its height's angle) and <paramref name="aspect"/>.</summary>
+    internal void Begin(double tangent, double aspect)
+    {
+        (this.tangent, this.aspect) = (tangent, aspect);
+        count = 0;
+        Array.Clear(counts);
+    }
+
+    /// <summary>The next light, the frame's lights in the order the shader has them; its sphere holds a capsule's length.</summary>
+    internal void Add(in LocalLight light, Vector3 eye, Vector3 forward, Vector3 right, Vector3 up, float near)
+    {
+        double dx = (double)light.Position.X - eye.X, dy = (double)light.Position.Y - eye.Y, dz = (double)light.Position.Z - eye.Z;
+        views[count] = (dx * right.X + dy * right.Y + dz * right.Z, dx * up.X + dy * up.Y + dz * up.Z,
+            dx * forward.X + dy * forward.Y + dz * forward.Z, light.Radius + light.Extent * .5);
+        Visit(count++, near, fill: false);
+    }
+
+    /// <summary>The lists, from the lights added.</summary>
+    internal void Finish(float near)
+    {
         long wanted = 0;
-        for (int cluster = 0; cluster < Clusters; cluster++)
+        for (int cluster = 0; cluster < clusterCount; cluster++)
             wanted += counts[cluster];
         Wanted = wanted;
         // Each cluster's start in the list: all it asks for, or its share of the room when there's too little.
-        double share = wanted > IndexCapacity ? (double)IndexCapacity / wanted : 1;
+        double share = wanted > indexCapacity ? (double)indexCapacity / wanted : 1;
         int start = 0;
-        for (int cluster = 0; cluster < Clusters; cluster++)
+        for (int cluster = 0; cluster < clusterCount; cluster++)
         {
-            int count = Math.Min((int)(counts[cluster] * share), IndexCapacity - start);
-            tiles[cluster * 2] = (uint)(Clusters * 2 + start);
+            int places = Math.Min((int)(counts[cluster] * share), indexCapacity - start);
+            tiles[cluster * 2] = (uint)(clusterCount * 2 + start);
             tiles[cluster * 2 + 1] = 0;
-            counts[cluster] = count;
-            start += count;
+            counts[cluster] = places;
+            start += places;
         }
         IndexCount = start;
-        for (int i = 0; i < Count; i++)
+        for (int i = 0; i < count; i++)
             Visit(i, near, fill: true);
     }
 
@@ -337,12 +483,12 @@ internal sealed class LodLightFrame
             double top = Math.Max((y + half) / a, (y + half) / b) / tangent;
             if (left > 1 || rightEdge < -1 || bottom > 1 || top < -1)
                 continue;
-            int x0 = Tile(left * .5 + .5, Columns), x1 = Tile(rightEdge * .5 + .5, Columns);
-            int y0 = Tile(.5 - top * .5, Rows), y1 = Tile(.5 - bottom * .5, Rows);
+            int x0 = Tile(left * .5 + .5, columns), x1 = Tile(rightEdge * .5 + .5, columns);
+            int y0 = Tile(.5 - top * .5, rows), y1 = Tile(.5 - bottom * .5, rows);
             for (int row = y0; row <= y1; row++)
                 for (int column = x0; column <= x1; column++)
                 {
-                    int cluster = (slice * Rows + row) * Columns + column;
+                    int cluster = (slice * rows + row) * columns + column;
                     if (!fill)
                     {
                         counts[cluster]++;
@@ -387,14 +533,26 @@ internal sealed class WorldLightBones
     /// <summary>The corona values of <see cref="Own"/>'s lights, in their order (GTA V's); empty where they have none.</summary>
     public IReadOnlyList<DrawableLightCorona> OwnCoronas { get; private init; } = [];
 
-    /// <summary>An asset without bones to attach lights to, carrying these lights itself, and their coronas' values if it has them.</summary>
-    public static WorldLightBones Carrying(IReadOnlyList<WorldLightDefinition> lights, IReadOnlyList<DrawableLightCorona>? coronas = null) =>
-        lights.Count == 0 ? Empty : new WorldLightBones(false, []) { Own = lights, OwnCoronas = coronas is { } c && c.Count == lights.Count ? c : [] };
+    /// <summary>GTA V's values of <see cref="Own"/>'s lights, in their order (GtaLightRules); empty for another game's.</summary>
+    public IReadOnlyList<GtaLightValues> OwnValues { get; private init; } = [];
+
+    /// <summary>
+    /// An asset without bones to attach lights to, carrying these lights itself, and their coronas' values and GTA V's
+    /// values if it has them.
+    /// </summary>
+    public static WorldLightBones Carrying(IReadOnlyList<WorldLightDefinition> lights, IReadOnlyList<DrawableLightCorona>? coronas = null,
+        IReadOnlyList<GtaLightValues>? values = null) =>
+        lights.Count == 0 ? Empty : new WorldLightBones(false, [])
+        {
+            Own = lights,
+            OwnCoronas = coronas is { } c && c.Count == lights.Count ? c : [],
+            OwnValues = values is { } v && v.Count == lights.Count ? v : [],
+        };
 
     /// <summary>Whether any drawable had a skeleton, even an incomplete one.</summary>
     public bool HasSkeleton { get; }
 
-    internal long Bytes => transforms.Count * 96L + Own.Count * 160L + OwnCoronas.Count * 12L;
+    internal long Bytes => transforms.Count * 96L + Own.Count * 160L + OwnCoronas.Count * 12L + OwnValues.Count * 20L;
 
     /// <summary>Each bone's bind matrix, then its model's placement; a tag bound two ways stays unresolved.</summary>
     public static WorldLightBones From(IReadOnlyList<Rdr2Scene.Placed> models)
@@ -465,14 +623,16 @@ internal sealed record WorldLightBinding(IReadOnlyList<LocalLight> Lights, IRead
     /// Every light of the cut, off screen too. An asset without its bones yet (null) has none yet. A non-null
     /// <paramref name="hour"/> (0 to 23) leaves out lights whose hours don't include it.
     /// </summary>
-    /// <param name="interior">With coronas asked for: whether a placement is in an interior.</param>
+    /// <param name="interior">Whether a placement is in an interior: where its GTA V lights light, and its coronas.</param>
+    /// <param name="coronas">Whether to gather the coronas too (<see cref="Coronas"/>, <see cref="Positions"/>).</param>
     public static WorldLightBinding Resolve(WorldSelection selection, Func<WorldAssetKey, WorldLightBones?> residentBones,
-        Vector3 eye = default, int maximumCandidates = DefaultMaximumCandidates, int? hour = null, Func<WorldLodNode, bool>? interior = null)
+        Vector3 eye = default, int maximumCandidates = DefaultMaximumCandidates, int? hour = null, Func<WorldLodNode, bool>? interior = null,
+        bool coronas = false)
     {
         CheckHour(hour);
         ArgumentNullException.ThrowIfNull(selection);
         ArgumentNullException.ThrowIfNull(residentBones);
-        var candidates = new Candidates(eye, maximumCandidates) { Interior = interior };
+        var candidates = new Candidates(eye, maximumCandidates) { Interior = interior, WithCoronas = coronas && interior is not null };
         foreach (WorldLodNode node in selection.Coverage)
         {
             bool named = node.ArchetypeLights.Primary.Count != 0 || node.ArchetypeLights.Secondary.Count != 0 || node.EntityLights.Secondary.Count != 0;
@@ -491,8 +651,8 @@ internal sealed record WorldLightBinding(IReadOnlyList<LocalLight> Lights, IRead
 
     private static void Bind(WorldLodNode node, WorldLightBones bones, Candidates candidates, string prefix, int? hour)
     {
-        bool coronas = candidates.Interior is not null;
-        bool inside = coronas && candidates.Interior!(node);
+        bool coronas = candidates.WithCoronas;
+        bool inside = candidates.Interior?.Invoke(node) == true;
         foreach (WorldLightDefinition original in node.ArchetypeLights.Primary)
         {
             WorldLightDefinition effective = original;
@@ -508,15 +668,19 @@ internal sealed record WorldLightBinding(IReadOnlyList<LocalLight> Lights, IRead
         foreach (WorldLightDefinition definition in node.EntityLights.Secondary)
             BindDefinition(definition);
         for (int i = 0; i < bones.Own.Count; i++)
-            BindDefinition(bones.Own[i], coronas && i < bones.OwnCoronas.Count ? bones.OwnCoronas[i] : null);
+            BindDefinition(bones.Own[i], coronas && i < bones.OwnCoronas.Count ? bones.OwnCoronas[i] : null,
+                i < bones.OwnValues.Count ? bones.OwnValues[i] : null);
         if (node.ArchetypeLights.Secondary.Count != 0)
             candidates.Diagnose(prefix, "Archetype secondary light activation is not implemented.");
 
-        void BindDefinition(WorldLightDefinition definition, DrawableLightCorona? corona = null)
+        void BindDefinition(WorldLightDefinition definition, DrawableLightCorona? corona = null, GtaLightValues? gta = null)
         {
-            // An override replaces the whole definition, its hours included.
-            if (hour is { } h && !ActiveAt(definition, h))
+            // An override replaces the whole definition, its hours included. A GTA V light is kept through the last
+            // minute before an hour it comes on at, which it fades in over (GtaLightRules.TimeFade).
+            if (hour is { } h && !(gta is null ? ActiveAt(definition, h) : GtaLightRules.OnDuring(definition.TimeFlags, h)))
                 return;
+            // Where it is hides a LOD light's corona only in an hour it's on; its own corona fades in with it.
+            bool coronaOn = hour is not { } now || ActiveAt(definition, now);
             if (definition.LightType is not (1 or 2 or 4))
             {
                 candidates.Diagnose(prefix, $"Unsupported local light type {definition.LightType}.");
@@ -537,16 +701,21 @@ internal sealed record WorldLightBinding(IReadOnlyList<LocalLight> Lights, IRead
             void Add(Matrix4x4 placement)
             {
                 Matrix4x4 transform = bone * placement;
-                if (ToLocal(definition, transform) is { } light)
-                    candidates.Add(light);
-                else
-                    candidates.Diagnose(prefix, "Local light contains invalid geometry, cone or photometric values; light omitted.");
+                // A GTA V corona-only or far LOD light lights nothing itself.
+                if (gta is null || GtaLightRules.LightsScene(definition.Flags))
+                {
+                    if (ToLocal(definition, transform, gta, inside) is { } light)
+                        candidates.Add(light);
+                    else
+                        candidates.Diagnose(prefix, "Local light contains invalid geometry, cone or photometric values; light omitted.");
+                }
                 if (coronas)
                 {
                     Vector3 position = Vector3.Transform(definition.Position, transform);
                     if (!VectorMath.IsFinite(position))
                         return;
-                    candidates.Positions.Add(position);
+                    if (coronaOn)
+                        candidates.Positions.Add(position);
                     if (corona is { } values)
                         candidates.Coronas.Add(new WorldCoronaLight(position, Vector3.TransformNormal(definition.Direction, transform), definition, values, inside));
                 }
@@ -559,26 +728,31 @@ internal sealed record WorldLightBinding(IReadOnlyList<LocalLight> Lights, IRead
 
     /// <summary>
     /// A point, spot or capsule light (types 1, 2 and 4) placed by <paramref name="transform"/>, from its own coordinates;
-    /// null for another type, or values it can't be drawn with. A capsule's length is its extents' x.
+    /// null for another type, or values it can't be drawn with. A capsule's length is its extents' x. With GTA V's values
+    /// (<paramref name="gta"/>), the game's rules on it (GtaLightRules), <paramref name="inside"/> saying whether its
+    /// placement is in an interior.
     /// </summary>
-    public static LocalLight? ToLocal(in WorldLightDefinition definition, Matrix4x4 transform)
+    public static LocalLight? ToLocal(in WorldLightDefinition definition, Matrix4x4 transform, GtaLightValues? gta = null, bool inside = false)
     {
         if (definition.LightType is not (1 or 2 or 4))
             return null;
         bool capsule = definition.LightType == 4;
         float inner = definition.ConeInnerAngle, outer = definition.ConeOuterAngle;
         bool spot = definition.LightType == 2;
-        if (spot && (!float.IsFinite(inner) || !float.IsFinite(outer) || inner < 0 || outer < inner || outer >= 180))
+        if (spot && gta is not null)
+            (inner, outer) = GtaLightRules.Cone(inner, outer);
+        else if (spot && (!float.IsFinite(inner) || !float.IsFinite(outer) || inner < 0 || outer < inner || outer >= 180))
             return null;
         try
         {
             float scale = TransformMath.RadiusScale(transform);
-            return new LocalLight(spot ? LocalLightType.Spot : capsule ? LocalLightType.Capsule : LocalLightType.Point,
+            var light = new LocalLight(spot ? LocalLightType.Spot : capsule ? LocalLightType.Capsule : LocalLightType.Point,
                 Vector3.Transform(definition.Position, transform), definition.Color, definition.Intensity,
                 definition.Falloff * scale,
                 Vector3.TransformNormal(definition.Direction, transform),
                 spot ? MathF.Cos(inner * MathF.PI / 180) : 1, spot ? MathF.Cos(outer * MathF.PI / 180) : 0, definition.FalloffExponent,
                 capsule ? Math.Max(0, definition.Extents.X) * scale : 0);
+            return gta is { } values ? GtaLightRules.Apply(light, definition, values, transform, inside) : light;
         }
         catch (ArgumentException)
         {
@@ -597,6 +771,8 @@ internal sealed record WorldLightBinding(IReadOnlyList<LocalLight> Lights, IRead
         private long count;
 
         internal Func<WorldLodNode, bool>? Interior { get; init; }
+
+        internal bool WithCoronas { get; init; }
 
         internal readonly List<WorldCoronaLight> Coronas = [];
         internal readonly List<Vector3> Positions = [];
