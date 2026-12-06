@@ -34,6 +34,7 @@ public partial class SettingsDialog : ModalSheet
 
         BuildGameRows();
         BuildGraphics();
+        BuildDebug();
         OpenLastGame.Toggled += (_, _) => GameSettings.OpenLastGameOnStartup = OpenLastGame.IsOn;
         CheckForUpdates.Toggled += (_, _) => Infrastructure.Updates.CheckOnStartup = CheckForUpdates.IsOn;
         ClearRecents.Click += (_, _) => tabs.ClearRecentGames();
@@ -68,7 +69,7 @@ public partial class SettingsDialog : ModalSheet
     }
 
     /// <summary>The rail's groups, top to bottom.</summary>
-    internal IReadOnlyList<SettingsGroupRow> Groups => [GamesGroup, DisplayGroup, GraphicsGroup, StartupGroup, UpdatesGroup, CacheGroup];
+    internal IReadOnlyList<SettingsGroupRow> Groups => [GamesGroup, DisplayGroup, GraphicsGroup, StartupGroup, UpdatesGroup, CacheGroup, DebugGroup];
 
     /// <summary>The group shown, by its label.</summary>
     internal string Group => Groups.First(group => group.Selected).Label;
@@ -84,6 +85,7 @@ public partial class SettingsDialog : ModalSheet
         StartupPage.IsVisible = group == StartupGroup;
         UpdatesPage.IsVisible = group == UpdatesGroup;
         CachePage.IsVisible = group == CacheGroup;
+        DebugPage.IsVisible = group == DebugGroup;
     }
 
     // ---------------- Cache ----------------
@@ -306,6 +308,37 @@ public partial class SettingsDialog : ModalSheet
         Avalonia.Automation.AutomationProperties.SetName(FilteringSwitch, "Texture filtering");
     }
 
+    // The debug page's switches: the overlay, and each of its readouts.
+    private void BuildDebug()
+    {
+        OverlaySwitch.Toggled += (_, _) =>
+        {
+            DebugSettings.Overlay = OverlaySwitch.IsOn;
+            RefreshDebug();
+        };
+        OverlayFramesSwitch.Toggled += (_, _) => DebugSettings.Frames = OverlayFramesSwitch.IsOn;
+        OverlayUsageSwitch.Toggled += (_, _) => DebugSettings.Usage = OverlayUsageSwitch.IsOn;
+        OverlayMemorySwitch.Toggled += (_, _) => DebugSettings.Memory = OverlayMemorySwitch.IsOn;
+        OverlayCameraSwitch.Toggled += (_, _) => DebugSettings.Camera = OverlayCameraSwitch.IsOn;
+        Avalonia.Automation.AutomationProperties.SetName(OverlaySwitch, "Performance overlay");
+        Avalonia.Automation.AutomationProperties.SetName(OverlayFramesSwitch, "Frame rate and frame time");
+        Avalonia.Automation.AutomationProperties.SetName(OverlayUsageSwitch, "GPU and CPU usage");
+        Avalonia.Automation.AutomationProperties.SetName(OverlayMemorySwitch, "Video memory");
+        Avalonia.Automation.AutomationProperties.SetName(OverlayCameraSwitch, "Camera rotation");
+    }
+
+    // What the overlay shows is dimmed, and can't be changed, while it isn't shown.
+    private void RefreshDebug()
+    {
+        OverlaySwitch.IsOn = DebugSettings.Overlay;
+        OverlayFramesSwitch.IsOn = DebugSettings.Frames;
+        OverlayUsageSwitch.IsOn = DebugSettings.Usage;
+        OverlayMemorySwitch.IsOn = DebugSettings.Memory;
+        OverlayCameraSwitch.IsOn = DebugSettings.Camera;
+        OverlayItems.IsEnabled = DebugSettings.Overlay;
+        OverlayItems.Opacity = DebugSettings.Overlay ? 1 : .5;
+    }
+
     private void RefreshGraphics()
     {
         AntialiasingSwitch.IsOn = GraphicsSettings.Antialiasing;
@@ -349,6 +382,7 @@ public partial class SettingsDialog : ModalSheet
     {
         GamePaths.Refresh();
         RefreshGraphics();
+        RefreshDebug();
         RefreshAdapter();
         RefreshGameRows();
         OpenLastGame.IsOn = GameSettings.OpenLastGameOnStartup;

@@ -39,37 +39,90 @@
       <c:RetroMenuItem Text="Exit" IconName="log-out" ShortcutText="Alt+F4" Triggered="OnExit" />
     </c:RetroMenu>
 
+    <!-- The files' items are off while the tab shows its world: they act on the files, which aren't shown. -->
     <c:RetroMenu x:Key="EditMenu" x:DataType="vm:ExplorerTabsViewModel">
-      <c:RetroMenuItem Text="Copy" IconName="copy" ShortcutText="Ctrl+C" IsEnabled="{Binding ActiveBridge.HasSelection}" Triggered="OnCopy" />
-      <c:RetroMenuItem Text="Paste" IconName="clipboard-paste" ShortcutText="Ctrl+V" IsEnabled="{Binding ActiveBridge.CanCreateHere}" Triggered="OnPaste" />
+      <c:RetroMenuItem Text="Copy" IconName="copy" ShortcutText="Ctrl+C" Triggered="OnCopy">
+        <c:RetroMenuItem.IsEnabled>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="ActiveBridge.HasSelection" />
+            <Binding Path="!ActiveBridge.InWorld" />
+          </MultiBinding>
+        </c:RetroMenuItem.IsEnabled>
+      </c:RetroMenuItem>
+      <c:RetroMenuItem Text="Paste" IconName="clipboard-paste" ShortcutText="Ctrl+V" Triggered="OnPaste">
+        <c:RetroMenuItem.IsEnabled>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="ActiveBridge.CanCreateHere" />
+            <Binding Path="!ActiveBridge.InWorld" />
+          </MultiBinding>
+        </c:RetroMenuItem.IsEnabled>
+      </c:RetroMenuItem>
       <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Copy name" IconName="type" IsEnabled="{Binding ActiveBridge.HasSelection}" Triggered="OnCopyName" />
-      <c:RetroMenuItem Text="Copy path" IconName="link" ShortcutText="Ctrl+Shift+C" IsEnabled="{Binding ActiveBridge.HasSelection}" Triggered="OnCopyPath" />
+      <c:RetroMenuItem Text="Copy name" IconName="type" Triggered="OnCopyName">
+        <c:RetroMenuItem.IsEnabled>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="ActiveBridge.HasSelection" />
+            <Binding Path="!ActiveBridge.InWorld" />
+          </MultiBinding>
+        </c:RetroMenuItem.IsEnabled>
+      </c:RetroMenuItem>
+      <c:RetroMenuItem Text="Copy path" IconName="link" ShortcutText="Ctrl+Shift+C" Triggered="OnCopyPath">
+        <c:RetroMenuItem.IsEnabled>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="ActiveBridge.HasSelection" />
+            <Binding Path="!ActiveBridge.InWorld" />
+          </MultiBinding>
+        </c:RetroMenuItem.IsEnabled>
+      </c:RetroMenuItem>
       <c:RetroMenuItem Text="Delete" IconName="trash-2" ShortcutText="Del" Triggered="OnDelete">
         <c:RetroMenuItem.IsEnabled>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="ActiveBridge.SelectionDeletable" />
             <Binding Path="!ActiveBridge.EntryOperationBusy" />
+            <Binding Path="!ActiveBridge.InWorld" />
           </MultiBinding>
         </c:RetroMenuItem.IsEnabled>
       </c:RetroMenuItem>
       <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Select all" IconName="square-dashed-mouse-pointer" ShortcutText="Ctrl+A" IsEnabled="{Binding ActiveBridge.VisibleCount, Converter={x:Static v:ViewConverters.IsPositive}}" Triggered="OnSelectAll" />
+      <c:RetroMenuItem Text="Select all" IconName="square-dashed-mouse-pointer" ShortcutText="Ctrl+A" Triggered="OnSelectAll">
+        <c:RetroMenuItem.IsEnabled>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="ActiveBridge.VisibleCount" Converter="{x:Static v:ViewConverters.IsPositive}" />
+            <Binding Path="!ActiveBridge.InWorld" />
+          </MultiBinding>
+        </c:RetroMenuItem.IsEnabled>
+      </c:RetroMenuItem>
       <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Search current location…" IconName="search" ShortcutText="F3" IsEnabled="{Binding ActiveBridge.HasWorkspace}" Triggered="OnSearch" />
+      <c:RetroMenuItem Text="Search current location…" IconName="search" ShortcutText="F3" Triggered="OnSearch">
+        <c:RetroMenuItem.IsEnabled>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="ActiveBridge.HasWorkspace" />
+            <Binding Path="!ActiveBridge.InWorld" />
+          </MultiBinding>
+        </c:RetroMenuItem.IsEnabled>
+      </c:RetroMenuItem>
       <c:RetroMenuSeparator />
       <c:RetroMenuItem Text="Settings…" IconName="settings" Triggered="OnSettings" />
     </c:RetroMenu>
 
+    <!-- How the files are shown, off while the tab shows its world. -->
     <c:RetroMenu x:Key="ViewMenu" x:DataType="vm:ExplorerTabsViewModel">
       <c:RetroMenuItem Text="List view" Checkable="True" AutoExclusive="True" Triggered="OnListView"
-                       IsChecked="{Binding ActiveBridge.ShownViewMode, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=list}" />
+                       IsChecked="{Binding ActiveBridge.ShownViewMode, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=list}"
+                       IsEnabled="{Binding !ActiveBridge.InWorld, Mode=OneWay}" />
       <c:RetroMenuItem Text="Grid view" Checkable="True" AutoExclusive="True" Triggered="OnGridView"
-                       IsChecked="{Binding ActiveBridge.ShownViewMode, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=grid}"
-                       IsEnabled="{Binding ActiveBridge.CanChooseViewMode, Mode=OneWay}" />
+                       IsChecked="{Binding ActiveBridge.ShownViewMode, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=grid}">
+        <c:RetroMenuItem.IsEnabled>
+          <MultiBinding Converter="{x:Static BoolConverters.And}">
+            <Binding Path="ActiveBridge.CanChooseViewMode" Mode="OneWay" />
+            <Binding Path="!ActiveBridge.InWorld" Mode="OneWay" />
+          </MultiBinding>
+        </c:RetroMenuItem.IsEnabled>
+      </c:RetroMenuItem>
       <c:RetroMenuSeparator />
       <c:RetroMenuItem Text="Folders pane" Checkable="True" Toggled="OnFoldersToggled"
-                       IsChecked="{Binding ActiveBridge.FoldersVisible, Mode=OneWay}" />
+                       IsChecked="{Binding ActiveBridge.FoldersVisible, Mode=OneWay}"
+                       IsEnabled="{Binding !ActiveBridge.InWorld, Mode=OneWay}" />
       <c:RetroMenuSeparator />
       <c:RetroMenuItem Text="World" ShortcutText="F6" Checkable="True" Toggled="OnWorldToggled"
                        IsChecked="{Binding ActiveBridge.InWorld, Mode=OneWay}" IsEnabled="{Binding ActiveBridge.HasWorld, Mode=OneWay}" />
@@ -85,6 +138,7 @@
     <c:RetroMenu x:Key="HelpMenu" x:DataType="vm:ExplorerTabsViewModel">
       <c:RetroMenuItem Text="Keyboard shortcuts" IconName="keyboard" Triggered="OnShortcuts" />
       <c:RetroMenuItem Text="Check for updates…" IconName="refresh-cw" Triggered="OnCheckForUpdates" />
+      <c:RetroMenuItem Text="Open log folder" IconName="file-text" Triggered="OnOpenLogs" />
       <c:RetroMenuSeparator />
       <c:RetroMenuItem Text="About HikariHopper" IconName="info" Triggered="OnAbout" />
     </c:RetroMenu>

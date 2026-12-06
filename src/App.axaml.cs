@@ -18,6 +18,8 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        // The UI thread's exceptions to the log, as the dispatcher meets them.
+        AppLog.WatchUiThread();
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // Qt quit when the last primary window closed; the sequence shuts down explicitly

@@ -12,6 +12,8 @@ namespace HikariHopper;
 /// </summary>
 public sealed class ExplorerSession : IStartupSession
 {
+    private static readonly Serilog.ILogger Logger = HikariHopper.Infrastructure.AppLog.For<ExplorerSession>();
+
     private readonly Dictionary<ExplorerViewModel, TextureEditor> textureEditors = [];
     private readonly UnsavedWork unsaved;
     private MainWindow? window;
@@ -133,6 +135,7 @@ public sealed class ExplorerSession : IStartupSession
 
     private void OnModelFileOpened(object? sender, ModelFile file)
     {
+        Logger.Information("Opening {File} in the model viewer", file.Name);
         ModelViewer?.Close();
         var viewer = new ModelViewer(file) { Anchor = window?.ExplorerScreenHost };
         ModelViewer = viewer;
@@ -150,6 +153,7 @@ public sealed class ExplorerSession : IStartupSession
 
     private void OnImageFileOpened(object? sender, ImageViewerViewModel image)
     {
+        Logger.Information("Opening an image in the image viewer");
         ImageViewer?.Close();
         var viewer = new ImageViewer(image) { Anchor = window?.ExplorerScreenHost };
         ImageViewer = viewer;
@@ -174,6 +178,7 @@ public sealed class ExplorerSession : IStartupSession
 
     private void ShowTextViewer(TextFile file, ExplorerViewModel? tab)
     {
+        Logger.Information("Opening {File} in the text viewer", file.Document.Name);
         var viewer = new TextViewer(file) { Anchor = window?.ExplorerScreenHost };
         TextViewer = viewer;
         TextViewerTab = tab;
