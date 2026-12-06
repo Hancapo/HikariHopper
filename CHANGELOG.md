@@ -19,6 +19,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 ### Changed
 
 - The search box says where it searches, Folder, This RPF or Whole game, in a dropdown at its end, and reads in the interface's font; while searching, an X beside it leaves the search. ([#413](https://github.com/Hancapo/HikariHopper/pull/413))
+- The world keeps at most half of the memory Windows gives the app on the graphics card, between 1 and 4 GB, instead of 4 GB on every card: on cards with less than 8 GB it no longer fills the card past what the frame itself needs. ([#417](https://github.com/Hancapo/HikariHopper/pull/417))
 
 #### GTA V
 
@@ -40,13 +41,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 ### Performance
 
 - Local lights cost only the pixels near them along the view, not every pixel their sphere covers on screen: in an interior full of lights a frame takes half as long (Michael's house at 2512×1252, 18.5 ms to 9.3 ms looking its busiest way), and a city street at night a third less (15.0 ms to 10.1 ms). ([#412](https://github.com/Hancapo/HikariHopper/pull/412))
-
-### Performance
-
 - A game open only for its files takes about 240 MB instead of 3.4 to 4 GB (GTA V Legacy, peaking at 4 GB as it opened): its world is prepared the first time it's shown, behind its loading screen, rather than as the game opens. ([#415](https://github.com/Hancapo/HikariHopper/pull/415))
-
-### Performance
-
 - Writes to separate parts of one GPU buffer no longer make the GPU finish everything in between: the world's uploads asked for about 58 such waits a frame while flying over GTA V's city, and now only where writes overlap. ([#416](https://github.com/Hancapo/HikariHopper/pull/416))
 
 ## [0.4.0] - 2026-12-03

@@ -252,6 +252,24 @@ public sealed class Adapter : GpuObject
     }
 
     /// <summary>
+    /// How much of the adapter's own memory Windows lets this process use now (its budget), or its dedicated memory where
+    /// that can't be asked; nought for an adapter without any (WARP).
+    /// </summary>
+    internal ulong LocalMemoryBudget()
+    {
+        try
+        {
+            using IDXGIAdapter3? third = Native.QueryInterfaceOrNull<IDXGIAdapter3>();
+            if (third is not null && third.QueryVideoMemoryInfo(0, MemorySegmentGroup.Local).Budget is var budget and > 0)
+                return budget;
+        }
+        catch (SharpGen.Runtime.SharpGenException)
+        {
+        }
+        return (ulong)Native.Description1.DedicatedVideoMemory;
+    }
+
+    /// <summary>
     /// The adapter's device, made once: Direct3D 12 gives one device an adapter in a process, so every <see cref="Device"/>
     /// of this adapter draws with it.
     /// </summary>
