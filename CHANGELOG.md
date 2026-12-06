@@ -20,6 +20,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - The search box says where it searches, Folder, This RPF or Whole game, in a dropdown at its end, and reads in the interface's font; while searching, an X beside it leaves the search. ([#413](https://github.com/Hancapo/HikariHopper/pull/413))
 - The world keeps at most half of the memory Windows gives the app on the graphics card, between 1 and 4 GB, instead of 4 GB on every card: on cards with less than 8 GB it no longer fills the card past what the frame itself needs. ([#417](https://github.com/Hancapo/HikariHopper/pull/417))
+- A selection box can be drawn from a row past its name, or from anywhere with Alt held, so a full folder can be box-selected too. ([#418](https://github.com/Hancapo/HikariHopper/pull/418))
 
 #### GTA V
 
