@@ -83,6 +83,12 @@ internal readonly record struct LocalLight
     /// <summary>How it flashes (GTA V's flashiness, GtaLightFlash); steady by default.</summary>
     public byte Flashiness { get; init; }
 
+    /// <summary>The texture it projects across its light (GTA V's); none by default.</summary>
+    public FiveFury.Textures.Texture? ProjectedTexture { get; init; }
+
+    /// <summary>The way up its projected texture, a unit across <see cref="Direction"/>; none without one.</summary>
+    public Vector3 Tangent { get; init; }
+
     /// <exception cref="ArgumentOutOfRangeException">A value that isn't finite or is out of its range.</exception>
     public LocalLight(LocalLightType type, Vector3 position, Vector3 colour, float intensity, float radius,
         Vector3 direction = default, float innerCos = 1, float outerCos = 0, float falloffExponent = 2, float extent = 0)
@@ -122,20 +128,25 @@ internal readonly record struct LocalLight
 
 /// <summary>
 /// The local lights a frame draws (RedFury's LocalLightFrame, copied): the 512 nearest the camera that reach the screen,
-/// and a fixed grid of it, whose bindings stay put whatever the size, each tile a 512-bit mask of its lights. Spheres
-/// overestimate spots on purpose.
+/// each in the clusters it reaches (<see cref="LightClusters"/>): the screen in 32 by 18 tiles, each cut along the view
+/// into 24 slices, the first to 1 m and the rest each further by the same factor to 2 km. A pixel loops only over the
+/// lights near it in depth too, so an interior's lights behind its walls cost the pixels in front of them nothing.
+/// Spheres overestimate spots on purpose.
 /// </summary>
 internal sealed class LocalLightFrame
 {
-    // Each light 96 bytes (24 floats), as Scene/light.wgsl's LocalLight.
-    internal const int Floats = 24, Bytes = Floats * 4;
-    internal const int Capacity = 512, Columns = 32, Rows = 18, Words = Capacity / 32, LightBytes = Capacity * Bytes, TileBytes = Columns * Rows * Words * 4;
+    // Each light 112 bytes (28 floats), as Scene/light.wgsl's LocalLight.
+    internal const int Floats = 28, Bytes = Floats * 4;
+    internal const int Capacity = 512, Columns = 32, Rows = 18, Slices = 24, Clusters = Columns * Rows * Slices, IndexCapacity = 1 << 17,
+        LightBytes = Capacity * Bytes, TileWords = Clusters * 2 + IndexCapacity, TileBytes = TileWords * 4;
+
+    /// <summary>The first slice's far depth, and the last's (light.wgsl's local_light_cluster has both).</summary>
+    internal const float FirstSlice = 1, LastSlice = 2000;
 
     private readonly byte[] lightData = new byte[LightBytes];
-    private readonly uint[] tileMasks = new uint[TileBytes / 4];
+    private readonly LightClusters clusters = new(Columns, Rows, Slices, FirstSlice, LastSlice, IndexCapacity, Capacity);
     private readonly LocalLight[] selected = new LocalLight[Capacity];
     private readonly double[] scores = new double[Capacity];
-    private readonly TileBounds[] bounds = new TileBounds[Capacity];
     // Each kept light's fades this frame: its hours' and its distance's, and its specular's.
     private readonly (float Light, float Specular)[] fades = new (float, float)[Capacity];
 
@@ -145,7 +156,14 @@ internal sealed class LocalLightFrame
 
     internal ReadOnlySpan<byte> LightData => lightData;
 
-    internal ReadOnlySpan<uint> TileMasks => tileMasks;
+    /// <summary>Each cluster's start and count in the first words, then the lights' places (light.wgsl's local_light_tiles).</summary>
+    internal ReadOnlySpan<uint> TileData => clusters.TileData;
+
+    /// <summary>The lights of a cluster (by slice, row and column), as the shader walks them.</summary>
+    internal ReadOnlySpan<uint> LightsIn(int slice, int row, int column) => clusters.LightsIn(slice, row, column);
+
+    /// <summary>The slice a depth along the view falls in.</summary>
+    internal int Slice(double depth) => clusters.Slice(depth);
 
     /// <summary>The lights the frame draws.</summary>
     internal ReadOnlySpan<LocalLight> Selected => selected.AsSpan(0, Count);
@@ -156,11 +174,14 @@ internal sealed class LocalLightFrame
     /// </summary>
     /// <param name="hours">The time of day (0 to 24), which a light's hours fade it by.</param>
     /// <param name="milliseconds">The clock a light flashes by (GtaLightFlash).</param>
+    /// <param name="textureLayer">
+    /// Where a kept light's projected texture is for the shader this frame: its layer of the light textures, or below
+    /// nought for none (the light lit plain).
+    /// </param>
     internal void Update(IReadOnlyList<LocalLight> lights, Vector3 eye, Vector3 forward, float near, float aspect, Vector3 relativeTo, float hours = 12,
-        uint milliseconds = 0)
+        uint milliseconds = 0, Func<FiveFury.Textures.Texture, int>? textureLayer = null)
     {
         Count = 0;
-        Array.Clear(tileMasks);
         Vector3 right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitZ)), up = Vector3.Cross(right, forward);
         foreach (LocalLight light in lights)
         {
@@ -173,7 +194,7 @@ internal sealed class LocalLightFrame
                 fade *= GtaLightFlash.Multiplier(light.Flashiness, milliseconds, light.Position);
             if (fade <= 0)
                 continue;
-            if (!Project(light, eye, forward, right, up, near, aspect, out TileBounds rectangle, out double distance))
+            if (!Project(light, eye, forward, right, up, near, aspect, out _, out double distance))
                 continue;
             int insertion = Count;
             while (insertion > 0 && distance < scores[insertion - 1])
@@ -185,31 +206,29 @@ internal sealed class LocalLightFrame
             {
                 selected[i] = selected[i - 1];
                 scores[i] = scores[i - 1];
-                bounds[i] = bounds[i - 1];
                 fades[i] = fades[i - 1];
             }
             selected[insertion] = light;
             scores[insertion] = distance;
-            bounds[insertion] = rectangle;
             fades[insertion] = (fade, GtaLightRules.DistanceFade(light.SpecularFadeDistance, away));
             Count = Math.Min(Count + 1, Capacity);
         }
         Span<float> data = MemoryMarshal.Cast<byte, float>(lightData.AsSpan());
+        clusters.Begin(OrbitCamera.TanHalf, aspect);
         for (int i = 0; i < Count; i++)
         {
             LocalLight light = selected[i];
-            Write(light, relativeTo, data.Slice(i * Floats, Floats), fades[i].Light, fades[i].Specular);
-            TileBounds rectangle = bounds[i];
-            uint mask = 1u << (i & 31);
-            for (int y = rectangle.Top; y <= rectangle.Bottom; y++)
-                for (int x = rectangle.Left; x <= rectangle.Right; x++)
-                    tileMasks[(y * Columns + x) * Words + i / 32] |= mask;
+            int layer = light.ProjectedTexture is { } texture && textureLayer is not null ? textureLayer(texture) : -1;
+            Write(light, relativeTo, data.Slice(i * Floats, Floats), fades[i].Light, fades[i].Specular, layer);
+            clusters.Add(light, eye, forward, right, up, near);
         }
+        clusters.Finish(near);
     }
 
     // A light as Scene/light.wgsl's LocalLight lays it out, relative to where the scene is drawn from: faded by
-    // <paramref name="fade"/>, its specular by <paramref name="specular"/>.
-    internal static void Write(in LocalLight light, Vector3 relativeTo, Span<float> target, float fade = 1, float specular = 1)
+    // <paramref name="fade"/>, its specular by <paramref name="specular"/>, its projected texture at
+    // <paramref name="textureLayer"/> of the light textures (none below nought).
+    internal static void Write(in LocalLight light, Vector3 relativeTo, Span<float> target, float fade = 1, float specular = 1, int textureLayer = -1)
     {
         target.Clear();
         (light.Position - relativeTo).CopyTo(target);
@@ -230,6 +249,12 @@ internal sealed class LocalLightFrame
         }
         target[20] = light.Flags;
         target[21] = specular;
+        // Its projected texture's way up, and its layer counted from one (none at nought).
+        if (textureLayer >= 0)
+        {
+            light.Tangent.CopyTo(target[24..]);
+            target[27] = textureLayer + 1;
+        }
     }
 
     internal static bool Project(in LocalLight light, Vector3 eye, Vector3 forward, Vector3 right, Vector3 up, float near, float aspect,
@@ -282,36 +307,26 @@ internal sealed class LodLightFrame
     /// <summary>The first slice's far depth, and the last's (light.wgsl's lod_light_cluster has both).</summary>
     internal const float FirstSlice = 2, LastSlice = 12000;
 
-    // Slices per e-fold of depth past the first.
-    private static readonly double SliceScale = (Slices - 1) / Math.Log(LastSlice / FirstSlice);
+    private static readonly LightClusters Shape = new(Columns, Rows, Slices, FirstSlice, LastSlice, 0, 0);
 
     private readonly byte[] lightData = new byte[LightBytes];
-    private readonly uint[] tiles = new uint[TileWords];
-    // Each light's centre in the view (right, up, along) and radius.
-    private readonly (double X, double Y, double Z, double Radius)[] views = new (double, double, double, double)[Capacity];
-    private readonly int[] counts = new int[Clusters];
+    private readonly LightClusters clusters = new(Columns, Rows, Slices, FirstSlice, LastSlice, IndexCapacity, Capacity);
     private readonly HashSet<(int, int, int)> taken = [];
-    private double tangent, aspect;
 
     internal int Count { get; private set; }
 
     /// <summary>How many places in the clusters' lists the frame's lights asked for.</summary>
-    internal long Wanted { get; private set; }
+    internal long Wanted => clusters.Wanted;
 
     /// <summary>How many of the lights' places in the clusters' lists the frame used (at most <see cref="IndexCapacity"/>).</summary>
-    internal int IndexCount { get; private set; }
+    internal int IndexCount => clusters.IndexCount;
 
     internal ReadOnlySpan<byte> LightData => lightData;
 
-    internal ReadOnlySpan<uint> TileData => tiles.AsSpan(0, Clusters * 2 + IndexCount);
+    internal ReadOnlySpan<uint> TileData => clusters.TileData;
 
     /// <summary>The slice a depth along the view falls in.</summary>
-    internal static int Slice(double depth) =>
-        depth < FirstSlice ? 0 : Math.Min(Slices - 1, 1 + (int)Math.Floor(Math.Log(depth / FirstSlice) * SliceScale));
-
-    private static double SliceStart(int slice) => slice == 0 ? 0 : FirstSlice * Math.Exp((slice - 1) / SliceScale);
-
-    private static double SliceEnd(int slice) => slice == Slices - 1 ? double.MaxValue : FirstSlice * Math.Exp(slice / SliceScale);
+    internal static int Slice(double depth) => Shape.Slice(depth);
 
     /// <summary>
     /// The lights in view for a camera at <paramref name="eye"/>, relative to <paramref name="relativeTo"/>, but those
@@ -321,7 +336,6 @@ internal sealed class LodLightFrame
         ReadOnlySpan<LocalLight> drawn = default)
     {
         Count = 0;
-        Array.Clear(counts);
         taken.Clear();
         // Round them, the box past which no LOD light is where one of them is: most are, so few are looked up.
         Vector3 takenMin = new(float.MaxValue), takenMax = new(float.MinValue), margin = new(2 * Rendering.GtaCoronas.SameLight);
@@ -331,7 +345,7 @@ internal sealed class LodLightFrame
             takenMin = Vector3.Min(takenMin, light.Position - margin);
             takenMax = Vector3.Max(takenMax, light.Position + margin);
         }
-        (tangent, this.aspect) = (OrbitCamera.TanHalf, aspect);
+        clusters.Begin(OrbitCamera.TanHalf, aspect);
         int points = 0, capsules = 0;
         Vector3 right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitZ)), up = Vector3.Cross(right, forward);
         Span<float> data = MemoryMarshal.Cast<byte, float>(lightData.AsSpan());
@@ -351,28 +365,101 @@ internal sealed class LodLightFrame
             else if (light.Type == LocalLightType.Capsule)
                 capsules++;
             LocalLightFrame.Write(light, relativeTo, data.Slice(Count * LocalLightFrame.Floats, LocalLightFrame.Floats));
-            double dx = (double)light.Position.X - eye.X, dy = (double)light.Position.Y - eye.Y, dz = (double)light.Position.Z - eye.Z;
-            views[Count] = (dx * right.X + dy * right.Y + dz * right.Z, dx * up.X + dy * up.Y + dz * up.Z,
-                dx * forward.X + dy * forward.Y + dz * forward.Z, light.Radius + light.Extent * .5);
-            Visit(Count++, near, fill: false);
+            clusters.Add(light, eye, forward, right, up, near);
+            Count++;
         }
+        clusters.Finish(near);
+    }
+}
+
+/// <summary>
+/// Lights binned into the clusters of a camera's view: the screen in tiles, each cut along the view into slices, the
+/// first to a depth and the rest each further by the same factor to the last's; a light's sphere within a slice
+/// projected for its tiles there. As a list of each cluster's lights: its start and count in the first words, the
+/// lights' places after, at most an index capacity of them, each cluster given its share when they want more.
+/// </summary>
+internal sealed class LightClusters
+{
+    private readonly int columns, rows, slices, clusterCount, indexCapacity;
+    private readonly double firstSlice, lastSlice, sliceScale;
+    private readonly uint[] tiles;
+    // Each light's centre in the view (right, up, along) and radius.
+    private readonly (double X, double Y, double Z, double Radius)[] views;
+    private readonly int[] counts;
+    private double tangent, aspect;
+    private int count;
+
+    internal LightClusters(int columns, int rows, int slices, double firstSlice, double lastSlice, int indexCapacity, int capacity)
+    {
+        (this.columns, this.rows, this.slices, this.firstSlice, this.lastSlice, this.indexCapacity) = (columns, rows, slices, firstSlice, lastSlice, indexCapacity);
+        clusterCount = columns * rows * slices;
+        // Slices per e-fold of depth past the first.
+        sliceScale = (slices - 1) / Math.Log(lastSlice / firstSlice);
+        tiles = capacity == 0 ? [] : new uint[clusterCount * 2 + indexCapacity];
+        views = new (double, double, double, double)[capacity];
+        counts = capacity == 0 ? [] : new int[clusterCount];
+    }
+
+    /// <summary>How many places in the clusters' lists the lights asked for.</summary>
+    internal long Wanted { get; private set; }
+
+    /// <summary>How many of the lights' places in the lists were used.</summary>
+    internal int IndexCount { get; private set; }
+
+    internal ReadOnlySpan<uint> TileData => tiles.AsSpan(0, clusterCount * 2 + IndexCount);
+
+    /// <summary>The lights of a cluster.</summary>
+    internal ReadOnlySpan<uint> LightsIn(int slice, int row, int column)
+    {
+        int cluster = (slice * rows + row) * columns + column;
+        return tiles.AsSpan((int)tiles[cluster * 2], (int)tiles[cluster * 2 + 1]);
+    }
+
+    /// <summary>The slice a depth along the view falls in.</summary>
+    internal int Slice(double depth) =>
+        depth < firstSlice ? 0 : Math.Min(slices - 1, 1 + (int)Math.Floor(Math.Log(depth / firstSlice) * sliceScale));
+
+    private double SliceStart(int slice) => slice == 0 ? 0 : firstSlice * Math.Exp((slice - 1) / sliceScale);
+
+    private double SliceEnd(int slice) => slice == slices - 1 ? double.MaxValue : firstSlice * Math.Exp(slice / sliceScale);
+
+    /// <summary>A new frame's lights, for a view <paramref name="tangent"/> (tan of half its height's angle) and <paramref name="aspect"/>.</summary>
+    internal void Begin(double tangent, double aspect)
+    {
+        (this.tangent, this.aspect) = (tangent, aspect);
+        count = 0;
+        Array.Clear(counts);
+    }
+
+    /// <summary>The next light, the frame's lights in the order the shader has them; its sphere holds a capsule's length.</summary>
+    internal void Add(in LocalLight light, Vector3 eye, Vector3 forward, Vector3 right, Vector3 up, float near)
+    {
+        double dx = (double)light.Position.X - eye.X, dy = (double)light.Position.Y - eye.Y, dz = (double)light.Position.Z - eye.Z;
+        views[count] = (dx * right.X + dy * right.Y + dz * right.Z, dx * up.X + dy * up.Y + dz * up.Z,
+            dx * forward.X + dy * forward.Y + dz * forward.Z, light.Radius + light.Extent * .5);
+        Visit(count++, near, fill: false);
+    }
+
+    /// <summary>The lists, from the lights added.</summary>
+    internal void Finish(float near)
+    {
         long wanted = 0;
-        for (int cluster = 0; cluster < Clusters; cluster++)
+        for (int cluster = 0; cluster < clusterCount; cluster++)
             wanted += counts[cluster];
         Wanted = wanted;
         // Each cluster's start in the list: all it asks for, or its share of the room when there's too little.
-        double share = wanted > IndexCapacity ? (double)IndexCapacity / wanted : 1;
+        double share = wanted > indexCapacity ? (double)indexCapacity / wanted : 1;
         int start = 0;
-        for (int cluster = 0; cluster < Clusters; cluster++)
+        for (int cluster = 0; cluster < clusterCount; cluster++)
         {
-            int count = Math.Min((int)(counts[cluster] * share), IndexCapacity - start);
-            tiles[cluster * 2] = (uint)(Clusters * 2 + start);
+            int places = Math.Min((int)(counts[cluster] * share), indexCapacity - start);
+            tiles[cluster * 2] = (uint)(clusterCount * 2 + start);
             tiles[cluster * 2 + 1] = 0;
-            counts[cluster] = count;
-            start += count;
+            counts[cluster] = places;
+            start += places;
         }
         IndexCount = start;
-        for (int i = 0; i < Count; i++)
+        for (int i = 0; i < count; i++)
             Visit(i, near, fill: true);
     }
 
@@ -396,12 +483,12 @@ internal sealed class LodLightFrame
             double top = Math.Max((y + half) / a, (y + half) / b) / tangent;
             if (left > 1 || rightEdge < -1 || bottom > 1 || top < -1)
                 continue;
-            int x0 = Tile(left * .5 + .5, Columns), x1 = Tile(rightEdge * .5 + .5, Columns);
-            int y0 = Tile(.5 - top * .5, Rows), y1 = Tile(.5 - bottom * .5, Rows);
+            int x0 = Tile(left * .5 + .5, columns), x1 = Tile(rightEdge * .5 + .5, columns);
+            int y0 = Tile(.5 - top * .5, rows), y1 = Tile(.5 - bottom * .5, rows);
             for (int row = y0; row <= y1; row++)
                 for (int column = x0; column <= x1; column++)
                 {
-                    int cluster = (slice * Rows + row) * Columns + column;
+                    int cluster = (slice * rows + row) * columns + column;
                     if (!fill)
                     {
                         counts[cluster]++;

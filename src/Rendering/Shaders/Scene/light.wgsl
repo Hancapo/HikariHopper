@@ -78,8 +78,9 @@ struct Light {
 // a world. At most 512 nearest the camera that reach the screen, each a position relative to the scene's origin and
 // its radius, its colour times its intensity and its type (1 a spot, 2 a capsule), its direction and a spot's inner
 // cosine, then its outer cosine, falloff exponent and a capsule's length; a plane it lights only the front of (its
-// normal and offset from the scene's origin; none at zero); and its flags (LocalLightFlags) and how much of its specular
-// is left (GTA V's rules, GtaLightRules); and a 32 by 18 grid of the screen, each tile's lights as a 512-bit mask.
+// normal and offset from the scene's origin; none at zero); its flags (LocalLightFlags) and how much of its specular
+// is left (GTA V's rules, GtaLightRules); and its projected texture's way up and its layer of light_textures counted
+// from one (none at nought); and a 32 by 18 grid of the screen, each tile's lights as a 512-bit mask.
 struct LocalLight {
     position_radius: vec4f,
     colour_type: vec4f,
@@ -87,6 +88,7 @@ struct LocalLight {
     outer_falloff: vec4f,
     cull_plane: vec4f,
     flags_specular: vec4f,
+    tangent_texture: vec4f,
 };
 
 // LocalLightFlags.
@@ -97,7 +99,9 @@ const LOCAL_LIGHT_NO_ALPHA: u32 = 8u;
 const LOCAL_LIGHT_FROM_SUN: u32 = 16u;
 
 @group(2) @binding(5) var<storage, read> local_lights: array<LocalLight, 512>;
-@group(2) @binding(6) var<storage, read> local_light_tiles: array<u32, 9216>;
+// The clusters of the view (LocalLightFrame: 32 by 18 tiles of the screen, 24 slices along the view) as a list of each
+// one's lights: its first light's place and how many, then the places.
+@group(2) @binding(6) var<storage, read> local_light_tiles: array<u32, 158720>;
 
 // GTA V's LOD lights in a world (ViewportRenderer.LocalLights.cs, GtaLodLightSelection): at most 6144 as LocalLights,
 // and the clusters of the view (LodLightFrame: 64 by 36 tiles of the screen, 20 slices along the view) as a list of each
@@ -128,6 +132,9 @@ fn lod_light_cluster() -> u32 {
 @group(2) @binding(15) var water_wave_heights: texture_2d<f32>;
 // The foam the waves raise over their square, which the water and the shore's foam read (Gta5/water_wet.wgsl).
 @group(2) @binding(16) var water_wave_foam: texture_2d<f32>;
+// GTA V's lights' projected textures in use, one a layer (ViewportRenderer.LightTextures), read clamped at their top mip.
+@group(2) @binding(17) var light_textures: texture_2d_array<f32>;
+@group(2) @binding(18) var light_texture_sampler: sampler;
 
 // Set by a fragment entry point that takes the local lights: the pixel and the point being shaded, relative to the
 // scene's origin. Left off where the screen's tiles don't apply (the reflection map).
@@ -155,23 +162,22 @@ fn use_local_lights(pixel: vec2f, place: vec3f) {
     local_place = place;
 }
 
-// Where the tile holding the pixel being shaded starts in the masks, sixteen words of them: past the end (no lights)
-// unless use_local_lights was called.
-fn local_light_tile() -> u32 {
+// The lights that can reach the pixel being shaded: where its cluster's list starts in local_light_tiles and how many
+// it has; none unless use_local_lights was called. Its tile of the frame the surfaces are drawn into
+// (scene.viewport.zw), its slice by its depth along the view from the camera (the viewer draws from the model's middle),
+// the first to 1 m, the rest further by a factor each to 2 km.
+fn local_light_list() -> vec2u {
     if (!local_lights_on) {
-        return 9216u;
+        return vec2u(0u);
     }
-    // The tiles cover the frame the surfaces are drawn into (scene.viewport.zw).
-    let tile = min(vec2u(local_pixel / max(scene.viewport.zw, vec2f(1.0)) * vec2f(32.0, 18.0)), vec2u(31u, 17u));
-    return (tile.y * 32u + tile.x) * 16u;
-}
-
-// One word of the pixel's tile's mask: the lights 32 * word to 32 * word + 31 that reach it.
-fn local_light_word(tile: u32, word: u32) -> u32 {
-    if (tile >= 9216u) {
-        return 0u;
+    let cell = min(vec2u(local_pixel / max(scene.viewport.zw, vec2f(1.0)) * vec2f(32.0, 18.0)), vec2u(31u, 17u));
+    let depth = dot(local_place + scene.origin.xyz - scene.eye.xyz, scene.forward.xyz);
+    var slice = 0u;
+    if (depth >= 1.0) {
+        slice = min(1u + u32(floor(log(depth) * (23.0 / log(2000.0)))), 23u);
     }
-    return local_light_tiles[tile + word];
+    let cluster = ((slice * 18u + cell.y) * 32u + cell.x) * 2u;
+    return vec2u(local_light_tiles[cluster], local_light_tiles[cluster + 1u]);
 }
 
 // GTA's local lights over what a deferred shader wrote, as PS_pointCM_standard and PS_spotCM_standard light it (in
@@ -236,17 +242,35 @@ fn gta_local_lights_glass(albedo: vec3f, kept: f32, spec: f32, exponent: f32, fr
     return local_lights_by(albedo, kept, spec, exponent, fresnel_value, normal, view, saturate(alpha));
 }
 
+// What a light's projected texture lets through towards a point, from the light to it (PS_spot's and PS_point's
+// textured passes): across a spot's cone, to its outer angle's edge; round a point light as a paraboloid about its
+// direction; turned by its tangent, the texture's colour squared as the game takes diffuse colours.
+fn projected_light(source: LocalLight, light_to_surface: vec3f) -> vec3f {
+    let direction = source.direction_inner.xyz;
+    let tangent = source.tangent_texture.xyz;
+    var uv = vec3f(dot(cross(-direction, tangent), light_to_surface), dot(tangent, light_to_surface), dot(-direction, light_to_surface));
+    var at: vec2f;
+    if (source.colour_type.w > 0.5) {
+        let outer = source.outer_falloff.x;
+        let t = outer / sqrt(max(1.0 - outer * outer, 1e-8));
+        at = saturate(uv.xy * (0.5 * t / uv.z) + 0.5);
+    } else {
+        let distance = length(light_to_surface);
+        at = uv.xy / max(distance - uv.z, 1e-6) * 0.5 + 0.5;
+    }
+    let layer = i32(source.tangent_texture.w + 0.5) - 1;
+    let texel = textureSampleLevel(light_textures, light_texture_sampler, at, layer, 0.0).rgb;
+    return texel * texel;
+}
+
 // Either: the glass's alpha, or below nought for the cosine as it is.
 fn local_lights_by(albedo: vec3f, kept: f32, spec: f32, exponent: f32, fresnel_value: f32, normal: vec3f, view: vec3f,
     glass_alpha: f32) -> vec3f {
-    let tile = local_light_tile();
+    let list = local_light_list();
     var radiance = vec3f(0.0);
-    for (var word = 0u; word < 16u; word++) {
-        var mask = local_light_word(tile, word);
-        while (mask != 0u) {
-            let index = word * 32u + firstTrailingBit(mask);
-            mask &= mask - 1u;
-            let source = local_lights[index];
+    for (var i = 0u; i < list.y; i++) {
+        {
+            let source = local_lights[local_light_tiles[list.x + i]];
             // GTA V's rules (the deferred lights' programs): an interior's lights light only what's inside it, the
             // outside's only what's out; one kept off see-through surfaces doesn't light the glass; and a light lights
             // only the front of its culling plane.
@@ -284,7 +308,10 @@ fn local_lights_by(albedo: vec3f, kept: f32, spec: f32, exponent: f32, fresnel_v
             let specular = select(source.flags_specular.y, 0.0, (flags & LOCAL_LIGHT_NO_SPECULAR) != 0u);
             let highlight = (exponent + 2.0) / 8.0 * pow(n_dot_h + 1e-8, exponent) * fresnel(fresnel_value, h_dot_l) * specular;
             // A light made from the sun takes the directional light's colour.
-            let colour = select(source.colour_type.rgb, source.colour_type.rgb * light.sun_colour.rgb, (flags & LOCAL_LIGHT_FROM_SUN) != 0u);
+            var colour = select(source.colour_type.rgb, source.colour_type.rgb * light.sun_colour.rgb, (flags & LOCAL_LIGHT_FROM_SUN) != 0u);
+            if (source.tangent_texture.w > 0.5) {
+                colour *= projected_light(source, -delta);
+            }
             radiance += colour * attenuation * n_dot_l * (albedo * kept + vec3f(spec * highlight));
         }
     }
