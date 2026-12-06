@@ -18,23 +18,32 @@ namespace HikariHopper.Tests;
 public sealed class DebugOverlayTests : ExplorerTestBase
 {
     [AvaloniaFact]
-    public void Its_settings_are_off_with_every_readout_on_until_changed_and_saved_as_they_change()
+    public void Its_settings_are_all_off_until_changed_the_overlay_brings_the_frame_rate_and_they_save_as_they_change()
     {
         Assert.False(DebugSettings.Overlay);
-        Assert.True(DebugSettings.Frames && DebugSettings.Usage && DebugSettings.Memory && DebugSettings.Camera);
+        Assert.False(DebugSettings.Frames || DebugSettings.Usage || DebugSettings.Memory || DebugSettings.Camera);
         int told = 0;
         void Told() => told++;
         DebugSettings.Changed += Told;
         try
         {
+            // On with no readout on: the frame rate comes on with it, so the panel isn't empty.
             DebugSettings.Overlay = true;
             DebugSettings.Overlay = true;
-            DebugSettings.Camera = false;
+            Assert.True(DebugSettings.Frames);
+            Assert.False(DebugSettings.Usage || DebugSettings.Memory || DebugSettings.Camera);
+            DebugSettings.Camera = true;
             Assert.Equal(2, told);
             Assert.True(DebugSettings.Overlay);
-            Assert.False(DebugSettings.Camera);
+            Assert.True(DebugSettings.Camera);
             Assert.Equal(1, AppSettings.GetInt(DebugSettings.OverlayKey, 0));
-            Assert.Equal(0, AppSettings.GetInt(DebugSettings.CameraKey, 1));
+            Assert.Equal(1, AppSettings.GetInt(DebugSettings.CameraKey, 0));
+            // Off and on again with a readout chosen: the choice stays.
+            DebugSettings.Frames = false;
+            DebugSettings.Overlay = false;
+            DebugSettings.Overlay = true;
+            Assert.False(DebugSettings.Frames);
+            Assert.True(DebugSettings.Camera);
         }
         finally
         {
@@ -56,8 +65,8 @@ public sealed class DebugOverlayTests : ExplorerTestBase
         Assert.False(settings.GraphicsPage.IsVisible);
         Assert.False(settings.OverlaySwitch.IsOn);
         Assert.False(settings.OverlayItems.IsEnabled);
-        Assert.True(settings.OverlayFramesSwitch.IsOn && settings.OverlayUsageSwitch.IsOn && settings.OverlayMemorySwitch.IsOn
-            && settings.OverlayCameraSwitch.IsOn);
+        Assert.False(settings.OverlayFramesSwitch.IsOn || settings.OverlayUsageSwitch.IsOn || settings.OverlayMemorySwitch.IsOn
+            || settings.OverlayCameraSwitch.IsOn);
 
         // On by a click on its On side: the readouts can be changed, and each saves as it does.
         Avalonia.Point point = settings.OverlaySwitch.Segments.TranslatePoint(
@@ -67,14 +76,17 @@ public sealed class DebugOverlayTests : ExplorerTestBase
         TestWait.Pump(20);
         Assert.True(DebugSettings.Overlay);
         Assert.True(settings.OverlayItems.IsEnabled);
-        settings.OverlayUsageSwitch.IsOn = false;
-        Assert.False(DebugSettings.Usage);
+        // The frame rate came on with it, and shows so.
+        Assert.True(settings.OverlayFramesSwitch.IsOn);
+        settings.OverlayUsageSwitch.IsOn = true;
+        Assert.True(DebugSettings.Usage);
         window.Close();
 
         // Opened again, it shows them as they were left.
         var again = new SettingsDialog();
         Assert.True(again.OverlaySwitch.IsOn);
-        Assert.False(again.OverlayUsageSwitch.IsOn);
+        Assert.True(again.OverlayUsageSwitch.IsOn);
+        Assert.False(again.OverlayCameraSwitch.IsOn);
         Assert.True(again.OverlayItems.IsEnabled);
     }
 
@@ -126,6 +138,7 @@ public sealed class DebugOverlayTests : ExplorerTestBase
     public void The_panel_takes_the_height_of_the_readouts_shown_and_draws_them()
     {
         DebugSettings.Overlay = true;
+        DebugSettings.Frames = DebugSettings.Usage = DebugSettings.Memory = DebugSettings.Camera = true;
         var panel = new PerformanceOverlay
         {
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
