@@ -154,7 +154,7 @@ internal sealed class WorldAsset
         for (int lod = 0; lod < Lods; lod++)
             if (distances[lod] <= 0)
                 distances[lod] = float.MaxValue;
-        return new WorldAsset(key, scene, distances, WorldLightBones.Carrying(scene.Lights, scene.LightCoronas), identify) { Tree = tree };
+        return new WorldAsset(key, scene, distances, WorldLightBones.Carrying(scene.Lights, scene.LightCoronas, scene.LightValues), identify) { Tree = tree };
     }
 
     // Shared allocations are told apart by identity, so a texture several assets bind counts once: the same texture is
