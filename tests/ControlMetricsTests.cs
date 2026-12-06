@@ -452,7 +452,7 @@ public sealed class ControlMetricsTests
             .SelectMany(menu => Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(menu).OfType<RetroMenuItem>())];
         foreach (RetroMenuItem item in items.Where(item => item.IconName.Length > 0))
             Assert.True(LucideIcons.Paths.ContainsKey(item.IconName), $"{item.Text}: {item.IconName}");
-        Assert.Equal(21, items.Count(item => item.IconName.Length > 0));
+        Assert.Equal(22, items.Count(item => item.IconName.Length > 0));
         Assert.All(items.Where(item => item.Checkable), item => Assert.Empty(item.IconName));
     }
 

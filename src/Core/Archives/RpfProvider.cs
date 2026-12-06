@@ -447,6 +447,32 @@ public sealed class RpfProvider
     }
 
     /// <summary>
+    /// Writes <paramref name="entries"/> each over the empty file staged for it at its <paramref name="destinations"/>
+    /// (a drag's, made before the drop): archived ones out of the archive, standalone, loose ones from the game folder.
+    /// </summary>
+    public List<string> WriteStaged(IReadOnlyList<EntryRecord> entries, IReadOnlyList<string> destinations)
+    {
+        if (entries.Count != destinations.Count)
+            throw new ArgumentException("Each entry needs a place to be written");
+        OperationProgress.Current.Expect(entries.Sum(FileCount));
+        OperationProgress.Current.ExpectBytes(entries.Sum(ByteCount));
+        for (int i = 0; i < entries.Count; i++)
+        {
+            string destination = Path.GetFullPath(destinations[i]);
+            if (InArchive)
+            {
+                ExportArchiveEntry(entries[i], destination);
+                continue;
+            }
+            // The staged file is empty; the copy writes only where nothing is.
+            if (File.Exists(destination) && new FileInfo(destination).Length == 0)
+                File.Delete(destination);
+            CopyLoose(GameEntryPath(entries[i]), destination);
+        }
+        return [.. destinations];
+    }
+
+    /// <summary>
     /// Copies <paramref name="entries"/> into <paramref name="destination"/> as files and folders: archived ones out of
     /// the archive (standalone, as a drag gives them), loose ones from the game folder. A name already there gets a
     /// " (2)" suffix rather than being overwritten. Returns what was written, in order.

@@ -14,6 +14,8 @@ namespace HikariHopper.Views;
 /// </summary>
 internal sealed class UpdateFlow
 {
+    private static readonly Serilog.ILogger Logger = HikariHopper.Infrastructure.AppLog.For<UpdateFlow>();
+
     private static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(15);
 
     private readonly Control anchor;
@@ -74,6 +76,7 @@ internal sealed class UpdateFlow
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
+            Logger.Warning(error, "The check for updates at startup failed");
             return;
         }
         // A sheet already up, from Help, has the check of its own.
@@ -107,6 +110,7 @@ internal sealed class UpdateFlow
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
+            Logger.Warning(error, "The check for updates failed");
             shown.ShowFailed();
             return;
         }
@@ -172,6 +176,7 @@ internal sealed class UpdateFlow
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
+            Logger.Warning(error, "The update's download stopped");
             bool cancelled = download.IsCancellationRequested;
             download.Dispose();
             download = null;
@@ -202,6 +207,7 @@ internal sealed class UpdateFlow
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             // The updater didn't start (Update.exe missing, say): the app stays, and the sheet offers the update again.
+            Logger.Error(error, "The updater couldn't start");
             Offer(update, "The updater couldn't start");
             return;
         }
