@@ -191,8 +191,10 @@ internal static class Rdr2Scene
                 own.Add(dictionary);
         Texture? Resolve(RedReference reference)
         {
-            if (lookup.Override(reference.Name) is { } edited)
-                return edited;
+            // An edit in the texture editor first, then the model's own high-definition texture, which takes the place of
+            // the one it embeds, as the game swaps it in up close.
+            if ((lookup.Override(reference.Name) ?? (reference.Name.Length > 0 ? lookup.HighDefinition(reference.Name) : null)) is { } replaced)
+                return replaced;
             foreach (RedYtd dictionary in own)
                 if (((reference.Name.Length > 0 ? dictionary.Find(reference.Name) : null) ?? dictionary.Find(reference.NameHash)) is { } found)
                     return Rdr2Textures.Of(found);

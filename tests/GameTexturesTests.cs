@@ -97,6 +97,30 @@ public sealed class GameTexturesTests : IDisposable
     }
 
     [Fact]
+    public void High_definition_dictionaries_come_first_and_a_models_own_take_the_place_of_its_textures()
+    {
+        var tables = new GameTextures.Tables();
+        foreach (string name in new[] { "prop", "prop+hidr", "prop_txd", "prop_txd+hi", "globalroads", "globalroads+hi", "adder", "adder+hi" })
+            tables.Files[H(name)] = ($"x64a.rpf/{name}.ytd", 10);
+        tables.Models[H("prop")] = [H("prop_txd")];
+        tables.Parents[H("prop_txd")] = H("globalroads");
+        // The manifest binds +hidr to the drawable, and +hi to its dictionary and that one's parent.
+        tables.ModelHigh[(H("prop"), 1)] = [H("prop+hidr")];
+        tables.DictionaryHigh[H("prop_txd")] = [H("prop_txd+hi")];
+        tables.DictionaryHigh[H("globalroads")] = [H("globalroads+hi")];
+        IReadOnlyList<GameDictionary> found = tables.For("prop.ydr");
+        Assert.Equal(["prop+hidr", "prop_txd+hi", "globalroads+hi", "prop_txd", "globalroads"], found.Select(d => Path.GetFileNameWithoutExtension(d.Path)));
+        Assert.Equal([true, false, false, false, false], found.Select(d => d.OwnHighDefinition));
+        // A fragment of the name has none of the drawable's own.
+        Assert.DoesNotContain(tables.For("prop.yft"), d => d.OwnHighDefinition);
+
+        // A vehicle's dictionary has its +hi one, for its high-detail model too.
+        tables.Models[H("adder")] = [H("adder")];
+        tables.DictionaryHigh[H("adder")] = [H("adder+hi")];
+        Assert.Equal(["adder+hi", "adder"], tables.For("adder_hi.yft").Select(d => Path.GetFileNameWithoutExtension(d.Path)));
+    }
+
+    [Fact]
     public async Task Tables_that_cannot_be_made_leave_a_model_with_no_game_dictionaries()
     {
         int attempts = 0;
@@ -124,6 +148,8 @@ public sealed class GameTexturesTests : IDisposable
         tables.Files[H("globalroads")] = ("x64a.rpf/globalroads.ytd", 42);
         tables.Parents[H("a")] = H("globalroads");
         tables.Models[H("bench")] = [H("a")];
+        tables.ModelHigh[(H("bench"), 1)] = [H("bench+hidr")];
+        tables.DictionaryHigh[H("a")] = [H("a+hi"), H("b+hi")];
         string cache = Path.Combine(scratch, "tables.bin");
         tables.Write(cache, stamp);
 
@@ -131,6 +157,8 @@ public sealed class GameTexturesTests : IDisposable
         Assert.Equal(("x64a.rpf/globalroads.ytd", 42L), read.Files[H("globalroads")]);
         Assert.Equal(H("globalroads"), read.Parents[H("a")]);
         Assert.Equal([H("a")], read.Models[H("bench")]);
+        Assert.Equal([H("bench+hidr")], read.ModelHigh[(H("bench"), 1)]);
+        Assert.Equal([H("a+hi"), H("b+hi")], read.DictionaryHigh[H("a")]);
 
         // An archive written since, another edition, or a new archive: the tables are made again.
         File.WriteAllBytes(rpf, [1, 2, 3, 4]);
