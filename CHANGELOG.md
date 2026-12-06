@@ -17,6 +17,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Changed
 
+- The search box says where it searches, Folder, This RPF or Whole game, in a dropdown at its end, and reads in the interface's font; while searching, an X beside it leaves the search. ([#413](https://github.com/Hancapo/HikariHopper/pull/413))
+
 #### GTA V
 
 - The world opens at the base game, until another DLC level is picked. ([#408](https://github.com/Hancapo/HikariHopper/pull/408))
