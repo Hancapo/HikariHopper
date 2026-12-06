@@ -10,6 +10,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Added
+
+- A performance overlay over the 3D views shows the frame rate with a graph of the last frames' times, GPU and CPU usage, video memory and the camera's rotation, each of them switched on or off in Settings. ([#403](https://github.com/Hancapo/HikariHopper/pull/403))
+
 ### Fixed
 
 - The Edit and View menus' file commands, such as Paste, Select all and Search, and their shortcuts are greyed out while a tab shows its world. ([#404](https://github.com/Hancapo/HikariHopper/pull/404))

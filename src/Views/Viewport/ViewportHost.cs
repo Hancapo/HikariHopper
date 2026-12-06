@@ -139,11 +139,13 @@ internal sealed partial class ViewportHost : NativeControlHost
         base.OnAttachedToVisualTree(e);
         Core.GraphicsSettings.Changed += OnGraphicsChanged;
         OnGraphicsChanged();
+        FollowDebugSettings();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         Core.GraphicsSettings.Changed -= OnGraphicsChanged;
+        LeaveDebugSettings();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -494,6 +496,11 @@ internal sealed partial class ViewportHost : NativeControlHost
                 // The exposure eases over the frames' times, as the game's does.
                 renderer.FrameSeconds = seconds;
                 drew = renderer.Draw();
+                if (drew)
+                {
+                    frameTimes.Add(seconds);
+                    FrameDrawnForPerformance();
+                }
                 if ((renderer.Camera.Yaw, renderer.Camera.Pitch) != turned)
                 {
                     turned = (renderer.Camera.Yaw, renderer.Camera.Pitch);
