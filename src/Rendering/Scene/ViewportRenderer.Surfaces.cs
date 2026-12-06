@@ -404,6 +404,7 @@ internal sealed unsafe partial class ViewportRenderer
             return;
         origin = drawable.Origin;
         modelLights = drawable.Lights;
+        modelLightValues = drawable.LightValues;
         modelLit = null;
         surfaceVertices = Upload((ReadOnlySpan<SurfaceVertex>)drawable.Vertices, SurfaceVertex.Size);
         surfaceIndices = Upload((ReadOnlySpan<uint>)drawable.Indices, sizeof(uint), BufferUsage.Index);

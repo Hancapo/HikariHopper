@@ -58,6 +58,10 @@ public partial class NavigationBar : UserControl
         ThemedToolTip.Set(WildcardToggle, "Wildcards: * for any run of characters, ? for one; on by itself with either");
         ThemedToolTip.Set(RegexToggle, "Regular expression");
         ThemedToolTip.Set(SubfoldersToggle, "Include subfolders: everything under this folder, inside RPFs too");
+        ThemedToolTip.Set(EndSearchButton, "Leave search · Esc");
+        // The query and the folder's box keep clear of what sits at their ends, however wide the scope's name.
+        SearchTools.SizeChanged += (_, _) => FitTrailingSpace();
+        ScopeWell.SizeChanged += (_, _) => FitTrailingSpace();
 
         // The address as text: a click on the bar's empty part edits it, a right-click offers copying and pasting.
         AddressBar.AddHandler(PointerPressedEvent, OnAddressBarPressed, RoutingStrategies.Bubble, handledEventsToo: true);
@@ -436,8 +440,8 @@ public partial class NavigationBar : UserControl
     private static readonly (ViewModels.SearchScope Scope, string Icon, string Name, string Covers)[] Scopes =
     [
         (ViewModels.SearchScope.Folder, "folder", "Folder", "This folder; its subfolders too with the toggle in the box · Ctrl+F"),
-        (ViewModels.SearchScope.Archive, "package", "RPF", "The RPF you're in, nested ones included"),
-        (ViewModels.SearchScope.Everywhere, "house", "Game", "The whole game · Ctrl+Shift+F"),
+        (ViewModels.SearchScope.Archive, "package", "This RPF", "The RPF you're in, nested ones included"),
+        (ViewModels.SearchScope.Everywhere, "house", "Whole game", "Everything in the game · Ctrl+Shift+F"),
     ];
 
     private ViewModels.SearchScope ShownScope => Bridge is { IsSearching: true } model ? model.SearchScopeValue : ViewModels.SearchScope.Folder;
@@ -479,7 +483,13 @@ public partial class NavigationBar : UserControl
             slot.Children.Add(ScopeWell);
         }
         var (_, icon, name, covers) = Scopes.Single(item => item.Scope == ShownScope);
-        ScopeButton.IconKind = icon;
+        ScopeIcon.IconName = icon;
+        ScopeButton.Text = name;
+        // The button keeps a fixed size of its own (as the status bar's DLC level does): as wide as the name, between
+        // the icon and the chevron.
+        var label = new TextBlock { Text = name, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize };
+        label.Measure(Size.Infinity);
+        ScopeButton.Width = Math.Ceiling(label.DesiredSize.Width) + ScopeButton.Padding.Left + ScopeButton.Padding.Right;
         ThemedToolTip.Set(ScopeButton, $"{name}: {covers}");
         AutomationProperties.SetName(ScopeButton, $"Where to search: {name}");
         ScopeWell.IsVisible = Bridge?.HasWorkspace == true;
@@ -497,10 +507,21 @@ public partial class NavigationBar : UserControl
         bool folder = model.SearchScopeValue == ViewModels.SearchScope.Folder;
         SubfoldersToggle.IsVisible = folder;
         SubfoldersToggle.Raised = model.SearchSubfolders && folder;
-        double trailing = folder ? QueryTrailingSpace : QueryTrailingSpace - SubfoldersRoom;
-        QueryField.TrailingSpace = trailing;
-        QueryError.Margin = new Thickness(0, 0, trailing + 16, 0);
+        FitTrailingSpace();
     }
+
+    // The room the query leaves at its end for its toggles, the scope and the way out, and the folder's box for its
+    // scope: what they take, and a gap.
+    private void FitTrailingSpace()
+    {
+        double tools = SearchTools.Bounds.Width + 9;
+        QueryField.TrailingSpace = tools;
+        QueryError.Margin = new Thickness(0, 0, tools + 13, 0);
+        if (ScopeWell.Parent == ScopeSlot)
+            SearchField.TrailingSpace = ScopeWell.Bounds.Width + 9;
+    }
+
+    private void OnEndSearch(object? sender, RoutedEventArgs e) => Bridge?.EndSearch();
 
     private void OnQueryKeyDown(object? sender, KeyEventArgs e)
     {
@@ -555,12 +576,6 @@ public partial class NavigationBar : UserControl
     private void OnRegexToggle(object? sender, RoutedEventArgs e) => Bridge?.ToggleSearchRegex();
 
     private void OnSubfoldersToggle(object? sender, RoutedEventArgs e) => Bridge?.ToggleSearchSubfolders();
-
-    /// <summary>The room the query leaves at its end for its toggles and the scope button, with the subfolders toggle.</summary>
-    private const double QueryTrailingSpace = 154;
-
-    /// <summary>The subfolders toggle and the gap before it.</summary>
-    private const double SubfoldersRoom = 30;
 
     private void OnBack(object? sender, RoutedEventArgs e) => Bridge?.GoBack();
 

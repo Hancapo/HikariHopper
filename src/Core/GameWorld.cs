@@ -21,6 +21,8 @@ namespace HikariHopper.Core;
 /// </summary>
 internal sealed class GameWorld
 {
+    private static readonly Serilog.ILogger Logger = HikariHopper.Infrastructure.AppLog.For<GameWorld>();
+
     private static readonly ConcurrentDictionary<string, GameWorld> Shared = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly string root;
@@ -72,7 +74,7 @@ internal sealed class GameWorld
     /// <summary>Raised when the index is done (or failed), and when another level drops it; on any thread.</summary>
     public event Action? IndexChanged;
 
-    /// <summary>The DLC level the world is shown at (GTA V's): all DLC unless another was chosen for the folder.</summary>
+    /// <summary>The DLC level the world is shown at (GTA V's): the base game unless another was chosen for the folder.</summary>
     public DlcLevel Level
     {
         get
@@ -172,6 +174,10 @@ internal sealed class GameWorld
                     if (done.IsCompletedSuccessfully)
                         levels = done.Result.Levels;
                 }
+                if (done.IsFaulted)
+                    Logger.Error(done.Exception!.GetBaseException(), "Couldn't prepare the world of {Root}", root);
+                else if (done.IsCompletedSuccessfully)
+                    Logger.Information("Prepared the world of {Root} at {Level}", root, at);
                 IndexChanged?.Invoke();
             }, TaskScheduler.Default);
             return made;

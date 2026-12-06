@@ -297,6 +297,48 @@ public sealed class WorldFaceTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void The_files_items_of_the_Edit_and_View_menus_and_their_shortcuts_are_off_over_the_world()
+    {
+        var (window, session) = OpenWindow();
+        ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        TestWait.Until(() => tab.WorldReady || tab.WorldFailure is not null, "the world's index");
+        MenuRow menus = Find<MenuRow>(window);
+        HikariHopper.Views.Controls.RetroMenuItem Item(HikariHopper.Views.Controls.MenuBarButton title, string text) => menus.MenuFor(title).Items
+            .OfType<HikariHopper.Views.Controls.RetroMenuItem>().Single(item => item.Text == text);
+        string[] edit = ["Copy", "Copy name", "Copy path", "Select all", "Search current location…"];
+        string[] view = ["List view", "Folders pane"];
+        // The files, all selected: their items are on.
+        tab.SelectAllEntries();
+        TestWait.Pump(50);
+        Assert.True(tab.HasSelection);
+        Assert.All(edit, text => Assert.True(Item(menus.EditButton, text).IsEnabled, text));
+        Assert.All(view, text => Assert.True(Item(menus.ViewButton, text).IsEnabled, text));
+
+        // The world: they're off, with the files still selected behind it, and so are their shortcuts; Settings and the
+        // World switch stay on.
+        tab.ShowWorld();
+        TestWait.Pump(100);
+        Assert.True(tab.HasSelection);
+        Assert.All([.. edit, "Paste", "Delete"], text => Assert.False(Item(menus.EditButton, text).IsEnabled, text));
+        Assert.All([.. view, "Grid view"], text => Assert.False(Item(menus.ViewButton, text).IsEnabled, text));
+        Assert.True(Item(menus.EditButton, "Settings…").IsEnabled);
+        Assert.True(Item(menus.ViewButton, "World").IsEnabled);
+        window.KeyPressQwerty(PhysicalKey.C, RawInputModifiers.Control | RawInputModifiers.Shift);
+        window.KeyReleaseQwerty(PhysicalKey.C, RawInputModifiers.Control | RawInputModifiers.Shift);
+        TestWait.Pump(50);
+        Assert.Null(Clipboard.Text);
+
+        // Back on the files, they're on again.
+        tab.ShowFiles();
+        TestWait.Pump(100);
+        Assert.All(edit, text => Assert.True(Item(menus.EditButton, text).IsEnabled, text));
+        window.KeyPressQwerty(PhysicalKey.C, RawInputModifiers.Control | RawInputModifiers.Shift);
+        window.KeyReleaseQwerty(PhysicalKey.C, RawInputModifiers.Control | RawInputModifiers.Shift);
+        TestWait.Until(() => Clipboard.Text is not null, "the paths copied");
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Settings_opens_over_the_world_in_a_window_of_its_own_and_the_world_keeps_drawing()
     {
         var (window, session) = OpenWindow();
@@ -643,8 +685,8 @@ public sealed class WorldFaceTests : ExplorerTestBase
         TestWait.Pump(100);
         StatusBar status = Find<StatusBar>(window);
         Assert.True(status.LevelWell.IsVisible);
-        // All DLC: the latest update, Cayo Perico here.
-        Assert.Equal("The Cayo Perico Heist", status.LevelButton.Text);
+        // None picked yet: the base game.
+        Assert.Equal("Base game", status.LevelButton.Text);
         var first = (LevelledWorld)tab.WorldIndex!;
         TestWait.Until(() => Find<WorkspaceView>(window).World!.Streamer is not null, "the world to stream");
 
@@ -676,7 +718,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.Null(status.LevelMenu);
         TestWait.Until(() => tab.WorldReady && tab.WorldIndex != first, "the level's index");
         Assert.Equal("Further Adventures in Finance and Felony", status.LevelButton.Text);
-        Assert.Equal([FiveFury.Assets.DlcLevel.All, FiveFury.Assets.DlcLevel.Through("mpexecutive")], built);
+        Assert.Equal([FiveFury.Assets.DlcLevel.Base, FiveFury.Assets.DlcLevel.Through("mpexecutive")], built);
         Assert.Equal(spot, tab.WorldSpot);
         TestWait.Until(() => first.Closed, "the last level's index to close");
         Assert.False(((LevelledWorld)tab.WorldIndex!).Closed);

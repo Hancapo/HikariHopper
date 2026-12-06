@@ -61,6 +61,10 @@ struct Corona {
     fade_distance: f32,
     light_flags: u32,
     light_intensity: f32,
+    // Its hours and flashiness, which the frame's corona_lights have from it.
+    time_flags: u32,
+    flashiness: u32,
+    spare: vec2u,
 };
 
 @group(1) @binding(8) var<uniform> frame: CoronaFrame;
@@ -69,6 +73,8 @@ struct Corona {
 @group(1) @binding(11) var corona_map: texture_2d<f32>;
 @group(1) @binding(12) var flare_map: texture_2d<f32>;
 @group(1) @binding(13) var corona_sampler: sampler;
+// How much of each corona's light is on this frame: its hours and its flashing (GtaCoronas.LightMultipliers).
+@group(1) @binding(14) var<storage, read> corona_lights: array<f32>;
 
 // The corona's flags.
 const HAS_DIRECTION: u32 = 2u;
@@ -195,7 +201,7 @@ fn vs_gta_corona(@builtin(vertex_index) vertex: u32, @builtin(instance_index) in
         zbias = frame.zbias_far.z;
     } else {
         let interior = (c.kind & KIND_INTERIOR) != 0u;
-        var light = c.light_intensity;
+        var light = c.light_intensity * corona_lights[instance % count];
         if ((c.kind & KIND_FROM_SUN) != 0u) {
             light *= frame.zbias_far.w;
         }
