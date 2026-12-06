@@ -13,6 +13,8 @@ namespace HikariHopper.ViewModels;
 /// </summary>
 public sealed partial class ExplorerViewModel : ObservableObject
 {
+    private static readonly Serilog.ILogger Logger = Infrastructure.AppLog.For<ExplorerViewModel>();
+
     /// <summary>Data format marking drags that started in the explorer itself.</summary>
     public const string EntryDragMime = "application/x-hikarihopper-entry-drag";
 
@@ -369,17 +371,18 @@ public sealed partial class ExplorerViewModel : ObservableObject
             _ => ByName,
         };
 
-        // Folders always sort by name; LINQ ordering is stable like Python's sorted(reverse=...).
-        IEnumerable<EntryRecord> Order(IEnumerable<EntryRecord> items, Comparison<EntryRecord> comparison)
+        // Folders always sort by name, and from A while the files sort by size; LINQ ordering is stable like Python's
+        // sorted(reverse=...).
+        static IEnumerable<EntryRecord> Order(IEnumerable<EntryRecord> items, Comparison<EntryRecord> comparison, bool ascending)
         {
             var comparer = Comparer<EntryRecord>.Create(comparison);
-            return sortAscending
+            return ascending
                 ? items.OrderBy(item => item, comparer)
                 : items.OrderByDescending(item => item, comparer);
         }
 
-        return Order(records.Where(entry => entry.IsDirectory), ByName)
-            .Concat(Order(records.Where(entry => !entry.IsDirectory), fileOrder))
+        return Order(records.Where(entry => entry.IsDirectory), ByName, sortAscending || sortColumn == "size")
+            .Concat(Order(records.Where(entry => !entry.IsDirectory), fileOrder, sortAscending))
             .ToList();
     }
 
@@ -447,6 +450,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {
+            Logger.Warning(error, "Couldn't load the game");
             SetStatus($"Could not load game: {error.Message}");
             return;
         }
@@ -462,6 +466,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
         gameLoadingName = GameCatalog.Edition(GameSettings.GameEditionForPath(path))?.FullName
             ?? (folderName.Length > 0 ? folderName : "Game");
         SetGameLoading(true);
+        Logger.Information("Loading {Game} from {Path}", gameLoadingName, path);
         SetStatus($"Loading {gameLoadingName}…");
         Func<string, LoadedGame> loader = GameLoader;
         Enqueue(() =>
@@ -513,9 +518,11 @@ public sealed partial class ExplorerViewModel : ObservableObject
         {
             Provider.ApplyLoadedGame(loaded);
             PublishOpenedGame();
+            Logger.Information("Opened {Edition} at {Root}", loaded.Edition, loaded.Root);
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {
+            Logger.Warning(error, "Couldn't load the game");
             SetStatus($"Could not load game: {error.Message}");
         }
         SetGameLoading(false);
@@ -530,6 +537,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
 
     private void GameLoadFailed(string message)
     {
+        Logger.Warning("Couldn't load the game: {Message}", message);
         SetStatus($"Could not load game: {message}");
         SetGameLoading(false);
         worldAsked = false;
@@ -636,6 +644,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {
+            Logger.Warning(error, "Couldn't open an archive");
             SetStatus($"Could not open archive: {error.Message}");
             return;
         }
@@ -725,6 +734,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {
+            Logger.Warning(error, "Couldn't open a folder");
             SetStatus($"Could not open folder: {error.Message}");
             return false;
         }
@@ -887,7 +897,8 @@ public sealed partial class ExplorerViewModel : ObservableObject
         else
         {
             sortColumn = normalized;
-            sortAscending = true;
+            // Sizes start from the largest, as Windows Explorer's do; the other columns from A.
+            sortAscending = normalized != "size";
         }
         RaiseAll(SortProperties);
         RefreshEntries();

@@ -21,6 +21,8 @@ public sealed partial class ExplorerViewModel
     private DragStaging? dragStaging;
     // What a drag out of an archive carries, written only once it's dropped (FinishEntryDrag).
     private List<EntryRecord>? dragPending;
+    // What a drag of search results carries: the results, and where each is staged to be written as it's dropped.
+    private (List<SearchHit> Hits, List<string> Paths)? dragPendingHits;
 
     /// <summary>"name" for one entry, "N items" for several, empty without a selection.</summary>
     public string SelectedName => selectedName;
@@ -297,9 +299,11 @@ public sealed partial class ExplorerViewModel
     /// </summary>
     public IReadOnlyList<string> StartEntryDrag(int row)
     {
-        // Results live all over the game: they are copied with Ctrl+C rather than dragged.
-        if (EntryOperationBusy || SearchShowsLocation)
+        if (EntryOperationBusy)
             return [];
+        // Results live all over the game: staged in one folder, as the shell drags files that share one.
+        if (SearchShowsLocation)
+            return StartSearchDrag(row);
         if (!selectedRows.Contains(row))
             SelectEntry(row);
         List<EntryRecord> selection = SelectedEntries();
@@ -330,7 +334,7 @@ public sealed partial class ExplorerViewModel
     }
 
     /// <summary>Whether the files of the drag started last are still to be written: it carries archived entries.</summary>
-    public bool EntryDragPending => dragPending is not null;
+    public bool EntryDragPending => dragPending is not null || dragPendingHits is not null;
 
     /// <summary>
     /// Writes the files of the drag started last, as it's dropped: out of the archive into where it staged them, as an
@@ -339,6 +343,8 @@ public sealed partial class ExplorerViewModel
     /// </summary>
     public Task<bool> FinishEntryDrag()
     {
+        if (dragPendingHits is { } hits)
+            return FinishSearchDrag(hits);
         if (dragPending is not { } entries || dragStaging is not { } staging)
             return Task.FromResult(true);
         dragPending = null;
@@ -358,6 +364,7 @@ public sealed partial class ExplorerViewModel
         dragStaging?.Cleanup();
         dragStaging = null;
         dragPending = null;
+        dragPendingHits = null;
     }
 
     /// <summary>Whether the one selected item is something <see cref="ActivateEntry"/> opens.</summary>

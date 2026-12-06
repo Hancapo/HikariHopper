@@ -171,6 +171,9 @@ internal sealed class DrawableScene
     /// <summary>Each of <see cref="Lights"/>' corona values, in their order.</summary>
     public IReadOnlyList<DrawableLightCorona> LightCoronas { get; init; } = [];
 
+    /// <summary>Each of <see cref="Lights"/>' GTA V values (GtaLightRules), in their order.</summary>
+    public IReadOnlyList<GtaLightValues> LightValues { get; init; } = [];
+
     /// <summary>What can be drawn over the drawables: their skeletons, bounds and lights.</summary>
     public DrawableOverlays Overlays { get; init; } = DrawableOverlays.None;
 
@@ -360,6 +363,7 @@ internal sealed class DrawableScene
             Overlays = DrawableOverlays.Build(models, fragmentBound, origin, box.IsEmpty ? 1 : box.Size.Length() / 2, fragmentLights),
             Lights = DrawableLights.Of(models, fragmentLights),
             LightCoronas = DrawableLights.CoronasOf(models, fragmentLights),
+            LightValues = DrawableLights.ValuesOf(models, fragmentLights, lookup),
             Materials = materials,
             Sources = sources,
             SourceLists = sourceLists,

@@ -16,6 +16,8 @@ namespace HikariHopper.Views;
 /// </summary>
 public partial class ModelViewer : UserControl, IModalContent
 {
+    private static readonly Serilog.ILogger Logger = Infrastructure.AppLog.For<ModelViewer>();
+
     private ModalOverlay? overlay;
     // The parts arrow and the tool strip, over the viewport.
     private readonly ViewportOverlay partsTab;
@@ -38,6 +40,8 @@ public partial class ModelViewer : UserControl, IModalContent
         WindowToolTip.SetIsEnabled(this, true);
         ToolsHolder.Children.Clear();
         partsTab = new ViewportOverlay(Viewport, PartsTab, top: Ui.Theme.PartsTabTop);
+        // The debug overlay past the parts tab, where the shader card starts.
+        Viewport.PerformanceOverlayLeft = Ui.Theme.ShaderCardLeft;
         // Centred across the view's top.
         toolStrip = new ViewportOverlay(Viewport, ToolStrip, left: null, top: Ui.Theme.ToolStripInset);
         gizmo = new ViewportOverlay(Viewport, Gizmo, top: Ui.Theme.GizmoInset, right: Ui.Theme.GizmoInset);
@@ -450,6 +454,7 @@ public partial class ModelViewer : UserControl, IModalContent
             catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException
                 or NotSupportedException or InvalidOperationException)
             {
+                Logger.Warning(error, "Couldn't put the textures back into {File}", file.Name);
                 StatusText.Text = $"Couldn't put the textures back: {error.Message}";
                 return false;
             }
@@ -1054,6 +1059,7 @@ public partial class ModelViewer : UserControl, IModalContent
             }
             catch (Exception error) when (OperationErrors.IsExpected(error))
             {
+                Logger.Error(error, "Couldn't save {File}", file.Name);
                 failure = error.Message;
             }
             saving = false;
@@ -1119,6 +1125,7 @@ public partial class ModelViewer : UserControl, IModalContent
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {
+            Logger.Error(error, "Couldn't save {File}", name);
             ShowSaveFailure(name, error.Message);
             return null;
         }
@@ -1136,6 +1143,7 @@ public partial class ModelViewer : UserControl, IModalContent
             }
             catch (Exception error) when (OperationErrors.IsExpected(error))
             {
+                Logger.Error(error, "Couldn't save {File}", file.Name);
                 failure = error.Message;
             }
             saving = false;
@@ -1230,6 +1238,7 @@ public partial class ModelViewer : UserControl, IModalContent
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {
+            Logger.Warning(error, "Couldn't extract the textures of {File}", file.Name);
             StatusText.Text = $"Couldn't extract the textures: {error.Message}";
             StatusText.Foreground = Ui.Theme.Error;
             return false;
@@ -1957,6 +1966,7 @@ public partial class ModelViewer : UserControl, IModalContent
         catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException
             or NotSupportedException or OverflowException)
         {
+            Logger.Warning(error, "Couldn't read {File}", file.Name);
             return (null, $"Couldn't read {file.Name}: {error.Message}");
         }
     }

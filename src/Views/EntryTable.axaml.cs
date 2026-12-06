@@ -14,8 +14,10 @@ namespace HikariHopper.Views;
 
 /// <summary>
 /// The details list (port of <c>EntryTable.qml</c>); its DataContext is the active tab's view model.
-/// Rows are virtualized; pointer input is routed per row (<see cref="EntryPointerArea"/>) or, on the
-/// background (below the rows and the panel's side insets), to the marquee.
+/// Rows are virtualized; a press on a selected row or on a row's icon or name is routed to the row
+/// (<see cref="EntryPointerArea"/>), and one on the rest of an unselected row, on the background (below the rows and the
+/// panel's side insets) or anywhere with Alt held, to the marquee; on a row, a click that never became a box selects
+/// the row.
 /// </summary>
 public partial class EntryTable : UserControl, IEntryItemsView
 {
@@ -45,6 +47,7 @@ public partial class EntryTable : UserControl, IEntryItemsView
     private bool tracking;
     private bool marqueeActive;
     private KeyModifiers pressModifiers;
+    private int pressRow = -1;
     private bool rowGesture;
 
     public EntryTable()
@@ -280,8 +283,6 @@ public partial class EntryTable : UserControl, IEntryItemsView
         return row < count ? row : -1;
     }
 
-    private bool IsBackground(double x, double y) => RowAt(x, y) < 0;
-
     private double ClampX(double value) => Math.Max(0, Math.Min(ListWidth, value));
 
     private double ClampY(double value) => Math.Max(0, Math.Min(ListArea.Bounds.Height, value));
@@ -322,22 +323,29 @@ public partial class EntryTable : UserControl, IEntryItemsView
         if (point.X >= ListWidth || Bridge is not { } model)
             return;
         PointerPointProperties properties = e.GetCurrentPoint(ListArea).Properties;
-        bool background = IsBackground(point.X, point.Y);
-        if (background && !model.HasWorkspace)
+        int index = RowAt(point.X, point.Y);
+        if (index < 0 && !model.HasWorkspace)
             return;
-        if (!background)
+        int pressed = -1;
+        if (index >= 0)
         {
-            int index = RowAt(point.X, point.Y);
             if (EntryList.ContainerFromIndex(index) is not EntryRow row)
                 return;
-            rowGesture = properties.IsLeftButtonPressed;
-            pointerArea.OnPressed(e, index, model.EntriesModel[index].Selected, row, e.GetPosition(row));
-            if (rowGesture)
-                e.Pointer.Capture(ListArea);
-            e.Handled = true;
-            return;
+            if (StartsBox(e, properties, model.EntriesModel[index].Selected || row.GrabsAt(e.GetPosition(row))))
+            {
+                pressed = index;
+            }
+            else
+            {
+                rowGesture = properties.IsLeftButtonPressed;
+                pointerArea.OnPressed(e, index, model.EntriesModel[index].Selected, row, e.GetPosition(row));
+                if (rowGesture)
+                    e.Pointer.Capture(ListArea);
+                e.Handled = true;
+                return;
+            }
         }
-        if (properties.IsRightButtonPressed)
+        else if (properties.IsRightButtonPressed)
         {
             tracking = false;
             marqueeActive = false;
@@ -353,6 +361,7 @@ public partial class EntryTable : UserControl, IEntryItemsView
         origin = new Point(ClampX(point.X), ClampY(point.Y));
         pointer = origin;
         pressModifiers = e.KeyModifiers;
+        pressRow = pressed;
         tracking = true;
         marqueeActive = false;
         ShowMarquee();
@@ -408,16 +417,29 @@ public partial class EntryTable : UserControl, IEntryItemsView
             UpdateSelection();
             model.EndMarqueeSelection();
         }
+        else if (pressRow >= 0)
+        {
+            model.SelectEntry(pressRow, pressModifiers);
+        }
         else if ((pressModifiers & (KeyModifiers.Control | KeyModifiers.Shift)) == 0)
         {
             model.ClearEntrySelection();
         }
         tracking = false;
         marqueeActive = false;
+        pressRow = -1;
         ShowMarquee();
         e.Pointer.Capture(null);
         e.Handled = true;
     }
+
+    /// <summary>
+    /// Whether a press on an entry draws a box rather than taking the entry: a left press on an unselected entry off
+    /// its icon and name, or one with Alt held. A selected entry is taken from anywhere on it, so the selection can be
+    /// dragged out; the second press of a double-click stays the entry's, which opens it.
+    /// </summary>
+    internal static bool StartsBox(PointerPressedEventArgs e, PointerPointProperties properties, bool onGrab) =>
+        properties.IsLeftButtonPressed && e.ClickCount % 2 == 1 && (!onGrab || e.KeyModifiers.HasFlag(KeyModifiers.Alt));
 
     private void OnCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
@@ -432,6 +454,7 @@ public partial class EntryTable : UserControl, IEntryItemsView
             Bridge?.EndMarqueeSelection();
         tracking = false;
         marqueeActive = false;
+        pressRow = -1;
         ShowMarquee();
     }
 
@@ -556,6 +579,12 @@ public sealed class EntryRow : Panel
 
     /// <summary>The row's type and size, which follow its icon and name.</summary>
     internal IReadOnlyList<Control> Details => [type, size];
+
+    /// <summary>
+    /// Whether <paramref name="point"/> (in the row) is on its icon or name, from where a press takes the entry; the
+    /// rest of the row draws a box.
+    /// </summary>
+    internal bool GrabsAt(Point point) => point.X >= glyph.Bounds.Left && point.X < Math.Max(glyph.Bounds.Right, name.Bounds.Right);
 
     private static TextBlock Text(FontFamily family, double fontSize) => new()
     {

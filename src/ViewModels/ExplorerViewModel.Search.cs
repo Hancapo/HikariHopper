@@ -458,7 +458,13 @@ public sealed partial class ExplorerViewModel
         !gameHits && searchIndex is { StandaloneArchive: false } && Provider.HasFolder ? Provider.FolderPath : null;
 
     private static List<T> RunReader<T>(HitPlace[] places, LoadedGame? game, string? openFolder,
-        Func<RpfProvider, IReadOnlyList<EntryRecord>, IEnumerable<T>> work)
+        Func<RpfProvider, IReadOnlyList<EntryRecord>, IEnumerable<T>> work) =>
+        RunReader(places, game, openFolder, (reader, _, records) => work(reader, records));
+
+    // The same, the work told which results its records are, in their order: the reader goes archive by archive, not in
+    // the results' order.
+    private static List<T> RunReader<T>(HitPlace[] places, LoadedGame? game, string? openFolder,
+        Func<RpfProvider, IReadOnlyList<HitPlace>, IReadOnlyList<EntryRecord>, IEnumerable<T>> work)
     {
         var results = new List<T>();
         var reader = new RpfProvider();
@@ -490,7 +496,7 @@ public sealed partial class ExplorerViewModel
                         records.Add(reader.ArchiveEntryFromRoot(place.FromRoot)
                             ?? throw new FileNotFoundException($"{place.Hit.Name} is no longer in {Path.GetFileName(group.Key)}"));
                 }
-                results.AddRange(work(reader, records));
+                results.AddRange(work(reader, [.. group], records));
             }
         }
         finally
@@ -679,6 +685,83 @@ public sealed partial class ExplorerViewModel
     {
         _ = AppServices.Clipboard.SetTextAsync(string.Join("\n", hits.Select(CopyPathOf)));
         SetStatus($"Copied {(hits.Count == 1 ? "path" : $"{hits.Count} paths")}");
+    }
+
+    /// <summary>
+    /// A drag of the selected results (<paramref name="row"/> selected first when it isn't): each staged empty in one
+    /// folder under its name, a later one of a name already there numbered " (2)", for the drag to carry; written out of
+    /// the game as it's dropped (<see cref="FinishEntryDrag"/>).
+    /// </summary>
+    private IReadOnlyList<string> StartSearchDrag(int row)
+    {
+        if (!selectedRows.Contains(row))
+            SelectEntry(row);
+        List<SearchHit> hits = SelectedHits();
+        if (hits.Count == 0)
+            return [];
+        List<string> paths;
+        try
+        {
+            ReleaseDragStaging();
+            dragStaging = new DragStaging();
+            paths = StageHits(hits, dragStaging.Name);
+        }
+        catch (Exception error) when (OperationErrors.IsExpected(error))
+        {
+            SetStatus($"Could not drag the results: {error.Message}");
+            return [];
+        }
+        dragPendingHits = (hits, paths);
+        SetStatus(paths.Count == 1 ? "Dragging one item as a copy" : $"Dragging {paths.Count} items as copies");
+        return paths;
+    }
+
+    /// <summary>Each result made empty in <paramref name="folder"/> under its name, numbered " (2)" on where one is taken.</summary>
+    internal static List<string> StageHits(IReadOnlyList<SearchHit> hits, string folder)
+    {
+        Directory.CreateDirectory(folder);
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var paths = new List<string>(hits.Count);
+        foreach (SearchHit hit in hits)
+        {
+            string name = hit.Name;
+            if (name.Length == 0 || name is "." or ".." || name.Contains('\\'))
+                throw new ArgumentException($"Unsafe name: '{name}'");
+            string stem = Path.GetFileNameWithoutExtension(name), extension = Path.GetExtension(name);
+            if (stem.Length == 0)
+                (stem, extension) = (name, "");
+            string chosen = name;
+            for (int number = 2; !taken.Add(chosen); number++)
+                chosen = $"{stem} ({number}){extension}";
+            string path = Path.Combine(folder, chosen);
+            File.Create(path).Dispose();
+            paths.Add(path);
+        }
+        return paths;
+    }
+
+    // The results of the drag started last written where they were staged, as an operation of the tab with its progress
+    // and Cancel: true once written, false when they couldn't be or it was cancelled, so the drop doesn't happen.
+    private Task<bool> FinishSearchDrag((List<SearchHit> Hits, List<string> Paths) pending)
+    {
+        dragPendingHits = null;
+        var staged = new Dictionary<SearchHit, string>(ReferenceEqualityComparer.Instance);
+        for (int i = 0; i < pending.Hits.Count; i++)
+            staged[pending.Hits[i]] = pending.Paths[i];
+        string noun = pending.Hits.Count == 1 ? pending.Hits[0].Name : $"{pending.Hits.Count} items";
+        HitPlace[] places = [.. pending.Hits.Select(PlaceOf)];
+        LoadedGame? game = ReaderGame();
+        string? folder = ReaderFolder();
+        var written = new TaskCompletionSource<bool>();
+        bool started = StartReadOperation($"Copying {noun}…",
+            () => RunReader(places, game, folder, (reader, held, records) => reader.WriteStaged(records, [.. held.Select(place => staged[place.Hit])])),
+            _ =>
+            {
+                SetStatus($"Dropped {noun}");
+                written.TrySetResult(true);
+            }, "copy", failed: () => written.TrySetResult(false),
+            cancelled: stopped => CancelledStatus($"Copying {noun}…", "nothing was dropped"));
+        return started ? written.Task : Task.FromResult(false);
     }
 
     private bool CopySearchFiles(IReadOnlyList<SearchHit> hits, string noun)

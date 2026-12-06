@@ -70,6 +70,7 @@ public sealed partial class ExplorerViewModel
             catch (Exception error)
             {
                 // Python only caught its expected error types; any failure here must still end the operation.
+                Logger.Error(error, "An operation failed");
                 string message = error.Message;
                 Dispatcher.UIThread.Post(() => failed(message));
                 return;
@@ -229,6 +230,7 @@ public sealed partial class ExplorerViewModel
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {
+            Logger.Warning(error, "Couldn't prepare an archive for writing");
             EntryOperationFailed(target, failureLabel, error.Message);
             return false;
         }

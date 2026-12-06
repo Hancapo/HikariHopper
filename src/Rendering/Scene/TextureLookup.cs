@@ -207,6 +207,27 @@ internal sealed class TextureLookup
         }
     }
 
+    /// <summary>
+    /// The texture whose name hashes to <paramref name="hash"/> in the dictionaries named for the model and those read
+    /// since, as the game finds a light's projected texture by its key; null if none has it.
+    /// </summary>
+    public Texture? FindHash(uint hash)
+    {
+        if (hash == 0)
+            return null;
+        if (hashed is null || hashedCount != textures.Count)
+        {
+            hashed = [];
+            foreach ((string name, Texture texture) in textures)
+                hashed.TryAdd(CommonFury.Hashing.Jenkins.Hash(name), texture);
+            hashedCount = textures.Count;
+        }
+        return hashed.GetValueOrDefault(hash);
+    }
+
+    private Dictionary<uint, Texture>? hashed;
+    private int hashedCount;
+
     private void Add(TextureDictionary dictionary)
     {
         foreach (Texture texture in dictionary.Textures)
