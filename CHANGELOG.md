@@ -10,6 +10,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Added
+
+- A performance overlay over the 3D views shows the frame rate with a graph of the last frames' times, GPU and CPU usage, video memory and the camera's rotation, each of them switched on or off in Settings. ([#403](https://github.com/Hancapo/HikariHopper/pull/403))
+
 ### Changed
 
 #### GTA V
@@ -18,8 +22,11 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Fixed
 
+- The Edit and View menus' file commands, such as Paste, Select all and Search, and their shortcuts are greyed out while a tab shows its world. ([#404](https://github.com/Hancapo/HikariHopper/pull/404))
+
 #### GTA V
 
+- The world no longer crashes after a few minutes of drawing its water at a high frame rate. ([#406](https://github.com/Hancapo/HikariHopper/pull/406))
 - The DLC level menu names its three newest levels, A Safehouse in the Hills and The Kortz Center Heist among them, instead of showing their folders. ([#402](https://github.com/Hancapo/HikariHopper/pull/402))
 
 ## [0.4.0] - 2026-12-03

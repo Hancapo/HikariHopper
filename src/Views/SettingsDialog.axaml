@@ -32,6 +32,7 @@
         <v:SettingsGroupRow Name="StartupGroup" Label="Startup" Icon="zap" />
         <v:SettingsGroupRow Name="UpdatesGroup" Label="Updates" Icon="download" />
         <v:SettingsGroupRow Name="CacheGroup" Label="Cache" Icon="database" />
+        <v:SettingsGroupRow Name="DebugGroup" Label="Debug" Icon="bug" />
       </StackPanel>
     </Border>
 
@@ -90,6 +91,32 @@
           <v:SettingsCard>
             <v:SettingsRow Title="Texture filtering">
               <c:SegmentedSwitch Name="FilteringSwitch" Height="26" />
+            </v:SettingsRow>
+          </v:SettingsCard>
+        </StackPanel>
+
+        <!-- The 3D views' debug overlay, the same in every viewer: whether it's shown, then what it shows, dimmed while
+             it isn't. -->
+        <StackPanel Name="DebugPage" IsVisible="False">
+          <TextBlock Classes="section" Text="OVERLAY" Margin="0,2,0,8" />
+          <v:SettingsCard>
+            <v:SettingsRow Title="Performance overlay" Detail="Over every 3D view">
+              <c:OnOffSwitch Name="OverlaySwitch" />
+            </v:SettingsRow>
+          </v:SettingsCard>
+          <TextBlock Classes="section" Text="SHOWS" Margin="0,22,0,8" />
+          <v:SettingsCard Name="OverlayItems">
+            <v:SettingsRow Title="Frame rate and frame time">
+              <c:OnOffSwitch Name="OverlayFramesSwitch" />
+            </v:SettingsRow>
+            <v:SettingsRow Title="GPU and CPU usage">
+              <c:OnOffSwitch Name="OverlayUsageSwitch" />
+            </v:SettingsRow>
+            <v:SettingsRow Title="Video memory">
+              <c:OnOffSwitch Name="OverlayMemorySwitch" />
+            </v:SettingsRow>
+            <v:SettingsRow Title="Camera rotation">
+              <c:OnOffSwitch Name="OverlayCameraSwitch" />
             </v:SettingsRow>
           </v:SettingsCard>
         </StackPanel>
