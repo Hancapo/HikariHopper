@@ -259,6 +259,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     {
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady || tab.WorldFailure is not null, "the world's index");
         MenuRow menus = Find<MenuRow>(window);
         // Used on the files' side first: drawn in the main window, then closed.
@@ -453,11 +454,14 @@ public sealed class WorldFaceTests : ExplorerTestBase
         };
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
-        // Started as the game opened.
+        // Not started as the game opened, while only its files are browsed: once the world is first shown.
+        TestWait.Pump(200);
+        Assert.False(tab.WorldPreparing);
+        Assert.Null(tab.WorldProgress);
+        tab.ShowWorld();
         TestWait.Until(() => tab.WorldProgress is not null, "the world's index to report");
         Assert.True(tab.WorldPreparing);
         Assert.False(tab.WorldReady);
-        tab.ShowWorld();
         TestWait.Pump(100);
         WorldView world = Find<WorkspaceView>(window).World!;
         Assert.True(world.Cover.IsVisible);
@@ -474,6 +478,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         tab.ShowWorld();
 
         release.Set();
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady || tab.WorldFailure is not null, "the world's index");
         Assert.Null(tab.WorldFailure);
         TestWait.Pump(100);
@@ -489,6 +494,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         WorldView.GpuReady = () => compiled.Task;
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady, "the world's index");
         tab.ShowWorld();
         TestWait.Pump(300);
@@ -512,6 +518,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     {
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady || tab.WorldFailure is not null, "the world's index");
         tab.ShowWorld();
         TestWait.Pump(50);
@@ -534,6 +541,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     {
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady || tab.WorldFailure is not null, "the world's index");
         string map = Write(Path.Combine(tab.Provider.GamePath, "x64", "val_02__strm_0.ymap"), "map");
         tab.ShowWorld();
@@ -580,6 +588,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     {
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady || tab.WorldFailure is not null, "the world's index");
         SaveArchive(Path.Combine(tab.Provider.GamePath, "x64", "levels.rpf"), ("maps/val_02__strm_0.ymap", Bytes("map")));
         tab.ShowWorld();
@@ -611,6 +620,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     {
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady || tab.WorldFailure is not null, "the world's index");
         SaveArchive(Path.Combine(tab.Provider.GamePath, "x64", "props.rpf"), ("sign.ydr", ShaderValuesTests.Triangle()));
         tab.ShowWorld();
@@ -646,6 +656,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         GameWorld.Builder = (_, _, _, _, _) => throw new InvalidDataException("The game's content files couldn't be read");
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldFailure is not null, "the world's index to fail");
         tab.ShowWorld();
         TestWait.Pump(100);
@@ -668,6 +679,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         };
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady, "the world's index");
         tab.ShowWorld();
         TestWait.Pump(100);
@@ -728,6 +740,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         GameWorld.Builder = (root, _, _, _, _) => new LevelledWorld(root, [.. packs.Select(pack => (pack, true))]);
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady, "the world's index");
         tab.SetWorldLevel(tab.WorldLevels.Single(level => level.Folder == "mpsmuggler"));
         TestWait.Until(() => tab.WorldReady, "the level's index");
