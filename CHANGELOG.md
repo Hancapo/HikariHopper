@@ -16,6 +16,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Fixed
 
+- The Edit and View menus' file commands, such as Paste, Select all and Search, and their shortcuts are greyed out while a tab shows its world. ([#404](https://github.com/Hancapo/HikariHopper/pull/404))
+
 #### GTA V
 
 - The DLC level menu names its three newest levels, A Safehouse in the Hills and The Kortz Center Heist among them, instead of showing their folders. ([#402](https://github.com/Hancapo/HikariHopper/pull/402))
