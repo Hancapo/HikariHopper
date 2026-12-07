@@ -10,6 +10,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-06
+
 ### Added
 
 - Made the 3D viewer show models with their HD textures, as the games swap them in up close. ([#420](https://github.com/Hancapo/HikariHopper/pull/420))
@@ -462,7 +464,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Added an explorer for GTA V Legacy and Enhanced game files, with nested RPF archives, a folder tree, list and grid views, search and tabs.
 - Added a texture editor for YTD dictionaries and textures embedded in YDR drawables.
 
-[Unreleased]: https://github.com/Hancapo/HikariHopper/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Hancapo/HikariHopper/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/Hancapo/HikariHopper/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Hancapo/HikariHopper/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Hancapo/HikariHopper/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/Hancapo/HikariHopper/compare/v0.2.0...v0.2.1
