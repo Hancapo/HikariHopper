@@ -15,7 +15,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Made the 3D viewer show models with their HD textures, as the games swap them in up close. ([#420](https://github.com/Hancapo/HikariHopper/pull/420))
 - Made search results draggable out of the app like any other files. ([#414](https://github.com/Hancapo/HikariHopper/pull/414))
 - Added a log of what the app does, with the details of any error or crash, kept for two weeks. Help opens its folder. ([#405](https://github.com/Hancapo/HikariHopper/pull/405), [#407](https://github.com/Hancapo/HikariHopper/pull/407))
-- Added a performance overlay to the 3D views, showing the frame rate, GPU and CPU usage, video memory and the camera's angle. ([#403](https://github.com/Hancapo/HikariHopper/pull/403))
+- Added a performance overlay to the 3D views, showing the frame rate, GPU and CPU usage, video memory and the camera's angle. ([#403](https://github.com/Hancapo/HikariHopper/pull/403), [#425](https://github.com/Hancapo/HikariHopper/pull/425))
 
 #### GTA V
 
