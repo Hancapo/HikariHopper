@@ -12,8 +12,12 @@ namespace HikariHopper.Tests;
 /// </summary>
 internal static class TestWait
 {
-    /// <summary>The most time one step skips: what's due runs at least this often.</summary>
-    private const int StepMilliseconds = 10;
+    /// <summary>
+    /// The most time one step skips: what's due runs at least this often. The headless render timer is a dispatcher
+    /// timer due every 16 ms (a sixtieth of a second, in whole milliseconds) from when it last fired, so a step that
+    /// divides 16 lands on each tick: a step of 10 fired it at 20, 40, 60..., a frame every fiftieth of a second.
+    /// </summary>
+    private const int StepMilliseconds = 8;
 
     /// <summary>
     /// Runs the UI for <paramref name="milliseconds"/> of its time, without waiting for it, then renders. However long
