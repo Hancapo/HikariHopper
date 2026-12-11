@@ -1,5 +1,4 @@
 using FiveFury;
-using FiveFury.Cryptography;
 
 namespace HikariHopper.Core;
 
@@ -10,8 +9,8 @@ public sealed record WorkspaceInfo(string Name, string SourcePath, string Versio
 /// <remarks>What it is as one game in particular is that game's (GTA V's: LoadedGta5).</remarks>
 public sealed record LoadedGame(string Root, string Edition, ArchiveKeys Keys);
 
-/// <summary>An archived file that can be saved back into its root RPF.</summary>
-public sealed record ArchiveEntryTarget(string RootPath, string EntryPath, GameCrypto? Crypto, ArchiveNode SourceArchive)
+/// <summary>An archived file that can be saved back into its root RPF, by the archive's format (<see cref="ArchiveNode.Writing"/>).</summary>
+public sealed record ArchiveEntryTarget(string RootPath, string EntryPath, ArchiveKeys? Keys, ArchiveNode SourceArchive)
 {
     /// <summary>Releases source handles before Windows atomically replaces the RPF.</summary>
     public void Prepare() => SourceArchive.Close();
@@ -19,19 +18,25 @@ public sealed record ArchiveEntryTarget(string RootPath, string EntryPath, GameC
     /// <summary>Replaces one entry and atomically saves its root RPF archive.</summary>
     public void Save(byte[] data)
     {
+        ArchiveWriting writing = SourceArchive.Root.Writing ?? throw new ArgumentException(SourceArchive.Root.ReadOnlyReason);
         Prepare();
-        ArchiveWriter.ReplaceEntry(RootPath, Crypto, EntryPath, data);
+        writing.Replace(RootPath, Keys, EntryPath, data);
     }
 }
 
-/// <summary>Where a new entry is created: a loose folder or a directory inside an (optionally nested) RPF.</summary>
+/// <summary>
+/// Where a new entry is created: a loose folder or a directory inside an (optionally nested) RPF, which is written with
+/// <paramref name="Keys"/> when they're its format's. <paramref name="Writing"/> makes the new archives created in a
+/// loose folder: the open game's format, else <see cref="ArchiveWriting.Default"/>.
+/// </summary>
 public sealed record EntryCreationTarget(
     string? Directory = null,
     string? ArchivePath = null,
     string ArchivePrefix = "",
     string InternalDirectory = ".",
     GameTarget? Game = null,
-    GameCrypto? Crypto = null)
+    ArchiveKeys? Keys = null,
+    ArchiveWriting? Writing = null)
 {
     public bool InArchive => ArchivePath is not null;
 }

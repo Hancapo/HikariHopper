@@ -2,7 +2,6 @@ using FiveFury;
 using FiveFury.Assets;
 using FiveFury.Cryptography;
 using FiveFury.Resources;
-using FiveFury.Rpf;
 
 namespace HikariHopper.Core;
 
@@ -107,16 +106,16 @@ public sealed class RpfProvider
     public GameCrypto? Crypto => crypto;
 
     /// <summary>
-    /// Whether what's open can be changed: loose files, or a GTA V RPF7 archive. Red Dead Redemption 2's RPF8 archives
-    /// are read only, so far.
+    /// Whether what's open can be changed: loose files, or an archive whose format HikariHopper writes
+    /// (<see cref="ArchiveNode.Writing"/>).
     /// </summary>
-    public bool ArchiveWritable => !InArchive || archive is Rpf7ArchiveNode;
-
-    /// <summary>Why an archive can't be changed, as the explorer says it.</summary>
-    public const string ReadOnlyArchive = "Red Dead Redemption 2's archives can't be changed yet";
+    public bool ArchiveWritable => !InArchive || archive!.Root.Writing is not null;
 
     /// <summary>The open game's keys, whatever the game; null without a game.</summary>
     public ArchiveKeys? Keys => keys;
+
+    /// <summary>What makes the new archives created in the game's folders: its format's, when it can write them.</summary>
+    public ArchiveWriting? NewArchiveWriting => GameCatalog.Edition(GameEditionId)?.Game.Module.Archives.Writing;
 
     public string GameName => gameRoot is not null ? Path.GetFileName(gameRoot) : "No game";
 
@@ -333,7 +332,7 @@ public sealed class RpfProvider
         if (InArchive)
         {
             if (!ArchiveWritable)
-                throw new ArgumentException(ReadOnlyArchive);
+                throw new ArgumentException(archive!.Root.ReadOnlyReason);
             if (archive!.DirectoryAt(normalized) is null)
                 throw new ArgumentException($"Archive folder does not exist: {normalized}");
             ArchiveNode root = RootArchive()!;
@@ -345,7 +344,7 @@ public sealed class RpfProvider
                 ArchivePrefix: ArchivePrefix,
                 InternalDirectory: normalized,
                 Game: gameTarget,
-                Crypto: (root as Rpf7ArchiveNode)?.Crypto);
+                Keys: root.Keys);
             root.Close();
             return target;
         }
@@ -358,7 +357,7 @@ public sealed class RpfProvider
             throw new ArgumentException($"Folder is outside {(folderRoot is null ? "the game installation" : FolderName)}: {normalized}");
         if (!Directory.Exists(directory))
             throw new ArgumentException($"Folder does not exist: {normalized}");
-        return new EntryCreationTarget(Directory: directory, Game: gameTarget, Crypto: crypto);
+        return new EntryCreationTarget(Directory: directory, Game: gameTarget, Keys: keys, Writing: NewArchiveWriting);
     }
 
     public EntryDeletionTarget DeletionTarget(IReadOnlyList<EntryRecord> entries, string directoryPath = ".")
@@ -771,14 +770,13 @@ public sealed class RpfProvider
             throw new ArgumentException("The selected entry is not inside an RPF archive");
         if (item.Entry.IsDetached)
             throw new ArgumentException("The selected archive entry is detached");
-        if (item.Node.Root is not Rpf7ArchiveNode)
-            throw new ArgumentException(ReadOnlyArchive);
+        if (item.Node.Root.Writing is null)
+            throw new ArgumentException(item.Node.Root.ReadOnlyReason);
         ArchiveNode root = item.Node.Root;
         string rootPath = Path.GetFullPath(root.SourcePath ?? "");
         if (!File.Exists(rootPath))
             throw new ArgumentException("The root RPF archive is no longer available");
-        // Saving into an archive is GTA V's only, so far: an RPF7 archive's keys.
-        return new ArchiveEntryTarget(rootPath, item.FullPath, (root as Rpf7ArchiveNode)?.Crypto, root);
+        return new ArchiveEntryTarget(rootPath, item.FullPath, root.Keys, root);
     }
 
     /// <summary>Reopens the archive chain after <paramref name="rootPath"/> was rewritten, keeping navigation.</summary>
@@ -799,7 +797,7 @@ public sealed class RpfProvider
         if (currentPrefix.Length > 0)
         {
             try
-            { reloaded = ArchiveWriter.NestedArchive(reloadedRoot, currentPrefix); }
+            { reloaded = reloadedRoot.NestedAt(currentPrefix); }
             catch (ArgumentException)
             {
                 // A peer may have deleted the nested archive we were browsing.

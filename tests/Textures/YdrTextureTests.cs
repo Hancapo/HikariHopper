@@ -389,7 +389,7 @@ public sealed class YdrTextureTests
         byte[] peer;
         ArchiveNode node = ArchiveNode.OpenRoot(copied, new Rpf7Keys(Game.Value.Crypto));
         peer = node.FindEntry("prop_bread_rack_02.ydr")!.Value.Entry.Read();
-        var target = new ArchiveEntryTarget(copied, "prop_bread_rack_01.ydr", Game.Value.Crypto, node);
+        var target = new ArchiveEntryTarget(copied, "prop_bread_rack_01.ydr", new Rpf7Keys(Game.Value.Crypto), node);
         target.Save(document.Serialize(Legacy([TextureOperations.WithName(old, "archive_rename"), .. document.Dictionary.Textures.Skip(1)]),
             new Dictionary<string, string> { [old.Name!] = "archive_rename" }));
         ArchiveNode saved = ArchiveNode.OpenRoot(copied, new Rpf7Keys(Game.Value.Crypto));

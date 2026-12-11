@@ -84,7 +84,7 @@ public sealed class YtdSavingTests
         if (inArchive)
         {
             var archive = new RpfArchive("test.rpf");
-            ArchiveWriter.AddStandalone(archive, "empty.ytd", bytes);
+            Rpf7Writer.AddStandalone(archive, "empty.ytd", bytes);
             archive.Save(archivePath);
             var entry = new ArchiveEntryTarget(archivePath, "empty.ytd", null, ArchiveNode.OpenRoot(archivePath, null));
             (saver, prepare, source, root) = (entry.Save, entry.Prepare, archivePath + "::empty.ytd", archivePath);

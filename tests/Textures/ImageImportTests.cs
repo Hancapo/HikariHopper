@@ -270,8 +270,8 @@ public sealed class ImageImportTests
         using var folder = new TempFolder();
         string archivePath = folder.File("textures.rpf");
         var archive = new RpfArchive("textures.rpf");
-        ArchiveWriter.AddStandalone(archive, "test.ytd", EmptyYtd(GameTarget.Enhanced));
-        ArchiveWriter.AddStandalone(archive, "keep.txt", "untouched"u8.ToArray());
+        Rpf7Writer.AddStandalone(archive, "test.ytd", EmptyYtd(GameTarget.Enhanced));
+        Rpf7Writer.AddStandalone(archive, "keep.txt", "untouched"u8.ToArray());
         archive.Save(archivePath);
         Rpf7ArchiveNode source = Rpf7ArchiveNode.OpenRoot(archivePath, null);
         var target = new ArchiveEntryTarget(archivePath, "test.ytd", null, source);

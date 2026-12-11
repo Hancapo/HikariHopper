@@ -280,7 +280,7 @@ public sealed class GameTexturesTests : IDisposable
             // An entry added to the RPF, then a texture dictionary saved into it: the tables in memory are as before
             // the entry was added, so they're made again.
             EntryOperations.CreateFolderAt(new EntryCreationTarget(ArchivePath: rpf), "added");
-            ArchiveWriter.ReplaceEntry(rpf, null, "textures.ytd", [2, 2]);
+            Rpf7Writer.ReplaceEntry(rpf, null, "textures.ytd", [2, 2]);
             await GameTextures.Rewritten(rpf);
             Assert.Equal(2, await BuildsOnTheNextRun(rpf));
 
@@ -307,15 +307,15 @@ public sealed class GameTexturesTests : IDisposable
         try
         {
             string rpf = await SharedGame();
-            ArchiveWriter.ReplaceEntry(rpf, null, "textures.ytd", [2, 2]);
+            Rpf7Writer.ReplaceEntry(rpf, null, "textures.ytd", [2, 2]);
             await GameTextures.Rewritten(rpf);
             Assert.Equal(1, await BuildsOnTheNextRun(rpf));
 
             // A meta saved, which the tables may be made from: not kept, nor by a texture dictionary saved after it.
-            ArchiveWriter.ReplaceEntry(rpf, null, "data/carvariations.meta", "<Item edited=\"1\" />"u8.ToArray());
+            Rpf7Writer.ReplaceEntry(rpf, null, "data/carvariations.meta", "<Item edited=\"1\" />"u8.ToArray());
             await GameTextures.Rewritten(rpf);
             Assert.Equal(2, await BuildsOnTheNextRun(rpf));
-            ArchiveWriter.ReplaceEntry(rpf, null, "textures.ytd", [3, 3, 3]);
+            Rpf7Writer.ReplaceEntry(rpf, null, "textures.ytd", [3, 3, 3]);
             await GameTextures.Rewritten(rpf);
             Assert.Equal(3, await BuildsOnTheNextRun(rpf));
         }

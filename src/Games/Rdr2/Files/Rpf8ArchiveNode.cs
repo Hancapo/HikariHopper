@@ -37,6 +37,11 @@ public sealed class Rpf8ArchiveNode : ArchiveNode
 
     public override string ResourceFormat => "RSC8";
 
+    /// <summary>Why its archives can't be changed, as the explorer says it.</summary>
+    public const string ReadOnly = "Red Dead Redemption 2's archives can't be changed yet";
+
+    public override string ReadOnlyReason => ReadOnly;
+
     public override ArchiveEntry RootDirectory => root;
 
     /// <summary>
