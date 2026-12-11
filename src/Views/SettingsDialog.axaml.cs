@@ -91,7 +91,7 @@ public partial class SettingsDialog : ModalSheet
     // ---------------- Cache ----------------
 
     /// <summary>The folder both caches live in.</summary>
-    internal static string CacheRoot => Path.GetDirectoryName(GameTextures.CacheFolder)!;
+    internal static string CacheRoot => Path.GetDirectoryName(AppCache.Folder)!;
 
     /// <summary>Opens a folder in Explorer; tests replace it.</summary>
     internal static Func<TopLevel?, DirectoryInfo, Task> OpenFolder { get; set; } =

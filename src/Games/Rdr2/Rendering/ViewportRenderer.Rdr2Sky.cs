@@ -393,7 +393,7 @@ internal sealed unsafe partial class ViewportRenderer
         if (!worldShown || rdr2Sky is not { } sky)
             return false;
         sky.Sky.Write(rdr2Values, Hours, DayCycle.SunDirection(Hours, Sky), DayCycle.MoonDirection(Hours, Sky), key.Sun, Camera.Eye,
-            waterClock.Elapsed.TotalSeconds);
+            sceneClock.Elapsed.TotalSeconds);
         // The camera's rays, for the aerial perspective.
         rdr2Values[Rdr2Sky.CameraRays] = new Vector4(Camera.Forward, sky.Sky.AerialFarClip);
         rdr2Values[Rdr2Sky.CameraRays + 1] = new Vector4(Camera.Right * (Aspect * OrbitCamera.TanHalf), 0);

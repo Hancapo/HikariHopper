@@ -98,7 +98,7 @@ public sealed class ViewportTests
         Assert.Contains("Low climb", names);
         // The parts panel lists them under what they are: the ground, and the edges drawn on it.
         MeshMark water = mesh.Marks.Single(mark => mark.Name == "Water"), lowClimb = mesh.Marks.Single(mark => mark.Name == "Low climb");
-        Assert.Equal((NavmeshMesh.GroundSection, NavmeshMesh.EdgeSection), (water.Section, lowClimb.Section));
+        Assert.Equal((PartHeadings.Ground, PartHeadings.Edges), (water.Section, lowClimb.Section));
         // Hiding the climb takes its band away and leaves the polygons and their outlines; hiding the water takes those.
         int all = mesh.ToArray().Length, lines = mesh.SegmentArray().Length;
         mesh.Show(lowClimb.Index, false);
@@ -1072,7 +1072,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         Assert.True(viewer.PartsHandle.IsVisible);
         MeshParts marks = Assert.IsType<MeshParts>(viewer.Parts.Parts);
         Assert.Same(marks, viewer.Marks);
-        Assert.Equal(CollisionMesh.Section, Assert.Single(viewer.Parts.Sections).Title);
+        Assert.Equal(PartHeadings.Materials, Assert.Single(viewer.Parts.Sections).Title);
         PartNode material = Assert.Single(viewer.Parts.Rows).Node;
         Assert.Equal(("Default", PartKind.Mark), (material.Name, material.Kind));
         Assert.NotNull(material.Colour);

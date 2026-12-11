@@ -514,6 +514,7 @@ internal sealed unsafe partial class ViewportRenderer
         CreateFogRayTargets();
         CreateWaterTargets();
         CreateSubSampledTargets();
+        CreateSubSampledGroup();
         CreateAmbientOcclusionTargets();
         CreateBloomChain();
         tonemapGroup = device.CreateBindGroup(new BindGroupDescriptor

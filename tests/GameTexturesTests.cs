@@ -10,13 +10,13 @@ namespace HikariHopper.Tests;
 public sealed class GameTexturesTests : IDisposable
 {
     private readonly string scratch = Directory.CreateTempSubdirectory("hh-game-textures-").FullName;
-    private readonly string previousCache = GameTextures.CacheFolder;
+    private readonly string previousCache = AppCache.Folder;
 
-    public GameTexturesTests() => GameTextures.CacheFolder = Path.Combine(scratch, "cache");
+    public GameTexturesTests() => AppCache.Folder = Path.Combine(scratch, "cache");
 
     public void Dispose()
     {
-        GameTextures.CacheFolder = previousCache;
+        AppCache.Folder = previousCache;
         Directory.Delete(scratch, recursive: true);
     }
 
@@ -329,12 +329,12 @@ public sealed class GameTexturesTests : IDisposable
     public void Deleting_the_cache_takes_the_tables_and_the_archive_index_and_nothing_else()
     {
         Directory.CreateDirectory(Path.Combine(GameTextures.IndexFolder, "deep"));
-        File.WriteAllText(Path.Combine(GameTextures.CacheFolder, "0123456789ABCDEF.bin"), "t");
-        File.WriteAllText(Path.Combine(GameTextures.CacheFolder, "0123456789ABCDEF.bin.tmp"), "t");
+        File.WriteAllText(Path.Combine(AppCache.Folder, "0123456789ABCDEF.bin"), "t");
+        File.WriteAllText(Path.Combine(AppCache.Folder, "0123456789ABCDEF.bin.tmp"), "t");
         File.WriteAllText(Path.Combine(GameTextures.IndexFolder, "deep", "x64a.ffic"), "i");
-        File.WriteAllText(Path.Combine(GameTextures.CacheFolder, "notes.txt"), "kept");
+        File.WriteAllText(Path.Combine(AppCache.Folder, "notes.txt"), "kept");
         Assert.True(GameTextures.DeleteCache());
-        Assert.Equal(["notes.txt"], Directory.EnumerateFiles(GameTextures.CacheFolder).Select(Path.GetFileName));
+        Assert.Equal(["notes.txt"], Directory.EnumerateFiles(AppCache.Folder).Select(Path.GetFileName));
         Assert.False(Directory.Exists(GameTextures.IndexFolder));
         // Nothing there is nothing to do.
         Assert.True(GameTextures.DeleteCache());
@@ -357,10 +357,10 @@ public sealed class GameTexturesTests : IDisposable
             await loaded.Load();
             Assert.Equal(1, builds);
             // Its cache holds them now: loaded again, they'd be read from it. A rebuild deletes it and makes them anew.
-            Assert.NotEmpty(Directory.EnumerateFiles(GameTextures.CacheFolder, "*.bin"));
+            Assert.NotEmpty(Directory.EnumerateFiles(AppCache.Folder, "*.bin"));
             await GameTextures.RebuildCache();
             Assert.Equal(2, builds);
-            Assert.NotEmpty(Directory.EnumerateFiles(GameTextures.CacheFolder, "*.bin"));
+            Assert.NotEmpty(Directory.EnumerateFiles(AppCache.Folder, "*.bin"));
         }
         finally
         {
@@ -396,7 +396,7 @@ public sealed class GameTexturesTests : IDisposable
             Assert.Equal(2, builds);
 
             // A cache file another program holds open can't go: the rebuild says so, and makes the tables all the same.
-            string cache = Directory.EnumerateFiles(GameTextures.CacheFolder, "*.bin").Single();
+            string cache = Directory.EnumerateFiles(AppCache.Folder, "*.bin").Single();
             using (new FileStream(cache, FileMode.Open, FileAccess.Read, FileShare.Read))
                 Assert.False(await GameTextures.RebuildCache());
             Assert.Equal(3, builds);
