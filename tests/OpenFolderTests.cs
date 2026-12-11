@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using HikariHopper.Core;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
+using HikariHopper.Games.Gta5;
 
 namespace HikariHopper.Tests;
 
@@ -42,7 +43,7 @@ public sealed class OpenFolderTests : ExplorerTestBase
         // The game stays loaded behind it: its mark, its edition, its keys.
         Assert.True(opened.HasGame);
         Assert.Equal(game, opened.GamePath);
-        Assert.Equal(GameSettings.LegacyEdition, opened.GameEditionId);
+        Assert.Equal(Gta5Game.Legacy, opened.GameEditionId);
         Assert.Same(FakeCrypto, opened.Provider.Crypto);
         // Named for the folder, which is what it lists.
         Assert.Equal("mymod", opened.TabTitle);
@@ -217,7 +218,7 @@ public sealed class OpenFolderTests : ExplorerTestBase
         Assert.Contains("Set up a game", tabs.ActiveBridge.Status);
 
         // One: it opens with it, without asking.
-        AppSettings.SetString(GameSettings.LegacyGameRootKey, legacy);
+        AppSettings.SetString(Gta5Game.LegacyRootKey, legacy);
         Assert.Null(tabs.OpenFolders([folder], null));
         Settle(tabs);
         Assert.Equal(2, tabs.Tabs.Count);
@@ -225,10 +226,10 @@ public sealed class OpenFolderTests : ExplorerTestBase
         Assert.Equal(folder, tabs.ActiveBridge.FolderPath);
 
         // Two: the games to choose from, in the start page's order, and nothing opened yet.
-        AppSettings.SetString(GameSettings.EnhancedGameRootKey, enhanced);
+        AppSettings.SetString(Gta5Game.EnhancedRootKey, enhanced);
         var games = tabs.OpenFolders([folder], null);
         Assert.NotNull(games);
-        Assert.Equal([(GameSettings.EnhancedEdition, enhanced), (GameSettings.LegacyEdition, legacy)],
+        Assert.Equal([(Gta5Game.Enhanced, enhanced), (Gta5Game.Legacy, legacy)],
             games.Select(choice => (choice.Edition.Id, choice.Root)));
         Assert.Equal(2, tabs.Tabs.Count);
     }
@@ -269,8 +270,8 @@ public sealed class OpenFolderTests : ExplorerTestBase
     {
         var (game, folder, tabs) = Setup();
         string enhanced = MakeGame("enhanced", "GTA5_Enhanced.exe");
-        AppSettings.SetString(GameSettings.LegacyGameRootKey, game);
-        AppSettings.SetString(GameSettings.EnhancedGameRootKey, enhanced);
+        AppSettings.SetString(Gta5Game.LegacyRootKey, game);
+        AppSettings.SetString(Gta5Game.EnhancedRootKey, enhanced);
         tabs.NewTab();
         var strip = new TabStrip { DataContext = tabs };
         var window = new Window { Width = 900, Height = 80, Content = strip };
@@ -318,7 +319,7 @@ public sealed class OpenFolderTests : ExplorerTestBase
         Assert.Equal(4, tabs.Tabs.Count);
         Assert.Equal(enhanced, tabs.Tabs[3].GamePath);
         Assert.Equal(folder, tabs.Tabs[3].FolderPath);
-        Assert.Equal(GameSettings.EnhancedEdition, tabs.Tabs[3].GameEditionId);
+        Assert.Equal(Gta5Game.Enhanced, tabs.Tabs[3].GameEditionId);
         window.Close();
     }
 

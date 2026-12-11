@@ -685,7 +685,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     public static GtaWorldIndex Build(string root, Rpf7Keys keys, DlcLevel level, Action<WorldProgress> report, CancellationToken cancellation)
     {
         report(new WorldProgress("Reading the game's content", null));
-        GameTarget target = GameSettings.GameEditionForPath(root) == GameSettings.EnhancedEdition ? GameTarget.Enhanced : GameTarget.Legacy;
+        GameTarget target = Games.Gta5.Gta5Game.TargetOf(GameSettings.GameEditionForPath(root));
         var index = new GameIndexCache(GameTextures.IndexFolder);
         // A level that goes up to an update mounts the packs released up to it, which the game's load order says (every
         // listed pack, read from the base game alone).

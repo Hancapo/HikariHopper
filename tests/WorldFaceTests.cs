@@ -8,6 +8,8 @@ using HikariHopper.Core;
 using HikariHopper.Rendering.World;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
+using HikariHopper.Games.Gta5;
+using HikariHopper.Games.Rdr2;
 
 namespace HikariHopper.Tests;
 
@@ -21,7 +23,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         string root = MakeGame("Red Dead Redemption 2", "RDR2.exe");
         Directory.CreateDirectory(Path.Combine(root, "x64"));
         Write(Path.Combine(root, "notes.txt"), "rdr2");
-        LoadHook = path => new LoadedGame(Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar), GameSettings.Rdr2Edition, Rdr2Keys.Bundled);
+        LoadHook = path => new LoadedGame(Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar), Rdr2Game.Edition, Rdr2Keys.Bundled);
         return root;
     }
 
@@ -406,8 +408,8 @@ public sealed class WorldFaceTests : ExplorerTestBase
     {
         string rdr2 = MakeRdr2();
         string gta = MakeGame("Grand Theft Auto V", "GTA5.exe");
-        AppSettings.SetString(GameSettings.Rdr2GameRootKey, rdr2);
-        AppSettings.SetString(GameSettings.LegacyGameRootKey, gta);
+        AppSettings.SetString(Rdr2Game.RootKey, rdr2);
+        AppSettings.SetString(Gta5Game.LegacyRootKey, gta);
         var real = LoadHook!;
         LoadHook = path => Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar) == Path.GetFullPath(gta).TrimEnd(Path.DirectorySeparatorChar)
             ? FakeLoadedGame(path) : real(path);
@@ -418,8 +420,8 @@ public sealed class WorldFaceTests : ExplorerTestBase
         TestWait.Pump(100);
         LauncherRow[] rows = [.. window.GetVisualDescendants().OfType<LauncherRow>()];
         // Both games' set-up rows have it.
-        LauncherRow red = rows.Single(row => row.Entry.Game.Id == GameCatalog.Rdr2);
-        LauncherRow legacy = rows.Single(row => row.Entry.Game.Id == GameCatalog.GtaV && row.Entry.SetUp);
+        LauncherRow red = rows.Single(row => row.Entry.Game.Id == Rdr2Game.Id);
+        LauncherRow legacy = rows.Single(row => row.Entry.Game.Id == Gta5Game.Id && row.Entry.SetUp);
         Assert.NotNull(red.WorldButton);
         Assert.NotNull(legacy.WorldButton);
 

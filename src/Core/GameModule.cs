@@ -1,0 +1,44 @@
+using System.Runtime.Versioning;
+
+namespace HikariHopper.Core;
+
+/// <summary>
+/// A game HikariHopper supports, as the rest of the app reaches it: what it's called and its editions
+/// (<see cref="Game"/>), what stops an installation of it opening, how its keys are loaded, and its mark. The app asks
+/// a game's module rather than checking which game it has, so each game's code stays in src/Games/&lt;Game&gt;, and
+/// another game is one more module (src/Games/GameModules.cs), not more checks.
+/// </summary>
+[SupportedOSPlatform("windows")]
+public abstract class GameModule
+{
+    protected GameModule(SupportedGame game, string mark)
+    {
+        Game = game;
+        Mark = mark;
+        game.Module = this;
+        foreach (GameEditionInfo edition in game.Editions)
+            edition.Game = game;
+    }
+
+    /// <summary>The game: its id, names, editions and where its world starts.</summary>
+    public SupportedGame Game { get; }
+
+    /// <summary>
+    /// Its mark, beside its name on the start page and on its tabs (Views/Controls/EditionMark): its numeral, as path
+    /// data in a 16-unit square, drawn in each edition's <see cref="GameEditionInfo.MarkColour"/>.
+    /// </summary>
+    public string Mark { get; }
+
+    /// <summary>
+    /// What stops HikariHopper opening the installation of <paramref name="edition"/> at <paramref name="root"/>, which
+    /// holds its executable, as Settings says it; null when nothing does.
+    /// </summary>
+    public virtual string? InstallationProblem(string root, GameEditionInfo edition) => null;
+
+    /// <summary>
+    /// Loads the keys of the installation of <paramref name="edition"/> at <paramref name="root"/>, its full path.
+    /// </summary>
+    /// <exception cref="ArgumentException">An installation HikariHopper can't open, with what stops it.</exception>
+    public abstract LoadedGame Load(string root, GameEditionInfo edition);
+}
+

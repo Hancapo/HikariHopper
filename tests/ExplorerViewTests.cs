@@ -8,6 +8,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
+using HikariHopper.Games.Gta5;
+using HikariHopper.Games.Rdr2;
 
 namespace HikariHopper.Tests;
 
@@ -218,7 +220,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.Matches(@"^\d+\.\d+\.\d+", StartPage.AppVersion);
 
         // Nothing set up: each game gets one row that leads to Settings, GTA V's first.
-        Assert.Equal([(HikariHopper.Core.GameCatalog.GtaV, false), (HikariHopper.Core.GameCatalog.Rdr2, false)],
+        Assert.Equal([(Gta5Game.Id, false), (Rdr2Game.Id, false)],
             start.Rows.Select(row => (row.Entry.Game.Id, row.Entry.SetUp)));
         LauncherRow lone = start.Rows[0];
         Assert.Contains("Settings", string.Concat(lone.Detail.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(run => run.Text)));
@@ -255,17 +257,17 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         string other = MakeGame("Modded GTA");
         // And RDR2, its row named Standard, its one edition.
         string rdr2 = MakeGame("RDR2", "RDR2.exe");
-        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, rdr2);
-        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.EnhancedGameRootKey, enhanced);
+        HikariHopper.Core.AppSettings.SetString(Rdr2Game.RootKey, rdr2);
+        HikariHopper.Core.AppSettings.SetString(Gta5Game.EnhancedRootKey, enhanced);
         HikariHopper.Core.AppSettings.SetStringList(HikariHopper.Core.GameSettings.RecentGameRootsKey, [enhanced, other]);
         ui.Tabs.GamePathSettings.Refresh();
         Pump();
         LauncherRow[] rows = [.. start.Rows];
         Assert.Equal([("Enhanced", enhanced), ("Legacy", other), ("Standard", rdr2)], rows.Select(row => (row.Entry.Title, row.Entry.Path)));
-        Assert.Equal(HikariHopper.Ui.Theme.Selection, ((Views.Controls.EditionMark)rows[0].Mark).Fill);
-        Assert.Equal(HikariHopper.Ui.Theme.LegacyMark, ((Views.Controls.EditionMark)rows[1].Mark).Fill);
-        Assert.True(((Views.Controls.EditionMark)rows[2].Mark).IsRdr2);
-        Assert.Equal(HikariHopper.Ui.Theme.Rdr2Mark, ((Views.Controls.EditionMark)rows[2].Mark).Fill);
+        Assert.Equal(Gta5Game.Enhanced, ((Views.Controls.EditionMark)rows[0].Mark).Shown.Id);
+        Assert.Equal(((Avalonia.Media.ISolidColorBrush)HikariHopper.Ui.Theme.Selection).Color, ((Avalonia.Media.ISolidColorBrush)((Views.Controls.EditionMark)rows[0].Mark).Fill).Color);
+        Assert.Equal(Gta5Game.Legacy, ((Views.Controls.EditionMark)rows[1].Mark).Shown.Id);
+        Assert.Equal(Rdr2Game.Edition, ((Views.Controls.EditionMark)rows[2].Mark).Shown.Id);
         Assert.Equal(enhanced, rows[0].Detail.Text);
 
         // Clicking a row opens it, and the explorer and its tab strip come back.
@@ -348,22 +350,22 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         string enhanced = MakeGame("Enhanced", "GTA5_Enhanced.exe");
         string legacy = MakeGame("Modded GTA");
         string rdr2 = MakeGame("RDR2", "RDR2.exe");
-        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, rdr2);
-        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.EnhancedGameRootKey, enhanced);
-        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.LegacyGameRootKey, legacy);
+        HikariHopper.Core.AppSettings.SetString(Rdr2Game.RootKey, rdr2);
+        HikariHopper.Core.AppSettings.SetString(Gta5Game.EnhancedRootKey, enhanced);
+        HikariHopper.Core.AppSettings.SetString(Gta5Game.LegacyRootKey, legacy);
         HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.LastGameRootKey, legacy);
         ui.Tabs.GamePathSettings.Refresh();
         Pump();
         // RDR2's row named as the start page names it.
-        string rdr2Row = HikariHopper.Core.GameCatalog.Launcher(edition => edition == HikariHopper.Core.GameSettings.Rdr2Edition ? rdr2 : "", [])
-            .Single(group => group.Game.Id == HikariHopper.Core.GameCatalog.Rdr2).Entries.Single().Title;
+        string rdr2Row = HikariHopper.Core.GameCatalog.Launcher(edition => edition == Rdr2Game.Edition ? rdr2 : "", [])
+            .Single(group => group.Game.Id == Rdr2Game.Id).Entries.Single().Title;
         Assert.Equal(["# GRAND THEFT AUTO V", "Enhanced|enhanced||", "Legacy|legacy||Ctrl+O", "# RED DEAD REDEMPTION 2", $"{rdr2Row}|rdr2||"],
             Shown(menus.OpenGameItem));
 
         // A change while its rows are open waits until they close, so the rows under the pointer stay put.
         object firstRow = menus.OpenGameItem.Items[1]!;
         menus.OpenGameItem.IsSubMenuOpen = true;
-        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, "");
+        HikariHopper.Core.AppSettings.SetString(Rdr2Game.RootKey, "");
         ui.Tabs.GamePathSettings.Refresh();
         Pump();
         Assert.Same(firstRow, menus.OpenGameItem.Items[1]);
@@ -371,7 +373,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Pump();
         Assert.Equal(["# GRAND THEFT AUTO V", "Enhanced|enhanced||", "Legacy|legacy||Ctrl+O", "# RED DEAD REDEMPTION 2", "Not set up|rdr2|dim|Settings…"],
             Shown(menus.OpenGameItem));
-        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, rdr2);
+        HikariHopper.Core.AppSettings.SetString(Rdr2Game.RootKey, rdr2);
         ui.Tabs.GamePathSettings.Refresh();
         Pump();
 
@@ -931,12 +933,12 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Dialogs.Folders.Enqueue(legacy);
         legacyRow.BrowseButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Pump();
-        Assert.Equal(legacy, ui.Tabs.GamePathSettings.LegacyPath);
+        Assert.Equal(legacy, ui.Tabs.GamePathSettings.PathFor(Gta5Game.Legacy));
         Assert.Equal("✓ GTA5.exe found", legacyRow.StatusMessage);
         Assert.Equal("Change folder…", legacyRow.BrowseLabel);
         legacyRow.ClearButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Pump();
-        Assert.Equal("", ui.Tabs.GamePathSettings.LegacyPath);
+        Assert.Equal("", ui.Tabs.GamePathSettings.PathFor(Gta5Game.Legacy));
         Assert.Equal("Not set", legacyRow.StatusMessage);
 
         // Each group in the rail shows its page in place of the others'.
@@ -2544,9 +2546,9 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         // A sand V for Legacy, a green one for Enhanced, in place of the folder glyph.
         Assert.True(tabs[0].EditionMark.IsVisible);
         Assert.False(tabs[0].Glyph.IsVisible);
-        Assert.Equal(HikariHopper.Ui.Theme.LegacyMark, tabs[0].EditionMark.Fill);
+        Assert.Equal(Gta5Game.Legacy, tabs[0].EditionMark.Shown.Id);
         Assert.True(tabs[1].EditionMark.IsVisible);
-        Assert.Equal(HikariHopper.Ui.Theme.Selection, tabs[1].EditionMark.Fill);
+        Assert.Equal(Gta5Game.Enhanced, tabs[1].EditionMark.Shown.Id);
         // The tooltip is just the path.
         Assert.Equal(enhanced, tabs[1].TipText);
         Assert.Equal(Work.TrimEnd(Path.DirectorySeparatorChar), tabs[0].TipText);
@@ -2562,7 +2564,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         ui.Tabs.ActiveBridge.OpenGame(enhanced);
         Pump();
         Assert.True(tabs[2].EditionMark.IsVisible);
-        Assert.Equal(HikariHopper.Ui.Theme.Selection, tabs[2].EditionMark.Fill);
+        Assert.Equal(Gta5Game.Enhanced, tabs[2].EditionMark.Shown.Id);
 
         // The V itself is drawn in its colour: solid where its arms meet, open between them above.
         using var frame = ui.Window.CaptureRenderedFrame()!;
@@ -2679,7 +2681,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         // The game in a well of its own at the start, with its edition's mark, as on its tab.
         Assert.True(status.Edition.IsVisible);
         Assert.Equal("GTA V Legacy", status.EditionText.Text);
-        Assert.Equal(HikariHopper.Core.GameSettings.LegacyEdition, status.EditionMark.Edition);
+        Assert.Equal(Gta5Game.Legacy, status.EditionMark.Edition);
         Assert.Equal(HikariHopper.Ui.Theme.InsetBg, status.Edition.Background);
         // The load confirmation only repeats the game's well.
         Assert.Equal("Loaded GTA V Legacy", ui.Bridge.Status);

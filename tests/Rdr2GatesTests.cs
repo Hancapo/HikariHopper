@@ -3,6 +3,7 @@ using HikariHopper.ViewModels;
 using RedFury.Resources;
 using RedFury.Rpf;
 using Hash32 = CommonFury.Hashing.Hash32;
+using HikariHopper.Games.Rdr2;
 
 namespace HikariHopper.Tests;
 
@@ -74,7 +75,7 @@ public sealed class Rdr2GatesTests : ExplorerTestBase
         byte[] file = new Rsc8Resource(new Rsc8Header(0xA2, 0, 255, 0, 0x1A, 0x12), new byte[32]).Write();
         File.WriteAllBytes(Path.Combine(root, "bench.ydr"), file);
         var provider = new RpfProvider();
-        provider.ApplyLoadedGame(new LoadedGame(root, GameSettings.Rdr2Edition, Rdr2Keys.Bundled));
+        provider.ApplyLoadedGame(new LoadedGame(root, Rdr2Game.Edition, Rdr2Keys.Bundled));
         EntryRecord bench = provider.Entries().First(entry => entry.Name == "bench.ydr");
         PropertySection resource = provider.DescribeEntry(bench).Sections.First(section => section.Heading == "RESOURCE");
         Assert.Contains(("Format", "RSC8 · version 162"), resource.Rows);

@@ -190,22 +190,16 @@ public sealed class RpfProvider
         string root = Path.GetFullPath(path);
         if (!Directory.Exists(root))
             throw new ArgumentException($"Game folder does not exist: {root}");
-        string edition = GameSettings.GameEditionForPath(root);
-        if (edition == GameSettings.Rdr2Edition)
-        {
-            // The shipped tables open one build of the game: another can't be read, so it says so.
-            if (GameSettings.InstallationProblem(root, edition) is { } problem)
-                throw new ArgumentException(problem);
-            return new LoadedGame(root.TrimEnd(Path.DirectorySeparatorChar), edition, Rdr2Keys.Bundled);
-        }
-        GameTarget target = edition switch
-        {
-            GameSettings.EnhancedEdition => FiveFury.GameTarget.Enhanced,
-            GameSettings.LegacyEdition => FiveFury.GameTarget.Legacy,
-            _ => throw new ArgumentException("Select the GTA V folder containing GTA5.exe or GTA5_Enhanced.exe"),
-        };
-        string executable = Path.Combine(root, GameSettings.GameExecutable(edition));
-        return new LoadedGame(root.TrimEnd(Path.DirectorySeparatorChar), target, GameKeys.Load(executable));
+        GameEditionInfo edition = GameCatalog.Edition(GameSettings.GameEditionForPath(root))
+            ?? throw new ArgumentException($"Select a game's folder, the one with {Executables()}");
+        return edition.Game.Module.Load(root.TrimEnd(Path.DirectorySeparatorChar), edition);
+    }
+
+    // Every game's executables, as a list: "GTA5_Enhanced.exe, GTA5.exe or RDR2.exe".
+    private static string Executables()
+    {
+        string[] names = [.. GameCatalog.Editions.Select(edition => edition.Executable)];
+        return names.Length == 1 ? names[0] : $"{string.Join(", ", names[..^1])} or {names[^1]}";
     }
 
     public WorkspaceInfo OpenGame(string path) => ApplyLoadedGame(LoadGame(path));

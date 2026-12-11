@@ -1,6 +1,8 @@
 using HikariHopper.Core;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
+using HikariHopper.Games.Gta5;
+using HikariHopper.Games.Rdr2;
 
 namespace HikariHopper.Tests;
 
@@ -19,28 +21,28 @@ public sealed class Rdr2GameTests : ExplorerTestBase
     [Fact]
     public void RDR2_is_a_game_of_one_edition_in_the_catalog()
     {
-        GameEditionInfo rdr2 = GameCatalog.Edition(GameSettings.Rdr2Edition)!;
-        Assert.Equal(GameCatalog.Rdr2, rdr2.Game.Id);
+        GameEditionInfo rdr2 = GameCatalog.Edition(Rdr2Game.Edition)!;
+        Assert.Equal(Rdr2Game.Id, rdr2.Game.Id);
         Assert.Single(rdr2.Game.Editions);
         Assert.Equal("RDR2", rdr2.ShortName);
         Assert.Equal("Red Dead Redemption 2", rdr2.FullName);
         Assert.Equal("Select RDR2 Installation", rdr2.BrowseTitle);
-        Assert.Equal("RDR2.exe", GameSettings.GameExecutable(GameSettings.Rdr2Edition));
-        Assert.Equal(GameSettings.Rdr2GameRootKey, GameSettings.GameRootKey(GameSettings.Rdr2Edition));
+        Assert.Equal("RDR2.exe", GameSettings.GameExecutable(Rdr2Game.Edition));
+        Assert.Equal(Rdr2Game.RootKey, GameSettings.GameRootKey(Rdr2Game.Edition));
         // After GTA V's, which the start page and Settings keep first.
-        Assert.Equal([GameSettings.EnhancedEdition, GameSettings.LegacyEdition, GameSettings.Rdr2Edition], GameSettings.AllEditions);
-        Assert.Equal(GameSettings.Rdr2Edition, GameSettings.GameEditionForPath(FakeRdr2()));
+        Assert.Equal([Gta5Game.Enhanced, Gta5Game.Legacy, Rdr2Game.Edition], GameSettings.AllEditions);
+        Assert.Equal(Rdr2Game.Edition, GameSettings.GameEditionForPath(FakeRdr2()));
     }
 
     [Fact]
     public void Its_start_page_row_is_named_Standard_its_one_edition()
     {
         string installed = FakeRdr2();
-        var groups = GameCatalog.Launcher(edition => edition == GameSettings.Rdr2Edition ? installed : "", []);
-        var (game, entries) = Assert.Single(groups, group => group.Game.Id == GameCatalog.Rdr2);
+        var groups = GameCatalog.Launcher(edition => edition == Rdr2Game.Edition ? installed : "", []);
+        var (game, entries) = Assert.Single(groups, group => group.Game.Id == Rdr2Game.Id);
         LauncherEntry row = Assert.Single(entries);
         Assert.Equal("Standard", row.Title);
-        Assert.Equal(GameSettings.Rdr2Edition, row.Edition);
+        Assert.Equal(Rdr2Game.Edition, row.Edition);
     }
 
     [Avalonia.Headless.XUnit.AvaloniaFact]
@@ -48,23 +50,22 @@ public sealed class Rdr2GameTests : ExplorerTestBase
     {
         string fake = FakeRdr2();
         Assert.Equal("RDR2.exe of an unknown version found · HikariHopper opens 1.0.1491.50",
-            GameSettings.InstallationProblem(fake, GameSettings.Rdr2Edition));
+            GameSettings.InstallationProblem(fake, Rdr2Game.Edition));
         // GTA V has no such check.
-        Assert.Null(GameSettings.InstallationProblem(fake, GameSettings.LegacyEdition));
+        Assert.Null(GameSettings.InstallationProblem(fake, Gta5Game.Legacy));
         // Opening it says the same, rather than failing on its archives.
         var error = Assert.Throws<ArgumentException>(() => RpfProvider.LoadGame(fake));
         Assert.Equal("RDR2.exe of an unknown version found · HikariHopper opens 1.0.1491.50", error.Message);
 
         // Settings says it in place of the check, as a warning.
-        var row = new GamePathRow { Title = "Red Dead Redemption 2", Edition = GameSettings.Rdr2Edition, ExpectedExecutable = "RDR2.exe" };
+        var row = new GamePathRow { Title = "Red Dead Redemption 2", Edition = Rdr2Game.Edition, ExpectedExecutable = "RDR2.exe" };
         row.GamePath = fake;
         row.PathValid = true;
         Assert.Equal("✓ RDR2.exe found", row.StatusMessage);
-        row.Problem = GameSettings.InstallationProblem(fake, GameSettings.Rdr2Edition)!;
+        row.Problem = GameSettings.InstallationProblem(fake, Rdr2Game.Edition)!;
         Assert.Equal("! RDR2.exe of an unknown version found · HikariHopper opens 1.0.1491.50", row.StatusMessage);
         Assert.Equal(HikariHopper.Ui.Theme.Warning, row.StatusText.Foreground);
-        Assert.True(row.Mark.IsRdr2);
-        Assert.Equal(HikariHopper.Ui.Theme.Rdr2Mark, row.Mark.Fill);
+        Assert.Equal(Rdr2Game.Edition, row.Mark.Shown.Id);
     }
 
     [Fact]
@@ -74,7 +75,7 @@ public sealed class Rdr2GameTests : ExplorerTestBase
         Assert.Same(keys, Rdr2Keys.Bundled);
         Assert.Equal(166, keys.Crypto.KeyCount);
         // An RDR2 game isn't GTA V: FiveFury's view of it isn't there.
-        var game = new LoadedGame(Work, GameSettings.Rdr2Edition, keys);
+        var game = new LoadedGame(Work, Rdr2Game.Edition, keys);
         Assert.False(game.IsGtaV);
         Assert.Throws<InvalidOperationException>(() => game.Target);
         Assert.Throws<InvalidOperationException>(() => game.Crypto);
@@ -84,15 +85,15 @@ public sealed class Rdr2GameTests : ExplorerTestBase
     public void The_installed_game_loads_with_the_shipped_keys()
     {
         string root = TestGames.Rdr2();
-        Assert.Null(GameSettings.InstallationProblem(root, GameSettings.Rdr2Edition));
+        Assert.Null(GameSettings.InstallationProblem(root, Rdr2Game.Edition));
         LoadedGame game = RpfProvider.LoadGame(root);
-        Assert.Equal(GameSettings.Rdr2Edition, game.Edition);
+        Assert.Equal(Rdr2Game.Edition, game.Edition);
         Assert.Same(Rdr2Keys.Bundled, game.Keys);
 
         // Opened in the explorer: its folder, its name and its mark, and none of GTA V's view of it.
         var provider = new RpfProvider();
         provider.ApplyLoadedGame(game);
-        Assert.Equal(GameSettings.Rdr2Edition, provider.GameEditionId);
+        Assert.Equal(Rdr2Game.Edition, provider.GameEditionId);
         Assert.Equal("RDR2", provider.GameEdition);
         Assert.Same(game.Keys, provider.Keys);
         Assert.Null(provider.GameTarget);
