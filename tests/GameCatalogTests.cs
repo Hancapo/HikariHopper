@@ -53,6 +53,29 @@ public sealed class GameCatalogTests : IDisposable
     }
 
     [Fact]
+    public async Task Each_game_gives_the_3D_viewer_what_it_has_for_a_model()
+    {
+        // A collision of each game, from an installation with no archives (GameModule.ModelInputs): GTA V gives its sky,
+        // its own when there's no time.xml; Red Dead Redemption 2 its collision materials, none without its archives.
+        Directory.CreateDirectory(root);
+        LoadedGame gta = LoadedGame.Gta5(root, FiveFury.GameTarget.Enhanced, new FiveFury.Cryptography.GameCrypto(new byte[32]));
+        ModelGameInputs gtaCollision = gta.Module!.ModelInputs(gta, "bench.ybn", "x64a.rpf/props/bench.ybn");
+        Assert.Equal(Rendering.SkyPath.Game, await gtaCollision.Sky!);
+        Assert.Null(gtaCollision.CollisionMaterials);
+        Assert.Null(gtaCollision.Dictionaries);
+        Assert.Null(gtaCollision.Holding);
+        Assert.Null(gtaCollision.Paints);
+
+        LoadedGame rdr2 = new(root, Games.Rdr2.Rdr2Game.Edition, Rdr2Keys.Bundled);
+        ModelGameInputs rdr2Collision = rdr2.Module!.ModelInputs(rdr2, "bench.ybn", null);
+        Assert.Null(await rdr2Collision.CollisionMaterials!);
+        Assert.Null(rdr2Collision.Sky);
+        Assert.Null(rdr2Collision.Dictionaries);
+        Assert.Null(rdr2Collision.Holding);
+        Assert.Null(rdr2Collision.Paints);
+    }
+
+    [Fact]
     public void A_recent_installation_is_named_for_its_edition_as_a_configured_one_is()
     {
         string enhanced = Install("Grand Theft Auto V Enhanced", Gta5Game.Enhanced);

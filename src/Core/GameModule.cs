@@ -61,5 +61,12 @@ public abstract class GameModule
     public virtual void ReadOnceOpen(LoadedGame game)
     {
     }
+
+    /// <summary>
+    /// What it gives the 3D viewer for <paramref name="modelName"/>, a model opened from <paramref name="game"/>: the
+    /// dictionaries its textures are in, its collision materials, its sky. <paramref name="gamePath"/> is the model's
+    /// path from the game folder, RPFs as folders; null for one outside it (in a folder opened with the game, say).
+    /// </summary>
+    internal virtual ModelGameInputs ModelInputs(LoadedGame game, string modelName, string? gamePath) => ModelGameInputs.None;
 }
 

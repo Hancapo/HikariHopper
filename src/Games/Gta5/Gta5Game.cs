@@ -55,8 +55,6 @@ public sealed class Gta5Game : GameModule
     public override LoadedGame Load(string root, GameEditionInfo edition) =>
         LoadedGame.Gta5(root, TargetOf(edition.Id), GameKeys.Load(Path.Combine(root, edition.Executable)));
 
-    // RPF7, read and written through FiveFury; an archive opened without GTA V's keys gets any installation's that are
-    // cached, which is all an encrypted one needs.
     // Where the game keeps models' textures beyond the models themselves (GameTextures): from the cache in a moment, or,
     // when its archives changed, from the whole game. Which dictionaries hold which textures is read meanwhile without
     // holding the game up. Tables that can't be made leave its models without them.
@@ -92,6 +90,11 @@ public sealed class Gta5Game : GameModule
         });
     }
 
+    internal override ModelGameInputs ModelInputs(LoadedGame game, string modelName, string? gamePath) =>
+        GtaModelInputs.For(game, modelName, gamePath);
+
+    // RPF7, read and written through FiveFury; an archive opened without GTA V's keys gets any installation's that are
+    // cached, which is all an encrypted one needs.
     public override ArchiveFormat Archives { get; } =
         new(FiveFury.Rpf.RpfArchive.Magic, (path, keys) => Rpf7ArchiveNode.OpenRoot(path, keys as Rpf7Keys ?? Rpf7Keys.Default()), Rpf7Writer.Instance);
 }

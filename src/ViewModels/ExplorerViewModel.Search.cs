@@ -449,10 +449,7 @@ public sealed partial class ExplorerViewModel
     }
 
     /// <summary>The game a reader of results loads, with the tab's own keys; none for an RPF searched on its own.</summary>
-    private LoadedGame? ReaderGame() =>
-        searchIndex is { StandaloneArchive: false } && Provider.GameTarget is { } target && Provider.Crypto is { } crypto
-            ? LoadedGame.Gta5(Provider.GamePath, target, crypto)
-            : null;
+    private LoadedGame? ReaderGame() => searchIndex is { StandaloneArchive: false } ? Provider.Game : null;
 
     /// <summary>The folder open with the game that a reader of results opens too, whose files they are; none without one.</summary>
     private string? ReaderFolder() =>
@@ -634,15 +631,11 @@ public sealed partial class ExplorerViewModel
         }
         LoadedGame? game = ReaderGame();
         string? folder = ReaderFolder();
-        return new ModelFile(name, data)
+        // A result of the game's index is named by its path from the game folder; one of a folder open with the game
+        // isn't in it.
+        return WithGameInputs(new ModelFile(name, data)
         {
             Dictionaries = named,
-            GameDictionaries = GameDictionaries(name),
-            // A result of the game's index is named by its path from the game folder; one of a folder open with the game
-            // isn't in it.
-            GameHolding = GameHolding(game, game is not null && folder is null ? hit.Path : null),
-            GamePaints = GamePaints(name),
-            GameSky = game is not null ? SkyOf(game) : null,
             Nearby = [.. dictionaries.Where(sibling => !namedFor.Contains(sibling.Name, StringComparer.OrdinalIgnoreCase)).Select(sibling =>
             {
                 // Where it lives is worked out here, on the UI thread; the read runs on the viewer's, with a reader of its own.
@@ -653,7 +646,7 @@ public sealed partial class ExplorerViewModel
             })],
             OpenTextures = OpenModelTextures,
             SaveTarget = SaveTargetOf(file.Source, file.Target, name),
-        };
+        }, Provider.Game, game is not null && folder is null ? hit.Path : null);
     }
 
     /// <summary>Asks for a tab of its own at <c>path</c> (an RPF result, to browse it); the tabs open it.</summary>
