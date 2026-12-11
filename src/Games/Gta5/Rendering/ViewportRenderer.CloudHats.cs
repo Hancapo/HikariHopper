@@ -294,7 +294,7 @@ internal sealed unsafe partial class ViewportRenderer
         if (!worldShown || worldSky is null || worldCloudHats is not { } hats || cloudHatPipeline is null)
             return false;
         // The animation steps on by the renderer's clock.
-        double now = waterClock.Elapsed.TotalSeconds;
+        double now = sceneClock.Elapsed.TotalSeconds;
         float step = double.IsNaN(cloudHatClock) ? 0 : (float)(now - cloudHatClock);
         cloudHatClock = now;
         Vector3 camera = Camera.Eye;

@@ -124,7 +124,7 @@ public sealed class GameTextureDirectory
 
     /// <summary>Where the directory is cached: beside the texture tables, which the settings' cache size and deletion cover.</summary>
     internal string CachePath =>
-        Path.Combine(GameTextures.CacheFolder, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))[..16] + "-names.bin");
+        Path.Combine(AppCache.Folder, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))[..16] + "-names.bin");
 
     /// <summary>Each RPF of the game that may hold textures, as a path from the game folder: the game's audio holds none.</summary>
     internal static IReadOnlyList<string> Archives(string root)

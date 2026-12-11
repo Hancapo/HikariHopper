@@ -16,17 +16,6 @@ internal enum EnvironmentKind
     Cube,
 }
 
-/// <summary>How a surface's pixels combine with what is behind them.</summary>
-internal enum AlphaMode
-{
-    /// <summary>Solid.</summary>
-    Opaque,
-    /// <summary>Solid where the diffuse map's alpha passes the cutoff, a hole elsewhere.</summary>
-    Mask,
-    /// <summary>Blended over what is behind it by the diffuse map's alpha.</summary>
-    Blend,
-}
-
 /// <summary>
 /// A GTA V material made ready for Gta5/surface.wgsl, or Gta5/terrain.wgsl for the terrain shaders, Gta5/fur.wgsl for the fur grass
 /// and Gta5/cable.wgsl for the cables: its textures and the constants its shader reads, from either edition.

@@ -183,7 +183,7 @@ internal sealed unsafe partial class ViewportRenderer
         WaterRippleView();
         CreateWaterRipplePipelines();
         // The game's step, clamped as a frame the viewer was hidden for would throw the field about.
-        double now = waterClock.Elapsed.TotalSeconds;
+        double now = sceneClock.Elapsed.TotalSeconds;
         float step = double.IsNaN(waterRippleClock) ? 0 : (float)Math.Clamp(now - waterRippleClock, 0, .1);
         waterRippleClock = now;
         // WaterBumpParams: the game's defaults, then the weather's velocity transfer and push, the time, and the step

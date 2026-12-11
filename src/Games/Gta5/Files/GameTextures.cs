@@ -59,10 +59,6 @@ public sealed class GameTextures
     /// <summary>Tables made by <paramref name="build"/> when the cache has none for the game as it is, not shared; for tests.</summary>
     internal GameTextures(string root, GameTarget target, Func<Tables> build) => (this.root, this.target, this.build) = (root, target, build);
 
-    /// <summary>Where the tables are cached; tests point it elsewhere.</summary>
-    public static string CacheFolder { get; set; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HikariHopper", "Textures");
-
     /// <summary>Makes a game's tables from the game itself (its folder, edition and keys); tests replace it.</summary>
     internal static Func<string, GameTarget, GameCrypto, Tables> Builder { get; set; } =
         (root, target, crypto) => Tables.Build(root, target, crypto, new GameIndexCache(IndexFolder));
@@ -73,7 +69,7 @@ public sealed class GameTextures
             path => new GameTextures(path, game.Target, () => Builder(path, game.Target, game.Crypto)));
 
     /// <summary>Where FiveFury keeps its index of each archive the tables are made from, for every game.</summary>
-    internal static string IndexFolder => Path.Combine(CacheFolder, "Index");
+    internal static string IndexFolder => Path.Combine(AppCache.Folder, "Index");
 
     /// <summary>Forgets every shared instance; for tests.</summary>
     internal static void ForgetAll() => Shared.Clear();
@@ -83,7 +79,7 @@ public sealed class GameTextures
     /// archives, what <see cref="DeleteCache"/> deletes.
     /// </summary>
     public static long CacheSize =>
-        CacheFiles.Size(CacheFolder, "*.bin") + CacheFiles.Size(CacheFolder, "*.tmp") + CacheFiles.Size(IndexFolder, "*", deep: true);
+        CacheFiles.Size(AppCache.Folder, "*.bin") + CacheFiles.Size(AppCache.Folder, "*.tmp") + CacheFiles.Size(IndexFolder, "*", deep: true);
 
     /// <summary>
     /// Deletes every game's cached tables and FiveFury's index of their archives. The tables in use stay as they are
@@ -92,7 +88,7 @@ public sealed class GameTextures
     /// </summary>
     public static bool DeleteCache()
     {
-        bool all = CacheFiles.Delete(CacheFolder, "*.bin") & CacheFiles.Delete(CacheFolder, "*.tmp");
+        bool all = CacheFiles.Delete(AppCache.Folder, "*.bin") & CacheFiles.Delete(AppCache.Folder, "*.tmp");
         return CacheFiles.DeleteFolder(IndexFolder) && all;
     }
 
@@ -259,7 +255,7 @@ public sealed class GameTextures
     }
 
     private string CachePath =>
-        Path.Combine(CacheFolder, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))[..16] + ".bin");
+        Path.Combine(AppCache.Folder, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))[..16] + ".bin");
 
     private Tables LoadTables(Action? building)
     {
@@ -289,7 +285,7 @@ public sealed class GameTextures
     {
         try
         {
-            Directory.CreateDirectory(CacheFolder);
+            Directory.CreateDirectory(AppCache.Folder);
             tables.Write(CachePath, stamp);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)

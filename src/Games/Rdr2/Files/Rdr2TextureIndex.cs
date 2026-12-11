@@ -51,7 +51,7 @@ internal sealed class Rdr2TextureIndex
 
     /// <summary>Where the index is cached: beside GTA V's texture tables, which the settings' cache size and deletion cover.</summary>
     internal string CachePath =>
-        Path.Combine(GameTextures.CacheFolder, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))[..16] + "-rdr2.bin");
+        Path.Combine(AppCache.Folder, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))[..16] + "-rdr2.bin");
 
     /// <summary>
     /// The game's RPFs as RedFury mounts them, as paths from the game folder: base archives before the numbered update

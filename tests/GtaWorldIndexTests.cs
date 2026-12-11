@@ -10,14 +10,14 @@ namespace HikariHopper.Tests;
 /// <summary>GTA V's world index, made from a real Legacy installation (<see cref="TestGames"/>); skipped without one.</summary>
 public sealed class GtaWorldIndexTests : IDisposable
 {
-    private readonly string previousCache = GameTextures.CacheFolder;
+    private readonly string previousCache = AppCache.Folder;
     private readonly string scratch = Directory.CreateTempSubdirectory("hh-gta-world-").FullName;
 
-    public GtaWorldIndexTests() => GameTextures.CacheFolder = Path.Combine(scratch, "cache");
+    public GtaWorldIndexTests() => AppCache.Folder = Path.Combine(scratch, "cache");
 
     public void Dispose()
     {
-        GameTextures.CacheFolder = previousCache;
+        AppCache.Folder = previousCache;
         try
         {
             Directory.Delete(scratch, recursive: true);

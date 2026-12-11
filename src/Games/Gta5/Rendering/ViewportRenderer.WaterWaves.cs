@@ -284,7 +284,7 @@ internal sealed unsafe partial class ViewportRenderer
         Vector2 moved = waveBaseSet ? (corner - waveBase) / WaveCellSize : Vector2.Zero;
         waveBase = corner;
         waveBaseSet = true;
-        double now = waterClock.Elapsed.TotalSeconds;
+        double now = sceneClock.Elapsed.TotalSeconds;
         float step = double.IsNaN(waveClock) ? 0 : (float)Math.Clamp(now - waveClock, 0, .1);
         waveClock = now;
         // The game's step is three quarters of the frame's.

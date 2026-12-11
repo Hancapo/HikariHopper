@@ -1920,8 +1920,8 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         try
         {
             // Delete: both of the row's buttons are off while it runs, the one pressed says so, then Done, then back.
-            Directory.CreateDirectory(HikariHopper.Core.GameTextures.CacheFolder);
-            string tables = Path.Combine(HikariHopper.Core.GameTextures.CacheFolder, "0123456789ABCDEF.bin");
+            Directory.CreateDirectory(HikariHopper.Core.AppCache.Folder);
+            string tables = Path.Combine(HikariHopper.Core.AppCache.Folder, "0123456789ABCDEF.bin");
             File.WriteAllText(tables, "t");
             // Under each cache's name, its size: what its Delete frees.
             settings.RefreshCacheSizes();
@@ -1969,7 +1969,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         // Each cache with nothing in it but a write a crash left unfinished.
         foreach ((string folder, Func<long> size, Func<bool> delete) in new (string, Func<long>, Func<bool>)[]
         {
-            (HikariHopper.Core.GameTextures.CacheFolder, () => HikariHopper.Core.GameTextures.CacheSize, HikariHopper.Core.GameTextures.DeleteCache),
+            (HikariHopper.Core.AppCache.Folder, () => HikariHopper.Core.GameTextures.CacheSize, HikariHopper.Core.GameTextures.DeleteCache),
             (Core.Search.SearchIndex.CacheFolder, () => Core.Search.SearchIndex.CacheSize, Core.Search.SearchIndex.DeleteCache),
         })
         {
