@@ -717,11 +717,8 @@ public sealed partial class ExplorerViewModel
         SetStatus($"Opening the textures of {name}");
     }
 
-    /// <summary>The game while one is open, with its keys; none for an RPF opened on its own.</summary>
-    private LoadedGame? LoadedGameOfProvider() =>
-        Provider.GamePath.Length > 0 && Provider.GameTarget is { } target && Provider.Crypto is { } crypto
-            ? LoadedGame.Gta5(Provider.GamePath, target, crypto)
-            : null;
+    /// <summary>The GTA V game while one is open, with its keys; none for another game, or an RPF opened on its own.</summary>
+    private LoadedGame? LoadedGameOfProvider() => Provider.Game is { IsGtaV: true } game ? game : null;
 
     /// <summary>A file of the game by its path from the game folder, RPFs included, read with a reader of its own.</summary>
     private static byte[] ReadGameFile(LoadedGame game, string path)

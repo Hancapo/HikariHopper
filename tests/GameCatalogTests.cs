@@ -44,6 +44,15 @@ public sealed class GameCatalogTests : IDisposable
     }
 
     [Fact]
+    public void A_loaded_game_reaches_its_games_module()
+    {
+        // What it reads as it loads and once open is its module's (GameModule.ReadWhileLoading, ReadOnceOpen).
+        Assert.IsType<Gta5Game>(LoadedGame.Gta5(root, FiveFury.GameTarget.Enhanced, new FiveFury.Cryptography.GameCrypto(new byte[32])).Module);
+        Assert.IsType<Games.Rdr2.Rdr2Game>(new LoadedGame(root, Games.Rdr2.Rdr2Game.Edition, Rdr2Keys.Bundled).Module);
+        Assert.Null(new LoadedGame(root, "", Rdr2Keys.Bundled).Module);
+    }
+
+    [Fact]
     public void A_recent_installation_is_named_for_its_edition_as_a_configured_one_is()
     {
         string enhanced = Install("Grand Theft Auto V Enhanced", Gta5Game.Enhanced);

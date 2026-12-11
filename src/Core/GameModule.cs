@@ -43,5 +43,23 @@ public abstract class GameModule
 
     /// <summary>Its archive format: how the explorer recognises one of its archives and opens it.</summary>
     public abstract ArchiveFormat Archives { get; }
+
+    /// <summary>
+    /// What it reads of an installation while its tab's loading screen still shows, so what opens afterwards has it from
+    /// the first frame: on a worker thread, done when it returns. <paramref name="indexing"/> is called, on that thread,
+    /// once its textures turn out to need indexing from the game's archives, which the loading screen then says.
+    /// Nothing it can't read stops the game from opening.
+    /// </summary>
+    public virtual void ReadWhileLoading(LoadedGame game, Action indexing)
+    {
+    }
+
+    /// <summary>
+    /// What it reads of an installation once its tab is open, in the background: what wasn't read while it loaded (or
+    /// all of it, for a game opened without the loading screen), and what the views take from the game.
+    /// </summary>
+    public virtual void ReadOnceOpen(LoadedGame game)
+    {
+    }
 }
 

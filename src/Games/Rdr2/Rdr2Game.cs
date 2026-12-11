@@ -65,6 +65,13 @@ public sealed class Rdr2Game : GameModule
             ? throw new ArgumentException(problem)
             : new LoadedGame(root, edition.Id, Rdr2Keys.Bundled);
 
+    // Where its models' textures are, a few seconds from nothing, a moment from the cache.
+    public override void ReadOnceOpen(LoadedGame game)
+    {
+        if (game.Keys is Rdr2Keys keys)
+            _ = Rdr2TextureIndex.ForGame(game.Root, keys.Crypto).Load();
+    }
+
     // RPF8, through RedFury, with the tables HikariHopper ships when it isn't given the game's.
     public override ArchiveFormat Archives { get; } = new(Rpf8ArchiveNode.Magic, Rpf8ArchiveNode.OpenRoot);
 }
