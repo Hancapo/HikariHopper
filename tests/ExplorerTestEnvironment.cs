@@ -280,7 +280,7 @@ public abstract class ExplorerTestBase : IDisposable
             : File.Exists(Path.Combine(root, "GTA5.exe"))
                 ? GameTarget.Legacy
                 : throw new ArgumentException("Select the GTA V folder containing GTA5.exe or GTA5_Enhanced.exe");
-        return new LoadedGame(root.TrimEnd(Path.DirectorySeparatorChar), target, FakeCrypto);
+        return LoadedGame.Gta5(root.TrimEnd(Path.DirectorySeparatorChar), target, FakeCrypto);
     }
 
     private bool MoveToFakeTrash(string path)

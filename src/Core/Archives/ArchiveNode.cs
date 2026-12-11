@@ -1,8 +1,8 @@
 namespace HikariHopper.Core;
 
 /// <summary>
-/// One opened game archive in a chain of nested archives, whatever its format (<see cref="Rpf7ArchiveNode"/> for
-/// GTA V's RPF7). Nested archives open as independent trees, so this records where each one came from: its owner, the
+/// One opened game archive in a chain of nested archives, whatever its format (each game's, in
+/// src/Games/&lt;Game&gt;/Files). Nested archives open as independent trees, so this records where each one came from: its owner, the
 /// entry it was read from and its <see cref="Prefix"/>, the entry's full path from the root archive (empty for the
 /// root), matching FiveFury Python's <c>RpfArchive.prefix</c>. What the explorer lists, reads and searches goes through
 /// this and <see cref="ArchiveEntry"/>; writing stays with the format's own type.
@@ -82,17 +82,20 @@ public abstract class ArchiveNode
     public bool IsClosed { get; private set; }
 
     /// <summary>
-    /// Opens a root archive in whichever format it is, by its first four bytes: RDR2's RPF8 (<see cref="Rpf8ArchiveNode"/>)
-    /// or GTA V's RPF7 (<see cref="Rpf7ArchiveNode"/>, which says what's wrong with anything else).
+    /// Opens a root archive in whichever game's format it is, by its first four bytes (<see cref="ArchiveFormat"/>), with
+    /// <paramref name="keys"/> when they're that format's.
     /// </summary>
+    /// <exception cref="InvalidDataException">No game's archives start as it does.</exception>
     public static ArchiveNode OpenRoot(string path, ArchiveKeys? keys)
     {
         Span<byte> start = stackalloc byte[4];
+        uint magic = 0;
         using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            if (stream.ReadAtLeast(start, 4, throwOnEndOfStream: false) == 4
-                && System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(start) == Rpf8ArchiveNode.Magic)
-                return Rpf8ArchiveNode.OpenRoot(path, keys);
-        return Rpf7ArchiveNode.OpenRoot(path, keys);
+            if (stream.ReadAtLeast(start, 4, throwOnEndOfStream: false) == 4)
+                magic = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(start);
+        ArchiveFormat format = GameCatalog.Modules.Select(module => module.Archives).FirstOrDefault(format => format.Magic == magic)
+            ?? throw new InvalidDataException($"{Path.GetFileName(path)} isn't an archive of a game HikariHopper reads");
+        return format.Open(path, keys);
     }
 
     /// <summary>Full path of an entry of this archive from the root archive.</summary>

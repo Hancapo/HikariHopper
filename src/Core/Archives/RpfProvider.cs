@@ -118,10 +118,6 @@ public sealed class RpfProvider
     /// <summary>The open game's keys, whatever the game; null without a game.</summary>
     public ArchiveKeys? Keys => keys;
 
-    // What an archive of the game, or one opened on its own, is opened with: the game's keys, else GTA V's if they
-    // can be found.
-    private ArchiveKeys? KeysForArchives => keys ?? (ArchiveKeys?)GameKeys.TryLoadDefault();
-
     public string GameName => gameRoot is not null ? Path.GetFileName(gameRoot) : "No game";
 
     public string GamePath => gameRoot ?? "";
@@ -224,7 +220,7 @@ public sealed class RpfProvider
             throw new ArgumentException($"Archive does not exist: {resolved}");
         if (!string.Equals(Path.GetExtension(resolved), ".rpf", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("HikariHopper can only open .rpf archives");
-        ArchiveNode opened = ArchiveNode.OpenRoot(resolved, KeysForArchives);
+        ArchiveNode opened = ArchiveNode.OpenRoot(resolved, keys);
         CloseArchiveCore();
         archive = opened;
         archivePath = resolved;
@@ -516,7 +512,7 @@ public sealed class RpfProvider
             ExportArchiveContents(nested, target);
             return target;
         }
-        ArchiveNode opened = ArchiveNode.OpenRoot(GameEntryPath(entry), KeysForArchives);
+        ArchiveNode opened = ArchiveNode.OpenRoot(GameEntryPath(entry), keys);
         try
         { ExportArchiveContents(opened, target); }
         finally
@@ -725,7 +721,7 @@ public sealed class RpfProvider
             }
             else
             {
-                node = opened = ArchiveNode.OpenRoot(GameEntryPath(entry), KeysForArchives);
+                node = opened = ArchiveNode.OpenRoot(GameEntryPath(entry), keys);
             }
             ArchiveEntry[] entries = [.. node.EnumerateEntries()];
             int files = entries.Count(item => !item.IsDirectory);

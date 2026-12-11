@@ -720,7 +720,7 @@ public sealed partial class ExplorerViewModel
     /// <summary>The game while one is open, with its keys; none for an RPF opened on its own.</summary>
     private LoadedGame? LoadedGameOfProvider() =>
         Provider.GamePath.Length > 0 && Provider.GameTarget is { } target && Provider.Crypto is { } crypto
-            ? new LoadedGame(Provider.GamePath, target, crypto)
+            ? LoadedGame.Gta5(Provider.GamePath, target, crypto)
             : null;
 
     /// <summary>A file of the game by its path from the game folder, RPFs included, read with a reader of its own.</summary>

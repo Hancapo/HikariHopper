@@ -64,4 +64,7 @@ public sealed class Rdr2Game : GameModule
         InstallationProblem(root, edition) is { } problem
             ? throw new ArgumentException(problem)
             : new LoadedGame(root, edition.Id, Rdr2Keys.Bundled);
+
+    // RPF8, through RedFury, with the tables HikariHopper ships when it isn't given the game's.
+    public override ArchiveFormat Archives { get; } = new(Rpf8ArchiveNode.Magic, Rpf8ArchiveNode.OpenRoot);
 }

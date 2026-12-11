@@ -53,5 +53,10 @@ public sealed class Gta5Game : GameModule
     public static string EditionOf(GameTarget target) => target == GameTarget.Enhanced ? Enhanced : Legacy;
 
     public override LoadedGame Load(string root, GameEditionInfo edition) =>
-        new(root, TargetOf(edition.Id), GameKeys.Load(Path.Combine(root, edition.Executable)));
+        LoadedGame.Gta5(root, TargetOf(edition.Id), GameKeys.Load(Path.Combine(root, edition.Executable)));
+
+    // RPF7, through FiveFury; an archive opened without GTA V's keys gets any installation's that are cached, which is
+    // all an encrypted one needs.
+    public override ArchiveFormat Archives { get; } =
+        new(FiveFury.Rpf.RpfArchive.Magic, (path, keys) => Rpf7ArchiveNode.OpenRoot(path, keys as Rpf7Keys ?? Rpf7Keys.Default()));
 }

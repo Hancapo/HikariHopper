@@ -33,7 +33,7 @@ public sealed class YdrTextureTests
         {
             if (Assets.TryGetValue(path, out byte[]? cached))
                 return cached;
-            ArchiveNode node = ArchiveNode.OpenRoot(Path.Combine(Game.Value.Root, "x64c.rpf"), Game.Value.Crypto);
+            ArchiveNode node = ArchiveNode.OpenRoot(Path.Combine(Game.Value.Root, "x64c.rpf"), new Rpf7Keys(Game.Value.Crypto));
             try
             {
                 var (_, entry) = node.FindEntry(path) ?? throw new FileNotFoundException(path);
@@ -387,12 +387,12 @@ public sealed class YdrTextureTests
         YdrTextureDocument document = Document(raw);
         Texture old = document.Dictionary.Textures[0];
         byte[] peer;
-        ArchiveNode node = ArchiveNode.OpenRoot(copied, Game.Value.Crypto);
+        ArchiveNode node = ArchiveNode.OpenRoot(copied, new Rpf7Keys(Game.Value.Crypto));
         peer = node.FindEntry("prop_bread_rack_02.ydr")!.Value.Entry.Read();
         var target = new ArchiveEntryTarget(copied, "prop_bread_rack_01.ydr", Game.Value.Crypto, node);
         target.Save(document.Serialize(Legacy([TextureOperations.WithName(old, "archive_rename"), .. document.Dictionary.Textures.Skip(1)]),
             new Dictionary<string, string> { [old.Name!] = "archive_rename" }));
-        ArchiveNode saved = ArchiveNode.OpenRoot(copied, Game.Value.Crypto);
+        ArchiveNode saved = ArchiveNode.OpenRoot(copied, new Rpf7Keys(Game.Value.Crypto));
         try
         {
             Assert.Equal(peer, saved.FindEntry("prop_bread_rack_02.ydr")!.Value.Entry.Read());
@@ -407,7 +407,7 @@ public sealed class YdrTextureTests
     private static byte[] ReadBinary(string path)
     {
         Asset(BreadRack);
-        ArchiveNode node = ArchiveNode.OpenRoot(Path.Combine(Game.Value.Root, "x64c.rpf"), Game.Value.Crypto);
+        ArchiveNode node = ArchiveNode.OpenRoot(Path.Combine(Game.Value.Root, "x64c.rpf"), new Rpf7Keys(Game.Value.Crypto));
         try
         { return node.FindEntry(path)!.Value.Entry.Read(); }
         finally

@@ -724,7 +724,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                     catalog = null;
                 }
             }
-            GameTimecycle? timecycle = GameTimecycle.ForGame(new LoadedGame(root, target, keys.Crypto));
+            GameTimecycle? timecycle = GameTimecycle.ForGame(LoadedGame.Gta5(root, target, keys.Crypto));
             if (catalog is null)
             {
                 catalog = GtaWorldCatalog.Load(game.FileSystem, timecycle, report, cancellation);
@@ -742,9 +742,9 @@ internal sealed class GtaWorldIndex : WorldIndex
             }
             KeepLevelCaches(root, cache);
             // The open water, read from the game each time (its placements are none of the cache's).
-            GtaWorldWater water = GtaWorldWater.Read(new LoadedGame(root, target, keys.Crypto));
-            GameVisualSettings? visuals = GameVisualSettings.Read(new LoadedGame(root, target, keys.Crypto));
-            GameClouds? clouds = GameClouds.Read(new LoadedGame(root, target, keys.Crypto));
+            GtaWorldWater water = GtaWorldWater.Read(LoadedGame.Gta5(root, target, keys.Crypto));
+            GameVisualSettings? visuals = GameVisualSettings.Read(LoadedGame.Gta5(root, target, keys.Crypto));
+            GameClouds? clouds = GameClouds.Read(LoadedGame.Gta5(root, target, keys.Crypto));
             lod = new WorldLodGraph([.. catalog.Value.Nodes, .. water.Nodes()]);
             report(new WorldProgress("Ready", 1));
             Rendering.TimecycleZones? zones = timecycle is null ? null : new Rendering.TimecycleZones(timecycle, catalog.Value.Boxes);

@@ -90,7 +90,7 @@ public static class ArchiveWriter
         string staging = Path.Combine(Path.GetDirectoryName(path)!, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
         try
         {
-            Rpf7ArchiveNode root = Rpf7ArchiveNode.OpenRoot(path, crypto);
+            Rpf7ArchiveNode root = Rpf7ArchiveNode.OpenRoot(path, crypto is null ? null : new Rpf7Keys(crypto));
             try
             {
                 for (ArchiveNode? node = edit(root); node?.Parent is not null; node = node.Parent)

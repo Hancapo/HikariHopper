@@ -246,9 +246,9 @@ public sealed partial class ExplorerViewModel
         bool outsideGame = Provider.InArchive && Provider.ArchiveGamePath.Length == 0;
         // A folder open with the game is indexed as the game's folder would be.
         if (Provider.HasGame && !(outsideGame && scope != SearchScope.Everywhere))
-            return SearchIndex.ForGame(Provider.LoosePath, Provider.Crypto);
+            return SearchIndex.ForGame(Provider.LoosePath, Provider.Keys);
         if (Provider.HasArchive && Provider.ArchivePath.Length > 0)
-            return SearchIndex.ForArchive(Provider.ArchivePath, Provider.Crypto);
+            return SearchIndex.ForArchive(Provider.ArchivePath, Provider.Keys);
         return null;
     }
 
@@ -450,7 +450,7 @@ public sealed partial class ExplorerViewModel
     /// <summary>The game a reader of results loads, with the tab's own keys; none for an RPF searched on its own.</summary>
     private LoadedGame? ReaderGame() =>
         searchIndex is { StandaloneArchive: false } && Provider.GameTarget is { } target && Provider.Crypto is { } crypto
-            ? new LoadedGame(Provider.GamePath, target, crypto)
+            ? LoadedGame.Gta5(Provider.GamePath, target, crypto)
             : null;
 
     /// <summary>The folder open with the game that a reader of results opens too, whose files they are; none without one.</summary>

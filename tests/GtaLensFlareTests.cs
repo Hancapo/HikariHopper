@@ -236,7 +236,7 @@ public sealed class GtaLensFlareTests
         FiveFury.GameTarget target = executable.EndsWith("GTA5.exe", StringComparison.OrdinalIgnoreCase) ? FiveFury.GameTarget.Legacy : FiveFury.GameTarget.Enhanced;
         using var game = FiveFury.Assets.GameInstallation.Open(root, target, keys.Crypto,
             new FiveFury.Assets.GameInstallationOptions { DlcLevel = FiveFury.Assets.DlcLevel.Base });
-        GtaLensFlare flare = GtaWorldIndex.ReadLensFlare(game.FileSystem, GameVisualSettings.Read(new LoadedGame(root, target, keys.Crypto)))!;
+        GtaLensFlare flare = GtaWorldIndex.ReadLensFlare(game.FileSystem, GameVisualSettings.Read(LoadedGame.Gta5(root, target, keys.Crypto)))!;
         Assert.Equal(114, flare.Settings.Elements.Length);
         Assert.Equal(.4f, flare.Settings.SunVisibilityFactor);
         Assert.Equal(.5f, flare.Settings.SunFogFactor);

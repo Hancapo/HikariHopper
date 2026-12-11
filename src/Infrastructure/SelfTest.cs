@@ -43,7 +43,7 @@ public static class SelfTest
         Check("nested archives", () =>
         {
             LoadedGame loaded = game ?? throw new InvalidOperationException("The game didn't load");
-            archive = ArchiveNode.OpenRoot(Path.Combine(loaded.Root, "x64c.rpf"), loaded.Crypto);
+            archive = ArchiveNode.OpenRoot(Path.Combine(loaded.Root, "x64c.rpf"), loaded.Keys);
             foreach (ArchiveEntry entry in archive.EnumerateEntries()
                 .Where(entry => entry.IsBinaryFile && entry.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase)))
             {
