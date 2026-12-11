@@ -209,11 +209,20 @@ public sealed class EntryCreationTests : ExplorerTestBase
     [InlineData(GameTarget.Enhanced)]
     public void CreatesValidYtdForEachEdition(GameTarget game)
     {
-        var target = new EntryCreationTarget(Directory: Work, Game: game);
+        var target = new EntryCreationTarget(Directory: Work, Game: LoadedGame.Gta5(Work, game, new FiveFury.Cryptography.GameCrypto(new byte[32])));
         Assert.Equal("textures.ytd", EntryOperations.CreateYtdAt(target, "textures"));
         Ytd created = Ytd.Read(File.ReadAllBytes(Path.Combine(Work, "textures.ytd")));
         Assert.Empty(created.Textures);
         Assert.Equal(game, created.Target);
+    }
+
+    [AvaloniaFact]
+    public void A_game_whose_dictionaries_cant_be_written_creates_none()
+    {
+        var target = new EntryCreationTarget(Directory: Work, Game: new LoadedGame(Work, Games.Rdr2.Rdr2Game.Edition, Rdr2Keys.Bundled));
+        var refused = Assert.Throws<ArgumentException>(() => EntryOperations.CreateYtdAt(target, "textures"));
+        Assert.Equal("Red Dead Redemption 2's texture dictionaries can't be created yet", refused.Message);
+        Assert.False(File.Exists(Path.Combine(Work, "textures.ytd")));
     }
 
     [AvaloniaFact]

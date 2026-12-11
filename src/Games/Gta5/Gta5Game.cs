@@ -93,6 +93,9 @@ public sealed class Gta5Game : GameModule
     internal override ModelGameInputs ModelInputs(LoadedGame game, string modelName, string? gamePath) =>
         GtaModelInputs.For(game, modelName, gamePath);
 
+    // Written by FiveFury for the installation's edition, whose layouts differ.
+    public override byte[]? NewTextureDictionary(LoadedGame game) => new FiveFury.Ytd.Ytd(game.Target).Write(allowEmpty: true);
+
     // RPF7, read and written through FiveFury; an archive opened without GTA V's keys gets any installation's that are
     // cached, which is all an encrypted one needs.
     public override ArchiveFormat Archives { get; } =

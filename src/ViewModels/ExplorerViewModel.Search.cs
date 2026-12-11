@@ -423,8 +423,8 @@ public sealed partial class ExplorerViewModel
 
     private EntryCreationTarget LocationOf(HitPlace place) => place.InArchive
         ? new EntryCreationTarget(ArchivePath: place.RootFull, ArchivePrefix: place.NestedPrefix, InternalDirectory: place.InnerDirectory,
-            Game: Provider.GameTarget, Keys: Provider.Keys)
-        : new EntryCreationTarget(Directory: Path.GetDirectoryName(place.LooseFull), Game: Provider.GameTarget, Keys: Provider.Keys,
+            Game: Provider.Game, Keys: Provider.Keys)
+        : new EntryCreationTarget(Directory: Path.GetDirectoryName(place.LooseFull), Game: Provider.Game, Keys: Provider.Keys,
             Writing: Provider.NewArchiveWriting);
 
     /// <summary>What Copy path gives for a result, as it does for a file shown in its folder.</summary>

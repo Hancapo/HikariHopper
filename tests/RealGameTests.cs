@@ -48,8 +48,9 @@ public sealed class RealGameTests
         {
             string copy = Path.Combine(scratch, "x64a.rpf");
             File.Copy(Path.Combine(root, "x64a.rpf"), copy);
-            var crypto = RpfProvider.LoadGame(root).Crypto;
-            var target = new EntryCreationTarget(ArchivePath: copy, Keys: new Rpf7Keys(crypto), Game: FiveFury.GameTarget.Legacy);
+            LoadedGame game = RpfProvider.LoadGame(root);
+            var crypto = game.Crypto;
+            var target = new EntryCreationTarget(ArchivePath: copy, Keys: game.Keys, Game: game);
             EntryOperations.CreateFolderAt(target, "hikari_test");
             EntryOperations.CreateYtdAt(target, "empty");
 

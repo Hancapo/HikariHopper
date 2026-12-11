@@ -1,6 +1,5 @@
 using FiveFury;
 using FiveFury.Assets;
-using FiveFury.Cryptography;
 using FiveFury.Resources;
 
 namespace HikariHopper.Core;
@@ -98,11 +97,6 @@ public sealed class RpfProvider
     public bool HasArchive => archive is not null;
 
     public bool InArchive => inArchive && archive is not null;
-
-    public GameTarget? GameTarget => game is { IsGtaV: true } gta ? gta.Target : null;
-
-    /// <summary>GTA V's keys while a GTA V game is open; null for RDR2 or without a game.</summary>
-    public GameCrypto? Crypto => game is { IsGtaV: true } gta ? gta.Crypto : null;
 
     /// <summary>The open game, its keys loaded; null without one.</summary>
     public LoadedGame? Game => game;
@@ -342,7 +336,7 @@ public sealed class RpfProvider
                 ArchivePath: rootPath,
                 ArchivePrefix: ArchivePrefix,
                 InternalDirectory: normalized,
-                Game: GameTarget,
+                Game: game,
                 Keys: root.Keys);
             root.Close();
             return target;
@@ -356,7 +350,7 @@ public sealed class RpfProvider
             throw new ArgumentException($"Folder is outside {(folderRoot is null ? "the game installation" : FolderName)}: {normalized}");
         if (!Directory.Exists(directory))
             throw new ArgumentException($"Folder does not exist: {normalized}");
-        return new EntryCreationTarget(Directory: directory, Game: GameTarget, Keys: keys, Writing: NewArchiveWriting);
+        return new EntryCreationTarget(Directory: directory, Game: game, Keys: keys, Writing: NewArchiveWriting);
     }
 
     public EntryDeletionTarget DeletionTarget(IReadOnlyList<EntryRecord> entries, string directoryPath = ".")

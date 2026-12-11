@@ -1,4 +1,3 @@
-using FiveFury.Ytd;
 using HikariHopper.Infrastructure;
 
 namespace HikariHopper.Core;
@@ -27,13 +26,15 @@ public static class EntryOperations
         return normalized;
     }
 
-    /// <summary>Creates a YTD with no textures, written natively by FiveFury for the target's edition.</summary>
+    /// <summary>Creates a YTD with no textures, of the target's game (<see cref="GameModule.NewTextureDictionary"/>).</summary>
     public static string CreateYtdAt(EntryCreationTarget target, string name)
     {
-        if (target.Game is null)
-            throw new ArgumentException("Open a configured game before creating a YTD; its Legacy/Enhanced edition is unknown");
+        if (target.Game is not { } game)
+            throw new ArgumentException("Open a configured game before creating a YTD; the game it's for is unknown");
+        byte[] ytd = game.Module?.NewTextureDictionary(game)
+            ?? throw new ArgumentException($"{game.Module?.Game.Title ?? "This game"}'s texture dictionaries can't be created yet");
         string normalized = EntryNames.NormalizeYtdName(name);
-        StoreFileBytes(target, normalized, new Ytd(target.Game.Value).Write(allowEmpty: true));
+        StoreFileBytes(target, normalized, ytd);
         return normalized;
     }
 

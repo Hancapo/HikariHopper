@@ -68,5 +68,11 @@ public abstract class GameModule
     /// path from the game folder, RPFs as folders; null for one outside it (in a folder opened with the game, say).
     /// </summary>
     internal virtual ModelGameInputs ModelInputs(LoadedGame game, string modelName, string? gamePath) => ModelGameInputs.None;
+
+    /// <summary>
+    /// A texture dictionary of the game's with no textures, as New texture dictionary creates it for
+    /// <paramref name="game"/>; null for a game whose dictionaries HikariHopper can't write yet.
+    /// </summary>
+    public virtual byte[]? NewTextureDictionary(LoadedGame game) => null;
 }
 

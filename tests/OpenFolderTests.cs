@@ -44,7 +44,7 @@ public sealed class OpenFolderTests : ExplorerTestBase
         Assert.True(opened.HasGame);
         Assert.Equal(game, opened.GamePath);
         Assert.Equal(Gta5Game.Legacy, opened.GameEditionId);
-        Assert.Same(FakeCrypto, opened.Provider.Crypto);
+        Assert.Same(FakeCrypto, opened.Provider.Game!.Crypto);
         // Named for the folder, which is what it lists.
         Assert.Equal("mymod", opened.TabTitle);
         Assert.Equal("mymod", opened.RootTitle);
