@@ -111,9 +111,12 @@ public sealed class RealGameTests
         LoadedGame game = RpfProvider.LoadGame(root);
         GameTextures.Tables tables = GameTextures.Tables.Build(root, game.Target, game.Crypto);
         // Cayo Perico's island, which its DLC's map update adds to the game's map: its archetype names the
-        // dictionary, and the island's gtxd.meta its parents.
+        // dictionary, and the island's gtxd.meta its parents. The piece's own +hidr comes first, in place of the
+        // textures it embeds, then the +hi of each dictionary before them all.
         string[] found = [.. tables.For("h4_mph4_ter02_track_02.ydr").Select(dictionary => Path.GetFileName(dictionary.Path))];
-        Assert.Equal(["h4_mph4_ter02_dirttracks.ytd", "gdislxtertracks.ytd", "gdislxterrain.ytd", "mapdetail.ytd"], found);
+        Assert.Equal(["h4_mph4_ter02_track_02+hidr.ytd",
+            "h4_mph4_ter02_dirttracks+hi.ytd", "gdislxtertracks+hi.ytd", "gdislxterrain+hi.ytd",
+            "h4_mph4_ter02_dirttracks.ytd", "gdislxtertracks.ytd", "gdislxterrain.ytd", "mapdetail.ytd"], found);
     }
 
     [Fact]
@@ -123,13 +126,14 @@ public sealed class RealGameTests
         LoadedGame game = RpfProvider.LoadGame(root);
         GameTextures.Tables tables = GameTextures.Tables.Build(root, game.Target, game.Crypto);
         string[] For(string model) => [.. tables.For(model).Select(dictionary => Path.GetFileName(dictionary.Path))];
-        // A part of the Dominator's kit (carcols), which carvariations gives the Dominator: its dictionary, up to vehshare.
-        Assert.Equal("dominator4.ytd", For("dom4_doorw_2r.yft")[0]);
+        // A part of the Dominator's kit (carcols), which carvariations gives the Dominator: its dictionary, up to vehshare,
+        // after the dictionary's +hi.
+        Assert.Equal(["dominator4+hi.ytd", "dominator4.ytd"], For("dom4_doorw_2r.yft")[..2]);
         Assert.Contains("vehshare.ytd", For("dom4_doorw_2r.yft"));
         // A part no kit names: the vehicle its RPF is named for (yosemite2_mods.rpf).
-        Assert.Equal("yosemite2.ytd", For("yose2_splitter_c.yft")[0]);
+        Assert.Equal(["yosemite2+hi.ytd", "yosemite2.ytd"], For("yose2_splitter_c.yft")[..2]);
         // The Veto's dictionary, which no txdRelationships entry gives a parent, ends in vehshare all the same.
-        Assert.Equal(["veto2.ytd", "vehshare.ytd"], For("veto2_pedal_ac.yft")[..2]);
+        Assert.Equal(["veto2+hi.ytd", "veto2.ytd", "vehshare.ytd"], For("veto2_pedal_ac.yft")[..3]);
         // The lowriders' interiors: patchday7ng's title update streaming changes give the Peyote's dictionary them.
         Assert.Contains("vehicles_lowrider.ytd", For("pey3_int_croc.yft"));
         // A wheel carcols lists, a DLC's or the base game's: vehshare, where the tyres' textures are.
