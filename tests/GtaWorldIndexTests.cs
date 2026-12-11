@@ -7,6 +7,8 @@ using RedFury.World;
 namespace HikariHopper.Tests;
 
 /// <summary>GTA V's world index, made from a real Legacy installation (<see cref="TestGames"/>); skipped without one.</summary>
+// The cache folder is process-wide, as in the explorer's tests.
+[Collection(ExplorerCollection.Name)]
 public sealed class GtaWorldIndexTests : IDisposable
 {
     private readonly string previousCache = AppCache.Folder;

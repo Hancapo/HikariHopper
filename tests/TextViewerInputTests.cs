@@ -206,7 +206,8 @@ public sealed class TextViewerInputTests
         window.MouseWheel(middle, new Vector(0, -1));
         // It eases out: a notch's whole distance once the glide has settled.
         TestWait.Until(() => Math.Abs(scroller.Offset.Y - SmoothScrolling.NotchDistance) < 1, "the glide to cover a notch");
-        TestWait.Pump(50);
+        // The last pixel takes a few of the glide's 70 ms time constants, then it lands on the notch.
+        TestWait.Pump(250);
         double scrolled = scroller.Offset.Y;
         Assert.Equal(SmoothScrolling.NotchDistance, scrolled, 1);
 

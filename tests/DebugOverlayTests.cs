@@ -15,6 +15,7 @@ namespace HikariHopper.Tests;
 /// The 3D views' debug overlay: its settings (Settings › Debug), what it measures, and the panel it draws at a view's
 /// top left.
 /// </summary>
+[Collection(ExplorerCollection.Name)]
 public sealed class DebugOverlayTests : ExplorerTestBase
 {
     [AvaloniaFact]

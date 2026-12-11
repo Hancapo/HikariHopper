@@ -9,6 +9,7 @@ using HikariHopper.Views;
 namespace HikariHopper.Tests;
 
 // The graphics settings, kept in a scratch registry key (ExplorerTestBase).
+[Collection(ExplorerCollection.Name)]
 public sealed class GraphicsSettingsTests : ExplorerTestBase
 {
     // On the UI thread, where the app changes them: a viewer another test left open hears each change.
