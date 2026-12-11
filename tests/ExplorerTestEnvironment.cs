@@ -59,7 +59,7 @@ public abstract class ExplorerTestBase : IDisposable
         Core.Search.SearchIndex.CacheFolder = Path.Combine(scratch, "index-cache");
         Core.Search.SearchIndex.ForgetAll();
         // So are the game's texture tables.
-        GameTextures.CacheFolder = Path.Combine(scratch, "texture-cache");
+        AppCache.Folder = Path.Combine(scratch, "texture-cache");
         GameTextures.ForgetAll();
         // And a scratch game, which has no models, has empty ones, at once.
         previousTableBuilder = GameTextures.Builder;

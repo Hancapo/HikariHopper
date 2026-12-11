@@ -13,17 +13,17 @@ namespace HikariHopper.Tests;
 public sealed class GameTextureDirectoryTests : IDisposable
 {
     private readonly string scratch = Directory.CreateTempSubdirectory("hh-names-").FullName;
-    private readonly string cacheFolder = GameTextures.CacheFolder;
+    private readonly string cacheFolder = AppCache.Folder;
 
     public GameTextureDirectoryTests()
     {
-        GameTextures.CacheFolder = Path.Combine(scratch, "cache");
+        AppCache.Folder = Path.Combine(scratch, "cache");
         GameTextureDirectory.ForgetAll();
     }
 
     public void Dispose()
     {
-        GameTextures.CacheFolder = cacheFolder;
+        AppCache.Folder = cacheFolder;
         GameTextureDirectory.ForgetAll();
         Directory.Delete(scratch, recursive: true);
     }
@@ -207,8 +207,8 @@ public sealed class RealGameTextureDirectoryTests
     public async Task A_vehicle_mod_part_finds_the_shared_vehicle_textures_of_the_base_game()
     {
         string root = TestGames.Legacy();
-        string cacheFolder = GameTextures.CacheFolder;
-        GameTextures.CacheFolder = Directory.CreateTempSubdirectory("hh-names-real-").FullName;
+        string cacheFolder = AppCache.Folder;
+        AppCache.Folder = Directory.CreateTempSubdirectory("hh-names-real-").FullName;
         try
         {
             GameTextureDirectory.ForgetAll();
@@ -223,8 +223,8 @@ public sealed class RealGameTextureDirectoryTests
         finally
         {
             GameTextureDirectory.ForgetAll();
-            string made = GameTextures.CacheFolder;
-            GameTextures.CacheFolder = cacheFolder;
+            string made = AppCache.Folder;
+            AppCache.Folder = cacheFolder;
             Directory.Delete(made, recursive: true);
         }
     }

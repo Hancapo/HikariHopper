@@ -205,7 +205,7 @@ internal sealed class GameWorld
     /// the game folder, and a name of the game's.
     /// </summary>
     internal static string CachePath(string root, string name) =>
-        Path.Combine(GameTextures.CacheFolder, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))[..16] + $"-{name}.bin");
+        Path.Combine(AppCache.Folder, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))[..16] + $"-{name}.bin");
 }
 
 /// <summary>

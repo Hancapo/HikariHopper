@@ -53,22 +53,19 @@ internal sealed class CollisionMesh
         return name.Length == 0 ? name : char.ToUpperInvariant(name[0]) + name[1..];
     }
 
-    /// <summary>The heading the parts panel lists a collision's materials under.</summary>
-    internal const string Section = "Materials";
-
     // What is drawn next wears the material's mark, which the parts panel lists.
     private void Material(BoundMaterialType type)
     {
         colour = Colour(type);
         material = Name(type);
-        mesh.Mark(material, colour, Section);
+        mesh.Mark(material, colour, PartHeadings.Materials);
     }
 
     /// <summary>Counts the material for the legend if the shape just added drew anything: skipped ones don't count.</summary>
     private void Counted(int trianglesBefore)
     {
         if (material is not null && mesh.TriangleCount > trianglesBefore)
-            mesh.Explain(material, colour, Section);
+            mesh.Explain(material, colour, PartHeadings.Materials);
     }
 
     private void Add(Bound bound, Matrix4x4 parent)

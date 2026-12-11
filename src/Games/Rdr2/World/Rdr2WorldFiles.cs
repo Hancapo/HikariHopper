@@ -3,16 +3,6 @@ using RedFury.Textures;
 
 namespace HikariHopper.Core;
 
-/// <summary>A file of the game, as the explorer has it: its path from the game folder, RPFs as folders, and its size.</summary>
-internal sealed record WorldFile(string Path, long Size)
-{
-    /// <summary>Its name, without its folders.</summary>
-    public string Name => Path[(Path.LastIndexOf('/') + 1)..];
-
-    /// <summary>Its name without its extension.</summary>
-    public string Title => System.IO.Path.GetFileNameWithoutExtension(Name);
-}
-
 /// <summary>
 /// Where the world's assets and maps are among the game's files: a catalog location (an RPF and the entries leading to
 /// the file, through nested RPFs) as the path the explorer shows it at, each entry named as the explorer names it

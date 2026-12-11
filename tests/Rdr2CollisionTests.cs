@@ -23,7 +23,7 @@ public sealed class Rdr2CollisionTests
         Assert.NotEmpty(content.Mesh.Legend);
         Assert.All(content.Mesh.Legend, entry => Assert.True(entry.Count > 0));
         Assert.Contains(content.Mesh.Legend, entry => !entry.Name.StartsWith("Material ", StringComparison.Ordinal));
-        Assert.All(content.Mesh.Marks, mark => Assert.Equal(CollisionMesh.Section, mark.Section));
+        Assert.All(content.Mesh.Marks, mark => Assert.Equal(PartHeadings.Materials, mark.Section));
     }
 
     [Fact]
