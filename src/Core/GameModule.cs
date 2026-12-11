@@ -4,9 +4,9 @@ namespace HikariHopper.Core;
 
 /// <summary>
 /// A game HikariHopper supports, as the rest of the app reaches it: what it's called and its editions
-/// (<see cref="Game"/>), what stops an installation of it opening, how its keys are loaded, and its mark. The app asks
-/// a game's module rather than checking which game it has, so each game's code stays in src/Games/&lt;Game&gt;, and
-/// another game is one more module (src/Games/GameModules.cs), not more checks.
+/// (<see cref="Game"/>), what stops an installation of it opening, how its keys are loaded, its archive format, and its
+/// mark. The app asks a game's module rather than checking which game it has, so each game's code stays in
+/// src/Games/&lt;Game&gt;, and another game is one more module (src/Games/GameModules.cs), not more checks.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public abstract class GameModule
@@ -40,5 +40,8 @@ public abstract class GameModule
     /// </summary>
     /// <exception cref="ArgumentException">An installation HikariHopper can't open, with what stops it.</exception>
     public abstract LoadedGame Load(string root, GameEditionInfo edition);
+
+    /// <summary>Its archive format: how the explorer recognises one of its archives and opens it.</summary>
+    public abstract ArchiveFormat Archives { get; }
 }
 

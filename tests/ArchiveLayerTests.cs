@@ -88,12 +88,23 @@ public sealed class ArchiveLayerTests : IDisposable
     }
 
     [Fact]
-    public void GTA_Vs_keys_pass_as_archive_keys()
+    public void Each_game_gives_the_format_its_archives_start_with()
     {
-        var crypto = new FiveFury.Cryptography.GameCrypto(new byte[32]);
-        ArchiveKeys? keys = crypto;
-        Assert.Same(crypto, Assert.IsType<Rpf7Keys>(keys).Crypto);
-        ArchiveKeys? none = (FiveFury.Cryptography.GameCrypto?)null;
-        Assert.Null(none);
+        Assert.Equal(RpfArchive.Magic, new HikariHopper.Games.Gta5.Gta5Game().Archives.Magic);
+        Assert.Equal(RedFury.Rpf.RpfHeader.Magic, new HikariHopper.Games.Rdr2.Rdr2Game().Archives.Magic);
+        // The games' formats tell their archives apart.
+        Assert.Equal(GameCatalog.Modules.Count, GameCatalog.Modules.Select(module => module.Archives.Magic).Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0x50, 0x4B, 0x03, 0x04, 0, 0, 0, 0 })]
+    [InlineData(new byte[] { 0x52, 0x50 })]
+    [InlineData(new byte[0])]
+    public void A_file_no_games_archives_start_as_is_none_of_theirs(byte[] start)
+    {
+        string path = Path.Combine(scratch, "other.rpf");
+        File.WriteAllBytes(path, start);
+        var thrown = Assert.Throws<InvalidDataException>(() => ArchiveNode.OpenRoot(path, null));
+        Assert.Equal("other.rpf isn't an archive of a game HikariHopper reads", thrown.Message);
     }
 }

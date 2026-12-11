@@ -60,7 +60,7 @@ public sealed class GameTextureDirectoryTests : IDisposable
         return archive;
     }
 
-    private static LoadedGame Loaded(string root) => new(root, GameTarget.Legacy, null!);
+    private static LoadedGame Loaded(string root) => LoadedGame.Gta5(root, GameTarget.Legacy, null!);
 
     [Fact]
     public async Task Every_dictionary_of_the_games_rpfs_is_found_by_the_names_it_holds_the_nearest_first()

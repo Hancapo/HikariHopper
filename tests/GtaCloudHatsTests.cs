@@ -413,7 +413,7 @@ public sealed class GtaCloudHatsTests
     {
         var keys = new Rpf7Keys(GameKeys.Load(Path.Combine(root, enhanced ? "GTA5_Enhanced.exe" : "GTA5.exe")));
         FiveFury.GameTarget target = enhanced ? FiveFury.GameTarget.Enhanced : FiveFury.GameTarget.Legacy;
-        GameClouds clouds = GameClouds.Read(new LoadedGame(root, target, keys.Crypto))!;
+        GameClouds clouds = GameClouds.Read(LoadedGame.Gta5(root, target, keys.Crypto))!;
         using var game = FiveFury.Assets.GameInstallation.Open(root, target, keys.Crypto,
             new FiveFury.Assets.GameInstallationOptions { DlcLevel = FiveFury.Assets.DlcLevel.Base });
         static uint Name(string name) => new CommonFury.Hashing.Hash32(name.ToLowerInvariant()).Value;

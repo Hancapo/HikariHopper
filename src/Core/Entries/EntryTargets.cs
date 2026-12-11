@@ -7,25 +7,8 @@ namespace HikariHopper.Core;
 public sealed record WorkspaceInfo(string Name, string SourcePath, string Version, string Platform);
 
 /// <summary>A game installation whose keys have been loaded: its folder, its edition (<see cref="GameCatalog"/>) and its keys.</summary>
-public sealed record LoadedGame(string Root, string Edition, ArchiveKeys Keys)
-{
-    /// <summary>A GTA V installation, its edition from <paramref name="target"/>.</summary>
-    public LoadedGame(string root, GameTarget target, GameCrypto crypto)
-        : this(root, Games.Gta5.Gta5Game.EditionOf(target), new Rpf7Keys(crypto))
-    {
-    }
-
-    /// <summary>Whether it's GTA V, whose texture tables, models and texture editor are GTA V's only so far.</summary>
-    public bool IsGtaV => Keys is Rpf7Keys;
-
-    /// <summary>GTA V's edition as FiveFury takes it; GTA V's only.</summary>
-    public GameTarget Target => IsGtaV
-        ? Games.Gta5.Gta5Game.TargetOf(Edition)
-        : throw new InvalidOperationException($"{Edition} isn't GTA V");
-
-    /// <summary>GTA V's keys; GTA V's only.</summary>
-    public GameCrypto Crypto => Keys is Rpf7Keys gta ? gta.Crypto : throw new InvalidOperationException($"{Edition} isn't GTA V");
-}
+/// <remarks>What it is as one game in particular is that game's (GTA V's: LoadedGta5).</remarks>
+public sealed record LoadedGame(string Root, string Edition, ArchiveKeys Keys);
 
 /// <summary>An archived file that can be saved back into its root RPF.</summary>
 public sealed record ArchiveEntryTarget(string RootPath, string EntryPath, GameCrypto? Crypto, ArchiveNode SourceArchive)
