@@ -11,7 +11,7 @@ public sealed record LoadedGame(string Root, string Edition, ArchiveKeys Keys)
 {
     /// <summary>A GTA V installation, its edition from <paramref name="target"/>.</summary>
     public LoadedGame(string root, GameTarget target, GameCrypto crypto)
-        : this(root, target == GameTarget.Enhanced ? GameSettings.EnhancedEdition : GameSettings.LegacyEdition, new Rpf7Keys(crypto))
+        : this(root, Games.Gta5.Gta5Game.EditionOf(target), new Rpf7Keys(crypto))
     {
     }
 
@@ -20,7 +20,7 @@ public sealed record LoadedGame(string Root, string Edition, ArchiveKeys Keys)
 
     /// <summary>GTA V's edition as FiveFury takes it; GTA V's only.</summary>
     public GameTarget Target => IsGtaV
-        ? Edition == GameSettings.EnhancedEdition ? GameTarget.Enhanced : GameTarget.Legacy
+        ? Games.Gta5.Gta5Game.TargetOf(Edition)
         : throw new InvalidOperationException($"{Edition} isn't GTA V");
 
     /// <summary>GTA V's keys; GTA V's only.</summary>

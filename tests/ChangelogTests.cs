@@ -1,5 +1,7 @@
 using Avalonia.Headless.XUnit;
 using HikariHopper.Core;
+using HikariHopper.Games.Gta5;
+using HikariHopper.Games.Rdr2;
 
 namespace HikariHopper.Tests;
 
@@ -109,7 +111,7 @@ public sealed class ChangelogTests
             - For RDR2.
             """));
         Avalonia.Controls.Control[] all = [.. Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(dialog).OfType<Avalonia.Controls.Control>()];
-        Assert.Equal([GameSettings.EnhancedEdition, GameSettings.Rdr2Edition],
+        Assert.Equal([Gta5Game.Enhanced, Rdr2Game.Edition],
             all.OfType<Views.Controls.EditionMark>().Select(mark => mark.Edition));
         Assert.Contains(all.OfType<Avalonia.Controls.TextBlock>(), text => text.Text == "Red Dead Redemption 2");
         // Each entry's row: the whole app's at the group's edge, a game's a step in.

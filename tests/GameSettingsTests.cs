@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using HikariHopper.Core;
 using HikariHopper.ViewModels;
+using HikariHopper.Games.Gta5;
 
 namespace HikariHopper.Tests;
 
@@ -13,7 +14,7 @@ public sealed class GameSettingsTests : ExplorerTestBase
     {
         string both = MakeGame("Both");
         File.WriteAllText(Path.Combine(both, "GTA5_Enhanced.exe"), "enhanced");
-        Assert.Equal(GameSettings.EnhancedEdition, GameSettings.GameEditionForPath(both));
+        Assert.Equal(Gta5Game.Enhanced, GameSettings.GameEditionForPath(both));
         Assert.Equal("", GameSettings.GameEditionForPath(Path.Combine(Work, "missing")));
     }
 
@@ -39,8 +40,8 @@ public sealed class GameSettingsTests : ExplorerTestBase
         string enhanced = MakeGame("Enhanced", "GTA5_Enhanced.exe");
         GameSettings.RememberGameRoot(legacy);
         GameSettings.RememberGameRoot(enhanced);
-        Assert.Equal(legacy, AppSettings.GetString(GameSettings.LegacyGameRootKey));
-        Assert.Equal(enhanced, AppSettings.GetString(GameSettings.EnhancedGameRootKey));
+        Assert.Equal(legacy, AppSettings.GetString(Gta5Game.LegacyRootKey));
+        Assert.Equal(enhanced, AppSettings.GetString(Gta5Game.EnhancedRootKey));
         Assert.Equal(enhanced, AppSettings.GetString(GameSettings.LastGameRootKey));
     }
 
@@ -52,7 +53,7 @@ public sealed class GameSettingsTests : ExplorerTestBase
         AppSettings.SetString(GameSettings.LastGameRootKey, legacy);
         GameSettings.MigrateLegacySettings();
         Assert.Equal(3, AppSettings.GetInt("settingsSchemaVersion"));
-        Assert.Equal(legacy, AppSettings.GetString(GameSettings.LegacyGameRootKey));
+        Assert.Equal(legacy, AppSettings.GetString(Gta5Game.LegacyRootKey));
     }
 
     [AvaloniaFact]
@@ -60,7 +61,7 @@ public sealed class GameSettingsTests : ExplorerTestBase
     {
         string enhanced = MakeGame("Enhanced", "GTA5_Enhanced.exe");
         AppSettings.SetInt("settingsSchemaVersion", 2);
-        AppSettings.SetString(GameSettings.EnhancedGameRootKey, enhanced);
+        AppSettings.SetString(Gta5Game.EnhancedRootKey, enhanced);
         GameSettings.MigrateLegacySettings();
         Assert.Equal(3, AppSettings.GetInt("settingsSchemaVersion"));
         Assert.Equal(enhanced, AppSettings.GetString(GameSettings.LastGameRootKey));
@@ -75,24 +76,24 @@ public sealed class GameSettingsTests : ExplorerTestBase
         int changes = 0;
         controller.PathsChanged += (_, _) => changes++;
 
-        controller.SetLegacyPath($"  \"{legacy}\"  ");
-        controller.SetEnhancedPath(invalid);
+        controller.SetPath(Gta5Game.Legacy, $"  \"{legacy}\"  ");
+        controller.SetPath(Gta5Game.Enhanced, invalid);
 
-        Assert.Equal(legacy, controller.LegacyPath);
-        Assert.True(controller.LegacyPathValid);
-        Assert.Equal(legacy, AppSettings.GetString(GameSettings.LegacyGameRootKey));
+        Assert.Equal(legacy, controller.PathFor(Gta5Game.Legacy));
+        Assert.True(controller.IsValid(Gta5Game.Legacy));
+        Assert.Equal(legacy, AppSettings.GetString(Gta5Game.LegacyRootKey));
         Assert.Equal(legacy, AppSettings.GetString(GameSettings.LastGameRootKey));
-        Assert.Equal(invalid, controller.EnhancedPath);
-        Assert.False(controller.EnhancedPathValid);
-        Assert.Equal(invalid, AppSettings.GetString(GameSettings.EnhancedGameRootKey));
+        Assert.Equal(invalid, controller.PathFor(Gta5Game.Enhanced));
+        Assert.False(controller.IsValid(Gta5Game.Enhanced));
+        Assert.Equal(invalid, AppSettings.GetString(Gta5Game.EnhancedRootKey));
         Assert.Equal(2, changes);
 
-        controller.SetEnhancedPath("");
-        Assert.Equal("", AppSettings.GetString(GameSettings.EnhancedGameRootKey));
+        controller.SetPath(Gta5Game.Enhanced, "");
+        Assert.Equal("", AppSettings.GetString(Gta5Game.EnhancedRootKey));
         Assert.Equal(3, changes);
 
-        controller.SetLegacyPath("");
-        Assert.Equal("", AppSettings.GetString(GameSettings.LegacyGameRootKey));
+        controller.SetPath(Gta5Game.Legacy, "");
+        Assert.Equal("", AppSettings.GetString(Gta5Game.LegacyRootKey));
         Assert.Equal("", AppSettings.GetString(GameSettings.LastGameRootKey));
         Assert.Equal(4, changes);
     }
@@ -101,12 +102,12 @@ public sealed class GameSettingsTests : ExplorerTestBase
     public void ConfiguredGameOpensWithoutAFolderDialog()
     {
         string legacy = MakeGame("Legacy");
-        AppSettings.SetString(GameSettings.LegacyGameRootKey, legacy);
+        AppSettings.SetString(Gta5Game.LegacyRootKey, legacy);
         var bridge = new ExplorerViewModel();
         var opened = new List<string>();
         bridge.GameOpened += (_, path) => opened.Add(path);
 
-        bridge.OpenConfiguredGame(GameSettings.LegacyEdition);
+        bridge.OpenConfiguredGame(Gta5Game.Legacy);
         Assert.True(bridge.GameLoading);
         Assert.Equal("Grand Theft Auto V Legacy", bridge.GameLoadingName);
         Assert.Equal("Loading Grand Theft Auto V Legacy…", bridge.Status);
@@ -214,7 +215,7 @@ public sealed class GameSettingsTests : ExplorerTestBase
     public void MissingConfiguredGamePointsToSettings()
     {
         var bridge = new ExplorerViewModel();
-        bridge.OpenConfiguredGame(GameSettings.EnhancedEdition);
+        bridge.OpenConfiguredGame(Gta5Game.Enhanced);
         Assert.Equal("Configure the GTA V Enhanced path in Settings", bridge.Status);
         bridge.OpenConfiguredGame();
         Assert.Equal("Configure the game path in Settings", bridge.Status);
@@ -245,8 +246,8 @@ public sealed class GameSettingsTests : ExplorerTestBase
 
         tabs.ActiveBridge.OpenGame(enhanced);
 
-        Assert.Equal(enhanced, tabs.GamePathSettings.EnhancedPath);
-        Assert.True(tabs.GamePathSettings.EnhancedPathValid);
+        Assert.Equal(enhanced, tabs.GamePathSettings.PathFor(Gta5Game.Enhanced));
+        Assert.True(tabs.GamePathSettings.IsValid(Gta5Game.Enhanced));
         Assert.Equal(1, changes);
         Assert.Contains(nameof(ExplorerTabsViewModel.RecentGames), notified);
         Assert.Contains(nameof(ExplorerTabsViewModel.ActiveBridge), notified);

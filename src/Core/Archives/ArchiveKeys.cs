@@ -27,6 +27,6 @@ public sealed record Rdr2Keys(Rdr2Crypto Crypto) : ArchiveKeys
         return new Rdr2Keys(Rdr2Crypto.Read(copy.ToArray()));
     });
 
-    /// <summary>The tables HikariHopper ships, for <see cref="GameSettings.Rdr2SupportedBuild"/> of the game.</summary>
+    /// <summary>The tables HikariHopper ships, for <see cref="Games.Rdr2.Rdr2Game.SupportedBuild"/> of the game.</summary>
     public static Rdr2Keys Bundled => Shipped.Value;
 }

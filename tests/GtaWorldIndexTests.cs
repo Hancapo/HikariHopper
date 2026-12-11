@@ -3,6 +3,7 @@ using System.Numerics;
 using FiveFury.Cryptography;
 using HikariHopper.Core;
 using RedFury.World;
+using HikariHopper.Games.Gta5;
 
 namespace HikariHopper.Tests;
 
@@ -41,7 +42,7 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.True(index.MapCount > 1000, $"{index.MapCount} maps");
             Assert.True(index.Lod.Nodes.Count > 100_000, $"{index.Lod.Nodes.Count} placements");
             // Legion Square's landmark has the city around it, at every level of detail.
-            WorldLandmark landmark = GameCatalog.Games.Single(game => game.Id == GameCatalog.GtaV).Landmark!;
+            WorldLandmark landmark = GameCatalog.Games.Single(game => game.Id == Gta5Game.Id).Landmark!;
             WorldLodNode[] near = [.. index.Lod.Nodes.Where(node => Vector2.Distance(new(node.Center.X, node.Center.Y), new(landmark.Eye.X, landmark.Eye.Y)) < 150)];
             Assert.True(near.Length > 200, $"{near.Length} placements near Legion Square");
             Assert.Contains(near, node => node.Parent is not null);

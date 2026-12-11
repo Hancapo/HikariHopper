@@ -506,7 +506,7 @@ public sealed partial class ExplorerViewModel
         {
             Dictionaries = DictionariesBeside(entry),
             GameDictionaries = GameDictionaries(entry.Name),
-            CollisionMaterials = entry.Name.EndsWith(".ybn", StringComparison.OrdinalIgnoreCase) && Provider.GameEditionId == GameSettings.Rdr2Edition
+            CollisionMaterials = entry.Name.EndsWith(".ybn", StringComparison.OrdinalIgnoreCase)
                 && Provider.GamePath.Length > 0 && Provider.Keys is Rdr2Keys rdr2Keys ? Rdr2CollisionMaterials.ForGame(Provider.GamePath, rdr2Keys.Crypto) : null,
             GameHolding = GameHolding(LoadedGameOfProvider(), GamePathOf(entry)),
             GamePaints = GamePaints(entry.Name),
@@ -581,7 +581,7 @@ public sealed partial class ExplorerViewModel
 
     /// <summary>The open Red Dead Redemption 2 game's texture index; null for any other game, or none.</summary>
     private Rdr2TextureIndex? Rdr2IndexOfProvider() =>
-        Provider.GameEditionId == GameSettings.Rdr2Edition && Provider.GamePath.Length > 0 && Provider.Keys is Rdr2Keys keys
+        Provider.GamePath.Length > 0 && Provider.Keys is Rdr2Keys keys
             ? Rdr2TextureIndex.ForGame(Provider.GamePath, keys.Crypto)
             : null;
 

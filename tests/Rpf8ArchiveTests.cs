@@ -3,6 +3,7 @@ using HikariHopper.ViewModels;
 using RedFury.Resources;
 using RedFury.Rpf;
 using Hash32 = CommonFury.Hashing.Hash32;
+using HikariHopper.Games.Rdr2;
 
 namespace HikariHopper.Tests;
 
@@ -112,7 +113,7 @@ public sealed class Rpf8ArchiveTests : ExplorerTestBase
         ExplorerViewModel.GameLoader = path => RpfProvider.LoadGame(path);
         var tab = new ExplorerViewModel();
         tab.OpenGame(game);
-        Assert.Equal(GameSettings.Rdr2Edition, tab.GameEditionId);
+        Assert.Equal(Rdr2Game.Edition, tab.GameEditionId);
         tab.GoToAddress("common_0.rpf");
         Assert.True(tab.Provider.InArchive);
         Assert.Equal("RPF8", tab.Provider.Info.Version);
