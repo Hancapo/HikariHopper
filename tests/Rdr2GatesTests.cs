@@ -42,8 +42,8 @@ public sealed class Rdr2GatesTests : ExplorerTestBase
         Assert.False(tab.SelectionDeletable);
         // Anything that would change it says why, rather than failing in FiveFury.
         var error = Assert.Throws<ArgumentException>(() => tab.Provider.CreationTarget());
-        Assert.Equal(RpfProvider.ReadOnlyArchive, error.Message);
-        Assert.Equal(RpfProvider.ReadOnlyArchive,
+        Assert.Equal(Rpf8ArchiveNode.ReadOnly, error.Message);
+        Assert.Equal(Rpf8ArchiveNode.ReadOnly,
             Assert.Throws<ArgumentException>(() => tab.Provider.GetArchiveEntryTarget(tab.Provider.Entries().First())).Message);
         // Its files still read.
         Assert.Equal("hello"u8.ToArray(), tab.Provider.ReadEntryBytes(tab.Provider.Entries().First(entry => entry.Name == "0x12345678")));

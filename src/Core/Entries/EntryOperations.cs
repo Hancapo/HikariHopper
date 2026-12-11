@@ -1,10 +1,12 @@
-using FiveFury.Rpf;
 using FiveFury.Ytd;
 using HikariHopper.Infrastructure;
 
 namespace HikariHopper.Core;
 
-/// <summary>Creation, import and deletion of explorer entries, on disk or inside RPF archives.</summary>
+/// <summary>
+/// Creation, import and deletion of explorer entries, on disk or inside RPF archives, which the archive's format writes
+/// (<see cref="ArchiveWriting"/>).
+/// </summary>
 public static class EntryOperations
 {
     public static string CreateFolderAt(EntryCreationTarget target, string name)
@@ -12,7 +14,7 @@ public static class EntryOperations
         string normalized = EntryNames.NormalizeEntryName(name);
         if (target.InArchive)
             MutateTargetArchive(target, normalized,
-                archive => archive.AddDirectory(EntryNames.ArchiveChildPath(target.InternalDirectory, normalized)));
+                archive => archive.AddFolder(EntryNames.ArchiveChildPath(target.InternalDirectory, normalized)));
         else
             Directory.CreateDirectory(LooseDestination(target, normalized));
         return normalized;
@@ -21,7 +23,7 @@ public static class EntryOperations
     public static string CreateEmptyRpfAt(EntryCreationTarget target, string name)
     {
         string normalized = EntryNames.NormalizeRpfName(name);
-        StoreRpf(target, normalized, new RpfArchive(normalized));
+        StoreRpf(target, normalized, NewArchives(target).Create(normalized));
         return normalized;
     }
 
@@ -41,7 +43,7 @@ public static class EntryOperations
         if (!Directory.Exists(sourcePath))
             throw new ArgumentException($"RPF source folder does not exist: {sourcePath}");
         string normalized = EntryNames.NormalizeRpfName(name);
-        StoreRpf(target, normalized, RpfArchive.FromDirectory(sourcePath, normalized));
+        StoreRpf(target, normalized, NewArchives(target).FromFolder(normalized, sourcePath));
         return normalized;
     }
 
@@ -61,8 +63,7 @@ public static class EntryOperations
             throw new ArgumentException($"Not a valid ZIP archive: {Path.GetFileName(sourcePath)}", exception);
         }
         input.Position = 0;
-        RpfArchive archive = RpfArchive.FromZip(input, normalized);
-        StoreRpf(target, normalized, archive);
+        StoreRpf(target, normalized, NewArchives(target).FromZip(normalized, input));
         return normalized;
     }
 
@@ -115,13 +116,12 @@ public static class EntryOperations
         }
         SaveTargetArchive(target, archive =>
         {
-            RpfDirectoryEntry directory = DirectoryAt(archive, target.InternalDirectory)
+            IReadOnlyList<string> names = archive.Names(target.InternalDirectory)
                 ?? throw new ArgumentException($"Could not find archive folder: {target.InternalDirectory}");
-            RpfEntry entry = directory.Children.FirstOrDefault(child => string.Equals(child.Name, name, StringComparison.Ordinal))
-                ?? throw new ArgumentException($"Not found: {name}");
-            EntryNames.EnsureEntryNameAvailable(newName,
-                directory.Children.Where(child => !ReferenceEquals(child, entry)).Select(child => child.Name));
-            entry.Name = newName;
+            if (!names.Contains(name, StringComparer.Ordinal))
+                throw new ArgumentException($"Not found: {name}");
+            EntryNames.EnsureEntryNameAvailable(newName, names.Where(other => !string.Equals(other, name, StringComparison.Ordinal)));
+            archive.Rename(target.InternalDirectory, name, newName);
         });
         return newName;
     }
@@ -234,13 +234,11 @@ public static class EntryOperations
         var written = new List<string>();
         SaveTargetArchive(target, archive =>
         {
-            RpfDirectoryEntry directory = DirectoryAt(archive, target.InternalDirectory)
-                ?? throw new ArgumentException($"Could not find archive folder: {target.InternalDirectory}");
-            var existing = directory.Children.Select(child => child.Name).ToList();
-            var finals = Place(resolved, existing,
-                name => directory.Children.Any(child => child is RpfDirectoryEntry && string.Equals(child.Name, name, StringComparison.OrdinalIgnoreCase)), conflict);
-            // File-backed: FiveFury reads each source while the archive is written right after, so the write is what
-            // takes the time, and it grows by about what is added.
+            var existing = (archive.Names(target.InternalDirectory)
+                ?? throw new ArgumentException($"Could not find archive folder: {target.InternalDirectory}")).ToList();
+            var finals = Place(resolved, existing, name => archive.HoldsFolder(target.InternalDirectory, name), conflict);
+            // File-backed: each source is read while the archive is written right after, so the write is what takes
+            // the time, and it grows by about what is added.
             foreach (var (source, name, replace) in finals)
             {
                 AddToArchive(archive, EntryNames.ArchiveChildPath(target.InternalDirectory, name), source, replace);
@@ -404,20 +402,20 @@ public static class EntryOperations
     /// Adds a file at <paramref name="path"/> in the archive, or a folder there with everything in it. With
     /// <paramref name="replace"/>, a file already there is replaced and a folder already there is merged into.
     /// </summary>
-    private static void AddToArchive(RpfArchive archive, string path, string source, bool replace = false)
+    private static void AddToArchive(ArchiveEdit archive, string path, string source, bool replace = false)
     {
         if (File.Exists(source))
         {
-            if (replace && archive.Find(path) is { } existing)
+            if (replace && archive.Find(path) is not ArchiveEditItem.None and var existing)
             {
-                if (existing is RpfDirectoryEntry)
-                    throw new ArgumentException($"{existing.Name} is a folder here; a file can't replace it");
-                archive.Remove(existing);
+                if (existing == ArchiveEditItem.Folder)
+                    throw new ArgumentException($"{path[(path.LastIndexOf('/') + 1)..]} is a folder here; a file can't replace it");
+                archive.Remove(path);
             }
             archive.AddFile(path, source);
             return;
         }
-        archive.AddDirectory(path);
+        archive.AddFolder(path);
         foreach (string file in Directory.EnumerateFiles(source))
             AddToArchive(archive, EntryNames.ArchiveChildPath(path, EntryNames.NormalizeEntryName(Path.GetFileName(file))), file, replace);
         foreach (string folder in Directory.EnumerateDirectories(source))
@@ -434,17 +432,17 @@ public static class EntryOperations
             throw new ArgumentException("No RPF items were selected for deletion");
         SaveTargetArchive(target.Location, archive =>
         {
-            var entries = new List<RpfEntry>();
+            // Every one found before any goes.
+            var paths = new List<string>();
             foreach (string path in target.ArchivePaths)
             {
                 string normalized = EntryNames.NormalizedDirectory(path);
-                RpfEntry? entry = normalized == "." ? null : archive.Find(normalized);
-                if (entry is null || entry.Parent is null)
+                if (normalized == "." || archive.Find(normalized) == ArchiveEditItem.None)
                     throw new ArgumentException($"Could not find deletable archive item: {path}");
-                entries.Add(entry);
+                paths.Add(normalized);
             }
-            foreach (RpfEntry entry in entries)
-                archive.Remove(entry);
+            foreach (string path in paths)
+                archive.Remove(path);
         });
         return target.ArchivePaths.Count;
     }
@@ -499,7 +497,12 @@ public static class EntryOperations
         return Path.Combine(target.Directory, name);
     }
 
-    private static void StoreRpf(EntryCreationTarget target, string name, RpfArchive archive)
+    // A new archive in a game's folder is the game's format, or, where that can't be written, the one new archives are
+    // made with (ArchiveWriting.Default); inside an archive, the archive's own.
+    private static ArchiveWriting NewArchives(EntryCreationTarget target) =>
+        target.InArchive ? Writing(target) : target.Writing ?? ArchiveWriting.Default;
+
+    private static void StoreRpf(EntryCreationTarget target, string name, NewArchive archive)
     {
         if (!target.InArchive)
         {
@@ -508,7 +511,7 @@ public static class EntryOperations
         }
         byte[] data = archive.Write();
         MutateTargetArchive(target, name,
-            owner => owner.AddBinary(EntryNames.ArchiveChildPath(target.InternalDirectory, name), data));
+            owner => owner.Add(EntryNames.ArchiveChildPath(target.InternalDirectory, name), data));
     }
 
     private static void StoreFileBytes(EntryCreationTarget target, string name, byte[] data)
@@ -520,29 +523,31 @@ public static class EntryOperations
             return;
         }
         MutateTargetArchive(target, name,
-            archive => ArchiveWriter.AddStandalone(archive, EntryNames.ArchiveChildPath(target.InternalDirectory, name), data));
+            archive => archive.Add(EntryNames.ArchiveChildPath(target.InternalDirectory, name), data));
     }
 
-    private static void MutateTargetArchive(EntryCreationTarget target, string name, Action<RpfArchive> mutation) =>
+    private static void MutateTargetArchive(EntryCreationTarget target, string name, Action<ArchiveEdit> mutation) =>
         SaveTargetArchive(target, archive =>
         {
-            RpfDirectoryEntry directory = DirectoryAt(archive, target.InternalDirectory)
+            IReadOnlyList<string> names = archive.Names(target.InternalDirectory)
                 ?? throw new ArgumentException($"Could not find archive folder: {target.InternalDirectory}");
-            EntryNames.EnsureEntryNameAvailable(name, directory.Children.Select(child => child.Name));
+            EntryNames.EnsureEntryNameAvailable(name, names);
             mutation(archive);
         });
 
-    private static void SaveTargetArchive(EntryCreationTarget target, Action<RpfArchive> mutation)
+    private static void SaveTargetArchive(EntryCreationTarget target, Action<ArchiveEdit> mutation)
     {
         if (target.ArchivePath is null)
             throw new ArgumentException("No writable RPF archive is open");
-        ArchiveWriter.Mutate(target.ArchivePath, target.Crypto, target.ArchivePrefix, mutation);
+        Writing(target).Edit(target.ArchivePath, target.Keys, target.ArchivePrefix, mutation);
     }
 
-    private static RpfDirectoryEntry? DirectoryAt(RpfArchive archive, string path)
+    // How the target's archive is written: its format's, by its first four bytes. The explorer offers no change to an
+    // archive that can't be written (RpfProvider.ArchiveWritable); this is for anything that asks anyway.
+    private static ArchiveWriting Writing(EntryCreationTarget target)
     {
-        string normalized = EntryNames.NormalizedDirectory(path);
-        return normalized == "." ? archive.Root : archive.Find(normalized) as RpfDirectoryEntry;
+        string path = target.ArchivePath ?? throw new ArgumentException("No writable RPF archive is open");
+        return ArchiveFormat.Of(path).Writing ?? throw new ArgumentException($"{Path.GetFileName(path)} can't be changed yet");
     }
 
     private static void CopyStat(string source, string destination)

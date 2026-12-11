@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.IO.Compression;
-using FiveFury.Rpf;
 
 namespace HikariHopper.Core.Search;
 

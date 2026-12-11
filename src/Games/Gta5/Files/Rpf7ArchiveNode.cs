@@ -45,6 +45,8 @@ public sealed class Rpf7ArchiveNode : ArchiveNode
 
     public override string ResourceFormat => "RSC7";
 
+    public override ArchiveWriting Writing => Rpf7Writer.Instance;
+
     public override ArchiveEntry RootDirectory => Wrap(Archive.Root);
 
     /// <summary>Opens a root archive with a read-only handle that tolerates concurrent replacement.</summary>

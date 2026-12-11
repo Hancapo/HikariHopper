@@ -86,17 +86,13 @@ public abstract class ArchiveNode
     /// <paramref name="keys"/> when they're that format's.
     /// </summary>
     /// <exception cref="InvalidDataException">No game's archives start as it does.</exception>
-    public static ArchiveNode OpenRoot(string path, ArchiveKeys? keys)
-    {
-        Span<byte> start = stackalloc byte[4];
-        uint magic = 0;
-        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            if (stream.ReadAtLeast(start, 4, throwOnEndOfStream: false) == 4)
-                magic = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(start);
-        ArchiveFormat format = GameCatalog.Modules.Select(module => module.Archives).FirstOrDefault(format => format.Magic == magic)
-            ?? throw new InvalidDataException($"{Path.GetFileName(path)} isn't an archive of a game HikariHopper reads");
-        return format.Open(path, keys);
-    }
+    public static ArchiveNode OpenRoot(string path, ArchiveKeys? keys) => ArchiveFormat.Of(path).Open(path, keys);
+
+    /// <summary>How it's written, the root archive and every one nested in it; null while it can't be.</summary>
+    public virtual ArchiveWriting? Writing => null;
+
+    /// <summary>Why it can't be changed, as the explorer says it, when <see cref="Writing"/> is null.</summary>
+    public virtual string ReadOnlyReason => $"{Format} archives can't be changed yet";
 
     /// <summary>Full path of an entry of this archive from the root archive.</summary>
     public string FullPath(ArchiveEntry entry)
@@ -105,6 +101,30 @@ public abstract class ArchiveNode
         if (Prefix.Length == 0)
             return local;
         return local.Length == 0 ? Prefix : $"{Prefix}/{local}";
+    }
+
+    /// <summary>The archive whose prefix is exactly <paramref name="prefix"/>, from this one, opening nested archives on the way.</summary>
+    /// <exception cref="ArgumentException">There's no nested archive there.</exception>
+    public ArchiveNode NestedAt(string prefix)
+    {
+        ArchiveNode current = this;
+        string remaining = prefix.Replace('\\', '/').Trim('/');
+        while (remaining.Length > 0)
+        {
+            string[] parts = remaining.Split('/');
+            ArchiveNode? next = null;
+            for (int count = 1; count <= parts.Length && next is null; count++)
+            {
+                if (current.EntryAt(string.Join('/', parts[..count])) is { IsBinaryFile: true } binary
+                    && binary.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase))
+                {
+                    next = current.OpenNested(binary);
+                    remaining = string.Join('/', parts[count..]);
+                }
+            }
+            current = next ?? throw new ArgumentException($"Could not find nested archive: {prefix}");
+        }
+        return current;
     }
 
     /// <summary>The already loaded child archive read from <paramref name="entry"/>, if any.</summary>

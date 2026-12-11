@@ -55,8 +55,8 @@ public sealed class Gta5Game : GameModule
     public override LoadedGame Load(string root, GameEditionInfo edition) =>
         LoadedGame.Gta5(root, TargetOf(edition.Id), GameKeys.Load(Path.Combine(root, edition.Executable)));
 
-    // RPF7, through FiveFury; an archive opened without GTA V's keys gets any installation's that are cached, which is
-    // all an encrypted one needs.
+    // RPF7, read and written through FiveFury; an archive opened without GTA V's keys gets any installation's that are
+    // cached, which is all an encrypted one needs.
     public override ArchiveFormat Archives { get; } =
-        new(FiveFury.Rpf.RpfArchive.Magic, (path, keys) => Rpf7ArchiveNode.OpenRoot(path, keys as Rpf7Keys ?? Rpf7Keys.Default()));
+        new(FiveFury.Rpf.RpfArchive.Magic, (path, keys) => Rpf7ArchiveNode.OpenRoot(path, keys as Rpf7Keys ?? Rpf7Keys.Default()), Rpf7Writer.Instance);
 }
