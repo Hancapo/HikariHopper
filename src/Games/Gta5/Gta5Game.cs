@@ -111,6 +111,9 @@ public sealed class Gta5Game : GameModule
     ];
 
     // Its world has its sky behind it, and its fog over it.
+    internal override WorldIndex? BuildWorld(string root, ArchiveKeys keys, FiveFury.Assets.DlcLevel level, Action<WorldProgress> report,
+        CancellationToken cancellation) => keys is Rpf7Keys gta ? GtaWorldIndex.Build(root, gta, level, report, cancellation) : null;
+
     internal override void PrepareWorld(Rendering.ViewportRenderer renderer) => Rendering.GtaWorldPasses.PrepareFor(renderer);
 
     // RPF7, read and written through FiveFury; an archive opened without GTA V's keys gets any installation's that are

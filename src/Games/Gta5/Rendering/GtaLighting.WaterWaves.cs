@@ -432,7 +432,7 @@ internal sealed partial class GtaLighting
     {
         if (!WavesShown)
             return;
-        renderer.WaterQuadsDrawn(waterQuads);
+        renderer.WaterDrawn(waterQuads);
         if (waterQuads.Count == 0)
             return;
         CreateWaterGridPipeline();

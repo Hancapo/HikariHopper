@@ -197,7 +197,7 @@ internal sealed class GtaWorldIndex : WorldIndex
             if (key.Member >= water.Quads.Count)
                 throw new FileNotFoundException($"Asset {key} not found.");
             WorldAsset quad = GtaWorldAssets.From(key, water.Surface((int)key.Member, WaterTextures()), [], TextureId);
-            quad.WaterQuad = water.QuadOnMap((int)key.Member);
+            quad.GameData = water.QuadOnMap((int)key.Member);
             return quad;
         }
         GameFileType type = TypeOf(key.Extension) is { } known and not GameFileType.Ymap ? known
@@ -714,7 +714,7 @@ internal sealed class GtaWorldIndex : WorldIndex
         });
         try
         {
-            string key = GtaDlcLevels.Key(level);
+            string key = WorldLevel.Key(level);
             string fingerprint = GameWorld.Fingerprint(root, $"{CacheVersion}|{target}|{key}"), cache = GameWorld.CachePath(root, $"gta-world-{key}");
             (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, InteriorAmbient> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
         TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales)? catalog = null;

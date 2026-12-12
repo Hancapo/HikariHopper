@@ -193,8 +193,8 @@ internal sealed class TextureLookup
         try
         {
             // Parsed once for every model that reads it, when it says what it holds; either game's.
-            return dictionary.Key is { } key ? ParsedDictionaries.Get(key, () => Rdr2Textures.Parse(dictionary.Read()))
-                : Rdr2Textures.Parse(dictionary.Read());
+            return dictionary.Key is { } key ? ParsedDictionaries.Get(key, () => TextureDictionaryFormat.ViewerTexturesOf(dictionary.Read()))
+                : TextureDictionaryFormat.ViewerTexturesOf(dictionary.Read());
         }
         catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException or NotSupportedException
             or IOException or UnauthorizedAccessException)

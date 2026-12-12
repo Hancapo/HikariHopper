@@ -51,8 +51,11 @@ internal sealed class WorldAsset
 
     public WorldAssetKey Key { get; }
 
-    /// <summary>A GTA V water quad's rectangle on the map, for the water's fine grid near the camera; null for any other.</summary>
-    public GtaWaterQuad? WaterQuad { get; set; }
+    /// <summary>
+    /// What its game keeps with it beyond its model, passed through to the renderer untouched (GTA V's water quad, its
+    /// rectangle on the map for the water's fine grid near the camera); null for none.
+    /// </summary>
+    public object? GameData { get; set; }
 
     /// <summary>
     /// A tree's model, as its archetype says (GTA V's IsTree): the game draws its cut-out bucket with face culling off,

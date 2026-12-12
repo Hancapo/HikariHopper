@@ -3,12 +3,6 @@ using FiveFury.Assets;
 
 namespace HikariHopper.Core;
 
-/// <summary>A DLC level a world can be shown at, as its menu names it.</summary>
-/// <param name="Level">The base game, all DLC, or every update released up to a pack (through its folder).</param>
-/// <param name="Name">The update's name, or its pack's folder when it has none here.</param>
-/// <param name="Folder">The pack's folder, shown beside the name; "" for the base game and all DLC.</param>
-internal sealed record WorldLevel(DlcLevel Level, string Name, string Folder);
-
 /// <summary>
 /// The DLC levels GTA V's world can be shown at: the base game, then each update in the order they came out, each with
 /// every update before it, up to the latest, which is all DLC. The updates came out in the order the game loads their
@@ -85,22 +79,6 @@ internal static class GtaDlcLevels
     private static readonly (string Late, string After)[] ReleasedAfter = [("spupgrade", "mplts")];
 
     private static bool IsContent(DlcPackType type) => type.Value is "EXTRACONTENT_COMPAT_PACK" or "EXTRACONTENT_PAID_PACK";
-
-    /// <summary>A level as the settings keep it: "base", "all", or the folder of the pack it goes up to.</summary>
-    public static string Key(DlcLevel level) => level.Kind switch
-    {
-        DlcLevelKind.Base => "base",
-        DlcLevelKind.All => "all",
-        _ => level.PackName!,
-    };
-
-    /// <summary>A level kept by <see cref="Key"/>; the base game for none, the world's level until another is picked.</summary>
-    public static DlcLevel Parse(string? key) => key switch
-    {
-        null or "" or "base" => DlcLevel.Base,
-        "all" => DlcLevel.All,
-        _ => DlcLevel.Through(key),
-    };
 
     // The updates' names, by their pack's folder; a pack without one here shows its folder.
     private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase)
