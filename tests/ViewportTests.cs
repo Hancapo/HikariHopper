@@ -633,7 +633,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         Assert.Equal(4, viewer.Surfaces!.Materials.Single().Diffuse!.Width);
         Assert.True(viewer.OpenTextures());
         byte[] saved = Triangle(8);
-        tell!(new SavedDocument([.. Rendering.ModelContent.EmbeddedTextures("tri.ydr", saved).Textures], saved));
+        tell!(new SavedDocument([.. Rendering.ModelContent.EmbeddedTextures("tri.ydr", saved)], saved));
         Wait(viewer.TexturesSaved);
         Assert.Equal(8, viewer.Surfaces!.Materials.Single().Diffuse!.Width);
         // As it was: the time of day stays.

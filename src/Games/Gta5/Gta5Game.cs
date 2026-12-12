@@ -98,6 +98,8 @@ public sealed class Gta5Game : GameModule
 
     public override Textures.TextureDictionaryFormat TextureDictionaries => Textures.YtdFormat.Instance;
 
+    internal override Rendering.ModelFormat Models => Rendering.GtaModelFormat.Instance;
+
     // RPF7, read and written through FiveFury; an archive opened without GTA V's keys gets any installation's that are
     // cached, which is all an encrypted one needs.
     public override ArchiveFormat Archives { get; } =

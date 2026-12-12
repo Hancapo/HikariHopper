@@ -216,7 +216,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                 GameFileType.Ydr => [new SceneModel(name, Ydr.Read(data, mode: ResourceReadMode.Transient).Drawable, Matrix4x4.Identity)],
                 GameFileType.Yft => [.. FragmentModels.Of(fragment!, name).Where(model => model.Variant != ModelVariant.Damaged)],
                 _ => [.. Ydd.Read(data, mode: ResourceReadMode.Transient).Drawables.Where(entry => key.Member == 0 || entry.Name.Value == key.Member)
-                    .Select(entry => new SceneModel(ModelContent.EntryName(entry.Name.Value, entry.Drawable.Name), entry.Drawable, Matrix4x4.Identity))],
+                    .Select(entry => new SceneModel(GtaModelFormat.EntryName(entry.Name.Value, entry.Drawable.Name), entry.Drawable, Matrix4x4.Identity))],
             };
         }
         finally

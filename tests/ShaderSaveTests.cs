@@ -343,7 +343,7 @@ public sealed class SaveTargetTests : ExplorerTestBase
             TestWait.Pump(10);
         Assert.NotNull(told);
         Assert.Equal("tri_x", Assert.Single(told.Textures).Name);
-        Assert.Equal("tri_x", Rendering.ModelContent.EmbeddedTextures("tri.ydr", told.Data).Textures.Single().Name);
+        Assert.Equal("tri_x", Rendering.ModelContent.EmbeddedTextures("tri.ydr", told.Data).Single().Name);
         Assert.False(bridge.TextureViewer.Modified);
         Assert.Equal(before, File.ReadAllBytes(archivePath));
 

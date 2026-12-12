@@ -546,46 +546,26 @@ public sealed partial class ExplorerViewModel
 
 
     /// <summary>
-    /// A drawable's embedded textures from the 3D viewer, in the texture viewer, as the viewer has them: a GTA V .ydr as
-    /// the drawable it is, a .yft's or .ydd's as a dictionary of their own. Their saves go into the viewer's drawable,
-    /// not the file, which the viewer writes with its shader values when it is saved. Red Dead Redemption 2's, which
-    /// can't be written back yet, open as a dictionary of their own, to look at and save elsewhere.
+    /// A drawable's embedded textures from the 3D viewer, in the texture viewer, as the viewer has them: the model's
+    /// file itself when its game edits them there (a GTA V .ydr), otherwise a dictionary of their own. Where they go
+    /// back into the model, their saves go into the viewer's drawable, not the file, which the viewer writes with its
+    /// shader values when it is saved; where they can't yet (Red Dead Redemption 2's), the dictionary is saved
+    /// elsewhere (Save as).
     /// </summary>
     internal void OpenModelTextures(EmbeddedTextures textures)
     {
+        string name = textures.Name;
         byte[] data = textures.Data;
-        if (Textures.Rdr2TextureSource.IsRdr2(data))
-        {
-            OpenEmbeddedDictionary(textures.Name, data, null, textures.Saved, intoModel: false);
-            return;
-        }
-        if (textures.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase) && textures.Textures is null)
-        {
-            TextureViewer.OpenDictionary(textures.Name, "", data, sourceSaver: _ => { }, afterSave: textures.Saved, savesEachChange: true);
-            SetStatus($"Opening the textures of {textures.Name}");
-            return;
-        }
-        OpenEmbeddedDictionary(textures.Name, data, textures.Textures, textures.Saved, intoModel: true);
-    }
-
-    /// <summary>
-    /// A drawable's embedded textures as a dictionary of their own, in the texture viewer: <paramref name="given"/>, or
-    /// the file's own. <paramref name="intoModel"/>, its saves go into the 3D viewer's drawable; otherwise it is saved
-    /// elsewhere (Save as).
-    /// </summary>
-    private void OpenEmbeddedDictionary(string name, byte[] data, IReadOnlyList<DictionaryTexture>? given,
-        Action<SavedDocument>? afterSave, bool intoModel)
-    {
-        byte[] dictionary;
+        string title = name;
+        bool intoModel;
         try
         {
-            if (Textures.Rdr2TextureSource.IsRdr2(data))
-                // RDR2's: a standalone RDR2 dictionary, which the editor opens as one.
-                dictionary = Rendering.Rdr2Scene.EmbeddedDictionary(name, data);
-            else
+            Rendering.ModelFormat format = Rendering.ModelFormat.Of(data);
+            intoModel = format.TakesTexturesBack;
+            if (!intoModel || !format.EditsTexturesInFile(name) || textures.Textures is not null)
             {
-                (IReadOnlyList<DictionaryTexture> textures, FiveFury.GameTarget target) = Rendering.ModelContent.EmbeddedTextures(name, data);
-                dictionary = new FiveFury.Ytd.Ytd(Textures.YtdSource.Dictionary(given ?? textures), target).Write();
+                data = format.EmbeddedDictionary(name, data, intoModel ? textures.Textures : null);
+                title = $"{name} textures";
             }
         }
         catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException or NotSupportedException or InvalidOperationException)
@@ -593,7 +573,7 @@ public sealed partial class ExplorerViewModel
             SetStatus($"Could not open the textures of {name}: {error.Message}");
             return;
         }
-        TextureViewer.OpenDictionary($"{name} textures", "", dictionary, sourceSaver: intoModel ? _ => { } : null, afterSave: afterSave,
+        TextureViewer.OpenDictionary(title, "", data, sourceSaver: intoModel ? _ => { } : null, afterSave: textures.Saved,
             savesEachChange: intoModel);
         SetStatus($"Opening the textures of {name}");
     }

@@ -362,7 +362,7 @@ public partial class ModelViewer : UserControl, IModalContent
         if (!TexturesOpenable || saving || file.OpenTextures is not { } open)
             return false;
         // A .ydr's are in what it is read from; a fragment's or a dictionary's, once changed, are laid over its own.
-        bool inData = file.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase);
+        bool inData = ModelFormat.Of(data).EditsTexturesInFile(file.Name);
         open(new EmbeddedTextures(file.Name, data, inData ? null : modelTextures, saved => TexturesSaved = ShowSaved(saved)));
         return true;
     }
@@ -387,27 +387,28 @@ public partial class ModelViewer : UserControl, IModalContent
     private int generation, shownGeneration;
 
     /// <summary>
-    /// The drawable read again with its textures as saved, shown in place of the one shown, as it was: a GTA V .ydr from
-    /// the file it was saved as; a fragment's, a dictionary's or an RDR2 drawable's textures over its own.
+    /// The drawable read again with its textures as saved, shown in place of the one shown, as it was: from the file
+    /// it was saved as, for a model whose textures are edited in its file (a GTA V .ydr); otherwise its textures laid
+    /// over its own.
     /// </summary>
     private Task ShowSaved(SavedDocument saved)
     {
         if (closed || surfaces is null)
             return Task.CompletedTask;
-        bool rdr2 = Textures.Rdr2TextureSource.IsRdr2(data);
-        TextureState? before = rdr2 ? null : TexturesNow;
+        ModelFormat format = ModelFormat.Of(data);
+        bool own = format.TakesTexturesBack;
+        TextureState? before = own ? TexturesNow : null;
         IReadOnlyList<DictionaryTexture> textures = saved.Textures;
-        // A GTA V .ydr takes them back into itself; a fragment's or a dictionary's, and RDR2's, which are a dictionary of
-        // their own saved elsewhere, are laid over its own.
-        if (file.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase) && !rdr2)
+        if (own && format.EditsTexturesInFile(file.Name))
             data = saved.Data;
         else
         {
             savedTextures = textures;
             savedRenames = Renamed(savedRenames, saved.Renames);
         }
-        // A GTA V drawable's are its own, a change to save with it, and to undo among the shader values' changes.
-        if (!rdr2)
+        // Textures that go back into the model are its own: a change to save with it, and to undo among the shader
+        // values' changes. Others are a dictionary of their own, saved elsewhere.
+        if (own)
         {
             modelTextures = textures;
             textureRevision = ++textureChanges;
@@ -435,7 +436,7 @@ public partial class ModelViewer : UserControl, IModalContent
     private readonly record struct TextureState(IReadOnlyList<DictionaryTexture> Textures, int Revision);
 
     private TextureState TexturesNow =>
-        new(modelTextures ?? savedTextures ?? ModelContent.EmbeddedTextures(file.Name, data).Textures, textureRevision);
+        new(modelTextures ?? savedTextures ?? ModelContent.EmbeddedTextures(file.Name, data), textureRevision);
 
     // How many changes of the textures were made: each is numbered, so one undone and another made aren't taken for the same.
     private int textureChanges;
@@ -445,13 +446,12 @@ public partial class ModelViewer : UserControl, IModalContent
     // as they are then.
     private bool PutBackTextures(TextureState state, IReadOnlyDictionary<string, string>? renamed)
     {
-        if (file.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase))
+        ModelFormat format = ModelFormat.Of(data);
+        if (format.EditsTexturesInFile(file.Name))
         {
             try
             {
-                FiveFury.Ydr.Ydr ydr = FiveFury.Ydr.Ydr.Read(data);
-                ModelContent.PutEmbedded([ydr.Drawable], state.Textures, renamed);
-                data = ydr.Write();
+                data = format.PutTextures(file.Name, data, state.Textures, renamed);
             }
             catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException
                 or NotSupportedException or InvalidOperationException)
@@ -522,7 +522,7 @@ public partial class ModelViewer : UserControl, IModalContent
             ShowTextures(after);
             ShowStats(after);
             // A .ydr read again from what the editor saved has its materials as it left them, renames and all.
-            if (file.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase))
+            if (ModelFormat.Of(data).EditsTexturesInFile(file.Name))
                 renamedSinceShown = null;
         }
         if (started)

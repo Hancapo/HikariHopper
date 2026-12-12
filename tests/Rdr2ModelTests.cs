@@ -131,7 +131,7 @@ public sealed class Rdr2ModelTests
         RedFury.Ytd.Ytd own = RedFury.Ydr.Ydr.Read(data).Drawable.EmbeddedTextures!;
         Assert.All(set.Textures, texture => Assert.True(own.Find(texture.Name!)!.Data.Span.SequenceEqual(texture.Data)));
         // And what Extract writes: the same textures.
-        Assert.Equal(set.Names.Order(), ModelContent.EmbeddedTextures(name, data).Textures.Select(texture => texture.Name!).Order());
+        Assert.Equal(set.Names.Order(), ModelContent.EmbeddedTextures(name, data).Select(texture => texture.Name!).Order());
     }
 
     [Avalonia.Headless.XUnit.AvaloniaFact]
