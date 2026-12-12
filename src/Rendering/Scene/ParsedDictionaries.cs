@@ -1,4 +1,4 @@
-using FiveFury.Textures;
+using HikariHopper.Textures;
 
 namespace HikariHopper.Rendering;
 
@@ -17,10 +17,10 @@ internal static class ParsedDictionaries
     /// <summary>How many bytes of texture data are kept at most; the one dictionary last read is kept even if it is more.</summary>
     public static long Budget { get; set; } = 512L * 1024 * 1024;
 
-    private sealed class Entry(string key, Lazy<TextureDictionary> parsed)
+    private sealed class Entry(string key, Lazy<IReadOnlyList<DictionaryTexture>> parsed)
     {
         public string Key { get; } = key;
-        public Lazy<TextureDictionary> Parsed { get; } = parsed;
+        public Lazy<IReadOnlyList<DictionaryTexture>> Parsed { get; } = parsed;
         // Counted once parsed; nothing until then.
         public long Bytes { get; set; }
     }
@@ -35,7 +35,7 @@ internal static class ParsedDictionaries
     /// The dictionary kept under <paramref name="key"/>, or <paramref name="parse"/>'s, kept from now on; two asking at
     /// once for the same one parse it once. A parse that fails keeps nothing.
     /// </summary>
-    public static TextureDictionary Get(string key, Func<TextureDictionary> parse)
+    public static IReadOnlyList<DictionaryTexture> Get(string key, Func<IReadOnlyList<DictionaryTexture>> parse)
     {
         LinkedListNode<Entry> node;
         lock (Gate)
@@ -48,11 +48,11 @@ internal static class ParsedDictionaries
             }
             else
             {
-                node = Order.AddFirst(new Entry(key, new Lazy<TextureDictionary>(parse, LazyThreadSafetyMode.ExecutionAndPublication)));
+                node = Order.AddFirst(new Entry(key, new Lazy<IReadOnlyList<DictionaryTexture>>(parse, LazyThreadSafetyMode.ExecutionAndPublication)));
                 ByKey[key] = node;
             }
         }
-        TextureDictionary dictionary;
+        IReadOnlyList<DictionaryTexture> dictionary;
         try
         {
             dictionary = node.Value.Parsed.Value;
@@ -67,7 +67,7 @@ internal static class ParsedDictionaries
         {
             if (node.Value.Bytes == 0 && node.List is not null)
             {
-                node.Value.Bytes = Math.Max(1, dictionary.Textures.Sum(texture => (long)texture.Data.Length));
+                node.Value.Bytes = Math.Max(1, dictionary.Sum(texture => (long)texture.Data.Length));
                 held += node.Value.Bytes;
             }
             Trim();

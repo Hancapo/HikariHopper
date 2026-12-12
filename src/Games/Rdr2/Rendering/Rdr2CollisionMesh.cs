@@ -52,7 +52,7 @@ internal sealed class Rdr2CollisionMesh
         for (int i = 0; i + 2 < fan.Length; i += 3)
             if ((uint)fan[i] < points.Length && (uint)fan[i + 1] < points.Length && (uint)fan[i + 2] < points.Length)
             {
-                mesh.Mark(mesh.Explain("Navigable ground", ground, NavmeshMesh.GroundSection));
+                mesh.Mark(mesh.Explain("Navigable ground", ground, PartHeadings.Ground));
                 mesh.Triangle(points[fan[i]], points[fan[i + 1]], points[fan[i + 2]], ground);
             }
         mesh.Mark(-1);
@@ -138,7 +138,7 @@ internal sealed class Rdr2CollisionMesh
             uint packed = ViewportMesh.Pack((byte)rgb.X, (byte)rgb.Y, (byte)rgb.Z);
             materials[id] = known = (name, packed);
         }
-        mesh.Mark(mesh.Explain(known.Name, known.Colour, CollisionMesh.Section));
+        mesh.Mark(mesh.Explain(known.Name, known.Colour, PartHeadings.Materials));
         colour = known.Colour;
     }
 

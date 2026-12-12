@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+using HikariHopper.Core;
 using HikariHopper.Rendering;
 using HikariHopper.ViewModels;
 
@@ -136,11 +137,11 @@ public sealed class GameSkyTests : ExplorerTestBase
         SaveArchive(Path.Combine(Work, "common.rpf"), ("data/levels/gta5/time.xml", TimeXml));
         SaveArchive(Path.Combine(Work, "update", "update.rpf"),
             ("common/data/levels/gta5/time.xml", """<time_data><suninfo sun_roll="110"/></time_data>"""));
-        SkyPath updated = await ExplorerViewModel.SkyOf(FakeLoadedGame(Work));
+        SkyPath updated = await GtaModelInputs.SkyOf(FakeLoadedGame(Work));
         Assert.Equal(110 * MathF.PI / 180, updated.SunRoll, 5);
 
         string bare = MakeGame("bare");
-        Assert.Equal(SkyPath.Game, await ExplorerViewModel.SkyOf(FakeLoadedGame(bare)));
+        Assert.Equal(SkyPath.Game, await GtaModelInputs.SkyOf(FakeLoadedGame(bare)));
     }
 
     [AvaloniaFact]

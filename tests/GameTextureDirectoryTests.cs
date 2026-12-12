@@ -13,17 +13,17 @@ namespace HikariHopper.Tests;
 public sealed class GameTextureDirectoryTests : IDisposable
 {
     private readonly string scratch = Directory.CreateTempSubdirectory("hh-names-").FullName;
-    private readonly string cacheFolder = GameTextures.CacheFolder;
+    private readonly string cacheFolder = AppCache.Folder;
 
     public GameTextureDirectoryTests()
     {
-        GameTextures.CacheFolder = Path.Combine(scratch, "cache");
+        AppCache.Folder = Path.Combine(scratch, "cache");
         GameTextureDirectory.ForgetAll();
     }
 
     public void Dispose()
     {
-        GameTextures.CacheFolder = cacheFolder;
+        AppCache.Folder = cacheFolder;
         GameTextureDirectory.ForgetAll();
         Directory.Delete(scratch, recursive: true);
     }
@@ -60,7 +60,7 @@ public sealed class GameTextureDirectoryTests : IDisposable
         return archive;
     }
 
-    private static LoadedGame Loaded(string root) => new(root, GameTarget.Legacy, null!);
+    private static LoadedGame Loaded(string root) => LoadedGame.Gta5(root, GameTarget.Legacy, null!);
 
     [Fact]
     public async Task Every_dictionary_of_the_games_rpfs_is_found_by_the_names_it_holds_the_nearest_first()
@@ -189,14 +189,13 @@ public sealed class GameTextureDirectoryTests : IDisposable
     }
 
     [Fact]
-    public void A_drawable_outside_the_games_rpfs_or_outside_a_game_has_no_directory_to_ask()
+    public void A_drawable_outside_the_games_rpfs_has_no_directory_to_ask()
     {
         LoadedGame game = Loaded(Game());
-        Assert.Null(ViewModels.ExplorerViewModel.GameHolding(null, "x64a.rpf/props/bench.ydr"));
-        Assert.Null(ViewModels.ExplorerViewModel.GameHolding(game, null));
-        Assert.Null(ViewModels.ExplorerViewModel.GameHolding(game, "mods/bench.ydr"));
-        Assert.Null(ViewModels.ExplorerViewModel.GameHolding(game, "x64a.rpf/props/bench.ytd"));
-        Assert.NotNull(ViewModels.ExplorerViewModel.GameHolding(game, "x64a.rpf/props/bench.ydr"));
+        Assert.Null(GtaModelInputs.Holding(game, null));
+        Assert.Null(GtaModelInputs.Holding(game, "mods/bench.ydr"));
+        Assert.Null(GtaModelInputs.Holding(game, "x64a.rpf/props/bench.ytd"));
+        Assert.NotNull(GtaModelInputs.Holding(game, "x64a.rpf/props/bench.ydr"));
     }
 }
 
@@ -207,8 +206,8 @@ public sealed class RealGameTextureDirectoryTests
     public async Task A_vehicle_mod_part_finds_the_shared_vehicle_textures_of_the_base_game()
     {
         string root = TestGames.Legacy();
-        string cacheFolder = GameTextures.CacheFolder;
-        GameTextures.CacheFolder = Directory.CreateTempSubdirectory("hh-names-real-").FullName;
+        string cacheFolder = AppCache.Folder;
+        AppCache.Folder = Directory.CreateTempSubdirectory("hh-names-real-").FullName;
         try
         {
             GameTextureDirectory.ForgetAll();
@@ -223,8 +222,8 @@ public sealed class RealGameTextureDirectoryTests
         finally
         {
             GameTextureDirectory.ForgetAll();
-            string made = GameTextures.CacheFolder;
-            GameTextures.CacheFolder = cacheFolder;
+            string made = AppCache.Folder;
+            AppCache.Folder = cacheFolder;
             Directory.Delete(made, recursive: true);
         }
     }

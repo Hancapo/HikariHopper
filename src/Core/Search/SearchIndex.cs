@@ -1,7 +1,5 @@
 using System.Collections.Concurrent;
 using System.IO.Compression;
-using FiveFury.Cryptography;
-using FiveFury.Rpf;
 
 namespace HikariHopper.Core.Search;
 
@@ -80,7 +78,7 @@ public sealed class SearchIndex
     private static readonly ConcurrentDictionary<string, SearchIndex> Shared = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly object gate = new();
-    private readonly GameCrypto? crypto;
+    private readonly ArchiveKeys? keys;
     private Task running = Task.CompletedTask;
     private bool refreshing;
     private bool again;
@@ -91,11 +89,11 @@ public sealed class SearchIndex
     private volatile bool cacheGone;
     private volatile SearchIndexState state = SearchIndexState.Empty;
 
-    private SearchIndex(string root, bool standaloneArchive, GameCrypto? crypto)
+    private SearchIndex(string root, bool standaloneArchive, ArchiveKeys? keys)
     {
         Root = root;
         StandaloneArchive = standaloneArchive;
-        this.crypto = crypto;
+        this.keys = keys;
     }
 
     /// <summary>Where the indexes are cached; tests point it elsewhere.</summary>
@@ -117,12 +115,12 @@ public sealed class SearchIndex
     public event EventHandler? Changed;
 
     /// <summary>The index of the game at <paramref name="gameRoot"/>, shared by every caller.</summary>
-    public static SearchIndex ForGame(string gameRoot, GameCrypto? crypto) =>
-        Shared.GetOrAdd(Path.TrimEndingDirectorySeparator(Path.GetFullPath(gameRoot)), root => new SearchIndex(root, false, crypto));
+    public static SearchIndex ForGame(string gameRoot, ArchiveKeys? keys) =>
+        Shared.GetOrAdd(Path.TrimEndingDirectorySeparator(Path.GetFullPath(gameRoot)), root => new SearchIndex(root, false, keys));
 
     /// <summary>An index of one RPF opened outside a game.</summary>
-    public static SearchIndex ForArchive(string archivePath, GameCrypto? crypto) =>
-        Shared.GetOrAdd(Path.GetFullPath(archivePath), root => new SearchIndex(root, true, crypto));
+    public static SearchIndex ForArchive(string archivePath, ArchiveKeys? keys) =>
+        Shared.GetOrAdd(Path.GetFullPath(archivePath), root => new SearchIndex(root, true, keys));
 
     /// <summary>Forgets every shared index; for tests.</summary>
     internal static void ForgetAll() => Shared.Clear();
@@ -368,7 +366,7 @@ public sealed class SearchIndex
         ArchivesRead++;
         try
         {
-            root = ArchiveNode.OpenRoot(full, crypto ?? GameKeys.TryLoadDefault());
+            root = ArchiveNode.OpenRoot(full, keys);
             Walk(root, path);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException

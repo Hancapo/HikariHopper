@@ -15,8 +15,22 @@ namespace HikariHopper.Rendering.World;
 /// </summary>
 internal sealed class WorldStreamer : IDisposable
 {
-    /// <summary>What the world may keep, fixed for now.</summary>
+    private static readonly Serilog.ILogger Logger = HikariHopper.Infrastructure.AppLog.For<WorldStreamer>();
+
+    /// <summary>What the world may keep at most, and where the GPU's memory can't be told.</summary>
     internal const long ResidenceBytes = 4L * 1024 * 1024 * 1024;
+
+    /// <summary>The least it keeps, however small the GPU's memory.</summary>
+    internal const long MinimumResidenceBytes = 1L * 1024 * 1024 * 1024;
+
+    /// <summary>
+    /// What the world may keep on a GPU whose memory budget is <paramref name="localBudget"/> bytes (nought where it
+    /// can't be told): half of it, between 1 and 4 GB, leaving the rest to the frame's own targets and to whatever else
+    /// runs. The limit is also where the plan stops refining detail, so a larger GPU keeps today's 4 GB rather than
+    /// drawing further.
+    /// </summary>
+    internal static long ResidenceFor(ulong localBudget) =>
+        localBudget == 0 ? ResidenceBytes : Math.Clamp((long)Math.Min(localBudget / 2, long.MaxValue), MinimumResidenceBytes, ResidenceBytes);
 
     // Nearby sibling groups streamed at once; admission is checked on their combined cost. RedFury's eight left the
     // uploads waiting on the next cut while a city's levels came in.
@@ -67,7 +81,7 @@ internal sealed class WorldStreamer : IDisposable
     private readonly ConcurrentQueue<WorldAsset> prepared = new();
     private readonly HashSet<WorldAssetKey> queued = [], failed = [];
     private readonly WorldDeferredRequests deferred = new();
-    private readonly WorldStreamingBudget budget = new(ResidenceBytes);
+    private readonly WorldStreamingBudget budget;
     private readonly List<string> diagnostics = [];
     private readonly WorldTimeFilter timeFilter = new();
     private readonly Task[] workers;
@@ -158,8 +172,10 @@ internal sealed class WorldStreamer : IDisposable
 
     private readonly bool held;
 
-    public WorldStreamer(WorldIndex index)
+    /// <param name="residenceBytes">What the world may keep on the GPU (<see cref="ResidenceFor"/>).</param>
+    public WorldStreamer(WorldIndex index, long residenceBytes = ResidenceBytes)
     {
+        budget = new WorldStreamingBudget(residenceBytes);
         // Its archives stay open until the work below is done, though another DLC level drops it meanwhile.
         held = index.Hold();
         ambient = index.AmbientOf;
@@ -613,8 +629,10 @@ internal sealed class WorldStreamer : IDisposable
             if (!bones.ContainsKey(node.Asset) && viewport.WorldAssetLightBones(node.Asset) is { } own)
                 bones.Add(node.Asset, own);
         bool withCoronas = coronas.IsCompletedSuccessfully && coronas.Result is not null;
-        Func<WorldLodNode, bool>? interior = withCoronas ? index.IsInInterior : null;
-        binding = Task.Run(() => (WorldLightBinding.Resolve(display, key => bones.GetValueOrDefault(key), eye, hour: hour, interior: interior), withCoronas));
+        // Whether a placement is in an interior: where a GTA V light lights (GtaLightRules), and its corona.
+        Func<WorldLodNode, bool> interior = index.IsInInterior;
+        binding = Task.Run(() => (WorldLightBinding.Resolve(display, key => bones.GetValueOrDefault(key), eye, hour: hour, interior: interior,
+            coronas: withCoronas), withCoronas));
     }
 
     // The lights bound in the background, once they are, given to the view; then the next asked for meanwhile.
@@ -791,6 +809,7 @@ internal sealed class WorldStreamer : IDisposable
 
     private void MarkFailed(WorldAssetKey key, Exception error)
     {
+        Logger.Warning(error, "Couldn't load {Asset} into the world", key);
         lock (gate)
         {
             failed.Add(key);

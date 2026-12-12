@@ -3,8 +3,8 @@ using System.Runtime.InteropServices;
 using HikariHopper.Rendering.World;
 using RedFury.World;
 using HikariHopper.Gpu;
+using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
-using GameTexture = FiveFury.Textures.Texture;
 
 namespace HikariHopper.Rendering;
 
@@ -28,14 +28,14 @@ internal sealed unsafe partial class ViewportRenderer
         internal WorldLayout Layout => Source.Layout;
 
         // The textures still to go up, the one going up (with its mip level), and those it put up (by what they are).
-        internal readonly Queue<GameTexture> Textures = new();
-        internal GameTexture? Texture;
+        internal readonly Queue<DictionaryTexture> Textures = new();
+        internal DictionaryTexture? Texture;
         internal HikariHopper.Gpu.Texture? GpuTexture;
         internal int Block, Level, Row;
         internal readonly List<object> Registered = [];
 
         // Every texture its materials bind, as read, and what each is (WorldAsset.TextureId).
-        internal readonly HashSet<GameTexture> Read = new(ReferenceEqualityComparer.Instance);
+        internal readonly HashSet<DictionaryTexture> Read = new(ReferenceEqualityComparer.Instance);
         internal readonly HashSet<object> Ids = [];
 
         // Those already up that their last asset let go of meanwhile, kept for this one.
@@ -59,7 +59,7 @@ internal sealed unsafe partial class ViewportRenderer
         var pending = new PendingWorldUpload(asset);
         var queued = new HashSet<object>();
         foreach (var (_, material, rdr2) in asset.Layout.Kept)
-            foreach (GameTexture? texture in rdr2 is not null ? rdr2.Textures : material.BoundTextures())
+            foreach (DictionaryTexture? texture in rdr2 is not null ? rdr2.Textures : material.BoundTextures())
                 if (texture is not null && pending.Read.Add(texture) && asset.TextureId(texture) is var id && pending.Ids.Add(id)
                     && !worldTextures.ContainsKey(id) && queued.Add(id))
                     pending.Textures.Enqueue(texture);
@@ -89,7 +89,7 @@ internal sealed unsafe partial class ViewportRenderer
             {
                 if (pending.Texture is null && !pending.Textures.TryDequeue(out pending.Texture))
                     break;
-                GameTexture texture = pending.Texture!;
+                DictionaryTexture texture = pending.Texture!;
                 if (pending.GpuTexture is null)
                 {
                     // Another asset's upload may have put it up meanwhile; one that can't be drawn reads as missing.
@@ -196,7 +196,7 @@ internal sealed unsafe partial class ViewportRenderer
     {
         var (part, material, _) = pending.Layout.Kept[i];
         CreateWorldFamily(WorldFamily.GtaFur);
-        foreach (GameTexture? texture in material.BoundTextures())
+        foreach (DictionaryTexture? texture in material.BoundTextures())
             if (texture is not null && pending.Source.TextureId(texture) is var id && !uploaded.Textures.Contains(id))
                 uploaded.Textures.Add(id);
         SurfacePart placed = pending.Layout.Placed[i];
@@ -260,7 +260,7 @@ internal sealed unsafe partial class ViewportRenderer
                         : MaterialGroup(material, material.Uniforms, uniforms.Buffer, uniforms.Offset), uniforms);
                 }
                 groups.Add(part.Material, group);
-                foreach (GameTexture? texture in rdr2 is not null ? rdr2.Textures : material.BoundTextures())
+                foreach (DictionaryTexture? texture in rdr2 is not null ? rdr2.Textures : material.BoundTextures())
                     if (texture is not null && pending.Source.TextureId(texture) is var id && !uploaded.Textures.Contains(id))
                         uploaded.Textures.Add(id);
             }

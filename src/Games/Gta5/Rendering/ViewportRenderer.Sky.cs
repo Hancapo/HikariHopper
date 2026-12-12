@@ -1,7 +1,7 @@
 using System.Numerics;
 using HikariHopper.Gpu;
+using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
-using GameTexture = FiveFury.Textures.Texture;
 
 namespace HikariHopper.Rendering;
 
@@ -193,7 +193,7 @@ internal sealed unsafe partial class ViewportRenderer
             perlinView = perlinMap.CreateView();
         }
         var owned = new List<HikariHopper.Gpu.Texture>();
-        TextureView Own(GameTexture? source, TextureView missing)
+        TextureView Own(DictionaryTexture? source, TextureView missing)
         {
             if (source is null || CreateTexture(source) is not var (texture, block))
                 return missing;
@@ -268,7 +268,7 @@ internal sealed unsafe partial class ViewportRenderer
     {
         if (!worldShown || worldSky is not { } sky)
             return false;
-        skyPasses = GtaSky.Write(skyValues, sky.Visuals, Hours, Sky, Camera.Eye, waterClock.Elapsed.TotalSeconds, timecycle);
+        skyPasses = GtaSky.Write(skyValues, sky.Visuals, Hours, Sky, Camera.Eye, sceneClock.Elapsed.TotalSeconds, timecycle);
         queue.WriteBuffer(skyUniforms!, 0, (ReadOnlySpan<Vector4>)skyValues);
         WriteWorldFog(skyValues);
         RenderPassEncoder pass = encoder.BeginRenderPass(new RenderPassDescriptor

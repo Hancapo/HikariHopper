@@ -322,7 +322,7 @@ public sealed class TimecyclePlaceTests
     {
         string root = TestGames.Legacy();
         var keys = new Rpf7Keys(GameKeys.Load(Path.Combine(root, "GTA5.exe")));
-        GameTimecycle game = GameTimecycle.ForGame(new LoadedGame(root, FiveFury.GameTarget.Legacy, keys.Crypto))!;
+        GameTimecycle game = GameTimecycle.ForGame(LoadedGame.Gta5(root, FiveFury.GameTarget.Legacy, keys.Crypto))!;
         Assert.Equal(["GLOBAL", "URBAN"], game.Regions.Select(region => region.Name));
         try
         {

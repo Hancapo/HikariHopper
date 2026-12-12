@@ -51,7 +51,7 @@ internal sealed class Rdr2TextureIndex
 
     /// <summary>Where the index is cached: beside GTA V's texture tables, which the settings' cache size and deletion cover.</summary>
     internal string CachePath =>
-        Path.Combine(GameTextures.CacheFolder, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))[..16] + "-rdr2.bin");
+        Path.Combine(AppCache.Folder, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))[..16] + "-rdr2.bin");
 
     /// <summary>
     /// The game's RPFs as RedFury mounts them, as paths from the game folder: base archives before the numbered update
@@ -201,18 +201,19 @@ internal sealed class Rdr2TextureIndex
     /// The dictionaries a model's textures are looked for in, in the order RedFury's TextureBindingPlan looks: the
     /// high-definition ones the manifests bind to it and to its dictionaries' parents, then the ones its archetypes
     /// declare and the one sharing its name, each followed by its parents. Each is its RPF's path from the game folder,
-    /// the entries leading to it, and its size. Waits for the index.
+    /// the entries leading to it, its size, and whether it's the model's own high-definition one, which takes the place
+    /// of the textures it embeds (a +hidr). Waits for the index.
     /// </summary>
     /// <param name="asset">The model's name hash.</param>
     /// <param name="extension">Its resource extension: 2 a drawable, 3 a fragment, 4 a drawable dictionary.</param>
-    public async Task<IReadOnlyList<(string Archive, int[] Indices, long Size)>> DictionariesFor(uint asset, byte extension)
+    public async Task<IReadOnlyList<(string Archive, int[] Indices, long Size, bool OwnHighDefinition)>> DictionariesFor(uint asset, byte extension)
     {
         Index index = await Loaded().ConfigureAwait(false);
         return index.DictionariesFor(asset, extension);
     }
 
     /// <summary>The dictionaries for a model in RPFs read as <paramref name="mounted"/>, in mount order; for tests.</summary>
-    internal static IReadOnlyList<(string Archive, int[] Indices, long Size)> DictionariesFor(Part[] mounted, uint asset, byte extension) =>
+    internal static IReadOnlyList<(string Archive, int[] Indices, long Size, bool OwnHighDefinition)> DictionariesFor(Part[] mounted, uint asset, byte extension) =>
         new Index(mounted).DictionariesFor(asset, extension);
 
     /// <summary>The index read and merged in mount order.</summary>
@@ -271,19 +272,22 @@ internal sealed class Rdr2TextureIndex
             return chain;
         }
 
-        public IReadOnlyList<(string Archive, int[] Indices, long Size)> DictionariesFor(uint asset, byte extension)
+        public IReadOnlyList<(string Archive, int[] Indices, long Size, bool OwnHighDefinition)> DictionariesFor(uint asset, byte extension)
         {
             var baseRoots = new List<uint>(archetypes.GetValueOrDefault(asset) ?? []) { asset };
             // RedFury's YmfAssetType: 0 texture dictionary, 1 drawable, 2 fragment, 3 drawable dictionary.
             byte kind = extension switch { 2 => 1, 3 => 2, 4 => 3, _ => 0 };
-            var highRoots = new List<uint>(high.GetValueOrDefault((asset, kind)) ?? []);
+            // The model's own high-definition dictionaries (its +hidr) take the place of the textures it embeds; its
+            // dictionaries' (their +hi) of theirs.
+            var own = new HashSet<uint>(high.GetValueOrDefault((asset, kind)) ?? []);
+            var highRoots = new List<uint>(own);
             foreach (uint baseRoot in baseRoots)
                 foreach (uint ancestor in Chain(baseRoot))
                     if (high.TryGetValue((ancestor, 0), out List<uint>? more))
                         highRoots.AddRange(more);
             var order = highRoots.SelectMany(Chain).Concat(baseRoots.SelectMany(Chain)).Distinct();
-            return [.. order.Where(dictionaries.ContainsKey).Select(hash => dictionaries[hash])
-                .Select(found => (found.Archive, found.Held.Indices, found.Held.Size))];
+            return [.. order.Where(dictionaries.ContainsKey)
+                .Select(hash => (dictionaries[hash].Archive, dictionaries[hash].Held.Indices, dictionaries[hash].Held.Size, own.Contains(hash)))];
         }
     }
 

@@ -55,7 +55,7 @@ public sealed class YtdSavingTests
 
     // Three independent 1 MiB allocations expose page crossings in a flat writer.
     private static TextureSet LargeDictionary(GameTarget target) =>
-        new(Enumerable.Range(0, 3).Select(index => Bgra($"texture_{index}", 512, 512, [(byte)index, 0, 0, 255])), target);
+        TextureSet.Gta5(Enumerable.Range(0, 3).Select(index => Bgra($"texture_{index}", 512, 512, [(byte)index, 0, 0, 255])), target);
 
     [AvaloniaTheory]
     [MemberData(nameof(Targets))]
@@ -84,7 +84,7 @@ public sealed class YtdSavingTests
         if (inArchive)
         {
             var archive = new RpfArchive("test.rpf");
-            ArchiveWriter.AddStandalone(archive, "empty.ytd", bytes);
+            Rpf7Writer.AddStandalone(archive, "empty.ytd", bytes);
             archive.Save(archivePath);
             var entry = new ArchiveEntryTarget(archivePath, "empty.ytd", null, ArchiveNode.OpenRoot(archivePath, null));
             (saver, prepare, source, root) = (entry.Save, entry.Prepare, archivePath + "::empty.ytd", archivePath);
@@ -94,7 +94,7 @@ public sealed class YtdSavingTests
         TextureViewerViewModel viewer = Viewer();
         viewer.OpenDictionary("empty.ytd", source, bytes, saver, prepare, root);
         Settle(viewer);
-        Texture[] loaded = [.. viewer.Dictionary!.Textures];
+        DictionaryTexture[] loaded = [.. viewer.Dictionary!.Textures];
         viewer.SelectAllTextures();
         Assert.True(viewer.CanRemoveSelection);
         Assert.True(viewer.RemoveSelected());
@@ -213,7 +213,7 @@ public sealed class YtdSavingTests
         TextureViewerViewModel viewer = Opened("unnamed.ytd", unnamed);
         Assert.Equal("", viewer.Error);
         Assert.Equal(1, viewer.TextureCount);
-        Texture original = viewer.Dictionary!.Textures[0];
+        DictionaryTexture original = viewer.Dictionary!.Textures[0];
         Assert.Equal("", original.Name);
         Assert.True(viewer.RemoveSelected());
         Assert.Equal(0, viewer.TextureCount);

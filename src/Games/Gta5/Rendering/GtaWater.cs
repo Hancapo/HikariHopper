@@ -1,5 +1,5 @@
 using System.Numerics;
-using FiveFury.Textures;
+using HikariHopper.Textures;
 
 namespace HikariHopper.Rendering;
 
@@ -19,17 +19,17 @@ internal sealed record GtaWater
     public static readonly Vector4 DefaultFountainColour = new(.416f, .6f, .631f, .055f);
 
     /// <summary>The fog colour: over the whole map by world position (the ocean's), or a river's own on its UVs.</summary>
-    public Texture? Fog { get; init; }
+    public DictionaryTexture? Fog { get; init; }
 
-    public Texture? Bump { get; init; }
+    public DictionaryTexture? Bump { get; init; }
 
     /// <summary>The wave bump: the game simulates it; the viewer reads graphics.ytd's waterbump2 as it is.</summary>
-    public Texture? WaveBump { get; init; }
+    public DictionaryTexture? WaveBump { get; init; }
 
-    public Texture? Noise { get; init; }
+    public DictionaryTexture? Noise { get; init; }
 
     /// <summary>The static foam (graphics.ytd's waterfoam); a river's foam's own (its FoamTexture).</summary>
-    public Texture? Foam { get; init; }
+    public DictionaryTexture? Foam { get; init; }
 
     /// <summary>Whether <see cref="Fog"/> covers the map, <see cref="FogMin"/> to <see cref="FogMax"/>, by world position.</summary>
     public bool WorldFog { get; init; }
@@ -45,7 +45,7 @@ internal sealed record GtaWater
     public GtaWaterKind Kind { get; init; }
 
     /// <summary>A river's flow map (its FlowTexture), read on its UVs: which way and how fast its ripples flow.</summary>
-    public Texture? Flow { get; init; }
+    public DictionaryTexture? Flow { get; init; }
 
     /// <summary>How fast a river's ripples flow along its flow map (RippleSpeed).</summary>
     public float RippleSpeed { get; init; }
@@ -107,7 +107,7 @@ internal sealed record GtaWater
     public float FoamScale { get; init; } = .05f;
 
     /// <summary>The textures it binds, for putting them up first.</summary>
-    public IEnumerable<Texture?> Textures => [Fog, Bump, WaveBump, Noise, Foam, Flow];
+    public IEnumerable<DictionaryTexture?> Textures => [Fog, Bump, WaveBump, Noise, Foam, Flow];
 
     /// <summary>Gta5/water.wgsl's Water uniform.</summary>
     public float[] Uniforms() =>

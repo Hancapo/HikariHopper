@@ -4,8 +4,8 @@ using System.Runtime.InteropServices;
 using HikariHopper.Rendering.World;
 using RedFury.World;
 using HikariHopper.Gpu;
+using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
-using GameTexture = FiveFury.Textures.Texture;
 
 namespace HikariHopper.Rendering;
 
@@ -784,9 +784,9 @@ internal sealed unsafe partial class ViewportRenderer
 
     // An asset's textures, as the material groups look them up, while its groups are made: the objects it read stand
     // for the textures up by what they are, and are let go after.
-    private void LendWorldTextures(WorldAsset asset, IEnumerable<GameTexture> read)
+    private void LendWorldTextures(WorldAsset asset, IEnumerable<DictionaryTexture> read)
     {
-        foreach (GameTexture texture in read)
+        foreach (DictionaryTexture texture in read)
         {
             WorldTexture? up = worldTextures.GetValueOrDefault(asset.TextureId(texture));
             textures[texture] = up?.View;
@@ -797,9 +797,9 @@ internal sealed unsafe partial class ViewportRenderer
         }
     }
 
-    private void ReturnWorldTextures(WorldAsset asset, IEnumerable<GameTexture> read)
+    private void ReturnWorldTextures(WorldAsset asset, IEnumerable<DictionaryTexture> read)
     {
-        foreach (GameTexture texture in read)
+        foreach (DictionaryTexture texture in read)
         {
             // An sRGB view made meanwhile (RDR2's colour slots) stays with the texture.
             if (srgbViews.Remove(texture, out TextureView? srgb) && worldTextures.GetValueOrDefault(asset.TextureId(texture)) is { Srgb: null } up)

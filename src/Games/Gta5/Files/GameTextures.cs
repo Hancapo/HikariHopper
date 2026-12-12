@@ -33,7 +33,8 @@ public sealed class GameTextures
     // 8: vehicle mod parts have their vehicle's dictionaries, and wheels vehshare.ytd; the DLC packs' title update
     // streaming changes are run.
     // 9: a dictionary name in two archives at the same rank is the copy in the archive the game's level registers.
-    private const int FormatVersion = 9;
+    // 10: the high-definition dictionaries the manifests bind to models and dictionaries, and each dictionary's +hi one.
+    private const int FormatVersion = 10;
 
     /// <summary>
     /// Where the RPFs the game doesn't mount itself start to rank: over every file of the game (its DLC packs rank from
@@ -58,10 +59,6 @@ public sealed class GameTextures
     /// <summary>Tables made by <paramref name="build"/> when the cache has none for the game as it is, not shared; for tests.</summary>
     internal GameTextures(string root, GameTarget target, Func<Tables> build) => (this.root, this.target, this.build) = (root, target, build);
 
-    /// <summary>Where the tables are cached; tests point it elsewhere.</summary>
-    public static string CacheFolder { get; set; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HikariHopper", "Textures");
-
     /// <summary>Makes a game's tables from the game itself (its folder, edition and keys); tests replace it.</summary>
     internal static Func<string, GameTarget, GameCrypto, Tables> Builder { get; set; } =
         (root, target, crypto) => Tables.Build(root, target, crypto, new GameIndexCache(IndexFolder));
@@ -72,7 +69,7 @@ public sealed class GameTextures
             path => new GameTextures(path, game.Target, () => Builder(path, game.Target, game.Crypto)));
 
     /// <summary>Where FiveFury keeps its index of each archive the tables are made from, for every game.</summary>
-    internal static string IndexFolder => Path.Combine(CacheFolder, "Index");
+    internal static string IndexFolder => Path.Combine(AppCache.Folder, "Index");
 
     /// <summary>Forgets every shared instance; for tests.</summary>
     internal static void ForgetAll() => Shared.Clear();
@@ -82,7 +79,7 @@ public sealed class GameTextures
     /// archives, what <see cref="DeleteCache"/> deletes.
     /// </summary>
     public static long CacheSize =>
-        CacheFiles.Size(CacheFolder, "*.bin") + CacheFiles.Size(CacheFolder, "*.tmp") + CacheFiles.Size(IndexFolder, "*", deep: true);
+        CacheFiles.Size(AppCache.Folder, "*.bin") + CacheFiles.Size(AppCache.Folder, "*.tmp") + CacheFiles.Size(IndexFolder, "*", deep: true);
 
     /// <summary>
     /// Deletes every game's cached tables and FiveFury's index of their archives. The tables in use stay as they are
@@ -91,7 +88,7 @@ public sealed class GameTextures
     /// </summary>
     public static bool DeleteCache()
     {
-        bool all = CacheFiles.Delete(CacheFolder, "*.bin") & CacheFiles.Delete(CacheFolder, "*.tmp");
+        bool all = CacheFiles.Delete(AppCache.Folder, "*.bin") & CacheFiles.Delete(AppCache.Folder, "*.tmp");
         return CacheFiles.DeleteFolder(IndexFolder) && all;
     }
 
@@ -220,8 +217,9 @@ public sealed class GameTextures
 
     /// <summary>
     /// The dictionaries the game looks in for <paramref name="modelName"/>'s textures (a .ydr, .yft or .ydd name), in
-    /// the order it looks: the ones its archetypes name, then their parents, nearest first, then mapdetail.ytd, and for
-    /// drawable dictionaries and fragments the peds' comp_peds_generic.ytd; each as
+    /// the order it looks: its own high-definition ones, which take the place of the textures it embeds, the
+    /// high-definition ones of the rest, then the ones its archetypes name, then their parents, nearest first, then
+    /// mapdetail.ytd, and for drawable dictionaries and fragments the peds' comp_peds_generic.ytd; each as
     /// a path from the game folder, RPFs included. Waits for the tables; none when they couldn't be made, whatever stopped them: the tables
     /// only add places to look, so they never stop a model from opening. A failed attempt is kept, not repeated per model.
     /// </summary>
@@ -257,7 +255,7 @@ public sealed class GameTextures
     }
 
     private string CachePath =>
-        Path.Combine(CacheFolder, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))[..16] + ".bin");
+        Path.Combine(AppCache.Folder, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))[..16] + ".bin");
 
     private Tables LoadTables(Action? building)
     {
@@ -287,7 +285,7 @@ public sealed class GameTextures
     {
         try
         {
-            Directory.CreateDirectory(CacheFolder);
+            Directory.CreateDirectory(AppCache.Folder);
             tables.Write(CachePath, stamp);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -395,6 +393,11 @@ public sealed class GameTextures
         public Dictionary<uint, uint> Parents { get; } = [];
         // Model name hash → the dictionaries its archetypes name.
         public Dictionary<uint, uint[]> Models { get; } = [];
+        // Model name hash and its kind as the manifests have it (1 drawable, 2 drawable dictionary, 3 fragment) → the
+        // high-definition dictionaries that take the place of its own textures.
+        public Dictionary<(uint Model, byte Kind), uint[]> ModelHigh { get; } = [];
+        // Dictionary → the high-definition dictionaries that take the place of its textures.
+        public Dictionary<uint, uint[]> DictionaryHigh { get; } = [];
 
         // Car colour number → its name as carcols has it, its colour, and its metallic setting if it has one.
         public Dictionary<int, (string Name, uint Argb, Rendering.CarMetallic? Metallic)> Colours { get; } = [];
@@ -423,6 +426,12 @@ public sealed class GameTextures
                 // A vehicle's high-detail model shares the vehicle's archetype.
                 && !(stem.EndsWith("_hi", StringComparison.OrdinalIgnoreCase) && Models.TryGetValue(new Hash32(stem[..^3]).Value, out declared)))
                 declared = [];
+            // A drawable's, fragment's or dictionary's own high-definition dictionaries take the place of the textures it
+            // embeds; the vehicle's high-detail model is the vehicle's.
+            byte kind = Path.GetExtension(modelName).ToLowerInvariant() switch { ".ydd" => 2, ".yft" => 3, _ => 1 };
+            uint own = Models.ContainsKey(new Hash32(stem).Value) || !stem.EndsWith("_hi", StringComparison.OrdinalIgnoreCase)
+                ? new Hash32(stem).Value : new Hash32(stem[..^3]).Value;
+            uint[] ownHigh = ModelHigh.GetValueOrDefault((own, kind)) ?? [];
             // As FiveFury's ResolveTexture: the declared dictionaries, then their ancestors by how far up they are.
             var order = new List<uint>(declared);
             var depth = new Dictionary<uint, int>();
@@ -445,7 +454,12 @@ public sealed class GameTextures
             // residentTxd), which the game keeps loaded from startup: the hair's noise maps and the dummy maps are there.
             if (Path.GetExtension(modelName).ToLowerInvariant() is ".ydd" or ".yft")
                 order.Add(PedResident);
-            return [.. order.Distinct().Where(Files.ContainsKey).Select(hash => new GameDictionary(Files[hash].Path, Files[hash].Size))];
+            // The high-definition dictionaries of those come before them all, as RedFury's binding plan looks: the game
+            // swaps each in for the textures of its dictionary as the camera comes near.
+            uint[] high = [.. order.SelectMany(dictionary => DictionaryHigh.GetValueOrDefault(dictionary) ?? [])];
+            GameDictionary Dictionary(uint hash, bool replaces = false) => new(Files[hash].Path, Files[hash].Size, replaces);
+            return [.. ownHigh.Distinct().Where(Files.ContainsKey).Select(hash => Dictionary(hash, replaces: true)),
+                .. high.Concat(order).Distinct().Where(hash => Files.ContainsKey(hash) && !ownHigh.Contains(hash)).Select(hash => Dictionary(hash))];
         }
 
         private static readonly uint MapDetail = new Hash32("mapdetail").Value;
@@ -515,6 +529,7 @@ public sealed class GameTextures
                     tables.Parents[child] = edge.ParentHash.Value;
                     pending.Enqueue(edge.ParentHash.Value);
                 }
+            High(files, tables);
             // The car colours (carcols) and each vehicle's combinations of them (carvariations), as the game has them now.
             FiveFury.VehicleMeta.VehicleAppearanceIndex vehicles = cache.GetVehicleAppearanceIndex();
             // A vehicle's dictionary that no txdRelationships entry gives a parent, such as the Veto's, ends in vehshare
@@ -539,6 +554,61 @@ public sealed class GameTextures
         }
 
         private static readonly uint VehicleShare = new Hash32("vehshare").Value;
+
+        /// <summary>
+        /// The high-definition dictionaries, as the game pairs them: the ones the maps' manifests bind to a model or a
+        /// dictionary, and for any dictionary, the one of its name and +hi, which is how vehicles, peds and weapons have
+        /// theirs (vehshare+hi among them). Only those whose dictionary is in the game count. A manifest that can't be
+        /// read is left out.
+        /// </summary>
+        internal static void High(GameFileSystem files, Tables tables)
+        {
+            var models = new Dictionary<(uint, byte), List<uint>>();
+            var dictionaries = new Dictionary<uint, List<uint>>();
+            static void Add<TKey>(Dictionary<TKey, List<uint>> map, TKey key, uint value) where TKey : notnull
+            {
+                if (!map.TryGetValue(key, out List<uint>? values))
+                    map.Add(key, values = []);
+                if (!values.Contains(value))
+                    values.Add(value);
+            }
+            foreach (GameFile file in files.EnumerateFiles(GameFileType.Ymf))
+            {
+                IReadOnlyList<FiveFury.Ymf.HdTxdAssetBinding> bindings;
+                try
+                {
+                    bindings = FiveFury.Ymf.Ymf.Read(file.ReadStandalone()).HdTxdBindings;
+                }
+                catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or ArgumentException
+                    or EndOfStreamException or InvalidOperationException)
+                {
+                    continue;
+                }
+                foreach (FiveFury.Ymf.HdTxdAssetBinding binding in bindings)
+                {
+                    if (string.IsNullOrWhiteSpace(binding.TargetAsset) || string.IsNullOrWhiteSpace(binding.HdTxd))
+                        continue;
+                    uint target = new Hash32(binding.TargetAsset).Value, high = new Hash32(binding.HdTxd).Value;
+                    if (!tables.Files.ContainsKey(high))
+                        continue;
+                    if (binding.AssetType == FiveFury.Ymf.PackFileMetaDataAssetType.TextureDictionary)
+                        Add(dictionaries, target, high);
+                    else
+                        Add(models, (target, (byte)binding.AssetType), high);
+                }
+            }
+            foreach (GameFile file in files.EnumerateFiles(GameFileType.Ytd))
+            {
+                string stem = Path.GetFileNameWithoutExtension(file.VirtualPath);
+                if (stem.Length > 3 && stem.EndsWith("+hi", StringComparison.OrdinalIgnoreCase)
+                    && new Hash32(stem[..^3]).Value is var target && tables.Files.ContainsKey(target) && tables.Files.ContainsKey(file.NameHash.Value))
+                    Add(dictionaries, target, file.NameHash.Value);
+            }
+            foreach (var (key, values) in models)
+                tables.ModelHigh[key] = [.. values];
+            foreach (var (key, values) in dictionaries)
+                tables.DictionaryHigh[key] = [.. values];
+        }
 
         /// <summary>
         /// The dictionaries of the game's vehicle mod parts (carcols' kits, their visible and linked models), by part:
@@ -672,6 +742,23 @@ public sealed class GameTextures
                     foreach (uint dictionary in declared)
                         writer.Write(dictionary);
                 }
+                writer.Write(ModelHigh.Count);
+                foreach (var ((model, kind), high) in ModelHigh)
+                {
+                    writer.Write(model);
+                    writer.Write(kind);
+                    writer.Write(high.Length);
+                    foreach (uint dictionary in high)
+                        writer.Write(dictionary);
+                }
+                writer.Write(DictionaryHigh.Count);
+                foreach (var (target, high) in DictionaryHigh)
+                {
+                    writer.Write(target);
+                    writer.Write(high.Length);
+                    foreach (uint dictionary in high)
+                        writer.Write(dictionary);
+                }
                 writer.Write(Colours.Count);
                 foreach (var (index, (name, argb, metallic)) in Colours)
                 {
@@ -727,6 +814,27 @@ public sealed class GameTextures
                     declared[j] = reader.ReadUInt32();
                 tables.Models[model] = declared;
             }
+            uint[] High()
+            {
+                int count = reader.ReadInt32();
+                if (count is < 0 or > 1024)
+                    throw new InvalidDataException("Corrupt texture tables.");
+                var high = new uint[count];
+                for (int j = 0; j < count; j++)
+                    high[j] = reader.ReadUInt32();
+                return high;
+            }
+            for (int i = reader.ReadInt32(); i > 0; i--)
+            {
+                uint model = reader.ReadUInt32();
+                byte kind = reader.ReadByte();
+                tables.ModelHigh[(model, kind)] = High();
+            }
+            for (int i = reader.ReadInt32(); i > 0; i--)
+            {
+                uint target = reader.ReadUInt32();
+                tables.DictionaryHigh[target] = High();
+            }
             for (int i = reader.ReadInt32(); i > 0; i--)
                 tables.Colours[reader.ReadInt32()] = (reader.ReadString(), reader.ReadUInt32(),
                     reader.ReadBoolean() ? new Rendering.CarMetallic(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()) : null);
@@ -750,5 +858,8 @@ public sealed class GameTextures
     }
 }
 
-/// <summary>A texture dictionary of the game: its path from the game folder, RPFs included, and its size.</summary>
-public sealed record GameDictionary(string Path, long Size);
+/// <summary>
+/// A texture dictionary of the game: its path from the game folder, RPFs included, and its size; and whether it's a
+/// model's own high-definition dictionary, which takes the place of the textures the model embeds.
+/// </summary>
+public sealed record GameDictionary(string Path, long Size, bool OwnHighDefinition = false);

@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Xml;
 using FiveFury.Textures;
-using GameTexture = FiveFury.Textures.Texture;
+using HikariHopper.Textures;
 
 namespace HikariHopper.Rendering;
 
@@ -137,15 +137,15 @@ internal sealed record GtaLensFlareVisuals(float HideMilliseconds, float Desatur
 /// starts with) and the four textures the game finds in <c>platform:/textures/graphics.ytd</c>, in the order
 /// its elements number them (animorphic, artefact, chromatic and corona).
 /// </summary>
-internal sealed record GtaLensFlare(GtaLensFlareSettings Settings, GtaLensFlareVisuals Visuals, GameTexture?[] Textures)
+internal sealed record GtaLensFlare(GtaLensFlareSettings Settings, GtaLensFlareVisuals Visuals, DictionaryTexture?[] Textures)
 {
     public const int Anamorphic = 0, Artefact = 1, Chromatic = 2, Corona = 3, TextureCount = 4;
 
     /// <summary>The textures by the names the game looks them up by; null where the dictionary hasn't one.</summary>
-    public static GameTexture?[] TexturesFrom(TextureDictionary? textures)
+    public static DictionaryTexture?[] TexturesFrom(TextureDictionary? textures)
     {
-        GameTexture? Named(string name) =>
-            textures?.Textures.FirstOrDefault(texture => string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase));
+        DictionaryTexture? Named(string name) =>
+            Gta5Textures.Of(textures?.Textures.FirstOrDefault(texture => string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase)));
         return [Named("flare_animorphic"), Named("flare_artefactx2"), Named("flare_chromatic"), Named("flare_corona")];
     }
 }

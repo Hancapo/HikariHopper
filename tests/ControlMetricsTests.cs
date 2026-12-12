@@ -15,6 +15,7 @@ using HikariHopper.Infrastructure;
 using HikariHopper.Views;
 using HikariHopper.Views.Controls;
 using T = HikariHopper.Ui.Theme;
+using HikariHopper.Games.Gta5;
 
 namespace HikariHopper.Tests;
 
@@ -452,7 +453,7 @@ public sealed class ControlMetricsTests
             .SelectMany(menu => Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(menu).OfType<RetroMenuItem>())];
         foreach (RetroMenuItem item in items.Where(item => item.IconName.Length > 0))
             Assert.True(LucideIcons.Paths.ContainsKey(item.IconName), $"{item.Text}: {item.IconName}");
-        Assert.Equal(21, items.Count(item => item.IconName.Length > 0));
+        Assert.Equal(22, items.Count(item => item.IconName.Length > 0));
         Assert.All(items.Where(item => item.Checkable), item => Assert.Empty(item.IconName));
     }
 
@@ -567,7 +568,7 @@ public sealed class ControlMetricsTests
     {
         // Not set, set and found, set and not found: the same height every time, so the card never moves. In a
         // window, whose layout rounding is what turned the check's taller line into a pixel.
-        var row = new GamePathRow { Title = "Enhanced", Edition = Core.GameSettings.EnhancedEdition, ExpectedExecutable = "GTA5_Enhanced.exe" };
+        var row = new GamePathRow { Title = "Enhanced", Edition = Games.Gta5.Gta5Game.Enhanced, ExpectedExecutable = "GTA5_Enhanced.exe" };
         var window = new Window { Width = 520, Height = 200, Content = new StackPanel { Children = { row } } };
         window.Show();
         double Height()
@@ -587,13 +588,13 @@ public sealed class ControlMetricsTests
     [AvaloniaFact]
     public void GamePathRowReportsDetection()
     {
-        var row = new GamePathRow { Title = "Enhanced", Edition = Core.GameSettings.EnhancedEdition, ExpectedExecutable = "GTA5_Enhanced.exe" };
+        var row = new GamePathRow { Title = "Enhanced", Edition = Games.Gta5.Gta5Game.Enhanced, ExpectedExecutable = "GTA5_Enhanced.exe" };
         Assert.Equal("Not set", row.StatusMessage);
         Assert.Equal("folder", row.BrowseButton.IconKind);
         Assert.Equal("Choose folder…", ToolTip.GetTip(row.BrowseButton));
         Assert.False(row.ClearButton.IsEnabled);
         Assert.True(row.ClearButton.IsVisible);
-        Assert.Equal(Core.GameSettings.EnhancedEdition, row.Mark.Edition);
+        Assert.Equal(Games.Gta5.Gta5Game.Enhanced, row.Mark.Edition);
         row.GamePath = @"C:\Nope";
         Assert.Equal("GTA5_Enhanced.exe isn't in this folder", row.StatusMessage);
         Assert.Equal(T.Warning, row.StatusText.Foreground);

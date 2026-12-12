@@ -1,5 +1,4 @@
 using CommonFury.Textures;
-using FiveFury.Textures;
 using HikariHopper.Infrastructure;
 using SkiaSharp;
 
@@ -20,13 +19,13 @@ public static class TextureImport
     public static bool IsImagePath(string path) => ImageSuffixes.Contains(Path.GetExtension(path).ToLowerInvariant());
 
     /// <summary>Reads a dropped image as a new texture named after its lower-cased stem.</summary>
-    public static Texture ReadTextureImage(string path)
+    public static DictionaryTexture ReadTextureImage(string path)
     {
         string name = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
         // Inspect source pixels before lossy compression or resampling; an alpha channel alone does not imply
         // transparency. Keep this stage lossless.
         RgbaImage source = string.Equals(Path.GetExtension(path), ".dds", StringComparison.OrdinalIgnoreCase)
-            ? TextureProcessing.Decode(Texture.FromSurface(DdsCodec.Read(path), name))
+            ? TextureCodec.Decode(DdsCodec.Read(path))
             : ReadImageFile(path);
         return NormalizeTextureImage(source, name);
     }
@@ -35,7 +34,7 @@ public static class TextureImport
     public const float ImportQuality = .5f;
 
     /// <summary>Converts a clipboard image into a new texture named <paramref name="name"/>.</summary>
-    public static Texture TextureFromClipboardImage(RgbaImage? image, string name)
+    public static DictionaryTexture TextureFromClipboardImage(RgbaImage? image, string name)
     {
         if (image is null || image.Width <= 0 || image.Height <= 0)
             throw new ArgumentException("Clipboard image is empty");
@@ -47,7 +46,7 @@ public static class TextureImport
     /// stops at a short edge of 4. The block encoder runs at half its quality: about eight times faster than its best
     /// (0.67 s rather than 5.4 s for a 2048² image) for an error barely above it (RMSE 2.63 against 2.60).
     /// </summary>
-    public static Texture NormalizeTextureImage(RgbaImage source, string name)
+    public static DictionaryTexture NormalizeTextureImage(RgbaImage source, string name)
     {
         TextureFormat target = source.HasTransparency ? TextureFormat.BC3Unorm : TextureFormat.BC1Unorm;
         (int width, int height) = TextureDimensions.PowerOfTwoDimensions(source.Width, source.Height, "nearest");
@@ -61,7 +60,7 @@ public static class TextureImport
             MinimumMipDimension = TextureDimensions.MipStopSize(width, height, 4),
             MipFilter = ImageFilter.Mitchell,
         };
-        return TextureProcessing.Encode(image, options, name);
+        return new DictionaryTexture(name, TextureCodec.Encode(image, options));
     }
 
     /// <summary>Decodes PNG, JPEG, BMP and TGA with FiveFury. WebP, which FiveFury does not read, is decoded by Skia

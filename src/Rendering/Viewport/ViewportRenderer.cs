@@ -508,7 +508,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         bool worldShadows = worldShown && Shadows && key.Direction.Z > 0;
         if (lit)
         {
-            WriteLocalLights();
+            WriteLocalLights(encoder);
             WriteLight(drawable ? Shadows : worldShadows);
             if (drawable && Shadows)
                 DrawShadow(encoder);
@@ -815,6 +815,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         bloom?.Destroy();
         bloomUnfiltered?.Destroy();
         shadowMap?.Destroy();
+        lightTextures?.Destroy();
         vertexBuffer?.Destroy();
         segmentBuffer?.Destroy();
         DisposeAntialiasing();

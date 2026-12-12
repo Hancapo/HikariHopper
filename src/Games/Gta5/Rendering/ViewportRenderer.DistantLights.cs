@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using HikariHopper.Gpu;
+using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
 
 namespace HikariHopper.Rendering;
@@ -47,7 +48,7 @@ internal sealed unsafe partial class ViewportRenderer
         if (!lods && !traffic)
             return;
         var owned = new List<HikariHopper.Gpu.Texture>();
-        TextureView Own(FiveFury.Textures.Texture? source, TextureView fallback)
+        TextureView Own(DictionaryTexture? source, TextureView fallback)
         {
             if (source is null || CreateTexture(source) is not var (texture, block))
                 return fallback;
@@ -266,7 +267,7 @@ internal sealed unsafe partial class ViewportRenderer
                 float x = MathF.Abs(Vector3.Dot(offset, right)), y = MathF.Abs(Vector3.Dot(offset, up));
                 return x <= z * tanX + radius * MathF.Sqrt(1 + tanX * tanX) && y <= z * tanY + radius * MathF.Sqrt(1 + tanY * tanY);
             }
-            traffic.Layout(trafficLights, visuals, eye, waterClock.Elapsed.TotalSeconds, Hours, InView);
+            traffic.Layout(trafficLights, visuals, eye, sceneClock.Elapsed.TotalSeconds, Hours, InView);
         }
         if (distantRuns.Count == 0 && trafficLights.Count == 0)
             return;
@@ -297,7 +298,7 @@ internal sealed unsafe partial class ViewportRenderer
         {
             trafficGroup ??= Group(trafficUniforms!, trafficBuffer!, (ulong)GtaTrafficLights.Capacity * GtaDistantLights.Light.Bytes);
             WriteTrafficFrame(trafficValues, visuals, Hours, eye, Camera.Right, Camera.Up, Camera.Forward, OrbitCamera.TanHalf * Aspect,
-                waterClock.Elapsed.TotalMilliseconds, timecycle);
+                sceneClock.Elapsed.TotalMilliseconds, timecycle);
             queue.WriteBuffer(trafficUniforms!, 0, (ReadOnlySpan<Vector4>)trafficValues);
             queue.WriteBuffer(trafficBuffer!, 0, MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(trafficLights)));
             pass.SetBindGroup(1, trafficGroup);
@@ -308,7 +309,7 @@ internal sealed unsafe partial class ViewportRenderer
         {
             distantGroup ??= Group(distantUniforms!, distantLights!, (ulong)distantData!.Lights.Length * GtaDistantLights.Light.Bytes);
             WriteDistantFrame(distantValues, visuals, Hours, eye, Camera.Right, Camera.Up, Camera.Forward, OrbitCamera.TanHalf * Aspect,
-                waterClock.Elapsed.TotalMilliseconds, timecycle);
+                sceneClock.Elapsed.TotalMilliseconds, timecycle);
             queue.WriteBuffer(distantUniforms!, 0, (ReadOnlySpan<Vector4>)distantValues);
             pass.SetBindGroup(1, distantGroup);
             foreach (var (first, count) in distantRuns)

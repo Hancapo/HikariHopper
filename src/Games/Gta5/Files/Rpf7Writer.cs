@@ -4,18 +4,48 @@ using FiveFury.Rpf;
 namespace HikariHopper.Core;
 
 /// <summary>
-/// Applies one edit to an archive on disk: opens the root RPF afresh, walks to the nested
-/// archive concerned, mutates it, writes every edited nested archive back into its owner and
-/// atomically replaces the root file. GTA V's RPF7 archives only, through FiveFury (<see cref="Rpf7ArchiveNode"/>).
+/// GTA V's RPF7 archives, written through FiveFury (<see cref="Rpf7ArchiveNode"/>): each edit opens the root RPF
+/// afresh, walks to the nested archive concerned, changes it, writes every edited nested archive back into its owner and
+/// atomically replaces the root file.
 /// </summary>
-public static class ArchiveWriter
+public sealed class Rpf7Writer : ArchiveWriting
 {
+    /// <summary>The one writer, the format's (<see cref="ArchiveFormat.Writing"/>).</summary>
+    public static Rpf7Writer Instance { get; } = new();
+
+    private Rpf7Writer()
+    {
+    }
+
+    // GTA V's keys, else any installation's cached ones, as the archive is read with; an archive that isn't encrypted
+    // needs none.
+    private static GameCrypto? CryptoOf(ArchiveKeys? keys) => (keys as Rpf7Keys ?? Rpf7Keys.Default())?.Crypto;
+
+    public override void Edit(string rootPath, ArchiveKeys? keys, string archivePrefix, Action<ArchiveEdit> edit) =>
+        Mutate(rootPath, CryptoOf(keys), archivePrefix, archive => edit(new Rpf7Edit(archive)));
+
+    public override void Replace(string rootPath, ArchiveKeys? keys, string entryPath, byte[] data) =>
+        ReplaceEntry(rootPath, CryptoOf(keys), entryPath, data);
+
+    public override NewArchive Create(string name) => new New(new RpfArchive(name));
+
+    public override NewArchive FromFolder(string name, string folder) => new New(RpfArchive.FromDirectory(folder, name));
+
+    public override NewArchive FromZip(string name, Stream zip) => new New(RpfArchive.FromZip(zip, name));
+
+    private sealed class New(RpfArchive archive) : NewArchive
+    {
+        public override void Save(string path) => archive.Save(path);
+
+        public override byte[] Write() => archive.Write();
+    }
+
     /// <param name="rootPath">The root RPF on disk.</param>
     /// <param name="archivePrefix">Full path of the nested archive to edit; empty for the root.</param>
     public static void Mutate(string rootPath, GameCrypto? crypto, string archivePrefix, Action<RpfArchive> mutation) =>
         Edit(rootPath, crypto, keepsTables: false, root =>
         {
-            ArchiveNode target = NestedArchive(root, archivePrefix);
+            ArchiveNode target = root.NestedAt(archivePrefix);
             mutation(((Rpf7ArchiveNode)target).Archive);
             return target;
         });
@@ -49,29 +79,6 @@ public static class ArchiveWriter
             archive.AddBinary(path, data);
     }
 
-    /// <summary>The loaded archive whose prefix is exactly <paramref name="prefix"/>, opening nested archives on the way.</summary>
-    public static ArchiveNode NestedArchive(ArchiveNode root, string prefix)
-    {
-        ArchiveNode current = root;
-        string remaining = prefix.Replace('\\', '/').Trim('/');
-        while (remaining.Length > 0)
-        {
-            string[] parts = remaining.Split('/');
-            ArchiveNode? next = null;
-            for (int count = 1; count <= parts.Length && next is null; count++)
-            {
-                if (current.EntryAt(string.Join('/', parts[..count])) is { IsBinaryFile: true } binary
-                    && binary.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase))
-                {
-                    next = current.OpenNested(binary);
-                    remaining = string.Join('/', parts[count..]);
-                }
-            }
-            current = next ?? throw new ArgumentException($"Could not find nested archive: {prefix}");
-        }
-        return current;
-    }
-
     // Each edit reads the root RPF afresh and replaces it whole, so two at once would lose the first one's change: an
     // explorer change, a texture save and a model save each wait for the one before to be written.
     private static readonly Lock EditGate = new();
@@ -90,7 +97,7 @@ public static class ArchiveWriter
         string staging = Path.Combine(Path.GetDirectoryName(path)!, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
         try
         {
-            Rpf7ArchiveNode root = Rpf7ArchiveNode.OpenRoot(path, crypto);
+            Rpf7ArchiveNode root = Rpf7ArchiveNode.OpenRoot(path, crypto is null ? null : new Rpf7Keys(crypto));
             try
             {
                 for (ArchiveNode? node = edit(root); node?.Parent is not null; node = node.Parent)
@@ -117,6 +124,55 @@ public static class ArchiveWriter
         {
             if (File.Exists(staging))
                 File.Delete(staging);
+        }
+    }
+
+    // An RPF7 archive as the explorer's entry operations change it, by paths within it.
+    private sealed class Rpf7Edit(RpfArchive archive) : ArchiveEdit
+    {
+        private RpfDirectoryEntry? Folder(string path)
+        {
+            string normalized = EntryNames.NormalizedDirectory(path);
+            return normalized == "." ? archive.Root : archive.Find(normalized) as RpfDirectoryEntry;
+        }
+
+        public override IReadOnlyList<string>? Names(string folder) => Folder(folder)?.Children.Select(child => child.Name).ToList();
+
+        public override bool HoldsFolder(string folder, string name) => Folder(folder) is { } directory
+            && directory.Children.Any(child => child is RpfDirectoryEntry && string.Equals(child.Name, name, StringComparison.OrdinalIgnoreCase));
+
+        public override ArchiveEditItem Find(string path)
+        {
+            string normalized = EntryNames.NormalizedDirectory(path);
+            return (normalized == "." ? archive.Root : archive.Find(normalized)) switch
+            {
+                null => ArchiveEditItem.None,
+                RpfDirectoryEntry => ArchiveEditItem.Folder,
+                _ => ArchiveEditItem.File,
+            };
+        }
+
+        public override void AddFolder(string path) => archive.AddDirectory(path);
+
+        public override void AddFile(string path, string source) => archive.AddFile(path, source);
+
+        public override void Add(string path, byte[] data) => AddStandalone(archive, path, data);
+
+        public override void Remove(string path)
+        {
+            string normalized = EntryNames.NormalizedDirectory(path);
+            RpfEntry entry = (normalized == "." ? null : archive.Find(normalized)) is { Parent: not null } found
+                ? found
+                : throw new ArgumentException($"Could not find deletable archive item: {path}");
+            archive.Remove(entry);
+        }
+
+        public override void Rename(string folder, string name, string newName)
+        {
+            RpfDirectoryEntry directory = Folder(folder) ?? throw new ArgumentException($"Could not find archive folder: {folder}");
+            RpfEntry entry = directory.Children.FirstOrDefault(child => string.Equals(child.Name, name, StringComparison.Ordinal))
+                ?? throw new ArgumentException($"Not found: {name}");
+            entry.Name = newName;
         }
     }
 }

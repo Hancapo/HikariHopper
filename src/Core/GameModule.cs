@@ -1,0 +1,84 @@
+using System.Runtime.Versioning;
+
+namespace HikariHopper.Core;
+
+/// <summary>
+/// A game HikariHopper supports, as the rest of the app reaches it: what it's called and its editions
+/// (<see cref="Game"/>), what stops an installation of it opening, how its keys are loaded, its archive format, and its
+/// mark. The app asks a game's module rather than checking which game it has, so each game's code stays in
+/// src/Games/&lt;Game&gt;, and another game is one more module (src/Games/GameModules.cs), not more checks.
+/// </summary>
+[SupportedOSPlatform("windows")]
+public abstract class GameModule
+{
+    protected GameModule(SupportedGame game, string mark)
+    {
+        Game = game;
+        Mark = mark;
+        game.Module = this;
+        foreach (GameEditionInfo edition in game.Editions)
+            edition.Game = game;
+    }
+
+    /// <summary>The game: its id, names, editions and where its world starts.</summary>
+    public SupportedGame Game { get; }
+
+    /// <summary>
+    /// Its mark, beside its name on the start page and on its tabs (Views/Controls/EditionMark): its numeral, as path
+    /// data in a 16-unit square, drawn in each edition's <see cref="GameEditionInfo.MarkColour"/>.
+    /// </summary>
+    public string Mark { get; }
+
+    /// <summary>
+    /// What stops HikariHopper opening the installation of <paramref name="edition"/> at <paramref name="root"/>, which
+    /// holds its executable, as Settings says it; null when nothing does.
+    /// </summary>
+    public virtual string? InstallationProblem(string root, GameEditionInfo edition) => null;
+
+    /// <summary>
+    /// Loads the keys of the installation of <paramref name="edition"/> at <paramref name="root"/>, its full path.
+    /// </summary>
+    /// <exception cref="ArgumentException">An installation HikariHopper can't open, with what stops it.</exception>
+    public abstract LoadedGame Load(string root, GameEditionInfo edition);
+
+    /// <summary>Its archive format: how the explorer recognises one of its archives and opens it.</summary>
+    public abstract ArchiveFormat Archives { get; }
+
+    /// <summary>
+    /// What it reads of an installation while its tab's loading screen still shows, so what opens afterwards has it from
+    /// the first frame: on a worker thread, done when it returns. <paramref name="indexing"/> is called, on that thread,
+    /// once its textures turn out to need indexing from the game's archives, which the loading screen then says.
+    /// Nothing it can't read stops the game from opening.
+    /// </summary>
+    public virtual void ReadWhileLoading(LoadedGame game, Action indexing)
+    {
+    }
+
+    /// <summary>
+    /// What it reads of an installation once its tab is open, in the background: what wasn't read while it loaded (or
+    /// all of it, for a game opened without the loading screen), and what the views take from the game.
+    /// </summary>
+    public virtual void ReadOnceOpen(LoadedGame game)
+    {
+    }
+
+    /// <summary>
+    /// What it gives the 3D viewer for <paramref name="modelName"/>, a model opened from <paramref name="game"/>: the
+    /// dictionaries its textures are in, its collision materials, its sky. <paramref name="gamePath"/> is the model's
+    /// path from the game folder, RPFs as folders; null for one outside it (in a folder opened with the game, say).
+    /// </summary>
+    internal virtual ModelGameInputs ModelInputs(LoadedGame game, string modelName, string? gamePath) => ModelGameInputs.None;
+
+    /// <summary>
+    /// A texture dictionary of the game's with no textures, as New texture dictionary creates it for
+    /// <paramref name="game"/>; null for a game whose dictionaries HikariHopper can't write yet.
+    /// </summary>
+    public virtual byte[]? NewTextureDictionary(LoadedGame game) => null;
+
+    /// <summary>Its texture dictionaries: how the editor recognises one of them, and reads it; null for none it reads.</summary>
+    public virtual Textures.TextureDictionaryFormat? TextureDictionaries => null;
+
+    /// <summary>Its models: how the 3D viewer recognises one of them, reads it, and has its textures edited; null for none it reads.</summary>
+    internal virtual Rendering.ModelFormat? Models => null;
+}
+

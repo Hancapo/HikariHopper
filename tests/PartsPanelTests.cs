@@ -363,7 +363,7 @@ public sealed class PartsPanelVariantTests
 
         // One section, the materials, the one most shapes wear first; each row a mark with its colour and its shapes.
         PartSection section = Assert.Single(panel.Sections);
-        Assert.Equal((CollisionMesh.Section, PartSectionKind.Tree), (section.Title, section.Kind));
+        Assert.Equal((PartHeadings.Materials, PartSectionKind.Tree), (section.Title, section.Kind));
         string tarmac = CollisionMesh.Name((FiveFury.Bounds.BoundMaterialType)4), other = CollisionMesh.Name((FiveFury.Bounds.BoundMaterialType)1);
         Assert.Equal([tarmac, other], panel.Rows.Select(row => row.Node.Name));
         Assert.All(panel.Rows, row => Assert.Equal(PartKind.Mark, row.Node.Kind));

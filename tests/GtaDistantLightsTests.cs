@@ -82,7 +82,7 @@ public sealed class GtaDistantLightsTests
             renderer.Camera.Place(eye, 0, 0);
             renderer.ShowWorldSky(GtaCoronaTests.Dome());
             // A white sprite, and a medium light 600 m straight ahead, past its corona range, its map streamed in here.
-            var glow = new FiveFury.Textures.Texture("distant_light", 16, 16, CommonFury.Textures.TextureFormat.R8Unorm, 1, Enumerable.Repeat((byte)255, 256).ToArray());
+            var glow = Gta5Textures.Of(new FiveFury.Textures.Texture("distant_light", 16, 16, CommonFury.Textures.TextureFormat.R8Unorm, 1, Enumerable.Repeat((byte)255, 256).ToArray()))!;
             GtaDistantLights lights = GtaDistantLights.From([Map(LodLightCategory.Medium, 1, 0, new Aabb3(new Vector3(-5000), new Vector3(5000)),
                 eye + renderer.Camera.Forward * 600)]);
             renderer.ShowWorldCoronas(new GtaCoronaData(glow, null, new GtaCoronaVisuals(), GtaLodLights.Empty, null, lights, glow, null));

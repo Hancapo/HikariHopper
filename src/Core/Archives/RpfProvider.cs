@@ -1,8 +1,6 @@
 using FiveFury;
 using FiveFury.Assets;
-using FiveFury.Cryptography;
 using FiveFury.Resources;
-using FiveFury.Rpf;
 
 namespace HikariHopper.Core;
 
@@ -63,13 +61,12 @@ public sealed class RpfProvider
     // A folder opened with the game (OpenFolder): its loose files are listed in place of the game's, with the game's
     // keys, textures and edition.
     private string? folderRoot;
-    private GameTarget? gameTarget;
     private ArchiveNode? archive;
     private string archivePath = "";
     private string archiveGamePath = "";
     private bool archiveIsNested;
     private bool inArchive;
-    private GameCrypto? crypto;
+    private LoadedGame? game;
     private string gameEdition = "";
     private ArchiveKeys? keys;
 
@@ -101,26 +98,20 @@ public sealed class RpfProvider
 
     public bool InArchive => inArchive && archive is not null;
 
-    public GameTarget? GameTarget => gameTarget;
-
-    /// <summary>GTA V's keys while a GTA V game is open; null for RDR2 or without a game.</summary>
-    public GameCrypto? Crypto => crypto;
+    /// <summary>The open game, its keys loaded; null without one.</summary>
+    public LoadedGame? Game => game;
 
     /// <summary>
-    /// Whether what's open can be changed: loose files, or a GTA V RPF7 archive. Red Dead Redemption 2's RPF8 archives
-    /// are read only, so far.
+    /// Whether what's open can be changed: loose files, or an archive whose format HikariHopper writes
+    /// (<see cref="ArchiveNode.Writing"/>).
     /// </summary>
-    public bool ArchiveWritable => !InArchive || archive is Rpf7ArchiveNode;
-
-    /// <summary>Why an archive can't be changed, as the explorer says it.</summary>
-    public const string ReadOnlyArchive = "Red Dead Redemption 2's archives can't be changed yet";
+    public bool ArchiveWritable => !InArchive || archive!.Root.Writing is not null;
 
     /// <summary>The open game's keys, whatever the game; null without a game.</summary>
     public ArchiveKeys? Keys => keys;
 
-    // What an archive of the game, or one opened on its own, is opened with: the game's keys, else GTA V's if they
-    // can be found.
-    private ArchiveKeys? KeysForArchives => keys ?? (ArchiveKeys?)GameKeys.TryLoadDefault();
+    /// <summary>What makes the new archives created in the game's folders: its format's, when it can write them.</summary>
+    public ArchiveWriting? NewArchiveWriting => GameCatalog.Edition(GameEditionId)?.Game.Module.Archives.Writing;
 
     public string GameName => gameRoot is not null ? Path.GetFileName(gameRoot) : "No game";
 
@@ -190,22 +181,16 @@ public sealed class RpfProvider
         string root = Path.GetFullPath(path);
         if (!Directory.Exists(root))
             throw new ArgumentException($"Game folder does not exist: {root}");
-        string edition = GameSettings.GameEditionForPath(root);
-        if (edition == GameSettings.Rdr2Edition)
-        {
-            // The shipped tables open one build of the game: another can't be read, so it says so.
-            if (GameSettings.InstallationProblem(root, edition) is { } problem)
-                throw new ArgumentException(problem);
-            return new LoadedGame(root.TrimEnd(Path.DirectorySeparatorChar), edition, Rdr2Keys.Bundled);
-        }
-        GameTarget target = edition switch
-        {
-            GameSettings.EnhancedEdition => FiveFury.GameTarget.Enhanced,
-            GameSettings.LegacyEdition => FiveFury.GameTarget.Legacy,
-            _ => throw new ArgumentException("Select the GTA V folder containing GTA5.exe or GTA5_Enhanced.exe"),
-        };
-        string executable = Path.Combine(root, GameSettings.GameExecutable(edition));
-        return new LoadedGame(root.TrimEnd(Path.DirectorySeparatorChar), target, GameKeys.Load(executable));
+        GameEditionInfo edition = GameCatalog.Edition(GameSettings.GameEditionForPath(root))
+            ?? throw new ArgumentException($"Select a game's folder, the one with {Executables()}");
+        return edition.Game.Module.Load(root.TrimEnd(Path.DirectorySeparatorChar), edition);
+    }
+
+    // Every game's executables, as a list: "GTA5_Enhanced.exe, GTA5.exe or RDR2.exe".
+    private static string Executables()
+    {
+        string[] names = [.. GameCatalog.Editions.Select(edition => edition.Executable)];
+        return names.Length == 1 ? names[0] : $"{string.Join(", ", names[..^1])} or {names[^1]}";
     }
 
     public WorkspaceInfo OpenGame(string path) => ApplyLoadedGame(LoadGame(path));
@@ -216,9 +201,7 @@ public sealed class RpfProvider
         gameRoot = loaded.Root;
         gameEdition = loaded.Edition;
         keys = loaded.Keys;
-        // FiveFury's own view of the game, GTA V's only.
-        gameTarget = loaded.IsGtaV ? loaded.Target : null;
-        crypto = loaded.IsGtaV ? loaded.Crypto : null;
+        game = loaded;
         inArchive = false;
         return Info;
     }
@@ -230,7 +213,7 @@ public sealed class RpfProvider
             throw new ArgumentException($"Archive does not exist: {resolved}");
         if (!string.Equals(Path.GetExtension(resolved), ".rpf", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("HikariHopper can only open .rpf archives");
-        ArchiveNode opened = ArchiveNode.OpenRoot(resolved, KeysForArchives);
+        ArchiveNode opened = ArchiveNode.OpenRoot(resolved, keys);
         CloseArchiveCore();
         archive = opened;
         archivePath = resolved;
@@ -322,8 +305,7 @@ public sealed class RpfProvider
         folderRoot = null;
         gameEdition = "";
         keys = null;
-        gameTarget = null;
-        crypto = null;
+        game = null;
         inArchive = false;
     }
 
@@ -343,7 +325,7 @@ public sealed class RpfProvider
         if (InArchive)
         {
             if (!ArchiveWritable)
-                throw new ArgumentException(ReadOnlyArchive);
+                throw new ArgumentException(archive!.Root.ReadOnlyReason);
             if (archive!.DirectoryAt(normalized) is null)
                 throw new ArgumentException($"Archive folder does not exist: {normalized}");
             ArchiveNode root = RootArchive()!;
@@ -354,8 +336,8 @@ public sealed class RpfProvider
                 ArchivePath: rootPath,
                 ArchivePrefix: ArchivePrefix,
                 InternalDirectory: normalized,
-                Game: gameTarget,
-                Crypto: (root as Rpf7ArchiveNode)?.Crypto);
+                Game: game,
+                Keys: root.Keys);
             root.Close();
             return target;
         }
@@ -368,7 +350,7 @@ public sealed class RpfProvider
             throw new ArgumentException($"Folder is outside {(folderRoot is null ? "the game installation" : FolderName)}: {normalized}");
         if (!Directory.Exists(directory))
             throw new ArgumentException($"Folder does not exist: {normalized}");
-        return new EntryCreationTarget(Directory: directory, Game: gameTarget, Crypto: crypto);
+        return new EntryCreationTarget(Directory: directory, Game: game, Keys: keys, Writing: NewArchiveWriting);
     }
 
     public EntryDeletionTarget DeletionTarget(IReadOnlyList<EntryRecord> entries, string directoryPath = ".")
@@ -447,6 +429,32 @@ public sealed class RpfProvider
     }
 
     /// <summary>
+    /// Writes <paramref name="entries"/> each over the empty file staged for it at its <paramref name="destinations"/>
+    /// (a drag's, made before the drop): archived ones out of the archive, standalone, loose ones from the game folder.
+    /// </summary>
+    public List<string> WriteStaged(IReadOnlyList<EntryRecord> entries, IReadOnlyList<string> destinations)
+    {
+        if (entries.Count != destinations.Count)
+            throw new ArgumentException("Each entry needs a place to be written");
+        OperationProgress.Current.Expect(entries.Sum(FileCount));
+        OperationProgress.Current.ExpectBytes(entries.Sum(ByteCount));
+        for (int i = 0; i < entries.Count; i++)
+        {
+            string destination = Path.GetFullPath(destinations[i]);
+            if (InArchive)
+            {
+                ExportArchiveEntry(entries[i], destination);
+                continue;
+            }
+            // The staged file is empty; the copy writes only where nothing is.
+            if (File.Exists(destination) && new FileInfo(destination).Length == 0)
+                File.Delete(destination);
+            CopyLoose(GameEntryPath(entries[i]), destination);
+        }
+        return [.. destinations];
+    }
+
+    /// <summary>
     /// Copies <paramref name="entries"/> into <paramref name="destination"/> as files and folders: archived ones out of
     /// the archive (standalone, as a drag gives them), loose ones from the game folder. A name already there gets a
     /// " (2)" suffix rather than being overwritten. Returns what was written, in order.
@@ -496,7 +504,7 @@ public sealed class RpfProvider
             ExportArchiveContents(nested, target);
             return target;
         }
-        ArchiveNode opened = ArchiveNode.OpenRoot(GameEntryPath(entry), KeysForArchives);
+        ArchiveNode opened = ArchiveNode.OpenRoot(GameEntryPath(entry), keys);
         try
         { ExportArchiveContents(opened, target); }
         finally
@@ -705,7 +713,7 @@ public sealed class RpfProvider
             }
             else
             {
-                node = opened = ArchiveNode.OpenRoot(GameEntryPath(entry), KeysForArchives);
+                node = opened = ArchiveNode.OpenRoot(GameEntryPath(entry), keys);
             }
             ArchiveEntry[] entries = [.. node.EnumerateEntries()];
             int files = entries.Count(item => !item.IsDirectory);
@@ -755,14 +763,13 @@ public sealed class RpfProvider
             throw new ArgumentException("The selected entry is not inside an RPF archive");
         if (item.Entry.IsDetached)
             throw new ArgumentException("The selected archive entry is detached");
-        if (item.Node.Root is not Rpf7ArchiveNode)
-            throw new ArgumentException(ReadOnlyArchive);
+        if (item.Node.Root.Writing is null)
+            throw new ArgumentException(item.Node.Root.ReadOnlyReason);
         ArchiveNode root = item.Node.Root;
         string rootPath = Path.GetFullPath(root.SourcePath ?? "");
         if (!File.Exists(rootPath))
             throw new ArgumentException("The root RPF archive is no longer available");
-        // Saving into an archive is GTA V's only, so far: an RPF7 archive's keys.
-        return new ArchiveEntryTarget(rootPath, item.FullPath, (root as Rpf7ArchiveNode)?.Crypto, root);
+        return new ArchiveEntryTarget(rootPath, item.FullPath, root.Keys, root);
     }
 
     /// <summary>Reopens the archive chain after <paramref name="rootPath"/> was rewritten, keeping navigation.</summary>
@@ -783,7 +790,7 @@ public sealed class RpfProvider
         if (currentPrefix.Length > 0)
         {
             try
-            { reloaded = ArchiveWriter.NestedArchive(reloadedRoot, currentPrefix); }
+            { reloaded = reloadedRoot.NestedAt(currentPrefix); }
             catch (ArgumentException)
             {
                 // A peer may have deleted the nested archive we were browsing.

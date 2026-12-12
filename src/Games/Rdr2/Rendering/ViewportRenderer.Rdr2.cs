@@ -1,6 +1,6 @@
 using HikariHopper.Gpu;
+using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
-using GameTexture = FiveFury.Textures.Texture;
 
 namespace HikariHopper.Rendering;
 
@@ -197,7 +197,7 @@ internal sealed unsafe partial class ViewportRenderer
         };
         for (int slot = 0; slot < Rdr2Material.Slots; slot++)
         {
-            GameTexture? texture = material.Textures[slot];
+            DictionaryTexture? texture = material.Textures[slot];
             TextureView? view = material.Srgb(slot) ? SrgbView(texture) : View(texture);
             view ??= Rdr2Material.NormalSlots.Contains(slot) ? flat! : slot == 3 ? black! : material.RequiredTextures[slot] ? missing! : white!;
             entries.Add(new BindGroupEntry { Binding = (uint)(slot + 2), TextureView = view });
@@ -219,7 +219,7 @@ internal sealed unsafe partial class ViewportRenderer
     };
 
     /// <summary>A texture read as sRGB, decoded to linear as it's sampled; as stored where its format has no sRGB variant.</summary>
-    private TextureView? SrgbView(GameTexture? texture)
+    private TextureView? SrgbView(DictionaryTexture? texture)
     {
         if (View(texture) is not { } plain)
             return null;

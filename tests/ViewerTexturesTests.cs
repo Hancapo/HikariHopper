@@ -43,7 +43,7 @@ public sealed class ViewerTexturesTests
         Assert.Equal("tri.ydr", asked!.Name);
         Assert.Null(asked.Textures);
         byte[] saved = Triangle(8);
-        asked.Saved(new SavedDocument([.. ModelContent.EmbeddedTextures("tri.ydr", saved).Textures], saved));
+        asked.Saved(new SavedDocument([.. ModelContent.EmbeddedTextures("tri.ydr", saved)], saved));
         Wait(viewer.TexturesSaved);
         Assert.Equal(8, viewer.Surfaces!.Materials.Single().Diffuse!.Width);
         Assert.True(viewer.HasUnsavedChanges);
@@ -53,7 +53,7 @@ public sealed class ViewerTexturesTests
         Assert.True(viewer.Command('S'));
         Wait(viewer.Saving);
         Assert.True(viewer.Saving.Result, viewer.StatusText.Text);
-        Assert.Equal(8, ModelContent.EmbeddedTextures("tri.ydr", written!).Textures.Single().Width);
+        Assert.Equal(8, ModelContent.EmbeddedTextures("tri.ydr", written!).Single().Width);
         Assert.False(viewer.HasUnsavedChanges);
         Assert.Equal("tri.ydr", viewer.TitleText.Text);
 
@@ -71,7 +71,7 @@ public sealed class ViewerTexturesTests
         Assert.True(viewer.OpenTextures());
         // Renamed and bigger, and saved at once, before the drawable is read again with it.
         byte[] saved = Triangle(8, "tri_x");
-        asked!.Saved(new SavedDocument([.. ModelContent.EmbeddedTextures("tri.ydr", saved).Textures], saved,
+        asked!.Saved(new SavedDocument([.. ModelContent.EmbeddedTextures("tri.ydr", saved)], saved,
             new Dictionary<string, string> { ["tri_d"] = "tri_x" }));
         Assert.True(viewer.Command('S'));
         Wait(viewer.Saving);
@@ -95,19 +95,19 @@ public sealed class ViewerTexturesTests
         Assert.True(viewer.OpenTextures());
         Assert.Null(asked!.Textures);
         Texture edited = Diffuse(16);
-        asked.Saved(new SavedDocument([edited], []));
+        asked.Saved(new SavedDocument([Textures.TextureTestKit.Read(edited)], []));
         Wait(viewer.TexturesSaved);
-        Assert.Same(edited, viewer.Surfaces!.Materials.Single().Diffuse);
+        Assert.Same(Textures.TextureTestKit.Read(edited), viewer.Surfaces!.Materials.Single().Diffuse);
         Assert.True(viewer.HasUnsavedChanges);
 
         // The editor opens them as changed, not as the file has them.
         Assert.True(viewer.OpenTextures());
-        Assert.Same(edited, Assert.Single(asked.Textures!));
+        Assert.Same(Textures.TextureTestKit.Read(edited), Assert.Single(asked.Textures!));
 
         Assert.True(viewer.Save());
         Wait(viewer.Saving);
         Assert.True(viewer.Saving.Result, viewer.StatusText.Text);
-        Assert.Equal(16, ModelContent.EmbeddedTextures("tri.ydd", written!).Textures.Single().Width);
+        Assert.Equal(16, ModelContent.EmbeddedTextures("tri.ydd", written!).Single().Width);
         Assert.False(viewer.HasUnsavedChanges);
     }
 
@@ -122,22 +122,22 @@ public sealed class ViewerTexturesTests
 
         // Two names swapped: the material follows its texture to its new name, and again, as a save tried again after
         // one that failed puts them in, it stays there rather than swap back.
-        scene.PutTextures!([swapped, other], swap);
+        scene.PutTextures!([Textures.TextureTestKit.Read(swapped), Textures.TextureTestKit.Read(other)], swap);
         Assert.Same(swapped, Reference().EmbeddedTexture);
-        scene.PutTextures!([swapped, other], swap);
+        scene.PutTextures!([Textures.TextureTestKit.Read(swapped), Textures.TextureTestKit.Read(other)], swap);
         Assert.Same(swapped, Reference().EmbeddedTexture);
 
         // Written so, the names it has now are what later renames go from.
         scene.SettleTextureNames!();
-        scene.PutTextures!([swapped, other], null);
+        scene.PutTextures!([Textures.TextureTestKit.Read(swapped), Textures.TextureTestKit.Read(other)], null);
         Assert.Same(swapped, Reference().EmbeddedTexture);
 
         // Its texture taken out, it refers to it by name, as the texture editor writes it; put back, it's embedded again.
-        scene.PutTextures!([other], null);
+        scene.PutTextures!([Textures.TextureTestKit.Read(other)], null);
         Assert.Null(Reference().EmbeddedTexture);
         Assert.Equal("tri_b", Reference().Name);
         Texture back = Diffuse(8, "tri_b");
-        scene.PutTextures!([back, other], null);
+        scene.PutTextures!([Textures.TextureTestKit.Read(back), Textures.TextureTestKit.Read(other)], null);
         Assert.Same(back, Reference().EmbeddedTexture);
     }
 
@@ -145,9 +145,9 @@ public sealed class ViewerTexturesTests
     public void A_texture_the_editor_renamed_takes_the_place_of_the_one_the_file_still_names()
     {
         Texture renamed = Diffuse(8, "tri_x");
-        var lookup = new TextureLookup([], [], [renamed]) { Renamed = new Dictionary<string, string> { ["tri_d"] = "tri_x" } };
-        Assert.Same(renamed, lookup.Override("tri_d"));
-        Assert.Same(renamed, lookup.Override("tri_x"));
+        var lookup = new TextureLookup([], [], [Textures.TextureTestKit.Read(renamed)]) { Renamed = new Dictionary<string, string> { ["tri_d"] = "tri_x" } };
+        Assert.Same(Textures.TextureTestKit.Read(renamed), lookup.Override("tri_d"));
+        Assert.Same(Textures.TextureTestKit.Read(renamed), lookup.Override("tri_x"));
         Assert.Null(lookup.Override("tri_n"));
     }
 
@@ -159,7 +159,7 @@ public sealed class ViewerTexturesTests
         FiveFury.Drawables.Drawable second = FiveFury.Ydr.Ydr.Read(Triangle(4)).Drawable;
         Texture bigger = Diffuse(8), added = Diffuse(4, "tri_s");
 
-        ModelContent.PutEmbedded([first, second], [bigger, added]);
+        GtaModelFormat.PutEmbedded([first, second], [Textures.TextureTestKit.Read(bigger), Textures.TextureTestKit.Read(added)]);
 
         // tri_d is the 8-pixel one in both; tri_n, no longer among them, is gone; tri_s is added to the first.
         Assert.Equal(["tri_d", "tri_s"], first.TextureDictionary!.Textures.Select(texture => texture.Name));

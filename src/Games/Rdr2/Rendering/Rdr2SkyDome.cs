@@ -1,7 +1,7 @@
 using System.Numerics;
+using HikariHopper.Textures;
 using RedFury.Rpf;
 using RedFury.World;
-using GameTexture = FiveFury.Textures.Texture;
 using RedGeometry = RedFury.Drawables.DrawableGeometry;
 
 namespace HikariHopper.Rendering;
@@ -12,7 +12,7 @@ namespace HikariHopper.Rendering;
 /// the stars' (the galaxy in red, the sparse stars in green, the dense in alpha), the air glow's and the moon's.
 /// </summary>
 /// <param name="Vertices">Each vertex's place on the unit sphere and its coordinates, <see cref="Stride"/> bytes apart.</param>
-internal sealed record Rdr2SkyDome(float[] Vertices, uint[] Indices, GameTexture? Stars, GameTexture? AirGlow, GameTexture? Moon)
+internal sealed record Rdr2SkyDome(float[] Vertices, uint[] Indices, DictionaryTexture? Stars, DictionaryTexture? AirGlow, DictionaryTexture? Moon)
 {
     /// <summary>A vertex's bytes: its place, then its coordinates.</summary>
     public const int Stride = 5 * sizeof(float);
@@ -43,7 +43,7 @@ internal sealed record Rdr2SkyDome(float[] Vertices, uint[] Indices, GameTexture
                 }
         if (indices.Count == 0)
             return null;
-        GameTexture? stars = null, airGlow = null, moon = null;
+        DictionaryTexture? stars = null, airGlow = null, moon = null;
         if (sources.Find(TexturesPath) is [.., var dictionary])
             foreach (RedFury.Textures.Texture texture in dictionary.Load(crypto, entry => RedFury.Ytd.Ytd.FromEntry(entry)).Textures)
                 switch (texture.Name.ToLowerInvariant())

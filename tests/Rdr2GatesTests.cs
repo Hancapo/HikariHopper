@@ -3,10 +3,12 @@ using HikariHopper.ViewModels;
 using RedFury.Resources;
 using RedFury.Rpf;
 using Hash32 = CommonFury.Hashing.Hash32;
+using HikariHopper.Games.Rdr2;
+using Avalonia.Headless.XUnit;
 
 namespace HikariHopper.Tests;
 
-/// <summary>What stays GTA V's so far, kept from Red Dead Redemption 2: changing its archives.</summary>
+/// <summary>Red Dead Redemption 2's archives in the explorer: read and changed through RedFury.</summary>
 [Collection(ExplorerCollection.Name)]
 public sealed class Rdr2GatesTests : ExplorerTestBase
 {
@@ -28,25 +30,44 @@ public sealed class Rdr2GatesTests : ExplorerTestBase
     private static int RowOf(ExplorerViewModel tab, string name) =>
         tab.EntriesModel.Select((item, row) => (item, row)).First(pair => pair.item.Record.Name == name).row;
 
-    [Fact]
-    public void An_RDR2_archive_can_be_read_but_not_changed()
+    [AvaloniaFact]
+    public async Task An_RDR2_archive_takes_pastes_renames_and_deletions_and_shows_their_names_again()
     {
         ExplorerViewModel tab = OpenRpf8();
-        Assert.False(tab.Provider.ArchiveWritable);
-        Assert.False(tab.CanCreateHere);
-        Clipboard.Files.Add(Path.Combine(Work, "x.rpf"));
-        Assert.False(tab.CanPaste);
+        Assert.True(tab.Provider.ArchiveWritable);
+        Assert.True(tab.CanCreateHere);
+        string outside = Directory.CreateDirectory(Path.Combine(Trash, "outside")).FullName;
+        Directory.CreateDirectory(Path.Combine(outside, "pack", "deep"));
+        File.WriteAllText(Path.Combine(outside, "pack", "deep", "b.txt"), "b");
+        File.WriteAllText(Path.Combine(outside, "readme.txt"), "readme");
+        Clipboard.Files.AddRange([Path.Combine(outside, "pack"), Path.Combine(outside, "readme.txt")]);
+        Assert.True(tab.CanPaste);
+
+        Assert.True(await tab.Paste());
+        Settle(tab);
+        Assert.Contains("pack", Names(tab));
+        Assert.Contains("readme.txt", Names(tab));
+        // A file the archive had under its hash only takes a name, and keeps its bytes.
         tab.SelectEntry(RowOf(tab, "0x12345678"));
-        Assert.False(tab.CanRenameSelection);
-        Assert.False(tab.SelectionDeletable);
-        // Anything that would change it says why, rather than failing in FiveFury.
-        var error = Assert.Throws<ArgumentException>(() => tab.Provider.CreationTarget());
-        Assert.Equal(RpfProvider.ReadOnlyArchive, error.Message);
-        Assert.Equal(RpfProvider.ReadOnlyArchive,
-            Assert.Throws<ArgumentException>(() => tab.Provider.GetArchiveEntryTarget(tab.Provider.Entries().First())).Message);
-        // Its files still read.
-        Assert.Equal("hello"u8.ToArray(), tab.Provider.ReadEntryBytes(tab.Provider.Entries().First(entry => entry.Name == "0x12345678")));
+        Assert.True(tab.CanRenameSelection);
+        Assert.True(tab.RenameSelected("hello.txt"));
+        Settle(tab);
+        tab.SelectEntry(RowOf(tab, "0x00B0B0B0.ybn"));
+        Assert.True(tab.SelectionDeletable);
+        Assert.True(tab.DeleteSelectedFiles());
+        Settle(tab);
+
+        // Read again in another tab, the names written are the ones shown.
+        var again = new ExplorerViewModel();
+        again.OpenArchive(Path.Combine(Work, "x.rpf"));
+        Assert.Equal(["0x00C0FFEE.ydr", "hello.txt", "pack", "readme.txt"], Names(again).Order());
+        Assert.Equal("hello"u8.ToArray(), again.Provider.ReadEntryBytes(again.Provider.Entries().First(entry => entry.Name == "hello.txt")));
+        Assert.Equal("readme"u8.ToArray(), again.Provider.ReadEntryBytes(again.Provider.Entries().First(entry => entry.Name == "readme.txt")));
+        Assert.True(again.GoToAddress(Path.Combine(Work, "x.rpf", "pack", "deep")));
+        Assert.Equal("b"u8.ToArray(), again.Provider.ReadEntryBytes(again.EntriesModel.First(item => item.Record.Name == "b.txt").Record));
     }
+
+    private static List<string> Names(ExplorerViewModel tab) => [.. tab.EntriesModel.Select(item => item.Record.Name)];
 
     [Fact]
     public void Its_drawables_and_collisions_open_in_the_3D_viewer()
@@ -62,8 +83,6 @@ public sealed class Rdr2GatesTests : ExplorerTestBase
             tab.ActivateEntry(row);
         }
         Assert.Equal(["0x00C0FFEE.ydr", "0x00B0B0B0.ybn"], opened.Select(file => file.Name));
-        // Read only: nothing to save them back to.
-        Assert.All(opened, file => Assert.Null(file.SaveTarget));
     }
 
     [Fact]
@@ -74,7 +93,7 @@ public sealed class Rdr2GatesTests : ExplorerTestBase
         byte[] file = new Rsc8Resource(new Rsc8Header(0xA2, 0, 255, 0, 0x1A, 0x12), new byte[32]).Write();
         File.WriteAllBytes(Path.Combine(root, "bench.ydr"), file);
         var provider = new RpfProvider();
-        provider.ApplyLoadedGame(new LoadedGame(root, GameSettings.Rdr2Edition, Rdr2Keys.Bundled));
+        provider.ApplyLoadedGame(new LoadedGame(root, Rdr2Game.Edition, Rdr2Keys.Bundled));
         EntryRecord bench = provider.Entries().First(entry => entry.Name == "bench.ydr");
         PropertySection resource = provider.DescribeEntry(bench).Sections.First(section => section.Heading == "RESOURCE");
         Assert.Contains(("Format", "RSC8 · version 162"), resource.Rows);
@@ -82,7 +101,7 @@ public sealed class Rdr2GatesTests : ExplorerTestBase
     }
 
     [Avalonia.Headless.XUnit.AvaloniaFact]
-    public void A_text_file_from_the_installed_games_archives_opens_with_nothing_to_save_to()
+    public void A_text_file_from_the_installed_games_archives_opens_with_its_archive_to_save_to()
     {
         string game = TestGames.Rdr2();
         ExplorerViewModel.GameLoader = path => RpfProvider.LoadGame(path);
@@ -97,11 +116,11 @@ public sealed class Rdr2GatesTests : ExplorerTestBase
         tab.ActivateEntry(tab.EntriesModel.IndexOf(text));
         Settle(tab);
         Assert.NotNull(opened);
-        Assert.Null(opened.SaveTarget);
+        Assert.NotNull(opened.SaveTarget);
     }
 
     [Avalonia.Headless.XUnit.AvaloniaFact]
-    public void A_texture_dictionary_from_the_installed_games_archives_opens_with_save_as_only()
+    public void A_texture_dictionary_from_the_installed_games_archives_opens_with_its_archive_to_save_to()
     {
         string game = TestGames.Rdr2();
         ExplorerViewModel.GameLoader = path => RpfProvider.LoadGame(path);
@@ -117,8 +136,7 @@ public sealed class Rdr2GatesTests : ExplorerTestBase
         Assert.DoesNotContain("Could not", tab.Status);
         Assert.Equal(dictionary.Record.Name, tab.TextureViewer.SourceName);
         Assert.True(tab.TextureViewer.TextureCount > 0);
-        // Nothing to save back into: Save As only.
-        Assert.False(tab.TextureViewer.CanSave);
+        Assert.True(tab.TextureViewer.CanSave);
         Assert.True(tab.TextureViewer.CanSaveAs);
     }
 }

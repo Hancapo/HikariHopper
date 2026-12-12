@@ -95,11 +95,11 @@ public sealed class PartSectionsTests
     [Fact]
     public void A_peds_drawables_named_only_for_their_dictionary_are_named_by_their_hash()
     {
-        Assert.Equal("head_000_r", ModelContent.EntryName(new CommonFury.Hashing.Hash32("head_000_r").Value, "a_m_y_hipster_01.#dd"));
-        Assert.Equal("p_head_002", ModelContent.EntryName(new CommonFury.Hashing.Hash32("p_head_002").Value, null));
-        Assert.Equal("uppr_015_u", ModelContent.EntryName(new CommonFury.Hashing.Hash32("uppr_015_u").Value, ""));
+        Assert.Equal("head_000_r", GtaModelFormat.EntryName(new CommonFury.Hashing.Hash32("head_000_r").Value, "a_m_y_hipster_01.#dd"));
+        Assert.Equal("p_head_002", GtaModelFormat.EntryName(new CommonFury.Hashing.Hash32("p_head_002").Value, null));
+        Assert.Equal("uppr_015_u", GtaModelFormat.EntryName(new CommonFury.Hashing.Hash32("uppr_015_u").Value, ""));
         // A name of its own wins; an unknown hash shows as one.
-        Assert.Equal("lamp", ModelContent.EntryName(new CommonFury.Hashing.Hash32("head_000_r").Value, "lamp.#dr"));
-        Assert.Equal("0x00000ABC", ModelContent.EntryName(0xABC, "x.#dd"));
+        Assert.Equal("lamp", GtaModelFormat.EntryName(new CommonFury.Hashing.Hash32("head_000_r").Value, "lamp.#dr"));
+        Assert.Equal("0x00000ABC", GtaModelFormat.EntryName(0xABC, "x.#dd"));
     }
 }

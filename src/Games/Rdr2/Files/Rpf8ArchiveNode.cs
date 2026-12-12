@@ -6,7 +6,8 @@ namespace HikariHopper.Core;
 /// <summary>
 /// A Red Dead Redemption 2 RPF8 archive, read through RedFury. RPF8 stores no names, only their hashes: its folders are
 /// rebuilt from RedFury's list of the game's names (<see cref="ArchiveDirectory"/>), and an entry whose name isn't on it
-/// shows as its hash (<c>0x1A2B3C4D.ydr</c>). Read only: HikariHopper doesn't write RPF8 yet.
+/// shows as its hash (<c>0x1A2B3C4D.ydr</c>). The names HikariHopper wrote are on the list too (<see cref="Rdr2Names"/>).
+/// Written by <see cref="Rpf8Writer"/>.
 /// </summary>
 public sealed class Rpf8ArchiveNode : ArchiveNode
 {
@@ -23,7 +24,7 @@ public sealed class Rpf8ArchiveNode : ArchiveNode
     {
         this.archive = archive;
         Name = name;
-        root = Directory(ArchiveDirectory.Build(archive.Entries), "");
+        root = Directory(ArchiveDirectory.Build(archive.Entries, Rdr2Names.Index), "");
     }
 
     public override string Name { get; }
@@ -36,6 +37,8 @@ public sealed class Rpf8ArchiveNode : ArchiveNode
     public override string Encryption => archive.Header.TableKeyId == 255 ? "None" : "AES";
 
     public override string ResourceFormat => "RSC8";
+
+    public override ArchiveWriting Writing => Rpf8Writer.Instance;
 
     public override ArchiveEntry RootDirectory => root;
 

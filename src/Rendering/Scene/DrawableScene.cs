@@ -5,6 +5,7 @@ using CommonFury.Textures;
 using CommonFury.Vertices;
 using FiveFury.Drawables;
 using FiveFury.Textures;
+using HikariHopper.Textures;
 
 namespace HikariHopper.Rendering;
 
@@ -98,7 +99,7 @@ internal sealed class DrawableScene
     /// viewer was given from the texture editor. None for a file whose textures aren't its own to write (RDR2's).
     /// </summary>
     /// <remarks>Its second argument is the textures renamed since the drawables were read, by the name they had then.</remarks>
-    public Action<IReadOnlyList<FiveFury.Textures.Texture>, IReadOnlyDictionary<string, string>?>? PutTextures { get; set; }
+    public Action<IReadOnlyList<DictionaryTexture>, IReadOnlyDictionary<string, string>?>? PutTextures { get; set; }
 
     /// <summary>
     /// Takes the names <see cref="PutTextures"/> gave the textures as theirs from now on: once the drawables are written
@@ -171,6 +172,9 @@ internal sealed class DrawableScene
     /// <summary>Each of <see cref="Lights"/>' corona values, in their order.</summary>
     public IReadOnlyList<DrawableLightCorona> LightCoronas { get; init; } = [];
 
+    /// <summary>Each of <see cref="Lights"/>' GTA V values (GtaLightRules), in their order.</summary>
+    public IReadOnlyList<GtaLightValues> LightValues { get; init; } = [];
+
     /// <summary>What can be drawn over the drawables: their skeletons, bounds and lights.</summary>
     public DrawableOverlays Overlays { get; init; } = DrawableOverlays.None;
 
@@ -197,7 +201,7 @@ internal sealed class DrawableScene
 
     /// <summary>Builds a drawable's scene, finding textures in its own dictionary and then in <paramref name="dictionaries"/>.</summary>
     public static DrawableScene Build(Drawable drawable, IReadOnlyList<TextureDictionary> dictionaries) =>
-        Build([new SceneModel(drawable.Name ?? "drawable", drawable, Matrix4x4.Identity)], new TextureLookup(dictionaries, []));
+        Build([new SceneModel(drawable.Name ?? "drawable", drawable, Matrix4x4.Identity)], new TextureLookup([.. dictionaries.Select(Gta5Textures.Of)], []));
 
     /// <summary>
     /// Builds one scene of placed drawables, finding textures in the drawables' own dictionaries and then through
@@ -208,14 +212,15 @@ internal sealed class DrawableScene
     public static DrawableScene Build(IReadOnlyList<SceneModel> models, TextureLookup lookup, FiveFury.Bounds.Bound? fragmentBound = null,
         IReadOnlyList<DrawableLight>? fragmentLights = null)
     {
-        var own = new Dictionary<string, Texture>(StringComparer.OrdinalIgnoreCase);
+        var own = new Dictionary<string, DictionaryTexture>(StringComparer.OrdinalIgnoreCase);
         foreach (TextureDictionary dictionary in models.Select(m => m.Drawable.TextureDictionary).OfType<TextureDictionary>())
-            foreach (Texture texture in dictionary.Textures)
-                if (texture.Name is { } name)
-                    own.TryAdd(name, texture);
-        Texture? Resolve(TextureReference reference) =>
-            (reference.Name ?? reference.EmbeddedTexture?.Name) is { } key && lookup.Override(key) is { } edited ? edited
-                : reference.EmbeddedTexture ?? (reference.Name is { } name ? own.GetValueOrDefault(name) ?? lookup.Find(name) : null);
+            foreach (DictionaryTexture texture in Gta5Textures.Of(dictionary))
+                own.TryAdd(texture.Name, texture);
+        // An edit in the texture editor first, then the model's own high-definition texture, which takes the place of
+        // the one it embeds, as the game swaps it in up close.
+        DictionaryTexture? Resolve(TextureReference reference) =>
+            (reference.Name ?? reference.EmbeddedTexture?.Name) is { } key && (lookup.Override(key) ?? lookup.HighDefinition(key)) is { } replaced ? replaced
+                : Gta5Textures.Of(reference.EmbeddedTexture) ?? (reference.Name is { } name ? own.GetValueOrDefault(name) ?? lookup.Find(name) : null);
 
         var diagnostics = new List<string>();
         var materials = new List<SurfaceMaterial>();
@@ -358,6 +363,7 @@ internal sealed class DrawableScene
             Overlays = DrawableOverlays.Build(models, fragmentBound, origin, box.IsEmpty ? 1 : box.Size.Length() / 2, fragmentLights),
             Lights = DrawableLights.Of(models, fragmentLights),
             LightCoronas = DrawableLights.CoronasOf(models, fragmentLights),
+            LightValues = DrawableLights.ValuesOf(models, fragmentLights, lookup),
             Materials = materials,
             Sources = sources,
             SourceLists = sourceLists,
