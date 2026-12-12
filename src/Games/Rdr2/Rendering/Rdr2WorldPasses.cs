@@ -576,7 +576,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
         pass.DrawIndexed(indexCount);
     }
 
-    internal override Buffer SkyLight => light;
+    internal Buffer SkyLight => light;
 
     // The game's exposure: its curves, its range and its adaptation, metered by its histogram over the spot meter
     // (Post/exposure.wgsl's cs_rdr2_histogram).
