@@ -63,7 +63,7 @@ internal readonly record struct SkySystem(
     }
 
     /// <summary>
-    /// The sky's radiance in a direction, as vs/ps_sky_normal_sun compute it (Gta5/sky_system.wgsl mirrors this): the
+    /// The sky's radiance in a direction, as vs/ps_sky_normal_sun compute it (Scene/sky_system.wgsl mirrors this): the
     /// gradient from east to west and from the horizon to the zenith, then the sun's glow over it.
     /// </summary>
     internal Vector3 Radiance(Vector3 direction, Vector3 towardsSun)

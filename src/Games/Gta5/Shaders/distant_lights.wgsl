@@ -14,7 +14,7 @@
 //     the flicker and the twinkle (graphics.ytd's "waternoise", per metre and per 512 m patch, slowly moving).
 //   - Left out: Enhanced's second layer of occluders (a depth and its opacity), as the coronas leave it out, and the
 //     sprites in water reflections.
-// Put after Scene/scene.wgsl, Gta5/sky_system.wgsl, Gta5/fog.wgsl and Gta5/sky.wgsl: the fog's constants are the sky's.
+// Put after Scene/scene.wgsl, Scene/sky_system.wgsl, Gta5/fog.wgsl and Gta5/sky.wgsl: the fog's constants are the sky's.
 
 struct DistantFrame {
     // The camera's right, then the sprites' size across.

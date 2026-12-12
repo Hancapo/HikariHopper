@@ -3,7 +3,7 @@
 //     the game's conversion pass has it. A world's frame is measured as it is, as the game's always is.
 //   - In the 3D viewer the frame is mostly one model, more or less of it as the camera comes and goes, so measured that
 //     way the exposure would follow the framing, not the light. So the mean is of a fixed view of the world at that
-//     hour instead: all round the horizon, at the elevations a level camera sees, GTA's sky (Gta5/sky_system.wgsl) above and
+//     hour instead: all round the horizon, at the elevations a level camera sees, GTA's sky (Scene/sky_system.wgsl) above and
 //     the stand-in ground the reflections show below, without the model. Wherever the camera is, the exposure is the
 //     same; only the time of day moves it.
 //   - The target exposure from the mean, PS_CalculateExposure's CalculateTargetExposure: the curve plus the tweak
@@ -24,7 +24,7 @@
 // ambient cube (Rdr2/sky.wgsl's).
 // The work is laid out over the frame's size: per 16 by 16 tile, then their sum and the exposure. The tone map, the
 // bloom and the lens flare take the exposure from here.
-// Put after Scene/scene.wgsl and Gta5/sky_system.wgsl.
+// Put after Scene/scene.wgsl and Scene/sky_system.wgsl.
 
 @group(1) @binding(0) var hdr_frame: texture_2d<f32>;
 @group(1) @binding(1) var<storage, read_write> partial_sums: array<f32>;
