@@ -331,7 +331,7 @@ public sealed class ShaderValuesTests
         Assert.True(viewer.Shortcut('M'));
         Assert.True(viewer.ShaderValuesOpen);
         Assert.True(viewer.CardOverlay.IsWanted);
-        Assert.Same(viewer.Surfaces!.Sources[0], viewer.Card.Material);
+        Assert.Same(viewer.Surfaces!.Gta().Sources[0], viewer.Card.Material);
         Assert.Equal("tri", viewer.Card.Title);
         Assert.Contains("Specular", viewer.Card.Groups);
         Views.ScrubField intensity = viewer.Card.Field("specularIntensityMult")!;

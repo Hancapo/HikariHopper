@@ -211,7 +211,7 @@ internal sealed unsafe partial class ViewportRenderer
                 group = (FurGroup(material, uniforms.Buffer, uniforms.Offset), uniforms);
                 shells.Add((part.Material, shell), group);
             }
-            SurfacePart surface = shell == 0 ? placed : placed with { Passes = placed.Passes & ~FiveFury.Drawables.DrawableRenderMask.Shadow };
+            SurfacePart surface = shell == 0 ? placed : placed with { Passes = placed.Passes & ~ScenePasses.Shadow };
             uploaded.Meshes.Add(new WorldMesh(surface, group.Group, group.Uniforms, AlphaMode.Opaque, true, false, WorldFamily.GtaFur));
         }
     }

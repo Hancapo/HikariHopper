@@ -170,7 +170,7 @@ internal static class Rdr2Scene
     private const byte MainViewRenderMask = 1;
     private const uint GrassImposterShader = 0x6E5234A1;
 
-    /// <summary>Builds one scene of placed RDR2 drawables, as <see cref="DrawableScene.Build"/> does GTA V's.</summary>
+    /// <summary>Builds one scene of placed RDR2 drawables, as <see cref="GtaScene.Build(IReadOnlyList{SceneModel}, TextureLookup, FiveFury.Bounds.Bound?, IReadOnlyList{FiveFury.Drawables.DrawableLight}?)"/> does GTA V's.</summary>
     internal static DrawableScene Build(IReadOnlyList<Placed> models, TextureLookup lookup) =>
         Build(models, reference => reference.Name.Length > 0 ? lookup.Find(reference.Name) : null, lookup, viewer: true);
 

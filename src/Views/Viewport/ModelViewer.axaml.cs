@@ -694,9 +694,9 @@ public partial class ModelViewer : UserControl, IModalContent
         }
         string owner = "";
         int geometries = 1;
-        if (surfaces is { } scene && Parts.Selection is [{ Kind: PartKind.Geometry } node])
+        if (surfaces?.Editing is GtaSceneEditing editing && Parts.Selection is [{ Kind: PartKind.Geometry } node])
         {
-            geometries = scene.GeometriesUsing(material);
+            geometries = editing.GeometriesUsing(material);
             owner = Parts.Parts is PartVisibility parts ? OwnerOf(parts, node) ?? file.Name : "";
         }
         // The same entry, built again (for a geometry given one of its own): the card keeps its rows, and a drag on them.
@@ -725,9 +725,9 @@ public partial class ModelViewer : UserControl, IModalContent
 
     /// <summary>The shader entry of the one geometry picked, at the level shown; none for anything else.</summary>
     private FiveFury.Drawables.DrawableMaterial? PickedMaterial() =>
-        surfaces is { } scene && Parts.Selection is [{ Kind: PartKind.Geometry } node]
-            && node.Parts.Select(part => scene.Parts[part].Material).Distinct().ToArray() is [int index] && index < scene.Sources.Count
-            ? scene.Sources[index] : null;
+        surfaces is { Editing: GtaSceneEditing editing } scene && Parts.Selection is [{ Kind: PartKind.Geometry } node]
+            && node.Parts.Select(part => scene.Parts[part].Material).Distinct().ToArray() is [int index] && index < editing.Sources.Count
+            ? editing.Sources[index] : null;
 
     /// <summary>
     /// The shader entry of the one geometry picked when it has values to edit; none for a shader without any (cpv_only),
@@ -772,8 +772,10 @@ public partial class ModelViewer : UserControl, IModalContent
             : scene.Parts[part].Model < scene.Models.Count ? scene.Models[scene.Parts[part].Model].Name : "";
         string own = NameOf(picked);
         var names = new List<string>();
-        for (int i = 0; i < scene.Parts.Count && i < scene.Geometries.Count; i++)
-            if (scene.Geometries[i] == scene.Geometries[picked] && NameOf(i) is { Length: > 0 } name && name != own && !names.Contains(name))
+        if (scene.Editing is not GtaSceneEditing { Geometries: var geometries } || picked >= geometries.Count)
+            return names;
+        for (int i = 0; i < scene.Parts.Count && i < geometries.Count; i++)
+            if (geometries[i] == geometries[picked] && NameOf(i) is { Length: > 0 } name && name != own && !names.Contains(name))
                 names.Add(name);
         return names;
     }
@@ -832,13 +834,13 @@ public partial class ModelViewer : UserControl, IModalContent
     private FiveFury.Drawables.DrawableMaterial? SplitPicked()
     {
         // The geometry the card shows, which a change typed before another was picked still belongs to.
-        if (surfaces is not { } scene || scene != cardScene || cardPart is not int part || part >= scene.Parts.Count
+        if (surfaces is not { Editing: GtaSceneEditing editing } scene || scene != cardScene || cardPart is not int part || part >= scene.Parts.Count
             || card.Material is not { } shared)
             return null;
         int index = scene.Parts[part].Material;
-        if (index >= scene.Sources.Count || scene.Sources[index] != shared)
+        if (index >= editing.Sources.Count || editing.Sources[index] != shared)
             return null;
-        FiveFury.Drawables.DrawableMaterial copy = shaderEdits.Split(scene.Geometries[part], scene.SourceLists[index], shared);
+        FiveFury.Drawables.DrawableMaterial copy = shaderEdits.Split(editing.Geometries[part], editing.SourceLists[index], shared);
         // Taken before the scene is built again, so the card keeps its rows.
         card.Adopt(copy);
         Rebuild();
@@ -855,7 +857,7 @@ public partial class ModelViewer : UserControl, IModalContent
     /// </summary>
     private void Rebuild()
     {
-        if (surfaces?.Rebuild() is { } after)
+        if (surfaces?.Editing?.Rebuild() is { } after)
             ShowAgain(after, carry: false);
         ReadWaiting();
     }
@@ -881,9 +883,9 @@ public partial class ModelViewer : UserControl, IModalContent
     internal void FlushEdits()
     {
         frameAsked = false;
-        if (surfaces is { } scene && edited.Count > 0)
-            for (int i = 0; i < scene.Sources.Count; i++)
-                if (edited.Contains(scene.Sources[i]) && scene.Remake(i))
+        if (surfaces?.Editing is GtaSceneEditing editing && edited.Count > 0)
+            for (int i = 0; i < editing.Sources.Count; i++)
+                if (edited.Contains(editing.Sources[i]) && editing.Remake(i))
                     Viewport.UpdateMaterial(i);
         edited.Clear();
         RefreshTitle();
@@ -946,7 +948,7 @@ public partial class ModelViewer : UserControl, IModalContent
     private void RefreshTitle() => TitleText.Text = Dirty ? $"{documentName} *" : documentName;
 
     /// <summary>Whether the file can be saved where it lives: it was opened from one, and can be written again.</summary>
-    internal bool CanSave => saveTarget is not null && surfaces?.Writer is not null;
+    internal bool CanSave => saveTarget is not null && surfaces?.Saving is not null;
 
     /// <summary>Whether shader values or embedded textures are changed and not saved, in a file that can be saved: what closing asks about.</summary>
     internal bool HasUnsavedChanges => Dirty && CanSave;
@@ -997,7 +999,7 @@ public partial class ModelViewer : UserControl, IModalContent
     {
         if (!drawable)
             return await SaveCopyAs();
-        if (saving || surfaces?.Writer is null)
+        if (saving || surfaces?.Saving is null)
             return false;
         string extension = Path.GetExtension(file.Name);
         string kind = extension.ToLowerInvariant() switch { ".yft" => "Fragment", ".ydd" => "Drawable dictionary", _ => "Drawable" };
@@ -1082,7 +1084,7 @@ public partial class ModelViewer : UserControl, IModalContent
     // Writes the file as it is now through a target, off the UI thread; then, once it is written, runs afterwards.
     private bool SaveTo(SaveTarget target, string name, Action? afterwards)
     {
-        if (surfaces?.Writer is null)
+        if (surfaces?.Saving is null)
             return false;
         // Textures given to it are being read into it (not while a geometry's entry of its own is unsaved, when they
         // aren't): it is written once they show, from what was read, with the materials as the editor left them.
@@ -1110,7 +1112,7 @@ public partial class ModelViewer : UserControl, IModalContent
     // The drawable written as it is now and put where it lives, off the UI thread; null when it can't be.
     private Task<bool>? Write(SaveTarget target, string name, Action? afterwards)
     {
-        if (surfaces?.Writer is not { } write)
+        if (surfaces?.Saving is not { } writing)
             return null;
         // What is written is what the values and textures are now; a change made while it is put in place stays a
         // change. The textures are put into the drawable shown, which isn't drawn with them while a geometry has an
@@ -1121,8 +1123,8 @@ public partial class ModelViewer : UserControl, IModalContent
         try
         {
             if (modelTextures is { } given)
-                surfaces.PutTextures?.Invoke(given, renamedSinceShown);
-            bytes = write();
+                writing.PutTextures?.Invoke(given, renamedSinceShown);
+            bytes = writing.Write();
             target.Prepare?.Invoke();
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
@@ -1158,7 +1160,7 @@ public partial class ModelViewer : UserControl, IModalContent
                     data = bytes;
                     renamedSinceShown = null;
                     savedRenames = null;
-                    surfaces?.SettleTextureNames?.Invoke();
+                    surfaces?.Saving?.SettleTextureNames?.Invoke();
                     bool current = shownGeneration == generation;
                     generation++;
                     if (current)
@@ -1268,7 +1270,7 @@ public partial class ModelViewer : UserControl, IModalContent
         ("File",
         [
             new("Save", "Ctrl+S", () => Save(), () => CanSave && Dirty && !saving),
-            new("Save as…", "Ctrl+Shift+S", () => _ = SaveAs(), () => surfaces?.Writer is not null && !saving),
+            new("Save as…", "Ctrl+Shift+S", () => _ = SaveAs(), () => surfaces?.Saving is not null && !saving),
             null,
             new("Embedded textures…", "T", () => OpenTextures(), () => TexturesOpenable && !saving),
             new("Extract all textures…", "", () => _ = ExtractTextures(), () => HasTextures),
@@ -1416,7 +1418,9 @@ public partial class ModelViewer : UserControl, IModalContent
 
     private void Repaint(DrawableScene scene, int?[] indices)
     {
-        foreach (int index in scene.Repaint(VehiclePaint.Of(carPaints!, indices)))
+        if (scene.Editing is not GtaSceneEditing editing)
+            return;
+        foreach (int index in editing.Repaint(VehiclePaint.Of(carPaints!, indices)))
             Viewport.UpdateMaterial(index);
     }
 
@@ -1795,7 +1799,7 @@ public partial class ModelViewer : UserControl, IModalContent
         // A vehicle from a game is painted in the first of its colour combinations, as the game spawns it: from the first
         // frame on when the game's texture tables are ready, otherwise once they are. It doesn't wait for them, which
         // can take seconds while they are worked out afresh.
-        Task<CarPaints?>? asked = content?.Surfaces is { Paintable: true } ? file.GamePaints : null;
+        Task<CarPaints?>? asked = content?.Surfaces?.Editing is GtaSceneEditing { Paintable: true } ? file.GamePaints : null;
         // Decided once: the tables can be done while it is shown, and then it is painted as if they had come later.
         bool paintedNow = false;
         if (asked is { IsCompletedSuccessfully: true, Result: { } paints } && content?.Surfaces is { } painted)
@@ -1824,7 +1828,7 @@ public partial class ModelViewer : UserControl, IModalContent
     {
         carPaints = paints;
         paintIndices = paints.Combinations.Count > 0 ? Slots(paints.Combinations[0]) : new int?[VehiclePaint.Slots.Length];
-        return scene.Repaint(VehiclePaint.Of(paints, paintIndices));
+        return scene.Editing is GtaSceneEditing editing ? editing.Repaint(VehiclePaint.Of(paints, paintIndices)) : [];
     }
 
     /// <summary>
@@ -1843,7 +1847,7 @@ public partial class ModelViewer : UserControl, IModalContent
         {
             return;
         }
-        if (paints is null || closed || carPaints is not null || surfaces is not { Paintable: true } scene)
+        if (paints is null || closed || carPaints is not null || surfaces is not { Editing: GtaSceneEditing { Paintable: true } } scene)
             return;
         foreach (int index in ChoosePaint(paints, scene))
             Viewport.UpdateMaterial(index);
@@ -1922,12 +1926,12 @@ public partial class ModelViewer : UserControl, IModalContent
         if (carry)
             shownGeneration = generation;
         // The shader values changed so far go into the drawables read again, which are drawn with them.
-        if (carry && surfaces is { } shown)
-            foreach (int index in shaderEdits.Carry(shown.Sources, after.Sources))
-                after.Remake(index);
+        if (carry && surfaces?.Editing is GtaSceneEditing shown && after.Editing is GtaSceneEditing again)
+            foreach (int index in shaderEdits.Carry(shown.Sources, again.Sources))
+                again.Remake(index);
         // In the paint it had.
-        if (carPaints is not null)
-            after.Repaint(VehiclePaint.Of(carPaints, paintIndices));
+        if (carPaints is not null && after.Editing is GtaSceneEditing painted)
+            painted.Repaint(VehiclePaint.Of(carPaints, paintIndices));
         Viewport.Show(after);
         surfaces = after;
         visibility = new PartVisibility(after);

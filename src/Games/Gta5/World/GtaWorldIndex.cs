@@ -225,7 +225,7 @@ internal sealed class GtaWorldIndex : WorldIndex
         }
         if (models.Count == 0)
             throw new FileNotFoundException($"Asset {key} has no such drawable.");
-        DrawableScene scene = DrawableScene.Build(models, new TextureLookup([.. Chain(key.TextureDictionary).Select(Dictionary).OfType<IReadOnlyList<DictionaryTexture>>()], []),
+        DrawableScene scene = GtaScene.Build(models, new TextureLookup([.. Chain(key.TextureDictionary).Select(Dictionary).OfType<IReadOnlyList<DictionaryTexture>>()], []),
             fragmentLights: fragment?.Lights);
         // A water shader's drawables: the game's own water textures, and its fog map where the material has no fog texture.
         foreach (SurfaceMaterial material in scene.Materials)

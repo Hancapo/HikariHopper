@@ -92,8 +92,8 @@ public sealed class Rdr2ModelTests
         // Without GTA V's render masks, drawn in every pass: the main view, the shadow and the reflection map.
         Assert.All(scene.Parts, part => Assert.True(part.Shown && part.Casts && ViewportRenderer.Drawn(part, reflected: true)));
         // Nothing of GTA V's to edit or save.
-        Assert.Empty(scene.Sources);
-        Assert.Null(scene.Writer);
+        Assert.Null(scene.Editing);
+        Assert.Null(scene.Saving);
     }
 
     [Fact]

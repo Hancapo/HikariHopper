@@ -46,7 +46,7 @@ public sealed class SceneGeometryTests
     public void A_world_layout_packs_its_scenes_vertices_in_the_assets_space()
     {
         FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
-        DrawableScene scene = DrawableScene.Build(drawable, []);
+        DrawableScene scene = GtaScene.Build(drawable, []);
         SurfaceVertex[] own = scene.Vertices;
         WorldLayout layout = WorldLayout.Of(scene);
         Assert.Equal(own.Select(vertex => vertex.Position + scene.Origin), layout.Vertices.Select(vertex => vertex.Position));
@@ -70,7 +70,7 @@ public sealed class SceneGeometryTests
     public void A_world_layout_keeps_GTA_V_s_glass_fur_grass_and_cables(string shader)
     {
         FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle(shader: shader)).Drawable;
-        WorldLayout layout = WorldLayout.Of(DrawableScene.Build(drawable, []));
+        WorldLayout layout = WorldLayout.Of(GtaScene.Build(drawable, []));
         Assert.Single(layout.Kept);
     }
 }

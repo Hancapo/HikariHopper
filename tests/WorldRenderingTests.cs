@@ -70,7 +70,7 @@ public sealed class WorldRenderingTests
                 dictionary.Textures.Add(texture);
                 weak.Add(new WeakReference(texture));
                 FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle(diffuseName: "road_d")).Drawable;
-                DrawableScene scene = DrawableScene.Build(drawable, [dictionary]);
+                DrawableScene scene = GtaScene.Build(drawable, [dictionary]);
                 Assert.Same(Gta5Textures.Of(texture), scene.Materials.Single().Diffuse);
                 var asset = Rendering.World.WorldAsset.FromGta(new RedFury.World.WorldAssetKey(hash, 2), scene, [drawable],
                     read => new Rendering.World.WorldTextureId(7, 9));
@@ -110,7 +110,7 @@ public sealed class WorldRenderingTests
             void Add(uint hash)
             {
                 FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(ydr).Drawable;
-                DrawableScene scene = DrawableScene.Build(drawable, []);
+                DrawableScene scene = GtaScene.Build(drawable, []);
                 weak.Add(new WeakReference(scene.Materials.Single().Diffuse ?? throw new InvalidOperationException("no texture")));
                 var asset = Rendering.World.WorldAsset.FromGta(new RedFury.World.WorldAssetKey(hash, 2), scene, [drawable]);
                 Assert.True(renderer.AddWorldAsset(asset, new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
@@ -141,7 +141,7 @@ public sealed class WorldRenderingTests
         Rendering.World.WorldAsset Read(uint hash)
         {
             FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(ydr).Drawable;
-            return Rendering.World.WorldAsset.FromGta(new RedFury.World.WorldAssetKey(hash, 2), DrawableScene.Build(drawable, []), [drawable]);
+            return Rendering.World.WorldAsset.FromGta(new RedFury.World.WorldAssetKey(hash, 2), GtaScene.Build(drawable, []), [drawable]);
         }
         Rendering.World.WorldAsset first = Read(1), second = Read(2);
         long pixels = first.Scene.Materials.Single().Diffuse!.Data.Length;
@@ -158,7 +158,7 @@ public sealed class WorldRenderingTests
         byte[] other = TestDrawables.Triangle(diffuse: Textures.TextureTestKit.Bgra("own_d", 16, 16, [30, 20, 10, 255]));
         FiveFury.Drawables.Drawable otherDrawable = FiveFury.Ydr.Ydr.Read(other).Drawable;
         Rendering.World.WorldAsset third = Rendering.World.WorldAsset.FromGta(new RedFury.World.WorldAssetKey(3, 2),
-            DrawableScene.Build(otherDrawable, []), [otherDrawable]);
+            GtaScene.Build(otherDrawable, []), [otherDrawable]);
         Assert.NotEqual(first.MemoryCost.Shared.Single().Identity, third.MemoryCost.Shared.Single().Identity);
     }
 
@@ -204,7 +204,7 @@ public sealed class WorldRenderingTests
             FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(
                 new FiveFury.Ydr.Ydr(builder.Build(FiveFury.GameTarget.Legacy), FiveFury.GameTarget.Legacy).Write()).Drawable;
             var key = new RedFury.World.WorldAssetKey(1, 2);
-            var asset = Rendering.World.WorldAsset.FromGta(key, DrawableScene.Build(drawable, []), [drawable]);
+            var asset = Rendering.World.WorldAsset.FromGta(key, GtaScene.Build(drawable, []), [drawable]);
             Assert.Equal((0b11, 0b01), (asset.LodMask, asset.CasterLods));
             Assert.True(renderer.AddWorldAsset(asset, new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
@@ -262,7 +262,7 @@ public sealed class WorldRenderingTests
             FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(
                 new FiveFury.Ydr.Ydr(builder.Build(FiveFury.GameTarget.Legacy), FiveFury.GameTarget.Legacy).Write()).Drawable;
             var key = new RedFury.World.WorldAssetKey(1, 2);
-            Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, DrawableScene.Build(drawable, []), [drawable]),
+            Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, GtaScene.Build(drawable, []), [drawable]),
                 new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();
@@ -358,7 +358,7 @@ public sealed class WorldRenderingTests
             {
                 FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
                 var key = new RedFury.World.WorldAssetKey(hash, 2);
-                Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, DrawableScene.Build(drawable, []), [drawable]),
+                Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, GtaScene.Build(drawable, []), [drawable]),
                     new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
                 while (renderer.HasPendingWorldUpload)
                     renderer.ProcessWorldUploads();
@@ -407,7 +407,7 @@ public sealed class WorldRenderingTests
             gpu.Device.PushErrorScope(HikariHopper.Gpu.ErrorFilter.Validation);
             FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
             var key = new RedFury.World.WorldAssetKey(1, 2);
-            Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, DrawableScene.Build(drawable, []), [drawable]),
+            Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, GtaScene.Build(drawable, []), [drawable]),
                 new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();
@@ -494,7 +494,7 @@ public sealed class WorldRenderingTests
             long before = Bundles();
             FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
             var key = new RedFury.World.WorldAssetKey(1, 2);
-            Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, DrawableScene.Build(drawable, []), [drawable]),
+            Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, GtaScene.Build(drawable, []), [drawable]),
                 new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();
@@ -578,7 +578,7 @@ public sealed class WorldRenderingTests
         builder.Models.Add(model);
         FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(
             new FiveFury.Ydr.Ydr(builder.Build(FiveFury.GameTarget.Legacy), FiveFury.GameTarget.Legacy).Write()).Drawable;
-        DrawableScene scene = DrawableScene.Build(drawable, []);
+        DrawableScene scene = GtaScene.Build(drawable, []);
         return Rendering.World.WorldAsset.FromGta(key, scene, [drawable]);
     }
 

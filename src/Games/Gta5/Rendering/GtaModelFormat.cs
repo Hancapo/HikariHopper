@@ -46,23 +46,21 @@ internal sealed class GtaModelFormat : ModelFormat
             ".yft" => FragmentModels.Of(fragment!, Path.GetFileNameWithoutExtension(name)),
             _ => null,
         };
-        // The file written again from what was read, in its own edition: what a save of its shader values writes.
-        Func<byte[]>? writer = drawable is not null ? () => drawable.Write() : drawables is not null ? () => drawables.Write()
-            : fragment is not null ? () => fragment.Write() : null;
         if (models is not null)
         {
-            DrawableScene scene = DrawableScene.Build(models, inputs.Lookup(),
+            // The file written again from what was read, in its own edition: what a save of its shader values writes.
+            Func<byte[]> writer = drawable is not null ? () => drawable.Write() : drawables is not null ? () => drawables.Write() : () => fragment!.Write();
+            DrawableScene scene = GtaScene.Build(models, inputs.Lookup(),
                 fragment?.PhysicsLods.FirstOrDefault(lod => lod is not null)?.CompositeBound, fragment?.Lights);
-            scene.Writer = writer;
             Drawable[] own = [.. models.Select(model => model.Drawable)];
             var first = new Dictionary<TextureReference, string>(ReferenceEqualityComparer.Instance);
-            scene.PutTextures = (textures, renamed) => PutEmbedded(own, textures, renamed, first);
-            // Written as they are, the names they have now are what later renames go from.
-            scene.SettleTextureNames = () =>
-            {
-                foreach (TextureReference reference in first.Keys.ToList())
-                    first[reference] = reference.Name ?? first[reference];
-            };
+            scene.Saving = new SceneSaving(writer, (textures, renamed) => PutEmbedded(own, textures, renamed, first),
+                // Written as they are, the names they have now are what later renames go from.
+                () =>
+                {
+                    foreach (TextureReference reference in first.Keys.ToList())
+                        first[reference] = reference.Name ?? first[reference];
+                });
             return new ModelContent(scene.Box, new ViewportMesh(scene.Origin), scene);
         }
         if (name.EndsWith(".ybn", StringComparison.OrdinalIgnoreCase))

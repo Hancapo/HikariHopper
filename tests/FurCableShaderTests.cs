@@ -271,7 +271,7 @@ public sealed class FurCableShaderTests
     private static int WorldCover(GpuDevice gpu, Drawable drawable, Matrix4x4 placement, Vector3 eye, float pitch, bool[]? picked = null)
     {
         var key = new RedFury.World.WorldAssetKey(1, 2);
-        var asset = Rendering.World.WorldAsset.FromGta(key, DrawableScene.Build(drawable, []), [drawable]);
+        var asset = Rendering.World.WorldAsset.FromGta(key, GtaScene.Build(drawable, []), [drawable]);
         const int Size = 128;
         byte[] empty, drawn;
         (HikariHopper.Gpu.ErrorType Type, string Message) result;
