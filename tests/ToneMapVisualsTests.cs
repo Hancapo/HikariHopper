@@ -40,7 +40,7 @@ public sealed class ToneMapVisualsTests
         """;
 
     /// <summary>The tone map the game's own file gives, Legacy's (Enhanced's only differs in its smallest adaptation step).</summary>
-    internal static ToneMapVisuals GameFile { get; } = GtaTimecycle.Visuals(GameVisualSettings.Parse(FileText));
+    internal static ToneMapVisuals GameFile { get; } = GtaTimecycle.Visuals(VisualSettings.Parse(FileText));
 
     private static readonly ToneMapVisuals Expected = new(-106.2f, .007f, 104.7f,
         new Filmic(.22f, .3f, .1f, .2f, .01f, .3f, 4), -.5f, new Filmic(.22f, .3f, .1f, .2f, 0, .3f, 4), 3)
@@ -71,9 +71,9 @@ public sealed class ToneMapVisualsTests
             new Filmic(.22f, .3f, .1f, .2f, .01f, .3f, 4), -2, new Filmic(.22f, .3f, .1f, .2f, .01f, .3f, 4), 1);
         Assert.Equal(defaults, ToneMapVisuals.GameDefaults);
         Assert.Equal(defaults, ToneMapVisuals.From(null));
-        Assert.Equal(defaults, GtaTimecycle.Visuals(GameVisualSettings.Parse("# nothing\nsun.size 1\n")));
+        Assert.Equal(defaults, GtaTimecycle.Visuals(VisualSettings.Parse("# nothing\nsun.size 1\n")));
         // A file with some of them: those it has, the rest as the game defaults them.
-        ToneMapVisuals some = GtaTimecycle.Visuals(GameVisualSettings.Parse("Exposure.curve.power 0.007\nTonemapping.dark.filmic.E 0.0\n"));
+        ToneMapVisuals some = GtaTimecycle.Visuals(VisualSettings.Parse("Exposure.curve.power 0.007\nTonemapping.dark.filmic.E 0.0\n"));
         Assert.Equal(defaults with { ExposurePower = .007f, Dark = defaults.Dark with { E = 0 } }, some);
     }
 
@@ -91,7 +91,7 @@ public sealed class ToneMapVisualsTests
     {
         try
         {
-            GtaTimecycle.UseVisuals(GameVisualSettings.Parse(FileText));
+            GtaTimecycle.UseVisuals(VisualSettings.Parse(FileText));
             Assert.Equal(Expected, Timecycle.ToneMap);
         }
         finally
@@ -115,7 +115,7 @@ public sealed class ToneMapVisualsTests
         static ToneMapVisuals Read(string root, GameTarget target)
         {
             string executable = Path.Combine(root, target == GameTarget.Enhanced ? "GTA5_Enhanced.exe" : "GTA5.exe");
-            GameVisualSettings? file = GameVisualSettings.Read(LoadedGame.Gta5(root, target, GameKeys.Load(executable)));
+            VisualSettings? file = GtaVisualSettings.Read(LoadedGame.Gta5(root, target, GameKeys.Load(executable)));
             Assert.NotNull(file);
             return GtaTimecycle.Visuals(file);
         }

@@ -98,7 +98,7 @@ public sealed class GtaLensFlareTests
         Assert.True(settings.Elements[3].AnamorphicBehavesLikeArtefact);
         // visualsettings.dat's lengths, with the game's defaults where the file hasn't them.
         Assert.Equal(new GtaLensFlareVisuals(1000, 1), GtaLensFlareVisuals.From(null));
-        Assert.Equal(new GtaLensFlareVisuals(250, 2), GtaLensFlareVisuals.From(GameVisualSettings.Parse("lensflare.hide.length 250\nlensflare.desaturation.boost 2\n")));
+        Assert.Equal(new GtaLensFlareVisuals(250, 2), GtaLensFlareVisuals.From(VisualSettings.Parse("lensflare.hide.length 250\nlensflare.desaturation.boost 2\n")));
     }
 
     // A camera at the origin looking along +Y, 90 degrees across, a 1000-pixel-wide target.
@@ -236,7 +236,7 @@ public sealed class GtaLensFlareTests
         FiveFury.GameTarget target = executable.EndsWith("GTA5.exe", StringComparison.OrdinalIgnoreCase) ? FiveFury.GameTarget.Legacy : FiveFury.GameTarget.Enhanced;
         using var game = FiveFury.Assets.GameInstallation.Open(root, target, keys.Crypto,
             new FiveFury.Assets.GameInstallationOptions { DlcLevel = FiveFury.Assets.DlcLevel.Base });
-        GtaLensFlare flare = GtaWorldIndex.ReadLensFlare(game.FileSystem, GameVisualSettings.Read(LoadedGame.Gta5(root, target, keys.Crypto)))!;
+        GtaLensFlare flare = GtaWorldIndex.ReadLensFlare(game.FileSystem, GtaVisualSettings.Read(LoadedGame.Gta5(root, target, keys.Crypto)))!;
         Assert.Equal(114, flare.Settings.Elements.Length);
         Assert.Equal(.4f, flare.Settings.SunVisibilityFactor);
         Assert.Equal(.5f, flare.Settings.SunFogFactor);

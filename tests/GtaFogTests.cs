@@ -50,7 +50,7 @@ public sealed class GtaFogTests
         Assert.Equal(15000, FogEnd(175, Visuals), 1);
         Assert.Equal(20000, FogEnd(400, Visuals));
         // The file's own, where it has them.
-        GtaSkyVisuals file = GtaSkyVisuals.From(GameVisualSettings.Parse("misc.Multiplier.heightStart 0\nmisc.Multiplier.heightEnd 100\nmisc.Multiplier.farClipMultiplier 3\n"));
+        GtaSkyVisuals file = GtaSkyVisuals.From(VisualSettings.Parse("misc.Multiplier.heightStart 0\nmisc.Multiplier.heightEnd 100\nmisc.Multiplier.farClipMultiplier 3\n"));
         Assert.Equal(20000, FogEnd(50, file), 1);
         Assert.Equal(30000, FogEnd(400, file));
         // The horizon's tint is over that end.
