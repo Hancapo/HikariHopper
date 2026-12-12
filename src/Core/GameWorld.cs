@@ -12,8 +12,8 @@ namespace HikariHopper.Core;
 /// <summary>
 /// A game's world, as HikariHopper shows it: its index (its maps, every placement in them and their levels of detail),
 /// built in the background the first time (a minute or two, saying how far it has got) and cached on disk until the
-/// game's archives change, then read back in a few seconds. Red Dead Redemption 2's is RedFury's (<see cref="Rdr2WorldIndex"/>),
-/// GTA V's HikariHopper's own (<see cref="GtaWorldIndex"/>); both feed RedFury.World's LOD graph, which the one streamer
+/// game's archives change, then read back in a few seconds. Each game's module builds its own (GameModule.BuildWorld);
+/// both feed RedFury.World's LOD graph, which the one streamer
 /// and renderer draw. One per game folder, shared by its tabs; GTA V's at the DLC level chosen for the folder
 /// (<see cref="SetLevel"/>), each level indexed and cached on its own.
 /// </summary>
@@ -35,7 +35,7 @@ internal sealed class GameWorld
     internal GameWorld(string root, ArchiveKeys keys)
     {
         (this.root, this.keys) = (root, keys);
-        level = GtaDlcLevels.Parse(AppSettings.GetString(LevelKey));
+        level = WorldLevel.Parse(AppSettings.GetString(LevelKey));
     }
 
     /// <summary>The world of the game at <paramref name="root"/>, shared by every caller.</summary>
@@ -56,12 +56,14 @@ internal sealed class GameWorld
     /// </summary>
     internal static Func<string, ArchiveKeys, DlcLevel, Action<WorldProgress>, CancellationToken, WorldIndex> Builder { get; set; } = Build;
 
-    private static WorldIndex Build(string root, ArchiveKeys keys, DlcLevel level, Action<WorldProgress> report, CancellationToken cancellation) => keys switch
+    // By the module of the game the keys are for (GameModule.BuildWorld).
+    private static WorldIndex Build(string root, ArchiveKeys keys, DlcLevel level, Action<WorldProgress> report, CancellationToken cancellation)
     {
-        Rdr2Keys rdr2 => Rdr2WorldIndex.Build(root, rdr2.Crypto, report, cancellation),
-        Rpf7Keys gta => GtaWorldIndex.Build(root, gta, level, report, cancellation),
-        _ => throw new NotSupportedException("This game has no world HikariHopper shows yet."),
-    };
+        foreach (GameModule module in GameCatalog.Modules)
+            if (module.BuildWorld(root, keys, level, report, cancellation) is { } index)
+                return index;
+        throw new NotSupportedException("This game has no world HikariHopper shows yet.");
+    }
 
     /// <summary>The game folder.</summary>
     public string Root => root;
@@ -104,7 +106,7 @@ internal sealed class GameWorld
             if (value == level)
                 return;
             level = value;
-            AppSettings.SetString(LevelKey, GtaDlcLevels.Key(value));
+            AppSettings.SetString(LevelKey, WorldLevel.Key(value));
             building?.Cancel();
             if (index is { IsCompletedSuccessfully: true } shown)
                 shown.Result.Release();

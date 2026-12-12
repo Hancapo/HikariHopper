@@ -83,6 +83,9 @@ public sealed class Rdr2Game : GameModule
     internal override Rendering.GameLighting CreateLighting(Rendering.ViewportRenderer renderer) => new Rendering.Rdr2Lighting(renderer);
 
     // Its world's surfaces (Rendering/Families): water before the rest.
+    internal override WorldIndex? BuildWorld(string root, ArchiveKeys keys, FiveFury.Assets.DlcLevel level, Action<WorldProgress> report,
+        CancellationToken cancellation) => keys is Rdr2Keys rdr2 ? Rdr2WorldIndex.Build(root, rdr2.Crypto, report, cancellation) : null;
+
     internal override IEnumerable<Rendering.MaterialFamily> CreateMaterialFamilies(Rendering.ViewportRenderer renderer) =>
         [new Rendering.Rdr2WaterFamily(renderer), new Rendering.Rdr2SurfaceFamily(renderer)];
 

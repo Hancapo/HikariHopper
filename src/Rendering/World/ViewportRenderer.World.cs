@@ -20,7 +20,7 @@ internal sealed unsafe partial class ViewportRenderer
     private sealed class WorldGpuAsset(WorldAsset source)
     {
         internal readonly WorldAssetKey Key = source.Key;
-        internal readonly GtaWaterQuad? WaterQuad = source.WaterQuad;
+        internal readonly object? GameData = source.GameData;
         internal WorldMemoryCost MemoryCost = source.MemoryCost;
         internal readonly byte LodMask = source.LodMask;
 

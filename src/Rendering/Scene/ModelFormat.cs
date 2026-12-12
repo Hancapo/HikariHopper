@@ -103,7 +103,7 @@ internal sealed record ModelReadInputs
         {
             try
             {
-                named.Add(Rdr2Textures.Parse(dictionary));
+                named.Add(TextureDictionaryFormat.ViewerTexturesOf(dictionary));
             }
             catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException or NotSupportedException)
             {

@@ -620,16 +620,16 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     /// <summary>
-    /// The water.xml quads among the water drawn this frame, each once, with its surface's material, in the order
-    /// they're drawn.
+    /// The game data of the water drawn this frame that is a <typeparamref name="T"/> (GTA V's water quads), each
+    /// placement's once, with its surface's material, in the order they're drawn.
     /// </summary>
-    internal void WaterQuadsDrawn(List<(GtaWaterQuad Quad, BindGroup Material)> quads)
+    internal void WaterDrawn<T>(List<(T Data, BindGroup Material)> into) where T : class
     {
-        quads.Clear();
+        into.Clear();
         var seen = new HashSet<WorldGpuAsset>(ReferenceEqualityComparer.Instance);
         foreach (WorldBlendedDraw draw in worldWaterDraws)
-            if (draw.Asset.WaterQuad is { } quad && seen.Add(draw.Asset))
-                quads.Add((quad, draw.Mesh.Material));
+            if (draw.Asset.GameData is T data && seen.Add(draw.Asset))
+                into.Add((data, draw.Mesh.Material));
     }
 
     // Blended surfaces one placement at a time, in the order given.

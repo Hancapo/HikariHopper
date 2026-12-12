@@ -37,8 +37,4 @@ internal static class Rdr2Textures
     /// <summary>A standalone RDR2 texture dictionary's textures as the viewer reads them: what it can draw of them.</summary>
     public static IReadOnlyList<DictionaryTexture> Dictionary(ReadOnlySpan<byte> data) =>
         [.. RedYtd.Read(data).Textures.Select(Of).OfType<DictionaryTexture>()];
-
-    /// <summary>A standalone texture dictionary of either game, as the viewer reads it.</summary>
-    public static IReadOnlyList<DictionaryTexture> Parse(byte[] data) =>
-        Rdr2TextureSource.IsRdr2(data) ? Dictionary(data) : Gta5Textures.Of(FiveFury.Ytd.Ytd.Read(data).Dictionary);
 }

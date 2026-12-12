@@ -19,6 +19,10 @@ public abstract class TextureDictionaryFormat
     /// <exception cref="InvalidDataException">Data that isn't one it reads.</exception>
     public abstract TextureSet Read(ReadOnlySpan<byte> data);
 
+    /// <summary>Reads one of its dictionaries' textures as the viewers draw them.</summary>
+    /// <exception cref="InvalidDataException">Data that isn't one it reads.</exception>
+    internal abstract IReadOnlyList<DictionaryTexture> ViewerTextures(byte[] data);
+
     /// <summary>The format of the game whose dictionaries start as <paramref name="data"/> does.</summary>
     /// <exception cref="InvalidDataException">No game's dictionaries start so.</exception>
     [SupportedOSPlatform("windows")]
@@ -30,6 +34,11 @@ public abstract class TextureDictionaryFormat
                 return format;
         throw new InvalidDataException("This isn't a texture dictionary of a game HikariHopper reads");
     }
+
+    /// <summary>A dictionary's textures as the viewers draw them, read by the game whose dictionaries start as it does.</summary>
+    /// <exception cref="InvalidDataException">No game's dictionaries start so, or it isn't one its game reads.</exception>
+    [SupportedOSPlatform("windows")]
+    internal static IReadOnlyList<DictionaryTexture> ViewerTexturesOf(byte[] data) => Of(data).ViewerTextures(data);
 }
 
 /// <summary>

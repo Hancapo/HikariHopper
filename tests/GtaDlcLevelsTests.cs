@@ -52,9 +52,9 @@ public sealed class GtaDlcLevelsTests
     public void A_level_is_kept_as_text_and_read_back()
     {
         foreach (DlcLevel level in new[] { DlcLevel.All, DlcLevel.Base, DlcLevel.Through("mpheist4") })
-            Assert.Equal(level, GtaDlcLevels.Parse(GtaDlcLevels.Key(level)));
+            Assert.Equal(level, WorldLevel.Parse(WorldLevel.Key(level)));
         // None kept: the base game, until another level is picked.
-        Assert.Equal(DlcLevel.Base, GtaDlcLevels.Parse(""));
-        Assert.Equal(DlcLevel.Base, GtaDlcLevels.Parse(null));
+        Assert.Equal(DlcLevel.Base, WorldLevel.Parse(""));
+        Assert.Equal(DlcLevel.Base, WorldLevel.Parse(null));
     }
 }

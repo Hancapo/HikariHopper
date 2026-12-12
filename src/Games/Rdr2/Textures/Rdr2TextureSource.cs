@@ -134,6 +134,8 @@ public sealed class Rdr2TextureFormat : TextureDictionaryFormat
     public override uint Magic => RedFury.Resources.Rsc8Header.Magic;
 
     public override TextureSet Read(ReadOnlySpan<byte> data) => Rdr2TextureSource.Read(data);
+
+    internal override IReadOnlyList<DictionaryTexture> ViewerTextures(byte[] data) => Rendering.Rdr2Textures.Dictionary(data);
 }
 
 /// <summary>What a Red Dead Redemption 2 dictionary is in the editor, as one game's.</summary>

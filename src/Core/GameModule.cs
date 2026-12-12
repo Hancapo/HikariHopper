@@ -94,6 +94,14 @@ public abstract class GameModule
     internal virtual IEnumerable<Rendering.MaterialFamily> CreateMaterialFamilies(Rendering.ViewportRenderer renderer) => [];
 
     /// <summary>
+    /// Builds the index of its world from the archives of the installation at <paramref name="root"/>, at
+    /// <paramref name="level"/> where its world has DLC levels, saying how far it has got; null when
+    /// <paramref name="keys"/> aren't its game's, or it has no world.
+    /// </summary>
+    internal virtual WorldIndex? BuildWorld(string root, ArchiveKeys keys, FiveFury.Assets.DlcLevel level, Action<WorldProgress> report,
+        CancellationToken cancellation) => null;
+
+    /// <summary>
     /// As its world is shown, or the app warms up: what its world draws besides its families' surfaces, started
     /// compiling in the background (ViewportRenderer.PrepareWorld).
     /// </summary>

@@ -21,6 +21,8 @@ public sealed class YtdFormat : TextureDictionaryFormat
         Ytd ytd = Ytd.Read(data);
         return TextureSet.Gta5(ytd.Textures, ytd.Target);
     }
+
+    internal override IReadOnlyList<DictionaryTexture> ViewerTextures(byte[] data) => Rendering.Gta5Textures.Of(Ytd.Read(data).Dictionary);
 }
 
 /// <summary>
