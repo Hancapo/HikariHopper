@@ -1,7 +1,6 @@
 using CommonFury;
 using CommonFury.IO;
 using CommonFury.Textures;
-using FiveFury;
 using FiveFury.Textures;
 using HikariHopper.Infrastructure;
 using HikariHopper.Textures;
@@ -17,8 +16,12 @@ public sealed partial class TextureViewerViewModel
     /// Writes one texture of an extract to a DDS file in a folder: through the library's export, so each keeps its
     /// checks on the name. Replaceable by tests, to see an extract part way.
     /// </summary>
-    internal Action<Texture, GameTarget, string> ExportTexture { get; set; } =
-        (texture, target, folder) => TextureDirectory.ExportDds(new TextureSet([texture], target).ToDictionary(), folder);
+    internal Action<Texture, string> ExportTexture { get; set; } = (texture, folder) =>
+    {
+        var one = new TextureDictionary();
+        one.Textures.Add(texture);
+        TextureDirectory.ExportDds(one, folder);
+    };
 
     /// <summary>Saves into the source: through the archive saver for RPF entries, otherwise to the loose file.</summary>
     public bool SaveYtd()
@@ -149,8 +152,7 @@ public sealed partial class TextureViewerViewModel
             SetStatus("Extracted 0 textures");
             return;
         }
-        GameTarget target = textures.Target;
-        Action<Texture, GameTarget, string> export = ExportTexture;
+        Action<Texture, string> export = ExportTexture;
         operationBusy = true;
         CancellationToken cancel = BeginWork("EXTRACTING TEXTURES", items.Length, items[0].Name ?? "", cancellable: true);
         SetStatus($"Extracting {items.Length} textures…");
@@ -181,7 +183,7 @@ public sealed partial class TextureViewerViewModel
                 Post(() => WorkReached(token, done, name));
                 try
                 {
-                    export(items[index], target, folder);
+                    export(items[index], folder);
                 }
                 catch (Exception exception)
                 {
@@ -201,11 +203,8 @@ public sealed partial class TextureViewerViewModel
     /// </summary>
     private static void CheckExtract(TextureSet dictionary, Texture[] items)
     {
-        // The edition's own checks: GTA V's library's, or RDR2's.
-        if (dictionary.IsRdr2)
-            dictionary.WithTextures(items).Validate().ThrowIfInvalid();
-        else
-            dictionary.WithTextures(items).ToDictionary().Validate().ThrowIfInvalid();
+        // Its game's own checks.
+        dictionary.Source.ValidateExtract(items).ThrowIfInvalid();
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (Texture texture in items)
         {

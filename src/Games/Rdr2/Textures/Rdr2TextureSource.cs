@@ -13,11 +13,14 @@ namespace HikariHopper.Textures;
 /// on its textures as it does on GTA V's (FiveFury's texture model: name, size, DXGI format, mips, a linear mip chain),
 /// which they convert to as they are; the original keeps what that model has no room for, so a save can keep it.
 /// </summary>
-public sealed record Rdr2TextureSource(RedYtd Original)
+public sealed record Rdr2TextureSource(RedYtd Original) : TextureDictionarySource
 {
     // The stored texture each texture the editor was given came from: edits make new texture objects, so one of these
     // is a texture as the game stored it, and one the editor renamed or changed keeps its original's fields.
     private readonly Dictionary<Texture, RedTexture> stored = new(ReferenceEqualityComparer.Instance);
+
+    // As the editor has always allowed it: no more than GTA V's Legacy edition takes.
+    public override int MaximumDimension => 0x7FFF;
 
     /// <summary>The first four bytes of a standalone RSC8 resource, as RDR2's dictionaries are.</summary>
     public static bool IsRdr2(ReadOnlySpan<byte> data) => data.Length >= 4 && data[..4].SequenceEqual("RSC8"u8);
@@ -40,7 +43,7 @@ public sealed record Rdr2TextureSource(RedYtd Original)
             source.stored[converted] = texture;
             textures.Add(converted);
         }
-        return new TextureSet(textures, FiveFury.GameTarget.Legacy) { Rdr2 = source };
+        return new TextureSet(textures, source);
     }
 
     /// <summary>
@@ -50,7 +53,7 @@ public sealed record Rdr2TextureSource(RedYtd Original)
     /// dictionary whose textures RedFury can't write back as they were (a CPU-side texture, a render target, the particle
     /// atlas) is refused, saying which, rather than changed. Nothing is returned that doesn't read back as the editor has it.
     /// </summary>
-    public byte[] Write(TextureSet dictionary)
+    public override byte[] Write(TextureSet dictionary)
     {
         var images = new List<TextureImage>();
         foreach (Texture texture in dictionary.Textures)
@@ -99,7 +102,7 @@ public sealed record Rdr2TextureSource(RedYtd Original)
     /// What RDR2 needs of a dictionary's textures: a name each, names whose lookup hashes don't repeat (RDR2 finds a
     /// texture by its hash), and formats RDR2 stores.
     /// </summary>
-    public static ValidationReport Validate(IEnumerable<Texture> textures)
+    public override ValidationReport Validate(IEnumerable<Texture> textures)
     {
         var issues = new List<Diagnostic>();
         var hashes = new Dictionary<uint, string>();
@@ -120,4 +123,24 @@ public sealed record Rdr2TextureSource(RedYtd Original)
     }
 
     private static Diagnostic Issue(string message) => new("rdr2.texture", message);
+}
+
+/// <summary>Red Dead Redemption 2's texture dictionaries: RSC8 resources, read and written through RedFury.</summary>
+public sealed class Rdr2TextureFormat : TextureDictionaryFormat
+{
+    public static Rdr2TextureFormat Instance { get; } = new();
+
+    public override uint Magic => RedFury.Resources.Rsc8Header.Magic;
+
+    public override TextureSet Read(ReadOnlySpan<byte> data) => Rdr2TextureSource.Read(data);
+}
+
+/// <summary>What a Red Dead Redemption 2 dictionary is in the editor, as one game's.</summary>
+public static class Rdr2TextureSet
+{
+    extension(TextureSet set)
+    {
+        /// <summary>Whether it's a Red Dead Redemption 2 dictionary.</summary>
+        public bool IsRdr2 => set.Source is Rdr2TextureSource;
+    }
 }

@@ -117,7 +117,7 @@ public sealed class YdrTextureTests
         [.. FiveFury.Ydr.Ydr.Read(data).Drawable.Materials.SelectMany(material => material.EnumerateTextureReferences())
             .Select(reference => reference.Name)];
 
-    private static TextureSet Legacy(IEnumerable<Texture> textures) => new(textures, GameTarget.Legacy);
+    private static TextureSet Legacy(IEnumerable<Texture> textures) => TextureSet.Gta5(textures, GameTarget.Legacy);
 
     private static readonly Dictionary<string, string> NoRenames = [];
 
@@ -303,7 +303,7 @@ public sealed class YdrTextureTests
         byte[] raw = Asset(BreadRack);
         YdrTextureDocument document = Document(raw);
         var edition = Assert.Throws<ArgumentException>(() =>
-            document.Serialize(new TextureSet(document.Dictionary.Textures, GameTarget.Enhanced), NoRenames));
+            document.Serialize(TextureSet.Gta5(document.Dictionary.Textures, GameTarget.Enhanced), NoRenames));
         Assert.Contains("edition", edition.Message);
         byte[] broken = raw.ToArray();
         BinaryPrimitives.WriteUInt32LittleEndian(broken.AsSpan(4), 159);

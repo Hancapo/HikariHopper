@@ -17,7 +17,7 @@ public sealed class TextureViewerTests
     private static TextureViewerViewModel FiveTextures()
     {
         (int, int)[] sizes = [(30, 50), (16, 32), (100, 70), (8, 16), (16, 64)];
-        return Loaded(new TextureSet(sizes.Select((size, index) =>
+        return Loaded(TextureSet.Gta5(sizes.Select((size, index) =>
             Bgra($"texture_{index}", size.Item1, size.Item2, [0, 0, 255, 128])), GameTarget.Legacy));
     }
 
@@ -120,7 +120,7 @@ public sealed class TextureViewerTests
                 decoded.Add((texture.Name, mip));
             return TextureOperations.DecodeImage(texture, mode, mip);
         };
-        viewer.OpenDictionary("textures.ytd", "", Bytes(new TextureSet([Mipped("big", 512, 512), Mipped("wide", 256, 128)], GameTarget.Legacy)));
+        viewer.OpenDictionary("textures.ytd", "", Bytes(TextureSet.Gta5([Mipped("big", 512, 512), Mipped("wide", 256, 128)], GameTarget.Legacy)));
         Settle(viewer);
         Assert.Contains(("big", 2), decoded);
         Assert.Contains(("wide", 1), decoded);
@@ -161,7 +161,7 @@ public sealed class TextureViewerTests
     [AvaloniaFact]
     public void UndoesRenameAndRemoveOperations()
     {
-        TextureViewerViewModel viewer = Loaded(new TextureSet([Red("paint"), Red("detail")], GameTarget.Legacy));
+        TextureViewerViewModel viewer = Loaded(TextureSet.Gta5([Red("paint"), Red("detail")], GameTarget.Legacy));
         Assert.True(viewer.RenameSelected("body"));
         Assert.Equal("body", viewer.SelectedName);
         Assert.Equal("Renamed paint to body", viewer.Status);
@@ -195,7 +195,7 @@ public sealed class TextureViewerTests
     [AvaloniaFact]
     public void UndoAfterSaveCreatesPendingChangesAgain()
     {
-        TextureViewerViewModel viewer = Loaded(new TextureSet([Red("paint")], GameTarget.Legacy));
+        TextureViewerViewModel viewer = Loaded(TextureSet.Gta5([Red("paint")], GameTarget.Legacy));
         Assert.True(viewer.RenameSelected("body"));
         viewer.SaveCompleted(viewer.Generation, "textures.ytd", null);
         Assert.False(viewer.Modified);
@@ -208,7 +208,7 @@ public sealed class TextureViewerTests
     [AvaloniaFact]
     public void SavingIsDistinctFromPendingChanges()
     {
-        TextureViewerViewModel viewer = Loaded(new TextureSet([Red("paint")], GameTarget.Legacy));
+        TextureViewerViewModel viewer = Loaded(TextureSet.Gta5([Red("paint")], GameTarget.Legacy));
         Assert.True(viewer.RenameSelected("body"));
         using var started = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
@@ -507,7 +507,7 @@ public sealed class TextureViewerTests
     public void ResizeToPowerOfTwoRoundTripAndUndo(GameTarget target)
     {
         Texture source = Bgra("paint", 30, 50, [0, 0, 255, 128]);
-        TextureViewerViewModel viewer = Opened("paint.ytd", Bytes(new TextureSet([source], target)));
+        TextureViewerViewModel viewer = Opened("paint.ytd", Bytes(TextureSet.Gta5([source], target)));
         Texture original = viewer.Dictionary!.Textures[0];
         Assert.True(viewer.SelectedNeedsPowerOfTwo);
         Assert.True(viewer.CanResizeToPowerOfTwo);
@@ -533,7 +533,7 @@ public sealed class TextureViewerTests
     [AvaloniaFact]
     public void PowerOfTwoValidationRespectsTheEditionLimit()
     {
-        TextureViewerViewModel viewer = Loaded(new TextureSet([Bgra("wide", 0x7FFF, 1, [0, 0, 0, 255])], GameTarget.Legacy));
+        TextureViewerViewModel viewer = Loaded(TextureSet.Gta5([Bgra("wide", 0x7FFF, 1, [0, 0, 0, 255])], GameTarget.Legacy));
         Assert.Equal(0x7FFF, viewer.MaximumDimension);
         Assert.False(viewer.ValidPowerOfTwoSelection("up"));
         Assert.True(viewer.ValidPowerOfTwoSelection("down"));
@@ -570,7 +570,7 @@ public sealed class TextureViewerTests
         source.Usage = TextureUsage.Diffuse;
         var dialogs = new FakeDialogs();
         dialogs.OpenFiles.Add(ImageFile(folder.File("replacement.png"), 5, 3, alpha: 255));
-        TextureViewerViewModel viewer = Loaded(new TextureSet([source, Red("other")], GameTarget.Legacy), dialogs: dialogs);
+        TextureViewerViewModel viewer = Loaded(TextureSet.Gta5([source, Red("other")], GameTarget.Legacy), dialogs: dialogs);
         Assert.True(await viewer.ReplaceSelectedFromImage());
         Settle(viewer);
         Texture result = viewer.Dictionary!.Textures[0];

@@ -28,7 +28,7 @@ internal static class TextureTestKit
 
     public static TextureSet Dictionary(params string[] names) => Dictionary(GameTarget.Legacy, names);
 
-    public static TextureSet Dictionary(GameTarget target, params string[] names) => new(names.Select(name => Red(name)), target);
+    public static TextureSet Dictionary(GameTarget target, params string[] names) => TextureSet.Gta5(names.Select(name => Red(name)), target);
 
     public static byte[] Bytes(TextureSet set) => set.ToYtd().Write(allowEmpty: true);
 

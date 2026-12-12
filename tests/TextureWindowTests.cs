@@ -23,7 +23,7 @@ public sealed class TextureWindowTests
     private static TextureWindowHarness Opened(params Texture[] textures)
     {
         var harness = new TextureWindowHarness();
-        TextureSet set = new(textures.Length > 0 ? textures : [TextureTestKit.Red("one"), TextureTestKit.Red("two"), TextureTestKit.Red("three")],
+        TextureSet set = TextureSet.Gta5(textures.Length > 0 ? textures : [TextureTestKit.Red("one"), TextureTestKit.Red("two"), TextureTestKit.Red("three")],
             GameTarget.Legacy);
         return harness.Open("test.ytd", TextureTestKit.Bytes(set), "");
     }
@@ -64,7 +64,7 @@ public sealed class TextureWindowTests
         Assert.False(harness.ViewModel.HasDocument);
 
         // Esc asks too, so a modified document still gets its question.
-        harness.Open("again.ytd", TextureTestKit.Bytes(new TextureSet([TextureTestKit.Red("again")], GameTarget.Legacy)));
+        harness.Open("again.ytd", TextureTestKit.Bytes(TextureSet.Gta5([TextureTestKit.Red("again")], GameTarget.Legacy)));
         Assert.True(harness.ViewModel.RenameSelected("renamed"));
         harness.Key(Key.Escape);
         harness.Settle();
@@ -1528,7 +1528,7 @@ public sealed class TextureWindowTests
         using var gate = new SemaphoreSlim(0);
         var written = new List<string>();
         harness.ViewModel.Dialogs = new FakeDialogs { Folder = folder.Path };
-        harness.ViewModel.ExportTexture = (texture, target, path) =>
+        harness.ViewModel.ExportTexture = (texture, path) =>
         {
             Assert.True(gate.Wait(TimeSpan.FromSeconds(10)));
             lock (written)
@@ -1583,7 +1583,7 @@ public sealed class TextureWindowTests
         using var gate = new SemaphoreSlim(0);
         int written = 0;
         harness.ViewModel.Dialogs = new FakeDialogs { Folder = folder.Path };
-        harness.ViewModel.ExportTexture = (texture, target, path) =>
+        harness.ViewModel.ExportTexture = (texture, path) =>
         {
             started.Release();
             Assert.True(gate.Wait(TimeSpan.FromSeconds(10)));
@@ -1604,7 +1604,7 @@ public sealed class TextureWindowTests
         using var folder = new TempFolder();
         TextureWindowHarness harness = Opened();
         harness.ViewModel.Dialogs = new FakeDialogs { Folder = folder.Path };
-        harness.ViewModel.ExportTexture = (texture, target, path) => throw new OverflowException("too big");
+        harness.ViewModel.ExportTexture = (texture, path) => throw new OverflowException("too big");
         _ = harness.ViewModel.ExtractAll();
         harness.Settle();
         Assert.False(harness.ViewModel.OperationBusy);
@@ -1619,7 +1619,7 @@ public sealed class TextureWindowTests
         TextureWindowHarness harness = Opened();
         // A file can't carry these two (one lookup hash), but a dictionary in the editor can.
         harness.ViewModel.DictionaryLoaded(harness.ViewModel.Generation,
-            new TextureSet([Solid("Foo", 4, 4), Solid("bar", 4, 4), Solid("foo", 4, 4)], GameTarget.Legacy));
+            TextureSet.Gta5([Solid("Foo", 4, 4), Solid("bar", 4, 4), Solid("foo", 4, 4)], GameTarget.Legacy));
         harness.ViewModel.Dialogs = new FakeDialogs { Folder = folder.Path };
         _ = harness.ViewModel.ExtractAll();
         harness.Settle();
