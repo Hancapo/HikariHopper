@@ -1,0 +1,22 @@
+# The shared shader modules the renderer makes: each its name, then the .wgsl files it's made of, as the app's resources
+# name them, joined with a newline between each (WGSL has no includes). ViewportRenderer.Module makes a module's source
+# from the modules lists of this project and of each game's (src/Games/<Game>/Shaders/modules.txt); a Direct3D 12 build
+# compiles every module of a project's list when that project is built (tools/ShaderCompiler), so a module has to be
+# listed to be drawn with.
+
+scene/backdrop = Scene/scene.wgsl Scene/backdrop.wgsl
+scene/mesh = Scene/scene.wgsl Scene/mesh.wgsl
+scene/lines = Scene/scene.wgsl Scene/lines.wgsl
+scene/outline = Scene/scene.wgsl Scene/outline.wgsl
+scene/reflection-map = Scene/sky_system.wgsl Scene/reflection_map.wgsl
+scene/ground-shadow = Scene/scene.wgsl Scene/light.wgsl Scene/ground_shadow.wgsl
+
+post/ambient-occlusion = Scene/scene.wgsl Post/ambient_occlusion.wgsl
+post/bloom = Scene/scene.wgsl Scene/light.wgsl Post/bloom.wgsl
+post/exposure = Scene/scene.wgsl Scene/sky_system.wgsl Post/exposure.wgsl
+post/tonemap = Scene/scene.wgsl Scene/light.wgsl Post/tonemap.wgsl
+post/cmaa2 = Post/cmaa2.wgsl
+post/present = Post/present.wgsl
+
+world/shadow = World/world_instances.wgsl World/world_shadow.wgsl
+world/pick = Scene/scene.wgsl World/world_instances.wgsl World/world_pick.wgsl

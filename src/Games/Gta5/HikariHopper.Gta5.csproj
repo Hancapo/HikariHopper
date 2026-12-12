@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- GTA V: its module (registered by the app, src/GameModules.cs) and everything of it, built on the engine. -->
+  <Import Project="../../Project.props" />
+  <PropertyGroup>
+    <RootNamespace>HikariHopper.Games.Gta5</RootNamespace>
+    <AssemblyName>HikariHopper.Gta5</AssemblyName>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Engine/HikariHopper.Engine.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets/keys.bin" LogicalName="HikariHopper.keys.bin" />
+    <!-- Its shaders, read by folder and name ("Gta5/...") beside the engine's. -->
+    <EmbeddedResource Include="Shaders/modules.txt" LogicalName="HikariHopper.Shaders.modules.txt" />
+    <EmbeddedResource Include="Shaders/*" Exclude="Shaders/modules.txt" LogicalName="HikariHopper.Shaders.Gta5/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Import Project="../../../GameLibraries.props" />
+  <!-- Every module of Shaders/modules.txt is compiled to DXIL as this project is built (ShaderPack.targets): this game's
+       shaders, with the engine's they're made with. -->
+  <PropertyGroup>
+    <ShaderManifest>$(MSBuildProjectDirectory)/Shaders/modules.txt</ShaderManifest>
+    <ShaderPackResource>HikariHopper.Gta5.Shaders.dxil.pack</ShaderPackResource>
+  </PropertyGroup>
+  <ItemGroup>
+    <ShaderFile Include="../../Engine/Rendering/Shaders/Scene/*.wgsl" ShaderName="Scene/%(Filename)%(Extension)" />
+    <ShaderFile Include="../../Engine/Rendering/Shaders/Post/*.wgsl" ShaderName="Post/%(Filename)%(Extension)" />
+    <ShaderFile Include="../../Engine/Rendering/Shaders/World/*.wgsl" ShaderName="World/%(Filename)%(Extension)" />
+    <ShaderFile Include="Shaders/*.wgsl" ShaderName="Gta5/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Import Project="../../../ShaderPack.targets" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="HikariHopper" />
+    <InternalsVisibleTo Include="HikariHopper.Tests" />
+  </ItemGroup>
+</Project>

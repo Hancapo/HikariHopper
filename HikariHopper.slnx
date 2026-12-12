@@ -1,4 +1,7 @@
 <Solution>
   <Project Path="src/HikariHopper.csproj" />
+  <Project Path="src/Engine/HikariHopper.Engine.csproj" />
+  <Project Path="src/Games/Gta5/HikariHopper.Gta5.csproj" />
+  <Project Path="src/Games/Rdr2/HikariHopper.Rdr2.csproj" />
   <Project Path="tests/HikariHopper.Tests.csproj" />
 </Solution>

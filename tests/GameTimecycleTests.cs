@@ -43,13 +43,13 @@ public sealed class GameTimecycleTests
     [Fact]
     public void The_weathers_regions_in_order_and_each_modifiers_two_values_and_flags_are_read()
     {
-        Dictionary<string, float[]> weather = GameTimecycle.ParseWeather(Weather);
+        Dictionary<string, float[]> weather = TimecycleXml.ParseWeather(Weather);
         Assert.Equal(Enumerable.Range(1, 13).Select(i => (float)i), weather["light_dir_mult"]);
         Assert.Equal(.5f, weather["light_artificial_ext_down_col_r"][4]);
-        var regions = GameTimecycle.ParseRegions(Weather);
+        var regions = TimecycleXml.ParseRegions(Weather);
         Assert.Equal(["GLOBAL", "URBAN"], regions.Select(region => region.Name));
         Assert.Equal(9, regions[1].Fields["light_dir_mult"][12]);
-        var modifiers = GameTimecycle.ParseModifiers(Modifiers).ToDictionary(m => m.Name);
+        var modifiers = TimecycleXml.ParseModifiers(Modifiers).ToDictionary(m => m.Name);
         Assert.Equal((.8f, 1f), modifiers["V_Room"].Fields["light_artificial_int_down_col_r"]);
         Assert.Equal((.5f, 0f), modifiers["V_Room"].Fields["artificial_int_ambient_multiplier"]);
         Assert.Equal(3, modifiers["v_house"].Fields.Count);
@@ -57,13 +57,13 @@ public sealed class GameTimecycleTests
     }
 
     internal static Dictionary<uint, TimecycleModifier> Read(string xml) =>
-        GameTimecycle.ParseModifiers(xml).Select((m, order) => (m, order))
+        TimecycleXml.ParseModifiers(xml).Select((m, order) => (m, order))
             .ToDictionary(pair => new Hash32(pair.m.Name.ToLowerInvariant()).Value, pair => new TimecycleModifier(pair.order, pair.m.Flags, pair.m.Fields));
 
     [Fact]
     public void A_rooms_ambient_takes_its_secondary_modifier_over_its_primary_over_the_weather()
     {
-        var timecycle = GameTimecycle.From(GameTimecycle.ParseWeather(Weather), Read(Modifiers));
+        var timecycle = GameTimecycle.From(TimecycleXml.ParseWeather(Weather), Read(Modifiers));
         InteriorAmbient room = GtaInteriorAmbient.For(new Hash32("v_room").Value, new Hash32("v_house").Value, timecycle);
         // Red: the room's .8 (the house hasn't it), by the house's intensity 2, by the house's multiplier .25 over the
         // room's .5; the weather has no green.
@@ -91,7 +91,7 @@ public sealed class GameTimecycleTests
         float kept = Timecycle.Evaluate(13).Directional.X;
         try
         {
-            GtaTimecycle.Use(GameTimecycle.From(GameTimecycle.ParseWeather(Weather), []));
+            GtaTimecycle.Use(GameTimecycle.From(TimecycleXml.ParseWeather(Weather), []));
             TimecycleLight light = Timecycle.Evaluate(13);
             // light_dir_mult's sixth keyframe (13:00) is 6 here; its colour stays the kept copy's.
             Assert.Equal(6, light.Directional.X / Timecycle.Sample(13).Colour("light_dir_col").X, 3);

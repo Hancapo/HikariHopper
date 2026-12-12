@@ -21,6 +21,9 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../src/HikariHopper.csproj" />
+    <ProjectReference Include="../src/Engine/HikariHopper.Engine.csproj" />
+    <ProjectReference Include="../src/Games/Gta5/HikariHopper.Gta5.csproj" />
+    <ProjectReference Include="../src/Games/Rdr2/HikariHopper.Rdr2.csproj" />
   </ItemGroup>
   <!-- The tests use the game libraries directly too, from the same place as the app. -->
   <Import Project="../GameLibraries.props" />
@@ -30,9 +33,9 @@
     <ShaderPackResource>HikariHopper.Tests.Shaders.dxil.pack</ShaderPackResource>
   </PropertyGroup>
   <ItemGroup>
-    <ShaderFile Include="../src/Rendering/Shaders/Scene/*.wgsl" ShaderName="Scene/%(Filename)%(Extension)" />
-    <ShaderFile Include="../src/Rendering/Shaders/Post/*.wgsl" ShaderName="Post/%(Filename)%(Extension)" />
-    <ShaderFile Include="../src/Rendering/Shaders/World/*.wgsl" ShaderName="World/%(Filename)%(Extension)" />
+    <ShaderFile Include="../src/Engine/Rendering/Shaders/Scene/*.wgsl" ShaderName="Scene/%(Filename)%(Extension)" />
+    <ShaderFile Include="../src/Engine/Rendering/Shaders/Post/*.wgsl" ShaderName="Post/%(Filename)%(Extension)" />
+    <ShaderFile Include="../src/Engine/Rendering/Shaders/World/*.wgsl" ShaderName="World/%(Filename)%(Extension)" />
     <ShaderFile Include="../src/Games/Gta5/Shaders/*.wgsl" ShaderName="Gta5/%(Filename)%(Extension)" />
     <ShaderFile Include="../src/Games/Rdr2/Shaders/*.wgsl" ShaderName="Rdr2/%(Filename)%(Extension)" />
     <ShaderFile Include="Shaders/*.wgsl" ShaderName="Test/%(Filename)%(Extension)" />

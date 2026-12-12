@@ -25,7 +25,7 @@ public sealed class GtaFogTests
     {
         try
         {
-            GtaTimecycle.Use(GameTimecycle.From(GameTimecycle.ParseWeather(Weather(fields)), []));
+            GtaTimecycle.Use(GameTimecycle.From(TimecycleXml.ParseWeather(Weather(fields)), []));
             return read();
         }
         finally

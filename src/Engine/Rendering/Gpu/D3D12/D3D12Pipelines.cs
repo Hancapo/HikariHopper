@@ -520,8 +520,8 @@ internal static class ShaderPack
     private static Dictionary<ulong, PackedModule> Load()
     {
         var modules = new Dictionary<ulong, PackedModule>();
-        // The app's, and those of the assemblies loaded with it (the tests' own modules).
-        foreach (System.Reflection.Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+        // The engine's, each game's and the tests' own (ViewportRenderer.ShaderAssemblies), and those of any other assembly loaded.
+        foreach (System.Reflection.Assembly assembly in HikariHopper.Rendering.ViewportRenderer.ShaderAssemblies.Concat(AppDomain.CurrentDomain.GetAssemblies()).Distinct())
         {
             if (assembly.IsDynamic)
                 continue;
@@ -567,7 +567,7 @@ public sealed class ShaderModule : GpuObject
         Label = descriptor.Label ?? "a shader module";
         Packed = ShaderPack.Find(descriptor.Code ?? "");
         if (Packed is null)
-            device.Error(ErrorType.Validation, $"{Label} wasn't compiled when the app was built: Direct3D 12 draws only with the modules in Shaders/modules.txt.");
+            device.Error(ErrorType.Validation, $"{Label} wasn't compiled when the app was built: Direct3D 12 draws only with the modules in the engine's and the games' modules lists.");
     }
 
     internal string Label { get; }

@@ -202,7 +202,7 @@ public sealed class TimecyclePlaceTests
     public void A_placement_outdoors_takes_no_artificial_ambient_but_what_its_boxes_give()
     {
         uint dark = new Hash32("dark").Value, warm = new Hash32("warm").Value, blend = new Hash32("blend").Value;
-        var game = GameTimecycle.From(GameTimecycle.ParseWeather(Weather), new Dictionary<uint, TimecycleModifier>
+        var game = GameTimecycle.From(TimecycleXml.ParseWeather(Weather), new Dictionary<uint, TimecycleModifier>
         {
             [dark] = new(0, 0, new() { ["natural_ambient_multiplier"] = (.2f, 0) }),
             [warm] = new(1, 0, new() { ["artificial_int_ambient_multiplier"] = (.8f, 0) }),
@@ -235,7 +235,7 @@ public sealed class TimecyclePlaceTests
     [Fact]
     public void Without_an_urban_region_the_region_boxes_do_nothing()
     {
-        var global = GameTimecycle.From(GameTimecycle.ParseWeather(Weather), []);
+        var global = GameTimecycle.From(TimecycleXml.ParseWeather(Weather), []);
         var place = new TimecyclePlace();
         new TimecycleZones(global, []).Evaluate(new Vector3(5, 5, 5), 12, place);
         Assert.True(place.IsGlobal);
