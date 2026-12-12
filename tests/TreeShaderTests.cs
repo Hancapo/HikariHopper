@@ -75,7 +75,7 @@ public sealed class TreeShaderTests
     public void The_tree_shaders_are_drawn_with_the_game_s_own_programs_and_cull_as_it_does(GameTarget target, string shader, int program,
         bool culls)
     {
-        SurfaceMaterial material = Assert.Single(Read(Tree(target, shader, Card())).Materials);
+        SurfaceMaterial material = (SurfaceMaterial)Assert.Single(Read(Tree(target, shader, Card())).Materials);
         Assert.True(material.Rebuilt);
         Assert.Equal(program, (int)material.Tree);
         Assert.Equal(program, material.Uniforms[104]);
@@ -95,7 +95,7 @@ public sealed class TreeShaderTests
             m.Parameters["UseTreeNormals"] = [.5f];
             m.Parameters["specularIntensityMult"] = [.1f];
             m.Parameters["specularFalloffMult"] = [12];
-        })).Materials).Uniforms;
+        })).Materials).Gta().Uniforms;
         float[] legacy = Values(GameTarget.Legacy), enhanced = Values(GameTarget.Enhanced);
         Assert.Equal(legacy, enhanced);
         // AlphaScale, AlphaTest; UseTreeNormals, SelfShadowing, ShadowFalloff; the specular constants as the program reads them.
@@ -109,12 +109,12 @@ public sealed class TreeShaderTests
     [Fact]
     public void A_tree_without_specular_writes_none_and_the_billboards_write_the_game_s_fixed_values()
     {
-        float[] lod = Assert.Single(Read(Tree(GameTarget.Legacy, "trees_lod", Card())).Materials).Uniforms;
+        float[] lod = Assert.Single(Read(Tree(GameTarget.Legacy, "trees_lod", Card())).Materials).Gta().Uniforms;
         Assert.Equal([0, 0, 0], lod[0..3]);
         // SelfShadowing's default.
         Assert.Equal(.8f, lod[109], 5);
         float[] billboard = Assert.Single(Read(Tree(GameTarget.Legacy, "trees_lod2", Billboard(), m => m.Parameters["treeLod2Params"] = [3, 4, 0, 0]))
-            .Materials).Uniforms;
+            .Materials).Gta().Uniforms;
         Assert.Equal([.4999f, 512, 0], billboard[0..3]);
         Assert.Equal(1, billboard[109]);
         Assert.Equal([3, 4], billboard[112..114]);
@@ -189,7 +189,7 @@ public sealed class TreeShaderTests
     [InlineData(GameTarget.Enhanced, "trees_lod2d", 1)]
     public void The_drawables_billboards_are_told_from_the_others(GameTarget target, string shader, int drawable)
     {
-        SurfaceMaterial material = Assert.Single(Read(Tree(target, shader, Billboard())).Materials);
+        SurfaceMaterial material = (SurfaceMaterial)Assert.Single(Read(Tree(target, shader, Billboard())).Materials);
         Assert.Equal(TreeProgram.Billboard, material.Tree);
         Assert.Equal(drawable, material.Uniforms[115]);
     }

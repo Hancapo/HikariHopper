@@ -51,7 +51,7 @@ internal sealed unsafe partial class ViewportRenderer
     /// Whether the model shown has a cut-out part drawn by <paramref name="family"/> (of those shown, with
     /// <paramref name="shownOnly"/>) whose material passes <paramref name="material"/>.
     /// </summary>
-    internal bool ViewerCutOut(MaterialFamily family, bool shownOnly, Func<SurfaceMaterial, bool>? material = null)
+    internal bool ViewerCutOut(MaterialFamily family, bool shownOnly, Func<SceneMaterial, bool>? material = null)
     {
         for (int i = 0; i < surfaceParts.Length; i++)
         {

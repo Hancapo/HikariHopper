@@ -102,11 +102,11 @@ public sealed class CarPaintTests
         DrawableScene scene = ModelContent.Read("car.ydr", Car()).Surfaces!;
         Assert.True(scene.Gta().Paintable);
         // The game's grey to begin with; repainted, the paint slot and the pearlescent lobe take the colours.
-        Assert.Equal(150 / 255f, scene.Materials[0].Uniforms[16], 4);
+        Assert.Equal(150 / 255f, scene.Materials[0].Gta().Uniforms[16], 4);
         Assert.Equal([0], scene.Gta().Repaint(VehiclePaint.Of(Paints, Paints.Combinations[1])));
         Vector3 red = Srgb(0xFFC00E1A), white = Srgb(0xFFF0F0F0);
-        Assert.Equal([red.X, red.Y, red.Z], scene.Materials[0].Uniforms[16..19]);
-        Assert.Equal([white.X, white.Y, white.Z], scene.Materials[0].Uniforms[28..31]);
+        Assert.Equal([red.X, red.Y, red.Z], scene.Materials[0].Gta().Uniforms[16..19]);
+        Assert.Equal([white.X, white.Y, white.Z], scene.Materials[0].Gta().Uniforms[28..31]);
         // What isn't a vehicle shader has no paint.
         Assert.False(ModelContent.Read("prop.ydr", Prop()).Surfaces!.Gta().Paintable);
     }
@@ -115,17 +115,17 @@ public sealed class CarPaintTests
     public void A_paint_slot_takes_its_colours_metallic_setting_in_place_of_its_materials_specular()
     {
         DrawableScene scene = ModelContent.Read("car.ydr", Car()).Surfaces!;
-        float[] own = scene.Materials[0].Uniforms[0..3];
+        float[] own = scene.Materials[0].Gta().Uniforms[0..3];
         // Red's setting, the metallics': fresnel, falloff and intensity as specFresnel, specFalloff and specInt.
         scene.Gta().Repaint(VehiclePaint.Of(Paints, [27]));
-        Assert.Equal([.96f, 510, .8f], scene.Materials[0].Uniforms[0..3]);
+        Assert.Equal([.96f, 510, .8f], scene.Materials[0].Gta().Uniforms[0..3]);
         scene.Gta().Repaint(VehiclePaint.Of(Paints, [12]));
-        Assert.Equal([.96f, 5, .5f], scene.Materials[0].Uniforms[0..3]);
+        Assert.Equal([.96f, 5, .5f], scene.Materials[0].Gta().Uniforms[0..3]);
         // A colour without one, or no colours at all, keeps the material's.
         scene.Gta().Repaint(VehiclePaint.Of(Paints, [156]));
-        Assert.Equal(own, scene.Materials[0].Uniforms[0..3]);
+        Assert.Equal(own, scene.Materials[0].Gta().Uniforms[0..3]);
         scene.Gta().Repaint(VehiclePaint.Unset);
-        Assert.Equal(own, scene.Materials[0].Uniforms[0..3]);
+        Assert.Equal(own, scene.Materials[0].Gta().Uniforms[0..3]);
         // The slot the game leaves white has none, and each other slot is its own colour's.
         VehiclePaint paint = VehiclePaint.Of(Paints, [27, 0, 12, 156, 4, 12]);
         Assert.Equal([Metallic, BlackMetallic, Matte, null, null, Metallic, Matte], Enumerable.Range(1, 7).Select(paint.Metallic));
@@ -225,7 +225,7 @@ public sealed class CarPaintTests
         var paints = new TaskCompletionSource<CarPaints?>();
         Views.ModelViewer viewer = Open(new ModelFile("car.ydr", Car()) { GamePaints = paints.Task });
         Assert.True(viewer.Reading.IsCompletedSuccessfully);
-        Assert.Equal(150 / 255f, viewer.Surfaces!.Materials[0].Uniforms[16], 4);
+        Assert.Equal(150 / 255f, viewer.Surfaces!.Materials[0].Gta().Uniforms[16], 4);
         Assert.False(viewer.PaintWell.IsVisible);
         Assert.False(viewer.PaintsAdded.IsCompleted);
 
@@ -235,7 +235,7 @@ public sealed class CarPaintTests
         while (!viewer.PaintsAdded.IsCompleted && clock.ElapsedMilliseconds < 10_000)
             TestWait.Pump(10);
         Vector3 silver = Srgb(0xFF5A5E66);
-        Assert.Equal([silver.X, silver.Y, silver.Z], viewer.Surfaces!.Materials[0].Uniforms[16..19]);
+        Assert.Equal([silver.X, silver.Y, silver.Z], viewer.Surfaces!.Materials[0].Gta().Uniforms[16..19]);
         Assert.Equal([4, 12, 111, 156, 0, 0], viewer.PaintIndices);
         Assert.True(viewer.PaintWell.IsVisible);
     }
@@ -259,7 +259,7 @@ public sealed class CarPaintTests
         while (!viewer.PaintsAdded.IsCompleted && clock.ElapsedMilliseconds < 10_000)
             TestWait.Pump(10);
         Vector3 silver = Srgb(0xFF5A5E66);
-        Assert.Equal([silver.X, silver.Y, silver.Z], viewer.Surfaces!.Materials[0].Uniforms[16..19]);
+        Assert.Equal([silver.X, silver.Y, silver.Z], viewer.Surfaces!.Materials[0].Gta().Uniforms[16..19]);
         Assert.Equal([4, 12, 111, 156, 0, 0], viewer.PaintIndices);
         Assert.True(viewer.PaintWell.IsVisible);
     }
@@ -271,7 +271,7 @@ public sealed class CarPaintTests
         var window = new Avalonia.Controls.Window { Width = 1000, Height = 700, Content = viewer };
         window.Show();
         TestWait.Pump(50);
-        float[] Drawn() => viewer.Surfaces!.Materials[0].Uniforms[16..19];
+        float[] Drawn() => viewer.Surfaces!.Materials[0].Gta().Uniforms[16..19];
         Vector3 silver = Srgb(0xFF5A5E66), red = Srgb(0xFFC00E1A), black = Srgb(0xFF080808);
 
         // Painted from the first frame in the first combination the game lists; the well beside the level says so.
@@ -317,7 +317,7 @@ public sealed class CarPaintTests
         var window = new Avalonia.Controls.Window { Width = 1000, Height = 700, Content = viewer };
         window.Show();
         TestWait.Pump(50);
-        float[] Drawn() => viewer.Surfaces!.Materials[0].Uniforms[16..19];
+        float[] Drawn() => viewer.Surfaces!.Materials[0].Gta().Uniforms[16..19];
         Vector3 silver = Srgb(0xFF5A5E66), red = Srgb(0xFFC00E1A);
         viewer.TogglePaint();
         Views.PaintPanel panel = viewer.PaintPanel!;
@@ -393,7 +393,7 @@ public sealed class CarPaintTests
         // A vehicle opened outside a game: the game's grey, and no well.
         Views.ModelViewer loose = Open(new ModelFile("car.ydr", Car()));
         Assert.False(loose.PaintWell.IsVisible);
-        Assert.Equal(150 / 255f, loose.Surfaces!.Materials[0].Uniforms[16], 4);
+        Assert.Equal(150 / 255f, loose.Surfaces!.Materials[0].Gta().Uniforms[16], 4);
         loose.Close();
         // Something that isn't a vehicle, from a game: no well either.
         Views.ModelViewer prop = Open(new ModelFile("prop.ydr", Prop()) { GamePaints = Task.FromResult<CarPaints?>(Paints) });

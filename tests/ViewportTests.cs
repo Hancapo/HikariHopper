@@ -630,12 +630,12 @@ public sealed class ModelViewerTests : ExplorerTestBase
         var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", Triangle(4)) { OpenTextures = textures => tell = textures.Saved });
         Settle(viewer);
         viewer.Viewport.SetTime(20);
-        Assert.Equal(4, viewer.Surfaces!.Materials.Single().Diffuse!.Width);
+        Assert.Equal(4, viewer.Surfaces!.Materials.Single().Gta().Diffuse!.Width);
         Assert.True(viewer.OpenTextures());
         byte[] saved = Triangle(8);
         tell!(new SavedDocument([.. Rendering.ModelContent.EmbeddedTextures("tri.ydr", saved)], saved));
         Wait(viewer.TexturesSaved);
-        Assert.Equal(8, viewer.Surfaces!.Materials.Single().Diffuse!.Width);
+        Assert.Equal(8, viewer.Surfaces!.Materials.Single().Gta().Diffuse!.Width);
         // As it was: the time of day stays.
         Assert.Equal(20, viewer.Viewport.Hours);
 
@@ -650,7 +650,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         var edited = new FiveFury.Textures.Texture("tri_d", 16, 16, CommonFury.Textures.TextureFormat.BC1Unorm, 1, new byte[128]);
         tellOther!(new SavedDocument([Textures.TextureTestKit.Read(edited)], []));
         Wait(other.TexturesSaved);
-        Assert.Same(Textures.TextureTestKit.Read(edited), other.Surfaces!.Materials.Single().Diffuse);
+        Assert.Same(Textures.TextureTestKit.Read(edited), other.Surfaces!.Materials.Single().Gta().Diffuse);
     }
 
     [AvaloniaFact]

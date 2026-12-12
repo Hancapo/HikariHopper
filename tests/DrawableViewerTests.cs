@@ -53,7 +53,7 @@ public sealed class DrawableViewerTests
             Assert.Equal(4, scene.VertexCount);
             Assert.Equal(5, scene.EdgeCount);
             Assert.Equal(new Vector3(1, .5f, 0), scene.Origin);
-            return Assert.Single(scene.Materials);
+            return (SurfaceMaterial)Assert.Single(scene.Materials);
         }
 
         SurfaceMaterial legacy = Read(GameTarget.Legacy), enhanced = Read(GameTarget.Enhanced);
@@ -76,7 +76,7 @@ public sealed class DrawableViewerTests
     [InlineData("normal_detail", 0f)]
     public void A_detail_shader_reads_its_detail_map_from_either_edition(string shader, float mask)
     {
-        SurfaceMaterial Read(GameTarget target) => ModelContent.Read("wall.ydr", Quad(target, shader, material =>
+        SurfaceMaterial Read(GameTarget target) => (SurfaceMaterial)ModelContent.Read("wall.ydr", Quad(target, shader, material =>
         {
             material.Parameters["detailSettings"] = [1.2f, .3f, 11.6f, 10.4f];
             material.Textures["DiffuseSampler"] = new TextureReference(Map("wall_d"));
@@ -100,7 +100,7 @@ public sealed class DrawableViewerTests
     [Fact]
     public void A_detail_map_the_drawable_and_its_dictionaries_lack_is_missing_and_left_out()
     {
-        SurfaceMaterial material = ModelContent.Read("wall.ydr", Quad(GameTarget.Legacy, "normal_spec_detail",
+        SurfaceMaterial material = (SurfaceMaterial)ModelContent.Read("wall.ydr", Quad(GameTarget.Legacy, "normal_spec_detail",
             m => m.Textures["DetailSampler"] = new TextureReference("env_noise_05"))).Surfaces!.Materials.Single();
         Assert.Null(material.Detail);
         Assert.Contains("env_noise_05", material.MissingTextures);
@@ -111,14 +111,14 @@ public sealed class DrawableViewerTests
     public void A_colour_map_named_but_not_found_is_known_as_missing_for_its_checkerboard()
     {
         // Named and not found: the diffuse role is missing (drawn as the checkerboard), and so is its name.
-        SurfaceMaterial missing = ModelContent.Read("wall.ydr", Quad(GameTarget.Legacy, "normal_spec",
+        SurfaceMaterial missing = (SurfaceMaterial)ModelContent.Read("wall.ydr", Quad(GameTarget.Legacy, "normal_spec",
             material => material.Textures["DiffuseSampler"] = new TextureReference("IM_Wall12"))).Surfaces!.Materials.Single();
         Assert.Null(missing.Diffuse);
         Assert.Contains("diffuse", missing.MissingRoles);
         Assert.Contains("IM_Wall12", missing.MissingTextures);
 
         // A material that names no colour map isn't missing one: it stays white.
-        SurfaceMaterial plain = ModelContent.Read("wall.ydr", Quad(GameTarget.Legacy, "default")).Surfaces!.Materials.Single();
+        SurfaceMaterial plain = (SurfaceMaterial)ModelContent.Read("wall.ydr", Quad(GameTarget.Legacy, "default")).Surfaces!.Materials.Single();
         Assert.Empty(plain.MissingRoles);
     }
 
@@ -142,7 +142,7 @@ public sealed class DrawableViewerTests
     public void A_decal_blends_by_its_diffuse_alpha_times_its_vertex_alpha()
     {
         SurfaceMaterial Read(string shader, byte? bucket = null) =>
-            ModelContent.Read("roof.ydr", Quad(GameTarget.Legacy, shader, material => material.RenderBucket = bucket)).Surfaces!.Materials.Single();
+            (SurfaceMaterial)ModelContent.Read("roof.ydr", Quad(GameTarget.Legacy, shader, material => material.RenderBucket = bucket)).Surfaces!.Materials.Single();
         // Gta5/surface.wgsl's alpha mode (blend), and whether the vertex alpha weighs the diffuse map's.
         SurfaceMaterial decal = Read("normal_spec_decal");
         Assert.True(decal.Decal);
@@ -164,7 +164,7 @@ public sealed class DrawableViewerTests
     [InlineData("ped_nopeddamagedecals")]
     public void A_shader_that_lays_its_own_decal_is_drawn_solid_as_its_bucket_says(string shader)
     {
-        SurfaceMaterial material = ModelContent.Read("trunk.ydr", Quad(GameTarget.Legacy, shader, _ => { })).Surfaces!.Materials.Single();
+        SurfaceMaterial material = (SurfaceMaterial)ModelContent.Read("trunk.ydr", Quad(GameTarget.Legacy, shader, _ => { })).Surfaces!.Materials.Single();
         Assert.False(material.Decal);
         Assert.Equal(AlphaMode.Opaque, material.AlphaMode);
         Assert.Equal((0f, 0f), (material.Uniforms[10], material.Uniforms[73]));
@@ -173,7 +173,7 @@ public sealed class DrawableViewerTests
     [Fact]
     public void A_diffspec_shader_takes_its_specular_from_the_diffuse_colour_in_either_edition()
     {
-        SurfaceMaterial Read(GameTarget target) => ModelContent.Read("wall.ydr", Quad(target, "normal_diffspec", material =>
+        SurfaceMaterial Read(GameTarget target) => (SurfaceMaterial)ModelContent.Read("wall.ydr", Quad(target, "normal_diffspec", material =>
         {
             material.Parameters["SpecDesaturateIntensity"] = [.2f, .7f, .1f, .5f];
             material.Parameters["SpecDesaturateExponent"] = [.3f, .3f, .4f, .8f];
@@ -192,7 +192,7 @@ public sealed class DrawableViewerTests
     [InlineData("emissive_speclum", 1f)]
     [InlineData("normal_spec", 0f)]
     public void A_shader_says_where_its_specular_comes_from(string shader, float source) =>
-        Assert.Equal(source, ModelContent.Read("wall.ydr", Quad(GameTarget.Legacy, shader)).Surfaces!.Materials.Single().Uniforms[56]);
+        Assert.Equal(source, ModelContent.Read("wall.ydr", Quad(GameTarget.Legacy, shader)).Surfaces!.Materials.Single().Gta().Uniforms[56]);
 
     [Fact]
     public void A_vertex_normal_too_short_to_point_anywhere_is_taken_as_up()
@@ -209,7 +209,7 @@ public sealed class DrawableViewerTests
     [InlineData("normal_decal_pxm", 0f)]
     public void A_parallax_surface_reads_its_height_map_from_either_edition(string shader, float selfShadow)
     {
-        SurfaceMaterial Read(GameTarget target) => ModelContent.Read("wall.ydr", Quad(target, shader, material =>
+        SurfaceMaterial Read(GameTarget target) => (SurfaceMaterial)ModelContent.Read("wall.ydr", Quad(target, shader, material =>
         {
             material.Parameters["heightScale"] = [.04f];
             material.Parameters["heightBias"] = [.02f];
@@ -230,7 +230,7 @@ public sealed class DrawableViewerTests
     [Fact]
     public void A_surface_without_parallax_has_none()
     {
-        SurfaceMaterial material = ModelContent.Read("wall.ydr", Quad(GameTarget.Legacy, "normal_spec")).Surfaces!.Materials.Single();
+        SurfaceMaterial material = (SurfaceMaterial)ModelContent.Read("wall.ydr", Quad(GameTarget.Legacy, "normal_spec")).Surfaces!.Materials.Single();
         Assert.Equal([0f, 0, 0, 0, 0], material.Uniforms[68..73]);
     }
 
@@ -256,11 +256,11 @@ public sealed class DrawableViewerTests
         HikariHopper.Textures.DictionaryTexture edited = Gta5Textures.Of(new Texture("sign_d", 8, 8, GameFormat.BC1Unorm, 1, new byte[32]))!;
         HikariHopper.Textures.DictionaryTexture shared = Gta5Textures.Of(new Texture("shared_s", 4, 4, GameFormat.BC1Unorm, 1, new byte[8]))!;
         // Over the embedded one, and over one found by name.
-        SurfaceMaterial material = ModelContent.Read("sign.ydr", ydr, overrides: [edited, shared]).Surfaces!.Materials.Single();
+        SurfaceMaterial material = (SurfaceMaterial)ModelContent.Read("sign.ydr", ydr, overrides: [edited, shared]).Surfaces!.Materials.Single();
         Assert.Same(edited, material.Diffuse);
         Assert.Same(shared, material.Specular);
         // Without them, its own.
-        Assert.Equal(4, ModelContent.Read("sign.ydr", ydr).Surfaces!.Materials.Single().Diffuse!.Width);
+        Assert.Equal(4, ModelContent.Read("sign.ydr", ydr).Surfaces!.Materials.Single().Gta().Diffuse!.Width);
     }
 
     [Fact]
@@ -284,7 +284,7 @@ public sealed class DrawableViewerTests
     [Fact]
     public void A_shader_without_specular_constants_writes_none()
     {
-        SurfaceMaterial material = ModelContent.Read("quad.ydr", Quad(GameTarget.Enhanced, "default")).Surfaces!.Materials.Single();
+        SurfaceMaterial material = (SurfaceMaterial)ModelContent.Read("quad.ydr", Quad(GameTarget.Enhanced, "default")).Surfaces!.Materials.Single();
         // PS_DeferredTextured for default: no specular, a fresnel of 0.98.
         Assert.Equal([.98f, 0, 0], material.Uniforms[..3]);
         Assert.Equal(0, material.Uniforms[9]);
@@ -293,7 +293,7 @@ public sealed class DrawableViewerTests
     [Fact]
     public void A_tinted_shader_reads_its_palette_instead_of_glowing()
     {
-        SurfaceMaterial material = ModelContent.Read("quad.ydr", Quad(GameTarget.Legacy, "normal_spec_tnt", m =>
+        SurfaceMaterial material = (SurfaceMaterial)ModelContent.Read("quad.ydr", Quad(GameTarget.Legacy, "normal_spec_tnt", m =>
         {
             m.Textures["TintPaletteSampler"] = new TextureReference(Map("barrel_pal"));
             m.Parameters["tintPaletteSelector"] = [.25f];
@@ -311,7 +311,7 @@ public sealed class DrawableViewerTests
     public void A_terrain_shader_reads_its_four_layers_from_either_edition(string shader, float weights, float bumps)
     {
         bool lod = bumps == 0;
-        SurfaceMaterial Read(GameTarget target) => ModelContent.Read("ground.ydr", Quad(target, shader, material =>
+        SurfaceMaterial Read(GameTarget target) => (SurfaceMaterial)ModelContent.Read("ground.ydr", Quad(target, shader, material =>
         {
             material.Parameters["specularIntensityMult"] = [.3f];
             material.Parameters["specularFalloffMult"] = [20];
@@ -349,7 +349,7 @@ public sealed class DrawableViewerTests
     [InlineData("terrain_cb_w_4lyr_cm_pxm", 2f, 0f, 0f)]
     public void A_parallax_terrain_shader_reads_its_height_maps_from_either_edition(string shader, float weights, float second, float specularMap)
     {
-        SurfaceMaterial Read(GameTarget target) => ModelContent.Read("ground.ydr", Quad(target, shader, material =>
+        SurfaceMaterial Read(GameTarget target) => (SurfaceMaterial)ModelContent.Read("ground.ydr", Quad(target, shader, material =>
         {
             material.Parameters["parallaxSelfShadowAmount"] = [.8f];
             material.Parameters["bumpSelfShadowAmount"] = [.25f];
@@ -394,7 +394,7 @@ public sealed class DrawableViewerTests
     [Fact]
     public void A_terrain_shader_without_parallax_has_none_and_keeps_its_layers_on_the_first_uv_set()
     {
-        SurfaceMaterial material = ModelContent.Read("ground.ydr", Quad(GameTarget.Legacy, "terrain_cb_w_4lyr_2tex_blend")).Surfaces!.Materials.Single();
+        SurfaceMaterial material = (SurfaceMaterial)ModelContent.Read("ground.ydr", Quad(GameTarget.Legacy, "terrain_cb_w_4lyr_2tex_blend")).Surfaces!.Materials.Single();
         Assert.Equal([0f, .3f, 0, 0], material.Uniforms[8..12]);
         Assert.Equal(0, material.Uniforms[20]);
     }
@@ -420,7 +420,7 @@ public sealed class DrawableViewerTests
     public void A_terrain_shader_not_rebuilt_yet_is_drawn_as_the_closest_terrain()
     {
         DrawableScene scene = ModelContent.Read("ground.ydr", Quad(GameTarget.Legacy, "terrain_cb_w_4lyr_2tex_blend_ttn")).Surfaces!;
-        SurfaceMaterial material = scene.Materials.Single();
+        SurfaceMaterial material = (SurfaceMaterial)scene.Materials.Single();
         Assert.True(material.Terrain);
         Assert.False(material.Rebuilt);
         Assert.Contains("Not rebuilt yet, drawn as the closest terrain shader: terrain_cb_w_4lyr_2tex_blend_ttn", scene.Diagnostics);
@@ -435,7 +435,7 @@ public sealed class DrawableViewerTests
         var dictionary = new TextureDictionary();
         dictionary.Textures.Add(Map("bench_d"));
         byte[] ytd = new FiveFury.Ytd.Ytd(dictionary).Write();
-        SurfaceMaterial material = ModelContent.Read("bench.ydr", ydr, [ytd]).Surfaces!.Materials.Single();
+        SurfaceMaterial material = (SurfaceMaterial)ModelContent.Read("bench.ydr", ydr, [ytd]).Surfaces!.Materials.Single();
         Assert.Equal("bench_d", material.Diffuse?.Name);
         Assert.Empty(material.MissingTextures);
     }

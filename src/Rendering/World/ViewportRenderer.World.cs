@@ -117,7 +117,7 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     // A surface of an asset: its part (with indexes into the asset's vertices as they are), and how it's drawn.
-    // Night-only: a _geomnightonly shader's, gone by day (SurfaceMaterial.NightOnly), which the shadow's bundles leave
+    // Night-only: a _geomnightonly shader's, gone by day (SceneMaterial.NightOnly), which the shadow's bundles leave
     // out, day and night. Culls its back: a tree's foliage or stand-in, and glass, blended with its back culled as the
     // game draws it (a building's inside has glass of its own).
     private readonly record struct WorldMesh(SurfacePart Part, BindGroup Material, WorldSlice Uniforms, AlphaMode Mode, bool DoubleSided, bool Decal,

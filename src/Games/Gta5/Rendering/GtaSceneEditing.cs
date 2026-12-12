@@ -28,7 +28,7 @@ internal sealed class GtaSceneEditing(DrawableScene scene, IReadOnlyList<Drawabl
     public VehiclePaint Paint { get; private set; } = VehiclePaint.Unset;
 
     /// <summary>Whether a material reads a vehicle's paint slots, so <see cref="Paint"/> shows on it.</summary>
-    public bool Paintable => scene.Materials.Any(material => material.Vehicle);
+    public bool Paintable => scene.Materials.Any(material => material is SurfaceMaterial { Vehicle: true });
 
     /// <summary>How many geometries are drawn with a shader entry: what an edit of it changes.</summary>
     public int GeometriesUsing(DrawableMaterial material)
@@ -46,7 +46,7 @@ internal sealed class GtaSceneEditing(DrawableScene scene, IReadOnlyList<Drawabl
         Paint = paint;
         var changed = new List<int>();
         for (int i = 0; i < scene.Materials.Count && i < sources.Count; i++)
-            if (scene.Materials[i].Vehicle)
+            if (scene.Materials[i] is SurfaceMaterial { Vehicle: true })
             {
                 scene.Replace(i, remake(sources[i], paint));
                 changed.Add(i);

@@ -62,14 +62,14 @@ public sealed class GtaDecalTests
     [Fact]
     public void The_decals_that_write_part_of_the_game_s_G_buffer_are_told_apart()
     {
-        SurfaceMaterial field = Assert.Single(GtaScene.Build(DistanceMap(), []).Materials);
+        SurfaceMaterial field = (SurfaceMaterial)Assert.Single(GtaScene.Build(DistanceMap(), []).Materials);
         Assert.True(field.Rebuilt);
         Assert.True(field.Decal);
         Assert.Equal(DecalKind.DistanceMap, field.DecalKind);
         Assert.False(field.Modulates);
         Assert.NotNull(field.Diffuse);
         Assert.Equal([2f, 0, 0, 1], field.Uniforms[120..124]);
-        SurfaceMaterial bent = Assert.Single(GtaScene.Build(NormalOnly(), []).Materials);
+        SurfaceMaterial bent = (SurfaceMaterial)Assert.Single(GtaScene.Build(NormalOnly(), []).Materials);
         Assert.True(bent.Decal);
         Assert.Equal(DecalKind.NormalOnly, bent.DecalKind);
         Assert.True(bent.Modulates);

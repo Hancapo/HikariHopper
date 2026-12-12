@@ -35,17 +35,17 @@ public sealed partial class Rdr2CutoutTests
     {
         (string name, byte[] data) = Tree();
         DrawableScene scene = ModelContent.Read(name, data).Surfaces!;
-        uint Flags(SurfaceMaterial material) =>
-            System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(material.Rdr2!.Uniforms.AsSpan())[19];
-        var leaves = scene.Materials.Where(m => m.Rdr2 is { AlphaMode: 1 } && m.Shader.StartsWith("trees", StringComparison.OrdinalIgnoreCase)).ToList();
+        uint Flags(SceneMaterial material) =>
+            System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(material.Rdr2().Uniforms.AsSpan())[19];
+        var leaves = scene.Materials.Where(m => m is Rdr2SurfaceMaterial { Material.AlphaMode: 1 } && m.Shader.StartsWith("trees", StringComparison.OrdinalIgnoreCase)).ToList();
         Assert.NotEmpty(leaves);
         Assert.All(leaves, leaf =>
         {
-            Assert.True(leaf.Rdr2!.SubSampled);
+            Assert.True(leaf.Rdr2().SubSampled);
             Assert.Equal(Rdr2Material.SubSampledFlag | Rdr2Material.TreeCutoutFlag,
                 Flags(leaf) & (Rdr2Material.SubSampledFlag | Rdr2Material.TreeCutoutFlag));
         });
-        Assert.All(scene.Materials.Where(m => m.Rdr2 is { AlphaMode: not 1 }), solid => Assert.False(solid.Rdr2!.SubSampled));
+        Assert.All(scene.Materials.Where(m => m is Rdr2SurfaceMaterial { Material.AlphaMode: not 1 }), solid => Assert.False(solid.Rdr2().SubSampled));
     }
 
     [Fact]

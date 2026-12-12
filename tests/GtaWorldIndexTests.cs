@@ -72,7 +72,7 @@ public sealed class GtaWorldIndexTests : IDisposable
                 asset = index.LoadAsset(road.Asset);
             Assert.NotEmpty(asset.Layout.Kept);
             Assert.DoesNotContain(asset.Diagnostics, line => line.StartsWith("Texture not found", StringComparison.Ordinal));
-            Assert.All(asset.Layout.Kept, kept => Assert.Null(kept.Rdr2));
+            Assert.All(asset.Layout.Kept, kept => Assert.IsType<Rendering.SurfaceMaterial>(kept.Material));
             // Assets are read on several threads at once: those sharing a dictionary (the area's busiest one, and so its
             // parents) share its textures, read once, so each texture goes up once.
             Assert.True(index.LoadsConcurrently);
@@ -122,7 +122,7 @@ public sealed class GtaWorldIndexTests : IDisposable
             Rendering.World.WorldAsset quad;
             lock (index.Gate)
                 quad = index.LoadAsset(sea.Asset);
-            Rendering.GtaWater ocean = Assert.Single(quad.Layout.Kept).Material.Water!;
+            Rendering.GtaWater ocean = Assert.Single(quad.Layout.Kept).Material.Gta().Water!;
             Assert.True(ocean.WorldFog);
             Assert.All(new[] { ocean.Fog, ocean.Bump, ocean.WaveBump, ocean.Noise, ocean.Foam }, Assert.NotNull);
             Assert.Null(ocean.Flow);
@@ -149,7 +149,7 @@ public sealed class GtaWorldIndexTests : IDisposable
             Rendering.World.WorldAsset canyon;
             lock (index.Gate)
                 canyon = index.LoadAsset(new WorldAssetKey(2224240117, 4, 1854287114, 2224240117));
-            var waters = canyon.Layout.Kept.Select(kept => kept.Material.Water).OfType<Rendering.GtaWater>().ToList();
+            var waters = canyon.Layout.Kept.Select(kept => kept.Material.Gta().Water).OfType<Rendering.GtaWater>().ToList();
             Assert.Contains(waters, water => water.Kind == Rendering.GtaWaterKind.River && water.Flow is not null && water.Fog is not null);
             Assert.Contains(waters, water => water.Kind == Rendering.GtaWaterKind.RiverFoam && water.Foam is not null && water.RippleSpeed > 0);
             // The timecycle's boxes: the maps' modifier boxes (tunnels, zones), applied by the camera's place.

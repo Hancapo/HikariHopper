@@ -40,7 +40,7 @@ public sealed class DecalOverlayShaderTests
         return new Ydr(builder.Build(target), target).Write();
     }
 
-    private static SurfaceMaterial Read(byte[] ydr) => Assert.Single(ModelContent.Read("square.ydr", ydr).Surfaces!.Materials);
+    private static SurfaceMaterial Read(byte[] ydr) => (SurfaceMaterial)Assert.Single(ModelContent.Read("square.ydr", ydr).Surfaces!.Materials);
 
     // The decal's weight (1 its alpha, 2 one less the vertex alpha) and the UV set it is read on.
     [Theory]

@@ -20,7 +20,7 @@ internal sealed partial class ViewportRenderer
 
     /// <summary>The family a material is drawn with: the first to claim it.</summary>
     /// <exception cref="NotSupportedException">No game's family draws it.</exception>
-    internal MaterialFamily FamilyOf(SurfaceMaterial material)
+    internal MaterialFamily FamilyOf(SceneMaterial material)
     {
         foreach (var (_, families) in materialFamilies)
             foreach (MaterialFamily family in families)

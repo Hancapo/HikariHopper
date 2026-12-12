@@ -31,13 +31,13 @@ internal abstract class MaterialFamily(ViewportRenderer renderer)
     internal abstract string Name { get; }
 
     /// <summary>Whether a material is drawn with this family (the families of a game are asked in order).</summary>
-    internal abstract bool Claims(SurfaceMaterial material);
+    internal abstract bool Claims(SceneMaterial material);
 
     /// <summary>Its material group's layout.</summary>
     internal abstract BindGroupLayout Layout { get; }
 
     /// <summary>The bytes of a material's values in the uniform pages.</summary>
-    internal virtual int UniformBytes => SurfaceMaterial.UniformBytes;
+    internal abstract int UniformBytes { get; }
 
     /// <summary>
     /// How many copies of each surface it draws (fur's shells): each with its own values and group, the first alone
@@ -46,16 +46,16 @@ internal abstract class MaterialFamily(ViewportRenderer renderer)
     internal virtual int Copies => 1;
 
     /// <summary>A material's values, for the copy <paramref name="copy"/> of its surfaces.</summary>
-    internal abstract ReadOnlySpan<byte> Uniforms(SurfaceMaterial material, int copy);
+    internal abstract ReadOnlySpan<byte> Uniforms(SceneMaterial material, int copy);
 
     /// <summary>A material's group, its values read from <paramref name="uniforms"/> at <paramref name="offset"/>.</summary>
-    internal abstract BindGroup Group(SurfaceMaterial material, Buffer uniforms, ulong offset);
+    internal abstract BindGroup Group(SceneMaterial material, Buffer uniforms, ulong offset);
 
     /// <summary>The textures a material binds, uploaded with its asset.</summary>
-    internal virtual IEnumerable<DictionaryTexture?> Textures(SurfaceMaterial material) => material.BoundTextures();
+    internal abstract IEnumerable<DictionaryTexture?> Textures(SceneMaterial material);
 
     /// <summary>How a surface with a material is drawn; <paramref name="tree"/> for a tree's model.</summary>
-    internal abstract WorldMeshStyle Style(SurfaceMaterial material, bool tree);
+    internal abstract WorldMeshStyle Style(SceneMaterial material, bool tree);
 
     /// <summary>Water: blended after the copy of the scene behind it, and never picked.</summary>
     internal virtual bool Water => false;
@@ -159,7 +159,7 @@ internal abstract class MaterialFamily(ViewportRenderer renderer)
     // The model viewer's: which materials it draws there, how, and with what.
 
     /// <summary>Whether the model viewer draws a material with this family: as the world does, unless it says otherwise.</summary>
-    internal virtual bool ClaimsInViewer(SurfaceMaterial material) => Claims(material);
+    internal abstract bool ClaimsInViewer(SceneMaterial material);
 
     /// <summary>Whether the model viewer draws with it what no family claims there (a game's plain surface).</summary>
     internal virtual bool ViewerFallback => false;
@@ -168,19 +168,19 @@ internal abstract class MaterialFamily(ViewportRenderer renderer)
     internal virtual bool ViewerWithRenderer => false;
 
     /// <summary>A material's values in the model viewer.</summary>
-    internal virtual ReadOnlySpan<byte> ViewerUniforms(SurfaceMaterial material) => Uniforms(material, 0);
+    internal abstract ReadOnlySpan<byte> ViewerUniforms(SceneMaterial material);
 
     /// <summary>How a material's parts are drawn in the model viewer: as the material says, a decal blended.</summary>
-    internal virtual AlphaMode ViewerMode(SurfaceMaterial material) => material.Decal ? AlphaMode.Blend : material.AlphaMode;
+    internal abstract AlphaMode ViewerMode(SceneMaterial material);
 
     /// <summary>Whether a material's blended (or cut-out, but for trees) parts cull their backs in the model viewer, as glass does.</summary>
-    internal virtual bool ViewerCullsBack(SurfaceMaterial material) => false;
+    internal abstract bool ViewerCullsBack(SceneMaterial material);
 
     /// <summary>The instances of each of its parts' draws (fur's shells).</summary>
     internal virtual uint ViewerInstances => 1;
 
     /// <summary>A material's values for its blended second pass in the model viewer (cut-out hair's fringe); null for none.</summary>
-    internal virtual float[]? ViewerFringe(SurfaceMaterial material) => null;
+    internal abstract float[]? ViewerFringe(SceneMaterial material);
 
     /// <summary>
     /// Whether, once the solid surfaces of a world's view (<paramref name="world"/>) or of the model's are drawn, the HDR
@@ -239,11 +239,72 @@ internal abstract class MaterialFamily(ViewportRenderer renderer)
     /// The pipeline a solid or cut-out part of a material is drawn with: cut-outs from both sides, but those that cull
     /// their backs (trees); into the reflection map, nothing culled, as the paraboloid mirrors the winding.
     /// </summary>
-    internal virtual RenderPipeline ViewerSolid(SurfaceMaterial material, AlphaMode mode, bool culled, bool reflected) =>
-        reflected ? (mode == AlphaMode.Mask ? ViewDoubleSidedReflected! : ViewReflected!)
-            : mode == AlphaMode.Mask && !culled ? ViewDoubleSided! : ViewSolid!;
+    internal abstract RenderPipeline ViewerSolid(SceneMaterial material, AlphaMode mode, bool culled, bool reflected);
 
     /// <summary>The pipeline a blended part is drawn with: a modulating decal multiplying what's under it.</summary>
     internal virtual RenderPipeline ViewerBlended(bool modulates, bool culled, bool reflected) =>
         modulates ? ViewModulated! : reflected ? ViewBlendedReflected! : culled ? ViewBlendedCulled! : ViewBlended!;
+}
+
+/// <summary>
+/// A family of one game's materials (<typeparamref name="TMaterial"/>): it claims only those, and reads each as the game's
+/// own; a game's fallback family in the model viewer reads another game's as its own too (<see cref="As"/>).
+/// </summary>
+internal abstract class MaterialFamily<TMaterial>(ViewportRenderer renderer) : MaterialFamily(renderer) where TMaterial : SceneMaterial
+{
+    /// <summary>A material it draws, as its game's: itself; a fallback family makes another game's one of its own.</summary>
+    protected virtual TMaterial As(SceneMaterial material) => (TMaterial)material;
+
+    internal sealed override bool Claims(SceneMaterial material) => material is TMaterial own && Claims(own);
+
+    /// <summary>Whether a material of its game's is drawn with this family (the families of a game are asked in order).</summary>
+    internal abstract bool Claims(TMaterial material);
+
+    internal sealed override ReadOnlySpan<byte> Uniforms(SceneMaterial material, int copy) => Uniforms(As(material), copy);
+
+    internal abstract ReadOnlySpan<byte> Uniforms(TMaterial material, int copy);
+
+    internal sealed override BindGroup Group(SceneMaterial material, Buffer uniforms, ulong offset) => Group(As(material), uniforms, offset);
+
+    internal abstract BindGroup Group(TMaterial material, Buffer uniforms, ulong offset);
+
+    internal sealed override IEnumerable<DictionaryTexture?> Textures(SceneMaterial material) => Textures(As(material));
+
+    internal virtual IEnumerable<DictionaryTexture?> Textures(TMaterial material) => material.BoundTextures();
+
+    internal sealed override WorldMeshStyle Style(SceneMaterial material, bool tree) => Style(As(material), tree);
+
+    internal abstract WorldMeshStyle Style(TMaterial material, bool tree);
+
+    internal sealed override bool ClaimsInViewer(SceneMaterial material) => material is TMaterial own && ClaimsInViewer(own);
+
+    /// <summary>Whether the model viewer draws a material of its game's with this family: as the world does, unless it says otherwise.</summary>
+    internal virtual bool ClaimsInViewer(TMaterial material) => Claims(material);
+
+    internal sealed override ReadOnlySpan<byte> ViewerUniforms(SceneMaterial material) => ViewerUniforms(As(material));
+
+    internal virtual ReadOnlySpan<byte> ViewerUniforms(TMaterial material) => Uniforms(material, 0);
+
+    internal sealed override AlphaMode ViewerMode(SceneMaterial material) => ViewerMode(As(material));
+
+    internal virtual AlphaMode ViewerMode(TMaterial material) => material.Decal ? AlphaMode.Blend : material.AlphaMode;
+
+    internal sealed override bool ViewerCullsBack(SceneMaterial material) => ViewerCullsBack(As(material));
+
+    internal virtual bool ViewerCullsBack(TMaterial material) => false;
+
+    internal sealed override float[]? ViewerFringe(SceneMaterial material) => ViewerFringe(As(material));
+
+    internal virtual float[]? ViewerFringe(TMaterial material) => null;
+
+    internal sealed override RenderPipeline ViewerSolid(SceneMaterial material, AlphaMode mode, bool culled, bool reflected) =>
+        ViewerSolid(As(material), mode, culled, reflected);
+
+    /// <summary>
+    /// The pipeline a solid or cut-out part of a material is drawn with: cut-outs from both sides, but those that cull
+    /// their backs (trees); into the reflection map, nothing culled, as the paraboloid mirrors the winding.
+    /// </summary>
+    internal virtual RenderPipeline ViewerSolid(TMaterial material, AlphaMode mode, bool culled, bool reflected) =>
+        reflected ? (mode == AlphaMode.Mask ? ViewDoubleSidedReflected! : ViewReflected!)
+            : mode == AlphaMode.Mask && !culled ? ViewDoubleSided! : ViewSolid!;
 }

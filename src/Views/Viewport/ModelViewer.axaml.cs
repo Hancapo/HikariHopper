@@ -1205,13 +1205,11 @@ public partial class ModelViewer : UserControl, IModalContent
             return [];
         var named = new Dictionary<string, DictionaryTexture>(StringComparer.OrdinalIgnoreCase);
         // The materials its geometry is drawn with: a shader entry none of it uses draws nothing.
-        IEnumerable<SurfaceMaterial> drawn = scene.Parts.Select(part => part.Material).Distinct()
+        IEnumerable<SceneMaterial> drawn = scene.Parts.Select(part => part.Material).Distinct()
             .Where(index => index >= 0 && index < scene.Materials.Count).Order().Select(index => scene.Materials[index]);
-        foreach (SurfaceMaterial material in drawn)
+        foreach (SceneMaterial material in drawn)
         {
-            IEnumerable<DictionaryTexture?> textures = material.Rdr2 is { } rdr2
-                ? rdr2.Textures
-                : material.BoundTextures();
+            IEnumerable<DictionaryTexture?> textures = material.BoundTextures();
             foreach (DictionaryTexture? texture in textures)
                 if (texture is not null)
                     named.TryAdd(texture.Name, texture);

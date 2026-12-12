@@ -86,9 +86,9 @@ public sealed class Rdr2ModelTests
         ModelContent content = ModelContent.Read(name, data);
         DrawableScene scene = content.Surfaces!;
         AssertDrawn(scene);
-        Assert.Contains(scene.Materials, material => material.Diffuse is not null);
+        Assert.Contains(scene.Materials, material => material.Rdr2().Textures[0] is not null);
         // Each material RedFury's.
-        Assert.All(scene.Materials, material => Assert.NotNull(material.Rdr2));
+        Assert.All(scene.Materials, material => Assert.IsType<Rdr2SurfaceMaterial>(material));
         // Without GTA V's render masks, drawn in every pass: the main view, the shadow and the reflection map.
         Assert.All(scene.Parts, part => Assert.True(part.Shown && part.Casts && ViewportRenderer.Drawn(part, reflected: true)));
         // Nothing of GTA V's to edit or save.
@@ -149,14 +149,14 @@ public sealed class Rdr2ModelTests
             Assert.True(task.IsCompletedSuccessfully);
         }
         Wait(viewer.Reading);
-        string diffuse = viewer.Surfaces!.Materials.First(material => material.Diffuse is not null).Diffuse!.Name;
+        string diffuse = viewer.Surfaces!.Materials.First(material => material.Rdr2().Textures[0] is not null).Rdr2().Textures[0]!.Name;
         Assert.True(viewer.OpenTextures());
         // Saved elsewhere, as an RDR2 drawable's are: the dictionary's bytes aren't the drawable's.
         var edited = new HikariHopper.Textures.DictionaryTexture(diffuse,
             new CommonFury.Textures.TextureSurface(8, 8, CommonFury.Textures.TextureFormat.BC1Unorm, 1, new byte[32]));
         tell!(new ViewModels.SavedDocument([edited], [1, 2, 3]));
         Wait(viewer.TexturesSaved);
-        Assert.Contains(viewer.Surfaces!.Materials, material => material.Diffuse?.Name == diffuse && material.Diffuse.Width == 8);
+        Assert.Contains(viewer.Surfaces!.Materials, material => material.Rdr2().Textures[0]?.Name == diffuse && material.Rdr2().Textures[0]!.Width == 8);
     }
 
     [Fact]

@@ -36,7 +36,7 @@ public sealed class PedShaderTests
     }
 
     private static SurfaceMaterial Material(GameTarget target, string shader, Action<DrawableMaterialInput>? setup = null) =>
-        Assert.Single(Read(target, shader, setup).Materials);
+        (SurfaceMaterial)Assert.Single(Read(target, shader, setup).Materials);
 
     private static Texture Map(string name) => new(name, 4, 4, GameFormat.BC1Unorm, 1, new byte[8]);
 
@@ -126,7 +126,7 @@ public sealed class PedShaderTests
     public void A_ped_shader_not_rebuilt_yet_is_drawn_as_the_closest_ped_shader()
     {
         DrawableScene scene = Read(GameTarget.Legacy, "ped_fur");
-        SurfaceMaterial fur = Assert.Single(scene.Materials);
+        SurfaceMaterial fur = (SurfaceMaterial)Assert.Single(scene.Materials);
         Assert.True(fur.Ped);
         Assert.False(fur.Rebuilt);
         Assert.Equal(1, fur.Uniforms[76]);
