@@ -861,8 +861,6 @@ public sealed class WorldFaceTests : ExplorerTestBase
         public override IReadOnlyList<WorldLevel> Levels { get; } =
             GtaDlcLevels.From(packs ?? [("patchday1ng", false), ("mpbeach", true), ("mpexecutive", true), ("mpheist4", true), ("mpheist4_g9ec", true)]);
 
-        public override IReadOnlyList<Rendering.WorldFamily> Families => [];
-
         public override WorldAsset LoadAsset(RedFury.World.WorldAssetKey key) => throw new FileNotFoundException();
 
         public override Func<RedFury.World.WorldLodNode, CancellationToken, RedFury.World.WorldLodNode>? CreateGrass() => null;

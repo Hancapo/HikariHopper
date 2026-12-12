@@ -45,6 +45,16 @@ internal sealed unsafe partial class ViewportRenderer
         return true;
     }
 
+    /// <summary>RDR2's material group's layout, made with its pipelines when first asked for.</summary>
+    internal BindGroupLayout Rdr2Layout
+    {
+        get
+        {
+            CreateRdr2Pipelines();
+            return rdr2Layout!;
+        }
+    }
+
     private void CreateRdr2Pipelines()
     {
         if (rdr2Layout is not null)
@@ -182,7 +192,7 @@ internal sealed unsafe partial class ViewportRenderer
     /// colour slot through its sRGB view; a missing slot as RedFury fills it: a flat normal for a normal map, black for
     /// the emissive map, a checkerboard for a colour map it names that wasn't found, white otherwise.
     /// </summary>
-    private BindGroup Rdr2Group(Rdr2Material material, Buffer? had = null, ulong offset = 0)
+    internal BindGroup Rdr2Group(Rdr2Material material, Buffer? had = null, ulong offset = 0)
     {
         Buffer uniforms = had ?? device.CreateBuffer(new BufferDescriptor { Size = Rdr2Material.UniformBytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
         if (had is null)

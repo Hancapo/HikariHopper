@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using HikariHopper.Core;
 using HikariHopper.Rendering.World;
 using HikariHopper.Gpu;
 using Buffer = HikariHopper.Gpu.Buffer;
@@ -179,164 +180,78 @@ internal sealed unsafe partial class ViewportRenderer
         Attributes = [new VertexAttribute { ShaderLocation = 8, Offset = 0, Format = VertexFormat.Uint32 }],
     };
 
-    // A family's material group's layout: RDR2's material, GTA V's Gta5/surface.wgsl, Gta5/terrain.wgsl, Gta5/cable.wgsl or
-    // Gta5/fur.wgsl.
-    private BindGroupLayout WorldMaterialLayout(WorldFamily family) => family switch
+    /// <summary>The layout a family's world pipelines draw with, its material group second.</summary>
+    internal PipelineLayout WorldPipelineLayout(BindGroupLayout material) => device.CreatePipelineLayout(new PipelineLayoutDescriptor
     {
-        WorldFamily.Rdr2 or WorldFamily.Rdr2Water => rdr2Layout!,
-        WorldFamily.GtaTerrain => terrainLayout!,
-        WorldFamily.GtaWater => GtaWaterLayout(),
-        WorldFamily.GtaCable => cableLayout!,
-        WorldFamily.GtaFur => furLayout!,
-        _ => materialLayout!,
-    };
+        BindGroupLayouts = [sceneLayout, material, lightLayout!, worldInstanceLayout!],
+    });
+
+    /// <summary>A shader module, made when it's first asked for.</summary>
+    internal Lazy<ShaderModule> LazyModule(string module) =>
+        new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = module, Code = Module(module) }));
 
     /// <summary>
-    /// A family's pipelines, made the first time one of its surfaces comes in: its surfaces drawn solid (back faces
-    /// culled), unculled, blended (unculled, or with their back culled, as glass is) and as decals, and its cut-outs into
-    /// the shadow. With <paramref name="prepare"/>, they only start compiling in the background (GpuDevice.Prepare), for
-    /// when the family's first surface comes in.
+    /// One of a family's world pipelines (MaterialFamily.CreateWorld): its surfaces drawn culled or not, blended or not,
+    /// as decals, modulating what's under them. With <paramref name="prepare"/>, it only starts compiling in the
+    /// background (GpuDevice.Prepare), null until it's asked for.
     /// </summary>
-    internal void CreateWorldFamily(WorldFamily family, bool prepare = false)
-    {
-        int f = (int)family;
-        if (worldSolid[f] is not null)
-            return;
-        CreateWorldPipelines();
-        if (family is WorldFamily.Rdr2 or WorldFamily.Rdr2Water)
-            CreateRdr2Pipelines();
-        BindGroupLayout material = WorldMaterialLayout(family);
-        PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor
+    internal RenderPipeline WorldSurfacePipeline(MaterialFamily family, PipelineLayout layout, Lazy<ShaderModule> shader, CullMode cull, bool blend,
+        bool decal, bool modulate, bool prepare) =>
+        Compile($"{family.Name}/{cull}/{blend}/{decal}/{(modulate ? "modulate/" : "")}{viewFormat}", () => new RenderPipelineDescriptor
         {
-            BindGroupLayouts = [sceneLayout, material, lightLayout!, worldInstanceLayout!],
-        });
-        (string name, string vertex, string fragment) = family switch
-        {
-            WorldFamily.Rdr2 => ("rdr2-world", "vs_rdr2_world", "fs_rdr2_world"),
-            WorldFamily.Rdr2Water => ("rdr2-water-world", "vs_rdr2_world", "fs_rdr2_world_water"),
-            WorldFamily.GtaTerrain => ("gta-terrain-world", "vs_terrain_world", "fs_terrain"),
-            WorldFamily.GtaWater => ("gta-water-world", "vs_gta_water", "fs_gta_water"),
-            WorldFamily.GtaCable => ("gta-cable-world", "vs_cable_world", "fs_cable_world"),
-            WorldFamily.GtaFur => ("gta-fur-world", "vs_fur_world", "fs_fur_world"),
-            WorldFamily.GtaGlassPv => ("gta-glass-pv-world", "vs_glass_pv_world", "fs_glass_pv_world"),
-            _ => ("gta-world", "vs_surface_world", "fs_surface"),
-        };
-        // GTA V's world shaders take its fog over the world too (Gta5/world_fog.wgsl).
-        string module = family switch
-        {
-            WorldFamily.Rdr2 => "world/rdr2",
-            WorldFamily.Rdr2Water => "world/rdr2-water",
-            WorldFamily.GtaWater => "world/gta-water",
-            WorldFamily.GtaTerrain => "world/gta-terrain",
-            WorldFamily.GtaCable => "world/gta-cable",
-            WorldFamily.GtaFur => "world/gta-fur",
-            WorldFamily.GtaGlassPv => "world/gta-glass-pv",
-            _ => "world/gta",
-        };
-        Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = module, Code = Module(module) }));
-        RenderPipeline Pipeline(CullMode cull, bool blend, bool decal = false, bool modulate = false) =>
-            Compile($"{name}/{cull}/{blend}/{decal}/{(modulate ? "modulate/" : "")}{viewFormat}", () => Describe(cull, blend, decal, modulate), prepare);
-        // GTA V's blended surfaces are drawn after its world's fog pass, and take the fog themselves.
-        string Fragment(bool blend, bool decal) => (family, blend && !decal) switch
-        {
-            (WorldFamily.Gta, true) => "fs_surface_world_fogged",
-            (WorldFamily.GtaTerrain, true) => "fs_terrain_world_fogged",
-            _ => fragment,
-        };
-        // Decals are pulled towards the camera a little, as RedFury's are, over the surface they lie on.
-        // A modulating decal (decal_normal_only) multiplies the frame by its colour, its alpha left as it was.
-        RenderPipelineDescriptor Describe(CullMode cull, bool blend, bool decal, bool modulate) => new()
-        {
-                Layout = layout,
-                Vertex = new VertexState { Module = shader.Value, EntryPoint = vertex, Buffers = [WorldVertex.Layout(), WorldInstanceLayout()] },
-                // Both games' triangles face the camera when wound counter-clockwise.
-                Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, FrontFace = FrontFace.CCW, CullMode = cull },
-                Fragment = new FragmentState
+            Layout = layout,
+            Vertex = new VertexState { Module = shader.Value, EntryPoint = family.WorldVertex, Buffers = [WorldVertex.Layout(), WorldInstanceLayout()] },
+            // Both games' triangles face the camera when wound counter-clockwise.
+            Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, FrontFace = FrontFace.CCW, CullMode = cull },
+            Fragment = new FragmentState
+            {
+                Module = shader.Value,
+                // GTA V's blended surfaces are drawn after its world's fog pass, and take the fog themselves.
+                EntryPoint = blend && !decal ? family.BlendedFragment : family.WorldFragment,
+                // Decals are pulled towards the camera a little, as RedFury's are, over the surface they lie on.
+                // A modulating decal (decal_normal_only) multiplies the frame by its colour, its alpha left as it was.
+                Targets = HdrTargets(new ColorTargetState
                 {
-                    Module = shader.Value,
-                    EntryPoint = Fragment(blend, decal),
-                    // GTA V's solid surfaces and its terrain leave their sub-sampled alpha, or none.
-                    Targets = HdrTargets(new ColorTargetState
+                    Format = HdrFormat,
+                    Blend = modulate ? new BlendState
                     {
-                        Format = HdrFormat,
-                        Blend = modulate ? new BlendState
-                        {
-                            Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Dst, DstFactor = BlendFactor.Zero },
-                            Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Zero, DstFactor = BlendFactor.One },
-                        } : blend ? new BlendState
-                        {
-                            Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.SrcAlpha, DstFactor = BlendFactor.OneMinusSrcAlpha },
-                            Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.OneMinusSrcAlpha },
-                        } : null,
-                        WriteMask = ColorWriteMask.All,
-                    }, subSampled: !blend && family is WorldFamily.Gta or WorldFamily.GtaTerrain or WorldFamily.GtaFur,
-                        // The solid surfaces leave what the ambient occlusion takes out; water and the blended don't.
-                        occludable: !blend && family is WorldFamily.Gta or WorldFamily.GtaTerrain or WorldFamily.Rdr2 or WorldFamily.GtaFur),
-                },
-                DepthStencil = new DepthStencilState
-                {
-                    Format = DepthFormat,
-                    DepthWriteEnabled = blend ? OptionalBool.False : OptionalBool.True,
-                    DepthCompare = CompareFunction.GreaterEqual,
-                    DepthBias = decal ? 2 : 0,
-                    DepthBiasSlopeScale = decal ? 1 : 0,
-                },
-            };
-        // Water is only ever blended over the copy of what's behind it; cables are only ever blended, and cast nothing.
-        if (family is WorldFamily.Rdr2Water or WorldFamily.GtaWater or WorldFamily.GtaCable)
-        {
-            worldSolid[f] = worldUnculled[f] = worldDecal[f] = worldModulated[f] = worldBlended[f] = worldBlendedCulled[f] = Pipeline(CullMode.None, blend: true);
-            return;
-        }
-        // Fur is solid, seen from both sides, each of its shells cut out by its own pixels; only its first shell casts,
-        // without its material.
-        // The vertex-lit glass only ever blends, with its back culled, and casts nothing.
-        if (family == WorldFamily.GtaGlassPv)
-        {
-            worldSolid[f] = worldUnculled[f] = worldDecal[f] = worldBlended[f] = Pipeline(CullMode.None, blend: true);
-            worldBlendedCulled[f] = Pipeline(CullMode.Back, blend: true);
-            return;
-        }
-        if (family == WorldFamily.GtaFur)
-        {
-            worldSolid[f] = worldUnculled[f] = worldBlended[f] = worldDecal[f] = Pipeline(CullMode.None, blend: false);
-            return;
-        }
-        worldSolid[f] = Pipeline(CullMode.Back, blend: false);
-        worldUnculled[f] = Pipeline(CullMode.None, blend: false);
-        worldBlended[f] = Pipeline(CullMode.None, blend: true);
-        worldBlendedCulled[f] = Pipeline(CullMode.Back, blend: true);
-        worldDecal[f] = Pipeline(CullMode.None, blend: true, decal: true);
-        worldModulated[f] = Pipeline(CullMode.None, blend: true, decal: true, modulate: true);
+                        Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Dst, DstFactor = BlendFactor.Zero },
+                        Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Zero, DstFactor = BlendFactor.One },
+                    } : blend ? new BlendState
+                    {
+                        Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.SrcAlpha, DstFactor = BlendFactor.OneMinusSrcAlpha },
+                        Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.OneMinusSrcAlpha },
+                    } : null,
+                    WriteMask = ColorWriteMask.All,
+                }, subSampled: !blend && family.LeavesSubSampled,
+                    // The solid surfaces leave what the ambient occlusion takes out; water and the blended don't.
+                    occludable: !blend && family.Occludable),
+            },
+            DepthStencil = new DepthStencilState
+            {
+                Format = DepthFormat,
+                DepthWriteEnabled = blend ? OptionalBool.False : OptionalBool.True,
+                DepthCompare = CompareFunction.GreaterEqual,
+                DepthBias = decal ? 2 : 0,
+                DepthBiasSlopeScale = decal ? 1 : 0,
+            },
+        }, prepare);
 
-        // Cut-outs into the shadow through their material's alpha; terrain is never cut out.
-        if (family == WorldFamily.GtaTerrain)
-            return;
-        bool gta = family != WorldFamily.Rdr2;
-        string masked = gta ? "world/gta-shadow-masked" : "world/rdr2-shadow-masked";
-        worldMaskedShadow[f] = Compile($"{name}-shadow-masked", () =>
+    /// <summary>A family's cut-outs into the shadow, through their material's alpha.</summary>
+    internal RenderPipeline WorldMaskedShadowPipeline(MaterialFamily family, BindGroupLayout material, string module, string vertex, int[] attributes,
+        bool prepare) =>
+        Compile($"{family.Name}-shadow-masked", () =>
         {
-            ShaderModule module = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = masked, Code = Module(masked) });
+            ShaderModule shader = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = module, Code = Module(module) });
             return new RenderPipelineDescriptor
             {
                 Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [shadowViewLayout!, material, worldEmptyLayout!, worldInstanceLayout!] }),
-                Vertex = new VertexState
-                {
-                    Module = module,
-                    // GTA V's trees are moved into the cascades by their billboards' size and alignment, or cards' centre.
-                    EntryPoint = gta ? "vs_gta_world_shadow_masked" : "vs_world_shadow_masked",
-                    Buffers =
-                    [
-                        gta ? WorldVertex.Layout(0, 2, 3, 4, 5, 7) : WorldVertex.Layout(0, 3, 5),
-                        WorldInstanceLayout(),
-                    ],
-                },
-                Fragment = new FragmentState { Module = module, EntryPoint = "fs_world_shadow_masked", Targets = [] },
+                Vertex = new VertexState { Module = shader, EntryPoint = vertex, Buffers = [WorldVertex.Layout(attributes), WorldInstanceLayout()] },
+                Fragment = new FragmentState { Module = shader, EntryPoint = "fs_world_shadow_masked", Targets = [] },
                 Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, CullMode = CullMode.None },
                 DepthStencil = CasterDepth(),
             };
         }, prepare);
-    }
 
     // A pipeline from the shared ones, compiled now if it isn't (or waited for if it's compiling); or, preparing, only
     // started compiling in the background, null until it's asked for.
@@ -350,15 +265,21 @@ internal sealed unsafe partial class ViewportRenderer
 
     /// <summary>
     /// Starts compiling a game's world pipelines in the background as its world is shown, so the first assets in don't
-    /// wait for them on the UI thread (about two seconds for GTA V's, compiled one after another).
+    /// wait for them on the UI thread (about two seconds for GTA V's, compiled one after another); and what else its
+    /// world draws (GameModule.PrepareWorld).
     /// </summary>
-    internal void PrepareWorldFamilies(IEnumerable<WorldFamily> families)
+    internal void PrepareWorld(GameModule game)
     {
-        foreach (WorldFamily family in families)
-            CreateWorldFamily(family, prepare: true);
-        // GTA V's world has its sky behind it, and its fog over it.
-        if (families.Contains(WorldFamily.Gta))
-            GtaWorldPasses.PrepareFor(this);
+        foreach (MaterialFamily family in FamiliesOf(game))
+            family.CreateWorld(prepare: true);
+        game.PrepareWorld(this);
+    }
+
+    /// <summary>Starts compiling every game's world pipelines (GpuDevice's warm-up).</summary>
+    internal void PrepareWorlds()
+    {
+        foreach (GameModule game in Games.GameModules.All)
+            PrepareWorld(game);
     }
 
     // RedFury's casters' depth: less or equal, pushed back by 2 and 2.5 times the slope, so surfaces don't shadow
@@ -474,19 +395,19 @@ internal sealed unsafe partial class ViewportRenderer
             WorldMesh mesh = asset.Meshes[i];
             if ((levels >> mesh.Level & 1) == 0)
                 continue;
-            int family = (int)mesh.Family;
+            MaterialFamily family = mesh.Family;
             RenderPipeline? pipeline;
             if (shadow)
             {
-                if (!mesh.MaskedCaster || worldMaskedShadow[family] is null)
+                if (!mesh.MaskedCaster || family.MaskedShadow is null)
                     continue;
-                pipeline = worldMaskedShadow[family];
+                pipeline = family.MaskedShadow;
             }
             else if (bundle == DecalBundle)
             {
                 if (!mesh.Decal || !mesh.Part.Shown)
                     continue;
-                pipeline = mesh.Modulates ? worldModulated[family] : worldDecal[family];
+                pipeline = mesh.Modulates ? family.Modulated : family.Decal;
             }
             else
             {
@@ -494,7 +415,7 @@ internal sealed unsafe partial class ViewportRenderer
                     continue;
                 // Cut-outs (but the trees, which cull their backs as the game does), two-sided surfaces and mirrored
                 // placements aren't culled, as RedFury has them.
-                pipeline = mesh.Mode == AlphaMode.Mask && !mesh.CullsBack || mesh.DoubleSided || asset.Reflected ? worldUnculled[family] : worldSolid[family];
+                pipeline = mesh.Mode == AlphaMode.Mask && !mesh.CullsBack || mesh.DoubleSided || asset.Reflected ? family.Unculled : family.Solid;
             }
             if (pipeline != current)
             {
@@ -718,7 +639,7 @@ internal sealed unsafe partial class ViewportRenderer
         BindGroup? boundMaterial = null;
         foreach (WorldBlendedDraw draw in draws)
         {
-            if ((draw.Mesh.CullsBack ? worldBlendedCulled : worldBlended)[(int)draw.Mesh.Family] is not { } blended)
+            if ((draw.Mesh.CullsBack ? draw.Mesh.Family.BlendedCulled : draw.Mesh.Family.Blended) is not { } blended)
                 continue;
             if (blended != current)
             {

@@ -22,8 +22,6 @@ internal sealed unsafe partial class ViewportRenderer
     private const int PickSlot = 256;
 
     private RenderPipeline? worldMask;
-    private readonly RenderPipeline?[] worldPick = new RenderPipeline?[WorldFamilies], worldMaskedPick = new RenderPipeline?[WorldFamilies],
-        worldDecalPick = new RenderPipeline?[WorldFamilies], worldDecalMask = new RenderPipeline?[WorldFamilies];
     private BindGroupLayout? pickAssetLayout;
     private Texture? pickTexture, pickDepth;
     private Buffer? pickAssets, pickReadback, pickedInstance;
@@ -87,30 +85,21 @@ internal sealed unsafe partial class ViewportRenderer
         pickedInstance = device.CreateBuffer(new BufferDescriptor { Size = 4, Usage = BufferUsage.Vertex | BufferUsage.CopyDst });
     }
 
-    // A family's pipelines into the id target: everything solid, and cut-outs through their game's alpha test.
-    internal void CreatePickFamily(WorldFamily family)
+    /// <summary>The layout a family's picking pipelines draw with, its material group second.</summary>
+    internal PipelineLayout WorldPickLayout(BindGroupLayout material) => device.CreatePipelineLayout(new PipelineLayoutDescriptor
     {
-        int f = (int)family;
-        if (worldPick[f] is not null)
-            return;
-        CreatePickPipelines();
-        static string PickModule(WorldFamily family) =>
-            family == WorldFamily.Rdr2 ? "world/rdr2-pick" : family == WorldFamily.GtaFur ? "world/gta-pick-fur" : "world/gta-pick";
-        Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
-        {
-            Label = PickModule(family),
-            Code = Module(PickModule(family)),
-        }));
-        VertexBufferLayout vertex = WorldVertex.Layout(0, 3, 5);
-        PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor
-        {
-            BindGroupLayouts = [sceneLayout, WorldMaterialLayout(family), pickAssetLayout!, worldInstanceLayout!],
-        });
-        // A decal's pushed towards the eye as the view's are (WorldBundles), so one it draws over its surface is picked over it.
-        RenderPipeline Pick(string fragment, bool decal = false, string vertexEntry = "vs_world_pick") => gpu.Pipeline($"world-{family}-{fragment}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
+        BindGroupLayouts = [sceneLayout, material, pickAssetLayout!, worldInstanceLayout!],
+    });
+
+    /// <summary>
+    /// One of a family's pipelines into the id target (MaterialFamily.CreatePick). A decal's pushed towards the eye as
+    /// the view's are (WorldBundles), so one it draws over its surface is picked over it.
+    /// </summary>
+    internal RenderPipeline WorldPickPipeline(MaterialFamily family, PipelineLayout layout, Lazy<ShaderModule> shader, string vertexEntry, string fragment,
+        bool decal) => gpu.Pipeline($"world-{family.Name}-{fragment}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = layout,
-            Vertex = new VertexState { Module = shader.Value, EntryPoint = vertexEntry, Buffers = [vertex, WorldInstanceLayout()] },
+            Vertex = new VertexState { Module = shader.Value, EntryPoint = vertexEntry, Buffers = [WorldVertex.Layout(0, 3, 5), WorldInstanceLayout()] },
             Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, CullMode = CullMode.None },
             Fragment = new FragmentState
             {
@@ -127,23 +116,16 @@ internal sealed unsafe partial class ViewportRenderer
                 DepthBiasSlopeScale = decal ? 1 : 0,
             },
         }));
-        // Fur as its surface where it's drawn at all: not past its fade's far end.
-        worldPick[f] = family == WorldFamily.GtaFur ? Pick("fs_world_pick_fur", vertexEntry: "vs_world_pick_fur") : Pick("fs_world_pick");
-        // Only each game's surfaces are cut out or decals: GTA V's terrain, water, cables and fur never are, and their
-        // materials aren't a surface's to read the test from.
-        bool surfaces = family is WorldFamily.Gta or WorldFamily.Rdr2;
-        worldMaskedPick[f] = surfaces ? Pick("fs_world_pick_masked") : worldPick[f];
-        worldDecalPick[f] = surfaces ? Pick("fs_world_pick_decal", decal: true) : worldPick[f];
-        // A model of decals alone is outlined where they show, not by their quads.
-        if (surfaces)
-            worldDecalMask[f] = gpu.Pipeline($"world-{family}-mask-decal/{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
-            {
-                Layout = layout,
-                Vertex = new VertexState { Module = shader.Value, EntryPoint = "vs_world_pick", Buffers = [vertex, WorldInstanceLayout()] },
-                Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, CullMode = CullMode.None },
-                Fragment = new FragmentState { Module = shader.Value, EntryPoint = "fs_world_mask_decal", Targets = new[] { new ColorTargetState { Format = MaskFormat } } },
-            }));
-    }
+
+    /// <summary>A family's decals into the outline's mask where they show, for a model of decals alone.</summary>
+    internal RenderPipeline WorldDecalMaskPipeline(MaterialFamily family, PipelineLayout layout, Lazy<ShaderModule> shader) =>
+        gpu.Pipeline($"world-{family.Name}-mask-decal/{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
+        {
+            Layout = layout,
+            Vertex = new VertexState { Module = shader.Value, EntryPoint = "vs_world_pick", Buffers = [WorldVertex.Layout(0, 3, 5), WorldInstanceLayout()] },
+            Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, CullMode = CullMode.None },
+            Fragment = new FragmentState { Module = shader.Value, EntryPoint = "fs_world_mask_decal", Targets = new[] { new ColorTargetState { Format = MaskFormat } } },
+        }));
 
     /// <summary>
     /// The placement under a pixel of the view, as the last frame drew it: the nearest surface there, solid or blended
@@ -243,9 +225,8 @@ internal sealed unsafe partial class ViewportRenderer
                         SetIndexSlice(pass, asset.Indices!.Value);
                         bound = true;
                     }
-                    CreatePickFamily(mesh.Family);
-                    int f = (int)mesh.Family;
-                    pass.SetPipeline(mesh.Decal ? worldDecalPick[f]! : mesh.Mode == AlphaMode.Mask ? worldMaskedPick[f]! : worldPick[f]!);
+                    mesh.Family.CreatePick();
+                    pass.SetPipeline(mesh.Decal ? mesh.Family.DecalPick! : mesh.Mode == AlphaMode.Mask ? mesh.Family.MaskedPick! : mesh.Family.Pick!);
                     pass.SetBindGroup(1, mesh.Material);
                     pass.DrawIndexed(mesh.Part.IndexCount, count, mesh.Part.FirstIndex, 0, (uint)asset.LodStart[mesh.Level]);
                 }
@@ -266,7 +247,7 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     // A blended surface picked whole, as its pane: glass, and the like; not water, which is the world's, not a model's.
-    private static bool PickedBlended(WorldMesh mesh) => mesh.Blended && mesh.Family is not (WorldFamily.GtaWater or WorldFamily.Rdr2Water);
+    private static bool PickedBlended(WorldMesh mesh) => mesh.Blended && !mesh.Family.Water;
 
     /// <summary>The picked placement's outline over the frame, once the world is drawn and tone-mapped, when it's uploaded.</summary>
     private void DrawWorldOutline(CommandEncoder encoder)
@@ -308,7 +289,7 @@ internal sealed unsafe partial class ViewportRenderer
         {
             if (mesh.Level != level || mesh.Decal != decalsOnly)
                 continue;
-            if (decalsOnly && worldDecalMask[(int)mesh.Family] is { } decalMask && pickAssetGroup is not null)
+            if (decalsOnly && mesh.Family.DecalMask is { } decalMask && pickAssetGroup is not null)
             {
                 masked.SetPipeline(decalMask);
                 masked.SetBindGroup(1, mesh.Material);

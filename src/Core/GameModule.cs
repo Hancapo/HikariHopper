@@ -86,5 +86,19 @@ public abstract class GameModule
     /// entries in the light group and its values in the light buffer; null for none.
     /// </summary>
     internal virtual Rendering.GameLighting? CreateLighting(Rendering.ViewportRenderer renderer) => null;
+
+    /// <summary>
+    /// The kinds of surface its world is drawn with, made with each renderer, in the order they're asked which one a
+    /// material is (Rendering/World/MaterialFamily.cs); none for a game without a world.
+    /// </summary>
+    internal virtual IEnumerable<Rendering.MaterialFamily> CreateMaterialFamilies(Rendering.ViewportRenderer renderer) => [];
+
+    /// <summary>
+    /// As its world is shown, or the app warms up: what its world draws besides its families' surfaces, started
+    /// compiling in the background (ViewportRenderer.PrepareWorld).
+    /// </summary>
+    internal virtual void PrepareWorld(Rendering.ViewportRenderer renderer)
+    {
+    }
 }
 

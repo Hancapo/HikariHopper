@@ -103,6 +103,16 @@ public sealed class Gta5Game : GameModule
     // Its world's fog, water and lights' projected textures (Rendering/GtaLighting.cs).
     internal override Rendering.GameLighting CreateLighting(Rendering.ViewportRenderer renderer) => new Rendering.GtaLighting(renderer);
 
+    // Its world's surfaces (Rendering/Families): fur, water, terrain, cables and vertex-lit glass before the rest.
+    internal override IEnumerable<Rendering.MaterialFamily> CreateMaterialFamilies(Rendering.ViewportRenderer renderer) =>
+    [
+        new Rendering.GtaFurFamily(renderer), new Rendering.GtaWaterFamily(renderer), new Rendering.GtaTerrainFamily(renderer),
+        new Rendering.GtaCableFamily(renderer), new Rendering.GtaGlassPvFamily(renderer), new Rendering.GtaSurfaceFamily(renderer),
+    ];
+
+    // Its world has its sky behind it, and its fog over it.
+    internal override void PrepareWorld(Rendering.ViewportRenderer renderer) => Rendering.GtaWorldPasses.PrepareFor(renderer);
+
     // RPF7, read and written through FiveFury; an archive opened without GTA V's keys gets any installation's that are
     // cached, which is all an encrypted one needs.
     public override ArchiveFormat Archives { get; } =

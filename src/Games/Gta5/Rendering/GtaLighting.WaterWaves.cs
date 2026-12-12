@@ -502,7 +502,7 @@ internal sealed partial class GtaLighting
         ShaderModule module = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "world/gta-water", Code = ViewportRenderer.Module("world/gta-water") });
         waterGridPipeline = device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
-            Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [renderer.SceneLayout, renderer.GtaWaterLayout(), renderer.LightLayout!, waterPatchLayout] }),
+            Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [renderer.SceneLayout, renderer.Family<GtaWaterFamily>().Layout, renderer.LightLayout!, waterPatchLayout] }),
             Vertex = new VertexState { Module = module, EntryPoint = "vs_gta_water_grid" },
             Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, CullMode = CullMode.None },
             Fragment = new FragmentState

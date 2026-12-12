@@ -29,10 +29,10 @@ public sealed class WorldRenderingTests
             renderer.CreateWorldPipelines();
             renderer.CreatePickPipelines();
             // Each game's: RDR2's material, and GTA V's surfaces and terrain, drawn, cast and picked.
-            foreach (WorldFamily family in Enum.GetValues<WorldFamily>())
+            foreach (MaterialFamily family in renderer.Families)
             {
-                renderer.CreateWorldFamily(family);
-                renderer.CreatePickFamily(family);
+                family.CreateWorld();
+                family.CreatePick();
             }
             renderer.Resize(64, 32);
             renderer.WorldShown = true;

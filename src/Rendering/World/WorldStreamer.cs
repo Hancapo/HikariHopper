@@ -345,7 +345,8 @@ internal sealed class WorldStreamer : IDisposable
             // Another viewport (the native view was made again): it holds nothing yet. The game's pipelines start
             // compiling now, while the first assets are read.
             renderer = viewport;
-            viewport.PrepareWorldFamilies(index.Families);
+            if (index.Module is { } game)
+                viewport.PrepareWorld(game);
             selectionPending = true;
             firstSelection = true;
             discardSelection = selecting is not null;

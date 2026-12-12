@@ -413,7 +413,7 @@ internal sealed unsafe partial class ViewportRenderer
         (hdrWidth, hdrHeight) = ScaledSize(width, height, renderScale);
         hdr = device.CreateTexture(new TextureDescriptor
         {
-            // Copied from for the water (ViewportRenderer.Water.cs).
+            // Copied from for the water (ViewportRenderer.WaterBackground.cs).
             Usage = TextureUsage.RenderAttachment | TextureUsage.TextureBinding | TextureUsage.CopySrc,
             Dimension = TextureDimension.D2,
             Size = new Extent3D((uint)hdrWidth, (uint)hdrHeight, 1),

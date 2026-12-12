@@ -73,7 +73,7 @@ internal sealed unsafe partial class ViewportRenderer
     // Whether anything drawn may have left sub-sampled alpha: a drawable's cut-outs, or a GTA V world's.
     private bool MaySubSample(bool drawable)
     {
-        if (worldShown && worldSolid[(int)WorldFamily.Gta] is not null)
+        if (worldShown && Family<GtaSurfaceFamily>().Solid is not null)
             return true;
         if (!drawable)
             return false;

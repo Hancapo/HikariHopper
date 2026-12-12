@@ -98,7 +98,7 @@ internal sealed class GpuDevice
                     {
                         var renderer = new ViewportRenderer(gpu);
                         // The worlds' pipelines go on compiling on the driver's threads, for when a world is shown.
-                        renderer.PrepareWorldFamilies(Enum.GetValues<WorldFamily>());
+                        renderer.PrepareWorlds();
                         renderer.Dispose();
                     }
                 }

@@ -121,7 +121,7 @@ internal sealed unsafe partial class ViewportRenderer
     // out, day and night. Culls its back: a tree's foliage or stand-in, and glass, blended with its back culled as the
     // game draws it (a building's inside has glass of its own).
     private readonly record struct WorldMesh(SurfacePart Part, BindGroup Material, WorldSlice Uniforms, AlphaMode Mode, bool DoubleSided, bool Decal,
-        WorldFamily Family, bool NightOnly = false, bool CullsBack = false, bool Modulates = false, bool OverWater = false, bool OnGround = false)
+        MaterialFamily Family, bool NightOnly = false, bool CullsBack = false, bool Modulates = false, bool OverWater = false, bool OnGround = false)
     {
         internal int Level => Part.Lod is >= 0 and < WorldAsset.Lods ? Part.Lod : 0;
 
@@ -131,7 +131,7 @@ internal sealed unsafe partial class ViewportRenderer
         internal bool Blended => Mode == AlphaMode.Blend && !Decal && Part.Shown;
 
         // Water: drawn after the copy of the scene behind it.
-        internal bool Water => Family is WorldFamily.Rdr2Water or WorldFamily.GtaWater;
+        internal bool Water => Family.Water;
 
         // Solid without a cut-out: casts without its material, beside the others of its level.
         // Each only where its model's render mask casts it (a tree's shadow proxy does, the tree it stands in for doesn't).
@@ -211,12 +211,6 @@ internal sealed unsafe partial class ViewportRenderer
     private BindGroup? worldEmptyGroup;
     private RenderPipeline? worldShadow;
 
-    // Each family's pipelines (see WorldFamily).
-    private const int WorldFamilies = 8;
-    private readonly RenderPipeline?[] worldSolid = new RenderPipeline?[WorldFamilies], worldUnculled = new RenderPipeline?[WorldFamilies],
-        worldBlended = new RenderPipeline?[WorldFamilies], worldBlendedCulled = new RenderPipeline?[WorldFamilies], worldDecal = new RenderPipeline?[WorldFamilies],
-        worldModulated = new RenderPipeline?[WorldFamilies],
-        worldMaskedShadow = new RenderPipeline?[WorldFamilies];
     // River and shore foam, drawn over all the water as the game draws it after its rivers.
     private readonly List<WorldBlendedDraw> worldBlendedDraws = [], worldWaterDraws = [], worldRiverFoamDraws = [], worldShoreFoamDraws = [];
     private bool worldShown;
@@ -1251,20 +1245,4 @@ internal sealed unsafe partial class ViewportRenderer
             }
         }
     }
-}
-
-/// <summary>
-/// Which world shaders draw a surface: RDR2's material, GTA V's Gta5/surface.wgsl, Gta5/terrain.wgsl, Gta5/cable.wgsl,
-/// Gta5/fur.wgsl or Gta5/glass_pv.wgsl, or either game's water (Rdr2/water.wgsl, Gta5/water.wgsl).
-/// </summary>
-internal enum WorldFamily
-{
-    Rdr2,
-    Gta,
-    GtaTerrain,
-    Rdr2Water,
-    GtaWater,
-    GtaCable,
-    GtaFur,
-    GtaGlassPv,
 }
