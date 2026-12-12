@@ -55,7 +55,7 @@ public sealed class YtdSavingTests
 
     // Three independent 1 MiB allocations expose page crossings in a flat writer.
     private static TextureSet LargeDictionary(GameTarget target) =>
-        new(Enumerable.Range(0, 3).Select(index => Bgra($"texture_{index}", 512, 512, [(byte)index, 0, 0, 255])), target);
+        TextureSet.Gta5(Enumerable.Range(0, 3).Select(index => Bgra($"texture_{index}", 512, 512, [(byte)index, 0, 0, 255])), target);
 
     [AvaloniaTheory]
     [MemberData(nameof(Targets))]

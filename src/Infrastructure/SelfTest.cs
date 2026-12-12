@@ -90,7 +90,7 @@ public static class SelfTest
                 UsageFlags = texture.UsageFlags,
                 ReferenceCount = texture.ReferenceCount,
             };
-            byte[] saved = document.Serialize(new TextureSet([edited, .. document.Dictionary.Textures.Skip(1)], document.Target), new Dictionary<string, string>());
+            byte[] saved = document.Serialize(TextureSet.Gta5([edited, .. document.Dictionary.Textures.Skip(1)], document.Target), new Dictionary<string, string>());
             if (!YdrTextureDocument.Read(saved).Dictionary.Textures.Single(item => item.Name == texture.Name).Data.SequenceEqual(pixels))
                 throw new InvalidDataException("The edited texture did not read back");
         });

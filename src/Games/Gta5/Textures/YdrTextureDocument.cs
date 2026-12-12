@@ -38,7 +38,7 @@ public sealed class YdrTextureDocument
     public static YdrTextureDocument Read(byte[] data)
     {
         Ydr ydr = Ydr.Read(data);
-        TextureSet dictionary = new(ydr.Drawable.TextureDictionary?.Textures ?? [], ydr.Target);
+        TextureSet dictionary = TextureSet.Gta5(ydr.Drawable.TextureDictionary?.Textures ?? [], ydr.Target);
         return new YdrTextureDocument(data.ToArray(), ydr.Target, dictionary, [.. References(ydr).Select(reference => reference.EmbeddedTexture?.Name)]);
     }
 

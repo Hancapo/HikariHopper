@@ -74,5 +74,8 @@ public abstract class GameModule
     /// <paramref name="game"/>; null for a game whose dictionaries HikariHopper can't write yet.
     /// </summary>
     public virtual byte[]? NewTextureDictionary(LoadedGame game) => null;
+
+    /// <summary>Its texture dictionaries: how the editor recognises one of them, and reads it; null for none it reads.</summary>
+    public virtual Textures.TextureDictionaryFormat? TextureDictionaries => null;
 }
 

@@ -10,7 +10,7 @@ namespace HikariHopper.Tests.Textures;
 /// <summary>Ports of test_texture_paste.py and test_texture_clipboard.py (view-model side), on a process-local clipboard.</summary>
 public sealed class ClipboardTests
 {
-    private static TextureSet Original() => new(new[] { "paint", "keep" }.Select(name => Bgra(name, 4, 4, [0, 0, 255, 255])), GameTarget.Legacy);
+    private static TextureSet Original() => TextureSet.Gta5(new[] { "paint", "keep" }.Select(name => Bgra(name, 4, 4, [0, 0, 255, 255])), GameTarget.Legacy);
 
     private static async Task<(TextureViewerViewModel Viewer, FakeClipboard Clipboard, Texture[] Before, int[] Selection)> PasteSetup(
         string scenario)
@@ -157,7 +157,7 @@ public sealed class ClipboardTests
         Assert.False(probe.CopySelectedImage());
         byte[] data = [.. Repeat([10, 20, 30, 64], 32), .. Repeat([50, 60, 70, 255], 8)];
         var textures = new[] { "paint", "detail" }.Select(name => new Texture(name, 8, 4, TextureFormat.B8G8R8A8Unorm, 2, data));
-        TextureViewerViewModel viewer = Opened("textures.ytd", Bytes(new TextureSet(textures, GameTarget.Legacy)), clipboard: clipboard);
+        TextureViewerViewModel viewer = Opened("textures.ytd", Bytes(TextureSet.Gta5(textures, GameTarget.Legacy)), clipboard: clipboard);
         Assert.True(viewer.CanEditSingle);
         return (viewer, clipboard);
     }

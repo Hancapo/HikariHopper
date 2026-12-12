@@ -3,7 +3,6 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommonFury.Textures;
-using FiveFury;
 using FiveFury.Textures;
 using HikariHopper.Core;
 using HikariHopper.Infrastructure;
@@ -211,7 +210,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     /// <summary>The formats offered by the Change format dialog.</summary>
     public IReadOnlyList<TextureFormatOption> FormatOptions { get; }
 
-    public int MaximumDimension => dictionary?.Target == GameTarget.Enhanced ? 0xFFFF : 0x7FFF;
+    public int MaximumDimension => dictionary?.Source.MaximumDimension ?? 0x7FFF;
 
     public string Error => error;
 

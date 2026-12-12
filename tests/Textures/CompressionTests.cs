@@ -46,7 +46,7 @@ public sealed class CompressionTests
         Texture source = MakeTexture(format);
         source.Usage = TextureUsage.Diffuse;
         source.UsageFlags = 3;
-        TextureViewerViewModel viewer = Loaded(new TextureSet([source], target));
+        TextureViewerViewModel viewer = Loaded(TextureSet.Gta5([source], target));
         Assert.True(viewer.OptimizeSelectedCompression());
         Settle(viewer);
         Texture result = viewer.Dictionary!.Textures[0];
@@ -77,7 +77,7 @@ public sealed class CompressionTests
     public void ChecksAlphaInAllMipsAndLeavesCorrectFormatsUntouched(TextureFormat format, int alpha, int? lastAlpha, TextureFormat expected)
     {
         Texture source = MakeTexture(format, alpha: (byte)alpha, lastAlpha: (byte?)lastAlpha);
-        TextureViewerViewModel viewer = Loaded(new TextureSet([source], GameTarget.Legacy));
+        TextureViewerViewModel viewer = Loaded(TextureSet.Gta5([source], GameTarget.Legacy));
         Assert.True(viewer.OptimizeSelectedCompression());
         Settle(viewer);
         Texture result = viewer.Dictionary!.Textures[0];
@@ -99,7 +99,7 @@ public sealed class CompressionTests
         TextureFormat[] formats = [TextureFormat.BC3Unorm, TextureFormat.B8G8R8A8Unorm, TextureFormat.BC5Unorm,
             TextureFormat.BC4Unorm, TextureFormat.BC7Unorm];
         Texture[] sources = [.. formats.Select((format, index) => MakeTexture(format, $"tex_{index}"))];
-        TextureViewerViewModel viewer = Loaded(new TextureSet(sources, GameTarget.Enhanced));
+        TextureViewerViewModel viewer = Loaded(TextureSet.Gta5(sources, GameTarget.Enhanced));
         viewer.SelectAllTextures();
         Assert.True(viewer.CanOptimizeSelection);
         Assert.True(viewer.OptimizeSelectedCompression());
@@ -123,7 +123,7 @@ public sealed class CompressionTests
     public void OptimizationErrorKeepsEntireBatchUnchanged()
     {
         Texture[] sources = [MakeTexture(TextureFormat.BC3Unorm, "good"), MakeTexture(TextureFormat.BC3Unorm, "bad")];
-        TextureViewerViewModel viewer = Loaded(new TextureSet(sources, GameTarget.Legacy));
+        TextureViewerViewModel viewer = Loaded(TextureSet.Gta5(sources, GameTarget.Legacy));
         viewer.SelectAllTextures();
         viewer.OptimizeCompression = texture => texture.Name == "bad"
             ? throw new ArgumentException("simulated optimization failure") : TextureCompression.Optimize(texture);

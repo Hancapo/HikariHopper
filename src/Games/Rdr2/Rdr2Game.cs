@@ -75,6 +75,8 @@ public sealed class Rdr2Game : GameModule
     internal override ModelGameInputs ModelInputs(LoadedGame game, string modelName, string? gamePath) =>
         Rdr2ModelInputs.For(game, modelName);
 
+    public override Textures.TextureDictionaryFormat TextureDictionaries => Textures.Rdr2TextureFormat.Instance;
+
     // RPF8, through RedFury, with the tables HikariHopper ships when it isn't given the game's.
     public override ArchiveFormat Archives { get; } = new(Rpf8ArchiveNode.Magic, Rpf8ArchiveNode.OpenRoot);
 }
