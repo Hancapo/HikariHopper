@@ -39,8 +39,8 @@ public sealed class ImageViewerTests : ExplorerTestBase
     /// <summary>A BC3 DDS with a full mip chain, from an image of the given size.</summary>
     private static byte[] Dds(int width, int height)
     {
-        Texture texture = TextureImport.NormalizeTextureImage(TextureTestKit.Solid(width, height, 200, 40, 20, 128), "paint");
-        return DdsCodec.Write(texture.ToSurface());
+        DictionaryTexture texture = TextureImport.NormalizeTextureImage(TextureTestKit.Solid(width, height, 200, 40, 20, 128), "paint");
+        return DdsCodec.Write(texture.Surface);
     }
 
     [AvaloniaFact]

@@ -4,6 +4,7 @@ using CommonFury.Assets;
 using FiveFury;
 using FiveFury.Drawables;
 using HikariHopper.Rendering;
+using HikariHopper.Tests.Textures;
 using HikariHopper.ViewModels;
 
 namespace HikariHopper.Tests;
@@ -219,7 +220,7 @@ public sealed class ShaderApplyToTests
         Assert.True(viewer.OpenTextures());
         // Saved in the texture editor, renamed, and a split made while the drawable is read again with them.
         byte[] saved = TexturedPair(8, "pair_x");
-        tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", saved).Textures], saved,
+        tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", saved).Textures.Select(TextureTestKit.Read)], saved,
             new Dictionary<string, string> { ["pair_d"] = "pair_x" }));
         viewer.Card.ApplyToOne = true;
         Type(viewer.Card.Field("bumpiness")!, "3");
@@ -249,7 +250,7 @@ public sealed class ShaderApplyToTests
         Type(viewer.Card.Field("bumpiness")!, "2");
         Assert.True(viewer.OpenTextures());
         byte[] saved = TexturedPair(8);
-        tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", saved).Textures], saved));
+        tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", saved).Textures.Select(TextureTestKit.Read)], saved));
 
         // Ctrl+S before the drawable is read again with them: the textures are put in what is written, with the values.
         Assert.True(viewer.Command('S'));
@@ -360,7 +361,7 @@ public sealed class ShaderApplyToTests
         Volatile.Write(ref hold, true);
         Assert.True(viewer.OpenTextures());
         byte[] saved = Mixed(8);
-        tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", saved).Textures], saved));
+        tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", saved).Textures.Select(TextureTestKit.Read)], saved));
         var clock = System.Diagnostics.Stopwatch.StartNew();
         while (!entered.IsSet && clock.ElapsedMilliseconds < 10_000)
             TestWait.Pump(10);
@@ -389,7 +390,7 @@ public sealed class ShaderApplyToTests
         Type(viewer.Card.Field("bumpiness")!, "2");
         Assert.True(viewer.OpenTextures());
         byte[] saved = TexturedPair(8);
-        tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", saved).Textures], saved));
+        tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", saved).Textures.Select(TextureTestKit.Read)], saved));
         Wait(viewer.TexturesSaved);
         Assert.Equal(8, Width());
         Assert.Equal((2f, 2f), Drawn(viewer));
@@ -436,7 +437,7 @@ public sealed class ShaderApplyToTests
         viewer.Card.ApplyToOne = true;
         Type(viewer.Card.Field("bumpiness")!, "3");
         Assert.True(viewer.OpenTextures());
-        tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", TexturedPair(8)).Textures], TexturedPair(8)));
+        tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", TexturedPair(8)).Textures.Select(TextureTestKit.Read)], TexturedPair(8)));
         Wait(viewer.TexturesSaved);
         // Held back while the split isn't in the file, the drawable shows them once it's saved.
         Assert.Equal(4, Width());
@@ -458,7 +459,7 @@ public sealed class ShaderApplyToTests
         void Textures(byte[] saved)
         {
             Assert.True(viewer.OpenTextures());
-            tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", saved).Textures], saved));
+            tell!(new SavedDocument([.. ModelContent.EmbeddedTextures("pair.ydr", saved).Textures.Select(TextureTestKit.Read)], saved));
             Wait(viewer.TexturesSaved);
         }
         void Save()

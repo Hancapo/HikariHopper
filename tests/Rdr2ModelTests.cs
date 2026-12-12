@@ -152,7 +152,8 @@ public sealed class Rdr2ModelTests
         string diffuse = viewer.Surfaces!.Materials.First(material => material.Diffuse is not null).Diffuse!.Name;
         Assert.True(viewer.OpenTextures());
         // Saved elsewhere, as an RDR2 drawable's are: the dictionary's bytes aren't the drawable's.
-        var edited = new FiveFury.Textures.Texture(diffuse, 8, 8, CommonFury.Textures.TextureFormat.BC1Unorm, 1, new byte[32]);
+        var edited = new HikariHopper.Textures.DictionaryTexture(diffuse,
+            new CommonFury.Textures.TextureSurface(8, 8, CommonFury.Textures.TextureFormat.BC1Unorm, 1, new byte[32]));
         tell!(new ViewModels.SavedDocument([edited], [1, 2, 3]));
         Wait(viewer.TexturesSaved);
         Assert.Contains(viewer.Surfaces!.Materials, material => material.Diffuse?.Name == diffuse && material.Diffuse.Width == 8);

@@ -24,7 +24,8 @@ public sealed class TextureViewerTests
     [AvaloniaFact]
     public void TextureItemExposesViewerMetadata()
     {
-        var item = new TextureItem(Red("paint"));
+        DictionaryTexture texture = Read(Red("paint"));
+        var item = new TextureItem(texture, YtdSource.Legacy.Usage(texture));
         Assert.Equal("paint", item.Name);
         Assert.Equal("2 × 2", item.Dimensions);
         Assert.Equal("ARGB 32-bit", item.FormatName);
@@ -264,7 +265,7 @@ public sealed class TextureViewerTests
     public void BatchOperationsAndSingleUndo(string operation)
     {
         TextureViewerViewModel viewer = FiveTextures();
-        Texture[] originals = [.. viewer.Dictionary!.Textures];
+        DictionaryTexture[] originals = [.. viewer.Dictionary!.Textures];
         viewer.SelectTexture(0);
         viewer.SelectTexture(2, KeyModifiers.Control);
         List<string> statuses = StatusHistory(viewer);
@@ -289,7 +290,7 @@ public sealed class TextureViewerTests
             Assert.Same(originals[row], viewer.Dictionary!.Textures[row]);
         foreach (int row in new[] { 0, 2 })
         {
-            Texture result = viewer.Dictionary!.Textures[row];
+            DictionaryTexture result = viewer.Dictionary!.Textures[row];
             Assert.Equal(originals[row].Name, result.Name);
             switch (operation)
             {
@@ -321,7 +322,7 @@ public sealed class TextureViewerTests
         TextureViewerViewModel viewer = FiveTextures();
         viewer.SelectTexture(0);
         viewer.SelectTexture(1, KeyModifiers.Control);
-        Texture unchanged = viewer.Dictionary!.Textures[1];
+        DictionaryTexture unchanged = viewer.Dictionary!.Textures[1];
         Assert.True(viewer.ResizeSelectionToPowerOfTwo("down", "mitchell", 1, true));
         Settle(viewer);
         Assert.Same(unchanged, viewer.Dictionary!.Textures[1]);
@@ -332,7 +333,7 @@ public sealed class TextureViewerTests
     public void FailedBatchDoesNotCommitPartialResults()
     {
         TextureViewerViewModel viewer = FiveTextures();
-        Texture[] originals = [.. viewer.Dictionary!.Textures];
+        DictionaryTexture[] originals = [.. viewer.Dictionary!.Textures];
         viewer.SelectTexture(0);
         viewer.SelectTexture(2, KeyModifiers.Control);
         Settle(viewer);
@@ -508,7 +509,7 @@ public sealed class TextureViewerTests
     {
         Texture source = Bgra("paint", 30, 50, [0, 0, 255, 128]);
         TextureViewerViewModel viewer = Opened("paint.ytd", Bytes(TextureSet.Gta5([source], target)));
-        Texture original = viewer.Dictionary!.Textures[0];
+        DictionaryTexture original = viewer.Dictionary!.Textures[0];
         Assert.True(viewer.SelectedNeedsPowerOfTwo);
         Assert.True(viewer.CanResizeToPowerOfTwo);
         Assert.Equal(new TextureSize(32, 64), viewer.PowerOfTwoSize("nearest"));
@@ -522,7 +523,7 @@ public sealed class TextureViewerTests
         Assert.True(viewer.CanUndo);
         Texture saved = Ytd.Read(YtdSaving.Serialize(viewer.Dictionary!)).Textures[0];
         Assert.Equal((32, 64), (saved.Width, saved.Height));
-        Assert.Equal((original.Format, original.Usage, original.Name), (saved.Format, saved.Usage, saved.Name));
+        Assert.Equal((original.Format, YtdSource.ToTexture(original).Usage, original.Name), (saved.Format, saved.Usage, saved.Name));
         Assert.True(viewer.Undo());
         Settle(viewer);
         Assert.Equal((30, 50), (viewer.SelectedWidth, viewer.SelectedHeight));
@@ -565,7 +566,7 @@ public sealed class TextureViewerTests
     public async Task ReplaceFromImageKeepsSizeFormatAndMips()
     {
         using var folder = new TempFolder();
-        var source = TextureProcessing.Encode(Solid(16, 8, 0, 0, 255, 255),
+        Texture source = Texture.Encode(Solid(16, 8, 0, 0, 255, 255),
             new TextureEncodingOptions { Format = TextureFormat.BC1Unorm, MinimumMipDimension = 4 }, "paint");
         source.Usage = TextureUsage.Diffuse;
         var dialogs = new FakeDialogs();
@@ -573,10 +574,10 @@ public sealed class TextureViewerTests
         TextureViewerViewModel viewer = Loaded(TextureSet.Gta5([source, Red("other")], GameTarget.Legacy), dialogs: dialogs);
         Assert.True(await viewer.ReplaceSelectedFromImage());
         Settle(viewer);
-        Texture result = viewer.Dictionary!.Textures[0];
+        DictionaryTexture result = viewer.Dictionary!.Textures[0];
         Assert.Equal(("paint", 16, 8, TextureFormat.BC1Unorm, source.MipCount, TextureUsage.Diffuse),
-            (result.Name, result.Width, result.Height, result.Format, result.MipCount, result.Usage));
-        byte[] pixel = TextureProcessing.Decode(result).Pixels[..4].ToArray();
+            (result.Name, result.Width, result.Height, result.Format, result.MipCount, YtdSource.ToTexture(result).Usage));
+        byte[] pixel = Decoded(result).Pixels[..4].ToArray();
         Assert.True(pixel[0] > 190 && pixel[1] < 100 && pixel[2] < 100 && pixel[3] == 255, string.Join(",", pixel));
         Assert.Equal("Replace texture", viewer.UndoLabel);
         Assert.Equal(["Replace texture from image"], dialogs.Titles);

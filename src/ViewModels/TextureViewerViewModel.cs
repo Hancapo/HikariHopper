@@ -3,7 +3,6 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommonFury.Textures;
-using FiveFury.Textures;
 using HikariHopper.Core;
 using HikariHopper.Infrastructure;
 using HikariHopper.Textures;
@@ -49,7 +48,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     // Previews, their mips and channels, and thumbnails are made in parallel, up to four at once.
     private readonly PriorityWorkQueue pool = new(Math.Clamp(Environment.ProcessorCount / 2, 2, 4));
     // The texture the preview is for, read by the views made ahead of time, which aren't needed once it's another.
-    private volatile Texture? wantedTexture;
+    private volatile DictionaryTexture? wantedTexture;
     private readonly IClipboardService clipboard;
     private IFileDialogs? dialogs;
     private int generation;
@@ -72,7 +71,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     private int mipLevel;
     private string previewUrl = "";
     private Bitmap? previewImage;
-    private Texture? previewTexture;
+    private DictionaryTexture? previewTexture;
     private int previewRevision;
     // The selected texture's decoded RGBA, per mip, and every view of it made so far (RGBA or one channel, per
     // mip): moving between mips or channels shows one at once when it is here, and a channel is made from the
@@ -80,7 +79,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     private readonly Dictionary<int, RgbaImage> sources = [];
     private readonly Dictionary<(string Channel, int Mip), Bitmap> views = [];
     private readonly HashSet<(string Channel, int Mip)> viewsRequested = [];
-    private Texture? viewsTexture;
+    private DictionaryTexture? viewsTexture;
     private bool loading, previewLoading, operationBusy, saving, externalWriteBusy;
     private string savingRootPath = "";
     private readonly List<TextureUndoAction> undoStack = [];
@@ -156,7 +155,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
 
     public bool PasteCanReplace => pendingPaste?.Source is not null;
 
-    public string PasteTargetName => PasteCanReplace ? pendingPaste!.Source!.Name ?? "" : "";
+    public string PasteTargetName => PasteCanReplace ? pendingPaste!.Source!.Name : "";
 
     public bool ImportConfirmationPending => pendingImageImport is not null;
 
@@ -625,10 +624,10 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
             StartImageTask(row, TexturesModel[row].Texture, "rgba", 0, thumbnail: true);
     }
 
-    private void StartImageTask(int row, Texture texture, string mode, int mip, bool thumbnail, bool prefetch = false)
+    private void StartImageTask(int row, DictionaryTexture texture, string mode, int mip, bool thumbnail, bool prefetch = false)
     {
         int token = generation;
-        Func<Texture, string, int, RgbaImage> decode = DecodeImage;
+        Func<DictionaryTexture, string, int, RgbaImage> decode = DecodeImage;
         // A mip already decoded only needs its channel made, not another decode.
         RgbaImage? decoded = !thumbnail && ReferenceEquals(texture, viewsTexture) && sources.TryGetValue(mip, out RgbaImage? kept) ? kept : null;
         // A thumbnail is made from the smallest mip that covers it, not the full texture.
@@ -655,7 +654,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         }, thumbnail ? PriorityThumbnail : prefetch ? PriorityMips : PriorityPreview);
     }
 
-    private void ImageLoaded(int token, int row, Texture texture, bool thumbnail, bool prefetch, string mode, int mip, Bitmap bitmap,
+    private void ImageLoaded(int token, int row, DictionaryTexture texture, bool thumbnail, bool prefetch, string mode, int mip, Bitmap bitmap,
         RgbaImage? source)
     {
         if (token != generation)
@@ -703,7 +702,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     /// Once a view is up, makes the texture's other mips in its channel and its mip in the other channels in the
     /// background, so moving to any of them is instant.
     /// </summary>
-    private void Prefetch(int row, Texture texture, string mode, int mip)
+    private void Prefetch(int row, DictionaryTexture texture, string mode, int mip)
     {
         for (int level = 0; level < texture.MipCount; level++)
             Request(mode, level);
@@ -749,7 +748,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
             && views.TryGetValue((mode, mip), out Bitmap? bitmap) ? bitmap : null;
 
     /// <summary>Keeps the decoded mips and views of <paramref name="texture"/>, releasing those of any other.</summary>
-    private void UseViews(Texture? texture)
+    private void UseViews(DictionaryTexture? texture)
     {
         if (ReferenceEquals(texture, viewsTexture))
             return;
@@ -778,7 +777,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
 
     /// <summary>Decodes a texture for previews, thumbnails and copying (Python <c>decode_texture_image</c>); replaceable
     /// by tests.</summary>
-    internal Func<Texture, string, int, RgbaImage> DecodeImage { get; set; } = TextureOperations.DecodeImage;
+    internal Func<DictionaryTexture, string, int, RgbaImage> DecodeImage { get; set; } = TextureOperations.DecodeImage;
 
     private void SetPreview(string url, Bitmap? bitmap)
     {
@@ -796,26 +795,30 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         UseViews(null);
     }
 
-    private void SetTextures(IEnumerable<Texture> textures)
+    private void SetTextures(IEnumerable<DictionaryTexture> textures)
     {
         foreach (TextureItem item in TexturesModel)
             TextureBitmaps.DisposeLater(item.Thumbnail);
         TexturesModel.Clear();
-        foreach (Texture texture in textures)
-            TexturesModel.Add(new TextureItem(texture));
+        foreach (DictionaryTexture texture in textures)
+            TexturesModel.Add(ItemOf(texture));
         ApplyModelSelection();
     }
+
+    // A row for the texture, with what its dictionary's game uses it for.
+    private TextureItem ItemOf(DictionaryTexture texture) => new(texture, dictionary?.Source.Usage(texture) ?? "");
 
     /// <summary>
     /// Puts <paramref name="texture"/> in a row. Its thumbnail is made again by the caller, unless
     /// <paramref name="samePixels"/> says only something else changed (a rename), when the row keeps the one it has.
     /// </summary>
-    private void ReplaceModelTexture(int row, Texture texture, bool samePixels = false)
+    private void ReplaceModelTexture(int row, DictionaryTexture texture, bool samePixels = false)
     {
         if (row < 0 || row >= TexturesModel.Count)
             return;
         TextureItem previous = TexturesModel[row];
-        var item = new TextureItem(texture) { TextureSelected = previous.TextureSelected };
+        TextureItem item = ItemOf(texture);
+        item.TextureSelected = previous.TextureSelected;
         if (samePixels)
             item.SetThumbnail(previous.ThumbnailUrl, previous.Thumbnail);
         TexturesModel[row] = item;
@@ -823,10 +826,10 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
             TextureBitmaps.DisposeLater(previous.Thumbnail);
     }
 
-    private void InsertModelTexture(int row, Texture texture)
+    private void InsertModelTexture(int row, DictionaryTexture texture)
     {
         int resolved = Math.Clamp(row, 0, TexturesModel.Count);
-        TexturesModel.Insert(resolved, new TextureItem(texture));
+        TexturesModel.Insert(resolved, ItemOf(texture));
         // Rows moved, so every published thumbnail is stale until it is decoded again.
         foreach (TextureItem item in TexturesModel)
             item.SetThumbnail("", null);
@@ -894,5 +897,5 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
 
     private sealed record PendingImageImport(int Generation, int Revision, IReadOnlyList<string> Paths, int ConflictCount);
 
-    private sealed record PasteRequest(int Generation, int Revision, int Row, RgbaImage Image, Texture? Source);
+    private sealed record PasteRequest(int Generation, int Revision, int Row, RgbaImage Image, DictionaryTexture? Source);
 }

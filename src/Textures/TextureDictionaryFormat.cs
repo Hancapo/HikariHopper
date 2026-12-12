@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.Runtime.Versioning;
 using CommonFury;
-using FiveFury.Textures;
 using HikariHopper.Core;
 
 namespace HikariHopper.Textures;
@@ -44,10 +43,13 @@ public abstract record TextureDictionarySource
     public abstract int MaximumDimension { get; }
 
     /// <summary>What its game needs of a dictionary's textures before they are saved in it.</summary>
-    public abstract ValidationReport Validate(IEnumerable<Texture> textures);
+    public abstract ValidationReport Validate(IEnumerable<DictionaryTexture> textures);
 
     /// <summary>What its game needs of textures extracted from it, each to a file of its own.</summary>
-    public virtual ValidationReport ValidateExtract(IEnumerable<Texture> textures) => Validate(textures);
+    public virtual ValidationReport ValidateExtract(IEnumerable<DictionaryTexture> textures) => Validate(textures);
+
+    /// <summary>What its game uses <paramref name="texture"/> for, as the list shows it (<c>DIFFUSE</c>…); empty when its game says none.</summary>
+    public virtual string Usage(DictionaryTexture texture) => "";
 
     /// <summary>
     /// Writes <paramref name="dictionary"/>, a snapshot of this one, as a standalone dictionary of its game; nothing is

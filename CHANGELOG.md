@@ -10,6 +10,12 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Fixed
+
+#### Red Dead Redemption 2
+
+- Made a renamed texture keep its usage and tile mode when its dictionary is saved, instead of taking the defaults. (#PR)
+
 ## [0.4.1] - 2026-12-06
 
 ### Added

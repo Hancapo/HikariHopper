@@ -12,7 +12,7 @@ public sealed class ClipboardTests
 {
     private static TextureSet Original() => TextureSet.Gta5(new[] { "paint", "keep" }.Select(name => Bgra(name, 4, 4, [0, 0, 255, 255])), GameTarget.Legacy);
 
-    private static async Task<(TextureViewerViewModel Viewer, FakeClipboard Clipboard, Texture[] Before, int[] Selection)> PasteSetup(
+    private static async Task<(TextureViewerViewModel Viewer, FakeClipboard Clipboard, DictionaryTexture[] Before, int[] Selection)> PasteSetup(
         string scenario)
     {
         var clipboard = new FakeClipboard();
@@ -23,7 +23,7 @@ public sealed class ClipboardTests
         Assert.False(await viewer.RequestPasteImage());
         if (scenario == "multiple")
             viewer.SelectAllTextures();
-        Texture[] before = [.. viewer.Dictionary!.Textures];
+        DictionaryTexture[] before = [.. viewer.Dictionary!.Textures];
         int[] selection = [.. viewer.SelectedRows];
         int changes = 0;
         viewer.PropertyChanged += (_, args) => changes += args.PropertyName == nameof(viewer.CanPasteImage) ? 1 : 0;
@@ -59,10 +59,10 @@ public sealed class ClipboardTests
         Assert.Equal([.. before.Select(texture => texture.Name!), "custom_name"], Names(viewer));
         Assert.Contains("Pasted custom_name", statuses);
         Assert.Equal(scenario == "multiple" ? GameTarget.Legacy : GameTarget.Enhanced, viewer.Dictionary!.Target);
-        Texture texture = viewer.Dictionary.Textures[^1];
+        DictionaryTexture texture = viewer.Dictionary.Textures[^1];
         Assert.Equal((64, 16, 3), (texture.Width, texture.Height, texture.MipCount));
         Assert.Equal(scenario == "opaque" ? TextureFormat.BC1Unorm : TextureFormat.BC3Unorm, texture.Format);
-        byte[] pixel = TextureProcessing.Decode(texture).Pixels[..4].ToArray();
+        byte[] pixel = Decoded(texture).Pixels[..4].ToArray();
         Assert.True(pixel[0] > 190 && pixel[2] < 100);
         if (scenario == "opaque")
             Assert.Equal(255, pixel[3]);
@@ -75,18 +75,19 @@ public sealed class ClipboardTests
     public async Task PasteReplacesTheSelectedTexture()
     {
         var (viewer, _, before, selection) = await PasteSetup("replace");
-        before[viewer.SelectedIndex].Usage = TextureUsage.Diffuse;
+        YtdSource.ToTexture(before[viewer.SelectedIndex]).Usage = TextureUsage.Diffuse;
         Assert.True(viewer.PasteCanReplace);
         int target = viewer.SelectedIndex;
         Assert.Equal(before[target].Name, viewer.PasteTargetName);
         Assert.True(viewer.PasteImage(true, "ignored"));
         Settle(viewer);
-        IReadOnlyList<Texture> after = viewer.Dictionary!.Textures;
+        IReadOnlyList<DictionaryTexture> after = viewer.Dictionary!.Textures;
         Assert.Equal(2, after.Count);
         Assert.Equal(before[target].Name, after[target].Name);
         Assert.Equal((64, 16, TextureFormat.BC3Unorm, 3), (after[target].Width, after[target].Height, after[target].Format, after[target].MipCount));
         Assert.Same(before[1 - target], after[1 - target]);
-        Assert.Equal((before[target].Usage, before[target].UsageFlags), (after[target].Usage, after[target].UsageFlags));
+        Texture read = YtdSource.ToTexture(before[target]), written = YtdSource.ToTexture(after[target]);
+        Assert.Equal((read.Usage, read.UsageFlags), (written.Usage, written.UsageFlags));
         AssertUndoRestores(viewer, before, selection);
     }
 
@@ -136,7 +137,7 @@ public sealed class ClipboardTests
         Assert.False(viewer.CanUndo);
     }
 
-    private static void AssertUndoRestores(TextureViewerViewModel viewer, Texture[] before, int[] selection)
+    private static void AssertUndoRestores(TextureViewerViewModel viewer, DictionaryTexture[] before, int[] selection)
     {
         Assert.True(viewer.Modified);
         Assert.Single(viewer.UndoStack);

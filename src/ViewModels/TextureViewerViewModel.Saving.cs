@@ -16,10 +16,10 @@ public sealed partial class TextureViewerViewModel
     /// Writes one texture of an extract to a DDS file in a folder: through the library's export, so each keeps its
     /// checks on the name. Replaceable by tests, to see an extract part way.
     /// </summary>
-    internal Action<Texture, string> ExportTexture { get; set; } = (texture, folder) =>
+    internal Action<DictionaryTexture, string> ExportTexture { get; set; } = (texture, folder) =>
     {
         var one = new TextureDictionary();
-        one.Textures.Add(texture);
+        one.Textures.Add(Texture.FromSurface(texture.Surface, texture.Name));
         TextureDirectory.ExportDds(one, folder);
     };
 
@@ -115,7 +115,7 @@ public sealed partial class TextureViewerViewModel
             ? path : Path.ChangeExtension(path, ".dds");
         try
         {
-            AtomicFile.Write(destination, DdsCodec.Write(record.Texture.ToSurface()));
+            AtomicFile.Write(destination, DdsCodec.Write(record.Texture.Surface));
         }
         catch (Exception exception) when (IsFileError(exception))
         {
@@ -146,15 +146,15 @@ public sealed partial class TextureViewerViewModel
     {
         if (OperationBusy)
             return;
-        Texture[] items = [.. textures.Textures];
+        DictionaryTexture[] items = [.. textures.Textures];
         if (items.Length == 0)
         {
             SetStatus("Extracted 0 textures");
             return;
         }
-        Action<Texture, string> export = ExportTexture;
+        Action<DictionaryTexture, string> export = ExportTexture;
         operationBusy = true;
-        CancellationToken cancel = BeginWork("EXTRACTING TEXTURES", items.Length, items[0].Name ?? "", cancellable: true);
+        CancellationToken cancel = BeginWork("EXTRACTING TEXTURES", items.Length, items[0].Name, cancellable: true);
         SetStatus($"Extracting {items.Length} textures…");
         EmitStateChanged();
         int token = generation;
@@ -179,7 +179,7 @@ public sealed partial class TextureViewerViewModel
                     Post(() => ExtractFinished(token, done, items.Length, null, cancelled: true));
                     return;
                 }
-                string name = items[index].Name ?? "";
+                string name = items[index].Name;
                 Post(() => WorkReached(token, done, name));
                 try
                 {
@@ -201,12 +201,12 @@ public sealed partial class TextureViewerViewModel
     /// The checks the library's export makes across a whole dictionary, which one texture at a time never meets: names
     /// whose lookup hashes repeat, and file names that are the same but for case.
     /// </summary>
-    private static void CheckExtract(TextureSet dictionary, Texture[] items)
+    private static void CheckExtract(TextureSet dictionary, DictionaryTexture[] items)
     {
         // Its game's own checks.
         dictionary.Source.ValidateExtract(items).ThrowIfInvalid();
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (Texture texture in items)
+        foreach (DictionaryTexture texture in items)
         {
             string file = texture.Name + ".dds";
             if (!files.Add(file))

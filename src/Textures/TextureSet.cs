@@ -1,6 +1,5 @@
 using CommonFury;
 using System.Collections.Immutable;
-using FiveFury.Textures;
 
 namespace HikariHopper.Textures;
 
@@ -8,28 +7,20 @@ namespace HikariHopper.Textures;
 /// An immutable snapshot of an edited dictionary: its textures, in document order, and the dictionary it was read as
 /// (<see cref="Source"/>), its game's, which checks and writes it.
 /// </summary>
-/// <remarks>The editor never mutates a <see cref="Texture"/> after placing it in a set, so snapshots can be shared by
-/// the document, the undo history and background tasks. Constructing a set does not validate it.</remarks>
-public sealed class TextureSet(IEnumerable<Texture> textures, TextureDictionarySource source)
+/// <remarks>Textures are immutable, so snapshots can be shared by the document, the undo history and background tasks.
+/// Constructing a set does not validate it.</remarks>
+public sealed class TextureSet(IEnumerable<DictionaryTexture> textures, TextureDictionarySource source)
 {
-    public ImmutableArray<Texture> Textures { get; } = [.. textures];
+    public ImmutableArray<DictionaryTexture> Textures { get; } = [.. textures];
 
     /// <summary>The dictionary it was read as, its game's.</summary>
     public TextureDictionarySource Source { get; } = source;
 
     /// <summary>A snapshot of the same dictionary with <paramref name="textures"/>.</summary>
-    public TextureSet WithTextures(IEnumerable<Texture> textures) => new(textures, Source);
+    public TextureSet WithTextures(IEnumerable<DictionaryTexture> textures) => new(textures, Source);
 
     /// <summary>The names in document order (Python <c>Ytd.names()</c>).</summary>
-    public IReadOnlyList<string> Names => [.. Textures.Select(texture => texture.Name ?? "")];
-
-    /// <summary>A new FiveFury dictionary sharing these texture objects.</summary>
-    public TextureDictionary ToDictionary()
-    {
-        var dictionary = new TextureDictionary();
-        dictionary.Textures.AddRange(Textures);
-        return dictionary;
-    }
+    public IReadOnlyList<string> Names => [.. Textures.Select(texture => texture.Name)];
 
     /// <summary>Export validation for its game; an empty dictionary is valid.</summary>
     public ValidationReport Validate() => Source.Validate(Textures);
@@ -44,5 +35,5 @@ public sealed class TextureSet(IEnumerable<Texture> textures, TextureDictionaryS
         return WithTextures(Textures.Where(texture => seen.Add(Lower(texture.Name))));
     }
 
-    internal static string Lower(string? name) => (name ?? "").ToLowerInvariant();
+    internal static string Lower(string name) => name.ToLowerInvariant();
 }

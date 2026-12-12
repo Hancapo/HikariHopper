@@ -10,7 +10,7 @@ public sealed class TextureDictionaryFormatTests
     [Fact]
     public void A_dictionary_is_read_by_the_game_whose_dictionaries_start_as_it_does()
     {
-        byte[] gta = TextureSet.Gta5([], FiveFury.GameTarget.Enhanced).ToYtd().Write(allowEmpty: true);
+        byte[] gta = TextureSet.Gta5(Array.Empty<DictionaryTexture>(), FiveFury.GameTarget.Enhanced).ToYtd().Write(allowEmpty: true);
         byte[] rdr2 = RedYtd.Create([new TextureImage("rock_d", 4, 4, TextureFormat.Bc1Unorm, 1, new byte[8])]).Write();
         Assert.Same(YtdFormat.Instance, TextureDictionaryFormat.Of(gta));
         Assert.Same(Rdr2TextureFormat.Instance, TextureDictionaryFormat.Of(rdr2));

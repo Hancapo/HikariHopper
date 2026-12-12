@@ -2,6 +2,7 @@ using CommonFury.Textures;
 using FiveFury;
 using FiveFury.Textures;
 using FiveFury.Ydr;
+using Texture = FiveFury.Textures.Texture;
 
 namespace HikariHopper.Textures;
 
@@ -67,8 +68,9 @@ public sealed class YdrTextureDocument
             origins[renames.GetValueOrDefault(name, name)] = name;
 
         var textures = new List<Texture>();
-        foreach (Texture texture in dictionary.Textures)
+        foreach (DictionaryTexture edited in dictionary.Textures)
         {
+            Texture texture = YtdSource.ToTexture(edited);
             // A texture whose pixels and metadata are unchanged keeps the source's object, so its payload stays put.
             if (origins.TryGetValue(texture.Name ?? "", out string? origin) && SameContentIgnoringName(originals[origin], texture))
             {
@@ -116,9 +118,11 @@ public sealed class YdrTextureDocument
     private void Verify(byte[] result, TextureSet dictionary, IReadOnlyList<string?> bindings)
     {
         YdrTextureDocument reread = Read(result);
-        Texture[] before = [.. dictionary.Textures.OrderBy(texture => texture.Name, StringComparer.Ordinal)];
-        Texture[] after = [.. reread.Dictionary.Textures.OrderBy(texture => texture.Name, StringComparer.Ordinal)];
-        if (before.Length != after.Length || before.Zip(after).Any(pair => !TextureComparison.SameContent(pair.First, pair.Second)))
+        DictionaryTexture[] before = [.. dictionary.Textures.OrderBy(texture => texture.Name, StringComparer.Ordinal)];
+        DictionaryTexture[] after = [.. reread.Dictionary.Textures.OrderBy(texture => texture.Name, StringComparer.Ordinal)];
+        if (before.Length != after.Length || before.Zip(after).Any(pair => !pair.First.SameContent(pair.Second)
+            || YtdSource.ToTexture(pair.First) is var asked && YtdSource.ToTexture(pair.Second) is var written
+                && (asked.Usage != written.Usage || asked.UsageFlags != written.UsageFlags)))
             throw new InvalidDataException("YDR round-trip changed texture data or metadata");
         if (!reread.Bindings.SequenceEqual(bindings))
             throw new InvalidDataException("YDR round-trip changed material texture bindings");
@@ -129,11 +133,11 @@ public sealed class YdrTextureDocument
             .SelectMany(material => material.EnumerateTextureReferences());
 
     private static bool SameContentIgnoringName(Texture original, Texture texture) =>
-        TextureComparison.SameContent(original, texture)
+        ReferenceEquals(original, texture)
         || original.Width == texture.Width && original.Height == texture.Height && original.Format == texture.Format
             && original.MipCount == texture.MipCount && original.Usage == texture.Usage && original.UsageFlags == texture.UsageFlags
             && original.Shape == texture.Shape && original.Data.SequenceEqual(texture.Data);
 
-    private static bool SameTextures(IReadOnlyList<Texture> left, IReadOnlyList<Texture> right) =>
-        left.Count == right.Count && left.Zip(right).All(pair => TextureComparison.SameContent(pair.First, pair.Second));
+    private static bool SameTextures(IReadOnlyList<DictionaryTexture> left, IReadOnlyList<DictionaryTexture> right) =>
+        left.Count == right.Count && left.Zip(right).All(pair => pair.First.SameContent(pair.Second));
 }
