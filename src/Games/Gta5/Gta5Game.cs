@@ -57,6 +57,41 @@ public sealed class Gta5Game : GameModule
 
     // RPF7, read and written through FiveFury; an archive opened without GTA V's keys gets any installation's that are
     // cached, which is all an encrypted one needs.
+    // Where the game keeps models' textures beyond the models themselves (GameTextures): from the cache in a moment, or,
+    // when its archives changed, from the whole game. Which dictionaries hold which textures is read meanwhile without
+    // holding the game up. Tables that can't be made leave its models without them.
+    public override void ReadWhileLoading(LoadedGame game, Action indexing)
+    {
+        _ = GameTextureDirectory.ForGame(game).Load();
+        try
+        {
+            GameTextures.ForGame(game).Load(indexing).Wait();
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+        }
+    }
+
+    public override void ReadOnceOpen(LoadedGame game)
+    {
+        // Read while the game loaded, unless it was opened without the loading screen; then now, so the 3D viewer has
+        // them when a model opens.
+        _ = GameTextures.ForGame(game).Load();
+        _ = GameTextureDirectory.ForGame(game).Load();
+        // The light: the game's own timecycle and visualsettings.dat, a moment to read; one that can't be read keeps the
+        // one in use.
+        _ = Task.Run(() =>
+        {
+            if (GameTimecycle.ForGame(game) is { } timecycle)
+                Rendering.Timecycle.Use(timecycle);
+            GameVisualSettings? visuals = GameVisualSettings.Read(game);
+            if (visuals is not null)
+                Rendering.Timecycle.UseVisuals(visuals);
+            // When its night emissives are on, from its visualsettings.dat; one that can't be read, the code's defaults.
+            Rendering.NightEmissives.Use(visuals);
+        });
+    }
+
     public override ArchiveFormat Archives { get; } =
         new(FiveFury.Rpf.RpfArchive.Magic, (path, keys) => Rpf7ArchiveNode.OpenRoot(path, keys as Rpf7Keys ?? Rpf7Keys.Default()), Rpf7Writer.Instance);
 }

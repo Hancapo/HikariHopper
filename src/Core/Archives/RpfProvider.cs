@@ -62,13 +62,12 @@ public sealed class RpfProvider
     // A folder opened with the game (OpenFolder): its loose files are listed in place of the game's, with the game's
     // keys, textures and edition.
     private string? folderRoot;
-    private GameTarget? gameTarget;
     private ArchiveNode? archive;
     private string archivePath = "";
     private string archiveGamePath = "";
     private bool archiveIsNested;
     private bool inArchive;
-    private GameCrypto? crypto;
+    private LoadedGame? game;
     private string gameEdition = "";
     private ArchiveKeys? keys;
 
@@ -100,10 +99,13 @@ public sealed class RpfProvider
 
     public bool InArchive => inArchive && archive is not null;
 
-    public GameTarget? GameTarget => gameTarget;
+    public GameTarget? GameTarget => game is { IsGtaV: true } gta ? gta.Target : null;
 
     /// <summary>GTA V's keys while a GTA V game is open; null for RDR2 or without a game.</summary>
-    public GameCrypto? Crypto => crypto;
+    public GameCrypto? Crypto => game is { IsGtaV: true } gta ? gta.Crypto : null;
+
+    /// <summary>The open game, its keys loaded; null without one.</summary>
+    public LoadedGame? Game => game;
 
     /// <summary>
     /// Whether what's open can be changed: loose files, or an archive whose format HikariHopper writes
@@ -205,9 +207,7 @@ public sealed class RpfProvider
         gameRoot = loaded.Root;
         gameEdition = loaded.Edition;
         keys = loaded.Keys;
-        // FiveFury's own view of the game, GTA V's only.
-        gameTarget = loaded.IsGtaV ? loaded.Target : null;
-        crypto = loaded.IsGtaV ? loaded.Crypto : null;
+        game = loaded;
         inArchive = false;
         return Info;
     }
@@ -311,8 +311,7 @@ public sealed class RpfProvider
         folderRoot = null;
         gameEdition = "";
         keys = null;
-        gameTarget = null;
-        crypto = null;
+        game = null;
         inArchive = false;
     }
 
@@ -343,7 +342,7 @@ public sealed class RpfProvider
                 ArchivePath: rootPath,
                 ArchivePrefix: ArchivePrefix,
                 InternalDirectory: normalized,
-                Game: gameTarget,
+                Game: GameTarget,
                 Keys: root.Keys);
             root.Close();
             return target;
@@ -357,7 +356,7 @@ public sealed class RpfProvider
             throw new ArgumentException($"Folder is outside {(folderRoot is null ? "the game installation" : FolderName)}: {normalized}");
         if (!Directory.Exists(directory))
             throw new ArgumentException($"Folder does not exist: {normalized}");
-        return new EntryCreationTarget(Directory: directory, Game: gameTarget, Keys: keys, Writing: NewArchiveWriting);
+        return new EntryCreationTarget(Directory: directory, Game: GameTarget, Keys: keys, Writing: NewArchiveWriting);
     }
 
     public EntryDeletionTarget DeletionTarget(IReadOnlyList<EntryRecord> entries, string directoryPath = ".")

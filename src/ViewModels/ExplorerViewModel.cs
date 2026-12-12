@@ -472,40 +472,22 @@ public sealed partial class ExplorerViewModel : ObservableObject
         Enqueue(() =>
         {
             LoadedGame game = loader(path);
-            // Texture tables are GTA V's only, so far.
-            if (game.IsGtaV)
-                ReadGameTextures(game);
+            game.Module?.ReadWhileLoading(game, GameIndexing);
             return game;
         }, GameLoadCompleted, GameLoadFailed);
         return true;
     }
 
-    /// <summary>
-    /// Reads where the game keeps models' textures beyond the models themselves (<see cref="GameTextures"/>) as part of
-    /// loading it, so a model opened afterwards has them from its first frame: from the cache in a moment, or, when the
-    /// game's archives changed, from the whole game, which the loading screen says. Tables that can't be made don't stop
-    /// the game from loading; its models open without them.
-    /// </summary>
-    private void ReadGameTextures(LoadedGame game)
+    // The game's textures turned out to need indexing from its archives as it loads (GameModule.ReadWhileLoading): the
+    // loading screen says so. On the loading thread.
+    private void GameIndexing() => Dispatcher.UIThread.Post(() =>
     {
-        // Which dictionaries hold which textures, read meanwhile without holding the game up: a second or two from
-        // nothing, a moment from the cache.
-        _ = GameTextureDirectory.ForGame(game).Load();
-        try
-        {
-            GameTextures.ForGame(game).Load(() => Dispatcher.UIThread.Post(() =>
-            {
-                if (!gameLoading || gameIndexing)
-                    return;
-                gameIndexing = true;
-                RaiseAll(GameLoadingProperties);
-                SetStatus($"Indexing the textures of {gameLoadingName}…");
-            })).Wait();
-        }
-        catch (Exception error) when (error is not OutOfMemoryException)
-        {
-        }
-    }
+        if (!gameLoading || gameIndexing)
+            return;
+        gameIndexing = true;
+        RaiseAll(GameLoadingProperties);
+        SetStatus($"Indexing the textures of {gameLoadingName}…");
+    });
 
     private void GameLoadCompleted(object? result)
     {
@@ -561,27 +543,9 @@ public sealed partial class ExplorerViewModel : ObservableObject
     private void PublishOpenedGame()
     {
         GameSettings.RememberGameRoot(Provider.GamePath);
-        // Where the game keeps models' textures beyond the models themselves: read while the game loaded, unless it was
-        // opened without the loading screen; then in the background now, so the 3D viewer has it when a model opens.
-        if (LoadedGameOfProvider() is { } game)
-        {
-            _ = GameTextures.ForGame(game).Load();
-            _ = GameTextureDirectory.ForGame(game).Load();
-            // The light: the game's own timecycle and visualsettings.dat, a moment to read; one that can't be read keeps
-            // the one in use.
-            _ = Task.Run(() =>
-            {
-                if (GameTimecycle.ForGame(game) is { } timecycle)
-                    Rendering.Timecycle.Use(timecycle);
-                GameVisualSettings? visuals = GameVisualSettings.Read(game);
-                if (visuals is not null)
-                    Rendering.Timecycle.UseVisuals(visuals);
-                // When its night emissives are on, from its visualsettings.dat; one that can't be read, the code's defaults.
-                Rendering.NightEmissives.Use(visuals);
-            });
-        }
-        // Red Dead Redemption 2's: where its models' textures are, a few seconds from nothing, a moment from the cache.
-        _ = Rdr2IndexOfProvider()?.Load();
+        // What the game reads once open: what wasn't read while it loaded, and what the views take from it.
+        if (Provider.Game is { } game)
+            game.Module?.ReadOnceOpen(game);
         GameOpened?.Invoke(this, Provider.GamePath);
         expandedNodes = new HashSet<string>(StringComparer.Ordinal) { "game://." };
         ResetNavigation();

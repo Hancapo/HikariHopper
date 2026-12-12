@@ -7,7 +7,11 @@ public sealed record WorkspaceInfo(string Name, string SourcePath, string Versio
 
 /// <summary>A game installation whose keys have been loaded: its folder, its edition (<see cref="GameCatalog"/>) and its keys.</summary>
 /// <remarks>What it is as one game in particular is that game's (GTA V's: LoadedGta5).</remarks>
-public sealed record LoadedGame(string Root, string Edition, ArchiveKeys Keys);
+public sealed record LoadedGame(string Root, string Edition, ArchiveKeys Keys)
+{
+    /// <summary>Its game's module; null for an edition no game has.</summary>
+    public GameModule? Module => GameCatalog.Edition(Edition)?.Game.Module;
+}
 
 /// <summary>An archived file that can be saved back into its root RPF, by the archive's format (<see cref="ArchiveNode.Writing"/>).</summary>
 public sealed record ArchiveEntryTarget(string RootPath, string EntryPath, ArchiveKeys? Keys, ArchiveNode SourceArchive)
