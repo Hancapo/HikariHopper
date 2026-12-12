@@ -178,6 +178,8 @@ public sealed class WorldFaceTests : ExplorerTestBase
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
         StatusBar status = Find<StatusBar>(window);
+        // The world is prepared once asked for (#415), not as the game opens.
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady || tab.WorldFailure is not null, "the world's index");
         // Its switch is on the World side only, after its sides.
         Assert.False(status.ToolbarWell.IsVisible);
