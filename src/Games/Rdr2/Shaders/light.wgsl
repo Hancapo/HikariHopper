@@ -8,7 +8,7 @@ fn rdr2_eye() -> vec3f {
     return scene.eye.xyz - scene.origin.xyz;
 }
 
-// Whether the world is lit by RDR2's own sky, in its own units (ViewportRenderer.Rdr2Sky.cs).
+// Whether the world is lit by RDR2's own sky, in its own units (Rdr2WorldPasses.cs).
 fn rdr2_sky_lit() -> bool {
     return light.rdr2_sun.w > 0.5;
 }

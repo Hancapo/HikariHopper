@@ -13,11 +13,12 @@ namespace HikariHopper.Rendering;
 //   the frame's mean luminance -> their bloom -> tone map over them, exposed for it
 internal sealed unsafe partial class ViewportRenderer
 {
-    private const TextureFormat HdrFormat = TextureFormat.RGBA16Float;
+    internal const TextureFormat HdrFormat = TextureFormat.RGBA16Float;
     // A cascade's view: its matrix, then (for the world's grass) the camera it was fitted for.
-    // Scene/light.wgsl's Light; the CPU writes all but its last, RDR2's sky's light, which the GPU writes from the sky
-    // (ViewportRenderer.Rdr2Sky.cs).
-    private const int LightBytes = 800, LightWrittenBytes = 688, ShadowViewBytes = 80;
+    // Scene/light.wgsl's Light; the CPU writes all but its last, a world's sky's light, which the GPU writes from the sky
+    // (WorldPasses.SkyLightBytes, RDR2's).
+    internal const int LightBytes = 800, LightWrittenBytes = 688;
+    private const int ShadowViewBytes = 80;
     private int shadowResolution = Core.GraphicsSettings.DefaultShadowResolution;
     private Sampler? shadowCompare;
 
@@ -619,8 +620,8 @@ internal sealed unsafe partial class ViewportRenderer
         vectors[3] = new Vector4(cycle.NaturalUp, cycle.OcclusionProp);
         vectors[4] = new Vector4(cycle.DirectionalAmbient, cycle.OcclusionVehicle);
         vectors[5] = new Vector4(Timecycle.DirectionalAmbientDirection(cycle, key.Direction), 0);
-        // An RDR2 world with its sky is tone-mapped with its own filmic curves, from its own visualsettings.dat.
-        GtaToneMapVisuals mapping = Rdr2WorldExposure?.ToneMap ?? toneMap;
+        // A world's game may tone-map it with its own filmic curves (RDR2's, from its own visualsettings.dat).
+        GtaToneMapVisuals mapping = ShownPasses?.ToneMap ?? toneMap;
         vectors[6] = new Vector4(toneMap.ExposureScale, toneMap.ExposurePower, toneMap.ExposureOffset, cycle.Exposure + Exposure);
         var (blendScale, blendOffset) = mapping.Blend;
         vectors[7] = new Vector4(cycle.ExposureMin, cycle.ExposureMax, blendScale, blendOffset);

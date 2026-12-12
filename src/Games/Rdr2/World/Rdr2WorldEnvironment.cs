@@ -13,8 +13,8 @@ internal sealed class Rdr2WorldEnvironment(Func<Rdr2Sky?> read) : WorldEnvironme
     public override bool Update(ViewportRenderer viewport, float hours)
     {
         // As soon as it's read, and again for a viewport that hasn't it.
-        if (sky.IsCompletedSuccessfully && sky.Result is { } air && !viewport.HasRdr2Sky)
-            viewport.ShowRdr2Sky(air);
+        if (sky.IsCompletedSuccessfully && sky.Result is { } air && viewport.WorldPasses is not Rdr2WorldPasses)
+            viewport.ShowWorldPasses(new Rdr2WorldPasses(viewport, air));
         return false;
     }
 }

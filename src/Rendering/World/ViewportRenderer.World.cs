@@ -691,7 +691,7 @@ internal sealed unsafe partial class ViewportRenderer
         foreach (WorldBufferPages? pages in new[] { worldVertexPages, worldIndexPages, worldStoragePages, worldUniformPages })
             pages?.Clear();
         ClearWorldSky();
-        ClearRdr2Sky();
+        ShowWorldPasses(null);
         ClearWorldLensFlare();
         ClearWorldCloudHats();
         ClearWorldCoronas();

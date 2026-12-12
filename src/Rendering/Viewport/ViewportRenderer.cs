@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using CommonFury.Numerics;
 using HikariHopper.Gpu;
+using HikariHopper.Rendering.World;
 using Buffer = HikariHopper.Gpu.Buffer;
 
 namespace HikariHopper.Rendering;
@@ -19,7 +20,7 @@ namespace HikariHopper.Rendering;
 internal sealed unsafe partial class ViewportRenderer : IDisposable
 {
     private const int SceneBytes = 288;
-    private const TextureFormat DepthFormat = TextureFormat.Depth32Float;
+    internal const TextureFormat DepthFormat = TextureFormat.Depth32Float;
 
     private readonly GpuDevice gpu;
 
@@ -356,7 +357,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         overlayCount = (uint)segments.Length;
     }
 
-    private Buffer Upload<T>(ReadOnlySpan<T> items, int size, BufferUsage usage = BufferUsage.Vertex) where T : unmanaged
+    internal Buffer Upload<T>(ReadOnlySpan<T> items, int size, BufferUsage usage = BufferUsage.Vertex) where T : unmanaged
     {
         Buffer buffer = device.CreateBuffer(new BufferDescriptor
         {
@@ -577,7 +578,9 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
                 DrawWaterRipples(encoder);
                 DrawWaterWaves(encoder);
             }
-            bool rdr2 = !sky && PrepareRdr2Sky(encoder);
+            // Or the world's game's own sky (World/WorldPasses.cs).
+            WorldPasses? passes = sky ? null : ShownPasses;
+            bool ownSky = passes is not null && passes.Prepare(encoder);
             RenderPassEncoder hdrPass = encoder.BeginRenderPass(new RenderPassDescriptor
             {
                 ColorAttachments = HdrAttachments(clear: true),
@@ -595,8 +598,8 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             // A world's sky first, behind it: the frame is then covered.
             if (sky)
                 DrawWorldSky(hdrPass);
-            else if (rdr2)
-                DrawRdr2Sky(hdrPass);
+            else if (ownSky)
+                passes!.DrawSky(hdrPass);
             if (drawable)
                 hdrPass = DrawSurfaces(hdrPass, encoder: encoder);
             if (worldShown)

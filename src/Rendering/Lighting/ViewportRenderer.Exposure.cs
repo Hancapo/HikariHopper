@@ -1,5 +1,6 @@
 using System.Numerics;
 using HikariHopper.Gpu;
+using HikariHopper.Rendering.World;
 using Buffer = HikariHopper.Gpu.Buffer;
 
 namespace HikariHopper.Rendering;
@@ -52,7 +53,7 @@ internal sealed unsafe partial class ViewportRenderer
         exposureSettings = device.CreateBuffer(new BufferDescriptor { Size = ExposureSettingsBytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
         frameSkyBuffer = device.CreateBuffer(new BufferDescriptor { Size = SkyBytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
         rdr2Meter = device.CreateBuffer(new BufferDescriptor { Size = Rdr2MeterBytes, Usage = BufferUsage.Storage });
-        noRdr2Cube = device.CreateBuffer(new BufferDescriptor { Size = Rdr2SkyLightBytes, Usage = BufferUsage.Storage });
+        noRdr2Cube = device.CreateBuffer(new BufferDescriptor { Size = WorldPasses.SkyLightBytes, Usage = BufferUsage.Storage });
         exposureLayout = device.CreateBindGroupLayout(new BindGroupLayoutDescriptor
         {
             Entries =
@@ -92,7 +93,7 @@ internal sealed unsafe partial class ViewportRenderer
                 {
                     Binding = 6,
                     Visibility = ShaderStage.Compute,
-                    Buffer = new BufferBindingLayout { Type = BufferBindingType.ReadOnlyStorage, MinBindingSize = Rdr2SkyLightBytes },
+                    Buffer = new BufferBindingLayout { Type = BufferBindingType.ReadOnlyStorage, MinBindingSize = WorldPasses.SkyLightBytes },
                 },
             ],
         });
@@ -134,7 +135,7 @@ internal sealed unsafe partial class ViewportRenderer
         partialSums?.Destroy();
         var (x, y) = LuminanceTiles;
         partialSums = device.CreateBuffer(new BufferDescriptor { Size = Math.Max(1, x * y) * 3 * sizeof(float), Usage = BufferUsage.Storage });
-        exposureCube = rdr2Sky?.Light ?? noRdr2Cube!;
+        exposureCube = worldPasses?.SkyLight ?? noRdr2Cube!;
         exposureGroup = device.CreateBindGroup(new BindGroupDescriptor
         {
             Layout = exposureLayout!,
@@ -146,7 +147,7 @@ internal sealed unsafe partial class ViewportRenderer
                 new BindGroupEntry { Binding = 3, Buffer = measured!, Size = MeasuredBytes },
                 new BindGroupEntry { Binding = 4, Buffer = exposureSettings!, Size = ExposureSettingsBytes },
                 new BindGroupEntry { Binding = 5, Buffer = rdr2Meter!, Size = Rdr2MeterBytes },
-                new BindGroupEntry { Binding = 6, Buffer = exposureCube, Size = Rdr2SkyLightBytes },
+                new BindGroupEntry { Binding = 6, Buffer = exposureCube, Size = WorldPasses.SkyLightBytes },
             ],
         });
     }
@@ -204,9 +205,10 @@ internal sealed unsafe partial class ViewportRenderer
     // sun the lens flare sees), the range, and how fast it eases.
     private bool WriteExposureSettings()
     {
-        // A world with its sky, GTA V's or RDR2's, the latter with its own exposure.
-        Rdr2Exposure? rdr2 = Rdr2WorldExposure;
-        bool world = worldShown && (HasWorldSky || rdr2 is not null);
+        // A world with its sky, GTA V's, or its game's with its own exposure (RDR2's).
+        Span<Vector4> values = stackalloc Vector4[8];
+        bool own = ShownPasses?.WriteExposure(values, Exposure) == true;
+        bool world = worldShown && (HasWorldSky || own);
         float dt = AverageFrameSeconds();
         Vector3 eye = Camera.Eye;
         bool cut = lastExposureEye is { } last && Vector3.Distance(last, eye) > ExposureCutDistance;
@@ -215,26 +217,15 @@ internal sealed unsafe partial class ViewportRenderer
         bool reset = exposureReset || cut || !world || !exposureWasWorld;
         exposureWasWorld = world;
         exposureReset = false;
-        Span<Vector4> values = stackalloc Vector4[8];
-        values[0] = new Vector4(world ? 1 : 0, reset ? 1 : 0, dt, rdr2 is null ? 0 : 1);
-        if (rdr2 is not null)
-        {
-            values[1] = rdr2.Curve;
-            values[2] = new Vector4(rdr2.Min, rdr2.Max, 0, 0);
-            values[3] = new Vector4(rdr2.StepMult, rdr2.MaxStep, rdr2.MinStep, rdr2.Threshold);
-            values[4] = rdr2.BlendCurve;
-            values[5] = new Vector4(rdr2.BlendWeight, rdr2.Tweak + Exposure, rdr2.CubemapAmount, 0);
-            values[6] = rdr2.SpotMeter;
-            values[7] = new Vector4(rdr2.Lowlights, rdr2.Highlights, rdr2.AbsoluteMin, 0);
-        }
-        else
+        values[0] = new Vector4(world ? 1 : 0, reset ? 1 : 0, dt, own ? 1 : 0);
+        if (!own)
         {
             values[1] = new Vector4(toneMap.ExposureScale, toneMap.ExposurePower, toneMap.ExposureOffset, cycle.Exposure + Exposure + SunExposurePush(reset));
             values[2] = new Vector4(cycle.ExposureMin, cycle.ExposureMax, 0, 0);
             values[3] = new Vector4(toneMap.AdaptationStepMult, toneMap.AdaptationMaxStep, toneMap.AdaptationMinStep, 0);
         }
         queue.WriteBuffer(exposureSettings!, 0, (ReadOnlySpan<Vector4>)values);
-        return rdr2 is not null;
+        return own;
     }
 
     // The game's push of the exposure when the camera looks at the sun: Adaptation.sun.exposure.tweak, by how much of the
@@ -246,7 +237,7 @@ internal sealed unsafe partial class ViewportRenderer
     private void MeasureFrame(CommandEncoder encoder)
     {
         bool rdr2 = WriteExposureSettings();
-        if (!ReferenceEquals(exposureCube, rdr2Sky?.Light ?? noRdr2Cube))
+        if (!ReferenceEquals(exposureCube, worldPasses?.SkyLight ?? noRdr2Cube))
             CreateExposureGroup();
         var (x, y) = LuminanceTiles;
         ComputePassEncoder pass = encoder.BeginComputePass();

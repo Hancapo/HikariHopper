@@ -62,19 +62,19 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>The grading for this frame: on with an RDR2 world's sky, its tables baked again where they've changed.</summary>
     private void WriteRdr2Grade()
     {
-        if (!worldShown || rdr2Sky is not { } sky)
+        if (ShownPasses is not Rdr2WorldPasses passes)
         {
             queue.WriteBuffer(rdr2GradeBuffer!, 0, (ReadOnlySpan<Vector4>)NoGrade);
             return;
         }
-        Rdr2GradeValues grade = sky.Sky.GradeAt(Hours);
+        Rdr2GradeValues grade = passes.Sky.GradeAt(Hours);
         var levels = (grade.Correct, grade.Shift, grade.Desaturation);
         if (rdr2LevelsBaked != levels)
         {
             WriteRdr2Table(rdr2LevelsTable!, Rdr2Grading.Levels(grade.Correct, grade.Shift, grade.Desaturation));
             rdr2LevelsBaked = levels;
         }
-        Rdr2Grading tables = sky.Sky.Grading ?? NoRdr2WeatherTables;
+        Rdr2Grading tables = passes.Sky.Grading ?? NoRdr2WeatherTables;
         if (rdr2WeatherBaked is not { } baked || !ReferenceEquals(baked.Grading, tables) || !baked.Weights.AsSpan().SequenceEqual(grade.WeatherWeights))
         {
             WriteRdr2Table(rdr2WeatherTable!, tables.Weather(grade.WeatherWeights));
