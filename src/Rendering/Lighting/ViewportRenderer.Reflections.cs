@@ -5,7 +5,7 @@ using Texture = HikariHopper.Gpu.Texture;
 
 namespace HikariHopper.Rendering;
 
-// The reflection maps drawables reflect (Gta5/reflection_map.wgsl), dual paraboloids with a full mip chain each, as GTA's
+// The reflection maps drawables reflect (Scene/reflection_map.wgsl), dual paraboloids with a full mip chain each, as GTA's
 // is. The sky map is GTA's sky at the viewer's time of day as the game draws it into its reflection map, with the
 // stand-in ground below the horizon, redrawn when the time changes. The scene map is what drawables reflect: like the
 // game's, drawn each frame from the camera, the sky map with the backdrop's floor below its horizon and the drawables
@@ -134,7 +134,7 @@ internal sealed unsafe partial class ViewportRenderer
             Entries = [new BindGroupEntry { Binding = 0, Buffer = skyBuffer, Size = SkyBytes }],
         });
 
-        Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/reflection-map", Code = Module("gta5/reflection-map") }));
+        Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "scene/reflection-map", Code = Module("scene/reflection-map") }));
         RenderPipeline Pipeline(string entry, BindGroupLayout[] layouts) => gpu.Pipeline($"reflection-map/{entry}/{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = layouts }),
@@ -349,7 +349,7 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     /// <summary>
-    /// GTA's sky constants for Gta5/sky_system.wgsl, with where the sun is and the ground the viewer puts below the
+    /// GTA's sky constants for Scene/sky_system.wgsl, with where the sun is and the ground the viewer puts below the
     /// horizon, where the game has its world: mid-grey open ground under the timecycle's light.
     /// </summary>
     private void WriteSky(Buffer target, SkySystem sky, float hours)

@@ -1,6 +1,6 @@
 // The light drawables are shaded with, shared by Gta5/surface.wgsl, Scene/ground_shadow.wgsl, Post/bloom.wgsl and Post/tonemap.wgsl:
 // GTA V's timecycle light at the viewer's time of day (Timecycle.cs), the exposure, bloom and filmic curve its
-// post-process settles on, the directional light's shadow map, the reflection map (Gta5/reflection_map.wgsl), and the local
+// post-process settles on, the directional light's shadow map, the reflection map (Scene/reflection_map.wgsl), and the local
 // lights. Put after Scene/scene.wgsl, as group 2.
 
 struct Light {
