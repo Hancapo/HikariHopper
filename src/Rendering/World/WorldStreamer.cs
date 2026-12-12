@@ -86,30 +86,8 @@ internal sealed class WorldStreamer : IDisposable
     private readonly WorldTimeFilter timeFilter = new();
     private readonly Task[] workers;
 
-    // The sky behind the world, read once, as the streaming starts.
-    private readonly Task<GtaSkyDome?> sky;
-    // Or RDR2's.
-    private readonly Task<Rdr2Sky?> rdr2Sky;
-
-    // The lens flare over it, read once, as the streaming starts.
-    private readonly Task<GtaLensFlare?> lensFlare;
-    // The cloud hat over it, read alongside.
-    private readonly Task<GtaCloudHats?> cloudHats;
-    // What the lights' coronas are drawn with, read once, as the streaming starts; and what they were last made for:
-    // the cut's lights with coronas and where its lights are, the camera and the hour.
-    private readonly Task<GtaCoronaData?> coronas;
-    private IReadOnlyList<WorldCoronaLight> coronaLights = [];
-    private IReadOnlyList<Vector3> coronaScene = [];
-
-    // GTA V's LOD lights in reach: chosen again as the camera moves or the minutes pass.
-    private readonly List<LocalLight> lodLights = [];
-    private Vector3 lodEye = new(float.NaN);
-    private float lodHours = float.NaN;
-    private Vector2 lodMultipliers = new(float.NaN);
-    private Vector3 coronaEye = new(float.NaN);
-    private int coronaHour = -1;
-    private bool coronasShown, coronasDue;
-    private readonly List<GtaCoronaInstance> coronaBuffer = [];
+    // What the game draws around the world, read as the streaming starts.
+    private readonly WorldEnvironment environment;
     private WorldAssetKey[] wanted = [];
     private readonly HashSet<WorldAssetKey> loading = [];
 
@@ -186,11 +164,7 @@ internal sealed class WorldStreamer : IDisposable
         int count = index.LoadsConcurrently ? Math.Clamp(Environment.ProcessorCount / 2, 1, 4) : 1;
         workAvailable = new SemaphoreSlim(0, count);
         workers = [.. Enumerable.Range(0, count).Select(n => Task.Run(() => Work(grass: n == 0)))];
-        sky = Task.Run(index.LoadSky);
-        rdr2Sky = Task.Run(index.LoadRdr2Sky);
-        lensFlare = Task.Run(index.LoadLensFlare);
-        cloudHats = Task.Run(index.LoadCloudHats);
-        coronas = Task.Run(index.LoadCoronas);
+        environment = index.CreateEnvironment();
     }
 
     /// <summary>The cut's lights bound to their placements, last time they were.</summary>
@@ -223,7 +197,7 @@ internal sealed class WorldStreamer : IDisposable
         get
         {
             lock (gate)
-                return !sky.IsCompleted || !lensFlare.IsCompleted || !cloudHats.IsCompleted || planning is not null || selecting is not null || binding is not null || loading.Count > 0 || loadingGrass is not null || !prepared.IsEmpty || uploadPending
+                return environment.Reading || planning is not null || selecting is not null || binding is not null || loading.Count > 0 || loadingGrass is not null || !prepared.IsEmpty || uploadPending
                     || wanted.Any(key => !resident.Contains(key) && !failed.Contains(key) && !deferred.Contains(key))
                     || wantedGrass.Any(node => !readyGrass.ContainsKey(node.Id) && !failedGrass.Contains(node.Id));
         }
@@ -389,17 +363,9 @@ internal sealed class WorldStreamer : IDisposable
         }
         else
             viewport.SetTimecyclePlace(null);
-        // The sky as soon as it's read, and again for a viewport that hasn't it.
-        if (sky.IsCompletedSuccessfully && sky.Result is { } dome && !viewport.HasWorldSky)
-            viewport.ShowWorldSky(dome);
-        if (rdr2Sky.IsCompletedSuccessfully && rdr2Sky.Result is { } air && !viewport.HasRdr2Sky)
-            viewport.ShowRdr2Sky(air);
-        if (lensFlare.IsCompletedSuccessfully && lensFlare.Result is { } flare && !viewport.HasWorldLensFlare)
-            viewport.ShowWorldLensFlare(flare);
-        if (cloudHats.IsCompletedSuccessfully && cloudHats.Result is { } hats && !viewport.HasWorldCloudHats)
-            viewport.ShowWorldCloudHats(hats);
-        UpdateCoronas(viewport, hours);
-        UpdateLodLights(viewport, hours);
+        // What the game draws around the world as soon as it's read; the cut's lights again once their coronas can be drawn.
+        if (environment.Update(viewport, hours) && lightDisplay is var (display, eye, hour))
+            BindLights(viewport, display, eye, hour, viewport.WorldReadyRevision);
         selectionTime += seconds;
         // Ten times a second, as RedFury's session has it (and at once for a new viewport); the uploads go on every frame.
         // A selection begun in the background is taken up as soon as it's done; another begins at the next tick.
@@ -605,7 +571,6 @@ internal sealed class WorldStreamer : IDisposable
     // The cut last applied, which the lights are bound for.
     private (WorldSelection Display, Vector3 Eye, int Hour)? lightDisplay;
 
-    // The cut's lights bound to their placements, with their coronas' once those can be drawn.
     // The cut's lights, bound in the background (up to 30 ms of a frame, over a few thousand placements): from each
     // uploaded asset's bones as they are when it begins, which don't change once it's uploaded. One at a time; one asked
     // for meanwhile begins once it's done, the latest only.
@@ -628,7 +593,7 @@ internal sealed class WorldStreamer : IDisposable
         foreach (WorldLodNode node in display.Coverage)
             if (!bones.ContainsKey(node.Asset) && viewport.WorldAssetLightBones(node.Asset) is { } own)
                 bones.Add(node.Asset, own);
-        bool withCoronas = coronas.IsCompletedSuccessfully && coronas.Result is not null;
+        bool withCoronas = environment.DrawsCoronas;
         // Whether a placement is in an interior: where a GTA V light lights (GtaLightRules), and its corona.
         Func<WorldLodNode, bool> interior = index.IsInInterior;
         binding = Task.Run(() => (WorldLightBinding.Resolve(display, key => bones.GetValueOrDefault(key), eye, hour: hour, interior: interior,
@@ -644,11 +609,7 @@ internal sealed class WorldStreamer : IDisposable
         binding = null;
         viewport.SetLocalLights(lighting.Lights);
         if (withCoronas)
-        {
-            coronaLights = lighting.Coronas;
-            coronaScene = lighting.Positions;
-            coronasDue = true;
-        }
+            environment.LightsBound(lighting);
         LightCount = lighting.Lights.Count;
         lightsTruncated = lighting.IsTruncated;
         lock (gate)
@@ -659,59 +620,6 @@ internal sealed class WorldStreamer : IDisposable
             bindNext = null;
             BindLights(viewport, display, eye, hour, lightReady);
         }
-    }
-
-    // How far the camera goes, and how long passes, before the LOD lights are chosen again: they fade by distance and
-    // turn on and off over a minute.
-    private const float LodLightMove = 2, LodLightMinutes = 1f / 60;
-
-    // The LOD lights near the camera that light the world (GtaLodLightSelection), once the coronas' data is read.
-    private void UpdateLodLights(ViewportRenderer viewport, float hours)
-    {
-        if (!coronas.IsCompletedSuccessfully || coronas.Result is not { } data)
-            return;
-        Vector3 eye = viewport.Camera.Eye;
-        // The timecycle at the camera's place, with its area's modifiers, as the rest of the view is lit.
-        TimecycleSample sample = viewport.TimecycleSample;
-        var multipliers = new Vector2(sample.GetOr("light_falloff_mult", 1), sample.GetOr("lodlight_range_mult", 1));
-        if (MathF.Abs(hours - lodHours) < LodLightMinutes && Vector3.DistanceSquared(eye, lodEye) < LodLightMove * LodLightMove
-            && multipliers == lodMultipliers)
-            return;
-        (lodEye, lodHours, lodMultipliers) = (eye, hours, multipliers);
-        float ground = data.HeightMap?.MinimumInterpolated(eye.X, eye.Y) ?? 0;
-        GtaLodLightSelection.Select(lodLights, data.LodLights, data.Visuals, eye, hours, MathF.Max(0, eye.Z - ground),
-            multipliers.X, multipliers.Y);
-        viewport.SetLodLights(lodLights);
-    }
-
-    // How far past their reach the LOD lights near the camera are taken, and how far the camera goes before they're
-    // taken again.
-    private const float CoronaMargin = 100, CoronaMove = 50;
-
-    // The coronas' textures once they're read, and their lights again when the cut's lights were bound again, the hour
-    // changed, or the camera went far enough for other LOD lights to be in reach.
-    private void UpdateCoronas(ViewportRenderer viewport, float hours)
-    {
-        if (!coronas.IsCompletedSuccessfully || coronas.Result is not { } data)
-            return;
-        if (!coronasShown || !viewport.HasWorldCoronas)
-        {
-            viewport.ShowWorldCoronas(data);
-            coronasShown = true;
-            coronasDue = true;
-            // The cut's lights again, with their coronas this time.
-            if (lightDisplay is var (display, eye0, hour0))
-                BindLights(viewport, display, eye0, hour0, viewport.WorldReadyRevision);
-        }
-        int hour = Math.Clamp((int)hours, 0, 23);
-        Vector3 eye = viewport.Camera.Eye;
-        if (!coronasDue && hour == coronaHour && Vector3.DistanceSquared(eye, coronaEye) < CoronaMove * CoronaMove)
-            return;
-        coronasDue = false;
-        coronaHour = hour;
-        coronaEye = eye;
-        GtaCoronas.Build(coronaBuffer, coronaLights, coronaScene, data.LodLights, data.Visuals, eye, hour, CoronaMargin);
-        viewport.SetWorldCoronas(coronaBuffer);
     }
 
     // The asset on its way up a frame's step further (let go when it's no longer wanted); then, while the frame's upload
@@ -830,7 +738,7 @@ internal sealed class WorldStreamer : IDisposable
         lock (gate)
             closing = true;
         stop.Cancel();
-        _ = Task.WhenAll([.. workers, sky, rdr2Sky, lensFlare, cloudHats, coronas]).ContinueWith(_ =>
+        _ = Task.WhenAll([.. workers, environment.Read]).ContinueWith(_ =>
         {
             prepared.Clear();
             workAvailable.Dispose();
