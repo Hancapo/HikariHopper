@@ -128,7 +128,7 @@ internal sealed record GtaLensFlareSettings(
 internal sealed record GtaLensFlareVisuals(float HideMilliseconds, float DesaturationBoost)
 {
     /// <summary>The game's file's settings, each with the default the game's code reads it with where the file hasn't it.</summary>
-    public static GtaLensFlareVisuals From(Core.GameVisualSettings? file) =>
+    public static GtaLensFlareVisuals From(Core.VisualSettings? file) =>
         new(file?.Get("lensflare.hide.length", 1000) ?? 1000, file?.Get("lensflare.desaturation.boost", 1) ?? 1);
 }
 

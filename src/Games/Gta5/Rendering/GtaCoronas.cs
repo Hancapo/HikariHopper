@@ -103,7 +103,7 @@ internal sealed record GtaCoronaVisuals
     /// </summary>
     public float MapLightFadeDistance { get; init; } = 1000;
 
-    public static GtaCoronaVisuals From(Core.GameVisualSettings? file)
+    public static GtaCoronaVisuals From(Core.VisualSettings? file)
     {
         var d = new GtaCoronaVisuals();
         if (file is null)

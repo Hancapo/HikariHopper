@@ -75,7 +75,7 @@ internal sealed class Rdr2Sky
 
     // The timecycle's fields at its keyframes, and the defaults its variable table gives the sky's.
     private readonly IReadOnlyDictionary<string, float[]> weather;
-    private readonly GameVisualSettings visuals;
+    private readonly VisualSettings visuals;
 
     private static readonly Dictionary<string, float> Defaults = new()
     {
@@ -131,7 +131,7 @@ internal sealed class Rdr2Sky
         ((visuals.Get("WeatherColorCorrection.Humidity.BaseMin", .49f) + visuals.Get("WeatherColorCorrection.Humidity.BaseMax", .51f)) / 2,
          (visuals.Get("WeatherColorCorrection.Temperature.BaseMin", 14) + visuals.Get("WeatherColorCorrection.Temperature.BaseMax", 16)) / 2);
 
-    internal Rdr2Sky(IReadOnlyDictionary<string, float[]> weather, GameVisualSettings visuals)
+    internal Rdr2Sky(IReadOnlyDictionary<string, float[]> weather, VisualSettings visuals)
     {
         this.weather = weather;
         this.visuals = visuals;
@@ -144,14 +144,14 @@ internal sealed class Rdr2Sky
     public static Rdr2Sky? Read(Func<string, byte[]?> read, Func<Rdr2SkyDome?>? dome = null, Func<Rdr2Grading?>? grading = null)
     {
         IReadOnlyDictionary<string, float[]> weather;
-        GameVisualSettings visuals;
+        VisualSettings visuals;
         try
         {
             if (read(Weather) is not { } xml)
                 return null;
             byte[]? settings = read(VisualSettingsPath);
             weather = GameTimecycle.ParseWeather(Text(xml));
-            visuals = GameVisualSettings.Parse(settings is null ? "" : Text(settings));
+            visuals = VisualSettings.Parse(settings is null ? "" : Text(settings));
         }
         catch (Exception error) when (error is IOException or InvalidDataException or System.Xml.XmlException or FormatException
             or ArgumentException or EndOfStreamException or NotSupportedException)

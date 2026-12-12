@@ -21,7 +21,7 @@ public sealed class GtaSkyTests
         """;
 
     // visualsettings.dat's, as a file has them.
-    private static readonly GtaSkyVisuals Visuals = GtaSkyVisuals.From(GameVisualSettings.Parse("""
+    private static readonly GtaSkyVisuals Visuals = GtaSkyVisuals.From(VisualSettings.Parse("""
         cloudgen.edge.detail.scale		16.0
         cloudgen.overlay.detail.scale	8.0
         cloud.speed.large	5.0 # the large clouds
@@ -34,7 +34,7 @@ public sealed class GtaSkyTests
     public void Visualsettings_are_read_line_by_line_past_their_comments_with_the_games_defaults_where_a_file_has_none()
     {
         Assert.Equal(new GtaSkyVisuals(16, 8, 5, 1, 1, 1), Visuals);
-        GameVisualSettings file = GameVisualSettings.Parse("# sky\ncloud.speed.large 7.5\t2\nnot.a.number abc\n");
+        VisualSettings file = VisualSettings.Parse("# sky\ncloud.speed.large 7.5\t2\nnot.a.number abc\n");
         Assert.Equal(7.5f, file.Get("cloud.speed.large", 5));
         Assert.Equal(3, file.Get("not.a.number", 3));
         Assert.Equal(new GtaSkyVisuals(16, 8, 7.5f, 1, 1, 1), GtaSkyVisuals.From(file));

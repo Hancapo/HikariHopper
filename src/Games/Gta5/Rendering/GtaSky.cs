@@ -76,7 +76,7 @@ internal sealed record GtaSkyVisuals(float EdgeDetailScale, float OverallDetailS
     float EdgeDetailSpeed, float FarClipHeightStart = 100, float FarClipHeightEnd = 250, float FarClipMultiplier = 2)
 {
     /// <summary>The game's file's settings, each with the default the game's code reads it with where the file hasn't it.</summary>
-    public static GtaSkyVisuals From(Core.GameVisualSettings? file) => new(
+    public static GtaSkyVisuals From(Core.VisualSettings? file) => new(
         file?.Get("cloudgen.edge.detail.scale", 16) ?? 16,
         file?.Get("cloudgen.overlay.detail.scale", 8) ?? 8,
         file?.Get("cloud.speed.large", 5) ?? 5,

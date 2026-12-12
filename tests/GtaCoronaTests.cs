@@ -13,7 +13,7 @@ namespace HikariHopper.Tests;
 public sealed class GtaCoronaTests
 {
     // visualsettings.dat's, as a file has them: tabs between, a comment, and a setting given twice (the later one kept).
-    private static readonly GtaCoronaVisuals Visuals = GtaCoronaVisuals.From(GameVisualSettings.Parse("""
+    private static readonly GtaCoronaVisuals Visuals = GtaCoronaVisuals.From(VisualSettings.Parse("""
         # coronas
         misc.coronas.sizeScaleGlobal					0.75
         misc.coronas.intensityScaleGlobal				0.5

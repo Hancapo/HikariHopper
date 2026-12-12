@@ -30,7 +30,7 @@ namespace HikariHopper.Core;
 internal sealed class GtaWorldIndex : WorldIndex
 {
     private GtaWorldIndex(string root, int mapCount, WorldLodGraph lod, GameInstallation game, Dictionary<WorldEntityId, InteriorAmbient> ambients,
-        Dictionary<WorldEntityId, (int Set, int Entity)> interiorEntities, GtaWorldWater water, GameVisualSettings? visuals, GameClouds? clouds,
+        Dictionary<WorldEntityId, (int Set, int Entity)> interiorEntities, GtaWorldWater water, VisualSettings? visuals, GameClouds? clouds,
         Rendering.TimecycleZones? zones, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> scales, IReadOnlyList<WorldLevel> levels)
         : base(root, mapCount, lod)
     {
@@ -80,7 +80,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     }
 
     // The game's visualsettings.dat, read with the index.
-    private readonly GameVisualSettings? visuals;
+    private readonly VisualSettings? visuals;
 
     // The game's cloud hats and its clear weather's clouds, read with the index.
     private readonly GameClouds? clouds;
@@ -502,7 +502,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     }
 
     /// <summary>The sun's lens flare (<see cref="LoadLensFlare"/>) from a game's files, with its visualsettings.dat's settings.</summary>
-    internal static GtaLensFlare? ReadLensFlare(GameFileSystem files, GameVisualSettings? visuals)
+    internal static GtaLensFlare? ReadLensFlare(GameFileSystem files, VisualSettings? visuals)
     {
         try
         {
@@ -755,7 +755,7 @@ internal sealed class GtaWorldIndex : WorldIndex
             KeepLevelCaches(root, cache);
             // The open water, read from the game each time (its placements are none of the cache's).
             GtaWorldWater water = GtaWorldWater.Read(LoadedGame.Gta5(root, target, keys.Crypto));
-            GameVisualSettings? visuals = GameVisualSettings.Read(LoadedGame.Gta5(root, target, keys.Crypto));
+            VisualSettings? visuals = GtaVisualSettings.Read(LoadedGame.Gta5(root, target, keys.Crypto));
             GameClouds? clouds = GameClouds.Read(LoadedGame.Gta5(root, target, keys.Crypto));
             lod = new WorldLodGraph([.. catalog.Value.Nodes, .. water.Nodes()]);
             report(new WorldProgress("Ready", 1));

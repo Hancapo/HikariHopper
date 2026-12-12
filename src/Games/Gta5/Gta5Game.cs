@@ -82,7 +82,7 @@ public sealed class Gta5Game : GameModule
         {
             if (GameTimecycle.ForGame(game) is { } timecycle)
                 Rendering.GtaTimecycle.Use(timecycle);
-            GameVisualSettings? visuals = GameVisualSettings.Read(game);
+            VisualSettings? visuals = GtaVisualSettings.Read(game);
             if (visuals is not null)
                 Rendering.GtaTimecycle.UseVisuals(visuals);
             // When its night emissives are on, from its visualsettings.dat; one that can't be read, the code's defaults.

@@ -14,11 +14,11 @@ internal static class GtaTimecycle
         Timecycle.Use(game?.Weather, game is { Regions.Count: > 1 } ? game.Regions[1].Fields : null);
 
     /// <summary>The game's visualsettings.dat's exposure curve and filmic tone map from now on.</summary>
-    internal static void UseVisuals(GameVisualSettings? file) => Timecycle.UseVisuals(Visuals(file));
+    internal static void UseVisuals(VisualSettings? file) => Timecycle.UseVisuals(Visuals(file));
 
     /// <summary>The exposure curve and filmic tone map of the game's visualsettings.dat.</summary>
-    internal static ToneMapVisuals Visuals(GameVisualSettings? file) => ToneMapVisuals.From(file is null ? null : file.Get);
+    internal static ToneMapVisuals Visuals(VisualSettings? file) => ToneMapVisuals.From(file is null ? null : file.Get);
 
     /// <summary>When the game's night emissives are on, from its visualsettings.dat, from now on.</summary>
-    internal static void UseNightEmissives(GameVisualSettings? file) => NightEmissives.Use(file is null ? null : file.Get);
+    internal static void UseNightEmissives(VisualSettings? file) => NightEmissives.Use(file is null ? null : file.Get);
 }
