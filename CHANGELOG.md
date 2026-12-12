@@ -13,6 +13,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 ### Added
 
 - Added a toolbar to the world, switched on from the status bar or with T, with a strip at the foot of the view naming the placement picked and its position, rotation or scale. ([#421](https://github.com/Hancapo/HikariHopper/pull/421))
+- Let placements in the world be moved with the move tool's gizmo, along an axis or in a plane, and the moves undone; they last for the session. ([#422](https://github.com/Hancapo/HikariHopper/pull/422))
 
 #### Red Dead Redemption 2
 

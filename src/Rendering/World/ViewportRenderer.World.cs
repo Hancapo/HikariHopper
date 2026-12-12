@@ -674,6 +674,10 @@ internal sealed unsafe partial class ViewportRenderer
         worldLeft.Clear();
         worldLeftNext = 0;
         worldSelection = new WorldSelection([], []);
+        // Another world, or none: what the session moved goes with it.
+        worldMoves.Clear();
+        worldTwinMoves.Clear();
+        worldCull.Moves = null;
         worldCull.Update([]);
         localLights = [];
         listedAssets.Clear();
@@ -1122,14 +1126,14 @@ internal sealed unsafe partial class ViewportRenderer
                     continue;
                 if (volume == 0)
                 {
-                    if (frustum.IsVisible(node.Center, node.Radius))
+                    if (frustum.IsVisible(set.Center[n], set.Radius[n]))
                         WorldCulling.Camera(set, set.First[n], set.Count[n], eye, frustum, output);
                 }
                 else
                 {
                     ShadowCascade cascade = cascades[volume - 1];
                     // What's fading out casts no longer: the models replacing it do.
-                    if (worldNodeCasts[n] && cascade.Intersects(node.Center - eye, node.Radius) && !worldFadingOut.ContainsKey(node))
+                    if (worldNodeCasts[n] && cascade.Intersects(set.Center[n] - eye, set.Radius[n]) && !worldFadingOut.ContainsKey(node))
                         WorldCulling.Cascade(set, set.First[n], set.Count[n], eye, cascade, output);
                 }
             }

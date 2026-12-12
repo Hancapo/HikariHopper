@@ -52,3 +52,9 @@ fn fs_mesh(input: MeshOutput, @builtin(front_facing) front: bool) -> @location(0
 
     return vec4f(colour, 1.0);
 }
+
+// The world's gizmo: its shapes in flat colours, unlit, as Blender draws its gizmos.
+@fragment
+fn fs_flat(input: MeshOutput) -> @location(0) vec4f {
+    return vec4f(input.colour, 1.0);
+}

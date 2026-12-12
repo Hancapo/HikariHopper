@@ -42,8 +42,11 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
     private RenderPipeline lines= null!;
     private RenderPipeline overlayLines = null!;
     private RenderPipeline overlayMeshes = null!;
+    private RenderPipeline gizmoMeshes = null!;
     private Buffer? solidBuffer;
     private uint solidCount;
+    private Buffer? gizmoBuffer;
+    private uint gizmoCount, gizmoSolidCount;
 
     /// <summary>How much of a drawable's solid collision covers it: enough to read, the model still seen through.</summary>
     private const double SolidOpacity = .75;
@@ -166,7 +169,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         // Meshes: nearer is greater in reversed Z. Both sides drawn, as collisions aren't wound consistently.
         Lazy<ShaderModule> meshShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "scene/mesh", Code = Module("scene/mesh") }));
         // Over a drawable, its solid collision blends by a constant, the nearest surface only.
-        RenderPipelineDescriptor Meshes(bool blended) => new()
+        RenderPipelineDescriptor Meshes(bool blended, string fragment = "fs_mesh") => new()
         {
             Layout = pipelineLayout,
             Vertex = new VertexState
@@ -190,7 +193,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             Fragment = new FragmentState
             {
                 Module = meshShader.Value,
-                EntryPoint = "fs_mesh",
+                EntryPoint = fragment,
                 Targets = new[]
                 {
                     blended
@@ -210,6 +213,8 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         };
         meshes = gpu.Pipeline($"meshes/{viewFormat}", () => device.CreateRenderPipelineSync(Meshes(blended: false)));
         overlayMeshes = gpu.Pipeline($"overlay-meshes/{viewFormat}", () => device.CreateRenderPipelineSync(Meshes(blended: true)));
+        // The world's gizmo: the same triangles in flat colours, blended by a constant (its see-through squares).
+        gizmoMeshes = gpu.Pipeline($"gizmo-meshes/{viewFormat}", () => device.CreateRenderPipelineSync(Meshes(blended: true, "fs_flat")));
         // Lines over the meshes: tested against them, writing no depth. Each segment is one instance of six corners.
         Lazy<ShaderModule> lineShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "scene/lines", Code = Module("scene/lines") }));
         RenderPipelineDescriptor Lines(bool depth) => new()
@@ -306,6 +311,26 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             segmentCount = (uint)segments.Length;
         }
     }
+
+    /// <summary>
+    /// Draws these triangles over everything in flat colours, as the world's gizmo, relative to the scene's origin (the
+    /// eye in the world), in place of any before: the solid ones first, then the see-through ones over them, at
+    /// <see cref="GizmoSeeThrough"/>. None draws none.
+    /// </summary>
+    public void ShowGizmo(ReadOnlySpan<ViewportVertex> solid, ReadOnlySpan<ViewportVertex> seeThrough)
+    {
+        gizmoBuffer?.Destroy();
+        gizmoBuffer = null;
+        gizmoCount = gizmoSolidCount = 0;
+        if (solid.Length + seeThrough.Length == 0)
+            return;
+        gizmoBuffer = Upload((ReadOnlySpan<ViewportVertex>)[.. solid, .. seeThrough], ViewportVertex.Size);
+        gizmoSolidCount = (uint)solid.Length;
+        gizmoCount = (uint)(solid.Length + seeThrough.Length);
+    }
+
+    /// <summary>How much of the gizmo's see-through shapes shows over what's behind them.</summary>
+    public const float GizmoSeeThrough = 0.5f;
 
     /// <summary>Draws these triangles over a drawable, its collision, relative to its origin, in place of any before; none draws none.</summary>
     public void ShowSolid(ReadOnlySpan<ViewportVertex> triangles)
@@ -622,6 +647,35 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
                 solid.SetVertexBuffer(0, solidBuffer);
                 solid.Draw(solidCount);
                 solid.End();
+            }
+            // The gizmo over everything: its own depth, so its parts hide one another but nothing else hides it.
+            if (gizmoBuffer is not null)
+            {
+                RenderPassEncoder gizmo = encoder.BeginRenderPass(new RenderPassDescriptor
+                {
+                    ColorAttachments = [new RenderPassColorAttachment { View = frameView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
+                    DepthStencilAttachment = new RenderPassDepthStencilAttachment
+                    {
+                        View = depthView,
+                        DepthLoadOp = LoadOp.Clear,
+                        DepthStoreOp = StoreOp.Discard,
+                        DepthClearValue = 0,
+                    },
+                });
+                gizmo.SetBindGroup(0, sceneGroup);
+                gizmo.SetPipeline(gizmoMeshes);
+                gizmo.SetVertexBuffer(0, gizmoBuffer);
+                if (gizmoSolidCount > 0)
+                {
+                    gizmo.SetBlendConstant(new Color(1, 1, 1, 1));
+                    gizmo.Draw(gizmoSolidCount);
+                }
+                if (gizmoCount > gizmoSolidCount)
+                {
+                    gizmo.SetBlendConstant(new Color(GizmoSeeThrough, GizmoSeeThrough, GizmoSeeThrough, GizmoSeeThrough));
+                    gizmo.Draw(gizmoCount - gizmoSolidCount, 1, gizmoSolidCount);
+                }
+                gizmo.End();
             }
             if (overlayBuffer is not null)
             {

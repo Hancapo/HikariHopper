@@ -226,6 +226,74 @@ public sealed class WorldRenderingTests
     }
 
     [Fact]
+    public void A_placement_moved_has_the_cascades_it_touches_cast_in_the_frame_it_moves_not_in_their_turn()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            var renderer = new ViewportRenderer(gpu);
+            HikariHopper.Gpu.Texture target = gpu.Device.CreateTexture(new HikariHopper.Gpu.TextureDescriptor
+            {
+                Usage = HikariHopper.Gpu.TextureUsage.RenderAttachment,
+                Dimension = HikariHopper.Gpu.TextureDimension.D2,
+                Size = new HikariHopper.Gpu.Extent3D(64, 32, 1),
+                Format = renderer.PresentFormat,
+                MipLevelCount = 1,
+                SampleCount = 1,
+            });
+            HikariHopper.Gpu.TextureView view = target.CreateView();
+            renderer.Resize(64, 32);
+            renderer.WorldShown = true;
+            renderer.Shadows = true;
+            renderer.SetTime(14);
+            renderer.Camera.Frame(new Vector3(0, -50, 1), 20);
+            renderer.Camera.Free = true;
+            renderer.Camera.Place(new Vector3(0, -50, 1), -MathF.PI / 2, 0);
+            gpu.Device.PushErrorScope(HikariHopper.Gpu.ErrorFilter.Validation);
+            var builder = new FiveFury.Drawables.DrawableBuilder { Name = "shed" };
+            builder.Materials.Add(new FiveFury.Drawables.DrawableMaterialInput { Name = "surface", Shader = "default" });
+            var model = new FiveFury.Drawables.DrawableModelInput
+            {
+                Lod = CommonFury.Assets.DrawableLod.High,
+                RenderMask = FiveFury.Drawables.DrawableRenderMask.Default | FiveFury.Drawables.DrawableRenderMask.Shadow,
+            };
+            model.Meshes.Add(new FiveFury.Drawables.DrawableMeshInput([new(0, 0, 0), new(4, 0, 0), new(0, 0, 4)], [0, 1, 2], "surface"));
+            builder.Models.Add(model);
+            FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(
+                new FiveFury.Ydr.Ydr(builder.Build(FiveFury.GameTarget.Legacy), FiveFury.GameTarget.Legacy).Write()).Drawable;
+            var key = new RedFury.World.WorldAssetKey(1, 2);
+            Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, DrawableScene.Build(drawable, []), [drawable]),
+                new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+            while (renderer.HasPendingWorldUpload)
+                renderer.ProcessWorldUploads();
+            var node = new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, new Vector3(2, 0, 2), 3, 1000, 0, 0);
+            renderer.SetWorldSelection(new RedFury.World.WorldSelection([node], [key]));
+            for (int i = 0; i < 6; i++)
+                renderer.RenderTo(view);
+            // Still: nothing is cast again.
+            long settled = renderer.CascadesCast;
+            renderer.RenderTo(view);
+            Assert.Equal(settled, renderer.CascadesCast);
+            // Dragged a frame at a time: every frame casts the cascades it's in, rather than the nearest every frame and
+            // the others in turn, which shadowed it by itself where it had stood.
+            var cast = new List<long>();
+            for (int step = 1; step <= 8; step++)
+            {
+                long before = renderer.CascadesCast;
+                renderer.MoveWorldPlacement(node, -1, Matrix4x4.CreateTranslation(0, 0, step * 2f));
+                renderer.RenderTo(view);
+                cast.Add(renderer.CascadesCast - before);
+            }
+            // Here it's in reach of all four: before, two a frame were cast, the nearest and one of the others in turn.
+            Assert.All(cast, count => Assert.Equal(WorldShadowCount, count));
+            var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
+            Assert.True(type == HikariHopper.Gpu.ErrorType.NoError, message);
+            renderer.Dispose();
+            target.Destroy();
+        }
+    }
+
+    [Fact]
     public void A_moving_camera_s_frame_is_drawn_from_where_the_camera_is_now()
     {
         GpuDevice gpu = TestGpu.Device();

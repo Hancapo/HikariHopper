@@ -10,7 +10,8 @@ namespace HikariHopper.Rendering.World;
 /// The world's covered placements flattened for culling, rebuilt only when the coverage changes (RedFury's, copied).
 /// A covered node's placements don't move: they're prepared once, into a block of their own, and an update copies the
 /// blocks' spheres and reaches into storage that's reused. Their matrices stay in the blocks, where the renderer reads
-/// them only for the assets whose placements changed.
+/// them only for the assets whose placements changed. A placement moved in the session (<see cref="Moves"/>) is prepared
+/// where it was moved to, and <see cref="Move"/> prepares its node again when it moves while covered.
 /// </summary>
 internal sealed class WorldCullSet
 {
@@ -20,6 +21,17 @@ internal sealed class WorldCullSet
     internal int[] First = [], Count = [];
     internal WorldRenderPass[] Passes = [];
     internal PreparedNode[] Blocks = [];
+
+    // Per node: the sphere it's culled by as a whole, its record's, or for a node with a placement moved, one around
+    // where its placements now are.
+    internal Vector3[] Center = [];
+    internal float[] Radius = [];
+
+    /// <summary>
+    /// Where the session moved a placement (its node, which of its instances, -1 for none, and its map's transform), or
+    /// null where it didn't. The renderer's, asked as nodes are prepared; none while nothing is moved.
+    /// </summary>
+    internal Func<WorldLodNode, int, Matrix4x4, Matrix4x4?>? Moves { get; set; }
 
     // Per entry, as arrays for SIMD: its bounding sphere and its squared draw reach (the node's distance and radius).
     internal float[] X = [], Y = [], Z = [], R = [], Reach2 = [];
@@ -55,7 +67,8 @@ internal sealed class WorldCullSet
         // How many of its placements are mirrored: an asset with any is drawn without culling either face.
         internal int Reflected;
 
-        internal PreparedNode(WorldLodNode node, InteriorAmbient? room = null, Vector2? scale = null)
+        internal PreparedNode(WorldLodNode node, InteriorAmbient? room = null, Vector2? scale = null,
+            Func<WorldLodNode, int, Matrix4x4, Matrix4x4?>? moves = null)
         {
             int capacity = node.Instances.Count == 0 ? (node.Grass is null ? 1 : 0) : node.Instances.Count;
             World = new Matrix4x4[capacity];
@@ -69,15 +82,33 @@ internal sealed class WorldCullSet
             if (node.Instances.Count == 0)
             {
                 if (node.Grass is null)
-                    Add(node.Transform, node.Center, node.Radius, float.PositiveInfinity, null, node.TintValue, -1, room, scale);
+                {
+                    (Matrix4x4 transform, Vector3 center, float radius) = Moved(node.Transform, node.Center, node.Radius, node, -1, moves);
+                    Add(transform, center, radius, float.PositiveInfinity, null, node.TintValue, -1, room, scale);
+                }
             }
             else
                 for (int i = 0; i < node.Instances.Count; i++)
                 {
                     WorldInstance instance = node.Instances[i];
-                    float reach = node.Distance + instance.Radius;
-                    Add(instance.Transform, instance.Center, instance.Radius, reach * reach, instance.Grass, 0, i, scale: scale);
+                    (Matrix4x4 transform, Vector3 center, float radius) = Moved(instance.Transform, instance.Center, instance.Radius, node, i, moves);
+                    float reach = node.Distance + radius;
+                    Add(transform, center, radius, reach * reach, instance.Grass, 0, i, scale: scale);
                 }
+        }
+
+        // A placement where the session moved it, its sphere carried along: its centre taken back into the model's
+        // space and out again by the new transform, its radius grown or shrunk with its scale.
+        private static (Matrix4x4 Transform, Vector3 Center, float Radius) Moved(Matrix4x4 transform, Vector3 center, float radius,
+            WorldLodNode node, int instance, Func<WorldLodNode, int, Matrix4x4, Matrix4x4?>? moves)
+        {
+            if (moves?.Invoke(node, instance, transform) is not { } moved || !Matrix4x4.Invert(transform, out Matrix4x4 inverse))
+                return (transform, center, radius);
+            static float Largest(Matrix4x4 m) => MathF.Sqrt(MathF.Max(MathF.Max(
+                new Vector3(m.M11, m.M12, m.M13).LengthSquared(), new Vector3(m.M21, m.M22, m.M23).LengthSquared()),
+                new Vector3(m.M31, m.M32, m.M33).LengthSquared()));
+            float was = Largest(transform);
+            return (moved, Vector3.Transform(Vector3.Transform(center, inverse), moved), was > 0 ? radius * Largest(moved) / was : radius);
         }
 
         private void Add(Matrix4x4 transform, Vector3 center, float radius, float reach2, WorldGrassAttributes? grass, uint tint, int index,
@@ -157,6 +188,8 @@ internal sealed class WorldCullSet
             Count = new int[coverage.Count];
             Passes = new WorldRenderPass[coverage.Count];
             Blocks = new PreparedNode[coverage.Count];
+            Center = new Vector3[coverage.Count];
+            Radius = new float[coverage.Count];
         }
         int capacity = 0;
         foreach (WorldLodNode node in coverage)
@@ -190,10 +223,11 @@ internal sealed class WorldCullSet
         {
             Func<WorldLodNode, InteriorAmbient?>? ambient = Ambient;
             Func<WorldLodNode, Vector2>? scale = AmbientScale;
+            Func<WorldLodNode, int, Matrix4x4, Matrix4x4?>? moves = Moves;
             Parallel.For(0, missing.Count, i =>
             {
                 WorldLodNode node = coverage[missing[i]];
-                Blocks[missing[i]] = new PreparedNode(node, ambient?.Invoke(node), scale?.Invoke(node));
+                Blocks[missing[i]] = new PreparedNode(node, ambient?.Invoke(node), scale?.Invoke(node), moves);
             });
             foreach (int n in missing)
                 nextPrepared[coverage[n]] = Blocks[n];
@@ -204,6 +238,7 @@ internal sealed class WorldCullSet
             First[n] = entry;
             Count[n] = Blocks[n].Count;
             entry += Count[n];
+            (Center[n], Radius[n]) = Sphere(Nodes[n], Blocks[n]);
         }
         // Then their entries, a run of nodes to a core.
         int runs = Math.Min(Environment.ProcessorCount * 2, Math.Max(1, entry / 16384));
@@ -225,6 +260,50 @@ internal sealed class WorldCullSet
         (prepared, nextPrepared) = (nextPrepared, prepared);
         // The nodes no longer covered, and their prepared arrays, go now.
         nextPrepared.Clear();
+    }
+
+    /// <summary>
+    /// Prepares a node again after one of its placements moved (<see cref="Moves"/> already says where): its block, and
+    /// if it's covered, its entries' spheres and its own. The block, or null when it isn't covered.
+    /// </summary>
+    internal PreparedNode? Move(WorldLodNode node) => Array.IndexOf(Nodes, node) is var n and >= 0 ? Move(n) : null;
+
+    /// <summary>Prepares the covered node at <paramref name="n"/> again (<see cref="Move(WorldLodNode)"/>).</summary>
+    internal PreparedNode Move(int n)
+    {
+        WorldLodNode node = Nodes[n];
+        var block = new PreparedNode(node, Ambient?.Invoke(node), AmbientScale?.Invoke(node), Moves);
+        prepared[node] = Blocks[n] = block;
+        // The same placements in the same order: only where they are changes.
+        int first = First[n], count = Math.Min(Count[n], block.Count);
+        Array.Copy(block.X, 0, X, first, count);
+        Array.Copy(block.Y, 0, Y, first, count);
+        Array.Copy(block.Z, 0, Z, first, count);
+        Array.Copy(block.R, 0, R, first, count);
+        Array.Copy(block.Reach2, 0, Reach2, first, count);
+        (Center[n], Radius[n]) = Sphere(node, block);
+        return block;
+    }
+
+    // A node's sphere as a whole: its record's, or with a placement moved, its record's grown around each placement's.
+    private (Vector3 Center, float Radius) Sphere(WorldLodNode node, PreparedNode block)
+    {
+        if (Moves is null)
+            return (node.Center, node.Radius);
+        Vector3 center = node.Center;
+        float radius = node.Radius;
+        for (int i = 0; i < block.Count; i++)
+        {
+            var at = new Vector3(block.X[i], block.Y[i], block.Z[i]);
+            float reach = Vector3.Distance(center, at) + block.R[i];
+            if (reach <= radius)
+                continue;
+            // The smallest sphere around both.
+            float grown = (radius + reach) / 2;
+            center += (at - center) * ((grown - radius) / Math.Max(Vector3.Distance(center, at), 1e-6f));
+            radius = grown;
+        }
+        return (center, radius);
     }
 }
 
