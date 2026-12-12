@@ -17,10 +17,11 @@ internal readonly record struct WorldMeshStyle(AlphaMode Mode, bool DoubleSided 
 internal delegate RenderPipeline WorldPipelineMaker(CullMode cull, bool blend, bool decal = false, bool modulate = false);
 
 /// <summary>
-/// A kind of surface a game draws its world with, made with each renderer by its game's module
+/// A kind of surface a game draws its models and its world with, made with each renderer by its game's module
 /// (GameModule.CreateMaterialFamilies): which materials are its, their material group's layout, values and group, how
-/// a surface of it is drawn, and its pipelines, drawn, cast and picked. The renderer asks each game's families in turn
-/// which one a material is (ViewportRenderer.FamilyOf), and draws a surface with its family's pipelines.
+/// a surface of it is drawn, and its pipelines, drawn, cast and picked, in the world and in the model viewer. The
+/// renderer asks each game's families in turn which one a material is (ViewportRenderer.FamilyOf, ViewerFamilyOf), and
+/// draws a surface with its family's pipelines.
 /// </summary>
 internal abstract class MaterialFamily(ViewportRenderer renderer)
 {
@@ -151,4 +152,75 @@ internal abstract class MaterialFamily(ViewportRenderer renderer)
         if (PicksThroughMaterial)
             DecalMask = Renderer.WorldDecalMaskPipeline(this, layout, shader);
     }
+
+    /// <summary>Whether the device can draw its materials (it binds as many textures as they read).</summary>
+    internal virtual bool Supported => true;
+
+    // The model viewer's: which materials it draws there, how, and with what.
+
+    /// <summary>Whether the model viewer draws a material with this family: as the world does, unless it says otherwise.</summary>
+    internal virtual bool ClaimsInViewer(SurfaceMaterial material) => Claims(material);
+
+    /// <summary>Whether the model viewer draws with it what no family claims there (a game's plain surface).</summary>
+    internal virtual bool ViewerFallback => false;
+
+    /// <summary>Whether its viewer pipelines are made with the renderer; else the first time one of its materials is shown.</summary>
+    internal virtual bool ViewerWithRenderer => false;
+
+    /// <summary>A material's values in the model viewer.</summary>
+    internal virtual ReadOnlySpan<byte> ViewerUniforms(SurfaceMaterial material) => Uniforms(material, 0);
+
+    /// <summary>How a material's parts are drawn in the model viewer: as the material says, a decal blended.</summary>
+    internal virtual AlphaMode ViewerMode(SurfaceMaterial material) => material.Decal ? AlphaMode.Blend : material.AlphaMode;
+
+    /// <summary>Whether a material's blended (or cut-out, but for trees) parts cull their backs in the model viewer, as glass does.</summary>
+    internal virtual bool ViewerCullsBack(SurfaceMaterial material) => false;
+
+    /// <summary>The instances of each of its parts' draws (fur's shells).</summary>
+    internal virtual uint ViewerInstances => 1;
+
+    /// <summary>Whether its blended parts are drawn into the reflection map.</summary>
+    internal virtual bool BlendsReflected => true;
+
+    // Its viewer pipelines (null until made): solid (backs culled), from both sides, blended (from both sides, or with
+    // their backs culled), modulating what's under them, and into the reflection map.
+    internal RenderPipeline? ViewSolid { get; private protected set; }
+    internal RenderPipeline? ViewDoubleSided { get; private protected set; }
+    internal RenderPipeline? ViewBlended { get; private protected set; }
+    internal RenderPipeline? ViewBlendedCulled { get; private protected set; }
+    internal RenderPipeline? ViewModulated { get; private protected set; }
+    internal RenderPipeline? ViewReflected { get; private protected set; }
+    internal RenderPipeline? ViewDoubleSidedReflected { get; private protected set; }
+    internal RenderPipeline? ViewBlendedReflected { get; private protected set; }
+
+    /// <summary>Its cut-outs' caster into the viewer's shadow, through their material; none casts them as solid depth.</summary>
+    internal RenderPipeline? ViewMaskedShadow { get; private protected set; }
+
+    private bool viewerMade;
+
+    /// <summary>Its viewer pipelines, made once.</summary>
+    internal void CreateViewer()
+    {
+        if (viewerMade)
+            return;
+        viewerMade = true;
+        AssignViewer();
+    }
+
+    /// <summary>Its viewer pipelines (ViewportRenderer.ViewerSurfacePipeline); none for a family the viewer doesn't draw.</summary>
+    protected virtual void AssignViewer()
+    {
+    }
+
+    /// <summary>
+    /// The pipeline a solid or cut-out part of a material is drawn with: cut-outs from both sides, but those that cull
+    /// their backs (trees); into the reflection map, nothing culled, as the paraboloid mirrors the winding.
+    /// </summary>
+    internal virtual RenderPipeline ViewerSolid(SurfaceMaterial material, AlphaMode mode, bool culled, bool reflected) =>
+        reflected ? (mode == AlphaMode.Mask ? ViewDoubleSidedReflected! : ViewReflected!)
+            : mode == AlphaMode.Mask && !culled ? ViewDoubleSided! : ViewSolid!;
+
+    /// <summary>The pipeline a blended part is drawn with: a modulating decal multiplying what's under it.</summary>
+    internal virtual RenderPipeline ViewerBlended(bool modulates, bool culled, bool reflected) =>
+        modulates ? ViewModulated! : reflected ? ViewBlendedReflected! : culled ? ViewBlendedCulled! : ViewBlended!;
 }

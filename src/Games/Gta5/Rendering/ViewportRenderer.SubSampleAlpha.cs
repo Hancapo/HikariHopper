@@ -78,7 +78,7 @@ internal sealed unsafe partial class ViewportRenderer
         if (!drawable)
             return false;
         foreach (var part in surfaceParts)
-            if (part.Mode == AlphaMode.Mask && part.Kind == PartKind.Surface)
+            if (part.Mode == AlphaMode.Mask && part.Family is GtaSurfaceFamily)
                 return true;
         return false;
     }

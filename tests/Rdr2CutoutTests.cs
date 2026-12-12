@@ -59,7 +59,7 @@ public sealed partial class Rdr2CutoutTests
         {
             var renderer = new ViewportRenderer(gpu);
             renderer.Resize(Size, Size);
-            if (!renderer.Rdr2Supported)
+            if (!renderer.Family<Rdr2SurfaceFamily>().Supported)
             {
                 renderer.Dispose();
                 Assert.Skip("This GPU binds fewer textures than RDR2's material reads");

@@ -232,7 +232,7 @@ internal sealed class GpuDevice
     private static Device RequestDevice(Adapter adapter, bool compressedTextures, bool indirectFirstInstance, Action<string> failed)
     {
         // What the adapter allows, asked for whole: Red Dead Redemption 2's material reads more textures at once than
-        // WebGPU's defaults let a shader (Rdr2/surface.wgsl, Rdr2TextureSlots).
+        // WebGPU's defaults let a shader (Rdr2/surface.wgsl, Rdr2Family.TextureSlots).
         return adapter.RequestDeviceSync(new DeviceDescriptor
         {
             AdapterLimits = true,

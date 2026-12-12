@@ -348,7 +348,7 @@ internal sealed unsafe partial class ViewportRenderer
     /// covered assets not in <paramref name="protectedAssets"/> go to make room. False when there isn't room even so,
     /// or another asset is on its way (<see cref="ProcessWorldUploads"/> takes it the rest of the way).
     /// </summary>
-    /// <exception cref="NotSupportedException">The GPU can't bind as many textures as RDR2's material reads.</exception>
+    /// <exception cref="NotSupportedException">The GPU can't bind as many textures as one of the asset's materials reads (MaterialFamily.Supported).</exception>
     public bool AddWorldAsset(WorldAsset asset, IReadOnlySet<WorldAssetKey> protectedAssets, long budget)
     {
         if (worldAssets.ContainsKey(asset.Key) || pendingWorld?.Source.Key == asset.Key)
@@ -364,8 +364,8 @@ internal sealed unsafe partial class ViewportRenderer
             }
         if (ProposedWorldBytes(asset) > budget)
             return false;
-        if (asset.Layout.Kept.Exists(kept => kept.Rdr2 is not null) && !Rdr2Supported)
-            throw new NotSupportedException("This GPU can't bind as many textures as Red Dead Redemption 2's material reads.");
+        if (asset.Layout.Kept.Exists(kept => !FamilyOf(kept.Material).Supported))
+            throw new NotSupportedException("This GPU can't bind as many textures as the asset's materials read.");
         CreateWorldPipelines();
         ChargeWorldMemory(asset.MemoryCost);
         BeginWorldUpload(asset);

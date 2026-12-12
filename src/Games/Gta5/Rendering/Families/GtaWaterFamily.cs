@@ -20,6 +20,9 @@ internal sealed class GtaWaterFamily(ViewportRenderer renderer) : GtaFamily(rend
 
     internal override bool Water => true;
 
+    // The model viewer draws its water as GTA V's other surfaces.
+    internal override bool ClaimsInViewer(SurfaceMaterial material) => false;
+
     /// <summary>
     /// Its material group's layout: its values, a repeating sampler, then its fog map, its static bump, its wave bump, its
     /// noise, its foam, a river's flow map, and the shore's foam's sampler, clamped along the shore.

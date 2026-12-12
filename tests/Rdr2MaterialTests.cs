@@ -72,7 +72,7 @@ public sealed class Rdr2MaterialTests
                     renderer.Show(new ViewportMesh(Vector3.Zero));
                 renderer.Frame(scene.Box);
                 renderer.SetTime(13);
-                rdr2 = renderer.Rdr2Supported;
+                rdr2 = renderer.Family<Rdr2SurfaceFamily>().Supported;
                 HikariHopper.Gpu.Texture target = gpu.Device.CreateTexture(new HikariHopper.Gpu.TextureDescriptor
                 {
                     Usage = HikariHopper.Gpu.TextureUsage.RenderAttachment | HikariHopper.Gpu.TextureUsage.CopySrc,
