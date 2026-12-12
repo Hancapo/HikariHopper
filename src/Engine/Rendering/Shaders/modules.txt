@@ -9,6 +9,7 @@ scene/mesh = Scene/scene.wgsl Scene/mesh.wgsl
 scene/lines = Scene/scene.wgsl Scene/lines.wgsl
 scene/outline = Scene/scene.wgsl Scene/outline.wgsl
 scene/reflection-map = Scene/sky_system.wgsl Scene/reflection_map.wgsl
+scene/shadow = Scene/shadow.wgsl
 scene/ground-shadow = Scene/scene.wgsl Scene/light.wgsl Scene/ground_shadow.wgsl
 
 post/ambient-occlusion = Scene/scene.wgsl Post/ambient_occlusion.wgsl
