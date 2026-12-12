@@ -502,8 +502,8 @@ internal sealed unsafe partial class ViewportRenderer
         hdrView = hdr.CreateView();
         hdrDepth = device.CreateTexture(new TextureDescriptor
         {
-            // Read by the lens flare's count of the sun's pixels (ViewportRenderer.LensFlare.cs), by the coronas
-            // (ViewportRenderer.Coronas.cs) and by the world's fog (ViewportRenderer.WorldFog.cs) where it's attached.
+            // Read by the lens flare's count of the sun's pixels (GtaWorldPasses.LensFlare.cs), by the coronas
+            // (GtaWorldPasses.Coronas.cs) and by the world's fog (ViewportRenderer.WorldFog.cs) where it's attached.
             Usage = TextureUsage.RenderAttachment | TextureUsage.CopySrc | TextureUsage.TextureBinding,
             Dimension = TextureDimension.D2,
             Size = new Extent3D((uint)hdrWidth, (uint)hdrHeight, 1),

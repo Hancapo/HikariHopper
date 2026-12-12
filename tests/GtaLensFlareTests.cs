@@ -249,10 +249,10 @@ public sealed class GtaLensFlareTests
     public void A_worlds_flare_counts_the_suns_pixels_and_is_drawn_over_its_sky_with_no_GPU_errors() =>
         WithFlareOverSky((renderer, _) =>
         {
-            Assert.True(renderer.WorldSunVisibility > .5f, $"visibility {renderer.WorldSunVisibility}");
-            Assert.Equal(5, renderer.WorldLensFlareSprites);
+            Assert.True(renderer.Gta().WorldSunVisibility > .5f, $"visibility {renderer.Gta().WorldSunVisibility}");
+            Assert.Equal(5, renderer.Gta().WorldLensFlareSprites);
             renderer.ClearWorld();
-            Assert.False(renderer.HasWorldLensFlare);
+            Assert.False(renderer.Gta().HasWorldLensFlare);
         });
 
     [Fact]
@@ -262,14 +262,14 @@ public sealed class GtaLensFlareTests
             // Settled at the window's size: every count since is the whole sun's.
             for (int frame = 0; frame < 8; frame++)
                 render();
-            float settled = renderer.WorldSunVisibility;
+            float settled = renderer.Gta().WorldSunVisibility;
             Assert.True(settled > .5f, $"visibility {settled}");
             // Twice the size: four times the pixels, while counts from the smaller target are still coming back.
             renderer.RenderScale = 2;
             for (int frame = 0; frame < 8; frame++)
             {
                 render();
-                Assert.True(renderer.WorldSunVisibility > settled * .8f, $"frame {frame}: visibility {renderer.WorldSunVisibility}, {settled} before");
+                Assert.True(renderer.Gta().WorldSunVisibility > settled * .8f, $"frame {frame}: visibility {renderer.Gta().WorldSunVisibility}, {settled} before");
             }
         });
 
@@ -277,17 +277,17 @@ public sealed class GtaLensFlareTests
     public void A_flare_shown_in_place_of_another_goes_by_none_of_the_counts_drawn_before_it() =>
         WithFlareOverSky((renderer, render) =>
         {
-            Assert.True(renderer.WorldSunVisibility > .5f, $"visibility {renderer.WorldSunVisibility}");
+            Assert.True(renderer.Gta().WorldSunVisibility > .5f, $"visibility {renderer.Gta().WorldSunVisibility}");
             // A new world's flare, the sun now behind the camera: the last world's counts still being read back say
             // it showed, its own that it doesn't.
-            renderer.ShowWorldLensFlare(Flare());
+            renderer.Gta().ShowWorldLensFlare(Flare());
             Vector3 sun = DayCycle.SunDirection(14);
             renderer.Camera.Place(new Vector3(0, 0, 50), MathF.Atan2(sun.Y, sun.X), MathF.Asin(sun.Z));
             for (int frame = 0; frame < 8; frame++)
             {
                 render();
-                Assert.Equal(0, renderer.WorldSunVisibility);
-                Assert.Equal(0, renderer.WorldLensFlareSprites);
+                Assert.Equal(0, renderer.Gta().WorldSunVisibility);
+                Assert.Equal(0, renderer.Gta().WorldLensFlareSprites);
             }
         });
 
@@ -322,16 +322,16 @@ public sealed class GtaLensFlareTests
                 Vector3 sun = DayCycle.SunDirection(14);
                 // Looking straight at the sun.
                 renderer.Camera.Place(new Vector3(0, 0, 50), MathF.Atan2(-sun.Y, -sun.X), -MathF.Asin(sun.Z));
-                renderer.ShowWorldSky(Octahedron());
-                renderer.ShowWorldLensFlare(Flare());
-                Assert.True(renderer.HasWorldLensFlare);
+                renderer.Gta().ShowWorldSky(Octahedron());
+                renderer.Gta().ShowWorldLensFlare(Flare());
+                Assert.True(renderer.Gta().HasWorldLensFlare);
                 HikariHopper.Gpu.TextureView view = target.CreateView();
                 void Render()
                 {
                     renderer.RenderTo(view);
                     Thread.Sleep(5);
                 }
-                for (int frame = 0; frame < 60 && renderer.WorldLensFlareSprites == 0; frame++)
+                for (int frame = 0; frame < 60 && renderer.Gta().WorldLensFlareSprites == 0; frame++)
                     Render();
                 test(renderer, Render);
                 var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);

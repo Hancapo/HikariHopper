@@ -10,7 +10,7 @@ namespace HikariHopper.Rendering;
 // added into the HDR target in a pass of their own, reading the scene's depth, before the bloom and the tone map. Only
 // with a GTA V sky shown, once the world has given its coronas' textures (ShowWorldCoronas) and the lights to draw
 // them on (SetWorldCoronas).
-internal sealed unsafe partial class ViewportRenderer
+internal sealed partial class GtaWorldPasses
 {
     private GtaCoronaData? coronaData;
     private HikariHopper.Gpu.Texture[] coronaTextures = [];
@@ -42,10 +42,10 @@ internal sealed unsafe partial class ViewportRenderer
         var owned = new List<HikariHopper.Gpu.Texture>();
         TextureView Own(DictionaryTexture? source)
         {
-            if (source is null || CreateTexture(source) is not var (texture, block))
-                return clear!;
+            if (source is null || renderer.CreateTexture(source) is not var (texture, block))
+                return renderer.Clear!;
             for (int level = 0; level < source.MipCount; level++)
-                WriteLevel(source, texture, block, level);
+                renderer.WriteLevel(source, texture, block, level);
             owned.Add(texture);
             return texture.CreateView();
         }
@@ -163,12 +163,12 @@ internal sealed unsafe partial class ViewportRenderer
         });
         Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
         {
-            Label = "gta5/coronas", Code = Module("gta5/coronas"),
+            Label = "gta5/coronas", Code = ViewportRenderer.Module("gta5/coronas"),
         }));
-        PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [sceneLayout, coronaLayout] });
+        PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [renderer.SceneLayout, coronaLayout] });
         // Added (BS_Add), over whatever's there; the HDR target's alpha, the sky's cover, is left as it is.
         var add = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.One };
-        coronaPipeline = Compile("gta-coronas", () => new RenderPipelineDescriptor
+        coronaPipeline = renderer.Compile("gta-coronas", () => new RenderPipelineDescriptor
         {
             Layout = layout,
             Vertex = new VertexState { Module = shader.Value, EntryPoint = "vs_gta_corona" },
@@ -177,7 +177,7 @@ internal sealed unsafe partial class ViewportRenderer
             {
                 Module = shader.Value,
                 EntryPoint = "fs_gta_corona",
-                Targets = new[] { new ColorTargetState { Format = HdrFormat, Blend = new BlendState { Color = add, Alpha = add }, WriteMask = ColorWriteMask.Red | ColorWriteMask.Green | ColorWriteMask.Blue } },
+                Targets = new[] { new ColorTargetState { Format = ViewportRenderer.HdrFormat, Blend = new BlendState { Color = add, Alpha = add }, WriteMask = ColorWriteMask.Red | ColorWriteMask.Green | ColorWriteMask.Blue } },
             },
         }, prepare);
         if (prepare)
@@ -203,11 +203,11 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>The coronas, added over the world once it's drawn; nothing without a GTA V sky or coronas to draw.</summary>
     private void DrawWorldCoronas(CommandEncoder encoder)
     {
-        if (!worldShown || worldSky is null || coronaData is not { } data || coronaCount == 0 || coronaInstances is null || coronaLights is null
-            || hdrDepthView is null)
+        if (!renderer.WorldShown || worldSky is null || coronaData is not { } data || coronaCount == 0 || coronaInstances is null || coronaLights is null
+            || renderer.HdrDepthView is null)
             return;
         CreateCoronaPipeline();
-        if (coronaGroup is null || !ReferenceEquals(coronaGroupDepth, hdrDepthView))
+        if (coronaGroup is null || !ReferenceEquals(coronaGroupDepth, renderer.HdrDepthView))
         {
             coronaGroup = device.CreateBindGroup(new BindGroupDescriptor
             {
@@ -217,29 +217,29 @@ internal sealed unsafe partial class ViewportRenderer
                     new BindGroupEntry { Binding = 0, Buffer = skyUniforms!, Size = GtaSky.Bytes },
                     new BindGroupEntry { Binding = 8, Buffer = coronaUniforms!, Size = GtaCoronas.Bytes },
                     new BindGroupEntry { Binding = 9, Buffer = coronaInstances, Size = (ulong)coronaCapacity * GtaCoronaInstance.Bytes },
-                    new BindGroupEntry { Binding = 10, TextureView = hdrDepthView },
+                    new BindGroupEntry { Binding = 10, TextureView = renderer.HdrDepthView },
                     new BindGroupEntry { Binding = 11, TextureView = coronaView! },
                     new BindGroupEntry { Binding = 12, TextureView = flareView! },
                     new BindGroupEntry { Binding = 13, Sampler = coronaSampler! },
                     new BindGroupEntry { Binding = 14, Buffer = coronaLights, Size = (ulong)coronaCapacity * sizeof(float) },
                 ],
             });
-            coronaGroupDepth = hdrDepthView;
+            coronaGroupDepth = renderer.HdrDepthView;
         }
-        Vector3 eye = Camera.Eye;
+        Vector3 eye = renderer.Camera.Eye;
         float ground = data.HeightMap?.MinimumInterpolated(eye.X, eye.Y) ?? 0;
-        GtaCoronas.Write(coronaValues, data.Visuals, Hours, Camera.Right, Camera.Up, Camera.Forward, OrbitCamera.TanHalf, Aspect, hdrWidth,
-            sceneClock.Elapsed.TotalSeconds, MathF.Max(0, eye.Z - ground), coronaCount, timecycle);
+        GtaCoronas.Write(coronaValues, data.Visuals, renderer.Hours, renderer.Camera.Right, renderer.Camera.Up, renderer.Camera.Forward, OrbitCamera.TanHalf, renderer.Aspect, renderer.HdrWidth,
+            renderer.SceneTime.TotalSeconds, MathF.Max(0, eye.Z - ground), coronaCount, renderer.TimecycleSample);
         queue.WriteBuffer(coronaUniforms!, 0, (ReadOnlySpan<Vector4>)coronaValues);
         Span<float> lightsOn = coronaLightValues.AsSpan(0, coronaCount);
-        GtaCoronas.LightMultipliers(coronaList, Hours, FlashMilliseconds, lightsOn);
+        GtaCoronas.LightMultipliers(coronaList, renderer.Hours, renderer.FlashMilliseconds, lightsOn);
         queue.WriteBuffer(coronaLights, 0, (ReadOnlySpan<float>)lightsOn);
         RenderPassEncoder pass = encoder.BeginRenderPass(new RenderPassDescriptor
         {
-            ColorAttachments = [new RenderPassColorAttachment { View = hdrView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
+            ColorAttachments = [new RenderPassColorAttachment { View = renderer.HdrView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
         });
         pass.SetPipeline(coronaPipeline!);
-        pass.SetBindGroup(0, sceneGroup);
+        pass.SetBindGroup(0, renderer.SceneGroup);
         pass.SetBindGroup(1, coronaGroup);
         // Each corona's two layers, then its flare.
         pass.Draw(4, (uint)coronaCount * 3);

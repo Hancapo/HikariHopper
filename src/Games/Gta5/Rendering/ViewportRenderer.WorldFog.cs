@@ -39,7 +39,7 @@ internal sealed unsafe partial class ViewportRenderer
         ClearWorldFog();
     }
 
-    private void ClearWorldFog()
+    internal void ClearWorldFog()
     {
         if (worldFogBuffer is null)
             return;
@@ -49,7 +49,7 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     // The frame's fog: the sky's fog constants, just written, and the fog rays' at this hour.
-    private void WriteWorldFog(ReadOnlySpan<Vector4> skyValues)
+    internal void WriteWorldFog(ReadOnlySpan<Vector4> skyValues)
     {
         skyValues.Slice(GtaSky.FogStart, GtaSky.FogVectors).CopyTo(worldFogValues);
         worldFogValues[GtaSky.FogVectors] = GtaSky.FogRays(Hours, timecycle);

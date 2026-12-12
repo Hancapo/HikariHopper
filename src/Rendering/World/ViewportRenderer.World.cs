@@ -690,11 +690,7 @@ internal sealed unsafe partial class ViewportRenderer
         worldNodeAssetsDirty = worldSourcesDirty = worldVisibilityDirty = true;
         foreach (WorldBufferPages? pages in new[] { worldVertexPages, worldIndexPages, worldStoragePages, worldUniformPages })
             pages?.Clear();
-        ClearWorldSky();
         ShowWorldPasses(null);
-        ClearWorldLensFlare();
-        ClearWorldCloudHats();
-        ClearWorldCoronas();
     }
 
     /// <summary>The material groups an asset up draws with, and whether each samples with the surface sampler now.</summary>

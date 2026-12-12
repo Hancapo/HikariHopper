@@ -460,23 +460,23 @@ public sealed class GtaCloudHatsTests
             renderer.Camera.Place(new Vector3(0, 0, 50), 0, -.3f);
             renderer.SetTime(14);
             // A hat with no sky isn't drawn: it takes the sky's fog.
-            renderer.ShowWorldCloudHats(Ring());
-            Assert.True(renderer.HasWorldCloudHats);
+            renderer.Gta().ShowWorldCloudHats(Ring());
+            Assert.True(renderer.Gta().HasWorldCloudHats);
             renderer.RenderTo(target.CreateView());
-            Assert.Equal(0, renderer.WorldCloudHatDraws);
-            renderer.ShowWorldSky(Dome());
+            Assert.Equal(0, renderer.Gta().WorldCloudHatDraws);
+            renderer.Gta().ShowWorldSky(Dome());
             renderer.RenderTo(target.CreateView());
-            Assert.Equal(2, renderer.WorldCloudHatDraws);
+            Assert.Equal(2, renderer.Gta().WorldCloudHatDraws);
             // At night, the animation moving on, and the hat shown again in place of itself.
             renderer.SetTime(23);
             renderer.RenderTo(target.CreateView());
-            renderer.ShowWorldCloudHats(Ring());
+            renderer.Gta().ShowWorldCloudHats(Ring());
             renderer.RenderTo(target.CreateView());
-            Assert.Equal(2, renderer.WorldCloudHatDraws);
+            Assert.Equal(2, renderer.Gta().WorldCloudHatDraws);
             var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
             Assert.True(type == HikariHopper.Gpu.ErrorType.NoError, message);
             renderer.ClearWorld();
-            Assert.False(renderer.HasWorldCloudHats);
+            Assert.False(renderer.Gta().HasWorldCloudHats);
             renderer.Dispose();
             target.Destroy();
         }

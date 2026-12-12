@@ -29,7 +29,7 @@ internal sealed unsafe partial class ViewportRenderer
     /// The HDR passes' attachments: the HDR target, the sub-sampled alpha, and what the world's ambient occlusion takes
     /// out (its ambient with nothing baked into it, its normals with no albedo), cleared as it begins.
     /// </summary>
-    private RenderPassColorAttachment[] HdrAttachments(bool clear) =>
+    internal RenderPassColorAttachment[] HdrAttachments(bool clear) =>
     [
         new RenderPassColorAttachment
         {

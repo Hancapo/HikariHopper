@@ -75,6 +75,8 @@ internal sealed class Rdr2WorldPasses : WorldPasses
     /// <summary>The sky shown.</summary>
     internal Rdr2Sky Sky { get; }
 
+    internal override bool HasSky => true;
+
     /// <summary>The least time between two builds of the sky's tables while the hour keeps moving (longer in tests).</summary>
     internal TimeSpan TablesInterval { get; set; } = TimeSpan.FromSeconds(.25);
 
@@ -403,7 +405,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
         OrbitCamera camera = renderer.Camera;
         float hours = renderer.Hours;
         Sky.Write(values, hours, DayCycle.SunDirection(hours, renderer.Sky), DayCycle.MoonDirection(hours, renderer.Sky), renderer.Key.Sun, camera.Eye,
-            renderer.SceneSeconds);
+            renderer.SceneTime.TotalSeconds);
         // The camera's rays, for the aerial perspective.
         values[Rdr2Sky.CameraRays] = new Vector4(camera.Forward, Sky.AerialFarClip);
         values[Rdr2Sky.CameraRays + 1] = new Vector4(camera.Right * (renderer.Aspect * OrbitCamera.TanHalf), 0);

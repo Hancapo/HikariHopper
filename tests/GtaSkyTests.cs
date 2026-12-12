@@ -168,8 +168,8 @@ public sealed class GtaSkyTests
                 return Pixel(gpu, target, Width / 2, 2);
             }
             uint backdrop = Middle();
-            renderer.ShowWorldSky(Octahedron());
-            Assert.True(renderer.HasWorldSky);
+            renderer.Gta().ShowWorldSky(Octahedron());
+            Assert.True(renderer.Gta().HasWorldSky);
             uint day = Middle();
             // What the water reflects, the sky and its clouds, drawn from the mirrored view at twice the reflections' width.
             Assert.NotNull(renderer.WaterReflection);
@@ -180,13 +180,13 @@ public sealed class GtaSkyTests
             Assert.Equal(5u, renderer.WaterRippleBump.GetMipLevelCount());
             renderer.SetTime(23);
             Middle();
-            Assert.True(renderer.WorldSkyPasses.Stars);
-            Assert.False(renderer.WorldSkyPasses.Sun);
+            Assert.True(renderer.Gta().WorldSkyPasses.Stars);
+            Assert.False(renderer.Gta().WorldSkyPasses.Sun);
             var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
             Assert.True(type == HikariHopper.Gpu.ErrorType.NoError, message);
             Assert.NotEqual(backdrop, day);
             renderer.ClearWorld();
-            Assert.False(renderer.HasWorldSky);
+            Assert.False(renderer.Gta().HasWorldSky);
             renderer.Dispose();
             target.Destroy();
         }

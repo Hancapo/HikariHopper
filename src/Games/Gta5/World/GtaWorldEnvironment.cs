@@ -44,14 +44,17 @@ internal sealed class GtaWorldEnvironment : WorldEnvironment
 
     public override bool Update(ViewportRenderer viewport, float hours)
     {
-        // The sky as soon as it's read, and again for a viewport that hasn't it.
-        if (sky.IsCompletedSuccessfully && sky.Result is { } dome && !viewport.HasWorldSky)
-            viewport.ShowWorldSky(dome);
-        if (lensFlare.IsCompletedSuccessfully && lensFlare.Result is { } flare && !viewport.HasWorldLensFlare)
-            viewport.ShowWorldLensFlare(flare);
-        if (cloudHats.IsCompletedSuccessfully && cloudHats.Result is { } hats && !viewport.HasWorldCloudHats)
-            viewport.ShowWorldCloudHats(hats);
-        bool bindAgain = UpdateCoronas(viewport, hours);
+        // The game's passes on a viewport that hasn't them (a new one, or one whose world was cleared); then the sky as
+        // soon as it's read, and again for passes that haven't it.
+        if (viewport.WorldPasses is not GtaWorldPasses passes)
+            viewport.ShowWorldPasses(passes = new GtaWorldPasses(viewport));
+        if (sky.IsCompletedSuccessfully && sky.Result is { } dome && !passes.HasWorldSky)
+            passes.ShowWorldSky(dome);
+        if (lensFlare.IsCompletedSuccessfully && lensFlare.Result is { } flare && !passes.HasWorldLensFlare)
+            passes.ShowWorldLensFlare(flare);
+        if (cloudHats.IsCompletedSuccessfully && cloudHats.Result is { } hats && !passes.HasWorldCloudHats)
+            passes.ShowWorldCloudHats(hats);
+        bool bindAgain = UpdateCoronas(passes, viewport, hours);
         UpdateLodLights(viewport, hours);
         return bindAgain;
     }
@@ -93,14 +96,14 @@ internal sealed class GtaWorldEnvironment : WorldEnvironment
     // The coronas' textures once they're read, and their lights again when the cut's lights were bound again, the hour
     // changed, or the camera went far enough for other LOD lights to be in reach. True when they're first shown: the
     // cut's lights are bound again, with their coronas this time.
-    private bool UpdateCoronas(ViewportRenderer viewport, float hours)
+    private bool UpdateCoronas(GtaWorldPasses passes, ViewportRenderer viewport, float hours)
     {
         if (!coronas.IsCompletedSuccessfully || coronas.Result is not { } data)
             return false;
         bool bindAgain = false;
-        if (!coronasShown || !viewport.HasWorldCoronas)
+        if (!coronasShown || !passes.HasWorldCoronas)
         {
-            viewport.ShowWorldCoronas(data);
+            passes.ShowWorldCoronas(data);
             coronasShown = true;
             coronasDue = true;
             bindAgain = true;
@@ -113,7 +116,7 @@ internal sealed class GtaWorldEnvironment : WorldEnvironment
         coronaHour = hour;
         coronaEye = eye;
         GtaCoronas.Build(coronaBuffer, coronaLights, coronaScene, data.LodLights, data.Visuals, eye, hour, CoronaMargin);
-        viewport.SetWorldCoronas(coronaBuffer);
+        passes.SetWorldCoronas(coronaBuffer);
         return bindAgain;
     }
 }

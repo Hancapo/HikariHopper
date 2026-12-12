@@ -342,7 +342,7 @@ public sealed class SubSampledAlphaTests
                 renderer.ProcessWorldUploads();
             var node = new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, Vector3.Zero, 30, 100000, 0, 0);
             renderer.SetWorldSelection(new RedFury.World.WorldSelection([node], [key]));
-            renderer.ShowWorldSky(GtaSkyTests.Octahedron());
+            renderer.Gta().ShowWorldSky(GtaSkyTests.Octahedron());
             Frame frame = Finish(gpu, renderer);
             renderer.ClearWorld();
             return frame;

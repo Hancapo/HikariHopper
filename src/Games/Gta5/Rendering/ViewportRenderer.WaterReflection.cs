@@ -14,7 +14,9 @@ namespace HikariHopper.Rendering;
 internal sealed unsafe partial class ViewportRenderer
 {
     private Texture? waterReflection, waterReflectionDepth, waterReflectionFar;
-    private TextureView? waterReflectionView, waterReflectionDepthView;
+    private TextureView? waterReflectionView, waterReflectionDepthView, waterReflectionFarView;
+    // The cloud hats' depth layout the far group was made for: the passes' own, made again with them.
+    private BindGroupLayout? waterReflectionFarLayout;
     private Texture[] waterReflectionSpares = [];
     private RenderPassColorAttachment[] waterReflectionAttachments = [];
     private Buffer? waterReflectionScene;
@@ -95,7 +97,7 @@ internal sealed unsafe partial class ViewportRenderer
         waterReflectionDepth = Target(DepthFormat, TextureUsage.RenderAttachment);
         waterReflectionDepthView = waterReflectionDepth.CreateView();
         waterReflectionFar = Target(DepthFormat, TextureUsage.RenderAttachment | TextureUsage.TextureBinding);
-        TextureView far = waterReflectionFar.CreateView();
+        TextureView far = waterReflectionFarView = waterReflectionFar.CreateView();
         // Nought, as far as reversed Z goes: nothing in the reflection is near enough for a cloud to fade against.
         CommandEncoder encoder = device.CreateCommandEncoder();
         RenderPassEncoder clear = encoder.BeginRenderPass(new RenderPassDescriptor
@@ -111,11 +113,7 @@ internal sealed unsafe partial class ViewportRenderer
             Layout = sceneLayout,
             Entries = [new BindGroupEntry { Binding = 0, Buffer = waterReflectionScene, Size = SceneBytes }],
         });
-        waterReflectionFarGroup = cloudHatDepthLayout is null ? null : device.CreateBindGroup(new BindGroupDescriptor
-        {
-            Layout = cloudHatDepthLayout,
-            Entries = [new BindGroupEntry { Binding = 0, TextureView = far }],
-        });
+        waterReflectionFarGroup = null;
     }
 
     private void DestroyWaterReflection()
@@ -126,7 +124,7 @@ internal sealed unsafe partial class ViewportRenderer
         foreach (Texture spare in waterReflectionSpares)
             spare.Destroy();
         waterReflection = waterReflectionDepth = waterReflectionFar = null;
-        waterReflectionView = waterReflectionDepthView = null;
+        waterReflectionView = waterReflectionDepthView = waterReflectionFarView = null;
         waterReflectionSpares = [];
         waterReflectionAttachments = [];
         waterReflectionFarGroup = null;
@@ -136,15 +134,24 @@ internal sealed unsafe partial class ViewportRenderer
     /// The water reflection for this frame: the sky and the cloud hats from the mirrored camera, after the sky's
     /// constants and cloud noise are made for the frame.
     /// </summary>
-    private void DrawWaterReflection(CommandEncoder encoder)
+    internal void DrawWaterReflection(CommandEncoder encoder)
     {
-        if (worldSky is null)
+        if (Gta is not { WorldSky: not null } gta)
             return;
-        CreateCloudHatLayouts();
-        if (waterReflection is null || waterReflection.GetWidth() != WaterReflectionWidth || waterReflectionFarGroup is null)
+        gta.CreateCloudHatLayouts();
+        if (waterReflection is null || waterReflection.GetWidth() != WaterReflectionWidth)
         {
             CreateWaterReflection();
             CreateLightGroups();
+        }
+        if (waterReflectionFarGroup is null || !ReferenceEquals(waterReflectionFarLayout, gta.CloudHatDepthLayout))
+        {
+            waterReflectionFarLayout = gta.CloudHatDepthLayout!;
+            waterReflectionFarGroup = device.CreateBindGroup(new BindGroupDescriptor
+            {
+                Layout = waterReflectionFarLayout,
+                Entries = [new BindGroupEntry { Binding = 0, TextureView = waterReflectionFarView! }],
+            });
         }
         // The scene's constants but for the view, mirrored, and the target's size.
         scene.AsSpan().CopyTo(waterReflectionValues);
@@ -164,9 +171,9 @@ internal sealed unsafe partial class ViewportRenderer
                 DepthClearValue = 0,
             },
         });
-        DrawWorldSky(pass, waterReflectionSceneGroup);
-        if (PrepareCloudHats() && cloudHatMirrored is { } mirroredHats)
-            DrawCloudHatMeshes(pass, mirroredHats, waterReflectionSceneGroup!, waterReflectionFarGroup!);
+        gta.DrawWorldSky(pass, waterReflectionSceneGroup);
+        if (gta.PrepareCloudHats() && gta.CloudHatMirrored is { } mirroredHats)
+            gta.DrawCloudHatMeshes(pass, mirroredHats, waterReflectionSceneGroup!, waterReflectionFarGroup!);
         pass.End();
     }
 }

@@ -340,7 +340,7 @@ internal sealed unsafe partial class ViewportRenderer
 
     // A pipeline from the shared ones, compiled now if it isn't (or waited for if it's compiling); or, preparing, only
     // started compiling in the background, null until it's asked for.
-    private RenderPipeline Compile(string key, Func<RenderPipelineDescriptor> describe, bool prepare)
+    internal RenderPipeline Compile(string key, Func<RenderPipelineDescriptor> describe, bool prepare)
     {
         if (!prepare)
             return gpu.Pipeline(key, () => device.CreateRenderPipelineSync(describe()));
@@ -359,10 +359,7 @@ internal sealed unsafe partial class ViewportRenderer
         // GTA V's world has its sky behind it, and its fog over it.
         if (families.Contains(WorldFamily.Gta))
         {
-            CreateSkyPipelines(prepare: true);
-            CreateCloudHatPipeline(prepare: true);
-            CreateCoronaPipeline(prepare: true);
-            CreateDistantLightsPipeline(prepare: true);
+            GtaWorldPasses.PrepareFor(this);
             CreateWorldFogPipeline(prepare: true);
         }
     }
@@ -629,8 +626,9 @@ internal sealed unsafe partial class ViewportRenderer
     /// </summary>
     private RenderPassEncoder DrawWorld(RenderPassEncoder pass, CommandEncoder encoder)
     {
+        WorldPasses? passes = ShownPasses;
         if (listedAssets.Count == 0 || worldInstanceLayout is null)
-            return DrawCloudHats(pass, encoder, depthCopied: false);
+            return passes?.DrawBeforeBlended(pass, encoder, depthCopied: false) ?? pass;
         DrawWorldPass(pass, OpaqueBundle);
         // RDR2's sub-sampled cut-outs put together before anything is drawn over them.
         if (WorldSubSampled())
@@ -649,11 +647,10 @@ internal sealed unsafe partial class ViewportRenderer
         }
         // GTA V's fog over what's drawn so far, once its sky is shown (ViewportRenderer.WorldFog.cs): the rest of the
         // pass reads the depth, which nothing after writes.
-        bool fog = worldSky is not null;
+        bool fog = passes is { Fogs: true };
         WorldFogged = fog;
         // Or what the world's game lays over it (RDR2's aerial perspective and height fog, Rdr2WorldPasses.cs).
-        WorldPasses? passes = fog ? null : ShownPasses;
-        bool aerial = passes is { Overlays: true };
+        bool aerial = !fog && passes is { Overlays: true };
         bool overlaid = fog || aerial;
         // The water over what's behind it, which it refracts and reflects: the pass ends while that's copied. With the
         // fog it ends here anyway, and the depth is copied for the cloud hats to fade against.
@@ -696,8 +693,9 @@ internal sealed unsafe partial class ViewportRenderer
             pass.SetBindGroup(0, sceneGroup);
             pass.SetBindGroup(2, lightGroup!);
         }
-        // The cloud hats after the water, as the game draws them after its sky, before the other blended surfaces.
-        pass = DrawCloudHats(pass, encoder, depthCopied);
+        // GTA V's cloud hats after the water, as the game draws them after its sky, before the other blended surfaces.
+        if (passes is not null)
+            pass = passes.DrawBeforeBlended(pass, encoder, depthCopied);
         DrawBlended(pass, worldBlendedDraws);
         return pass;
     }

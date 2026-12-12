@@ -63,7 +63,7 @@ internal sealed unsafe partial class ViewportRenderer
         return waterPlaceholder.CreateView();
     }
 
-    private TextureView WaterDepthView()
+    internal TextureView WaterDepthView()
     {
         if (waterDepthView is { } view)
             return view;

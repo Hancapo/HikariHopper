@@ -34,8 +34,8 @@ public sealed class ExposureAdaptationTests
             renderer.Camera.Free = true;
             renderer.Camera.Place(new Vector3(0, 0, 50), 0, 0);
             renderer.SetTime(14);
-            renderer.ShowWorldSky(GtaSkyTests.Octahedron());
-            Assert.True(renderer.HasWorldSky);
+            renderer.Gta().ShowWorldSky(GtaSkyTests.Octahedron());
+            Assert.True(renderer.Gta().HasWorldSky);
             HikariHopper.Gpu.TextureView view = target.CreateView();
             test(renderer, () => renderer.RenderTo(view));
             var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);

@@ -417,7 +417,6 @@ public sealed class Rdr2SkyTests
             var passes = new Rdr2WorldPasses(renderer, sky);
             renderer.ShowWorldPasses(passes);
             Assert.Same(passes, renderer.WorldPasses);
-            Assert.False(renderer.HasWorldSky);
             uint day = Middle();
             Middle();
             Assert.Equal(1, passes.Builds);

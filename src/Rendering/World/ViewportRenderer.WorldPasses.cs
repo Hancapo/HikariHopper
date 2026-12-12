@@ -52,6 +52,30 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>Where the world's drawn from: the camera, while it's shown.</summary>
     internal Vector3 Origin => origin;
 
-    /// <summary>The scene's clock, in seconds, which what moves on its own goes by.</summary>
-    internal double SceneSeconds => sceneClock.Elapsed.TotalSeconds;
+    /// <summary>The scene's clock, which what moves on its own goes by.</summary>
+    internal TimeSpan SceneTime => sceneClock.Elapsed;
+
+    /// <summary>The timecycle's light at the hour and place shown.</summary>
+    internal TimecycleLight Cycle => cycle;
+
+    internal int HdrWidth => hdrWidth;
+
+    internal int HdrHeight => hdrHeight;
+
+    internal TextureView? HdrView => hdrView;
+
+    internal HikariHopper.Gpu.Texture? HdrDepth => hdrDepth;
+
+    /// <summary>The copy of the HDR depth the water and what's after it read.</summary>
+    internal HikariHopper.Gpu.Texture? WaterDepth => waterDepth;
+
+    /// <summary>The flat normal's view (a half), and a white texture's.</summary>
+    internal TextureView Flat => flat!;
+
+    internal TextureView White => white!;
+
+    /// <summary>The frame's mean luminance and its exposure, as last measured.</summary>
+    internal Buffer? Measured => measured;
+
+    internal BindGroup? LightGroup => lightGroup;
 }

@@ -568,19 +568,9 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         if (lit)
         {
             DrawSceneReflections(encoder);
-            cloudHatsPrepared = false;
-            bool sky = DrawWorldSkyNoise(encoder);
-            // What GTA V's water reflects, its sky and clouds, before the water is drawn (ViewportRenderer.WaterReflection.cs).
-            if (sky)
-            {
-                DrawWaterReflection(encoder);
-                // And its ripples and waves, stepped on for the frame (ViewportRenderer.WaterRipples.cs, .WaterWaves.cs).
-                DrawWaterRipples(encoder);
-                DrawWaterWaves(encoder);
-            }
-            // Or the world's game's own sky (World/WorldPasses.cs).
-            WorldPasses? passes = sky ? null : ShownPasses;
-            bool ownSky = passes is not null && passes.Prepare(encoder);
+            // The world's game's own passes, and its sky (World/WorldPasses.cs).
+            WorldPasses? passes = ShownPasses;
+            bool sky = passes is not null && passes.Prepare(encoder);
             RenderPassEncoder hdrPass = encoder.BeginRenderPass(new RenderPassDescriptor
             {
                 ColorAttachments = HdrAttachments(clear: true),
@@ -597,20 +587,15 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             hdrPass.SetBindGroup(2, lightGroup!);
             // A world's sky first, behind it: the frame is then covered.
             if (sky)
-                DrawWorldSky(hdrPass);
-            else if (ownSky)
                 passes!.DrawSky(hdrPass);
             if (drawable)
                 hdrPass = DrawSurfaces(hdrPass, encoder: encoder);
             if (worldShown)
                 hdrPass = DrawWorld(hdrPass, encoder);
             hdrPass.End();
-            // GTA V's distant LOD lights and coronas on its world's lights, then its lens flare over everything, before the
-            // post-process.
-            DrawWorldDistantLights(encoder);
-            DrawWorldCoronas(encoder);
+            // What the game draws over everything before the post-process (GTA V's coronas and lens flare).
             if (sky)
-                DrawWorldLensFlare(encoder);
+                passes!.DrawOver(encoder);
             // Then GTA V's sub-sampled cut-outs are blended with what is behind them (ViewportRenderer.SubSampleAlpha.cs).
             CombineSubSampledAlpha(encoder, drawable);
             MeasureFrame(encoder);
@@ -697,7 +682,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         Antialias(encoder);
         Present(encoder, target);
         queue.Submit(encoder.Finish());
-        MapLensFlareCount();
+        worldPasses?.Submitted();
     }
 
     /// <summary>Draws a frame offscreen, to a target in the window's format, for tests.</summary>
@@ -824,7 +809,6 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         DisposeAntialiasing();
         DestroyOutline();
         ClearWorld();
-        perlinMap?.Destroy();
         ClearSurfaces();
         if (surface is not null)
         {
