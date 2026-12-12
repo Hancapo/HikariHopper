@@ -11,7 +11,7 @@ namespace HikariHopper.Rendering;
 // with its clouds, the moon and the sun) and the cloud hats are drawn from it into a target twice the reflection
 // setting's width and half as tall, as the game's is half as tall as it's wide. The water reads it where its reflected
 // view meets it through that mirrored view. The world itself isn't drawn into it.
-internal sealed unsafe partial class ViewportRenderer
+internal sealed partial class GtaLighting
 {
     private Texture? waterReflection, waterReflectionDepth, waterReflectionFar;
     private TextureView? waterReflectionView, waterReflectionDepthView, waterReflectionFarView;
@@ -23,12 +23,12 @@ internal sealed unsafe partial class ViewportRenderer
     private BindGroup? waterReflectionSceneGroup, waterReflectionFarGroup;
     private Texture? waterReflectionPlaceholder;
     private TextureView? waterReflectionPlaceholderView;
-    private readonly float[] waterReflectionValues = new float[SceneBytes / sizeof(float)];
+    private readonly float[] waterReflectionValues = new float[ViewportRenderer.SceneBytes / sizeof(float)];
 
     /// <summary>The water reflection's size: twice the reflection setting's width, half as tall.</summary>
-    internal uint WaterReflectionWidth => reflectionWidth * 2;
+    internal uint WaterReflectionWidth => renderer.ReflectionWidth * 2;
 
-    internal uint WaterReflectionHeight => reflectionWidth;
+    internal uint WaterReflectionHeight => renderer.ReflectionWidth;
 
     /// <summary>The water reflection, for tests; null before a GTA V sky has been drawn into it.</summary>
     internal Texture? WaterReflection => waterReflection;
@@ -39,8 +39,8 @@ internal sealed unsafe partial class ViewportRenderer
     /// </summary>
     private Matrix4x4 WaterReflectionViewProjection()
     {
-        float plane = GtaSky.WaterLevel - origin.Z;
-        return Matrix4x4.CreateReflection(new Plane(Vector3.UnitZ, -plane)) * sceneViewProjection;
+        float plane = GtaSky.WaterLevel - renderer.Origin.Z;
+        return Matrix4x4.CreateReflection(new Plane(Vector3.UnitZ, -plane)) * renderer.SceneViewProjection;
     }
 
     /// <summary>The water reflection's view for the water to read it by; a placeholder before there's one.</summary>
@@ -53,7 +53,7 @@ internal sealed unsafe partial class ViewportRenderer
             Usage = TextureUsage.TextureBinding,
             Dimension = TextureDimension.D2,
             Size = new Extent3D(1, 1, 1),
-            Format = HdrFormat,
+            Format = ViewportRenderer.HdrFormat,
             MipLevelCount = 1,
             SampleCount = 1,
         });
@@ -75,13 +75,13 @@ internal sealed unsafe partial class ViewportRenderer
             MipLevelCount = 1,
             SampleCount = 1,
         });
-        waterReflection = Target(HdrFormat, TextureUsage.RenderAttachment | TextureUsage.TextureBinding | TextureUsage.CopySrc);
+        waterReflection = Target(ViewportRenderer.HdrFormat, TextureUsage.RenderAttachment | TextureUsage.TextureBinding | TextureUsage.CopySrc);
         waterReflectionView = waterReflection.CreateView();
         waterReflectionSpares =
         [
-            Target(SubSampledFormat, TextureUsage.RenderAttachment),
-            Target(OccludableFormat, TextureUsage.RenderAttachment),
-            Target(OccludableFormat, TextureUsage.RenderAttachment),
+            Target(ViewportRenderer.SubSampledFormat, TextureUsage.RenderAttachment),
+            Target(ViewportRenderer.OccludableFormat, TextureUsage.RenderAttachment),
+            Target(ViewportRenderer.OccludableFormat, TextureUsage.RenderAttachment),
         ];
         waterReflectionAttachments =
         [
@@ -94,9 +94,9 @@ internal sealed unsafe partial class ViewportRenderer
                 ClearValue = new Color(0, 0, 0, 0),
             }),
         ];
-        waterReflectionDepth = Target(DepthFormat, TextureUsage.RenderAttachment);
+        waterReflectionDepth = Target(ViewportRenderer.DepthFormat, TextureUsage.RenderAttachment);
         waterReflectionDepthView = waterReflectionDepth.CreateView();
-        waterReflectionFar = Target(DepthFormat, TextureUsage.RenderAttachment | TextureUsage.TextureBinding);
+        waterReflectionFar = Target(ViewportRenderer.DepthFormat, TextureUsage.RenderAttachment | TextureUsage.TextureBinding);
         TextureView far = waterReflectionFarView = waterReflectionFar.CreateView();
         // Nought, as far as reversed Z goes: nothing in the reflection is near enough for a cloud to fade against.
         CommandEncoder encoder = device.CreateCommandEncoder();
@@ -107,11 +107,11 @@ internal sealed unsafe partial class ViewportRenderer
         });
         clear.End();
         queue.Submit(encoder.Finish());
-        waterReflectionScene ??= device.CreateBuffer(new BufferDescriptor { Size = SceneBytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
+        waterReflectionScene ??= device.CreateBuffer(new BufferDescriptor { Size = ViewportRenderer.SceneBytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
         waterReflectionSceneGroup ??= device.CreateBindGroup(new BindGroupDescriptor
         {
-            Layout = sceneLayout,
-            Entries = [new BindGroupEntry { Binding = 0, Buffer = waterReflectionScene, Size = SceneBytes }],
+            Layout = renderer.SceneLayout,
+            Entries = [new BindGroupEntry { Binding = 0, Buffer = waterReflectionScene, Size = ViewportRenderer.SceneBytes }],
         });
         waterReflectionFarGroup = null;
     }
@@ -142,7 +142,7 @@ internal sealed unsafe partial class ViewportRenderer
         if (waterReflection is null || waterReflection.GetWidth() != WaterReflectionWidth)
         {
             CreateWaterReflection();
-            CreateLightGroups();
+            renderer.CreateLightGroups();
         }
         if (waterReflectionFarGroup is null || !ReferenceEquals(waterReflectionFarLayout, gta.CloudHatDepthLayout))
         {
@@ -154,7 +154,7 @@ internal sealed unsafe partial class ViewportRenderer
             });
         }
         // The scene's constants but for the view, mirrored, and the target's size.
-        scene.AsSpan().CopyTo(waterReflectionValues);
+        renderer.Scene.AsSpan().CopyTo(waterReflectionValues);
         Matrix4x4 mirrored = WaterReflectionViewProjection();
         MemoryMarshal.Write(MemoryMarshal.AsBytes(waterReflectionValues.AsSpan()), in mirrored);
         Span<Vector4> vectors = MemoryMarshal.Cast<float, Vector4>(waterReflectionValues.AsSpan(16));

@@ -158,9 +158,9 @@ public sealed class GtaLightTextureTests
             Assert.True(halfLit.Max() > plain.Min() * .9f, string.Join(", ", halfLit));
             Assert.True(halfLit.Min() < dark + .2f * (plain.Max() - dark), string.Join(", ", halfLit));
             // The textures the frames wanted stay in their layers.
-            Assert.Contains(white, renderer.LightTexturesHeld);
-            Assert.Contains(black, renderer.LightTexturesHeld);
-            Assert.Contains(half, renderer.LightTexturesHeld);
+            Assert.Contains(white, renderer.GtaLighting().LightTexturesHeld);
+            Assert.Contains(black, renderer.GtaLighting().LightTexturesHeld);
+            Assert.Contains(half, renderer.GtaLighting().LightTexturesHeld);
             renderer.Dispose();
             target.Destroy();
         }

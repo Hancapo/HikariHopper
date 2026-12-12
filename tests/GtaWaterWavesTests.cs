@@ -4,7 +4,7 @@ using HikariHopper.Rendering;
 
 namespace HikariHopper.Tests;
 
-/// <summary>GTA V's water waves, simulated on the GPU each frame (ViewportRenderer.WaterWaves.cs).</summary>
+/// <summary>GTA V's water waves, simulated on the GPU each frame (GtaLighting.WaterWaves.cs).</summary>
 public sealed class GtaWaterWavesTests
 {
     private const string Weather = """
@@ -55,7 +55,7 @@ public sealed class GtaWaterWavesTests
             HikariHopper.Gpu.ShaderHeaps heaps = gpu.Device.Heaps;
             for (int frame = 0; frame < 30; frame++)
                 renderer.RenderTo(view);
-            Assert.NotNull(renderer.WaveHeights);
+            Assert.NotNull(renderer.GtaLighting().WaveHeights);
             int settled = heaps.RangesTaken;
             for (int frame = 0; frame < 300; frame++)
                 renderer.RenderTo(view);

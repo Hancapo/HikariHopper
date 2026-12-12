@@ -204,7 +204,7 @@ fn water_foam(value: f32) -> f32 {
     return smoothstep(0.5, 0.7, water_blend_u(value));
 }
 
-// A cell of the open water's fine grid near the camera (ViewportRenderer.WaterWaves.cs): a patch of a water.xml quad
+// A cell of the open water's fine grid near the camera (GtaLighting.WaterWaves.cs): a patch of a water.xml quad
 // over the waves' square, clipped to it, in cells of two metres.
 struct WaterPatch {
     // The patch on the map (min x, min y, max x, max y), and the quad's, which its corners' alphas are spread over.

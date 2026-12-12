@@ -8,7 +8,7 @@ namespace HikariHopper.Rendering;
 // (ViewportRenderer.AmbientOcclusion.cs). Every pipeline of the HDR passes has all four; each writes only its own.
 internal sealed unsafe partial class ViewportRenderer
 {
-    private const TextureFormat SubSampledFormat = TextureFormat.R8Unorm;
+    internal const TextureFormat SubSampledFormat = TextureFormat.R8Unorm;
     private Texture? subSampled;
     private TextureView? subSampledView;
     /// <summary>The HDR passes' targets: the HDR one, and the sub-sampled alpha, written only where it says.</summary>

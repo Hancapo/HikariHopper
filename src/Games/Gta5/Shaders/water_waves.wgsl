@@ -1,6 +1,6 @@
 // GTA V's water waves, as the game simulates them on the GPU every frame (waterTex.fxc's waterupdate): a field of
 // heights and velocities, 256 by 256 cells of two metres, over the 512 metres around the camera, whose corner follows
-// the camera two metres at a time (ViewportRenderer.WaterWaves.cs). In order:
+// the camera two metres at a time (GtaLighting.WaterWaves.cs). In order:
 //   - The velocity: last frame's, where the cell was before the field moved with the camera, pushed by the ocean wave
 //     texture's noise and by its swell rolling past, pulled towards the neighbours' heights, back to level, and slowed.
 //   - The shore's waves: water.xml's wave quads push the velocity with the shore wave texture, turned their way and

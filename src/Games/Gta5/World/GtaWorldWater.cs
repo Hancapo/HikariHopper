@@ -137,7 +137,7 @@ internal sealed class GtaWorldWater
     public static WorldAssetKey Asset(int quad) => new(new CommonFury.Hashing.Hash32("hikarihopper_water").Value, Extension, (uint)quad, 0);
 
     /// <summary>
-    /// A quad on the map, for the water's fine grid near the camera (ViewportRenderer.WaterWaves.cs): its rectangle, its
+    /// A quad on the map, for the water's fine grid near the camera (GtaLighting.WaterWaves.cs): its rectangle, its
     /// height and its corners' alphas; a triangle's, the diagonal it's cut along and the side of it it keeps, the side
     /// of its right-angled corner, opposite the rectangle's corner it hasn't.
     /// </summary>

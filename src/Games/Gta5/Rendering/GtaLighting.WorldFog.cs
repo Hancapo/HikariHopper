@@ -9,7 +9,7 @@ namespace HikariHopper.Rendering;
 // the frame blends the fog along each pixel's ray over it; then the water and the blended surfaces are drawn, each
 // fogging itself. The fog's constants are the sky's (GtaSky.Fog) and the timecycle's fog rays (GtaSky.FogRays), given
 // to the world's shaders through the light groups (bindings 9 and 10, Gta5/world_fog.wgsl); with no world's sky, none.
-internal sealed unsafe partial class ViewportRenderer
+internal sealed partial class GtaLighting
 {
     /// <summary>The world's fog's constants: Gta5/world_fog.wgsl's WorldFog.</summary>
     private const int WorldFogBytes = GtaSky.FogBytes + 16;
@@ -27,7 +27,7 @@ internal sealed unsafe partial class ViewportRenderer
     private TextureView? fogRayMarchedView, fogRayAcrossView, fogRayMapView;
     private readonly Vector4[] worldFogValues = new Vector4[WorldFogBytes / 16];
 
-    /// <summary>Whether the last frame drew the world's fog, and its fog rays; for tests.</summary>
+    /// <summary>Whether the world's fog has been drawn, and whether the last fog drew its rays; for tests.</summary>
     internal bool WorldFogged { get; private set; }
 
     internal bool WorldFogRays { get; private set; }
@@ -52,7 +52,7 @@ internal sealed unsafe partial class ViewportRenderer
     internal void WriteWorldFog(ReadOnlySpan<Vector4> skyValues)
     {
         skyValues.Slice(GtaSky.FogStart, GtaSky.FogVectors).CopyTo(worldFogValues);
-        worldFogValues[GtaSky.FogVectors] = GtaSky.FogRays(Hours, timecycle);
+        worldFogValues[GtaSky.FogVectors] = GtaSky.FogRays(renderer.Hours, renderer.TimecycleSample);
         queue.WriteBuffer(worldFogBuffer!, 0, (ReadOnlySpan<Vector4>)worldFogValues);
     }
 
@@ -62,7 +62,7 @@ internal sealed unsafe partial class ViewportRenderer
         fogRayMarched?.Destroy();
         fogRayAcrossMap?.Destroy();
         fogRayMap?.Destroy();
-        var size = new Extent3D((uint)(hdrWidth + 1) / 2, (uint)(hdrHeight + 1) / 2, 1);
+        var size = new Extent3D((uint)(renderer.HdrWidth + 1) / 2, (uint)(renderer.HdrHeight + 1) / 2, 1);
         Texture Target() => device.CreateTexture(new TextureDescriptor
         {
             Usage = TextureUsage.RenderAttachment | TextureUsage.TextureBinding,
@@ -133,10 +133,10 @@ internal sealed unsafe partial class ViewportRenderer
         });
         Lazy<ShaderModule> module = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
         {
-            Label = "gta5/world-fog", Code = Module("gta5/world-fog"),
+            Label = "gta5/world-fog", Code = ViewportRenderer.Module("gta5/world-fog"),
         }));
-        PipelineLayout lit = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [sceneLayout, worldFogLayout, lightLayout!] });
-        PipelineLayout blur = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [sceneLayout, fogRayBlurLayout] });
+        PipelineLayout lit = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [renderer.SceneLayout, worldFogLayout, renderer.LightLayout!] });
+        PipelineLayout blur = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [renderer.SceneLayout, fogRayBlurLayout] });
         RenderPipelineDescriptor Describe(PipelineLayout layout, string fragment, TextureFormat format, BlendState? blend, ColorWriteMask mask,
             DepthStencilState? depth) => new()
         {
@@ -148,7 +148,7 @@ internal sealed unsafe partial class ViewportRenderer
                 Module = module.Value,
                 EntryPoint = fragment,
                 // The fog is drawn in the world's HDR pass, its rays into their own target.
-                Targets = format == HdrFormat ? HdrTargets(new ColorTargetState { Format = format, Blend = blend, WriteMask = mask })
+                Targets = format == ViewportRenderer.HdrFormat ? ViewportRenderer.HdrTargets(new ColorTargetState { Format = format, Blend = blend, WriteMask = mask })
                     : [new ColorTargetState { Format = format, Blend = blend, WriteMask = mask }],
             },
             DepthStencil = depth,
@@ -159,13 +159,13 @@ internal sealed unsafe partial class ViewportRenderer
             Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.SrcAlpha, DstFactor = BlendFactor.OneMinusSrcAlpha },
             Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Zero, DstFactor = BlendFactor.One },
         };
-        RenderPipeline fog = Compile("gta-world-fog", () => Describe(lit, "fs_gta_world_fog", HdrFormat, byAmount,
+        RenderPipeline fog = renderer.Compile("gta-world-fog", () => Describe(lit, "fs_gta_world_fog", ViewportRenderer.HdrFormat, byAmount,
             ColorWriteMask.Red | ColorWriteMask.Green | ColorWriteMask.Blue,
-            new DepthStencilState { Format = DepthFormat, DepthWriteEnabled = OptionalBool.False, DepthCompare = CompareFunction.Always }), prepare);
-        RenderPipeline rays = Compile("gta-fog-rays", () => Describe(lit, "fs_gta_fog_rays", FogRayFormat, null, ColorWriteMask.All, null), prepare);
-        RenderPipeline across = Compile("gta-fog-rays-across", () => Describe(blur, "fs_gta_fog_rays_across", FogRayFormat, null, ColorWriteMask.All, null),
+            new DepthStencilState { Format = ViewportRenderer.DepthFormat, DepthWriteEnabled = OptionalBool.False, DepthCompare = CompareFunction.Always }), prepare);
+        RenderPipeline rays = renderer.Compile("gta-fog-rays", () => Describe(lit, "fs_gta_fog_rays", FogRayFormat, null, ColorWriteMask.All, null), prepare);
+        RenderPipeline across = renderer.Compile("gta-fog-rays-across", () => Describe(blur, "fs_gta_fog_rays_across", FogRayFormat, null, ColorWriteMask.All, null),
             prepare);
-        RenderPipeline down = Compile("gta-fog-rays-down", () => Describe(blur, "fs_gta_fog_rays_down", FogRayFormat, null, ColorWriteMask.All, null),
+        RenderPipeline down = renderer.Compile("gta-fog-rays-down", () => Describe(blur, "fs_gta_fog_rays_down", FogRayFormat, null, ColorWriteMask.All, null),
             prepare);
         if (prepare)
             return;
@@ -175,13 +175,13 @@ internal sealed unsafe partial class ViewportRenderer
     // The fog's depth group, made again only when the depth is (a resize).
     private BindGroup WorldFogGroup()
     {
-        if (!ReferenceEquals(worldFogDepth, hdrDepthView))
+        if (!ReferenceEquals(worldFogDepth, renderer.HdrDepthView))
         {
-            worldFogDepth = hdrDepthView;
+            worldFogDepth = renderer.HdrDepthView;
             worldFogGroup = device.CreateBindGroup(new BindGroupDescriptor
             {
                 Layout = worldFogLayout!,
-                Entries = [new BindGroupEntry { Binding = 0, TextureView = hdrDepthView! }],
+                Entries = [new BindGroupEntry { Binding = 0, TextureView = renderer.HdrDepthView! }],
             });
         }
         return worldFogGroup!;
@@ -191,16 +191,17 @@ internal sealed unsafe partial class ViewportRenderer
     /// The fog rays, before the fog over the world, where the sun casts its shadow (as Render's), and the timecycle has
     /// them.
     /// </summary>
-    private void DrawFogRays(CommandEncoder encoder)
+    internal void DrawFogRays(CommandEncoder encoder)
     {
-        WorldFogRays = Shadows && key.Direction.Z > 0 && worldFogValues[GtaSky.FogVectors].X > 0;
+        WorldFogged = true;
+        WorldFogRays = renderer.Shadows && renderer.Key.Direction.Z > 0 && worldFogValues[GtaSky.FogVectors].X > 0;
         if (!WorldFogRays)
             return;
         CreateWorldFogPipeline();
         BindGroup Blur(TextureView source) => device.CreateBindGroup(new BindGroupDescriptor
         {
             Layout = fogRayBlurLayout!,
-            Entries = [new BindGroupEntry { Binding = 0, TextureView = source }, new BindGroupEntry { Binding = 1, Sampler = reflectionSampler! }],
+            Entries = [new BindGroupEntry { Binding = 0, TextureView = source }, new BindGroupEntry { Binding = 1, Sampler = renderer.ReflectionSampler! }],
         });
         fogRayAcrossGroup ??= Blur(fogRayMarchedView!);
         fogRayDownGroup ??= Blur(fogRayAcrossView!);
@@ -211,10 +212,10 @@ internal sealed unsafe partial class ViewportRenderer
                 ColorAttachments = [new RenderPassColorAttachment { View = target, LoadOp = LoadOp.Clear, StoreOp = StoreOp.Store, ClearValue = new Color(1, 0, 0, 0) }],
             });
             pass.SetPipeline(pipeline);
-            pass.SetBindGroup(0, sceneGroup);
+            pass.SetBindGroup(0, renderer.SceneGroup);
             pass.SetBindGroup(1, group);
             if (lit)
-                pass.SetBindGroup(2, lightGroup!);
+                pass.SetBindGroup(2, renderer.LightGroup!);
             pass.Draw(3);
             pass.End();
         }
@@ -224,13 +225,13 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     /// <summary>The fog over the world drawn so far, first in the pass that reads the world's depth.</summary>
-    private void DrawWorldFog(RenderPassEncoder pass)
+    internal void DrawWorldFog(RenderPassEncoder pass)
     {
         CreateWorldFogPipeline();
         pass.SetPipeline(worldFogPipeline!);
-        pass.SetBindGroup(0, sceneGroup);
+        pass.SetBindGroup(0, renderer.SceneGroup);
         pass.SetBindGroup(1, WorldFogGroup());
-        pass.SetBindGroup(2, lightGroup!);
+        pass.SetBindGroup(2, renderer.LightGroup!);
         pass.Draw(3);
     }
 }

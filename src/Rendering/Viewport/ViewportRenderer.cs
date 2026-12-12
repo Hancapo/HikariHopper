@@ -19,7 +19,7 @@ namespace HikariHopper.Rendering;
 /// </remarks>
 internal sealed unsafe partial class ViewportRenderer : IDisposable
 {
-    private const int SceneBytes = 288;
+    internal const int SceneBytes = 288;
     internal const TextureFormat DepthFormat = TextureFormat.Depth32Float;
 
     private readonly GpuDevice gpu;
@@ -133,6 +133,8 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
 
     private void Create(int width, int height)
     {
+        gameLighting = [.. Games.GameModules.All.Select(module => module.CreateLighting(this)).OfType<GameLighting>()];
+        textureLayer = gameLighting.Select(lighting => lighting.TextureLayer).FirstOrDefault(layer => layer is not null);
         sceneBuffer = device.CreateBuffer(new BufferDescriptor { Size = SceneBytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
         BindGroupLayout layout = sceneLayout = device.CreateBindGroupLayout(new BindGroupLayoutDescriptor
         {
@@ -796,19 +798,17 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         hdr?.Destroy();
         hdrDepth?.Destroy();
         subSampled?.Destroy();
-        DestroyWaterReflection();
-        DestroyWaterRipples();
-        DestroyWaterWaves();
         DestroyAmbientOcclusionTargets();
         bloom?.Destroy();
         bloomUnfiltered?.Destroy();
         shadowMap?.Destroy();
-        lightTextures?.Destroy();
         vertexBuffer?.Destroy();
         segmentBuffer?.Destroy();
         DisposeAntialiasing();
         DestroyOutline();
         ClearWorld();
+        foreach (GameLighting lighting in gameLighting)
+            lighting.Dispose();
         ClearSurfaces();
         if (surface is not null)
         {

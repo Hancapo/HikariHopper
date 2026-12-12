@@ -172,12 +172,12 @@ public sealed class GtaSkyTests
             Assert.True(renderer.Gta().HasWorldSky);
             uint day = Middle();
             // What the water reflects, the sky and its clouds, drawn from the mirrored view at twice the reflections' width.
-            Assert.NotNull(renderer.WaterReflection);
-            Assert.Equal(renderer.ReflectionWidth * 2, renderer.WaterReflection!.GetWidth());
-            Assert.Equal(renderer.ReflectionWidth, renderer.WaterReflection.GetHeight());
+            Assert.NotNull(renderer.GtaLighting().WaterReflection);
+            Assert.Equal(renderer.ReflectionWidth * 2, renderer.GtaLighting().WaterReflection!.GetWidth());
+            Assert.Equal(renderer.ReflectionWidth, renderer.GtaLighting().WaterReflection.GetHeight());
             // And its ripples, simulated on a 256 by 256 field, with the bump's mips.
-            Assert.Equal(256u, renderer.WaterRippleBump!.GetWidth());
-            Assert.Equal(5u, renderer.WaterRippleBump.GetMipLevelCount());
+            Assert.Equal(256u, renderer.GtaLighting().WaterRippleBump!.GetWidth());
+            Assert.Equal(5u, renderer.GtaLighting().WaterRippleBump.GetMipLevelCount());
             renderer.SetTime(23);
             Middle();
             Assert.True(renderer.Gta().WorldSkyPasses.Stars);

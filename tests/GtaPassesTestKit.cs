@@ -11,4 +11,7 @@ internal static class GtaPassesTestKit
             renderer.ShowWorldPasses(passes = new GtaWorldPasses(renderer));
         return passes;
     }
+
+    /// <summary>GTA V's part of the renderer's lighting: its fog, its water and its lights' projected textures.</summary>
+    public static GtaLighting GtaLighting(this ViewportRenderer renderer) => renderer.Lighting<GtaLighting>();
 }

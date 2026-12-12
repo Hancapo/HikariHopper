@@ -13,7 +13,7 @@ namespace HikariHopper.Rendering;
 // drawn as the game draws them there: a grid of two-metre cells over each, clipped to it (a triangle's rows to its diagonal), its corners raised by the
 // heights, pushed sideways by their slope and lit by it (Gta5/water.wgsl's vs_gta_water_grid); the quads' flat
 // surfaces leave that square to them.
-internal sealed unsafe partial class ViewportRenderer
+internal sealed partial class GtaLighting
 {
     private const int WaveCells = 256;
     private const float WaveCellSize = 2, WaveExtent = WaveCells * WaveCellSize;
@@ -45,8 +45,8 @@ internal sealed unsafe partial class ViewportRenderer
     private Vector2 waveBase;
     private bool waveBaseSet;
 
-    // GTA V's passes (GtaWorldPasses.cs), whose sky the water's ripples and waves are stepped on with.
-    private GtaWorldPasses? Gta => worldPasses as GtaWorldPasses;
+    // The water.xml quads drawn this frame, for the grid over them (DrawWaterGrid).
+    private readonly List<(GtaWaterQuad Quad, BindGroup Material)> waterQuads = [];
 
     /// <summary>A sky's shown: the waves start again from its weather, and the ripples' groups are made again for its noise.</summary>
     internal void WaterSkyShown()
@@ -72,12 +72,12 @@ internal sealed unsafe partial class ViewportRenderer
     private bool WavesShown { get; set; }
 
     /// <summary>Whether the waves are simulated: a world with a GTA V sky that brought their textures and quads.</summary>
-    private bool WavesSimulated => worldShown && Gta?.WorldSky is { WaveTextures: not null, Waves: not null };
+    private bool WavesSimulated => renderer.WorldShown && Gta?.WorldSky is { WaveTextures: not null, Waves: not null };
 
     /// <summary>The waves' square's corner for the camera now: the camera to two metres, less half the square.</summary>
     private Vector2 WaveCorner()
     {
-        Vector3 eye = Camera.Eye;
+        Vector3 eye = renderer.Camera.Eye;
         return new Vector2(MathF.Floor(eye.X / WaveCellSize) * WaveCellSize - WaveExtent / 2, MathF.Floor(eye.Y / WaveCellSize) * WaveCellSize - WaveExtent / 2);
     }
 
@@ -214,7 +214,7 @@ internal sealed unsafe partial class ViewportRenderer
                 },
             ],
         });
-        ShaderModule module = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/water-waves", Code = Module("gta5/water-waves") });
+        ShaderModule module = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/water-waves", Code = ViewportRenderer.Module("gta5/water-waves") });
         PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [waveLayout] });
         RenderPipeline Pass(string vertex, string fragment) => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
@@ -241,7 +241,7 @@ internal sealed unsafe partial class ViewportRenderer
                 Field(1), Field(2),
             ],
         });
-        ShaderModule wetModule = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/water-wet", Code = Module("gta5/water-wet") });
+        ShaderModule wetModule = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/water-wet", Code = ViewportRenderer.Module("gta5/water-wet") });
         PipelineLayout wetPipelineLayout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [wetLayout] });
         RenderPipeline Wet(string fragment, params TextureFormat[] formats) => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
@@ -289,12 +289,12 @@ internal sealed unsafe partial class ViewportRenderer
         WaveHeightView();
         CreateWaterWavePipelines();
         // The field's corner, and how many cells it moved since last frame.
-        Vector3 eye = Camera.Eye;
+        Vector3 eye = renderer.Camera.Eye;
         Vector2 corner = WaveCorner();
         Vector2 moved = waveBaseSet ? (corner - waveBase) / WaveCellSize : Vector2.Zero;
         waveBase = corner;
         waveBaseSet = true;
-        double now = sceneClock.Elapsed.TotalSeconds;
+        double now = renderer.SceneTime.TotalSeconds;
         float step = double.IsNaN(waveClock) ? 0 : (float)Math.Clamp(now - waveClock, 0, .1);
         waveClock = now;
         // The game's step is three quarters of the frame's.
@@ -371,7 +371,7 @@ internal sealed unsafe partial class ViewportRenderer
         Draw(newHeight, waveHeightPipeline!, Group(oldHeight, newVelocity, textures.Ocean, waveShoreQuads!), load: false);
         Copy(newHeight, waveHeightOut!);
         // The wet map from the heights, at the frame's whole step and the weather's foam intensity, and the foam from it.
-        (wetValues[0], wetValues[1], wetValues[2], wetValues[3]) = (step, weather.OceanFoamIntensity * cycle.WaterFoam, moved.X, moved.Y);
+        (wetValues[0], wetValues[1], wetValues[2], wetValues[3]) = (step, weather.OceanFoamIntensity * renderer.Cycle.WaterFoam, moved.X, moved.Y);
         queue.WriteBuffer(wetUniforms!, 0, (ReadOnlySpan<float>)wetValues);
         BindGroup WetGroup(Texture previous)
         {
@@ -428,20 +428,22 @@ internal sealed unsafe partial class ViewportRenderer
     /// square, as a grid of two-metre cells over the part of it in the square, with its own material, after its flat
     /// surface (which leaves the square to it).
     /// </summary>
-    private void DrawWaterGrid(RenderPassEncoder pass)
+    internal void DrawWaterGrid(RenderPassEncoder pass)
     {
-        if (!WavesShown || worldWaterDraws.Count == 0)
+        if (!WavesShown)
+            return;
+        renderer.WaterQuadsDrawn(waterQuads);
+        if (waterQuads.Count == 0)
             return;
         CreateWaterGridPipeline();
         waterPatchDraws.Clear();
         waterPatchMaterials.Clear();
         Vector2 corner = waveBase;
-        var seen = new HashSet<WorldGpuAsset>(ReferenceEqualityComparer.Instance);
         int patches = 0;
-        foreach (WorldBlendedDraw draw in worldWaterDraws)
+        foreach (var (quad, material) in waterQuads)
         {
-            if (draw.Asset.WaterQuad is not { } quad || !seen.Add(draw.Asset) || patches == MaxWaterPatches)
-                continue;
+            if (patches == MaxWaterPatches)
+                break;
             Vector4 r = quad.Rectangle;
             float minX = MathF.Max(r.X, corner.X), minY = MathF.Max(r.Y, corner.Y);
             float maxX = MathF.Min(r.Z, corner.X + WaveExtent), maxY = MathF.Min(r.W, corner.Y + WaveExtent);
@@ -455,15 +457,15 @@ internal sealed unsafe partial class ViewportRenderer
             (values[12], values[13], values[14], values[15]) = (quad.Height, across, down, 0);
             (values[16], values[17], values[18], values[19]) = (quad.Diagonal.X, quad.Diagonal.Y, quad.Diagonal.Z, 0);
             waterPatchDraws.Add((patches, across * down));
-            waterPatchMaterials.Add(draw.Mesh.Material);
+            waterPatchMaterials.Add(material);
             patches++;
         }
         if (patches == 0)
             return;
         queue.WriteBuffer(waterPatches!, 0, (ReadOnlySpan<float>)waterPatchValues.AsSpan(0, patches * WaterPatchBytes / sizeof(float)));
         pass.SetPipeline(waterGridPipeline!);
-        pass.SetBindGroup(0, sceneGroup);
-        pass.SetBindGroup(2, lightGroup!);
+        pass.SetBindGroup(0, renderer.SceneGroup);
+        pass.SetBindGroup(2, renderer.LightGroup!);
         pass.SetBindGroup(3, waterPatchGroup!);
         for (int i = 0; i < waterPatchDraws.Count; i++)
         {
@@ -497,19 +499,19 @@ internal sealed unsafe partial class ViewportRenderer
             Layout = waterPatchLayout,
             Entries = [new BindGroupEntry { Binding = 1, Buffer = waterPatches }],
         });
-        ShaderModule module = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "world/gta-water", Code = Module("world/gta-water") });
+        ShaderModule module = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "world/gta-water", Code = ViewportRenderer.Module("world/gta-water") });
         waterGridPipeline = device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
-            Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [sceneLayout, GtaWaterLayout(), lightLayout!, waterPatchLayout] }),
+            Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [renderer.SceneLayout, renderer.GtaWaterLayout(), renderer.LightLayout!, waterPatchLayout] }),
             Vertex = new VertexState { Module = module, EntryPoint = "vs_gta_water_grid" },
             Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, CullMode = CullMode.None },
             Fragment = new FragmentState
             {
                 Module = module,
                 EntryPoint = "fs_gta_water_grid",
-                Targets = HdrTargets(new ColorTargetState
+                Targets = ViewportRenderer.HdrTargets(new ColorTargetState
                 {
-                    Format = HdrFormat,
+                    Format = ViewportRenderer.HdrFormat,
                     Blend = new BlendState
                     {
                         Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.SrcAlpha, DstFactor = BlendFactor.OneMinusSrcAlpha },
@@ -518,7 +520,7 @@ internal sealed unsafe partial class ViewportRenderer
                     WriteMask = ColorWriteMask.All,
                 }),
             },
-            DepthStencil = new DepthStencilState { Format = DepthFormat, DepthWriteEnabled = OptionalBool.False, DepthCompare = CompareFunction.GreaterEqual },
+            DepthStencil = new DepthStencilState { Format = ViewportRenderer.DepthFormat, DepthWriteEnabled = OptionalBool.False, DepthCompare = CompareFunction.GreaterEqual },
         });
     }
 }

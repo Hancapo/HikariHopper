@@ -20,11 +20,11 @@ internal sealed record GtaSkyDome(float[] Vertices, uint[] Indices, DictionaryTe
 {
     /// <summary>
     /// The water's noise map (graphics.ytd's waternoise), which pushes its ripples about as they're simulated
-    /// (ViewportRenderer.WaterRipples.cs); none leaves them still.
+    /// (GtaLighting.WaterRipples.cs); none leaves them still.
     /// </summary>
     public DictionaryTexture? WaterNoise { get; init; }
 
-    /// <summary>What the water's waves are simulated with (ViewportRenderer.WaterWaves.cs); none leaves the water flat.</summary>
+    /// <summary>What the water's waves are simulated with (GtaLighting.WaterWaves.cs); none leaves the water flat.</summary>
     public GtaWaterWaves? Waves { get; init; }
 
     /// <summary>The viewer's weather's ripples: how fast, how much velocity carries into height, and how hard the noise pushes.</summary>

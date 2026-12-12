@@ -56,9 +56,9 @@ struct Light {
     // near plane (depth is near over distance); then the level of detail fades' clock (lod_fade_keeps).
     water: vec4f,
     // The view GTA V's water reflection is drawn from, the scene's mirrored in the water's plane, from origin-relative
-    // positions to clip space (ViewportRenderer.WaterReflection.cs).
+    // positions to clip space (GtaLighting.WaterReflection.cs).
     water_reflection: mat4x4<f32>,
-    // GTA V's water waves' square (ViewportRenderer.WaterWaves.cs): its corner on the map, how far their slope pushes
+    // GTA V's water waves' square (GtaLighting.WaterWaves.cs): its corner on the map, how far their slope pushes
     // the water sideways, and whether they're simulated this frame.
     water_window: vec4f,
     // Red Dead Redemption 2's sky's light on its world, in its own units, written each frame on the GPU
@@ -132,7 +132,7 @@ fn lod_light_cluster() -> u32 {
 @group(2) @binding(15) var water_wave_heights: texture_2d<f32>;
 // The foam the waves raise over their square, which the water and the shore's foam read (Gta5/water_wet.wgsl).
 @group(2) @binding(16) var water_wave_foam: texture_2d<f32>;
-// GTA V's lights' projected textures in use, one a layer (ViewportRenderer.LightTextures), read clamped at their top mip.
+// GTA V's lights' projected textures in use, one a layer (GtaLighting.LightTextures.cs), read clamped at their top mip.
 @group(2) @binding(17) var light_textures: texture_2d_array<f32>;
 @group(2) @binding(18) var light_texture_sampler: sampler;
 

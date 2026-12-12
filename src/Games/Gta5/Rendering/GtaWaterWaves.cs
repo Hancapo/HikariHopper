@@ -18,7 +18,7 @@ internal sealed record GtaCalmingQuad(Vector4 Rectangle, float Dampening);
 internal sealed record GtaWaveQuad(Vector4 Rectangle, float Amplitude, Vector2 Direction);
 
 /// <summary>
-/// What GTA V's water waves are simulated with (ViewportRenderer.WaterWaves.cs): graphics.ytd's ocean and shore wave
+/// What GTA V's water waves are simulated with (GtaLighting.WaterWaves.cs): graphics.ytd's ocean and shore wave
 /// textures, the weather's waves, and water.xml's calming and wave quads.
 /// </summary>
 internal sealed record GtaWaterWaves(DictionaryTexture? OceanWaves, DictionaryTexture? ShoreWaves, GameWeatherWater Weather,

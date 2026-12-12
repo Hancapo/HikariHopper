@@ -100,6 +100,9 @@ public sealed class Gta5Game : GameModule
 
     internal override Rendering.ModelFormat Models => Rendering.GtaModelFormat.Instance;
 
+    // Its world's fog, water and lights' projected textures (Rendering/GtaLighting.cs).
+    internal override Rendering.GameLighting CreateLighting(Rendering.ViewportRenderer renderer) => new Rendering.GtaLighting(renderer);
+
     // RPF7, read and written through FiveFury; an archive opened without GTA V's keys gets any installation's that are
     // cached, which is all an encrypted one needs.
     public override ArchiveFormat Archives { get; } =
