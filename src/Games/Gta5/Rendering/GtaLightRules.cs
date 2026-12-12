@@ -2,7 +2,6 @@ using System.Numerics;
 using FiveFury.Extensions;
 using HikariHopper.Rendering.World;
 using HikariHopper.Textures;
-using RedFury.World;
 using VectorMath = CommonFury.Numerics.VectorMath;
 using HikariHopper.Rendering;
 

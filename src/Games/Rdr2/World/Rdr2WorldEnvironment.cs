@@ -2,6 +2,8 @@ using HikariHopper.Rendering;
 using HikariHopper.Rendering.World;
 using HikariHopper.Games.Rdr2.Rendering;
 
+using CommonFury;
+
 namespace HikariHopper.Games.Rdr2.World;
 
 /// <summary>Red Dead Redemption 2's sky around its world, as its files set it, read as the streaming starts.</summary>

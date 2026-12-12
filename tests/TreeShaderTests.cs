@@ -298,13 +298,13 @@ public sealed class TreeShaderTests
             }
             byte[] empty = Frame();
             FiveFury.Drawables.Drawable drawable = Ydr.Read(ydr).Drawable;
-            var key = new RedFury.World.WorldAssetKey(1, 2);
+            var key = new HikariHopper.Rendering.World.WorldAssetKey(1, 2);
             Assert.True(renderer.AddWorldAsset(GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable], tree: tree),
-                new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+                new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();
-            var node = new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, 0), null, key, placement, Vector3.Zero, 50, 1000, 0, 0);
-            renderer.SetWorldSelection(new RedFury.World.WorldSelection([node], [key]));
+            var node = new HikariHopper.Rendering.World.WorldLodNode(new HikariHopper.Rendering.World.WorldEntityId(1, 0), null, key, placement, Vector3.Zero, 50, 1000, 0, 0);
+            renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([node], [key]));
             byte[] placed = Frame();
             var (matrix, origin) = renderer.SceneView;
             var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);

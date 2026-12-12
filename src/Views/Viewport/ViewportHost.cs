@@ -15,7 +15,7 @@ namespace HikariHopper.Views;
 /// looks around, W, A, S, D, Q and E fly (Shift faster), and the wheel sets how fast.
 /// </summary>
 /// <remarks>
-/// The free camera looks as RedFury.World's does: by the mouse's raw motion (WM_INPUT), unaffected by the pointer's
+/// The free camera looks as RedFury's prototype world viewer did: by the mouse's raw motion (WM_INPUT), unaffected by the pointer's
 /// acceleration and the screen's edges, gathered between frames and turned once a frame, the pointer hidden and kept in
 /// the view while it drags, and put back where the drag began. Frames are drawn above the streaming workers' priority,
 /// which otherwise held them back while flying.

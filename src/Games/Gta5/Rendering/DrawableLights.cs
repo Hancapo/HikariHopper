@@ -2,7 +2,6 @@ using System.Numerics;
 using FiveFury.Drawables;
 using FiveFury.Extensions;
 using HikariHopper.Rendering.World;
-using RedFury.World;
 using HikariHopper.Rendering;
 
 namespace HikariHopper.Games.Gta5.Rendering;

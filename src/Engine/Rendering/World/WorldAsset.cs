@@ -1,7 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using HikariHopper.Textures;
-using RedFury.World;
 
 namespace HikariHopper.Rendering.World;
 

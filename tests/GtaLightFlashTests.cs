@@ -2,7 +2,6 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using HikariHopper.Rendering;
 using HikariHopper.Rendering.World;
-using RedFury.World;
 
 namespace HikariHopper.Tests;
 

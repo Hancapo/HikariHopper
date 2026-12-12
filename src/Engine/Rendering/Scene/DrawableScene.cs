@@ -72,7 +72,7 @@ internal sealed class DrawableScene
     public int EmbeddedTextureCount { get; init; }
 
     /// <summary>The lights the drawables carry (GTA V's), in their own coordinates: what lights them in the viewer.</summary>
-    public IReadOnlyList<RedFury.World.WorldLightDefinition> Lights { get; init; } = [];
+    public IReadOnlyList<HikariHopper.Rendering.World.WorldLightDefinition> Lights { get; init; } = [];
 
     /// <summary>Each of <see cref="Lights"/>' corona values, in their order.</summary>
     public IReadOnlyList<DrawableLightCorona> LightCoronas { get; init; } = [];

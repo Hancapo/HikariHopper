@@ -1,4 +1,3 @@
-using RedFury.World;
 
 namespace HikariHopper.Rendering.World;
 

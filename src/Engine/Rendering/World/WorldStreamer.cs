@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Numerics;
 using HikariHopper.Core;
-using RedFury.World;
 
 namespace HikariHopper.Rendering.World;
 

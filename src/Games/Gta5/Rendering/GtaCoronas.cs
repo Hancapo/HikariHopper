@@ -6,7 +6,6 @@ using FiveFury.Drawables;
 using FiveFury.Ymap;
 using HikariHopper.Rendering.World;
 using HikariHopper.Textures;
-using RedFury.World;
 using HikariHopper.Core;
 using HikariHopper.Rendering;
 

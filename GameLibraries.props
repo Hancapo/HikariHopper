@@ -1,6 +1,6 @@
 <Project>
   <!--
-    The game libraries, for the app and its tests alike: FiveFury (GTA V) and RedFury (RDR2, with its world), consumed as managed .NET
+    The game libraries, for the app and its tests alike: FiveFury (GTA V) and RedFury (RDR2), consumed as managed .NET
     libraries, and the CommonFury both build on. They share the app's checkout of CommonFury (CommonFuryRoot, see
     Directory.Build.props): each is built with CommonFuryRoot set alike and CommonFury is referenced directly, so it is
     one project built once, and the libraries' own CommonFury submodules aren't built at all.
@@ -13,8 +13,6 @@
   <ItemGroup>
     <ProjectReference Include="$(FiveFuryRoot)FiveFury/FiveFury.csproj" AdditionalProperties="CommonFuryRoot=$(CommonFuryRoot);Configuration=Release" />
     <ProjectReference Include="$(RedFuryRoot)RedFury/RedFury.csproj" AdditionalProperties="CommonFuryRoot=$(CommonFuryRoot);Configuration=Release" />
-    <!-- RDR2's world: its index of maps and placements, and their levels of detail (no rendering of its own). -->
-    <ProjectReference Include="$(RedFuryRoot)RedFury.World/RedFury.World.csproj" AdditionalProperties="CommonFuryRoot=$(CommonFuryRoot);Configuration=Release" />
     <ProjectReference Include="$(CommonFuryRoot)CommonFury/CommonFury.csproj" AdditionalProperties="CommonFuryRoot=$(CommonFuryRoot);Configuration=Release" />
   </ItemGroup>
   <!-- Direct3D 12, which the 3D views draw with: Vortice's bindings, AMD's allocator for placing resources in heaps. -->

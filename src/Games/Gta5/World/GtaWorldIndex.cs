@@ -16,7 +16,6 @@ using FiveFury.Ytyp;
 using HikariHopper.Rendering;
 using HikariHopper.Rendering.World;
 using HikariHopper.Textures;
-using RedFury.World;
 using HikariHopper.Core;
 using HikariHopper.Games.Gta5;
 using HikariHopper.Games.Gta5.Files;
@@ -26,8 +25,8 @@ namespace HikariHopper.Games.Gta5.World;
 
 /// <summary>
 /// GTA V's world, as HikariHopper shows it at a DLC level: the maps of the base game (the update included) and of the
-/// DLC packs up to that level, as the game has them once its map is loaded, every entity placed in them, its archetype's model and its levels of detail, as RedFury.World's LOD graph
-/// takes them, built after RedFury's WorldCatalog. GTA V is RAGE too: its entity flags (the LOD parent in the parent
+/// DLC packs up to that level, as the game has them once its map is loaded, every entity placed in them, its archetype's model and its levels of detail, as the world's LOD graph (WorldLodGraph)
+/// takes them, built after Red Dead Redemption 2's catalog, Rdr2WorldCatalog. GTA V is RAGE too: its entity flags (the LOD parent in the parent
 /// map, the passes an entity is drawn in), its archetypes' shadow flags and its time archetypes' hours are RDR2's.
 /// Interiors, grass and lights come in later; the installation stays open for reading the world's assets.
 /// </summary>
@@ -794,7 +793,7 @@ internal sealed class GtaWorldIndex : WorldIndex
 }
 
 /// <summary>
-/// GTA V's maps read into RedFury.World's nodes (after RedFury's WorldCatalog): each archetype's model, bounds, LOD
+/// GTA V's maps read into the world's nodes (WorldLodNode) (after Red Dead Redemption 2's catalog, Rdr2WorldCatalog): each archetype's model, bounds, LOD
 /// distance, flags and hours, from every archetype file; then each map's entities placed as the game places them, their
 /// LOD parents in this map or, flagged, in its parent map. Interiors (MLO instances) and grass wait for their own steps.
 /// </summary>
@@ -853,7 +852,7 @@ internal static class GtaWorldCatalog
                     : archetype.AssetType == ArchetypeAssetType.Fragment
                         ? new WorldAssetKey(asset, 3, 0, archetype.TextureDictionary.Value)
                         : new WorldAssetKey(asset, 2, 0, archetype.TextureDictionary.Value);
-                uint hours = archetype is TimeArchetypeDef timed ? (uint)timed.TimeFlags : RedFury.Ytyp.TimeArchetype.AllHours;
+                uint hours = archetype is TimeArchetypeDef timed ? (uint)timed.TimeFlags : WorldTimeFlags.AllHours;
                 // A tree by its flag, or by the special attribute the flag replaced, which the game still reads as one.
                 ArchetypeFlags flags = archetype.SpecialAttribute == ArchetypeSpecialAttribute.TreeDeprecated ? archetype.Flags | ArchetypeFlags.IsTree : archetype.Flags;
                 archetypes[name] = new Archetype(key, archetype.BoundingSphere.Center, archetype.BoundingSphere.Radius, archetype.LodDistance,
@@ -959,7 +958,7 @@ internal static class GtaWorldCatalog
     /// <summary>The longest a grass batch is drawn from, whatever it says (RedFury's near-field tier).</summary>
     internal const float GrassReach = 180;
 
-    // A map's instanced data, after its entities, numbered on from them (RedFury's WorldCatalog): each grass batch a node
+    // A map's instanced data, after its entities, numbered on from them (as Rdr2WorldCatalog numbers them): each grass batch a node
     // whose plants are read when it's wanted, each batch of instanced props a node with its placements.
     private static int AddInstances(Ymap ymap, uint map, Dictionary<uint, Archetype> archetypes, List<WorldLodNode> nodes)
     {

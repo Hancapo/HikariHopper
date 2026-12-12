@@ -207,14 +207,14 @@ public sealed class GtaFogTests
             renderer.Camera.Place(eye, MathF.PI / 4, 1.2f);
             renderer.SetTime(13);
             FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
-            var key = new RedFury.World.WorldAssetKey(1, 2);
+            var key = new HikariHopper.Rendering.World.WorldAssetKey(1, 2);
             Assert.True(renderer.AddWorldAsset(GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable]),
-                new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+                new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();
             Matrix4x4 placed = Matrix4x4.CreateScale(20000) * Matrix4x4.CreateTranslation(-10000, -10000, 0);
-            var node = new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, 0), null, key, placed, Vector3.Zero, 20000, 100000, 0, 0);
-            renderer.SetWorldSelection(new RedFury.World.WorldSelection([node], [key]));
+            var node = new HikariHopper.Rendering.World.WorldLodNode(new HikariHopper.Rendering.World.WorldEntityId(1, 0), null, key, placed, Vector3.Zero, 20000, 100000, 0, 0);
+            renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([node], [key]));
             renderer.Gta().ShowWorldSky(GtaSkyTests.Octahedron());
             uint Middle(params (string, float)[] weather) => WithWeather(() =>
             {

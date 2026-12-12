@@ -153,7 +153,7 @@ public sealed class GtaLodLightTests
         model.Meshes.Add(mesh);
         builder.Models.Add(model);
         Drawable drawable = Ydr.Read(new Ydr(builder.Build(GameTarget.Legacy), GameTarget.Legacy).Write()).Drawable;
-        var key = new RedFury.World.WorldAssetKey(1, 2);
+        var key = new HikariHopper.Rendering.World.WorldAssetKey(1, 2);
         var asset = GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable]);
         lock (gpu.Gate)
         {
@@ -176,11 +176,11 @@ public sealed class GtaLodLightTests
             renderer.Camera.Frame(eye, 20);
             renderer.Camera.Free = true;
             renderer.Camera.Place(eye, -MathF.PI / 2, 1.5f);
-            Assert.True(renderer.AddWorldAsset(asset, new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+            Assert.True(renderer.AddWorldAsset(asset, new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();
-            var node = new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, Vector3.Zero, 30, 1000, 0, 0);
-            renderer.SetWorldSelection(new RedFury.World.WorldSelection([node], [key]));
+            var node = new HikariHopper.Rendering.World.WorldLodNode(new HikariHopper.Rendering.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, Vector3.Zero, 30, 1000, 0, 0);
+            renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([node], [key]));
             float Middle()
             {
                 renderer.RenderTo(target.CreateView());

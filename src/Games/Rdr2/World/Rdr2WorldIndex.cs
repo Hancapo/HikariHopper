@@ -1,14 +1,15 @@
 using HikariHopper.Rendering.World;
 using RedFury.Rpf;
 using RedFury.Textures;
-using RedFury.World;
 using HikariHopper.Core;
 using HikariHopper.Games.Rdr2;
 using HikariHopper.Games.Rdr2.Rendering;
 
+using RedFury.World;
+
 namespace HikariHopper.Games.Rdr2.World;
 
-/// <summary>Red Dead Redemption 2's world: RedFury.World's catalog of its base map, and the archives its assets are read from.</summary>
+/// <summary>Red Dead Redemption 2's world: its catalog of the base map (Rdr2WorldCatalog), and the archives its assets are read from.</summary>
 /// <param name="Assets">The archives the world's assets and textures are found in, scanned.</param>
 /// <param name="Reads">The archives held open for reading them.</param>
 /// <param name="Crypto">The game's keys, which they're read with.</param>
@@ -30,7 +31,7 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
 
     public override Func<WorldLodNode, CancellationToken, WorldLodNode>? CreateGrass()
     {
-        var loader = new WorldGrassLoader(Assets, Crypto, Reads);
+        var loader = new Rdr2GrassLoader(Assets, Crypto, Reads);
         return loader.Load;
     }
 
@@ -57,13 +58,13 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
         // The archives' scan is the index's and the streaming's alike: it overlaps reading the cache.
         Task scanning = Task.Run(() => assets.Scan(cancellation), cancellation);
         string fingerprint = GameWorld.Fingerprint(root, $"{CacheVersion}|{crypto.KeyCount}"), cache = GameWorld.CachePath(root, "world");
-        WorldCatalog? catalog = null;
+        Rdr2WorldCatalog? catalog = null;
         if (File.Exists(cache))
         {
             report(new WorldProgress("Reading the world from the cache", null));
             try
             {
-                catalog = WorldCatalog.ReadCache(cache, fingerprint);
+                catalog = Rdr2WorldCatalog.ReadCache(cache, fingerprint);
             }
             catch (Exception error) when (error is IOException or InvalidDataException or ArgumentException or OverflowException
                 or UnauthorizedAccessException)
@@ -74,7 +75,7 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
         {
             report(new WorldProgress("Scanning the game's archives", null));
             scanning.GetAwaiter().GetResult();
-            catalog = WorldCatalog.LoadMetadata(assets.Assets(74), assets.Assets(73), [.. sources.Diagnostics, .. assets.Diagnostics], crypto,
+            catalog = Rdr2WorldCatalog.LoadMetadata(assets.Assets(74), assets.Assets(73), [.. sources.Diagnostics, .. assets.Diagnostics], crypto,
                 message => report(WorldProgress.From(message)), cancellation);
             try
             {

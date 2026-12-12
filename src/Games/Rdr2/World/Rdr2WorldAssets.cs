@@ -4,9 +4,10 @@ using HikariHopper.Rendering.World;
 using HikariHopper.Textures;
 using RedFury.Rpf;
 using RedFury.Textures;
-using RedFury.World;
 using VectorMath = CommonFury.Numerics.VectorMath;
 using HikariHopper.Games.Rdr2.Rendering;
+
+using CommonFury;
 
 namespace HikariHopper.Games.Rdr2.World;
 
