@@ -198,27 +198,12 @@ internal sealed unsafe partial class ViewportRenderer
                     Visibility = ShaderStage.Fragment,
                     Texture = new TextureBindingLayout { SampleType = TextureSampleType.Depth, ViewDimension = TextureViewDimension.D2 },
                 },
-                // GTA V's LOD lights and their screen tiles' lists, as the local lights keep their size.
-                new BindGroupLayoutEntry
-                {
-                    Binding = 11,
-                    Visibility = ShaderStage.Fragment,
-                    Buffer = new BufferBindingLayout { Type = BufferBindingType.ReadOnlyStorage, MinBindingSize = World.LodLightFrame.LightBytes },
-                },
-                new BindGroupLayoutEntry
-                {
-                    Binding = 12,
-                    Visibility = ShaderStage.Fragment,
-                    Buffer = new BufferBindingLayout { Type = BufferBindingType.ReadOnlyStorage, MinBindingSize = World.LodLightFrame.TileBytes },
-                },
                 // Each game's own (GameLighting).
                 .. gameLighting.SelectMany(lighting => lighting.LayoutEntries),
             ],
         });
         localLightBuffer = device.CreateBuffer(new BufferDescriptor { Size = World.LocalLightFrame.LightBytes, Usage = BufferUsage.Storage | BufferUsage.CopyDst });
         localLightTiles = device.CreateBuffer(new BufferDescriptor { Size = World.LocalLightFrame.TileBytes, Usage = BufferUsage.Storage | BufferUsage.CopyDst });
-        lodLightBuffer = device.CreateBuffer(new BufferDescriptor { Size = World.LodLightFrame.LightBytes, Usage = BufferUsage.Storage | BufferUsage.CopyDst });
-        lodLightTiles = device.CreateBuffer(new BufferDescriptor { Size = World.LodLightFrame.TileBytes, Usage = BufferUsage.Storage | BufferUsage.CopyDst });
         CreateShadowMap();
 
         // The shadow map: depth only, from the sun, nearer is smaller.
@@ -641,8 +626,6 @@ internal sealed unsafe partial class ViewportRenderer
                 new BindGroupEntry { Binding = 6, Buffer = localLightTiles!, Size = World.LocalLightFrame.TileBytes },
                 new BindGroupEntry { Binding = 7, TextureView = WaterBackgroundView() },
                 new BindGroupEntry { Binding = 8, TextureView = WaterDepthView() },
-                new BindGroupEntry { Binding = 11, Buffer = lodLightBuffer!, Size = World.LodLightFrame.LightBytes },
-                new BindGroupEntry { Binding = 12, Buffer = lodLightTiles!, Size = World.LodLightFrame.TileBytes },
                 .. gameLighting.SelectMany(lighting => lighting.GroupEntries()),
             ],
         });

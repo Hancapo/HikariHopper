@@ -1,6 +1,7 @@
 using System.Numerics;
 using FiveFury.Drawables;
 using FiveFury.Extensions;
+using HikariHopper.Rendering.World;
 using RedFury.World;
 
 namespace HikariHopper.Rendering;
@@ -56,12 +57,15 @@ internal static class DrawableLights
         var coronas = new List<DrawableLightCorona>();
         foreach (SceneModel model in models)
             foreach (DrawableLight light in model.Drawable.Lights)
-                coronas.Add(DrawableLightCorona.From(light.Attributes));
+                coronas.Add(CoronaOf(light.Attributes));
         if (fragmentLights is { Count: > 0 } && models.Count > 0)
             foreach (DrawableLight light in fragmentLights)
-                coronas.Add(DrawableLightCorona.From(light.Attributes));
+                coronas.Add(CoronaOf(light.Attributes));
         return coronas;
     }
+
+    // A light's corona values.
+    private static DrawableLightCorona CoronaOf(LightAttrDef light) => new(light.CoronaSize, light.CoronaIntensity, light.LightFadeDistance);
 
     // The light's values, its position and directions placed; at no bone now (-1), as it is where its bone puts it.
     private static WorldLightDefinition Placed(LightAttrDef light, Matrix4x4 transform) =>

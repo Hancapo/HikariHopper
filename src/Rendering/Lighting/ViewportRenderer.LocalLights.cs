@@ -17,11 +17,6 @@ internal sealed unsafe partial class ViewportRenderer
     private readonly LocalLightFrame localLightFrame = new();
     private Buffer? localLightBuffer, localLightTiles;
 
-    // GTA V's LOD lights in a world (GtaLodLightSelection), and the frame's.
-    private LocalLight[] lodLights = [];
-    private readonly LodLightFrame lodLightFrame = new();
-    private Buffer? lodLightBuffer, lodLightTiles;
-
     // The model's lights, in its own coordinates, and those lit at the hour last drawn.
     private IReadOnlyList<WorldLightDefinition> modelLights = [];
     // The game's rules on them (GTA V's); none for lights shown as their definitions say.
@@ -38,12 +33,6 @@ internal sealed unsafe partial class ViewportRenderer
 
     /// <summary>The lights drawn in the last frame.</summary>
     internal int LocalLightCount => localLightFrame.Count;
-
-    /// <summary>GTA V's LOD lights, copied: each frame draws those that reach the screen; none removes them all.</summary>
-    public void SetLodLights(IReadOnlyList<LocalLight> lights) => lodLights = [.. lights];
-
-    /// <summary>The LOD lights drawn in the last frame.</summary>
-    internal int LodLightCount => lodLightFrame.Count;
 
     // The shown model's lights that are on at the viewer's hour, where they are in it: by the game's rules where it has
     // them (DrawableLightRules), outside an interior, kept through the last minute before an hour it comes on at.
@@ -75,18 +64,13 @@ internal sealed unsafe partial class ViewportRenderer
         foreach (GameLighting lighting in gameLighting)
             lighting.BeginFrame(encoder);
         IReadOnlyList<LocalLight> lights = worldShown ? localLights : surfaceVertices is not null ? ModelLights() : [];
-        localLightFrame.Update(lights, Camera.Eye, Camera.Forward, worldShown ? WorldShadowCascades.Near : OrbitCamera.NearPlane, Aspect,
-            worldShown ? Camera.Eye : origin, Hours, FlashMilliseconds, textureLayer);
+        float near = worldShown ? WorldShadowCascades.Near : OrbitCamera.NearPlane;
+        System.Numerics.Vector3 relativeTo = worldShown ? Camera.Eye : origin;
+        localLightFrame.Update(lights, Camera.Eye, Camera.Forward, near, Aspect, relativeTo, Hours, FlashMilliseconds, textureLayer);
         if (localLightFrame.Count > 0)
             queue.WriteBuffer(localLightBuffer, 0, localLightFrame.LightData[..(localLightFrame.Count * LocalLightFrame.Bytes)]);
         queue.WriteBuffer(localLightTiles, 0, MemoryMarshal.AsBytes(localLightFrame.TileData));
-        if (lodLightBuffer is null || lodLightTiles is null)
-            return;
-        // Those whose model's light this frame draws are left out.
-        lodLightFrame.Update(worldShown ? lodLights : [], Camera.Eye, Camera.Forward, worldShown ? WorldShadowCascades.Near : OrbitCamera.NearPlane, Aspect,
-            worldShown ? Camera.Eye : origin, localLightFrame.Selected);
-        if (lodLightFrame.Count > 0)
-            queue.WriteBuffer(lodLightBuffer, 0, lodLightFrame.LightData[..(lodLightFrame.Count * LocalLightFrame.Bytes)]);
-        queue.WriteBuffer(lodLightTiles, 0, MemoryMarshal.AsBytes(lodLightFrame.TileData));
+        foreach (GameLighting lighting in gameLighting)
+            lighting.LocalLightsLaidOut(localLightFrame.Selected, near, relativeTo);
     }
 }

@@ -185,15 +185,6 @@ internal sealed record GtaCoronaVisuals
     }
 }
 
-/// <summary>The corona values a drawable's light carries beside its light: its corona's size and intensity, and the distance it fades out at (none, nought).</summary>
-internal readonly record struct DrawableLightCorona(float Size, float Intensity, byte LightFadeDistance)
-{
-    public static DrawableLightCorona From(FiveFury.Extensions.LightAttrDef light) => new(light.CoronaSize, light.CoronaIntensity, light.LightFadeDistance);
-}
-
-/// <summary>A static light of the world placed where its placement puts it, with its corona's values: what the game registers a corona from.</summary>
-internal readonly record struct WorldCoronaLight(Vector3 Position, Vector3 Direction, WorldLightDefinition Light, DrawableLightCorona Corona, bool Interior);
-
 /// <summary>
 /// GTA V's LOD lights (lodlights.rpf's distlodlights_* and lodlights_* maps, paired by parent): where each is, its
 /// colour and packed intensity, its direction, cone, corona intensity, hours and category, as the game holds

@@ -92,7 +92,7 @@ public sealed class GtaLodLightTests
     [Fact]
     public void A_frame_draws_the_lights_in_view_up_to_the_games_caps_but_those_whose_model_light_it_draws()
     {
-        var frame = new LodLightFrame();
+        var frame = new GtaLodLightFrame();
         // Looking north from the origin: 600 points behind the camera, then 600 ahead; the cap of 512 points is the view's.
         List<LocalLight> lights = [.. Enumerable.Range(0, 600).Select(i => Point(new Vector3(i % 30 - 15, -50 - i / 30, 0))),
             .. Enumerable.Range(0, 600).Select(i => Point(new Vector3(i % 30 - 15, 50 + i / 30, 0)))];
@@ -106,9 +106,9 @@ public sealed class GtaLodLightTests
     }
 
     // The lights listed in the cluster round a point ahead of the camera at the origin looking north, at the screen's middle.
-    private static uint[] Cluster(LodLightFrame frame, float depth)
+    private static uint[] Cluster(GtaLodLightFrame frame, float depth)
     {
-        int cluster = (LodLightFrame.Slice(depth) * LodLightFrame.Rows + LodLightFrame.Rows / 2) * LodLightFrame.Columns + LodLightFrame.Columns / 2;
+        int cluster = (GtaLodLightFrame.Slice(depth) * GtaLodLightFrame.Rows + GtaLodLightFrame.Rows / 2) * GtaLodLightFrame.Columns + GtaLodLightFrame.Columns / 2;
         ReadOnlySpan<uint> data = frame.TileData;
         return data.Slice((int)data[cluster * 2], (int)data[cluster * 2 + 1]).ToArray();
     }
@@ -116,7 +116,7 @@ public sealed class GtaLodLightTests
     [Fact]
     public void A_pixel_is_lit_only_by_the_lights_near_it_along_the_view()
     {
-        var frame = new LodLightFrame();
+        var frame = new GtaLodLightFrame();
         // Both straight ahead, one 10 m away, one 1 km: the same tile, but not the same slice.
         frame.Update([Point(new Vector3(0, 10, 0)), Point(new Vector3(0, 1000, 0))], Vector3.Zero, Vector3.UnitY, .1f, 2, Vector3.Zero);
         Assert.Equal([0u], Cluster(frame, 10));
@@ -127,14 +127,14 @@ public sealed class GtaLodLightTests
     [Fact]
     public void Lights_wanting_more_room_than_there_is_leave_every_cluster_some()
     {
-        var frame = new LodLightFrame();
+        var frame = new GtaLodLightFrame();
         // Spots round the camera reaching everything in view, far more places than there's room for.
         List<LocalLight> lights = [.. Enumerable.Range(0, 40).Select(i => new LocalLight(LocalLightType.Spot, new Vector3(i * .1f, 5, 0),
             Vector3.One, 10, 20000, Vector3.UnitY, .5f, .4f, 1))];
         frame.Update(lights, Vector3.Zero, Vector3.UnitY, .1f, 2, Vector3.Zero);
-        Assert.True(frame.Wanted > LodLightFrame.IndexCapacity);
+        Assert.True(frame.Wanted > GtaLodLightFrame.IndexCapacity);
         ReadOnlySpan<uint> data = frame.TileData;
-        for (int cluster = 0; cluster < LodLightFrame.Clusters; cluster++)
+        for (int cluster = 0; cluster < GtaLodLightFrame.Clusters; cluster++)
             Assert.True(data[cluster * 2 + 1] > 0, $"cluster {cluster} left with none");
     }
 
@@ -187,9 +187,9 @@ public sealed class GtaLodLightTests
                 return GtaCoronaTests.HdrRed(gpu, renderer, 32, 16);
             }
             float dark = Middle();
-            renderer.SetLodLights([new LocalLight(LocalLightType.Point, new Vector3(0, 0, 2), Vector3.One, 10, 10, falloffExponent: 1)]);
+            renderer.GtaLighting().SetLodLights([new LocalLight(LocalLightType.Point, new Vector3(0, 0, 2), Vector3.One, 10, 10, falloffExponent: 1)]);
             float lit = Middle();
-            Assert.Equal(1, renderer.LodLightCount);
+            Assert.Equal(1, renderer.GtaLighting().LodLightCount);
             var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
             Assert.True(type == HikariHopper.Gpu.ErrorType.NoError, message);
             Assert.True(lit > dark + .05f, $"{lit} lit, {dark} without");

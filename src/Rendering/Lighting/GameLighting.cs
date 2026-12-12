@@ -1,4 +1,6 @@
+using System.Numerics;
 using HikariHopper.Gpu;
+using HikariHopper.Rendering.World;
 using HikariHopper.Textures;
 
 namespace HikariHopper.Rendering;
@@ -29,6 +31,14 @@ internal abstract class GameLighting : IDisposable
 
     /// <summary>Before the frame's local lights are laid out: what they read this frame, drawn with its encoder.</summary>
     internal virtual void BeginFrame(CommandEncoder encoder)
+    {
+    }
+
+    /// <summary>
+    /// The frame's local lights were laid out: <paramref name="drawn"/>, those it draws, for a camera whose near plane is
+    /// <paramref name="near"/>, relative to <paramref name="relativeTo"/>; for its own lights to be laid out by them.
+    /// </summary>
+    internal virtual void LocalLightsLaidOut(ReadOnlySpan<LocalLight> drawn, float near, Vector3 relativeTo)
     {
     }
 
