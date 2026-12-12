@@ -173,6 +173,87 @@ public sealed class WorldFaceTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void The_toolbar_shows_over_the_world_from_the_status_bar_or_T_and_its_strip_says_what_is_selected()
+    {
+        var (window, session) = OpenWindow();
+        ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        StatusBar status = Find<StatusBar>(window);
+        // The world is prepared once asked for (#415), not as the game opens.
+        tab.EnsureWorld();
+        TestWait.Until(() => tab.WorldReady || tab.WorldFailure is not null, "the world's index");
+        // Its switch is on the World side only, after its sides.
+        Assert.False(status.ToolbarWell.IsVisible);
+        tab.ShowWorld();
+        TestWait.Pump(WorldView.SettleTime.Milliseconds + 100);
+        WorldView world = Find<WorkspaceView>(window).World!;
+        Assert.True(status.ToolbarWell.IsVisible);
+        Assert.False(WorldToolSettings.Toolbar);
+        Assert.False(world.ToolbarOverlay.IsWanted);
+
+        // The status bar's switch shows it over the view's top, and the strip at its foot, for every tab.
+        status.ToolbarButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        TestWait.Pump(50);
+        Assert.True(WorldToolSettings.Toolbar);
+        Assert.True(status.ToolbarButton.Raised);
+        Assert.True(world.ToolbarOverlay.IsWanted);
+        Assert.True(world.StripOverlay.IsWanted);
+        Assert.Equal("Click a placement to select it", world.Strip.Text);
+        // Nothing picked: nothing to frame, nothing to undo.
+        Assert.False(world.Toolbar.Frame.IsEnabled);
+        Assert.False(world.Toolbar.Undo.IsEnabled);
+
+        // 1 to 4 take a tool, which the toolbar shows pressed in; T hides it, and the keys are the camera's again.
+        world.Shortcut('3');
+        Assert.Equal(WorldTool.Rotate, WorldToolSettings.Tool);
+        Assert.True(world.Toolbar.ToolButton(WorldTool.Rotate).Sunken);
+        Assert.False(world.Toolbar.ToolButton(WorldTool.Select).Sunken);
+        world.Toolbar.SnapButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Assert.True(WorldToolSettings.Snap);
+        Assert.True(world.Toolbar.SnapButton.Sunken);
+        world.Shortcut('T');
+        TestWait.Pump(50);
+        Assert.False(WorldToolSettings.Toolbar);
+        Assert.False(world.ToolbarOverlay.IsWanted);
+        Assert.False(status.ToolbarButton.Raised);
+        world.Shortcut('2');
+        Assert.Equal(WorldTool.Rotate, WorldToolSettings.Tool);
+
+        // On the files side it goes with the world.
+        world.Shortcut('T');
+        tab.ShowFiles();
+        TestWait.Pump(50);
+        Assert.False(world.ToolbarOverlay.IsShown);
+        Assert.False(status.ToolbarWell.IsVisible);
+        window.Close();
+    }
+
+    [Fact]
+    public void The_strip_shows_the_tools_values_axis_by_axis()
+    {
+        var strip = new WorldValuesStrip();
+        System.Numerics.Matrix4x4 transform = System.Numerics.Matrix4x4.CreateScale(2, 2, 3) * System.Numerics.Matrix4x4.CreateRotationZ(MathF.PI / 2) * System.Numerics.Matrix4x4.CreateTranslation(195.42f, -1830.1f, 31.75f);
+        var tool = WorldToolSettings.Tool;
+        try
+        {
+            WorldToolSettings.Tool = WorldTool.Move;
+            strip.Show("prop_ls_sculpture_01", transform);
+            Assert.Equal("prop_ls_sculpture_01   |   Position   X 195.42   Y -1830.10   Z 31.75   World", strip.Text);
+            WorldToolSettings.Tool = WorldTool.Rotate;
+            strip.Show("prop_ls_sculpture_01", transform);
+            Assert.Equal("prop_ls_sculpture_01   |   Rotation   X 0.0°   Y 0.0°   Z 90.0°   World", strip.Text);
+            WorldToolSettings.Tool = WorldTool.Scale;
+            strip.Show("prop_ls_sculpture_01", transform);
+            Assert.Equal("prop_ls_sculpture_01   |   Scale   X 2.00   Y 2.00   Z 3.00   uniform", strip.Text);
+            strip.Show(null, null);
+            Assert.Equal("Click a placement to select it", strip.Text);
+        }
+        finally
+        {
+            WorldToolSettings.Tool = tool;
+        }
+    }
+
+    [AvaloniaFact]
     public void The_time_of_day_is_the_tabs_and_the_title_bars_menus_open_over_the_world()
     {
         var (window, session) = OpenWindow();

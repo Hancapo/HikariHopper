@@ -126,6 +126,8 @@
       <c:RetroMenuSeparator />
       <c:RetroMenuItem Text="World" ShortcutText="F6" Checkable="True" Toggled="OnWorldToggled"
                        IsChecked="{Binding ActiveBridge.InWorld, Mode=OneWay}" IsEnabled="{Binding ActiveBridge.HasWorld, Mode=OneWay}" />
+      <c:RetroMenuItem Text="Toolbar" ShortcutText="T" Checkable="True" Toggled="OnToolbarToggled"
+                       IsEnabled="{Binding ActiveBridge.InWorld, Mode=OneWay}" />
     </c:RetroMenu>
 
     <c:RetroMenu x:Key="GoMenu" x:DataType="vm:ExplorerTabsViewModel">

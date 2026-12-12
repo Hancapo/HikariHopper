@@ -12,6 +12,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Added
 
+- Added a toolbar to the world, switched on from the status bar or with T, with a strip at the foot of the view naming the placement picked and its position, rotation or scale. ([#421](https://github.com/Hancapo/HikariHopper/pull/421))
+
 #### Red Dead Redemption 2
 
 - Made Red Dead Redemption 2's RPFs editable: files can be pasted, created, renamed, deleted and saved into them, and New RPF works in its folders. ([#438](https://github.com/Hancapo/HikariHopper/pull/438))

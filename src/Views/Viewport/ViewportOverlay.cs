@@ -9,7 +9,7 @@ namespace HikariHopper.Views;
 
 /// <summary>
 /// Controls drawn over the 3D viewport, as Blender draws its toolbar over its view: at a place on its left edge, at a
-/// height or centred on it. The viewport is a native window that covers anything drawn in the main window, so they are
+/// height or centred on it, or a distance up from its foot. The viewport is a native window that covers anything drawn in the main window, so they are
 /// a window of their own: borderless, transparent, owned by the main window and kept over the viewport as it moves,
 /// resizes and hides. It never takes activation, so the keyboard stays with the viewer, and the pointer goes through
 /// its empty parts to the viewport.
@@ -28,11 +28,12 @@ internal sealed class ViewportOverlay
     private double? left;
     private readonly double? right;
     private double? top;
+    private readonly double? bottom;
     private Window? window;
     private Window? owner;
     private bool wanted;
 
-    public ViewportOverlay(Control viewport, Control content, double? left = 0, double? top = null, double? right = null)
+    public ViewportOverlay(Control viewport, Control content, double? left = 0, double? top = null, double? right = null, double? bottom = null)
     {
         this.viewport = viewport;
         this.content = content;
@@ -42,7 +43,8 @@ internal sealed class ViewportOverlay
         content.VerticalAlignment = VerticalAlignment.Top;
         this.left = right is null ? left : null;
         this.right = right;
-        this.top = top;
+        this.top = bottom is null ? top : null;
+        this.bottom = bottom;
         viewport.PropertyChanged += (_, e) =>
         {
             if (e.Property == Visual.BoundsProperty || e.Property == Visual.IsVisibleProperty)
@@ -71,7 +73,7 @@ internal sealed class ViewportOverlay
     /// <summary>How far in from the viewport's left it is put; none when it's centred or set from the right.</summary>
     public double? Left => left;
 
-    /// <summary>How far down from the viewport's top it is put; none when it's centred on its height.</summary>
+    /// <summary>How far down from the viewport's top it is put; none when it's centred on its height or set from its foot.</summary>
     public double? Top => top;
 
     /// <summary>Its window, once it has been shown.</summary>
@@ -108,7 +110,8 @@ internal sealed class ViewportOverlay
         double height = Math.Max(content.DesiredSize.Height, content.Bounds.Height);
         double width = Math.Max(content.DesiredSize.Width, content.Bounds.Width);
         double x = right is { } fromRight ? viewport.Bounds.Width - width - fromRight : left ?? Math.Round((viewport.Bounds.Width - width) / 2);
-        window.Position = viewport.PointToScreen(new Point(x, top ?? Math.Round((viewport.Bounds.Height - height) / 2)));
+        double y = bottom is { } fromBottom ? viewport.Bounds.Height - height - fromBottom : top ?? Math.Round((viewport.Bounds.Height - height) / 2);
+        window.Position = viewport.PointToScreen(new Point(x, y));
         if (!window.IsVisible)
         {
             window.Show(main);

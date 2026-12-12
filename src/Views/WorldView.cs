@@ -49,6 +49,9 @@ internal sealed class WorldView : UserControl
     // Why the 3D view stopped, shown over it in place of its last frame; none while it draws.
     private string? viewFailure;
     private WorldIndex? streamed;
+    // The toolbar over the top of the view and the strip at its foot, each a window of its own over the viewport.
+    private readonly ViewportOverlay toolbarOverlay;
+    private readonly ViewportOverlay stripOverlay;
     // The GPU's pipelines, compiling in the background since the app started: until they're done, a viewport would wait
     // for them on the UI thread, which would stop the whole window. The loading screen stays up meanwhile.
     private Task? shaders;
@@ -65,6 +68,12 @@ internal sealed class WorldView : UserControl
             Refresh();
         };
         Viewport.PixelClicked += PickAt;
+        Toolbar = new WorldToolbar();
+        Toolbar.FrameRequested += FrameSelection;
+        Strip = new WorldValuesStrip();
+        toolbarOverlay = new ViewportOverlay(Viewport, Toolbar, left: null, top: Ui.Theme.ToolStripInset);
+        stripOverlay = new ViewportOverlay(Viewport, Strip, left: null, bottom: Ui.Theme.ToolStripInset);
+        Viewport.ShortcutPressed += Shortcut;
         Pattern = new RailPattern { IsRunning = false };
         Loading = new LoadingOverlay { Background = Avalonia.Media.Brushes.Transparent, Detail = "Preparing the world" };
         Cover = new Panel
@@ -120,6 +129,7 @@ internal sealed class WorldView : UserControl
             top = TopLevel.GetTopLevel(this);
             ModalOverlay.StackChanged += OnCoversChanged;
             Controls.RetroMenu.OpenMenusChanged += OnMenusChanged;
+            WorldToolSettings.Changed += OnToolsChanged;
             if (shaders is null)
             {
                 shaders = GpuReady();
@@ -132,6 +142,9 @@ internal sealed class WorldView : UserControl
         {
             ModalOverlay.StackChanged -= OnCoversChanged;
             Controls.RetroMenu.OpenMenusChanged -= OnMenusChanged;
+            WorldToolSettings.Changed -= OnToolsChanged;
+            toolbarOverlay.Hide();
+            stripOverlay.Hide();
             follow.Stop();
             top = null;
             Stream(null);
@@ -140,6 +153,18 @@ internal sealed class WorldView : UserControl
 
     /// <summary>The 3D view.</summary>
     internal ViewportHost Viewport { get; }
+
+    /// <summary>The toolbar over the view's top, while it's switched on (<see cref="WorldToolSettings.Toolbar"/>).</summary>
+    internal WorldToolbar Toolbar { get; }
+
+    /// <summary>The strip at the view's foot, with the toolbar: what's selected and the tool's values.</summary>
+    internal WorldValuesStrip Strip { get; }
+
+    /// <summary>The toolbar's window over the viewport; for tests.</summary>
+    internal ViewportOverlay ToolbarOverlay => toolbarOverlay;
+
+    /// <summary>The strip's window over the viewport; for tests.</summary>
+    internal ViewportOverlay StripOverlay => stripOverlay;
 
     /// <summary>The loading screen, shown while the world's index is made.</summary>
     internal Panel Cover { get; }
@@ -165,6 +190,7 @@ internal sealed class WorldView : UserControl
         if (!right)
         {
             renderer.PickWorld(renderer.PickWorldAt(x, y));
+            ShowSelection();
             return;
         }
         if (renderer.WorldPicked is { } picked && model.DescribePlacement(picked) is { } placement)
@@ -278,6 +304,72 @@ internal sealed class WorldView : UserControl
 
     private void OnWorldSpotRequested(object? sender, EventArgs e) => Place();
 
+    private void OnToolsChanged()
+    {
+        ShowTools();
+        ShowSelection();
+    }
+
+    /// <summary>
+    /// A key pressed in the view: T shows or hides the toolbar; with it shown, 1 to 4 take a tool and F frames what's
+    /// selected. W, A, S, D, Q and E fly the camera, so the tools have numbers.
+    /// </summary>
+    internal void Shortcut(char key)
+    {
+        if (bridge is not { InWorld: true })
+            return;
+        if (key == 'T')
+        {
+            WorldToolSettings.Toolbar = !WorldToolSettings.Toolbar;
+            return;
+        }
+        if (!WorldToolSettings.Toolbar)
+            return;
+        switch (key)
+        {
+            case >= '1' and <= '4':
+                WorldToolSettings.Tool = (WorldTool)(key - '1');
+                break;
+            case 'F':
+                FrameSelection();
+                break;
+        }
+    }
+
+    /// <summary>Shows the toolbar and its strip over the view while they're switched on; the tool in hand on them.</summary>
+    private void ShowTools()
+    {
+        bool shown = WorldToolSettings.Toolbar && bridge is { InWorld: true };
+        toolbarOverlay.IsWanted = stripOverlay.IsWanted = shown;
+    }
+
+    /// <summary>The strip shows the placement picked, or how to pick one; framing it needs one.</summary>
+    private void ShowSelection()
+    {
+        Rendering.WorldPick? picked = Viewport.Renderer?.WorldPicked;
+        WorldPlacement? placement = picked is not null ? bridge?.DescribePlacement(picked) : null;
+        Strip.Show(placement?.Name, picked?.Transform);
+        Toolbar.Frame.IsEnabled = picked is not null;
+        Toolbar.Undo.IsEnabled = Toolbar.Redo.IsEnabled = false;
+    }
+
+    /// <summary>
+    /// Puts the camera where it sees the picked placement whole, from the way it looks now: back along its view from the
+    /// placement's centre, far enough for its bounds to fill about half the view.
+    /// </summary>
+    private void FrameSelection()
+    {
+        if (Viewport.Renderer is not { WorldPicked: { } picked } renderer)
+            return;
+        (Vector3 center, float radius) = picked.Instance >= 0 && picked.Node.Instances is { } instances && picked.Instance < instances.Count
+            ? (instances[picked.Instance].Center, instances[picked.Instance].Radius)
+            : (picked.Node.Center, picked.Node.Radius);
+        radius = Math.Max(radius, 0.5f);
+        Rendering.OrbitCamera camera = renderer.Camera;
+        float distance = radius / Rendering.OrbitCamera.TanHalf * 2;
+        Viewport.Place(center - camera.Forward * distance, camera.Yaw, camera.Pitch);
+    }
+
     private void OnCoversChanged(object? sender, TopLevel window)
     {
         if (window == top)
@@ -368,6 +460,7 @@ internal sealed class WorldView : UserControl
                 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{share * 100:0}%") : null;
         }
         bool shown = bridge is { InWorld: true, WorldReady: true } && !compiling && !Covered;
+        ShowTools();
         int request = ++shownRequest;
         if (!shown)
         {
