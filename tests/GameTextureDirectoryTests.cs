@@ -189,14 +189,13 @@ public sealed class GameTextureDirectoryTests : IDisposable
     }
 
     [Fact]
-    public void A_drawable_outside_the_games_rpfs_or_outside_a_game_has_no_directory_to_ask()
+    public void A_drawable_outside_the_games_rpfs_has_no_directory_to_ask()
     {
         LoadedGame game = Loaded(Game());
-        Assert.Null(ViewModels.ExplorerViewModel.GameHolding(null, "x64a.rpf/props/bench.ydr"));
-        Assert.Null(ViewModels.ExplorerViewModel.GameHolding(game, null));
-        Assert.Null(ViewModels.ExplorerViewModel.GameHolding(game, "mods/bench.ydr"));
-        Assert.Null(ViewModels.ExplorerViewModel.GameHolding(game, "x64a.rpf/props/bench.ytd"));
-        Assert.NotNull(ViewModels.ExplorerViewModel.GameHolding(game, "x64a.rpf/props/bench.ydr"));
+        Assert.Null(GtaModelInputs.Holding(game, null));
+        Assert.Null(GtaModelInputs.Holding(game, "mods/bench.ydr"));
+        Assert.Null(GtaModelInputs.Holding(game, "x64a.rpf/props/bench.ytd"));
+        Assert.NotNull(GtaModelInputs.Holding(game, "x64a.rpf/props/bench.ydr"));
     }
 }
 
