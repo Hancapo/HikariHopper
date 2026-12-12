@@ -1,7 +1,7 @@
 // GTA V's water ripples, as the game simulates them on the GPU every frame (waterTex.fxc's UpdateBump): a 256 by 256
 // field of heights and velocities around a half, tiling, each texel pulled towards its neighbours and back to level and
 // pushed by the noise map at a new random offset each frame; and the bump the water reads, from each texel's lowest
-// neighbours across it, the field's slope (ViewportRenderer.WaterRipples.cs). Its mips are made by
+// neighbours across it, the field's slope (GtaLighting.WaterRipples.cs). Its mips are made by
 // Gta5/water_ripple_mip.wgsl.
 
 struct Ripples {

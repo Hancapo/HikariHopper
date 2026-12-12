@@ -12,7 +12,7 @@ namespace HikariHopper.Rendering;
 internal sealed unsafe partial class ViewportRenderer
 {
     // A solid surface's ambient and baked occlusion, and its normal and albedo's luminance.
-    private const TextureFormat OccludableFormat = TextureFormat.RGBA16Float;
+    internal const TextureFormat OccludableFormat = TextureFormat.RGBA16Float;
     private const TextureFormat OcclusionFormat = TextureFormat.R8Unorm;
     private const int AmbientOcclusionSettingsBytes = 16;
 

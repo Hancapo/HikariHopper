@@ -17,6 +17,9 @@ internal sealed partial class GtaWorldPasses : WorldPasses
     private readonly Queue queue;
     private bool disposed;
 
+    // GTA V's part of the renderer's lighting: its fog, and its water's reflection, ripples and waves.
+    private GtaLighting Lighting => renderer.Lighting<GtaLighting>();
+
     /// <summary>GTA V's passes on this renderer, each shown as it's read.</summary>
     internal GtaWorldPasses(ViewportRenderer renderer)
     {
@@ -37,6 +40,7 @@ internal sealed partial class GtaWorldPasses : WorldPasses
         passes.CreateCloudHatPipeline(prepare: true);
         passes.CreateCoronaPipeline(prepare: true);
         passes.CreateDistantLightsPipeline(prepare: true);
+        passes.Lighting.CreateWorldFogPipeline(prepare: true);
     }
 
     internal override bool HasSky => worldSky is not null;
@@ -48,16 +52,24 @@ internal sealed partial class GtaWorldPasses : WorldPasses
         cloudHatsPrepared = false;
         if (!DrawWorldSkyNoise(encoder))
             return false;
-        renderer.DrawWaterReflection(encoder);
-        renderer.DrawWaterRipples(encoder);
-        renderer.DrawWaterWaves(encoder);
+        GtaLighting lighting = Lighting;
+        lighting.DrawWaterReflection(encoder);
+        lighting.DrawWaterRipples(encoder);
+        lighting.DrawWaterWaves(encoder);
         return true;
     }
 
     internal override void DrawSky(RenderPassEncoder pass) => DrawWorldSky(pass);
 
-    // The fog over the world's surfaces, once the sky's shown (ViewportRenderer.WorldFog.cs).
+    // The fog over the world's surfaces, once the sky's shown, after its rays (GtaLighting.WorldFog.cs).
     internal override bool Fogs => worldSky is not null;
+
+    internal override void DrawBeforeFog(CommandEncoder encoder) => Lighting.DrawFogRays(encoder);
+
+    internal override void DrawFog(RenderPassEncoder pass) => Lighting.DrawWorldFog(pass);
+
+    // The open water near the camera, as the waves raise it (GtaLighting.WaterWaves.cs).
+    internal override void DrawWater(RenderPassEncoder pass) => Lighting.DrawWaterGrid(pass);
 
     internal override RenderPassEncoder DrawBeforeBlended(RenderPassEncoder pass, CommandEncoder encoder, bool depthCopied) =>
         DrawCloudHats(pass, encoder, depthCopied);

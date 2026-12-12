@@ -1,6 +1,6 @@
 // GTA V's water foam, as the game makes it on the GPU every frame (waterTex.fxc's wet map): a field over the waves'
 // square (Gta5/water_waves.wgsl), its corner following the camera with theirs, of how wet the water is and its foam's
-// tension (ViewportRenderer.WaterWaves.cs). Each frame each cell, from where it was before the field moved, spreads
+// tension (GtaLighting.WaterWaves.cs). Each frame each cell, from where it was before the field moved, spreads
 // into its neighbours and its tension fades; then it rises quickly towards half the wave there, and a tension of the
 // wave over a tenth of a metre times the weather's foam intensity, and falls back slowly. The foam the water reads is
 // the tension four times over, faded out towards the square's edge.

@@ -1,4 +1,4 @@
-// A GTA V light's projected texture into its layer of the light textures (ViewportRenderer.LightTextures): drawn over the
+// A GTA V light's projected texture into its layer of the light textures (GtaLighting.LightTextures.cs): drawn over the
 // whole layer, the texture stretched to it and read at the mip its size wants.
 @group(0) @binding(0) var source: texture_2d<f32>;
 @group(0) @binding(1) var source_sampler: sampler;

@@ -358,10 +358,7 @@ internal sealed unsafe partial class ViewportRenderer
             CreateWorldFamily(family, prepare: true);
         // GTA V's world has its sky behind it, and its fog over it.
         if (families.Contains(WorldFamily.Gta))
-        {
             GtaWorldPasses.PrepareFor(this);
-            CreateWorldFogPipeline(prepare: true);
-        }
     }
 
     // RedFury's casters' depth: less or equal, pushed back by 2 and 2.5 times the slope, so surfaces don't shadow
@@ -645,10 +642,9 @@ internal sealed unsafe partial class ViewportRenderer
             pass.SetBindGroup(2, lightGroup!);
             DrawBlended(pass, worldShoreFoamDraws);
         }
-        // GTA V's fog over what's drawn so far, once its sky is shown (ViewportRenderer.WorldFog.cs): the rest of the
-        // pass reads the depth, which nothing after writes.
+        // The game's fog over what's drawn so far (GTA V's, once its sky is shown: GtaLighting.WorldFog.cs): the rest of
+        // the pass reads the depth, which nothing after writes.
         bool fog = passes is { Fogs: true };
-        WorldFogged = fog;
         // Or what the world's game lays over it (RDR2's aerial perspective and height fog, Rdr2WorldPasses.cs).
         bool aerial = !fog && passes is { Overlays: true };
         bool overlaid = fog || aerial;
@@ -665,7 +661,7 @@ internal sealed unsafe partial class ViewportRenderer
                     new TexelCopyTextureInfo { Texture = waterDepth!, Aspect = TextureAspect.DepthOnly }, new Extent3D((uint)hdrWidth, (uint)hdrHeight, 1));
             depthCopied = true;
             if (fog)
-                DrawFogRays(encoder);
+                passes!.DrawBeforeFog(encoder);
             pass = encoder.BeginRenderPass(new RenderPassDescriptor
             {
                 ColorAttachments = HdrAttachments(clear: false),
@@ -674,16 +670,17 @@ internal sealed unsafe partial class ViewportRenderer
                     : new RenderPassDepthStencilAttachment { View = hdrDepthView!, DepthLoadOp = LoadOp.Load, DepthStoreOp = StoreOp.Store },
             });
             if (fog)
-                DrawWorldFog(pass);
+                passes!.DrawFog(pass);
         }
         worldViewDraws += worldShoreFoamDraws.Count + worldWaterDraws.Count + worldRiverFoamDraws.Count + worldBlendedDraws.Count;
         // Bundles leave the pass's bindings cleared.
         pass.SetBindGroup(0, sceneGroup);
         pass.SetBindGroup(2, lightGroup!);
         DrawBlended(pass, worldWaterDraws);
-        // The open water near the camera, as the waves raise it (ViewportRenderer.WaterWaves.cs); then the rivers' foam over
-        // all of it.
-        DrawWaterGrid(pass);
+        // What the game draws of its water over that (GTA V's open water near the camera, as the waves raise it); then the
+        // rivers' foam over all of it.
+        if (worldWaterDraws.Count > 0)
+            passes?.DrawWater(pass);
         DrawBlended(pass, worldRiverFoamDraws);
         // The game's overlay over the solid surfaces and the water, which writes no depth: it takes the haze of what's
         // under it.
@@ -698,6 +695,19 @@ internal sealed unsafe partial class ViewportRenderer
             pass = passes.DrawBeforeBlended(pass, encoder, depthCopied);
         DrawBlended(pass, worldBlendedDraws);
         return pass;
+    }
+
+    /// <summary>
+    /// The water.xml quads among the water drawn this frame, each once, with its surface's material, in the order
+    /// they're drawn.
+    /// </summary>
+    internal void WaterQuadsDrawn(List<(GtaWaterQuad Quad, BindGroup Material)> quads)
+    {
+        quads.Clear();
+        var seen = new HashSet<WorldGpuAsset>(ReferenceEqualityComparer.Instance);
+        foreach (WorldBlendedDraw draw in worldWaterDraws)
+            if (draw.Asset.WaterQuad is { } quad && seen.Add(draw.Asset))
+                quads.Add((quad, draw.Mesh.Material));
     }
 
     // Blended surfaces one placement at a time, in the order given.

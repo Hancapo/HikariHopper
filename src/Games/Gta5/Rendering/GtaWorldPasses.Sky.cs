@@ -22,13 +22,13 @@ internal sealed partial class GtaWorldPasses
     internal sealed record WorldSkyResources(Buffer Vertices, Buffer Indices, uint IndexCount, HikariHopper.Gpu.Texture[] Textures, BindGroup Group,
         BindGroup PerlinGroup, GtaSkyVisuals Visuals)
     {
-        /// <summary>The water's noise map, which pushes its ripples (ViewportRenderer.WaterRipples.cs).</summary>
+        /// <summary>The water's noise map, which pushes its ripples (GtaLighting.WaterRipples.cs).</summary>
         public required TextureView WaterNoise { get; init; }
 
         /// <summary>The weather's ripples: how fast, how much velocity carries into height, how hard the noise pushes.</summary>
         public (float Speed, float VelocityTransfer, float Disturb) Ripples { get; init; }
 
-        /// <summary>The ocean and shore wave textures the waves are simulated with; none, no waves (ViewportRenderer.WaterWaves.cs).</summary>
+        /// <summary>The ocean and shore wave textures the waves are simulated with; none, no waves (GtaLighting.WaterWaves.cs).</summary>
         public (TextureView Ocean, TextureView Shore)? WaveTextures { get; init; }
 
         /// <summary>The weather's waves and water.xml's calming and wave quads.</summary>
@@ -246,7 +246,7 @@ internal sealed partial class GtaWorldPasses
             WaveTextures = waveTextures,
             Waves = dome.Waves,
         };
-        renderer.WaterSkyShown();
+        Lighting.WaterSkyShown();
     }
 
     // The sky's GPU memory goes now, not whenever the handles are collected.
@@ -255,7 +255,7 @@ internal sealed partial class GtaWorldPasses
         if (worldSky is not { } sky)
             return;
         worldSky = null;
-        renderer.ClearWorldFog();
+        Lighting.ClearWorldFog();
         sky.Vertices.Destroy();
         sky.Indices.Destroy();
         foreach (HikariHopper.Gpu.Texture texture in sky.Textures)
@@ -272,7 +272,7 @@ internal sealed partial class GtaWorldPasses
             return false;
         skyPasses = GtaSky.Write(skyValues, sky.Visuals, renderer.Hours, renderer.Sky, renderer.Camera.Eye, renderer.SceneTime.TotalSeconds, renderer.TimecycleSample);
         queue.WriteBuffer(skyUniforms!, 0, (ReadOnlySpan<Vector4>)skyValues);
-        renderer.WriteWorldFog(skyValues);
+        Lighting.WriteWorldFog(skyValues);
         RenderPassEncoder pass = encoder.BeginRenderPass(new RenderPassDescriptor
         {
             ColorAttachments = [new RenderPassColorAttachment { View = perlinView!, LoadOp = LoadOp.Clear, StoreOp = StoreOp.Store, ClearValue = new Color(0, 0, 0, 0) }],

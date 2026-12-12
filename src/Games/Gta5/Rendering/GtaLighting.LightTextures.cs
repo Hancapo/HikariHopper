@@ -7,7 +7,7 @@ namespace HikariHopper.Rendering;
 // in the layers of one array of a size, each drawn into its layer from the game's texture the first frame a light
 // wants it (Gta5/light_texture.wgsl), and kept there until another wants its layer. The lights' bind group stays the same
 // (a world's bundles hold it), whatever the layers hold.
-internal sealed unsafe partial class ViewportRenderer
+internal sealed partial class GtaLighting
 {
     /// <summary>How many projected textures a frame can have, and each layer's size.</summary>
     internal const int LightTextureLayers = 16, LightTextureSize = 256;
@@ -112,10 +112,10 @@ internal sealed unsafe partial class ViewportRenderer
     // The game's texture drawn over a layer; false when its format or shape can't be drawn.
     private bool DrawLightTexture(DictionaryTexture texture, int layer)
     {
-        if (CreateTexture(texture) is not var (source, block))
+        if (renderer.CreateTexture(texture) is not var (source, block))
             return false;
         for (int level = 0; level < texture.MipCount; level++)
-            WriteLevel(texture, source, block, level);
+            renderer.WriteLevel(texture, source, block, level);
         CreateLightTexturePipeline();
         TextureView view = source.CreateView();
         BindGroup group = device.CreateBindGroup(new BindGroupDescriptor
@@ -164,7 +164,7 @@ internal sealed unsafe partial class ViewportRenderer
         PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [lightTextureSourceLayout] });
         lightTexturePipeline = gpu.Pipeline("gta5/light-texture", () =>
         {
-            ShaderModule shader = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/light-texture", Code = Module("gta5/light-texture") });
+            ShaderModule shader = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/light-texture", Code = ViewportRenderer.Module("gta5/light-texture") });
             return device.CreateRenderPipelineSync(new RenderPipelineDescriptor
             {
                 Layout = layout,

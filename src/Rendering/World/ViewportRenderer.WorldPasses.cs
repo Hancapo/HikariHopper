@@ -78,4 +78,15 @@ internal sealed unsafe partial class ViewportRenderer
     internal Buffer? Measured => measured;
 
     internal BindGroup? LightGroup => lightGroup;
+
+    // The light group's layout, which the game's lit passes are made with.
+    internal BindGroupLayout? LightLayout => lightLayout;
+
+    // The scene's constants as written for the frame (SceneBytes), and the view they're drawn from.
+    internal float[] Scene => scene;
+
+    internal Matrix4x4 SceneViewProjection => sceneViewProjection;
+
+    // The reflections' sampler, linear and clamped, which the game's passes read their targets with.
+    internal Sampler? ReflectionSampler => reflectionSampler;
 }

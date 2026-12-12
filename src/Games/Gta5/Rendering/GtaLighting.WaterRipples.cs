@@ -8,7 +8,7 @@ namespace HikariHopper.Rendering;
 // 256 by 256 fields of height and velocity, one read while the other is written, and the bump all its water reads
 // (light group, binding 14), with its mips, made from the field as it's stepped on. They start level and still, and
 // are stepped on by the renderer's clock, its step times the weather's RippleSpeed, with a new random push each frame.
-internal sealed unsafe partial class ViewportRenderer
+internal sealed partial class GtaLighting
 {
     private const int RippleSide = 256, RippleMips = 5;
     // Heights and velocities in full floats, as the game's 16-bit fields keep a fine enough step; read texel by texel.
@@ -130,7 +130,7 @@ internal sealed unsafe partial class ViewportRenderer
                 },
             ],
         });
-        ShaderModule ripples = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/water-ripples", Code = Module("gta5/water-ripples") });
+        ShaderModule ripples = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/water-ripples", Code = ViewportRenderer.Module("gta5/water-ripples") });
         waterRipplePipeline = device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [waterRippleLayout] }),
@@ -147,7 +147,7 @@ internal sealed unsafe partial class ViewportRenderer
                 },
             },
         });
-        ShaderModule mip = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/water-ripple-mip", Code = Module("gta5/water-ripple-mip") });
+        ShaderModule mip = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/water-ripple-mip", Code = ViewportRenderer.Module("gta5/water-ripple-mip") });
         waterRippleMipPipeline = device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [waterRippleMipLayout] }),
@@ -183,7 +183,7 @@ internal sealed unsafe partial class ViewportRenderer
         WaterRippleView();
         CreateWaterRipplePipelines();
         // The game's step, clamped as a frame the viewer was hidden for would throw the field about.
-        double now = sceneClock.Elapsed.TotalSeconds;
+        double now = renderer.SceneTime.TotalSeconds;
         float step = double.IsNaN(waterRippleClock) ? 0 : (float)Math.Clamp(now - waterRippleClock, 0, .1);
         waterRippleClock = now;
         // WaterBumpParams: the game's defaults, then the weather's velocity transfer and push, the time, and the step

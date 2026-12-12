@@ -80,5 +80,11 @@ public abstract class GameModule
 
     /// <summary>Its models: how the 3D viewer recognises one of them, reads it, and has its textures edited; null for none it reads.</summary>
     internal virtual Rendering.ModelFormat? Models => null;
+
+    /// <summary>
+    /// Its part of <paramref name="renderer"/>'s lighting, made with it (Rendering/Lighting/GameLighting.cs): its
+    /// entries in the light group and its values in the light buffer; null for none.
+    /// </summary>
+    internal virtual Rendering.GameLighting? CreateLighting(Rendering.ViewportRenderer renderer) => null;
 }
 

@@ -222,11 +222,11 @@ public sealed class GtaFogTests
                 return GtaSkyTests.Pixel(gpu, target, Width / 2, Height / 2);
             }, weather);
             uint clearPixel = Middle(clear);
-            Assert.True(renderer.WorldFogged);
-            Assert.False(renderer.WorldFogRays);
+            Assert.True(renderer.GtaLighting().WorldFogged);
+            Assert.False(renderer.GtaLighting().WorldFogRays);
             uint foggedPixel = Middle(fog);
             // In the sun's shadow's reach, with the timecycle's fog rays: they're drawn.
-            Assert.True(renderer.WorldFogRays);
+            Assert.True(renderer.GtaLighting().WorldFogRays);
             var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
             Assert.True(type == HikariHopper.Gpu.ErrorType.NoError, message);
             // Red fog over the white surface: its green all but gone, its red and blue apart.

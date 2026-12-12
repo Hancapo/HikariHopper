@@ -15,7 +15,7 @@ internal sealed unsafe partial class ViewportRenderer
     /// GTA V's water's material group (Gta5/water.wgsl): its values, a repeating sampler, then its fog map, its static
     /// bump, its wave bump, its noise, its foam, a river's flow map, and the shore's foam's sampler, clamped along the shore.
     /// </summary>
-    private BindGroupLayout GtaWaterLayout()
+    internal BindGroupLayout GtaWaterLayout()
     {
         if (gtaWaterLayout is not null)
             return gtaWaterLayout;

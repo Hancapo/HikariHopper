@@ -31,10 +31,30 @@ internal abstract class WorldPasses : IDisposable
     internal abstract void DrawSky(RenderPassEncoder pass);
 
     /// <summary>
-    /// Whether the world's surfaces are fogged this frame, before the water (ViewportRenderer.WorldFog.cs, GTA V's
-    /// fog).
+    /// Whether the world's surfaces are fogged this frame, before the water (DrawFog: GTA V's, GtaLighting.WorldFog.cs).
     /// </summary>
     internal virtual bool Fogs => false;
+
+    /// <summary>
+    /// When <see cref="Fogs"/>, before the fog: what it reads, drawn with the HDR pass ended and the scene's depth
+    /// copied (GTA V's fog rays).
+    /// </summary>
+    internal virtual void DrawBeforeFog(CommandEncoder encoder)
+    {
+    }
+
+    /// <summary>When <see cref="Fogs"/>: the fog over what's drawn so far, in a pass that reads the scene's depth.</summary>
+    internal virtual void DrawFog(RenderPassEncoder pass)
+    {
+    }
+
+    /// <summary>
+    /// After the water's surfaces: what the game draws of its water over them (GTA V's open water, as the waves raise
+    /// it), leaving the scene's and the light group bound.
+    /// </summary>
+    internal virtual void DrawWater(RenderPassEncoder pass)
+    {
+    }
 
     /// <summary>Whether something is laid over the world's surfaces and water this frame (DrawOverlay).</summary>
     internal virtual bool Overlays => false;

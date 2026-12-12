@@ -198,19 +198,6 @@ internal sealed unsafe partial class ViewportRenderer
                     Visibility = ShaderStage.Fragment,
                     Texture = new TextureBindingLayout { SampleType = TextureSampleType.Depth, ViewDimension = TextureViewDimension.D2 },
                 },
-                // GTA V's fog over its world and its fog rays' map (Gta5/world_fog.wgsl, ViewportRenderer.WorldFog.cs).
-                new BindGroupLayoutEntry
-                {
-                    Binding = 9,
-                    Visibility = ShaderStage.Fragment,
-                    Buffer = new BufferBindingLayout { Type = BufferBindingType.Uniform, MinBindingSize = WorldFogBytes },
-                },
-                new BindGroupLayoutEntry
-                {
-                    Binding = 10,
-                    Visibility = ShaderStage.Fragment,
-                    Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
-                },
                 // GTA V's LOD lights and their screen tiles' lists, as the local lights keep their size.
                 new BindGroupLayoutEntry
                 {
@@ -224,46 +211,14 @@ internal sealed unsafe partial class ViewportRenderer
                     Visibility = ShaderStage.Fragment,
                     Buffer = new BufferBindingLayout { Type = BufferBindingType.ReadOnlyStorage, MinBindingSize = World.LodLightFrame.TileBytes },
                 },
-                new BindGroupLayoutEntry
-                {
-                    Binding = 13,
-                    Visibility = ShaderStage.Fragment,
-                    Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
-                },
-                new BindGroupLayoutEntry
-                {
-                    Binding = 14,
-                    Visibility = ShaderStage.Fragment,
-                    Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
-                },
-                new BindGroupLayoutEntry
-                {
-                    Binding = 15,
-                    Visibility = ShaderStage.Vertex | ShaderStage.Fragment,
-                    Texture = new TextureBindingLayout { SampleType = TextureSampleType.UnfilterableFloat, ViewDimension = TextureViewDimension.D2 },
-                },
-                new BindGroupLayoutEntry
-                {
-                    Binding = 16,
-                    Visibility = ShaderStage.Fragment,
-                    Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
-                },
-                // GTA V's lights' projected textures (ViewportRenderer.LightTextures).
-                new BindGroupLayoutEntry
-                {
-                    Binding = 17,
-                    Visibility = ShaderStage.Fragment,
-                    Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2Array },
-                },
-                new BindGroupLayoutEntry { Binding = 18, Visibility = ShaderStage.Fragment, Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering } },
+                // Each game's own (GameLighting).
+                .. gameLighting.SelectMany(lighting => lighting.LayoutEntries),
             ],
         });
         localLightBuffer = device.CreateBuffer(new BufferDescriptor { Size = World.LocalLightFrame.LightBytes, Usage = BufferUsage.Storage | BufferUsage.CopyDst });
-        CreateWorldFogBuffer();
         localLightTiles = device.CreateBuffer(new BufferDescriptor { Size = World.LocalLightFrame.TileBytes, Usage = BufferUsage.Storage | BufferUsage.CopyDst });
         lodLightBuffer = device.CreateBuffer(new BufferDescriptor { Size = World.LodLightFrame.LightBytes, Usage = BufferUsage.Storage | BufferUsage.CopyDst });
         lodLightTiles = device.CreateBuffer(new BufferDescriptor { Size = World.LodLightFrame.TileBytes, Usage = BufferUsage.Storage | BufferUsage.CopyDst });
-        CreateLightTextures();
         CreateShadowMap();
 
         // The shadow map: depth only, from the sun, nearer is smaller.
@@ -503,7 +458,7 @@ internal sealed unsafe partial class ViewportRenderer
         hdrDepth = device.CreateTexture(new TextureDescriptor
         {
             // Read by the lens flare's count of the sun's pixels (GtaWorldPasses.LensFlare.cs), by the coronas
-            // (GtaWorldPasses.Coronas.cs) and by the world's fog (ViewportRenderer.WorldFog.cs) where it's attached.
+            // (GtaWorldPasses.Coronas.cs) and by the world's fog (GtaLighting.WorldFog.cs) where it's attached.
             Usage = TextureUsage.RenderAttachment | TextureUsage.CopySrc | TextureUsage.TextureBinding,
             Dimension = TextureDimension.D2,
             Size = new Extent3D((uint)hdrWidth, (uint)hdrHeight, 1),
@@ -512,7 +467,8 @@ internal sealed unsafe partial class ViewportRenderer
             SampleCount = 1,
         });
         hdrDepthView = hdrDepth.CreateView();
-        CreateFogRayTargets();
+        foreach (GameLighting lighting in gameLighting)
+            lighting.HdrResized();
         CreateWaterTargets();
         CreateSubSampledTargets();
         CreateSubSampledGroup();
@@ -646,11 +602,9 @@ internal sealed unsafe partial class ViewportRenderer
         vectors[35] = new Vector4(cycle.ArtificialDown, cycle.BakeRamp);
         vectors[36] = new Vector4(cycle.ArtificialUp, 1 - cycle.CloudShadowOpacity);
         vectors[37] = new Vector4((float)waterTime, cycle.WaterFogLight, Camera.Near, (float)lodFadeTime);
-        // The view the water's reflection is drawn from (ViewportRenderer.WaterReflection.cs), for it to be read by.
-        Matrix4x4 reflection = WaterReflectionViewProjection();
-        MemoryMarshal.Write(MemoryMarshal.AsBytes(values[152..168]), in reflection);
-        // The water waves' square and whether they're simulated this frame (ViewportRenderer.WaterWaves.cs).
-        vectors[42] = new Vector4(WaveCorner(), 1, WavesSimulated ? 1 : 0);
+        // Each game's own (GameLighting).
+        foreach (GameLighting lighting in gameLighting)
+            lighting.WriteLight(values);
         queue.WriteBuffer(lightBuffer!, 0, (ReadOnlySpan<float>)values);
     }
 
@@ -691,7 +645,7 @@ internal sealed unsafe partial class ViewportRenderer
 
     // The light groups, which read the shadow map and a reflection map: drawables reflect the scene map; drawn into it,
     // they reflect the sky map.
-    private void CreateLightGroups()
+    internal void CreateLightGroups()
     {
         BindGroup LightGroup(TextureView reflections) => device.CreateBindGroup(new BindGroupDescriptor
         {
@@ -707,16 +661,9 @@ internal sealed unsafe partial class ViewportRenderer
                 new BindGroupEntry { Binding = 6, Buffer = localLightTiles!, Size = World.LocalLightFrame.TileBytes },
                 new BindGroupEntry { Binding = 7, TextureView = WaterBackgroundView() },
                 new BindGroupEntry { Binding = 8, TextureView = WaterDepthView() },
-                new BindGroupEntry { Binding = 9, Buffer = worldFogBuffer!, Size = WorldFogBytes },
-                new BindGroupEntry { Binding = 10, TextureView = FogRayView() },
                 new BindGroupEntry { Binding = 11, Buffer = lodLightBuffer!, Size = World.LodLightFrame.LightBytes },
                 new BindGroupEntry { Binding = 12, Buffer = lodLightTiles!, Size = World.LodLightFrame.TileBytes },
-                new BindGroupEntry { Binding = 13, TextureView = WaterReflectionView() },
-                new BindGroupEntry { Binding = 14, TextureView = WaterRippleView() },
-                new BindGroupEntry { Binding = 15, TextureView = WaveHeightView() },
-                new BindGroupEntry { Binding = 16, TextureView = WaveFoamView() },
-                new BindGroupEntry { Binding = 17, TextureView = lightTexturesView! },
-                new BindGroupEntry { Binding = 18, Sampler = lightTextureSampler! },
+                .. gameLighting.SelectMany(lighting => lighting.GroupEntries()),
             ],
         });
         lightGroup = LightGroup(sceneMap!.View);
