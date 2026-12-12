@@ -57,7 +57,8 @@ public sealed class SubSampledAlphaTests
         GpuDevice gpu = TestGpu.Device();
         lock (gpu.Gate)
         {
-            var renderer = new ViewportRenderer(gpu) { Antialiasing = false, Shadows = false, SubSampledCombine = combine };
+            var renderer = new ViewportRenderer(gpu) { Antialiasing = false, Shadows = false };
+            renderer.Family<GtaSurfaceFamily>().SubSampledCombine = combine;
             renderer.Resize(Size, Size);
             gpu.Device.PushErrorScope(HikariHopper.Gpu.ErrorFilter.Validation);
             if (ydr is not null)

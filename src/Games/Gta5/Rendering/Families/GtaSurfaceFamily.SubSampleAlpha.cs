@@ -8,11 +8,12 @@ namespace HikariHopper.Rendering;
 // (Gta5/subsample_alpha.wgsl) blends each such pixel with its neighbour by it, before the post-process, as the game's does.
 // Every pipeline of the HDR passes has that second target (ViewportRenderer.HdrTargets.cs); only the solid surfaces'
 // shaders write it.
-internal sealed unsafe partial class ViewportRenderer
+internal sealed partial class GtaSurfaceFamily
 {
     private BindGroupLayout? subSampledLayout;
-    private BindGroup? subSampledGroup;
     private RenderPipeline? subSampledCombine;
+    private BindGroup? subSampledGroup;
+    private TextureView? subSampledSource, subSampledAlpha;
 
     /// <summary>
     /// Whether the sub-sampled cut-outs are blended with their neighbours, as the game's combine does; without, they're
@@ -20,9 +21,12 @@ internal sealed unsafe partial class ViewportRenderer
     /// </summary>
     internal bool SubSampledCombine { get; set; } = true;
 
-    private void CreateSubSampledPipeline()
+    private RenderPipeline SubSampledPipeline()
     {
-        subSampledLayout = device.CreateBindGroupLayout(new BindGroupLayoutDescriptor
+        if (subSampledCombine is not null)
+            return subSampledCombine;
+        Device device = Renderer.Device;
+        BindGroupLayout layout = subSampledLayout = device.CreateBindGroupLayout(new BindGroupLayoutDescriptor
         {
             Entries =
             [
@@ -40,10 +44,9 @@ internal sealed unsafe partial class ViewportRenderer
                 },
             ],
         });
-        BindGroupLayout layout = subSampledLayout;
-        subSampledCombine = gpu.Pipeline("subsample-alpha", () =>
+        return subSampledCombine = Renderer.GpuDevice.Pipeline("subsample-alpha", () =>
         {
-            ShaderModule shader = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/subsample-alpha", Code = Module("gta5/subsample-alpha") });
+            ShaderModule shader = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/subsample-alpha", Code = ViewportRenderer.Module("gta5/subsample-alpha") });
             return device.CreateRenderPipelineSync(new RenderPipelineDescriptor
             {
                 Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [layout] }),
@@ -52,50 +55,51 @@ internal sealed unsafe partial class ViewportRenderer
                 {
                     Module = shader,
                     EntryPoint = "fs_subsample_alpha",
-                    Targets = new[] { new ColorTargetState { Format = HdrFormat, WriteMask = ColorWriteMask.All } },
+                    Targets = new[] { new ColorTargetState { Format = ViewportRenderer.HdrFormat, WriteMask = ColorWriteMask.All } },
                 },
             });
         });
     }
 
     // What the combine reads: the water's copy of the HDR target, which the frame is copied to again before the combine,
-    // as the game's reads its copy of the back buffer, and the sub-sampled alpha (ViewportRenderer.HdrTargets.cs).
-    private void CreateSubSampledGroup() => subSampledGroup = device.CreateBindGroup(new BindGroupDescriptor
+    // as the game's reads its copy of the back buffer, and the sub-sampled alpha; made again when the targets are.
+    private BindGroup SubSampledGroup()
     {
-        Layout = subSampledLayout!,
-        Entries =
-        [
-            new BindGroupEntry { Binding = 0, TextureView = waterBackgroundView! },
-            new BindGroupEntry { Binding = 1, TextureView = subSampledView! },
-        ],
-    });
-
-    // Whether anything drawn may have left sub-sampled alpha: a drawable's cut-outs, or a GTA V world's.
-    private bool MaySubSample(bool drawable)
-    {
-        if (worldShown && Family<GtaSurfaceFamily>().Solid is not null)
-            return true;
-        if (!drawable)
-            return false;
-        foreach (var part in surfaceParts)
-            if (part.Mode == AlphaMode.Mask && part.Family is GtaSurfaceFamily)
-                return true;
-        return false;
+        TextureView source = Renderer.WaterBackgroundCopyView!, alpha = Renderer.SubSampledView!;
+        if (subSampledGroup is null || !ReferenceEquals(source, subSampledSource) || !ReferenceEquals(alpha, subSampledAlpha))
+        {
+            subSampledGroup = Renderer.Device.CreateBindGroup(new BindGroupDescriptor
+            {
+                Layout = subSampledLayout!,
+                Entries =
+                [
+                    new BindGroupEntry { Binding = 0, TextureView = source },
+                    new BindGroupEntry { Binding = 1, TextureView = alpha },
+                ],
+            });
+            (subSampledSource, subSampledAlpha) = (source, alpha);
+        }
+        return subSampledGroup;
     }
 
+    // Whether anything drawn may have left sub-sampled alpha: a drawable's cut-outs, or a GTA V world's.
+    private bool MaySubSample(bool drawable) =>
+        Renderer.WorldShown && Solid is not null || drawable && Renderer.ViewerCutOut(this, shownOnly: false);
+
     /// <summary>The game's sub-sampled alpha combine, over the HDR target, from a copy of it.</summary>
-    private void CombineSubSampledAlpha(CommandEncoder encoder, bool drawable)
+    internal override void CombineAfterOver(CommandEncoder encoder, bool drawable)
     {
-        if (!SubSampledCombine || subSampledCombine is null || !MaySubSample(drawable))
+        if (!SubSampledCombine || !MaySubSample(drawable))
             return;
-        encoder.CopyTextureToTexture(new TexelCopyTextureInfo { Texture = hdr! }, new TexelCopyTextureInfo { Texture = waterBackground! },
-            new Extent3D((uint)hdrWidth, (uint)hdrHeight, 1));
+        RenderPipeline pipeline = SubSampledPipeline();
+        encoder.CopyTextureToTexture(new TexelCopyTextureInfo { Texture = Renderer.Hdr! }, new TexelCopyTextureInfo { Texture = Renderer.WaterBackgroundCopy! },
+            new Extent3D((uint)Renderer.HdrWidth, (uint)Renderer.HdrHeight, 1));
         RenderPassEncoder pass = encoder.BeginRenderPass(new RenderPassDescriptor
         {
-            ColorAttachments = [new RenderPassColorAttachment { View = hdrView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
+            ColorAttachments = [new RenderPassColorAttachment { View = Renderer.HdrView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
         });
-        pass.SetPipeline(subSampledCombine);
-        pass.SetBindGroup(0, subSampledGroup!);
+        pass.SetPipeline(pipeline);
+        pass.SetBindGroup(0, SubSampledGroup());
         pass.Draw(3);
         pass.End();
     }

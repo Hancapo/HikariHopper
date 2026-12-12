@@ -599,8 +599,9 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             // What the game draws over everything before the post-process (GTA V's coronas and lens flare).
             if (sky)
                 passes!.DrawOver(encoder);
-            // Then GTA V's sub-sampled cut-outs are blended with what is behind them (ViewportRenderer.SubSampleAlpha.cs).
-            CombineSubSampledAlpha(encoder, drawable);
+            // Then the families' sub-sampled cut-outs are blended with what is behind them (GTA V's).
+            foreach (MaterialFamily family in Families)
+                family.CombineAfterOver(encoder, drawable);
             MeasureFrame(encoder);
             if (Bloom)
                 DrawBloom(encoder);
