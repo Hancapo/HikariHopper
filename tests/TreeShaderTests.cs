@@ -165,8 +165,8 @@ public sealed class TreeShaderTests
         Assert.True(proxy.Casts);
         // A mask that names neither pass, as some made outside the game have, is drawn in every one, the reflection map's
         // among them.
-        Assert.Equal(DrawableScene.EveryPass, DrawableScene.Passes(DrawableRenderMask.None));
-        Assert.True(ViewportRenderer.Drawn(new SurfacePart(0, 0, 3, 0, Vector3.Zero, Passes: DrawableScene.Passes(DrawableRenderMask.None)), reflected: true));
+        Assert.Equal(ScenePasses.Every, GtaScene.Passes(DrawableRenderMask.None));
+        Assert.True(ViewportRenderer.Drawn(new SurfacePart(0, 0, 3, 0, Vector3.Zero, Passes: GtaScene.Passes(DrawableRenderMask.None)), reflected: true));
         // The game's own masks still keep a model out of the reflection map: a tree's proxy.
         Assert.False(ViewportRenderer.Drawn(proxy, reflected: true));
     }
@@ -299,7 +299,7 @@ public sealed class TreeShaderTests
             byte[] empty = Frame();
             FiveFury.Drawables.Drawable drawable = Ydr.Read(ydr).Drawable;
             var key = new RedFury.World.WorldAssetKey(1, 2);
-            Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, DrawableScene.Build(drawable, []), [drawable], tree: tree),
+            Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, GtaScene.Build(drawable, []), [drawable], tree: tree),
                 new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();

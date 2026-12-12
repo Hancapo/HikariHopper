@@ -46,7 +46,7 @@ public sealed class WorldMemoryTests
         byte[] ydr = colour is null ? TestDrawables.Triangle() : TestDrawables.Triangle(diffuse: Textures.TextureTestKit.Bgra($"own_{hash}", 4, 4, colour));
         FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(ydr).Drawable;
         var key = new WorldAssetKey(hash, 2);
-        Assert.True(renderer.AddWorldAsset(WorldAsset.FromGta(key, DrawableScene.Build(drawable, []), [drawable]), new HashSet<WorldAssetKey>(), long.MaxValue));
+        Assert.True(renderer.AddWorldAsset(WorldAsset.FromGta(key, GtaScene.Build(drawable, []), [drawable]), new HashSet<WorldAssetKey>(), long.MaxValue));
         while (renderer.HasPendingWorldUpload)
             renderer.ProcessWorldUploads();
         return new WorldLodNode(new WorldEntityId(1, (int)hash), null, key, Matrix4x4.CreateTranslation(at), at + new Vector3(.5f, .5f, 0), 1, 100, 0, 0);
@@ -134,7 +134,7 @@ public sealed class WorldMemoryTests
                 var dictionary = new FiveFury.Textures.TextureDictionary();
                 dictionary.Textures.Add(new FiveFury.Textures.Texture("road_d", 4, 4, CommonFury.Textures.TextureFormat.BC1Unorm, 1, new byte[8]));
                 FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle(diffuseName: "road_d")).Drawable;
-                return WorldAsset.FromGta(new WorldAssetKey(hash, 2), DrawableScene.Build(drawable, [dictionary]), [drawable], read => new WorldTextureId(7, 9));
+                return WorldAsset.FromGta(new WorldAssetKey(hash, 2), GtaScene.Build(drawable, [dictionary]), [drawable], read => new WorldTextureId(7, 9));
             }
             Assert.True(renderer.AddWorldAsset(Read(1), new HashSet<WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
@@ -253,7 +253,7 @@ public sealed class WorldMemoryTests
         {
             Reads.AddOrUpdate(key, 1, (_, count) => count + 1);
             FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
-            return WorldAsset.FromGta(key, DrawableScene.Build(drawable, []), [drawable]);
+            return WorldAsset.FromGta(key, GtaScene.Build(drawable, []), [drawable]);
         }
 
         public override Func<WorldLodNode, CancellationToken, WorldLodNode>? CreateGrass() => null;

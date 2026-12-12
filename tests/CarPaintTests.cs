@@ -100,15 +100,15 @@ public sealed class CarPaintTests
     public void A_scene_repaints_only_its_vehicle_materials()
     {
         DrawableScene scene = ModelContent.Read("car.ydr", Car()).Surfaces!;
-        Assert.True(scene.Paintable);
+        Assert.True(scene.Gta().Paintable);
         // The game's grey to begin with; repainted, the paint slot and the pearlescent lobe take the colours.
         Assert.Equal(150 / 255f, scene.Materials[0].Uniforms[16], 4);
-        Assert.Equal([0], scene.Repaint(VehiclePaint.Of(Paints, Paints.Combinations[1])));
+        Assert.Equal([0], scene.Gta().Repaint(VehiclePaint.Of(Paints, Paints.Combinations[1])));
         Vector3 red = Srgb(0xFFC00E1A), white = Srgb(0xFFF0F0F0);
         Assert.Equal([red.X, red.Y, red.Z], scene.Materials[0].Uniforms[16..19]);
         Assert.Equal([white.X, white.Y, white.Z], scene.Materials[0].Uniforms[28..31]);
         // What isn't a vehicle shader has no paint.
-        Assert.False(ModelContent.Read("prop.ydr", Prop()).Surfaces!.Paintable);
+        Assert.False(ModelContent.Read("prop.ydr", Prop()).Surfaces!.Gta().Paintable);
     }
 
     [Fact]
@@ -117,14 +117,14 @@ public sealed class CarPaintTests
         DrawableScene scene = ModelContent.Read("car.ydr", Car()).Surfaces!;
         float[] own = scene.Materials[0].Uniforms[0..3];
         // Red's setting, the metallics': fresnel, falloff and intensity as specFresnel, specFalloff and specInt.
-        scene.Repaint(VehiclePaint.Of(Paints, [27]));
+        scene.Gta().Repaint(VehiclePaint.Of(Paints, [27]));
         Assert.Equal([.96f, 510, .8f], scene.Materials[0].Uniforms[0..3]);
-        scene.Repaint(VehiclePaint.Of(Paints, [12]));
+        scene.Gta().Repaint(VehiclePaint.Of(Paints, [12]));
         Assert.Equal([.96f, 5, .5f], scene.Materials[0].Uniforms[0..3]);
         // A colour without one, or no colours at all, keeps the material's.
-        scene.Repaint(VehiclePaint.Of(Paints, [156]));
+        scene.Gta().Repaint(VehiclePaint.Of(Paints, [156]));
         Assert.Equal(own, scene.Materials[0].Uniforms[0..3]);
-        scene.Repaint(VehiclePaint.Unset);
+        scene.Gta().Repaint(VehiclePaint.Unset);
         Assert.Equal(own, scene.Materials[0].Uniforms[0..3]);
         // The slot the game leaves white has none, and each other slot is its own colour's.
         VehiclePaint paint = VehiclePaint.Of(Paints, [27, 0, 12, 156, 4, 12]);

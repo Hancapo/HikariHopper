@@ -102,7 +102,7 @@ public sealed class ShaderApplyToTests
         // All: both triangles change.
         Type(viewer.Card.Field("bumpiness")!, "2");
         Assert.Equal((2f, 2f), Drawn(viewer));
-        Assert.Single(viewer.Surfaces!.Sources);
+        Assert.Single(viewer.Surfaces!.Gta().Sources);
     }
 
     [AvaloniaFact]
@@ -120,7 +120,7 @@ public sealed class ShaderApplyToTests
         Assert.Same(field, viewer.Card.Field("bumpiness"));
         field.Drag(60, fine: false, continuing: true);
         float dragged = field.Value;
-        Assert.Equal(2, viewer.Surfaces!.Sources.Count);
+        Assert.Equal(2, viewer.Surfaces!.Gta().Sources.Count);
         Assert.NotSame(shared, viewer.Card.Material);
         Assert.Equal((dragged, 1f), Drawn(viewer));
         Assert.Equal(1f, ShaderEdits.Current(shared, "bumpiness")[0]);
@@ -133,7 +133,7 @@ public sealed class ShaderApplyToTests
 
         // One Ctrl+Z takes back the drag and the copy: the left shares the entry again.
         Assert.True(viewer.Command('Z'));
-        Assert.Single(viewer.Surfaces.Sources);
+        Assert.Single(viewer.Surfaces.Gta().Sources);
         Assert.Equal((1f, 1f), Drawn(viewer));
         Assert.False(viewer.ShaderEdits.Dirty);
         PickLeft(viewer);
@@ -160,7 +160,7 @@ public sealed class ShaderApplyToTests
         Assert.Equal(2, drawable.Materials.Count);
         Assert.Equal(1f, ShaderEdits.Current(drawable.Materials[0], "bumpiness")[0]);
         Assert.Equal(3f, ShaderEdits.Current(drawable.Materials[1], "bumpiness")[0]);
-        var scene = DrawableScene.Build(drawable, []);
+        var scene = GtaScene.Build(drawable, []);
         Assert.Equal((1f, 3f), (At(scene, .2f), At(scene, 2.2f)));
 
         static float At(DrawableScene scene, float x) =>
@@ -180,7 +180,7 @@ public sealed class ShaderApplyToTests
         PickRight(viewer);
         Assert.Null(field.Editor);
         Assert.Equal((3f, 1f), Drawn(viewer));
-        Assert.Equal(2, viewer.Surfaces!.Sources.Count);
+        Assert.Equal(2, viewer.Surfaces!.Gta().Sources.Count);
         Assert.Equal(1f, viewer.Card.Field("bumpiness")!.Value);
     }
 
@@ -226,7 +226,7 @@ public sealed class ShaderApplyToTests
         Type(viewer.Card.Field("bumpiness")!, "3");
         Wait(viewer.TexturesSaved);
         // The split stays, drawn as it was; saved, it is written with the 8-pixel texture all the same.
-        Assert.Equal(2, viewer.Surfaces!.Sources.Count);
+        Assert.Equal(2, viewer.Surfaces!.Gta().Sources.Count);
         Assert.Equal((3f, 1f), Drawn(viewer));
         Assert.True(viewer.Save());
         Wait(viewer.Saving);
@@ -309,7 +309,7 @@ public sealed class ShaderApplyToTests
         // The read from before the save finishes: it is read again from what was saved, the split kept.
         release.Set();
         Wait(viewer.GameTexturesAdded);
-        Assert.Equal(2, viewer.Surfaces!.Sources.Count);
+        Assert.Equal(2, viewer.Surfaces!.Gta().Sources.Count);
         Assert.Equal((3f, 1f), Drawn(viewer));
         Assert.Equal("", viewer.Location);
     }
@@ -488,7 +488,7 @@ public sealed class ShaderApplyToTests
         Assert.True(viewer.Command('Z'));
         Wait(viewer.TexturesSaved);
         Assert.Equal(4, Width());
-        Assert.Equal(2, viewer.Surfaces!.Sources.Count);
+        Assert.Equal(2, viewer.Surfaces!.Gta().Sources.Count);
         Assert.Equal((3f, 1f), Drawn(viewer));
         Save();
         FiveFury.Ydr.Ydr file = FiveFury.Ydr.Ydr.Read(written!);
@@ -532,7 +532,7 @@ public sealed class ShaderApplyToTests
     {
         // A fragment's skinned body: one geometry, drawn as the chassis, the door and the extra.
         DrawableScene scene = FragmentViewerTests.DamagedScene();
-        Assert.Same(scene.Geometries[0], scene.Geometries[1]);
+        Assert.Same(scene.Gta().Geometries[0], scene.Gta().Geometries[1]);
         Assert.Equal(["chassis", "extra_1"], Views.ModelViewer.AlsoDrawnOn(scene, 1));
         var card = new Views.ShaderValuesCard(new ShaderEdits());
         card.SetAlsoOn(Views.ModelViewer.AlsoDrawnOn(scene, 1));

@@ -68,7 +68,7 @@ public sealed class FragmentViewerTests
         }
 
         // One set of materials for the four wheels.
-        DrawableScene scene = DrawableScene.Build(models, TextureLookup.None);
+        DrawableScene scene = GtaScene.Build(models, TextureLookup.None);
         Assert.Equal(2, scene.Materials.Count);
         Assert.Equal(5 * 2, scene.TriangleCount);
     }
@@ -125,7 +125,7 @@ public sealed class FragmentViewerTests
         var fragment = new Yft { MainDrawable = new FragmentDrawable(Skinned(skeleton)) };
         fragment.PhysicsLods[0] = physics;
 
-        DrawableScene scene = DrawableScene.Build(FragmentModels.Of(fragment, "car"), TextureLookup.None);
+        DrawableScene scene = GtaScene.Build(FragmentModels.Of(fragment, "car"), TextureLookup.None);
         // The door's triangle and its handle's are the door's; the extra is a part of its own.
         Assert.Equal(["chassis", "door_dside_f", "extra_1"], scene.Parts.Select(part => part.Group));
         Assert.Equal([1, 2, 1], scene.Parts.Select(part => part.TriangleCount));
@@ -151,14 +151,14 @@ public sealed class FragmentViewerTests
     }
 
     /// <summary>The scene of <see cref="Damageable"/>, named sign.</summary>
-    internal static DrawableScene DamagedScene() => DrawableScene.Build(FragmentModels.Of(Damageable(), "sign"), TextureLookup.None);
+    internal static DrawableScene DamagedScene() => GtaScene.Build(FragmentModels.Of(Damageable(), "sign"), TextureLookup.None);
 
     [Fact]
     public void A_fragments_damaged_drawable_is_drawn_in_place_of_its_intact_one_while_damaged()
     {
         IReadOnlyList<SceneModel> models = FragmentModels.Of(Damageable(), "sign");
         Assert.Equal([ModelVariant.Intact, ModelVariant.Damaged], models.Select(model => model.Variant));
-        DrawableScene scene = DrawableScene.Build(models, TextureLookup.None);
+        DrawableScene scene = GtaScene.Build(models, TextureLookup.None);
         Assert.True(scene.HasDamaged);
         // At first, intact: the damaged drawable isn't counted.
         Assert.Equal(4, scene.TriangleCount);

@@ -62,14 +62,14 @@ public sealed class GtaDecalTests
     [Fact]
     public void The_decals_that_write_part_of_the_game_s_G_buffer_are_told_apart()
     {
-        SurfaceMaterial field = Assert.Single(DrawableScene.Build(DistanceMap(), []).Materials);
+        SurfaceMaterial field = Assert.Single(GtaScene.Build(DistanceMap(), []).Materials);
         Assert.True(field.Rebuilt);
         Assert.True(field.Decal);
         Assert.Equal(DecalKind.DistanceMap, field.DecalKind);
         Assert.False(field.Modulates);
         Assert.NotNull(field.Diffuse);
         Assert.Equal([2f, 0, 0, 1], field.Uniforms[120..124]);
-        SurfaceMaterial bent = Assert.Single(DrawableScene.Build(NormalOnly(), []).Materials);
+        SurfaceMaterial bent = Assert.Single(GtaScene.Build(NormalOnly(), []).Materials);
         Assert.True(bent.Decal);
         Assert.Equal(DecalKind.NormalOnly, bent.DecalKind);
         Assert.True(bent.Modulates);
@@ -106,7 +106,7 @@ public sealed class GtaDecalTests
             void Add(FiveFury.Drawables.Drawable drawable, uint hash)
             {
                 var key = new RedFury.World.WorldAssetKey(hash, 2);
-                Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, DrawableScene.Build(drawable, []), [drawable]),
+                Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, GtaScene.Build(drawable, []), [drawable]),
                     new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
                 while (renderer.HasPendingWorldUpload)
                     renderer.ProcessWorldUploads();

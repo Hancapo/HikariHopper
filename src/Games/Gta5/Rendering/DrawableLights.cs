@@ -21,14 +21,14 @@ internal static class DrawableLights
                 continue;
             Matrix4x4[]? bones = model.Drawable.Skeleton?.DeriveAbsoluteTransforms();
             foreach (DrawableLight light in model.Drawable.Lights)
-                lights.Add(Placed(light.Attributes, DrawableOverlays.BoneOf(model.Drawable, bones, light.Attributes.BoneTag) * model.Transform));
+                lights.Add(Placed(light.Attributes, GtaOverlays.BoneOf(model.Drawable, bones, light.Attributes.BoneTag) * model.Transform));
         }
         if (fragmentLights is { Count: > 0 } && models.Count > 0)
         {
             SceneModel main = models[0];
             Matrix4x4[]? bones = main.Drawable.Skeleton?.DeriveAbsoluteTransforms();
             foreach (DrawableLight light in fragmentLights)
-                lights.Add(Placed(light.Attributes, DrawableOverlays.BoneOf(main.Drawable, bones, light.Attributes.BoneTag) * main.Transform));
+                lights.Add(Placed(light.Attributes, GtaOverlays.BoneOf(main.Drawable, bones, light.Attributes.BoneTag) * main.Transform));
         }
         return lights;
     }

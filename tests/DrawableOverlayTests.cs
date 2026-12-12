@@ -34,7 +34,7 @@ public sealed class DrawableOverlayTests
     private static readonly Vector3 Origin = new(0, 0, 1);
 
     private static DrawableOverlays Build(Bound? fragmentBound = null) =>
-        DrawableOverlays.Build([new SceneModel("rig", Rig(), Matrix4x4.CreateTranslation(5, 0, 0))], fragmentBound, Origin, 2);
+        GtaOverlays.Build([new SceneModel("rig", Rig(), Matrix4x4.CreateTranslation(5, 0, 0))], fragmentBound, Origin, 2);
 
     [Fact]
     public void A_skeleton_draws_each_bone_to_its_parent_with_a_cross_at_each_joint()
@@ -89,7 +89,7 @@ public sealed class DrawableOverlayTests
         Drawable owner = Rig();
         // A wheel: placed at a bone, in a group, carrying the vehicle's skeleton as wheels do.
         var wheel = new Drawable { Skeleton = owner.Skeleton };
-        DrawableOverlays overlays = DrawableOverlays.Build(
+        DrawableOverlays overlays = GtaOverlays.Build(
             [new SceneModel("car", owner, Matrix4x4.Identity), new SceneModel("wheel_lf", wheel, Matrix4x4.CreateTranslation(1, 1, 0), "Wheels")],
             null, Vector3.Zero, 2);
         Assert.Equal(7, overlays.Skeleton.Length);
@@ -101,7 +101,7 @@ public sealed class DrawableOverlayTests
         var light = new DrawableLight();
         light.Attributes.BoneTag = 10;
         light.Attributes.Position = new Vector3(0, 1, 0);
-        DrawableOverlays overlays = DrawableOverlays.Build([new SceneModel("car", Rig(), Matrix4x4.Identity)], null, Vector3.Zero, 2, [light]);
+        DrawableOverlays overlays = GtaOverlays.Build([new SceneModel("car", Rig(), Matrix4x4.Identity)], null, Vector3.Zero, 2, [light]);
         // The rig's two lights, then the fragment's: a cross on the arm, with no reach.
         ViewportSegment[] lights = overlays.Lights;
         Assert.Equal(3 + 32 + 4 + 3 + 3 * 32 + 3, lights.Length);
@@ -111,7 +111,7 @@ public sealed class DrawableOverlayTests
     [Fact]
     public void A_drawable_without_them_has_no_overlays()
     {
-        DrawableOverlays overlays = DrawableOverlays.Build([new SceneModel("plain", new Drawable(), Matrix4x4.Identity)], null, Vector3.Zero, 1);
+        DrawableOverlays overlays = GtaOverlays.Build([new SceneModel("plain", new Drawable(), Matrix4x4.Identity)], null, Vector3.Zero, 1);
         Assert.Empty(overlays.Skeleton);
         Assert.Empty(overlays.Solid);
         Assert.Empty(overlays.Lights);
