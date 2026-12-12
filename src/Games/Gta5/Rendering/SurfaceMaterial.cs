@@ -23,7 +23,7 @@ internal enum EnvironmentKind
 /// Which parameter fills which role is in Gta5/materials.json, by Legacy name; Enhanced materials reach those names through
 /// FiveFury's shader catalogue, and a value a material leaves out is its shader's default from the same catalogue.
 /// </summary>
-internal sealed partial class SurfaceMaterial
+internal sealed class SurfaceMaterial : SceneMaterial
 {
     /// <summary>
     /// The bytes of Gta5/surface.wgsl's Material uniform; Gta5/terrain.wgsl's Terrain uniform is its first 112, Gta5/fur.wgsl's Fur its
@@ -35,7 +35,6 @@ internal sealed partial class SurfaceMaterial
     public float[] Uniforms { get; } = new float[UniformBytes / sizeof(float)];
 
     /// <summary>The shader's name, or its hash when the catalogues don't know it.</summary>
-    public string Shader { get; private init; } = "";
 
     /// <summary>
     /// Whether the shader is one of the families Gta5/surface.wgsl or Gta5/terrain.wgsl rebuilds; others are drawn as the closest
@@ -114,13 +113,11 @@ internal sealed partial class SurfaceMaterial
     /// <summary>grass_fur_mask's colour over the diffuse map (DiffuseHfTex), on the third UV set.</summary>
     public DictionaryTexture? DiffuseHf { get; private init; }
 
-    public AlphaMode AlphaMode { get; private init; }
-
     /// <summary>
     /// The textures its group binds, as Gta5/surface.wgsl, Gta5/terrain.wgsl or Gta5/fur.wgsl read them (cables read none):
     /// what the world puts up before it draws the material.
     /// </summary>
-    internal IEnumerable<DictionaryTexture?> BoundTextures() => Water is { } water ? water.Textures : Terrain
+    internal override IEnumerable<DictionaryTexture?> BoundTextures() => Water is { } water ? water.Textures : Terrain
         ? [.. Layers, Lookup, TintPalette]
         : Fur ? [Diffuse, Normal, Specular, .. FurHeights, FurMask, DiffuseHf, TintPalette]
         : [Diffuse, Normal, Specular, TintPalette, Dirt, DiffuseRamp, DiffuseLayer, Detail, Height, HairNoise, DiffuseMask, Environment];
@@ -130,6 +127,43 @@ internal sealed partial class SurfaceMaterial
     /// not the foams), and the ocean's; the world fills in the textures the game binds itself (GtaWorldIndex).
     /// </summary>
     internal GtaWater? Water { get; set; }
+
+    // A world draws its water's own shaders, not the foams nor the spec-only decals.
+    internal override bool DrawnInWorld => Water is not null
+        || !Shader.StartsWith("water", StringComparison.OrdinalIgnoreCase) && !Shader.Equals("decal_spec_only", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Another game's material as Gta5/surface.wgsl's plain textured program draws it where a GPU can't draw it its own way
+    /// (SceneMaterial.Plain): PS_DeferredTextured over its colour and bump, with a dull, even specular.
+    /// </summary>
+    internal static SurfaceMaterial PlainOf(SceneMaterial material)
+    {
+        PlainTextures plain = material.Plain ?? default;
+        var result = new SurfaceMaterial
+        {
+            Shader = material.Shader,
+            Rebuilt = true,
+            Diffuse = plain.Colour,
+            Normal = plain.Bump,
+            AlphaMode = material.AlphaMode,
+            Decal = material.Decal,
+            MissingTextures = material.MissingTextures,
+            MissingRoles = plain.ColourMissing ? new HashSet<string> { "diffuse" } : new HashSet<string>(),
+        };
+        Span<float> u = result.Uniforms;
+        u[0] = .97f;
+        u[1] = 24;
+        u[2] = .08f;
+        u[3] = 1;
+        u[4] = 1;
+        u[7] = 1;
+        u[8] = result.Normal is not null ? 1 : 0;
+        u[10] = (float)(result.Decal ? AlphaMode.Blend : result.AlphaMode);
+        u[12] = .5f;
+        u[41] = 1;
+        u[73] = result.Decal ? 1 : 0;
+        return result;
+    }
 
     /// <summary>The ocean's, lakes' and pools' surface (water.xml's quads).</summary>
     internal static SurfaceMaterial ForWater(GtaWater water) => new()
@@ -157,15 +191,6 @@ internal sealed partial class SurfaceMaterial
     internal const float VehicleAlphaRef = 1f / 255;
 
     /// <summary>
-    /// A _geomnightonly shader's geometry, which the game's vertex programs collapse by day: it's there only while the
-    /// night's emissives are on at all.
-    /// </summary>
-    public bool NightOnly { get; private init; }
-
-    /// <summary>A decal: drawn over the surface it sits on, without writing depth.</summary>
-    public bool Decal { get; private init; }
-
-    /// <summary>
     /// What a decal leaves of the surface it lies on, where it isn't an ordinary one (DecalKind): decal_normal_only only
     /// bends its normal, so it's drawn multiplied over the frame (<see cref="Modulates"/>); distance_map lays a colour
     /// cut out by a distance field.
@@ -173,7 +198,7 @@ internal sealed partial class SurfaceMaterial
     public DecalKind DecalKind { get; private init; }
 
     /// <summary>Whether it's drawn multiplied over what's beneath (the frame times its colour), not blended: decal_normal_only.</summary>
-    public bool Modulates => DecalKind == DecalKind.NormalOnly;
+    public override bool Modulates => DecalKind == DecalKind.NormalOnly;
 
     public DictionaryTexture? Diffuse { get; private init; }
     public DictionaryTexture? Normal { get; private init; }
@@ -227,9 +252,6 @@ internal sealed partial class SurfaceMaterial
 
     /// <summary>A terrain shader's lookup map, which holds the layer weights on the second UV set (_cm, _2tex_blend).</summary>
     public DictionaryTexture? Lookup { get; private init; }
-
-    /// <summary>Textures the material names that neither the drawable nor its dictionaries hold.</summary>
-    public IReadOnlyList<string> MissingTextures { get; private init; } = [];
 
     private static readonly JsonDocument Mapping = JsonDocument.Parse(ViewportRenderer.Read("Gta5/materials.json"));
 

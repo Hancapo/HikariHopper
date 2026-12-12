@@ -46,7 +46,7 @@ public sealed class NightReflectShaderTests
     private static Texture WhiteCube(string name = "envcube") =>
         new(name, 4, 4, TextureFormat.B8G8R8A8Unorm, 1, TextureTestKit.Repeat([255, 255, 255, 255], 6 * 16), new TextureShape(TextureDimension.Cube));
 
-    private static SurfaceMaterial Read(byte[] ydr) => Assert.Single(ModelContent.Read("square.ydr", ydr).Surfaces!.Materials);
+    private static SurfaceMaterial Read(byte[] ydr) => (SurfaceMaterial)Assert.Single(ModelContent.Read("square.ydr", ydr).Surfaces!.Materials);
 
     [Theory]
     [InlineData(20f, 7f, 12f, 0f)]

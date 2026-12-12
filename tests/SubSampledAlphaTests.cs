@@ -33,7 +33,7 @@ public sealed class SubSampledAlphaTests
         return new Ydr(builder.Build(GameTarget.Legacy), GameTarget.Legacy).Write();
     }
 
-    private static SurfaceMaterial Material(byte[] ydr) => ModelContent.Read("fence.ydr", ydr).Surfaces!.Materials.Single();
+    private static SurfaceMaterial Material(byte[] ydr) => (SurfaceMaterial)ModelContent.Read("fence.ydr", ydr).Surfaces!.Materials.Single();
 
     [Fact]
     public void Cut_outs_take_the_game_s_alpha_references_and_their_own_hard_alpha_blend()

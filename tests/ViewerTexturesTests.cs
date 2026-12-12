@@ -45,7 +45,7 @@ public sealed class ViewerTexturesTests
         byte[] saved = Triangle(8);
         asked.Saved(new SavedDocument([.. ModelContent.EmbeddedTextures("tri.ydr", saved)], saved));
         Wait(viewer.TexturesSaved);
-        Assert.Equal(8, viewer.Surfaces!.Materials.Single().Diffuse!.Width);
+        Assert.Equal(8, viewer.Surfaces!.Materials.Single().Gta().Diffuse!.Width);
         Assert.True(viewer.HasUnsavedChanges);
         Assert.Equal("tri.ydr *", viewer.TitleText.Text);
         Assert.Null(written);
@@ -79,7 +79,7 @@ public sealed class ViewerTexturesTests
         // Written as read again: its material refers to the texture by its new name; and shown with it.
         FiveFury.Ydr.Ydr file = FiveFury.Ydr.Ydr.Read(written!);
         Assert.Equal("tri_x", file.Drawable.Materials.Single().GetParameters().Single(value => value.Texture is not null).Texture!.Name);
-        Assert.Equal(8, viewer.Surfaces!.Materials.Single().Diffuse!.Width);
+        Assert.Equal(8, viewer.Surfaces!.Materials.Single().Gta().Diffuse!.Width);
         Assert.False(viewer.HasUnsavedChanges);
     }
 
@@ -97,7 +97,7 @@ public sealed class ViewerTexturesTests
         Texture edited = Diffuse(16);
         asked.Saved(new SavedDocument([Textures.TextureTestKit.Read(edited)], []));
         Wait(viewer.TexturesSaved);
-        Assert.Same(Textures.TextureTestKit.Read(edited), viewer.Surfaces!.Materials.Single().Diffuse);
+        Assert.Same(Textures.TextureTestKit.Read(edited), viewer.Surfaces!.Materials.Single().Gta().Diffuse);
         Assert.True(viewer.HasUnsavedChanges);
 
         // The editor opens them as changed, not as the file has them.

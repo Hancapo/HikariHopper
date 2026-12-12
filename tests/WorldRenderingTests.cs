@@ -71,7 +71,7 @@ public sealed class WorldRenderingTests
                 weak.Add(new WeakReference(texture));
                 FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle(diffuseName: "road_d")).Drawable;
                 DrawableScene scene = GtaScene.Build(drawable, [dictionary]);
-                Assert.Same(Gta5Textures.Of(texture), scene.Materials.Single().Diffuse);
+                Assert.Same(Gta5Textures.Of(texture), scene.Materials.Single().Gta().Diffuse);
                 var asset = Rendering.World.WorldAsset.FromGta(new RedFury.World.WorldAssetKey(hash, 2), scene, [drawable],
                     read => new Rendering.World.WorldTextureId(7, 9));
                 Assert.True(renderer.AddWorldAsset(asset, new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
@@ -111,7 +111,7 @@ public sealed class WorldRenderingTests
             {
                 FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(ydr).Drawable;
                 DrawableScene scene = GtaScene.Build(drawable, []);
-                weak.Add(new WeakReference(scene.Materials.Single().Diffuse ?? throw new InvalidOperationException("no texture")));
+                weak.Add(new WeakReference(scene.Materials.Single().Gta().Diffuse ?? throw new InvalidOperationException("no texture")));
                 var asset = Rendering.World.WorldAsset.FromGta(new RedFury.World.WorldAssetKey(hash, 2), scene, [drawable]);
                 Assert.True(renderer.AddWorldAsset(asset, new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
                 while (renderer.HasPendingWorldUpload)
@@ -144,7 +144,7 @@ public sealed class WorldRenderingTests
             return Rendering.World.WorldAsset.FromGta(new RedFury.World.WorldAssetKey(hash, 2), GtaScene.Build(drawable, []), [drawable]);
         }
         Rendering.World.WorldAsset first = Read(1), second = Read(2);
-        long pixels = first.Scene.Materials.Single().Diffuse!.Data.Length;
+        long pixels = first.Scene.Materials.Single().Gta().Diffuse!.Data.Length;
         // Its vertices and indexes once, its material's values, and its texture's pixels once: not what reading it took.
         long geometry = (long)first.Layout.Vertices.Length * Rendering.World.WorldVertex.Size + first.Layout.Indices.Length * sizeof(uint);
         Assert.Equal(geometry + Math.Max(Rdr2Material.UniformBytes, SurfaceMaterial.UniformBytes) + 1024 + first.LightBones.Bytes, first.MemoryCost.OwnedBytes);

@@ -49,7 +49,7 @@ public sealed class FurCableShaderTests
     }
 
     private static SurfaceMaterial Material(GameTarget target, string shader, Action<DrawableMaterialInput>? setup = null) =>
-        Assert.Single(Read(target, shader, setup).Materials);
+        (SurfaceMaterial)Assert.Single(Read(target, shader, setup).Materials);
 
     private static Texture Map(string name) => new(name, 4, 4, GameFormat.BC1Unorm, 1, new byte[8]);
 

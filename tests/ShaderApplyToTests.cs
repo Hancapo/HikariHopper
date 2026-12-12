@@ -79,7 +79,7 @@ public sealed class ShaderApplyToTests
     {
         viewer.FlushEdits();
         DrawableScene scene = viewer.Surfaces!;
-        float At(float x) => scene.Materials[scene.Parts[(int)new PartVisibility(scene).PartAt(new Vector3(x, .2f, 3), -Vector3.UnitZ)!].Material].Uniforms[3];
+        float At(float x) => scene.Materials[scene.Parts[(int)new PartVisibility(scene).PartAt(new Vector3(x, .2f, 3), -Vector3.UnitZ)!].Material].Gta().Uniforms[3];
         return (At(.2f), At(2.2f));
     }
 
@@ -164,7 +164,7 @@ public sealed class ShaderApplyToTests
         Assert.Equal((1f, 3f), (At(scene, .2f), At(scene, 2.2f)));
 
         static float At(DrawableScene scene, float x) =>
-            scene.Materials[scene.Parts[(int)new PartVisibility(scene).PartAt(new Vector3(x, .2f, 3), -Vector3.UnitZ)!].Material].Uniforms[3];
+            scene.Materials[scene.Parts[(int)new PartVisibility(scene).PartAt(new Vector3(x, .2f, 3), -Vector3.UnitZ)!].Material].Gta().Uniforms[3];
     }
 
     [AvaloniaFact]
@@ -376,7 +376,7 @@ public sealed class ShaderApplyToTests
         release.Set();
         Wait(viewer.TexturesSaved);
         Assert.Equal("", viewer.Location);
-        Assert.Equal(8, viewer.Surfaces!.Materials.Single().Diffuse!.Width);
+        Assert.Equal(8, viewer.Surfaces!.Materials.Single().Gta().Diffuse!.Width);
     }
 
     [AvaloniaFact]
@@ -385,7 +385,7 @@ public sealed class ShaderApplyToTests
         Action<SavedDocument>? tell = null;
         byte[]? written = null;
         Views.ModelViewer viewer = Open(TexturedPair(4), new SaveTarget(bytes => written = bytes), textures => tell = textures.Saved);
-        int Width() => viewer.Surfaces!.Materials.First(material => material.Diffuse is not null).Diffuse!.Width;
+        int Width() => viewer.Surfaces!.Materials.First(material => material.Gta().Diffuse is not null).Gta().Diffuse!.Width;
         PickLeft(viewer);
         Type(viewer.Card.Field("bumpiness")!, "2");
         Assert.True(viewer.OpenTextures());
@@ -431,7 +431,7 @@ public sealed class ShaderApplyToTests
         Action<SavedDocument>? tell = null;
         byte[]? written = null;
         Views.ModelViewer viewer = Open(TexturedPair(4), new SaveTarget(bytes => written = bytes), textures => tell = textures.Saved);
-        int Width() => viewer.Surfaces!.Materials.First(material => material.Diffuse is not null).Diffuse!.Width;
+        int Width() => viewer.Surfaces!.Materials.First(material => material.Gta().Diffuse is not null).Gta().Diffuse!.Width;
         // The left triangle given an entry of its own, not saved; then 8-pixel textures from the editor.
         PickLeft(viewer);
         viewer.Card.ApplyToOne = true;
@@ -455,7 +455,7 @@ public sealed class ShaderApplyToTests
         Action<SavedDocument>? tell = null;
         byte[]? written = null;
         Views.ModelViewer viewer = Open(TexturedPair(4), new SaveTarget(bytes => written = bytes), textures => tell = textures.Saved);
-        int Width() => viewer.Surfaces!.Materials.First(material => material.Diffuse is not null).Diffuse!.Width;
+        int Width() => viewer.Surfaces!.Materials.First(material => material.Gta().Diffuse is not null).Gta().Diffuse!.Width;
         void Textures(byte[] saved)
         {
             Assert.True(viewer.OpenTextures());

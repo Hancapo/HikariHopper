@@ -9,9 +9,18 @@ namespace HikariHopper.Rendering;
 /// (SurfaceMaterial.Uniforms), drawn as the material says: blended as a decal, its cut-outs culling their backs as the
 /// game's trees and glass do, night-only by day, a modulating decal multiplying what's under it.
 /// </summary>
-internal abstract partial class GtaFamily(ViewportRenderer renderer) : MaterialFamily(renderer)
+internal abstract partial class GtaFamily(ViewportRenderer renderer) : MaterialFamily<SurfaceMaterial>(renderer)
 {
-    internal sealed override bool Claims(SurfaceMaterial material) => material.Rdr2 is null && Draws(material);
+    internal sealed override bool Claims(SurfaceMaterial material) => Draws(material);
+
+    internal override int UniformBytes => SurfaceMaterial.UniformBytes;
+
+    // Another game's material the model viewer draws with GTA V's plain surface (a GPU that can't draw it its own way),
+    // made once for each.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SceneMaterial, SurfaceMaterial> Plains = new();
+
+    protected sealed override SurfaceMaterial As(SceneMaterial material) =>
+        material as SurfaceMaterial ?? Plains.GetValue(material, SurfaceMaterial.PlainOf);
 
     /// <summary>Whether a material of GTA V's is this family's (the families are asked in order).</summary>
     protected abstract bool Draws(SurfaceMaterial material);

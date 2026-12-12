@@ -55,12 +55,12 @@ internal sealed class DrawableScene
     public required uint[] Indices { get; init; }
     public required IReadOnlyList<SurfacePart> Parts { get; init; }
 
-    private readonly SurfaceMaterial[] materials = [];
+    private readonly SceneMaterial[] materials = [];
 
-    public required IReadOnlyList<SurfaceMaterial> Materials { get => materials; init => materials = [.. value]; }
+    public required IReadOnlyList<SceneMaterial> Materials { get => materials; init => materials = [.. value]; }
 
     /// <summary>Puts <paramref name="material"/> in place of material <paramref name="index"/>: one made again by <see cref="Editing"/>.</summary>
-    internal void Replace(int index, SurfaceMaterial material) => materials[index] = material;
+    internal void Replace(int index, SceneMaterial material) => materials[index] = material;
 
     /// <summary>What the 3D viewer can change in the scene; none when its game gives nothing to change.</summary>
     public SceneEditing? Editing { get; set; }

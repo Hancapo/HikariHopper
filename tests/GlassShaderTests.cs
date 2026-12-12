@@ -30,7 +30,7 @@ public sealed class GlassShaderTests
         return new Ydr(builder.Build(target), target).Write();
     }
 
-    private static SurfaceMaterial Read(byte[] ydr) => Assert.Single(ModelContent.Read("car.ydr", ydr).Surfaces!.Materials);
+    private static SurfaceMaterial Read(byte[] ydr) => (SurfaceMaterial)Assert.Single(ModelContent.Read("car.ydr", ydr).Surfaces!.Materials);
 
     [Theory]
     [InlineData(GameTarget.Legacy, "vehicle_vehglass", 1)]

@@ -22,7 +22,7 @@ internal sealed unsafe partial class ViewportRenderer
     private sealed record GroupMaking(BindGroupLayout Layout, BindGroupEntry[] Entries);
     private readonly ConditionalWeakTable<BindGroup, GroupMaking> groupMakings = new();
     // The materials shown, by index, to make their groups again with another sampler.
-    private IReadOnlyList<SurfaceMaterial>? shownMaterials;
+    private IReadOnlyList<SceneMaterial>? shownMaterials;
 
     /// <summary>
     /// The textures' anisotropic filtering, 1 (trilinear alone) to 16 (Core.GraphicsSettings.Anisotropies); a change
@@ -99,7 +99,7 @@ internal sealed unsafe partial class ViewportRenderer
     private (SurfacePart Part, BindGroup Material, AlphaMode Mode, MaterialFamily Family, BindGroup? Fringe, bool Culled)[] surfaceParts = [];
     // Which of the parts are drawn: at first each drawable's most detailed level.
     private bool[] partsShown = [];
-    // Which are night-only geometry (SurfaceMaterial.NightOnly), cast into the shadow only by night.
+    // Which are night-only geometry (SceneMaterial.NightOnly), cast into the shadow only by night.
     private bool[] partNightOnly = [];
     private readonly List<Buffer> materialBuffers = [];
     // Each material's uniforms, and hair's second pass's, by material: what an edit of its values writes to.
@@ -230,7 +230,7 @@ internal sealed unsafe partial class ViewportRenderer
 
     /// <summary>The family the model viewer draws a material with: the first to claim it there, else the fallback.</summary>
     /// <exception cref="NotSupportedException">No game's family draws it.</exception>
-    internal MaterialFamily ViewerFamilyOf(SurfaceMaterial material)
+    internal MaterialFamily ViewerFamilyOf(SceneMaterial material)
     {
         MaterialFamily? fallback = null;
         foreach (MaterialFamily family in Families)
@@ -294,7 +294,7 @@ internal sealed unsafe partial class ViewportRenderer
         fringeUniforms = new Buffer?[groups.Length];
         for (int i = 0; i < groups.Length; i++)
         {
-            SurfaceMaterial material = drawable.Materials[i];
+            SceneMaterial material = drawable.Materials[i];
             MaterialFamily family = families[i] = ViewerFamilyOf(material);
             materialUniforms[i] = MaterialBuffer(family.UniformBytes, family.ViewerUniforms(material));
             groups[i] = family.Group(material, materialUniforms[i], 0);
@@ -310,7 +310,7 @@ internal sealed unsafe partial class ViewportRenderer
         // which cuts its own shells out; cables blend.
         surfaceParts = [.. drawable.Parts.Select(part =>
         {
-            SurfaceMaterial material = drawable.Materials[part.Material];
+            SceneMaterial material = drawable.Materials[part.Material];
             MaterialFamily family = families[part.Material];
             return (part, groups[part.Material], family.ViewerMode(material), family, fringes[part.Material], family.ViewerCullsBack(material));
         })];
@@ -332,7 +332,7 @@ internal sealed unsafe partial class ViewportRenderer
         var fringes = new BindGroup?[materials.Count];
         for (int i = 0; i < materials.Count; i++)
         {
-            SurfaceMaterial material = materials[i];
+            SceneMaterial material = materials[i];
             MaterialFamily family = ViewerFamilyOf(material);
             groups[i] = family.Group(material, materialUniforms[i], 0);
             if (fringeUniforms[i] is { } fringe)
@@ -345,11 +345,11 @@ internal sealed unsafe partial class ViewportRenderer
     /// Draws a material with its uniforms as <paramref name="material"/> has them now, after its values were edited: its
     /// textures and how it blends stay as they were shown.
     /// </summary>
-    public void UpdateMaterial(int index, SurfaceMaterial material)
+    public void UpdateMaterial(int index, SceneMaterial material)
     {
         if (index < 0 || index >= materialUniforms.Length)
             return;
-        queue.WriteBuffer(materialUniforms[index], 0, (ReadOnlySpan<float>)material.Uniforms);
+        queue.WriteBuffer(materialUniforms[index], 0, ViewerFamilyOf(material).ViewerUniforms(material));
         if (fringeUniforms[index] is { } fringe && ViewerFamilyOf(material).ViewerFringe(material) is { } values)
             queue.WriteBuffer(fringe, 0, (ReadOnlySpan<float>)values);
     }
@@ -430,7 +430,7 @@ internal sealed unsafe partial class ViewportRenderer
         return pass;
     }
 
-    // Whether a part is a decal multiplied over the frame (SurfaceMaterial.Modulates).
+    // Whether a part is a decal multiplied over the frame (SceneMaterial.Modulates).
     private bool Modulates(SurfacePart part) => shownMaterials is { } materials && part.Material < materials.Count && materials[part.Material].Modulates;
 
     // Whether a part's model is drawn into the main view, or into the reflection map, by its render mask.

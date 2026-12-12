@@ -33,8 +33,8 @@ internal sealed class WorldAsset
         Layout = WorldLayout.Of(scene);
         // The textures that go up with it: those its drawn surfaces bind, each by what it is.
         var ids = new Dictionary<DictionaryTexture, object>(ReferenceEqualityComparer.Instance);
-        foreach (var (_, material, rdr2) in Layout.Kept)
-            foreach (DictionaryTexture? texture in rdr2 is not null ? rdr2.Textures : material.BoundTextures())
+        foreach (var (_, material) in Layout.Kept)
+            foreach (DictionaryTexture? texture in material.BoundTextures())
                 if (texture is not null && !ids.ContainsKey(texture))
                     ids.Add(texture, identify?.Invoke(texture) is { } named ? named : Contents.GetValue(texture, ContentOf));
         textureIds = ids;
@@ -192,7 +192,7 @@ internal sealed class WorldAsset
     private static WorldMemoryCost Estimate(WorldLayout layout, Dictionary<DictionaryTexture, object> textures)
     {
         long owned = (long)layout.Vertices.Length * WorldVertex.Size + (long)layout.Indices.Length * sizeof(uint)
-            + (long)layout.Kept.Select(kept => kept.Part.Material).Distinct().Count() * Math.Max(Rdr2Material.UniformBytes, SurfaceMaterial.UniformBytes) + 1024;
+            + (long)layout.Kept.Select(kept => kept.Part.Material).Distinct().Count() * SceneMaterial.LargestUniformBytes + 1024;
         // Two of the objects it read can be one texture: the larger says what it takes.
         var shared = textures.GroupBy(texture => IdentityOf(texture.Value))
             .Select(group => new WorldSharedMemory(group.Key, group.Max(texture => (long)texture.Key.Data.Length)));
@@ -219,7 +219,7 @@ internal readonly record struct WorldTextureContent(ulong Pixels, string? Name, 
 internal sealed class WorldLayout
 {
     /// <summary>Its surfaces, by part, with their materials.</summary>
-    public List<(SurfacePart Part, SurfaceMaterial Material, Rdr2Material? Rdr2)> Kept { get; } = [];
+    public List<(SurfacePart Part, SceneMaterial Material)> Kept { get; } = [];
 
     /// <summary>The surfaces in the order their indexes are laid out.</summary>
     public int[] Order { get; private set; } = [];
@@ -234,10 +234,7 @@ internal sealed class WorldLayout
     // Whether the world draws a material yet.
     // A GTA V decal that changes only the specular of what's under it (decal_spec_only: the wet rock along a river or
     // the shore) writes no colour, and isn't drawn: drawn, it would cover what's under it in its missing diffuse's white.
-    private static bool Drawn(SurfaceMaterial material) => material.Rdr2 is not null
-        || material.Water is not null
-        || !material.Shader.StartsWith("water", StringComparison.OrdinalIgnoreCase)
-        && !material.Shader.Equals("decal_spec_only", StringComparison.OrdinalIgnoreCase);
+    private static bool Drawn(SceneMaterial material) => material.DrawnInWorld;
 
     /// <summary>Lays out a scene made for one asset, whose vertices it takes and moves into the asset's space.</summary>
     public static WorldLayout Of(DrawableScene scene)
@@ -245,11 +242,11 @@ internal sealed class WorldLayout
         var layout = new WorldLayout();
         foreach (SurfacePart part in scene.Parts)
             if (part.IndexCount > 0 && scene.Materials[part.Material] is var material && Drawn(material))
-                layout.Kept.Add((part, material, material.Rdr2));
+                layout.Kept.Add((part, material));
         if (layout.Kept.Count == 0 || scene.Vertices.Length == 0)
             return layout;
         var kept = layout.Kept;
-        static int Key(SurfaceMaterial material) => material.AlphaMode == AlphaMode.Opaque && !material.Decal ? 0 : 1;
+        static int Key(SceneMaterial material) => material.AlphaMode == AlphaMode.Opaque && !material.Decal ? 0 : 1;
         layout.Order = [.. kept.Select((item, i) => i).OrderBy(i => kept[i].Part.Lod).ThenBy(i => Key(kept[i].Material))];
         layout.Indices = new uint[kept.Sum(item => (long)item.Part.IndexCount)];
         layout.Placed = new SurfacePart[kept.Count];

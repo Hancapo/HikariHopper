@@ -22,7 +22,7 @@ public sealed class VehicleShaderTests
         model.Meshes.Add(mesh);
         builder.Models.Add(model);
         byte[] ydr = new Ydr(builder.Build(target), target).Write();
-        return Assert.Single(ModelContent.Read("car.ydr", ydr).Surfaces!.Materials);
+        return (SurfaceMaterial)Assert.Single(ModelContent.Read("car.ydr", ydr).Surfaces!.Materials);
     }
 
     [Fact]

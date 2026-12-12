@@ -336,7 +336,7 @@ public sealed class ShaderValuesTests
         Assert.Contains("Specular", viewer.Card.Groups);
         Views.ScrubField intensity = viewer.Card.Field("specularIntensityMult")!;
         float before = intensity.Value;
-        Assert.Equal(before, viewer.Surfaces.Materials[0].Uniforms[2]);
+        Assert.Equal(before, viewer.Surfaces.Materials[0].Gta().Uniforms[2]);
 
         // Dragged: the entry, the field and what is drawn (the material's specular intensity) follow, with a reset.
         intensity.BeginDrag();
@@ -346,7 +346,7 @@ public sealed class ShaderValuesTests
         Assert.NotEqual(before, after);
         Assert.Equal(after, ShaderEdits.Current(viewer.Card.Material!, "specularIntensityMult")[0]);
         viewer.FlushEdits();
-        Assert.Equal(after, viewer.Surfaces.Materials[0].Uniforms[2]);
+        Assert.Equal(after, viewer.Surfaces.Materials[0].Gta().Uniforms[2]);
         Assert.True(viewer.Card.ResetShown("specularIntensityMult"));
         Assert.True(viewer.Card.ResetAllShown);
         Assert.False(viewer.Card.ResetShown("bumpiness"));
@@ -354,7 +354,7 @@ public sealed class ShaderValuesTests
         // Ctrl+Z takes the whole drag back, and the card and the drawing with it.
         Assert.True(viewer.Command('Z'));
         Assert.Equal(before, intensity.Value);
-        Assert.Equal(before, viewer.Surfaces.Materials[0].Uniforms[2]);
+        Assert.Equal(before, viewer.Surfaces.Materials[0].Gta().Uniforms[2]);
         Assert.False(viewer.Card.ResetAllShown);
 
         // Its close mark closes the card; the pick stays. M opens it again, and closes it.
@@ -570,11 +570,11 @@ public sealed class ShaderValuesTests
         bump.FinishTyping(keep: true);
         Assert.Equal(2.5f, bump.Value);
         viewer.FlushEdits();
-        Assert.Equal(2.5f, viewer.Surfaces!.Materials[0].Uniforms[3]);
+        Assert.Equal(2.5f, viewer.Surfaces!.Materials[0].Gta().Uniforms[3]);
         viewer.Card.ResetValue("bumpiness");
         viewer.FlushEdits();
         Assert.Equal(before, bump.Value);
-        Assert.Equal(before, viewer.Surfaces.Materials[0].Uniforms[3]);
+        Assert.Equal(before, viewer.Surfaces.Materials[0].Gta().Uniforms[3]);
         Assert.False(viewer.ShaderEdits.Dirty);
         viewer.Close();
     }

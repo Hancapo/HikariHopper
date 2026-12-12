@@ -58,7 +58,7 @@ internal sealed unsafe partial class ViewportRenderer
     {
         var pending = new PendingWorldUpload(asset);
         var queued = new HashSet<object>();
-        foreach (var (_, material, _) in asset.Layout.Kept)
+        foreach (var (_, material) in asset.Layout.Kept)
             foreach (DictionaryTexture? texture in FamilyOf(material).Textures(material))
                 if (texture is not null && pending.Read.Add(texture) && asset.TextureId(texture) is var id && pending.Ids.Add(id)
                     && !worldTextures.ContainsKey(id) && queued.Add(id))
@@ -196,7 +196,7 @@ internal sealed unsafe partial class ViewportRenderer
         var groups = new Dictionary<(int Material, int Copy), (BindGroup Group, WorldSlice Uniforms)>();
         foreach (int i in pending.Layout.Order)
         {
-            var (part, material, _) = pending.Layout.Kept[i];
+            var (part, material) = pending.Layout.Kept[i];
             MaterialFamily family = FamilyOf(material);
             family.CreateWorld();
             WorldMeshStyle style = family.Style(material, pending.Source.Tree);

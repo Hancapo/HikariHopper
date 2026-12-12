@@ -20,12 +20,14 @@ public sealed class Rdr2MaterialTests
         DrawableScene scene = ModelContent.Read(name, data).Surfaces!;
         Assert.All(scene.Materials, material =>
         {
-            Rdr2Material rdr2 = Assert.IsType<Rdr2Material>(material.Rdr2);
-            Assert.True(material.Rebuilt);
+            Rdr2Material rdr2 = Assert.IsType<Rdr2SurfaceMaterial>(material).Material;
+            // GTA V's plain surface over its colour and bumps, where a GPU can't bind its slots.
+            SurfaceMaterial plain = SurfaceMaterial.PlainOf(material);
+            Assert.True(plain.Rebuilt);
             Assert.Empty(material.MissingTextures);
             // The colour map in slot 0, as the fallback's diffuse too.
             Assert.NotNull(rdr2.Textures[0]);
-            Assert.Same(rdr2.Textures[0], material.Diffuse);
+            Assert.Same(rdr2.Textures[0], plain.Diffuse);
             float[] f = MemoryMarshal.Cast<byte, float>(rdr2.Uniforms.AsSpan()).ToArray();
             uint[] u = MemoryMarshal.Cast<byte, uint>(rdr2.Uniforms.AsSpan()).ToArray();
             // One layer, opaque, cut out at half, white base colour.

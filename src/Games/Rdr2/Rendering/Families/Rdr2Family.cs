@@ -9,7 +9,7 @@ namespace HikariHopper.Rendering;
 /// Rdr2/surface.wgsl's values and slots), drawn from both sides where it says, blended as a decal, its cut-outs perhaps
 /// leaving their sub-sampled alpha. Its families share its surfaces' layout and group (Rdr2SurfaceFamily).
 /// </summary>
-internal abstract class Rdr2Family(ViewportRenderer renderer) : MaterialFamily(renderer)
+internal abstract class Rdr2Family(ViewportRenderer renderer) : MaterialFamily<Rdr2SurfaceMaterial>(renderer)
 {
     /// <summary>
     /// The textures RDR2's material reads in its fragment stage: its 24 slots, and Scene/light.wgsl's shadow and reflection
@@ -24,15 +24,15 @@ internal abstract class Rdr2Family(ViewportRenderer renderer) : MaterialFamily(r
 
     internal override int UniformBytes => Rdr2Material.UniformBytes;
 
-    internal override ReadOnlySpan<byte> Uniforms(SurfaceMaterial material, int copy) => material.Rdr2!.Uniforms;
+    internal override ReadOnlySpan<byte> Uniforms(Rdr2SurfaceMaterial material, int copy) => material.Material.Uniforms;
 
-    internal override BindGroup Group(SurfaceMaterial material, Buffer uniforms, ulong offset) => Surface.MaterialGroup(material.Rdr2!, uniforms, offset);
+    internal override BindGroup Group(Rdr2SurfaceMaterial material, Buffer uniforms, ulong offset) => Surface.MaterialGroup(material.Material, uniforms, offset);
 
-    internal override IEnumerable<DictionaryTexture?> Textures(SurfaceMaterial material) => material.Rdr2!.Textures;
+    internal override IEnumerable<DictionaryTexture?> Textures(Rdr2SurfaceMaterial material) => material.Material.Textures;
 
-    internal override WorldMeshStyle Style(SurfaceMaterial material, bool tree) =>
-        new(Water ? AlphaMode.Blend : material.Decal ? AlphaMode.Blend : material.AlphaMode, DoubleSided: material.Rdr2!.DoubleSided,
-            Decal: material.Decal && !Water, SubSampled: material.Rdr2.SubSampled);
+    internal override WorldMeshStyle Style(Rdr2SurfaceMaterial material, bool tree) =>
+        new(Water ? AlphaMode.Blend : material.Decal ? AlphaMode.Blend : material.AlphaMode, DoubleSided: material.Material.DoubleSided,
+            Decal: material.Decal && !Water, SubSampled: material.Material.SubSampled);
 
     internal override bool Supported => Surface.DeviceBindsSlots;
 }
@@ -51,7 +51,7 @@ internal sealed partial class Rdr2SurfaceFamily(ViewportRenderer renderer) : Rdr
 
     internal override string Name => "rdr2-world";
 
-    internal override bool Claims(SurfaceMaterial material) => material.Rdr2 is not null;
+    internal override bool Claims(Rdr2SurfaceMaterial material) => true;
 
     protected override string WorldModule => "world/rdr2";
 
@@ -92,11 +92,11 @@ internal sealed partial class Rdr2SurfaceFamily(ViewportRenderer renderer) : Rdr
 
     // In the model viewer, one of RDR2's materials on a device that can bind its slots: its water among them, drawn as
     // its other surfaces.
-    internal override bool ClaimsInViewer(SurfaceMaterial material) => material.Rdr2 is not null && Supported;
+    internal override bool ClaimsInViewer(Rdr2SurfaceMaterial material) => Supported;
 
     // Culled only when solid and not drawn from both sides, as RedFury's CullBackFaces.
-    internal override RenderPipeline ViewerSolid(SurfaceMaterial material, AlphaMode mode, bool culled, bool reflected) =>
-        reflected ? ViewReflected! : mode == AlphaMode.Mask || material.Rdr2?.DoubleSided == true ? ViewDoubleSided! : ViewSolid!;
+    internal override RenderPipeline ViewerSolid(Rdr2SurfaceMaterial material, AlphaMode mode, bool culled, bool reflected) =>
+        reflected ? ViewReflected! : mode == AlphaMode.Mask || material.Material.DoubleSided ? ViewDoubleSided! : ViewSolid!;
 
     internal override RenderPipeline ViewerBlended(bool modulates, bool culled, bool reflected) => reflected ? ViewBlendedReflected! : ViewBlended!;
 
@@ -178,12 +178,12 @@ internal sealed class Rdr2WaterFamily(ViewportRenderer renderer) : Rdr2Family(re
 {
     internal override string Name => "rdr2-water-world";
 
-    internal override bool Claims(SurfaceMaterial material) => material.Rdr2 is { Water: true };
+    internal override bool Claims(Rdr2SurfaceMaterial material) => material.Material.Water;
 
     internal override bool Water => true;
 
     // The model viewer draws its water as RDR2's other surfaces.
-    internal override bool ClaimsInViewer(SurfaceMaterial material) => false;
+    internal override bool ClaimsInViewer(Rdr2SurfaceMaterial material) => false;
 
     protected override string WorldModule => "world/rdr2-water";
 

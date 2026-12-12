@@ -16,7 +16,7 @@ namespace HikariHopper.Rendering;
 /// Red Dead Redemption 2's drawables (.ydr, .ydd, .yft), read through RedFury, made into the viewer's scene as GTA V's
 /// are (after RedFury's ViewerDocument): every level of detail, each model placed by its transform and the bone it's
 /// bound to, skinned ones in their authored pose, a part per geometry. Its materials are RedFury's, drawn with
-/// Rdr2/surface.wgsl (<see cref="SurfaceMaterial.FromRdr2"/>).
+/// Rdr2/surface.wgsl (<see cref="Rdr2SurfaceMaterial.From"/>).
 /// </summary>
 internal static class Rdr2Scene
 {
@@ -203,7 +203,7 @@ internal static class Rdr2Scene
 
         var diagnostics = new List<string>();
         int omitted = 0;
-        var materials = new List<SurfaceMaterial>();
+        var materials = new List<Rdr2SurfaceMaterial>();
         var firstMaterial = new Dictionary<IReadOnlyList<RedFury.Drawables.Material>, int>(ReferenceEqualityComparer.Instance);
         var placed = new List<(RedGeometry Geometry, Matrix4x4 Transform, int Material, int Model, int Lod, string Group, bool Primary, RedModel Source)>();
         bool skinned = false;
@@ -215,7 +215,7 @@ internal static class Rdr2Scene
             {
                 first = materials.Count;
                 firstMaterial.Add(drawable.Materials, first);
-                materials.AddRange(drawable.Materials.Select(material => SurfaceMaterial.FromRdr2(material, Resolve)));
+                materials.AddRange(drawable.Materials.Select(material => Rdr2SurfaceMaterial.From(material, Resolve)));
             }
             int best = drawable.PrimaryLod is { } primary ? (int)primary : -1;
             for (int lod = 0; lod < 4; lod++)
@@ -254,7 +254,7 @@ internal static class Rdr2Scene
         }
         foreach (string texture in materials.SelectMany(m => m.MissingTextures).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
             diagnostics.Add($"Texture not found: {texture}");
-        foreach (string shader in materials.Where(m => m.Rdr2?.Water == true).Select(m => m.Shader).Distinct().Order())
+        foreach (string shader in materials.Where(m => m.Material.Water).Select(m => m.Shader).Distinct().Order())
             diagnostics.Add($"Water drawn with the generic material, until the viewer copies the scene behind it: {shader}");
         if (skinned)
             diagnostics.Add("Skinned parts are shown in their authored pose.");
@@ -310,7 +310,7 @@ internal static class Rdr2Scene
             if (split.Count == 0)
                 continue;
             int baseVertex = built.VertexCount;
-            Read(geometry, positions, transform, origin, materials[material].Rdr2, built);
+            Read(geometry, positions, transform, origin, materials[material].Material, built);
             foreach (var (name, piece) in split)
             {
                 int first = built.IndexCount;

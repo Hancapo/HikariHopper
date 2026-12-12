@@ -56,7 +56,7 @@ internal sealed partial class Rdr2SurfaceFamily
     // Whether the world's assets in view, or the model's parts in view, hold an RDR2 cut-out drawn sub-sampled.
     internal override bool CombinesInPass(bool world) => world
         ? Renderer.WorldSubSampled()
-        : Renderer.ViewerCutOut(this, shownOnly: true, static material => material.Rdr2?.SubSampled == true);
+        : Renderer.ViewerCutOut(this, shownOnly: true, static material => material is Rdr2SurfaceMaterial { Material.SubSampled: true });
 
     internal override RenderPassEncoder CombineInPass(RenderPassEncoder pass, CommandEncoder encoder)
     {
