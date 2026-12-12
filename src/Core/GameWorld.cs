@@ -226,10 +226,11 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     public long Placements { get; } = lod.Nodes.Sum(node => (long)Math.Max(1, node.Instances.Count));
 
     /// <summary>
-    /// The timecycle's boxes over the world, which the camera's place in it is worked out from; none for a world whose
-    /// timecycle doesn't change with place.
+    /// Works out the timecycle's place at <paramref name="position"/> and <paramref name="hours"/> into
+    /// <paramref name="place"/>, from the timecycle's boxes over the world; false for a world whose timecycle doesn't
+    /// change with place.
     /// </summary>
-    public virtual Rendering.TimecycleZones? TimecycleZones => null;
+    internal virtual bool PlaceTimecycle(System.Numerics.Vector3 position, float hours, Rendering.TimecyclePlace place) => false;
 
     /// <summary>Held while the game's archives are read: by whichever streamer reads them, and for finding files.</summary>
     public object Gate { get; } = new();

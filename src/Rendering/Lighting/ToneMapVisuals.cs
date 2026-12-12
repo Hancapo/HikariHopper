@@ -6,16 +6,19 @@ namespace HikariHopper.Rendering;
 /// power and offset), and the bright and dark filmic curves with the exposures they belong to. The timecycle doesn't
 /// change them: each frame the game puts these back over its own tone map fields, which only modifiers can override.
 /// </summary>
-internal sealed record GtaToneMapVisuals(float ExposureScale, float ExposurePower, float ExposureOffset, Filmic Bright, float BrightExposure,
+internal sealed record ToneMapVisuals(float ExposureScale, float ExposurePower, float ExposureOffset, Filmic Bright, float BrightExposure,
     Filmic Dark, float DarkExposure)
 {
     /// <summary>The settings with no file: each the default the game's code reads it with.</summary>
-    public static readonly GtaToneMapVisuals GameDefaults = From(null);
+    public static readonly ToneMapVisuals GameDefaults = From(null);
 
-    /// <summary>The game's file's settings, each with the default the game's code reads it with where the file hasn't it.</summary>
-    public static GtaToneMapVisuals From(Core.GameVisualSettings? file)
+    /// <summary>
+    /// The settings a game's file has (<paramref name="setting"/>: a setting by name, or the fallback where the file
+    /// hasn't it), each with the default the game's code reads it with where the file hasn't it; none, the defaults.
+    /// </summary>
+    public static ToneMapVisuals From(Func<string, float, float>? setting)
     {
-        float Get(string name, float fallback) => file?.Get(name, fallback) ?? fallback;
+        float Get(string name, float fallback) => setting?.Invoke(name, fallback) ?? fallback;
         Filmic Curve(string name) => new(
             Get($"Tonemapping.{name}.filmic.A", .22f),
             Get($"Tonemapping.{name}.filmic.B", .3f),

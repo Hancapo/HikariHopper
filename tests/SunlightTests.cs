@@ -52,7 +52,7 @@ public sealed class SunlightTests
     [Fact]
     public void The_exposure_follows_the_games_curve_darker_by_day_brighter_by_night()
     {
-        GtaToneMapVisuals game = ToneMapVisualsTests.GameFile;
+        ToneMapVisuals game = ToneMapVisualsTests.GameFile;
         TimecycleLight day = Timecycle.Evaluate(DayCycle.DefaultHours);
         // The game's visualsettings.dat's curve: a luminance of one is a stop and a half down.
         Assert.Equal(-1.5f, game.ExposureFor(1, day), 3);
@@ -69,7 +69,7 @@ public sealed class SunlightTests
     [Fact]
     public void The_filmic_curve_maps_black_to_black_and_the_white_point_to_one()
     {
-        GtaToneMapVisuals game = ToneMapVisualsTests.GameFile;
+        ToneMapVisuals game = ToneMapVisualsTests.GameFile;
         Filmic curve = game.Bright;
         Assert.Equal(0, curve.Map(0), 4);
         Assert.Equal(1, curve.Map(curve.W), 4);

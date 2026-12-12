@@ -263,12 +263,12 @@ public sealed class GtaCloudHatsTests
             """;
         try
         {
-            Timecycle.Use(GameTimecycle.From(GameTimecycle.ParseWeather(xml), []));
+            GtaTimecycle.Use(GameTimecycle.From(GameTimecycle.ParseWeather(xml), []));
             return read();
         }
         finally
         {
-            Timecycle.Use(null);
+            GtaTimecycle.Use(null);
         }
     }
 

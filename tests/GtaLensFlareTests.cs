@@ -297,7 +297,7 @@ public sealed class GtaLensFlareTests
     {
         try
         {
-            Timecycle.Use(GameTimecycle.From(GameTimecycle.ParseWeather(Weather(("sky_sun_hdr", 255), ("sky_sun_col_r", 1), ("sky_sun_col_g", 1),
+            GtaTimecycle.Use(GameTimecycle.From(GameTimecycle.ParseWeather(Weather(("sky_sun_hdr", 255), ("sky_sun_col_r", 1), ("sky_sun_col_g", 1),
                 ("sky_sun_col_b", 1), ("sky_sun_disc_col_r", 1), ("sky_sun_disc_size", 40), ("Lensflare_visibility", 1))), []));
             GpuDevice gpu = TestGpu.Device();
             lock (gpu.Gate)
@@ -342,7 +342,7 @@ public sealed class GtaLensFlareTests
         }
         finally
         {
-            Timecycle.Use(null);
+            GtaTimecycle.Use(null);
         }
     }
 

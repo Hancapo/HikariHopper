@@ -102,7 +102,7 @@ internal sealed unsafe partial class ViewportRenderer
     private TimecycleLight cycle;
 
     // visualsettings.dat's exposure curve and filmic tone map, as they were when the hour was last set.
-    private GtaToneMapVisuals toneMap = Timecycle.ToneMap;
+    private ToneMapVisuals toneMap = Timecycle.ToneMap;
     // Each cascade's view from the sun, its texel in metres and its depth range in metres; and how far from the camera,
     // along its view, each one reaches.
     private readonly Matrix4x4[] shadowMatrices = new Matrix4x4[ShadowCascades];
@@ -557,7 +557,7 @@ internal sealed unsafe partial class ViewportRenderer
         vectors[4] = new Vector4(cycle.DirectionalAmbient, cycle.OcclusionVehicle);
         vectors[5] = new Vector4(Timecycle.DirectionalAmbientDirection(cycle, key.Direction), 0);
         // A world's game may tone-map it with its own filmic curves (RDR2's, from its own visualsettings.dat).
-        GtaToneMapVisuals mapping = ShownPasses?.ToneMap ?? toneMap;
+        ToneMapVisuals mapping = ShownPasses?.ToneMap ?? toneMap;
         vectors[6] = new Vector4(toneMap.ExposureScale, toneMap.ExposurePower, toneMap.ExposureOffset, cycle.Exposure + Exposure);
         var (blendScale, blendOffset) = mapping.Blend;
         vectors[7] = new Vector4(cycle.ExposureMin, cycle.ExposureMax, blendScale, blendOffset);

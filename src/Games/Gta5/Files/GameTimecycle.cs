@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Xml;
 using CommonFury.Hashing;
+using HikariHopper.Rendering;
 
 namespace HikariHopper.Core;
 
@@ -14,31 +15,6 @@ namespace HikariHopper.Core;
 internal readonly record struct TimecycleBox(uint Name, Vector3 Min, Vector3 Max, float Percentage, float Range, int StartHour, int EndHour);
 
 /// <summary>
-/// One of GTA V's timecycle modifiers, as its file has it: the two values of each field it sets (what the field blends
-/// to, and for some fields a multiplier or the top of a range: the game's variable table says which), its user flags,
-/// and where it was read among all of them, which is the order the game applies them in.
-/// </summary>
-internal sealed record GameTimecycleModifier(int Order, uint Flags, Dictionary<string, (float A, float B)> Fields)
-{
-    /// <summary>The modifier applies only with the camera under water (the game's first user flag).</summary>
-    public const uint UnderwaterOnly = 1;
-
-    /// <summary>The modifier applies only inside an interior (its second).</summary>
-    public const uint InteriorOnly = 2;
-
-    /// <summary>The modifier's ambient scales blend over those of the boxes before it rather than join them (its fourth).</summary>
-    public const uint InterpolateAmbient = 8;
-
-    /// <summary>The first value of a field it sets.</summary>
-    public bool TryGetValue(string name, out float value)
-    {
-        bool found = Fields.TryGetValue(name, out var values);
-        value = values.A;
-        return found;
-    }
-}
-
-/// <summary>
 /// GTA V's timecycle, as the game has it in its archives: clear weather's (w_extrasunny.xml: each of its regions, GLOBAL
 /// first, each field at the timecycle's thirteen keyframes) and the modifiers areas and interior rooms apply over it
 /// (timecycle_mods_1.xml to _4), the update's copies over the base game's. Read once per game folder, in the
@@ -48,7 +24,7 @@ internal sealed class GameTimecycle
 {
     private static readonly ConcurrentDictionary<string, Lazy<GameTimecycle?>> Shared = new(StringComparer.OrdinalIgnoreCase);
 
-    private GameTimecycle(IReadOnlyList<(string Name, Dictionary<string, float[]> Fields)> regions, Dictionary<uint, GameTimecycleModifier> modifiers) =>
+    private GameTimecycle(IReadOnlyList<(string Name, Dictionary<string, float[]> Fields)> regions, Dictionary<uint, TimecycleModifier> modifiers) =>
         (Regions, Modifiers) = (regions, modifiers);
 
     /// <summary>Clear weather's GLOBAL region: its fields, each at the keyframes.</summary>
@@ -61,7 +37,7 @@ internal sealed class GameTimecycle
     public IReadOnlyList<(string Name, Dictionary<string, float[]> Fields)> Regions { get; }
 
     /// <summary>The modifiers, by their name's hash.</summary>
-    public IReadOnlyDictionary<uint, GameTimecycleModifier> Modifiers { get; }
+    public IReadOnlyDictionary<uint, TimecycleModifier> Modifiers { get; }
 
     // Where the files are: in the update, then in the base game.
     private static readonly (string Archive, string Folder)[] Places = [("update/update.rpf", "common/data/timecycle/"), ("common.rpf", "data/timecycle/")];
@@ -71,12 +47,12 @@ internal sealed class GameTimecycle
         Shared.GetOrAdd(Path.TrimEndingDirectorySeparator(Path.GetFullPath(game.Root)), _ => new Lazy<GameTimecycle?>(() => Read(game))).Value;
 
     /// <summary>A timecycle of this GLOBAL region (and these other regions) and these modifiers; for tests.</summary>
-    internal static GameTimecycle From(Dictionary<string, float[]> weather, Dictionary<uint, GameTimecycleModifier> modifiers,
+    internal static GameTimecycle From(Dictionary<string, float[]> weather, Dictionary<uint, TimecycleModifier> modifiers,
         params (string Name, Dictionary<string, float[]> Fields)[] regions) =>
         new([("GLOBAL", weather), .. regions], modifiers);
 
     /// <summary>A timecycle of a weather file's regions and these modifiers; for tests.</summary>
-    internal static GameTimecycle From(string weather, Dictionary<uint, GameTimecycleModifier> modifiers) => new(ParseRegions(weather), modifiers);
+    internal static GameTimecycle From(string weather, Dictionary<uint, TimecycleModifier> modifiers) => new(ParseRegions(weather), modifiers);
 
     /// <summary>Forgets every shared instance; for tests.</summary>
     internal static void ForgetAll() => Shared.Clear();
@@ -88,12 +64,12 @@ internal sealed class GameTimecycle
             string? weather = ReadText(game, "w_extrasunny.xml");
             if (weather is null)
                 return null;
-            var modifiers = new Dictionary<uint, GameTimecycleModifier>();
+            var modifiers = new Dictionary<uint, TimecycleModifier>();
             int order = 0;
             for (int i = 1; i <= 4; i++)
                 if (ReadText(game, $"timecycle_mods_{i}.xml") is { } text)
                     foreach (var (name, flags, fields) in ParseModifiers(text))
-                        modifiers[new Hash32(name.ToLowerInvariant()).Value] = new GameTimecycleModifier(order++, flags, fields);
+                        modifiers[new Hash32(name.ToLowerInvariant()).Value] = new TimecycleModifier(order++, flags, fields);
             return new GameTimecycle(ParseRegions(weather), modifiers);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or XmlException or UnauthorizedAccessException

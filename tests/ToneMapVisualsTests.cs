@@ -40,9 +40,9 @@ public sealed class ToneMapVisualsTests
         """;
 
     /// <summary>The tone map the game's own file gives, Legacy's (Enhanced's only differs in its smallest adaptation step).</summary>
-    internal static GtaToneMapVisuals GameFile { get; } = GtaToneMapVisuals.From(GameVisualSettings.Parse(FileText));
+    internal static ToneMapVisuals GameFile { get; } = GtaTimecycle.Visuals(GameVisualSettings.Parse(FileText));
 
-    private static readonly GtaToneMapVisuals Expected = new(-106.2f, .007f, 104.7f,
+    private static readonly ToneMapVisuals Expected = new(-106.2f, .007f, 104.7f,
         new Filmic(.22f, .3f, .1f, .2f, .01f, .3f, 4), -.5f, new Filmic(.22f, .3f, .1f, .2f, 0, .3f, 4), 3)
     {
         // The exposure eases far slower than the game's code defaults (9 and 15), and is pulled down two stops at the sun.
@@ -67,20 +67,20 @@ public sealed class ToneMapVisualsTests
     public void Without_a_file_each_setting_is_the_games_code_default()
     {
         // The defaults the game's code reads each setting with.
-        var defaults = new GtaToneMapVisuals(-1.0668907449987120E+02f, 4.1897015173052825E-03f, 1.0460364172443734E+02f,
+        var defaults = new ToneMapVisuals(-1.0668907449987120E+02f, 4.1897015173052825E-03f, 1.0460364172443734E+02f,
             new Filmic(.22f, .3f, .1f, .2f, .01f, .3f, 4), -2, new Filmic(.22f, .3f, .1f, .2f, .01f, .3f, 4), 1);
-        Assert.Equal(defaults, GtaToneMapVisuals.GameDefaults);
-        Assert.Equal(defaults, GtaToneMapVisuals.From(null));
-        Assert.Equal(defaults, GtaToneMapVisuals.From(GameVisualSettings.Parse("# nothing\nsun.size 1\n")));
+        Assert.Equal(defaults, ToneMapVisuals.GameDefaults);
+        Assert.Equal(defaults, ToneMapVisuals.From(null));
+        Assert.Equal(defaults, GtaTimecycle.Visuals(GameVisualSettings.Parse("# nothing\nsun.size 1\n")));
         // A file with some of them: those it has, the rest as the game defaults them.
-        GtaToneMapVisuals some = GtaToneMapVisuals.From(GameVisualSettings.Parse("Exposure.curve.power 0.007\nTonemapping.dark.filmic.E 0.0\n"));
+        ToneMapVisuals some = GtaTimecycle.Visuals(GameVisualSettings.Parse("Exposure.curve.power 0.007\nTonemapping.dark.filmic.E 0.0\n"));
         Assert.Equal(defaults with { ExposurePower = .007f, Dark = defaults.Dark with { E = 0 } }, some);
     }
 
     [Fact]
     public void The_same_bright_and_dark_exposure_blends_at_once_as_the_game_does()
     {
-        GtaToneMapVisuals same = GameFile with { BrightExposure = 1, DarkExposure = 1 };
+        ToneMapVisuals same = GameFile with { BrightExposure = 1, DarkExposure = 1 };
         Assert.Equal((1f, -1f), same.Blend);
         Assert.Equal(same.Bright, same.FilmicFor(1));
         Assert.Equal(same.Dark, same.FilmicFor(2));
@@ -91,14 +91,14 @@ public sealed class ToneMapVisualsTests
     {
         try
         {
-            Timecycle.UseVisuals(GameVisualSettings.Parse(FileText));
+            GtaTimecycle.UseVisuals(GameVisualSettings.Parse(FileText));
             Assert.Equal(Expected, Timecycle.ToneMap);
         }
         finally
         {
-            Timecycle.UseVisuals(null);
+            GtaTimecycle.UseVisuals(null);
         }
-        Assert.Equal(GtaToneMapVisuals.GameDefaults, Timecycle.ToneMap);
+        Assert.Equal(ToneMapVisuals.GameDefaults, Timecycle.ToneMap);
     }
 
     [Fact]
@@ -112,12 +112,12 @@ public sealed class ToneMapVisualsTests
         // Enhanced's takes the target at once only for a step under 0.0001 stops a second, Legacy's under 0.15.
         Assert.Equal(Expected with { AdaptationMinStep = .0001f }, Read(enhanced, GameTarget.Enhanced));
 
-        static GtaToneMapVisuals Read(string root, GameTarget target)
+        static ToneMapVisuals Read(string root, GameTarget target)
         {
             string executable = Path.Combine(root, target == GameTarget.Enhanced ? "GTA5_Enhanced.exe" : "GTA5.exe");
             GameVisualSettings? file = GameVisualSettings.Read(LoadedGame.Gta5(root, target, GameKeys.Load(executable)));
             Assert.NotNull(file);
-            return GtaToneMapVisuals.From(file);
+            return GtaTimecycle.Visuals(file);
         }
     }
 }

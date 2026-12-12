@@ -81,12 +81,12 @@ public sealed class Gta5Game : GameModule
         _ = Task.Run(() =>
         {
             if (GameTimecycle.ForGame(game) is { } timecycle)
-                Rendering.Timecycle.Use(timecycle);
+                Rendering.GtaTimecycle.Use(timecycle);
             GameVisualSettings? visuals = GameVisualSettings.Read(game);
             if (visuals is not null)
-                Rendering.Timecycle.UseVisuals(visuals);
+                Rendering.GtaTimecycle.UseVisuals(visuals);
             // When its night emissives are on, from its visualsettings.dat; one that can't be read, the code's defaults.
-            Rendering.NightEmissives.Use(visuals);
+            Rendering.GtaTimecycle.UseNightEmissives(visuals);
         });
     }
 

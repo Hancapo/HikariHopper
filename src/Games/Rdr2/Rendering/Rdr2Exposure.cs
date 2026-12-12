@@ -36,7 +36,7 @@ internal sealed record Rdr2Gradient(System.Numerics.Vector4 Top, System.Numerics
 /// <param name="Curve">Exposure.curve's scale, vertical offset, horizontal offset and bending.</param>
 /// <param name="BlendCurve">Exposure.curve.blend's, the same.</param>
 internal sealed record Rdr2Exposure(System.Numerics.Vector4 Curve, System.Numerics.Vector4 BlendCurve, float BlendWeight, float Tweak,
-    float Min, float Max, float StepMult, float MaxStep, float MinStep, float Threshold, GtaToneMapVisuals ToneMap)
+    float Min, float Max, float StepMult, float MaxStep, float MinStep, float Threshold, ToneMapVisuals ToneMap)
 {
     /// <summary>The spot meter over the frame, from its top left to its bottom right (0 to 1).</summary>
     public System.Numerics.Vector4 SpotMeter { get; init; } = new(0, 0, 1, 1);

@@ -241,7 +241,7 @@ public sealed class GtaCoronaTests
         var values = new Vector4[GtaCoronas.Bytes / 16];
         try
         {
-            Timecycle.Use(GameTimecycle.From(GameTimecycle.ParseWeather("""
+            GtaTimecycle.Use(GameTimecycle.From(GameTimecycle.ParseWeather("""
                 <timecycle_keyframe_data version="1.000000">
                   <cycle name="EXTRASUNNY" regions="1">
                     <region name="GLOBAL">
@@ -254,7 +254,7 @@ public sealed class GtaCoronaTests
         }
         finally
         {
-            Timecycle.Use(null);
+            GtaTimecycle.Use(null);
         }
         // 2.5 times the sprites' size; their brightness and the light falloff's multiplier the game's defaults.
         Assert.Equal(5, values[2].X);
@@ -291,12 +291,12 @@ public sealed class GtaCoronaTests
             """;
         try
         {
-            Timecycle.Use(GameTimecycle.From(GameTimecycle.ParseWeather(weather), []));
+            GtaTimecycle.Use(GameTimecycle.From(GameTimecycle.ParseWeather(weather), []));
             DrawCorona();
         }
         finally
         {
-            Timecycle.Use(null);
+            GtaTimecycle.Use(null);
         }
     }
 

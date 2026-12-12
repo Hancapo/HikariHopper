@@ -58,7 +58,7 @@ public sealed class TimecyclePlaceTests
 
     private static readonly GameTimecycle Game = GameTimecycle.From(Weather, GameTimecycleTests.Read(Modifiers));
 
-    private static GameTimecycleModifier Modifier(string name) => Game.Modifiers[new Hash32(name.ToLowerInvariant()).Value];
+    private static TimecycleModifier Modifier(string name) => Game.Modifiers[new Hash32(name.ToLowerInvariant()).Value];
 
     private static TimecyclePlace Place(float region, params (string Name, float Strength)[] modifiers)
     {
@@ -72,12 +72,12 @@ public sealed class TimecyclePlaceTests
     {
         try
         {
-            Timecycle.Use(Game);
+            GtaTimecycle.Use(Game);
             return read();
         }
         finally
         {
-            Timecycle.Use(null);
+            GtaTimecycle.Use(null);
         }
     }
 
@@ -202,11 +202,11 @@ public sealed class TimecyclePlaceTests
     public void A_placement_outdoors_takes_no_artificial_ambient_but_what_its_boxes_give()
     {
         uint dark = new Hash32("dark").Value, warm = new Hash32("warm").Value, blend = new Hash32("blend").Value;
-        var game = GameTimecycle.From(GameTimecycle.ParseWeather(Weather), new Dictionary<uint, GameTimecycleModifier>
+        var game = GameTimecycle.From(GameTimecycle.ParseWeather(Weather), new Dictionary<uint, TimecycleModifier>
         {
             [dark] = new(0, 0, new() { ["natural_ambient_multiplier"] = (.2f, 0) }),
             [warm] = new(1, 0, new() { ["artificial_int_ambient_multiplier"] = (.8f, 0) }),
-            [blend] = new(2, GameTimecycleModifier.InterpolateAmbient, new() { ["artificial_int_ambient_multiplier"] = (.5f, 0) }),
+            [blend] = new(2, TimecycleModifier.InterpolateAmbient, new() { ["artificial_int_ambient_multiplier"] = (.5f, 0) }),
         });
         var zones = new TimecycleZones(game,
         [
@@ -247,7 +247,7 @@ public sealed class TimecyclePlaceTests
         GpuDevice gpu = GpuDevice.Shared;
         try
         {
-            Timecycle.Use(Game);
+            GtaTimecycle.Use(Game);
             lock (gpu.Gate)
             {
                 var renderer = new ViewportRenderer(gpu);
@@ -281,7 +281,7 @@ public sealed class TimecyclePlaceTests
         }
         finally
         {
-            Timecycle.Use(null);
+            GtaTimecycle.Use(null);
         }
     }
 
@@ -291,7 +291,7 @@ public sealed class TimecyclePlaceTests
         GpuDevice gpu = TestGpu.Device();
         try
         {
-            Timecycle.Use(Game);
+            GtaTimecycle.Use(Game);
             lock (gpu.Gate)
             {
                 var renderer = new ViewportRenderer(gpu);
@@ -313,7 +313,7 @@ public sealed class TimecyclePlaceTests
         }
         finally
         {
-            Timecycle.Use(null);
+            GtaTimecycle.Use(null);
         }
     }
 
@@ -326,7 +326,7 @@ public sealed class TimecyclePlaceTests
         Assert.Equal(["GLOBAL", "URBAN"], game.Regions.Select(region => region.Name));
         try
         {
-            Timecycle.Use(game);
+            GtaTimecycle.Use(game);
             var frame = new TimecycleFrame();
             // 13:00: the city's natural ambient from above is half the open country's, and so is its bloom.
             TimecycleSample city = Timecycle.Resolve(13, Place(1), frame);
@@ -343,7 +343,7 @@ public sealed class TimecyclePlaceTests
         }
         finally
         {
-            Timecycle.Use(null);
+            GtaTimecycle.Use(null);
         }
     }
 }

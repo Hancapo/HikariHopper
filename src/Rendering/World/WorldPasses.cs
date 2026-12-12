@@ -95,7 +95,7 @@ internal abstract class WorldPasses : IDisposable
     internal virtual bool WriteExposure(Span<Vector4> values, float tweak) => false;
 
     /// <summary>The filmic curves the frame is tone-mapped with; null for the timecycle's.</summary>
-    internal virtual GtaToneMapVisuals? ToneMap => null;
+    internal virtual ToneMapVisuals? ToneMap => null;
 
     public abstract void Dispose();
 }

@@ -53,12 +53,12 @@ public sealed class GameTimecycleTests
         Assert.Equal((.8f, 1f), modifiers["V_Room"].Fields["light_artificial_int_down_col_r"]);
         Assert.Equal((.5f, 0f), modifiers["V_Room"].Fields["artificial_int_ambient_multiplier"]);
         Assert.Equal(3, modifiers["v_house"].Fields.Count);
-        Assert.Equal(GameTimecycleModifier.InteriorOnly, modifiers["v_house"].Flags);
+        Assert.Equal(TimecycleModifier.InteriorOnly, modifiers["v_house"].Flags);
     }
 
-    internal static Dictionary<uint, GameTimecycleModifier> Read(string xml) =>
+    internal static Dictionary<uint, TimecycleModifier> Read(string xml) =>
         GameTimecycle.ParseModifiers(xml).Select((m, order) => (m, order))
-            .ToDictionary(pair => new Hash32(pair.m.Name.ToLowerInvariant()).Value, pair => new GameTimecycleModifier(pair.order, pair.m.Flags, pair.m.Fields));
+            .ToDictionary(pair => new Hash32(pair.m.Name.ToLowerInvariant()).Value, pair => new TimecycleModifier(pair.order, pair.m.Flags, pair.m.Fields));
 
     [Fact]
     public void A_rooms_ambient_takes_its_secondary_modifier_over_its_primary_over_the_weather()
@@ -91,7 +91,7 @@ public sealed class GameTimecycleTests
         float kept = Timecycle.Evaluate(13).Directional.X;
         try
         {
-            Timecycle.Use(GameTimecycle.From(GameTimecycle.ParseWeather(Weather), []));
+            GtaTimecycle.Use(GameTimecycle.From(GameTimecycle.ParseWeather(Weather), []));
             TimecycleLight light = Timecycle.Evaluate(13);
             // light_dir_mult's sixth keyframe (13:00) is 6 here; its colour stays the kept copy's.
             Assert.Equal(6, light.Directional.X / Timecycle.Sample(13).Colour("light_dir_col").X, 3);
@@ -99,7 +99,7 @@ public sealed class GameTimecycleTests
         }
         finally
         {
-            Timecycle.Use(null);
+            GtaTimecycle.Use(null);
         }
         Assert.Equal(kept, Timecycle.Evaluate(13).Directional.X);
         Assert.Equal(Vector3.Zero, Timecycle.Evaluate(13).ArtificialDown);
