@@ -77,5 +77,8 @@ public abstract class GameModule
 
     /// <summary>Its texture dictionaries: how the editor recognises one of them, and reads it; null for none it reads.</summary>
     public virtual Textures.TextureDictionaryFormat? TextureDictionaries => null;
+
+    /// <summary>Its models: how the 3D viewer recognises one of them, reads it, and has its textures edited; null for none it reads.</summary>
+    internal virtual Rendering.ModelFormat? Models => null;
 }
 
