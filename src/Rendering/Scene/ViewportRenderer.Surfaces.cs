@@ -12,8 +12,6 @@ namespace HikariHopper.Rendering;
 // ViewportRenderer.Lighting.cs lights and tone-maps them.
 internal sealed unsafe partial class ViewportRenderer
 {
-    /// <summary>The fur grass's shells, drawn as instances of one draw (Gta5/fur.wgsl's SHELLS).</summary>
-    internal const uint FurShells = 8;
 
     private readonly bool compressedTextures;
     private Sampler? surfaceSampler;
@@ -300,10 +298,10 @@ internal sealed unsafe partial class ViewportRenderer
             MaterialFamily family = families[i] = ViewerFamilyOf(material);
             materialUniforms[i] = MaterialBuffer(family.UniformBytes, family.ViewerUniforms(material));
             groups[i] = family.Group(material, materialUniforms[i], 0);
-            // Hair is drawn again, blended, for what isn't solid (SurfaceMaterial.HairFringe).
-            if (material.HairFringe)
+            // What's drawn again, blended, for what isn't solid (GTA V's hair).
+            if (family.ViewerFringe(material) is { } values)
             {
-                Buffer fringe = MaterialBuffer(family.UniformBytes, System.Runtime.InteropServices.MemoryMarshal.AsBytes(Fringe(material).AsSpan()));
+                Buffer fringe = MaterialBuffer(family.UniformBytes, System.Runtime.InteropServices.MemoryMarshal.AsBytes(values.AsSpan()));
                 fringeUniforms[i] = fringe;
                 fringes[i] = family.Group(material, fringe, 0);
             }
@@ -324,13 +322,6 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     // Hair's second pass: its uniforms, blended.
-    private static float[] Fringe(SurfaceMaterial material)
-    {
-        float[] blended = [.. material.Uniforms];
-        blended[10] = (float)AlphaMode.Blend;
-        return blended;
-    }
-
     // Each material's group (and hair's second pass's) made again, as after a change of sampler: from the same
     // textures, reading the same uniform buffers, so edited values stay.
     private void RebuildMaterialGroups()
@@ -359,8 +350,8 @@ internal sealed unsafe partial class ViewportRenderer
         if (index < 0 || index >= materialUniforms.Length)
             return;
         queue.WriteBuffer(materialUniforms[index], 0, (ReadOnlySpan<float>)material.Uniforms);
-        if (fringeUniforms[index] is { } fringe)
-            queue.WriteBuffer(fringe, 0, (ReadOnlySpan<float>)Fringe(material));
+        if (fringeUniforms[index] is { } fringe && ViewerFamilyOf(material).ViewerFringe(material) is { } values)
+            queue.WriteBuffer(fringe, 0, (ReadOnlySpan<float>)values);
     }
 
     private void ClearSurfaces()
@@ -412,12 +403,15 @@ internal sealed unsafe partial class ViewportRenderer
                 pass.DrawIndexed(part.IndexCount, family.ViewerInstances, part.FirstIndex, part.BaseVertex, 0);
             }
         }
-        if (encoder is { } frame && SurfacesSubSampled())
-        {
-            pass = CombineSubSampledAlpha(pass, frame);
-            pass.SetVertexBuffer(0, surfaceVertices);
-            pass.SetIndexBuffer(surfaceIndices, IndexFormat.Uint32);
-        }
+        // Sub-sampled cut-outs put together before anything is drawn over them (RDR2's).
+        if (encoder is { } frame)
+            foreach (MaterialFamily family in Families)
+                if (family.CombinesInPass(world: false))
+                {
+                    pass = family.CombineInPass(pass, frame);
+                    pass.SetVertexBuffer(0, surfaceVertices);
+                    pass.SetIndexBuffer(surfaceIndices, IndexFormat.Uint32);
+                }
         // Then what blends, furthest first: blended parts, and hair's second pass, which keeps the depth its first wrote
         // where it is solid and blends the rest in by its alpha, so hair covers a pixel as much as its alpha says, as the
         // game's noise-dropped hair does once its TAA has averaged it.

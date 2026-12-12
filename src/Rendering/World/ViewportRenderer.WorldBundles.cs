@@ -548,9 +548,10 @@ internal sealed unsafe partial class ViewportRenderer
         if (listedAssets.Count == 0 || worldInstanceLayout is null)
             return passes?.DrawBeforeBlended(pass, encoder, depthCopied: false) ?? pass;
         DrawWorldPass(pass, OpaqueBundle);
-        // RDR2's sub-sampled cut-outs put together before anything is drawn over them.
-        if (WorldSubSampled())
-            pass = CombineSubSampledAlpha(pass, encoder);
+        // Sub-sampled cut-outs put together before anything is drawn over them (RDR2's).
+        foreach (MaterialFamily family in Families)
+            if (family.CombinesInPass(world: true))
+                pass = family.CombineInPass(pass, encoder);
         // The ambient occlusion over the solid surfaces, before the decals and the fog (ViewportRenderer.AmbientOcclusion.cs).
         if (AmbientOcclusion)
             pass = ApplyAmbientOcclusion(pass, encoder);

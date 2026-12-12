@@ -309,7 +309,6 @@ internal sealed unsafe partial class ViewportRenderer
         CreateAmbientOcclusion();
         CreateExposure();
         CreateBloom();
-        CreateSubSampledPipeline();
         Lazy<ShaderModule> tonemapShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "post/tonemap", Code = Module("post/tonemap") }));
         tonemapPipeline = gpu.Pipeline($"tonemap/{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
@@ -436,7 +435,6 @@ internal sealed unsafe partial class ViewportRenderer
             lighting.HdrResized();
         CreateWaterTargets();
         CreateSubSampledTargets();
-        CreateSubSampledGroup();
         CreateAmbientOcclusionTargets();
         CreateBloomChain();
         tonemapGroup = device.CreateBindGroup(new BindGroupDescriptor

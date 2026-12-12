@@ -42,7 +42,7 @@ internal abstract class Rdr2Family(ViewportRenderer renderer) : MaterialFamily(r
 /// isn't its water. Its viewer pipelines are made the first time one of its materials is shown, so GTA V's drawables
 /// don't wait for its shader.
 /// </summary>
-internal sealed class Rdr2SurfaceFamily(ViewportRenderer renderer) : Rdr2Family(renderer)
+internal sealed partial class Rdr2SurfaceFamily(ViewportRenderer renderer) : Rdr2Family(renderer)
 {
     private bool? bindsSlots;
     private BindGroupLayout? layout;

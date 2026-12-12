@@ -179,6 +179,29 @@ internal abstract class MaterialFamily(ViewportRenderer renderer)
     /// <summary>The instances of each of its parts' draws (fur's shells).</summary>
     internal virtual uint ViewerInstances => 1;
 
+    /// <summary>A material's values for its blended second pass in the model viewer (cut-out hair's fringe); null for none.</summary>
+    internal virtual float[]? ViewerFringe(SurfaceMaterial material) => null;
+
+    /// <summary>
+    /// Whether, once the solid surfaces of a world's view (<paramref name="world"/>) or of the model's are drawn, the HDR
+    /// pass stops for its sub-sampled cut-outs to be put together with what's behind them (<see cref="CombineInPass"/>).
+    /// </summary>
+    internal virtual bool CombinesInPass(bool world) => false;
+
+    /// <summary>
+    /// Ends <paramref name="pass"/>, puts its sub-sampled cut-outs together with what's behind them, and gives the HDR
+    /// pass begun again where it was, its scene and light bound.
+    /// </summary>
+    internal virtual RenderPassEncoder CombineInPass(RenderPassEncoder pass, CommandEncoder encoder) => pass;
+
+    /// <summary>
+    /// Once the frame's surfaces and what's drawn over them are drawn, before the post-process: its sub-sampled cut-outs
+    /// blended with their neighbours; <paramref name="drawable"/> when a model is shown.
+    /// </summary>
+    internal virtual void CombineAfterOver(CommandEncoder encoder, bool drawable)
+    {
+    }
+
     /// <summary>Whether its blended parts are drawn into the reflection map.</summary>
     internal virtual bool BlendsReflected => true;
 

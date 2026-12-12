@@ -27,6 +27,42 @@ internal sealed unsafe partial class ViewportRenderer
 
     internal Device Device => device;
 
+    /// <summary>The HDR target the frame is drawn into.</summary>
+    internal Texture? Hdr => hdr;
+
+    /// <summary>The copy of the HDR target the water refracts, which the sub-sampled cut-outs' combines copy the frame to too.</summary>
+    internal Texture? WaterBackgroundCopy => waterBackground;
+
+    internal TextureView? WaterBackgroundCopyView => waterBackgroundView;
+
+    /// <summary>The sub-sampled alpha the solid surfaces leave beside the HDR target (ViewportRenderer.HdrTargets.cs).</summary>
+    internal TextureView? SubSampledView => subSampledView;
+
+    /// <summary>Whether any of the world's assets in view holds a cut-out drawn sub-sampled (WorldMeshStyle.SubSampled).</summary>
+    internal bool WorldSubSampled()
+    {
+        foreach (WorldGpuAsset asset in listedAssets)
+            if (asset.SubSampled)
+                return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Whether the model shown has a cut-out part drawn by <paramref name="family"/> (of those shown, with
+    /// <paramref name="shownOnly"/>) whose material passes <paramref name="material"/>.
+    /// </summary>
+    internal bool ViewerCutOut(MaterialFamily family, bool shownOnly, Func<SurfaceMaterial, bool>? material = null)
+    {
+        for (int i = 0; i < surfaceParts.Length; i++)
+        {
+            var part = surfaceParts[i];
+            if (part.Family == family && part.Mode == AlphaMode.Mask && (!shownOnly || partsShown[i] && part.Part.Shown)
+                && (material is null || shownMaterials is { } materials && material(materials[part.Part.Material])))
+                return true;
+        }
+        return false;
+    }
+
     internal Queue Queue => queue;
 
     internal GpuDevice GpuDevice => gpu;

@@ -37,6 +37,16 @@ internal abstract partial class GtaFamily(ViewportRenderer renderer) : MaterialF
 
     internal override AlphaMode ViewerMode(SurfaceMaterial material) => Mode(material);
 
+    // Cut-out hair is drawn again, blended, for what isn't solid (SurfaceMaterial.HairFringe).
+    internal override float[]? ViewerFringe(SurfaceMaterial material)
+    {
+        if (!material.HairFringe)
+            return null;
+        float[] blended = [.. material.Uniforms];
+        blended[10] = (float)AlphaMode.Blend;
+        return blended;
+    }
+
     internal override bool ViewerCullsBack(SurfaceMaterial material) =>
         material.Glass || material.MapGlass || material.CullsBack && !material.CutOutBucket;
 
@@ -79,6 +89,8 @@ internal sealed partial class GtaSurfaceFamily(ViewportRenderer renderer) : GtaF
     // (Scene/shadow.wgsl), a tree's caster reading its billboard's size and alignment, or its card's centre, besides.
     protected override void AssignViewer()
     {
+        // Its sub-sampled alpha's combine, made with the renderer too (GtaSurfaceFamily.SubSampleAlpha.cs).
+        SubSampledPipeline();
         Lazy<ShaderModule> shader = Renderer.LazyModule("gta5/surface");
         RenderPipeline Make(CullMode cull, bool blend, bool reflected = false, bool modulate = false) =>
             ViewPipeline("surface", shader, cull, blend, reflected, modulate, subSampled: true);
@@ -193,6 +205,9 @@ internal sealed class GtaGlassPvFamily(ViewportRenderer renderer) : GtaFamily(re
 /// </summary>
 internal sealed partial class GtaFurFamily(ViewportRenderer renderer) : GtaFamily(renderer)
 {
+    /// <summary>The fur grass's shells, drawn as instances of one draw (Gta5/fur.wgsl's SHELLS).</summary>
+    internal const uint Shells = 8;
+
     // Where in a fur material's values the shell a world's copy draws is (Gta5/fur.wgsl's fade.z).
     private const int ShellValue = 38;
 
@@ -200,7 +215,7 @@ internal sealed partial class GtaFurFamily(ViewportRenderer renderer) : GtaFamil
 
     protected override bool Draws(SurfaceMaterial material) => material.Fur;
 
-    internal override int Copies => (int)ViewportRenderer.FurShells;
+    internal override int Copies => (int)Shells;
 
     internal override ReadOnlySpan<byte> Uniforms(SurfaceMaterial material, int copy)
     {
@@ -235,7 +250,7 @@ internal sealed partial class GtaFurFamily(ViewportRenderer renderer) : GtaFamil
 
     protected override AlphaMode Mode(SurfaceMaterial material) => AlphaMode.Opaque;
 
-    internal override uint ViewerInstances => ViewportRenderer.FurShells;
+    internal override uint ViewerInstances => Shells;
 
     protected override void AssignViewer()
     {

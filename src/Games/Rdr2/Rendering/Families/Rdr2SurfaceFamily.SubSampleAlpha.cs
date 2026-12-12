@@ -6,7 +6,7 @@ namespace HikariHopper.Rendering;
 // mark the others with their coverage; once the solid surfaces are drawn, before what's blended over them, the HDR pass
 // ends while a copy of the target is blended back into it by its depth (Rdr2/subsample_alpha.wgsl), as the game's
 // PS_SubSampleAlphaSinglePass does, and goes on. The copy goes to the water's copy of the scene, which is made after.
-internal sealed partial class ViewportRenderer
+internal sealed partial class Rdr2SurfaceFamily
 {
     private BindGroupLayout? subSampleAlphaLayout;
     private RenderPipeline? subSampleAlphaPipeline;
@@ -17,7 +17,8 @@ internal sealed partial class ViewportRenderer
     {
         if (subSampleAlphaPipeline is not null)
             return subSampleAlphaPipeline;
-        subSampleAlphaLayout = device.CreateBindGroupLayout(new BindGroupLayoutDescriptor
+        Device device = Renderer.Device;
+        BindGroupLayout layout = subSampleAlphaLayout = device.CreateBindGroupLayout(new BindGroupLayoutDescriptor
         {
             Entries =
             [
@@ -35,10 +36,9 @@ internal sealed partial class ViewportRenderer
                 },
             ],
         });
-        BindGroupLayout layout = subSampleAlphaLayout;
-        subSampleAlphaPipeline = gpu.Pipeline("rdr2-subsample-alpha", () =>
+        return subSampleAlphaPipeline = Renderer.GpuDevice.Pipeline("rdr2-subsample-alpha", () =>
         {
-            ShaderModule module = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "rdr2/subsample-alpha", Code = Module("rdr2/subsample-alpha") });
+            ShaderModule module = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "rdr2/subsample-alpha", Code = ViewportRenderer.Module("rdr2/subsample-alpha") });
             return device.CreateRenderPipelineSync(new RenderPipelineDescriptor
             {
                 Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [layout] }),
@@ -47,40 +47,41 @@ internal sealed partial class ViewportRenderer
                 {
                     Module = module,
                     EntryPoint = "fs_sub_sample_alpha",
-                    Targets = [new ColorTargetState { Format = HdrFormat, WriteMask = ColorWriteMask.All }],
+                    Targets = [new ColorTargetState { Format = ViewportRenderer.HdrFormat, WriteMask = ColorWriteMask.All }],
                 },
             });
         });
-        return subSampleAlphaPipeline;
     }
 
-    /// <summary>
-    /// Ends the HDR pass, blends the sub-sampled cut-outs into what's behind them, and begins it again where it was, its
-    /// scene and light bound.
-    /// </summary>
-    private RenderPassEncoder CombineSubSampledAlpha(RenderPassEncoder pass, CommandEncoder encoder)
+    // Whether the world's assets in view, or the model's parts in view, hold an RDR2 cut-out drawn sub-sampled.
+    internal override bool CombinesInPass(bool world) => world
+        ? Renderer.WorldSubSampled()
+        : Renderer.ViewerCutOut(this, shownOnly: true, static material => material.Rdr2?.SubSampled == true);
+
+    internal override RenderPassEncoder CombineInPass(RenderPassEncoder pass, CommandEncoder encoder)
     {
         pass.End();
         RenderPipeline pipeline = SubSampleAlphaPipeline();
-        if (!ReferenceEquals(subSampleAlphaSource, waterBackgroundView) || !ReferenceEquals(subSampleAlphaDepth, hdrDepthView))
+        TextureView source = Renderer.WaterBackgroundCopyView!, depth = Renderer.HdrDepthView!;
+        if (!ReferenceEquals(subSampleAlphaSource, source) || !ReferenceEquals(subSampleAlphaDepth, depth))
         {
-            subSampleAlphaGroup = device.CreateBindGroup(new BindGroupDescriptor
+            subSampleAlphaGroup = Renderer.Device.CreateBindGroup(new BindGroupDescriptor
             {
                 Layout = subSampleAlphaLayout!,
                 Entries =
                 [
-                    new BindGroupEntry { Binding = 0, TextureView = waterBackgroundView! },
-                    new BindGroupEntry { Binding = 1, TextureView = hdrDepthView! },
+                    new BindGroupEntry { Binding = 0, TextureView = source },
+                    new BindGroupEntry { Binding = 1, TextureView = depth },
                 ],
             });
-            subSampleAlphaSource = waterBackgroundView;
-            subSampleAlphaDepth = hdrDepthView;
+            subSampleAlphaSource = source;
+            subSampleAlphaDepth = depth;
         }
-        encoder.CopyTextureToTexture(new TexelCopyTextureInfo { Texture = hdr! }, new TexelCopyTextureInfo { Texture = waterBackground! },
-            new Extent3D((uint)hdrWidth, (uint)hdrHeight, 1));
+        encoder.CopyTextureToTexture(new TexelCopyTextureInfo { Texture = Renderer.Hdr! }, new TexelCopyTextureInfo { Texture = Renderer.WaterBackgroundCopy! },
+            new Extent3D((uint)Renderer.HdrWidth, (uint)Renderer.HdrHeight, 1));
         RenderPassEncoder combine = encoder.BeginRenderPass(new RenderPassDescriptor
         {
-            ColorAttachments = [new RenderPassColorAttachment { View = hdrView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
+            ColorAttachments = [new RenderPassColorAttachment { View = Renderer.HdrView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
         });
         combine.SetPipeline(pipeline);
         combine.SetBindGroup(0, subSampleAlphaGroup!);
@@ -88,35 +89,16 @@ internal sealed partial class ViewportRenderer
         combine.End();
         RenderPassEncoder resumed = encoder.BeginRenderPass(new RenderPassDescriptor
         {
-            ColorAttachments = HdrAttachments(clear: false),
+            ColorAttachments = Renderer.HdrAttachments(clear: false),
             DepthStencilAttachment = new RenderPassDepthStencilAttachment
             {
-                View = hdrDepthView!,
+                View = depth,
                 DepthLoadOp = LoadOp.Load,
                 DepthStoreOp = StoreOp.Store,
             },
         });
-        resumed.SetBindGroup(0, sceneGroup);
-        resumed.SetBindGroup(2, lightGroup!);
+        resumed.SetBindGroup(0, Renderer.SceneGroup);
+        resumed.SetBindGroup(2, Renderer.LightGroup!);
         return resumed;
-    }
-
-    // Whether the model's parts in view hold an RDR2 cut-out drawn sub-sampled.
-    private bool SurfacesSubSampled()
-    {
-        for (int i = 0; i < surfaceParts.Length; i++)
-            if (surfaceParts[i].Family is Rdr2SurfaceFamily && surfaceParts[i].Mode == AlphaMode.Mask && partsShown[i] && surfaceParts[i].Part.Shown
-                && shownMaterials?[surfaceParts[i].Part.Material].Rdr2?.SubSampled == true)
-                return true;
-        return false;
-    }
-
-    // Whether the world's assets in view hold an RDR2 cut-out drawn sub-sampled.
-    private bool WorldSubSampled()
-    {
-        foreach (WorldGpuAsset asset in listedAssets)
-            if (asset.SubSampled)
-                return true;
-        return false;
     }
 }
