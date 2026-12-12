@@ -871,6 +871,8 @@ public sealed class WorldFaceTests : ExplorerTestBase
 
         public override string NameOf(uint hash) => $"0x{hash:X8}";
 
+        public override Rendering.World.WorldEnvironment CreateEnvironment() => Rendering.World.WorldEnvironment.None;
+
         protected override void Close() => Closed = true;
     }
 }

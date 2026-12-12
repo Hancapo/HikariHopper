@@ -260,6 +260,8 @@ public sealed class WorldMemoryTests
 
         public override WorldFile? Locate(uint hash, byte extension) => null;
 
+        public override Rendering.World.WorldEnvironment CreateEnvironment() => Rendering.World.WorldEnvironment.None;
+
         public override string NameOf(uint hash) => hash.ToString("X8");
     }
 

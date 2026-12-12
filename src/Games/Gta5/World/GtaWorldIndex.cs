@@ -376,6 +376,8 @@ internal sealed class GtaWorldIndex : WorldIndex
         }
     }
 
+    public override Rendering.World.WorldEnvironment CreateEnvironment() => new Rendering.World.GtaWorldEnvironment(this);
+
     /// <summary>
     /// What the coronas are drawn with, as the game loads it: graphics.ytd's "corona" and "flare_animorphic",
     /// visualsettings.dat's settings, the LOD lights of lodlights.rpf's maps (each lodlights_* map with
@@ -383,7 +385,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     /// (heightmap.dat); and the distant LOD lights of the medium and large distlodlights_* maps, with graphics.ytd's
     /// "distant_light" and "waternoise" they're drawn with; and the traffic's distant lights' roads (distantlights_hd.dat).
     /// </summary>
-    public override GtaCoronaData? LoadCoronas()
+    internal GtaCoronaData? LoadCoronas()
     {
         IReadOnlyList<DictionaryTexture>? graphics = Dictionary(new Hash32("graphics").Value);
         DictionaryTexture? Named(string name) => graphics?.FirstOrDefault(texture => string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase));
@@ -444,7 +446,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     /// The sky as the game loads it: its dome, the "skydome" drawable of models/skydome.ydd, and the textures
     /// of textures/skydome.ytd.
     /// </summary>
-    public override GtaSkyDome? LoadSky()
+    internal GtaSkyDome? LoadSky()
     {
         var name = new Hash32("skydome");
         try
@@ -484,7 +486,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     /// game's first, which it starts with) and its textures from <c>platform:/textures/graphics.ytd</c>, the update's
     /// over the base game's; visualsettings.dat's lensflare settings with them.
     /// </summary>
-    public override GtaLensFlare? LoadLensFlare()
+    internal GtaLensFlare? LoadLensFlare()
     {
         lock (Gate)
             return ReadLensFlare(Game.FileSystem, visuals);
@@ -515,7 +517,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     /// archetype by name among the level's permanent archetype files (v_clouds.ityp's, in the game's), its drawable,
     /// and its textures from the drawable's own dictionary, then the archetype's and that one's gtxd parents.
     /// </summary>
-    public override GtaCloudHats? LoadCloudHats()
+    internal GtaCloudHats? LoadCloudHats()
     {
         if (clouds is not { Settings: { } settings } found)
             return null;
