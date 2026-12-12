@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The engine: what every game shares and the app shows (Core, Rendering, Textures), with no UI and no game of its own.
+       The games (src/Games/<Game>) build on it; the app registers them with it as it starts (src/GameModules.cs). -->
+  <Import Project="../Project.props" />
+  <PropertyGroup>
+    <RootNamespace>HikariHopper</RootNamespace>
+    <AssemblyName>HikariHopper.Engine</AssemblyName>
+    <!-- Compiled into the app's Native AOT executable: the trimming and AOT analyzers run on it as on the app. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Serilog" Version="4.4.0" />
+    <!-- Texture images are read with Skia (TextureImport), the one the app's Avalonia draws with. -->
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Shaders, read by their folder and name ("Scene/scene.wgsl"), with each game's from its own project ("Gta5/sky.wgsl"). -->
+    <EmbeddedResource Include="Rendering/Shaders/modules.txt" LogicalName="HikariHopper.Shaders.modules.txt" />
+    <EmbeddedResource Include="Rendering/Shaders/Scene/*" LogicalName="HikariHopper.Shaders.Scene/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Rendering/Shaders/Post/*" LogicalName="HikariHopper.Shaders.Post/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Rendering/Shaders/World/*" LogicalName="HikariHopper.Shaders.World/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <!-- FiveFury (GTA V), RedFury (RDR2) and the CommonFury they share; Direct3D 12. -->
+  <Import Project="../../GameLibraries.props" />
+  <!-- Every module of Rendering/Shaders/modules.txt is compiled to DXIL as this project is built (ShaderPack.targets). -->
+  <PropertyGroup>
+    <ShaderManifest>$(MSBuildProjectDirectory)/Rendering/Shaders/modules.txt</ShaderManifest>
+    <ShaderPackResource>HikariHopper.Engine.Shaders.dxil.pack</ShaderPackResource>
+  </PropertyGroup>
+  <ItemGroup>
+    <ShaderFile Include="Rendering/Shaders/Scene/*.wgsl" ShaderName="Scene/%(Filename)%(Extension)" />
+    <ShaderFile Include="Rendering/Shaders/Post/*.wgsl" ShaderName="Post/%(Filename)%(Extension)" />
+    <ShaderFile Include="Rendering/Shaders/World/*.wgsl" ShaderName="World/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Import Project="../../ShaderPack.targets" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="HikariHopper" />
+    <InternalsVisibleTo Include="HikariHopper.Gta5" />
+    <InternalsVisibleTo Include="HikariHopper.Rdr2" />
+    <InternalsVisibleTo Include="HikariHopper.Tests" />
+  </ItemGroup>
+</Project>

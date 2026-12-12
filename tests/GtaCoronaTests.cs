@@ -241,7 +241,7 @@ public sealed class GtaCoronaTests
         var values = new Vector4[GtaCoronas.Bytes / 16];
         try
         {
-            GtaTimecycle.Use(GameTimecycle.From(GameTimecycle.ParseWeather("""
+            GtaTimecycle.Use(GameTimecycle.From(TimecycleXml.ParseWeather("""
                 <timecycle_keyframe_data version="1.000000">
                   <cycle name="EXTRASUNNY" regions="1">
                     <region name="GLOBAL">
@@ -291,7 +291,7 @@ public sealed class GtaCoronaTests
             """;
         try
         {
-            GtaTimecycle.Use(GameTimecycle.From(GameTimecycle.ParseWeather(weather), []));
+            GtaTimecycle.Use(GameTimecycle.From(TimecycleXml.ParseWeather(weather), []));
             DrawCorona();
         }
         finally

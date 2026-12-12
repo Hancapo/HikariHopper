@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json;
 using HikariHopper.Core;
 using HikariHopper.Rendering;
-using HikariHopper.Games.Gta5.Files;
 
 namespace HikariHopper.Games.Rdr2.Rendering;
 
@@ -152,7 +151,7 @@ internal sealed class Rdr2Sky
             if (read(Weather) is not { } xml)
                 return null;
             byte[]? settings = read(VisualSettingsPath);
-            weather = GameTimecycle.ParseWeather(Text(xml));
+            weather = TimecycleXml.ParseWeather(Text(xml));
             visuals = VisualSettings.Parse(settings is null ? "" : Text(settings));
         }
         catch (Exception error) when (error is IOException or InvalidDataException or System.Xml.XmlException or FormatException

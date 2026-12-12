@@ -1,0 +1,12 @@
+<Project>
+  <!-- What every project of the app shares (the app, src/Engine and each game's, src/Games/<Game>): Windows, unsafe code
+       (the GPU's, and the COM and P/Invoke source generators'), English only, and the Native AOT and trimming analyzers'
+       findings failing the build rather than the published app: the app is published as one Native AOT executable
+       (tools/release.ps1) with every project compiled into it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <WarningsAsErrors>$(WarningsAsErrors);IL2026;IL2057;IL2060;IL2062;IL2065;IL2067;IL2070;IL2072;IL2075;IL2077;IL2080;IL2087;IL2090;IL2091;IL2111;IL3000;IL3002;IL3050;IL3051</WarningsAsErrors>
+  </PropertyGroup>
+</Project>

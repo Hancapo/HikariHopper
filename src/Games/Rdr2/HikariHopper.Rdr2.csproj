@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Red Dead Redemption 2: its module (registered by the app, src/GameModules.cs) and everything of it, built on the engine. -->
+  <Import Project="../../Project.props" />
+  <PropertyGroup>
+    <RootNamespace>HikariHopper.Games.Rdr2</RootNamespace>
+    <AssemblyName>HikariHopper.Rdr2</AssemblyName>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Engine/HikariHopper.Engine.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets/rpf8.dat" LogicalName="HikariHopper.rpf8.dat" />
+    <!-- Its shaders, read by folder and name ("Rdr2/...") beside the engine's. -->
+    <EmbeddedResource Include="Shaders/modules.txt" LogicalName="HikariHopper.Shaders.modules.txt" />
+    <EmbeddedResource Include="Shaders/*" Exclude="Shaders/modules.txt" LogicalName="HikariHopper.Shaders.Rdr2/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Import Project="../../../GameLibraries.props" />
+  <!-- Every module of Shaders/modules.txt is compiled to DXIL as this project is built (ShaderPack.targets): this game's
+       shaders, with the engine's they're made with. -->
+  <PropertyGroup>
+    <ShaderManifest>$(MSBuildProjectDirectory)/Shaders/modules.txt</ShaderManifest>
+    <ShaderPackResource>HikariHopper.Rdr2.Shaders.dxil.pack</ShaderPackResource>
+  </PropertyGroup>
+  <ItemGroup>
+    <ShaderFile Include="../../Engine/Rendering/Shaders/Scene/*.wgsl" ShaderName="Scene/%(Filename)%(Extension)" />
+    <ShaderFile Include="../../Engine/Rendering/Shaders/Post/*.wgsl" ShaderName="Post/%(Filename)%(Extension)" />
+    <ShaderFile Include="../../Engine/Rendering/Shaders/World/*.wgsl" ShaderName="World/%(Filename)%(Extension)" />
+    <ShaderFile Include="Shaders/*.wgsl" ShaderName="Rdr2/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Import Project="../../../ShaderPack.targets" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="HikariHopper" />
+    <InternalsVisibleTo Include="HikariHopper.Tests" />
+  </ItemGroup>
+</Project>

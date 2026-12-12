@@ -754,14 +754,15 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
     }
 
     /// <summary>
-    /// A shader module's source, by its name in Shaders/modules.txt: the .wgsl files listed there, joined with a newline
-    /// between each (WGSL has no includes). A Direct3D 12 build compiles every module listed there as it's built.
+    /// A shader module's source, by its name in a modules list (Rendering/Shaders/modules.txt, or a game's
+    /// Shaders/modules.txt): the .wgsl files listed there, joined with a newline between each (WGSL has no includes). A
+    /// Direct3D 12 build compiles every module of a project's list as that project is built.
     /// </summary>
     internal static string Module(string name) => Listed().TryGetValue(name, out string[]? files)
         ? string.Join("\n", files.Select(Read))
-        : throw new KeyNotFoundException($"No shader module is named {name} in Shaders/modules.txt.");
+        : throw new KeyNotFoundException($"No shader module is named {name} in the engine's or the games' modules lists.");
 
-    /// <summary>The names of every shader module in Shaders/modules.txt.</summary>
+    /// <summary>The names of every shader module in the engine's and the games' modules lists.</summary>
     internal static IEnumerable<string> ModuleNames => Listed().Keys;
 
     private static Dictionary<string, string[]> Listed()
@@ -769,13 +770,21 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         lock (Modules)
         {
             if (Modules.Count == 0)
-                foreach (string line in Read("modules.txt").Split('\n'))
+                // The engine's list and each game's.
+                foreach (System.Reflection.Assembly assembly in ShaderAssemblies)
                 {
-                    string entry = line.Trim();
-                    if (entry.Length == 0 || entry[0] == '#')
+                    using Stream? stream = assembly.GetManifestResourceStream("HikariHopper.Shaders.modules.txt");
+                    if (stream is null)
                         continue;
-                    int equals = entry.IndexOf('=');
-                    Modules[entry[..equals].Trim()] = entry[(equals + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    using var reader = new StreamReader(stream);
+                    foreach (string line in reader.ReadToEnd().Split('\n'))
+                    {
+                        string entry = line.Trim();
+                        if (entry.Length == 0 || entry[0] == '#')
+                            continue;
+                        int equals = entry.IndexOf('=');
+                        Modules[entry[..equals].Trim()] = entry[(equals + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    }
                 }
             return Modules;
         }
@@ -783,13 +792,28 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
 
     private static readonly Dictionary<string, string[]> Modules = [];
 
+    /// <summary>A shader file (or a file beside the shaders, such as "Scene/timecycle.json") by its folder and name, from the engine or the game that has it.</summary>
     internal static string Read(string name)
     {
-        using Stream stream = typeof(ViewportRenderer).Assembly.GetManifestResourceStream("HikariHopper.Shaders." + name)
-            ?? throw new FileNotFoundException(name);
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
+        foreach (System.Reflection.Assembly assembly in ShaderAssemblies)
+            if (assembly.GetManifestResourceStream("HikariHopper.Shaders." + name) is { } stream)
+                using (stream)
+                using (var reader = new StreamReader(stream))
+                    return reader.ReadToEnd();
+        throw new FileNotFoundException(name);
     }
+
+    /// <summary>
+    /// The assemblies the shaders are in: the engine's (the shared ones), each registered game's (its own, and its modules
+    /// made with the shared ones, Core.GameCatalog), and the one that started the process (the tests' own modules).
+    /// </summary>
+    internal static IReadOnlyList<System.Reflection.Assembly> ShaderAssemblies => shaderAssemblies ??=
+        [.. new[] { typeof(ViewportRenderer).Assembly }
+            .Concat(Core.GameCatalog.Modules.Select(module => module.GetType().Assembly))
+            .Append(System.Reflection.Assembly.GetEntryAssembly())
+            .OfType<System.Reflection.Assembly>().Distinct()];
+
+    private static IReadOnlyList<System.Reflection.Assembly>? shaderAssemblies;
 
     public void Dispose()
     {

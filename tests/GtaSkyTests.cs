@@ -44,7 +44,7 @@ public sealed class GtaSkyTests
     {
         try
         {
-            GtaTimecycle.Use(GameTimecycle.From(GameTimecycle.ParseWeather(Weather(fields)), []));
+            GtaTimecycle.Use(GameTimecycle.From(TimecycleXml.ParseWeather(Weather(fields)), []));
             return read();
         }
         finally
