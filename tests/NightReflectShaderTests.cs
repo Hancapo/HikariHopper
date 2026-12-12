@@ -70,16 +70,16 @@ public sealed class NightReflectShaderTests
     {
         try
         {
-            NightEmissives.Use(GameVisualSettings.Parse("emissive.night.start.time 18\nemissive.night.end.time 9 # comment\n"));
+            GtaTimecycle.UseNightEmissives(GameVisualSettings.Parse("emissive.night.start.time 18\nemissive.night.end.time 9 # comment\n"));
             Assert.Equal((18f, 9f), NightEmissives.Window);
             Assert.Equal(1, NightEmissives.Balance(18.5f));
             // A file without them: the code's defaults for those it lacks.
-            NightEmissives.Use(GameVisualSettings.Parse("emissive.night.start.time 21\n"));
+            GtaTimecycle.UseNightEmissives(GameVisualSettings.Parse("emissive.night.start.time 21\n"));
             Assert.Equal((21f, NightEmissives.DefaultEnd), NightEmissives.Window);
         }
         finally
         {
-            NightEmissives.Use(null);
+            GtaTimecycle.UseNightEmissives(null);
         }
         Assert.Equal((20f, 7f), NightEmissives.Window);
         Assert.Equal(0, NightEmissives.Balance(12));

@@ -68,7 +68,16 @@ internal sealed class GtaWorldIndex : WorldIndex
     }
 
     /// <summary>The timecycle's region boxes and the maps' modifier boxes, with the game's timecycle; none where it can't be read.</summary>
-    public override Rendering.TimecycleZones? TimecycleZones { get; }
+    /// <summary>The timecycle's boxes over the world, which the camera's place in it is worked out from.</summary>
+    public Rendering.TimecycleZones? TimecycleZones { get; }
+
+    internal override bool PlaceTimecycle(Vector3 position, float hours, Rendering.TimecyclePlace place)
+    {
+        if (TimecycleZones is not { } zones)
+            return false;
+        zones.Evaluate(position, hours, place);
+        return true;
+    }
 
     // The game's visualsettings.dat, read with the index.
     private readonly GameVisualSettings? visuals;

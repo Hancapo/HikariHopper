@@ -37,18 +37,19 @@ internal readonly record struct TimecycleLight(
     float WaterFoam = 1);
 
 /// <summary>
-/// GTA V's timecycle for clear weather (EXTRASUNNY, its global region, the same in both editions), interpolated
-/// between its keyframes, with the exposure and filmic tone map the game's post-process builds from it
-/// (postfx: PS_CalculateExposure and PS_Composite) and from visualsettings.dat. Read from the game once one is open
+/// The light every view is lit with, whatever game it shows: GTA V's timecycle for clear weather (EXTRASUNNY, its
+/// global region, the same in both editions), interpolated between its keyframes, with the exposure and filmic tone
+/// map the game's post-process builds from it (postfx: PS_CalculateExposure and PS_Composite) and from
+/// visualsettings.dat. Read from the game once one is open
 /// (<see cref="Use"/>, <see cref="UseVisuals"/>); until then, the timecycle from a copy of its values kept with the
-/// app (Gta5/timecycle.json) and visualsettings.dat's settings as the game's code defaults them.
+/// app (Scene/timecycle.json) and visualsettings.dat's settings as the game's code defaults them.
 /// </summary>
 internal static class Timecycle
 {
     private static readonly float[] Hours;
     private static readonly Dictionary<string, float[]> Kept;
     private static volatile Dictionary<string, float[]> Values;
-    private static volatile GtaToneMapVisuals toneMap = GtaToneMapVisuals.GameDefaults;
+    private static volatile ToneMapVisuals toneMap = ToneMapVisuals.GameDefaults;
     // The game's weather's second region (URBAN), each field at the keyframes; none before a game is open.
     private static volatile Dictionary<string, float[]>? Region;
 
@@ -71,7 +72,7 @@ internal static class Timecycle
 
     static Timecycle()
     {
-        using JsonDocument document = JsonDocument.Parse(ViewportRenderer.Read("Gta5/timecycle.json"));
+        using JsonDocument document = JsonDocument.Parse(ViewportRenderer.Read("Scene/timecycle.json"));
         JsonElement root = document.RootElement;
         Hours = [.. root.GetProperty("hours").EnumerateArray().Select(value => value.GetSingle())];
         Kept = root.GetProperty("values").EnumerateObject()
@@ -80,37 +81,36 @@ internal static class Timecycle
     }
 
     /// <summary>
-    /// Takes the game's clear weather from now on, each field it has at the keyframes over the copy kept with the app,
-    /// and its second region (URBAN) to blend over it by place; null goes back to the copy. The keyframes are kept as
-    /// the game keeps them, at half precision. Views pick it up the next time they set their hour.
+    /// Takes a game's clear weather from now on (<paramref name="weather"/>, GTA V's, read by GtaTimecycle), each field
+    /// it has at the keyframes over the copy kept with the app, and its second region (<paramref name="region"/>, URBAN)
+    /// to blend over it by place; none goes back to the copy. The keyframes are kept as the game keeps them, at half
+    /// precision. Views pick it up the next time they set their hour.
     /// </summary>
-    internal static void Use(Core.GameTimecycle? game)
+    internal static void Use(IReadOnlyDictionary<string, float[]>? weather, IReadOnlyDictionary<string, float[]>? region = null)
     {
         var values = new Dictionary<string, float[]>(Kept);
-        foreach (var (name, keyframes) in game?.Weather ?? new Dictionary<string, float[]>())
+        foreach (var (name, keyframes) in weather ?? new Dictionary<string, float[]>())
             if (keyframes.Length == Hours.Length)
                 values[name] = Half(keyframes);
-        Dictionary<string, float[]>? region = null;
-        // The game blends two regions at most.
-        if (game is { Regions.Count: > 1 })
+        Dictionary<string, float[]>? regionValues = null;
+        if (region is not null)
         {
-            region = [];
-            foreach (var (name, keyframes) in game.Regions[1].Fields)
+            regionValues = [];
+            foreach (var (name, keyframes) in region)
                 if (keyframes.Length == Hours.Length)
-                    region[name] = Half(keyframes);
+                    regionValues[name] = Half(keyframes);
         }
-        (Values, Region) = (values, region);
+        (Values, Region) = (values, regionValues);
     }
 
     /// <summary>
-    /// Takes the exposure curve and filmic tone map from the game's visualsettings.dat from now on, each setting it
-    /// lacks as the game's code defaults it; null goes back to those defaults. Views pick it up the next time they set
-    /// their hour.
+    /// Takes this exposure curve and filmic tone map from now on (a game's visualsettings.dat's, read by GtaTimecycle);
+    /// null goes back to the game's code defaults. Views pick it up the next time they set their hour.
     /// </summary>
-    internal static void UseVisuals(Core.GameVisualSettings? game) => toneMap = GtaToneMapVisuals.From(game);
+    internal static void UseVisuals(ToneMapVisuals? visuals) => toneMap = visuals ?? ToneMapVisuals.GameDefaults;
 
     /// <summary>The exposure curve and filmic tone map in use, the game's visualsettings.dat's or its code's defaults.</summary>
-    internal static GtaToneMapVisuals ToneMap => toneMap;
+    internal static ToneMapVisuals ToneMap => toneMap;
 
     // A keyframe's values as the game stores them: half-precision floats.
     private static float[] Half(float[] keyframes) => [.. keyframes.Select(value => (float)(Half)value)];
@@ -276,7 +276,7 @@ internal static class Timecycle
     }
 
     /// <summary>The exposure GTA settles on for a frame of nothing but that ground, with this exposure curve.</summary>
-    internal static float Exposure(GtaToneMapVisuals curve, in TimecycleLight light, Vector3 towardsLight) =>
+    internal static float Exposure(ToneMapVisuals curve, in TimecycleLight light, Vector3 towardsLight) =>
         curve.ExposureFor(Luminance(GroundRadiance(light, towardsLight)), light);
 
     internal static float Luminance(Vector3 colour) => Vector3.Dot(colour, new(.2125f, .7154f, .0721f));

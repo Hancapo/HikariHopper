@@ -19,9 +19,13 @@ internal static class NightEmissives
     /// <summary>The start and end in use: the open game's, or the code's defaults.</summary>
     internal static (float Start, float End) Window => (window.Start, window.End);
 
-    /// <summary>Takes the game's settings from now on; null goes back to the code's defaults.</summary>
-    internal static void Use(Core.GameVisualSettings? file) =>
-        window = new(file?.Get("emissive.night.start.time", DefaultStart) ?? DefaultStart, file?.Get("emissive.night.end.time", DefaultEnd) ?? DefaultEnd);
+    /// <summary>
+    /// Takes the game's settings from now on (<paramref name="setting"/>: a setting by name, or the fallback where its
+    /// file hasn't it); none goes back to the code's defaults.
+    /// </summary>
+    internal static void Use(Func<string, float, float>? setting) =>
+        window = new(setting?.Invoke("emissive.night.start.time", DefaultStart) ?? DefaultStart,
+            setting?.Invoke("emissive.night.end.time", DefaultEnd) ?? DefaultEnd);
 
     /// <summary>The balance at <paramref name="hours"/> after midnight, with the settings in use.</summary>
     internal static float Balance(float hours)

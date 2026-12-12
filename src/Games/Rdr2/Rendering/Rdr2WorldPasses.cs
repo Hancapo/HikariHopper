@@ -594,5 +594,5 @@ internal sealed class Rdr2WorldPasses : WorldPasses
     }
 
     // Tone-mapped with its own filmic curves, from its own visualsettings.dat.
-    internal override GtaToneMapVisuals ToneMap => Exposure.ToneMap;
+    internal override ToneMapVisuals ToneMap => Exposure.ToneMap;
 }

@@ -48,7 +48,7 @@ public sealed class ExposureAdaptationTests
     [Fact]
     public void A_worlds_exposure_eases_towards_its_target_as_the_game_does_and_takes_it_at_once_on_a_cut() => WithWorldSky((renderer, render) =>
     {
-        GtaToneMapVisuals curve = Timecycle.ToneMap;
+        ToneMapVisuals curve = Timecycle.ToneMap;
         // A frame given no time takes its target at once.
         render();
         var (_, settled, target, _) = renderer.MeasuredExposure();

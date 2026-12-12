@@ -25,12 +25,12 @@ public sealed class GtaFogTests
     {
         try
         {
-            Timecycle.Use(GameTimecycle.From(GameTimecycle.ParseWeather(Weather(fields)), []));
+            GtaTimecycle.Use(GameTimecycle.From(GameTimecycle.ParseWeather(Weather(fields)), []));
             return read();
         }
         finally
         {
-            Timecycle.Use(null);
+            GtaTimecycle.Use(null);
         }
     }
 

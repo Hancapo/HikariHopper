@@ -273,7 +273,7 @@ internal sealed class Rdr2Sky
             Field("postfx_exposure_min", at), Field("postfx_exposure_max", at),
             Field("postfx_exposure_adaption_step_mult", at, visuals.Get("Adaptation.step.size.mult", .65f)),
             visuals.Get("Adaptation.max.step.size", 100), visuals.Get("Adaptation.min.step.size", .01f), visuals.Get("Adaptation.threshold", 0),
-            GtaToneMapVisuals.From(visuals))
+            ToneMapVisuals.From(visuals.Get))
         {
             SpotMeter = SpotMeter(at),
             Lowlights = Field("postfx_exposure_lowlights_percent", at),
