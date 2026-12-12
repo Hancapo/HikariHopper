@@ -3,13 +3,13 @@ using System.Numerics;
 namespace HikariHopper.Rendering;
 
 /// <summary>
-/// How GTA V flashes a light by its flashiness (its light entities'): how much of its intensity is on at a time, nought
+/// How a light flashes by its flashiness (<see cref="LocalLight.Flashiness"/>), as GTA V flashes its light entities': how much of its intensity is on at a time, nought
 /// for off. The time is the game's clock in milliseconds, a frame every 33 of them. Lights of a kind flash together:
 /// the candles and fires take one random number a frame between them; only the electric and threshold flicker take
 /// one of their own. With no weather or radio here, a light on only in the rain stays off, one forced on when the road
 /// is wet flickers as it does when dry, and a disco light flashes once a second as with no music playing.
 /// </summary>
-internal static class GtaLightFlash
+internal static class LightFlash
 {
     public const byte Constant = 0, Random = 1, RandomOverrideIfWet = 2, OnceSecond = 3, TwiceSecond = 4, FiveSecond = 5,
         RandomFlashiness = 6, Off = 7, Unused = 8, Alarm = 9, OnWhenRaining = 10, Cycle1 = 11, Cycle2 = 12, Cycle3 = 13,

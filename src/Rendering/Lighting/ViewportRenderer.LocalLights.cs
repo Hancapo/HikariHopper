@@ -24,11 +24,11 @@ internal sealed unsafe partial class ViewportRenderer
 
     // The model's lights, in its own coordinates, and those lit at the hour last drawn.
     private IReadOnlyList<WorldLightDefinition> modelLights = [];
-    // Their GTA V values (GtaLightRules), in their order; none for another game's.
-    private IReadOnlyList<GtaLightValues> modelLightValues = [];
+    // The game's rules on them (GTA V's); none for lights shown as their definitions say.
+    private DrawableLightRules? modelLightRules;
     private (int Hour, LocalLight[] Lights)? modelLit;
 
-    // The clock GTA V's lights and coronas flash by (GtaLightFlash).
+    // The clock GTA V's lights and coronas flash by (LightFlash).
     private readonly System.Diagnostics.Stopwatch flashClock = System.Diagnostics.Stopwatch.StartNew();
 
     internal uint FlashMilliseconds => unchecked((uint)flashClock.ElapsedMilliseconds);
@@ -45,22 +45,21 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>The LOD lights drawn in the last frame.</summary>
     internal int LodLightCount => lodLightFrame.Count;
 
-    // The shown model's lights that are on at the viewer's hour, where they are in it: a GTA V light by the game's rules
-    // (GtaLightRules), outside an interior, kept through the last minute before an hour it comes on at.
+    // The shown model's lights that are on at the viewer's hour, where they are in it: by the game's rules where it has
+    // them (DrawableLightRules), outside an interior, kept through the last minute before an hour it comes on at.
     private LocalLight[] ModelLights()
     {
         int hour = Math.Clamp((int)MathF.Floor(Hours), 0, 23);
         if (modelLit is { } lit && lit.Hour == hour)
             return lit.Lights;
         var lights = new List<LocalLight>();
-        bool gta = modelLightValues.Count == modelLights.Count && modelLights.Count > 0;
+        DrawableLightRules? rules = modelLightRules is { } r && r.Count == modelLights.Count ? r : null;
         for (int i = 0; i < modelLights.Count; i++)
         {
             WorldLightDefinition definition = modelLights[i];
-            GtaLightValues? values = gta ? modelLightValues[i] : null;
-            bool on = values is null ? WorldLightBinding.ActiveAt(definition, hour)
-                : GtaLightRules.OnDuring(definition.TimeFlags, hour) && GtaLightRules.LightsScene(definition.Flags);
-            if (on && WorldLightBinding.ToLocal(definition, System.Numerics.Matrix4x4.Identity, values) is { } light)
+            bool on = rules is null ? WorldLightBinding.ActiveAt(definition, hour)
+                : rules.OnDuring(i, definition, hour) && rules.LightsScene(i, definition);
+            if (on && WorldLightBinding.ToLocal(definition, System.Numerics.Matrix4x4.Identity, rules, i) is { } light)
                 lights.Add(light);
         }
         modelLit = (hour, [.. lights]);

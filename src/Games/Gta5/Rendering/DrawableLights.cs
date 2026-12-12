@@ -34,10 +34,10 @@ internal static class DrawableLights
     }
 
     /// <summary>
-    /// Each light's GTA V values (its culling plane, fade distances and projected texture, found through
-    /// <paramref name="lookup"/>), in the order <see cref="Of"/> gives the lights.
+    /// GTA V's rules on the lights, with each one's values (its culling plane, fade distances and projected texture, found
+    /// through <paramref name="lookup"/>), in the order <see cref="Of"/> gives the lights.
     /// </summary>
-    public static IReadOnlyList<GtaLightValues> ValuesOf(IReadOnlyList<SceneModel> models, IReadOnlyList<DrawableLight>? fragmentLights = null,
+    public static GtaDrawableLightRules RulesOf(IReadOnlyList<SceneModel> models, IReadOnlyList<DrawableLight>? fragmentLights = null,
         TextureLookup? lookup = null)
     {
         var values = new List<GtaLightValues>();
@@ -47,7 +47,7 @@ internal static class DrawableLights
         if (fragmentLights is { Count: > 0 } && models.Count > 0)
             foreach (DrawableLight light in fragmentLights)
                 values.Add(GtaLightValues.From(light.Attributes, lookup));
-        return values;
+        return new GtaDrawableLightRules(values);
     }
 
     /// <summary>Each light's corona values, in the order <see cref="Of"/> gives the lights.</summary>

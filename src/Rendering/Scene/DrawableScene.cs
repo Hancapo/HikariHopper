@@ -76,8 +76,8 @@ internal sealed class DrawableScene
     /// <summary>Each of <see cref="Lights"/>' corona values, in their order.</summary>
     public IReadOnlyList<DrawableLightCorona> LightCoronas { get; init; } = [];
 
-    /// <summary>Each of <see cref="Lights"/>' GTA V values (GtaLightRules), in their order.</summary>
-    public IReadOnlyList<GtaLightValues> LightValues { get; init; } = [];
+    /// <summary>The game's rules on <see cref="Lights"/> (GTA V's); none for lights shown as their definitions say.</summary>
+    public World.DrawableLightRules? LightRules { get; init; }
 
     /// <summary>What can be drawn over the drawables: their skeletons, bounds and lights.</summary>
     public DrawableOverlays Overlays { get; init; } = DrawableOverlays.None;

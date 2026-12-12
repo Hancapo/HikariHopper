@@ -598,16 +598,16 @@ internal static class GtaCoronas
     /// <summary>
     /// How much of each corona's light is on this frame, into <paramref name="into"/>: a map light's as its light is
     /// (the game's corona takes its light's intensity), faded by its hours at <paramref name="hours"/> and flashed by
-    /// its flashiness at <paramref name="milliseconds"/> (GtaLightFlash); all of a LOD light's.
+    /// its flashiness at <paramref name="milliseconds"/> (LightFlash); all of a LOD light's.
     /// </summary>
     public static void LightMultipliers(ReadOnlySpan<GtaCoronaInstance> coronas, float hours, uint milliseconds, Span<float> into)
     {
         for (int i = 0; i < coronas.Length; i++)
         {
             ref readonly GtaCoronaInstance corona = ref coronas[i];
-            float on = GtaLightRules.TimeFade(corona.TimeFlags, hours);
-            if (on > 0 && corona.Flashiness != GtaLightFlash.Constant)
-                on *= GtaLightFlash.Multiplier((byte)corona.Flashiness, milliseconds, corona.Position);
+            float on = LocalLight.TimeFade(corona.TimeFlags, hours);
+            if (on > 0 && corona.Flashiness != LightFlash.Constant)
+                on *= LightFlash.Multiplier((byte)corona.Flashiness, milliseconds, corona.Position);
             into[i] = on;
         }
     }
