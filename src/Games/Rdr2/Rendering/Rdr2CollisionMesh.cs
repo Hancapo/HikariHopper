@@ -1,8 +1,9 @@
 using System.Numerics;
 using CommonFury.Collisions;
 using RedFury.Collisions;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Rdr2.Rendering;
 
 /// <summary>
 /// Red Dead Redemption 2's collisions and navmeshes as the viewer's triangles, after RedFury's CollisionMesh: each bound

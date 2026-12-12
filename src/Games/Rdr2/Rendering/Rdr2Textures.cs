@@ -4,7 +4,7 @@ using HikariHopper.Textures;
 using RedTexture = RedFury.Textures.Texture;
 using RedYtd = RedFury.Ytd.Ytd;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Rdr2.Rendering;
 
 /// <summary>
 /// Red Dead Redemption 2's textures as the viewers draw them. Each is made once, so every material drawing it shares one

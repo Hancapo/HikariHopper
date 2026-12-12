@@ -1,7 +1,9 @@
 using System.Globalization;
 using HikariHopper.ViewModels;
+using HikariHopper.Core;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Rdr2.Files;
 
 /// <summary>
 /// What Red Dead Redemption 2 gives the 3D viewer for one of its models (<see cref="GameModule.ModelInputs"/>): the
@@ -22,7 +24,7 @@ internal static class Rdr2ModelInputs
     /// the one sharing its name, each with its parents; each read when the search reaches it, and parsed once for every
     /// model that reads it.
     /// </summary>
-    private static async Task<IReadOnlyList<Rendering.NearbyDictionary>> Dictionaries(Rdr2TextureIndex index, string modelName)
+    private static async Task<IReadOnlyList<HikariHopper.Rendering.NearbyDictionary>> Dictionaries(Rdr2TextureIndex index, string modelName)
     {
         string stem = Path.GetFileNameWithoutExtension(modelName);
         // Named, or shown as its hash where the game's names don't say (0x1A2B3C4D.ydr).
@@ -34,9 +36,9 @@ internal static class Rdr2ModelInputs
         return [.. found.Select(dictionary =>
         {
             string inside = string.Join('/', dictionary.Indices);
-            return new Rendering.NearbyDictionary($"{dictionary.Archive}[{inside}]", dictionary.Size,
+            return new HikariHopper.Rendering.NearbyDictionary($"{dictionary.Archive}[{inside}]", dictionary.Size,
                 () => index.ReadDictionary(dictionary.Archive, dictionary.Indices),
-                Rendering.NearbyDictionary.KeyFor(Path.Combine(index.Root, dictionary.Archive), inside))
+                HikariHopper.Rendering.NearbyDictionary.KeyFor(Path.Combine(index.Root, dictionary.Archive), inside))
             { OwnHighDefinition = dictionary.OwnHighDefinition };
         })];
     }

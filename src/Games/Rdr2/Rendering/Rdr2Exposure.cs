@@ -1,4 +1,6 @@
-namespace HikariHopper.Rendering;
+using HikariHopper.Rendering;
+
+namespace HikariHopper.Games.Rdr2.Rendering;
 
 /// <summary>How Red Dead Redemption 2 grades its frame at an hour (Rdr2Sky.GradeAt).</summary>
 /// <param name="Correct">The colour correction and its cut-off.</param>

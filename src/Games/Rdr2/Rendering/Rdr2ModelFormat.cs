@@ -1,7 +1,8 @@
 using CommonFury.Numerics;
 using HikariHopper.Textures;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Rdr2.Rendering;
 
 /// <summary>
 /// Red Dead Redemption 2's models: RSC8 resources, read through RedFury. A drawable, drawable dictionary or fragment is

@@ -1,7 +1,10 @@
 using System.Numerics;
 using HikariHopper.Core;
+using HikariHopper.Rendering;
+using HikariHopper.Rendering.World;
+using HikariHopper.Games.Gta5.Rendering;
 
-namespace HikariHopper.Rendering.World;
+namespace HikariHopper.Games.Gta5.World;
 
 /// <summary>
 /// GTA V's sky around its world, with its cloud hat, the lens flare over it, its lights' coronas and the LOD lights near

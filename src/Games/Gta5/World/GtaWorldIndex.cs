@@ -17,8 +17,12 @@ using HikariHopper.Rendering;
 using HikariHopper.Rendering.World;
 using HikariHopper.Textures;
 using RedFury.World;
+using HikariHopper.Core;
+using HikariHopper.Games.Gta5;
+using HikariHopper.Games.Gta5.Files;
+using HikariHopper.Games.Gta5.Rendering;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Gta5.World;
 
 /// <summary>
 /// GTA V's world, as HikariHopper shows it at a DLC level: the maps of the base game (the update included) and of the
@@ -71,7 +75,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     /// <summary>The timecycle's boxes over the world, which the camera's place in it is worked out from.</summary>
     public Rendering.TimecycleZones? TimecycleZones { get; }
 
-    internal override bool PlaceTimecycle(Vector3 position, float hours, Rendering.TimecyclePlace place)
+    internal override bool PlaceTimecycle(Vector3 position, float hours, HikariHopper.Rendering.TimecyclePlace place)
     {
         if (TimecycleZones is not { } zones)
             return false;
@@ -384,7 +388,7 @@ internal sealed class GtaWorldIndex : WorldIndex
         }
     }
 
-    public override Rendering.World.WorldEnvironment CreateEnvironment() => new Rendering.World.GtaWorldEnvironment(this);
+    public override HikariHopper.Rendering.World.WorldEnvironment CreateEnvironment() => new GtaWorldEnvironment(this);
 
     /// <summary>
     /// What the coronas are drawn with, as the game loads it: graphics.ytd's "corona" and "flare_animorphic",

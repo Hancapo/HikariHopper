@@ -1,7 +1,8 @@
 using RedFury.Resources;
 using RedFury.Rpf;
+using HikariHopper.Core;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Rdr2.Files;
 
 /// <summary>
 /// A Red Dead Redemption 2 RPF8 archive, read through RedFury. RPF8 stores no names, only their hashes: its folders are

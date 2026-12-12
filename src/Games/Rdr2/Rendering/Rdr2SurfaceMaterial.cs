@@ -1,8 +1,9 @@
 using HikariHopper.Textures;
 using RedMaterial = RedFury.Drawables.Material;
 using RedReference = RedFury.Drawables.TextureReference;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Rdr2.Rendering;
 
 /// <summary>
 /// A Red Dead Redemption 2 material: RedFury's material (<see cref="Rdr2Material"/>), drawn with Rdr2/surface.wgsl, and, on

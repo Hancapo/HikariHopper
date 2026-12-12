@@ -4,8 +4,9 @@ using CommonFury.Textures;
 using FiveFury.Drawables;
 using FiveFury.Textures;
 using HikariHopper.Textures;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>How a _reflect shader reads its environment texture: a sphere map, or a cube for the _cubemap_reflect ones.</summary>
 internal enum EnvironmentKind

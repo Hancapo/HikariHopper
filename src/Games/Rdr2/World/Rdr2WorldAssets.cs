@@ -6,8 +6,9 @@ using RedFury.Rpf;
 using RedFury.Textures;
 using RedFury.World;
 using VectorMath = CommonFury.Numerics.VectorMath;
+using HikariHopper.Games.Rdr2.Rendering;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Rdr2.World;
 
 /// <summary>Red Dead Redemption 2's world assets, read from its archives and made ready to draw (WorldAsset).</summary>
 internal static class Rdr2WorldAssets

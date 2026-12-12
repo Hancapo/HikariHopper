@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using HikariHopper.Core;
 using HikariHopper.ViewModels;
+using HikariHopper.Games.Gta5.Files;
 
 namespace HikariHopper.Views;
 

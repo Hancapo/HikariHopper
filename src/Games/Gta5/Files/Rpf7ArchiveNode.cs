@@ -1,7 +1,8 @@
 using FiveFury.Cryptography;
 using FiveFury.Rpf;
+using HikariHopper.Core;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Gta5.Files;
 
 /// <summary>
 /// A GTA V RPF7 archive, read through FiveFury: the <see cref="ArchiveNode"/> the explorer lists and reads, and

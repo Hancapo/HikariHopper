@@ -99,7 +99,7 @@ public sealed class GtaLightTextureTests
         builder.Models.Add(model);
         Drawable drawable = Ydr.Read(new Ydr(builder.Build(GameTarget.Legacy), GameTarget.Legacy).Write()).Drawable;
         var key = new WorldAssetKey(1, 2);
-        var asset = HikariHopper.Core.GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable]);
+        var asset = GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable]);
         lock (gpu.Gate)
         {
             var renderer = new ViewportRenderer(gpu);

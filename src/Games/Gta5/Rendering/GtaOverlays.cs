@@ -2,8 +2,9 @@ using System.Numerics;
 using FiveFury.Bounds;
 using FiveFury.Drawables;
 using FiveFury.Extensions;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>GTA V's drawables' overlays: their skeletons, their collision and their lights, as <see cref="DrawableOverlays"/> draws them.</summary>
 internal static class GtaOverlays

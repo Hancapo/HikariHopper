@@ -8,6 +8,8 @@ using HikariHopper.Rendering;
 using HikariHopper.Textures;
 using HikariHopper.ViewModels;
 using HikariHopper.Views.Controls;
+using HikariHopper.Games.Gta5.Rendering;
+using HikariHopper.Games.Gta5.Textures;
 
 namespace HikariHopper.Views;
 
@@ -1234,7 +1236,7 @@ public partial class ModelViewer : UserControl, IModalContent
         int count;
         try
         {
-            count = FiveFury.Textures.TextureDirectory.ExportDds(Textures.YtdSource.Dictionary(DrawnTextures()), folder).Count;
+            count = FiveFury.Textures.TextureDirectory.ExportDds(YtdSource.Dictionary(DrawnTextures()), folder).Count;
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {

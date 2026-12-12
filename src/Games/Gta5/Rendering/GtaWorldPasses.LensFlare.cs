@@ -3,8 +3,9 @@ using System.Numerics;
 using HikariHopper.Gpu;
 using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 // GTA V's lens flare over its world (Gta5/lens_flare.wgsl), drawn as the game draws it each frame, after the world and
 // before the post-process: the sun's visibility counted over a disc where the sky shows, and the flare's elements

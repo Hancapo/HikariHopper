@@ -1,4 +1,5 @@
 using HikariHopper.Infrastructure;
+using HikariHopper.Games.Gta5.Files;
 
 namespace HikariHopper.Core;
 

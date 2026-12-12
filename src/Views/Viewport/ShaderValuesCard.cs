@@ -8,6 +8,7 @@ using Avalonia.Media.Immutable;
 using FiveFury.Drawables;
 using HikariHopper.Rendering;
 using HikariHopper.Views.Controls;
+using HikariHopper.Games.Gta5.Rendering;
 
 namespace HikariHopper.Views;
 

@@ -1,7 +1,9 @@
 using HikariHopper.Gpu;
 using Buffer = HikariHopper.Gpu.Buffer;
+using HikariHopper.Textures;
+using HikariHopper.Games.Gta5.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering.Families;
 
 // GTA V's material groups, as its shaders read them (Gta5/surface.wgsl, terrain.wgsl, fur.wgsl, cable.wgsl): each
 // family's layout, made when first asked for, and its group, reading the material's values from the buffer given.
@@ -191,6 +193,6 @@ internal abstract partial class GtaFamily
     };
 
     // A diffuse map, or where it has none white; a checkerboard where it names one that wasn't found.
-    private protected TextureView Diffuse(SurfaceMaterial material, Textures.DictionaryTexture? texture) =>
+    private protected TextureView Diffuse(SurfaceMaterial material, HikariHopper.Textures.DictionaryTexture? texture) =>
         Renderer.View(texture) ?? (material.MissingRoles.Contains("diffuse") ? Renderer.Missing : Renderer.White);
 }

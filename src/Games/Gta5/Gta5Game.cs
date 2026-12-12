@@ -2,6 +2,13 @@ using System.Numerics;
 using System.Runtime.Versioning;
 using FiveFury;
 using HikariHopper.Core;
+using HikariHopper.Rendering;
+using HikariHopper.Textures;
+using HikariHopper.Games.Gta5.Files;
+using HikariHopper.Games.Gta5.Rendering;
+using HikariHopper.Games.Gta5.Rendering.Families;
+using HikariHopper.Games.Gta5.Textures;
+using HikariHopper.Games.Gta5.World;
 
 namespace HikariHopper.Games.Gta5;
 
@@ -96,25 +103,25 @@ public sealed class Gta5Game : GameModule
     // Written by FiveFury for the installation's edition, whose layouts differ.
     public override byte[]? NewTextureDictionary(LoadedGame game) => new FiveFury.Ytd.Ytd(game.Target).Write(allowEmpty: true);
 
-    public override Textures.TextureDictionaryFormat TextureDictionaries => Textures.YtdFormat.Instance;
+    public override HikariHopper.Textures.TextureDictionaryFormat TextureDictionaries => Textures.YtdFormat.Instance;
 
-    internal override Rendering.ModelFormat Models => Rendering.GtaModelFormat.Instance;
+    internal override HikariHopper.Rendering.ModelFormat Models => Rendering.GtaModelFormat.Instance;
 
     // Its world's fog, water and lights' projected textures (Rendering/GtaLighting.cs).
-    internal override Rendering.GameLighting CreateLighting(Rendering.ViewportRenderer renderer) => new Rendering.GtaLighting(renderer);
+    internal override HikariHopper.Rendering.GameLighting CreateLighting(HikariHopper.Rendering.ViewportRenderer renderer) => new Rendering.GtaLighting(renderer);
 
     // Its world's surfaces (Rendering/Families): fur, water, terrain, cables and vertex-lit glass before the rest.
-    internal override IEnumerable<Rendering.MaterialFamily> CreateMaterialFamilies(Rendering.ViewportRenderer renderer) =>
+    internal override IEnumerable<HikariHopper.Rendering.MaterialFamily> CreateMaterialFamilies(HikariHopper.Rendering.ViewportRenderer renderer) =>
     [
-        new Rendering.GtaFurFamily(renderer), new Rendering.GtaWaterFamily(renderer), new Rendering.GtaTerrainFamily(renderer),
-        new Rendering.GtaCableFamily(renderer), new Rendering.GtaGlassPvFamily(renderer), new Rendering.GtaSurfaceFamily(renderer),
+        new GtaFurFamily(renderer), new GtaWaterFamily(renderer), new GtaTerrainFamily(renderer),
+        new GtaCableFamily(renderer), new GtaGlassPvFamily(renderer), new GtaSurfaceFamily(renderer),
     ];
 
     // Its world has its sky behind it, and its fog over it.
     internal override WorldIndex? BuildWorld(string root, ArchiveKeys keys, FiveFury.Assets.DlcLevel level, Action<WorldProgress> report,
         CancellationToken cancellation) => keys is Rpf7Keys gta ? GtaWorldIndex.Build(root, gta, level, report, cancellation) : null;
 
-    internal override void PrepareWorld(Rendering.ViewportRenderer renderer) => Rendering.GtaWorldPasses.PrepareFor(renderer);
+    internal override void PrepareWorld(HikariHopper.Rendering.ViewportRenderer renderer) => Rendering.GtaWorldPasses.PrepareFor(renderer);
 
     // RPF7, read and written through FiveFury; an archive opened without GTA V's keys gets any installation's that are
     // cached, which is all an encrypted one needs.

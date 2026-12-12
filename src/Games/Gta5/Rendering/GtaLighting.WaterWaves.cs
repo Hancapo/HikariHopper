@@ -3,8 +3,11 @@ using System.Runtime.InteropServices;
 using HikariHopper.Gpu;
 using Buffer = HikariHopper.Gpu.Buffer;
 using Texture = HikariHopper.Gpu.Texture;
+using HikariHopper.Rendering;
+using HikariHopper.Games.Gta5.Files;
+using HikariHopper.Games.Gta5.Rendering.Families;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 // GTA V's water waves (Gta5/water_waves.wgsl), simulated every frame on the GPU as the game simulates them: a field of
 // heights and velocities, 256 by 256 cells of two metres, over the 512 metres around the camera, its corner following the
@@ -300,7 +303,7 @@ internal sealed partial class GtaLighting
         // The game's step is three quarters of the frame's.
         float dt = step * .75f;
         float ms = (float)(now * 1000);
-        Core.GameWeatherWater weather = simulated.Weather;
+        GameWeatherWater weather = simulated.Weather;
         // The deep ocean, far from the map, swells more: the camera's distance from the map's middle, as a share of
         // the map and its border, to the fourth.
         float deep = 2 * MathF.Max(MathF.Min(MathF.Abs(eye.X - (WorldMinX + WorldMaxX) / 2), (WorldMaxX - WorldMinX + 500) / 2) / (WorldMaxX - WorldMinX + 500),

@@ -1,8 +1,11 @@
 using HikariHopper.Gpu;
 using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
+using HikariHopper.Rendering;
+using HikariHopper.Rendering.World;
+using HikariHopper.Games.Rdr2.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Rdr2.Rendering.Families;
 
 /// <summary>
 /// A kind of surface Red Dead Redemption 2's models and world are drawn with: RedFury's material (Rdr2Material,

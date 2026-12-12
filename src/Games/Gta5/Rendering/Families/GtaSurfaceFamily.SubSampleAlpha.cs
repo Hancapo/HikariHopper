@@ -1,6 +1,7 @@
 using HikariHopper.Gpu;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering.Families;
 
 // GTA V's sub-sampled alpha, its PC default without MSAA: its cut-outs are drawn on half of a checkerboard where their
 // alpha isn't whole (Gta5/surface.wgsl's sub_sample), and leave that alpha beside the HDR target, as the game leaves it in

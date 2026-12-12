@@ -1,8 +1,9 @@
 using System.Globalization;
 using System.Numerics;
 using System.Xml;
+using HikariHopper.Core;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Gta5.Files;
 
 /// <summary>
 /// One layer of a GTA V cloud hat, as clouds.xml has it: its model, what it costs to show, how

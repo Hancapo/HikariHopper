@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using RedFury.Collisions;
 using RedFury.Rpf;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Rdr2.Files;
 
 /// <summary>
 /// Red Dead Redemption 2's collision materials, from its materials.meta (the update's copy over the base one), as

@@ -5,8 +5,10 @@ using RedYtd = RedFury.Ytd.Ytd;
 using RedFormat = RedFury.Textures.TextureFormat;
 using RedTexture = RedFury.Textures.Texture;
 using TextureImage = RedFury.Textures.TextureImage;
+using HikariHopper.Textures;
+using HikariHopper.Games.Rdr2.Rendering;
 
-namespace HikariHopper.Textures;
+namespace HikariHopper.Games.Rdr2.Textures;
 
 /// <summary>
 /// A Red Dead Redemption 2 texture dictionary in the editor, read and written through RedFury. A texture read from one

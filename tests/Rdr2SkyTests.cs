@@ -457,7 +457,7 @@ public sealed class Rdr2SkyTests
             Assert.Null(renderer.WorldPasses);
             // The world's environment shows the sky's passes once the sky's read, and again on a viewport that let go of
             // them.
-            var environment = new HikariHopper.Rendering.World.Rdr2WorldEnvironment(() => sky);
+            var environment = new Rdr2WorldEnvironment(() => sky);
             Assert.True(environment.Read.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
             environment.Update(renderer, 12);
             var shown = Assert.IsType<Rdr2WorldPasses>(renderer.WorldPasses);

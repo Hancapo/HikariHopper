@@ -8,8 +8,10 @@ using FiveFury.Assets;
 using FiveFury.Authoring;
 using FiveFury.Cryptography;
 using FiveFury.Dlc;
+using HikariHopper.Core;
+using HikariHopper.Games.Gta5.Rendering;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Gta5.Files;
 
 /// <summary>
 /// Where the game looks for a model's textures beyond the model itself: the texture dictionary its archetype names

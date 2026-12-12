@@ -1,6 +1,13 @@
 using System.Numerics;
 using System.Runtime.Versioning;
 using HikariHopper.Core;
+using HikariHopper.Rendering;
+using HikariHopper.Textures;
+using HikariHopper.Games.Rdr2.Files;
+using HikariHopper.Games.Rdr2.Rendering;
+using HikariHopper.Games.Rdr2.Rendering.Families;
+using HikariHopper.Games.Rdr2.Textures;
+using HikariHopper.Games.Rdr2.World;
 
 namespace HikariHopper.Games.Rdr2;
 
@@ -75,19 +82,19 @@ public sealed class Rdr2Game : GameModule
     internal override ModelGameInputs ModelInputs(LoadedGame game, string modelName, string? gamePath) =>
         Rdr2ModelInputs.For(game, modelName);
 
-    public override Textures.TextureDictionaryFormat TextureDictionaries => Textures.Rdr2TextureFormat.Instance;
+    public override HikariHopper.Textures.TextureDictionaryFormat TextureDictionaries => Textures.Rdr2TextureFormat.Instance;
 
-    internal override Rendering.ModelFormat Models => Rendering.Rdr2ModelFormat.Instance;
+    internal override HikariHopper.Rendering.ModelFormat Models => Rendering.Rdr2ModelFormat.Instance;
 
     // Its world's colour grading and exposure meter (Rendering/Rdr2Lighting.cs).
-    internal override Rendering.GameLighting CreateLighting(Rendering.ViewportRenderer renderer) => new Rendering.Rdr2Lighting(renderer);
+    internal override HikariHopper.Rendering.GameLighting CreateLighting(HikariHopper.Rendering.ViewportRenderer renderer) => new Rendering.Rdr2Lighting(renderer);
 
     // Its world's surfaces (Rendering/Families): water before the rest.
     internal override WorldIndex? BuildWorld(string root, ArchiveKeys keys, FiveFury.Assets.DlcLevel level, Action<WorldProgress> report,
         CancellationToken cancellation) => keys is Rdr2Keys rdr2 ? Rdr2WorldIndex.Build(root, rdr2.Crypto, report, cancellation) : null;
 
-    internal override IEnumerable<Rendering.MaterialFamily> CreateMaterialFamilies(Rendering.ViewportRenderer renderer) =>
-        [new Rendering.Rdr2WaterFamily(renderer), new Rendering.Rdr2SurfaceFamily(renderer)];
+    internal override IEnumerable<HikariHopper.Rendering.MaterialFamily> CreateMaterialFamilies(HikariHopper.Rendering.ViewportRenderer renderer) =>
+        [new Rdr2WaterFamily(renderer), new Rdr2SurfaceFamily(renderer)];
 
     // RPF8, read and written through RedFury, with the tables HikariHopper ships when it isn't given the game's.
     public override ArchiveFormat Archives { get; } = new(Rpf8ArchiveNode.Magic, Rpf8ArchiveNode.OpenRoot, Rpf8Writer.Instance);

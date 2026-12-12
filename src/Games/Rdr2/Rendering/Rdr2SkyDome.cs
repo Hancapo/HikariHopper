@@ -4,7 +4,7 @@ using RedFury.Rpf;
 using RedFury.World;
 using RedGeometry = RedFury.Drawables.DrawableGeometry;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Rdr2.Rendering;
 
 /// <summary>
 /// The dome Red Dead Redemption 2 draws its sky on (models/skydome.ydd: a unit sphere, its coordinates the sky's angle

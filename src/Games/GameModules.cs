@@ -1,5 +1,7 @@
 using System.Runtime.Versioning;
 using HikariHopper.Core;
+using HikariHopper.Games.Gta5;
+using HikariHopper.Games.Rdr2;
 
 namespace HikariHopper.Games;
 

@@ -3,8 +3,9 @@ using System.Runtime.InteropServices;
 using HikariHopper.Gpu;
 using HikariHopper.Rendering.World;
 using Buffer = HikariHopper.Gpu.Buffer;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 // GTA V's LOD lights in a world (GtaLodLightSelection): each frame, those that reach the screen but where the frame's
 // local lights are (GtaLodLightFrame), with the clusters each reaches, which Scene/light.wgsl's lighting walks.

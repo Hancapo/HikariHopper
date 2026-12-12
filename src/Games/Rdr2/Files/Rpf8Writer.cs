@@ -1,8 +1,9 @@
 using System.IO.Compression;
 using RedFury.Rpf;
 using Hash32 = CommonFury.Hashing.Hash32;
+using HikariHopper.Core;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Rdr2.Files;
 
 /// <summary>
 /// Red Dead Redemption 2's RPF8 archives, written through RedFury (<see cref="Rpf8ArchiveNode"/>). An edit opens the root

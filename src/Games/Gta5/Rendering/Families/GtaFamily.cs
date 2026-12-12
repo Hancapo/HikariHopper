@@ -1,8 +1,11 @@
 using System.Runtime.InteropServices;
 using HikariHopper.Gpu;
 using Buffer = HikariHopper.Gpu.Buffer;
+using HikariHopper.Rendering;
+using HikariHopper.Rendering.World;
+using HikariHopper.Games.Gta5.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering.Families;
 
 /// <summary>
 /// A kind of surface GTA V's world is drawn with: its materials are GTA V's (none of RDR2's), their values Gta5/surface.wgsl's

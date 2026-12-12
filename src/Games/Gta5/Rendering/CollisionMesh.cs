@@ -1,8 +1,9 @@
 using System.Numerics;
 using FiveFury.Bounds;
 using FiveFury.Ybn;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// A collision's shapes as triangles (after RedFury's CollisionMesh): its composite's children where their

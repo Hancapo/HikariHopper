@@ -1,7 +1,8 @@
 using RedFury.Rpf;
 using RedFury.Textures;
+using HikariHopper.Core;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Rdr2.World;
 
 /// <summary>
 /// Where the world's assets and maps are among the game's files: a catalog location (an RPF and the entries leading to

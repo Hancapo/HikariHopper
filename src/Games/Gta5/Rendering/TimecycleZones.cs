@@ -1,7 +1,9 @@
 using System.Numerics;
 using HikariHopper.Core;
+using HikariHopper.Rendering;
+using HikariHopper.Games.Gta5.Files;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// GTA V's timecycle boxes over its world, and the place the camera is in among them:

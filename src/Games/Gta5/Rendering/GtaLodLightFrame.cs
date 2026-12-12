@@ -2,8 +2,9 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using HikariHopper.Rendering.World;
 using VectorMath = CommonFury.Numerics.VectorMath;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// The LOD lights a frame draws (GtaLodLightSelection): of those in view, in the order chosen, up to the game's

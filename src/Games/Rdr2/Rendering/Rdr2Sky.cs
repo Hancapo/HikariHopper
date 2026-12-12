@@ -2,8 +2,10 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using HikariHopper.Core;
+using HikariHopper.Rendering;
+using HikariHopper.Games.Gta5.Files;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Rdr2.Rendering;
 
 /// <summary>
 /// Red Dead Redemption 2's sky as its files set it: the weather's timecycle (its GLOBAL region's sky_scattering_* fields,

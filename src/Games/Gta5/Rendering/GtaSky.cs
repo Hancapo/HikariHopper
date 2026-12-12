@@ -4,8 +4,10 @@ using CommonFury.Vertices;
 using FiveFury.Drawables;
 using FiveFury.Textures;
 using HikariHopper.Textures;
+using HikariHopper.Core;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// GTA V's sky dome and the textures its sky is drawn with, as the game has them: <c>models/skydome.ydd</c>'s dome (a

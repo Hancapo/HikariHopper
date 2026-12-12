@@ -3,8 +3,9 @@ using System.Runtime.InteropServices;
 using HikariHopper.Gpu;
 using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 // GTA V's coronas over its world (Gta5/coronas.wgsl), drawn as the game draws them after the world:
 // added into the HDR target in a pass of their own, reading the scene's depth, before the bloom and the tone map. Only

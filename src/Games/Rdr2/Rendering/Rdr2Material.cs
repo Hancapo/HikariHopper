@@ -4,8 +4,9 @@ using System.Text.Json;
 using HikariHopper.Textures;
 using RedMaterial = RedFury.Drawables.Material;
 using RedReference = RedFury.Drawables.TextureReference;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Rdr2.Rendering;
 
 /// <summary>
 /// A Red Dead Redemption 2 material made ready for Rdr2/surface.wgsl: RedFury's RenderMaterial, copied as it is. Which parameter

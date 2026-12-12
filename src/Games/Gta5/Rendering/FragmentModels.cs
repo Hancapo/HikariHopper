@@ -2,8 +2,9 @@ using System.Numerics;
 using CommonFury.Assets;
 using FiveFury.Drawables;
 using FiveFury.Yft;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// What a fragment draws, placed: its main drawable, which holds the whole intact model (a vehicle's body and parts,

@@ -1,4 +1,6 @@
-namespace HikariHopper.Core;
+using HikariHopper.Core;
+
+namespace HikariHopper.Games.Gta5.Files;
 
 /// <summary>GTA V's visualsettings.dat, as the game has it in its archives: the update's copy over the base game's.</summary>
 internal static class GtaVisualSettings

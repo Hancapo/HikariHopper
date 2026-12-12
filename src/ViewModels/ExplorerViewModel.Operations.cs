@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia.Threading;
 using HikariHopper.Core;
+using HikariHopper.Games.Gta5.Files;
 
 namespace HikariHopper.ViewModels;
 

@@ -1,6 +1,7 @@
 using FiveFury.Drawables;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// What the 3D viewer can change in a scene of GTA V's drawables: their shader entries' values, and the colours its

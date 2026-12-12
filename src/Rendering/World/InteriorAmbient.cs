@@ -1,4 +1,5 @@
 using System.Numerics;
+using HikariHopper.Games.Gta5.Files;
 
 namespace HikariHopper.Rendering.World;
 
@@ -16,7 +17,7 @@ namespace HikariHopper.Rendering.World;
 internal readonly record struct InteriorAmbient(Vector3 Down, Vector3 Up, float Natural)
 {
     /// <summary>The ambient of a room with these modifiers (by name hash; 0 for none), from the game's timecycle.</summary>
-    public static InteriorAmbient For(uint primary, uint secondary, Core.GameTimecycle timecycle)
+    public static InteriorAmbient For(uint primary, uint secondary, GameTimecycle timecycle)
     {
         float Get(string name)
         {

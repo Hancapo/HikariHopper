@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using CommonFury.Numerics;
 using FiveFury.Ymap;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// GTA V's distant LOD lights (lodlights.rpf's distlodlights_* maps), as Gta5/distant_lights.wgsl draws them: each light

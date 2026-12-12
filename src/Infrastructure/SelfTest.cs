@@ -2,6 +2,7 @@ using CommonFury.Textures;
 using FiveFury.Rpf;
 using HikariHopper.Core;
 using HikariHopper.Textures;
+using HikariHopper.Games.Gta5.Textures;
 
 namespace HikariHopper.Infrastructure;
 

@@ -88,8 +88,8 @@ public sealed class Rdr2GradingTests
     [Fact]
     public void The_games_nine_weather_tables_are_read_from_its_files()
     {
-        var sources = RedFury.World.WorldGameSource.ForGame(TestGames.Rdr2(), HikariHopper.Core.Rdr2Keys.Bundled.Crypto);
-        Rdr2Grading grading = Rdr2Grading.Read(sources, HikariHopper.Core.Rdr2Keys.Bundled.Crypto) ?? throw new InvalidOperationException("no tables");
+        var sources = RedFury.World.WorldGameSource.ForGame(TestGames.Rdr2(), Rdr2Keys.Bundled.Crypto);
+        Rdr2Grading grading = Rdr2Grading.Read(sources, Rdr2Keys.Bundled.Crypto) ?? throw new InvalidOperationException("no tables");
         Assert.True(grading.HasWeather);
         // The middle table, all weights on it, is the game's grading: not the identity, in range.
         float[] weights = new float[9];

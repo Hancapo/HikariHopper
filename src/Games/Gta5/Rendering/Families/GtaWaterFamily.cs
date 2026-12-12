@@ -1,8 +1,11 @@
 using System.Runtime.InteropServices;
 using HikariHopper.Gpu;
 using Buffer = HikariHopper.Gpu.Buffer;
+using HikariHopper.Rendering;
+using HikariHopper.Rendering.World;
+using HikariHopper.Games.Gta5.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering.Families;
 
 /// <summary>
 /// GTA V's water (Gta5/water.wgsl), its own material group's: only ever blended, over the copy of the scene behind it

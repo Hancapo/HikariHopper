@@ -6,8 +6,11 @@ using CommonFury.Numerics;
 using FiveFury.Water;
 using HikariHopper.Rendering;
 using RedFury.World;
+using HikariHopper.Core;
+using HikariHopper.Games.Gta5.Files;
+using HikariHopper.Games.Gta5.Rendering;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Gta5.World;
 
 /// <summary>
 /// GTA V's open water, as the game has it in its files: water.xml's quads (the ocean, lakes, pools and the rest, each at

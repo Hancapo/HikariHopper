@@ -1,7 +1,7 @@
 using RedFury.Hashing;
 using RedFury.Rpf;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Rdr2.Files;
 
 /// <summary>
 /// The names Red Dead Redemption 2's archives are shown with, which store only their hashes: RedFury's list of the

@@ -4,8 +4,9 @@ using HikariHopper.Rendering.World;
 using HikariHopper.Textures;
 using RedFury.World;
 using VectorMath = CommonFury.Numerics.VectorMath;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// What a GTA V drawable light carries beside RedFury's light values, in the order its drawables give their lights (as

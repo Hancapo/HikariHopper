@@ -1925,8 +1925,8 @@ public sealed class ExplorerViewTests : ExplorerTestBase
             File.WriteAllText(tables, "t");
             // Under each cache's name, its size: what its Delete frees.
             settings.RefreshCacheSizes();
-            Assert.True(HikariHopper.Core.GameTextures.CacheSize >= 1);
-            Assert.Equal(Core.Formatting.FormatSize(HikariHopper.Core.GameTextures.CacheSize), settings.TexturesRow.Detail);
+            Assert.True(GameTextures.CacheSize >= 1);
+            Assert.Equal(Core.Formatting.FormatSize(GameTextures.CacheSize), settings.TexturesRow.Detail);
             settings.DeleteTextures.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Assert.False(settings.DeleteTextures.IsEnabled);
             Assert.False(settings.RebuildTextures.IsEnabled);
@@ -1969,7 +1969,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         // Each cache with nothing in it but a write a crash left unfinished.
         foreach ((string folder, Func<long> size, Func<bool> delete) in new (string, Func<long>, Func<bool>)[]
         {
-            (HikariHopper.Core.AppCache.Folder, () => HikariHopper.Core.GameTextures.CacheSize, HikariHopper.Core.GameTextures.DeleteCache),
+            (HikariHopper.Core.AppCache.Folder, () => GameTextures.CacheSize, GameTextures.DeleteCache),
             (Core.Search.SearchIndex.CacheFolder, () => Core.Search.SearchIndex.CacheSize, Core.Search.SearchIndex.DeleteCache),
         })
         {
