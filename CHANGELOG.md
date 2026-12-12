@@ -10,6 +10,12 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Added
+
+#### Red Dead Redemption 2
+
+- Made Red Dead Redemption 2's RPFs editable: files can be pasted, created, renamed, deleted and saved into them, and New RPF works in its folders. ([#438](https://github.com/Hancapo/HikariHopper/pull/438))
+
 ## [0.4.1] - 2026-12-06
 
 ### Added
