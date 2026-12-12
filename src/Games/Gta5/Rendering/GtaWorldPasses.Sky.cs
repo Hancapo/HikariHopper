@@ -9,7 +9,7 @@ namespace HikariHopper.Rendering;
 // then, first in the world's HDR pass, the game's sky dome, the moon and the sun's disc, after which the sky covers the
 // frame and the world is drawn over it. Only once a world has given its sky (ShowWorldSky); until then, and for a world
 // with none, the backdrop shows behind it as before.
-internal sealed unsafe partial class ViewportRenderer
+internal sealed partial class GtaWorldPasses
 {
     // The cloud noise's map, as the game's perlin noise map.
     private const int PerlinSide = 512;
@@ -19,7 +19,7 @@ internal sealed unsafe partial class ViewportRenderer
     private const uint DiscCorners = 88 * 3;
 
     /// <summary>The sky's GPU side: the dome's buffers, its textures, and its groups.</summary>
-    private sealed record WorldSkyResources(Buffer Vertices, Buffer Indices, uint IndexCount, HikariHopper.Gpu.Texture[] Textures, BindGroup Group,
+    internal sealed record WorldSkyResources(Buffer Vertices, Buffer Indices, uint IndexCount, HikariHopper.Gpu.Texture[] Textures, BindGroup Group,
         BindGroup PerlinGroup, GtaSkyVisuals Visuals)
     {
         /// <summary>The water's noise map, which pushes its ripples (ViewportRenderer.WaterRipples.cs).</summary>
@@ -36,6 +36,9 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     private WorldSkyResources? worldSky;
+
+    /// <summary>The sky shown, whose water noise and waves the water's ripples and waves are stepped on with.</summary>
+    internal WorldSkyResources? WorldSky => worldSky;
     private Buffer? skyUniforms;
     private HikariHopper.Gpu.Texture? perlinMap;
     private TextureView? perlinView;
@@ -90,11 +93,11 @@ internal sealed unsafe partial class ViewportRenderer
         CreateSkyLayouts();
         Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
         {
-            Label = "gta5/sky", Code = Module("gta5/sky"),
+            Label = "gta5/sky", Code = ViewportRenderer.Module("gta5/sky"),
         }));
-        PipelineLayout skyPipelineLayout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [sceneLayout, gtaSkyLayout!] });
+        PipelineLayout skyPipelineLayout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [renderer.SceneLayout, gtaSkyLayout!] });
         // At the far plane, behind whatever the world draws over it.
-        DepthStencilState Far() => new() { Format = DepthFormat, DepthWriteEnabled = OptionalBool.False, DepthCompare = CompareFunction.Always };
+        DepthStencilState Far() => new() { Format = ViewportRenderer.DepthFormat, DepthWriteEnabled = OptionalBool.False, DepthCompare = CompareFunction.Always };
         RenderPipelineDescriptor Sky(string vertex, string fragment, BlendState? blend, ColorWriteMask mask = ColorWriteMask.All,
             VertexBufferLayout[]? buffers = null) => new()
         {
@@ -105,7 +108,7 @@ internal sealed unsafe partial class ViewportRenderer
             {
                 Module = shader.Value,
                 EntryPoint = fragment,
-                Targets = HdrTargets(new ColorTargetState { Format = HdrFormat, Blend = blend, WriteMask = mask }),
+                Targets = ViewportRenderer.HdrTargets(new ColorTargetState { Format = ViewportRenderer.HdrFormat, Blend = blend, WriteMask = mask }),
             },
             DepthStencil = Far(),
         };
@@ -128,13 +131,13 @@ internal sealed unsafe partial class ViewportRenderer
                 },
             },
         ];
-        skyDome = Compile("gta-sky/dome", () => Sky("vs_gta_sky", "fs_gta_sky", null, buffers: dome), prepare);
-        skyMoon = Compile("gta-sky/moon", () => Sky("vs_gta_moon", "fs_gta_moon", ByDestinationAlpha(BlendFactor.One)), prepare);
-        skySun = Compile("gta-sky/sun", () => Sky("vs_gta_sun", "fs_gta_sun", ByDestinationAlpha(BlendFactor.OneMinusDstAlpha)), prepare);
-        skyCover = Compile("gta-sky/cover", () => Sky("vs_gta_sky_cover", "fs_gta_sky_cover", null, ColorWriteMask.Alpha), prepare);
-        skyPerlin = Compile("gta-sky/perlin", () => new RenderPipelineDescriptor
+        skyDome = renderer.Compile("gta-sky/dome", () => Sky("vs_gta_sky", "fs_gta_sky", null, buffers: dome), prepare);
+        skyMoon = renderer.Compile("gta-sky/moon", () => Sky("vs_gta_moon", "fs_gta_moon", ByDestinationAlpha(BlendFactor.One)), prepare);
+        skySun = renderer.Compile("gta-sky/sun", () => Sky("vs_gta_sun", "fs_gta_sun", ByDestinationAlpha(BlendFactor.OneMinusDstAlpha)), prepare);
+        skyCover = renderer.Compile("gta-sky/cover", () => Sky("vs_gta_sky_cover", "fs_gta_sky_cover", null, ColorWriteMask.Alpha), prepare);
+        skyPerlin = renderer.Compile("gta-sky/perlin", () => new RenderPipelineDescriptor
         {
-            Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [sceneLayout, gtaPerlinLayout!] }),
+            Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [renderer.SceneLayout, gtaPerlinLayout!] }),
             Vertex = new VertexState { Module = shader.Value, EntryPoint = "vs_gta_perlin" },
             Fragment = new FragmentState
             {
@@ -195,22 +198,22 @@ internal sealed unsafe partial class ViewportRenderer
         var owned = new List<HikariHopper.Gpu.Texture>();
         TextureView Own(DictionaryTexture? source, TextureView missing)
         {
-            if (source is null || CreateTexture(source) is not var (texture, block))
+            if (source is null || renderer.CreateTexture(source) is not var (texture, block))
                 return missing;
             for (int level = 0; level < source.MipCount; level++)
-                WriteLevel(source, texture, block, level);
+                renderer.WriteLevel(source, texture, block, level);
             owned.Add(texture);
             return texture.CreateView();
         }
-        TextureView noise = Own(dome.Noise, clear!), detail = Own(dome.HighDetail, clear!), dither = Own(dome.Dither, clear!),
-            stars = Own(dome.Stars, clear!), moon = Own(dome.Moon, clear!);
+        TextureView noise = Own(dome.Noise, renderer.Clear!), detail = Own(dome.HighDetail, renderer.Clear!), dither = Own(dome.Dither, renderer.Clear!),
+            stars = Own(dome.Stars, renderer.Clear!), moon = Own(dome.Moon, renderer.Clear!);
         // A missing water noise map reads a half: no push, the ripples still.
-        TextureView waterNoise = Own(dome.WaterNoise, flat!);
+        TextureView waterNoise = Own(dome.WaterNoise, renderer.Flat!);
         // Without both wave textures, the water's waves aren't simulated.
         (TextureView Ocean, TextureView Shore)? waveTextures = dome.Waves is { OceanWaves: { } oceanWaves, ShoreWaves: { } shoreWaves }
-            ? (Own(oceanWaves, flat!), Own(shoreWaves, flat!)) : null;
-        Buffer vertices = Upload((ReadOnlySpan<float>)dome.Vertices, sizeof(float));
-        Buffer indices = Upload((ReadOnlySpan<uint>)dome.Indices, sizeof(uint), BufferUsage.Index);
+            ? (Own(oceanWaves, renderer.Flat!), Own(shoreWaves, renderer.Flat!)) : null;
+        Buffer vertices = renderer.Upload((ReadOnlySpan<float>)dome.Vertices, sizeof(float));
+        Buffer indices = renderer.Upload((ReadOnlySpan<uint>)dome.Indices, sizeof(uint), BufferUsage.Index);
         BindGroup group = device.CreateBindGroup(new BindGroupDescriptor
         {
             Layout = gtaSkyLayout!,
@@ -243,8 +246,7 @@ internal sealed unsafe partial class ViewportRenderer
             WaveTextures = waveTextures,
             Waves = dome.Waves,
         };
-        waveBaseSet = false;
-        waterRippleGroups = null;
+        renderer.WaterSkyShown();
     }
 
     // The sky's GPU memory goes now, not whenever the handles are collected.
@@ -253,7 +255,7 @@ internal sealed unsafe partial class ViewportRenderer
         if (worldSky is not { } sky)
             return;
         worldSky = null;
-        ClearWorldFog();
+        renderer.ClearWorldFog();
         sky.Vertices.Destroy();
         sky.Indices.Destroy();
         foreach (HikariHopper.Gpu.Texture texture in sky.Textures)
@@ -266,17 +268,17 @@ internal sealed unsafe partial class ViewportRenderer
     /// </summary>
     private bool DrawWorldSkyNoise(CommandEncoder encoder)
     {
-        if (!worldShown || worldSky is not { } sky)
+        if (!renderer.WorldShown || worldSky is not { } sky)
             return false;
-        skyPasses = GtaSky.Write(skyValues, sky.Visuals, Hours, Sky, Camera.Eye, sceneClock.Elapsed.TotalSeconds, timecycle);
+        skyPasses = GtaSky.Write(skyValues, sky.Visuals, renderer.Hours, renderer.Sky, renderer.Camera.Eye, renderer.SceneTime.TotalSeconds, renderer.TimecycleSample);
         queue.WriteBuffer(skyUniforms!, 0, (ReadOnlySpan<Vector4>)skyValues);
-        WriteWorldFog(skyValues);
+        renderer.WriteWorldFog(skyValues);
         RenderPassEncoder pass = encoder.BeginRenderPass(new RenderPassDescriptor
         {
             ColorAttachments = [new RenderPassColorAttachment { View = perlinView!, LoadOp = LoadOp.Clear, StoreOp = StoreOp.Store, ClearValue = new Color(0, 0, 0, 0) }],
         });
         pass.SetPipeline(skyPerlin!);
-        pass.SetBindGroup(0, sceneGroup);
+        pass.SetBindGroup(0, renderer.SceneGroup);
         pass.SetBindGroup(1, sky.PerlinGroup);
         pass.Draw(3);
         pass.End();
@@ -287,11 +289,11 @@ internal sealed unsafe partial class ViewportRenderer
     /// The sky, first in the HDR pass: the dome, the moon and the sun, as the game's passes say, then its cover; from the
     /// view <paramref name="view"/> holds (the water reflection's), or the scene's.
     /// </summary>
-    private void DrawWorldSky(RenderPassEncoder pass, BindGroup? view = null)
+    internal void DrawWorldSky(RenderPassEncoder pass, BindGroup? view = null)
     {
         if (worldSky is not { } sky)
             return;
-        pass.SetBindGroup(0, view ?? sceneGroup);
+        pass.SetBindGroup(0, view ?? renderer.SceneGroup);
         pass.SetBindGroup(1, sky.Group);
         pass.SetPipeline(skyDome!);
         pass.SetVertexBuffer(0, sky.Vertices);

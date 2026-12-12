@@ -324,11 +324,11 @@ public sealed class GtaCoronaTests
             renderer.Camera.Free = true;
             renderer.Camera.Place(eye, 0, 0);
             renderer.SetTime(23);
-            renderer.ShowWorldSky(Dome());
+            renderer.Gta().ShowWorldSky(Dome());
             // A white glow, and a point light's corona straight ahead.
             var glow = Gta5Textures.Of(new FiveFury.Textures.Texture("corona", 16, 16, CommonFury.Textures.TextureFormat.R8Unorm, 1, Enumerable.Repeat((byte)255, 256).ToArray()))!;
-            renderer.ShowWorldCoronas(new GtaCoronaData(glow, null, new GtaCoronaVisuals(), GtaLodLights.Empty, null));
-            Assert.True(renderer.HasWorldCoronas);
+            renderer.Gta().ShowWorldCoronas(new GtaCoronaData(glow, null, new GtaCoronaVisuals(), GtaLodLights.Empty, null));
+            Assert.True(renderer.Gta().HasWorldCoronas);
             GtaCoronaInstance corona = GtaCoronas.FromLight(new WorldCoronaLight(eye + renderer.Camera.Forward * 30, -Vector3.UnitZ, Light(intensity: 10),
                 new DrawableLightCorona(2, 1, 0), false), new GtaCoronaVisuals())!.Value;
             // The HDR target's red where the corona is, before the tone map.
@@ -337,17 +337,17 @@ public sealed class GtaCoronaTests
                 renderer.RenderTo(target.CreateView());
                 return HdrRed(gpu, renderer, Width / 2, Height / 2);
             }
-            renderer.SetWorldCoronas([]);
+            renderer.Gta().SetWorldCoronas([]);
             float without = Middle();
-            renderer.SetWorldCoronas([corona]);
-            Assert.Equal(1, renderer.WorldCoronaCount);
+            renderer.Gta().SetWorldCoronas([corona]);
+            Assert.Equal(1, renderer.Gta().WorldCoronaCount);
             float with = Middle();
             var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
             Assert.True(type == HikariHopper.Gpu.ErrorType.NoError, message);
             // Its light's colour is red at full: the glow adds its intensity, the light's ten times sprite_brightness.
             Assert.True(with > without + 5, $"{with} over {without}");
             renderer.ClearWorld();
-            Assert.False(renderer.HasWorldCoronas);
+            Assert.False(renderer.Gta().HasWorldCoronas);
             renderer.Dispose();
             target.Destroy();
         }

@@ -176,9 +176,9 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     /// <summary>The ripples stepped on by the time since the last frame, with the GTA V sky's noise and weather.</summary>
-    private void DrawWaterRipples(CommandEncoder encoder)
+    internal void DrawWaterRipples(CommandEncoder encoder)
     {
-        if (worldSky is not { } sky)
+        if (Gta?.WorldSky is not { } sky)
             return;
         WaterRippleView();
         CreateWaterRipplePipelines();

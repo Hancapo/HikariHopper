@@ -11,7 +11,7 @@ namespace HikariHopper.Rendering;
 // GTA V sky shown, once the world has given them with its coronas (ShowWorldCoronas); only the lights of the maps the
 // game has streamed in where the camera is, and only between the hours they fade in and out over. And the traffic's distant
 // lights (GtaTrafficLights), laid out again each frame, drawn just before them in the same pass.
-internal sealed unsafe partial class ViewportRenderer
+internal sealed partial class GtaWorldPasses
 {
     private Buffer? distantLights, distantUniforms;
     private HikariHopper.Gpu.Texture[] distantTextures = [];
@@ -50,16 +50,16 @@ internal sealed unsafe partial class ViewportRenderer
         var owned = new List<HikariHopper.Gpu.Texture>();
         TextureView Own(DictionaryTexture? source, TextureView fallback)
         {
-            if (source is null || CreateTexture(source) is not var (texture, block))
+            if (source is null || renderer.CreateTexture(source) is not var (texture, block))
                 return fallback;
             for (int level = 0; level < source.MipCount; level++)
-                WriteLevel(source, texture, block, level);
+                renderer.WriteLevel(source, texture, block, level);
             owned.Add(texture);
             return texture.CreateView();
         }
         // Without its texture a sprite is nothing; without the noise, steady.
-        distantView = Own(data.DistantLight, clear!);
-        waterNoiseView = Own(data.WaterNoise, white!);
+        distantView = Own(data.DistantLight, renderer.Clear!);
+        waterNoiseView = Own(data.WaterNoise, renderer.White!);
         distantTextures = [.. owned];
         if (lods && data.Distant is { } lights)
         {
@@ -153,12 +153,12 @@ internal sealed unsafe partial class ViewportRenderer
         Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
         {
             Label = "gta5/distant-lights",
-            Code = Module("gta5/distant-lights"),
+            Code = ViewportRenderer.Module("gta5/distant-lights"),
         }));
-        PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [sceneLayout, distantLayout] });
+        PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [renderer.SceneLayout, distantLayout] });
         // Added (ONE + ONE), over whatever's there; the HDR target's alpha, the sky's cover, is left as it is.
         var add = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.One };
-        distantPipeline = Compile("gta-distant-lights", () => new RenderPipelineDescriptor
+        distantPipeline = renderer.Compile("gta-distant-lights", () => new RenderPipelineDescriptor
         {
             Layout = layout,
             Vertex = new VertexState { Module = shader.Value, EntryPoint = "vs_distant_light" },
@@ -167,10 +167,10 @@ internal sealed unsafe partial class ViewportRenderer
             {
                 Module = shader.Value,
                 EntryPoint = "fs_distant_light",
-                Targets = new[] { new ColorTargetState { Format = HdrFormat, Blend = new BlendState { Color = add, Alpha = add }, WriteMask = ColorWriteMask.Red | ColorWriteMask.Green | ColorWriteMask.Blue } },
+                Targets = new[] { new ColorTargetState { Format = ViewportRenderer.HdrFormat, Blend = new BlendState { Color = add, Alpha = add }, WriteMask = ColorWriteMask.Red | ColorWriteMask.Green | ColorWriteMask.Blue } },
             },
             // Tested against the scene (less-equal, the depth reversed), writing none.
-            DepthStencil = new DepthStencilState { Format = DepthFormat, DepthWriteEnabled = OptionalBool.False, DepthCompare = CompareFunction.GreaterEqual },
+            DepthStencil = new DepthStencilState { Format = ViewportRenderer.DepthFormat, DepthWriteEnabled = OptionalBool.False, DepthCompare = CompareFunction.GreaterEqual },
         }, prepare);
         if (prepare)
         {
@@ -243,20 +243,20 @@ internal sealed unsafe partial class ViewportRenderer
     private void DrawWorldDistantLights(CommandEncoder encoder)
     {
         WorldDistantLightsDrawn = WorldTrafficLightsDrawn = 0;
-        if (!worldShown || worldSky is null || coronaData is not { } data || hdrDepthView is null || distantView is null)
+        if (!renderer.WorldShown || worldSky is null || coronaData is not { } data || renderer.HdrDepthView is null || distantView is null)
             return;
         GtaCoronaVisuals visuals = data.Visuals;
-        float others = GtaDistantLights.HourFade(Hours, visuals.DistantLightHours.X, visuals.DistantLightHours.Y);
-        float street = GtaDistantLights.HourFade(Hours, visuals.DistantStreetLightHours.X, visuals.DistantStreetLightHours.Y);
-        Vector3 eye = Camera.Eye;
+        float others = GtaDistantLights.HourFade(renderer.Hours, visuals.DistantLightHours.X, visuals.DistantLightHours.Y);
+        float street = GtaDistantLights.HourFade(renderer.Hours, visuals.DistantStreetLightHours.X, visuals.DistantStreetLightHours.Y);
+        Vector3 eye = renderer.Camera.Eye;
         distantRuns.Clear();
         if (distantData is { } lights && distantLights is not null && (others > 0 || street > 0))
             lights.Streamed(eye, distantRuns);
         trafficLights.Clear();
         if (trafficData is { } traffic && trafficBuffer is not null && others > 0)
         {
-            Vector3 right = Camera.Right, up = Camera.Up, forward = Camera.Forward;
-            float tanY = OrbitCamera.TanHalf, tanX = tanY * Aspect;
+            Vector3 right = renderer.Camera.Right, up = renderer.Camera.Up, forward = renderer.Camera.Forward;
+            float tanY = OrbitCamera.TanHalf, tanX = tanY * renderer.Aspect;
             // A sphere the view can see: in front of the camera and within the frustum's sides, widened by its radius.
             bool InView(Vector3 centre, float radius)
             {
@@ -267,7 +267,7 @@ internal sealed unsafe partial class ViewportRenderer
                 float x = MathF.Abs(Vector3.Dot(offset, right)), y = MathF.Abs(Vector3.Dot(offset, up));
                 return x <= z * tanX + radius * MathF.Sqrt(1 + tanX * tanX) && y <= z * tanY + radius * MathF.Sqrt(1 + tanY * tanY);
             }
-            traffic.Layout(trafficLights, visuals, eye, sceneClock.Elapsed.TotalSeconds, Hours, InView);
+            traffic.Layout(trafficLights, visuals, eye, renderer.SceneTime.TotalSeconds, renderer.Hours, InView);
         }
         if (distantRuns.Count == 0 && trafficLights.Count == 0)
             return;
@@ -288,17 +288,17 @@ internal sealed unsafe partial class ViewportRenderer
         });
         RenderPassEncoder pass = encoder.BeginRenderPass(new RenderPassDescriptor
         {
-            ColorAttachments = [new RenderPassColorAttachment { View = hdrView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
-            DepthStencilAttachment = new RenderPassDepthStencilAttachment { View = hdrDepthView, DepthLoadOp = LoadOp.Load, DepthStoreOp = StoreOp.Store },
+            ColorAttachments = [new RenderPassColorAttachment { View = renderer.HdrView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
+            DepthStencilAttachment = new RenderPassDepthStencilAttachment { View = renderer.HdrDepthView, DepthLoadOp = LoadOp.Load, DepthStoreOp = StoreOp.Store },
         });
         pass.SetPipeline(distantPipeline!);
-        pass.SetBindGroup(0, sceneGroup);
+        pass.SetBindGroup(0, renderer.SceneGroup);
         // The traffic first, as the game draws it.
         if (trafficLights.Count > 0)
         {
             trafficGroup ??= Group(trafficUniforms!, trafficBuffer!, (ulong)GtaTrafficLights.Capacity * GtaDistantLights.Light.Bytes);
-            WriteTrafficFrame(trafficValues, visuals, Hours, eye, Camera.Right, Camera.Up, Camera.Forward, OrbitCamera.TanHalf * Aspect,
-                sceneClock.Elapsed.TotalMilliseconds, timecycle);
+            WriteTrafficFrame(trafficValues, visuals, renderer.Hours, eye, renderer.Camera.Right, renderer.Camera.Up, renderer.Camera.Forward, OrbitCamera.TanHalf * renderer.Aspect,
+                renderer.SceneTime.TotalMilliseconds, renderer.TimecycleSample);
             queue.WriteBuffer(trafficUniforms!, 0, (ReadOnlySpan<Vector4>)trafficValues);
             queue.WriteBuffer(trafficBuffer!, 0, MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(trafficLights)));
             pass.SetBindGroup(1, trafficGroup);
@@ -308,8 +308,8 @@ internal sealed unsafe partial class ViewportRenderer
         if (distantRuns.Count > 0)
         {
             distantGroup ??= Group(distantUniforms!, distantLights!, (ulong)distantData!.Lights.Length * GtaDistantLights.Light.Bytes);
-            WriteDistantFrame(distantValues, visuals, Hours, eye, Camera.Right, Camera.Up, Camera.Forward, OrbitCamera.TanHalf * Aspect,
-                sceneClock.Elapsed.TotalMilliseconds, timecycle);
+            WriteDistantFrame(distantValues, visuals, renderer.Hours, eye, renderer.Camera.Right, renderer.Camera.Up, renderer.Camera.Forward, OrbitCamera.TanHalf * renderer.Aspect,
+                renderer.SceneTime.TotalMilliseconds, renderer.TimecycleSample);
             queue.WriteBuffer(distantUniforms!, 0, (ReadOnlySpan<Vector4>)distantValues);
             pass.SetBindGroup(1, distantGroup);
             foreach (var (first, count) in distantRuns)

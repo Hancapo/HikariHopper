@@ -80,12 +80,12 @@ public sealed class GtaDistantLightsTests
             renderer.Camera.Frame(eye, 20);
             renderer.Camera.Free = true;
             renderer.Camera.Place(eye, 0, 0);
-            renderer.ShowWorldSky(GtaCoronaTests.Dome());
+            renderer.Gta().ShowWorldSky(GtaCoronaTests.Dome());
             // A white sprite, and a medium light 600 m straight ahead, past its corona range, its map streamed in here.
             var glow = Gta5Textures.Of(new FiveFury.Textures.Texture("distant_light", 16, 16, CommonFury.Textures.TextureFormat.R8Unorm, 1, Enumerable.Repeat((byte)255, 256).ToArray()))!;
             GtaDistantLights lights = GtaDistantLights.From([Map(LodLightCategory.Medium, 1, 0, new Aabb3(new Vector3(-5000), new Vector3(5000)),
                 eye + renderer.Camera.Forward * 600)]);
-            renderer.ShowWorldCoronas(new GtaCoronaData(glow, null, new GtaCoronaVisuals(), GtaLodLights.Empty, null, lights, glow, null));
+            renderer.Gta().ShowWorldCoronas(new GtaCoronaData(glow, null, new GtaCoronaVisuals(), GtaLodLights.Empty, null, lights, glow, null));
             float Middle(float hours)
             {
                 renderer.SetTime(hours);
@@ -94,9 +94,9 @@ public sealed class GtaDistantLightsTests
                 return GtaCoronaTests.HdrRed(gpu, renderer, 32, 16);
             }
             float day = Middle(12);
-            Assert.Equal(0, renderer.WorldDistantLightsDrawn);
+            Assert.Equal(0, renderer.Gta().WorldDistantLightsDrawn);
             float night = Middle(23);
-            Assert.Equal(1, renderer.WorldDistantLightsDrawn);
+            Assert.Equal(1, renderer.Gta().WorldDistantLightsDrawn);
             Assert.True(night > day + .5f, $"{night} at night, {day} by day");
 
             // A wall 100 m ahead, between the camera and the light: the light is behind it, and adds nothing.

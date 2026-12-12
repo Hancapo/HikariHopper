@@ -31,7 +31,7 @@ internal sealed unsafe partial class ViewportRenderer
     // The clock GTA V's lights and coronas flash by (GtaLightFlash).
     private readonly System.Diagnostics.Stopwatch flashClock = System.Diagnostics.Stopwatch.StartNew();
 
-    private uint FlashMilliseconds => unchecked((uint)flashClock.ElapsedMilliseconds);
+    internal uint FlashMilliseconds => unchecked((uint)flashClock.ElapsedMilliseconds);
 
     // LightTextureLayer, made once.
     private Func<DictionaryTexture, int>? lightTextureLayer;

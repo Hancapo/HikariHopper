@@ -18,11 +18,23 @@ internal abstract class WorldPasses : IDisposable
     /// </summary>
     internal const int SkyLightBytes = 7 * 16;
 
-    /// <summary>The frame's work before the world's HDR pass; false where the sky isn't drawn this frame.</summary>
+    /// <summary>Whether the game's sky is shown behind the world.</summary>
+    internal abstract bool HasSky { get; }
+
+    /// <summary>
+    /// The frame's work before the world's HDR pass; false where the sky isn't drawn this frame, and nothing else of the
+    /// game's is (DrawSky, DrawOver).
+    /// </summary>
     internal abstract bool Prepare(CommandEncoder encoder);
 
     /// <summary>The sky, first in the HDR pass, covering the frame.</summary>
     internal abstract void DrawSky(RenderPassEncoder pass);
+
+    /// <summary>
+    /// Whether the world's surfaces are fogged this frame, before the water (ViewportRenderer.WorldFog.cs, GTA V's
+    /// fog).
+    /// </summary>
+    internal virtual bool Fogs => false;
 
     /// <summary>Whether something is laid over the world's surfaces and water this frame (DrawOverlay).</summary>
     internal virtual bool Overlays => false;
@@ -34,6 +46,26 @@ internal abstract class WorldPasses : IDisposable
     internal virtual void DrawOverlay(RenderPassEncoder pass)
     {
     }
+
+    /// <summary>
+    /// What's drawn after the water and the overlay, before the world's other blended surfaces (GTA V's cloud hats);
+    /// it may end the pass, with the scene's depth copied unless <paramref name="depthCopied"/>, and go on in another,
+    /// which it returns.
+    /// </summary>
+    internal virtual RenderPassEncoder DrawBeforeBlended(RenderPassEncoder pass, CommandEncoder encoder, bool depthCopied) => pass;
+
+    /// <summary>What's drawn over the whole frame after the HDR pass, before the post-process.</summary>
+    internal virtual void DrawOver(CommandEncoder encoder)
+    {
+    }
+
+    /// <summary>After the frame's submitted: what's read back from it may be asked for.</summary>
+    internal virtual void Submitted()
+    {
+    }
+
+    /// <summary>How much of the sun the camera sees, which pushes the exposure (GTA V's lens flare); none by default.</summary>
+    internal virtual float SunVisibility => 0;
 
     /// <summary>The sky's light on the world (SkyLightBytes), which the exposure reads its cube from; null for none.</summary>
     internal virtual Buffer? SkyLight => null;

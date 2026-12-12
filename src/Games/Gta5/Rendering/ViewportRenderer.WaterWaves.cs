@@ -44,6 +44,16 @@ internal sealed unsafe partial class ViewportRenderer
     private double waveClock = double.NaN;
     private Vector2 waveBase;
     private bool waveBaseSet;
+
+    // GTA V's passes (GtaWorldPasses.cs), whose sky the water's ripples and waves are stepped on with.
+    private GtaWorldPasses? Gta => worldPasses as GtaWorldPasses;
+
+    /// <summary>A sky's shown: the waves start again from its weather, and the ripples' groups are made again for its noise.</summary>
+    internal void WaterSkyShown()
+    {
+        waveBaseSet = false;
+        waterRippleGroups = null;
+    }
     private readonly Random waveRandom = new();
     private readonly float[] waveValues = new float[WaveUniformBytes / sizeof(float)];
     private readonly List<(int First, int Cells)> waterPatchDraws = [];
@@ -62,7 +72,7 @@ internal sealed unsafe partial class ViewportRenderer
     private bool WavesShown { get; set; }
 
     /// <summary>Whether the waves are simulated: a world with a GTA V sky that brought their textures and quads.</summary>
-    private bool WavesSimulated => worldShown && worldSky is { WaveTextures: not null, Waves: not null };
+    private bool WavesSimulated => worldShown && Gta?.WorldSky is { WaveTextures: not null, Waves: not null };
 
     /// <summary>The waves' square's corner for the camera now: the camera to two metres, less half the square.</summary>
     private Vector2 WaveCorner()
@@ -271,10 +281,10 @@ internal sealed unsafe partial class ViewportRenderer
     /// The waves stepped on by the time since the last frame, their field moved with the camera, with the GTA V sky's
     /// wave textures, weather and quads; false where there are none to step.
     /// </summary>
-    private bool DrawWaterWaves(CommandEncoder encoder)
+    internal bool DrawWaterWaves(CommandEncoder encoder)
     {
         WavesShown = false;
-        if (worldSky is not { WaveTextures: { } textures } sky || sky.Waves is not { } simulated)
+        if (Gta?.WorldSky is not { WaveTextures: { } textures } sky || sky.Waves is not { } simulated)
             return false;
         WaveHeightView();
         CreateWaterWavePipelines();

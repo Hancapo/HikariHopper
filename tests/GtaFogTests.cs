@@ -215,7 +215,7 @@ public sealed class GtaFogTests
             Matrix4x4 placed = Matrix4x4.CreateScale(20000) * Matrix4x4.CreateTranslation(-10000, -10000, 0);
             var node = new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, 0), null, key, placed, Vector3.Zero, 20000, 100000, 0, 0);
             renderer.SetWorldSelection(new RedFury.World.WorldSelection([node], [key]));
-            renderer.ShowWorldSky(GtaSkyTests.Octahedron());
+            renderer.Gta().ShowWorldSky(GtaSkyTests.Octahedron());
             uint Middle(params (string, float)[] weather) => WithWeather(() =>
             {
                 renderer.RenderTo(view);
@@ -236,7 +236,7 @@ public sealed class GtaFogTests
             Assert.True(clearGreen > 128 && Math.Abs(clearLow - clearHigh) < 16, $"{clearPixel:X8}");
             Assert.True(fogGreen < clearGreen / 2 && Math.Abs(fogLow - fogHigh) > 64, $"{clearPixel:X8} {foggedPixel:X8}");
             renderer.ClearWorld();
-            Assert.False(renderer.HasWorldSky);
+            Assert.False(renderer.Gta().HasWorldSky);
             renderer.Dispose();
             target.Destroy();
         }

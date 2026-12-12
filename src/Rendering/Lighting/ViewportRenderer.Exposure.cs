@@ -208,7 +208,7 @@ internal sealed unsafe partial class ViewportRenderer
         // A world with its sky, GTA V's, or its game's with its own exposure (RDR2's).
         Span<Vector4> values = stackalloc Vector4[8];
         bool own = ShownPasses?.WriteExposure(values, Exposure) == true;
-        bool world = worldShown && (HasWorldSky || own);
+        bool world = ShownPasses is { HasSky: true };
         float dt = AverageFrameSeconds();
         Vector3 eye = Camera.Eye;
         bool cut = lastExposureEye is { } last && Vector3.Distance(last, eye) > ExposureCutDistance;
@@ -231,7 +231,7 @@ internal sealed unsafe partial class ViewportRenderer
     // The game's push of the exposure when the camera looks at the sun: Adaptation.sun.exposure.tweak, by how much of the
     // sun the lens flare sees, and by the directional light's intensity over 64; none on a reset, as the game's.
     private float SunExposurePush(bool reset) =>
-        reset ? 0 : toneMap.SunExposureTweak * WorldSunVisibility * Math.Clamp(cycle.DirectionalIntensity / 64, 0, 1);
+        reset ? 0 : toneMap.SunExposureTweak * (ShownPasses?.SunVisibility ?? 0) * Math.Clamp(cycle.DirectionalIntensity / 64, 0, 1);
 
     /// <summary>Measures the frame (or the viewer's reference) and works out the exposure, for the passes that follow.</summary>
     private void MeasureFrame(CommandEncoder encoder)

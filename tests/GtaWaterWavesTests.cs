@@ -51,7 +51,7 @@ public sealed class GtaWaterWavesTests
             // A shore wave quad and a calming quad around the camera, so every pass runs.
             var waves = new GtaWaterWaves(Waves("oceanwaves"), Waves("shorewaves"), GameWeatherWater.Parse(Weather, "EXTRASUNNY")!,
                 [new GtaCalmingQuad(new Vector4(-40, -40, -20, -20), .5f)], [new GtaWaveQuad(new Vector4(-20, -20, 20, 20), 1, Vector2.UnitX)]);
-            renderer.ShowWorldSky(GtaCoronaTests.Dome() with { Waves = waves });
+            renderer.Gta().ShowWorldSky(GtaCoronaTests.Dome() with { Waves = waves });
             HikariHopper.Gpu.ShaderHeaps heaps = gpu.Device.Heaps;
             for (int frame = 0; frame < 30; frame++)
                 renderer.RenderTo(view);

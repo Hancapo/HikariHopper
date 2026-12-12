@@ -4,7 +4,7 @@
 //     far plane where only the sky is, stippled away where the fog hides it, and counts the pixels that pass with an
 //     occlusion query it reads frames later. WebGPU's occlusion queries only say whether any passed, so here the disc's
 //     pixels test the world's depth themselves and count themselves; the count is read back a frame or two later, as the
-//     game's buffered queries are (ViewportRenderer.LensFlare.cs).
+//     game's buffered queries are (GtaWorldPasses.LensFlare.cs).
 //   - The flare: its elements, laid out on the CPU as the game lays them out (GtaLensFlare.cs), drawn with the im
 //     shader's colorcorrectedunlit and colorcorrectedunlitgradient techniques (the artefacts), added to the frame. The
 //     rings (the chromatic texture's) are made here from their centre, radii and fade, as the game's strips are.

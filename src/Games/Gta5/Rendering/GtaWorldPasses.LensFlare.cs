@@ -10,7 +10,7 @@ namespace HikariHopper.Rendering;
 // before the post-process: the sun's visibility counted over a disc where the sky shows, and the flare's elements
 // added to the HDR frame, faded by the visibility counted a frame or two before. Only with a world's sky
 // (ShowWorldSky) and once its flare is given (ShowWorldLensFlare).
-internal sealed unsafe partial class ViewportRenderer
+internal sealed partial class GtaWorldPasses
 {
     // The counts in flight: the game's buffered occlusion queries (as many as it keeps on PC, for one GPU).
     private const int FlareReadbacks = 4;
@@ -123,18 +123,18 @@ internal sealed unsafe partial class ViewportRenderer
         });
         Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
         {
-            Label = "gta5/lens-flare", Code = Module("gta5/lens-flare"),
+            Label = "gta5/lens-flare", Code = ViewportRenderer.Module("gta5/lens-flare"),
         }));
         RenderPipelineDescriptor Describe(BindGroupLayout layout, string vertex, string fragment, BlendState? blend, ColorWriteMask mask) => new()
         {
-            Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [sceneLayout, layout] }),
+            Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [renderer.SceneLayout, layout] }),
             Vertex = new VertexState { Module = shader.Value, EntryPoint = vertex },
             Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, CullMode = CullMode.None },
             Fragment = new FragmentState
             {
                 Module = shader.Value,
                 EntryPoint = fragment,
-                Targets = new[] { new ColorTargetState { Format = HdrFormat, Blend = blend, WriteMask = mask } },
+                Targets = new[] { new ColorTargetState { Format = ViewportRenderer.HdrFormat, Blend = blend, WriteMask = mask } },
             },
         };
         // The flare is added to the frame (BS_Add), its colour only: the frame's alpha is the tone map's.
@@ -185,11 +185,11 @@ internal sealed unsafe partial class ViewportRenderer
         var groups = new BindGroup[GtaLensFlare.TextureCount];
         for (int i = 0; i < groups.Length; i++)
         {
-            TextureView view = clear!;
-            if (flare.Textures[i] is DictionaryTexture source && CreateTexture(source) is var (texture, block))
+            TextureView view = renderer.Clear!;
+            if (flare.Textures[i] is DictionaryTexture source && renderer.CreateTexture(source) is var (texture, block))
             {
                 for (int level = 0; level < source.MipCount; level++)
-                    WriteLevel(source, texture, block, level);
+                    renderer.WriteLevel(source, texture, block, level);
                 owned.Add(texture);
                 view = texture.CreateView();
             }
@@ -266,9 +266,9 @@ internal sealed unsafe partial class ViewportRenderer
             return;
         flareFrame++;
         ReadLensFlareCounts();
-        if (flareVisibilityGroup is null || flareVisibilityDepth != hdrDepthView)
+        if (flareVisibilityGroup is null || flareVisibilityDepth != renderer.HdrDepthView)
         {
-            flareVisibilityDepth = hdrDepthView;
+            flareVisibilityDepth = renderer.HdrDepthView;
             flareVisibilityGroup = device.CreateBindGroup(new BindGroupDescriptor
             {
                 Layout = flareVisibilityLayout!,
@@ -276,7 +276,7 @@ internal sealed unsafe partial class ViewportRenderer
                 [
                     new BindGroupEntry { Binding = 0, Buffer = skyUniforms, Size = GtaSky.Bytes },
                     new BindGroupEntry { Binding = 8, Buffer = flareVisibilityUniforms!, Size = 16 },
-                    new BindGroupEntry { Binding = 9, TextureView = hdrDepthView! },
+                    new BindGroupEntry { Binding = 9, TextureView = renderer.HdrDepthView! },
                     new BindGroupEntry { Binding = 10, Buffer = flarePixels!, Size = 16 },
                 ],
             });
@@ -284,11 +284,11 @@ internal sealed unsafe partial class ViewportRenderer
 
         // The sun as the game registers it: where the sky put it on the dome, its disc's radius, as the sky has them.
         GtaLensFlareState state = flare.State;
-        TimecycleSample tc = timecycle;
+        TimecycleSample tc = renderer.TimecycleSample;
         Vector3 sun = skyValues[12].AsVector3();
         float radius = state.VisibilityRadius(skyValues[6].W);
-        float aspect = (float)width / Math.Max(height, 1);
-        var view = new GtaLensFlareView(sceneViewProjection, origin, Camera.Eye, Camera.Forward, OrbitCamera.TanHalf * aspect, aspect, hdrWidth);
+        float aspect = renderer.Aspect;
+        var view = new GtaLensFlareView(renderer.SceneView.ViewProjection, renderer.Origin, renderer.Camera.Eye, renderer.Camera.Forward, OrbitCamera.TanHalf * aspect, aspect, renderer.HdrWidth);
         // The count goes by the disc as it was on its own frame (the target's size may have changed since).
         float expected = GtaLensFlareState.ExpectedPixels(sun, radius, view);
         if (flareResultFrame >= 0)
@@ -298,9 +298,9 @@ internal sealed unsafe partial class ViewportRenderer
 
         RenderPassEncoder pass = encoder.BeginRenderPass(new RenderPassDescriptor
         {
-            ColorAttachments = [new RenderPassColorAttachment { View = hdrView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
+            ColorAttachments = [new RenderPassColorAttachment { View = renderer.HdrView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
         });
-        pass.SetBindGroup(0, sceneGroup);
+        pass.SetBindGroup(0, renderer.SceneGroup);
         pass.SetBindGroup(1, flareVisibilityGroup);
         pass.SetPipeline(flareVisibility!);
         pass.Draw(SunVisibilityCorners);
@@ -311,7 +311,7 @@ internal sealed unsafe partial class ViewportRenderer
         Vector2? onScreen = GtaLensFlareState.ScreenPosition(sun, view);
         if (state.Advance(onScreen, seconds * 1000) && onScreen is { } place)
         {
-            float exposure = flareResultFrame >= 0 ? GtaLensFlareState.LinearExposure(flareExposureStops, cycle.ExposureMin, cycle.ExposureMax) : 0;
+            float exposure = flareResultFrame >= 0 ? GtaLensFlareState.LinearExposure(flareExposureStops, renderer.Cycle.ExposureMin, renderer.Cycle.ExposureMax) : 0;
             int[] written = state.Build(flare.Values, place, tc.Colour("sky_sun_col"), aspect, exposure, step, seconds * 1000);
             queue.WriteBuffer(flare.Sprites, 0, (ReadOnlySpan<Vector4>)flare.Values);
             for (int texture = 0; texture < written.Length; texture++)
@@ -332,7 +332,7 @@ internal sealed unsafe partial class ViewportRenderer
         if (slot >= 0)
         {
             encoder.CopyBufferToBuffer(flarePixels!, 0, flareReadbacks[slot]!, 0, 4);
-            encoder.CopyBufferToBuffer(measured!, 4, flareReadbacks[slot]!, 4, 4);
+            encoder.CopyBufferToBuffer(renderer.Measured!, 4, flareReadbacks[slot]!, 4, 4);
             flareReadbackStates[slot] = FlareReadback.Copied;
             flareReadbackFrames[slot] = flareFrame;
             flareReadbackExpected[slot] = expected;
