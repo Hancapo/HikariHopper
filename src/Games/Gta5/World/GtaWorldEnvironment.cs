@@ -86,7 +86,7 @@ internal sealed class GtaWorldEnvironment : WorldEnvironment
         float ground = data.HeightMap?.MinimumInterpolated(eye.X, eye.Y) ?? 0;
         GtaLodLightSelection.Select(lodLights, data.LodLights, data.Visuals, eye, hours, MathF.Max(0, eye.Z - ground),
             multipliers.X, multipliers.Y);
-        viewport.SetLodLights(lodLights);
+        viewport.Lighting<GtaLighting>().SetLodLights(lodLights);
     }
 
     // How far past their reach the LOD lights near the camera are taken, and how far the camera goes before they're

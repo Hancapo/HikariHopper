@@ -8,7 +8,7 @@ namespace HikariHopper.Rendering;
 /// game does it each frame): cheap diffuse lights where the light of the high-detail model they stand in for isn't in the
 /// scene, which Scene/light.wgsl's gta_lod_lights adds to what the game lights deferred, outside interiors. This chooses
 /// those in reach as the camera moves; each frame then keeps those in view, up to the game's caps, and leaves out those
-/// whose model's light it draws (LodLightFrame).
+/// whose model's light it draws (GtaLodLightFrame).
 /// </summary>
 internal static class GtaLodLightSelection
 {

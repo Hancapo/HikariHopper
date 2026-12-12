@@ -104,7 +104,7 @@ const LOCAL_LIGHT_FROM_SUN: u32 = 16u;
 @group(2) @binding(6) var<storage, read> local_light_tiles: array<u32, 158720>;
 
 // GTA V's LOD lights in a world (ViewportRenderer.LocalLights.cs, GtaLodLightSelection): at most 6144 as LocalLights,
-// and the clusters of the view (LodLightFrame: 64 by 36 tiles of the screen, 20 slices along the view) as a list of each
+// and the clusters of the view (GtaLodLightFrame: 64 by 36 tiles of the screen, 20 slices along the view) as a list of each
 // one's: its first light's place and how many, then the places.
 @group(2) @binding(11) var<storage, read> lod_lights: array<LocalLight, 6144>;
 @group(2) @binding(12) var<storage, read> lod_light_tiles: array<u32, 616448>;

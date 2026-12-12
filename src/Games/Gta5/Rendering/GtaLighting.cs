@@ -8,7 +8,7 @@ namespace HikariHopper.Rendering;
 /// <summary>
 /// GTA V's own in a renderer's light group (Scene/light.wgsl, Gta5/world_fog.wgsl): the fog over its world and its fog
 /// rays (GtaLighting.WorldFog.cs), what its water reflects, its ripples and its waves (.WaterReflection.cs,
-/// .WaterRipples.cs, .WaterWaves.cs), and its lights' projected textures (.LightTextures.cs); and in the light buffer, the
+/// .WaterRipples.cs, .WaterWaves.cs), its lights' projected textures (.LightTextures.cs) and its LOD lights (.LodLights.cs); and in the light buffer, the
 /// view the water's reflection is drawn from and the waves' square. Made with the renderer, as its light group is.
 /// </summary>
 internal sealed partial class GtaLighting : GameLighting
@@ -26,6 +26,7 @@ internal sealed partial class GtaLighting : GameLighting
         queue = renderer.Queue;
         CreateWorldFogBuffer();
         CreateLightTextures();
+        (lodLightBuffer, lodLightTiles) = CreateLodLightBuffers();
     }
 
     // GTA V's passes (GtaWorldPasses.cs), whose sky the water's reflection, ripples and waves are drawn with.
@@ -80,6 +81,19 @@ internal sealed partial class GtaLighting : GameLighting
             Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2Array },
         },
         new BindGroupLayoutEntry { Binding = 18, Visibility = ShaderStage.Fragment, Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering } },
+        // Its LOD lights and their clusters' lists (GtaLighting.LodLights.cs).
+        new BindGroupLayoutEntry
+        {
+            Binding = 11,
+            Visibility = ShaderStage.Fragment,
+            Buffer = new BufferBindingLayout { Type = BufferBindingType.ReadOnlyStorage, MinBindingSize = GtaLodLightFrame.LightBytes },
+        },
+        new BindGroupLayoutEntry
+        {
+            Binding = 12,
+            Visibility = ShaderStage.Fragment,
+            Buffer = new BufferBindingLayout { Type = BufferBindingType.ReadOnlyStorage, MinBindingSize = GtaLodLightFrame.TileBytes },
+        },
     ];
 
     internal override IEnumerable<BindGroupEntry> GroupEntries() =>
@@ -92,6 +106,8 @@ internal sealed partial class GtaLighting : GameLighting
         new BindGroupEntry { Binding = 16, TextureView = WaveFoamView() },
         new BindGroupEntry { Binding = 17, TextureView = lightTexturesView! },
         new BindGroupEntry { Binding = 18, Sampler = lightTextureSampler! },
+        new BindGroupEntry { Binding = 11, Buffer = lodLightBuffer, Size = GtaLodLightFrame.LightBytes },
+        new BindGroupEntry { Binding = 12, Buffer = lodLightTiles, Size = GtaLodLightFrame.TileBytes },
     ];
 
     internal override void HdrResized() => CreateFogRayTargets();
@@ -118,5 +134,7 @@ internal sealed partial class GtaLighting : GameLighting
         DestroyWaterRipples();
         DestroyWaterWaves();
         lightTextures?.Destroy();
+        lodLightBuffer.Destroy();
+        lodLightTiles.Destroy();
     }
 }
