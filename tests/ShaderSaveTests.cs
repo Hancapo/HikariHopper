@@ -223,8 +223,8 @@ public sealed class ShaderSaveTests
         using var folder = new TempFolder();
         string archivePath = folder.File("props.rpf");
         var archive = new RpfArchive("props.rpf");
-        ArchiveWriter.AddStandalone(archive, "tri.ydr", ShaderValuesTests.Triangle());
-        ArchiveWriter.AddStandalone(archive, "keep.txt", "untouched"u8.ToArray());
+        Rpf7Writer.AddStandalone(archive, "tri.ydr", ShaderValuesTests.Triangle());
+        Rpf7Writer.AddStandalone(archive, "keep.txt", "untouched"u8.ToArray());
         archive.Save(archivePath);
         Rpf7ArchiveNode source = Rpf7ArchiveNode.OpenRoot(archivePath, null);
         var target = new ArchiveEntryTarget(archivePath, "tri.ydr", null, source);
@@ -252,16 +252,16 @@ public sealed class ShaderSaveTests
         using var folder = new TempFolder();
         string archivePath = folder.File("props.rpf");
         var archive = new RpfArchive("props.rpf");
-        ArchiveWriter.AddStandalone(archive, "tri.ydr", ShaderValuesTests.Triangle());
+        Rpf7Writer.AddStandalone(archive, "tri.ydr", ShaderValuesTests.Triangle());
         archive.Save(archivePath);
         byte[] model = ShaderValuesTests.Triangle("default");
         Task? save = null;
         // A model save asked for while an explorer change is being made waits for it, and keeps it.
-        ArchiveWriter.Mutate(archivePath, null, "", edited =>
+        Rpf7Writer.Mutate(archivePath, null, "", edited =>
         {
-            save = Task.Run(() => ArchiveWriter.ReplaceEntry(archivePath, null, "tri.ydr", model));
+            save = Task.Run(() => Rpf7Writer.ReplaceEntry(archivePath, null, "tri.ydr", model));
             Assert.False(save.Wait(300));
-            ArchiveWriter.AddStandalone(edited, "added.txt", "added"u8.ToArray());
+            Rpf7Writer.AddStandalone(edited, "added.txt", "added"u8.ToArray());
         });
         Assert.True(save!.Wait(10_000));
         Rpf7ArchiveNode saved = Rpf7ArchiveNode.OpenRoot(archivePath, null);
@@ -310,7 +310,7 @@ public sealed class SaveTargetTests : ExplorerTestBase
         MakeGame();
         string archivePath = Path.Combine(Work, "props.rpf");
         var archive = new RpfArchive("props.rpf");
-        ArchiveWriter.AddStandalone(archive, "tri.ydr", Textured(4));
+        Rpf7Writer.AddStandalone(archive, "tri.ydr", Textured(4));
         archive.Save(archivePath);
         var bridge = new ExplorerViewModel();
         bridge.OpenGame(Work);
@@ -343,7 +343,7 @@ public sealed class SaveTargetTests : ExplorerTestBase
             TestWait.Pump(10);
         Assert.NotNull(told);
         Assert.Equal("tri_x", Assert.Single(told.Textures).Name);
-        Assert.Equal("tri_x", Rendering.ModelContent.EmbeddedTextures("tri.ydr", told.Data).Textures.Single().Name);
+        Assert.Equal("tri_x", Rendering.ModelContent.EmbeddedTextures("tri.ydr", told.Data).Single().Name);
         Assert.False(bridge.TextureViewer.Modified);
         Assert.Equal(before, File.ReadAllBytes(archivePath));
 

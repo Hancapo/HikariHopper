@@ -1,6 +1,5 @@
 using CommonFury;
 using CommonFury.Textures;
-using FiveFury.Textures;
 using HikariHopper.Infrastructure;
 using HikariHopper.Textures;
 
@@ -18,10 +17,10 @@ public sealed partial class TextureViewerViewModel
     };
 
     /// <summary>DXT optimization transform (Python <c>optimize_texture_compression</c>); replaceable by tests.</summary>
-    internal Func<Texture, Texture> OptimizeCompression { get; set; } = TextureCompression.Optimize;
+    internal Func<DictionaryTexture, DictionaryTexture> OptimizeCompression { get; set; } = TextureCompression.Optimize;
 
     /// <summary>Clipboard image conversion (Python <c>texture_from_clipboard_image</c>); replaceable by tests.</summary>
-    internal Func<RgbaImage, string, Texture> TextureFromClipboardImage { get; set; } = TextureImport.TextureFromClipboardImage;
+    internal Func<RgbaImage, string, DictionaryTexture> TextureFromClipboardImage { get; set; } = TextureImport.TextureFromClipboardImage;
 
     /// <summary>
     /// How many images an import reads at a time: half the processors, at most eight, as a big image holds tens of
@@ -34,7 +33,7 @@ public sealed partial class TextureViewerViewModel
     internal int ImportWorkers { get; set; }
 
     /// <summary>Reads one image an import adds; tests hold it to see an import part way.</summary>
-    internal Func<string, Texture> ReadImportImage { get; set; } = TextureImport.ReadTextureImage;
+    internal Func<string, DictionaryTexture> ReadImportImage { get; set; } = TextureImport.ReadTextureImage;
 
     /// <summary>Resizes every selected texture; <paramref name="filterName"/> is a mip filter such as <c>mitchell</c>.</summary>
     public bool ResizeSelected(int width, int height, string filterName, int minMipSize, bool generateMipmaps)
@@ -115,7 +114,7 @@ public sealed partial class TextureViewerViewModel
     {
         var sources = SelectionRecords().Where(record => TextureFormatNames.IsDxt(record.Item.Texture.Format))
             .Select(record => (record.Row, record.Item.Texture)).ToArray();
-        Func<Texture, Texture> optimize = OptimizeCompression;
+        Func<DictionaryTexture, DictionaryTexture> optimize = OptimizeCompression;
         return StartTransform("Optimizing compression for", texture => optimize(texture), sources);
     }
 
@@ -146,7 +145,7 @@ public sealed partial class TextureViewerViewModel
         if (paths.Count == 0 || SelectedRecord() != record || OperationBusy)
             return false;
         string path = paths[0];
-        Texture texture = record.Texture;
+        DictionaryTexture texture = record.Texture;
         bool generate = texture.MipCount > 1;
         int stop = Math.Max(1, Math.Max(texture.Width, texture.Height) >> Math.Max(0, texture.MipCount - 1));
         return StartTransform("Replacing", source =>
@@ -188,6 +187,7 @@ public sealed partial class TextureViewerViewModel
         catch (Exception exception) when (exception is IOException or ArgumentException or UnauthorizedAccessException
             or NotSupportedException)
         {
+            Logger.Warning(exception, "Couldn't import images");
             SetStatus($"Could not import images: {exception.Message}");
             return false;
         }
@@ -303,16 +303,16 @@ public sealed partial class TextureViewerViewModel
             SetStatus($"A texture named {normalized} already exists");
             return false;
         }
-        Texture renamed = TextureOperations.WithName(record.Texture, normalized);
+        DictionaryTexture renamed = record.Texture.WithName(normalized);
         if (!ReplaceDictionaryTexture(selectedIndex, renamed))
             return false;
         PushUndo("Rename texture", TextureUndoKind.Replace, selectedIndex, [record.Texture]);
         if (ydrDocument is not null)
         {
             IReadOnlySet<string> deletedBefore = undoStack[^1].DeletedOrigins;
-            foreach (Texture original in ydrDocument.Dictionary.Textures)
+            foreach (DictionaryTexture original in ydrDocument.Dictionary.Textures)
             {
-                string originalName = original.Name ?? "";
+                string originalName = original.Name;
                 if (deletedBefore.Contains(originalName) || textureRenames.GetValueOrDefault(originalName, originalName) != record.Name)
                     continue;
                 deletedTextureOrigins.Remove(originalName);
@@ -367,7 +367,7 @@ public sealed partial class TextureViewerViewModel
             return false;
         int row = selectedIndex;
         TextureSet original = dictionary!;
-        Texture[] textures = [.. original.Textures.Where((_, index) => !selectedRows.Contains(index))];
+        DictionaryTexture[] textures = [.. original.Textures.Where((_, index) => !selectedRows.Contains(index))];
         int count = SelectedCount;
         // Removal preserves surviving objects verbatim. Pre-existing duplicate names or malformed neighbours must not
         // prevent repairing a document. Save still validates; undo restores even an invalid input.
@@ -391,7 +391,7 @@ public sealed partial class TextureViewerViewModel
             return false;
         TextureUndoAction action = undoStack[^1];
         undoStack.RemoveAt(undoStack.Count - 1);
-        List<Texture> textures = [.. dictionary.Textures];
+        List<DictionaryTexture> textures = [.. dictionary.Textures];
         if (action.Kind == TextureUndoKind.Snapshot)
         {
             // Undo restores an imported state verbatim, including duplicate names. Serialization still validates the
@@ -504,7 +504,7 @@ public sealed partial class TextureViewerViewModel
         {
             if (request.Source is null)
                 return false;
-            name = request.Source.Name ?? "";
+            name = request.Source.Name;
         }
         else
         {
@@ -520,17 +520,18 @@ public sealed partial class TextureViewerViewModel
         operationBusy = true;
         SetStatus($"Pasting {name}…");
         EmitStateChanged();
-        Func<RgbaImage, string, Texture> convert = TextureFromClipboardImage;
+        Func<RgbaImage, string, DictionaryTexture> convert = TextureFromClipboardImage;
         pool.Start(() =>
         {
-            Texture texture;
+            DictionaryTexture texture;
             try
             {
-                Texture decoded = convert(request.Image, name);
+                DictionaryTexture decoded = convert(request.Image, name);
                 texture = TextureOperations.Adopt(decoded, replaceSelected ? request.Source : null);
             }
             catch (Exception exception)
             {
+                Logger.Warning(exception, "Couldn't paste an image");
                 Post(() => TransformFailed(request.Generation, "Paste", exception.Message));
                 return;
             }
@@ -549,8 +550,8 @@ public sealed partial class TextureViewerViewModel
         EmitStateChanged();
         // Reuse background decoding, but deliver the full RGBA base mip to the clipboard rather than to the preview.
         int token = generation;
-        Texture texture = record.Texture;
-        Func<Texture, string, int, RgbaImage> decode = DecodeImage;
+        DictionaryTexture texture = record.Texture;
+        Func<DictionaryTexture, string, int, RgbaImage> decode = DecodeImage;
         pool.Start(() =>
         {
             RgbaImage image;
@@ -560,6 +561,7 @@ public sealed partial class TextureViewerViewModel
             }
             catch (Exception exception)
             {
+                Logger.Warning(exception, "Couldn't copy an image");
                 Post(() => CopyImageFailed(token, exception.Message));
                 return;
             }
@@ -597,13 +599,13 @@ public sealed partial class TextureViewerViewModel
         EmitStateChanged();
     }
 
-    private void PasteCompleted(int token, int row, Texture texture)
+    private void PasteCompleted(int token, int row, DictionaryTexture texture)
     {
         if (token != generation)
             return;
         operationBusy = false;
         TextureSet original = dictionary!;
-        List<Texture> textures = [.. original.Textures];
+        List<DictionaryTexture> textures = [.. original.Textures];
         if (row < 0)
         {
             row = textures.Count;
@@ -638,17 +640,17 @@ public sealed partial class TextureViewerViewModel
         SetStatus($"Importing {paths.Count} images…");
         EmitStateChanged();
         int token = generation;
-        Texture[] original = [.. dictionary!.Textures];
+        DictionaryTexture[] original = [.. dictionary!.Textures];
         int workers = ImportWorkers > 0 ? ImportWorkers : DefaultImportWorkers;
         pool.Start(() =>
         {
-            var sources = new Dictionary<string, Texture>(StringComparer.Ordinal);
-            foreach (Texture texture in original)
+            var sources = new Dictionary<string, DictionaryTexture>(StringComparer.Ordinal);
+            foreach (DictionaryTexture texture in original)
                 sources.TryAdd(TextureSet.Lower(texture.Name), texture);
             // Read several at a time: each file's decode and compression is its own, and they take nearly all of an
             // import's time. A Cancel stops new files from starting; a failure stops the rest, and the first in the
             // files' order is the one reported.
-            var read = new Texture[paths.Count];
+            var read = new DictionaryTexture[paths.Count];
             int finished = 0, failedAt = int.MaxValue;
             string? failure = null;
             var failing = new Lock();
@@ -689,7 +691,7 @@ public sealed partial class TextureViewerViewModel
             }
             // Ordered by first occurrence; a later file with the same name replaces the earlier texture in place.
             var order = new List<string>();
-            var imported = new Dictionary<string, Texture>(StringComparer.Ordinal);
+            var imported = new Dictionary<string, DictionaryTexture>(StringComparer.Ordinal);
             for (int index = 0; index < paths.Count; index++)
             {
                 string key = Path.GetFileNameWithoutExtension(paths[index]).ToLowerInvariant();
@@ -710,7 +712,7 @@ public sealed partial class TextureViewerViewModel
     }
 
     private void ImageImportCompleted(int token, CancellationToken cancel,
-        IReadOnlyList<KeyValuePair<string, Texture>> imported)
+        IReadOnlyList<KeyValuePair<string, DictionaryTexture>> imported)
     {
         if (token != generation)
             return;
@@ -723,11 +725,11 @@ public sealed partial class TextureViewerViewModel
         operationBusy = false;
         EndWork();
         TextureSet original = dictionary!;
-        var textures = new List<Texture>();
+        var textures = new List<DictionaryTexture>();
         var selected = new SortedSet<int>();
         var keys = imported.Select(pair => pair.Key).ToHashSet(StringComparer.Ordinal);
         var remaining = imported.ToList();
-        foreach (Texture texture in original.Textures)
+        foreach (DictionaryTexture texture in original.Textures)
         {
             string key = TextureSet.Lower(texture.Name);
             if (!keys.Contains(key))
@@ -756,8 +758,8 @@ public sealed partial class TextureViewerViewModel
 
     /// <summary>Runs <paramref name="transform"/> on each source in the background and commits all results as one
     /// undo step, or none when any texture fails (Python <c>_start_transform</c>).</summary>
-    internal bool StartTransform(string operation, Func<Texture, Texture> transform,
-        IReadOnlyList<(int Row, Texture Texture)>? sources = null)
+    internal bool StartTransform(string operation, Func<DictionaryTexture, DictionaryTexture> transform,
+        IReadOnlyList<(int Row, DictionaryTexture Texture)>? sources = null)
     {
         if (SelectedRecord() is not { } record || OperationBusy || selectedRows.Count == 0)
             return false;
@@ -766,28 +768,28 @@ public sealed partial class TextureViewerViewModel
             return false;
         operationBusy = true;
         string label = SelectedCount == 1 ? record.Name : $"{SelectedCount} textures";
-        CancellationToken cancel = BeginWork(WorkTitle(operation), sources.Count, sources[0].Texture.Name ?? "", cancellable: true);
+        CancellationToken cancel = BeginWork(WorkTitle(operation), sources.Count, sources[0].Texture.Name, cancellable: true);
         SetStatus($"{operation} {label}…");
         EmitStateChanged();
         int token = generation;
         pool.Start(() =>
         {
-            var results = new List<(int Row, Texture Texture)>();
+            var results = new List<(int Row, DictionaryTexture Texture)>();
             for (int index = 0; index < sources.Count; index++)
             {
-                (int row, Texture source) = sources[index];
+                (int row, DictionaryTexture source) = sources[index];
                 if (cancel.IsCancellationRequested)
                 {
                     Post(() => TransformCancelled(token, operation));
                     return;
                 }
-                (int done, string name) = (index, source.Name ?? "");
+                (int done, string name) = (index, source.Name);
                 Post(() => WorkReached(token, done, name));
                 try
                 {
-                    Texture transformed = transform(source);
+                    DictionaryTexture transformed = transform(source);
                     if (!ReferenceEquals(transformed, source))
-                        results.Add((row, TextureOperations.CarryMetadata(transformed, source)));
+                        results.Add((row, TextureOperations.Adopt(transformed, source)));
                 }
                 catch (Exception exception)
                 {
@@ -821,7 +823,7 @@ public sealed partial class TextureViewerViewModel
     }
 
     private void TransformCompleted(int token, CancellationToken cancel, string operation,
-        IReadOnlyList<(int Row, Texture Texture)> results)
+        IReadOnlyList<(int Row, DictionaryTexture Texture)> results)
     {
         if (token != generation)
             return;
@@ -840,8 +842,8 @@ public sealed partial class TextureViewerViewModel
             return;
         }
         TextureSet original = dictionary!;
-        List<Texture> textures = [.. original.Textures];
-        foreach ((int row, Texture texture) in results)
+        List<DictionaryTexture> textures = [.. original.Textures];
+        foreach ((int row, DictionaryTexture texture) in results)
             textures[row] = texture;
         if (!ReplaceDictionary(textures))
         {
@@ -874,16 +876,16 @@ public sealed partial class TextureViewerViewModel
         RequestAllThumbnails();
     }
 
-    private bool ReplaceDictionaryTexture(int row, Texture texture)
+    private bool ReplaceDictionaryTexture(int row, DictionaryTexture texture)
     {
         if (dictionary is null || row < 0 || row >= dictionary.Textures.Length)
             return false;
-        List<Texture> textures = [.. dictionary.Textures];
+        List<DictionaryTexture> textures = [.. dictionary.Textures];
         textures[row] = texture;
         return ReplaceDictionary(textures);
     }
 
-    private bool ReplaceDictionary(IEnumerable<Texture> textures)
+    private bool ReplaceDictionary(IEnumerable<DictionaryTexture> textures)
     {
         if (dictionary is null)
             return false;
@@ -901,16 +903,16 @@ public sealed partial class TextureViewerViewModel
         return true;
     }
 
-    private void PushUndo(string label, TextureUndoKind kind, int row, IReadOnlyList<Texture> textures)
+    private void PushUndo(string label, TextureUndoKind kind, int row, IReadOnlyList<DictionaryTexture> textures)
     {
         undoStack.Add(new TextureUndoAction(label, kind, row, [.. textures], revision, [.. selectedRows],
             [.. textureRenames], new HashSet<string>(deletedTextureOrigins, StringComparer.Ordinal)));
         if (ydrDocument is not null)
         {
-            var currentNames = new HashSet<string>(dictionary!.Textures.Select(texture => texture.Name ?? ""), StringComparer.Ordinal);
-            foreach (Texture original in ydrDocument.Dictionary.Textures)
+            var currentNames = new HashSet<string>(dictionary!.Textures.Select(texture => texture.Name), StringComparer.Ordinal);
+            foreach (DictionaryTexture original in ydrDocument.Dictionary.Textures)
             {
-                string name = original.Name ?? "";
+                string name = original.Name;
                 if (!currentNames.Contains(textureRenames.GetValueOrDefault(name, name)))
                     deletedTextureOrigins.Add(name);
             }

@@ -12,7 +12,7 @@ public sealed class TextureProcessingTests
     [Fact]
     public void DecodesChannels()
     {
-        Texture texture = Red();
+        DictionaryTexture texture = Read(Red());
         Assert.Equal([255, 0, 0, 255], TextureOperations.DecodeImage(texture).Pixels[..4].ToArray());
         Assert.Equal([255, 255, 255, 255], TextureOperations.DecodeImage(texture, "r").Pixels[..4].ToArray());
         Assert.Equal([0, 0, 0, 255], TextureOperations.DecodeImage(texture, "g").Pixels[..4].ToArray());
@@ -23,8 +23,8 @@ public sealed class TextureProcessingTests
     [Fact]
     public void DecodesRequestedMipLevel()
     {
-        var texture = new Texture("mipped", 2, 2, TextureFormat.B8G8R8A8Unorm, 2,
-            [.. Repeat([0, 0, 255, 255], 4), 0, 255, 0, 255]);
+        var texture = new DictionaryTexture("mipped", new TextureSurface(2, 2, TextureFormat.B8G8R8A8Unorm, 2,
+            (byte[])[.. Repeat([0, 0, 255, 255], 4), 0, 255, 0, 255]));
         RgbaImage mip = TextureOperations.DecodeImage(texture, mip: 1);
         Assert.Equal((1, 1), (mip.Width, mip.Height));
         Assert.Equal([0, 255, 0, 255], mip.Pixels.ToArray());
@@ -50,7 +50,7 @@ public sealed class TextureProcessingTests
     [Fact]
     public void StopSizeProducesTheRequestedShortEdge()
     {
-        Texture texture = TextureProcessing.Encode(Solid(16, 32, 0, 0, 0, 0), new TextureEncodingOptions
+        DictionaryTexture texture = Encoded(Solid(16, 32, 0, 0, 0, 0), new TextureEncodingOptions
         {
             Format = TextureFormat.BC1Unorm,
             MinimumMipDimension = TextureDimensions.MipStopSize(16, 32, 4),
@@ -61,13 +61,15 @@ public sealed class TextureProcessingTests
     [Fact]
     public void ResizeReturnsAValidTextureWithTheSourceMetadata()
     {
-        Texture source = Red("paint");
-        source.Usage = TextureUsage.Diffuse;
-        Texture result = TextureOperations.Resize(source, 4, 4, ImageFilter.Mitchell, 1, generateMipmaps: true);
+        Texture read = Red("paint");
+        read.Usage = TextureUsage.Diffuse;
+        DictionaryTexture result = TextureOperations.Resize(Read(read), 4, 4, ImageFilter.Mitchell, 1, generateMipmaps: true);
         Assert.Equal("paint", result.Name);
         Assert.Equal((4, 4, 3), (result.Width, result.Height, result.MipCount));
-        Assert.Equal(source.Usage, result.Usage);
-        Assert.True(result.Validate().IsValid);
+        // Written back with the usage it was read with.
+        Texture written = YtdSource.ToTexture(result);
+        Assert.Equal(TextureUsage.Diffuse, written.Usage);
+        Assert.True(written.Validate().IsValid);
     }
 
     [Theory]
@@ -103,10 +105,10 @@ public sealed class TextureProcessingTests
     public void DxtOnePunchThroughAlphaIsNotTreatedAsOpaque()
     {
         // Endpoint ordering enables DXT1 punch-through; all sixteen indices select alpha.
-        var source = new Texture("paint", 4, 4, TextureFormat.BC1Unorm, 1, Convert.FromHexString("0000ffffffffffff"));
-        Texture result = TextureCompression.Optimize(source);
+        var source = new DictionaryTexture("paint", new TextureSurface(4, 4, TextureFormat.BC1Unorm, 1, Convert.FromHexString("0000ffffffffffff")));
+        DictionaryTexture result = TextureCompression.Optimize(source);
         Assert.Equal(TextureFormat.BC3Unorm, result.Format);
-        RgbaImage decoded = TextureProcessing.Decode(result);
+        RgbaImage decoded = Decoded(result);
         for (int offset = 3; offset < decoded.Pixels.Length; offset += 4)
             Assert.Equal(0, decoded.Pixels[offset]);
     }
@@ -114,12 +116,12 @@ public sealed class TextureProcessingTests
     [Fact]
     public void EveryExistingMipIsEncodedAtMaximumQuality()
     {
-        Texture source = CompressionTests.MakeTexture(TextureFormat.BC3Unorm);
-        Texture result = TextureCompression.Optimize(source);
+        DictionaryTexture source = Read(CompressionTests.MakeTexture(TextureFormat.BC3Unorm));
+        DictionaryTexture result = TextureCompression.Optimize(source);
         Assert.Equal(TextureFormat.BC1Unorm, result.Format);
         for (int mip = 0; mip < source.MipCount; mip++)
         {
-            Texture expected = TextureProcessing.Encode(TextureProcessing.Decode(source, mip), new TextureEncodingOptions
+            DictionaryTexture expected = Encoded(Decoded(source, mip), new TextureEncodingOptions
             {
                 Format = TextureFormat.BC1Unorm, Quality = 1, GenerateMipmaps = false,
             });
@@ -158,7 +160,7 @@ public sealed class TextureProcessingTests
         {
             string path = folder.File("sized" + extension);
             WriteImage(path, Solid(width, height, 30, 60, 90, 255));
-            Texture texture = TextureImport.ReadTextureImage(path);
+            DictionaryTexture texture = TextureImport.ReadTextureImage(path);
             Assert.Equal("sized", texture.Name);
             Assert.Equal(expected, string.Join(",", texture.Mips.Select(mip => $"{mip.Width}x{mip.Height}")));
         }
@@ -171,9 +173,9 @@ public sealed class TextureProcessingTests
         string path = folder.File("quality.png");
         RgbaImage image = Solid(13, 7, 30, 60, 90, 255);
         WriteImage(path, image);
-        Texture result = TextureImport.ReadTextureImage(path);
+        DictionaryTexture result = TextureImport.ReadTextureImage(path);
         RgbaImage resized = image.Resize(16, 8, new ImageResizeOptions(ImageFilter.Mitchell, ImageColorSpace.Linear));
-        Texture expected = TextureProcessing.Encode(resized, new TextureEncodingOptions
+        DictionaryTexture expected = Encoded(resized, new TextureEncodingOptions
         {
             Format = TextureFormat.BC1Unorm, Quality = 1, MinimumMipDimension = TextureDimensions.MipStopSize(16, 8, 4),
         }, "quality");

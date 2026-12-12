@@ -1,9 +1,9 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using HikariHopper.Gpu;
+using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
 using GameFormat = CommonFury.Textures.TextureFormat;
-using GameTexture = FiveFury.Textures.Texture;
 
 namespace HikariHopper.Rendering;
 
@@ -113,10 +113,10 @@ internal sealed unsafe partial class ViewportRenderer
     private TextureView? flat;
     // A missing second diffuse layer lays nothing over the paint.
     private TextureView? clear;
-    private readonly Dictionary<GameTexture, TextureView?> textures = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<DictionaryTexture, TextureView?> textures = new(ReferenceEqualityComparer.Instance);
     // Each uploaded texture's GPU texture, and its sRGB view, for the colour slots of RDR2's material.
-    private readonly Dictionary<GameTexture, HikariHopper.Gpu.Texture> uploadedOf = new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<GameTexture, TextureView?> srgbViews = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<DictionaryTexture, HikariHopper.Gpu.Texture> uploadedOf = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<DictionaryTexture, TextureView?> srgbViews = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<HikariHopper.Gpu.Texture> uploaded = new(ReferenceEqualityComparer.Instance);
     private Buffer? surfaceVertices;
     private Buffer? surfaceIndices;
@@ -404,6 +404,7 @@ internal sealed unsafe partial class ViewportRenderer
             return;
         origin = drawable.Origin;
         modelLights = drawable.Lights;
+        modelLightValues = drawable.LightValues;
         modelLit = null;
         surfaceVertices = Upload((ReadOnlySpan<SurfaceVertex>)drawable.Vertices, SurfaceVertex.Size);
         surfaceIndices = Upload((ReadOnlySpan<uint>)drawable.Indices, sizeof(uint), BufferUsage.Index);
@@ -792,12 +793,12 @@ internal sealed unsafe partial class ViewportRenderer
     /// A game image on the GPU, uploaded once per scene; null when its format or shape can't be drawn, a cube among
     /// them (<see cref="CubeView"/>).
     /// </summary>
-    private TextureView? View(GameTexture? texture) => texture is { Shape.Dimension: CommonFury.Textures.TextureDimension.Cube } ? null : Uploaded(texture);
+    private TextureView? View(DictionaryTexture? texture) => texture is { Shape.Dimension: CommonFury.Textures.TextureDimension.Cube } ? null : Uploaded(texture);
 
     /// <summary>A game cube on the GPU, as <see cref="View"/> has an image; null for anything else.</summary>
-    private TextureView? CubeView(GameTexture? texture) => texture is { Shape.Dimension: CommonFury.Textures.TextureDimension.Cube } ? Uploaded(texture) : null;
+    private TextureView? CubeView(DictionaryTexture? texture) => texture is { Shape.Dimension: CommonFury.Textures.TextureDimension.Cube } ? Uploaded(texture) : null;
 
-    private TextureView? Uploaded(GameTexture? texture)
+    private TextureView? Uploaded(DictionaryTexture? texture)
     {
         if (texture is null)
             return null;
@@ -808,7 +809,7 @@ internal sealed unsafe partial class ViewportRenderer
         return view;
     }
 
-    private TextureView? Upload(GameTexture source)
+    private TextureView? Upload(DictionaryTexture source)
     {
         if (CreateTexture(source) is not var (texture, block))
             return null;
@@ -821,7 +822,7 @@ internal sealed unsafe partial class ViewportRenderer
     /// A game texture's GPU texture, made but not written, and its formats' block size; null when its format or shape
     /// can't be drawn.
     /// </summary>
-    private (HikariHopper.Gpu.Texture Texture, int Block)? CreateTexture(GameTexture source)
+    private (HikariHopper.Gpu.Texture Texture, int Block)? CreateTexture(DictionaryTexture source)
     {
         // The shaders read texels as stored (albedo is squared by the lighting, as in the game), so sRGB formats are
         // read through their plain counterparts.
@@ -860,7 +861,7 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     /// <summary>One mip level of a game texture into its GPU texture; how many bytes that was.</summary>
-    private long WriteLevel(GameTexture source, HikariHopper.Gpu.Texture texture, int block, int level)
+    private long WriteLevel(DictionaryTexture source, HikariHopper.Gpu.Texture texture, int block, int level)
     {
         long bytes = 0;
         for (int first = 0; ;)
@@ -878,10 +879,10 @@ internal sealed unsafe partial class ViewportRenderer
     /// at most <paramref name="rows"/>, within one face of a cube (its faces' rows one after another): how many bytes
     /// that was, whether the level is done, and how many rows.
     /// </summary>
-    private (long Bytes, bool Done, int Rows) WriteRows(GameTexture source, HikariHopper.Gpu.Texture texture, int block, int level, int first, int rows)
+    private (long Bytes, bool Done, int Rows) WriteRows(DictionaryTexture source, HikariHopper.Gpu.Texture texture, int block, int level, int first, int rows)
     {
         int faces = source.Shape.Faces;
-        CommonFury.Textures.TextureSubresource part = source.GetSubresource(level);
+        CommonFury.Textures.TextureSubresource part = source.Surface.GetSubresource(level);
         // A mip smaller than a block is still a whole block.
         uint width = (uint)((part.Mip.Width + block - 1) / block * block), height = (uint)((part.Mip.Height + block - 1) / block * block);
         int total = (int)height / block, pitch = part.Mip.RowPitch;
@@ -896,16 +897,16 @@ internal sealed unsafe partial class ViewportRenderer
         };
         var layout = new TexelCopyBufferLayout { BytesPerRow = (uint)pitch, RowsPerImage = (uint)count };
         var size = new Extent3D(width, (uint)(count * block), 1);
-        ReadOnlySpan<byte> data = source.GetEncodedSlice(level, 0, face).Slice(start * pitch, count * pitch);
+        ReadOnlySpan<byte> data = source.Surface.GetEncodedSlice(level, 0, face).Span.Slice(start * pitch, count * pitch);
         queue.WriteTexture(copy, data, layout, size);
         return (data.Length, first + count == total * faces, count);
     }
 
     /// <summary>The bytes a row of a game texture's mip level holds (a row of blocks, for a compressed format).</summary>
-    private static int RowBytes(GameTexture source, int level) => source.GetSubresource(level).Mip.RowPitch;
+    private static int RowBytes(DictionaryTexture source, int level) => source.Surface.GetSubresource(level).Mip.RowPitch;
 
     /// <summary>A written texture, kept for the scene (or the world) and viewed.</summary>
-    private TextureView Register(GameTexture source, HikariHopper.Gpu.Texture texture)
+    private TextureView Register(DictionaryTexture source, HikariHopper.Gpu.Texture texture)
     {
         uploaded.Add(texture);
         uploadedOf[source] = texture;

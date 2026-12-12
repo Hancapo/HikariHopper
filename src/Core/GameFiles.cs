@@ -2,9 +2,31 @@ using System.Text;
 
 namespace HikariHopper.Core;
 
-/// <summary>Data files of a GTA V game, read from its archives: the timecycle's, the water's.</summary>
+/// <summary>Files of a game, read from its folder and its archives: GTA V's timecycle, its water, a model's textures.</summary>
 internal static class GameFiles
 {
+    /// <summary>A file of the game by its path from the game folder, RPFs included, read with a reader of its own.</summary>
+    public static byte[] Read(LoadedGame game, string path)
+    {
+        string[] parts = path.Split('/');
+        int first = Array.FindIndex(parts, part => part.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase));
+        if (first < 0 || first == parts.Length - 1)
+            return File.ReadAllBytes(Path.Combine([game.Root, .. parts]));
+        var reader = new RpfProvider();
+        try
+        {
+            reader.ApplyLoadedGame(game);
+            reader.OpenArchive(Path.Combine([game.Root, .. parts[..(first + 1)]]));
+            EntryRecord record = reader.ArchiveEntryFromRoot(string.Join('/', parts[(first + 1)..]))
+                ?? throw new FileNotFoundException($"{parts[^1]} is no longer in {parts[first]}");
+            return reader.ReadEntryBytes(record);
+        }
+        finally
+        {
+            reader.Close();
+        }
+    }
+
     /// <summary>
     /// A text file from the first of <paramref name="places"/> that has it (an archive in the game folder and the file's
     /// path in it): the update's, say, before the base game's; null when none has it.

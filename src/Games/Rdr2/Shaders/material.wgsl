@@ -214,19 +214,16 @@ fn diffuse_burley(ndotv: f32, ndotl: f32, ldoth: f32, roughness: f32) -> f32 {
 }
 
 // Unshadowed local direct light (RedFury's, copied): Scene/light.wgsl's local lights, for a model in the viewer and the
-// world alike. The CPU's conservative screen tiles bound the light loop; exact radial and cone rejection happens here,
+// world alike. The CPU's conservative clusters of the view bound the light loop; exact radial and cone rejection happens here,
 // blended surfaces included.
 fn local_irradiance(pixel: vec2f, position: vec3f, n: vec3f, v: vec3f, base_colour: vec3f,
     f0: vec3f, roughness: f32, metallic: f32, specular_scale: f32, edge_strength: f32) -> vec3f {
-    let tile = local_light_tile();
+    let list = local_light_list();
     let ndotv = max(dot(n, v), 0.0001);
     var radiance = vec3f(0.0);
-    for (var word = 0u; word < 16u; word++) {
-        var mask = local_light_word(tile, word);
-        while (mask != 0u) {
-            let index = word * 32u + firstTrailingBit(mask);
-            mask &= mask - 1u;
-            let light = local_lights[index];
+    for (var i = 0u; i < list.y; i++) {
+        {
+            let light = local_lights[local_light_tiles[list.x + i]];
             let delta = local_light_point(light) - position;
             let distance = length(delta);
             if (distance >= light.position_radius.w) { continue; }

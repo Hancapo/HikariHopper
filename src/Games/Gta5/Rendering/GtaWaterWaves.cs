@@ -1,6 +1,6 @@
 using System.Numerics;
 using HikariHopper.Core;
-using GameTexture = FiveFury.Textures.Texture;
+using HikariHopper.Textures;
 
 namespace HikariHopper.Rendering;
 
@@ -21,5 +21,5 @@ internal sealed record GtaWaveQuad(Vector4 Rectangle, float Amplitude, Vector2 D
 /// What GTA V's water waves are simulated with (ViewportRenderer.WaterWaves.cs): graphics.ytd's ocean and shore wave
 /// textures, the weather's waves, and water.xml's calming and wave quads.
 /// </summary>
-internal sealed record GtaWaterWaves(GameTexture? OceanWaves, GameTexture? ShoreWaves, GameWeatherWater Weather,
+internal sealed record GtaWaterWaves(DictionaryTexture? OceanWaves, DictionaryTexture? ShoreWaves, GameWeatherWater Weather,
     IReadOnlyList<GtaCalmingQuad> Calming, IReadOnlyList<GtaWaveQuad> Waves);

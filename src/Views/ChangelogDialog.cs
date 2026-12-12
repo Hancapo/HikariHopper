@@ -171,14 +171,9 @@ public sealed class ChangelogDialog : ModalSheet
         }
     }
 
-    // A game's mark by the name its heading gives it (its short title or its title): GTA V's V, RDR2's II; none for a
-    // heading that names no game.
+    // A game's mark by the name its heading gives it (its short title or its title), as its newest edition draws it;
+    // none for a heading that names no game.
     private static string? MarkOf(string name) =>
         GameCatalog.Games.FirstOrDefault(game => name.Equals(game.ShortTitle, StringComparison.OrdinalIgnoreCase)
-            || name.Equals(game.Title, StringComparison.OrdinalIgnoreCase))?.Id switch
-        {
-            GameCatalog.GtaV => GameSettings.EnhancedEdition,
-            GameCatalog.Rdr2 => GameSettings.Rdr2Edition,
-            _ => null,
-        };
+            || name.Equals(game.Title, StringComparison.OrdinalIgnoreCase))?.Editions[0].Id;
 }

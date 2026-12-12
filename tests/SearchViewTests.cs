@@ -50,7 +50,8 @@ public sealed class SearchViewTests : ExplorerTestBase
         Assert.False(navigation.AddressBar.IsVisible);
         Assert.False(navigation.SearchField.IsVisible);
         Assert.True(navigation.QueryField.IsKeyboardFocusWithin);
-        Assert.Equal("house", navigation.ScopeButton.IconKind);
+        Assert.Equal("house", navigation.ScopeIcon.IconName);
+        Assert.Equal("Whole game", navigation.ScopeButton.Text);
         Assert.Same(navigation.SearchScopeSlot, navigation.ScopeWell.Parent);
         // Open with nothing typed, the folders stay as they were.
         Assert.True(workspace.ShowsFolders);
@@ -85,7 +86,8 @@ public sealed class SearchViewTests : ExplorerTestBase
         Assert.True(navigation.ScopeWell.IsVisible);
         Assert.Same(navigation.ScopeSlot, navigation.ScopeWell.Parent);
         Assert.Same(navigation.SearchBox, navigation.ScopeSlot.Parent);
-        Assert.Equal("folder", navigation.ScopeButton.IconKind);
+        Assert.Equal("folder", navigation.ScopeIcon.IconName);
+        Assert.Equal("Folder", navigation.ScopeButton.Text);
         Assert.Equal("", navigation.SearchField.KeyCap);
         Point scopeAt = navigation.ScopeButton.TranslatePoint(default, navigation.SearchField)!.Value;
         Assert.Equal(navigation.SearchField.Bounds.Width - 3, scopeAt.X + navigation.ScopeButton.Bounds.Width, 1);
@@ -103,7 +105,7 @@ public sealed class SearchViewTests : ExplorerTestBase
         var menu = Assert.IsType<Views.Controls.RetroMenu>(navigation.ScopeMenu);
         var items = menu.Items.OfType<Views.Controls.RetroMenuItem>().ToArray();
         // The names only, with icons; what each covers is a tooltip.
-        Assert.Equal(["Folder", "RPF", "Game"], items.Select(item => item.Text));
+        Assert.Equal(["Folder", "This RPF", "Whole game"], items.Select(item => item.Text));
         Assert.Equal(["folder", "package", "house"], items.Select(item => item.IconName));
         Assert.All(items, item => Assert.Equal("", item.ShortcutText));
         Assert.False(items[1].IsEnabled);
@@ -114,7 +116,29 @@ public sealed class SearchViewTests : ExplorerTestBase
         Assert.True(bridge.IsSearching);
         Assert.Equal("readme", bridge.SearchText);
         Assert.Equal("1 file", bridge.TabTitle);
-        Assert.Equal("house", navigation.ScopeButton.IconKind);
+        Assert.Equal("house", navigation.ScopeIcon.IconName);
+        Assert.Equal("Whole game", navigation.ScopeButton.Text);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheSearchRowsXLeavesTheSearchAndTheScopeFitsItsName()
+    {
+        var (window, bridge, navigation, _) = Open();
+        navigation.SearchField.Focus();
+        TestWait.Settle();
+        Assert.True(bridge.IsSearching);
+        Assert.True(navigation.EndSearchButton.IsEffectivelyVisible);
+        // The query keeps clear of everything at its end, the X included.
+        Point endAt = navigation.EndSearchButton.TranslatePoint(default, navigation.QueryField)!.Value;
+        Assert.True(navigation.QueryField.Bounds.Width - navigation.QueryField.TrailingSpace <= navigation.SearchTools.TranslatePoint(default, navigation.QueryField)!.Value.X);
+        Assert.True(endAt.X + navigation.EndSearchButton.Bounds.Width <= navigation.QueryField.Bounds.Width);
+        // The scope as wide as its name between its icon and its chevron.
+        Assert.True(navigation.ScopeButton.Width > 56);
+        navigation.EndSearchButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        TestWait.Settle();
+        Assert.False(bridge.IsSearching);
+        Assert.True(navigation.SearchBox.IsVisible);
         window.Close();
     }
 
@@ -127,7 +151,8 @@ public sealed class SearchViewTests : ExplorerTestBase
         // The search row, Folder chosen, the query taking the keyboard.
         Assert.True(bridge.IsSearching);
         Assert.Equal(SearchScope.Folder, bridge.SearchScopeValue);
-        Assert.Equal("folder", navigation.ScopeButton.IconKind);
+        Assert.Equal("folder", navigation.ScopeIcon.IconName);
+        Assert.Equal("Folder", navigation.ScopeButton.Text);
         Assert.True(navigation.QueryField.IsKeyboardFocusWithin);
         Assert.True(navigation.SubfoldersToggle.IsVisible);
         Assert.False(navigation.SubfoldersToggle.Raised);
@@ -145,16 +170,17 @@ public sealed class SearchViewTests : ExplorerTestBase
         Assert.Equal(["mods/readme.txt"], bridge.EntriesModel.Select(item => item.Path));
         Assert.True(((EntryTable)workspace.EntriesView!).LocationWidth > 0);
 
-        // Only the folder has subfolders to add: with Game the toggle isn't there, and the query takes its room.
-        double withToggle = navigation.QueryField.TrailingSpace;
+        // Only the folder has subfolders to add: with the whole game the toggle isn't there. Either way the query keeps
+        // clear of what sits at its end, the scope's name as wide as it is.
+        Assert.Equal(navigation.SearchTools.Bounds.Width + 9, navigation.QueryField.TrailingSpace, 1);
         bridge.BeginSearch(SearchScope.Everywhere);
         TestWait.Settle();
         Assert.False(navigation.SubfoldersToggle.IsVisible);
-        Assert.True(navigation.QueryField.TrailingSpace < withToggle);
+        Assert.Equal(navigation.SearchTools.Bounds.Width + 9, navigation.QueryField.TrailingSpace, 1);
         bridge.BeginSearch(SearchScope.Folder);
         TestWait.Settle();
         Assert.True(navigation.SubfoldersToggle.IsVisible);
-        Assert.Equal(withToggle, navigation.QueryField.TrailingSpace);
+        Assert.Equal(navigation.SearchTools.Bounds.Width + 9, navigation.QueryField.TrailingSpace, 1);
         window.Close();
     }
 

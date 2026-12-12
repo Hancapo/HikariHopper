@@ -64,9 +64,6 @@ internal static class NavmeshMesh
     private static readonly uint WallCover = Pack("#FACC15");
     private static readonly uint DisabledCover = ViewportMesh.Pack(T.TextFaint);
 
-    /// <summary>The headings the parts panel lists a navmesh's marks under.</summary>
-    internal const string GroundSection = "Ground", EdgeSection = "Edges", LinkSection = "Links", CoverSection = "Cover points";
-
     /// <summary>The navmesh, relative to the middle of its vertices.</summary>
     public static ViewportMesh Build(Ynv navmesh, Vector3 origin)
     {
@@ -101,7 +98,7 @@ internal static class NavmeshMesh
             }
             (string name, uint colour, _) = Grounds.First(ground => ground.Applies(polygon));
             // The polygon and its outline wear its ground's mark; a ribbon along an edge wears the edge's.
-            int ground = mesh.Explain(name, colour, GroundSection);
+            int ground = mesh.Explain(name, colour, PartHeadings.Ground);
             mesh.Mark(ground);
             // Fanned into triangles whose own edges aren't drawn: they aren't the polygon's.
             for (int i = 1; i + 1 < count; i++)
@@ -116,7 +113,7 @@ internal static class NavmeshMesh
                 Vector3 a = corners[i], b = corners[(i + 1) % count];
                 if (first + i < edges.Count && Special(edges[first + i]) is { } special)
                 {
-                    mesh.Mark(mesh.Explain(special.Name, special.Colour, EdgeSection));
+                    mesh.Mark(mesh.Explain(special.Name, special.Colour, PartHeadings.Edges));
                     Ribbon(mesh, a, b, centroid, special.Colour == CoverEdge ? CoverRibbon : EdgeRibbon, special.Colour);
                     mesh.Mark(ground);
                 }
@@ -196,7 +193,7 @@ internal static class NavmeshMesh
         foreach ((Vector3 from, Vector3 to, bool ladder, bool both) in links)
         {
             uint colour = ladder ? Ladder : ClimbObject;
-            mesh.Mark(mesh.Explain(ladder ? "Ladder" : "Climb over", colour, LinkSection));
+            mesh.Mark(mesh.Explain(ladder ? "Ladder" : "Climb over", colour, PartHeadings.Links));
             Link(mesh, from, to, colour, both);
         }
     }
@@ -378,7 +375,7 @@ internal static class NavmeshMesh
         (string name, uint colour) = disabled ? ("Cover point, disabled", DisabledCover)
             : low ? ("Cover point, low", LowCover)
             : ("Cover point, wall", WallCover);
-        mesh.Mark(mesh.Explain(name, colour, CoverSection));
+        mesh.Mark(mesh.Explain(name, colour, PartHeadings.CoverPoints));
         Vector3 foot = position + Vector3.UnitZ * Lift;
         // The heading turns from north (+Y) towards west, as the game's headings do.
         var facing = new Vector3(-MathF.Sin(direction), MathF.Cos(direction), 0);

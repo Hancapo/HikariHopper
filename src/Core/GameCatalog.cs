@@ -6,11 +6,11 @@ namespace HikariHopper.Core;
 /// <summary>
 /// One edition of a supported game: its id, unique across games and keyed like the settings
 /// (<see cref="GameSettings"/>); its name within the game ("Legacy"); the executable that marks an installation of it;
-/// and where its installation's folder is kept.
+/// where its installation's folder is kept; and the colour its game's mark is drawn in for it (#RRGGBB).
 /// </summary>
-public sealed record GameEditionInfo(string Id, string Title, string Executable, string SettingsKey)
+public sealed record GameEditionInfo(string Id, string Title, string Executable, string SettingsKey, string MarkColour)
 {
-    /// <summary>The game it belongs to; set by <see cref="GameCatalog"/>.</summary>
+    /// <summary>The game it belongs to; set by its <see cref="GameModule"/>.</summary>
     public SupportedGame Game { get; internal set; } = null!;
 
     /// <summary>
@@ -37,6 +37,9 @@ public sealed record SupportedGame(string Id, string Title, string ShortTitle, I
 
     /// <summary>Whether HikariHopper shows its world.</summary>
     public bool HasWorld => Landmark is not null;
+
+    /// <summary>The module that knows it; set by the module.</summary>
+    public GameModule Module { get; internal set; } = null!;
 }
 
 /// <summary>A place in a game's world the camera starts at: its name, the camera's eye there, and where it looks.</summary>
@@ -55,37 +58,17 @@ public sealed record LauncherEntry(SupportedGame Game, string Edition, string Ti
 }
 
 /// <summary>
-/// The games HikariHopper can open. The start page lists them as groups, so another game (RDR2, …)
-/// is one more entry here plus its mark, not a new layout.
+/// The games HikariHopper can open, each from its module (src/Games/GameModules.cs). The start page lists them as
+/// groups, so another game is one more module, not a new layout.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public static class GameCatalog
 {
-    public const string GtaV = "gta5";
-    public const string Rdr2 = "rdr2";
+    /// <summary>Every game's module, in the order the start page lists them.</summary>
+    public static IReadOnlyList<GameModule> Modules { get; } = global::HikariHopper.Games.GameModules.All;
 
-    // Each game's editions, in the order an installation is recognised: a folder with both executables is the first.
-    public static IReadOnlyList<SupportedGame> Games { get; } = Link(
-    [
-        new(GtaV, "Grand Theft Auto V", "GTA V",
-        [
-            new(GameSettings.EnhancedEdition, "Enhanced", "GTA5_Enhanced.exe", GameSettings.EnhancedGameRootKey),
-            new(GameSettings.LegacyEdition, "Legacy", "GTA5.exe", GameSettings.LegacyGameRootKey),
-        ])
-        {
-            // Legion Square, from its south side, looking north across it.
-            Landmark = new("Legion Square", new Vector3(195, -1030, 62), -MathF.PI / 2, .2f),
-        },
-        // One edition, so it has no name of its own; its start page row is named Standard.
-        new(Rdr2, "Red Dead Redemption 2", "RDR2",
-        [
-            new(GameSettings.Rdr2Edition, "", "RDR2.exe", GameSettings.Rdr2GameRootKey),
-        ])
-        {
-            // Valentine's main street, from its south end, looking up it.
-            Landmark = new("Valentine", new Vector3(-300, 740, 132), -MathF.PI / 2, .18f),
-        },
-    ]);
+    /// <summary>Every game, in the order the start page lists them; each its editions in the order an installation is recognised.</summary>
+    public static IReadOnlyList<SupportedGame> Games { get; } = [.. Modules.Select(module => module.Game)];
 
     /// <summary>Every edition of every game, in the order an installation is recognised.</summary>
     public static IReadOnlyList<GameEditionInfo> Editions { get; } = [.. Games.SelectMany(game => game.Editions)];
@@ -93,13 +76,8 @@ public static class GameCatalog
     /// <summary>The edition with id <paramref name="id"/>, or null.</summary>
     public static GameEditionInfo? Edition(string? id) => Editions.FirstOrDefault(edition => edition.Id == id);
 
-    private static IReadOnlyList<SupportedGame> Link(IReadOnlyList<SupportedGame> games)
-    {
-        foreach (SupportedGame game in games)
-            foreach (GameEditionInfo edition in game.Editions)
-                edition.Game = game;
-        return games;
-    }
+    /// <summary>The game with id <paramref name="id"/>, or null.</summary>
+    public static SupportedGame? Game(string? id) => Games.FirstOrDefault(game => game.Id == id);
 
     /// <summary>
     /// The start page's groups: per game, each edition whose configured path is valid, then the
@@ -143,6 +121,6 @@ public static class GameCatalog
     // A row's name: its edition's, or, for a game with one edition, Standard.
     private static string RowTitle(GameEditionInfo edition) => edition.Title.Length > 0 ? edition.Title : StandardTitle;
 
-    // The start page's name for the one edition of a game with only one (Red Dead Redemption 2).
+    // The start page's name for the one edition of a game with only one.
     private const string StandardTitle = "Standard";
 }

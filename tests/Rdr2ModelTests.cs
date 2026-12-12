@@ -125,13 +125,13 @@ public sealed class Rdr2ModelTests
         // The viewer's textures button counts them.
         Assert.True(scene.EmbeddedTextureCount > 1);
         HikariHopper.Textures.TextureSet set = HikariHopper.Textures.YtdSaving.Read(Rdr2Scene.EmbeddedDictionary(name, data));
-        Assert.True(set.IsRdr2);
+        Assert.IsType<HikariHopper.Textures.Rdr2TextureSource>(set.Source);
         Assert.Equal(scene.EmbeddedTextureCount, set.Textures.Length);
         // As the drawable stores them.
         RedFury.Ytd.Ytd own = RedFury.Ydr.Ydr.Read(data).Drawable.EmbeddedTextures!;
         Assert.All(set.Textures, texture => Assert.True(own.Find(texture.Name!)!.Data.Span.SequenceEqual(texture.Data)));
         // And what Extract writes: the same textures.
-        Assert.Equal(set.Names.Order(), ModelContent.EmbeddedTextures(name, data).Textures.Select(texture => texture.Name!).Order());
+        Assert.Equal(set.Names.Order(), ModelContent.EmbeddedTextures(name, data).Select(texture => texture.Name!).Order());
     }
 
     [Avalonia.Headless.XUnit.AvaloniaFact]
@@ -152,7 +152,8 @@ public sealed class Rdr2ModelTests
         string diffuse = viewer.Surfaces!.Materials.First(material => material.Diffuse is not null).Diffuse!.Name;
         Assert.True(viewer.OpenTextures());
         // Saved elsewhere, as an RDR2 drawable's are: the dictionary's bytes aren't the drawable's.
-        var edited = new FiveFury.Textures.Texture(diffuse, 8, 8, CommonFury.Textures.TextureFormat.BC1Unorm, 1, new byte[32]);
+        var edited = new HikariHopper.Textures.DictionaryTexture(diffuse,
+            new CommonFury.Textures.TextureSurface(8, 8, CommonFury.Textures.TextureFormat.BC1Unorm, 1, new byte[32]));
         tell!(new ViewModels.SavedDocument([edited], [1, 2, 3]));
         Wait(viewer.TexturesSaved);
         Assert.Contains(viewer.Surfaces!.Materials, material => material.Diffuse?.Name == diffuse && material.Diffuse.Width == 8);

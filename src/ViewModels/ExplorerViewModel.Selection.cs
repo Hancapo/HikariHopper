@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using HikariHopper.Core;
 using HikariHopper.Core.Search;
 using HikariHopper.Infrastructure;
+using HikariHopper.Textures;
 
 namespace HikariHopper.ViewModels;
 
@@ -21,6 +22,8 @@ public sealed partial class ExplorerViewModel
     private DragStaging? dragStaging;
     // What a drag out of an archive carries, written only once it's dropped (FinishEntryDrag).
     private List<EntryRecord>? dragPending;
+    // What a drag of search results carries: the results, and where each is staged to be written as it's dropped.
+    private (List<SearchHit> Hits, List<string> Paths)? dragPendingHits;
 
     /// <summary>"name" for one entry, "N items" for several, empty without a selection.</summary>
     public string SelectedName => selectedName;
@@ -297,9 +300,11 @@ public sealed partial class ExplorerViewModel
     /// </summary>
     public IReadOnlyList<string> StartEntryDrag(int row)
     {
-        // Results live all over the game: they are copied with Ctrl+C rather than dragged.
-        if (EntryOperationBusy || SearchShowsLocation)
+        if (EntryOperationBusy)
             return [];
+        // Results live all over the game: staged in one folder, as the shell drags files that share one.
+        if (SearchShowsLocation)
+            return StartSearchDrag(row);
         if (!selectedRows.Contains(row))
             SelectEntry(row);
         List<EntryRecord> selection = SelectedEntries();
@@ -330,7 +335,7 @@ public sealed partial class ExplorerViewModel
     }
 
     /// <summary>Whether the files of the drag started last are still to be written: it carries archived entries.</summary>
-    public bool EntryDragPending => dragPending is not null;
+    public bool EntryDragPending => dragPending is not null || dragPendingHits is not null;
 
     /// <summary>
     /// Writes the files of the drag started last, as it's dropped: out of the archive into where it staged them, as an
@@ -339,6 +344,8 @@ public sealed partial class ExplorerViewModel
     /// </summary>
     public Task<bool> FinishEntryDrag()
     {
+        if (dragPendingHits is { } hits)
+            return FinishSearchDrag(hits);
         if (dragPending is not { } entries || dragStaging is not { } staging)
             return Task.FromResult(true);
         dragPending = null;
@@ -358,6 +365,7 @@ public sealed partial class ExplorerViewModel
         dragStaging?.Cleanup();
         dragStaging = null;
         dragPending = null;
+        dragPendingHits = null;
     }
 
     /// <summary>Whether the one selected item is something <see cref="ActivateEntry"/> opens.</summary>
@@ -495,114 +503,39 @@ public sealed partial class ExplorerViewModel
             SetStatus($"Could not open {entry.Name}: {error.Message}");
             return;
         }
-        ModelFileOpened?.Invoke(this, new ModelFile(entry.Name, data)
+        ModelFileOpened?.Invoke(this, WithGameInputs(new ModelFile(entry.Name, data)
         {
             Dictionaries = DictionariesBeside(entry),
-            GameDictionaries = GameDictionaries(entry.Name),
-            CollisionMaterials = entry.Name.EndsWith(".ybn", StringComparison.OrdinalIgnoreCase) && Provider.GameEditionId == GameSettings.Rdr2Edition
-                && Provider.GamePath.Length > 0 && Provider.Keys is Rdr2Keys rdr2Keys ? Rdr2CollisionMaterials.ForGame(Provider.GamePath, rdr2Keys.Crypto) : null,
-            GameHolding = GameHolding(LoadedGameOfProvider(), GamePathOf(entry)),
-            GamePaints = GamePaints(entry.Name),
-            GameSky = LoadedGameOfProvider() is { } game ? SkyOf(game) : null,
             OpenTextures = OpenModelTextures,
             Nearby = NearbyDictionaries(entry),
             SaveTarget = SaveTargetOf(entry),
-        });
+        }, Provider.Game, GamePathOf(entry)));
         SetStatus($"Opened {entry.Name}");
     }
 
     /// <summary>
-    /// The game's dictionaries for a drawable's textures (<see cref="GameTextures"/>): the ones its archetypes name and
-    /// their parents, each read when the search reaches it, with a reader of its own, off the UI thread. None outside a
-    /// game, for other files, or for a drawable no archetype names.
+    /// <paramref name="model"/> with what its game gives the 3D viewer for it (<see cref="GameModule.ModelInputs"/>):
+    /// the dictionaries its textures are in, its collision materials, its sky; as it is outside a game.
     /// </summary>
-    /// <summary>The game's car colours and a vehicle's combinations of them, for a fragment opened from a game.</summary>
-    private Task<Rendering.CarPaints?>? GamePaints(string modelName) =>
-        modelName.EndsWith(".yft", StringComparison.OrdinalIgnoreCase) && LoadedGameOfProvider() is { } game
-            ? GameTextures.ForGame(game).PaintsFor(modelName) : null;
-
-    private Task<IReadOnlyList<Rendering.NearbyDictionary>>? GameDictionaries(string modelName)
+    private static ModelFile WithGameInputs(ModelFile model, LoadedGame? game, string? gamePath)
     {
-        if (!ModelFile.IsDrawableName(modelName))
-            return null;
-        if (Rdr2IndexOfProvider() is { } rdr2)
-            return Rdr2Dictionaries(rdr2, modelName);
-        if (LoadedGameOfProvider() is not { } game)
-            return null;
-        return Find(game, modelName);
-
-        static async Task<IReadOnlyList<Rendering.NearbyDictionary>> Find(LoadedGame game, string modelName)
+        if (game?.Module?.ModelInputs(game, model.Name, gamePath) is not { } inputs)
+            return model;
+        return model with
         {
-            IReadOnlyList<GameDictionary> found = await GameTextures.ForGame(game).DictionariesFor(modelName).ConfigureAwait(false);
-            // And the texture directory, which says where the rest are (GameHolding): a model shown before either is
-            // ready is read again with both once they are. One that can't be read only leaves the rest to search for.
-            try
-            {
-                await GameTextureDirectory.ForGame(game).Load().ConfigureAwait(false);
-            }
-            catch (Exception error) when (error is not OutOfMemoryException)
-            {
-            }
-            return [.. found.Select(dictionary => GameFileDictionary(game, dictionary))];
-        }
-    }
-
-    /// <summary>
-    /// Red Dead Redemption 2's dictionaries for a model, in the order RedFury looks in them (<see cref="Rdr2TextureIndex"/>):
-    /// the high-definition ones bound to it, then its archetypes' and the one sharing its name, each with its parents;
-    /// each read when the search reaches it, and parsed once for every model that reads it.
-    /// </summary>
-    private static async Task<IReadOnlyList<Rendering.NearbyDictionary>> Rdr2Dictionaries(Rdr2TextureIndex index, string modelName)
-    {
-        string stem = Path.GetFileNameWithoutExtension(modelName);
-        // Named, or shown as its hash where the game's names don't say (0x1A2B3C4D.ydr).
-        uint asset = stem.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
-            && uint.TryParse(stem[2..], System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out uint hash)
-            ? hash : RedFury.Hashing.Jenkins.Hash(stem);
-        byte extension = Path.GetExtension(modelName).ToLowerInvariant() switch { ".yft" => 3, ".ydd" => 4, _ => 2 };
-        var found = await index.DictionariesFor(asset, extension).ConfigureAwait(false);
-        return [.. found.Select(dictionary =>
-        {
-            string inside = string.Join('/', dictionary.Indices);
-            return new Rendering.NearbyDictionary($"{dictionary.Archive}[{inside}]", dictionary.Size,
-                () => index.ReadDictionary(dictionary.Archive, dictionary.Indices),
-                Rendering.NearbyDictionary.KeyFor(Path.Combine(index.Root, dictionary.Archive), inside));
-        })];
-    }
-
-    /// <summary>The open Red Dead Redemption 2 game's texture index; null for any other game, or none.</summary>
-    private Rdr2TextureIndex? Rdr2IndexOfProvider() =>
-        Provider.GameEditionId == GameSettings.Rdr2Edition && Provider.GamePath.Length > 0 && Provider.Keys is Rdr2Keys keys
-            ? Rdr2TextureIndex.ForGame(Provider.GamePath, keys.Crypto)
-            : null;
-
-    private static Rendering.NearbyDictionary GameFileDictionary(LoadedGame game, GameDictionary dictionary) =>
-        new(Path.GetFileName(dictionary.Path), dictionary.Size, () => ReadGameFile(game, dictionary.Path),
-            Rendering.NearbyDictionary.KeyForGameFile(game.Root, dictionary.Path));
-
-    /// <summary>How many of the dictionaries holding a texture of a name are tried for it, nearest first.</summary>
-    internal const int HoldersTried = 4;
-
-    /// <summary>
-    /// The game's dictionaries holding a texture of a name, nearest the drawable at <paramref name="modelPath"/> (from the
-    /// game folder) first, from the game's texture directory (<see cref="GameTextureDirectory"/>); null outside a game and
-    /// for a drawable outside its RPFs, which the directory doesn't cover; the lookup then searches beside it instead.
-    /// </summary>
-    internal static Func<string, IReadOnlyList<Rendering.NearbyDictionary>?>? GameHolding(LoadedGame? game, string? modelPath)
-    {
-        if (game is null || modelPath is null || !ModelFile.IsDrawableName(modelPath)
-            || !modelPath.Split('/')[..^1].Any(part => part.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase)))
-            return null;
-        GameTextureDirectory directory = GameTextureDirectory.ForGame(game);
-        return name => directory.Holding(name, modelPath) is { } holding
-            ? [.. holding.Take(HoldersTried).Select(dictionary => GameFileDictionary(game, dictionary))] : null;
+            GameDictionaries = inputs.Dictionaries,
+            GameHolding = inputs.Holding,
+            CollisionMaterials = inputs.CollisionMaterials,
+            GameSky = inputs.Sky,
+            GamePaints = inputs.Paints,
+        };
     }
 
     /// <summary>An entry's path from the game folder, RPFs as folders; null outside a game or an RPF from outside it.</summary>
     private string? GamePathOf(EntryRecord entry)
     {
         // A folder open with the game isn't in the game's folder.
-        if (LoadedGameOfProvider() is null || Provider.HasFolder)
+        if (Provider.Game is null || Provider.HasFolder)
             return null;
         string local = currentPath == "." ? entry.Name : $"{currentPath}/{entry.Name}";
         if (!Provider.InArchive)
@@ -611,90 +544,28 @@ public sealed partial class ExplorerViewModel
             : string.Join('/', new[] { Provider.ArchiveGamePath, Provider.ArchivePrefix, local }.Where(part => part.Length > 0));
     }
 
-    /// <summary>
-    /// Where the game's <c>time.xml</c> is, in the order the game would take it: a mod's update, the game's update, then
-    /// the one in common.rpf, which both editions ship.
-    /// </summary>
-    internal static readonly string[] TimeXmlPaths =
-        ["mods/update/update.rpf/common/data/levels/gta5/time.xml", "update/update.rpf/common/data/levels/gta5/time.xml", "common.rpf/data/levels/gta5/time.xml"];
-
-    // Each game's sky, read once, until its archives change.
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task<Rendering.SkyPath>> Skies = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The sun's and moon's paths across the game's sky, from its <c>time.xml</c>, read off the UI thread once per game;
-    /// the game's own paths where no file is found or it can't be read.
-    /// </summary>
-    internal static Task<Rendering.SkyPath> SkyOf(LoadedGame game)
-    {
-        string Stamp(string archive)
-        {
-            string path = Path.Combine(game.Root, archive);
-            return File.Exists(path) ? File.GetLastWriteTimeUtc(path).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture) : "-";
-        }
-        string key = $"{game.Root}|{game.Target}|{Stamp("mods/update/update.rpf")}|{Stamp("update/update.rpf")}|{Stamp("common.rpf")}";
-        return Skies.GetOrAdd(key, _ => Task.Run(() => ReadSky(game)));
-    }
-
-    private static Rendering.SkyPath ReadSky(LoadedGame game)
-    {
-        foreach (string path in TimeXmlPaths)
-        {
-            try
-            {
-                if (Rendering.SkyPath.Read(ReadGameFile(game, path)) is { } sky)
-                    return sky;
-            }
-            catch (Exception error) when (OperationErrors.IsExpected(error))
-            {
-            }
-        }
-        return Rendering.SkyPath.Game;
-    }
-
-    /// <summary>
-    /// A drawable's embedded textures from the 3D viewer, in the texture viewer, as the viewer has them: a GTA V .ydr as
-    /// the drawable it is, a .yft's or .ydd's as a dictionary of their own. Their saves go into the viewer's drawable,
-    /// not the file, which the viewer writes with its shader values when it is saved. Red Dead Redemption 2's, which
-    /// can't be written back yet, open as a dictionary of their own, to look at and save elsewhere.
+    /// A drawable's embedded textures from the 3D viewer, in the texture viewer, as the viewer has them: the model's
+    /// file itself when its game edits them there (a GTA V .ydr), otherwise a dictionary of their own. Where they go
+    /// back into the model, their saves go into the viewer's drawable, not the file, which the viewer writes with its
+    /// shader values when it is saved; where they can't yet (Red Dead Redemption 2's), the dictionary is saved
+    /// elsewhere (Save as).
     /// </summary>
     internal void OpenModelTextures(EmbeddedTextures textures)
     {
+        string name = textures.Name;
         byte[] data = textures.Data;
-        if (Textures.Rdr2TextureSource.IsRdr2(data))
-        {
-            OpenEmbeddedDictionary(textures.Name, data, null, textures.Saved, intoModel: false);
-            return;
-        }
-        if (textures.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase) && textures.Textures is null)
-        {
-            TextureViewer.OpenDictionary(textures.Name, "", data, sourceSaver: _ => { }, afterSave: textures.Saved, savesEachChange: true);
-            SetStatus($"Opening the textures of {textures.Name}");
-            return;
-        }
-        OpenEmbeddedDictionary(textures.Name, data, textures.Textures, textures.Saved, intoModel: true);
-    }
-
-    /// <summary>
-    /// A drawable's embedded textures as a dictionary of their own, in the texture viewer: <paramref name="given"/>, or
-    /// the file's own. <paramref name="intoModel"/>, its saves go into the 3D viewer's drawable; otherwise it is saved
-    /// elsewhere (Save as).
-    /// </summary>
-    private void OpenEmbeddedDictionary(string name, byte[] data, IReadOnlyList<FiveFury.Textures.Texture>? given,
-        Action<SavedDocument>? afterSave, bool intoModel)
-    {
-        byte[] dictionary;
+        string title = name;
+        bool intoModel;
         try
         {
-            if (Textures.Rdr2TextureSource.IsRdr2(data))
-                // RDR2's: a standalone RDR2 dictionary, which the editor opens as one.
-                dictionary = Rendering.Rdr2Scene.EmbeddedDictionary(name, data);
-            else
+            Rendering.ModelFormat format = Rendering.ModelFormat.Of(data);
+            intoModel = format.TakesTexturesBack;
+            if (!intoModel || !format.EditsTexturesInFile(name) || textures.Textures is not null)
             {
-                (IReadOnlyList<FiveFury.Textures.Texture> textures, FiveFury.GameTarget target) = Rendering.ModelContent.EmbeddedTextures(name, data);
-                var own = new FiveFury.Textures.TextureDictionary();
-                own.Textures.AddRange(given ?? textures);
-                dictionary = new FiveFury.Ytd.Ytd(own, target).Write();
+                data = format.EmbeddedDictionary(name, data, intoModel ? textures.Textures : null);
+                title = $"{name} textures";
             }
         }
         catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException or NotSupportedException or InvalidOperationException)
@@ -702,37 +573,9 @@ public sealed partial class ExplorerViewModel
             SetStatus($"Could not open the textures of {name}: {error.Message}");
             return;
         }
-        TextureViewer.OpenDictionary($"{name} textures", "", dictionary, sourceSaver: intoModel ? _ => { } : null, afterSave: afterSave,
+        TextureViewer.OpenDictionary(title, "", data, sourceSaver: intoModel ? _ => { } : null, afterSave: textures.Saved,
             savesEachChange: intoModel);
         SetStatus($"Opening the textures of {name}");
-    }
-
-    /// <summary>The game while one is open, with its keys; none for an RPF opened on its own.</summary>
-    private LoadedGame? LoadedGameOfProvider() =>
-        Provider.GamePath.Length > 0 && Provider.GameTarget is { } target && Provider.Crypto is { } crypto
-            ? new LoadedGame(Provider.GamePath, target, crypto)
-            : null;
-
-    /// <summary>A file of the game by its path from the game folder, RPFs included, read with a reader of its own.</summary>
-    private static byte[] ReadGameFile(LoadedGame game, string path)
-    {
-        string[] parts = path.Split('/');
-        int first = Array.FindIndex(parts, part => part.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase));
-        if (first < 0 || first == parts.Length - 1)
-            return File.ReadAllBytes(Path.Combine([game.Root, .. parts]));
-        var reader = new RpfProvider();
-        try
-        {
-            reader.ApplyLoadedGame(game);
-            reader.OpenArchive(Path.Combine([game.Root, .. parts[..(first + 1)]]));
-            EntryRecord record = reader.ArchiveEntryFromRoot(string.Join('/', parts[(first + 1)..]))
-                ?? throw new FileNotFoundException($"{parts[^1]} is no longer in {parts[first]}");
-            return reader.ReadEntryBytes(record);
-        }
-        finally
-        {
-            reader.Close();
-        }
     }
 
     /// <summary>

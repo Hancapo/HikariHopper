@@ -253,8 +253,8 @@ public sealed class DrawableViewerTests
             material.Textures["DiffuseSampler"] = new TextureReference(Map("sign_d"));
             material.Textures["SpecSampler"] = new TextureReference("shared_s");
         });
-        Texture edited = new("sign_d", 8, 8, GameFormat.BC1Unorm, 1, new byte[32]);
-        Texture shared = new("shared_s", 4, 4, GameFormat.BC1Unorm, 1, new byte[8]);
+        HikariHopper.Textures.DictionaryTexture edited = Gta5Textures.Of(new Texture("sign_d", 8, 8, GameFormat.BC1Unorm, 1, new byte[32]))!;
+        HikariHopper.Textures.DictionaryTexture shared = Gta5Textures.Of(new Texture("shared_s", 4, 4, GameFormat.BC1Unorm, 1, new byte[8]))!;
         // Over the embedded one, and over one found by name.
         SurfaceMaterial material = ModelContent.Read("sign.ydr", ydr, overrides: [edited, shared]).Surfaces!.Materials.Single();
         Assert.Same(edited, material.Diffuse);
@@ -274,9 +274,10 @@ public sealed class DrawableViewerTests
         });
         // Two embedded; the third is only named, found elsewhere.
         Assert.Equal(2, ModelContent.Read("sign.ydr", ydr).Surfaces!.EmbeddedTextureCount);
-        (IReadOnlyList<Texture> textures, GameTarget target) = ModelContent.EmbeddedTextures("sign.ydr", ydr);
+        IReadOnlyList<HikariHopper.Textures.DictionaryTexture> textures = ModelContent.EmbeddedTextures("sign.ydr", ydr);
         Assert.Equal(["sign_d", "sign_n"], textures.Select(t => t.Name).Order());
-        Assert.Equal(GameTarget.Enhanced, target);
+        // The dictionary the texture editor opens them as is in the drawable's own edition.
+        Assert.Equal(HikariHopper.Textures.YtdSource.Enhanced, HikariHopper.Textures.YtdFormat.Instance.Read(GtaModelFormat.Instance.EmbeddedDictionary("sign.ydr", ydr, null)).Source);
         Assert.Throws<InvalidDataException>(() => ModelContent.EmbeddedTextures("sign.ybn", ydr));
     }
 

@@ -1,9 +1,9 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using HikariHopper.Textures;
 using RedFury.Rpf;
 using RedFury.Textures;
 using RedFury.World;
-using GameTexture = FiveFury.Textures.Texture;
 
 namespace HikariHopper.Rendering.World;
 
@@ -15,7 +15,7 @@ namespace HikariHopper.Rendering.World;
 internal sealed class WorldAsset
 {
     private WorldAsset(WorldAssetKey key, DrawableScene scene, float[] lodDistances, WorldLightBones lightBones,
-        Func<GameTexture, WorldTextureId?>? identify = null)
+        Func<DictionaryTexture, WorldTextureId?>? identify = null)
     {
         Key = key;
         Scene = scene;
@@ -32,9 +32,9 @@ internal sealed class WorldAsset
             LodMask = 1;
         Layout = WorldLayout.Of(scene);
         // The textures that go up with it: those its drawn surfaces bind, each by what it is.
-        var ids = new Dictionary<GameTexture, object>(ReferenceEqualityComparer.Instance);
+        var ids = new Dictionary<DictionaryTexture, object>(ReferenceEqualityComparer.Instance);
         foreach (var (_, material, rdr2) in Layout.Kept)
-            foreach (GameTexture? texture in rdr2 is not null ? rdr2.Textures : material.BoundTextures())
+            foreach (DictionaryTexture? texture in rdr2 is not null ? rdr2.Textures : material.BoundTextures())
                 if (texture is not null && !ids.ContainsKey(texture))
                     ids.Add(texture, identify?.Invoke(texture) is { } named ? named : Contents.GetValue(texture, ContentOf));
         textureIds = ids;
@@ -86,7 +86,7 @@ internal sealed class WorldAsset
 
     public IReadOnlyList<string> Diagnostics => Scene.Diagnostics;
 
-    private readonly IReadOnlyDictionary<GameTexture, object> textureIds;
+    private readonly IReadOnlyDictionary<DictionaryTexture, object> textureIds;
 
     /// <summary>
     /// What a texture is, for keeping it on the GPU once whichever asset read it: a dictionary's texture by the
@@ -95,12 +95,12 @@ internal sealed class WorldAsset
     /// that kept every such texture's pixels in memory for as long as it was on the GPU, and put it up again each time
     /// it was read again (all of RDR2's are read so, and GTA V's models' own).
     /// </summary>
-    public object TextureId(GameTexture texture) => textureIds.TryGetValue(texture, out object? id) ? id : texture;
+    public object TextureId(DictionaryTexture texture) => textureIds.TryGetValue(texture, out object? id) ? id : texture;
 
     // Each texture read is hashed once, however many assets bind it while it's held.
-    private static readonly ConditionalWeakTable<GameTexture, object> Contents = new();
+    private static readonly ConditionalWeakTable<DictionaryTexture, object> Contents = new();
 
-    private static object ContentOf(GameTexture texture) => new WorldTextureContent(System.IO.Hashing.XxHash3.HashToUInt64(texture.Data),
+    private static object ContentOf(DictionaryTexture texture) => new WorldTextureContent(System.IO.Hashing.XxHash3.HashToUInt64(texture.Data),
         texture.Name, texture.Width, texture.Height, (int)texture.Format, texture.MipCount);
 
     /// <summary>
@@ -123,7 +123,7 @@ internal sealed class WorldAsset
             _ => throw new NotSupportedException($"Unsupported world asset {key}."),
         }, reads);
         TextureBindingPlan binding = catalog.Bind(key.Member == 0 ? key.Hash : key.Member, key.Extension, location.RootPath, [key.TextureDictionary]);
-        GameTexture? Find(RedFury.Drawables.TextureReference reference) =>
+        DictionaryTexture? Find(RedFury.Drawables.TextureReference reference) =>
             binding.Resolve(reference.NameHash) is { } found ? Rdr2Textures.Of(found) : null;
         DrawableScene scene = Rdr2Scene.BuildWorld(models, Find);
         // Each level's switch distance, the furthest of its drawables'.
@@ -144,7 +144,7 @@ internal sealed class WorldAsset
     /// furthest (unlimited where none says), and what its textures hold, the dictionaries' shared with other assets.
     /// </summary>
     public static WorldAsset FromGta(WorldAssetKey key, DrawableScene scene, IEnumerable<FiveFury.Drawables.Drawable> drawables,
-        Func<GameTexture, WorldTextureId?>? identify = null, bool tree = false)
+        Func<DictionaryTexture, WorldTextureId?>? identify = null, bool tree = false)
     {
         float[] distances = [0, 0, 0, 0];
         foreach (FiveFury.Drawables.Drawable drawable in drawables)
@@ -154,7 +154,7 @@ internal sealed class WorldAsset
         for (int lod = 0; lod < Lods; lod++)
             if (distances[lod] <= 0)
                 distances[lod] = float.MaxValue;
-        return new WorldAsset(key, scene, distances, WorldLightBones.Carrying(scene.Lights, scene.LightCoronas), identify) { Tree = tree };
+        return new WorldAsset(key, scene, distances, WorldLightBones.Carrying(scene.Lights, scene.LightCoronas, scene.LightValues), identify) { Tree = tree };
     }
 
     // Shared allocations are told apart by identity, so a texture several assets bind counts once: the same texture is
@@ -189,7 +189,7 @@ internal sealed class WorldAsset
     // up, and only the few assets read ahead of the uploads hold that meanwhile. Geometry used to count twice and
     // textures three times, so the world was charged two and a half times what it held: GTA V's reached the limit and
     // evicted while holding 1.7 GB, and RDR2's stood at it in Valentine holding 1.5 GB, its plan turning detail away.
-    private static WorldMemoryCost Estimate(WorldLayout layout, Dictionary<GameTexture, object> textures)
+    private static WorldMemoryCost Estimate(WorldLayout layout, Dictionary<DictionaryTexture, object> textures)
     {
         long owned = (long)layout.Vertices.Length * WorldVertex.Size + (long)layout.Indices.Length * sizeof(uint)
             + (long)layout.Kept.Select(kept => kept.Part.Material).Distinct().Count() * Math.Max(Rdr2Material.UniformBytes, SurfaceMaterial.UniformBytes) + 1024;

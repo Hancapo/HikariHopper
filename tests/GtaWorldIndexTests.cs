@@ -3,20 +3,23 @@ using System.Numerics;
 using FiveFury.Cryptography;
 using HikariHopper.Core;
 using RedFury.World;
+using HikariHopper.Games.Gta5;
 
 namespace HikariHopper.Tests;
 
 /// <summary>GTA V's world index, made from a real Legacy installation (<see cref="TestGames"/>); skipped without one.</summary>
+// The cache folder is process-wide, as in the explorer's tests.
+[Collection(ExplorerCollection.Name)]
 public sealed class GtaWorldIndexTests : IDisposable
 {
-    private readonly string previousCache = GameTextures.CacheFolder;
+    private readonly string previousCache = AppCache.Folder;
     private readonly string scratch = Directory.CreateTempSubdirectory("hh-gta-world-").FullName;
 
-    public GtaWorldIndexTests() => GameTextures.CacheFolder = Path.Combine(scratch, "cache");
+    public GtaWorldIndexTests() => AppCache.Folder = Path.Combine(scratch, "cache");
 
     public void Dispose()
     {
-        GameTextures.CacheFolder = previousCache;
+        AppCache.Folder = previousCache;
         try
         {
             Directory.Delete(scratch, recursive: true);
@@ -41,7 +44,7 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.True(index.MapCount > 1000, $"{index.MapCount} maps");
             Assert.True(index.Lod.Nodes.Count > 100_000, $"{index.Lod.Nodes.Count} placements");
             // Legion Square's landmark has the city around it, at every level of detail.
-            WorldLandmark landmark = GameCatalog.Games.Single(game => game.Id == GameCatalog.GtaV).Landmark!;
+            WorldLandmark landmark = GameCatalog.Games.Single(game => game.Id == Gta5Game.Id).Landmark!;
             WorldLodNode[] near = [.. index.Lod.Nodes.Where(node => Vector2.Distance(new(node.Center.X, node.Center.Y), new(landmark.Eye.X, landmark.Eye.Y)) < 150)];
             Assert.True(near.Length > 200, $"{near.Length} placements near Legion Square");
             Assert.Contains(near, node => node.Parent is not null);
@@ -78,7 +81,7 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.True(roads.Length >= 2, $"{roads.Length} assets sharing a dictionary");
             Rendering.World.WorldAsset[] together = new Rendering.World.WorldAsset[roads.Length];
             Parallel.For(0, roads.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => together[i] = index.LoadAsset(roads[i]));
-            FiveFury.Textures.Texture[][] bound = [.. together.Select(item => item.Scene.Materials.SelectMany(material => material.BoundTextures()).OfType<FiveFury.Textures.Texture>()
+            HikariHopper.Textures.DictionaryTexture[][] bound = [.. together.Select(item => item.Scene.Materials.SelectMany(material => material.BoundTextures()).OfType<HikariHopper.Textures.DictionaryTexture>()
                 .ToArray())];
             var shared = bound.SelectMany(textures => textures).GroupBy(texture => texture.Name, StringComparer.OrdinalIgnoreCase);
             Assert.Contains(shared, same => same.Count() > 1);

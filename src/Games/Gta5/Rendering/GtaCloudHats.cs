@@ -5,7 +5,7 @@ using CommonFury.Vertices;
 using FiveFury.Drawables;
 using FiveFury.Textures;
 using HikariHopper.Core;
-using GameTexture = FiveFury.Textures.Texture;
+using HikariHopper.Textures;
 
 namespace HikariHopper.Rendering;
 
@@ -36,7 +36,7 @@ internal readonly record struct CloudHatEffect(bool Animated, bool Soft, bool In
 /// the three layers' UV offsets and rescales, the soft range, the environment map's alpha scale, the three layers'
 /// animation scales) and its six textures (density and normal, then the two detail pairs).
 /// </summary>
-internal sealed record GtaCloudHatGeometry(float[] Vertices, uint[] Indices, CloudHatEffect Effect, Vector4[] Material, GameTexture?[] Textures)
+internal sealed record GtaCloudHatGeometry(float[] Vertices, uint[] Indices, CloudHatEffect Effect, Vector4[] Material, DictionaryTexture?[] Textures)
 {
     /// <summary>A vertex's floats: place, normal, colour (red, green, blue, alpha), coordinates, tangent.</summary>
     public const int Floats = 16;
@@ -49,15 +49,16 @@ internal sealed record GtaCloudHatGeometry(float[] Vertices, uint[] Indices, Clo
     /// A drawable's cloud geometries, the high level of detail's, as the game draws them: those whose material is a cloud
     /// effect, their textures from the drawable's own dictionary or else <paramref name="dictionaries"/>, nearest first.
     /// </summary>
-    internal static GtaCloudHatGeometry[] From(Drawable drawable, IReadOnlyList<TextureDictionary> dictionaries)
+    internal static GtaCloudHatGeometry[] From(Drawable drawable, IReadOnlyList<IReadOnlyList<DictionaryTexture>> dictionaries)
     {
         var made = new List<GtaCloudHatGeometry>();
-        GameTexture? Find(string? name)
+        DictionaryTexture? Find(string? name)
         {
             if (string.IsNullOrEmpty(name))
                 return null;
-            foreach (TextureDictionary? dictionary in (IEnumerable<TextureDictionary?>)[drawable.TextureDictionary, .. dictionaries])
-                if (dictionary?.Textures.FirstOrDefault(texture => string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase)) is { } found)
+            IReadOnlyList<DictionaryTexture> own = drawable.TextureDictionary is { } embedded ? Gta5Textures.Of(embedded) : [];
+            foreach (IReadOnlyList<DictionaryTexture> dictionary in (IEnumerable<IReadOnlyList<DictionaryTexture>>)[own, .. dictionaries])
+                if (dictionary.FirstOrDefault(texture => string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase)) is { } found)
                     return found;
             return null;
         }
@@ -107,8 +108,8 @@ internal sealed record GtaCloudHatGeometry(float[] Vertices, uint[] Indices, Clo
                     new(soft, envMap, anim1.X, anim1.Y),
                     new(anim2, anim3.X, anim3.Y),
                 ];
-                GameTexture?[] textures = [.. Samplers.Select(name => named.TryGetValue(name, out MaterialParameterValue? value) && value.Texture is { } texture
-                    ? texture.EmbeddedTexture ?? Find(texture.Name) : null)];
+                DictionaryTexture?[] textures = [.. Samplers.Select(name => named.TryGetValue(name, out MaterialParameterValue? value) && value.Texture is { } texture
+                    ? Gta5Textures.Of(texture.EmbeddedTexture) ?? Find(texture.Name) : null)];
 
                 VertexBuffer buffer = geometry.Vertices;
                 bool colours = buffer.Layout.TryFind(VertexSemantic.Color0, out _), coordinates = buffer.Layout.TryFind(VertexSemantic.TexCoord0, out _);

@@ -1,7 +1,7 @@
 using System.Numerics;
 using HikariHopper.Gpu;
+using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
-using GameTexture = FiveFury.Textures.Texture;
 
 namespace HikariHopper.Rendering;
 
@@ -344,7 +344,7 @@ internal sealed unsafe partial class ViewportRenderer
         // The game's dome and its textures, or a sphere where its files haven't them, with nothing on it.
         Rdr2SkyDome shape = sky.Dome ?? Rdr2SkyDome.Sphere();
         var owned = new List<HikariHopper.Gpu.Texture>();
-        TextureView Own(GameTexture? source)
+        TextureView Own(DictionaryTexture? source)
         {
             if (source is null || CreateTexture(source) is not var (texture, block))
                 return clear!;
@@ -393,7 +393,7 @@ internal sealed unsafe partial class ViewportRenderer
         if (!worldShown || rdr2Sky is not { } sky)
             return false;
         sky.Sky.Write(rdr2Values, Hours, DayCycle.SunDirection(Hours, Sky), DayCycle.MoonDirection(Hours, Sky), key.Sun, Camera.Eye,
-            waterClock.Elapsed.TotalSeconds);
+            sceneClock.Elapsed.TotalSeconds);
         // The camera's rays, for the aerial perspective.
         rdr2Values[Rdr2Sky.CameraRays] = new Vector4(Camera.Forward, sky.Sky.AerialFarClip);
         rdr2Values[Rdr2Sky.CameraRays + 1] = new Vector4(Camera.Right * (Aspect * OrbitCamera.TanHalf), 0);

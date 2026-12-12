@@ -297,7 +297,7 @@ public sealed partial class ExplorerViewModel
             bool hasChildren = isLoadedArchive
                 ? Provider.ArchiveHasTreeChildren("")
                 : isArchive
-                    ? archiveProbe.HasTreeChildren(Path.Combine(Provider.LoosePath, entry.Path), "", Provider.Crypto)
+                    ? archiveProbe.HasTreeChildren(Path.Combine(Provider.LoosePath, entry.Path), "", Provider.Keys)
                     : entry.NavigableChildren > 0;
             bool expanded = hasChildren && expandedNodes.Contains(key);
             bool selected = (isLoadedArchive && Provider.InArchive && Provider.ArchivePrefix.Length == 0 && currentPath == ".")

@@ -21,6 +21,8 @@ namespace HikariHopper.Core;
 /// </summary>
 internal sealed class GameWorld
 {
+    private static readonly Serilog.ILogger Logger = HikariHopper.Infrastructure.AppLog.For<GameWorld>();
+
     private static readonly ConcurrentDictionary<string, GameWorld> Shared = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly string root;
@@ -40,7 +42,12 @@ internal sealed class GameWorld
 
     /// <summary>The world of the game at <paramref name="root"/>, shared by every caller.</summary>
     public static GameWorld ForGame(string root, ArchiveKeys keys) =>
-        Shared.GetOrAdd(Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)), path => new GameWorld(path, keys));
+        Shared.GetOrAdd(Normalized(root), path => new GameWorld(path, keys));
+
+    /// <summary>Whether the world of the game at <paramref name="root"/> was started already, by a tab that showed it.</summary>
+    public static bool Started(string root) => Shared.ContainsKey(Normalized(root));
+
+    private static string Normalized(string root) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
 
     /// <summary>Forgets every shared instance; for tests.</summary>
     internal static void ForgetAll() => Shared.Clear();
@@ -67,7 +74,7 @@ internal sealed class GameWorld
     /// <summary>Raised when the index is done (or failed), and when another level drops it; on any thread.</summary>
     public event Action? IndexChanged;
 
-    /// <summary>The DLC level the world is shown at (GTA V's): all DLC unless another was chosen for the folder.</summary>
+    /// <summary>The DLC level the world is shown at (GTA V's): the base game unless another was chosen for the folder.</summary>
     public DlcLevel Level
     {
         get
@@ -82,8 +89,9 @@ internal sealed class GameWorld
     {
         get
         {
+            // The index shown's own as soon as it's ready, before its completion has kept them.
             lock (gate)
-                return levels;
+                return index is { IsCompletedSuccessfully: true } done ? done.Result.Levels : levels;
         }
     }
 
@@ -166,6 +174,10 @@ internal sealed class GameWorld
                     if (done.IsCompletedSuccessfully)
                         levels = done.Result.Levels;
                 }
+                if (done.IsFaulted)
+                    Logger.Error(done.Exception!.GetBaseException(), "Couldn't prepare the world of {Root}", root);
+                else if (done.IsCompletedSuccessfully)
+                    Logger.Information("Prepared the world of {Root} at {Level}", root, at);
                 IndexChanged?.Invoke();
             }, TaskScheduler.Default);
             return made;
@@ -193,7 +205,7 @@ internal sealed class GameWorld
     /// the game folder, and a name of the game's.
     /// </summary>
     internal static string CachePath(string root, string name) =>
-        Path.Combine(GameTextures.CacheFolder, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))[..16] + $"-{name}.bin");
+        Path.Combine(AppCache.Folder, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))[..16] + $"-{name}.bin");
 }
 
 /// <summary>

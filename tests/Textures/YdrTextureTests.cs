@@ -33,7 +33,7 @@ public sealed class YdrTextureTests
         {
             if (Assets.TryGetValue(path, out byte[]? cached))
                 return cached;
-            ArchiveNode node = ArchiveNode.OpenRoot(Path.Combine(Game.Value.Root, "x64c.rpf"), Game.Value.Crypto);
+            ArchiveNode node = ArchiveNode.OpenRoot(Path.Combine(Game.Value.Root, "x64c.rpf"), new Rpf7Keys(Game.Value.Crypto));
             try
             {
                 var (_, entry) = node.FindEntry(path) ?? throw new FileNotFoundException(path);
@@ -117,7 +117,7 @@ public sealed class YdrTextureTests
         [.. FiveFury.Ydr.Ydr.Read(data).Drawable.Materials.SelectMany(material => material.EnumerateTextureReferences())
             .Select(reference => reference.Name)];
 
-    private static TextureSet Legacy(IEnumerable<Texture> textures) => new(textures, GameTarget.Legacy);
+    private static TextureSet Legacy(IEnumerable<DictionaryTexture> textures) => TextureSet.Gta5(textures, GameTarget.Legacy);
 
     private static readonly Dictionary<string, string> NoRenames = [];
 
@@ -134,12 +134,12 @@ public sealed class YdrTextureTests
     {
         byte[] raw = Asset(BreadRack);
         YdrTextureDocument document = Document(raw);
-        List<Texture> textures = [.. document.Dictionary.Textures];
-        Texture old = textures[0];
+        List<DictionaryTexture> textures = [.. document.Dictionary.Textures];
+        DictionaryTexture old = textures[0];
         textures[0] = TextureOperations.Resize(old, old.Width * 2, old.Height * 2, ImageFilter.Mitchell, 4, true);
         byte[] result = document.Serialize(Legacy(textures), NoRenames);
         AssertPreserved(raw, result);
-        Texture reopened = Document(result).Dictionary.Textures.Single(texture => texture.Name == old.Name);
+        DictionaryTexture reopened = Document(result).Dictionary.Textures.Single(texture => texture.Name == old.Name);
         Assert.Equal(textures[0].Data.ToArray(), reopened.Data.ToArray());
         Assert.Equal(old.Width * 2, reopened.Width);
         Assert.Equal(result, document.Serialize(Legacy(textures), NoRenames));
@@ -150,15 +150,15 @@ public sealed class YdrTextureTests
     {
         byte[] raw = Asset(BreadRack);
         YdrTextureDocument document = Document(raw);
-        Texture old = document.Dictionary.Textures[0];
+        DictionaryTexture old = document.Dictionary.Textures[0];
         byte[] result = document.Serialize(
-            Legacy(document.Dictionary.Textures.Select(texture => ReferenceEquals(texture, old) ? TextureOperations.WithName(texture, "hikari_renamed") : texture)),
+            Legacy(document.Dictionary.Textures.Select(texture => ReferenceEquals(texture, old) ? texture.WithName("hikari_renamed") : texture)),
             new Dictionary<string, string> { [old.Name!] = "hikari_renamed" });
         AssertPreserved(raw, result);
         // Untouched pixel data stays where it was, and the resource does not grow.
         Dictionary<string, ulong> before = PayloadAddresses(raw), after = PayloadAddresses(result);
         Assert.Equal(before[old.Name!], after["hikari_renamed"]);
-        foreach (Texture texture in document.Dictionary.Textures.Skip(1))
+        foreach (DictionaryTexture texture in document.Dictionary.Textures.Skip(1))
             Assert.Equal(before[texture.Name!], after[texture.Name!]);
         Assert.True(TotalSize(result) <= TotalSize(raw), $"Grew from {TotalSize(raw)} to {TotalSize(result)} bytes");
     }
@@ -168,7 +168,7 @@ public sealed class YdrTextureTests
     {
         byte[] raw = Asset(BreadRack);
         YdrTextureDocument first = Document(raw);
-        List<Texture> textures = [.. first.Dictionary.Textures];
+        List<DictionaryTexture> textures = [.. first.Dictionary.Textures];
         textures[0] = TextureOperations.Resize(textures[0], textures[0].Width * 2, textures[0].Height * 2, ImageFilter.Mitchell, 4, true);
         byte[] current = first.Serialize(Legacy(textures), NoRenames);
         int settled = TotalSize(current);
@@ -177,14 +177,14 @@ public sealed class YdrTextureTests
         for (int round = 0; round < 6; round++)
         {
             YdrTextureDocument document = Document(current);
-            List<Texture> edited = [.. document.Dictionary.Textures];
+            List<DictionaryTexture> edited = [.. document.Dictionary.Textures];
             int index = round % edited.Count;
-            Texture target = edited[index];
+            DictionaryTexture target = edited[index];
             string name = target.Name!;
             if (round % 2 == 0)
                 edited[index] = Repainted(target);
             else
-                edited[index] = TextureOperations.WithName(target, name = name.EndsWith("_x") ? name[..^2] : name + "_x");
+                edited[index] = target.WithName(name = name.EndsWith("_x") ? name[..^2] : name + "_x");
             byte[] next = document.Serialize(Legacy(edited), name == target.Name ? NoRenames : new Dictionary<string, string> { [target.Name!] = name });
             AssertPreserved(current, next);
             Assert.True(TotalSize(next) <= settled, $"Round {round}: grew from {settled} to {TotalSize(next)} bytes");
@@ -197,8 +197,8 @@ public sealed class YdrTextureTests
     {
         byte[] raw = Asset(BreadRack);
         YdrTextureDocument document = Document(raw);
-        List<Texture> textures = [.. document.Dictionary.Textures];
-        Texture old = textures[0];
+        List<DictionaryTexture> textures = [.. document.Dictionary.Textures];
+        DictionaryTexture old = textures[0];
         // Same size, different pixels: the new payload fits where the old one was.
         textures[0] = Repainted(old);
         Assert.Equal(old.Data.Length, textures[0].Data.Length);
@@ -210,17 +210,12 @@ public sealed class YdrTextureTests
     }
 
     /// <summary>The same texture with different pixels: exactly the same size, format and mip chain.</summary>
-    private static Texture Repainted(Texture texture)
+    private static DictionaryTexture Repainted(DictionaryTexture texture)
     {
         byte[] data = texture.Data.ToArray();
         for (int index = 0; index < data.Length; index += 64)
             data[index] ^= 0x5A;
-        return new Texture(texture.Name, texture.Width, texture.Height, texture.Format, texture.MipCount, data, texture.Shape)
-        {
-            Usage = texture.Usage,
-            UsageFlags = texture.UsageFlags,
-            ReferenceCount = texture.ReferenceCount,
-        };
+        return texture.With(new TextureSurface(texture.Width, texture.Height, texture.Format, texture.MipCount, data, texture.Shape));
     }
 
     [AvaloniaFact]
@@ -228,9 +223,9 @@ public sealed class YdrTextureTests
     {
         byte[] raw = Asset(BreadRack);
         YdrTextureDocument document = Document(raw);
-        Texture old = document.Dictionary.Textures[0];
+        DictionaryTexture old = document.Dictionary.Textures[0];
         TextureSet textures = Legacy(document.Dictionary.Textures.Select(texture =>
-            ReferenceEquals(texture, old) ? TextureOperations.WithName(texture, "hikari_renamed") : texture));
+            ReferenceEquals(texture, old) ? texture.WithName("hikari_renamed") : texture));
         byte[] result = document.Serialize(textures, new Dictionary<string, string> { [old.Name!] = "hikari_renamed" });
         AssertPreserved(raw, result);
         List<string?> before = MaterialNames(raw);
@@ -253,10 +248,10 @@ public sealed class YdrTextureTests
     {
         byte[] raw = Asset(BreadRack);
         YdrTextureDocument document = Document(raw);
-        Texture old = document.Dictionary.Textures[0];
+        DictionaryTexture old = document.Dictionary.Textures[0];
         string upper = old.Name!.ToUpperInvariant();
         Assert.NotEqual(old.Name, upper);
-        byte[] result = document.Serialize(Legacy([TextureOperations.WithName(old, upper), .. document.Dictionary.Textures.Skip(1)]),
+        byte[] result = document.Serialize(Legacy([old.WithName(upper), .. document.Dictionary.Textures.Skip(1)]),
             new Dictionary<string, string> { [old.Name] = upper });
         byte[] final = Document(result).Serialize(Legacy([]), NoRenames);
         Assert.Equal(MaterialNames(result), MaterialNames(final));
@@ -303,7 +298,7 @@ public sealed class YdrTextureTests
         byte[] raw = Asset(BreadRack);
         YdrTextureDocument document = Document(raw);
         var edition = Assert.Throws<ArgumentException>(() =>
-            document.Serialize(new TextureSet(document.Dictionary.Textures, GameTarget.Enhanced), NoRenames));
+            document.Serialize(TextureSet.Gta5(document.Dictionary.Textures, GameTarget.Enhanced), NoRenames));
         Assert.Contains("edition", edition.Message);
         byte[] broken = raw.ToArray();
         BinaryPrimitives.WriteUInt32LittleEndian(broken.AsSpan(4), 159);
@@ -315,7 +310,7 @@ public sealed class YdrTextureTests
     {
         byte[] raw = Asset(BreadRack);
         YdrTextureDocument document = Document(raw);
-        Texture added = TextureOperations.WithName(document.Dictionary.Textures[0], "hikari_added");
+        DictionaryTexture added = document.Dictionary.Textures[0].WithName("hikari_added");
         byte[] result = document.Serialize(Legacy([.. document.Dictionary.Textures, added]), NoRenames);
         AssertPreserved(raw, result);
         Assert.Equal(document.Dictionary.Textures.Length + 1, Document(result).Dictionary.Textures.Length);
@@ -349,8 +344,8 @@ public sealed class YdrTextureTests
         YdrTextureDocument document = Document(Asset(BreadRack));
         YdrTextureDocument empty = Document(document.Serialize(Legacy([]), NoRenames));
         YdrTextureDocument readded = Document(empty.Serialize(document.Dictionary, NoRenames));
-        Texture old = readded.Dictionary.Textures[0];
-        byte[] saved = readded.Serialize(Legacy([TextureOperations.WithName(old, "new_name"), .. readded.Dictionary.Textures.Skip(1)]),
+        DictionaryTexture old = readded.Dictionary.Textures[0];
+        byte[] saved = readded.Serialize(Legacy([old.WithName("new_name"), .. readded.Dictionary.Textures.Skip(1)]),
             new Dictionary<string, string> { [old.Name!] = "new_name" });
         Assert.Equal(MaterialNames(readded.Original), MaterialNames(saved));
     }
@@ -368,8 +363,8 @@ public sealed class YdrTextureTests
     {
         byte[] original = Asset(Props + relative);
         YdrTextureDocument document = Document(original);
-        Texture old = document.Dictionary.Textures[0];
-        Texture resized = TextureOperations.Resize(old, Math.Max(4, old.Width / 2), Math.Max(4, old.Height / 2), ImageFilter.Mitchell, 4, true);
+        DictionaryTexture old = document.Dictionary.Textures[0];
+        DictionaryTexture resized = TextureOperations.Resize(old, Math.Max(4, old.Width / 2), Math.Max(4, old.Height / 2), ImageFilter.Mitchell, 4, true);
         TextureSet textures = Legacy([resized, .. document.Dictionary.Textures.Skip(1)]);
         byte[] result = document.Serialize(textures, NoRenames);
         AssertPreserved(original, result);
@@ -385,14 +380,14 @@ public sealed class YdrTextureTests
         string copied = folder.File("v_fastfood.rpf");
         File.WriteAllBytes(copied, ReadBinary(Props + "commercial/v_fastfood.rpf"));
         YdrTextureDocument document = Document(raw);
-        Texture old = document.Dictionary.Textures[0];
+        DictionaryTexture old = document.Dictionary.Textures[0];
         byte[] peer;
-        ArchiveNode node = ArchiveNode.OpenRoot(copied, Game.Value.Crypto);
+        ArchiveNode node = ArchiveNode.OpenRoot(copied, new Rpf7Keys(Game.Value.Crypto));
         peer = node.FindEntry("prop_bread_rack_02.ydr")!.Value.Entry.Read();
-        var target = new ArchiveEntryTarget(copied, "prop_bread_rack_01.ydr", Game.Value.Crypto, node);
-        target.Save(document.Serialize(Legacy([TextureOperations.WithName(old, "archive_rename"), .. document.Dictionary.Textures.Skip(1)]),
+        var target = new ArchiveEntryTarget(copied, "prop_bread_rack_01.ydr", new Rpf7Keys(Game.Value.Crypto), node);
+        target.Save(document.Serialize(Legacy([old.WithName("archive_rename"), .. document.Dictionary.Textures.Skip(1)]),
             new Dictionary<string, string> { [old.Name!] = "archive_rename" }));
-        ArchiveNode saved = ArchiveNode.OpenRoot(copied, Game.Value.Crypto);
+        ArchiveNode saved = ArchiveNode.OpenRoot(copied, new Rpf7Keys(Game.Value.Crypto));
         try
         {
             Assert.Equal(peer, saved.FindEntry("prop_bread_rack_02.ydr")!.Value.Entry.Read());
@@ -407,7 +402,7 @@ public sealed class YdrTextureTests
     private static byte[] ReadBinary(string path)
     {
         Asset(BreadRack);
-        ArchiveNode node = ArchiveNode.OpenRoot(Path.Combine(Game.Value.Root, "x64c.rpf"), Game.Value.Crypto);
+        ArchiveNode node = ArchiveNode.OpenRoot(Path.Combine(Game.Value.Root, "x64c.rpf"), new Rpf7Keys(Game.Value.Crypto));
         try
         { return node.FindEntry(path)!.Value.Entry.Read(); }
         finally

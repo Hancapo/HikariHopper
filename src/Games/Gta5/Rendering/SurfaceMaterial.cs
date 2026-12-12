@@ -3,6 +3,7 @@ using System.Text.Json;
 using CommonFury.Textures;
 using FiveFury.Drawables;
 using FiveFury.Textures;
+using HikariHopper.Textures;
 
 namespace HikariHopper.Rendering;
 
@@ -14,17 +15,6 @@ internal enum EnvironmentKind
     Sphere,
     /// <summary>A cube, read along the reflected view (Y and Z swapped, as D3D's cubes take it).</summary>
     Cube,
-}
-
-/// <summary>How a surface's pixels combine with what is behind them.</summary>
-internal enum AlphaMode
-{
-    /// <summary>Solid.</summary>
-    Opaque,
-    /// <summary>Solid where the diffuse map's alpha passes the cutoff, a hole elsewhere.</summary>
-    Mask,
-    /// <summary>Blended over what is behind it by the diffuse map's alpha.</summary>
-    Blend,
 }
 
 /// <summary>
@@ -107,10 +97,10 @@ internal sealed partial class SurfaceMaterial
     public bool TreeCards => Tree == TreeProgram.Foliage && Uniforms[105] > 0;
 
     /// <summary>The fur grass's combo height maps (ComboHeightTexFur01, 23, 45, 67), two shells each.</summary>
-    public Texture?[] FurHeights { get; private init; } = new Texture?[4];
+    public DictionaryTexture?[] FurHeights { get; private init; } = new DictionaryTexture?[4];
 
     /// <summary>grass_fur_mask's mask over its fur, on the second UV set.</summary>
-    public Texture? FurMask { get; private init; }
+    public DictionaryTexture? FurMask { get; private init; }
 
     /// <summary>
     /// The map's glass (glass, glass_env, glass_breakable and the rest), forward and blended with its back culled, lit as it
@@ -122,7 +112,7 @@ internal sealed partial class SurfaceMaterial
     public bool VertexLitGlass => MapGlass && Pattern(Shader, "glass_program") is "pv" or "pv_env";
 
     /// <summary>grass_fur_mask's colour over the diffuse map (DiffuseHfTex), on the third UV set.</summary>
-    public Texture? DiffuseHf { get; private init; }
+    public DictionaryTexture? DiffuseHf { get; private init; }
 
     public AlphaMode AlphaMode { get; private init; }
 
@@ -130,7 +120,7 @@ internal sealed partial class SurfaceMaterial
     /// The textures its group binds, as Gta5/surface.wgsl, Gta5/terrain.wgsl or Gta5/fur.wgsl read them (cables read none):
     /// what the world puts up before it draws the material.
     /// </summary>
-    internal IEnumerable<Texture?> BoundTextures() => Water is { } water ? water.Textures : Terrain
+    internal IEnumerable<DictionaryTexture?> BoundTextures() => Water is { } water ? water.Textures : Terrain
         ? [.. Layers, Lookup, TintPalette]
         : Fur ? [Diffuse, Normal, Specular, .. FurHeights, FurMask, DiffuseHf, TintPalette]
         : [Diffuse, Normal, Specular, TintPalette, Dirt, DiffuseRamp, DiffuseLayer, Detail, Height, HairNoise, DiffuseMask, Environment];
@@ -185,49 +175,49 @@ internal sealed partial class SurfaceMaterial
     /// <summary>Whether it's drawn multiplied over what's beneath (the frame times its colour), not blended: decal_normal_only.</summary>
     public bool Modulates => DecalKind == DecalKind.NormalOnly;
 
-    public Texture? Diffuse { get; private init; }
-    public Texture? Normal { get; private init; }
-    public Texture? Specular { get; private init; }
+    public DictionaryTexture? Diffuse { get; private init; }
+    public DictionaryTexture? Normal { get; private init; }
+    public DictionaryTexture? Specular { get; private init; }
 
     /// <summary>The palette a tinted (_tnt) shader takes its colour from: a row per tint, a column per vertex.</summary>
-    public Texture? TintPalette { get; private init; }
+    public DictionaryTexture? TintPalette { get; private init; }
 
     /// <summary>A vehicle's dirt: R and B how much, G how rough it makes the surface.</summary>
-    public Texture? Dirt { get; private init; }
+    public DictionaryTexture? Dirt { get; private init; }
 
     /// <summary>A vehicle paint's colour by viewing angle, for paints with a ramp in place of a colour.</summary>
-    public Texture? DiffuseRamp { get; private init; }
+    public DictionaryTexture? DiffuseRamp { get; private init; }
 
     /// <summary>A vehicle's second diffuse layer (diffuseTexture2): its livery or decals, over the paint.</summary>
-    public Texture? DiffuseLayer { get; private init; }
+    public DictionaryTexture? DiffuseLayer { get; private init; }
 
     /// <summary>
     /// The _detail shaders' detail map: a small tiling noise (the game's are in mapdetail.ytd) that roughens the diffuse,
     /// the specular and the bumps up close.
     /// </summary>
-    public Texture? Detail { get; private init; }
+    public DictionaryTexture? Detail { get; private init; }
 
     /// <summary>The _pxm shaders' height map, which their parallax marches.</summary>
-    public Texture? Height { get; private init; }
+    public DictionaryTexture? Height { get; private init; }
 
     /// <summary>Hair's noise map, which breaks up its highlights (R, G, B) and its alpha (A).</summary>
-    public Texture? HairNoise { get; private init; }
+    public DictionaryTexture? HairNoise { get; private init; }
 
     /// <summary>The ped_hair_spiked_mask shader's mask over the hair's alpha, on the second UV set.</summary>
-    public Texture? DiffuseMask { get; private init; }
+    public DictionaryTexture? DiffuseMask { get; private init; }
 
     /// <summary>
     /// The _reflect shaders' environment (EnvironmentSampler): a sphere map for reflect, normal_reflect, spec_reflect,
     /// normal_spec_reflect and their decals, a cube for the _cubemap_reflect ones. Which one the shader reads is in
     /// <see cref="Reflection"/>.
     /// </summary>
-    public Texture? Environment { get; private init; }
+    public DictionaryTexture? Environment { get; private init; }
 
     /// <summary>How the shader reads <see cref="Environment"/>: not at all, as a sphere map or as a cube.</summary>
     public EnvironmentKind Reflection { get; private init; }
 
     /// <summary>A terrain shader's four layers: their diffuse maps, then their bump maps, then their height maps (_pxm).</summary>
-    public Texture?[] Layers { get; private init; } = new Texture?[12];
+    public DictionaryTexture?[] Layers { get; private init; } = new DictionaryTexture?[12];
 
     /// <summary>
     /// The roles (Gta5/materials.json's: diffuse, layer0…) whose texture the material names but which wasn't found; the
@@ -236,7 +226,7 @@ internal sealed partial class SurfaceMaterial
     public IReadOnlySet<string> MissingRoles { get; private init; } = new HashSet<string>();
 
     /// <summary>A terrain shader's lookup map, which holds the layer weights on the second UV set (_cm, _2tex_blend).</summary>
-    public Texture? Lookup { get; private init; }
+    public DictionaryTexture? Lookup { get; private init; }
 
     /// <summary>Textures the material names that neither the drawable nor its dictionaries hold.</summary>
     public IReadOnlyList<string> MissingTextures { get; private init; } = [];
@@ -267,7 +257,7 @@ internal sealed partial class SurfaceMaterial
     /// Makes a material ready to draw, finding its textures with <paramref name="resolve"/>; a vehicle's paint slots in
     /// <paramref name="paint"/>'s colours, the game's grey without.
     /// </summary>
-    public static SurfaceMaterial From(DrawableMaterial material, Func<TextureReference, Texture?> resolve, VehiclePaint? paint = null)
+    public static SurfaceMaterial From(DrawableMaterial material, Func<TextureReference, DictionaryTexture?> resolve, VehiclePaint? paint = null)
     {
         paint ??= VehiclePaint.Unset;
         bool enhanced = material.Gen9Parameters is not null;
@@ -287,12 +277,12 @@ internal sealed partial class SurfaceMaterial
 
         var missing = new List<string>();
         var missingRoles = new HashSet<string>(StringComparer.Ordinal);
-        Texture? Texture(string role)
+        DictionaryTexture? Texture(string role)
         {
             foreach (string name in Names("textures", role))
                 if (values.TryGetValue(name, out MaterialParameterValue? value) && value.Texture is { } reference)
                 {
-                    Texture? found = resolve(reference);
+                    DictionaryTexture? found = resolve(reference);
                     if (found is null && reference.Name is { } missingName)
                     {
                         missing.Add(missingName);
@@ -325,16 +315,16 @@ internal sealed partial class SurfaceMaterial
                 values.TryGetValue(name, out MaterialParameterValue? value) && value.Values.Length > 0 && float.IsFinite(value.Values.Span[0]) ? value.Values.Span[0]
                 : definition?.FindParameter(name) is { Defaults.Count: > 0 } parameter ? parameter.Defaults[0] : fallback;
             // A material names its textures by their samplers (FogSampler), or by the textures they sample (FogTexture).
-            Texture? Sampled(string name) =>
+            DictionaryTexture? Sampled(string name) =>
                 (values.TryGetValue(name + "Sampler", out MaterialParameterValue? value) || values.TryGetValue(name + "Texture", out value))
                 && value.Texture is { } reference ? resolve(reference) : null;
-            Texture? fog = Sampled("Fog");
-            Texture? flow = Sampled("Flow");
+            DictionaryTexture? fog = Sampled("Fog");
+            DictionaryTexture? flow = Sampled("Flow");
             float[] colour = values.TryGetValue("FogColor", out MaterialParameterValue? colourValue) && colourValue.Values.Length >= 4
                 && colourValue.Values.Span[..4].ToArray().All(float.IsFinite) ? colourValue.Values.Span[..4].ToArray()
                 : definition?.FindParameter("FogColor") is { Defaults.Count: >= 4 } colourParameter ? [.. colourParameter.Defaults.Take(4)]
                 : [GtaWater.DefaultFountainColour.X, GtaWater.DefaultFountainColour.Y, GtaWater.DefaultFountainColour.Z, GtaWater.DefaultFountainColour.W];
-            Texture? foam = Sampled("Foam");
+            DictionaryTexture? foam = Sampled("Foam");
             water = new GtaWater
             {
                 Kind = GtaWater.KindOf(shader),
@@ -355,7 +345,7 @@ internal sealed partial class SurfaceMaterial
 
         // The _reflect shaders' environment, read as their programs sample it: a texture that isn't that kind is left
         // unread, as a missing one is.
-        Texture? environment = null;
+        DictionaryTexture? environment = null;
         var reflection = EnvironmentKind.None;
         string? reflect = MapGlasses.Contains(shader) ? Pattern(shader, "glass_reflect") : Textured.Contains(shader) ? Pattern(shader, "reflect") : null;
         if (reflect is "sphere" or "cube" && Texture("environment") is { } found)
@@ -384,7 +374,7 @@ internal sealed partial class SurfaceMaterial
             Cable = Cables.Contains(shader),
             Tree = Trees.Contains(shader) ? TreeProgram.Foliage : TreeLods.Contains(shader) ? TreeProgram.Lod
                 : TreeBillboards.Contains(shader) ? TreeProgram.Billboard : TreeProgram.None,
-            FurHeights = Furs.Contains(shader) ? [.. new[] { "01", "23", "45", "67" }.Select(pair => Texture($"fur_height{pair}"))] : new Texture?[4],
+            FurHeights = Furs.Contains(shader) ? [.. new[] { "01", "23", "45", "67" }.Select(pair => Texture($"fur_height{pair}"))] : new DictionaryTexture?[4],
             FurMask = Furs.Contains(shader) ? Texture("fur_mask") : null,
             DiffuseHf = Furs.Contains(shader) ? Texture("diffuse_hf") : null,
             Layers = [.. new[] { "layer", "layer_bump", "layer_height" }.SelectMany(role => Enumerable.Range(0, 4).Select(i => Texture($"{role}{i}")))],

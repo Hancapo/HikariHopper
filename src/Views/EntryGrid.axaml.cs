@@ -11,7 +11,9 @@ namespace HikariHopper.Views;
 /// <summary>
 /// The icon field (port of <c>EntryGrid.qml</c>); its DataContext is the active tab's view model.
 /// GridView geometry: <see cref="Ui.Theme.GridCellWidth"/>×<see cref="Ui.Theme.GridCellHeight"/> cells
-/// after a <see cref="Ui.Theme.GridContentInset"/> margin, as many columns as fit.
+/// after a <see cref="Ui.Theme.GridContentInset"/> margin, as many columns as fit. A press on a selected cell or on a
+/// cell's icon or name takes the entry; one on the rest of an unselected cell, between the cells or anywhere with Alt
+/// held draws a box, and on a cell, a click that never became a box selects it.
 /// </summary>
 public partial class EntryGrid : UserControl, IEntryItemsView
 {
@@ -32,6 +34,7 @@ public partial class EntryGrid : UserControl, IEntryItemsView
     private bool tracking;
     private bool marqueeActive;
     private KeyModifiers pressModifiers;
+    private int pressCell = -1;
     private bool cellGesture;
 
     public EntryGrid()
@@ -207,20 +210,30 @@ public partial class EntryGrid : UserControl, IEntryItemsView
             return;
         PointerPointProperties properties = e.GetCurrentPoint(GridArea).Properties;
         int index = IndexAtPoint(point.X, point.Y);
+        int pressed = -1;
         if (index >= 0)
         {
             if (CellAt(index) is not { } cell)
                 return;
-            cellGesture = properties.IsLeftButtonPressed;
-            pointerArea.OnPressed(e, index, model.EntriesModel[index].Selected, cell, e.GetPosition(cell));
-            if (cellGesture)
-                e.Pointer.Capture(GridArea);
-            e.Handled = true;
+            if (EntryTable.StartsBox(e, properties, model.EntriesModel[index].Selected || cell.GrabsAt(e.GetPosition(cell))))
+            {
+                pressed = index;
+            }
+            else
+            {
+                cellGesture = properties.IsLeftButtonPressed;
+                pointerArea.OnPressed(e, index, model.EntriesModel[index].Selected, cell, e.GetPosition(cell));
+                if (cellGesture)
+                    e.Pointer.Capture(GridArea);
+                e.Handled = true;
+                return;
+            }
+        }
+        else if (!model.HasWorkspace)
+        {
             return;
         }
-        if (!model.HasWorkspace)
-            return;
-        if (properties.IsRightButtonPressed)
+        else if (properties.IsRightButtonPressed)
         {
             tracking = false;
             marqueeActive = false;
@@ -236,6 +249,7 @@ public partial class EntryGrid : UserControl, IEntryItemsView
         origin = Clamp(point);
         pointer = origin;
         pressModifiers = e.KeyModifiers;
+        pressCell = pressed;
         tracking = true;
         marqueeActive = false;
         ShowMarquee();
@@ -287,12 +301,17 @@ public partial class EntryGrid : UserControl, IEntryItemsView
             UpdateSelection();
             model.EndMarqueeSelection();
         }
+        else if (pressCell >= 0)
+        {
+            model.SelectEntry(pressCell, pressModifiers);
+        }
         else if ((pressModifiers & (KeyModifiers.Control | KeyModifiers.Shift)) == 0)
         {
             model.ClearEntrySelection();
         }
         tracking = false;
         marqueeActive = false;
+        pressCell = -1;
         ShowMarquee();
         e.Pointer.Capture(null);
         e.Handled = true;
@@ -311,6 +330,7 @@ public partial class EntryGrid : UserControl, IEntryItemsView
             Bridge?.EndMarqueeSelection();
         tracking = false;
         marqueeActive = false;
+        pressCell = -1;
         ShowMarquee();
     }
 

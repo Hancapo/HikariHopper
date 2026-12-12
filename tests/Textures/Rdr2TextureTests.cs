@@ -24,7 +24,7 @@ public sealed class Rdr2TextureTests
         TextureSet set = YtdSaving.Read(data);
         Assert.True(set.IsRdr2);
         Assert.Equal(["rock_d", "rock_n"], set.Names.Order());
-        FiveFury.Textures.Texture rock = set.Textures.Single(texture => texture.Name == "rock_d");
+        DictionaryTexture rock = set.Textures.Single(texture => texture.Name == "rock_d");
         Assert.Equal((4, 4, 2), (rock.Width, rock.Height, rock.MipCount));
         Assert.Equal(CommonFury.Textures.TextureFormat.BC1Unorm, rock.Format);
         Assert.Equal(Pixels, rock.Data.ToArray());
@@ -44,9 +44,9 @@ public sealed class Rdr2TextureTests
         TextureSet set = YtdSaving.Read(data);
         // rock_n's pixels changed under its own name, rock_s removed, a new one added.
         byte[] changed = [.. Pixels.Reverse()];
-        FiveFury.Textures.Texture rockN = set.Textures.Single(texture => texture.Name == "rock_n");
-        var edited = new FiveFury.Textures.Texture("rock_n", 4, 4, rockN.Format, 2, changed);
-        var added = new FiveFury.Textures.Texture("moss_d", 4, 4, rockN.Format, 2, Pixels);
+        DictionaryTexture rockN = set.Textures.Single(texture => texture.Name == "rock_n");
+        DictionaryTexture edited = rockN.With(new CommonFury.Textures.TextureSurface(4, 4, rockN.Format, 2, changed));
+        var added = new DictionaryTexture("moss_d", new CommonFury.Textures.TextureSurface(4, 4, rockN.Format, 2, Pixels));
         TextureSet saved = set.WithTextures([set.Textures.Single(texture => texture.Name == "rock_d"), edited, added]);
 
         RedYtd reread = RedYtd.Read(YtdSaving.Serialize(saved));

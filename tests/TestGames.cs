@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
 using HikariHopper.Core;
 using Microsoft.Win32;
+using HikariHopper.Games.Gta5;
+using HikariHopper.Games.Rdr2;
 
 namespace HikariHopper.Tests;
 
@@ -45,7 +47,7 @@ internal static partial class TestGames
         string? named = Environment.GetEnvironmentVariable("HIKARI_TEST_RDR2");
         if (!string.IsNullOrEmpty(named))
             return IsRdr2(named) ? named : null;
-        if (AppSettings.ReadFrom($@"Software\{AppSettings.OrganizationName}\{AppSettings.ApplicationName}", GameSettings.Rdr2GameRootKey) is string set
+        if (AppSettings.ReadFrom($@"Software\{AppSettings.OrganizationName}\{AppSettings.ApplicationName}", Rdr2Game.RootKey) is string set
             && IsRdr2(set))
             return set;
         return SteamLibraries(Rdr2SteamApp).Select(library => Path.Combine(library, "steamapps", "common", "Red Dead Redemption 2")).FirstOrDefault(IsRdr2);
@@ -73,7 +75,7 @@ internal static partial class TestGames
         if (!string.IsNullOrEmpty(named))
             return named;
         // The app's own settings, under its real key: tests point AppSettings at scratch keys of their own.
-        if (AppSettings.ReadFrom($@"Software\{AppSettings.OrganizationName}\{AppSettings.ApplicationName}", GameSettings.LegacyGameRootKey) is string set
+        if (AppSettings.ReadFrom($@"Software\{AppSettings.OrganizationName}\{AppSettings.ApplicationName}", Gta5Game.LegacyRootKey) is string set
             && IsLegacy(set))
             return set;
         return SteamLibraries(LegacySteamApp).Select(library => Path.Combine(library, "steamapps", "common", "Grand Theft Auto V")).FirstOrDefault(IsLegacy);

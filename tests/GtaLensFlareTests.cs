@@ -79,7 +79,7 @@ public sealed class GtaLensFlareTests
         </CLensFlareSettings>
         """;
 
-    private static GtaLensFlare Flare() => new(GtaLensFlareSettings.Parse(Settings), GtaLensFlareVisuals.From(null), new FiveFury.Textures.Texture?[4]);
+    private static GtaLensFlare Flare() => new(GtaLensFlareSettings.Parse(Settings), GtaLensFlareVisuals.From(null), new HikariHopper.Textures.DictionaryTexture?[4]);
 
     [Fact]
     public void Settings_are_read_as_the_game_writes_them_colours_as_ARGB_missing_fields_at_the_parsers_defaults()
@@ -236,7 +236,7 @@ public sealed class GtaLensFlareTests
         FiveFury.GameTarget target = executable.EndsWith("GTA5.exe", StringComparison.OrdinalIgnoreCase) ? FiveFury.GameTarget.Legacy : FiveFury.GameTarget.Enhanced;
         using var game = FiveFury.Assets.GameInstallation.Open(root, target, keys.Crypto,
             new FiveFury.Assets.GameInstallationOptions { DlcLevel = FiveFury.Assets.DlcLevel.Base });
-        GtaLensFlare flare = GtaWorldIndex.ReadLensFlare(game.FileSystem, GameVisualSettings.Read(new LoadedGame(root, target, keys.Crypto)))!;
+        GtaLensFlare flare = GtaWorldIndex.ReadLensFlare(game.FileSystem, GameVisualSettings.Read(LoadedGame.Gta5(root, target, keys.Crypto)))!;
         Assert.Equal(114, flare.Settings.Elements.Length);
         Assert.Equal(.4f, flare.Settings.SunVisibilityFactor);
         Assert.Equal(.5f, flare.Settings.SunFogFactor);

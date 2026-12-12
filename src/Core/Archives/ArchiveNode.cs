@@ -1,8 +1,8 @@
 namespace HikariHopper.Core;
 
 /// <summary>
-/// One opened game archive in a chain of nested archives, whatever its format (<see cref="Rpf7ArchiveNode"/> for
-/// GTA V's RPF7). Nested archives open as independent trees, so this records where each one came from: its owner, the
+/// One opened game archive in a chain of nested archives, whatever its format (each game's, in
+/// src/Games/&lt;Game&gt;/Files). Nested archives open as independent trees, so this records where each one came from: its owner, the
 /// entry it was read from and its <see cref="Prefix"/>, the entry's full path from the root archive (empty for the
 /// root), matching FiveFury Python's <c>RpfArchive.prefix</c>. What the explorer lists, reads and searches goes through
 /// this and <see cref="ArchiveEntry"/>; writing stays with the format's own type.
@@ -82,18 +82,17 @@ public abstract class ArchiveNode
     public bool IsClosed { get; private set; }
 
     /// <summary>
-    /// Opens a root archive in whichever format it is, by its first four bytes: RDR2's RPF8 (<see cref="Rpf8ArchiveNode"/>)
-    /// or GTA V's RPF7 (<see cref="Rpf7ArchiveNode"/>, which says what's wrong with anything else).
+    /// Opens a root archive in whichever game's format it is, by its first four bytes (<see cref="ArchiveFormat"/>), with
+    /// <paramref name="keys"/> when they're that format's.
     /// </summary>
-    public static ArchiveNode OpenRoot(string path, ArchiveKeys? keys)
-    {
-        Span<byte> start = stackalloc byte[4];
-        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            if (stream.ReadAtLeast(start, 4, throwOnEndOfStream: false) == 4
-                && System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(start) == Rpf8ArchiveNode.Magic)
-                return Rpf8ArchiveNode.OpenRoot(path, keys);
-        return Rpf7ArchiveNode.OpenRoot(path, keys);
-    }
+    /// <exception cref="InvalidDataException">No game's archives start as it does.</exception>
+    public static ArchiveNode OpenRoot(string path, ArchiveKeys? keys) => ArchiveFormat.Of(path).Open(path, keys);
+
+    /// <summary>How it's written, the root archive and every one nested in it; null while it can't be.</summary>
+    public virtual ArchiveWriting? Writing => null;
+
+    /// <summary>Why it can't be changed, as the explorer says it, when <see cref="Writing"/> is null.</summary>
+    public virtual string ReadOnlyReason => $"{Format} archives can't be changed yet";
 
     /// <summary>Full path of an entry of this archive from the root archive.</summary>
     public string FullPath(ArchiveEntry entry)
@@ -102,6 +101,30 @@ public abstract class ArchiveNode
         if (Prefix.Length == 0)
             return local;
         return local.Length == 0 ? Prefix : $"{Prefix}/{local}";
+    }
+
+    /// <summary>The archive whose prefix is exactly <paramref name="prefix"/>, from this one, opening nested archives on the way.</summary>
+    /// <exception cref="ArgumentException">There's no nested archive there.</exception>
+    public ArchiveNode NestedAt(string prefix)
+    {
+        ArchiveNode current = this;
+        string remaining = prefix.Replace('\\', '/').Trim('/');
+        while (remaining.Length > 0)
+        {
+            string[] parts = remaining.Split('/');
+            ArchiveNode? next = null;
+            for (int count = 1; count <= parts.Length && next is null; count++)
+            {
+                if (current.EntryAt(string.Join('/', parts[..count])) is { IsBinaryFile: true } binary
+                    && binary.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase))
+                {
+                    next = current.OpenNested(binary);
+                    remaining = string.Join('/', parts[count..]);
+                }
+            }
+            current = next ?? throw new ArgumentException($"Could not find nested archive: {prefix}");
+        }
+        return current;
     }
 
     /// <summary>The already loaded child archive read from <paramref name="entry"/>, if any.</summary>

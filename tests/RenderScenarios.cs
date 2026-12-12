@@ -10,6 +10,7 @@ using HikariHopper.Core;
 using HikariHopper.Views;
 using HikariHopper.Views.Controls;
 using T = HikariHopper.Ui.Theme;
+using HikariHopper.Games.Gta5;
 
 namespace HikariHopper.Tests;
 
@@ -262,9 +263,9 @@ public sealed class RenderScenarios
             case "gamepath_rows":
             {
                 var column = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
-                column.Children.Add(new GamePathRow { Title = "Legacy", Edition = GameSettings.LegacyEdition, GamePath = @"D:\Games\GTAV", ExpectedExecutable = "GTA5.exe", PathValid = true });
-                column.Children.Add(new GamePathRow { Title = "Enhanced", Edition = GameSettings.EnhancedEdition, GamePath = @"C:\Nope", ExpectedExecutable = "GTA5_Enhanced.exe", PathValid = false });
-                column.Children.Add(new GamePathRow { Title = "Enhanced", Edition = GameSettings.EnhancedEdition, ExpectedExecutable = "GTA5_Enhanced.exe" });
+                column.Children.Add(new GamePathRow { Title = "Legacy", Edition = Gta5Game.Legacy, GamePath = @"D:\Games\GTAV", ExpectedExecutable = "GTA5.exe", PathValid = true });
+                column.Children.Add(new GamePathRow { Title = "Enhanced", Edition = Gta5Game.Enhanced, GamePath = @"C:\Nope", ExpectedExecutable = "GTA5_Enhanced.exe", PathValid = false });
+                column.Children.Add(new GamePathRow { Title = "Enhanced", Edition = Gta5Game.Enhanced, ExpectedExecutable = "GTA5_Enhanced.exe" });
                 return Host(w, h, column);
             }
             case "about":
@@ -407,8 +408,8 @@ public sealed class RenderScenarios
         AppSettings.RegistryPath = @"Software\HikariHopper\RenderScenarios";
         try
         {
-            AppSettings.SetString(GameSettings.LegacyGameRootKey, LegacyPath);
-            AppSettings.Remove(GameSettings.EnhancedGameRootKey);
+            AppSettings.SetString(Gta5Game.LegacyRootKey, LegacyPath);
+            AppSettings.Remove(Gta5Game.EnhancedRootKey);
             return new SettingsDialog();
         }
         finally
