@@ -77,6 +77,6 @@ public sealed class Rdr2Game : GameModule
 
     public override Textures.TextureDictionaryFormat TextureDictionaries => Textures.Rdr2TextureFormat.Instance;
 
-    // RPF8, through RedFury, with the tables HikariHopper ships when it isn't given the game's.
-    public override ArchiveFormat Archives { get; } = new(Rpf8ArchiveNode.Magic, Rpf8ArchiveNode.OpenRoot);
+    // RPF8, read and written through RedFury, with the tables HikariHopper ships when it isn't given the game's.
+    public override ArchiveFormat Archives { get; } = new(Rpf8ArchiveNode.Magic, Rpf8ArchiveNode.OpenRoot, Rpf8Writer.Instance);
 }
