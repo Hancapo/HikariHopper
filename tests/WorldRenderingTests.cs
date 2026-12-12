@@ -71,7 +71,7 @@ public sealed class WorldRenderingTests
                 weak.Add(new WeakReference(texture));
                 FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle(diffuseName: "road_d")).Drawable;
                 DrawableScene scene = DrawableScene.Build(drawable, [dictionary]);
-                Assert.Same(texture, scene.Materials.Single().Diffuse);
+                Assert.Same(Gta5Textures.Of(texture), scene.Materials.Single().Diffuse);
                 var asset = Rendering.World.WorldAsset.FromGta(new RedFury.World.WorldAssetKey(hash, 2), scene, [drawable],
                     read => new Rendering.World.WorldTextureId(7, 9));
                 Assert.True(renderer.AddWorldAsset(asset, new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));

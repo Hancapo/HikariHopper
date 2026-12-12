@@ -1,7 +1,7 @@
 using System.Numerics;
 using HikariHopper.Gpu;
+using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
-using GameTexture = FiveFury.Textures.Texture;
 
 namespace HikariHopper.Rendering;
 
@@ -180,8 +180,8 @@ internal sealed unsafe partial class ViewportRenderer
         cloudHatClampAlong ??= Hat(AddressMode.ClampToEdge);
         cloudHatWrap ??= Hat(AddressMode.Repeat);
         var owned = new List<HikariHopper.Gpu.Texture>();
-        var views = new Dictionary<GameTexture, TextureView>(ReferenceEqualityComparer.Instance);
-        TextureView Own(GameTexture? source)
+        var views = new Dictionary<DictionaryTexture, TextureView>(ReferenceEqualityComparer.Instance);
+        TextureView Own(DictionaryTexture? source)
         {
             if (source is null)
                 return clear!;
@@ -294,7 +294,7 @@ internal sealed unsafe partial class ViewportRenderer
         if (!worldShown || worldSky is null || worldCloudHats is not { } hats || cloudHatPipeline is null)
             return false;
         // The animation steps on by the renderer's clock.
-        double now = waterClock.Elapsed.TotalSeconds;
+        double now = sceneClock.Elapsed.TotalSeconds;
         float step = double.IsNaN(cloudHatClock) ? 0 : (float)(now - cloudHatClock);
         cloudHatClock = now;
         Vector3 camera = Camera.Eye;

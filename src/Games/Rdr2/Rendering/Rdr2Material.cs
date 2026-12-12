@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using FiveFury.Textures;
+using HikariHopper.Textures;
 using RedMaterial = RedFury.Drawables.Material;
 using RedReference = RedFury.Drawables.TextureReference;
 
@@ -27,7 +27,7 @@ internal sealed class Rdr2Material
     public static readonly int[] NormalSlots = [1, 6, 8, 10, 18];
 
     public byte[] Uniforms { get; } = new byte[UniformBytes];
-    public Texture?[] Textures { get; } = new Texture?[Slots];
+    public DictionaryTexture?[] Textures { get; } = new DictionaryTexture?[Slots];
     public bool[] RequiredTextures { get; } = new bool[Slots];
     public HashSet<string> MissingTextures { get; } = [];
     public bool MissingBase { get; private set; }
@@ -77,7 +77,7 @@ internal sealed class Rdr2Material
     }
 
     /// <summary>A material made ready to draw, its textures found with <paramref name="resolve"/>: RenderMaterial.From.</summary>
-    public static Rdr2Material From(RedMaterial material, Func<RedReference, Texture?> resolve)
+    public static Rdr2Material From(RedMaterial material, Func<RedReference, DictionaryTexture?> resolve)
     {
         Rdr2Material m = Plain(Vector4.One);
         m.DoubleSided = false;
@@ -93,11 +93,11 @@ internal sealed class Rdr2Material
         }
         RedFury.Drawables.ShaderParameter? TextureParameter(string role) =>
             Candidates("textures", role).Select(material.Parameter).FirstOrDefault(p => p?.Texture is not null);
-        Texture? Tex(string role)
+        DictionaryTexture? Tex(string role)
         {
             if (TextureParameter(role)?.Texture is not { } reference)
                 return null;
-            Texture? texture = resolve(reference);
+            DictionaryTexture? texture = resolve(reference);
             if (texture is null)
                 m.MissingTextures.Add(reference.Name.Length > 0 ? reference.Name : $"0x{reference.NameHash:X8}");
             return texture;

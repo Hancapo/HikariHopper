@@ -74,20 +74,33 @@ internal sealed unsafe class ShaderHeaps
     internal GpuDescriptorHandle SamplersOnGpu => Samplers.GetGPUDescriptorHandleForHeapStart();
 
     /// <summary>A range of <paramref name="count"/> descriptors for a bind group.</summary>
-    internal (uint First, VirtualAllocation Range) Take(uint count)
+    internal (uint First, VirtualAllocation Range) Take(uint count) =>
+        TryTake(count, out uint first, out VirtualAllocation range) ? (first, range)
+            : throw new GpuException($"The bind groups' {ViewCount} descriptors are all in use.");
+
+    /// <summary>How many bind groups' ranges are taken now; for tests.</summary>
+    internal int RangesTaken { get; private set; }
+
+    /// <summary>A range of <paramref name="count"/> descriptors for a bind group; false while none is free.</summary>
+    internal bool TryTake(uint count, out uint first, out VirtualAllocation range)
     {
         lock (views)
         {
-            if (views.Allocate(new VirtualAllocationDescription(count), out VirtualAllocation range, out ulong offset).Failure)
-                throw new GpuException($"The bind groups' {ViewCount} descriptors are all in use.");
-            return ((uint)offset, range);
+            bool taken = views.Allocate(new VirtualAllocationDescription(count), out range, out ulong offset).Success;
+            first = (uint)offset;
+            if (taken)
+                RangesTaken++;
+            return taken;
         }
     }
 
     internal void Give(VirtualAllocation range)
     {
         lock (views)
+        {
             views.FreeAllocation(range);
+            RangesTaken--;
+        }
     }
 
     /// <summary>The sampler's index in the sampler heap: made the first time one like it is asked for.</summary>
@@ -245,6 +258,22 @@ public sealed class BindGroup : GpuObject
     private readonly Device device;
     private readonly BindGroupLife? life;
 
+    // A bind group's descriptors. With none free, the groups nothing holds any more are let go of first: one made every
+    // frame and dropped is freed only by its finalizer, which runs only when the GC does, and an app that allocates
+    // little may not collect for minutes. Their finalizers run, the GPU finishes with them, and the range is asked again.
+    private static (uint First, VirtualAllocation Range) Take(Device device, ShaderHeaps heaps, uint count)
+    {
+        if (heaps.TryTake(count, out uint first, out VirtualAllocation range))
+            return (first, range);
+        D3D12Log.Write($"The bind groups' {ShaderHeaps.ViewCount} descriptors are all in use: collecting the groups let go of");
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        device.Poll(wait: true);
+        return heaps.TryTake(count, out first, out range) ? (first, range)
+            : throw new GpuException($"The bind groups' {ShaderHeaps.ViewCount} descriptors are all in use.");
+    }
+
     internal BindGroup(Device device, in BindGroupDescriptor descriptor)
     {
         this.device = device;
@@ -257,7 +286,7 @@ public sealed class BindGroup : GpuObject
         var textures = new List<(TextureView View, ResourceStates State)>();
         if (layout.Size > 0)
         {
-            (First, VirtualAllocation range) = heaps.Take(layout.Size);
+            (First, VirtualAllocation range) = Take(device, heaps, layout.Size);
             life = new BindGroupLife(heaps, range);
         }
         foreach ((uint binding, uint offset, uint count, BindingKind kind) in layout.Slots)

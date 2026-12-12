@@ -5,8 +5,8 @@ using CommonFury.Numerics;
 using FiveFury.Drawables;
 using FiveFury.Ymap;
 using HikariHopper.Rendering.World;
+using HikariHopper.Textures;
 using RedFury.World;
-using GameTexture = FiveFury.Textures.Texture;
 
 namespace HikariHopper.Rendering;
 
@@ -399,8 +399,8 @@ internal sealed class GtaHeightMap
 }
 
 /// <summary>What the coronas are drawn with, read from the game: graphics.ytd's two textures, the settings, the LOD lights and the height map.</summary>
-internal sealed record GtaCoronaData(GameTexture? Corona, GameTexture? Flare, GtaCoronaVisuals Visuals, GtaLodLights LodLights, GtaHeightMap? HeightMap,
-    GtaDistantLights? Distant = null, GameTexture? DistantLight = null, GameTexture? WaterNoise = null, GtaTrafficLights? Traffic = null);
+internal sealed record GtaCoronaData(DictionaryTexture? Corona, DictionaryTexture? Flare, GtaCoronaVisuals Visuals, GtaLodLights LodLights, GtaHeightMap? HeightMap,
+    GtaDistantLights? Distant = null, DictionaryTexture? DistantLight = null, DictionaryTexture? WaterNoise = null, GtaTrafficLights? Traffic = null);
 
 /// <summary>
 /// One corona as the GPU draws it (Gta5/coronas.wgsl's Corona): where it is and what the game registers it from, a
@@ -409,7 +409,7 @@ internal sealed record GtaCoronaData(GameTexture? Corona, GameTexture? Flare, Gt
 [StructLayout(LayoutKind.Sequential)]
 internal struct GtaCoronaInstance
 {
-    public const int Bytes = 64;
+    public const int Bytes = 80;
 
     public Vector3 Position;
     // The corona's flags in the low 16 bits, its cone's inner angle in degrees above them, then its outer.
@@ -430,6 +430,11 @@ internal struct GtaCoronaInstance
     public uint LightFlags;
     // A map light's own intensity.
     public float LightIntensity;
+    // A map light's hours and flashiness, which the frame fades and flashes its light by (LightMultipliers); every
+    // hour and steady for a LOD light, whose hour is chosen when it's registered.
+    public uint TimeFlags;
+    public uint Flashiness;
+    private readonly ulong spare;
 }
 
 /// <summary>
@@ -502,6 +507,8 @@ internal static class GtaCoronas
             Kind = kind,
             FadeDistance = fade,
             LightFlags = definition.Flags,
+            TimeFlags = definition.TimeFlags & GtaLightRules.AlwaysOn,
+            Flashiness = definition.Flashiness,
         };
     }
 
@@ -529,6 +536,7 @@ internal static class GtaCoronas
             Colour = (light.Rgbi >> 16) & 0xff | ((light.Rgbi >> 8) & 0xff) << 8 | (light.Rgbi & 0xff) << 16,
             Intensity = intensity * coronaIntensity,
             Kind = KindLod | (uint)light.Category << 1 | type << KindTypeShift,
+            TimeFlags = GtaLightRules.AlwaysOn,
         };
     }
 
@@ -585,6 +593,23 @@ internal static class GtaCoronas
                     if (taken.Contains((x + dx, y + dy, z + dz)))
                         return true;
         return false;
+    }
+
+    /// <summary>
+    /// How much of each corona's light is on this frame, into <paramref name="into"/>: a map light's as its light is
+    /// (the game's corona takes its light's intensity), faded by its hours at <paramref name="hours"/> and flashed by
+    /// its flashiness at <paramref name="milliseconds"/> (GtaLightFlash); all of a LOD light's.
+    /// </summary>
+    public static void LightMultipliers(ReadOnlySpan<GtaCoronaInstance> coronas, float hours, uint milliseconds, Span<float> into)
+    {
+        for (int i = 0; i < coronas.Length; i++)
+        {
+            ref readonly GtaCoronaInstance corona = ref coronas[i];
+            float on = GtaLightRules.TimeFade(corona.TimeFlags, hours);
+            if (on > 0 && corona.Flashiness != GtaLightFlash.Constant)
+                on *= GtaLightFlash.Multiplier((byte)corona.Flashiness, milliseconds, corona.Position);
+            into[i] = on;
+        }
     }
 
     /// <summary>The frame's constants' size: Gta5/coronas.wgsl's CoronaFrame.</summary>

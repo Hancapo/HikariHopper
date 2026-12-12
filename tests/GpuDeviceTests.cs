@@ -58,6 +58,49 @@ public sealed class GpuDeviceTests
     }
 
     [Fact]
+    public void Copies_to_ranges_of_a_buffer_apart_need_no_barrier_and_one_over_another_lands_after_it()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        byte[] bytes;
+        long apart, over;
+        lock (gpu.Gate)
+        {
+            HikariHopper.Gpu.Buffer Make(ulong size, HikariHopper.Gpu.BufferUsage usage) =>
+                gpu.Device.CreateBuffer(new HikariHopper.Gpu.BufferDescriptor { Size = size, Usage = usage });
+            HikariHopper.Gpu.Buffer Filled(byte value)
+            {
+                HikariHopper.Gpu.Buffer made = Make(256, HikariHopper.Gpu.BufferUsage.CopySrc | HikariHopper.Gpu.BufferUsage.CopyDst);
+                gpu.Queue.WriteBuffer(made, 0, Enumerable.Repeat(value, 256).ToArray());
+                return made;
+            }
+            HikariHopper.Gpu.Buffer ones = Filled(1), twos = Filled(2), threes = Filled(3);
+            HikariHopper.Gpu.Buffer target = Make(512, HikariHopper.Gpu.BufferUsage.CopySrc | HikariHopper.Gpu.BufferUsage.CopyDst);
+            HikariHopper.Gpu.Buffer readback = Make(512, HikariHopper.Gpu.BufferUsage.CopyDst | HikariHopper.Gpu.BufferUsage.MapRead);
+            long before = Interlocked.Read(ref HikariHopper.Gpu.Recorder.WriteBarriers);
+            HikariHopper.Gpu.CommandEncoder encoder = gpu.Device.CreateCommandEncoder();
+            // Two halves: neither waits for the other.
+            encoder.CopyBufferToBuffer(ones, 0, target, 0, 256);
+            encoder.CopyBufferToBuffer(twos, 0, target, 256, 256);
+            apart = Interlocked.Read(ref HikariHopper.Gpu.Recorder.WriteBarriers) - before;
+            // Across both: after them.
+            encoder.CopyBufferToBuffer(threes, 0, target, 128, 256);
+            over = Interlocked.Read(ref HikariHopper.Gpu.Recorder.WriteBarriers) - before;
+            encoder.CopyBufferToBuffer(target, 0, readback, 0, 512);
+            gpu.Queue.Submit(encoder.Finish());
+            readback.MapSync(HikariHopper.Gpu.MapMode.Read);
+            bytes = readback.GetConstMappedRange<byte[], byte>(0, 512, span => span.ToArray());
+            readback.Unmap();
+            foreach (HikariHopper.Gpu.Buffer buffer in new[] { ones, twos, threes, target, readback })
+                buffer.Destroy();
+        }
+        Assert.Equal(0, apart);
+        Assert.Equal(1, over);
+        Assert.All(bytes[..128], value => Assert.Equal(1, value));
+        Assert.All(bytes[128..384], value => Assert.Equal(3, value));
+        Assert.All(bytes[384..], value => Assert.Equal(2, value));
+    }
+
+    [Fact]
     public void Every_viewport_shader_and_pipeline_is_valid()
     {
         GpuDevice gpu = TestGpu.Device();

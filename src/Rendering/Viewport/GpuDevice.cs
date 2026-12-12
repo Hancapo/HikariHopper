@@ -15,6 +15,8 @@ namespace HikariHopper.Rendering;
 /// </remarks>
 internal sealed class GpuDevice
 {
+    private static readonly Serilog.ILogger Logger = HikariHopper.Infrastructure.AppLog.For<GpuDevice>();
+
     private static readonly Lock Creation = new();
     // Around the warm-up's task alone: the warm-up makes the device under Creation, which asking after it mustn't wait for.
     private static readonly Lock Warming = new();
@@ -196,6 +198,7 @@ internal sealed class GpuDevice
 
     private void Report(string message)
     {
+        Logger.Error("The GPU reported: {Message}", message);
         if (message.StartsWith(LostPrefix, StringComparison.Ordinal))
             lost = true;
         lock (listeners)

@@ -29,6 +29,7 @@ public abstract class ExplorerTestBase : IDisposable
     private readonly string scratch;
     private readonly string previousRegistryPath;
     private readonly string previousKeyCache;
+    private readonly string previousRdr2Names;
     private readonly Func<string, LoadedGame> previousGameLoader;
     private readonly Func<string, GameTarget, GameCrypto, GameTextures.Tables> previousTableBuilder;
     private readonly TimeSpan previousFade;
@@ -51,6 +52,9 @@ public abstract class ExplorerTestBase : IDisposable
         AppSettings.RegistryPath = registryPath;
         previousKeyCache = GameKeys.CachePath;
         GameKeys.CachePath = Path.Combine(scratch, "keys.json");
+        // The names written into RDR2 archives are kept beside the scratch game too.
+        previousRdr2Names = Rdr2Names.File;
+        Rdr2Names.File = Path.Combine(scratch, "rdr2-names.txt");
         previousGameLoader = ExplorerViewModel.GameLoader;
         ExplorerViewModel.GameLoader = FakeLoadGame;
         previousClipboard = AppServices.Clipboard;
@@ -59,7 +63,7 @@ public abstract class ExplorerTestBase : IDisposable
         Core.Search.SearchIndex.CacheFolder = Path.Combine(scratch, "index-cache");
         Core.Search.SearchIndex.ForgetAll();
         // So are the game's texture tables.
-        GameTextures.CacheFolder = Path.Combine(scratch, "texture-cache");
+        AppCache.Folder = Path.Combine(scratch, "texture-cache");
         GameTextures.ForgetAll();
         // And a scratch game, which has no models, has empty ones, at once.
         previousTableBuilder = GameTextures.Builder;
@@ -128,6 +132,7 @@ public abstract class ExplorerTestBase : IDisposable
         GameWorld.ForgetAll();
         ExplorerViewModel.SearchDelay = previousSearchDelay;
         GameKeys.CachePath = previousKeyCache;
+        Rdr2Names.File = previousRdr2Names;
         AppSettings.RegistryPath = previousRegistryPath;
         Registry.CurrentUser.DeleteSubKeyTree(registryPath, throwOnMissingSubKey: false);
         using (RegistryKey? root = Registry.CurrentUser.OpenSubKey(ScratchRegistryRoot))
@@ -280,7 +285,7 @@ public abstract class ExplorerTestBase : IDisposable
             : File.Exists(Path.Combine(root, "GTA5.exe"))
                 ? GameTarget.Legacy
                 : throw new ArgumentException("Select the GTA V folder containing GTA5.exe or GTA5_Enhanced.exe");
-        return new LoadedGame(root.TrimEnd(Path.DirectorySeparatorChar), target, FakeCrypto);
+        return LoadedGame.Gta5(root.TrimEnd(Path.DirectorySeparatorChar), target, FakeCrypto);
     }
 
     private bool MoveToFakeTrash(string path)

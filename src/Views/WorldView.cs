@@ -411,8 +411,9 @@ internal sealed class WorldView : UserControl
         streamer = null;
         streamed = index;
         Viewport.Renderer?.ClearWorld();
+        // What it may keep sized by the GPU's memory budget now: a smaller GPU keeps less than the 4 GB a large one does.
         if (index is not null)
-            streamer = new WorldStreamer(index);
+            streamer = new WorldStreamer(index, WorldStreamer.ResidenceFor(Rendering.GpuDevice.Made?.Adapter.LocalMemoryBudget() ?? 0));
     }
 
     /// <summary>Whether something the main window draws covers the viewport now: a dialog, a menu, the loading cover.</summary>

@@ -38,6 +38,8 @@ public interface IStartupSession
 /// </summary>
 public sealed class StartupSequence
 {
+    private static readonly Serilog.ILogger Logger = HikariHopper.Infrastructure.AppLog.For<StartupSequence>();
+
     private readonly IClassicDesktopStyleApplicationLifetime desktop;
     private readonly SplashScreen? splash;
     private IStartupSession? session;
@@ -155,6 +157,7 @@ public sealed class StartupSequence
 
     private void Fail(Exception error)
     {
+        Logger.Error(error, "Startup failed");
         Console.Error.WriteLine($"HikariHopper startup failed: {error.Message}");
         SetPhase($"Startup failed · {error.Message}", "ERROR");
         TimeSpan delay = TimeSpan.FromMilliseconds(splash is not null ? 1800 : 0);

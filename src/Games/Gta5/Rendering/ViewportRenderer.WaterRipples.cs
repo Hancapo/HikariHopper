@@ -14,6 +14,8 @@ internal sealed unsafe partial class ViewportRenderer
     // Heights and velocities in full floats, as the game's 16-bit fields keep a fine enough step; read texel by texel.
     private const TextureFormat RippleStateFormat = TextureFormat.RG32Float, RippleBumpFormat = TextureFormat.RG16Float;
     private readonly Texture?[] waterRippleState = new Texture?[2];
+    // Each state's view as the pass's target, made once rather than every frame.
+    private readonly TextureView?[] waterRippleTargets = new TextureView?[2];
     private Texture? waterRippleBump;
     private TextureView? waterRippleBumpView;
     private TextureView[] waterRippleBumpMips = [];
@@ -80,6 +82,7 @@ internal sealed unsafe partial class ViewportRenderer
             field?.Destroy();
         waterRippleBump?.Destroy();
         waterRippleState[0] = waterRippleState[1] = waterRippleBump = null;
+        waterRippleTargets[0] = waterRippleTargets[1] = null;
         waterRippleBumpView = null;
         waterRippleBumpMips = [];
         waterRippleGroups = null;
@@ -180,7 +183,7 @@ internal sealed unsafe partial class ViewportRenderer
         WaterRippleView();
         CreateWaterRipplePipelines();
         // The game's step, clamped as a frame the viewer was hidden for would throw the field about.
-        double now = waterClock.Elapsed.TotalSeconds;
+        double now = sceneClock.Elapsed.TotalSeconds;
         float step = double.IsNaN(waterRippleClock) ? 0 : (float)Math.Clamp(now - waterRippleClock, 0, .1);
         waterRippleClock = now;
         // WaterBumpParams: the game's defaults, then the weather's velocity transfer and push, the time, and the step
@@ -215,7 +218,7 @@ internal sealed unsafe partial class ViewportRenderer
         {
             ColorAttachments =
             [
-                new RenderPassColorAttachment { View = waterRippleState[written]!.CreateView(), LoadOp = LoadOp.Clear, StoreOp = StoreOp.Store },
+                new RenderPassColorAttachment { View = waterRippleTargets[written] ??= waterRippleState[written]!.CreateView(), LoadOp = LoadOp.Clear, StoreOp = StoreOp.Store },
                 new RenderPassColorAttachment { View = waterRippleBumpMips[0], LoadOp = LoadOp.Clear, StoreOp = StoreOp.Store },
             ],
         });

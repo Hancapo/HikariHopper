@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Numerics;
 using HikariHopper.Gpu;
+using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
-using GameTexture = FiveFury.Textures.Texture;
 
 namespace HikariHopper.Rendering;
 
@@ -186,7 +186,7 @@ internal sealed unsafe partial class ViewportRenderer
         for (int i = 0; i < groups.Length; i++)
         {
             TextureView view = clear!;
-            if (flare.Textures[i] is GameTexture source && CreateTexture(source) is var (texture, block))
+            if (flare.Textures[i] is DictionaryTexture source && CreateTexture(source) is var (texture, block))
             {
                 for (int level = 0; level < source.MipCount; level++)
                     WriteLevel(source, texture, block, level);

@@ -1,7 +1,6 @@
 using Avalonia.Media.Imaging;
 using CommonFury.Textures;
 using CommunityToolkit.Mvvm.ComponentModel;
-using FiveFury.Textures;
 using HikariHopper.Core;
 using HikariHopper.Textures;
 
@@ -22,7 +21,7 @@ public sealed class ImageViewerViewModel : ObservableObject, ITexturePreviewSour
 
     private readonly Dictionary<(string Channel, int Mip), Bitmap> views = [];
     private readonly Dictionary<int, RgbaImage> mips = [];
-    private Texture? texture;
+    private TextureSurface? texture;
     private Bitmap? previewImage;
     private string channel = "rgba";
     private int mipLevel;
@@ -116,7 +115,7 @@ public sealed class ImageViewerViewModel : ObservableObject, ITexturePreviewSour
         string name = Name;
         try
         {
-            (Texture? decodedTexture, RgbaImage first, string format) = await Task.Run(() => Decode(name, data));
+            (TextureSurface? decodedTexture, RgbaImage first, string format) = await Task.Run(() => Decode(name, data));
             if (disposed)
                 return;
             texture = decodedTexture;
@@ -138,14 +137,14 @@ public sealed class ImageViewerViewModel : ObservableObject, ITexturePreviewSour
     }
 
     /// <summary>The file decoded: its texture for a DDS, its first mip as RGBA, and its kind.</summary>
-    private static (Texture? Texture, RgbaImage First, string Format) Decode(string name, byte[] data)
+    private static (TextureSurface? Texture, RgbaImage First, string Format) Decode(string name, byte[] data)
     {
         string extension = Path.GetExtension(name).ToLowerInvariant();
         if (extension == ".dds")
         {
-            Texture dds = Texture.FromSurface(DdsCodec.Read(data), Path.GetFileNameWithoutExtension(name));
+            TextureSurface dds = DdsCodec.Read(data);
             string format = Formatting.FormatTextureFormat(TextureFormatNames.Name(dds.Format), includeExact: true);
-            return (dds, TextureProcessing.Decode(dds, 0), format);
+            return (dds, TextureCodec.Decode(dds), format);
         }
         string kind = extension switch { ".jpg" or ".jpeg" => "JPEG", "" => "Image", _ => extension[1..].ToUpperInvariant() };
         return (null, TextureImport.ReadImageBytes(data, name), kind);
@@ -162,13 +161,13 @@ public sealed class ImageViewerViewModel : ObservableObject, ITexturePreviewSour
             loading = true;
             status = $"Decoding {Name} · mip {mipLevel}…";
             RaiseAll();
-            Texture? source = texture;
+            TextureSurface? source = texture;
             mips.TryGetValue(key.Mip, out RgbaImage? decoded);
             try
             {
                 (bitmap, decoded) = await Task.Run(() =>
                 {
-                    RgbaImage image = decoded ?? TextureProcessing.Decode(source!, key.Mip);
+                    RgbaImage image = decoded ?? TextureCodec.Decode(source!, key.Mip);
                     return ((Bitmap)TextureBitmaps.Create(TextureOperations.ChannelView(image, key.Channel)), image);
                 });
             }

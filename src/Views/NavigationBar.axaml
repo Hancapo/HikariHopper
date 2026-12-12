@@ -101,7 +101,7 @@
                            PlaceholderText="Search by name: text, *.ydr, or a regular expression" AutomationProperties.Name="Search the game" />
           <TextBlock Name="QueryError" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,170,0" IsHitTestVisible="False"
                      Foreground="{x:Static ui:Theme.Error}" FontFamily="{x:Static ui:Theme.UiFont}" FontSize="11" />
-          <StackPanel Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0">
+          <StackPanel Name="SearchTools" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0">
             <c:ChromeToolButton Name="CaseToggle" Width="28" Height="24" Bordered="False" Text="Aa" CornerRadius="{x:Static ui:Theme.InnerCorner}"
                                 AutomationProperties.Name="Match case" Click="OnCaseToggle" />
             <c:ChromeToolButton Name="WildcardToggle" Width="28" Height="24" Bordered="False" Text="*" CornerRadius="{x:Static ui:Theme.InnerCorner}"
@@ -113,22 +113,34 @@
             <!-- How the text is read, then where it is looked for. -->
             <Border Width="1" Height="14" Margin="2,0" VerticalAlignment="Center" Background="{x:Static ui:Theme.Border}" />
             <Panel Name="SearchScopeSlot" VerticalAlignment="Center" />
+            <!-- The way out of the search, as Esc is. -->
+            <c:ChromeToolButton Name="EndSearchButton" Width="26" Height="24" Margin="2,0,0,0" Bordered="False" IconKind="close" IconSize="14"
+                                IconThickness="1.6" CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Leave search"
+                                Click="OnEndSearch" />
           </StackPanel>
         </Panel>
       </DockPanel>
 
-      <!-- The folder's search box. Where to search is the icon at its end, a button with the scopes' menu, here and in
-           the search row's box: one control, moved between the two. Folder filters the folder shown; the others
-           search. -->
-      <Panel Name="SearchBox" Grid.Column="2" Width="232" Margin="8,0,0,0" VerticalAlignment="Center">
+      <!-- The folder's search box. Where to search is the dropdown at its end (its scope's icon and name, and a chevron),
+           with the scopes' menu, here and in the search row's box: one control, moved between the two. Folder filters
+           the folder shown; the others search. -->
+      <Panel Name="SearchBox" Grid.Column="2" Width="300" Margin="8,0,0,0" VerticalAlignment="Center">
         <c:FlatTextField Name="SearchField" Height="{x:Static ui:Theme.ToolbarControlHeight}"
-                         VerticalAlignment="Center" FontSize="{x:Static ui:Theme.FontSize}" TrailingSpace="24"
+                         VerticalAlignment="Center" FontFamily="{x:Static ui:Theme.UiFont}" FontSize="{x:Static ui:Theme.FontSize}" TrailingSpace="84"
                          IsEnabled="{Binding HasWorkspace}" PlaceholderText="Search this folder" LeadingIcon="search"
                          AutomationProperties.Name="Search current entries" />
         <Panel Name="ScopeSlot" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0">
           <Border Name="ScopeWell" VerticalAlignment="Center">
-            <c:ChromeToolButton Name="ScopeButton" Width="28" Height="24" Bordered="False" IconKind="folder" IconSize="14" IconThickness="1.5"
-                                CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Where to search" Click="OnScopeClick" />
+            <Panel>
+              <c:ChromeToolButton Name="ScopeButton" Height="24" Padding="28,0,28,0" Bordered="False" Raised="True"
+                                  CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Where to search" Click="OnScopeClick" />
+              <c:LucideIcon Name="ScopeIcon" IconName="folder" Width="13" Height="13" Margin="9,0,0,0" Weight="1.6"
+                            HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"
+                            Stroke="{x:Static ui:Theme.TextRow}" />
+              <c:LucideIcon IconName="chevron-down" Width="9" Height="9" Margin="0,0,8,0" Weight="1.6"
+                            HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False"
+                            Stroke="{x:Static ui:Theme.TextDim}" />
+            </Panel>
           </Border>
         </Panel>
       </Panel>

@@ -168,7 +168,7 @@ public sealed class ArchiveWriteCoordinationTests : ExplorerTestBase
         Assert.True(reading.Wait(TimeSpan.FromSeconds(10)));
 
         // Windows can't replace the archive while the tables hold it, so the write waits for them rather than fail.
-        Task write = Task.Run(() => ArchiveWriter.ReplaceEntry(archive, null, "data/handling.meta", "<Item edited=\"1\" />"u8.ToArray()));
+        Task write = Task.Run(() => Rpf7Writer.ReplaceEntry(archive, null, "data/handling.meta", "<Item edited=\"1\" />"u8.ToArray()));
         Assert.False(write.Wait(TimeSpan.FromMilliseconds(300)));
         release.Set();
         write.Wait(TimeSpan.FromSeconds(10));

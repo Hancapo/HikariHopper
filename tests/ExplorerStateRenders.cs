@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using HikariHopper.Core;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
+using HikariHopper.Games.Gta5;
 
 namespace HikariHopper.Tests;
 
@@ -44,8 +45,8 @@ public sealed class ExplorerStateRenders
         {
             AppSettings.SetInt("settingsSchemaVersion", 3);
             AppSettings.SetString(GameSettings.LastGameRootKey, legacy);
-            AppSettings.SetString(GameSettings.LegacyGameRootKey, legacy);
-            AppSettings.SetString(GameSettings.EnhancedGameRootKey, EnhancedPath);
+            AppSettings.SetString(Gta5Game.LegacyRootKey, legacy);
+            AppSettings.SetString(Gta5Game.EnhancedRootKey, EnhancedPath);
             AppSettings.SetStringList(GameSettings.RecentGameRootsKey, [legacy, EnhancedPath]);
             using JsonDocument document = JsonDocument.Parse(File.ReadAllText(states));
             foreach (JsonElement state in document.RootElement.EnumerateArray())

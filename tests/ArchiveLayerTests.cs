@@ -43,6 +43,7 @@ public sealed class ArchiveLayerTests : IDisposable
         {
             Assert.Equal("RPF7", root.Format);
             Assert.Equal("RSC7", root.ResourceFormat);
+            Assert.Same(Rpf7Writer.Instance, root.Writing);
             Assert.Equal("", root.RootDirectory.Path);
             Assert.True(root.RootDirectory.IsDirectory);
 
@@ -88,12 +89,68 @@ public sealed class ArchiveLayerTests : IDisposable
     }
 
     [Fact]
-    public void GTA_Vs_keys_pass_as_archive_keys()
+    public void Each_game_gives_the_format_its_archives_start_with()
     {
-        var crypto = new FiveFury.Cryptography.GameCrypto(new byte[32]);
-        ArchiveKeys? keys = crypto;
-        Assert.Same(crypto, Assert.IsType<Rpf7Keys>(keys).Crypto);
-        ArchiveKeys? none = (FiveFury.Cryptography.GameCrypto?)null;
-        Assert.Null(none);
+        Assert.Equal(RpfArchive.Magic, new HikariHopper.Games.Gta5.Gta5Game().Archives.Magic);
+        Assert.Equal(RedFury.Rpf.RpfHeader.Magic, new HikariHopper.Games.Rdr2.Rdr2Game().Archives.Magic);
+        // The games' formats tell their archives apart.
+        Assert.Equal(GameCatalog.Modules.Count, GameCatalog.Modules.Select(module => module.Archives.Magic).Distinct().Count());
+    }
+
+    [Fact]
+    public void A_new_archive_in_a_folder_is_made_by_the_folders_format_else_by_the_first_that_writes()
+    {
+        Assert.Same(Rpf7Writer.Instance, ArchiveWriting.Default);
+        var writing = new MadeHere();
+        Assert.Equal("made.rpf", EntryOperations.CreateEmptyRpfAt(new EntryCreationTarget(Directory: scratch, Writing: writing), "made"));
+        Assert.Equal(["made.rpf"], writing.Created);
+        Assert.Equal("made here", File.ReadAllText(Path.Combine(scratch, "made.rpf")));
+
+        // Without one, GTA V's RPF7, as the explorer has always made them.
+        EntryOperations.CreateEmptyRpfAt(new EntryCreationTarget(Directory: scratch), "plain");
+        ArchiveNode plain = ArchiveNode.OpenRoot(Path.Combine(scratch, "plain.rpf"), null);
+        try
+        { Assert.Equal("RPF7", plain.Format); }
+        finally
+        { plain.Close(); }
+    }
+
+    // A format whose new archives say where they were made; it edits nothing.
+    private sealed class MadeHere : ArchiveWriting
+    {
+        public List<string> Created { get; } = [];
+
+        public override void Edit(string rootPath, ArchiveKeys? keys, string archivePrefix, Action<ArchiveEdit> edit) => throw new NotSupportedException();
+
+        public override void Replace(string rootPath, ArchiveKeys? keys, string entryPath, byte[] data) => throw new NotSupportedException();
+
+        public override NewArchive Create(string name)
+        {
+            Created.Add(name);
+            return new Made();
+        }
+
+        public override NewArchive FromFolder(string name, string folder) => throw new NotSupportedException();
+
+        public override NewArchive FromZip(string name, Stream zip) => throw new NotSupportedException();
+
+        private sealed class Made : NewArchive
+        {
+            public override void Save(string path) => File.WriteAllText(path, "made here");
+
+            public override byte[] Write() => "made here"u8.ToArray();
+        }
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0x50, 0x4B, 0x03, 0x04, 0, 0, 0, 0 })]
+    [InlineData(new byte[] { 0x52, 0x50 })]
+    [InlineData(new byte[0])]
+    public void A_file_no_games_archives_start_as_is_none_of_theirs(byte[] start)
+    {
+        string path = Path.Combine(scratch, "other.rpf");
+        File.WriteAllBytes(path, start);
+        var thrown = Assert.Throws<InvalidDataException>(() => ArchiveNode.OpenRoot(path, null));
+        Assert.Equal("other.rpf isn't an archive of a game HikariHopper reads", thrown.Message);
     }
 }

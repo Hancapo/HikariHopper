@@ -15,7 +15,7 @@ public sealed class Rdr2CollisionTests
         Assert.NotEmpty(materials.Materials);
         (string name, byte[] data) = Rdr2ModelTests.Find(".ybn", (_, data) => data.Length > 20_000)
             ?? throw new InvalidOperationException("None of the archives searched holds a collision");
-        ModelContent content = ModelContent.Read(name, data, rdr2Materials: materials);
+        ModelContent content = ModelContent.Read(name, data, collisionMaterials: materials);
         Assert.Null(content.Surfaces);
         Assert.False(content.Box.IsEmpty);
         Assert.True(content.Mesh.TriangleCount > 0);
@@ -23,7 +23,7 @@ public sealed class Rdr2CollisionTests
         Assert.NotEmpty(content.Mesh.Legend);
         Assert.All(content.Mesh.Legend, entry => Assert.True(entry.Count > 0));
         Assert.Contains(content.Mesh.Legend, entry => !entry.Name.StartsWith("Material ", StringComparison.Ordinal));
-        Assert.All(content.Mesh.Marks, mark => Assert.Equal(CollisionMesh.Section, mark.Section));
+        Assert.All(content.Mesh.Marks, mark => Assert.Equal(PartHeadings.Materials, mark.Section));
     }
 
     [Fact]

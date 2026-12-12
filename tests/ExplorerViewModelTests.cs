@@ -131,11 +131,15 @@ public sealed class ExplorerViewModelTests : ExplorerTestBase
         Assert.Equal(["z_folder", "a_folder"], ListedNames(bridge).Take(2));
 
         List<long> FileSizes() => bridge.EntriesModel.Where(item => !item.IsDirectory).Select(item => item.Size).ToList();
+        // Sizes start from the largest; the folders stay in name order from A either way.
         bridge.SortEntries("size");
         Assert.Equal("size", bridge.SortColumn);
-        Assert.Equal(FileSizes().Order(), FileSizes());
-        bridge.SortEntries("size");
+        Assert.False(bridge.SortAscending);
         Assert.Equal(FileSizes().OrderDescending(), FileSizes());
+        Assert.Equal(["a_folder", "z_folder"], ListedNames(bridge).Take(2));
+        bridge.SortEntries("size");
+        Assert.Equal(FileSizes().Order(), FileSizes());
+        Assert.Equal(["a_folder", "z_folder"], ListedNames(bridge).Take(2));
 
         bridge.SortEntries("type");
         var kinds = bridge.EntriesModel.Where(item => !item.IsDirectory).Select(item => item.Kind.ToLowerInvariant()).ToList();
@@ -336,9 +340,9 @@ public sealed class ExplorerViewModelTests : ExplorerTestBase
         Assert.Equal(Formatting.FormatSize(ytd.Record.StoredSize), ytd.SizeText);
         Assert.Equal("Texture Dictionary", ytd.Kind);
 
-        // Sorted by size, by the size shown.
+        // Sorted by size, by the size shown, the largest first.
         bridge.SortEntries("size");
-        Assert.Equal(bridge.EntriesModel.OrderBy(item => item.Record.ShownSize).Select(item => item.Name),
+        Assert.Equal(bridge.EntriesModel.OrderByDescending(item => item.Record.ShownSize).Select(item => item.Name),
             bridge.EntriesModel.Select(item => item.Name));
     }
 

@@ -148,7 +148,7 @@ public sealed class GtaCoronaTests
         var selection = new WorldSelection([], [node.Asset]) { Coverage = [node] };
         WorldLightDefinition on = Light() with { Position = Vector3.UnitX }, off = Light() with { TimeFlags = 1u << 3 };
         WorldLightBones bones = WorldLightBones.Carrying([on, off], [new DrawableLightCorona(2, .5f, 0), new DrawableLightCorona(1, 1, 0)]);
-        WorldLightBinding bound = WorldLightBinding.Resolve(selection, _ => bones, hour: 22, interior: _ => true);
+        WorldLightBinding bound = WorldLightBinding.Resolve(selection, _ => bones, hour: 22, interior: _ => true, coronas: true);
         WorldCoronaLight corona = Assert.Single(bound.Coronas);
         Assert.Equal(new Vector3(11, 20, 30), corona.Position);
         Assert.Equal(new DrawableLightCorona(2, .5f, 0), corona.Corona);
@@ -326,7 +326,7 @@ public sealed class GtaCoronaTests
             renderer.SetTime(23);
             renderer.ShowWorldSky(Dome());
             // A white glow, and a point light's corona straight ahead.
-            var glow = new FiveFury.Textures.Texture("corona", 16, 16, CommonFury.Textures.TextureFormat.R8Unorm, 1, Enumerable.Repeat((byte)255, 256).ToArray());
+            var glow = Gta5Textures.Of(new FiveFury.Textures.Texture("corona", 16, 16, CommonFury.Textures.TextureFormat.R8Unorm, 1, Enumerable.Repeat((byte)255, 256).ToArray()))!;
             renderer.ShowWorldCoronas(new GtaCoronaData(glow, null, new GtaCoronaVisuals(), GtaLodLights.Empty, null));
             Assert.True(renderer.HasWorldCoronas);
             GtaCoronaInstance corona = GtaCoronas.FromLight(new WorldCoronaLight(eye + renderer.Camera.Forward * 30, -Vector3.UnitZ, Light(intensity: 10),

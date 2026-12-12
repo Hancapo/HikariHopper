@@ -8,6 +8,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
+using HikariHopper.Games.Gta5;
+using HikariHopper.Games.Rdr2;
 
 namespace HikariHopper.Tests;
 
@@ -218,7 +220,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.Matches(@"^\d+\.\d+\.\d+", StartPage.AppVersion);
 
         // Nothing set up: each game gets one row that leads to Settings, GTA V's first.
-        Assert.Equal([(HikariHopper.Core.GameCatalog.GtaV, false), (HikariHopper.Core.GameCatalog.Rdr2, false)],
+        Assert.Equal([(Gta5Game.Id, false), (Rdr2Game.Id, false)],
             start.Rows.Select(row => (row.Entry.Game.Id, row.Entry.SetUp)));
         LauncherRow lone = start.Rows[0];
         Assert.Contains("Settings", string.Concat(lone.Detail.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(run => run.Text)));
@@ -255,17 +257,17 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         string other = MakeGame("Modded GTA");
         // And RDR2, its row named Standard, its one edition.
         string rdr2 = MakeGame("RDR2", "RDR2.exe");
-        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, rdr2);
-        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.EnhancedGameRootKey, enhanced);
+        HikariHopper.Core.AppSettings.SetString(Rdr2Game.RootKey, rdr2);
+        HikariHopper.Core.AppSettings.SetString(Gta5Game.EnhancedRootKey, enhanced);
         HikariHopper.Core.AppSettings.SetStringList(HikariHopper.Core.GameSettings.RecentGameRootsKey, [enhanced, other]);
         ui.Tabs.GamePathSettings.Refresh();
         Pump();
         LauncherRow[] rows = [.. start.Rows];
         Assert.Equal([("Enhanced", enhanced), ("Legacy", other), ("Standard", rdr2)], rows.Select(row => (row.Entry.Title, row.Entry.Path)));
-        Assert.Equal(HikariHopper.Ui.Theme.Selection, ((Views.Controls.EditionMark)rows[0].Mark).Fill);
-        Assert.Equal(HikariHopper.Ui.Theme.LegacyMark, ((Views.Controls.EditionMark)rows[1].Mark).Fill);
-        Assert.True(((Views.Controls.EditionMark)rows[2].Mark).IsRdr2);
-        Assert.Equal(HikariHopper.Ui.Theme.Rdr2Mark, ((Views.Controls.EditionMark)rows[2].Mark).Fill);
+        Assert.Equal(Gta5Game.Enhanced, ((Views.Controls.EditionMark)rows[0].Mark).Shown.Id);
+        Assert.Equal(((Avalonia.Media.ISolidColorBrush)HikariHopper.Ui.Theme.Selection).Color, ((Avalonia.Media.ISolidColorBrush)((Views.Controls.EditionMark)rows[0].Mark).Fill).Color);
+        Assert.Equal(Gta5Game.Legacy, ((Views.Controls.EditionMark)rows[1].Mark).Shown.Id);
+        Assert.Equal(Rdr2Game.Edition, ((Views.Controls.EditionMark)rows[2].Mark).Shown.Id);
         Assert.Equal(enhanced, rows[0].Detail.Text);
 
         // Clicking a row opens it, and the explorer and its tab strip come back.
@@ -284,6 +286,34 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         ui.Tabs.CloseTab(0);
         Pump();
         Assert.False(ui.Find<TabStrip>().IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void HelpOpensTheLogFolder()
+    {
+        Explorer ui = OpenExplorer(openGame: false);
+        MenuRow menus = ui.Find<MenuRow>();
+        Views.Controls.RetroMenuItem logs = menus.MenuFor(menus.HelpButton).Items.OfType<Views.Controls.RetroMenuItem>()
+            .Single(item => item.Text == "Open log folder");
+        string folder = Infrastructure.AppLog.Folder;
+        Func<TopLevel?, DirectoryInfo, Task> open = SettingsDialog.OpenFolder;
+        var opened = new List<string>();
+        SettingsDialog.OpenFolder = (_, shown) => { opened.Add(shown.FullName); return Task.CompletedTask; };
+        try
+        {
+            Infrastructure.AppLog.Folder = Path.Combine(Path.GetTempPath(), $"hh-logs-{Guid.NewGuid():N}");
+            logs.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            Pump();
+            // Made if nothing has been written there yet, and shown.
+            Assert.Equal([Infrastructure.AppLog.Folder], opened);
+            Assert.True(Directory.Exists(Infrastructure.AppLog.Folder));
+            Directory.Delete(Infrastructure.AppLog.Folder);
+        }
+        finally
+        {
+            SettingsDialog.OpenFolder = open;
+            Infrastructure.AppLog.Folder = folder;
+        }
     }
 
     [AvaloniaFact]
@@ -320,22 +350,22 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         string enhanced = MakeGame("Enhanced", "GTA5_Enhanced.exe");
         string legacy = MakeGame("Modded GTA");
         string rdr2 = MakeGame("RDR2", "RDR2.exe");
-        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, rdr2);
-        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.EnhancedGameRootKey, enhanced);
-        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.LegacyGameRootKey, legacy);
+        HikariHopper.Core.AppSettings.SetString(Rdr2Game.RootKey, rdr2);
+        HikariHopper.Core.AppSettings.SetString(Gta5Game.EnhancedRootKey, enhanced);
+        HikariHopper.Core.AppSettings.SetString(Gta5Game.LegacyRootKey, legacy);
         HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.LastGameRootKey, legacy);
         ui.Tabs.GamePathSettings.Refresh();
         Pump();
         // RDR2's row named as the start page names it.
-        string rdr2Row = HikariHopper.Core.GameCatalog.Launcher(edition => edition == HikariHopper.Core.GameSettings.Rdr2Edition ? rdr2 : "", [])
-            .Single(group => group.Game.Id == HikariHopper.Core.GameCatalog.Rdr2).Entries.Single().Title;
+        string rdr2Row = HikariHopper.Core.GameCatalog.Launcher(edition => edition == Rdr2Game.Edition ? rdr2 : "", [])
+            .Single(group => group.Game.Id == Rdr2Game.Id).Entries.Single().Title;
         Assert.Equal(["# GRAND THEFT AUTO V", "Enhanced|enhanced||", "Legacy|legacy||Ctrl+O", "# RED DEAD REDEMPTION 2", $"{rdr2Row}|rdr2||"],
             Shown(menus.OpenGameItem));
 
         // A change while its rows are open waits until they close, so the rows under the pointer stay put.
         object firstRow = menus.OpenGameItem.Items[1]!;
         menus.OpenGameItem.IsSubMenuOpen = true;
-        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, "");
+        HikariHopper.Core.AppSettings.SetString(Rdr2Game.RootKey, "");
         ui.Tabs.GamePathSettings.Refresh();
         Pump();
         Assert.Same(firstRow, menus.OpenGameItem.Items[1]);
@@ -343,7 +373,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Pump();
         Assert.Equal(["# GRAND THEFT AUTO V", "Enhanced|enhanced||", "Legacy|legacy||Ctrl+O", "# RED DEAD REDEMPTION 2", "Not set up|rdr2|dim|Settings…"],
             Shown(menus.OpenGameItem));
-        HikariHopper.Core.AppSettings.SetString(HikariHopper.Core.GameSettings.Rdr2GameRootKey, rdr2);
+        HikariHopper.Core.AppSettings.SetString(Rdr2Game.RootKey, rdr2);
         ui.Tabs.GamePathSettings.Refresh();
         Pump();
 
@@ -903,16 +933,16 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Dialogs.Folders.Enqueue(legacy);
         legacyRow.BrowseButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Pump();
-        Assert.Equal(legacy, ui.Tabs.GamePathSettings.LegacyPath);
+        Assert.Equal(legacy, ui.Tabs.GamePathSettings.PathFor(Gta5Game.Legacy));
         Assert.Equal("✓ GTA5.exe found", legacyRow.StatusMessage);
         Assert.Equal("Change folder…", legacyRow.BrowseLabel);
         legacyRow.ClearButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Pump();
-        Assert.Equal("", ui.Tabs.GamePathSettings.LegacyPath);
+        Assert.Equal("", ui.Tabs.GamePathSettings.PathFor(Gta5Game.Legacy));
         Assert.Equal("Not set", legacyRow.StatusMessage);
 
         // Each group in the rail shows its page in place of the others'.
-        Assert.Equal(["Games", "Display", "Graphics", "Startup", "Updates", "Cache"], settings.Groups.Select(group => group.Label));
+        Assert.Equal(["Games", "Display", "Graphics", "Startup", "Updates", "Cache", "Debug"], settings.Groups.Select(group => group.Label));
         Assert.Equal("Games", settings.Group);
         Assert.True(settings.GamesPage.IsVisible);
         Assert.False(settings.StartupPage.IsVisible);
@@ -1178,6 +1208,65 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void ADragFromARowPastItsNameDrawsABoxASelectedRowDragsAndAltDrawsABoxFromTheName()
+    {
+        Explorer ui = OpenExplorer(files: 10);
+        EntryTable table = ui.Find<EntryTable>();
+        double type = TableLeft + table.Bounds.Width - 200;
+        double name = TableLeft + 60;
+        int[] Selected() => [.. ui.Bridge.EntriesModel.Select((item, index) => (item, index)).Where(pair => pair.item.Selected).Select(pair => pair.index)];
+
+        // Past the name, a click still selects the row and Ctrl adds it.
+        Click(ui.Window, Row(2, type));
+        Click(ui.Window, Row(4, type), modifiers: RawInputModifiers.Control);
+        Assert.Equal([2, 4], Selected());
+
+        // A drag from there on an unselected row draws a box over the rows it crosses, the pressed one included.
+        ui.Window.MouseMove(Row(3, type));
+        ui.Window.MouseDown(Row(3, type), MouseButton.Left);
+        ui.Window.MouseMove(Row(6, type + 40), RawInputModifiers.LeftMouseButton);
+        Pump();
+        Assert.True(table.MarqueeActive);
+        Assert.Equal([3, 4, 5, 6], Selected());
+        ui.Window.MouseUp(Row(6, type + 40), MouseButton.Left);
+        Pump();
+        Assert.False(table.MarqueeVisual.IsVisible);
+        Assert.Equal([3, 4, 5, 6], Selected());
+
+        // A selected row is taken from anywhere on it: the drag carries the selection out.
+        ui.Window.MouseMove(Row(5, type));
+        ui.Window.MouseDown(Row(5, type), MouseButton.Left);
+        ui.Window.MouseMove(Row(8, type + 40), RawInputModifiers.LeftMouseButton);
+        Pump();
+        Assert.False(table.MarqueeActive);
+        Assert.Equal([3, 4, 5, 6], Selected());
+        Assert.Equal("Dragging 4 items as copies", ui.Bridge.Status);
+        ui.Window.MouseUp(Row(8, type + 40), MouseButton.Left);
+        Pump();
+
+        // From the name it takes the file, as before.
+        ui.Window.MouseMove(Row(8, name));
+        ui.Window.MouseDown(Row(8, name), MouseButton.Left);
+        ui.Window.MouseMove(Row(10, name + 40), RawInputModifiers.LeftMouseButton);
+        Pump();
+        Assert.False(table.MarqueeActive);
+        Assert.Equal([8], Selected());
+        ui.Window.MouseUp(Row(10, name + 40), MouseButton.Left);
+        Pump();
+
+        // With Alt held, a drag from the name draws a box too.
+        ui.Window.MouseMove(Row(3, name), RawInputModifiers.Alt);
+        ui.Window.MouseDown(Row(3, name), MouseButton.Left, RawInputModifiers.Alt);
+        ui.Window.MouseMove(Row(7, name + 40), RawInputModifiers.LeftMouseButton | RawInputModifiers.Alt);
+        Pump();
+        Assert.True(table.MarqueeActive);
+        Assert.Equal([3, 4, 5, 6, 7], Selected());
+        ui.Window.MouseUp(Row(7, name + 40), MouseButton.Left, RawInputModifiers.Alt);
+        Pump();
+        Assert.Equal([3, 4, 5, 6, 7], Selected());
+    }
+
+    [AvaloniaFact]
     public void ArrowKeysMoveAndShiftExtendTheSelection()
     {
         Explorer ui = OpenExplorer();
@@ -1218,12 +1307,14 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Explorer ui = OpenExplorer(files: 3);
         EntryTable table = ui.Find<EntryTable>();
         Point size = new(TableLeft + 16 + table.NameWidth + 200 + 60, 143);
+        // The first click on SIZE lists the largest files first; the second, the smallest.
         Click(ui.Window, size);
         Assert.Equal("size", ui.Bridge.SortColumn);
-        Assert.True(ui.Bridge.SortAscending);
-        Click(ui.Window, size);
         Assert.False(ui.Bridge.SortAscending);
         Assert.Equal("file000.txt", ui.Bridge.EntriesModel[^1].Name);
+        Click(ui.Window, size);
+        Assert.True(ui.Bridge.SortAscending);
+        Assert.NotEqual("file000.txt", ui.Bridge.EntriesModel[^1].Name);
         Click(ui.Window, new Point(TableLeft + 40, 143));
         Assert.Equal("name", ui.Bridge.SortColumn);
     }
@@ -1696,6 +1787,55 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void AGridDragFromACellsCornerDrawsABoxASelectedCellDragsAndAltDrawsABoxFromTheIcon()
+    {
+        Explorer ui = OpenExplorer(files: 30);
+        ui.Bridge.SetViewMode("grid");
+        Pump();
+        EntryGrid grid = ui.Find<EntryGrid>();
+        int columns = grid.ColumnsVisible;
+        Point At(int index, double x, double y) => grid.CellAt(index)!.TranslatePoint(new Point(x, y), ui.Window)!.Value;
+
+        // A cell's corner is off its icon and name: a click selects the cell, a drag draws a box from it.
+        Click(ui.Window, At(1, 6, 6));
+        Assert.Equal(1, ui.Bridge.SelectedIndex);
+        Assert.Equal(1, ui.Bridge.SelectionCount);
+        Point corner = At(0, 6, 6);
+        Point across = At(columns + 1, 74, 56);
+        ui.Window.MouseMove(corner);
+        ui.Window.MouseDown(corner, MouseButton.Left);
+        ui.Window.MouseMove(across, RawInputModifiers.LeftMouseButton);
+        Pump();
+        Assert.True(grid.MarqueeActive);
+        Assert.Equal(4, ui.Bridge.SelectionCount);
+        ui.Window.MouseUp(across, MouseButton.Left);
+        Pump();
+
+        // A selected cell's corner takes the selection instead.
+        Point selected = At(1, 140, 104);
+        ui.Window.MouseMove(selected);
+        ui.Window.MouseDown(selected, MouseButton.Left);
+        ui.Window.MouseMove(across, RawInputModifiers.LeftMouseButton);
+        Pump();
+        Assert.False(grid.MarqueeActive);
+        Assert.Equal("Dragging 4 items as copies", ui.Bridge.Status);
+        ui.Window.MouseUp(across, MouseButton.Left);
+        Pump();
+
+        // From the icon, Alt held, a drag draws a box too.
+        Point icon = At(2, 74, 33);
+        Point below = At(columns + 2, 80, 60);
+        ui.Window.MouseMove(icon, RawInputModifiers.Alt);
+        ui.Window.MouseDown(icon, MouseButton.Left, RawInputModifiers.Alt);
+        ui.Window.MouseMove(below, RawInputModifiers.LeftMouseButton | RawInputModifiers.Alt);
+        Pump();
+        Assert.True(grid.MarqueeActive);
+        Assert.Equal(2, ui.Bridge.SelectionCount);
+        ui.Window.MouseUp(below, MouseButton.Left, RawInputModifiers.Alt);
+        Pump();
+    }
+
+    [AvaloniaFact]
     public void GridMathMatchesTheScript()
     {
         Assert.Equal(-1, GridMath.NavigationTarget(0, 0, 4, "down"));
@@ -1780,8 +1920,8 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         try
         {
             // Delete: both of the row's buttons are off while it runs, the one pressed says so, then Done, then back.
-            Directory.CreateDirectory(HikariHopper.Core.GameTextures.CacheFolder);
-            string tables = Path.Combine(HikariHopper.Core.GameTextures.CacheFolder, "0123456789ABCDEF.bin");
+            Directory.CreateDirectory(HikariHopper.Core.AppCache.Folder);
+            string tables = Path.Combine(HikariHopper.Core.AppCache.Folder, "0123456789ABCDEF.bin");
             File.WriteAllText(tables, "t");
             // Under each cache's name, its size: what its Delete frees.
             settings.RefreshCacheSizes();
@@ -1829,7 +1969,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         // Each cache with nothing in it but a write a crash left unfinished.
         foreach ((string folder, Func<long> size, Func<bool> delete) in new (string, Func<long>, Func<bool>)[]
         {
-            (HikariHopper.Core.GameTextures.CacheFolder, () => HikariHopper.Core.GameTextures.CacheSize, HikariHopper.Core.GameTextures.DeleteCache),
+            (HikariHopper.Core.AppCache.Folder, () => HikariHopper.Core.GameTextures.CacheSize, HikariHopper.Core.GameTextures.DeleteCache),
             (Core.Search.SearchIndex.CacheFolder, () => Core.Search.SearchIndex.CacheSize, Core.Search.SearchIndex.DeleteCache),
         })
         {
@@ -2406,9 +2546,9 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         // A sand V for Legacy, a green one for Enhanced, in place of the folder glyph.
         Assert.True(tabs[0].EditionMark.IsVisible);
         Assert.False(tabs[0].Glyph.IsVisible);
-        Assert.Equal(HikariHopper.Ui.Theme.LegacyMark, tabs[0].EditionMark.Fill);
+        Assert.Equal(Gta5Game.Legacy, tabs[0].EditionMark.Shown.Id);
         Assert.True(tabs[1].EditionMark.IsVisible);
-        Assert.Equal(HikariHopper.Ui.Theme.Selection, tabs[1].EditionMark.Fill);
+        Assert.Equal(Gta5Game.Enhanced, tabs[1].EditionMark.Shown.Id);
         // The tooltip is just the path.
         Assert.Equal(enhanced, tabs[1].TipText);
         Assert.Equal(Work.TrimEnd(Path.DirectorySeparatorChar), tabs[0].TipText);
@@ -2424,7 +2564,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         ui.Tabs.ActiveBridge.OpenGame(enhanced);
         Pump();
         Assert.True(tabs[2].EditionMark.IsVisible);
-        Assert.Equal(HikariHopper.Ui.Theme.Selection, tabs[2].EditionMark.Fill);
+        Assert.Equal(Gta5Game.Enhanced, tabs[2].EditionMark.Shown.Id);
 
         // The V itself is drawn in its colour: solid where its arms meet, open between them above.
         using var frame = ui.Window.CaptureRenderedFrame()!;
@@ -2541,7 +2681,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         // The game in a well of its own at the start, with its edition's mark, as on its tab.
         Assert.True(status.Edition.IsVisible);
         Assert.Equal("GTA V Legacy", status.EditionText.Text);
-        Assert.Equal(HikariHopper.Core.GameSettings.LegacyEdition, status.EditionMark.Edition);
+        Assert.Equal(Gta5Game.Legacy, status.EditionMark.Edition);
         Assert.Equal(HikariHopper.Ui.Theme.InsetBg, status.Edition.Background);
         // The load confirmation only repeats the game's well.
         Assert.Equal("Loaded GTA V Legacy", ui.Bridge.Status);
@@ -2629,7 +2769,8 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     public void DraggingAnEntryStagesItAsACopy()
     {
         Explorer ui = OpenExplorer();
-        Point start = Row(3);
+        // The press is on the name: the rest of the row draws a box.
+        Point start = Row(3, TableLeft + 60);
         ui.Window.MouseMove(start);
         ui.Window.MouseDown(start, MouseButton.Left);
         ui.Window.MouseMove(new Point(start.X + 6, start.Y), RawInputModifiers.LeftMouseButton);

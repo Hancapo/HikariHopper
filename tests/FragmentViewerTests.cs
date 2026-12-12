@@ -231,7 +231,7 @@ public sealed class FragmentViewerTests
                 dictionary.Textures.Add(new Texture(name, 4, 4, GameFormat.BC1Unorm, 1, new byte[8]));
             return new FiveFury.Ytd.Ytd(dictionary).Write();
         }
-        var named = FiveFury.Ytd.Ytd.Read(Dictionary("adder_body")).Dictionary;
+        var named = Gta5Textures.Of(FiveFury.Ytd.Ytd.Read(Dictionary("adder_body")).Dictionary);
         var reads = new List<string>();
         NearbyDictionary Nearby(string file, params string[] names)
         {
@@ -249,6 +249,18 @@ public sealed class FragmentViewerTests
         Assert.Null(lookup.Find("nowhere"));
         Assert.Equal(["vehicles_supergt_interior.ytd", "other.ytd"], reads);
         Assert.Empty(lookup.Diagnostics);
+
+        // A model's own high-definition dictionary is looked in apart, for the textures it takes the place of, and only
+        // read when one is asked for.
+        var high = new TextureLookup([named], [Nearby("adder+hidr.ytd", "adder_body") with { OwnHighDefinition = true }, Nearby("near.ytd", "near")]);
+        reads.Clear();
+        Assert.Equal("near", high.Find("near")?.Name);
+        Assert.Equal(["near.ytd"], reads);
+        Assert.Equal("adder_body", high.HighDefinition("ADDER_BODY")?.Name);
+        Assert.NotSame(high.HighDefinition("adder_body"), high.Find("adder_body"));
+        Assert.Null(high.HighDefinition("near"));
+        Assert.Equal(["near.ytd", "adder+hidr.ytd"], reads);
+        Assert.Null(TextureLookup.None.HighDefinition("adder_body"));
 
         // The search stops at its limit, and says so.
         var bounded = new TextureLookup([], [new NearbyDictionary("huge.ytd", TextureLookup.SearchLimit + 1, () => throw new InvalidOperationException("not read"))]);

@@ -15,6 +15,7 @@ using FiveFury.Yft;
 using FiveFury.Ytyp;
 using HikariHopper.Rendering;
 using HikariHopper.Rendering.World;
+using HikariHopper.Textures;
 using RedFury.World;
 
 namespace HikariHopper.Core;
@@ -94,8 +95,8 @@ internal sealed class GtaWorldIndex : WorldIndex
     private GtaWater? waterTextures;
 
     // A texture of graphics.ytd, the game's dictionary of shared textures; null where it has none of that name.
-    private FiveFury.Textures.Texture? GraphicsTexture(string name) =>
-        Dictionary(new Hash32("graphics").Value)?.Textures.FirstOrDefault(texture => string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase));
+    private DictionaryTexture? GraphicsTexture(string name) =>
+        Dictionary(new Hash32("graphics").Value)?.FirstOrDefault(texture => string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase));
 
     // The game's own water textures, with watertune.xml's values: the ocean's material, whose textures a water
     // shader's drawables share.
@@ -104,8 +105,8 @@ internal sealed class GtaWorldIndex : WorldIndex
         lock (cacheGate)
             if (waterTextures is not null)
                 return waterTextures;
-        TextureDictionary? graphics = Dictionary(new Hash32("graphics").Value);
-        FiveFury.Textures.Texture? Named(string name) => graphics?.Textures.FirstOrDefault(texture => string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase));
+        IReadOnlyList<DictionaryTexture>? graphics = Dictionary(new Hash32("graphics").Value);
+        DictionaryTexture? Named(string name) => graphics?.FirstOrDefault(texture => string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase));
         GtaWater made = water.Tuning with
         {
             Fog = Named("waterfog"),
@@ -140,13 +141,13 @@ internal sealed class GtaWorldIndex : WorldIndex
     // read them, so a parent's textures go up once.
     private GameFileCache? graph;
     private readonly Dictionary<uint, uint[]> chains = [];
-    private readonly Dictionary<uint, LinkedListNode<(uint Hash, TextureDictionary? Dictionary, long Bytes)>> dictionaries = [];
+    private readonly Dictionary<uint, LinkedListNode<(uint Hash, IReadOnlyList<DictionaryTexture>? Dictionary, long Bytes)>> dictionaries = [];
 
     // Held around the caches here (not the archives, which Gate covers), as assets are read on several threads; and
     // the dictionaries being read, so a dictionary two assets want at once is read once and shared.
     private readonly Lock cacheGate = new();
-    private readonly Dictionary<uint, Lazy<(TextureDictionary? Dictionary, long Bytes)>> reading = [];
-    private readonly LinkedList<(uint Hash, TextureDictionary? Dictionary, long Bytes)> recent = new();
+    private readonly Dictionary<uint, Lazy<(IReadOnlyList<DictionaryTexture>? Dictionary, long Bytes)>> reading = [];
+    private readonly LinkedList<(uint Hash, IReadOnlyList<DictionaryTexture>? Dictionary, long Bytes)> recent = new();
     private long dictionaryBytes;
 
     /// <summary>
@@ -166,9 +167,9 @@ internal sealed class GtaWorldIndex : WorldIndex
     });
 
     // Each dictionary's textures, named as they're read.
-    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<FiveFury.Textures.Texture, object> textureIds = new();
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<DictionaryTexture, object> textureIds = new();
 
-    private WorldTextureId? TextureId(FiveFury.Textures.Texture texture) => textureIds.TryGetValue(texture, out object? id) ? (WorldTextureId)id : null;
+    private WorldTextureId? TextureId(DictionaryTexture texture) => textureIds.TryGetValue(texture, out object? id) ? (WorldTextureId)id : null;
 
     /// <summary>
     /// Reads an archetype's drawable, fragment (intact) or drawable dictionary member, its textures from its own
@@ -215,7 +216,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                 GameFileType.Ydr => [new SceneModel(name, Ydr.Read(data, mode: ResourceReadMode.Transient).Drawable, Matrix4x4.Identity)],
                 GameFileType.Yft => [.. FragmentModels.Of(fragment!, name).Where(model => model.Variant != ModelVariant.Damaged)],
                 _ => [.. Ydd.Read(data, mode: ResourceReadMode.Transient).Drawables.Where(entry => key.Member == 0 || entry.Name.Value == key.Member)
-                    .Select(entry => new SceneModel(ModelContent.EntryName(entry.Name.Value, entry.Drawable.Name), entry.Drawable, Matrix4x4.Identity))],
+                    .Select(entry => new SceneModel(GtaModelFormat.EntryName(entry.Name.Value, entry.Drawable.Name), entry.Drawable, Matrix4x4.Identity))],
             };
         }
         finally
@@ -224,7 +225,7 @@ internal sealed class GtaWorldIndex : WorldIndex
         }
         if (models.Count == 0)
             throw new FileNotFoundException($"Asset {key} has no such drawable.");
-        DrawableScene scene = DrawableScene.Build(models, new TextureLookup([.. Chain(key.TextureDictionary).Select(Dictionary).OfType<TextureDictionary>()], []),
+        DrawableScene scene = DrawableScene.Build(models, new TextureLookup([.. Chain(key.TextureDictionary).Select(Dictionary).OfType<IReadOnlyList<DictionaryTexture>>()], []),
             fragmentLights: fragment?.Lights);
         // A water shader's drawables: the game's own water textures, and its fog map where the material has no fog texture.
         foreach (SurfaceMaterial material in scene.Materials)
@@ -296,9 +297,9 @@ internal sealed class GtaWorldIndex : WorldIndex
 
     // A dictionary by name hash, as the game streams it; null when the game has none or it can't be read. One being read
     // for another asset is waited for, so each dictionary's textures are one set, uploaded once.
-    private TextureDictionary? Dictionary(uint hash)
+    private IReadOnlyList<DictionaryTexture>? Dictionary(uint hash)
     {
-        Lazy<(TextureDictionary? Dictionary, long Bytes)>? read;
+        Lazy<(IReadOnlyList<DictionaryTexture>? Dictionary, long Bytes)>? read;
         bool mine = false;
         lock (cacheGate)
         {
@@ -317,7 +318,7 @@ internal sealed class GtaWorldIndex : WorldIndex
         }
         if (!mine)
             return read.Value.Dictionary;
-        (TextureDictionary? dictionary, long bytes) = (null, 0);
+        (IReadOnlyList<DictionaryTexture>? dictionary, long bytes) = (null, 0);
         try
         {
             (dictionary, bytes) = read.Value;
@@ -345,7 +346,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     }
 
     // Read under Gate, parsed outside it.
-    private (TextureDictionary? Dictionary, long Bytes) ReadDictionary(uint hash)
+    private (IReadOnlyList<DictionaryTexture>? Dictionary, long Bytes) ReadDictionary(uint hash)
     {
         try
         {
@@ -355,18 +356,18 @@ internal sealed class GtaWorldIndex : WorldIndex
                     lent = Lend(file);
             if (lent is not { } read)
                 return (null, 0);
-            TextureDictionary dictionary;
+            IReadOnlyList<DictionaryTexture> dictionary;
             try
             {
-                dictionary = FiveFury.Ytd.Ytd.Read(read.Bytes.AsSpan(0, read.Length), mode: ResourceReadMode.Transient).Dictionary;
+                dictionary = Gta5Textures.Of(FiveFury.Ytd.Ytd.Read(read.Bytes.AsSpan(0, read.Length), mode: ResourceReadMode.Transient).Dictionary);
             }
             finally
             {
                 ArrayPool<byte>.Shared.Return(read.Bytes);
             }
-            foreach (FiveFury.Textures.Texture texture in dictionary.Textures)
-                textureIds.AddOrUpdate(texture, new WorldTextureId(hash, new Hash32((texture.Name ?? "").ToLowerInvariant()).Value));
-            return (dictionary, dictionary.Textures.Sum(texture => (long)texture.Data.Length));
+            foreach (DictionaryTexture texture in dictionary)
+                textureIds.AddOrUpdate(texture, new WorldTextureId(hash, new Hash32(texture.Name.ToLowerInvariant()).Value));
+            return (dictionary, dictionary.Sum(texture => (long)texture.Data.Length));
         }
         catch (Exception error) when (error is IOException or InvalidDataException or EndOfStreamException or ArgumentException or NotSupportedException
             or OverflowException)
@@ -384,8 +385,8 @@ internal sealed class GtaWorldIndex : WorldIndex
     /// </summary>
     public override GtaCoronaData? LoadCoronas()
     {
-        TextureDictionary? graphics = Dictionary(new Hash32("graphics").Value);
-        FiveFury.Textures.Texture? Named(string name) => graphics?.Textures.FirstOrDefault(texture => string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase));
+        IReadOnlyList<DictionaryTexture>? graphics = Dictionary(new Hash32("graphics").Value);
+        DictionaryTexture? Named(string name) => graphics?.FirstOrDefault(texture => string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase));
         var distant = new Dictionary<uint, Ymap>();
         var lod = new List<Ymap>();
         GtaHeightMap? heightMap = null;
@@ -562,7 +563,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                     return [];
                 FiveFury.Drawables.Drawable drawable = Ydr.Read(data).Drawable;
                 uint dictionary = archetype.TextureDictionary.Value;
-                TextureDictionary[] dictionaries = dictionary == 0 ? [] : [.. Chain(dictionary).Select(Dictionary).OfType<TextureDictionary>()];
+                IReadOnlyList<DictionaryTexture>[] dictionaries = dictionary == 0 ? [] : [.. Chain(dictionary).Select(Dictionary).OfType<IReadOnlyList<DictionaryTexture>>()];
                 return GtaCloudHatGeometry.From(drawable, dictionaries);
             }
             GtaCloudHatLayer[] layers = [.. hat.Layers.Select(layer => new GtaCloudHatLayer(layer, Geometries(layer)))];
@@ -685,7 +686,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     public static GtaWorldIndex Build(string root, Rpf7Keys keys, DlcLevel level, Action<WorldProgress> report, CancellationToken cancellation)
     {
         report(new WorldProgress("Reading the game's content", null));
-        GameTarget target = GameSettings.GameEditionForPath(root) == GameSettings.EnhancedEdition ? GameTarget.Enhanced : GameTarget.Legacy;
+        GameTarget target = Games.Gta5.Gta5Game.TargetOf(GameSettings.GameEditionForPath(root));
         var index = new GameIndexCache(GameTextures.IndexFolder);
         // A level that goes up to an update mounts the packs released up to it, which the game's load order says (every
         // listed pack, read from the base game alone).
@@ -724,7 +725,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                     catalog = null;
                 }
             }
-            GameTimecycle? timecycle = GameTimecycle.ForGame(new LoadedGame(root, target, keys.Crypto));
+            GameTimecycle? timecycle = GameTimecycle.ForGame(LoadedGame.Gta5(root, target, keys.Crypto));
             if (catalog is null)
             {
                 catalog = GtaWorldCatalog.Load(game.FileSystem, timecycle, report, cancellation);
@@ -742,9 +743,9 @@ internal sealed class GtaWorldIndex : WorldIndex
             }
             KeepLevelCaches(root, cache);
             // The open water, read from the game each time (its placements are none of the cache's).
-            GtaWorldWater water = GtaWorldWater.Read(new LoadedGame(root, target, keys.Crypto));
-            GameVisualSettings? visuals = GameVisualSettings.Read(new LoadedGame(root, target, keys.Crypto));
-            GameClouds? clouds = GameClouds.Read(new LoadedGame(root, target, keys.Crypto));
+            GtaWorldWater water = GtaWorldWater.Read(LoadedGame.Gta5(root, target, keys.Crypto));
+            GameVisualSettings? visuals = GameVisualSettings.Read(LoadedGame.Gta5(root, target, keys.Crypto));
+            GameClouds? clouds = GameClouds.Read(LoadedGame.Gta5(root, target, keys.Crypto));
             lod = new WorldLodGraph([.. catalog.Value.Nodes, .. water.Nodes()]);
             report(new WorldProgress("Ready", 1));
             Rendering.TimecycleZones? zones = timecycle is null ? null : new Rendering.TimecycleZones(timecycle, catalog.Value.Boxes);

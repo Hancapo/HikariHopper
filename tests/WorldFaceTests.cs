@@ -8,6 +8,8 @@ using HikariHopper.Core;
 using HikariHopper.Rendering.World;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
+using HikariHopper.Games.Gta5;
+using HikariHopper.Games.Rdr2;
 
 namespace HikariHopper.Tests;
 
@@ -21,7 +23,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         string root = MakeGame("Red Dead Redemption 2", "RDR2.exe");
         Directory.CreateDirectory(Path.Combine(root, "x64"));
         Write(Path.Combine(root, "notes.txt"), "rdr2");
-        LoadHook = path => new LoadedGame(Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar), GameSettings.Rdr2Edition, Rdr2Keys.Bundled);
+        LoadHook = path => new LoadedGame(Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar), Rdr2Game.Edition, Rdr2Keys.Bundled);
         return root;
     }
 
@@ -338,6 +340,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     {
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady || tab.WorldFailure is not null, "the world's index");
         MenuRow menus = Find<MenuRow>(window);
         // Used on the files' side first: drawn in the main window, then closed.
@@ -371,6 +374,49 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Click(window, forward);
         TestWait.Pump(200);
         Assert.True(tab.InWorld);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_files_items_of_the_Edit_and_View_menus_and_their_shortcuts_are_off_over_the_world()
+    {
+        // Which side the tab is on decides the items, not whether its world is prepared, which since #415 starts only
+        // once the world is first shown.
+        var (window, session) = OpenWindow();
+        ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        MenuRow menus = Find<MenuRow>(window);
+        HikariHopper.Views.Controls.RetroMenuItem Item(HikariHopper.Views.Controls.MenuBarButton title, string text) => menus.MenuFor(title).Items
+            .OfType<HikariHopper.Views.Controls.RetroMenuItem>().Single(item => item.Text == text);
+        string[] edit = ["Copy", "Copy name", "Copy path", "Select all", "Search current location…"];
+        string[] view = ["List view", "Folders pane"];
+        // The files, all selected: their items are on.
+        tab.SelectAllEntries();
+        TestWait.Pump(50);
+        Assert.True(tab.HasSelection);
+        Assert.All(edit, text => Assert.True(Item(menus.EditButton, text).IsEnabled, text));
+        Assert.All(view, text => Assert.True(Item(menus.ViewButton, text).IsEnabled, text));
+
+        // The world: they're off, with the files still selected behind it, and so are their shortcuts; Settings and the
+        // World switch stay on.
+        tab.ShowWorld();
+        TestWait.Pump(100);
+        Assert.True(tab.HasSelection);
+        Assert.All([.. edit, "Paste", "Delete"], text => Assert.False(Item(menus.EditButton, text).IsEnabled, text));
+        Assert.All([.. view, "Grid view"], text => Assert.False(Item(menus.ViewButton, text).IsEnabled, text));
+        Assert.True(Item(menus.EditButton, "Settings…").IsEnabled);
+        Assert.True(Item(menus.ViewButton, "World").IsEnabled);
+        window.KeyPressQwerty(PhysicalKey.C, RawInputModifiers.Control | RawInputModifiers.Shift);
+        window.KeyReleaseQwerty(PhysicalKey.C, RawInputModifiers.Control | RawInputModifiers.Shift);
+        TestWait.Pump(50);
+        Assert.Null(Clipboard.Text);
+
+        // Back on the files, they're on again.
+        tab.ShowFiles();
+        TestWait.Pump(100);
+        Assert.All(edit, text => Assert.True(Item(menus.EditButton, text).IsEnabled, text));
+        window.KeyPressQwerty(PhysicalKey.C, RawInputModifiers.Control | RawInputModifiers.Shift);
+        window.KeyReleaseQwerty(PhysicalKey.C, RawInputModifiers.Control | RawInputModifiers.Shift);
+        TestWait.Until(() => Clipboard.Text is not null, "the paths copied");
         window.Close();
     }
 
@@ -441,8 +487,8 @@ public sealed class WorldFaceTests : ExplorerTestBase
     {
         string rdr2 = MakeRdr2();
         string gta = MakeGame("Grand Theft Auto V", "GTA5.exe");
-        AppSettings.SetString(GameSettings.Rdr2GameRootKey, rdr2);
-        AppSettings.SetString(GameSettings.LegacyGameRootKey, gta);
+        AppSettings.SetString(Rdr2Game.RootKey, rdr2);
+        AppSettings.SetString(Gta5Game.LegacyRootKey, gta);
         var real = LoadHook!;
         LoadHook = path => Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar) == Path.GetFullPath(gta).TrimEnd(Path.DirectorySeparatorChar)
             ? FakeLoadedGame(path) : real(path);
@@ -453,8 +499,8 @@ public sealed class WorldFaceTests : ExplorerTestBase
         TestWait.Pump(100);
         LauncherRow[] rows = [.. window.GetVisualDescendants().OfType<LauncherRow>()];
         // Both games' set-up rows have it.
-        LauncherRow red = rows.Single(row => row.Entry.Game.Id == GameCatalog.Rdr2);
-        LauncherRow legacy = rows.Single(row => row.Entry.Game.Id == GameCatalog.GtaV && row.Entry.SetUp);
+        LauncherRow red = rows.Single(row => row.Entry.Game.Id == Rdr2Game.Id);
+        LauncherRow legacy = rows.Single(row => row.Entry.Game.Id == Gta5Game.Id && row.Entry.SetUp);
         Assert.NotNull(red.WorldButton);
         Assert.NotNull(legacy.WorldButton);
 
@@ -490,11 +536,14 @@ public sealed class WorldFaceTests : ExplorerTestBase
         };
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
-        // Started as the game opened.
+        // Not started as the game opened, while only its files are browsed: once the world is first shown.
+        TestWait.Pump(200);
+        Assert.False(tab.WorldPreparing);
+        Assert.Null(tab.WorldProgress);
+        tab.ShowWorld();
         TestWait.Until(() => tab.WorldProgress is not null, "the world's index to report");
         Assert.True(tab.WorldPreparing);
         Assert.False(tab.WorldReady);
-        tab.ShowWorld();
         TestWait.Pump(100);
         WorldView world = Find<WorkspaceView>(window).World!;
         Assert.True(world.Cover.IsVisible);
@@ -511,6 +560,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         tab.ShowWorld();
 
         release.Set();
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady || tab.WorldFailure is not null, "the world's index");
         Assert.Null(tab.WorldFailure);
         TestWait.Pump(100);
@@ -526,6 +576,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         WorldView.GpuReady = () => compiled.Task;
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady, "the world's index");
         tab.ShowWorld();
         TestWait.Pump(300);
@@ -549,6 +600,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     {
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady || tab.WorldFailure is not null, "the world's index");
         tab.ShowWorld();
         TestWait.Pump(50);
@@ -571,6 +623,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     {
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady || tab.WorldFailure is not null, "the world's index");
         string map = Write(Path.Combine(tab.Provider.GamePath, "x64", "val_02__strm_0.ymap"), "map");
         tab.ShowWorld();
@@ -617,6 +670,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     {
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady || tab.WorldFailure is not null, "the world's index");
         SaveArchive(Path.Combine(tab.Provider.GamePath, "x64", "levels.rpf"), ("maps/val_02__strm_0.ymap", Bytes("map")));
         tab.ShowWorld();
@@ -648,6 +702,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     {
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady || tab.WorldFailure is not null, "the world's index");
         SaveArchive(Path.Combine(tab.Provider.GamePath, "x64", "props.rpf"), ("sign.ydr", ShaderValuesTests.Triangle()));
         tab.ShowWorld();
@@ -683,6 +738,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         GameWorld.Builder = (_, _, _, _, _) => throw new InvalidDataException("The game's content files couldn't be read");
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldFailure is not null, "the world's index to fail");
         tab.ShowWorld();
         TestWait.Pump(100);
@@ -705,13 +761,14 @@ public sealed class WorldFaceTests : ExplorerTestBase
         };
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady, "the world's index");
         tab.ShowWorld();
         TestWait.Pump(100);
         StatusBar status = Find<StatusBar>(window);
         Assert.True(status.LevelWell.IsVisible);
-        // All DLC: the latest update, Cayo Perico here.
-        Assert.Equal("The Cayo Perico Heist", status.LevelButton.Text);
+        // None picked yet: the base game.
+        Assert.Equal("Base game", status.LevelButton.Text);
         var first = (LevelledWorld)tab.WorldIndex!;
         TestWait.Until(() => Find<WorkspaceView>(window).World!.Streamer is not null, "the world to stream");
 
@@ -743,7 +800,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.Null(status.LevelMenu);
         TestWait.Until(() => tab.WorldReady && tab.WorldIndex != first, "the level's index");
         Assert.Equal("Further Adventures in Finance and Felony", status.LevelButton.Text);
-        Assert.Equal([FiveFury.Assets.DlcLevel.All, FiveFury.Assets.DlcLevel.Through("mpexecutive")], built);
+        Assert.Equal([FiveFury.Assets.DlcLevel.Base, FiveFury.Assets.DlcLevel.Through("mpexecutive")], built);
         Assert.Equal(spot, tab.WorldSpot);
         TestWait.Until(() => first.Closed, "the last level's index to close");
         Assert.False(((LevelledWorld)tab.WorldIndex!).Closed);
@@ -765,6 +822,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         GameWorld.Builder = (root, _, _, _, _) => new LevelledWorld(root, [.. packs.Select(pack => (pack, true))]);
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.EnsureWorld();
         TestWait.Until(() => tab.WorldReady, "the world's index");
         tab.SetWorldLevel(tab.WorldLevels.Single(level => level.Folder == "mpsmuggler"));
         TestWait.Until(() => tab.WorldReady, "the level's index");

@@ -1,5 +1,5 @@
 using CommonFury.Textures;
-using FiveFury.Textures;
+using HikariHopper.Textures;
 
 namespace HikariHopper.ViewModels;
 
@@ -10,7 +10,7 @@ namespace HikariHopper.ViewModels;
 /// <see cref="Renames"/> are the textures renamed since the last save, by the name they had then: what a drawable's
 /// materials that refer to them follow (none for a dictionary's, whose renames aren't tracked).
 /// </remarks>
-public sealed record SavedDocument(IReadOnlyList<Texture> Textures, byte[] Data, IReadOnlyDictionary<string, string>? Renames = null);
+public sealed record SavedDocument(IReadOnlyList<DictionaryTexture> Textures, byte[] Data, IReadOnlyDictionary<string, string>? Renames = null);
 
 /// <summary>Result of writing an edited document back into its source file or RPF.</summary>
 public sealed record SourceWriteResult(string RootPath, bool Success);
@@ -42,7 +42,7 @@ public sealed record TextureUndoAction(
     string Label,
     TextureUndoKind Kind,
     int Row,
-    IReadOnlyList<Texture> Textures,
+    IReadOnlyList<DictionaryTexture> Textures,
     int PreviousRevision,
     IReadOnlyList<int> Selection,
     IReadOnlyList<KeyValuePair<string, string>> Renames,

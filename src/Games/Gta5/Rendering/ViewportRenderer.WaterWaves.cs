@@ -48,6 +48,14 @@ internal sealed unsafe partial class ViewportRenderer
     private readonly float[] waveValues = new float[WaveUniformBytes / sizeof(float)];
     private readonly List<(int First, int Cells)> waterPatchDraws = [];
     private readonly List<BindGroup> waterPatchMaterials = [];
+    // The passes' groups and views, made once for what they bind and kept: made every frame and dropped, they're freed
+    // only by their finalizers, which an app that allocates little may not run for minutes, and the bind groups'
+    // descriptors ran out (a crash after a while in a world, at a high frame rate). Let go of with the fields, or when
+    // the world's textures or quads have changed often enough to fill them.
+    private readonly Dictionary<(Texture Height, Texture Velocity, TextureView Texture, Buffer Quads), BindGroup> waveGroups = [];
+    private readonly Dictionary<Texture, BindGroup> wetGroups = [];
+    private readonly Dictionary<Texture, TextureView> waveViews = [];
+    private const int WaveGroupsKept = 32;
     private readonly float[] waterPatchValues = new float[MaxWaterPatches * WaterPatchBytes / sizeof(float)];
 
     /// <summary>Whether the waves were stepped on this frame: the open water near the camera is drawn as their grid.</summary>
@@ -137,6 +145,27 @@ internal sealed unsafe partial class ViewportRenderer
         waveFoam?.Destroy();
         waveHeight[0] = waveHeight[1] = waveVelocity[0] = waveVelocity[1] = waveHeightOut = waveWet[0] = waveWet[1] = waveFoam = null;
         waveHeightOutView = waveFoamView = null;
+        ForgetWaveGroups();
+    }
+
+    // Lets go of the passes' groups and views, which the fields or the buffers they bind went with.
+    private void ForgetWaveGroups()
+    {
+        foreach (BindGroup group in waveGroups.Values.Concat(wetGroups.Values))
+            group.Dispose();
+        foreach (TextureView view in waveViews.Values)
+            view.Dispose();
+        waveGroups.Clear();
+        wetGroups.Clear();
+        waveViews.Clear();
+    }
+
+    // A field's view, made once.
+    private TextureView WaveView(Texture field)
+    {
+        if (!waveViews.TryGetValue(field, out TextureView? view))
+            waveViews[field] = view = field.CreateView();
+        return view;
     }
 
     private void CreateWaterWavePipelines()
@@ -255,7 +284,7 @@ internal sealed unsafe partial class ViewportRenderer
         Vector2 moved = waveBaseSet ? (corner - waveBase) / WaveCellSize : Vector2.Zero;
         waveBase = corner;
         waveBaseSet = true;
-        double now = waterClock.Elapsed.TotalSeconds;
+        double now = sceneClock.Elapsed.TotalSeconds;
         float step = double.IsNaN(waveClock) ? 0 : (float)Math.Clamp(now - waveClock, 0, .1);
         waveClock = now;
         // The game's step is three quarters of the frame's.
@@ -281,24 +310,31 @@ internal sealed unsafe partial class ViewportRenderer
         int shores = WriteWaveQuads(ref waveShoreQuads, simulated.Waves.Select(quad => (quad.Rectangle, new Vector4(quad.Amplitude, quad.Direction.X, quad.Direction.Y, 0))), corner);
         int calming = WriteWaveQuads(ref waveCalmingQuads, simulated.Calming.Select(quad => (quad.Rectangle, new Vector4(quad.Dampening, 0, 0, 0))), corner);
 
-        BindGroup Group(Texture height, Texture velocity, TextureView texture, Buffer quads) => device.CreateBindGroup(new BindGroupDescriptor
+        if (waveGroups.Count > WaveGroupsKept)
+            ForgetWaveGroups();
+        BindGroup Group(Texture height, Texture velocity, TextureView texture, Buffer quads)
         {
-            Layout = waveLayout!,
-            Entries =
-            [
-                new BindGroupEntry { Binding = 0, Buffer = waveUniforms!, Size = WaveUniformBytes },
-                new BindGroupEntry { Binding = 1, TextureView = height.CreateView() },
-                new BindGroupEntry { Binding = 2, TextureView = velocity.CreateView() },
-                new BindGroupEntry { Binding = 3, TextureView = texture },
-                new BindGroupEntry { Binding = 4, Sampler = waveWrap! },
-                new BindGroupEntry { Binding = 5, Buffer = quads },
-            ],
-        });
+            if (waveGroups.TryGetValue((height, velocity, texture, quads), out BindGroup? kept))
+                return kept;
+            return waveGroups[(height, velocity, texture, quads)] = device.CreateBindGroup(new BindGroupDescriptor
+            {
+                Layout = waveLayout!,
+                Entries =
+                [
+                    new BindGroupEntry { Binding = 0, Buffer = waveUniforms!, Size = WaveUniformBytes },
+                    new BindGroupEntry { Binding = 1, TextureView = WaveView(height) },
+                    new BindGroupEntry { Binding = 2, TextureView = WaveView(velocity) },
+                    new BindGroupEntry { Binding = 3, TextureView = texture },
+                    new BindGroupEntry { Binding = 4, Sampler = waveWrap! },
+                    new BindGroupEntry { Binding = 5, Buffer = quads },
+                ],
+            });
+        }
         void Draw(Texture target, RenderPipeline pipeline, BindGroup group, bool load, uint vertices = 3, uint instances = 1)
         {
             RenderPassEncoder pass = encoder.BeginRenderPass(new RenderPassDescriptor
             {
-                ColorAttachments = [new RenderPassColorAttachment { View = target.CreateView(), LoadOp = load ? LoadOp.Load : LoadOp.Clear, StoreOp = StoreOp.Store }],
+                ColorAttachments = [new RenderPassColorAttachment { View = WaveView(target), LoadOp = load ? LoadOp.Load : LoadOp.Clear, StoreOp = StoreOp.Store }],
             });
             pass.SetPipeline(pipeline);
             pass.SetBindGroup(0, group);
@@ -327,16 +363,21 @@ internal sealed unsafe partial class ViewportRenderer
         // The wet map from the heights, at the frame's whole step and the weather's foam intensity, and the foam from it.
         (wetValues[0], wetValues[1], wetValues[2], wetValues[3]) = (step, weather.OceanFoamIntensity * cycle.WaterFoam, moved.X, moved.Y);
         queue.WriteBuffer(wetUniforms!, 0, (ReadOnlySpan<float>)wetValues);
-        BindGroup WetGroup(Texture previous) => device.CreateBindGroup(new BindGroupDescriptor
+        BindGroup WetGroup(Texture previous)
         {
-            Layout = wetLayout!,
-            Entries =
-            [
-                new BindGroupEntry { Binding = 0, Buffer = wetUniforms!, Size = 16 },
-                new BindGroupEntry { Binding = 1, TextureView = previous.CreateView() },
-                new BindGroupEntry { Binding = 2, TextureView = waveHeightOutView! },
-            ],
-        });
+            if (wetGroups.TryGetValue(previous, out BindGroup? kept))
+                return kept;
+            return wetGroups[previous] = device.CreateBindGroup(new BindGroupDescriptor
+            {
+                Layout = wetLayout!,
+                Entries =
+                [
+                    new BindGroupEntry { Binding = 0, Buffer = wetUniforms!, Size = 16 },
+                    new BindGroupEntry { Binding = 1, TextureView = WaveView(previous) },
+                    new BindGroupEntry { Binding = 2, TextureView = waveHeightOutView! },
+                ],
+            });
+        }
         Draw(waveWet[written]!, wetPipeline!, WetGroup(waveWet[read]!), load: false);
         RenderPassEncoder foamPass = encoder.BeginRenderPass(new RenderPassDescriptor
         {
@@ -362,6 +403,8 @@ internal sealed unsafe partial class ViewportRenderer
         ulong bytes = (ulong)Math.Max(1, count) * WaveQuadBytes;
         if (buffer is null || buffer.GetSize() < bytes)
         {
+            // The groups that bound the old buffer go with it.
+            ForgetWaveGroups();
             buffer?.Destroy();
             buffer = device.CreateBuffer(new BufferDescriptor { Size = Math.Max(bytes, 64 * WaveQuadBytes), Usage = BufferUsage.Storage | BufferUsage.CopyDst });
         }

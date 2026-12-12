@@ -2,6 +2,7 @@ using FiveFury;
 using FiveFury.Textures;
 using FiveFury.Ytd;
 using HikariHopper.Rendering;
+using HikariHopper.Textures;
 using GameFormat = CommonFury.Textures.TextureFormat;
 
 namespace HikariHopper.Tests;
@@ -27,8 +28,8 @@ public sealed class ParsedDictionariesTests
         int reads = 0;
         NearbyDictionary Shared() => new("globalroads.ytd", shared.Length, () => { reads++; return shared; }, key);
         // Two models looking up the same texture, each its own lookup: the dictionary is read and parsed for the first.
-        Texture? first = new TextureLookup([], [Shared()]).Find("road_d");
-        Texture? second = new TextureLookup([], [Shared()]).Find("road_d");
+        DictionaryTexture? first = new TextureLookup([], [Shared()]).Find("road_d");
+        DictionaryTexture? second = new TextureLookup([], [Shared()]).Find("road_d");
         Assert.NotNull(first);
         Assert.Same(first, second);
         Assert.Equal(1, reads);
@@ -76,7 +77,7 @@ public sealed class ParsedDictionariesTests
         {
             string a = Key(), b = Key(), c = Key();
             int parsed = 0;
-            TextureDictionary Parse(string name) { parsed++; return FiveFury.Ytd.Ytd.Read(Ytd(name + "1", name + "2", name + "3")).Dictionary; }
+            IReadOnlyList<DictionaryTexture> Parse(string name) { parsed++; return Gta5Textures.Of(FiveFury.Ytd.Ytd.Read(Ytd(name + "1", name + "2", name + "3")).Dictionary); }
             ParsedDictionaries.Get(a, () => Parse("a"));
             ParsedDictionaries.Get(b, () => Parse("b"));
             // a used again, so b is the least recently used when c comes.
@@ -107,21 +108,21 @@ public sealed class ParsedDictionariesTests
         string broken = Key();
         Assert.Throws<InvalidDataException>(() => ParsedDictionaries.Get(broken, () => throw new InvalidDataException("not a ytd")));
         int retried = 0;
-        ParsedDictionaries.Get(broken, () => { retried++; return new TextureDictionary(); });
+        ParsedDictionaries.Get(broken, () => { retried++; return Gta5Textures.Of(new TextureDictionary()); });
         Assert.Equal(1, retried);
 
         string key = Key();
         int parsed = 0;
         using var gate = new ManualResetEventSlim();
-        Task<TextureDictionary>[] asks = [.. Enumerable.Range(0, 8).Select(_ => Task.Run(() => ParsedDictionaries.Get(key, () =>
+        Task<IReadOnlyList<DictionaryTexture>>[] asks = [.. Enumerable.Range(0, 8).Select(_ => Task.Run(() => ParsedDictionaries.Get(key, () =>
         {
             Interlocked.Increment(ref parsed);
             gate.Wait(TimeSpan.FromSeconds(5));
-            return FiveFury.Ytd.Ytd.Read(Ytd("t")).Dictionary;
+            return Gta5Textures.Of(FiveFury.Ytd.Ytd.Read(Ytd("t")).Dictionary);
         })))];
         await Task.Delay(100);
         gate.Set();
-        TextureDictionary[] got = await Task.WhenAll(asks);
+        IReadOnlyList<DictionaryTexture>[] got = await Task.WhenAll(asks);
         Assert.Equal(1, parsed);
         Assert.All(got, dictionary => Assert.Same(got[0], dictionary));
     }

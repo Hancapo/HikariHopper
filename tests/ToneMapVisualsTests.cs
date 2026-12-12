@@ -115,7 +115,7 @@ public sealed class ToneMapVisualsTests
         static GtaToneMapVisuals Read(string root, GameTarget target)
         {
             string executable = Path.Combine(root, target == GameTarget.Enhanced ? "GTA5_Enhanced.exe" : "GTA5.exe");
-            GameVisualSettings? file = GameVisualSettings.Read(new LoadedGame(root, target, GameKeys.Load(executable)));
+            GameVisualSettings? file = GameVisualSettings.Read(LoadedGame.Gta5(root, target, GameKeys.Load(executable)));
             Assert.NotNull(file);
             return GtaToneMapVisuals.From(file);
         }

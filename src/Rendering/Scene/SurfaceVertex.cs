@@ -4,7 +4,8 @@ using System.Runtime.InteropServices;
 namespace HikariHopper.Rendering;
 
 /// <summary>
-/// One corner of a drawable's surface, as Gta5/surface.wgsl reads it: everything GTA's material shaders take from a vertex.
+/// One corner of a drawable's surface, as every game's surface shaders read it (Gta5/surface.wgsl, Rdr2/surface.wgsl):
+/// everything GTA's material shaders take from a vertex, which RDR2's are given too.
 /// Positions are relative to the scene's origin.
 /// </summary>
 /// <param name="Tangent">The tangent, with the binormal's handedness in W (the binormal is cross(T, N) · W).</param>
