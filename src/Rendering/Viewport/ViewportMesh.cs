@@ -227,9 +227,10 @@ internal sealed class ViewportMesh(Vector3 origin)
     /// <summary>An sRGB colour packed as the GPU's 8-bit RGBA, full alpha.</summary>
     public static uint Pack(byte r, byte g, byte b) => r | (uint)g << 8 | (uint)b << 16 | 0xFF000000;
 
-    /// <summary>A theme colour packed as the GPU's 8-bit RGBA, full alpha.</summary>
-    public static uint Pack(Avalonia.Media.IImmutableSolidColorBrush brush) => Pack(brush.Color.R, brush.Color.G, brush.Color.B);
-
-    /// <summary>A packed colour back as a theme colour, for the legend.</summary>
-    public static Avalonia.Media.Color Unpack(uint colour) => Avalonia.Media.Color.FromRgb((byte)colour, (byte)(colour >> 8), (byte)(colour >> 16));
+    /// <summary>An sRGB colour, "#RRGGBB" (a theme colour, ThemeColours), packed as the GPU's 8-bit RGBA, full alpha.</summary>
+    public static uint Pack(string hex)
+    {
+        (byte r, byte g, byte b, _) = ThemeColours.Channels(hex);
+        return Pack(r, g, b);
+    }
 }

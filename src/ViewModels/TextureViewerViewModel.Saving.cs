@@ -2,6 +2,7 @@ using CommonFury;
 using CommonFury.IO;
 using CommonFury.Textures;
 using FiveFury.Textures;
+using HikariHopper.Core;
 using HikariHopper.Infrastructure;
 using HikariHopper.Textures;
 

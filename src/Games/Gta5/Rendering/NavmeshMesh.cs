@@ -1,6 +1,6 @@
 using System.Numerics;
 using FiveFury.Ynv;
-using T = HikariHopper.Ui.Theme;
+using T = HikariHopper.Rendering.ThemeColours;
 using HikariHopper.Rendering;
 
 namespace HikariHopper.Games.Gta5.Rendering;
@@ -406,9 +406,5 @@ internal static class NavmeshMesh
         Face(4, 5, 6, 7);
     }
 
-    private static uint Pack(string hex)
-    {
-        var colour = Avalonia.Media.Color.Parse(hex);
-        return ViewportMesh.Pack(colour.R, colour.G, colour.B);
-    }
+    private static uint Pack(string hex) => ViewportMesh.Pack(hex);
 }

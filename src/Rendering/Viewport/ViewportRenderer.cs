@@ -133,7 +133,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
 
     private void Create(int width, int height)
     {
-        gameLighting = [.. Games.GameModules.All.Select(module => module.CreateLighting(this)).OfType<GameLighting>()];
+        gameLighting = [.. Core.GameCatalog.Modules.Select(module => module.CreateLighting(this)).OfType<GameLighting>()];
         textureLayer = gameLighting.Select(lighting => lighting.TextureLayer).FirstOrDefault(layer => layer is not null);
         CreateMaterialFamilies();
         sceneBuffer = device.CreateBuffer(new BufferDescriptor { Size = SceneBytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });

@@ -15,7 +15,7 @@ namespace HikariHopper.Rendering.World;
 /// </summary>
 internal sealed class WorldStreamer : IDisposable
 {
-    private static readonly Serilog.ILogger Logger = HikariHopper.Infrastructure.AppLog.For<WorldStreamer>();
+    private static readonly Serilog.ILogger Logger = Serilog.Log.ForContext<WorldStreamer>();
 
     /// <summary>What the world may keep at most, and where the GPU's memory can't be told.</summary>
     internal const long ResidenceBytes = 4L * 1024 * 1024 * 1024;

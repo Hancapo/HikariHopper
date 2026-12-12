@@ -30,5 +30,5 @@ internal sealed partial class ViewportRenderer
     }
 
     private void CreateMaterialFamilies() =>
-        materialFamilies = [.. Games.GameModules.All.Select(game => (game, game.CreateMaterialFamilies(this).ToArray()))];
+        materialFamilies = [.. Core.GameCatalog.Modules.Select(game => (game, game.CreateMaterialFamilies(this).ToArray()))];
 }

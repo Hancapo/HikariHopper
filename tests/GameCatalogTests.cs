@@ -64,7 +64,7 @@ public sealed class GameCatalogTests : IDisposable
         Assert.Null(gtaCollision.CollisionMaterials);
         Assert.Null(gtaCollision.Dictionaries);
         Assert.Null(gtaCollision.Holding);
-        Assert.Null(gtaCollision.Paints);
+        Assert.Null(Assert.IsType<GtaModelGameInputs>(gtaCollision).Paints);
 
         LoadedGame rdr2 = new(root, Games.Rdr2.Rdr2Game.Edition, Rdr2Keys.Bundled);
         ModelGameInputs rdr2Collision = rdr2.Module!.ModelInputs(rdr2, "bench.ybn", null);
@@ -72,7 +72,7 @@ public sealed class GameCatalogTests : IDisposable
         Assert.Null(rdr2Collision.Sky);
         Assert.Null(rdr2Collision.Dictionaries);
         Assert.Null(rdr2Collision.Holding);
-        Assert.Null(rdr2Collision.Paints);
+        Assert.IsNotType<GtaModelGameInputs>(rdr2Collision);
     }
 
     [Fact]

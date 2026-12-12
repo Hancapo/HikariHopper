@@ -11,6 +11,9 @@ namespace HikariHopper.Rendering;
 /// </summary>
 internal abstract class ModelFormat
 {
+    /// <summary>Whether a file is a drawable, by its name: a .ydr, .ydd or .yft.</summary>
+    public static bool IsDrawableName(string name) => Path.GetExtension(name).ToLowerInvariant() is ".ydr" or ".ydd" or ".yft";
+
     /// <summary>The first four bytes of one of its resources, little-endian (RSC7, RSC8).</summary>
     public abstract uint Magic { get; }
 

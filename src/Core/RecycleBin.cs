@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace HikariHopper.Infrastructure;
+namespace HikariHopper.Core;
 
 /// <summary>Moves loose files and folders to the Windows Recycle Bin without prompting.</summary>
 public static partial class RecycleBin

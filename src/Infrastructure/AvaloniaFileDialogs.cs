@@ -1,3 +1,4 @@
+using HikariHopper.Core;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;

@@ -967,7 +967,7 @@ internal sealed class PartsPanel : UserControl
             Width = 10,
             Height = 10,
             CornerRadius = new CornerRadius(2),
-            Background = new ImmutableSolidColorBrush(ViewportMesh.Unpack(colour)),
+            Background = new ImmutableSolidColorBrush(Color.FromRgb((byte)colour, (byte)(colour >> 8), (byte)(colour >> 16))),
             Opacity = state == false ? .4 : 1,
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,

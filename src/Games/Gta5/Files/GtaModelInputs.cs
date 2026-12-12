@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Globalization;
-using HikariHopper.ViewModels;
 using HikariHopper.Core;
 using HikariHopper.Rendering;
 
@@ -12,9 +11,9 @@ namespace HikariHopper.Games.Gta5.Files;
 /// </summary>
 internal static class GtaModelInputs
 {
-    public static ModelGameInputs For(LoadedGame game, string modelName, string? gamePath) => new()
+    public static GtaModelGameInputs For(LoadedGame game, string modelName, string? gamePath) => new()
     {
-        Dictionaries = ModelFile.IsDrawableName(modelName) ? Dictionaries(game, modelName) : null,
+        Dictionaries = HikariHopper.Rendering.ModelFormat.IsDrawableName(modelName) ? Dictionaries(game, modelName) : null,
         Holding = Holding(game, gamePath),
         Paints = modelName.EndsWith(".yft", StringComparison.OrdinalIgnoreCase) ? GameTextures.ForGame(game).PaintsFor(modelName) : null,
         Sky = SkyOf(game),
@@ -55,7 +54,7 @@ internal static class GtaModelInputs
     /// </summary>
     internal static Func<string, IReadOnlyList<HikariHopper.Rendering.NearbyDictionary>?>? Holding(LoadedGame game, string? modelPath)
     {
-        if (modelPath is null || !ModelFile.IsDrawableName(modelPath)
+        if (modelPath is null || !HikariHopper.Rendering.ModelFormat.IsDrawableName(modelPath)
             || !modelPath.Split('/')[..^1].Any(part => part.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase)))
             return null;
         GameTextureDirectory directory = GameTextureDirectory.ForGame(game);
@@ -103,4 +102,11 @@ internal static class GtaModelInputs
         }
         return HikariHopper.Rendering.SkyPath.Game;
     }
+}
+
+/// <summary>What GTA V gives the 3D viewer for one of its models, with a vehicle's paints.</summary>
+internal sealed record GtaModelGameInputs : ModelGameInputs
+{
+    /// <summary>The game's car colours and a vehicle's combinations of them.</summary>
+    public Task<HikariHopper.Games.Gta5.Rendering.CarPaints?>? Paints { get; init; }
 }
