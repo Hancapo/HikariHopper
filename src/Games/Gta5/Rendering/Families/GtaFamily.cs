@@ -98,7 +98,7 @@ internal sealed partial class GtaSurfaceFamily(ViewportRenderer renderer) : GtaF
     internal override bool ViewerFallback => true;
 
     // Gta5/surface.wgsl: solid leaving its sub-sampled alpha; its cut-outs cast through their material
-    // (Scene/shadow.wgsl), a tree's caster reading its billboard's size and alignment, or its card's centre, besides.
+    // (Gta5/shadow_masked.wgsl), a tree's caster reading its billboard's size and alignment, or its card's centre, besides.
     protected override void AssignViewer()
     {
         // Its sub-sampled alpha's combine, made with the renderer too (GtaSurfaceFamily.SubSampleAlpha.cs).
@@ -114,7 +114,7 @@ internal sealed partial class GtaSurfaceFamily(ViewportRenderer renderer) : GtaF
         // Into the reflection map: nothing culled, as the paraboloid mirrors the winding and the map's halves differ.
         ViewReflected = ViewDoubleSidedReflected = Make(CullMode.None, blend: false, reflected: true);
         ViewBlendedReflected = Make(CullMode.None, blend: true, reflected: true);
-        ViewMaskedShadow = Renderer.ViewerMaskedShadowPipeline("shadow-masked", "scene/shadow", "vs_shadow_masked", "fs_shadow_masked", Layout,
+        ViewMaskedShadow = Renderer.ViewerMaskedShadowPipeline("shadow-masked", "gta5/shadow-masked", "vs_shadow_masked", "fs_shadow_masked", Layout,
             [0, 2, 3, 4, 7]);
     }
 }

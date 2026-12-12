@@ -1,7 +1,7 @@
 # GTA V's shader modules, as the shared ones are listed (src/Engine/Rendering/Shaders/modules.txt): each its name, then
 # the .wgsl files it's made of, the shared ones' and this game's; compiled to DXIL as this project is built.
 
-scene/shadow = Gta5/trees.wgsl Scene/shadow.wgsl
+gta5/shadow-masked = Gta5/trees.wgsl Scene/shadow.wgsl Gta5/shadow_masked.wgsl
 
 gta5/surface = Scene/scene.wgsl Scene/light.wgsl Gta5/trees.wgsl Gta5/surface.wgsl
 gta5/terrain = Scene/scene.wgsl Scene/light.wgsl Gta5/terrain.wgsl
