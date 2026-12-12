@@ -1,12 +1,11 @@
-using HikariHopper.Games.Gta5.Rendering;
-
 namespace HikariHopper.Core;
 
 /// <summary>
 /// What a game gives the 3D viewer for one of its models, beyond the file and the dictionaries beside it
-/// (<see cref="GameModule.ModelInputs"/>); each null where the game has none for it.
+/// (<see cref="GameModule.ModelInputs"/>); each null where the game has none for it. A game gives more of its own
+/// by deriving from it.
 /// </summary>
-internal sealed record ModelGameInputs
+internal record ModelGameInputs
 {
     /// <summary>A game that gives nothing.</summary>
     public static readonly ModelGameInputs None = new();
@@ -22,7 +21,4 @@ internal sealed record ModelGameInputs
 
     /// <summary>The sun's and moon's paths across the game's sky.</summary>
     public Task<Rendering.SkyPath>? Sky { get; init; }
-
-    /// <summary>The game's car colours and a vehicle's combinations of them.</summary>
-    public Task<CarPaints?>? Paints { get; init; }
 }

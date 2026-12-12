@@ -929,7 +929,7 @@ public sealed unsafe class Device : GpuObject
         }
         catch (Exception error)
         {
-            HikariHopper.Infrastructure.AppLog.For<Device>().Error(error, "A GPU callback failed");
+            Serilog.Log.ForContext<Device>().Error(error, "A GPU callback failed");
         }
     }
 

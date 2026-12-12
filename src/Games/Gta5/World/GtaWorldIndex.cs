@@ -1075,7 +1075,7 @@ internal static class GtaWorldCatalog
             if (timecycle is not null && room is not null && interior.Rooms.IndexOf(room) > 0)
             {
                 if (!roomAmbients.TryGetValue(room, out InteriorAmbient ambient))
-                    roomAmbients[room] = ambient = InteriorAmbient.For(room.TimecycleName.Value, room.SecondaryTimecycleName.Value, timecycle);
+                    roomAmbients[room] = ambient = GtaInteriorAmbient.For(room.TimecycleName.Value, room.SecondaryTimecycleName.Value, timecycle);
                 ambients[new WorldEntityId(map, index)] = ambient;
             }
             placedCount++;

@@ -19,7 +19,7 @@ namespace HikariHopper.Core;
 /// </summary>
 internal sealed class GameWorld
 {
-    private static readonly Serilog.ILogger Logger = HikariHopper.Infrastructure.AppLog.For<GameWorld>();
+    private static readonly Serilog.ILogger Logger = Serilog.Log.ForContext<GameWorld>();
 
     private static readonly ConcurrentDictionary<string, GameWorld> Shared = new(StringComparer.OrdinalIgnoreCase);
 

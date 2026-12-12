@@ -1,5 +1,3 @@
-using HikariHopper.Infrastructure;
-using HikariHopper.Games.Gta5.Files;
 
 namespace HikariHopper.Core;
 
@@ -83,7 +81,7 @@ public static class EntryOperations
             string destination = Path.Combine(target.Directory, newName);
             if (!Path.Exists(source))
                 throw new FileNotFoundException($"Not found: {name}", source);
-            GameTextures.WaitForArchiveReaders(source);
+            ReleaseArchive(source);
             bool caseOnly = string.Equals(name, newName, StringComparison.OrdinalIgnoreCase);
             // Every other entry, so a case-only rename is checked too: a case-sensitive folder can hold "pack" and "Pack".
             EntryNames.EnsureEntryNameAvailable(newName,
@@ -340,7 +338,7 @@ public static class EntryOperations
                 using (var output = new FileStream(staging, FileMode.Create, FileAccess.Write, FileShare.None, 1024 * 1024))
                     OperationProgress.Current.Copy(input, output);
                 CopyStat(source, staging);
-                GameTextures.WaitForArchiveReaders(destination);
+                ReleaseArchive(destination);
                 File.Move(destination, backup, overwrite: true);
             }
             catch
@@ -351,7 +349,7 @@ public static class EntryOperations
             // Kept until the import is done, so an undone import can put the old file back.
             replaced.Add((destination, backup));
             // A game's RPF replaced by another has the game's texture tables made again.
-            GameTextures.Changed(destination);
+            FileChanged(destination);
             try
             {
                 File.Move(staging, destination);
@@ -397,6 +395,20 @@ public static class EntryOperations
     }
 
     // A file to copy, read from start to end.
+    // Each game lets go of a file before it's replaced, renamed or deleted (GameModule.ReleaseArchive).
+    private static void ReleaseArchive(string path)
+    {
+        foreach (GameModule module in GameCatalog.Modules)
+            module.ReleaseArchive(path);
+    }
+
+    // Each game makes again what it made from a file written, replaced or renamed (GameModule.FileChanged).
+    private static void FileChanged(string path)
+    {
+        foreach (GameModule module in GameCatalog.Modules)
+            module.FileChanged(path);
+    }
+
     private static FileStream OpenSource(string path) =>
         new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
 
@@ -463,7 +475,7 @@ public static class EntryOperations
             OperationProgress.Current.Item(Path.GetFileName(path));
             if (!Path.Exists(path))
                 continue;
-            GameTextures.WaitForArchiveReaders(path);
+            ReleaseArchive(path);
             if (IsLinkedPath(path) || !RecycleBin.MoveToTrash(path))
             {
                 failed.Add(Path.GetFileName(path));

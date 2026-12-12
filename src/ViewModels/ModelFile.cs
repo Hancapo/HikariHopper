@@ -58,8 +58,7 @@ public sealed record ModelFile(string Name, byte[] Data)
     internal IReadOnlyList<Rendering.NearbyDictionary> Nearby { get; init; } = [];
 
     /// <summary>Whether a file of this name is a drawable, a drawable dictionary or a fragment, which have textures.</summary>
-    public static bool IsDrawableName(string name) =>
-        Path.GetExtension(name).ToLowerInvariant() is ".ydr" or ".ydd" or ".yft";
+    public static bool IsDrawableName(string name) => Rendering.ModelFormat.IsDrawableName(name);
 
     /// <summary>
     /// The texture dictionaries that usually hold a drawable's textures when it doesn't embed them, in the order they're

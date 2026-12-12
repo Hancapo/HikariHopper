@@ -97,6 +97,11 @@ public sealed class Gta5Game : GameModule
         });
     }
 
+    // Its texture tables hold the game's RPFs open while they're made, and are made again when one changes (GameTextures).
+    public override void ReleaseArchive(string path) => GameTextures.WaitForArchiveReaders(path);
+
+    public override void FileChanged(string path) => GameTextures.Changed(path);
+
     internal override ModelGameInputs ModelInputs(LoadedGame game, string modelName, string? gamePath) =>
         GtaModelInputs.For(game, modelName, gamePath);
 

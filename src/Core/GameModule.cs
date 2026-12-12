@@ -6,7 +6,7 @@ namespace HikariHopper.Core;
 /// A game HikariHopper supports, as the rest of the app reaches it: what it's called and its editions
 /// (<see cref="Game"/>), what stops an installation of it opening, how its keys are loaded, its archive format, and its
 /// mark. The app asks a game's module rather than checking which game it has, so each game's code stays in
-/// src/Games/&lt;Game&gt;, and another game is one more module (src/Games/GameModules.cs), not more checks.
+/// src/Games/&lt;Game&gt;, and another game is one more module (src/GameModules.cs), not more checks.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public abstract class GameModule
@@ -67,6 +67,19 @@ public abstract class GameModule
     /// dictionaries its textures are in, its collision materials, its sky. <paramref name="gamePath"/> is the model's
     /// path from the game folder, RPFs as folders; null for one outside it (in a folder opened with the game, say).
     /// </summary>
+    /// <summary>
+    /// Before a file is replaced, renamed or deleted: waits until the game's own readers of it (or of the archives in a
+    /// folder) have let it go, as Windows doesn't replace, rename or delete an open file.
+    /// </summary>
+    public virtual void ReleaseArchive(string path)
+    {
+    }
+
+    /// <summary>A file was written, replaced or renamed: what the game made from it is made again.</summary>
+    public virtual void FileChanged(string path)
+    {
+    }
+
     internal virtual ModelGameInputs ModelInputs(LoadedGame game, string modelName, string? gamePath) => ModelGameInputs.None;
 
     /// <summary>

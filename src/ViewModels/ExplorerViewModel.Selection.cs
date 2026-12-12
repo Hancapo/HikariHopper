@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using HikariHopper.Core;
 using HikariHopper.Core.Search;
+using HikariHopper.Games.Gta5.Files;
 using HikariHopper.Infrastructure;
 using HikariHopper.Textures;
 
@@ -527,7 +528,7 @@ public sealed partial class ExplorerViewModel
             GameHolding = inputs.Holding,
             CollisionMaterials = inputs.CollisionMaterials,
             GameSky = inputs.Sky,
-            GamePaints = inputs.Paints,
+            GamePaints = (inputs as GtaModelGameInputs)?.Paints,
         };
     }
 

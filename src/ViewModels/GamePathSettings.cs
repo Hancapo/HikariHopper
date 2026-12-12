@@ -1,8 +1,9 @@
 using System.Runtime.Versioning;
 using CommunityToolkit.Mvvm.ComponentModel;
+using HikariHopper.Core;
 using HikariHopper.Infrastructure;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.ViewModels;
 
 /// <summary>Editable game installation paths shown in the Settings window, one per edition of each game.</summary>
 [SupportedOSPlatform("windows")]

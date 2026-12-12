@@ -160,7 +160,7 @@ public sealed class ViewportTests
         Assert.Equal(withoutLadder.Segments.Count, mesh.Segments.Count);
         ViewportVertex[] shapes = [.. mesh.Vertices.Skip(withoutLadder.Vertices.Count)];
         Assert.Contains(shapes, vertex => (vertex.Colour & 0xFFFFFF) == (ladder.Colour & 0xFFFFFF));
-        Assert.Contains(shapes, vertex => (vertex.Colour & 0xFFFFFF) == (ViewportMesh.Pack(Ui.Theme.ChromeBg) & 0xFFFFFF));
+        Assert.Contains(shapes, vertex => (vertex.Colour & 0xFFFFFF) == (ViewportMesh.Pack(ThemeColours.ChromeBg) & 0xFFFFFF));
         // Straight up, as a ladder goes, and pointing both ways: its colour reaches near both ends but no further.
         Vector3[] link = [.. shapes.Where(vertex => (vertex.Colour & 0xFFFFFF) == (ladder.Colour & 0xFFFFFF)).Select(vertex => vertex.Position + mesh.Origin)];
         Assert.All(link, point => Assert.InRange(point.X, 1011.7f, 1012.3f));
@@ -180,7 +180,7 @@ public sealed class ViewportTests
         LegendEntry entry = Assert.Single(mesh.Legend);
         Assert.Equal("Cover point, low", entry.Name);
         Vector3[] panel = [.. mesh.Vertices.Where(v => (v.Colour & 0xFFFFFF) == (entry.Colour & 0xFFFFFF)).Select(v => v.Position + mesh.Origin)];
-        Vector3[] puck = [.. mesh.Vertices.Where(v => (v.Colour & 0xFFFFFF) == (ViewportMesh.Pack(Ui.Theme.ChromeBg) & 0xFFFFFF)).Select(v => v.Position + mesh.Origin)];
+        Vector3[] puck = [.. mesh.Vertices.Where(v => (v.Colour & 0xFFFFFF) == (ViewportMesh.Pack(ThemeColours.ChromeBg) & 0xFFFFFF)).Select(v => v.Position + mesh.Origin)];
         // The puck is where the ped stands; the panel stands in front of it, the way it faces, as wide as a ped.
         Assert.All(puck, point => Assert.True(new Vector2(point.X - foot.X, point.Y - foot.Y).Length() < 0.2f));
         Assert.All(panel, point => Assert.InRange(point.Y, 2000.25f, 2000.4f));
@@ -361,12 +361,12 @@ public sealed class ViewportTests
         Vector4[] colours = ViewportPalette.Linear();
         Assert.Equal(7, colours.Length);
         // #121322 at the zenith, the chrome's #2C2D43 at the horizon, #1B1C2C for the void.
-        Assert.Equal(ViewportPalette.ToLinear(Avalonia.Media.Color.Parse("#121322")), colours[0]);
-        Assert.Equal(ViewportPalette.ToLinear(Avalonia.Media.Color.Parse("#2C2D43")), colours[1]);
-        Assert.Equal(ViewportPalette.ToLinear(Avalonia.Media.Color.Parse("#1B1C2C")), colours[2]);
+        Assert.Equal(ViewportPalette.ToLinear("#121322"), colours[0]);
+        Assert.Equal(ViewportPalette.ToLinear("#2C2D43"), colours[1]);
+        Assert.Equal(ViewportPalette.ToLinear("#1B1C2C"), colours[2]);
         // sRGB's own curve: mid grey is about a fifth of white's light.
-        Assert.Equal(0.2158f, ViewportPalette.ToLinear(Avalonia.Media.Color.Parse("#808080")).X, 0.0001);
-        Assert.Equal(Vector4.One, ViewportPalette.ToLinear(Avalonia.Media.Colors.White));
+        Assert.Equal(0.2158f, ViewportPalette.ToLinear("#808080").X, 0.0001);
+        Assert.Equal(Vector4.One, ViewportPalette.ToLinear("#FFFFFF"));
     }
 }
 

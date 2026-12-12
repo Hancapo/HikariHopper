@@ -1,5 +1,4 @@
 using System.Globalization;
-using HikariHopper.ViewModels;
 using HikariHopper.Core;
 using HikariHopper.Rendering;
 
@@ -13,7 +12,7 @@ internal static class Rdr2ModelInputs
 {
     public static ModelGameInputs For(LoadedGame game, string modelName) => game.Keys is not Rdr2Keys keys ? ModelGameInputs.None : new()
     {
-        Dictionaries = ModelFile.IsDrawableName(modelName) ? Dictionaries(Rdr2TextureIndex.ForGame(game.Root, keys.Crypto), modelName) : null,
+        Dictionaries = HikariHopper.Rendering.ModelFormat.IsDrawableName(modelName) ? Dictionaries(Rdr2TextureIndex.ForGame(game.Root, keys.Crypto), modelName) : null,
         CollisionMaterials = modelName.EndsWith(".ybn", StringComparison.OrdinalIgnoreCase)
             ? Rdr2CollisionMaterials.ForGame(game.Root, keys.Crypto) : null,
     };

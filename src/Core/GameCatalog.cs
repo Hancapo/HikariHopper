@@ -58,20 +58,36 @@ public sealed record LauncherEntry(SupportedGame Game, string Edition, string Ti
 }
 
 /// <summary>
-/// The games HikariHopper can open, each from its module (src/Games/GameModules.cs). The start page lists them as
+/// The games HikariHopper can open, each from its module, as the app registers them at startup (src/GameModules.cs). The start page lists them as
 /// groups, so another game is one more module, not a new layout.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public static class GameCatalog
 {
+    private static IReadOnlyList<GameModule>? modules;
+    private static IReadOnlyList<SupportedGame> games = [];
+    private static IReadOnlyList<GameEditionInfo> editions = [];
+
+    /// <summary>
+    /// The games' modules, in the order the start page lists them: the app (src/GameModules.cs) registers every game it's
+    /// built with before anything reads them, as this project knows none of them.
+    /// </summary>
+    public static void Register(IReadOnlyList<GameModule> all)
+    {
+        modules = [.. all];
+        games = [.. modules.Select(module => module.Game)];
+        editions = [.. games.SelectMany(game => game.Editions)];
+    }
+
     /// <summary>Every game's module, in the order the start page lists them.</summary>
-    public static IReadOnlyList<GameModule> Modules { get; } = global::HikariHopper.Games.GameModules.All;
+    public static IReadOnlyList<GameModule> Modules =>
+        modules ?? throw new InvalidOperationException("No games are registered: the app registers them at startup (GameCatalog.Register).");
 
     /// <summary>Every game, in the order the start page lists them; each its editions in the order an installation is recognised.</summary>
-    public static IReadOnlyList<SupportedGame> Games { get; } = [.. Modules.Select(module => module.Game)];
+    public static IReadOnlyList<SupportedGame> Games => modules is null ? Modules.Select(module => module.Game).ToList() : games;
 
     /// <summary>Every edition of every game, in the order an installation is recognised.</summary>
-    public static IReadOnlyList<GameEditionInfo> Editions { get; } = [.. Games.SelectMany(game => game.Editions)];
+    public static IReadOnlyList<GameEditionInfo> Editions => modules is null ? Games.SelectMany(game => game.Editions).ToList() : editions;
 
     /// <summary>The edition with id <paramref name="id"/>, or null.</summary>
     public static GameEditionInfo? Edition(string? id) => Editions.FirstOrDefault(edition => edition.Id == id);

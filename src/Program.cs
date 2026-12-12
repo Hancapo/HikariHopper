@@ -13,6 +13,8 @@ internal static class Program
     {
         // First of all: an update being installed runs the app with Velopack's arguments, which this answers and exits.
         Velopack.VelopackApp.Build().Run();
+        // The games, before anything asks for them.
+        GameModules.Register();
         // The log, from here on, with whatever takes the app down (Infrastructure/AppLog.cs).
         AppLog.Start(args is ["--self-test", ..] ? "self-test" : "app");
         try
@@ -40,6 +42,7 @@ internal static class Program
 
     public static AppBuilder BuildAvaloniaApp()
     {
+        GameModules.Register();
         // Qt Quick cascades a submenu after hovering its item for 225 ms (SUBMENU_DELAY).
         DefaultMenuInteractionHandler.MenuShowDelay = TimeSpan.FromMilliseconds(225);
         return AppBuilder.Configure<App>()

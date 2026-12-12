@@ -1,7 +1,6 @@
-namespace HikariHopper.Infrastructure;
+using HikariHopper.Core;
 
-/// <summary>A named file-type filter, e.g. <c>("Images", ["*.png", "*.jpg"])</c>.</summary>
-public sealed record FileFilter(string Name, IReadOnlyList<string> Patterns);
+namespace HikariHopper.Infrastructure;
 
 /// <summary>Native file pickers. View models depend on this instead of a window, so they stay testable.</summary>
 public interface IFileDialogs

@@ -1,5 +1,5 @@
 using CommonFury.Textures;
-using HikariHopper.Infrastructure;
+using HikariHopper.Core;
 using SkiaSharp;
 
 namespace HikariHopper.Textures;

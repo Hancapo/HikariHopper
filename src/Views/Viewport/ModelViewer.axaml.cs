@@ -208,7 +208,7 @@ public partial class ModelViewer : UserControl, IModalContent
         {
             sky = await pending;
         }
-        catch (Exception error) when (ViewModels.OperationErrors.IsExpected(error))
+        catch (Exception error) when (Core.OperationErrors.IsExpected(error))
         {
             return;
         }

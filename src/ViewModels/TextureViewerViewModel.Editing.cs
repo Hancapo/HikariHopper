@@ -1,5 +1,6 @@
 using CommonFury;
 using CommonFury.Textures;
+using HikariHopper.Core;
 using HikariHopper.Infrastructure;
 using HikariHopper.Textures;
 

@@ -1,3 +1,4 @@
+using HikariHopper.Core;
 using Avalonia.Threading;
 using CommonFury.Textures;
 using FiveFury;

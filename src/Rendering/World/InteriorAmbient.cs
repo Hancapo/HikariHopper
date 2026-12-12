@@ -1,10 +1,9 @@
 using System.Numerics;
-using HikariHopper.Games.Gta5.Files;
 
 namespace HikariHopper.Rendering.World;
 
 /// <summary>
-/// An interior room's ambient, as GTA V lights what's in it: its artificial ambient from above and below, and how much
+/// An interior room's ambient, as GTA V lights what's in it (GtaInteriorAmbient.For): its artificial ambient from above and below, and how much
 /// of the natural ambient still reaches it. The room's timecycle modifiers set them, its secondary one over its primary
 /// (as the game's interior ambient cache and its ambient scales take them: the secondary's value wherever it has one),
 /// over the weather's own interior values, which are the same at every hour and in every region; a room without
@@ -16,24 +15,6 @@ namespace HikariHopper.Rendering.World;
 /// <param name="Natural">The natural ambient multiplier.</param>
 internal readonly record struct InteriorAmbient(Vector3 Down, Vector3 Up, float Natural)
 {
-    /// <summary>The ambient of a room with these modifiers (by name hash; 0 for none), from the game's timecycle.</summary>
-    public static InteriorAmbient For(uint primary, uint secondary, GameTimecycle timecycle)
-    {
-        float Get(string name)
-        {
-            if (secondary != 0 && timecycle.Modifiers.TryGetValue(secondary, out var second) && second.TryGetValue(name, out float value))
-                return value;
-            if (primary != 0 && timecycle.Modifiers.TryGetValue(primary, out var first) && first.TryGetValue(name, out value))
-                return value;
-            // The weather's interior values are the same at every hour.
-            return timecycle.Weather.TryGetValue(name, out float[]? keyframes) && keyframes.Length > 0 ? keyframes[0] : 0;
-        }
-        Vector3 Colour(string name) => new(Get(name + "_col_r"), Get(name + "_col_g"), Get(name + "_col_b"));
-        float multiplier = Get("artificial_int_ambient_multiplier");
-        return new InteriorAmbient(Colour("light_artificial_int_down") * Get("light_artificial_int_down_intensity") * multiplier,
-            Colour("light_artificial_int_up") * Get("light_artificial_int_up_intensity") * multiplier, Get("natural_ambient_multiplier"));
-    }
-
     /// <summary>The largest ambient a packed colour holds.</summary>
     internal const float PackedRange = 4;
 

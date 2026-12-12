@@ -1,0 +1,21 @@
+namespace HikariHopper.Rendering;
+
+/// <summary>
+/// The app's theme colours the 3D views draw with, as sRGB "#RRGGBB": the app's theme (Ui.Theme) makes its brushes from
+/// these, so the views and the window match without this project knowing the UI.
+/// </summary>
+internal static class ThemeColours
+{
+    public const string WindowBg = "#121322", WindowChrome = "#1B1C2C", ChromeBg = "#2C2D43", Border = "#4D4F6B",
+        TextRow = "#C6C8DA", TextFaint = "#9698AF", Accent = "#5E8BD0", InkAsset = "#8FB29B", InkData = "#B88FB6",
+        Brass = "#D0A94C", Error = "#DE8481", Ok = "#A8D58A";
+
+    /// <summary>A colour's channels, from "#RRGGBB" (or "#AARRGGBB", its alpha first).</summary>
+    public static (byte R, byte G, byte B, byte A) Channels(string hex)
+    {
+        ReadOnlySpan<char> digits = hex.AsSpan().TrimStart('#');
+        uint value = uint.Parse(digits, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture);
+        byte alpha = digits.Length == 8 ? (byte)(value >> 24) : (byte)255;
+        return ((byte)(value >> 16), (byte)(value >> 8), (byte)value, alpha);
+    }
+}

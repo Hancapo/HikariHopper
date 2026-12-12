@@ -278,7 +278,7 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>Starts compiling every game's world pipelines (GpuDevice's warm-up).</summary>
     internal void PrepareWorlds()
     {
-        foreach (GameModule game in Games.GameModules.All)
+        foreach (GameModule game in Core.GameCatalog.Modules)
             PrepareWorld(game);
     }
 
