@@ -57,8 +57,8 @@ internal sealed class WorldView : UserControl
     // where it took it (the gizmo then, the point on its handle, the placement's transform and the move it had).
     private readonly Rendering.WorldEditHistory edits = new();
     private Rendering.GizmoHandle hovered, taken;
-    private Rendering.MoveGizmo takenGizmo;
-    private Vector3 takenAt;
+    private Rendering.ITransformGizmo? takenGizmo;
+    private Rendering.GizmoPress takenPress;
     private Matrix4x4 takenTransform;
     private Matrix4x4? takenMove;
     private (int X, int Y)? hoverPointer, dragPointer;
@@ -392,16 +392,16 @@ internal sealed class WorldView : UserControl
         Toolbar.Redo.IsEnabled = edits.CanRedo;
     }
 
-    /// <summary>Whether the move gizmo is over the picked placement: the toolbar shown, the move tool in hand.</summary>
-    private bool GizmoOn => WorldToolSettings.Toolbar && WorldToolSettings.Tool == WorldTool.Move && bridge is { InWorld: true }
+    /// <summary>Whether a gizmo is over the picked placement: the toolbar shown, a tool other than Select in hand.</summary>
+    private bool GizmoOn => WorldToolSettings.Toolbar && WorldToolSettings.Tool != WorldTool.Select && bridge is { InWorld: true }
         && Viewport.Renderer?.WorldPicked is not null;
 
-    /// <summary>The gizmo over the picked placement as it stands now, for the camera as it is.</summary>
-    private Rendering.MoveGizmo? Gizmo()
+    /// <summary>The tool's gizmo over the picked placement as it stands now, for the camera as it is.</summary>
+    private Rendering.ITransformGizmo? Gizmo()
     {
         if (!GizmoOn || Viewport.Renderer is not { WorldPicked: { } picked } renderer)
             return null;
-        return Rendering.MoveGizmo.For(picked.Transform, WorldToolSettings.Local, renderer.Camera, Viewport.SurfaceSize.Height);
+        return Rendering.TransformGizmos.For(WorldToolSettings.Tool, picked.Transform, WorldToolSettings.Local, renderer.Camera, Viewport.SurfaceSize.Height);
     }
 
     /// <summary>A left press on the view: a gizmo handle under it takes it, to drag the placement; else it's the camera's.</summary>
@@ -411,18 +411,18 @@ internal sealed class WorldView : UserControl
             return false;
         (int width, int height) = Viewport.SurfaceSize;
         Rendering.GizmoHandle handle = gizmo.HandleAt(renderer.Camera, width, height, new Vector2(x, y));
-        if (handle == Rendering.GizmoHandle.None || gizmo.PointOn(handle, renderer.Camera, width, height, new Vector2(x, y)) is not { } at)
+        if (handle == Rendering.GizmoHandle.None || gizmo.Press(handle, renderer.Camera, width, height, new Vector2(x, y)) is not { } press)
             return false;
         taken = handle;
         takenGizmo = gizmo;
-        takenAt = at;
+        takenPress = press;
         takenTransform = picked.Transform;
         takenMove = renderer.WorldMoves.TryGetValue((picked.Node.Id, picked.Instance), out Matrix4x4 moved) ? moved : null;
         dragPointer = null;
         return true;
     }
 
-    /// <summary>The drag ends: the move it made is kept, to undo.</summary>
+    /// <summary>The drag ends: the change it made is kept, to undo.</summary>
     private void ReleaseGizmo()
     {
         if (taken == Rendering.GizmoHandle.None)
@@ -435,8 +435,8 @@ internal sealed class WorldView : UserControl
     }
 
     /// <summary>
-    /// Before each frame: the drag under way moves the placement to where the pointer now is on its handle (in whole
-    /// half metres with snap on), the handle under the pointer lights, and the gizmo is drawn over the placement. Done
+    /// Before each frame: the drag under way moves, turns or scales the placement as the pointer now is on its handle (in
+    /// the tool's steps with snap on), the handle under the pointer lights, and the gizmo is drawn over the placement. Done
     /// here rather than in the window's messages, which a frame's waits can let through while it draws.
     /// </summary>
     private void DrawGizmo(Rendering.ViewportRenderer renderer)
@@ -445,14 +445,13 @@ internal sealed class WorldView : UserControl
         if (taken != Rendering.GizmoHandle.None && dragPointer is { } pointer && renderer.WorldPicked is { } picked)
         {
             dragPointer = null;
-            if (takenGizmo.PointOn(taken, renderer.Camera, width, height, new Vector2(pointer.X, pointer.Y)) is { } at)
+            if (takenGizmo?.Drag(takenPress, takenTransform, renderer.Camera, width, height, new Vector2(pointer.X, pointer.Y), WorldToolSettings.Snap) is { } dragged)
             {
-                Vector3 offset = takenGizmo.Offset(taken, takenAt, at, WorldToolSettings.Snap ? 0.5f : null);
-                renderer.MoveWorldPlacement(picked.Node, picked.Instance, takenTransform * Matrix4x4.CreateTranslation(offset));
+                renderer.MoveWorldPlacement(picked.Node, picked.Instance, dragged);
                 ShowValues();
             }
         }
-        Rendering.MoveGizmo? gizmo = Gizmo();
+        Rendering.ITransformGizmo? gizmo = Gizmo();
         if (gizmo is { } shown)
         {
             if (taken == Rendering.GizmoHandle.None && hoverPointer is { } over)

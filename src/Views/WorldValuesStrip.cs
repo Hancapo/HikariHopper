@@ -77,7 +77,8 @@ internal sealed class WorldValuesStrip : Border
         if (tool == WorldTool.Select)
             return;
         Gap();
-        Add(tool == WorldTool.Scale ? "uniform" : WorldToolSettings.Local ? "Local" : "World", Ui.Theme.Selection);
+        // Scale is always along the placement's own axes.
+        Add(tool == WorldTool.Scale || WorldToolSettings.Local ? "Local" : "World", Ui.Theme.Selection);
         if (WorldToolSettings.Snap)
         {
             Gap();
