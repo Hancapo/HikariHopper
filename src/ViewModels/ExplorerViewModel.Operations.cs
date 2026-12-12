@@ -492,7 +492,7 @@ public sealed partial class ExplorerViewModel
         {
             data = Provider.ReadEntryBytes(entry);
             sourcePath = Provider.EntrySourcePath(entry);
-            // In an archive that can't be changed (an RDR2 archive's), it opens with nothing to save to: Save As only.
+            // In an archive that can't be changed, it opens with nothing to save to: Save As only.
             sourceTarget = Provider.InArchive && Provider.ArchiveWritable ? Provider.GetArchiveEntryTarget(entry) : null;
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
@@ -535,7 +535,7 @@ public sealed partial class ExplorerViewModel
     /// </summary>
     private SaveTarget? SaveTargetOf(string source, ArchiveEntryTarget? target, string name)
     {
-        // An archived file with nothing to save it back with (an RDR2 archive's): nothing to save to.
+        // An archived file with nothing to save it back with: nothing to save to.
         if (target is null && source.Contains("::", StringComparison.Ordinal))
             return null;
         if (target is not null)

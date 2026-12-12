@@ -29,6 +29,7 @@ public abstract class ExplorerTestBase : IDisposable
     private readonly string scratch;
     private readonly string previousRegistryPath;
     private readonly string previousKeyCache;
+    private readonly string previousRdr2Names;
     private readonly Func<string, LoadedGame> previousGameLoader;
     private readonly Func<string, GameTarget, GameCrypto, GameTextures.Tables> previousTableBuilder;
     private readonly TimeSpan previousFade;
@@ -51,6 +52,9 @@ public abstract class ExplorerTestBase : IDisposable
         AppSettings.RegistryPath = registryPath;
         previousKeyCache = GameKeys.CachePath;
         GameKeys.CachePath = Path.Combine(scratch, "keys.json");
+        // The names written into RDR2 archives are kept beside the scratch game too.
+        previousRdr2Names = Rdr2Names.File;
+        Rdr2Names.File = Path.Combine(scratch, "rdr2-names.txt");
         previousGameLoader = ExplorerViewModel.GameLoader;
         ExplorerViewModel.GameLoader = FakeLoadGame;
         previousClipboard = AppServices.Clipboard;
@@ -128,6 +132,7 @@ public abstract class ExplorerTestBase : IDisposable
         GameWorld.ForgetAll();
         ExplorerViewModel.SearchDelay = previousSearchDelay;
         GameKeys.CachePath = previousKeyCache;
+        Rdr2Names.File = previousRdr2Names;
         AppSettings.RegistryPath = previousRegistryPath;
         Registry.CurrentUser.DeleteSubKeyTree(registryPath, throwOnMissingSubKey: false);
         using (RegistryKey? root = Registry.CurrentUser.OpenSubKey(ScratchRegistryRoot))
