@@ -1,0 +1,57 @@
+using System.Numerics;
+using HikariHopper.Gpu;
+using HikariHopper.Rendering.World;
+using Buffer = HikariHopper.Gpu.Buffer;
+
+namespace HikariHopper.Rendering;
+
+// A game's own passes in its world's frame (World/WorldPasses.cs), and what of the renderer they draw with.
+internal sealed unsafe partial class ViewportRenderer
+{
+    private WorldPasses? worldPasses;
+
+    /// <summary>The game's passes shown in the world's frame, if any.</summary>
+    internal WorldPasses? WorldPasses => worldPasses;
+
+    // Its passes, while the world's shown.
+    private WorldPasses? ShownPasses => worldShown ? worldPasses : null;
+
+    /// <summary>Shows a game's passes in the world's frame, letting go of any before; null shows none.</summary>
+    internal void ShowWorldPasses(WorldPasses? passes)
+    {
+        if (ReferenceEquals(passes, worldPasses))
+            return;
+        worldPasses?.Dispose();
+        worldPasses = passes;
+    }
+
+    internal Device Device => device;
+
+    internal Queue Queue => queue;
+
+    internal GpuDevice GpuDevice => gpu;
+
+    internal BindGroupLayout SceneLayout => sceneLayout;
+
+    internal BindGroup SceneGroup => sceneGroup;
+
+    /// <summary>The light the world's drawn with (LightBytes), the last of it written by the GPU (from LightWrittenBytes).</summary>
+    internal Buffer? LightBuffer => lightBuffer;
+
+    internal TextureView? ShadowView => shadowView;
+
+    internal Sampler? ShadowCompare => shadowCompare;
+
+    internal TextureView? HdrDepthView => hdrDepthView;
+
+    /// <summary>A clear texture's view, for what has no texture of its own.</summary>
+    internal TextureView Clear => clear!;
+
+    internal KeyLight Key => key;
+
+    /// <summary>Where the world's drawn from: the camera, while it's shown.</summary>
+    internal Vector3 Origin => origin;
+
+    /// <summary>The scene's clock, in seconds, which what moves on its own goes by.</summary>
+    internal double SceneSeconds => sceneClock.Elapsed.TotalSeconds;
+}

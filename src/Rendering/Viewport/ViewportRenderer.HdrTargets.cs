@@ -12,7 +12,7 @@ internal sealed unsafe partial class ViewportRenderer
     private Texture? subSampled;
     private TextureView? subSampledView;
     /// <summary>The HDR passes' targets: the HDR one, and the sub-sampled alpha, written only where it says.</summary>
-    private static ColorTargetState[] HdrTargets(ColorTargetState colour, bool subSampled = false, bool occludable = false) =>
+    internal static ColorTargetState[] HdrTargets(ColorTargetState colour, bool subSampled = false, bool occludable = false) =>
     [
         colour,
         new ColorTargetState { Format = SubSampledFormat, WriteMask = subSampled ? ColorWriteMask.All : ColorWriteMask.None },

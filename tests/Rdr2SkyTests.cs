@@ -247,7 +247,7 @@ public sealed class Rdr2SkyTests
                 renderer.SetTime(12);
                 try
                 {
-                    renderer.ShowRdr2Sky(sky);
+                    renderer.ShowWorldPasses(new Rdr2WorldPasses(renderer, sky));
                     for (int i = 0; i < 60; i++)
                         renderer.RenderTo(target.CreateView());
                     return [GtaSkyTests.Pixel(gpu, target, Width / 2, 1), GtaSkyTests.Pixel(gpu, target, Width / 2, Height - 2)];
@@ -414,12 +414,13 @@ public sealed class Rdr2SkyTests
                 return GtaSkyTests.Pixel(gpu, target, Width / 2, 2);
             }
             uint backdrop = Middle();
-            renderer.ShowRdr2Sky(sky);
-            Assert.True(renderer.HasRdr2Sky);
+            var passes = new Rdr2WorldPasses(renderer, sky);
+            renderer.ShowWorldPasses(passes);
+            Assert.Same(passes, renderer.WorldPasses);
             Assert.False(renderer.HasWorldSky);
             uint day = Middle();
             Middle();
-            Assert.Equal(1, renderer.Rdr2SkyBuilds);
+            Assert.Equal(1, passes.Builds);
             // The sky's blue: more blue than red (the frame's BGRA).
             Assert.True((day & 0xFF) > ((day >> 16) & 0xFF), $"{day:X8}");
             Assert.NotEqual(backdrop, day);
@@ -427,7 +428,7 @@ public sealed class Rdr2SkyTests
             // ground under it sending back a quarter of what falls on it; and exposed by the game's curve for what the
             // frame measures.
             static float Luminance(Vector4 colour) => Vector3.Dot(new Vector3(colour.X, colour.Y, colour.Z), new Vector3(.2126f, .7152f, .0722f));
-            Vector4[] noon = renderer.Rdr2SkyLight();
+            Vector4[] noon = passes.ReadSkyLight();
             Assert.Equal(1, noon[0].W);
             Assert.InRange(Luminance(noon[0]), 1e3f, 1e8f);
             Assert.True(noon[3].Z > noon[3].X, $"{noon[3]}");
@@ -435,26 +436,37 @@ public sealed class Rdr2SkyTests
             // Metered by the middle of its histogram, and by the sky's ambient cube round the camera.
             var (mean, _, aimed, cube) = renderer.MeasuredExposure();
             Assert.True(mean > 0 && cube > 0, $"{mean} {cube}");
-            Assert.Equal(renderer.Rdr2WorldExposure!.TargetFor(mean, cube), aimed, 2);
+            Assert.Equal(passes.Exposure.TargetFor(mean, cube), aimed, 2);
             // The sun lower, the same air: the tables stay; other air: they're built again.
             renderer.SetTime(15);
             Middle();
-            Assert.Equal(1, renderer.Rdr2SkyBuilds);
+            Assert.Equal(1, passes.Builds);
             // Other air, the hour just moved: the tables wait (the hour may be moving still); once it holds, they're built.
-            renderer.Rdr2TablesInterval = TimeSpan.FromHours(1);
+            passes.TablesInterval = TimeSpan.FromHours(1);
             renderer.SetTime(23);
             Middle();
-            Assert.Equal(1, renderer.Rdr2SkyBuilds);
+            Assert.Equal(1, passes.Builds);
             Middle();
-            Assert.Equal(2, renderer.Rdr2SkyBuilds);
+            Assert.Equal(2, passes.Builds);
             Middle();
-            Assert.Equal(2, renderer.Rdr2SkyBuilds);
+            Assert.Equal(2, passes.Builds);
             // By night, the moon's light: thousands of times less.
-            Assert.True(Luminance(renderer.Rdr2SkyLight()[0]) < Luminance(noon[0]) / 1000);
+            Assert.True(Luminance(passes.ReadSkyLight()[0]) < Luminance(noon[0]) / 1000);
             var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
             Assert.True(type == HikariHopper.Gpu.ErrorType.NoError, message);
             renderer.ClearWorld();
-            Assert.False(renderer.HasRdr2Sky);
+            Assert.Null(renderer.WorldPasses);
+            // The world's environment shows the sky's passes once the sky's read, and again on a viewport that let go of
+            // them.
+            var environment = new HikariHopper.Rendering.World.Rdr2WorldEnvironment(() => sky);
+            Assert.True(environment.Read.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+            environment.Update(renderer, 12);
+            var shown = Assert.IsType<Rdr2WorldPasses>(renderer.WorldPasses);
+            environment.Update(renderer, 12);
+            Assert.Same(shown, renderer.WorldPasses);
+            renderer.ClearWorld();
+            environment.Update(renderer, 12);
+            Assert.NotSame(shown, Assert.IsType<Rdr2WorldPasses>(renderer.WorldPasses));
             renderer.Dispose();
             target.Destroy();
         }

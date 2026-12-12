@@ -651,8 +651,9 @@ internal sealed unsafe partial class ViewportRenderer
         // pass reads the depth, which nothing after writes.
         bool fog = worldSky is not null;
         WorldFogged = fog;
-        // Or RDR2's aerial perspective, once its sky is shown (ViewportRenderer.Rdr2Sky.cs).
-        bool aerial = !fog && Rdr2Aerial;
+        // Or what the world's game lays over it (RDR2's aerial perspective and height fog, Rdr2WorldPasses.cs).
+        WorldPasses? passes = fog ? null : ShownPasses;
+        bool aerial = passes is { Overlays: true };
         bool overlaid = fog || aerial;
         // The water over what's behind it, which it refracts and reflects: the pass ends while that's copied. With the
         // fog it ends here anyway, and the depth is copied for the cloud hats to fade against.
@@ -687,11 +688,11 @@ internal sealed unsafe partial class ViewportRenderer
         // all of it.
         DrawWaterGrid(pass);
         DrawBlended(pass, worldRiverFoamDraws);
-        // RDR2's aerial perspective and height fog over the solid surfaces and the water, which writes no depth: it takes
-        // the haze of what's under it.
+        // The game's overlay over the solid surfaces and the water, which writes no depth: it takes the haze of what's
+        // under it.
         if (aerial)
         {
-            DrawRdr2Aerial(pass);
+            passes!.DrawOverlay(pass);
             pass.SetBindGroup(0, sceneGroup);
             pass.SetBindGroup(2, lightGroup!);
         }

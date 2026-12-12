@@ -822,7 +822,7 @@ internal sealed unsafe partial class ViewportRenderer
     /// A game texture's GPU texture, made but not written, and its formats' block size; null when its format or shape
     /// can't be drawn.
     /// </summary>
-    private (HikariHopper.Gpu.Texture Texture, int Block)? CreateTexture(DictionaryTexture source)
+    internal (HikariHopper.Gpu.Texture Texture, int Block)? CreateTexture(DictionaryTexture source)
     {
         // The shaders read texels as stored (albedo is squared by the lighting, as in the game), so sRGB formats are
         // read through their plain counterparts.
@@ -861,7 +861,7 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     /// <summary>One mip level of a game texture into its GPU texture; how many bytes that was.</summary>
-    private long WriteLevel(DictionaryTexture source, HikariHopper.Gpu.Texture texture, int block, int level)
+    internal long WriteLevel(DictionaryTexture source, HikariHopper.Gpu.Texture texture, int block, int level)
     {
         long bytes = 0;
         for (int first = 0; ;)
