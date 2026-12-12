@@ -16,6 +16,12 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - Made Red Dead Redemption 2's RPFs editable: files can be pasted, created, renamed, deleted and saved into them, and New RPF works in its folders. ([#438](https://github.com/Hancapo/HikariHopper/pull/438))
 
+### Fixed
+
+#### Red Dead Redemption 2
+
+- Made a renamed texture keep its usage and tile mode when its dictionary is saved, instead of taking the defaults. ([#439](https://github.com/Hancapo/HikariHopper/pull/439))
+
 ## [0.4.1] - 2026-12-06
 
 ### Added

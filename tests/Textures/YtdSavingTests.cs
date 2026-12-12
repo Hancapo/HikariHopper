@@ -94,7 +94,7 @@ public sealed class YtdSavingTests
         TextureViewerViewModel viewer = Viewer();
         viewer.OpenDictionary("empty.ytd", source, bytes, saver, prepare, root);
         Settle(viewer);
-        Texture[] loaded = [.. viewer.Dictionary!.Textures];
+        DictionaryTexture[] loaded = [.. viewer.Dictionary!.Textures];
         viewer.SelectAllTextures();
         Assert.True(viewer.CanRemoveSelection);
         Assert.True(viewer.RemoveSelected());
@@ -213,7 +213,7 @@ public sealed class YtdSavingTests
         TextureViewerViewModel viewer = Opened("unnamed.ytd", unnamed);
         Assert.Equal("", viewer.Error);
         Assert.Equal(1, viewer.TextureCount);
-        Texture original = viewer.Dictionary!.Textures[0];
+        DictionaryTexture original = viewer.Dictionary!.Textures[0];
         Assert.Equal("", original.Name);
         Assert.True(viewer.RemoveSelected());
         Assert.Equal(0, viewer.TextureCount);

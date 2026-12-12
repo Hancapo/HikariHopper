@@ -243,7 +243,7 @@ public sealed class TextureWindowTests
         Avalonia.Media.Imaging.Bitmap? first = harness.Viewport.ImageFrame.Source;
         Assert.NotNull(first);
         using var release = new ManualResetEventSlim();
-        Func<Texture, string, int, RgbaImage> decode = harness.ViewModel.DecodeImage;
+        Func<DictionaryTexture, string, int, RgbaImage> decode = harness.ViewModel.DecodeImage;
         harness.ViewModel.DecodeImage = (texture, mode, mip) =>
         {
             Assert.True(release.Wait(10_000));
@@ -1487,12 +1487,12 @@ public sealed class TextureWindowTests
         using var gate = new SemaphoreSlim(0);
         try
         {
-            Texture[] before = [.. harness.ViewModel.Dictionary!.Textures];
+            DictionaryTexture[] before = [.. harness.ViewModel.Dictionary!.Textures];
             harness.ViewModel.SelectAllTextures();
             Assert.True(harness.ViewModel.StartTransform("Resizing", texture =>
             {
                 Assert.True(gate.Wait(TimeSpan.FromSeconds(10)));
-                return TextureTestKit.Red(texture.Name);
+                return TextureTestKit.Read(TextureTestKit.Red(texture.Name));
             }));
             LoadingOverlay overlay = harness.Window.WorkOverlay;
             Until(() => overlay.IsVisible, "the overlay");
@@ -1561,9 +1561,9 @@ public sealed class TextureWindowTests
     public void ACancelAcceptedAfterTheLastTextureIsTransformedStillChangesNothing()
     {
         TextureWindowHarness harness = Opened();
-        Texture[] before = [.. harness.ViewModel.Dictionary!.Textures];
+        DictionaryTexture[] before = [.. harness.ViewModel.Dictionary!.Textures];
         harness.ViewModel.SelectAllTextures();
-        Assert.True(harness.ViewModel.StartTransform("Resizing", texture => TextureTestKit.Red(texture.Name)));
+        Assert.True(harness.ViewModel.StartTransform("Resizing", texture => TextureTestKit.Read(TextureTestKit.Red(texture.Name))));
         // The worker is done and its result posted, but the UI has not taken it yet when Cancel is clicked.
         Assert.True(harness.ViewModel.WaitForBackgroundWork(TimeSpan.FromSeconds(10)));
         Assert.True(harness.ViewModel.CancelWork());

@@ -395,19 +395,21 @@ public partial class ModelViewer : UserControl, IModalContent
             return Task.CompletedTask;
         bool rdr2 = Textures.Rdr2TextureSource.IsRdr2(data);
         TextureState? before = rdr2 ? null : TexturesNow;
+        // The models hold FiveFury's textures: each saved one as the texture it was read as, or a new one.
+        IReadOnlyList<FiveFury.Textures.Texture> textures = [.. saved.Textures.Select(Textures.YtdSource.ToTexture)];
         // A GTA V .ydr takes them back into itself; a fragment's or a dictionary's, and RDR2's, which are a dictionary of
         // their own saved elsewhere, are laid over its own.
         if (file.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase) && !rdr2)
             data = saved.Data;
         else
         {
-            savedTextures = saved.Textures;
+            savedTextures = textures;
             savedRenames = Renamed(savedRenames, saved.Renames);
         }
         // A GTA V drawable's are its own, a change to save with it, and to undo among the shader values' changes.
         if (!rdr2)
         {
-            modelTextures = saved.Textures;
+            modelTextures = textures;
             textureRevision = ++textureChanges;
             renamedSinceShown = Renamed(renamedSinceShown, saved.Renames);
             TextureState after = TexturesNow;

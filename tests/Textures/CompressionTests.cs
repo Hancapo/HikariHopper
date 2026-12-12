@@ -29,7 +29,7 @@ public sealed class CompressionTests
                 continue;
             }
             RgbaImage image = Solid(width, height, red, green, blue, levelAlpha);
-            chunks.AddRange(TextureProcessing.Encode(image, new TextureEncodingOptions
+            chunks.AddRange(Encoded(image, new TextureEncodingOptions
             {
                 Format = format, Quality = 1, GenerateMipmaps = false,
             }).Data.ToArray());
@@ -46,18 +46,20 @@ public sealed class CompressionTests
         Texture source = MakeTexture(format);
         source.Usage = TextureUsage.Diffuse;
         source.UsageFlags = 3;
-        TextureViewerViewModel viewer = Loaded(TextureSet.Gta5([source], target));
+        TextureSet set = TextureSet.Gta5([source], target);
+        TextureViewerViewModel viewer = Loaded(set);
         Assert.True(viewer.OptimizeSelectedCompression());
         Settle(viewer);
-        Texture result = viewer.Dictionary!.Textures[0];
+        DictionaryTexture result = viewer.Dictionary!.Textures[0];
         Assert.Equal(TextureFormat.BC1Unorm, result.Format);
         Assert.Equal((16, 8, 3), (result.Width, result.Height, result.MipCount));
-        Assert.Equal((source.Usage, source.UsageFlags), (result.Usage, result.UsageFlags));
+        Texture written = YtdSource.ToTexture(result);
+        Assert.Equal((source.Usage, source.UsageFlags), (written.Usage, written.UsageFlags));
         Assert.Equal(source.Data.Length / 2, result.Data.Length);
         (int, int, byte[])[] expected = [(16, 8, [255, 0, 0]), (8, 4, [0, 255, 0]), (4, 2, [0, 0, 255])];
         for (int mip = 0; mip < 3; mip++)
         {
-            RgbaImage decoded = TextureProcessing.Decode(result, mip);
+            RgbaImage decoded = Decoded(result, mip);
             Assert.Equal((expected[mip].Item1, expected[mip].Item2), (decoded.Width, decoded.Height));
             Assert.Equal(expected[mip].Item3, decoded.Pixels[..3].ToArray()); // Stored lower mips, not a regenerated chain.
         }
@@ -65,7 +67,7 @@ public sealed class CompressionTests
         Assert.True(viewer.Modified);
         Assert.True(viewer.Undo());
         Settle(viewer);
-        Assert.Same(source, viewer.Dictionary.Textures[0]);
+        Assert.Same(set.Textures[0], viewer.Dictionary.Textures[0]);
         Assert.False(viewer.Modified);
     }
 
@@ -77,20 +79,21 @@ public sealed class CompressionTests
     public void ChecksAlphaInAllMipsAndLeavesCorrectFormatsUntouched(TextureFormat format, int alpha, int? lastAlpha, TextureFormat expected)
     {
         Texture source = MakeTexture(format, alpha: (byte)alpha, lastAlpha: (byte?)lastAlpha);
-        TextureViewerViewModel viewer = Loaded(TextureSet.Gta5([source], GameTarget.Legacy));
+        TextureSet set = TextureSet.Gta5([source], GameTarget.Legacy);
+        TextureViewerViewModel viewer = Loaded(set);
         Assert.True(viewer.OptimizeSelectedCompression());
         Settle(viewer);
-        Texture result = viewer.Dictionary!.Textures[0];
+        DictionaryTexture result = viewer.Dictionary!.Textures[0];
         Assert.Equal(expected, result.Format);
         if (format == expected)
         {
-            Assert.Same(source, result);
+            Assert.Same(set.Textures[0], result);
             Assert.False(viewer.Modified);
             Assert.False(viewer.CanUndo);
             Assert.Equal("No changes were needed", viewer.Status);
         }
         if (lastAlpha is not null)
-            Assert.True(TextureProcessing.Decode(result, 2).Pixels[3] < 255);
+            Assert.True(Decoded(result, 2).Pixels[3] < 255);
     }
 
     [AvaloniaFact]
@@ -98,15 +101,15 @@ public sealed class CompressionTests
     {
         TextureFormat[] formats = [TextureFormat.BC3Unorm, TextureFormat.B8G8R8A8Unorm, TextureFormat.BC5Unorm,
             TextureFormat.BC4Unorm, TextureFormat.BC7Unorm];
-        Texture[] sources = [.. formats.Select((format, index) => MakeTexture(format, $"tex_{index}"))];
-        TextureViewerViewModel viewer = Loaded(TextureSet.Gta5(sources, GameTarget.Enhanced));
+        TextureSet set = TextureSet.Gta5(formats.Select((format, index) => MakeTexture(format, $"tex_{index}")), GameTarget.Enhanced);
+        TextureViewerViewModel viewer = Loaded(set);
         viewer.SelectAllTextures();
         Assert.True(viewer.CanOptimizeSelection);
         Assert.True(viewer.OptimizeSelectedCompression());
         Settle(viewer);
         Assert.Equal(TextureFormat.BC1Unorm, viewer.Dictionary!.Textures[0].Format);
         for (int index = 1; index < 5; index++)
-            Assert.Same(sources[index], viewer.Dictionary.Textures[index]);
+            Assert.Same(set.Textures[index], viewer.Dictionary.Textures[index]);
         Assert.Equal([0, 1, 2, 3, 4], viewer.SelectedRows);
         Assert.Single(viewer.UndoStack);
         Assert.Equal("Optimize compression", viewer.UndoLabel);
@@ -122,8 +125,9 @@ public sealed class CompressionTests
     [AvaloniaFact]
     public void OptimizationErrorKeepsEntireBatchUnchanged()
     {
-        Texture[] sources = [MakeTexture(TextureFormat.BC3Unorm, "good"), MakeTexture(TextureFormat.BC3Unorm, "bad")];
-        TextureViewerViewModel viewer = Loaded(TextureSet.Gta5(sources, GameTarget.Legacy));
+        TextureSet set = TextureSet.Gta5([MakeTexture(TextureFormat.BC3Unorm, "good"), MakeTexture(TextureFormat.BC3Unorm, "bad")],
+            GameTarget.Legacy);
+        TextureViewerViewModel viewer = Loaded(set);
         viewer.SelectAllTextures();
         viewer.OptimizeCompression = texture => texture.Name == "bad"
             ? throw new ArgumentException("simulated optimization failure") : TextureCompression.Optimize(texture);
@@ -131,7 +135,7 @@ public sealed class CompressionTests
         Assert.True(viewer.OperationBusy);
         Assert.False(viewer.CanOptimizeSelection);
         Settle(viewer);
-        Assert.Equal(sources, viewer.Dictionary!.Textures);
+        Assert.Equal(set.Textures, viewer.Dictionary!.Textures);
         Assert.False(viewer.Modified);
         Assert.False(viewer.CanUndo);
         Assert.False(viewer.OperationBusy);

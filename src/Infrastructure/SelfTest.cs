@@ -1,6 +1,5 @@
 using CommonFury.Textures;
 using FiveFury.Rpf;
-using FiveFury.Textures;
 using HikariHopper.Core;
 using HikariHopper.Textures;
 
@@ -69,27 +68,22 @@ public static class SelfTest
         Check("texture dictionary", () =>
         {
             TextureSet dictionary = YtdSaving.Read(ytd ?? throw new InvalidOperationException("No YTD was found"));
-            Texture texture = dictionary.Textures[0];
+            DictionaryTexture texture = dictionary.Textures[0];
             RgbaImage image = TextureOperations.DecodeImage(texture);
             if (image.Width != texture.Width || image.Height != texture.Height)
                 throw new InvalidDataException($"Decoded {image.Width}x{image.Height} from a {texture.Width}x{texture.Height} texture");
             TextureSet reread = YtdSaving.Read(YtdSaving.Serialize(dictionary));
             if (reread.Textures.Length != dictionary.Textures.Length
-                || !reread.Textures.Zip(dictionary.Textures).All(pair => TextureComparison.SameContent(pair.First, pair.Second)))
+                || !reread.Textures.Zip(dictionary.Textures).All(pair => pair.First.SameContent(pair.Second)))
                 throw new InvalidDataException("The dictionary changed in a save round trip");
         });
         Check("drawable texture edit", () =>
         {
             YdrTextureDocument document = YdrTextureDocument.Read(ydr ?? throw new InvalidOperationException("No YDR was found"));
-            Texture texture = document.Dictionary.Textures[0];
+            DictionaryTexture texture = document.Dictionary.Textures[0];
             byte[] pixels = texture.Data.ToArray();
             pixels[0] ^= 0xFF;
-            Texture edited = new(texture.Name, texture.Width, texture.Height, texture.Format, texture.MipCount, pixels, texture.Shape)
-            {
-                Usage = texture.Usage,
-                UsageFlags = texture.UsageFlags,
-                ReferenceCount = texture.ReferenceCount,
-            };
+            DictionaryTexture edited = texture.With(new TextureSurface(texture.Width, texture.Height, texture.Format, texture.MipCount, pixels, texture.Shape));
             byte[] saved = document.Serialize(TextureSet.Gta5([edited, .. document.Dictionary.Textures.Skip(1)], document.Target), new Dictionary<string, string>());
             if (!YdrTextureDocument.Read(saved).Dictionary.Textures.Single(item => item.Name == texture.Name).Data.SequenceEqual(pixels))
                 throw new InvalidDataException("The edited texture did not read back");

@@ -120,7 +120,7 @@ public sealed class ImageImportTests
     {
         using var folder = new TempFolder();
         TextureViewerViewModel viewer = Opened("test.ytd", Bytes(Dictionary("paint", "detail", "keep")));
-        Texture[] before = [.. viewer.Dictionary!.Textures];
+        DictionaryTexture[] before = [.. viewer.Dictionary!.Textures];
         int requests = 0;
         viewer.ImageImportConfirmationRequested += (_, _) => requests++;
         string[] paths = [ImageFile(folder.File("PAINT.png")), ImageFile(folder.File("detail.png")), ImageFile(folder.File("new.png"))];
@@ -143,7 +143,7 @@ public sealed class ImageImportTests
             Assert.False(viewer.CanUndo);
             return;
         }
-        Dictionary<string, Texture> result = viewer.Dictionary!.Textures.ToDictionary(texture => texture.Name!);
+        Dictionary<string, DictionaryTexture> result = viewer.Dictionary!.Textures.ToDictionary(texture => texture.Name!);
         Assert.Equal(["detail", "keep", "new", "paint"], result.Keys.Order());
         Assert.Same(before.Single(texture => texture.Name == "keep"), result["keep"]);
         Assert.Equal(8, result["paint"].Width);
@@ -159,7 +159,7 @@ public sealed class ImageImportTests
     {
         using var folder = new TempFolder();
         TextureViewerViewModel viewer = Opened("test.ytd", Bytes(Dictionary("keep")));
-        Texture[] before = [.. viewer.Dictionary!.Textures];
+        DictionaryTexture[] before = [.. viewer.Dictionary!.Textures];
         string bad = folder.File("bad.png");
         File.WriteAllBytes(bad, "not an image"u8.ToArray());
         Assert.True(viewer.ImportDroppedImages([ImageFile(folder.File("good.png")), bad]));
@@ -248,7 +248,7 @@ public sealed class ImageImportTests
         Assert.True(viewer.ImportDroppedImages([path]));
         Settle(viewer);
         Assert.Equal(1, viewer.TextureCount);
-        Texture result = viewer.Dictionary!.Textures[0];
+        DictionaryTexture result = viewer.Dictionary!.Textures[0];
         Assert.Equal("input", result.Name);
         Assert.Equal((4, 4), (result.Width, result.Height));
         if (extension == "dds")

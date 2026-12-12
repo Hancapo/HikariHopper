@@ -633,7 +633,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         Assert.Equal(4, viewer.Surfaces!.Materials.Single().Diffuse!.Width);
         Assert.True(viewer.OpenTextures());
         byte[] saved = Triangle(8);
-        tell!(new SavedDocument([.. Rendering.ModelContent.EmbeddedTextures("tri.ydr", saved).Textures], saved));
+        tell!(new SavedDocument([.. Rendering.ModelContent.EmbeddedTextures("tri.ydr", saved).Textures.Select(Textures.TextureTestKit.Read)], saved));
         Wait(viewer.TexturesSaved);
         Assert.Equal(8, viewer.Surfaces!.Materials.Single().Diffuse!.Width);
         // As it was: the time of day stays.
@@ -648,7 +648,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         Settle(other);
         Assert.True(other.OpenTextures());
         var edited = new FiveFury.Textures.Texture("tri_d", 16, 16, CommonFury.Textures.TextureFormat.BC1Unorm, 1, new byte[128]);
-        tellOther!(new SavedDocument([edited], []));
+        tellOther!(new SavedDocument([Textures.TextureTestKit.Read(edited)], []));
         Wait(other.TexturesSaved);
         Assert.Same(edited, other.Surfaces!.Materials.Single().Diffuse);
     }

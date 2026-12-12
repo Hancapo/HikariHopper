@@ -20,11 +20,21 @@ internal static class TextureTestKit
     }
 
     /// <summary>A 2×2 A8R8G8B8 (BGRA in memory) red texture, like the Python fixture.</summary>
-    public static Texture Red(string name = "red") =>
-        new(name, 2, 2, TextureFormat.B8G8R8A8Unorm, 1, Repeat([0, 0, 255, 255], 4));
+    public static Texture Red(string name = "red") => Bgra(name, 2, 2, [0, 0, 255, 255]);
 
     public static Texture Bgra(string name, int width, int height, byte[] pixel) =>
         new(name, width, height, TextureFormat.B8G8R8A8Unorm, 1, Repeat(pixel, width * height));
+
+    /// <summary>A GTA V texture as the editor has it once read from a file.</summary>
+    public static DictionaryTexture Read(Texture texture) => YtdSource.Of(texture);
+
+    /// <summary>An image encoded as the editor makes a texture.</summary>
+    public static DictionaryTexture Encoded(RgbaImage image, TextureEncodingOptions? options = null, string name = "") =>
+        new(name, TextureCodec.Encode(image, options));
+
+    public static RgbaImage Decoded(DictionaryTexture texture, int mip = 0) => texture.Decode(mip);
+
+    public static RgbaImage Decoded(Texture texture, int mip = 0) => texture.Decode(mip);
 
     public static TextureSet Dictionary(params string[] names) => Dictionary(GameTarget.Legacy, names);
 
@@ -89,8 +99,8 @@ internal static class TextureTestKit
             ".bmp" => image.Write(ImageFileFormat.Bmp),
             ".tga" => image.Write(ImageFileFormat.Tga),
             ".webp" => EncodeWebp(image),
-            ".dds" => DdsCodec.Write(TextureProcessing.Encode(image,
-                new TextureEncodingOptions { Format = TextureFormat.B8G8R8A8Unorm, GenerateMipmaps = false }).ToSurface()),
+            ".dds" => DdsCodec.Write(TextureCodec.Encode(image,
+                new TextureEncodingOptions { Format = TextureFormat.B8G8R8A8Unorm, GenerateMipmaps = false })),
             _ => throw new ArgumentException(extension),
         };
         File.WriteAllBytes(path, data);

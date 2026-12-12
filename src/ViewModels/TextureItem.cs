@@ -1,7 +1,6 @@
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommonFury.Textures;
-using FiveFury.Textures;
 using HikariHopper.Core;
 using HikariHopper.Textures;
 
@@ -10,21 +9,21 @@ namespace HikariHopper.ViewModels;
 /// <summary>One row of <see cref="TextureViewerViewModel.TexturesModel"/> (Python <c>TextureListModel</c> roles).</summary>
 public sealed partial class TextureItem : ObservableObject
 {
-    internal TextureItem(Texture texture)
+    internal TextureItem(DictionaryTexture texture, string usage)
     {
         Texture = texture;
-        Name = texture.Name ?? "";
+        Name = texture.Name;
         Dimensions = $"{texture.Width} × {texture.Height}";
         ExactFormatName = TextureFormatNames.Name(texture.Format);
         FormatName = Formatting.FormatTextureFormat(ExactFormatName);
-        Usage = TextureFormatNames.Usage(texture.Usage);
+        Usage = usage;
         DataSize = texture.Data.Length;
         DataSizeLabel = Formatting.FormatSize(DataSize);
         MipCount = texture.MipCount;
     }
 
     /// <summary>The texture this row shows; never modified.</summary>
-    internal Texture Texture { get; }
+    internal DictionaryTexture Texture { get; }
 
     /// <summary>Storage format name (<c>BC1</c>, <c>A8R8G8B8</c>…).</summary>
     internal string ExactFormatName { get; }

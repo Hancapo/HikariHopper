@@ -43,7 +43,7 @@ public sealed class ViewerTexturesTests
         Assert.Equal("tri.ydr", asked!.Name);
         Assert.Null(asked.Textures);
         byte[] saved = Triangle(8);
-        asked.Saved(new SavedDocument([.. ModelContent.EmbeddedTextures("tri.ydr", saved).Textures], saved));
+        asked.Saved(new SavedDocument([.. ModelContent.EmbeddedTextures("tri.ydr", saved).Textures.Select(Textures.TextureTestKit.Read)], saved));
         Wait(viewer.TexturesSaved);
         Assert.Equal(8, viewer.Surfaces!.Materials.Single().Diffuse!.Width);
         Assert.True(viewer.HasUnsavedChanges);
@@ -71,7 +71,7 @@ public sealed class ViewerTexturesTests
         Assert.True(viewer.OpenTextures());
         // Renamed and bigger, and saved at once, before the drawable is read again with it.
         byte[] saved = Triangle(8, "tri_x");
-        asked!.Saved(new SavedDocument([.. ModelContent.EmbeddedTextures("tri.ydr", saved).Textures], saved,
+        asked!.Saved(new SavedDocument([.. ModelContent.EmbeddedTextures("tri.ydr", saved).Textures.Select(Textures.TextureTestKit.Read)], saved,
             new Dictionary<string, string> { ["tri_d"] = "tri_x" }));
         Assert.True(viewer.Command('S'));
         Wait(viewer.Saving);
@@ -95,7 +95,7 @@ public sealed class ViewerTexturesTests
         Assert.True(viewer.OpenTextures());
         Assert.Null(asked!.Textures);
         Texture edited = Diffuse(16);
-        asked.Saved(new SavedDocument([edited], []));
+        asked.Saved(new SavedDocument([Textures.TextureTestKit.Read(edited)], []));
         Wait(viewer.TexturesSaved);
         Assert.Same(edited, viewer.Surfaces!.Materials.Single().Diffuse);
         Assert.True(viewer.HasUnsavedChanges);
