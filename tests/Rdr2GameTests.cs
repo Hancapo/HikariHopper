@@ -96,8 +96,8 @@ public sealed class Rdr2GameTests : ExplorerTestBase
         Assert.Equal(Rdr2Game.Edition, provider.GameEditionId);
         Assert.Equal("RDR2", provider.GameEdition);
         Assert.Same(game.Keys, provider.Keys);
-        Assert.Null(provider.GameTarget);
-        Assert.Null(provider.Crypto);
+        Assert.Same(game, provider.Game);
+        Assert.False(provider.Game!.IsGtaV);
         Assert.Contains(provider.Entries(), entry => entry.Name.Equals("RDR2.exe", StringComparison.OrdinalIgnoreCase));
     }
 }

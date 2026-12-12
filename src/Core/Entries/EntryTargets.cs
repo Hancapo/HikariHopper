@@ -1,5 +1,3 @@
-using FiveFury;
-
 namespace HikariHopper.Core;
 
 /// <summary>Summary of the open workspace for the title and status bar.</summary>
@@ -31,14 +29,15 @@ public sealed record ArchiveEntryTarget(string RootPath, string EntryPath, Archi
 /// <summary>
 /// Where a new entry is created: a loose folder or a directory inside an (optionally nested) RPF, which is written with
 /// <paramref name="Keys"/> when they're its format's. <paramref name="Writing"/> makes the new archives created in a
-/// loose folder: the open game's format, else <see cref="ArchiveWriting.Default"/>.
+/// loose folder: the open game's format, else <see cref="ArchiveWriting.Default"/>. <paramref name="Game"/>, the game
+/// open there, makes its new texture dictionaries.
 /// </summary>
 public sealed record EntryCreationTarget(
     string? Directory = null,
     string? ArchivePath = null,
     string ArchivePrefix = "",
     string InternalDirectory = ".",
-    GameTarget? Game = null,
+    LoadedGame? Game = null,
     ArchiveKeys? Keys = null,
     ArchiveWriting? Writing = null)
 {
