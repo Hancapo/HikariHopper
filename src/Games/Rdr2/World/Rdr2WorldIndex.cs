@@ -23,7 +23,7 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
     /// <summary>The game's files by their virtual paths, its update's over its base's; none for an index made without them.</summary>
     public WorldGameSource? Sources { get; init; }
 
-    public override WorldAsset LoadAsset(WorldAssetKey key) => WorldAsset.LoadRdr2(key, Assets, Crypto, Reads);
+    public override WorldAsset LoadAsset(WorldAssetKey key) => Rdr2WorldAssets.Load(key, Assets, Crypto, Reads);
 
     public override Func<WorldLodNode, CancellationToken, WorldLodNode>? CreateGrass()
     {

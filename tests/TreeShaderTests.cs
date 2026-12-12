@@ -299,7 +299,7 @@ public sealed class TreeShaderTests
             byte[] empty = Frame();
             FiveFury.Drawables.Drawable drawable = Ydr.Read(ydr).Drawable;
             var key = new RedFury.World.WorldAssetKey(1, 2);
-            Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, GtaScene.Build(drawable, []), [drawable], tree: tree),
+            Assert.True(renderer.AddWorldAsset(HikariHopper.Core.GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable], tree: tree),
                 new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();

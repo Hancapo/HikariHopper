@@ -501,33 +501,11 @@ internal sealed class WorldLightBones
 
     internal long Bytes => transforms.Count * 96L + Own.Count * 160L + OwnCoronas.Count * 12L + (OwnRules?.Bytes ?? 0);
 
-    /// <summary>Each bone's bind matrix, then its model's placement; a tag bound two ways stays unresolved.</summary>
-    public static WorldLightBones From(IReadOnlyList<Rdr2Scene.Placed> models)
-    {
-        bool hasSkeleton = false;
-        var transforms = new Dictionary<ushort, Matrix4x4?>();
-        foreach (Rdr2Scene.Placed model in models)
-        {
-            if (model.Drawable.Skeleton is not { } skeleton)
-                continue;
-            hasSkeleton = true;
-            if (!skeleton.HasBindPose || !VectorMath.IsFinite(model.Transform))
-                continue;
-            Matrix4x4[] pose = skeleton.BindPoseMatrices();
-            for (int i = 0; i < skeleton.Bones.Count; i++)
-            {
-                ushort tag = skeleton.Bones[i].Tag;
-                Matrix4x4 matrix = pose[i] * model.Transform;
-                if (!VectorMath.IsFinite(matrix))
-                    continue;
-                if (!transforms.TryGetValue(tag, out Matrix4x4? previous))
-                    transforms.Add(tag, matrix);
-                else if (previous != matrix)
-                    transforms[tag] = null;
-            }
-        }
-        return hasSkeleton ? new WorldLightBones(true, transforms) : Empty;
-    }
+    /// <summary>
+    /// The bones of an asset whose drawables have a skeleton: each tag's matrix, null where it's bound two ways (left
+    /// unresolved).
+    /// </summary>
+    internal static WorldLightBones Posed(Dictionary<ushort, Matrix4x4?> transforms) => new(true, transforms);
 
     /// <summary>A tag's bone; -1, and an asset without a skeleton, are the identity. False for a tag missing or bound two ways.</summary>
     public bool TryResolve(short tag, out Matrix4x4 transform)
