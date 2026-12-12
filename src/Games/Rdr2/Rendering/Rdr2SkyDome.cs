@@ -1,8 +1,10 @@
 using System.Numerics;
 using HikariHopper.Textures;
 using RedFury.Rpf;
-using RedFury.World;
+using HikariHopper.Rendering.World;
 using RedGeometry = RedFury.Drawables.DrawableGeometry;
+
+using RedFury.World;
 
 namespace HikariHopper.Games.Rdr2.Rendering;
 

@@ -1,6 +1,5 @@
 using System.Numerics;
 using HikariHopper.Rendering.World;
-using RedFury.World;
 using HikariHopper.Gpu;
 using Buffer = HikariHopper.Gpu.Buffer;
 

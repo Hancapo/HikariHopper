@@ -854,16 +854,16 @@ public sealed class WorldFaceTests : ExplorerTestBase
     }
 
     // A world with DLC levels and nothing in it, which says when it's closed.
-    private sealed class LevelledWorld(string root, (string Folder, bool Content)[]? packs = null) : WorldIndex(root, 0, new RedFury.World.WorldLodGraph([]))
+    private sealed class LevelledWorld(string root, (string Folder, bool Content)[]? packs = null) : WorldIndex(root, 0, new HikariHopper.Rendering.World.WorldLodGraph([]))
     {
         public volatile bool Closed;
 
         public override IReadOnlyList<WorldLevel> Levels { get; } =
             GtaDlcLevels.From(packs ?? [("patchday1ng", false), ("mpbeach", true), ("mpexecutive", true), ("mpheist4", true), ("mpheist4_g9ec", true)]);
 
-        public override WorldAsset LoadAsset(RedFury.World.WorldAssetKey key) => throw new FileNotFoundException();
+        public override WorldAsset LoadAsset(HikariHopper.Rendering.World.WorldAssetKey key) => throw new FileNotFoundException();
 
-        public override Func<RedFury.World.WorldLodNode, CancellationToken, RedFury.World.WorldLodNode>? CreateGrass() => null;
+        public override Func<HikariHopper.Rendering.World.WorldLodNode, CancellationToken, HikariHopper.Rendering.World.WorldLodNode>? CreateGrass() => null;
 
         public override WorldFile? Locate(uint hash, byte extension) => null;
 

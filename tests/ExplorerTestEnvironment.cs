@@ -114,7 +114,7 @@ public abstract class ExplorerTestBase : IDisposable
 
     /// <summary>A world with no maps: what a test's RDR2 game has.</summary>
     private protected static WorldIndex EmptyWorld(string root) =>
-        new Rdr2WorldIndex(root, 0, new RedFury.World.WorldLodGraph([]), new RedFury.Textures.RpfTextureCatalog([]),
+        new Rdr2WorldIndex(root, 0, new HikariHopper.Rendering.World.WorldLodGraph([]), new RedFury.Textures.RpfTextureCatalog([]),
             new RedFury.Rpf.RpfReadSession(Rdr2Keys.Bundled.Crypto), Rdr2Keys.Bundled.Crypto);
 
     public void Dispose()

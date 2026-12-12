@@ -1,7 +1,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using HikariHopper.Textures;
-using RedFury.World;
 using TransformMath = CommonFury.Numerics.TransformMath;
 using VectorMath = CommonFury.Numerics.VectorMath;
 
@@ -648,7 +647,7 @@ internal sealed record WorldLightBinding(IReadOnlyList<LocalLight> Lights, IRead
     }
 
     /// <summary>Whether a light is on at <paramref name="hour"/> (0 to 23), by its hours.</summary>
-    public static bool ActiveAt(in WorldLightDefinition definition, int hour) => RedFury.Ytyp.TimeArchetype.ActiveAt(definition.TimeFlags, hour);
+    public static bool ActiveAt(in WorldLightDefinition definition, int hour) => WorldTimeFlags.ActiveAt(definition.TimeFlags, hour);
 
     /// <summary>
     /// A point, spot or capsule light (types 1, 2 and 4) placed by <paramref name="transform"/>, from its own coordinates;

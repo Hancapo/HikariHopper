@@ -2,6 +2,8 @@ using RedFury.Rpf;
 using RedFury.Textures;
 using HikariHopper.Core;
 
+using CommonFury;
+
 namespace HikariHopper.Games.Rdr2.World;
 
 /// <summary>

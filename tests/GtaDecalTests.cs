@@ -101,23 +101,23 @@ public sealed class GtaDecalTests
             renderer.Camera.Frame(eye, 20);
             renderer.Camera.Free = true;
             renderer.Camera.Place(eye, -MathF.PI / 2, 1.5f);
-            var nodes = new List<RedFury.World.WorldLodNode>();
-            var keys = new List<RedFury.World.WorldAssetKey>();
+            var nodes = new List<HikariHopper.Rendering.World.WorldLodNode>();
+            var keys = new List<HikariHopper.Rendering.World.WorldAssetKey>();
             void Add(FiveFury.Drawables.Drawable drawable, uint hash)
             {
-                var key = new RedFury.World.WorldAssetKey(hash, 2);
+                var key = new HikariHopper.Rendering.World.WorldAssetKey(hash, 2);
                 Assert.True(renderer.AddWorldAsset(GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable]),
-                    new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+                    new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
                 while (renderer.HasPendingWorldUpload)
                     renderer.ProcessWorldUploads();
-                nodes.Add(new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, (int)hash), null, key, Matrix4x4.Identity, Vector3.Zero, 30, 1000, 0, 0));
+                nodes.Add(new HikariHopper.Rendering.World.WorldLodNode(new HikariHopper.Rendering.World.WorldEntityId(1, (int)hash), null, key, Matrix4x4.Identity, Vector3.Zero, 30, 1000, 0, 0));
                 keys.Add(key);
             }
             Add(blue ? Square(20, 0, "default", material => material.Textures["DiffuseSampler"] = new FiveFury.Textures.TextureReference("blue"),
                 [TextureTestKit.Bgra("blue", 4, 4, [255, 40, 40, 255])]) : Square(20, 0, "default"), 1);
             if (decal is not null)
                 Add(decal, 2);
-            renderer.SetWorldSelection(new RedFury.World.WorldSelection([.. nodes], [.. keys]));
+            renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([.. nodes], [.. keys]));
             for (int i = 0; i < 3; i++)
                 renderer.RenderTo(target.CreateView());
             float[] red = [.. pixels.Select(pixel => GtaCoronaTests.HdrRed(gpu, renderer, pixel.X, pixel.Y))];

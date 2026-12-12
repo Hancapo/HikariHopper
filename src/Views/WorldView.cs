@@ -488,7 +488,7 @@ internal sealed class WorldView : UserControl
             Apply(edit.Node, edit.Instance, edit.After);
     }
 
-    private void Apply(RedFury.World.WorldLodNode node, int instance, Matrix4x4? transform)
+    private void Apply(HikariHopper.Rendering.World.WorldLodNode node, int instance, Matrix4x4? transform)
     {
         Viewport.Renderer?.MoveWorldPlacement(node, instance, transform);
         ShowValues();

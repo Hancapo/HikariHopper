@@ -100,12 +100,12 @@ public sealed class GtaDistantLightsTests
             Assert.True(night > day + .5f, $"{night} at night, {day} by day");
 
             // A wall 100 m ahead, between the camera and the light: the light is behind it, and adds nothing.
-            RedFury.World.WorldAssetKey key = new(1, 2);
-            Assert.True(renderer.AddWorldAsset(Wall(key, eye + renderer.Camera.Forward * 100, -renderer.Camera.Forward), new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+            HikariHopper.Rendering.World.WorldAssetKey key = new(1, 2);
+            Assert.True(renderer.AddWorldAsset(Wall(key, eye + renderer.Camera.Forward * 100, -renderer.Camera.Forward), new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();
-            var node = new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, Vector3.Zero, 1000, 1000, 0, 0);
-            renderer.SetWorldSelection(new RedFury.World.WorldSelection([node], [key]));
+            var node = new HikariHopper.Rendering.World.WorldLodNode(new HikariHopper.Rendering.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, Vector3.Zero, 1000, 1000, 0, 0);
+            renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([node], [key]));
             float hidden = Middle(23);
             Assert.True(hidden < night - .5f, $"{hidden} behind the wall, {night} in the open");
             var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
@@ -117,7 +117,7 @@ public sealed class GtaDistantLightsTests
     }
 
     // A 400 m square wall of a GTA V model, its middle at a place, facing a way.
-    private static Rendering.World.WorldAsset Wall(RedFury.World.WorldAssetKey key, Vector3 middle, Vector3 facing)
+    private static Rendering.World.WorldAsset Wall(HikariHopper.Rendering.World.WorldAssetKey key, Vector3 middle, Vector3 facing)
     {
         Vector3 across = Vector3.Normalize(Vector3.Cross(Vector3.UnitZ, facing)) * 200, up = Vector3.UnitZ * 200;
         Vector3[] positions = [middle - across - up, middle + across - up, middle + across + up, middle - across + up];

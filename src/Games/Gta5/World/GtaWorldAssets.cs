@@ -1,7 +1,6 @@
 using HikariHopper.Rendering;
 using HikariHopper.Rendering.World;
 using HikariHopper.Textures;
-using RedFury.World;
 
 namespace HikariHopper.Games.Gta5.World;
 

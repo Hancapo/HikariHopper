@@ -5,7 +5,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 using FiveFury.Assets;
 using HikariHopper.Rendering.World;
-using RedFury.World;
 
 namespace HikariHopper.Core;
 
@@ -13,7 +12,7 @@ namespace HikariHopper.Core;
 /// A game's world, as HikariHopper shows it: its index (its maps, every placement in them and their levels of detail),
 /// built in the background the first time (a minute or two, saying how far it has got) and cached on disk until the
 /// game's archives change, then read back in a few seconds. Each game's module builds its own (GameModule.BuildWorld);
-/// both feed RedFury.World's LOD graph, which the one streamer
+/// both feed the world's LOD graph (WorldLodGraph), which the one streamer
 /// and renderer draw. One per game folder, shared by its tabs; GTA V's at the DLC level chosen for the folder
 /// (<see cref="SetLevel"/>), each level indexed and cached on its own.
 /// </summary>

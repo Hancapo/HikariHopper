@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Numerics;
 using FiveFury.Cryptography;
 using HikariHopper.Core;
-using RedFury.World;
+using HikariHopper.Rendering.World;
 using HikariHopper.Games.Gta5;
 
 namespace HikariHopper.Tests;

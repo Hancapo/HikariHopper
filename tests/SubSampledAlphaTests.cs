@@ -336,13 +336,13 @@ public sealed class SubSampledAlphaTests
             renderer.Camera.Place(eye, -MathF.PI / 2, 0);
             renderer.SetTime(13);
             Drawable drawable = Ydr.Read(ydr).Drawable;
-            var key = new RedFury.World.WorldAssetKey(1, 2);
+            var key = new HikariHopper.Rendering.World.WorldAssetKey(1, 2);
             Assert.True(renderer.AddWorldAsset(GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable]),
-                new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+                new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();
-            var node = new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, Vector3.Zero, 30, 100000, 0, 0);
-            renderer.SetWorldSelection(new RedFury.World.WorldSelection([node], [key]));
+            var node = new HikariHopper.Rendering.World.WorldLodNode(new HikariHopper.Rendering.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, Vector3.Zero, 30, 100000, 0, 0);
+            renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([node], [key]));
             renderer.Gta().ShowWorldSky(GtaSkyTests.Octahedron());
             Frame frame = Finish(gpu, renderer);
             renderer.ClearWorld();

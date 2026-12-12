@@ -270,7 +270,7 @@ public sealed class FurCableShaderTests
     // How many pixels a drawable placed in a world changes, seen from a camera looking north (+Y) at a pitch.
     private static int WorldCover(GpuDevice gpu, Drawable drawable, Matrix4x4 placement, Vector3 eye, float pitch, bool[]? picked = null)
     {
-        var key = new RedFury.World.WorldAssetKey(1, 2);
+        var key = new HikariHopper.Rendering.World.WorldAssetKey(1, 2);
         var asset = GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable]);
         const int Size = 128;
         byte[] empty, drawn;
@@ -316,13 +316,13 @@ public sealed class FurCableShaderTests
                 return pixels;
             }
             empty = Frame();
-            Assert.True(renderer.AddWorldAsset(asset, new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+            Assert.True(renderer.AddWorldAsset(asset, new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();
             // Its middle, near enough for the cull: the models here are all within 3 m of it, by the placement's scale.
             Vector3 middle = Vector3.Transform(new Vector3(1, .5f, .5f), placement);
-            var node = new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, 0), null, key, placement, middle, 20, 1000, 0, 0);
-            renderer.SetWorldSelection(new RedFury.World.WorldSelection([node], [key]));
+            var node = new HikariHopper.Rendering.World.WorldLodNode(new HikariHopper.Rendering.World.WorldEntityId(1, 0), null, key, placement, middle, 20, 1000, 0, 0);
+            renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([node], [key]));
             drawn = Frame();
             // And whether the middle of the view picks it.
             if (picked is not null)

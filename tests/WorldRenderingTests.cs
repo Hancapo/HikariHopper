@@ -72,15 +72,15 @@ public sealed class WorldRenderingTests
                 FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle(diffuseName: "road_d")).Drawable;
                 DrawableScene scene = GtaScene.Build(drawable, [dictionary]);
                 Assert.Same(Gta5Textures.Of(texture), scene.Materials.Single().Gta().Diffuse);
-                var asset = GtaWorldAssets.From(new RedFury.World.WorldAssetKey(hash, 2), scene, [drawable],
+                var asset = GtaWorldAssets.From(new HikariHopper.Rendering.World.WorldAssetKey(hash, 2), scene, [drawable],
                     read => new Rendering.World.WorldTextureId(7, 9));
-                Assert.True(renderer.AddWorldAsset(asset, new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+                Assert.True(renderer.AddWorldAsset(asset, new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
                 while (renderer.HasPendingWorldUpload)
                     renderer.ProcessWorldUploads();
             }
             Add(1);
             Add(2);
-            Assert.True(renderer.IsWorldReady(new RedFury.World.WorldAssetKey(1, 2)) && renderer.IsWorldReady(new RedFury.World.WorldAssetKey(2, 2)));
+            Assert.True(renderer.IsWorldReady(new HikariHopper.Rendering.World.WorldAssetKey(1, 2)) && renderer.IsWorldReady(new HikariHopper.Rendering.World.WorldAssetKey(2, 2)));
             Assert.Equal(1, renderer.WorldTextureCount);
             // Up, nothing holds the textures read (nor their pixels).
             GC.Collect();
@@ -112,14 +112,14 @@ public sealed class WorldRenderingTests
                 FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(ydr).Drawable;
                 DrawableScene scene = GtaScene.Build(drawable, []);
                 weak.Add(new WeakReference(scene.Materials.Single().Gta().Diffuse ?? throw new InvalidOperationException("no texture")));
-                var asset = GtaWorldAssets.From(new RedFury.World.WorldAssetKey(hash, 2), scene, [drawable]);
-                Assert.True(renderer.AddWorldAsset(asset, new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+                var asset = GtaWorldAssets.From(new HikariHopper.Rendering.World.WorldAssetKey(hash, 2), scene, [drawable]);
+                Assert.True(renderer.AddWorldAsset(asset, new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
                 while (renderer.HasPendingWorldUpload)
                     renderer.ProcessWorldUploads();
             }
             Add(1);
             Add(2);
-            Assert.True(renderer.IsWorldReady(new RedFury.World.WorldAssetKey(1, 2)) && renderer.IsWorldReady(new RedFury.World.WorldAssetKey(2, 2)));
+            Assert.True(renderer.IsWorldReady(new HikariHopper.Rendering.World.WorldAssetKey(1, 2)) && renderer.IsWorldReady(new HikariHopper.Rendering.World.WorldAssetKey(2, 2)));
             Assert.Equal(1, renderer.WorldTextureCount);
             // Up, nothing holds the textures read (nor their pixels).
             GC.Collect();
@@ -141,7 +141,7 @@ public sealed class WorldRenderingTests
         Rendering.World.WorldAsset Read(uint hash)
         {
             FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(ydr).Drawable;
-            return GtaWorldAssets.From(new RedFury.World.WorldAssetKey(hash, 2), GtaScene.Build(drawable, []), [drawable]);
+            return GtaWorldAssets.From(new HikariHopper.Rendering.World.WorldAssetKey(hash, 2), GtaScene.Build(drawable, []), [drawable]);
         }
         Rendering.World.WorldAsset first = Read(1), second = Read(2);
         long pixels = first.Scene.Materials.Single().Gta().Diffuse!.Data.Length;
@@ -153,11 +153,11 @@ public sealed class WorldRenderingTests
         // The two read the same texture: it's one allocation, counted once between them.
         Assert.Equal(first.MemoryCost.Shared.Single().Identity, second.MemoryCost.Shared.Single().Identity);
         Assert.Equal(first.MemoryCost.OwnedBytes + second.MemoryCost.OwnedBytes + pixels,
-            RedFury.World.WorldMemoryCost.Total([first.MemoryCost, second.MemoryCost]));
+            HikariHopper.Rendering.World.WorldMemoryCost.Total([first.MemoryCost, second.MemoryCost]));
         // One of the same name and shape but other pixels is another allocation.
         byte[] other = TestDrawables.Triangle(diffuse: Textures.TextureTestKit.Bgra("own_d", 16, 16, [30, 20, 10, 255]));
         FiveFury.Drawables.Drawable otherDrawable = FiveFury.Ydr.Ydr.Read(other).Drawable;
-        Rendering.World.WorldAsset third = GtaWorldAssets.From(new RedFury.World.WorldAssetKey(3, 2),
+        Rendering.World.WorldAsset third = GtaWorldAssets.From(new HikariHopper.Rendering.World.WorldAssetKey(3, 2),
             GtaScene.Build(otherDrawable, []), [otherDrawable]);
         Assert.NotEqual(first.MemoryCost.Shared.Single().Identity, third.MemoryCost.Shared.Single().Identity);
     }
@@ -203,15 +203,15 @@ public sealed class WorldRenderingTests
             builder.LodDistances[CommonFury.Assets.DrawableLod.High] = 10;
             FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(
                 new FiveFury.Ydr.Ydr(builder.Build(FiveFury.GameTarget.Legacy), FiveFury.GameTarget.Legacy).Write()).Drawable;
-            var key = new RedFury.World.WorldAssetKey(1, 2);
+            var key = new HikariHopper.Rendering.World.WorldAssetKey(1, 2);
             var asset = GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable]);
             Assert.Equal((0b11, 0b01), (asset.LodMask, asset.CasterLods));
-            Assert.True(renderer.AddWorldAsset(asset, new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+            Assert.True(renderer.AddWorldAsset(asset, new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();
             // 50 m from the camera: in view at its second level, which casts nothing.
-            var node = new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, new Vector3(.5f, 0, .5f), 1, 1000, 0, 0);
-            renderer.SetWorldSelection(new RedFury.World.WorldSelection([node], [key]));
+            var node = new HikariHopper.Rendering.World.WorldLodNode(new HikariHopper.Rendering.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, new Vector3(.5f, 0, .5f), 1, 1000, 0, 0);
+            renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([node], [key]));
             renderer.RenderTo(view);
             Assert.Equal(WorldShadowCount, renderer.CascadesCast);
             Assert.Equal((0, 1), (renderer.WorldPlacementsAt(key, 0).View, renderer.WorldPlacementsAt(key, 1).View));
@@ -261,13 +261,13 @@ public sealed class WorldRenderingTests
             builder.Models.Add(model);
             FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(
                 new FiveFury.Ydr.Ydr(builder.Build(FiveFury.GameTarget.Legacy), FiveFury.GameTarget.Legacy).Write()).Drawable;
-            var key = new RedFury.World.WorldAssetKey(1, 2);
+            var key = new HikariHopper.Rendering.World.WorldAssetKey(1, 2);
             Assert.True(renderer.AddWorldAsset(GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable]),
-                new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+                new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();
-            var node = new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, new Vector3(2, 0, 2), 3, 1000, 0, 0);
-            renderer.SetWorldSelection(new RedFury.World.WorldSelection([node], [key]));
+            var node = new HikariHopper.Rendering.World.WorldLodNode(new HikariHopper.Rendering.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, new Vector3(2, 0, 2), 3, 1000, 0, 0);
+            renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([node], [key]));
             for (int i = 0; i < 6; i++)
                 renderer.RenderTo(view);
             // Still: nothing is cast again.
@@ -354,22 +354,22 @@ public sealed class WorldRenderingTests
             renderer.Camera.Place(new Vector3(0, -5, 1), -MathF.PI / 2, 0);
             gpu.Device.PushErrorScope(HikariHopper.Gpu.ErrorFilter.Validation);
             // A low-detail model and the one replacing it, both up.
-            RedFury.World.WorldLodNode Place(uint hash, int index)
+            HikariHopper.Rendering.World.WorldLodNode Place(uint hash, int index)
             {
                 FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
-                var key = new RedFury.World.WorldAssetKey(hash, 2);
+                var key = new HikariHopper.Rendering.World.WorldAssetKey(hash, 2);
                 Assert.True(renderer.AddWorldAsset(GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable]),
-                    new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+                    new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
                 while (renderer.HasPendingWorldUpload)
                     renderer.ProcessWorldUploads();
-                return new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, index), null, key, Matrix4x4.Identity, new Vector3(.5f, .5f, 0), 1, 100, 0, 0);
+                return new HikariHopper.Rendering.World.WorldLodNode(new HikariHopper.Rendering.World.WorldEntityId(1, index), null, key, Matrix4x4.Identity, new Vector3(.5f, .5f, 0), 1, 100, 0, 0);
             }
-            RedFury.World.WorldLodNode low = Place(1, 0), high = Place(2, 1);
-            renderer.SetWorldSelection(new RedFury.World.WorldSelection([low], [low.Asset]));
+            HikariHopper.Rendering.World.WorldLodNode low = Place(1, 0), high = Place(2, 1);
+            renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([low], [low.Asset]));
             renderer.RenderTo(view);
             Assert.Equal(0, renderer.WorldFadingOut);
             // Replaced: it stays drawn, fading out, as long as the fade lasts, then goes.
-            renderer.SetWorldSelection(new RedFury.World.WorldSelection([high], [high.Asset]));
+            renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([high], [high.Asset]));
             renderer.RenderTo(view);
             Assert.Equal(1, renderer.WorldFadingOut);
             Thread.Sleep(TimeSpan.FromSeconds(ViewportRenderer.LodFadeSeconds + .15));
@@ -406,17 +406,17 @@ public sealed class WorldRenderingTests
             renderer.Camera.Place(new Vector3(0, -5, 1), -MathF.PI / 2, 0);
             gpu.Device.PushErrorScope(HikariHopper.Gpu.ErrorFilter.Validation);
             FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
-            var key = new RedFury.World.WorldAssetKey(1, 2);
+            var key = new HikariHopper.Rendering.World.WorldAssetKey(1, 2);
             Assert.True(renderer.AddWorldAsset(GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable]),
-                new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+                new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();
             // Placements of the one asset, a metre apart.
-            RedFury.World.WorldLodNode[] nodes = [.. Enumerable.Range(0, 80).Select(i => new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, i), null, key,
+            HikariHopper.Rendering.World.WorldLodNode[] nodes = [.. Enumerable.Range(0, 80).Select(i => new HikariHopper.Rendering.World.WorldLodNode(new HikariHopper.Rendering.World.WorldEntityId(1, i), null, key,
                 Matrix4x4.CreateTranslation(i, 0, 0), new Vector3(i + .5f, .5f, 0), 1, 100, 0, 0))];
-            void Cover(params RedFury.World.WorldLodNode[] covered)
+            void Cover(params HikariHopper.Rendering.World.WorldLodNode[] covered)
             {
-                renderer.SetWorldSelection(new RedFury.World.WorldSelection(covered, [key]));
+                renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection(covered, [key]));
                 renderer.RenderTo(view);
                 Assert.True(renderer.WorldSourcesMatchCoverage());
             }
@@ -493,13 +493,13 @@ public sealed class WorldRenderingTests
             long Bundles() => gpu.Instance.LiveObjects("render bundles");
             long before = Bundles();
             FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
-            var key = new RedFury.World.WorldAssetKey(1, 2);
+            var key = new HikariHopper.Rendering.World.WorldAssetKey(1, 2);
             Assert.True(renderer.AddWorldAsset(GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable]),
-                new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+                new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();
-            var node = new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, new Vector3(.5f, .5f, 0), 1, 100, 0, 0);
-            renderer.SetWorldSelection(new RedFury.World.WorldSelection([node], [key]));
+            var node = new HikariHopper.Rendering.World.WorldLodNode(new HikariHopper.Rendering.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, new Vector3(.5f, .5f, 0), 1, 100, 0, 0);
+            renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([node], [key]));
             renderer.RenderTo(view);
             renderer.RenderTo(view);
             // Its solid surface's, and one for each cascade it casts into; none for its decals, as it has none.
@@ -540,12 +540,12 @@ public sealed class WorldRenderingTests
             renderer.Camera.Free = true;
             renderer.Camera.Place(new Vector3(0, -5, 1), -MathF.PI / 2, 0);
             gpu.Device.PushErrorScope(HikariHopper.Gpu.ErrorFilter.Validation);
-            var key = new RedFury.World.WorldAssetKey(1, 2);
-            Assert.True(renderer.AddWorldAsset(Square(key, 1, 0, "default"), new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+            var key = new HikariHopper.Rendering.World.WorldAssetKey(1, 2);
+            Assert.True(renderer.AddWorldAsset(Square(key, 1, 0, "default"), new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();
-            var node = new RedFury.World.WorldLodNode(new RedFury.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, Vector3.Zero, 1, 100, 0, 0);
-            renderer.SetWorldSelection(new RedFury.World.WorldSelection([node], [key]));
+            var node = new HikariHopper.Rendering.World.WorldLodNode(new HikariHopper.Rendering.World.WorldEntityId(1, 0), null, key, Matrix4x4.Identity, Vector3.Zero, 1, 100, 0, 0);
+            renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([node], [key]));
             renderer.RenderTo(view);
             HikariHopper.Gpu.BindGroup[] before = [.. renderer.WorldMaterialGroups(key).Select(made => made.Group)];
             Assert.NotEmpty(before);
@@ -563,7 +563,7 @@ public sealed class WorldRenderingTests
     }
 
     // A flat square of a GTA V model, facing up, at a height, drawn by a shader in a render bucket (1, alpha, is blended).
-    private static Rendering.World.WorldAsset Square(RedFury.World.WorldAssetKey key, float size, float height, string shader, byte? bucket = null,
+    private static Rendering.World.WorldAsset Square(HikariHopper.Rendering.World.WorldAssetKey key, float size, float height, string shader, byte? bucket = null,
         float vertexAlpha = 1)
     {
         Vector3[] positions = [new(-size, -size, height), new(size, -size, height), new(size, size, height), new(-size, size, height)];
@@ -615,18 +615,18 @@ public sealed class WorldRenderingTests
             renderer.Camera.Frame(eye, 20);
             renderer.Camera.Free = true;
             renderer.Camera.Place(eye, -MathF.PI / 2, 1.5f);
-            RedFury.World.WorldAssetKey ground = new(1, 2), square = new(2, 2);
+            HikariHopper.Rendering.World.WorldAssetKey ground = new(1, 2), square = new(2, 2);
             // One at a time: each goes up before the next.
             foreach (var (key, size, at, drawn, inBucket) in new[] { (ground, 20f, 0f, "default", (byte?)null), (square, 2f, height, shader, bucket) })
             {
                 Assert.True(renderer.AddWorldAsset(Square(key, size, at, drawn, inBucket, key == square ? vertexAlpha : 1),
-                    new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
+                    new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
                 while (renderer.HasPendingWorldUpload)
                     renderer.ProcessWorldUploads();
             }
-            RedFury.World.WorldLodNode Node(RedFury.World.WorldAssetKey key, int index) =>
-                new(new RedFury.World.WorldEntityId(1, index), null, key, Matrix4x4.Identity, Vector3.Zero, 30, 1000, 0, 0);
-            renderer.SetWorldSelection(new RedFury.World.WorldSelection([Node(ground, 0), Node(square, 1)], [ground, square]));
+            HikariHopper.Rendering.World.WorldLodNode Node(HikariHopper.Rendering.World.WorldAssetKey key, int index) =>
+                new(new HikariHopper.Rendering.World.WorldEntityId(1, index), null, key, Matrix4x4.Identity, Vector3.Zero, 30, 1000, 0, 0);
+            renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([Node(ground, 0), Node(square, 1)], [ground, square]));
             renderer.RenderTo(target.CreateView());
             // The middle is the square's; the edge, past it, the ground's.
             Assert.Equal(shows ? square : ground, renderer.PickWorldAt(32, 16)?.Asset);

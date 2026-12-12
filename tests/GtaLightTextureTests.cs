@@ -10,7 +10,6 @@ using FiveFury.Ydr;
 using HikariHopper.Rendering;
 using HikariHopper.Rendering.World;
 using HikariHopper.Textures;
-using RedFury.World;
 using GameTexture = FiveFury.Textures.Texture;
 
 namespace HikariHopper.Tests;

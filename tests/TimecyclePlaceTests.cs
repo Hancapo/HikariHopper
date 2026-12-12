@@ -303,7 +303,7 @@ public sealed class TimecyclePlaceTests
                 Assert.Equal(.5f * 9 + .5f * 2, renderer.TimecycleSample.Get("light_dir_mult"), 4);
                 renderer.ClearWorld();
                 var crypto = Rdr2Keys.Bundled.Crypto;
-                var rdr2 = new Rdr2WorldIndex(Path.GetTempPath(), 0, new RedFury.World.WorldLodGraph([]), new RedFury.Textures.RpfTextureCatalog([]),
+                var rdr2 = new Rdr2WorldIndex(Path.GetTempPath(), 0, new HikariHopper.Rendering.World.WorldLodGraph([]), new RedFury.Textures.RpfTextureCatalog([]),
                     new RedFury.Rpf.RpfReadSession(crypto), crypto);
                 using (var streamer = new Rendering.World.WorldStreamer(rdr2))
                     streamer.Update(renderer, 1 / 60f, 13);
