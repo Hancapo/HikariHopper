@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.RegularExpressions;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// One of the game's car colours (carcols.ymt): its number, which carvariations and the game's scripts name it by, its

@@ -231,8 +231,8 @@ public sealed class WorldLightTests
         }
         var drawable = new FiveFury.Drawables.Drawable();
         drawable.Lights.Add(Light(Vector3.UnitX, 1));
-        Rendering.SceneModel[] models = [new("lamp", drawable, Matrix4x4.CreateTranslation(1, 2, 3))];
-        IReadOnlyList<WorldLightDefinition> lights = Rendering.DrawableLights.Of(models, [Light(Vector3.UnitZ, 2)]);
+        SceneModel[] models = [new("lamp", drawable, Matrix4x4.CreateTranslation(1, 2, 3))];
+        IReadOnlyList<WorldLightDefinition> lights = DrawableLights.Of(models, [Light(Vector3.UnitZ, 2)]);
         Assert.Equal([new Vector3(2, 2, 3), new Vector3(1, 2, 4)], lights.Select(light => light.Position));
         Assert.Equal([1, 2], lights.Select(light => (int)light.LightType));
         Assert.All(lights, light => Assert.Equal(-1, light.BoneTag));

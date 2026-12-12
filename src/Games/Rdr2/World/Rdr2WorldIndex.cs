@@ -2,8 +2,11 @@ using HikariHopper.Rendering.World;
 using RedFury.Rpf;
 using RedFury.Textures;
 using RedFury.World;
+using HikariHopper.Core;
+using HikariHopper.Games.Rdr2;
+using HikariHopper.Games.Rdr2.Rendering;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Rdr2.World;
 
 /// <summary>Red Dead Redemption 2's world: RedFury.World's catalog of its base map, and the archives its assets are read from.</summary>
 /// <param name="Assets">The archives the world's assets and textures are found in, scanned.</param>
@@ -36,7 +39,7 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
     public override string NameOf(uint hash) => Rdr2WorldFiles.NameOf(hash);
 
     // Its sky, as its files set it; none for an index made without them.
-    public override Rendering.World.WorldEnvironment CreateEnvironment() => new Rendering.World.Rdr2WorldEnvironment(() =>
+    public override HikariHopper.Rendering.World.WorldEnvironment CreateEnvironment() => new Rdr2WorldEnvironment(() =>
         Sources is { } sources
             ? Rendering.Rdr2Sky.Read(sources.Read, () => Rendering.Rdr2SkyDome.Read(sources, Crypto), () => Rendering.Rdr2Grading.Read(sources, Crypto))
             : null);

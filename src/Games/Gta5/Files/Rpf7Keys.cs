@@ -1,6 +1,7 @@
 using FiveFury.Cryptography;
+using HikariHopper.Core;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Gta5.Files;
 
 /// <summary>GTA V's keys, for its RPF7 archives.</summary>
 public sealed record Rpf7Keys(GameCrypto Crypto) : ArchiveKeys

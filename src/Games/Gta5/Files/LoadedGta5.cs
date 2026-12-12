@@ -1,8 +1,9 @@
 using FiveFury;
 using FiveFury.Cryptography;
 using HikariHopper.Games.Gta5;
+using HikariHopper.Core;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Gta5.Files;
 
 /// <summary>What a loaded game (<see cref="LoadedGame"/>) is as GTA V: its edition as FiveFury takes it, and its keys.</summary>
 public static class LoadedGta5

@@ -1,8 +1,9 @@
 using CommonFury;
 using FiveFury.Textures;
 using HikariHopper.Textures;
+using HikariHopper.Games.Gta5.Textures;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>GTA V's textures as the viewers draw them: each FiveFury texture's one <see cref="DictionaryTexture"/>.</summary>
 internal static class Gta5Textures

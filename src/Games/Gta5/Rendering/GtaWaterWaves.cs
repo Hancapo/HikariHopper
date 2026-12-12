@@ -1,8 +1,9 @@
 using System.Numerics;
 using HikariHopper.Core;
 using HikariHopper.Textures;
+using HikariHopper.Games.Gta5.Files;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// A GTA V water quad on the map (water.xml's): its rectangle (min x, min y, max x, max y), height and corners' alphas;

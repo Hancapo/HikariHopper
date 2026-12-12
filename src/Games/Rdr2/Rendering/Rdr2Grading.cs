@@ -4,7 +4,7 @@ using RedFury.World;
 using RedTexture = RedFury.Textures.Texture;
 using RedTextureFormat = RedFury.Textures.TextureFormat;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Rdr2.Rendering;
 
 /// <summary>
 /// Red Dead Redemption 2's colour grading, as its post-process grades its frame after the tone map, in the display's

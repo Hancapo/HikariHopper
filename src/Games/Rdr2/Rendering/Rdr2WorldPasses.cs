@@ -3,8 +3,9 @@ using HikariHopper.Gpu;
 using HikariHopper.Rendering.World;
 using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Rdr2.Rendering;
 
 /// <summary>
 /// Red Dead Redemption 2's sky behind its world (Rdr2/sky_tables.wgsl, Rdr2/sky.wgsl): the game's precomputed

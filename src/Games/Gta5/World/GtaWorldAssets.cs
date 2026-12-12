@@ -3,7 +3,7 @@ using HikariHopper.Rendering.World;
 using HikariHopper.Textures;
 using RedFury.World;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Gta5.World;
 
 /// <summary>GTA V's world assets made ready to draw (WorldAsset) from the scenes GtaWorldIndex reads.</summary>
 internal static class GtaWorldAssets

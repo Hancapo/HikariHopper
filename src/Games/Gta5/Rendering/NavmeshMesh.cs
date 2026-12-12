@@ -1,8 +1,9 @@
 using System.Numerics;
 using FiveFury.Ynv;
 using T = HikariHopper.Ui.Theme;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// A navmesh as the viewport draws it: its polygons, each fanned into triangles and coloured by what kind of ground it

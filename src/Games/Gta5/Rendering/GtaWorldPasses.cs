@@ -1,7 +1,8 @@
 using HikariHopper.Gpu;
 using HikariHopper.Rendering.World;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// GTA V's own passes in its world's frame: its sky and its cloud noise (GtaWorldPasses.Sky.cs), the water's

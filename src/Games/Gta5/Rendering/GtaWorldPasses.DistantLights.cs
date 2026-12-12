@@ -3,8 +3,9 @@ using System.Runtime.InteropServices;
 using HikariHopper.Gpu;
 using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 // GTA V's distant LOD lights over its world (Gta5/distant_lights.wgsl), drawn as the game draws them: after the world's
 // blended surfaces and before the coronas, added into the HDR target, tested against the scene's depth. Only with a

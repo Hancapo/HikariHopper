@@ -3,8 +3,9 @@ using System.Security.Cryptography;
 using System.Text;
 using RedFury.Rpf;
 using Jenkins = RedFury.Hashing.Jenkins;
+using HikariHopper.Core;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Rdr2.Files;
 
 /// <summary>
 /// Where Red Dead Redemption 2 keeps its models' textures beyond the models themselves, after RedFury's

@@ -1,7 +1,8 @@
 using FiveFury.Cryptography;
 using FiveFury.Rpf;
+using HikariHopper.Core;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Gta5.Files;
 
 /// <summary>
 /// GTA V's RPF7 archives, written through FiveFury (<see cref="Rpf7ArchiveNode"/>): each edit opens the root RPF

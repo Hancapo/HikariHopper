@@ -3,8 +3,9 @@ using FiveFury;
 using FiveFury.Textures;
 using FiveFury.Ydr;
 using Texture = FiveFury.Textures.Texture;
+using HikariHopper.Textures;
 
-namespace HikariHopper.Textures;
+namespace HikariHopper.Games.Gta5.Textures;
 
 /// <summary>A drawable's embedded textures, edited without rebuilding the drawable.</summary>
 /// <remarks>

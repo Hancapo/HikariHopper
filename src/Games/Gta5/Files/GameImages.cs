@@ -6,7 +6,7 @@ using CommonFury.Hashing;
 using FiveFury.Assets;
 using FiveFury.Authoring;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Gta5.Files;
 
 /// <summary>
 /// The archives GTA V's level registers its streamed files from, in the order it registers them: the RPF_FILE items of

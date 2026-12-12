@@ -7,8 +7,9 @@ using FiveFury.Assets;
 using FiveFury.Cryptography;
 using FiveFury.Rpf;
 using FiveFury.Textures;
+using HikariHopper.Core;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Gta5.Files;
 
 /// <summary>
 /// Which of the game's texture dictionaries hold a texture of a given name: every .ytd in every RPF of the game folder,

@@ -10,8 +10,10 @@ using FiveFury.Yft;
 using FiveFury.Ynv;
 using FiveFury.Ytd;
 using HikariHopper.Textures;
+using HikariHopper.Rendering;
+using HikariHopper.Games.Gta5.Textures;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// GTA V's models: RSC7 resources, read by FiveFury for either edition. A drawable (.ydr), a drawable dictionary (.ydd,

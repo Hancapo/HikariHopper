@@ -1,7 +1,7 @@
 using System.Numerics;
 using HikariHopper.Textures;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// GTA V's water as Gta5/water.wgsl shades it, a port of water.fxc's PS_WaterSinglePass: the textures the game binds

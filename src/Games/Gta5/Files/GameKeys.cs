@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using FiveFury.Cryptography;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Gta5.Files;
 
 /// <summary>
 /// Builds FiveFury <see cref="GameCrypto"/> instances from the user's own game executable.

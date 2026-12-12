@@ -3,8 +3,9 @@ using System.Numerics;
 using System.Xml;
 using FiveFury.Textures;
 using HikariHopper.Textures;
+using HikariHopper.Core;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// One element of GTA V's lens flare, as its lensflare_*.xml has it: where it sits along the line from the

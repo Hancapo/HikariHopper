@@ -3,8 +3,9 @@ using FiveFury.Drawables;
 using FiveFury.Extensions;
 using HikariHopper.Rendering.World;
 using RedFury.World;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// The lights GTA V's drawables carry, in the scene's coordinates: each at the bone it moves with, then where its drawable

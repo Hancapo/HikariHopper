@@ -1,6 +1,8 @@
 using HikariHopper.Gpu;
+using HikariHopper.Rendering;
+using HikariHopper.Games.Rdr2.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Rdr2.Rendering.Families;
 
 // Red Dead Redemption 2's sub-sampled alpha (Rdr2/cutout.wgsl): its cut-outs drop half the pixels they partly cover and
 // mark the others with their coverage; once the solid surfaces are drawn, before what's blended over them, the HDR pass

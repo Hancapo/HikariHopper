@@ -1,8 +1,9 @@
 using HikariHopper.Gpu;
 using HikariHopper.Rendering.World;
 using Buffer = HikariHopper.Gpu.Buffer;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Rdr2.Rendering;
 
 /// <summary>
 /// Red Dead Redemption 2's own in a renderer's post-process: its colour grading in the tone map

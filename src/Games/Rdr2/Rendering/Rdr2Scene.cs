@@ -9,8 +9,9 @@ using RedReference = RedFury.Drawables.TextureReference;
 using RedSemantic = RedFury.Drawables.VertexSemantic;
 using RedTexture = RedFury.Textures.Texture;
 using RedYtd = RedFury.Ytd.Ytd;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Rdr2.Rendering;
 
 /// <summary>
 /// Red Dead Redemption 2's drawables (.ydr, .ydd, .yft), read through RedFury, made into the viewer's scene as GTA V's

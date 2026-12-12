@@ -4,8 +4,9 @@ using System.Numerics;
 using System.Xml;
 using CommonFury.Hashing;
 using HikariHopper.Rendering;
+using HikariHopper.Core;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Gta5.Files;
 
 /// <summary>
 /// A timecycle box as one of GTA V's maps places it (a map's timeCycleModifiers): the modifier it applies, by its name's

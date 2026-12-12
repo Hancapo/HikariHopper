@@ -5,8 +5,9 @@ using CommonFury.Vertices;
 using FiveFury.Drawables;
 using FiveFury.Textures;
 using HikariHopper.Textures;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>A drawable placed in a scene: a fragment's wheel at its bone, say; <paramref name="Group"/> gathers such models.</summary>
 /// <param name="BoneGroups">

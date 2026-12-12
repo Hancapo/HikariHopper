@@ -6,6 +6,7 @@ using CommonFury.Textures;
 using HikariHopper.Core;
 using HikariHopper.Infrastructure;
 using HikariHopper.Textures;
+using HikariHopper.Games.Gta5.Textures;
 
 namespace HikariHopper.ViewModels;
 

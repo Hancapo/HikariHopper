@@ -6,8 +6,10 @@ using FiveFury;
 using FiveFury.Textures;
 using FiveFury.Ytd;
 using Texture = FiveFury.Textures.Texture;
+using HikariHopper.Textures;
+using HikariHopper.Games.Gta5.Rendering;
 
-namespace HikariHopper.Textures;
+namespace HikariHopper.Games.Gta5.Textures;
 
 /// <summary>GTA V's texture dictionaries: RSC7 resources, read and written by FiveFury for either edition.</summary>
 public sealed class YtdFormat : TextureDictionaryFormat

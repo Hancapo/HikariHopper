@@ -1,7 +1,8 @@
 using HikariHopper.Gpu;
 using HikariHopper.Textures;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 // GTA V's lights' projected textures (GtaLightValues.ProjectedTexture), as Scene/light.wgsl reads them: the frame's few
 // in the layers of one array of a size, each drawn into its layer from the game's texture the first frame a light

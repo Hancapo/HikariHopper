@@ -2,7 +2,7 @@ using System.Numerics;
 using HikariHopper.Gpu;
 using Buffer = HikariHopper.Gpu.Buffer;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Rdr2.Rendering;
 
 // Red Dead Redemption 2's colour grading: before the exposure, the gradient filter down the screen (Post/tonemap.wgsl's
 // rdr2_gradient); after the tone map (rdr2_display), in the display's sRGB, the scotopic shift towards the timecycle's

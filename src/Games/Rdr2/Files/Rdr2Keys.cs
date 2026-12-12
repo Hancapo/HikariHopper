@@ -1,6 +1,7 @@
 using RedFury.Rpf;
+using HikariHopper.Core;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Rdr2.Files;
 
 /// <summary>Red Dead Redemption 2's keys, for its RPF8 archives, read through RedFury.</summary>
 public sealed record Rdr2Keys(Rdr2Crypto Crypto) : ArchiveKeys

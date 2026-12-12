@@ -1,6 +1,8 @@
 using HikariHopper.Core;
+using HikariHopper.Rendering;
+using HikariHopper.Games.Gta5.Files;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// GTA V's own light handed to the viewer's (Rendering/Lighting/Timecycle.cs, ToneMapVisuals.cs, NightEmissives.cs): its

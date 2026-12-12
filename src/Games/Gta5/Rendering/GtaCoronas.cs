@@ -7,8 +7,10 @@ using FiveFury.Ymap;
 using HikariHopper.Rendering.World;
 using HikariHopper.Textures;
 using RedFury.World;
+using HikariHopper.Core;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// The settings GTA V's coronas are drawn with from visualsettings.dat (the coronas' own, and the

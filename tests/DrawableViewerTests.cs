@@ -277,7 +277,7 @@ public sealed class DrawableViewerTests
         IReadOnlyList<HikariHopper.Textures.DictionaryTexture> textures = ModelContent.EmbeddedTextures("sign.ydr", ydr);
         Assert.Equal(["sign_d", "sign_n"], textures.Select(t => t.Name).Order());
         // The dictionary the texture editor opens them as is in the drawable's own edition.
-        Assert.Equal(HikariHopper.Textures.YtdSource.Enhanced, HikariHopper.Textures.YtdFormat.Instance.Read(GtaModelFormat.Instance.EmbeddedDictionary("sign.ydr", ydr, null)).Source);
+        Assert.Equal(YtdSource.Enhanced, YtdFormat.Instance.Read(GtaModelFormat.Instance.EmbeddedDictionary("sign.ydr", ydr, null)).Source);
         Assert.Throws<InvalidDataException>(() => ModelContent.EmbeddedTextures("sign.ybn", ydr));
     }
 

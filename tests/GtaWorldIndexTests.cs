@@ -72,7 +72,7 @@ public sealed class GtaWorldIndexTests : IDisposable
                 asset = index.LoadAsset(road.Asset);
             Assert.NotEmpty(asset.Layout.Kept);
             Assert.DoesNotContain(asset.Diagnostics, line => line.StartsWith("Texture not found", StringComparison.Ordinal));
-            Assert.All(asset.Layout.Kept, kept => Assert.IsType<Rendering.SurfaceMaterial>(kept.Material));
+            Assert.All(asset.Layout.Kept, kept => Assert.IsType<SurfaceMaterial>(kept.Material));
             // Assets are read on several threads at once: those sharing a dictionary (the area's busiest one, and so its
             // parents) share its textures, read once, so each texture goes up once.
             Assert.True(index.LoadsConcurrently);
@@ -122,7 +122,7 @@ public sealed class GtaWorldIndexTests : IDisposable
             Rendering.World.WorldAsset quad;
             lock (index.Gate)
                 quad = index.LoadAsset(sea.Asset);
-            Rendering.GtaWater ocean = Assert.Single(quad.Layout.Kept).Material.Gta().Water!;
+            GtaWater ocean = Assert.Single(quad.Layout.Kept).Material.Gta().Water!;
             Assert.True(ocean.WorldFog);
             Assert.All(new[] { ocean.Fog, ocean.Bump, ocean.WaveBump, ocean.Noise, ocean.Foam }, Assert.NotNull);
             Assert.Null(ocean.Flow);
@@ -149,14 +149,14 @@ public sealed class GtaWorldIndexTests : IDisposable
             Rendering.World.WorldAsset canyon;
             lock (index.Gate)
                 canyon = index.LoadAsset(new WorldAssetKey(2224240117, 4, 1854287114, 2224240117));
-            var waters = canyon.Layout.Kept.Select(kept => kept.Material.Gta().Water).OfType<Rendering.GtaWater>().ToList();
-            Assert.Contains(waters, water => water.Kind == Rendering.GtaWaterKind.River && water.Flow is not null && water.Fog is not null);
-            Assert.Contains(waters, water => water.Kind == Rendering.GtaWaterKind.RiverFoam && water.Foam is not null && water.RippleSpeed > 0);
+            var waters = canyon.Layout.Kept.Select(kept => kept.Material.Gta().Water).OfType<GtaWater>().ToList();
+            Assert.Contains(waters, water => water.Kind == GtaWaterKind.River && water.Flow is not null && water.Fog is not null);
+            Assert.Contains(waters, water => water.Kind == GtaWaterKind.RiverFoam && water.Foam is not null && water.RippleSpeed > 0);
             // The timecycle's boxes: the maps' modifier boxes (tunnels, zones), applied by the camera's place.
             Assert.True(index.TimecycleZones!.ModifierBoxes > 100, $"{index.TimecycleZones.ModifierBoxes} timecycle boxes");
             // The sky: the game's dome, a sphere of radius one, with every texture its sky is drawn with.
-            Rendering.GtaSkyDome sky = index.LoadSky()!;
-            Assert.Equal(469 * Rendering.GtaSkyDome.Stride / sizeof(float), sky.Vertices.Length);
+            GtaSkyDome sky = index.LoadSky()!;
+            Assert.Equal(469 * GtaSkyDome.Stride / sizeof(float), sky.Vertices.Length);
             Assert.Equal(0, sky.Indices.Length % 3);
             Assert.InRange(sky.Vertices.Chunk(7).Max(vertex => new Vector3(vertex[0], vertex[1], vertex[2]).Length()), .99f, 1.01f);
             Assert.All(new[] { sky.Noise, sky.HighDetail, sky.Dither, sky.Stars, sky.Moon }, Assert.NotNull);

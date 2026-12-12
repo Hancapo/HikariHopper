@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Xml;
-namespace HikariHopper.Core;
+using HikariHopper.Core;
+namespace HikariHopper.Games.Gta5.Files;
 
 /// <summary>
 /// What a GTA V weather type sets of its water, as weather.xml has it: its wind, between the least and the most it

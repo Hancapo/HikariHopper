@@ -1,8 +1,9 @@
 using System.Numerics;
 using HikariHopper.Gpu;
 using Buffer = HikariHopper.Gpu.Buffer;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 // GTA V's fog over its world (Gta5/world_fog_pass.wgsl), as the game fogs it: once the world's solid surfaces and decals
 // are drawn, its fog rays at half the frame's size (with the sun's shadow), blurred across and down, then a pass over

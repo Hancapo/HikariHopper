@@ -125,7 +125,7 @@ public sealed class Rdr2ModelTests
         // The viewer's textures button counts them.
         Assert.True(scene.EmbeddedTextureCount > 1);
         HikariHopper.Textures.TextureSet set = HikariHopper.Textures.YtdSaving.Read(Rdr2Scene.EmbeddedDictionary(name, data));
-        Assert.IsType<HikariHopper.Textures.Rdr2TextureSource>(set.Source);
+        Assert.IsType<Rdr2TextureSource>(set.Source);
         Assert.Equal(scene.EmbeddedTextureCount, set.Textures.Length);
         // As the drawable stores them.
         RedFury.Ytd.Ytd own = RedFury.Ydr.Ydr.Read(data).Drawable.EmbeddedTextures!;

@@ -6,8 +6,10 @@ using FiveFury.Drawables;
 using FiveFury.Textures;
 using HikariHopper.Core;
 using HikariHopper.Textures;
+using HikariHopper.Rendering;
+using HikariHopper.Games.Gta5.Files;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// What a cloud hat geometry's effect does (the game's clouds effects): whether its density is three animated

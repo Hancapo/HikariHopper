@@ -1,7 +1,7 @@
 using System.Numerics;
 using HikariHopper.Rendering.World;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// The LOD lights GTA V lights its world with near the camera at night (its LOD-light renderer's visibility pass, as the

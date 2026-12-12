@@ -2,8 +2,10 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using HikariHopper.Gpu;
 using HikariHopper.Textures;
+using HikariHopper.Rendering;
+using HikariHopper.Rendering.World;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
 /// GTA V's own in a renderer's light group (Scene/light.wgsl, Gta5/world_fog.wgsl): the fog over its world and its fog

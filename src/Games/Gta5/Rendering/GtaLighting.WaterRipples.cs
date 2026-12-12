@@ -1,8 +1,9 @@
 using HikariHopper.Gpu;
 using Buffer = HikariHopper.Gpu.Buffer;
 using Texture = HikariHopper.Gpu.Texture;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 // GTA V's water ripples, simulated every frame on the GPU as the game simulates them (Gta5/water_ripples.wgsl): two
 // 256 by 256 fields of height and velocity, one read while the other is written, and the bump all its water reads

@@ -1,7 +1,8 @@
 using CommonFury.Dlc;
 using FiveFury.Assets;
+using HikariHopper.Core;
 
-namespace HikariHopper.Core;
+namespace HikariHopper.Games.Gta5.World;
 
 /// <summary>
 /// The DLC levels GTA V's world can be shown at: the base game, then each update in the order they came out, each with

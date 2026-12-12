@@ -1,3 +1,5 @@
+using HikariHopper.Games.Gta5.Rendering;
+
 namespace HikariHopper.Core;
 
 /// <summary>
@@ -22,5 +24,5 @@ internal sealed record ModelGameInputs
     public Task<Rendering.SkyPath>? Sky { get; init; }
 
     /// <summary>The game's car colours and a vehicle's combinations of them.</summary>
-    public Task<Rendering.CarPaints?>? Paints { get; init; }
+    public Task<CarPaints?>? Paints { get; init; }
 }

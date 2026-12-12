@@ -1,4 +1,5 @@
 using HikariHopper.Textures;
+using HikariHopper.Games.Gta5.Rendering;
 
 namespace HikariHopper.ViewModels;
 
@@ -37,7 +38,7 @@ public sealed record ModelFile(string Name, byte[] Data)
     /// <summary>
     /// The game's car colours and the model's combinations of them, for a vehicle opened from a game; none outside one.
     /// </summary>
-    internal Task<Rendering.CarPaints?>? GamePaints { get; init; }
+    internal Task<CarPaints?>? GamePaints { get; init; }
 
     /// <summary>
     /// Opens the file's embedded textures in the texture viewer, as the 3D viewer has them now, or none for a file that

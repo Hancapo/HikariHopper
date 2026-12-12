@@ -2,8 +2,9 @@ using System.Numerics;
 using HikariHopper.Gpu;
 using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 // GTA V's sky behind its world (Gta5/sky.wgsl), drawn as the game draws it each frame: the cloud noise into its map,
 // then, first in the world's HDR pass, the game's sky dome, the moon and the sun's disc, after which the sky covers the

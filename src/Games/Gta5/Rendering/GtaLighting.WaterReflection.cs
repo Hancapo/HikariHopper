@@ -3,8 +3,9 @@ using System.Runtime.InteropServices;
 using HikariHopper.Gpu;
 using Buffer = HikariHopper.Gpu.Buffer;
 using Texture = HikariHopper.Gpu.Texture;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 // What GTA V's water reflects (Gta5/water.wgsl): its sky and clouds, as the game's water reflection draws them first.
 // The camera is mirrored in the water's plane (the water level, where the sky's dome is centred), and the sky (its dome

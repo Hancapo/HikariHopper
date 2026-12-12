@@ -1,4 +1,8 @@
-namespace HikariHopper.Rendering.World;
+using HikariHopper.Rendering;
+using HikariHopper.Rendering.World;
+using HikariHopper.Games.Rdr2.Rendering;
+
+namespace HikariHopper.Games.Rdr2.World;
 
 /// <summary>Red Dead Redemption 2's sky around its world, as its files set it, read as the streaming starts.</summary>
 internal sealed class Rdr2WorldEnvironment(Func<Rdr2Sky?> read) : WorldEnvironment

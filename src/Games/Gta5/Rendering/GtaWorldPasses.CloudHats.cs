@@ -2,8 +2,9 @@ using System.Numerics;
 using HikariHopper.Gpu;
 using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
+using HikariHopper.Rendering;
 
-namespace HikariHopper.Rendering;
+namespace HikariHopper.Games.Gta5.Rendering;
 
 // GTA V's cloud hats (Gta5/cloud_hats.wgsl) over its sky, as the game draws them each frame: after
 // the world's solid surfaces and its water, before its other blended surfaces, as the game draws them just after its
