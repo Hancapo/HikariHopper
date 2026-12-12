@@ -1,8 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using HikariHopper.Textures;
-using RedFury.Rpf;
-using RedFury.Textures;
 using RedFury.World;
 
 namespace HikariHopper.Rendering.World;
@@ -14,13 +12,18 @@ namespace HikariHopper.Rendering.World;
 /// </summary>
 internal sealed class WorldAsset
 {
-    private WorldAsset(WorldAssetKey key, DrawableScene scene, float[] lodDistances, WorldLightBones lightBones,
+    /// <summary>
+    /// An asset made ready from its scene by its game (GtaWorldAssets, Rdr2WorldAssets): each level's switch distance
+    /// (unlimited where it's none), the bones its lights are on, and what its textures hold, the dictionaries' shared with
+    /// other assets.
+    /// </summary>
+    internal WorldAsset(WorldAssetKey key, DrawableScene scene, float[] lodDistances, WorldLightBones lightBones,
         Func<DictionaryTexture, WorldTextureId?>? identify = null)
     {
         Key = key;
         Scene = scene;
         LightBones = lightBones;
-        LodReach2 = [.. lodDistances.Select(d => d >= float.MaxValue ? float.MaxValue : d * d)];
+        LodReach2 = [.. lodDistances.Select(d => d <= 0 || d >= float.MaxValue ? float.MaxValue : d * d)];
         foreach (SurfacePart part in scene.Parts)
             if (part.Lod is >= 0 and < Lods)
             {
@@ -55,7 +58,7 @@ internal sealed class WorldAsset
     /// A tree's model, as its archetype says (GTA V's IsTree): the game draws its cut-out bucket with face culling off,
     /// in one pass, the back faces lit with the front's normals.
     /// </summary>
-    public bool Tree { get; private init; }
+    public bool Tree { get; init; }
 
     /// <summary>
     /// Its parts and their materials; its vertices are <see cref="Layout"/>'s, moved there into the asset's own space
@@ -102,60 +105,6 @@ internal sealed class WorldAsset
 
     private static object ContentOf(DictionaryTexture texture) => new WorldTextureContent(System.IO.Hashing.XxHash3.HashToUInt64(texture.Data),
         texture.Name, texture.Width, texture.Height, (int)texture.Format, texture.MipCount);
-
-    /// <summary>
-    /// Reads an asset from the catalog's archives: a drawable (extension 2), a fragment's intact drawables (3) or a
-    /// drawable dictionary's member, or all of it (4). Holds no archive open after.
-    /// </summary>
-    /// <exception cref="FileNotFoundException">The catalog has no such asset.</exception>
-    /// <exception cref="NotSupportedException">An asset of another kind.</exception>
-    public static WorldAsset LoadRdr2(WorldAssetKey key, RpfTextureCatalog catalog, Rdr2Crypto crypto, RpfReadSession reads)
-    {
-        TextureAssetLocation location = catalog.Find(key.Hash, key.Extension).LastOrDefault()
-            ?? throw new FileNotFoundException($"Asset {key} not found.");
-        string name = $"{key.Hash:X8}";
-        IReadOnlyList<Rdr2Scene.Placed> models = location.Load(crypto, entry => key.Extension switch
-        {
-            2 => (IReadOnlyList<Rdr2Scene.Placed>)[new Rdr2Scene.Placed(name, RedFury.Ydr.Ydr.FromEntry(entry).Drawable, Matrix4x4.Identity)],
-            3 => [.. Rdr2Scene.Fragment(RedFury.Yft.Yft.FromEntry(entry), name).Where(placed => placed.Variant != ModelVariant.Damaged)],
-            4 => [.. RedFury.Ydd.Ydd.FromEntry(entry).Drawables.Where(member => key.Member == 0 || member.NameHash == key.Member)
-                .Select(member => new Rdr2Scene.Placed(member.Label, member.Drawable, Matrix4x4.Identity))],
-            _ => throw new NotSupportedException($"Unsupported world asset {key}."),
-        }, reads);
-        TextureBindingPlan binding = catalog.Bind(key.Member == 0 ? key.Hash : key.Member, key.Extension, location.RootPath, [key.TextureDictionary]);
-        DictionaryTexture? Find(RedFury.Drawables.TextureReference reference) =>
-            binding.Resolve(reference.NameHash) is { } found ? Rdr2Textures.Of(found) : null;
-        DrawableScene scene = Rdr2Scene.BuildWorld(models, Find);
-        // Each level's switch distance, the furthest of its drawables'.
-        float[] distances = [0, 0, 0, 0];
-        foreach (Rdr2Scene.Placed model in models)
-            for (int lod = 0; lod < Lods; lod++)
-                if (model.Drawable.Lods.TryGetValue((CommonFury.Assets.DrawableLod)lod, out var level) && level.Count != 0
-                    && lod < model.Drawable.LodDistances.Count && model.Drawable.LodDistances[lod] is > 0 and var distance)
-                    distances[lod] = Math.Max(distances[lod], distance);
-        for (int lod = 0; lod < Lods; lod++)
-            if (distances[lod] <= 0)
-                distances[lod] = float.MaxValue;
-        return new WorldAsset(key, scene, distances, WorldLightBones.From(models));
-    }
-
-    /// <summary>
-    /// A GTA V asset made ready from its scene (GtaWorldIndex reads it): each level's switch distance its drawables'
-    /// furthest (unlimited where none says), and what its textures hold, the dictionaries' shared with other assets.
-    /// </summary>
-    public static WorldAsset FromGta(WorldAssetKey key, DrawableScene scene, IEnumerable<FiveFury.Drawables.Drawable> drawables,
-        Func<DictionaryTexture, WorldTextureId?>? identify = null, bool tree = false)
-    {
-        float[] distances = [0, 0, 0, 0];
-        foreach (FiveFury.Drawables.Drawable drawable in drawables)
-            for (int lod = 0; lod < Lods; lod++)
-                if (drawable.Lods[(CommonFury.Assets.DrawableLod)lod] is { Models.Count: > 0, Distance: > 0 and var distance })
-                    distances[lod] = Math.Max(distances[lod], distance);
-        for (int lod = 0; lod < Lods; lod++)
-            if (distances[lod] <= 0)
-                distances[lod] = float.MaxValue;
-        return new WorldAsset(key, scene, distances, WorldLightBones.Carrying(scene.Lights, scene.LightCoronas, scene.LightRules), identify) { Tree = tree };
-    }
 
     // Shared allocations are told apart by identity, so a texture several assets bind counts once: the same texture is
     // the same allocation however many times it's read. The identity is worked out from what the texture is, not kept:

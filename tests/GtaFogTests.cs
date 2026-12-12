@@ -208,7 +208,7 @@ public sealed class GtaFogTests
             renderer.SetTime(13);
             FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
             var key = new RedFury.World.WorldAssetKey(1, 2);
-            Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, GtaScene.Build(drawable, []), [drawable]),
+            Assert.True(renderer.AddWorldAsset(HikariHopper.Core.GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable]),
                 new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
             while (renderer.HasPendingWorldUpload)
                 renderer.ProcessWorldUploads();

@@ -196,7 +196,7 @@ internal sealed class GtaWorldIndex : WorldIndex
         {
             if (key.Member >= water.Quads.Count)
                 throw new FileNotFoundException($"Asset {key} not found.");
-            WorldAsset quad = WorldAsset.FromGta(key, water.Surface((int)key.Member, WaterTextures()), [], TextureId);
+            WorldAsset quad = GtaWorldAssets.From(key, water.Surface((int)key.Member, WaterTextures()), [], TextureId);
             quad.WaterQuad = water.QuadOnMap((int)key.Member);
             return quad;
         }
@@ -260,7 +260,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                     OceanFogPierce = global.FogPierce,
                 };
             }
-        return WorldAsset.FromGta(key, scene, models.Select(model => model.Drawable), TextureId, trees.Contains(key));
+        return GtaWorldAssets.From(key, scene, models.Select(model => model.Drawable), TextureId, trees.Contains(key));
     }
 
     // Where the game looks for the textures of a model whose archetype names a dictionary (as FiveFury's ResolveTexture):

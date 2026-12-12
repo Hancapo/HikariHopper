@@ -106,7 +106,7 @@ public sealed class GtaDecalTests
             void Add(FiveFury.Drawables.Drawable drawable, uint hash)
             {
                 var key = new RedFury.World.WorldAssetKey(hash, 2);
-                Assert.True(renderer.AddWorldAsset(Rendering.World.WorldAsset.FromGta(key, GtaScene.Build(drawable, []), [drawable]),
+                Assert.True(renderer.AddWorldAsset(HikariHopper.Core.GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable]),
                     new HashSet<RedFury.World.WorldAssetKey>(), long.MaxValue));
                 while (renderer.HasPendingWorldUpload)
                     renderer.ProcessWorldUploads();

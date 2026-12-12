@@ -132,6 +132,6 @@ public sealed class GtaDistantLightsTests
         builder.Models.Add(model);
         FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(
             new FiveFury.Ydr.Ydr(builder.Build(FiveFury.GameTarget.Legacy), FiveFury.GameTarget.Legacy).Write()).Drawable;
-        return Rendering.World.WorldAsset.FromGta(key, GtaScene.Build(drawable, []), [drawable]);
+        return HikariHopper.Core.GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable]);
     }
 }
