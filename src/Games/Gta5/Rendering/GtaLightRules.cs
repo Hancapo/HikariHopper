@@ -33,7 +33,7 @@ internal readonly record struct GtaLightValues(Vector4 CullingPlane, byte LightF
 /// <item>On at the hours it's on, fading in over the last minute before an hour it comes on at, and out over the last
 /// before one it goes off at.</item>
 /// <item>Fading out over the last 10 m before its light fade distance, and its specular before its specular one.</item>
-/// <item>Flashing by its flashiness (GtaLightFlash).</item>
+/// <item>Flashing by its flashiness (LightFlash).</item>
 /// <item>A point or spot light's projected texture across its light, turned by its tangent (a capsule projects none).</item>
 /// </list>
 /// </summary>
@@ -52,29 +52,6 @@ internal static class GtaLightRules
 
     /// <summary>Whether the light is on at some time during <paramref name="hour"/> (0 to 23), its last minute included.</summary>
     public static bool OnDuring(uint timeFlags, int hour) => (timeFlags & (1u << hour | 1u << (hour + 1) % 24)) != 0;
-
-    /// <summary>
-    /// How much of the light the hours <paramref name="hours"/> (0 to 24, fractional) show: on or off by its hour's bit,
-    /// ramping over the last minute before an hour where it changes.
-    /// </summary>
-    public static float TimeFade(uint timeFlags, float hours)
-    {
-        float wrapped = hours - MathF.Floor(hours / 24) * 24;
-        int hour = Math.Min((int)wrapped, 23);
-        int next = (hour + 1) % 24;
-        // Minutes and seconds into the hour, as minutes.
-        float minutes = (wrapped - hour) * 60;
-        bool now = (timeFlags & 1u << hour) != 0, then = (timeFlags & 1u << next) != 0;
-        if (!now && then)
-            return Math.Clamp(minutes - 59, 0, 1);
-        if (now && !then)
-            return 1 - Math.Clamp(minutes - 59, 0, 1);
-        return now ? 1 : 0;
-    }
-
-    /// <summary>How much of a light <paramref name="distance"/> m away a fade distance shows: all of it at nought.</summary>
-    public static float DistanceFade(float fadeDistance, float distance) =>
-        fadeDistance <= 0 ? 1 : Math.Clamp((fadeDistance - distance) / 10, 0, 1);
 
     /// <summary>The spot's cone half-angles in degrees, as the game clamps them.</summary>
     public static (float Inner, float Outer) Cone(float inner, float outer)
@@ -135,4 +112,28 @@ internal static class GtaLightRules
             Tangent = values.ProjectedTexture is null ? default : Tangent(definition.Tangent, transform),
         };
     }
+}
+
+/// <summary>GTA V's rules (<see cref="GtaLightRules"/>) on a drawable's lights, with each one's values.</summary>
+internal sealed class GtaDrawableLightRules(IReadOnlyList<GtaLightValues> values) : DrawableLightRules
+{
+    /// <summary>The rules on a single light with these values.</summary>
+    internal static GtaDrawableLightRules Of(GtaLightValues values) => new([values]);
+
+    /// <summary>Each light's values, in the drawable's order.</summary>
+    internal IReadOnlyList<GtaLightValues> Values => values;
+
+    internal override int Count => values.Count;
+
+    internal override long Bytes => values.Count * 20L;
+
+    // Kept through the last minute before an hour it comes on at, which it fades in over (LocalLight.TimeFade).
+    internal override bool OnDuring(int index, in WorldLightDefinition definition, int hour) => GtaLightRules.OnDuring(definition.TimeFlags, hour);
+
+    internal override bool LightsScene(int index, in WorldLightDefinition definition) => GtaLightRules.LightsScene(definition.Flags);
+
+    internal override (float Inner, float Outer) Cone(int index, float inner, float outer) => GtaLightRules.Cone(inner, outer);
+
+    internal override LocalLight Apply(int index, LocalLight light, in WorldLightDefinition definition, Matrix4x4 transform, bool inside) =>
+        GtaLightRules.Apply(light, definition, values[index], transform, inside);
 }

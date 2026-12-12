@@ -190,7 +190,7 @@ internal static class GtaScene
             Overlays = GtaOverlays.Build(models, fragmentBound, origin, box.IsEmpty ? 1 : box.Size.Length() / 2, fragmentLights),
             Lights = DrawableLights.Of(models, fragmentLights),
             LightCoronas = DrawableLights.CoronasOf(models, fragmentLights),
-            LightValues = DrawableLights.ValuesOf(models, fragmentLights, lookup),
+            LightRules = DrawableLights.RulesOf(models, fragmentLights, lookup),
             Materials = materials,
             Diagnostics = diagnostics,
         };

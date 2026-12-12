@@ -16,7 +16,7 @@ internal enum LocalLightType
     Capsule,
 }
 
-/// <summary>How a light is drawn beyond its shape, as Scene/light.wgsl reads its flags (GTA V's rules, GtaLightRules).</summary>
+/// <summary>How a light is drawn beyond its shape, as Scene/light.wgsl reads its flags (GTA V's rules, DrawableLightRules).</summary>
 internal static class LocalLightFlags
 {
     /// <summary>It lights only what's inside an interior, or only what's outside.</summary>
@@ -69,7 +69,7 @@ internal readonly record struct LocalLight
     /// <summary>How it's drawn beyond its shape (<see cref="LocalLightFlags"/>); none by default.</summary>
     public uint Flags { get; init; }
 
-    /// <summary>The hours it's on, a bit each (GTA V's); every hour by default.</summary>
+    /// <summary>The hours it's on, a bit each (GTA V's, <see cref="TimeFade"/>); every hour by default.</summary>
     public uint TimeFlags { get; init; } = (1u << 24) - 1;
 
     /// <summary>How far off it fades out, over its last 10 m, in metres; nought for never.</summary>
@@ -81,7 +81,7 @@ internal readonly record struct LocalLight
     /// <summary>A plane, in the world, it lights only the front of (its normal and offset); none at zero.</summary>
     public Vector4 CullPlane { get; init; }
 
-    /// <summary>How it flashes (GTA V's flashiness, GtaLightFlash); steady by default.</summary>
+    /// <summary>How it flashes (GTA V's flashiness, <see cref="LightFlash"/>); steady by default.</summary>
     public byte Flashiness { get; init; }
 
     /// <summary>The texture it projects across its light (GTA V's); none by default.</summary>
@@ -89,6 +89,29 @@ internal readonly record struct LocalLight
 
     /// <summary>The way up its projected texture, a unit across <see cref="Direction"/>; none without one.</summary>
     public Vector3 Tangent { get; init; }
+
+    /// <summary>
+    /// How much of the light the hours <paramref name="hours"/> (0 to 24, fractional) show: on or off by its hour's bit,
+    /// ramping over the last minute before an hour where it changes.
+    /// </summary>
+    public static float TimeFade(uint timeFlags, float hours)
+    {
+        float wrapped = hours - MathF.Floor(hours / 24) * 24;
+        int hour = Math.Min((int)wrapped, 23);
+        int next = (hour + 1) % 24;
+        // Minutes and seconds into the hour, as minutes.
+        float minutes = (wrapped - hour) * 60;
+        bool now = (timeFlags & 1u << hour) != 0, then = (timeFlags & 1u << next) != 0;
+        if (!now && then)
+            return Math.Clamp(minutes - 59, 0, 1);
+        if (now && !then)
+            return 1 - Math.Clamp(minutes - 59, 0, 1);
+        return now ? 1 : 0;
+    }
+
+    /// <summary>How much of a light <paramref name="distance"/> m away a fade distance shows: all of it at nought.</summary>
+    public static float DistanceFade(float fadeDistance, float distance) =>
+        fadeDistance <= 0 ? 1 : Math.Clamp((fadeDistance - distance) / 10, 0, 1);
 
     /// <exception cref="ArgumentOutOfRangeException">A value that isn't finite or is out of its range.</exception>
     public LocalLight(LocalLightType type, Vector3 position, Vector3 colour, float intensity, float radius,
@@ -174,7 +197,7 @@ internal sealed class LocalLightFrame
     /// scene is drawn from (the camera in a world, the model's middle in the viewer).
     /// </summary>
     /// <param name="hours">The time of day (0 to 24), which a light's hours fade it by.</param>
-    /// <param name="milliseconds">The clock a light flashes by (GtaLightFlash).</param>
+    /// <param name="milliseconds">The clock a light flashes by (LightFlash).</param>
     /// <param name="textureLayer">
     /// Where a kept light's projected texture is for the shader this frame: its layer of the light textures, or below
     /// nought for none (the light lit plain).
@@ -190,9 +213,9 @@ internal sealed class LocalLightFrame
             if (light.Radius <= 0 || light.Intensity <= 0 || light.Colour == Vector3.Zero || !VectorMath.IsFinite(light.Position - eye))
                 continue;
             float away = Vector3.Distance(light.Position, eye);
-            float fade = GtaLightRules.TimeFade(light.TimeFlags, hours) * GtaLightRules.DistanceFade(light.FadeDistance, away);
-            if (fade > 0 && light.Flashiness != GtaLightFlash.Constant)
-                fade *= GtaLightFlash.Multiplier(light.Flashiness, milliseconds, light.Position);
+            float fade = LocalLight.TimeFade(light.TimeFlags, hours) * LocalLight.DistanceFade(light.FadeDistance, away);
+            if (fade > 0 && light.Flashiness != LightFlash.Constant)
+                fade *= LightFlash.Multiplier(light.Flashiness, milliseconds, light.Position);
             if (fade <= 0)
                 continue;
             if (!Project(light, eye, forward, right, up, near, aspect, out _, out double distance))
@@ -211,7 +234,7 @@ internal sealed class LocalLightFrame
             }
             selected[insertion] = light;
             scores[insertion] = distance;
-            fades[insertion] = (fade, GtaLightRules.DistanceFade(light.SpecularFadeDistance, away));
+            fades[insertion] = (fade, LocalLight.DistanceFade(light.SpecularFadeDistance, away));
             Count = Math.Min(Count + 1, Capacity);
         }
         Span<float> data = MemoryMarshal.Cast<byte, float>(lightData.AsSpan());
@@ -534,26 +557,26 @@ internal sealed class WorldLightBones
     /// <summary>The corona values of <see cref="Own"/>'s lights, in their order (GTA V's); empty where they have none.</summary>
     public IReadOnlyList<DrawableLightCorona> OwnCoronas { get; private init; } = [];
 
-    /// <summary>GTA V's values of <see cref="Own"/>'s lights, in their order (GtaLightRules); empty for another game's.</summary>
-    public IReadOnlyList<GtaLightValues> OwnValues { get; private init; } = [];
+    /// <summary>The game's rules on <see cref="Own"/>'s lights (GTA V's); none for lights shown as their definitions say.</summary>
+    public DrawableLightRules? OwnRules { get; private init; }
 
     /// <summary>
-    /// An asset without bones to attach lights to, carrying these lights itself, and their coronas' values and GTA V's
-    /// values if it has them.
+    /// An asset without bones to attach lights to, carrying these lights itself, and their coronas' values and the
+    /// game's rules on them if it has them.
     /// </summary>
     public static WorldLightBones Carrying(IReadOnlyList<WorldLightDefinition> lights, IReadOnlyList<DrawableLightCorona>? coronas = null,
-        IReadOnlyList<GtaLightValues>? values = null) =>
+        DrawableLightRules? rules = null) =>
         lights.Count == 0 ? Empty : new WorldLightBones(false, [])
         {
             Own = lights,
             OwnCoronas = coronas is { } c && c.Count == lights.Count ? c : [],
-            OwnValues = values is { } v && v.Count == lights.Count ? v : [],
+            OwnRules = rules is { } r && r.Count == lights.Count ? r : null,
         };
 
     /// <summary>Whether any drawable had a skeleton, even an incomplete one.</summary>
     public bool HasSkeleton { get; }
 
-    internal long Bytes => transforms.Count * 96L + Own.Count * 160L + OwnCoronas.Count * 12L + OwnValues.Count * 20L;
+    internal long Bytes => transforms.Count * 96L + Own.Count * 160L + OwnCoronas.Count * 12L + (OwnRules?.Bytes ?? 0);
 
     /// <summary>Each bone's bind matrix, then its model's placement; a tag bound two ways stays unresolved.</summary>
     public static WorldLightBones From(IReadOnlyList<Rdr2Scene.Placed> models)
@@ -669,16 +692,15 @@ internal sealed record WorldLightBinding(IReadOnlyList<LocalLight> Lights, IRead
         foreach (WorldLightDefinition definition in node.EntityLights.Secondary)
             BindDefinition(definition);
         for (int i = 0; i < bones.Own.Count; i++)
-            BindDefinition(bones.Own[i], coronas && i < bones.OwnCoronas.Count ? bones.OwnCoronas[i] : null,
-                i < bones.OwnValues.Count ? bones.OwnValues[i] : null);
+            BindDefinition(bones.Own[i], coronas && i < bones.OwnCoronas.Count ? bones.OwnCoronas[i] : null, bones.OwnRules, i);
         if (node.ArchetypeLights.Secondary.Count != 0)
             candidates.Diagnose(prefix, "Archetype secondary light activation is not implemented.");
 
-        void BindDefinition(WorldLightDefinition definition, DrawableLightCorona? corona = null, GtaLightValues? gta = null)
+        void BindDefinition(WorldLightDefinition definition, DrawableLightCorona? corona = null, DrawableLightRules? rules = null, int index = 0)
         {
-            // An override replaces the whole definition, its hours included. A GTA V light is kept through the last
-            // minute before an hour it comes on at, which it fades in over (GtaLightRules.TimeFade).
-            if (hour is { } h && !(gta is null ? ActiveAt(definition, h) : GtaLightRules.OnDuring(definition.TimeFlags, h)))
+            // An override replaces the whole definition, its hours included. A light with the game's rules is on by them
+            // (GTA V's kept through the last minute before an hour it comes on at, which it fades in over).
+            if (hour is { } h && !(rules is null ? ActiveAt(definition, h) : rules.OnDuring(index, definition, h)))
                 return;
             // Where it is hides a LOD light's corona only in an hour it's on; its own corona fades in with it.
             bool coronaOn = hour is not { } now || ActiveAt(definition, now);
@@ -702,10 +724,10 @@ internal sealed record WorldLightBinding(IReadOnlyList<LocalLight> Lights, IRead
             void Add(Matrix4x4 placement)
             {
                 Matrix4x4 transform = bone * placement;
-                // A GTA V corona-only or far LOD light lights nothing itself.
-                if (gta is null || GtaLightRules.LightsScene(definition.Flags))
+                // One the game's rules have light nothing itself (GTA V's corona-only and far LOD lights) doesn't.
+                if (rules is null || rules.LightsScene(index, definition))
                 {
-                    if (ToLocal(definition, transform, gta, inside) is { } light)
+                    if (ToLocal(definition, transform, rules, index, inside) is { } light)
                         candidates.Add(light);
                     else
                         candidates.Diagnose(prefix, "Local light contains invalid geometry, cone or photometric values; light omitted.");
@@ -729,19 +751,20 @@ internal sealed record WorldLightBinding(IReadOnlyList<LocalLight> Lights, IRead
 
     /// <summary>
     /// A point, spot or capsule light (types 1, 2 and 4) placed by <paramref name="transform"/>, from its own coordinates;
-    /// null for another type, or values it can't be drawn with. A capsule's length is its extents' x. With GTA V's values
-    /// (<paramref name="gta"/>), the game's rules on it (GtaLightRules), <paramref name="inside"/> saying whether its
-    /// placement is in an interior.
+    /// null for another type, or values it can't be drawn with. A capsule's length is its extents' x. With the game's
+    /// rules (<paramref name="rules"/>, on the light at <paramref name="index"/>), as the game shows it,
+    /// <paramref name="inside"/> saying whether its placement is in an interior.
     /// </summary>
-    public static LocalLight? ToLocal(in WorldLightDefinition definition, Matrix4x4 transform, GtaLightValues? gta = null, bool inside = false)
+    public static LocalLight? ToLocal(in WorldLightDefinition definition, Matrix4x4 transform, DrawableLightRules? rules = null, int index = 0,
+        bool inside = false)
     {
         if (definition.LightType is not (1 or 2 or 4))
             return null;
         bool capsule = definition.LightType == 4;
         float inner = definition.ConeInnerAngle, outer = definition.ConeOuterAngle;
         bool spot = definition.LightType == 2;
-        if (spot && gta is not null)
-            (inner, outer) = GtaLightRules.Cone(inner, outer);
+        if (spot && rules is not null)
+            (inner, outer) = rules.Cone(index, inner, outer);
         else if (spot && (!float.IsFinite(inner) || !float.IsFinite(outer) || inner < 0 || outer < inner || outer >= 180))
             return null;
         try
@@ -753,7 +776,7 @@ internal sealed record WorldLightBinding(IReadOnlyList<LocalLight> Lights, IRead
                 Vector3.TransformNormal(definition.Direction, transform),
                 spot ? MathF.Cos(inner * MathF.PI / 180) : 1, spot ? MathF.Cos(outer * MathF.PI / 180) : 0, definition.FalloffExponent,
                 capsule ? Math.Max(0, definition.Extents.X) * scale : 0);
-            return gta is { } values ? GtaLightRules.Apply(light, definition, values, transform, inside) : light;
+            return rules is not null ? rules.Apply(index, light, definition, transform, inside) : light;
         }
         catch (ArgumentException)
         {

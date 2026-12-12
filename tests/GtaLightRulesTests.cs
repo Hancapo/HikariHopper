@@ -23,7 +23,7 @@ public sealed class GtaLightRulesTests
     private static readonly GtaLightValues NoValues = new(Vector4.Zero, 0, 0);
 
     private static LocalLight Apply(WorldLightDefinition definition, bool inside = false, GtaLightValues? values = null, Matrix4x4? transform = null) =>
-        WorldLightBinding.ToLocal(definition, transform ?? Matrix4x4.Identity, values ?? NoValues, inside)!.Value;
+        WorldLightBinding.ToLocal(definition, transform ?? Matrix4x4.Identity, GtaDrawableLightRules.Of(values ?? NoValues), 0, inside)!.Value;
 
     [Theory]
     [InlineData(12, 0)]
@@ -34,7 +34,7 @@ public sealed class GtaLightRulesTests
     [InlineData(5 + 59.25f / 60, .75f)]
     [InlineData(6, 0)]
     public void A_light_comes_on_and_goes_off_over_the_last_minute_before_its_hour(float hours, float expected) =>
-        Assert.Equal(expected, GtaLightRules.TimeFade(NightHours, hours), 3);
+        Assert.Equal(expected, LocalLight.TimeFade(NightHours, hours), 3);
 
     [Fact]
     public void A_light_is_kept_through_the_hour_before_one_it_comes_on_at()
@@ -49,10 +49,10 @@ public sealed class GtaLightRulesTests
     [Fact]
     public void A_light_fades_out_over_the_last_10_m_before_its_fade_distance_and_never_without_one()
     {
-        Assert.Equal(1, GtaLightRules.DistanceFade(0, 5000));
-        Assert.Equal(1, GtaLightRules.DistanceFade(50, 40));
-        Assert.Equal(.5f, GtaLightRules.DistanceFade(50, 45), 5);
-        Assert.Equal(0, GtaLightRules.DistanceFade(50, 50));
+        Assert.Equal(1, LocalLight.DistanceFade(0, 5000));
+        Assert.Equal(1, LocalLight.DistanceFade(50, 40));
+        Assert.Equal(.5f, LocalLight.DistanceFade(50, 45), 5);
+        Assert.Equal(0, LocalLight.DistanceFade(50, 50));
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public sealed class GtaLightRulesTests
         var selection = new WorldSelection([], [node.Asset]) { Coverage = [node] };
         WorldLightDefinition[] lights = [Light(), Light(flags: GtaLightRules.CoronaOnly), Light(flags: GtaLightRules.FarLodLight)];
         var corona = new DrawableLightCorona(1, 1, 0);
-        WorldLightBones bones = WorldLightBones.Carrying(lights, [corona, corona, corona], [NoValues, NoValues, NoValues]);
+        WorldLightBones bones = WorldLightBones.Carrying(lights, [corona, corona, corona], new GtaDrawableLightRules([NoValues, NoValues, NoValues]));
         WorldLightBinding outside = WorldLightBinding.Resolve(selection, _ => bones, hour: 12, interior: _ => false, coronas: true);
         Assert.Equal(LocalLightFlags.ExteriorOnly, Assert.Single(outside.Lights).Flags);
         Assert.Equal(3, outside.Coronas.Count);
@@ -139,17 +139,17 @@ public sealed class GtaLightRulesTests
         var node = new WorldLodNode(new(1, 0), null, new(2, 2), Matrix4x4.Identity, Vector3.Zero, 10, 100, 0, 0);
         var selection = new WorldSelection([], [node.Asset]) { Coverage = [node] };
         WorldLightDefinition[] night = [Light(hours: NightHours)];
-        Assert.Single(WorldLightBinding.Resolve(selection, _ => WorldLightBones.Carrying(night, null, [NoValues]), hour: 19).Lights);
+        Assert.Single(WorldLightBinding.Resolve(selection, _ => WorldLightBones.Carrying(night, null, GtaDrawableLightRules.Of(NoValues)), hour: 19).Lights);
         Assert.Empty(WorldLightBinding.Resolve(selection, _ => WorldLightBones.Carrying(night), hour: 19).Lights);
-        Assert.Empty(WorldLightBinding.Resolve(selection, _ => WorldLightBones.Carrying(night, null, [NoValues]), hour: 18).Lights);
+        Assert.Empty(WorldLightBinding.Resolve(selection, _ => WorldLightBones.Carrying(night, null, GtaDrawableLightRules.Of(NoValues)), hour: 18).Lights);
         // Its corona fades in with it, but where it is hides no LOD light's corona until its hour.
         var corona = new DrawableLightCorona(1, 1, 0);
-        WorldLightBinding before = WorldLightBinding.Resolve(selection, _ => WorldLightBones.Carrying(night, [corona], [NoValues]), hour: 19,
+        WorldLightBinding before = WorldLightBinding.Resolve(selection, _ => WorldLightBones.Carrying(night, [corona], GtaDrawableLightRules.Of(NoValues)), hour: 19,
             interior: _ => false, coronas: true);
         Assert.Single(before.Lights);
         Assert.Single(before.Coronas);
         Assert.Empty(before.Positions);
-        Assert.Single(WorldLightBinding.Resolve(selection, _ => WorldLightBones.Carrying(night, [corona], [NoValues]), hour: 20,
+        Assert.Single(WorldLightBinding.Resolve(selection, _ => WorldLightBones.Carrying(night, [corona], GtaDrawableLightRules.Of(NoValues)), hour: 20,
             interior: _ => false, coronas: true).Coronas);
     }
 

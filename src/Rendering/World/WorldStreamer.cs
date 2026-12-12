@@ -588,7 +588,7 @@ internal sealed class WorldStreamer : IDisposable
             if (!bones.ContainsKey(node.Asset) && viewport.WorldAssetLightBones(node.Asset) is { } own)
                 bones.Add(node.Asset, own);
         bool withCoronas = environment.DrawsCoronas;
-        // Whether a placement is in an interior: where a GTA V light lights (GtaLightRules), and its corona.
+        // Whether a placement is in an interior: where a light with the game's rules lights (DrawableLightRules), and its corona.
         Func<WorldLodNode, bool> interior = index.IsInInterior;
         binding = Task.Run(() => (WorldLightBinding.Resolve(display, key => bones.GetValueOrDefault(key), eye, hour: hour, interior: interior,
             coronas: withCoronas), withCoronas));

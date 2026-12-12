@@ -57,21 +57,21 @@ public sealed class GtaLightTextureTests
         DictionaryTexture texture = Gta5Textures.Of(Texture("proj"))!;
         var values = new GtaLightValues(Vector4.Zero, 0, 0, texture);
         Matrix4x4 turned = Matrix4x4.CreateRotationZ(MathF.PI / 2);
-        LocalLight spot = WorldLightBinding.ToLocal(Spot(), turned, values)!.Value;
+        LocalLight spot = WorldLightBinding.ToLocal(Spot(), turned, GtaDrawableLightRules.Of(values))!.Value;
         Assert.Same(texture, spot.ProjectedTexture);
         Assert.True(Vector3.Distance(-Vector3.UnitX, spot.Tangent) < 1e-5f);
-        LocalLight point = WorldLightBinding.ToLocal(Spot() with { LightType = 1 }, Matrix4x4.Identity, values)!.Value;
+        LocalLight point = WorldLightBinding.ToLocal(Spot() with { LightType = 1 }, Matrix4x4.Identity, GtaDrawableLightRules.Of(values))!.Value;
         Assert.Same(texture, point.ProjectedTexture);
-        LocalLight capsule = WorldLightBinding.ToLocal(Spot() with { LightType = 4 }, Matrix4x4.Identity, values)!.Value;
+        LocalLight capsule = WorldLightBinding.ToLocal(Spot() with { LightType = 4 }, Matrix4x4.Identity, GtaDrawableLightRules.Of(values))!.Value;
         Assert.Null(capsule.ProjectedTexture);
-        Assert.Null(WorldLightBinding.ToLocal(Spot(), Matrix4x4.Identity, new GtaLightValues(Vector4.Zero, 0, 0))!.Value.ProjectedTexture);
+        Assert.Null(WorldLightBinding.ToLocal(Spot(), Matrix4x4.Identity, GtaDrawableLightRules.Of(new GtaLightValues(Vector4.Zero, 0, 0)))!.Value.ProjectedTexture);
     }
 
     [Fact]
     public void The_frame_writes_a_textured_lights_tangent_and_layer_and_none_without_one()
     {
         DictionaryTexture texture = Gta5Textures.Of(Texture("proj"))!;
-        LocalLight light = WorldLightBinding.ToLocal(Spot(), Matrix4x4.CreateTranslation(0, 10, 0), new GtaLightValues(Vector4.Zero, 0, 0, texture))!.Value;
+        LocalLight light = WorldLightBinding.ToLocal(Spot(), Matrix4x4.CreateTranslation(0, 10, 0), GtaDrawableLightRules.Of(new GtaLightValues(Vector4.Zero, 0, 0, texture)))!.Value;
         var frame = new LocalLightFrame();
         frame.Update([light], Vector3.Zero, Vector3.UnitY, .1f, 1, Vector3.Zero, 12, 0, t => ReferenceEquals(t, texture) ? 5 : -1);
         ReadOnlySpan<float> packed = MemoryMarshal.Cast<byte, float>(frame.LightData);
@@ -128,7 +128,7 @@ public sealed class GtaLightTextureTests
             renderer.SetWorldSelection(new WorldSelection([node], [key]));
             // A spot 4 m up shining straight down, its cone 60 degrees.
             LocalLight Lamp(DictionaryTexture? texture) => WorldLightBinding.ToLocal(Spot(), Matrix4x4.CreateTranslation(0, 0, 4),
-                new GtaLightValues(Vector4.Zero, 0, 0, texture))!.Value;
+                GtaDrawableLightRules.Of(new GtaLightValues(Vector4.Zero, 0, 0, texture)))!.Value;
             (int X, int Y)[] points = [(24, 16), (40, 16), (32, 10), (32, 22)];
             float[] Points(LocalLight light)
             {
