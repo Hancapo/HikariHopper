@@ -39,6 +39,13 @@ internal sealed unsafe partial class ViewportRenderer
     private BindGroupLayout? terrainLayout;
     private RenderPipeline? terrainSurfaces, terrainReflected;
     private BindGroupLayout? furLayout, cableLayout;
+
+    // GTA V's material groups' layouts, which its world's families draw with too: Gta5/surface.wgsl's, terrain.wgsl's,
+    // fur.wgsl's and cable.wgsl's.
+    internal BindGroupLayout SurfaceLayout => materialLayout!;
+    internal BindGroupLayout TerrainLayout => terrainLayout!;
+    internal BindGroupLayout FurLayout => furLayout!;
+    internal BindGroupLayout CableLayout => cableLayout!;
     private RenderPipeline? furSurfaces, furReflected, cableSurfaces, glassPvSurfaces;
     private Sampler? surfaceSampler;
     private int anisotropy = Core.GraphicsSettings.DefaultAnisotropy;
@@ -523,7 +530,7 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     // With a uniform buffer of its own, filled with the values; or reading one it had, as it is.
-    private BindGroup MaterialGroup(SurfaceMaterial material, float[] values, Buffer? had = null, ulong offset = 0)
+    internal BindGroup MaterialGroup(SurfaceMaterial material, float[] values, Buffer? had = null, ulong offset = 0)
     {
         Buffer uniforms = had ?? device.CreateBuffer(new BufferDescriptor { Size = SurfaceMaterial.UniformBytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
         if (had is null)
@@ -572,7 +579,7 @@ internal sealed unsafe partial class ViewportRenderer
 
     // A missing combo height map has no fur, so only the first shell shows; a missing mask, no fur at all; a missing
     // colour map changes nothing.
-    private BindGroup FurGroup(SurfaceMaterial material, Buffer? had = null, ulong offset = 0) => MaterialBindGroup(new BindGroupDescriptor
+    internal BindGroup FurGroup(SurfaceMaterial material, Buffer? had = null, ulong offset = 0) => MaterialBindGroup(new BindGroupDescriptor
     {
         Layout = furLayout!,
         Entries =
@@ -593,13 +600,13 @@ internal sealed unsafe partial class ViewportRenderer
         ],
     });
 
-    private BindGroup CableGroup(SurfaceMaterial material, Buffer? had = null, ulong offset = 0) => device.CreateBindGroup(new BindGroupDescriptor
+    internal BindGroup CableGroup(SurfaceMaterial material, Buffer? had = null, ulong offset = 0) => device.CreateBindGroup(new BindGroupDescriptor
     {
         Layout = cableLayout!,
         Entries = [new BindGroupEntry { Binding = 0, Buffer = had ?? MaterialUniforms(material), Offset = offset, Size = SurfaceMaterial.UniformBytes }],
     });
 
-    private BindGroup TerrainGroup(SurfaceMaterial material, Buffer? had = null, ulong offset = 0)
+    internal BindGroup TerrainGroup(SurfaceMaterial material, Buffer? had = null, ulong offset = 0)
     {
         Buffer uniforms = had ?? device.CreateBuffer(new BufferDescriptor { Size = SurfaceMaterial.UniformBytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
         if (had is null)
@@ -793,7 +800,7 @@ internal sealed unsafe partial class ViewportRenderer
     /// A game image on the GPU, uploaded once per scene; null when its format or shape can't be drawn, a cube among
     /// them (<see cref="CubeView"/>).
     /// </summary>
-    private TextureView? View(DictionaryTexture? texture) => texture is { Shape.Dimension: CommonFury.Textures.TextureDimension.Cube } ? null : Uploaded(texture);
+    internal TextureView? View(DictionaryTexture? texture) => texture is { Shape.Dimension: CommonFury.Textures.TextureDimension.Cube } ? null : Uploaded(texture);
 
     /// <summary>A game cube on the GPU, as <see cref="View"/> has an image; null for anything else.</summary>
     private TextureView? CubeView(DictionaryTexture? texture) => texture is { Shape.Dimension: CommonFury.Textures.TextureDimension.Cube } ? Uploaded(texture) : null;

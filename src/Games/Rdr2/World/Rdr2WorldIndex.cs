@@ -12,7 +12,7 @@ namespace HikariHopper.Core;
 internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lod, RpfTextureCatalog assets, RpfReadSession reads, Rdr2Crypto crypto)
     : WorldIndex(root, mapCount, lod)
 {
-    public override IReadOnlyList<Rendering.WorldFamily> Families { get; } = [Rendering.WorldFamily.Rdr2, Rendering.WorldFamily.Rdr2Water];
+    public override GameModule Module => GameCatalog.Modules.OfType<global::HikariHopper.Games.Rdr2.Rdr2Game>().First();
 
     public RpfTextureCatalog Assets { get; } = assets;
 

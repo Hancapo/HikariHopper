@@ -247,7 +247,7 @@ public sealed class WorldMemoryTests
     {
         internal readonly ConcurrentDictionary<WorldAssetKey, int> Reads = new();
 
-        public override IReadOnlyList<WorldFamily> Families => [WorldFamily.Gta];
+        public override GameModule Module => GameCatalog.Modules[0];
 
         public override WorldAsset LoadAsset(WorldAssetKey key)
         {

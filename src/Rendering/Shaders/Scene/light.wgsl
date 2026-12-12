@@ -121,7 +121,7 @@ fn lod_light_cluster() -> u32 {
     return ((slice * 36u + cell.y) * 64u + cell.x) * 2u;
 }
 
-// The scene behind the water, copied before water is drawn (ViewportRenderer.Water.cs): its colour and its depth.
+// The scene behind the water, copied before water is drawn (ViewportRenderer.WaterBackground.cs): its colour and its depth.
 @group(2) @binding(7) var water_background: texture_2d<f32>;
 @group(2) @binding(8) var water_depth: texture_depth_2d;
 // What GTA V's water reflects: its sky and clouds, drawn from the mirrored view (light.water_reflection).

@@ -82,6 +82,10 @@ public sealed class Rdr2Game : GameModule
     // Its world's colour grading and exposure meter (Rendering/Rdr2Lighting.cs).
     internal override Rendering.GameLighting CreateLighting(Rendering.ViewportRenderer renderer) => new Rendering.Rdr2Lighting(renderer);
 
+    // Its world's surfaces (Rendering/Families): water before the rest.
+    internal override IEnumerable<Rendering.MaterialFamily> CreateMaterialFamilies(Rendering.ViewportRenderer renderer) =>
+        [new Rendering.Rdr2WaterFamily(renderer), new Rendering.Rdr2SurfaceFamily(renderer)];
+
     // RPF8, read and written through RedFury, with the tables HikariHopper ships when it isn't given the game's.
     public override ArchiveFormat Archives { get; } = new(Rpf8ArchiveNode.Magic, Rpf8ArchiveNode.OpenRoot, Rpf8Writer.Instance);
 }

@@ -187,8 +187,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     /// </summary>
     public override bool LoadsConcurrently => true;
 
-    public override IReadOnlyList<Rendering.WorldFamily> Families { get; } = [Rendering.WorldFamily.Gta, Rendering.WorldFamily.GtaTerrain, Rendering.WorldFamily.GtaWater, Rendering.WorldFamily.GtaCable,
-        Rendering.WorldFamily.GtaFur, Rendering.WorldFamily.GtaGlassPv];
+    public override GameModule Module => GameCatalog.Modules.OfType<global::HikariHopper.Games.Gta5.Gta5Game>().First();
 
     public override WorldAsset LoadAsset(WorldAssetKey key)
     {

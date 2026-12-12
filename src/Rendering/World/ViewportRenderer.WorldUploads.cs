@@ -58,8 +58,8 @@ internal sealed unsafe partial class ViewportRenderer
     {
         var pending = new PendingWorldUpload(asset);
         var queued = new HashSet<object>();
-        foreach (var (_, material, rdr2) in asset.Layout.Kept)
-            foreach (DictionaryTexture? texture in rdr2 is not null ? rdr2.Textures : material.BoundTextures())
+        foreach (var (_, material, _) in asset.Layout.Kept)
+            foreach (DictionaryTexture? texture in FamilyOf(material).Textures(material))
                 if (texture is not null && pending.Read.Add(texture) && asset.TextureId(texture) is var id && pending.Ids.Add(id)
                     && !worldTextures.ContainsKey(id) && queued.Add(id))
                     pending.Textures.Enqueue(texture);
@@ -188,92 +188,37 @@ internal sealed unsafe partial class ViewportRenderer
         worldNodeAssetsDirty = worldSourcesDirty = worldVisibilityDirty = true;
     }
 
-    // A fur surface, as Gta5/world_fur.wgsl draws it: a mesh per shell, each with its own copy of the material's values
-    // saying which shell it is (the model viewer draws the shells as instances, which here are the placements), drawn
-    // from both sides; the first shell alone casts, as the surface itself.
-    private void AddFurShells(PendingWorldUpload pending, WorldGpuAsset uploaded, int i,
-        Dictionary<(int Material, uint Shell), (BindGroup Group, WorldSlice Uniforms)> shells)
-    {
-        var (part, material, _) = pending.Layout.Kept[i];
-        CreateWorldFamily(WorldFamily.GtaFur);
-        foreach (DictionaryTexture? texture in material.BoundTextures())
-            if (texture is not null && pending.Source.TextureId(texture) is var id && !uploaded.Textures.Contains(id))
-                uploaded.Textures.Add(id);
-        SurfacePart placed = pending.Layout.Placed[i];
-        for (uint shell = 0; shell < FurShells; shell++)
-        {
-            if (!shells.TryGetValue((part.Material, shell), out var group))
-            {
-                WorldSlice uniforms = UniformPages.Allocate(SurfaceMaterial.UniformBytes);
-                float[] values = [.. material.Uniforms];
-                values[FurShellValue] = shell;
-                queue.WriteBuffer(uniforms.Buffer, uniforms.Offset, (ReadOnlySpan<float>)values);
-                group = (FurGroup(material, uniforms.Buffer, uniforms.Offset), uniforms);
-                shells.Add((part.Material, shell), group);
-            }
-            SurfacePart surface = shell == 0 ? placed : placed with { Passes = placed.Passes & ~ScenePasses.Shadow };
-            uploaded.Meshes.Add(new WorldMesh(surface, group.Group, group.Uniforms, AlphaMode.Opaque, true, false, WorldFamily.GtaFur));
-        }
-    }
-
-    // Where in a fur material's values the shell a world's copy draws is (Gta5/fur.wgsl's fade.z).
-    private const int FurShellValue = 38;
-
-    // Its surfaces' material groups (each material's values in the uniform pages) and meshes, and its depth runs.
+    // Its surfaces' material groups (each material's values in the uniform pages) and meshes, and its depth runs. Each
+    // surface is drawn as the first of its game's families to claim its material says (MaterialFamily), each of its
+    // copies (fur's shells, each with its own copy of the material's values) with its own group, the first alone casting.
     private void AddWorldMeshes(PendingWorldUpload pending, WorldGpuAsset uploaded)
     {
-        var groups = new Dictionary<int, (BindGroup Group, WorldSlice Uniforms)>();
-        var shells = new Dictionary<(int Material, uint Shell), (BindGroup Group, WorldSlice Uniforms)>();
+        var groups = new Dictionary<(int Material, int Copy), (BindGroup Group, WorldSlice Uniforms)>();
         foreach (int i in pending.Layout.Order)
         {
-            var (part, material, rdr2) = pending.Layout.Kept[i];
-            if (rdr2 is null && material.Fur)
-            {
-                AddFurShells(pending, uploaded, i, shells);
-                continue;
-            }
-            WorldFamily family = rdr2 is not null ? rdr2.Water ? WorldFamily.Rdr2Water : WorldFamily.Rdr2
-                : material.Water is not null ? WorldFamily.GtaWater : material.Terrain ? WorldFamily.GtaTerrain
-                : material.Cable ? WorldFamily.GtaCable : material.VertexLitGlass ? WorldFamily.GtaGlassPv : WorldFamily.Gta;
-            if (!groups.TryGetValue(part.Material, out var group))
-            {
-                CreateWorldFamily(family);
-                WorldSlice uniforms;
-                if (rdr2 is not null)
-                {
-                    uniforms = UniformPages.Allocate(Rdr2Material.UniformBytes);
-                    queue.WriteBuffer(uniforms.Buffer, uniforms.Offset, (ReadOnlySpan<byte>)rdr2.Uniforms);
-                    group = (Rdr2Group(rdr2, uniforms.Buffer, uniforms.Offset), uniforms);
-                }
-                else if (material.Water is { } water)
-                {
-                    uniforms = UniformPages.Allocate(GtaWater.UniformBytes);
-                    queue.WriteBuffer(uniforms.Buffer, uniforms.Offset, (ReadOnlySpan<float>)water.Uniforms());
-                    group = (GtaWaterGroup(water, uniforms.Buffer, uniforms.Offset), uniforms);
-                }
-                else
-                {
-                    uniforms = UniformPages.Allocate(SurfaceMaterial.UniformBytes);
-                    queue.WriteBuffer(uniforms.Buffer, uniforms.Offset, (ReadOnlySpan<float>)material.Uniforms);
-                    group = (material.Terrain ? TerrainGroup(material, uniforms.Buffer, uniforms.Offset)
-                        : material.Cable ? CableGroup(material, uniforms.Buffer, uniforms.Offset)
-                        : MaterialGroup(material, material.Uniforms, uniforms.Buffer, uniforms.Offset), uniforms);
-                }
-                groups.Add(part.Material, group);
-                foreach (DictionaryTexture? texture in rdr2 is not null ? rdr2.Textures : material.BoundTextures())
-                    if (texture is not null && pending.Source.TextureId(texture) is var id && !uploaded.Textures.Contains(id))
-                        uploaded.Textures.Add(id);
-            }
-            // Terrain is solid ground, as the model viewer draws it; water is blended over the scene behind it, and so
-            // are cables.
-            AlphaMode mode = family is WorldFamily.Rdr2Water or WorldFamily.GtaWater or WorldFamily.GtaCable ? AlphaMode.Blend
-                : material.Terrain ? AlphaMode.Opaque : material.Decal ? AlphaMode.Blend : material.AlphaMode;
-            if (mode == AlphaMode.Mask && rdr2?.SubSampled == true && pending.Layout.Placed[i].Shown)
+            var (part, material, _) = pending.Layout.Kept[i];
+            MaterialFamily family = FamilyOf(material);
+            family.CreateWorld();
+            WorldMeshStyle style = family.Style(material, pending.Source.Tree);
+            SurfacePart placed = pending.Layout.Placed[i];
+            if (style.Mode == AlphaMode.Mask && style.SubSampled && placed.Shown)
                 uploaded.SubSampled = true;
-            uploaded.Meshes.Add(new WorldMesh(pending.Layout.Placed[i], group.Group, group.Uniforms, mode, rdr2?.DoubleSided ?? false,
-                material.Decal && family is not (WorldFamily.Rdr2Water or WorldFamily.GtaWater), family, rdr2 is null && material.NightOnly,
-                rdr2 is null && (material.CullsBack && !(pending.Source.Tree && material.CutOutBucket) || material.Glass || material.MapGlass),
-                rdr2 is null && material.Modulates, material.Water?.OverWater == true, material.Water?.OnGround == true));
+            for (int copy = 0; copy < family.Copies; copy++)
+            {
+                if (!groups.TryGetValue((part.Material, copy), out var group))
+                {
+                    WorldSlice uniforms = UniformPages.Allocate((ulong)family.UniformBytes);
+                    queue.WriteBuffer(uniforms.Buffer, uniforms.Offset, family.Uniforms(material, copy));
+                    group = (family.Group(material, uniforms.Buffer, uniforms.Offset), uniforms);
+                    groups.Add((part.Material, copy), group);
+                    foreach (DictionaryTexture? texture in family.Textures(material))
+                        if (texture is not null && pending.Source.TextureId(texture) is var id && !uploaded.Textures.Contains(id))
+                            uploaded.Textures.Add(id);
+                }
+                SurfacePart surface = copy == 0 ? placed : placed with { Passes = placed.Passes & ~ScenePasses.Shadow };
+                uploaded.Meshes.Add(new WorldMesh(surface, group.Group, group.Uniforms, style.Mode, style.DoubleSided, style.Decal, family,
+                    style.NightOnly, style.CullsBack, style.Modulates, style.OverWater, style.OnGround));
+            }
         }
         // RedFury's depth runs: adjacent casters of a level, one draw each (a fur surface's first shell among them).
         foreach (WorldMesh mesh in uploaded.Meshes.Where(m => m.Caster))

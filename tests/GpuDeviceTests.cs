@@ -115,7 +115,7 @@ public sealed class GpuDeviceTests
             // The worlds' pipelines back as the warm-up left them, which runs once for every test: the warm-up's own test,
             // run after this one, checks they're there.
             var warm = new ViewportRenderer(gpu);
-            warm.PrepareWorldFamilies(Enum.GetValues<WorldFamily>());
+            warm.PrepareWorlds();
             warm.Dispose();
         }
         Assert.True(result.Type == HikariHopper.Gpu.ErrorType.NoError, $"{result.Type}: {result.Message}");
