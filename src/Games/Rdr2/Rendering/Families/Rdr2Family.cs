@@ -5,30 +5,50 @@ using Buffer = HikariHopper.Gpu.Buffer;
 namespace HikariHopper.Rendering;
 
 /// <summary>
-/// A kind of surface Red Dead Redemption 2's world is drawn with: RedFury's material (Rdr2Material, Rdr2/surface.wgsl's
-/// values and slots), drawn from both sides where it says, blended as a decal, its cut-outs perhaps leaving their
-/// sub-sampled alpha.
+/// A kind of surface Red Dead Redemption 2's models and world are drawn with: RedFury's material (Rdr2Material,
+/// Rdr2/surface.wgsl's values and slots), drawn from both sides where it says, blended as a decal, its cut-outs perhaps
+/// leaving their sub-sampled alpha. Its families share its surfaces' layout and group (Rdr2SurfaceFamily).
 /// </summary>
 internal abstract class Rdr2Family(ViewportRenderer renderer) : MaterialFamily(renderer)
 {
-    internal override BindGroupLayout Layout => Renderer.Rdr2Layout;
+    /// <summary>
+    /// The textures RDR2's material reads in its fragment stage: its 24 slots, and Scene/light.wgsl's shadow and reflection
+    /// maps. A GPU that can't bind as many draws its models' materials with GTA V's plain surface instead.
+    /// </summary>
+    internal const uint TextureSlots = Rdr2Material.Slots + 2;
+
+    // Its surfaces' family, whose layout and group its others share.
+    private protected Rdr2SurfaceFamily Surface => Renderer.Family<Rdr2SurfaceFamily>();
+
+    internal override BindGroupLayout Layout => Surface.MaterialLayout;
 
     internal override int UniformBytes => Rdr2Material.UniformBytes;
 
     internal override ReadOnlySpan<byte> Uniforms(SurfaceMaterial material, int copy) => material.Rdr2!.Uniforms;
 
-    internal override BindGroup Group(SurfaceMaterial material, Buffer uniforms, ulong offset) => Renderer.Rdr2Group(material.Rdr2!, uniforms, offset);
+    internal override BindGroup Group(SurfaceMaterial material, Buffer uniforms, ulong offset) => Surface.MaterialGroup(material.Rdr2!, uniforms, offset);
 
     internal override IEnumerable<DictionaryTexture?> Textures(SurfaceMaterial material) => material.Rdr2!.Textures;
 
     internal override WorldMeshStyle Style(SurfaceMaterial material, bool tree) =>
         new(Water ? AlphaMode.Blend : material.Decal ? AlphaMode.Blend : material.AlphaMode, DoubleSided: material.Rdr2!.DoubleSided,
             Decal: material.Decal && !Water, SubSampled: material.Rdr2.SubSampled);
+
+    internal override bool Supported => Surface.DeviceBindsSlots;
 }
 
-/// <summary>RDR2's surfaces (Rdr2/world.wgsl): what isn't its water.</summary>
+/// <summary>
+/// RDR2's surfaces (Rdr2/surface.wgsl over Rdr2/material.wgsl in the model viewer, Rdr2/world.wgsl in its world): what
+/// isn't its water. Its viewer pipelines are made the first time one of its materials is shown, so GTA V's drawables
+/// don't wait for its shader.
+/// </summary>
 internal sealed class Rdr2SurfaceFamily(ViewportRenderer renderer) : Rdr2Family(renderer)
 {
+    private bool? bindsSlots;
+    private BindGroupLayout? layout;
+    private Sampler? clampSampler;
+    private TextureView? black;
+
     internal override string Name => "rdr2-world";
 
     internal override bool Claims(SurfaceMaterial material) => material.Rdr2 is not null;
@@ -46,6 +66,111 @@ internal sealed class Rdr2SurfaceFamily(ViewportRenderer renderer) : Rdr2Family(
     protected override string PickModule => "world/rdr2-pick";
 
     protected override bool PicksThroughMaterial => true;
+
+    /// <summary>Whether the device binds as many textures as RDR2's material reads.</summary>
+    internal bool DeviceBindsSlots
+    {
+        get
+        {
+            if (bindsSlots is { } known)
+                return known;
+            Renderer.Device.GetLimits(out Limits limits);
+            bindsSlots = limits.MaxSampledTexturesPerShaderStage >= TextureSlots;
+            return bindsSlots.Value;
+        }
+    }
+
+    /// <summary>RDR2's material group's layout, made with its viewer pipelines when first asked for.</summary>
+    internal BindGroupLayout MaterialLayout
+    {
+        get
+        {
+            CreateViewer();
+            return layout!;
+        }
+    }
+
+    // In the model viewer, one of RDR2's materials on a device that can bind its slots: its water among them, drawn as
+    // its other surfaces.
+    internal override bool ClaimsInViewer(SurfaceMaterial material) => material.Rdr2 is not null && Supported;
+
+    // Culled only when solid and not drawn from both sides, as RedFury's CullBackFaces.
+    internal override RenderPipeline ViewerSolid(SurfaceMaterial material, AlphaMode mode, bool culled, bool reflected) =>
+        reflected ? ViewReflected! : mode == AlphaMode.Mask || material.Rdr2?.DoubleSided == true ? ViewDoubleSided! : ViewSolid!;
+
+    internal override RenderPipeline ViewerBlended(bool modulates, bool culled, bool reflected) => reflected ? ViewBlendedReflected! : ViewBlended!;
+
+    // Its layout, its viewer pipelines, and its cut-outs' shadow: their depth where RedFury's simple alpha test keeps
+    // them (Rdr2/shadow.wgsl).
+    protected override void AssignViewer()
+    {
+        var entries = new List<BindGroupLayoutEntry>
+        {
+            new()
+            {
+                Binding = 0,
+                Visibility = ShaderStage.Vertex | ShaderStage.Fragment,
+                Buffer = new BufferBindingLayout { Type = BufferBindingType.Uniform, MinBindingSize = Rdr2Material.UniformBytes },
+            },
+            new() { Binding = 1, Visibility = ShaderStage.Fragment, Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering } },
+        };
+        for (int slot = 0; slot < Rdr2Material.Slots; slot++)
+            entries.Add(new BindGroupLayoutEntry
+            {
+                Binding = (uint)(slot + 2),
+                // The tint palette is read per vertex.
+                Visibility = slot == 12 ? ShaderStage.Vertex | ShaderStage.Fragment : ShaderStage.Fragment,
+                Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
+            });
+        entries.Add(new BindGroupLayoutEntry { Binding = 26, Visibility = ShaderStage.Fragment, Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering } });
+        BindGroupLayout material = layout = Renderer.Device.CreateBindGroupLayout(new BindGroupLayoutDescriptor { Entries = [.. entries] });
+        Lazy<ShaderModule> shader = Renderer.LazyModule("rdr2/surface");
+        RenderPipeline Make(CullMode cull, bool blend, bool reflected) => Renderer.ViewerSurfacePipeline("rdr2", shader, material, cull, blend, reflected);
+        ViewSolid = Make(CullMode.Back, blend: false, reflected: false);
+        ViewDoubleSided = Make(CullMode.None, blend: false, reflected: false);
+        ViewBlended = ViewBlendedCulled = ViewModulated = Make(CullMode.None, blend: true, reflected: false);
+        ViewReflected = ViewDoubleSidedReflected = Make(CullMode.None, blend: false, reflected: true);
+        ViewBlendedReflected = Make(CullMode.None, blend: true, reflected: true);
+        ViewMaskedShadow = Renderer.ViewerMaskedShadowPipeline("rdr2-shadow-masked", "rdr2/shadow", "vs_rdr2_shadow", "fs_rdr2_shadow", material, [0, 3, 5]);
+        // RedFury's clamped sampler, for the terrain's macro colour and lookup maps.
+        clampSampler = Renderer.Device.CreateSampler(new SamplerDescriptor
+        {
+            AddressModeU = AddressMode.ClampToEdge,
+            AddressModeV = AddressMode.ClampToEdge,
+            AddressModeW = AddressMode.ClampToEdge,
+            MagFilter = FilterMode.Linear,
+            MinFilter = FilterMode.Linear,
+            MipmapFilter = MipmapFilterMode.Linear,
+            LodMinClamp = 0,
+            LodMaxClamp = 32,
+            MaxAnisotropy = 1,
+        });
+        black = Renderer.Solid(0, 0, 0, 255);
+    }
+
+    /// <summary>
+    /// An RDR2 material's group, its values read from <paramref name="uniforms"/>: its slots as RedFury binds them, a
+    /// colour slot through its sRGB view; a missing slot as RedFury fills it: a flat normal for a normal map, black for
+    /// the emissive map, a checkerboard for a colour map it names that wasn't found, white otherwise.
+    /// </summary>
+    internal BindGroup MaterialGroup(Rdr2Material material, Buffer uniforms, ulong offset)
+    {
+        BindGroupLayout materialLayout = MaterialLayout;
+        var entries = new List<BindGroupEntry>
+        {
+            new() { Binding = 0, Buffer = uniforms, Offset = offset, Size = Rdr2Material.UniformBytes },
+            new() { Binding = 1, Sampler = Renderer.MaterialSampler },
+        };
+        for (int slot = 0; slot < Rdr2Material.Slots; slot++)
+        {
+            DictionaryTexture? texture = material.Textures[slot];
+            TextureView? view = material.Srgb(slot) ? Renderer.SrgbView(texture) : Renderer.View(texture);
+            view ??= Rdr2Material.NormalSlots.Contains(slot) ? Renderer.Flat : slot == 3 ? black! : material.RequiredTextures[slot] ? Renderer.Missing : Renderer.White;
+            entries.Add(new BindGroupEntry { Binding = (uint)(slot + 2), TextureView = view });
+        }
+        entries.Add(new BindGroupEntry { Binding = 26, Sampler = clampSampler! });
+        return Renderer.MaterialBindGroup(new BindGroupDescriptor { Layout = materialLayout, Entries = [.. entries] });
+    }
 }
 
 /// <summary>RDR2's water (Rdr2/water.wgsl): only ever blended, over the copy of the scene behind it, and never picked.</summary>
@@ -56,6 +181,9 @@ internal sealed class Rdr2WaterFamily(ViewportRenderer renderer) : Rdr2Family(re
     internal override bool Claims(SurfaceMaterial material) => material.Rdr2 is { Water: true };
 
     internal override bool Water => true;
+
+    // The model viewer draws its water as RDR2's other surfaces.
+    internal override bool ClaimsInViewer(SurfaceMaterial material) => false;
 
     protected override string WorldModule => "world/rdr2-water";
 

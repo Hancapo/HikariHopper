@@ -59,8 +59,6 @@ internal sealed unsafe partial class ViewportRenderer
     private readonly BindGroup[] shadowGroups = new BindGroup[ShadowCascades];
     private BindGroupLayout? shadowViewLayout;
     private RenderPipeline? shadowPipeline;
-    // Cut-out surfaces, with their material for the diffuse map's alpha (made with the surface pipelines).
-    private RenderPipeline? maskedShadowPipeline;
     private RenderPipeline? groundShadowPipeline;
     private BindGroup? noGroup;
     private BindGroupLayout? tonemapLayout;
@@ -656,24 +654,32 @@ internal sealed unsafe partial class ViewportRenderer
             pass.SetVertexBuffer(0, surfaceVertices!);
             pass.SetIndexBuffer(surfaceIndices!, IndexFormat.Uint32);
             for (int i = 0; i < surfaceParts.Length; i++)
-                if (surfaceParts[i].Mode != AlphaMode.Blend && !CutOut(i) && !Rdr2CutOut(i) && partsShown[i] && (night || !partNightOnly[i])
-                    && surfaceParts[i].Part.Casts)
+                if (surfaceParts[i].Mode != AlphaMode.Blend && !CutOut(i) && Casts(i))
                     pass.DrawIndexed(surfaceParts[i].Part.IndexCount, 1, surfaceParts[i].Part.FirstIndex, surfaceParts[i].Part.BaseVertex, 0);
-            // Then the cut-out ones, each with its material for its diffuse map: only what the main pass keeps casts.
-            pass.SetPipeline(maskedShadowPipeline!);
-            for (int i = 0; i < surfaceParts.Length; i++)
-                if (CutOut(i) && partsShown[i] && (night || !partNightOnly[i]) && surfaceParts[i].Part.Casts)
-                {
-                    pass.SetBindGroup(1, surfaceParts[i].Material);
-                    pass.DrawIndexed(surfaceParts[i].Part.IndexCount, 1, surfaceParts[i].Part.FirstIndex, surfaceParts[i].Part.BaseVertex, 0);
-                }
-            // RDR2's cut-out ones, through theirs.
-            DrawRdr2Shadow(pass);
+            // Then the cut-out ones, each family's through its material (for its diffuse map's alpha): only what the
+            // main pass keeps casts.
+            foreach (MaterialFamily family in Families)
+            {
+                if (family.ViewMaskedShadow is not { } caster)
+                    continue;
+                bool any = false;
+                for (int i = 0; i < surfaceParts.Length; i++)
+                    if (CutOut(i) && surfaceParts[i].Family == family && Casts(i))
+                    {
+                        if (!any)
+                            pass.SetPipeline(caster);
+                        any = true;
+                        pass.SetBindGroup(1, surfaceParts[i].Material);
+                        pass.DrawIndexed(surfaceParts[i].Part.IndexCount, 1, surfaceParts[i].Part.FirstIndex, surfaceParts[i].Part.BaseVertex, 0);
+                    }
+            }
             pass.End();
         }
 
-        // Terrain's material is laid out differently, and cuts nothing out; fur casts as its first shell, its surface.
-        bool CutOut(int i) => surfaceParts[i].Mode == AlphaMode.Mask && surfaceParts[i].Kind == PartKind.Surface;
+        // Cut out through its material where its family has a caster for that: terrain's and fur's are solid, fur casting
+        // as its first shell, its surface.
+        bool CutOut(int i) => surfaceParts[i].Mode == AlphaMode.Mask && surfaceParts[i].Family.ViewMaskedShadow is not null;
+        bool Casts(int i) => partsShown[i] && (night || !partNightOnly[i]) && surfaceParts[i].Part.Casts;
     }
 
     /// <summary>The drawable's shadow on the backdrop's ground, over the backdrop just drawn.</summary>

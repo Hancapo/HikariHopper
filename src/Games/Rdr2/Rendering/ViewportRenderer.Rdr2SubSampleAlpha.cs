@@ -105,8 +105,8 @@ internal sealed partial class ViewportRenderer
     private bool SurfacesSubSampled()
     {
         for (int i = 0; i < surfaceParts.Length; i++)
-            if (surfaceParts[i].Kind == PartKind.Rdr2 && surfaceParts[i].Mode == AlphaMode.Mask && partsShown[i] && surfaceParts[i].Part.Shown
-                && partRdr2[i]?.SubSampled == true)
+            if (surfaceParts[i].Family is Rdr2SurfaceFamily && surfaceParts[i].Mode == AlphaMode.Mask && partsShown[i] && surfaceParts[i].Part.Shown
+                && shownMaterials?[surfaceParts[i].Part.Material].Rdr2?.SubSampled == true)
                 return true;
         return false;
     }
