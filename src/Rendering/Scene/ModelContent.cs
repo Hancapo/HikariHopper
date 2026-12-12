@@ -10,6 +10,7 @@ using FiveFury.Ydr;
 using FiveFury.Yft;
 using FiveFury.Ynv;
 using FiveFury.Ytd;
+using HikariHopper.Textures;
 
 namespace HikariHopper.Rendering;
 
@@ -33,7 +34,7 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
     /// what its viewer's textures button shows.
     /// </summary>
     /// <exception cref="InvalidDataException">The file isn't one this can read.</exception>
-    public static (IReadOnlyList<Texture> Textures, GameTarget Target) EmbeddedTextures(string name, ReadOnlySpan<byte> data)
+    public static (IReadOnlyList<DictionaryTexture> Textures, GameTarget Target) EmbeddedTextures(string name, ReadOnlySpan<byte> data)
     {
         // RDR2's, through RedFury; the edition is only GTA V's, so Legacy stands for it.
         if (Textures.Rdr2TextureSource.IsRdr2(data))
@@ -58,10 +59,10 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
                 throw new InvalidDataException($"{name} isn't a drawable.");
         }
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var textures = new List<Texture>();
+        var textures = new List<DictionaryTexture>();
         foreach (TextureDictionary dictionary in drawables.Select(d => d.TextureDictionary).OfType<TextureDictionary>().Distinct())
-            foreach (Texture texture in dictionary.Textures)
-                if (texture.Name is { } own && seen.Add(own))
+            foreach (DictionaryTexture texture in Gta5Textures.Of(dictionary))
+                if (texture.Name.Length > 0 && seen.Add(texture.Name))
                     textures.Add(texture);
         return (textures, target);
     }
@@ -73,16 +74,17 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
     /// referred to the dictionaries' textures refer to the ones put in, by name, or by the name it was given
     /// (<paramref name="renamed"/>, by the name it had).
     /// </summary>
-    internal static void PutEmbedded(IReadOnlyList<Drawable> drawables, IReadOnlyList<Texture> textures,
+    internal static void PutEmbedded(IReadOnlyList<Drawable> drawables, IReadOnlyList<DictionaryTexture> textures,
         IReadOnlyDictionary<string, string>? renamed = null, Dictionary<TextureReference, string>? first = null)
     {
         // Each reference to an embedded texture by the name it had when read (kept from the first time across calls):
         // what the renames go from, so putting the same textures in again changes nothing more.
         first ??= new Dictionary<TextureReference, string>(ReferenceEqualityComparer.Instance);
+        // As FiveFury holds them: each the very texture it was read as when unchanged.
         var named = new Dictionary<string, Texture>(StringComparer.OrdinalIgnoreCase);
-        foreach (Texture texture in textures)
-            if (texture.Name is { } name)
-                named[name] = texture;
+        foreach (DictionaryTexture texture in textures)
+            if (texture.Name.Length > 0)
+                named[texture.Name] = YtdSource.ToTexture(texture);
         List<TextureDictionary> dictionaries = [.. drawables.Select(drawable => drawable.TextureDictionary).OfType<TextureDictionary>()
             .Distinct(ReferenceEqualityComparer.Instance).Cast<TextureDictionary>()];
         var own = new HashSet<string>(dictionaries.SelectMany(dictionary => dictionary.Textures).Select(texture => texture.Name).OfType<string>(),
@@ -118,7 +120,7 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
                 else
                     dictionary.Textures.RemoveAt(i);
             }
-        Texture[] added = [.. textures.Where(texture => texture.Name is { } name && !placed.Contains(name)).DistinctBy(texture => texture.Name, StringComparer.OrdinalIgnoreCase)];
+        Texture[] added = [.. named.Where(pair => !placed.Contains(pair.Key)).Select(pair => pair.Value)];
         if (added.Length == 0)
             return;
         if (dictionaries.Count == 0)
@@ -133,7 +135,7 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
 
     /// <exception cref="InvalidDataException">The file isn't one this can read.</exception>
     public static ModelContent Read(string name, ReadOnlySpan<byte> data, IReadOnlyList<byte[]>? dictionaries = null,
-        IReadOnlyList<NearbyDictionary>? nearby = null, IReadOnlyList<FiveFury.Textures.Texture>? overrides = null,
+        IReadOnlyList<NearbyDictionary>? nearby = null, IReadOnlyList<DictionaryTexture>? overrides = null,
         Func<string, IReadOnlyList<NearbyDictionary>?>? elsewhere = null, IReadOnlyList<NearbyDictionary>? beside = null,
         RedFury.Collisions.CollisionMaterialCatalog? rdr2Materials = null, IReadOnlyDictionary<string, string>? renamed = null)
     {
@@ -211,9 +213,9 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
     }
 
     // The dictionaries named for a model, as the viewer reads them; those that can't be read left out.
-    private static List<TextureDictionary> Parsed(IReadOnlyList<byte[]>? dictionaries)
+    private static List<IReadOnlyList<DictionaryTexture>> Parsed(IReadOnlyList<byte[]>? dictionaries)
     {
-        var named = new List<TextureDictionary>();
+        var named = new List<IReadOnlyList<DictionaryTexture>>();
         foreach (byte[] dictionary in dictionaries ?? [])
         {
             try

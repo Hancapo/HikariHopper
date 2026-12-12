@@ -231,7 +231,7 @@ public sealed class FragmentViewerTests
                 dictionary.Textures.Add(new Texture(name, 4, 4, GameFormat.BC1Unorm, 1, new byte[8]));
             return new FiveFury.Ytd.Ytd(dictionary).Write();
         }
-        var named = FiveFury.Ytd.Ytd.Read(Dictionary("adder_body")).Dictionary;
+        var named = Gta5Textures.Of(FiveFury.Ytd.Ytd.Read(Dictionary("adder_body")).Dictionary);
         var reads = new List<string>();
         NearbyDictionary Nearby(string file, params string[] names)
         {

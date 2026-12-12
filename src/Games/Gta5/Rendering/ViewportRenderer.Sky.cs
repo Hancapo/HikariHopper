@@ -1,7 +1,7 @@
 using System.Numerics;
 using HikariHopper.Gpu;
+using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
-using GameTexture = FiveFury.Textures.Texture;
 
 namespace HikariHopper.Rendering;
 
@@ -193,7 +193,7 @@ internal sealed unsafe partial class ViewportRenderer
             perlinView = perlinMap.CreateView();
         }
         var owned = new List<HikariHopper.Gpu.Texture>();
-        TextureView Own(GameTexture? source, TextureView missing)
+        TextureView Own(DictionaryTexture? source, TextureView missing)
         {
             if (source is null || CreateTexture(source) is not var (texture, block))
                 return missing;

@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using HikariHopper.Rendering.World;
 using RedFury.World;
 using HikariHopper.Gpu;
+using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
 
 namespace HikariHopper.Rendering;
@@ -33,7 +34,7 @@ internal sealed unsafe partial class ViewportRenderer
     private uint FlashMilliseconds => unchecked((uint)flashClock.ElapsedMilliseconds);
 
     // LightTextureLayer, made once.
-    private Func<FiveFury.Textures.Texture, int>? lightTextureLayer;
+    private Func<DictionaryTexture, int>? lightTextureLayer;
 
     /// <summary>The world's lights, copied: each frame draws at most 512, nearest the camera; none removes them all.</summary>
     public void SetLocalLights(IReadOnlyList<LocalLight> lights) => localLights = [.. lights];

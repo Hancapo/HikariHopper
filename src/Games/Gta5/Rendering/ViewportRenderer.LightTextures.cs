@@ -1,5 +1,5 @@
 using HikariHopper.Gpu;
-using GameTexture = FiveFury.Textures.Texture;
+using HikariHopper.Textures;
 
 namespace HikariHopper.Rendering;
 
@@ -19,14 +19,14 @@ internal sealed unsafe partial class ViewportRenderer
     private BindGroupLayout? lightTextureSourceLayout;
     private RenderPipeline? lightTexturePipeline;
     // Which texture each layer holds and the frame that last wanted it; the textures that can't be drawn.
-    private readonly GameTexture?[] lightTextureHeld = new GameTexture?[LightTextureLayers];
+    private readonly DictionaryTexture?[] lightTextureHeld = new DictionaryTexture?[LightTextureLayers];
     private readonly long[] lightTextureWanted = new long[LightTextureLayers];
-    private readonly HashSet<GameTexture> lightTextureUndrawable = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<DictionaryTexture> lightTextureUndrawable = new(ReferenceEqualityComparer.Instance);
     private long lightTextureFrame;
     private CommandEncoder? lightTextureEncoder;
 
     /// <summary>The textures held in the layers now; for tests.</summary>
-    internal IReadOnlyList<GameTexture?> LightTexturesHeld => lightTextureHeld;
+    internal IReadOnlyList<DictionaryTexture?> LightTexturesHeld => lightTextureHeld;
 
     private void CreateLightTextures()
     {
@@ -81,7 +81,7 @@ internal sealed unsafe partial class ViewportRenderer
 
     // The layer holding a light's projected texture this frame, drawn into now if it isn't there yet: a free layer, or
     // the one wanted longest ago, unless every layer is wanted this frame; below nought for none.
-    private int LightTextureLayer(GameTexture texture)
+    private int LightTextureLayer(DictionaryTexture texture)
     {
         if (lightTextures is null || lightTextureEncoder is null || lightTextureUndrawable.Contains(texture))
             return -1;
@@ -110,7 +110,7 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     // The game's texture drawn over a layer; false when its format or shape can't be drawn.
-    private bool DrawLightTexture(GameTexture texture, int layer)
+    private bool DrawLightTexture(DictionaryTexture texture, int layer)
     {
         if (CreateTexture(texture) is not var (source, block))
             return false;

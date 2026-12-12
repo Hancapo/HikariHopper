@@ -1,7 +1,7 @@
 using System.Numerics;
 using HikariHopper.Gpu;
+using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
-using GameTexture = FiveFury.Textures.Texture;
 
 namespace HikariHopper.Rendering;
 
@@ -180,8 +180,8 @@ internal sealed unsafe partial class ViewportRenderer
         cloudHatClampAlong ??= Hat(AddressMode.ClampToEdge);
         cloudHatWrap ??= Hat(AddressMode.Repeat);
         var owned = new List<HikariHopper.Gpu.Texture>();
-        var views = new Dictionary<GameTexture, TextureView>(ReferenceEqualityComparer.Instance);
-        TextureView Own(GameTexture? source)
+        var views = new Dictionary<DictionaryTexture, TextureView>(ReferenceEqualityComparer.Instance);
+        TextureView Own(DictionaryTexture? source)
         {
             if (source is null)
                 return clear!;

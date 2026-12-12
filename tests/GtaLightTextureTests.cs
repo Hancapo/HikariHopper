@@ -9,6 +9,7 @@ using FiveFury.Textures;
 using FiveFury.Ydr;
 using HikariHopper.Rendering;
 using HikariHopper.Rendering.World;
+using HikariHopper.Textures;
 using RedFury.World;
 using GameTexture = FiveFury.Textures.Texture;
 
@@ -40,12 +41,12 @@ public sealed class GtaLightTextureTests
         var dictionary = new TextureDictionary();
         GameTexture projected = Texture("Prop_Light_Proj");
         dictionary.Textures.Add(projected);
-        var lookup = new TextureLookup([dictionary], []);
-        Assert.Same(projected, lookup.FindHash(CommonFury.Hashing.Jenkins.Hash("prop_light_proj")));
+        var lookup = new TextureLookup([Gta5Textures.Of(dictionary)], []);
+        Assert.Same(Gta5Textures.Of(projected), lookup.FindHash(CommonFury.Hashing.Jenkins.Hash("prop_light_proj")));
         Assert.Null(lookup.FindHash(CommonFury.Hashing.Jenkins.Hash("another")));
         Assert.Null(lookup.FindHash(0));
         var attributes = new LightAttrDef { ProjectedTextureKey = CommonFury.Hashing.Jenkins.Hash("prop_light_proj") };
-        Assert.Same(projected, GtaLightValues.From(attributes, lookup).ProjectedTexture);
+        Assert.Same(Gta5Textures.Of(projected), GtaLightValues.From(attributes, lookup).ProjectedTexture);
         Assert.Null(GtaLightValues.From(attributes).ProjectedTexture);
         Assert.Null(GtaLightValues.From(new LightAttrDef(), lookup).ProjectedTexture);
     }
@@ -53,7 +54,7 @@ public sealed class GtaLightTextureTests
     [Fact]
     public void A_point_or_spot_takes_its_texture_turned_by_its_placed_tangent_and_a_capsule_none()
     {
-        GameTexture texture = Texture("proj");
+        DictionaryTexture texture = Gta5Textures.Of(Texture("proj"))!;
         var values = new GtaLightValues(Vector4.Zero, 0, 0, texture);
         Matrix4x4 turned = Matrix4x4.CreateRotationZ(MathF.PI / 2);
         LocalLight spot = WorldLightBinding.ToLocal(Spot(), turned, values)!.Value;
@@ -69,7 +70,7 @@ public sealed class GtaLightTextureTests
     [Fact]
     public void The_frame_writes_a_textured_lights_tangent_and_layer_and_none_without_one()
     {
-        GameTexture texture = Texture("proj");
+        DictionaryTexture texture = Gta5Textures.Of(Texture("proj"))!;
         LocalLight light = WorldLightBinding.ToLocal(Spot(), Matrix4x4.CreateTranslation(0, 10, 0), new GtaLightValues(Vector4.Zero, 0, 0, texture))!.Value;
         var frame = new LocalLightFrame();
         frame.Update([light], Vector3.Zero, Vector3.UnitY, .1f, 1, Vector3.Zero, 12, 0, t => ReferenceEquals(t, texture) ? 5 : -1);
@@ -126,7 +127,7 @@ public sealed class GtaLightTextureTests
             var node = new WorldLodNode(new WorldEntityId(1, 0), null, key, Matrix4x4.Identity, Vector3.Zero, 30, 1000, 0, 0);
             renderer.SetWorldSelection(new WorldSelection([node], [key]));
             // A spot 4 m up shining straight down, its cone 60 degrees.
-            LocalLight Lamp(GameTexture? texture) => WorldLightBinding.ToLocal(Spot(), Matrix4x4.CreateTranslation(0, 0, 4),
+            LocalLight Lamp(DictionaryTexture? texture) => WorldLightBinding.ToLocal(Spot(), Matrix4x4.CreateTranslation(0, 0, 4),
                 new GtaLightValues(Vector4.Zero, 0, 0, texture))!.Value;
             (int X, int Y)[] points = [(24, 16), (40, 16), (32, 10), (32, 22)];
             float[] Points(LocalLight light)
@@ -136,7 +137,8 @@ public sealed class GtaLightTextureTests
                 return [.. points.Select(p => GtaCoronaTests.HdrRed(gpu, renderer, p.X, p.Y))];
             }
             float[] plain = Points(Lamp(null));
-            GameTexture white = Texture("white", true), black = Texture("black", false), half = Texture("half");
+            DictionaryTexture white = Gta5Textures.Of(Texture("white", true))!, black = Gta5Textures.Of(Texture("black", false))!,
+                half = Gta5Textures.Of(Texture("half"))!;
             float[] whiteLit = Points(Lamp(white));
             float[] blackLit = Points(Lamp(black));
             float[] halfLit = Points(Lamp(half));

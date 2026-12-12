@@ -46,8 +46,8 @@ public sealed class GtaWaterWavesTests
             renderer.Camera.Free = true;
             renderer.Camera.Place(eye, 0, .3f);
             renderer.SetTime(12);
-            static FiveFury.Textures.Texture Waves(string name) =>
-                new(name, 4, 4, CommonFury.Textures.TextureFormat.R8Unorm, 1, [.. Enumerable.Range(0, 16).Select(i => (byte)(i * 16))]);
+            static HikariHopper.Textures.DictionaryTexture Waves(string name) =>
+                Gta5Textures.Of(new FiveFury.Textures.Texture(name, 4, 4, CommonFury.Textures.TextureFormat.R8Unorm, 1, [.. Enumerable.Range(0, 16).Select(i => (byte)(i * 16))]))!;
             // A shore wave quad and a calming quad around the camera, so every pass runs.
             var waves = new GtaWaterWaves(Waves("oceanwaves"), Waves("shorewaves"), GameWeatherWater.Parse(Weather, "EXTRASUNNY")!,
                 [new GtaCalmingQuad(new Vector4(-40, -40, -20, -20), .5f)], [new GtaWaveQuad(new Vector4(-20, -20, 20, 20), 1, Vector2.UnitX)]);

@@ -1,6 +1,7 @@
 using System.Numerics;
 using FiveFury.Extensions;
 using HikariHopper.Rendering.World;
+using HikariHopper.Textures;
 using RedFury.World;
 using VectorMath = CommonFury.Numerics.VectorMath;
 
@@ -13,7 +14,7 @@ namespace HikariHopper.Rendering;
 /// dictionaries (none without one, or where they haven't it).
 /// </summary>
 internal readonly record struct GtaLightValues(Vector4 CullingPlane, byte LightFadeDistance, byte SpecularFadeDistance,
-    FiveFury.Textures.Texture? ProjectedTexture = null)
+    DictionaryTexture? ProjectedTexture = null)
 {
     public static GtaLightValues From(LightAttrDef light, TextureLookup? lookup = null) =>
         new(light.CullingPlane, light.LightFadeDistance, light.SpecularFadeDistance,
