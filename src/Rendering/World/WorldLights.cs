@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
+using HikariHopper.Textures;
 using RedFury.World;
 using TransformMath = CommonFury.Numerics.TransformMath;
 using VectorMath = CommonFury.Numerics.VectorMath;
@@ -84,7 +85,7 @@ internal readonly record struct LocalLight
     public byte Flashiness { get; init; }
 
     /// <summary>The texture it projects across its light (GTA V's); none by default.</summary>
-    public FiveFury.Textures.Texture? ProjectedTexture { get; init; }
+    public DictionaryTexture? ProjectedTexture { get; init; }
 
     /// <summary>The way up its projected texture, a unit across <see cref="Direction"/>; none without one.</summary>
     public Vector3 Tangent { get; init; }
@@ -179,7 +180,7 @@ internal sealed class LocalLightFrame
     /// nought for none (the light lit plain).
     /// </param>
     internal void Update(IReadOnlyList<LocalLight> lights, Vector3 eye, Vector3 forward, float near, float aspect, Vector3 relativeTo, float hours = 12,
-        uint milliseconds = 0, Func<FiveFury.Textures.Texture, int>? textureLayer = null)
+        uint milliseconds = 0, Func<DictionaryTexture, int>? textureLayer = null)
     {
         Count = 0;
         Vector3 right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitZ)), up = Vector3.Cross(right, forward);

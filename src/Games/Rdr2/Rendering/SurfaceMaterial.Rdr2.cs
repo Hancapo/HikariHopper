@@ -1,4 +1,4 @@
-using FiveFury.Textures;
+using HikariHopper.Textures;
 using RedMaterial = RedFury.Drawables.Material;
 using RedReference = RedFury.Drawables.TextureReference;
 
@@ -16,7 +16,7 @@ internal sealed partial class SurfaceMaterial
     /// textures, Gta5/surface.wgsl's plain textured program over its colour and bumps. Textures it names that aren't found
     /// are in <see cref="MissingTextures"/>.
     /// </summary>
-    public static SurfaceMaterial FromRdr2(RedMaterial material, Func<RedReference, Texture?> resolve)
+    public static SurfaceMaterial FromRdr2(RedMaterial material, Func<RedReference, DictionaryTexture?> resolve)
     {
         Rdr2Material rdr2 = Rdr2Material.From(material, resolve);
         var result = new SurfaceMaterial

@@ -1,7 +1,7 @@
 using System.Numerics;
 using HikariHopper.Gpu;
+using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
-using GameTexture = FiveFury.Textures.Texture;
 
 namespace HikariHopper.Rendering;
 
@@ -344,7 +344,7 @@ internal sealed unsafe partial class ViewportRenderer
         // The game's dome and its textures, or a sphere where its files haven't them, with nothing on it.
         Rdr2SkyDome shape = sky.Dome ?? Rdr2SkyDome.Sphere();
         var owned = new List<HikariHopper.Gpu.Texture>();
-        TextureView Own(GameTexture? source)
+        TextureView Own(DictionaryTexture? source)
         {
             if (source is null || CreateTexture(source) is not var (texture, block))
                 return clear!;

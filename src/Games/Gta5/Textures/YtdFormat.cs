@@ -32,6 +32,8 @@ public sealed record YtdSource(GameTarget Target) : TextureDictionarySource
 {
     // The FiveFury texture each texture of the editor's was read as; edits find theirs through DictionaryTexture.Original.
     private static readonly ConditionalWeakTable<DictionaryTexture, Texture> Read = [];
+    // And back: one texture each, so the viewers and the editor share it, and its upload.
+    private static readonly ConditionalWeakTable<Texture, DictionaryTexture> Converted = [];
 
     public static YtdSource Legacy { get; } = new(GameTarget.Legacy);
 
@@ -41,13 +43,16 @@ public sealed record YtdSource(GameTarget Target) : TextureDictionarySource
 
     public override int MaximumDimension => Target == GameTarget.Enhanced ? 0xFFFF : 0x7FFF;
 
-    /// <summary>The editor's texture for one FiveFury read.</summary>
-    public static DictionaryTexture Of(Texture texture)
+    /// <summary>
+    /// The texture for one FiveFury read, the same one each time: over its pixels, not a copy. One FiveFury can't lay out
+    /// is refused (<see cref="ValidationException"/>).
+    /// </summary>
+    public static DictionaryTexture Of(Texture texture) => Converted.GetValue(texture, static texture =>
     {
         var read = new DictionaryTexture(texture.Name ?? "", texture.ToSurface());
         Read.AddOrUpdate(read, texture);
         return read;
-    }
+    });
 
     /// <summary>
     /// <paramref name="texture"/> as FiveFury writes it: the very texture it was read as when unchanged, a copy of that

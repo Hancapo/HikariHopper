@@ -296,7 +296,7 @@ public sealed class GtaCloudHatsTests
     {
         GameClouds clouds = Clouds();
         GtaCloudHatGeometry geometry = new([0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 1, 0, 0, 1], [0, 0, 0], new CloudHatEffect(true, true, false, false),
-            [new(.1f, .2f, .3f, .4f), new(.5f, .6f, 1, 1), new(1, 1, 1, 1), new(175, .75f, 1, 1), new(1, 1, 1, 1)], new FiveFury.Textures.Texture?[6]);
+            [new(.1f, .2f, .3f, .4f), new(.5f, .6f, 1, 1), new(1, 1, 1, 1), new(175, .75f, 1, 1), new(1, 1, 1, 1)], new HikariHopper.Textures.DictionaryTexture?[6]);
         GtaCloudHatLayer[] layers = [.. clouds.Hats[0].Layers.Select(layer => new GtaCloudHatLayer(layer, [geometry]))];
         return new GtaCloudHats(clouds.Hats[0], layers, clouds.Settings!, clouds.CamPositionScaler, clouds.AltitudeScrollScaler, 1, clouds.WindMin, clouds.WindMax);
     }
@@ -428,8 +428,8 @@ public sealed class GtaCloudHatsTests
             FiveFury.Ytyp.BaseArchetypeDef archetype = archetypes[Name(layer.Filename)];
             uint asset = archetype.AssetName.Value != 0 ? archetype.AssetName.Value : archetype.Name.Value;
             var drawable = FiveFury.Ydr.Ydr.Read(game.FileSystem.Resolve(new CommonFury.Hashing.Hash32(asset), FiveFury.Assets.GameFileType.Ydr).Value!.ReadStandalone()).Drawable;
-            FiveFury.Textures.TextureDictionary[] dictionaries = game.FileSystem.Resolve(archetype.TextureDictionary, FiveFury.Assets.GameFileType.Ytd).Value is { } ytd
-                ? [FiveFury.Ytd.Ytd.Read(ytd.ReadStandalone()).Dictionary] : [];
+            IReadOnlyList<HikariHopper.Textures.DictionaryTexture>[] dictionaries = game.FileSystem.Resolve(archetype.TextureDictionary, FiveFury.Assets.GameFileType.Ytd).Value is { } ytd
+                ? [Gta5Textures.Of(FiveFury.Ytd.Ytd.Read(ytd.ReadStandalone()).Dictionary)] : [];
             layers[layer.Filename] = GtaCloudHatGeometry.From(drawable, dictionaries);
         }
         return layers;
@@ -501,8 +501,8 @@ public sealed class GtaCloudHatsTests
         uint[] faces = [0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4, 1, 0, 5, 2, 1, 5, 3, 2, 5, 0, 3, 5];
         uint[] indices = [.. faces, .. faces.Reverse()];
         Vector4[] material = [Vector4.Zero, new(0, 0, 1, 1), Vector4.One, new(175, .75f, 1, 1), Vector4.One];
-        GtaCloudHatGeometry fast = new(vertices, indices, new CloudHatEffect(false, false, true, false), material, new FiveFury.Textures.Texture?[6]);
-        GtaCloudHatGeometry soft = new(vertices, indices, new CloudHatEffect(true, true, false, false), material, new FiveFury.Textures.Texture?[6]);
+        GtaCloudHatGeometry fast = new(vertices, indices, new CloudHatEffect(false, false, true, false), material, new HikariHopper.Textures.DictionaryTexture?[6]);
+        GtaCloudHatGeometry soft = new(vertices, indices, new CloudHatEffect(true, true, false, false), material, new HikariHopper.Textures.DictionaryTexture?[6]);
         var layer = new CloudHatLayerDefinition("ring", 0, 1, 1, 0, 0, 0, 0);
         CloudHatDefinition hat = clouds.Hats[0] with { Layers = [layer], Scale = new Vector3(2000, 2000, 1500) };
         return new GtaCloudHats(hat, [new GtaCloudHatLayer(layer, [fast, soft])], clouds.Settings!, clouds.CamPositionScaler, clouds.AltitudeScrollScaler, 1,

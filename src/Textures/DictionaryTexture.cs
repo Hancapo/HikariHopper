@@ -3,7 +3,7 @@ using CommonFury.Textures;
 namespace HikariHopper.Textures;
 
 /// <summary>
-/// A texture in an edited dictionary, as the editor works on every game's: its name and its encoded pixels (CommonFury's
+/// A texture as the editor and the viewers hold every game's: its name and its encoded pixels (CommonFury's
 /// <see cref="TextureSurface"/>). What else its game stores with it (GTA V's usage and descriptor, RDR2's tile mode)
 /// stays with the texture it was read as, <see cref="Original"/>, which the dictionary's source writes it back with.
 /// </summary>

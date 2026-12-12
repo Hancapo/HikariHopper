@@ -1,5 +1,4 @@
-using CommonFury.Textures;
-using FiveFury.Textures;
+using HikariHopper.Textures;
 
 namespace HikariHopper.Rendering;
 
@@ -57,11 +56,11 @@ internal sealed class TextureLookup
     /// <summary>How much of the dictionaries of each kind is read looking for a model's missing textures.</summary>
     public const long SearchLimit = 512L * 1024 * 1024;
 
-    private readonly Dictionary<string, Texture> textures = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, Texture> overrides = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DictionaryTexture> textures = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DictionaryTexture> overrides = new(StringComparer.OrdinalIgnoreCase);
     private readonly Search nearby, beside;
     private readonly IReadOnlyList<NearbyDictionary> ownHigh;
-    private Dictionary<string, Texture>? highTextures;
+    private Dictionary<string, DictionaryTexture>? highTextures;
     private readonly Func<string, IReadOnlyList<NearbyDictionary>?>? elsewhere;
     private readonly HashSet<string> read = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> diagnostics = [];
@@ -84,18 +83,17 @@ internal sealed class TextureLookup
     /// when the game has none, null when it can't say (it isn't ready, or the model isn't in the game's RPFs).
     /// </param>
     /// <param name="beside">The other dictionaries beside the model, searched in this order when the directory can't say.</param>
-    public TextureLookup(IReadOnlyList<TextureDictionary> named, IReadOnlyList<NearbyDictionary> nearby, IReadOnlyList<Texture>? overrides = null,
+    public TextureLookup(IReadOnlyList<IReadOnlyList<DictionaryTexture>> named, IReadOnlyList<NearbyDictionary> nearby, IReadOnlyList<DictionaryTexture>? overrides = null,
         Func<string, IReadOnlyList<NearbyDictionary>?>? elsewhere = null, IReadOnlyList<NearbyDictionary>? beside = null)
     {
-        foreach (TextureDictionary dictionary in named)
+        foreach (IReadOnlyList<DictionaryTexture> dictionary in named)
             Add(dictionary);
         this.nearby = new Search([.. nearby.Where(dictionary => !dictionary.OwnHighDefinition)]);
         ownHigh = [.. nearby.Where(dictionary => dictionary.OwnHighDefinition)];
         this.beside = new Search(beside ?? []);
         this.elsewhere = elsewhere;
-        foreach (Texture texture in overrides ?? [])
-            if (texture.Name is { } name)
-                this.overrides.TryAdd(name, texture);
+        foreach (DictionaryTexture texture in overrides ?? [])
+            this.overrides.TryAdd(texture.Name, texture);
     }
 
     /// <summary>
@@ -105,24 +103,23 @@ internal sealed class TextureLookup
     public IReadOnlyDictionary<string, string>? Renamed { get; init; }
 
     /// <summary>The texture taking the place of this name's, even a model's own, if there is one.</summary>
-    public Texture? Override(string name) => overrides.GetValueOrDefault(Renamed?.GetValueOrDefault(name, name) ?? name);
+    public DictionaryTexture? Override(string name) => overrides.GetValueOrDefault(Renamed?.GetValueOrDefault(name, name) ?? name);
 
     /// <summary>
     /// The texture of this name in the model's own high-definition dictionaries, which takes the place of the model's
     /// own; null when it has none or they hold none of the name. They're read the first time one is asked for.
     /// </summary>
-    public Texture? HighDefinition(string name)
+    public DictionaryTexture? HighDefinition(string name)
     {
         if (ownHigh.Count == 0)
             return null;
         if (highTextures is null)
         {
-            highTextures = new Dictionary<string, Texture>(StringComparer.OrdinalIgnoreCase);
+            highTextures = new Dictionary<string, DictionaryTexture>(StringComparer.OrdinalIgnoreCase);
             foreach (NearbyDictionary dictionary in ownHigh)
                 if (Parse(dictionary) is { } parsed)
-                    foreach (Texture texture in parsed.Textures)
-                        if (texture.Name is { } textureName)
-                            highTextures.TryAdd(textureName, texture);
+                    foreach (DictionaryTexture texture in parsed)
+                        highTextures.TryAdd(texture.Name, texture);
         }
         return highTextures.GetValueOrDefault(name);
     }
@@ -131,9 +128,9 @@ internal sealed class TextureLookup
     public IReadOnlyList<string> Diagnostics => diagnostics;
 
     /// <summary>The texture of this name, searching the game's dictionaries for it if it has to; null if none has it.</summary>
-    public Texture? Find(string name)
+    public DictionaryTexture? Find(string name)
     {
-        if (textures.TryGetValue(name, out Texture? texture) || (texture = Scan(nearby, name, "the game's dictionaries for it")) is not null)
+        if (textures.TryGetValue(name, out DictionaryTexture? texture) || (texture = Scan(nearby, name, "the game's dictionaries for it")) is not null)
             return texture;
         if (elsewhere?.Invoke(name) is { } holding)
         {
@@ -164,7 +161,7 @@ internal sealed class TextureLookup
     }
 
     // Reads the dictionaries of a search one at a time, from where it got to, until one holds the texture.
-    private Texture? Scan(Search search, string name, string what)
+    private DictionaryTexture? Scan(Search search, string name, string what)
     {
         while (search.Next < search.Dictionaries.Count)
         {
@@ -176,7 +173,7 @@ internal sealed class TextureLookup
                 break;
             }
             search.Searched += dictionary.Size;
-            if (Read(dictionary) && textures.TryGetValue(name, out Texture? texture))
+            if (Read(dictionary) && textures.TryGetValue(name, out DictionaryTexture? texture))
                 return texture;
         }
         return null;
@@ -191,7 +188,7 @@ internal sealed class TextureLookup
         return true;
     }
 
-    private TextureDictionary? Parse(NearbyDictionary dictionary)
+    private IReadOnlyList<DictionaryTexture>? Parse(NearbyDictionary dictionary)
     {
         try
         {
@@ -211,28 +208,27 @@ internal sealed class TextureLookup
     /// The texture whose name hashes to <paramref name="hash"/> in the dictionaries named for the model and those read
     /// since, as the game finds a light's projected texture by its key; null if none has it.
     /// </summary>
-    public Texture? FindHash(uint hash)
+    public DictionaryTexture? FindHash(uint hash)
     {
         if (hash == 0)
             return null;
         if (hashed is null || hashedCount != textures.Count)
         {
             hashed = [];
-            foreach ((string name, Texture texture) in textures)
+            foreach ((string name, DictionaryTexture texture) in textures)
                 hashed.TryAdd(CommonFury.Hashing.Jenkins.Hash(name), texture);
             hashedCount = textures.Count;
         }
         return hashed.GetValueOrDefault(hash);
     }
 
-    private Dictionary<uint, Texture>? hashed;
+    private Dictionary<uint, DictionaryTexture>? hashed;
     private int hashedCount;
 
-    private void Add(TextureDictionary dictionary)
+    private void Add(IReadOnlyList<DictionaryTexture> dictionary)
     {
-        foreach (Texture texture in dictionary.Textures)
-            if (texture.Name is { } name)
-                textures.TryAdd(name, texture);
+        foreach (DictionaryTexture texture in dictionary)
+            textures.TryAdd(texture.Name, texture);
     }
 
     private sealed class Search(IReadOnlyList<NearbyDictionary> dictionaries)

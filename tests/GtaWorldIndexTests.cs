@@ -81,7 +81,7 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.True(roads.Length >= 2, $"{roads.Length} assets sharing a dictionary");
             Rendering.World.WorldAsset[] together = new Rendering.World.WorldAsset[roads.Length];
             Parallel.For(0, roads.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => together[i] = index.LoadAsset(roads[i]));
-            FiveFury.Textures.Texture[][] bound = [.. together.Select(item => item.Scene.Materials.SelectMany(material => material.BoundTextures()).OfType<FiveFury.Textures.Texture>()
+            HikariHopper.Textures.DictionaryTexture[][] bound = [.. together.Select(item => item.Scene.Materials.SelectMany(material => material.BoundTextures()).OfType<HikariHopper.Textures.DictionaryTexture>()
                 .ToArray())];
             var shared = bound.SelectMany(textures => textures).GroupBy(texture => texture.Name, StringComparer.OrdinalIgnoreCase);
             Assert.Contains(shared, same => same.Count() > 1);

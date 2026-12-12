@@ -3,7 +3,7 @@ using CommonFury.Assets;
 using CommonFury.Vertices;
 using FiveFury.Drawables;
 using FiveFury.Textures;
-using GameTexture = FiveFury.Textures.Texture;
+using HikariHopper.Textures;
 
 namespace HikariHopper.Rendering;
 
@@ -15,14 +15,14 @@ namespace HikariHopper.Rendering;
 /// <param name="Vertices">Each vertex's place, then its two sets of coordinates: <see cref="Stride"/> bytes each.</param>
 /// <param name="Indices">The dome's triangles.</param>
 /// <param name="Visuals">visualsettings.dat's settings for the sky.</param>
-internal sealed record GtaSkyDome(float[] Vertices, uint[] Indices, GameTexture? Noise, GameTexture? HighDetail, GameTexture? Dither,
-    GameTexture? Stars, GameTexture? Moon, GtaSkyVisuals Visuals)
+internal sealed record GtaSkyDome(float[] Vertices, uint[] Indices, DictionaryTexture? Noise, DictionaryTexture? HighDetail, DictionaryTexture? Dither,
+    DictionaryTexture? Stars, DictionaryTexture? Moon, GtaSkyVisuals Visuals)
 {
     /// <summary>
     /// The water's noise map (graphics.ytd's waternoise), which pushes its ripples about as they're simulated
     /// (ViewportRenderer.WaterRipples.cs); none leaves them still.
     /// </summary>
-    public GameTexture? WaterNoise { get; init; }
+    public DictionaryTexture? WaterNoise { get; init; }
 
     /// <summary>What the water's waves are simulated with (ViewportRenderer.WaterWaves.cs); none leaves the water flat.</summary>
     public GtaWaterWaves? Waves { get; init; }
@@ -60,8 +60,8 @@ internal sealed record GtaSkyDome(float[] Vertices, uint[] Indices, GameTexture?
             }
         if (indices.Count == 0)
             return null;
-        GameTexture? Named(string name) =>
-            textures?.Textures.FirstOrDefault(texture => string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase));
+        DictionaryTexture? Named(string name) =>
+            Gta5Textures.Of(textures?.Textures.FirstOrDefault(texture => string.Equals(texture.Name, name, StringComparison.OrdinalIgnoreCase)));
         return new GtaSkyDome([.. vertices], [.. indices], Named("baseperlinnoise3channel"), Named("noise16_p"), Named("dither"),
             Named("starfield"), Named("moon-new"), visuals);
     }

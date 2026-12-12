@@ -5,8 +5,8 @@ using CommonFury.Numerics;
 using FiveFury.Drawables;
 using FiveFury.Ymap;
 using HikariHopper.Rendering.World;
+using HikariHopper.Textures;
 using RedFury.World;
-using GameTexture = FiveFury.Textures.Texture;
 
 namespace HikariHopper.Rendering;
 
@@ -399,8 +399,8 @@ internal sealed class GtaHeightMap
 }
 
 /// <summary>What the coronas are drawn with, read from the game: graphics.ytd's two textures, the settings, the LOD lights and the height map.</summary>
-internal sealed record GtaCoronaData(GameTexture? Corona, GameTexture? Flare, GtaCoronaVisuals Visuals, GtaLodLights LodLights, GtaHeightMap? HeightMap,
-    GtaDistantLights? Distant = null, GameTexture? DistantLight = null, GameTexture? WaterNoise = null, GtaTrafficLights? Traffic = null);
+internal sealed record GtaCoronaData(DictionaryTexture? Corona, DictionaryTexture? Flare, GtaCoronaVisuals Visuals, GtaLodLights LodLights, GtaHeightMap? HeightMap,
+    GtaDistantLights? Distant = null, DictionaryTexture? DistantLight = null, DictionaryTexture? WaterNoise = null, GtaTrafficLights? Traffic = null);
 
 /// <summary>
 /// One corona as the GPU draws it (Gta5/coronas.wgsl's Corona): where it is and what the game registers it from, a

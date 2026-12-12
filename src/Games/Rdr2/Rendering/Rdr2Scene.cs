@@ -1,7 +1,7 @@
 using System.Numerics;
 using CommonFury.Assets;
 using CommonFury.Numerics;
-using FiveFury.Textures;
+using HikariHopper.Textures;
 using RedDrawable = RedFury.Drawables.Drawable;
 using RedGeometry = RedFury.Drawables.DrawableGeometry;
 using RedModel = RedFury.Drawables.DrawableModel;
@@ -60,9 +60,9 @@ internal static class Rdr2Scene
     public static byte[] EmbeddedDictionary(string name, ReadOnlySpan<byte> data) =>
         RedYtd.Create(Embedded(name, data).Select(RedFury.Textures.TextureImage.FromTexture)).Write();
 
-    /// <summary>The same textures, as the viewer's texture model has them (what Extract writes as DDS); volume textures left out.</summary>
-    public static IReadOnlyList<Texture> EmbeddedTextures(string name, ReadOnlySpan<byte> data) =>
-        [.. Embedded(name, data).Select(Rdr2Textures.Of).OfType<Texture>()];
+    /// <summary>The same textures, as the viewers draw them (what Extract writes as DDS); those they don't draw left out.</summary>
+    public static IReadOnlyList<DictionaryTexture> EmbeddedTextures(string name, ReadOnlySpan<byte> data) =>
+        [.. Embedded(name, data).Select(Rdr2Textures.Of).OfType<DictionaryTexture>()];
 
     // The drawables' own textures, each name once.
     private static List<RedTexture> Embedded(string name, ReadOnlySpan<byte> data)
@@ -178,10 +178,10 @@ internal static class Rdr2Scene
     /// One of the world's assets as a scene: its textures found by <paramref name="find"/> when the drawables don't carry
     /// them (the world's bindings, by hash), and nothing the model viewer alone shows (its skeleton's lines, its edges).
     /// </summary>
-    internal static DrawableScene BuildWorld(IReadOnlyList<Placed> models, Func<RedReference, Texture?> find) =>
+    internal static DrawableScene BuildWorld(IReadOnlyList<Placed> models, Func<RedReference, DictionaryTexture?> find) =>
         Build(models, find, TextureLookup.None, viewer: false);
 
-    private static DrawableScene Build(IReadOnlyList<Placed> models, Func<RedReference, Texture?> find, TextureLookup lookup, bool viewer)
+    private static DrawableScene Build(IReadOnlyList<Placed> models, Func<RedReference, DictionaryTexture?> find, TextureLookup lookup, bool viewer)
     {
         // Every drawable's own textures, for all of them: a fragment's extra drawables use its main drawable's materials,
         // and its textures, without a dictionary of their own.
@@ -189,7 +189,7 @@ internal static class Rdr2Scene
         foreach (RedYtd dictionary in models.Select(model => model.Drawable.EmbeddedTextures).OfType<RedYtd>())
             if (!own.Contains(dictionary))
                 own.Add(dictionary);
-        Texture? Resolve(RedReference reference)
+        DictionaryTexture? Resolve(RedReference reference)
         {
             // An edit in the texture editor first, then the model's own high-definition texture, which takes the place of
             // the one it embeds, as the game swaps it in up close.

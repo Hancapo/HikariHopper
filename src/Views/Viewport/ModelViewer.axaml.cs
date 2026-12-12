@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using HikariHopper.Core;
 using HikariHopper.Infrastructure;
 using HikariHopper.Rendering;
+using HikariHopper.Textures;
 using HikariHopper.ViewModels;
 using HikariHopper.Views.Controls;
 
@@ -344,7 +345,7 @@ public partial class ModelViewer : UserControl, IModalContent
     // What the drawable is read from: the file's bytes, until its embedded textures are saved into it; the textures
     // saved for a fragment or dictionary, which can't take them back, over its own; and the game's dictionaries, once found.
     private byte[] data = [];
-    private IReadOnlyList<FiveFury.Textures.Texture>? savedTextures;
+    private IReadOnlyList<DictionaryTexture>? savedTextures;
 
     // The textures renamed in the editor since the file was read, by the names the file gives them: how the drawable read
     // from it again finds savedTextures, which have the names they have now.
@@ -370,7 +371,7 @@ public partial class ModelViewer : UserControl, IModalContent
 
     // The embedded textures the texture editor saved into the drawable (null while they're the file's own), and which
     // change of them is shown, and which was last saved: the drawable has unsaved changes while those differ.
-    private IReadOnlyList<FiveFury.Textures.Texture>? modelTextures;
+    private IReadOnlyList<DictionaryTexture>? modelTextures;
     private int textureRevision, savedTextureRevision;
 
     /// <summary>Whether shader values or embedded textures are changed and not saved.</summary>
@@ -395,8 +396,7 @@ public partial class ModelViewer : UserControl, IModalContent
             return Task.CompletedTask;
         bool rdr2 = Textures.Rdr2TextureSource.IsRdr2(data);
         TextureState? before = rdr2 ? null : TexturesNow;
-        // The models hold FiveFury's textures: each saved one as the texture it was read as, or a new one.
-        IReadOnlyList<FiveFury.Textures.Texture> textures = [.. saved.Textures.Select(Textures.YtdSource.ToTexture)];
+        IReadOnlyList<DictionaryTexture> textures = saved.Textures;
         // A GTA V .ydr takes them back into itself; a fragment's or a dictionary's, and RDR2's, which are a dictionary of
         // their own saved elsewhere, are laid over its own.
         if (file.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase) && !rdr2)
@@ -432,7 +432,7 @@ public partial class ModelViewer : UserControl, IModalContent
 
     // The drawable's embedded textures at a change of them, and which change that is (0 the file's own): just the
     // textures, so taking one back keeps what was done to the drawable since (a geometry's entry of its own, saved).
-    private readonly record struct TextureState(IReadOnlyList<FiveFury.Textures.Texture> Textures, int Revision);
+    private readonly record struct TextureState(IReadOnlyList<DictionaryTexture> Textures, int Revision);
 
     private TextureState TexturesNow =>
         new(modelTextures ?? savedTextures ?? ModelContent.EmbeddedTextures(file.Name, data).Textures, textureRevision);
@@ -501,7 +501,7 @@ public partial class ModelViewer : UserControl, IModalContent
         do
         {
             byte[] current = data;
-            IReadOnlyList<FiveFury.Textures.Texture>? edited = savedTextures;
+            IReadOnlyList<DictionaryTexture>? edited = savedTextures;
             Dictionary<string, string>? renamed = savedRenames;
             game = gameDictionaries;
             (again, failure) = await Task.Run(() => Read(file, current, game, edited, renamed));
@@ -1197,20 +1197,20 @@ public partial class ModelViewer : UserControl, IModalContent
     /// Every texture the drawable is drawn with, once each by name: its own and those found for it elsewhere (beside it,
     /// in the game's dictionaries), as they are now, edits saved in the texture editor included.
     /// </summary>
-    internal IReadOnlyList<FiveFury.Textures.Texture> DrawnTextures()
+    internal IReadOnlyList<DictionaryTexture> DrawnTextures()
     {
         if (surfaces is not { } scene)
             return [];
-        var named = new Dictionary<string, FiveFury.Textures.Texture>(StringComparer.OrdinalIgnoreCase);
+        var named = new Dictionary<string, DictionaryTexture>(StringComparer.OrdinalIgnoreCase);
         // The materials its geometry is drawn with: a shader entry none of it uses draws nothing.
         IEnumerable<SurfaceMaterial> drawn = scene.Parts.Select(part => part.Material).Distinct()
             .Where(index => index >= 0 && index < scene.Materials.Count).Order().Select(index => scene.Materials[index]);
         foreach (SurfaceMaterial material in drawn)
         {
-            IEnumerable<FiveFury.Textures.Texture?> textures = material.Rdr2 is { } rdr2
+            IEnumerable<DictionaryTexture?> textures = material.Rdr2 is { } rdr2
                 ? rdr2.Textures
                 : material.BoundTextures();
-            foreach (FiveFury.Textures.Texture? texture in textures)
+            foreach (DictionaryTexture? texture in textures)
                 if (texture is not null)
                     named.TryAdd(texture.Name, texture);
         }
@@ -1234,9 +1234,7 @@ public partial class ModelViewer : UserControl, IModalContent
         int count;
         try
         {
-            var dictionary = new FiveFury.Textures.TextureDictionary();
-            dictionary.Textures.AddRange(DrawnTextures());
-            count = FiveFury.Textures.TextureDirectory.ExportDds(dictionary, folder).Count;
+            count = FiveFury.Textures.TextureDirectory.ExportDds(Textures.YtdSource.Dictionary(DrawnTextures()), folder).Count;
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {
@@ -1894,7 +1892,7 @@ public partial class ModelViewer : UserControl, IModalContent
                 }
                 int read = generation;
                 byte[] current = data;
-                IReadOnlyList<FiveFury.Textures.Texture>? edited = savedTextures;
+                IReadOnlyList<DictionaryTexture>? edited = savedTextures;
                 Dictionary<string, string>? renamed = savedRenames;
                 (ModelContent? again, _) = await Task.Run(() => Read(file, current, game, edited, renamed));
                 // Saved meanwhile, here or in the texture editor: what was read is older than the file now, so it is
@@ -1947,7 +1945,7 @@ public partial class ModelViewer : UserControl, IModalContent
     }
 
     private static (ModelContent? Content, string? Failure) Read(ModelFile file, byte[] data, IReadOnlyList<NearbyDictionary> game,
-        IReadOnlyList<FiveFury.Textures.Texture>? savedTextures, IReadOnlyDictionary<string, string>? renamed = null)
+        IReadOnlyList<DictionaryTexture>? savedTextures, IReadOnlyDictionary<string, string>? renamed = null)
     {
         try
         {

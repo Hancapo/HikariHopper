@@ -79,7 +79,7 @@ public sealed class GtaLensFlareTests
         </CLensFlareSettings>
         """;
 
-    private static GtaLensFlare Flare() => new(GtaLensFlareSettings.Parse(Settings), GtaLensFlareVisuals.From(null), new FiveFury.Textures.Texture?[4]);
+    private static GtaLensFlare Flare() => new(GtaLensFlareSettings.Parse(Settings), GtaLensFlareVisuals.From(null), new HikariHopper.Textures.DictionaryTexture?[4]);
 
     [Fact]
     public void Settings_are_read_as_the_game_writes_them_colours_as_ARGB_missing_fields_at_the_parsers_defaults()

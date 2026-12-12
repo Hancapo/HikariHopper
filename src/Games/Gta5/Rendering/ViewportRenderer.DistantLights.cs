@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using HikariHopper.Gpu;
+using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
 
 namespace HikariHopper.Rendering;
@@ -47,7 +48,7 @@ internal sealed unsafe partial class ViewportRenderer
         if (!lods && !traffic)
             return;
         var owned = new List<HikariHopper.Gpu.Texture>();
-        TextureView Own(FiveFury.Textures.Texture? source, TextureView fallback)
+        TextureView Own(DictionaryTexture? source, TextureView fallback)
         {
             if (source is null || CreateTexture(source) is not var (texture, block))
                 return fallback;

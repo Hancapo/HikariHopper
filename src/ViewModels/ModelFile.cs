@@ -1,3 +1,5 @@
+using HikariHopper.Textures;
+
 namespace HikariHopper.ViewModels;
 
 /// <summary>
@@ -89,4 +91,4 @@ public sealed record ModelFile(string Name, byte[] Data)
 /// viewer reads it from, and for a fragment or a dictionary the textures given to it since (null while they're still the
 /// file's own). Each save in the editor is told to <see cref="Saved"/>, and goes into the viewer, not the file.
 /// </summary>
-internal sealed record EmbeddedTextures(string Name, byte[] Data, IReadOnlyList<FiveFury.Textures.Texture>? Textures, Action<SavedDocument> Saved);
+internal sealed record EmbeddedTextures(string Name, byte[] Data, IReadOnlyList<DictionaryTexture>? Textures, Action<SavedDocument> Saved);

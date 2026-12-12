@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using HikariHopper.Core;
 using HikariHopper.Core.Search;
 using HikariHopper.Infrastructure;
+using HikariHopper.Textures;
 
 namespace HikariHopper.ViewModels;
 
@@ -572,7 +573,7 @@ public sealed partial class ExplorerViewModel
     /// the file's own. <paramref name="intoModel"/>, its saves go into the 3D viewer's drawable; otherwise it is saved
     /// elsewhere (Save as).
     /// </summary>
-    private void OpenEmbeddedDictionary(string name, byte[] data, IReadOnlyList<FiveFury.Textures.Texture>? given,
+    private void OpenEmbeddedDictionary(string name, byte[] data, IReadOnlyList<DictionaryTexture>? given,
         Action<SavedDocument>? afterSave, bool intoModel)
     {
         byte[] dictionary;
@@ -583,10 +584,8 @@ public sealed partial class ExplorerViewModel
                 dictionary = Rendering.Rdr2Scene.EmbeddedDictionary(name, data);
             else
             {
-                (IReadOnlyList<FiveFury.Textures.Texture> textures, FiveFury.GameTarget target) = Rendering.ModelContent.EmbeddedTextures(name, data);
-                var own = new FiveFury.Textures.TextureDictionary();
-                own.Textures.AddRange(given ?? textures);
-                dictionary = new FiveFury.Ytd.Ytd(own, target).Write();
+                (IReadOnlyList<DictionaryTexture> textures, FiveFury.GameTarget target) = Rendering.ModelContent.EmbeddedTextures(name, data);
+                dictionary = new FiveFury.Ytd.Ytd(Textures.YtdSource.Dictionary(given ?? textures), target).Write();
             }
         }
         catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException or NotSupportedException or InvalidOperationException)
