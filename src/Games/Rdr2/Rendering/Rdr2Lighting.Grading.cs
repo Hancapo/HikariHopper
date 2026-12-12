@@ -8,11 +8,11 @@ namespace HikariHopper.Rendering;
 // rdr2_gradient); after the tone map (rdr2_display), in the display's sRGB, the scotopic shift towards the timecycle's
 // night colour where the scene is dark, then its levels table and its weather's (Rdr2Grading.cs), each baked as the game
 // bakes it when its values change. Off (and the tables the identity) without an RDR2 world's sky.
-internal sealed unsafe partial class ViewportRenderer
+internal sealed partial class Rdr2Lighting
 {
     // The grading's constants (Post/tonemap.wgsl's Rdr2Grade): whether it's on; the scotopic colour and its intensity; the
     // scotopic weight's scale and bias; the gradient filter's top, middle, bottom and extra (Rdr2Gradient).
-    private const int Rdr2GradeBytes = 112;
+    internal const int Rdr2GradeBytes = 112;
 
     private Buffer? rdr2GradeBuffer;
     private HikariHopper.Gpu.Texture? rdr2LevelsTable, rdr2WeatherTable;
@@ -59,15 +59,15 @@ internal sealed unsafe partial class ViewportRenderer
             new Extent3D(Rdr2Grading.Width, Rdr2Grading.Height, 1));
     }
 
-    /// <summary>The grading for this frame: on with an RDR2 world's sky, its tables baked again where they've changed.</summary>
-    private void WriteRdr2Grade()
+    // The grading for this frame: on with an RDR2 world's sky, its tables baked again where they've changed.
+    internal override void WriteToneMap()
     {
-        if (ShownPasses is not Rdr2WorldPasses passes)
+        if (renderer.ShownPasses is not Rdr2WorldPasses passes)
         {
             queue.WriteBuffer(rdr2GradeBuffer!, 0, (ReadOnlySpan<Vector4>)NoGrade);
             return;
         }
-        Rdr2GradeValues grade = passes.Sky.GradeAt(Hours);
+        Rdr2GradeValues grade = passes.Sky.GradeAt(renderer.Hours);
         var levels = (grade.Correct, grade.Shift, grade.Desaturation);
         if (rdr2LevelsBaked != levels)
         {

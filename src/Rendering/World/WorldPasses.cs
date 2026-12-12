@@ -87,8 +87,6 @@ internal abstract class WorldPasses : IDisposable
     /// <summary>How much of the sun the camera sees, which pushes the exposure (GTA V's lens flare); none by default.</summary>
     internal virtual float SunVisibility => 0;
 
-    /// <summary>The sky's light on the world (SkyLightBytes), which the exposure reads its cube from; null for none.</summary>
-    internal virtual Buffer? SkyLight => null;
 
     /// <summary>
     /// The exposure's settings for the frame (Post/exposure.wgsl's settings past the first), with the viewer's tweak;

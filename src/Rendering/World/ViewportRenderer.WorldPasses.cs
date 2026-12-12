@@ -13,8 +13,8 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>The game's passes shown in the world's frame, if any.</summary>
     internal WorldPasses? WorldPasses => worldPasses;
 
-    // Its passes, while the world's shown.
-    private WorldPasses? ShownPasses => worldShown ? worldPasses : null;
+    /// <summary>Its passes, while the world's shown.</summary>
+    internal WorldPasses? ShownPasses => worldShown ? worldPasses : null;
 
     /// <summary>Shows a game's passes in the world's frame, letting go of any before; null shows none.</summary>
     internal void ShowWorldPasses(WorldPasses? passes)
@@ -89,4 +89,7 @@ internal sealed unsafe partial class ViewportRenderer
 
     // The reflections' sampler, linear and clamped, which the game's passes read their targets with.
     internal Sampler? ReflectionSampler => reflectionSampler;
+
+    // The frame's colour format, which the post-process's pipelines are cached by.
+    internal TextureFormat ViewFormat => viewFormat;
 }

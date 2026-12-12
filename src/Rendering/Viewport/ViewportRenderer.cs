@@ -607,7 +607,8 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             {
                 ColorAttachments = [new RenderPassColorAttachment { View = frameView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
             });
-            WriteRdr2Grade();
+            foreach (GameLighting lighting in gameLighting)
+                lighting.WriteToneMap();
             mapped.SetPipeline(tonemapPipeline!);
             mapped.SetBindGroup(0, sceneGroup);
             mapped.SetBindGroup(1, tonemapGroup!);

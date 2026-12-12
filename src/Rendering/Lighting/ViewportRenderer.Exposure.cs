@@ -15,9 +15,6 @@ internal sealed unsafe partial class ViewportRenderer
     private const uint LuminanceTile = 16;
     private const int ExposureSettingsBytes = 128;
 
-    // RDR2's meter (Post/exposure.wgsl's Rdr2Meter): its histogram's 256 bins, then its least, most and mean, and its pixels.
-    private const int Rdr2MeterBytes = 256 * 4 + 16;
-
     /// <summary>How many frames' times the exposure's easing averages, as the game's post-process does.</summary>
     internal const int AdaptationFrames = 30;
 
@@ -27,9 +24,7 @@ internal sealed unsafe partial class ViewportRenderer
     /// </summary>
     internal const float ExposureCutDistance = 250;
 
-    private Buffer? measured, partialSums, frameSkyBuffer, exposureSettings, rdr2Meter, noRdr2Cube;
-    // The RDR2 sky light the exposure group reads its cube from (none without the sky: noRdr2Cube's).
-    private Buffer? exposureCube;
+    private Buffer? measured, partialSums, frameSkyBuffer, exposureSettings;
     private readonly float[] frameTimes = new float[AdaptationFrames];
     private int frameTimeCount, frameTimeNext;
     private bool exposureReset = true, exposureWasWorld;
@@ -45,15 +40,13 @@ internal sealed unsafe partial class ViewportRenderer
     public void ResetExposure() => exposureReset = true;
     private BindGroupLayout? exposureLayout;
     private BindGroup? exposureGroup;
-    private ComputePipeline? luminancePipeline, meanPipeline, rdr2HistogramPipeline, rdr2ExposurePipeline;
+    private ComputePipeline? luminancePipeline, meanPipeline;
 
     private void CreateExposure()
     {
         measured = device.CreateBuffer(new BufferDescriptor { Size = MeasuredBytes, Usage = BufferUsage.Storage | BufferUsage.CopySrc });
         exposureSettings = device.CreateBuffer(new BufferDescriptor { Size = ExposureSettingsBytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
         frameSkyBuffer = device.CreateBuffer(new BufferDescriptor { Size = SkyBytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
-        rdr2Meter = device.CreateBuffer(new BufferDescriptor { Size = Rdr2MeterBytes, Usage = BufferUsage.Storage });
-        noRdr2Cube = device.CreateBuffer(new BufferDescriptor { Size = WorldPasses.SkyLightBytes, Usage = BufferUsage.Storage });
         exposureLayout = device.CreateBindGroupLayout(new BindGroupLayoutDescriptor
         {
             Entries =
@@ -83,18 +76,8 @@ internal sealed unsafe partial class ViewportRenderer
                     Visibility = ShaderStage.Compute,
                     Buffer = new BufferBindingLayout { Type = BufferBindingType.Uniform, MinBindingSize = ExposureSettingsBytes },
                 },
-                new BindGroupLayoutEntry
-                {
-                    Binding = 5,
-                    Visibility = ShaderStage.Compute,
-                    Buffer = new BufferBindingLayout { Type = BufferBindingType.Storage, MinBindingSize = Rdr2MeterBytes },
-                },
-                new BindGroupLayoutEntry
-                {
-                    Binding = 6,
-                    Visibility = ShaderStage.Compute,
-                    Buffer = new BufferBindingLayout { Type = BufferBindingType.ReadOnlyStorage, MinBindingSize = WorldPasses.SkyLightBytes },
-                },
+                // Each game's own (GameLighting).
+                .. gameLighting.SelectMany(lighting => lighting.ExposureLayoutEntries),
             ],
         });
         Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
@@ -112,30 +95,21 @@ internal sealed unsafe partial class ViewportRenderer
             Layout = layout,
             Compute = new ComputeState { Module = shader.Value, EntryPoint = "cs_luminance_mean" },
         }));
-        rdr2HistogramPipeline = gpu.Compute($"rdr2-histogram/{viewFormat}", () => device.CreateComputePipelineSync(new ComputePipelineDescriptor
-        {
-            Layout = layout,
-            Compute = new ComputeState { Module = shader.Value, EntryPoint = "cs_rdr2_histogram" },
-        }));
-        rdr2ExposurePipeline = gpu.Compute($"rdr2-exposure/{viewFormat}", () => device.CreateComputePipelineSync(new ComputePipelineDescriptor
-        {
-            Layout = layout,
-            Compute = new ComputeState { Module = shader.Value, EntryPoint = "cs_rdr2_exposure" },
-        }));
+        foreach (GameLighting lighting in gameLighting)
+            lighting.ExposureCreated(layout, shader);
     }
 
     private (uint X, uint Y) LuminanceTiles => (((uint)hdrWidth + LuminanceTile - 1) / LuminanceTile, ((uint)hdrHeight + LuminanceTile - 1) / LuminanceTile);
 
     /// <summary>
-    /// The measurement's view of the HDR target, with room for a sum, a least and a most per tile of it, and the RDR2 sky's
-    /// light for its cube.
+    /// The measurement's view of the HDR target, with room for a sum, a least and a most per tile of it, and each game's
+    /// own.
     /// </summary>
     private void CreateExposureGroup()
     {
         partialSums?.Destroy();
         var (x, y) = LuminanceTiles;
         partialSums = device.CreateBuffer(new BufferDescriptor { Size = Math.Max(1, x * y) * 3 * sizeof(float), Usage = BufferUsage.Storage });
-        exposureCube = worldPasses?.SkyLight ?? noRdr2Cube!;
         exposureGroup = device.CreateBindGroup(new BindGroupDescriptor
         {
             Layout = exposureLayout!,
@@ -146,8 +120,7 @@ internal sealed unsafe partial class ViewportRenderer
                 new BindGroupEntry { Binding = 2, Buffer = frameSkyBuffer!, Size = SkyBytes },
                 new BindGroupEntry { Binding = 3, Buffer = measured!, Size = MeasuredBytes },
                 new BindGroupEntry { Binding = 4, Buffer = exposureSettings!, Size = ExposureSettingsBytes },
-                new BindGroupEntry { Binding = 5, Buffer = rdr2Meter!, Size = Rdr2MeterBytes },
-                new BindGroupEntry { Binding = 6, Buffer = exposureCube, Size = WorldPasses.SkyLightBytes },
+                .. gameLighting.SelectMany(lighting => lighting.ExposureGroupEntries()),
             ],
         });
     }
@@ -236,8 +209,8 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>Measures the frame (or the viewer's reference) and works out the exposure, for the passes that follow.</summary>
     private void MeasureFrame(CommandEncoder encoder)
     {
-        bool rdr2 = WriteExposureSettings();
-        if (!ReferenceEquals(exposureCube, worldPasses?.SkyLight ?? noRdr2Cube))
+        bool own = WriteExposureSettings();
+        if (gameLighting.Any(lighting => lighting.ExposureGroupStale))
             CreateExposureGroup();
         var (x, y) = LuminanceTiles;
         ComputePassEncoder pass = encoder.BeginComputePass();
@@ -247,14 +220,10 @@ internal sealed unsafe partial class ViewportRenderer
         pass.DispatchWorkgroups(x, y, 1);
         pass.SetPipeline(meanPipeline!);
         pass.DispatchWorkgroups(1, 1, 1);
-        // RDR2's: its histogram over the spot meter, then the exposure from its middle.
-        if (rdr2)
-        {
-            pass.SetPipeline(rdr2HistogramPipeline!);
-            pass.DispatchWorkgroups(x, y, 1);
-            pass.SetPipeline(rdr2ExposurePipeline!);
-            pass.DispatchWorkgroups(1, 1, 1);
-        }
+        // The game's own exposure from that (RDR2's: GameLighting.MeasureOwn).
+        if (own)
+            foreach (GameLighting lighting in gameLighting)
+                lighting.MeasureOwn(pass, (x, y));
         pass.End();
     }
 }

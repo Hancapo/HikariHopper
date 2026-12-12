@@ -6,15 +6,16 @@ namespace HikariHopper.Rendering;
 /// <summary>
 /// A game's own part of a renderer's lighting, made with the renderer by its module (GameModule.CreateLighting): its
 /// entries in the light group every lit surface is drawn with, past the renderer's own; its values in the light buffer;
-/// and what its lights read each frame.
+/// what its lights read each frame; and its part of the exposure and the tone map, past the renderer's own entries in
+/// their groups.
 /// </summary>
 internal abstract class GameLighting : IDisposable
 {
     /// <summary>Its entries in the light group's layout.</summary>
-    internal abstract IEnumerable<BindGroupLayoutEntry> LayoutEntries { get; }
+    internal virtual IEnumerable<BindGroupLayoutEntry> LayoutEntries => [];
 
     /// <summary>Its entries in a light group, as its targets are now: the groups are made again when they change.</summary>
-    internal abstract IEnumerable<BindGroupEntry> GroupEntries();
+    internal virtual IEnumerable<BindGroupEntry> GroupEntries() => [];
 
     /// <summary>The HDR targets were made again (a resize), before the light groups are.</summary>
     internal virtual void HdrResized()
@@ -33,6 +34,42 @@ internal abstract class GameLighting : IDisposable
 
     /// <summary>The layer of the light textures a local light's projected texture is in; null for none.</summary>
     internal virtual Func<DictionaryTexture, int>? TextureLayer => null;
+
+    /// <summary>Its entries in the tone map group's layout (Post/tonemap.wgsl's group 1).</summary>
+    internal virtual IEnumerable<BindGroupLayoutEntry> ToneMapLayoutEntries => [];
+
+    /// <summary>Its entries in the tone map group, made again with the HDR targets.</summary>
+    internal virtual IEnumerable<BindGroupEntry> ToneMapGroupEntries() => [];
+
+    /// <summary>What the tone map reads of it this frame, written before it's drawn.</summary>
+    internal virtual void WriteToneMap()
+    {
+    }
+
+    /// <summary>Its entries in the exposure group's layout (Post/exposure.wgsl's group 1).</summary>
+    internal virtual IEnumerable<BindGroupLayoutEntry> ExposureLayoutEntries => [];
+
+    /// <summary>Its entries in the exposure group, made again with the HDR targets and when <see cref="ExposureGroupStale"/>.</summary>
+    internal virtual IEnumerable<BindGroupEntry> ExposureGroupEntries() => [];
+
+    /// <summary>Whether what its exposure entries bind has changed since the group was made.</summary>
+    internal virtual bool ExposureGroupStale => false;
+
+    /// <summary>
+    /// The exposure's pipeline layout and shader were made: its own exposure's pipelines are made from them, so its first
+    /// frame doesn't wait for them.
+    /// </summary>
+    internal virtual void ExposureCreated(PipelineLayout layout, Lazy<ShaderModule> shader)
+    {
+    }
+
+    /// <summary>
+    /// When the shown world's passes expose the frame their own way (WorldPasses.WriteExposure): its exposure, worked
+    /// out after the frame's luminance is summed over <paramref name="tiles"/>, in the measurement's pass.
+    /// </summary>
+    internal virtual void MeasureOwn(ComputePassEncoder pass, (uint X, uint Y) tiles)
+    {
+    }
 
     public abstract void Dispose();
 }
