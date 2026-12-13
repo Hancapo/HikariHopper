@@ -164,7 +164,7 @@ struct SurfaceOutput {
     // The _pxm shaders' parallax controls: how much of the height to drop (x), and how flat a view may go before the
     // parallax stops growing (one less y).
     @location(9) controls: vec2f,
-    // The interior room it's in (Scene/light.wgsl's use_room): nought outside, and in the viewer.
+    // The interior room it's in (Gta5/lighting.wgsl's use_room): nought outside, and in the viewer.
     @location(10) @interpolate(flat) room: vec4f,
     // Its placement's level of detail fade (Scene/light.wgsl's lod_fade_keeps): none in the viewer.
     @location(11) @interpolate(flat) lod_fade: vec2f,
@@ -430,7 +430,7 @@ fn normal_only_decal(input: SurfaceOutput, front: bool, bent: vec3f, normal_alph
 
 // The light a surface's normal is given by the sun and the ambient, for normal_only_decal.
 fn decal_light(normal: vec3f, shadow: f32, to_light: vec3f) -> vec3f {
-    return light.sun_colour.rgb * shadow * saturate(dot(normal, to_light)) + gta_ambient(normal) + gta_artificial_ambient(normal);
+    return light.sun_colour.rgb * shadow * saturate(dot(normal, to_light)) + timecycle_ambient(normal) + gta_artificial_ambient(normal);
 }
 
 // distance_map (PS_Textured_deferred, checked against the game's): fillColor, lit as it lies, unbumped and with no
@@ -548,7 +548,7 @@ fn glass(input: SurfaceOutput, diffuse: vec4f, specular_sample: vec4f, dirt: vec
     let sun = light.sun_colour.rgb * light.artificial_up.w * shadow * facing * (albedo * kept + vec3f(highlight));
 
     let ambient_scale = ao * ao;
-    let ambient = albedo * kept * gta_ambient(normal) * ambient_scale;
+    let ambient = albedo * kept * timecycle_ambient(normal) * ambient_scale;
     let reflection = gta_reflection(normal, view, exponent, 1.0 - kept) * ambient_scale;
     return vec4f(sun + ambient + reflection, saturate(shown));
 }
@@ -656,7 +656,7 @@ fn map_glass(input: SurfaceOutput, diffuse: vec4f, bump: vec4f, specular_sample:
     let shadow = sun_shadow(input.place, select(-vertex_normal, vertex_normal, dot(vertex_normal, to_light) >= 0.0));
     let sun = light.sun_colour.rgb * light.artificial_up.w * shadow * (albedo * kept * cosine + vec3f(highlight));
 
-    let ambient = albedo * kept * (gta_ambient(normal) * natural + gta_artificial_ambient(normal) * artificial);
+    let ambient = albedo * kept * (timecycle_ambient(normal) * natural + gta_artificial_ambient(normal) * artificial);
     var local: vec3f;
     if (glass_lit) {
         local = gta_local_lights_glass(albedo, kept, spec * spec, exponent, fresnel_value, normal, view, alpha);
@@ -1022,7 +1022,7 @@ fn kajiya(towards: vec3f, view: vec3f, strand: vec3f) -> f32 {
     return abs(sqrt(saturate(1.0 - l * l)) * sqrt(saturate(1.0 - v * v)) - l * v);
 }
 
-// The game's lighting passes (Scene/light.wgsl's gta_lit) over what a family wrote, with the ambient scale the family's
+// The game's lighting passes (Gta5/lighting.wgsl's gta_lit) over what a family wrote, with the ambient scale the family's
 // deferred shader stores, which the ambient pass squares (the G-buffer holds up to two). Then emissive, which the game
 // adds in its ambient pass.
 fn lit(input: SurfaceOutput, surface: Surface, diffuse: vec4f, view: vec3f, to_light: vec3f, shadow: f32) -> vec3f {
@@ -1169,7 +1169,7 @@ fn tree_foliage_light(place: vec3f, stored: vec3f, original: vec3f, view: vec3f,
     let kept = 1.0 - fresnel(fresnel_value, saturate(dot(normal, view))) * spec;
     let highlight = (exponent + 2.0) / 8.0 * pow(n_dot_h, exponent + 1e-8) * fresnel(fresnel_value, h_dot_l);
     let sun = sun_colour * shadow * (albedo * kept * n_dot_l + vec3f(n_dot_l * spec * highlight));
-    let ambient = albedo * kept * (gta_ambient(around) * ambient_scale + gta_artificial_ambient(around) * artificial_scale);
+    let ambient = albedo * kept * (timecycle_ambient(around) * ambient_scale + gta_artificial_ambient(around) * artificial_scale);
     occludable(ambient, 1.0, around, albedo);
     let reflection = gta_reflection(around, view, exponent, 1.0 - kept) * max(ambient_scale, artificial_scale) * reflection_scale;
     let local = gta_local_lights(albedo, kept, spec, exponent, fresnel_value, normal, view) + gta_lod_lights(albedo, kept, normal);

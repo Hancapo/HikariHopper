@@ -31,7 +31,7 @@ fn rdr2_ambient_cube(n: vec3f) -> vec3f {
 // Irradiance over pi for a unit normal: RedFury's sky harmonics; RDR2's sky's ambient cube, or the viewer's ambient
 // hemisphere.
 fn sky_irradiance(n: vec3f) -> vec3f {
-    return select(gta_ambient(n), rdr2_ambient_cube(n), rdr2_sky_lit());
+    return select(timecycle_ambient(n), rdr2_ambient_cube(n), rdr2_sky_lit());
 }
 
 // The sky along a reflection: RedFury's sky-view LUT; with RDR2's sky, its ambient cube that way (the sky isn't drawn

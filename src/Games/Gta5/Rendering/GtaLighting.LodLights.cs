@@ -8,7 +8,7 @@ using HikariHopper.Rendering;
 namespace HikariHopper.Games.Gta5.Rendering;
 
 // GTA V's LOD lights in a world (GtaLodLightSelection): each frame, those that reach the screen but where the frame's
-// local lights are (GtaLodLightFrame), with the clusters each reaches, which Scene/light.wgsl's lighting walks.
+// local lights are (GtaLodLightFrame), with the clusters each reaches, which Gta5/lighting.wgsl's gta_lod_lights walks.
 internal sealed partial class GtaLighting
 {
     private LocalLight[] lodLights = [];

@@ -43,7 +43,7 @@ struct CableOutput {
     @location(4) width: vec2f,
     // Where it is, relative to the scene's origin.
     @location(5) place: vec3f,
-    // Its placement's room lighting (Scene/light.wgsl's use_room) and level of detail fade (lod_fade_keeps): none in
+    // Its placement's room lighting (Gta5/lighting.wgsl's use_room) and level of detail fade (lod_fade_keeps): none in
     // the viewer.
     @location(6) @interpolate(flat) room: vec4f,
     @location(7) @interpolate(flat) lod_fade: vec2f,
@@ -108,7 +108,7 @@ fn cable_colour(input: CableOutput) -> vec4f {
     let natural = cable.ambient.x * cable.ambient.x;
     let artificial = cable.ambient.y * cable.ambient.y;
     let d = input.colour.rgb;
-    let ambient = gta_ambient(normal) * natural + gta_artificial_ambient(normal) * artificial;
+    let ambient = timecycle_ambient(normal) * natural + gta_artificial_ambient(normal) * artificial;
     return vec4f((ambient * d + cable.options.z) * d, alpha);
 }
 

@@ -3,7 +3,7 @@
 // combo height maps is too low for the fur there. The game draws them as eight passes of the cut-out technique, each
 // with its own vertex and pixel program (VS_FurTransformD_Zero..Seven, PS_FurDeferredTextured_Zero..Seven); here
 // they are eight instances of one draw, the instance being the shell. Each writes what the game writes to its
-// G-buffer, for dry weather, and is lit with the game's lighting passes (Scene/light.wgsl's gta_lit), as Gta5/surface.wgsl's
+// G-buffer, for dry weather, and is lit with the game's lighting passes (Gta5/lighting.wgsl's gta_lit), as Gta5/surface.wgsl's
 // families are.
 // Scene comes from Scene/scene.wgsl, the light from Scene/light.wgsl.
 //
@@ -89,7 +89,7 @@ struct FurOutput {
     @location(9) tint: vec3f,
     // Drawn into the reflection map: how far into the hemisphere being drawn the point is; behind it below zero.
     @location(10) hemisphere: f32,
-    // In a world: the interior room it's in (Scene/light.wgsl's use_room), and its level of detail fade.
+    // In a world: the interior room it's in (Gta5/lighting.wgsl's use_room), and its level of detail fade.
     @location(11) room: vec4f,
     @location(12) lod_fade: vec2f,
 };
