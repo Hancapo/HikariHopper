@@ -63,8 +63,6 @@ internal sealed unsafe partial class ViewportRenderer
     private RenderPipeline? shadowPipeline;
     private RenderPipeline? groundShadowPipeline;
     private BindGroup? noGroup;
-    private BindGroupLayout? tonemapLayout;
-    private RenderPipeline? tonemapPipeline;
     private Texture? hdr;
     private TextureView? hdrView;
     // The drawables' own depth, at the HDR target's size.
@@ -97,7 +95,6 @@ internal sealed unsafe partial class ViewportRenderer
 
     // WebGPU's least maximum texture side.
     private const int MaxTargetSide = 8192;
-    private BindGroup? tonemapGroup;
     private KeyLight key;
     private TimecycleLight cycle;
 
@@ -279,62 +276,12 @@ internal sealed unsafe partial class ViewportRenderer
             DepthStencil = new DepthStencilState { Format = DepthFormat, DepthWriteEnabled = OptionalBool.False, DepthCompare = CompareFunction.Always },
         }));
 
-        // The tone map, blended premultiplied over the backdrop; it reads the HDR target filtered at a render scale other
-        // than one.
-        tonemapLayout = device.CreateBindGroupLayout(new BindGroupLayoutDescriptor
-        {
-            Entries =
-            [
-                new BindGroupLayoutEntry
-                {
-                    Binding = 0,
-                    Visibility = ShaderStage.Fragment,
-                    Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
-                },
-                new BindGroupLayoutEntry
-                {
-                    Binding = 1,
-                    Visibility = ShaderStage.Fragment,
-                    Buffer = new BufferBindingLayout { Type = BufferBindingType.ReadOnlyStorage, MinBindingSize = MeasuredBytes },
-                },
-                new BindGroupLayoutEntry
-                {
-                    Binding = 2,
-                    Visibility = ShaderStage.Fragment,
-                    Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
-                },
-                new BindGroupLayoutEntry { Binding = 3, Visibility = ShaderStage.Fragment, Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering } },
-                // Each game's own (GameLighting).
-                .. gameLighting.SelectMany(lighting => lighting.ToneMapLayoutEntries),
-            ],
-        });
         CreateAmbientOcclusion();
         CreateExposure();
         CreateBloom();
-        Lazy<ShaderModule> tonemapShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "post/tonemap", Code = Module("post/tonemap") }));
-        tonemapPipeline = gpu.Pipeline($"tonemap/{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
-        {
-            Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [sceneLayout, tonemapLayout, lightLayout] }),
-            Vertex = new VertexState { Module = tonemapShader.Value, EntryPoint = "vs_tonemap" },
-            Fragment = new FragmentState
-            {
-                Module = tonemapShader.Value,
-                EntryPoint = "fs_tonemap",
-                Targets = new[]
-                {
-                    new ColorTargetState
-                    {
-                        Format = viewFormat,
-                        Blend = new BlendState
-                        {
-                            Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.OneMinusSrcAlpha },
-                            Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.OneMinusSrcAlpha },
-                        },
-                        WriteMask = ColorWriteMask.All,
-                    },
-                },
-            },
-        }));
+        // The tone map, the engine's and each game's that grades its own way.
+        toneMapPasses = [CreateToneMap(null, "post/tonemap"),
+            .. gameLighting.Where(lighting => lighting.ToneMapModule is not null).Select(lighting => CreateToneMap(lighting, lighting.ToneMapModule!))];
         SetTime(Hours);
     }
 
@@ -439,18 +386,20 @@ internal sealed unsafe partial class ViewportRenderer
         CreateSubSampledTargets();
         CreateAmbientOcclusionTargets();
         CreateBloomChain();
-        tonemapGroup = device.CreateBindGroup(new BindGroupDescriptor
-        {
-            Layout = tonemapLayout!,
-            Entries =
-            [
-                new BindGroupEntry { Binding = 0, TextureView = hdrView },
-                new BindGroupEntry { Binding = 1, Buffer = measured!, Size = MeasuredBytes },
-                new BindGroupEntry { Binding = 2, TextureView = bloomViews[0] },
-                new BindGroupEntry { Binding = 3, Sampler = bloomSampler! },
-                .. gameLighting.SelectMany(lighting => lighting.ToneMapGroupEntries()),
-            ],
-        });
+        foreach (ToneMapPass pass in toneMapPasses)
+            pass.Group = device.CreateBindGroup(new BindGroupDescriptor
+            {
+                Layout = pass.Layout,
+                Entries =
+                [
+                    new BindGroupEntry { Binding = 0, TextureView = hdrView },
+                    new BindGroupEntry { Binding = 1, Buffer = measured!, Size = MeasuredBytes },
+                    new BindGroupEntry { Binding = 2, TextureView = bloomViews[0] },
+                    new BindGroupEntry { Binding = 3, Sampler = bloomSampler! },
+                    // Its game's own (GameLighting).
+                    .. pass.Owner?.ToneMapGroupEntries() ?? [],
+                ],
+            });
         CreateExposureGroup();
     }
 

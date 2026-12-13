@@ -7,13 +7,13 @@ namespace HikariHopper.Games.Rdr2.Rendering;
 
 /// <summary>
 /// Red Dead Redemption 2's own in a renderer's post-process: its colour grading in the tone map
-/// (Rdr2Lighting.Grading.cs), and its exposure's meter, a histogram over the timecycle's spot meter and the sky's light's
-/// cube (Post/exposure.wgsl's cs_rdr2_histogram and cs_rdr2_exposure, Rdr2Exposure.cs). Made with the renderer; off
-/// without an RDR2 world's sky.
+/// (Rdr2Lighting.Grading.cs, Rdr2/grade.wgsl), and its exposure's meter, a histogram over the timecycle's spot meter and
+/// the sky's light's cube (Rdr2/meter.wgsl's cs_rdr2_histogram and cs_rdr2_exposure, Rdr2Exposure.cs). Made with the
+/// renderer; used while an RDR2 world's sky is shown.
 /// </summary>
 internal sealed partial class Rdr2Lighting : GameLighting
 {
-    // Its meter (Post/exposure.wgsl's Rdr2Meter): its histogram's 256 bins, then its least, most and mean, and its pixels.
+    // Its meter (Rdr2/meter.wgsl's Rdr2Meter): its histogram's 256 bins, then its least, most and mean, and its pixels.
     private const int MeterBytes = 256 * 4 + 16;
 
     private readonly ViewportRenderer renderer;
@@ -48,6 +48,12 @@ internal sealed partial class Rdr2Lighting : GameLighting
 
     // The sky's light, the cube's, of the RDR2 world's passes; none without them.
     private Buffer Cube => (renderer.WorldPasses as Rdr2WorldPasses)?.SkyLight ?? noCube;
+
+    internal override string ToneMapModule => "rdr2/tonemap";
+
+    internal override string ExposureModule => "rdr2/exposure";
+
+    internal override bool PostShown => renderer.ShownPasses is Rdr2WorldPasses;
 
     // Its grading: its constants, its levels table and its weather's.
     internal override IEnumerable<BindGroupLayoutEntry> ToneMapLayoutEntries { get; } =
@@ -125,8 +131,6 @@ internal sealed partial class Rdr2Lighting : GameLighting
     // Its histogram over the spot meter, then the exposure from its middle.
     internal override void MeasureOwn(ComputePassEncoder pass, (uint X, uint Y) tiles)
     {
-        if (renderer.ShownPasses is not Rdr2WorldPasses)
-            return;
         pass.SetPipeline(histogramPipeline!);
         pass.DispatchWorkgroups(tiles.X, tiles.Y, 1);
         pass.SetPipeline(exposurePipeline!);
