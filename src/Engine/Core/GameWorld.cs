@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
-using FiveFury.Assets;
 using HikariHopper.Rendering.World;
 
 namespace HikariHopper.Core;
@@ -26,7 +25,7 @@ internal sealed class GameWorld
     private readonly ArchiveKeys keys;
     private readonly object gate = new();
     private WorldProgress progress = new("", null);
-    private DlcLevel level;
+    private WorldDlcLevel level;
     private IReadOnlyList<WorldLevel> levels = [];
     // The build of the index being made, cancelled when another level is chosen meanwhile.
     private CancellationTokenSource? building;
@@ -53,10 +52,10 @@ internal sealed class GameWorld
     /// Builds the index from the game's archives, by the game its keys are for; tests replace it. Given the game folder,
     /// its keys, the DLC level (GTA V's), a report of how far it has got, and a cancellation.
     /// </summary>
-    internal static Func<string, ArchiveKeys, DlcLevel, Action<WorldProgress>, CancellationToken, WorldIndex> Builder { get; set; } = Build;
+    internal static Func<string, ArchiveKeys, WorldDlcLevel, Action<WorldProgress>, CancellationToken, WorldIndex> Builder { get; set; } = Build;
 
     // By the module of the game the keys are for (GameModule.BuildWorld).
-    private static WorldIndex Build(string root, ArchiveKeys keys, DlcLevel level, Action<WorldProgress> report, CancellationToken cancellation)
+    private static WorldIndex Build(string root, ArchiveKeys keys, WorldDlcLevel level, Action<WorldProgress> report, CancellationToken cancellation)
     {
         foreach (GameModule module in GameCatalog.Modules)
             if (module.BuildWorld(root, keys, level, report, cancellation) is { } index)
@@ -74,7 +73,7 @@ internal sealed class GameWorld
     public event Action? IndexChanged;
 
     /// <summary>The DLC level the world is shown at (GTA V's): the base game unless another was chosen for the folder.</summary>
-    public DlcLevel Level
+    public WorldDlcLevel Level
     {
         get
         {
@@ -98,7 +97,7 @@ internal sealed class GameWorld
     /// Shows the world at another DLC level, kept for the folder: the index of the level shown goes (its archives close
     /// once nothing streams from it), and the new level's is made, or read from its cache, in the background.
     /// </summary>
-    public void SetLevel(DlcLevel value)
+    public void SetLevel(WorldDlcLevel value)
     {
         lock (gate)
         {
@@ -145,7 +144,7 @@ internal sealed class GameWorld
             if (index is not null)
                 return index;
             var cancellation = building = new CancellationTokenSource();
-            DlcLevel at = level;
+            WorldDlcLevel at = level;
             Task<WorldIndex>? made = null;
             void Report(WorldProgress value)
             {

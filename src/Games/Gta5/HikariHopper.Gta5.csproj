@@ -15,6 +15,10 @@
     <EmbeddedResource Include="Shaders/modules.txt" LogicalName="HikariHopper.Shaders.modules.txt" />
     <EmbeddedResource Include="Shaders/*" Exclude="Shaders/modules.txt" LogicalName="HikariHopper.Shaders.Gta5/%(Filename)%(Extension)" />
   </ItemGroup>
+  <!-- FiveFury, GTA V's library, with the CommonFury it builds on and Direct3D 12. -->
+  <PropertyGroup>
+    <UsesRedFury>false</UsesRedFury>
+  </PropertyGroup>
   <Import Project="../../../GameLibraries.props" />
   <!-- Every module of Shaders/modules.txt is compiled to DXIL as this project is built (ShaderPack.targets): this game's
        shaders, with the engine's they're made with. -->

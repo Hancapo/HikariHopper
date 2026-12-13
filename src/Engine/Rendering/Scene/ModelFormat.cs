@@ -89,8 +89,8 @@ internal sealed record ModelReadInputs
     /// <summary>The other dictionaries beside the model, searched when the directory can't say.</summary>
     public IReadOnlyList<NearbyDictionary>? Beside { get; init; }
 
-    /// <summary>The game's collision materials, naming a collision's.</summary>
-    public RedFury.Collisions.CollisionMaterialCatalog? CollisionMaterials { get; init; }
+    /// <summary>The game's collision materials, naming a collision's: its library's catalog, which its model format reads.</summary>
+    public object? CollisionMaterials { get; init; }
 
     /// <summary>The textures renamed in the texture editor since the model was read, by the name they had.</summary>
     public IReadOnlyDictionary<string, string>? Renamed { get; init; }

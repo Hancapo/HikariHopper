@@ -1,5 +1,4 @@
 using CommonFury.Textures;
-using FiveFury.Textures;
 
 namespace HikariHopper.Textures;
 
@@ -57,12 +56,4 @@ public static class TextureFormatNames
         };
         return TextureFormats.IsSrgb(source) ? TextureFormats.Srgb(linear) : linear;
     }
-
-    /// <summary>Python's <c>TextureUsage</c> member names (<c>DEFAULT</c>, <c>ENVEFF</c>…); undefined values show as numbers.</summary>
-    public static string Usage(TextureUsage usage) => usage switch
-    {
-        TextureUsage.EnvironmentEffect => "ENVEFF",
-        _ when Enum.IsDefined(usage) => usage.ToString().ToUpperInvariant(),
-        _ => ((byte)usage).ToString(System.Globalization.CultureInfo.InvariantCulture),
-    };
 }

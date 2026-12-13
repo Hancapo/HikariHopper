@@ -63,7 +63,7 @@ public static class TextureImport
         return new DictionaryTexture(name, TextureCodec.Encode(image, options));
     }
 
-    /// <summary>Decodes PNG, JPEG, BMP and TGA with FiveFury. WebP, which FiveFury does not read, is decoded by Skia
+    /// <summary>Decodes PNG, JPEG, BMP and TGA with CommonFury. WebP, which CommonFury does not read, is decoded by Skia
     /// (already shipped with Avalonia) without alpha premultiplication or color conversion.</summary>
     public static RgbaImage ReadImageFile(string path)
     {

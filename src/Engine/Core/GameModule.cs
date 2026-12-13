@@ -45,6 +45,22 @@ public abstract class GameModule
     public abstract ArchiveFormat Archives { get; }
 
     /// <summary>
+    /// What the explorer calls a file of <paramref name="name"/> by the kinds of file the game has ("Drawable",
+    /// "Map Data"…); null for a name it doesn't know, which the next game's module, then a general kind, names.
+    /// </summary>
+    internal virtual string? FileKind(string name) => null;
+
+    /// <summary>How many bytes from the start of a file <see cref="ResourceHeader"/> is given: every game's resource header fits.</summary>
+    internal const int ResourceHeaderBytes = 16;
+
+    /// <summary>
+    /// The format, version and unpacked size a resource of the game's records in its header, from the first
+    /// <see cref="ResourceHeaderBytes"/> bytes of a file on disk; null when they aren't a resource header of the game's.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The header is the game's, but broken.</exception>
+    internal virtual (string Format, int Version, long TotalSize)? ResourceHeader(ReadOnlySpan<byte> start) => null;
+
+    /// <summary>
     /// What it reads of an installation while its tab's loading screen still shows, so what opens afterwards has it from
     /// the first frame: on a worker thread, done when it returns. <paramref name="indexing"/> is called, on that thread,
     /// once its textures turn out to need indexing from the game's archives, which the loading screen then says.
@@ -63,11 +79,6 @@ public abstract class GameModule
     }
 
     /// <summary>
-    /// What it gives the 3D viewer for <paramref name="modelName"/>, a model opened from <paramref name="game"/>: the
-    /// dictionaries its textures are in, its collision materials, its sky. <paramref name="gamePath"/> is the model's
-    /// path from the game folder, RPFs as folders; null for one outside it (in a folder opened with the game, say).
-    /// </summary>
-    /// <summary>
     /// Before a file is replaced, renamed or deleted: waits until the game's own readers of it (or of the archives in a
     /// folder) have let it go, as Windows doesn't replace, rename or delete an open file.
     /// </summary>
@@ -80,6 +91,11 @@ public abstract class GameModule
     {
     }
 
+    /// <summary>
+    /// What it gives the 3D viewer for <paramref name="modelName"/>, a model opened from <paramref name="game"/>: the
+    /// dictionaries its textures are in, its collision materials, its sky. <paramref name="gamePath"/> is the model's
+    /// path from the game folder, RPFs as folders; null for one outside it (in a folder opened with the game, say).
+    /// </summary>
     internal virtual ModelGameInputs ModelInputs(LoadedGame game, string modelName, string? gamePath) => ModelGameInputs.None;
 
     /// <summary>
@@ -111,7 +127,7 @@ public abstract class GameModule
     /// <paramref name="level"/> where its world has DLC levels, saying how far it has got; null when
     /// <paramref name="keys"/> aren't its game's, or it has no world.
     /// </summary>
-    internal virtual WorldIndex? BuildWorld(string root, ArchiveKeys keys, FiveFury.Assets.DlcLevel level, Action<WorldProgress> report,
+    internal virtual WorldIndex? BuildWorld(string root, ArchiveKeys keys, WorldDlcLevel level, Action<WorldProgress> report,
         CancellationToken cancellation) => null;
 
     /// <summary>

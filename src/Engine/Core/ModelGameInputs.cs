@@ -16,8 +16,11 @@ internal record ModelGameInputs
     /// <summary>The game's dictionaries holding a texture of a name, nearest the model first; null when it can't say.</summary>
     public Func<string, IReadOnlyList<Rendering.NearbyDictionary>?>? Holding { get; init; }
 
-    /// <summary>The game's collision materials, for a collision.</summary>
-    public Task<RedFury.Collisions.CollisionMaterialCatalog?>? CollisionMaterials { get; init; }
+    /// <summary>
+    /// The game's collision materials, for a collision: its library's catalog of them, which only its model format reads
+    /// (<see cref="Rendering.ModelReadInputs.CollisionMaterials"/>).
+    /// </summary>
+    public Task<object?>? CollisionMaterials { get; init; }
 
     /// <summary>The sun's and moon's paths across the game's sky.</summary>
     public Task<Rendering.SkyPath>? Sky { get; init; }

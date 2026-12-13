@@ -123,10 +123,15 @@ public sealed class Gta5Game : GameModule
     ];
 
     // Its world has its sky behind it, and its fog over it.
-    internal override WorldIndex? BuildWorld(string root, ArchiveKeys keys, FiveFury.Assets.DlcLevel level, Action<WorldProgress> report,
+    internal override WorldIndex? BuildWorld(string root, ArchiveKeys keys, WorldDlcLevel level, Action<WorldProgress> report,
         CancellationToken cancellation) => keys is Rpf7Keys gta ? GtaWorldIndex.Build(root, gta, level, report, cancellation) : null;
 
     internal override void PrepareWorld(HikariHopper.Rendering.ViewportRenderer renderer) => Rendering.GtaWorldPasses.PrepareFor(renderer);
+
+    internal override string? FileKind(string name) => Gta5FileKinds.Of(name);
+
+    // A resource on disk: its RSC7 header.
+    internal override (string Format, int Version, long TotalSize)? ResourceHeader(ReadOnlySpan<byte> start) => Gta5FileKinds.Header(start);
 
     // RPF7, read and written through FiveFury; an archive opened without GTA V's keys gets any installation's that are
     // cached, which is all an encrypted one needs.

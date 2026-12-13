@@ -14,7 +14,7 @@ namespace HikariHopper.Games.Gta5.World;
 /// </summary>
 internal static class GtaDlcLevels
 {
-    public static WorldLevel Base { get; } = new(DlcLevel.Base, "Base game", "");
+    public static WorldLevel Base { get; } = new(WorldDlcLevel.Base, "Base game", "");
 
     /// <summary>A mounted game's packs in its load order: each one's folder, and whether it's a content pack.</summary>
     public static IReadOnlyList<(string Folder, bool Content)> LoadOrder(GameInstallation game) =>
@@ -29,7 +29,7 @@ internal static class GtaDlcLevels
         List<string[]> updates = Released(loadOrder);
         var levels = new List<WorldLevel> { Base };
         for (int i = 0; i < updates.Count; i++)
-            levels.Add(new WorldLevel(i == updates.Count - 1 ? DlcLevel.All : DlcLevel.Through(updates[i][^1]),
+            levels.Add(new WorldLevel(i == updates.Count - 1 ? WorldDlcLevel.All : WorldDlcLevel.Through(updates[i][^1]),
                 Names.GetValueOrDefault(updates[i][0], updates[i][0]), updates[i][0]));
         return levels;
     }

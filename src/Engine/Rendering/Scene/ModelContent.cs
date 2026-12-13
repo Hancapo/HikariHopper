@@ -23,7 +23,7 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
     public static ModelContent Read(string name, ReadOnlySpan<byte> data, IReadOnlyList<byte[]>? dictionaries = null,
         IReadOnlyList<NearbyDictionary>? nearby = null, IReadOnlyList<DictionaryTexture>? overrides = null,
         Func<string, IReadOnlyList<NearbyDictionary>?>? elsewhere = null, IReadOnlyList<NearbyDictionary>? beside = null,
-        RedFury.Collisions.CollisionMaterialCatalog? collisionMaterials = null, IReadOnlyDictionary<string, string>? renamed = null) =>
+        object? collisionMaterials = null, IReadOnlyDictionary<string, string>? renamed = null) =>
         ModelFormat.Of(data).Read(name, data, new ModelReadInputs
         {
             Dictionaries = dictionaries ?? [],

@@ -92,7 +92,15 @@ public sealed record YtdSource(GameTarget Target) : TextureDictionarySource
     public override ValidationReport ValidateExtract(IEnumerable<DictionaryTexture> textures) => Dictionary(textures).Validate();
 
     public override string Usage(DictionaryTexture texture) =>
-        TextureFormatNames.Usage(Read.TryGetValue(texture.Original, out Texture? original) ? original.Usage : TextureUsage.Default);
+        UsageName(Read.TryGetValue(texture.Original, out Texture? original) ? original.Usage : TextureUsage.Default);
+
+    /// <summary>Python's <c>TextureUsage</c> member names (<c>DEFAULT</c>, <c>ENVEFF</c>…); undefined values show as numbers.</summary>
+    internal static string UsageName(TextureUsage usage) => usage switch
+    {
+        TextureUsage.EnvironmentEffect => "ENVEFF",
+        _ when Enum.IsDefined(usage) => usage.ToString().ToUpperInvariant(),
+        _ => ((byte)usage).ToString(System.Globalization.CultureInfo.InvariantCulture),
+    };
 
     /// <summary>
     /// FiveFury writes empty dictionaries natively for both editions, and places every allocation within one page. The

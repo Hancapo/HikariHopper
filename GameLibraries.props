@@ -1,7 +1,8 @@
 <Project>
   <!--
-    The game libraries, for the app and its tests alike: FiveFury (GTA V) and RedFury (RDR2), consumed as managed .NET
-    libraries, and the CommonFury both build on. They share the app's checkout of CommonFury (CommonFuryRoot, see
+    The game libraries: FiveFury (GTA V) and RedFury (RDR2), consumed as managed .NET libraries, and the CommonFury both
+    build on. Every project gets CommonFury; a game's library goes to the projects that read that game (the engine none,
+    each game its own, the app and the tests both), as UsesFiveFury and UsesRedFury say. They share the app's checkout of CommonFury (CommonFuryRoot, see
     Directory.Build.props): each is built with CommonFuryRoot set alike and CommonFury is referenced directly, so it is
     one project built once, and the libraries' own CommonFury submodules aren't built at all.
     They're always built in their Release configuration, a Debug build of the app and its tests included: unoptimised,
@@ -11,9 +12,14 @@
     <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="$(FiveFuryRoot)FiveFury/FiveFury.csproj" AdditionalProperties="CommonFuryRoot=$(CommonFuryRoot);Configuration=Release" />
-    <ProjectReference Include="$(RedFuryRoot)RedFury/RedFury.csproj" AdditionalProperties="CommonFuryRoot=$(CommonFuryRoot);Configuration=Release" />
     <ProjectReference Include="$(CommonFuryRoot)CommonFury/CommonFury.csproj" AdditionalProperties="CommonFuryRoot=$(CommonFuryRoot);Configuration=Release" />
+  </ItemGroup>
+  <!-- Each game's library, unless the project says it doesn't read that game. -->
+  <ItemGroup Condition="'$(UsesFiveFury)' != 'false'">
+    <ProjectReference Include="$(FiveFuryRoot)FiveFury/FiveFury.csproj" AdditionalProperties="CommonFuryRoot=$(CommonFuryRoot);Configuration=Release" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsesRedFury)' != 'false'">
+    <ProjectReference Include="$(RedFuryRoot)RedFury/RedFury.csproj" AdditionalProperties="CommonFuryRoot=$(CommonFuryRoot);Configuration=Release" />
   </ItemGroup>
   <!-- Direct3D 12, which the 3D views draw with: Vortice's bindings, AMD's allocator for placing resources in heaps. -->
   <ItemGroup>

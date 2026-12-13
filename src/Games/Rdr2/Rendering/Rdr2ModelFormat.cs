@@ -29,7 +29,7 @@ internal sealed class Rdr2ModelFormat : ModelFormat
         if (extension == ".ybn")
         {
             RedFury.Ybn.Ybn ybn = RedFury.Ybn.Ybn.Read(data);
-            return new ModelContent(new Aabb3(ybn.Root.BoxMin, ybn.Root.BoxMax), Rdr2CollisionMesh.Build(ybn, inputs.CollisionMaterials));
+            return new ModelContent(new Aabb3(ybn.Root.BoxMin, ybn.Root.BoxMax), Rdr2CollisionMesh.Build(ybn, inputs.CollisionMaterials as RedFury.Collisions.CollisionMaterialCatalog));
         }
         if (extension == ".ynv")
         {

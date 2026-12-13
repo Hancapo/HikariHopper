@@ -1,50 +1,8 @@
-using FiveFury;
-using FiveFury.Assets;
-using FiveFury.Resources;
-
 namespace HikariHopper.Core;
 
-/// <summary>Owns the selected game root and lazily opened FiveFury archives.</summary>
+/// <summary>Owns the selected game root and lazily opened archives, each game's read by its module (GameModule.Archives).</summary>
 public sealed class RpfProvider
 {
-    private static readonly Dictionary<GameFileType, string> GameFileKindLabels = new()
-    {
-        [GameFileType.Ydd] = "Drawable Dictionary",
-        [GameFileType.Ydr] = "Drawable",
-        [GameFileType.Yft] = "Fragment",
-        [GameFileType.Ymap] = "Map Data",
-        [GameFileType.Ymf] = "Map Manifest",
-        [GameFileType.Ymt] = "Metadata Container",
-        [GameFileType.Ytd] = "Texture Dictionary",
-        [GameFileType.Ytyp] = "Archetype Definitions",
-        [GameFileType.Ybn] = "Collision Bounds",
-        [GameFileType.Ycd] = "Clip Dictionary",
-        [GameFileType.Yed] = "Expression Dictionary",
-        [GameFileType.Ypt] = "Particle Dictionary",
-        [GameFileType.Ynd] = "Node Dictionary",
-        [GameFileType.Ynv] = "Navigation Mesh",
-        [GameFileType.Rel] = "Audio Metadata",
-        [GameFileType.Ywr] = "Waypoint Recording",
-        [GameFileType.Yvr] = "Vehicle Recording",
-        [GameFileType.Gxt2] = "Text Table",
-        [GameFileType.Gtxd] = "Texture Parent Data",
-        [GameFileType.Awc] = "Audio Container",
-        [GameFileType.Vehicles] = "Vehicle Definitions",
-        [GameFileType.CarCols] = "Vehicle Colors",
-        [GameFileType.CarModCols] = "Vehicle Mod Colors",
-        [GameFileType.CarVariations] = "Vehicle Variations",
-        [GameFileType.VehicleLayouts] = "Vehicle Layouts",
-        [GameFileType.Peds] = "Ped Definitions",
-        [GameFileType.Heightmap] = "Height Map",
-        [GameFileType.Water] = "Water Data",
-        [GameFileType.Cut] = "Cutscene",
-        [GameFileType.Cdr] = "PS3 Drawable",
-        [GameFileType.Handling] = "Vehicle Handling",
-        [GameFileType.Gta5Cache] = "GTA V Cache",
-        [GameFileType.ExpressionSets] = "Expression Sets",
-        [GameFileType.Rpf] = "RPF Package",
-    };
-
     private static readonly Dictionary<string, string> GeneralFileKindLabels = new(StringComparer.OrdinalIgnoreCase)
     {
         [".exe"] = "Application",
@@ -500,7 +458,7 @@ public sealed class RpfProvider
             try
             { nested = item.Node.OpenNested(item.Entry); }
             catch (InvalidDataException)
-            { throw new ArgumentException($"FiveFury could not decode {entry.Name} as a nested RPF archive"); }
+            { throw new ArgumentException($"Could not decode {entry.Name} as a nested RPF archive"); }
             ExportArchiveContents(nested, target);
             return target;
         }
@@ -659,7 +617,7 @@ public sealed class RpfProvider
     }
 
     // A resource's format, version and unpacked size, as its header records them: in an archive, the entry's, the
-    // archive saying which format; on disk, a GTA V resource's header (its size only known there).
+    // archive saying which format; on disk, a game's resource header (its size only known there).
     private (string Format, int Version, long TotalSize)? ResourceOf(EntryRecord entry)
     {
         if (InArchive)
@@ -667,18 +625,14 @@ public sealed class RpfProvider
         try
         {
             using FileStream stream = File.OpenRead(GameEntryPath(entry));
-            Span<byte> start = stackalloc byte[ResourceHeader.ByteSize];
-            if (stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) < start.Length
-                || BitConverter.ToUInt32(start) is not (ResourceHeader.Magic or RedFury.Resources.Rsc8Header.Magic))
+            Span<byte> start = stackalloc byte[GameModule.ResourceHeaderBytes];
+            if (stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) < start.Length)
                 return null;
-            // RDR2's: its RSC8 header, the version and unpacked size from its flags.
-            if (BitConverter.ToUInt32(start) == RedFury.Resources.Rsc8Header.Magic)
-            {
-                RedFury.Resources.Rsc8Header rsc8 = RedFury.Resources.Rsc8Header.Read(start);
-                return ("RSC8", rsc8.ResourceVersion, (long)rsc8.LogicalSize);
-            }
-            ResourceHeader header = ResourceHeader.Read(start);
-            return ("RSC7", (int)header.Version, header.TotalSize);
+            // The header of whichever game's resource it is (GTA V's RSC7, RDR2's RSC8), as that game's module reads it.
+            foreach (GameModule module in GameCatalog.Registered)
+                if (module.ResourceHeader(start) is { } header)
+                    return header;
+            return null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
         {
@@ -828,7 +782,7 @@ public sealed class RpfProvider
         try
         { nested = item.Node.OpenNested(item.Entry); }
         catch (InvalidDataException)
-        { throw new ArgumentException($"FiveFury could not decode {entry.Name} as a nested RPF archive"); }
+        { throw new ArgumentException($"Could not decode {entry.Name} as a nested RPF archive"); }
         archive = nested;
         archivePath = entry.Path;
         archiveIsNested = true;
@@ -928,12 +882,17 @@ public sealed class RpfProvider
     public List<EntryRecord> ArchiveEntries(string directoryPath) =>
         archive is null ? [] : ArchiveRecords(archive, directoryPath);
 
+    /// <summary>
+    /// What the explorer calls a file of <paramref name="name"/>: the kind the first game's module that knows it names
+    /// (GameModule.FileKind), else a general one by its extension ("XML Document", "PNG Image"…), else "File".
+    /// </summary>
     public static string FileKind(string name)
     {
-        if (GameFileKindLabels.TryGetValue(GameFileTypes.Classify(name), out string? label))
-            return label;
+        foreach (GameModule module in GameCatalog.Registered)
+            if (module.FileKind(name) is { } kind)
+                return kind;
         string extension = Path.GetExtension(name);
-        if (GeneralFileKindLabels.TryGetValue(extension, out label))
+        if (GeneralFileKindLabels.TryGetValue(extension, out string? label))
             return label;
         // What the image and text viewers open, named so the list shows what they are.
         if (Textures.TextureImport.IsImagePath(name))

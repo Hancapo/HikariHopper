@@ -14,8 +14,11 @@ internal static class Rdr2ModelInputs
     {
         Dictionaries = HikariHopper.Rendering.ModelFormat.IsDrawableName(modelName) ? Dictionaries(Rdr2TextureIndex.ForGame(game.Root, keys.Crypto), modelName) : null,
         CollisionMaterials = modelName.EndsWith(".ybn", StringComparison.OrdinalIgnoreCase)
-            ? Rdr2CollisionMaterials.ForGame(game.Root, keys.Crypto) : null,
+            ? Opaque(Rdr2CollisionMaterials.ForGame(game.Root, keys.Crypto)) : null,
     };
+
+    // The catalog as the viewer carries it, which only this game's model format reads.
+    private static async Task<object?> Opaque(Task<RedFury.Collisions.CollisionMaterialCatalog?> catalog) => await catalog.ConfigureAwait(false);
 
     /// <summary>
     /// The game's dictionaries for a model, in the order RedFury looks in them (<see cref="Rdr2TextureIndex"/>): the
