@@ -14,7 +14,9 @@ public sealed class GpuDeviceTests
             "luminance-mean", "reflection-map/fs_reflection_map", "surface/Back/False/False", "surface/None/True/True",
             "terrain/Back/False/False", "terrain/None/False/True", "fur/None/False/False", "fur/None/False/True", "cable/None/True/False",
             "bloom/fs_bloom_bright", "bloom/fs_bloom_downsample_karis",
-            "bloom/fs_bloom_downsample", "bloom/fs_bloom_upsample", "outline-mask", "outline" })
+            "bloom/fs_bloom_downsample", "bloom/fs_bloom_upsample", "outline-mask", "outline",
+            // RDR2's own tone map and meter, which its world's frame is graded and metered with.
+            "rdr2/tonemap", "rdr2/exposure/luminance", "rdr2/exposure/luminance-mean" })
             Assert.True(gpu.Compiled($"{key}/{ViewportRenderer.FrameFormat}"), key);
         // CMAA2 over the frame, and the frame to a window in its usual format.
         foreach (string entry in new[] { "cs_edges", "cs_args_candidates", "cs_process_candidates", "cs_args_apply", "cs_apply" })

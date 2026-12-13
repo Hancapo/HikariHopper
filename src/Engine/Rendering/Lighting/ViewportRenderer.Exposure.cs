@@ -8,7 +8,9 @@ namespace HikariHopper.Rendering;
 // The exposure, as GTA V's post-process works it out (Post/exposure.wgsl): a world's frame measured as it is, the viewer's
 // fixed view of the world at the hour shown; the target from the mean, and the exposure eased towards it over the
 // frames, as PS_CalculateExposure does. Laid out over the frame's size: per 16 by 16 tile, then their sum and the
-// exposure, which stays on the GPU from frame to frame.
+// exposure, which stays on the GPU from frame to frame. The engine's meter is Post/meter_none.wgsl; a game that meters
+// its world's frame its own way has its own module (GameLighting.ExposureModule), with its own entries in its own group,
+// measured with while its world is shown.
 internal sealed unsafe partial class ViewportRenderer
 {
     private const int MeasuredBytes = 16;
@@ -38,16 +40,32 @@ internal sealed unsafe partial class ViewportRenderer
 
     /// <summary>Takes the target exposure at once on the next frame, as the game does at a camera cut.</summary>
     public void ResetExposure() => exposureReset = true;
-    private BindGroupLayout? exposureLayout;
-    private BindGroup? exposureGroup;
-    private ComputePipeline? luminancePipeline, meanPipeline;
+    // A measurement's group layout (the engine's entries, then its game's), its pipelines, and its group, made again
+    // with the HDR targets.
+    private sealed class ExposurePass(GameLighting? owner, BindGroupLayout layout, ComputePipeline luminance, ComputePipeline mean)
+    {
+        internal GameLighting? Owner { get; } = owner;
+        internal BindGroupLayout Layout { get; } = layout;
+        internal ComputePipeline Luminance { get; } = luminance;
+        internal ComputePipeline Mean { get; } = mean;
+        internal BindGroup? Group { get; set; }
+    }
+
+    // The engine's first, then each game's.
+    private ExposurePass[] exposurePasses = [];
 
     private void CreateExposure()
     {
         measured = device.CreateBuffer(new BufferDescriptor { Size = MeasuredBytes, Usage = BufferUsage.Storage | BufferUsage.CopySrc });
         exposureSettings = device.CreateBuffer(new BufferDescriptor { Size = ExposureSettingsBytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
         frameSkyBuffer = device.CreateBuffer(new BufferDescriptor { Size = SkyBytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
-        exposureLayout = device.CreateBindGroupLayout(new BindGroupLayoutDescriptor
+        exposurePasses = [CreateExposurePass(null, "post/exposure"),
+            .. gameLighting.Where(lighting => lighting.ExposureModule is not null).Select(lighting => CreateExposurePass(lighting, lighting.ExposureModule!))];
+    }
+
+    private ExposurePass CreateExposurePass(GameLighting? owner, string module)
+    {
+        BindGroupLayout exposureLayout = device.CreateBindGroupLayout(new BindGroupLayoutDescriptor
         {
             Entries =
             [
@@ -76,27 +94,25 @@ internal sealed unsafe partial class ViewportRenderer
                     Visibility = ShaderStage.Compute,
                     Buffer = new BufferBindingLayout { Type = BufferBindingType.Uniform, MinBindingSize = ExposureSettingsBytes },
                 },
-                // Each game's own (GameLighting).
-                .. gameLighting.SelectMany(lighting => lighting.ExposureLayoutEntries),
+                // Its game's own (GameLighting).
+                .. owner?.ExposureLayoutEntries ?? [],
             ],
         });
-        Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
-        {
-            Label = "post/exposure", Code = Module("post/exposure"),
-        }));
+        Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = module, Code = Module(module) }));
         PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [sceneLayout, exposureLayout] });
-        luminancePipeline = gpu.Compute($"luminance/{viewFormat}", () => device.CreateComputePipelineSync(new ComputePipelineDescriptor
+        string prefix = owner is null ? "" : module + "/";
+        ComputePipeline luminance = gpu.Compute($"{prefix}luminance/{viewFormat}", () => device.CreateComputePipelineSync(new ComputePipelineDescriptor
         {
             Layout = layout,
             Compute = new ComputeState { Module = shader.Value, EntryPoint = "cs_luminance" },
         }));
-        meanPipeline = gpu.Compute($"luminance-mean/{viewFormat}", () => device.CreateComputePipelineSync(new ComputePipelineDescriptor
+        ComputePipeline mean = gpu.Compute($"{prefix}luminance-mean/{viewFormat}", () => device.CreateComputePipelineSync(new ComputePipelineDescriptor
         {
             Layout = layout,
             Compute = new ComputeState { Module = shader.Value, EntryPoint = "cs_luminance_mean" },
         }));
-        foreach (GameLighting lighting in gameLighting)
-            lighting.ExposureCreated(layout, shader);
+        owner?.ExposureCreated(layout, shader);
+        return new ExposurePass(owner, exposureLayout, luminance, mean);
     }
 
     private (uint X, uint Y) LuminanceTiles => (((uint)hdrWidth + LuminanceTile - 1) / LuminanceTile, ((uint)hdrHeight + LuminanceTile - 1) / LuminanceTile);
@@ -110,19 +126,21 @@ internal sealed unsafe partial class ViewportRenderer
         partialSums?.Destroy();
         var (x, y) = LuminanceTiles;
         partialSums = device.CreateBuffer(new BufferDescriptor { Size = Math.Max(1, x * y) * 3 * sizeof(float), Usage = BufferUsage.Storage });
-        exposureGroup = device.CreateBindGroup(new BindGroupDescriptor
-        {
-            Layout = exposureLayout!,
-            Entries =
-            [
-                new BindGroupEntry { Binding = 0, TextureView = hdrView! },
-                new BindGroupEntry { Binding = 1, Buffer = partialSums, Size = partialSums.GetSize() },
-                new BindGroupEntry { Binding = 2, Buffer = frameSkyBuffer!, Size = SkyBytes },
-                new BindGroupEntry { Binding = 3, Buffer = measured!, Size = MeasuredBytes },
-                new BindGroupEntry { Binding = 4, Buffer = exposureSettings!, Size = ExposureSettingsBytes },
-                .. gameLighting.SelectMany(lighting => lighting.ExposureGroupEntries()),
-            ],
-        });
+        foreach (ExposurePass pass in exposurePasses)
+            pass.Group = device.CreateBindGroup(new BindGroupDescriptor
+            {
+                Layout = pass.Layout,
+                Entries =
+                [
+                    new BindGroupEntry { Binding = 0, TextureView = hdrView! },
+                    new BindGroupEntry { Binding = 1, Buffer = partialSums, Size = partialSums.GetSize() },
+                    new BindGroupEntry { Binding = 2, Buffer = frameSkyBuffer!, Size = SkyBytes },
+                    new BindGroupEntry { Binding = 3, Buffer = measured!, Size = MeasuredBytes },
+                    new BindGroupEntry { Binding = 4, Buffer = exposureSettings!, Size = ExposureSettingsBytes },
+                    // Its game's own (GameLighting).
+                    .. pass.Owner?.ExposureGroupEntries() ?? [],
+                ],
+            });
     }
 
     /// <summary>The mean luminance last measured, which the exposure is worked out from: read back, for tests.</summary>
@@ -176,9 +194,9 @@ internal sealed unsafe partial class ViewportRenderer
     // What Post/exposure.wgsl works the exposure out with this frame: a world's frame measured as it is and eased towards, the
     // viewer's reference taken at once; the curve and the tweak (the timecycle's, the viewer's, and the push towards the
     // sun the lens flare sees), the range, and how fast it eases.
-    private bool WriteExposureSettings()
+    private void WriteExposureSettings()
     {
-        // A world with its sky, GTA V's, or its game's with its own exposure (RDR2's).
+        // A world with its sky, GTA V's, or its game's with its own exposure (RDR2's), its settings past the first.
         Span<Vector4> values = stackalloc Vector4[8];
         bool own = ShownPasses?.WriteExposure(values, Exposure) == true;
         bool world = ShownPasses is { HasSky: true };
@@ -190,7 +208,7 @@ internal sealed unsafe partial class ViewportRenderer
         bool reset = exposureReset || cut || !world || !exposureWasWorld;
         exposureWasWorld = world;
         exposureReset = false;
-        values[0] = new Vector4(world ? 1 : 0, reset ? 1 : 0, dt, own ? 1 : 0);
+        values[0] = new Vector4(world ? 1 : 0, reset ? 1 : 0, dt, 0);
         if (!own)
         {
             values[1] = new Vector4(toneMap.ExposureScale, toneMap.ExposurePower, toneMap.ExposureOffset, cycle.Exposure + Exposure + SunExposurePush(reset));
@@ -198,7 +216,6 @@ internal sealed unsafe partial class ViewportRenderer
             values[3] = new Vector4(toneMap.AdaptationStepMult, toneMap.AdaptationMaxStep, toneMap.AdaptationMinStep, 0);
         }
         queue.WriteBuffer(exposureSettings!, 0, (ReadOnlySpan<Vector4>)values);
-        return own;
     }
 
     // The game's push of the exposure when the camera looks at the sun: Adaptation.sun.exposure.tweak, by how much of the
@@ -209,21 +226,21 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>Measures the frame (or the viewer's reference) and works out the exposure, for the passes that follow.</summary>
     private void MeasureFrame(CommandEncoder encoder)
     {
-        bool own = WriteExposureSettings();
+        WriteExposureSettings();
         if (gameLighting.Any(lighting => lighting.ExposureGroupStale))
             CreateExposureGroup();
+        // The shown world's game's measurement, or the engine's.
+        ExposurePass shown = exposurePasses.FirstOrDefault(pass => pass.Owner?.PostShown == true) ?? exposurePasses[0];
         var (x, y) = LuminanceTiles;
         ComputePassEncoder pass = encoder.BeginComputePass();
         pass.SetBindGroup(0, sceneGroup);
-        pass.SetBindGroup(1, exposureGroup!);
-        pass.SetPipeline(luminancePipeline!);
+        pass.SetBindGroup(1, shown.Group!);
+        pass.SetPipeline(shown.Luminance);
         pass.DispatchWorkgroups(x, y, 1);
-        pass.SetPipeline(meanPipeline!);
+        pass.SetPipeline(shown.Mean);
         pass.DispatchWorkgroups(1, 1, 1);
-        // The game's own exposure from that (RDR2's: GameLighting.MeasureOwn).
-        if (own)
-            foreach (GameLighting lighting in gameLighting)
-                lighting.MeasureOwn(pass, (x, y));
+        // Its game's own exposure from that (RDR2's: GameLighting.MeasureOwn).
+        shown.Owner?.MeasureOwn(pass, (x, y));
         pass.End();
     }
 }

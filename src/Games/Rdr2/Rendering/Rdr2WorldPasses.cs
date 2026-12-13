@@ -586,7 +586,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
     internal Buffer SkyLight => light;
 
     // The game's exposure: its curves, its range and its adaptation, metered by its histogram over the spot meter
-    // (Post/exposure.wgsl's cs_rdr2_histogram).
+    // (Rdr2/meter.wgsl's cs_rdr2_histogram).
     internal override bool WriteExposure(Span<Vector4> settings, float tweak)
     {
         Rdr2Exposure exposure = Exposure;

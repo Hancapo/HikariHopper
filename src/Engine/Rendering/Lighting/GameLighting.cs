@@ -54,10 +54,29 @@ internal abstract class GameLighting : IDisposable
     /// <summary>The layer of the light textures a local light's projected texture is in; null for none.</summary>
     internal virtual Func<DictionaryTexture, int>? TextureLayer => null;
 
-    /// <summary>Its entries in the tone map group's layout (Post/tonemap.wgsl's group 1).</summary>
+    /// <summary>
+    /// The tone map module it grades its world's frame with (Post/tonemap.wgsl and the file with its grade); null to
+    /// leave it to the engine's (Post/grade_none.wgsl). Drawn with while <see cref="PostShown"/>, with its own
+    /// entries.
+    /// </summary>
+    internal virtual string? ToneMapModule => null;
+
+    /// <summary>
+    /// The exposure module it meters its world's frame with (Post/exposure.wgsl and the file with its meter); null to
+    /// leave it to the engine's (Post/meter_none.wgsl). Measured with while <see cref="PostShown"/>, with its own
+    /// entries.
+    /// </summary>
+    internal virtual string? ExposureModule => null;
+
+    /// <summary>Whether its world is shown, so the frame is graded and metered with its modules.</summary>
+    internal virtual bool PostShown => false;
+
+    /// <summary>
+    /// Its entries in its tone map group's layout (<see cref="ToneMapModule"/>'s group 1), past the engine's.
+    /// </summary>
     internal virtual IEnumerable<BindGroupLayoutEntry> ToneMapLayoutEntries => [];
 
-    /// <summary>Its entries in the tone map group, made again with the HDR targets.</summary>
+    /// <summary>Its entries in its tone map group, made again with the HDR targets.</summary>
     internal virtual IEnumerable<BindGroupEntry> ToneMapGroupEntries() => [];
 
     /// <summary>What the tone map reads of it this frame, written before it's drawn.</summary>
@@ -65,26 +84,30 @@ internal abstract class GameLighting : IDisposable
     {
     }
 
-    /// <summary>Its entries in the exposure group's layout (Post/exposure.wgsl's group 1).</summary>
+    /// <summary>
+    /// Its entries in its exposure group's layout (<see cref="ExposureModule"/>'s group 1), past the engine's.
+    /// </summary>
     internal virtual IEnumerable<BindGroupLayoutEntry> ExposureLayoutEntries => [];
 
-    /// <summary>Its entries in the exposure group, made again with the HDR targets and when <see cref="ExposureGroupStale"/>.</summary>
+    /// <summary>
+    /// Its entries in its exposure group, made again with the HDR targets and when <see cref="ExposureGroupStale"/>.
+    /// </summary>
     internal virtual IEnumerable<BindGroupEntry> ExposureGroupEntries() => [];
 
     /// <summary>Whether what its exposure entries bind has changed since the group was made.</summary>
     internal virtual bool ExposureGroupStale => false;
 
     /// <summary>
-    /// The exposure's pipeline layout and shader were made: its own exposure's pipelines are made from them, so its first
-    /// frame doesn't wait for them.
+    /// Its exposure module's pipeline layout and shader were made: its own exposure's pipelines are made from them, so
+    /// its first frame doesn't wait for them.
     /// </summary>
     internal virtual void ExposureCreated(PipelineLayout layout, Lazy<ShaderModule> shader)
     {
     }
 
     /// <summary>
-    /// When the shown world's passes expose the frame their own way (WorldPasses.WriteExposure): its exposure, worked
-    /// out after the frame's luminance is summed over <paramref name="tiles"/>, in the measurement's pass.
+    /// While <see cref="PostShown"/>: its exposure, worked out after the frame's luminance is summed over
+    /// <paramref name="tiles"/> by its meter, in the measurement's pass.
     /// </summary>
     internal virtual void MeasureOwn(ComputePassEncoder pass, (uint X, uint Y) tiles)
     {

@@ -612,9 +612,10 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             });
             foreach (GameLighting lighting in gameLighting)
                 lighting.WriteToneMap();
-            mapped.SetPipeline(tonemapPipeline!);
+            ToneMapPass toneMapPass = ShownToneMap;
+            mapped.SetPipeline(toneMapPass.Pipeline);
             mapped.SetBindGroup(0, sceneGroup);
-            mapped.SetBindGroup(1, tonemapGroup!);
+            mapped.SetBindGroup(1, toneMapPass.Group!);
             mapped.SetBindGroup(2, lightGroup!);
             mapped.Draw(3);
             mapped.End();

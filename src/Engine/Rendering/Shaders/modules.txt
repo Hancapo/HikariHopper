@@ -14,8 +14,8 @@ scene/ground-shadow = Scene/scene.wgsl Scene/light.wgsl Scene/ground_shadow.wgsl
 
 post/ambient-occlusion = Scene/scene.wgsl Post/ambient_occlusion.wgsl
 post/bloom = Scene/scene.wgsl Scene/light.wgsl Post/bloom.wgsl
-post/exposure = Scene/scene.wgsl Scene/sky_system.wgsl Post/exposure.wgsl
-post/tonemap = Scene/scene.wgsl Scene/light.wgsl Post/tonemap.wgsl
+post/exposure = Scene/scene.wgsl Scene/sky_system.wgsl Post/exposure.wgsl Post/meter_none.wgsl
+post/tonemap = Scene/scene.wgsl Scene/light.wgsl Post/tonemap.wgsl Post/grade_none.wgsl
 post/cmaa2 = Post/cmaa2.wgsl
 post/present = Post/present.wgsl
 
