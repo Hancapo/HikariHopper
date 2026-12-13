@@ -2851,6 +2851,9 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Explorer ui = OpenExplorer(files: 80);
         ScrollViewer scroller = ui.Find<EntryTable>().FindControl<ScrollViewer>("Scroller")!;
         ui.Window.MouseMove(new Point(600, 400));
+        // The clocks are held from the wheel to the press, so the glide is still under way however long the test's
+        // own work between them takes.
+        TestClock.Hold();
         ui.Window.MouseWheel(new Point(600, 400), new Vector(0, -3));
         Pump(20);
         // Pressing the scrollbar thumb (near the top of the lane at the panel's right edge) stops the
@@ -2859,6 +2862,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         ui.Window.MouseMove(lane);
         ui.Window.MouseDown(lane, MouseButton.Left);
         Pump(20);
+        TestClock.Release();
         double held = scroller.Offset.Y;
         Assert.InRange(held, 1, 3 * SmoothScrolling.NotchDistance - 1);
         Pump(150);

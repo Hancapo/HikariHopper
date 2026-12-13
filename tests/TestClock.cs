@@ -26,6 +26,8 @@ internal static class TestClock
     // Held weakly: a test leaves its windows open when it ends.
     private static readonly List<WeakReference<Window>> Windows = [];
     private static readonly List<Stopwatch> Clocks = [];
+    // How many holds are open: a test can hold the clocks around a pump, which holds them too.
+    private static int holds;
 
     static TestClock()
     {
@@ -37,10 +39,12 @@ internal static class TestClock
     /// <summary>Starts following the windows the tests open; before the first one is.</summary>
     internal static void Begin() => RuntimeHelpers.RunClassConstructor(typeof(TestClock).TypeHandle);
 
-    /// <summary>Stops the UI's clocks where they are, on the UI thread, until <see cref="Release"/>.</summary>
+    /// <summary>Stops the UI's clocks where they are, on the UI thread, until <see cref="Release"/>; holds nest.</summary>
     internal static void Hold()
     {
         Dispatcher.UIThread.VerifyAccess();
+        if (holds++ > 0)
+            return;
         MotionClock.Hold();
         foreach (Stopwatch clock in AvaloniaClocks())
             clock.Stop();
@@ -56,10 +60,12 @@ internal static class TestClock
             Elapsed(clock) += ticks;
     }
 
-    /// <summary>Lets the UI's clocks run on from where they were held.</summary>
+    /// <summary>Lets the UI's clocks run on from where they were held, once the last hold is let go.</summary>
     internal static void Release()
     {
         Dispatcher.UIThread.VerifyAccess();
+        if (holds == 0 || --holds > 0)
+            return;
         foreach (Stopwatch clock in AvaloniaClocks())
             clock.Start();
         MotionClock.Release();
