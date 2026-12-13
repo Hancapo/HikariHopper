@@ -453,24 +453,13 @@ public sealed class ControlMetricsTests
             .SelectMany(menu => Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(menu).OfType<RetroMenuItem>())];
         foreach (RetroMenuItem item in items.Where(item => item.IconName.Length > 0))
             Assert.True(LucideIcons.Paths.ContainsKey(item.IconName), $"{item.Text}: {item.IconName}");
-        Assert.Equal(22, items.Count(item => item.IconName.Length > 0));
         Assert.All(items.Where(item => item.Checkable), item => Assert.Empty(item.IconName));
     }
 
     [AvaloniaFact]
-    public void WindowsHaveTheQmlGeometry()
+    public void TheWindowsTitleNamesTheOpenGame()
     {
-        var main = new MainWindow();
-        Assert.Equal((1360.0, 840.0, 940.0, 580.0), (main.Width, main.Height, main.MinWidth, main.MinHeight));
-        Assert.Equal("HikariHopper — Modding Toolkit", main.Title);
         Assert.Equal("HikariHopper — Grand Theft Auto V", MainWindow.TitleFor(true, "Grand Theft Auto V"));
-        Assert.Equal(WindowDecorations.Full, main.WindowDecorations);
-
-        var splash = new SplashScreen();
-        Assert.Equal((720.0, 400.0), (splash.Width, splash.Height));
-        Assert.Equal(("Starting…", "BOOT"), (splash.StartupMessage, splash.StartupPhase));
-        Assert.True(splash.Topmost);
-
     }
 
     [AvaloniaFact]

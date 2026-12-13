@@ -167,8 +167,6 @@ public sealed class DebugOverlayTests : ExplorerTestBase
 
         // Drawn: its panel, its frame rate in the passing green, and the graph's line.
         using WriteableBitmap frame = window.CaptureRenderedFrame()!;
-        if (Environment.GetEnvironmentVariable("HH_LOOK_OUT") is { } shots)
-            frame.Save(Path.Combine(shots, "overlay-panel.png"));
         using Avalonia.Platform.ILockedFramebuffer buffer = frame.Lock();
         var bytes = new byte[buffer.RowBytes * buffer.Size.Height];
         System.Runtime.InteropServices.Marshal.Copy(buffer.Address, bytes, 0, bytes.Length);
