@@ -79,7 +79,7 @@ fn glass_pv_vertex(place: vec3f, original_normal: vec3f, uv0: vec2f, colour0: ve
     output.sun_diffuse = kept * cosine * sun;
     output.sun_specular = spec * cosine * (exponent + 2.0) / 8.0 * pow(saturate(dot(normal, half_vector) + 1e-8), exponent + 1e-8)
         * fresnel(fresnel_value, saturate(dot(half_vector, to_light))) * sun;
-    output.ambient = kept * (gta_ambient(normal) * natural + gta_artificial_ambient(normal) * artificial);
+    output.ambient = kept * (timecycle_ambient(normal) * natural + gta_artificial_ambient(normal) * artificial);
     output.values = vec4f(1.0 - kept, exponent, shown, max(natural, artificial));
     output.light = vec4f(kept, spec, fresnel_value, alpha);
     return output;

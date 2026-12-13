@@ -1,6 +1,6 @@
 // GTA V's terrain, as its terrain_cb_* shaders draw it: PS_TexturedDeferred over four layers, each a diffuse map and
 // a bump map, mixed by three weights. The terrain writes what the game writes to its G-buffer, for dry weather, and is
-// lit with the game's lighting passes (Scene/light.wgsl's gta_lit), as Gta5/surface.wgsl's families are.
+// lit with the game's lighting passes (Gta5/lighting.wgsl's gta_lit), as Gta5/surface.wgsl's families are.
 // Scene comes from Scene/scene.wgsl, the light from Scene/light.wgsl.
 //
 // The weights (x, y, z) come from the vertex's second colour (the cb shaders), from a lookup map on the second UV set
@@ -89,7 +89,7 @@ struct TerrainOutput {
     @location(10) distance: f32,
     // The vertex's angle to the sun less bumpSelfShadowAmount, times nine: the bump self-shadow's start.
     @location(11) bump_shadow: f32,
-    // The interior room it's in (Scene/light.wgsl's use_room): nought outside, and in the viewer.
+    // The interior room it's in (Gta5/lighting.wgsl's use_room): nought outside, and in the viewer.
     @location(12) @interpolate(flat) room: vec4f,
     // Its placement's level of detail fade (Scene/light.wgsl's lod_fade_keeps): none in the viewer.
     @location(13) @interpolate(flat) lod_fade: vec2f,

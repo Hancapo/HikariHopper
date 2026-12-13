@@ -52,7 +52,7 @@ public sealed partial class GtaShoreFoamTests
     [Fact]
     public void The_waves_give_the_scene_their_heights_and_their_foam_and_nothing_else()
     {
-        string light = ViewportRenderer.Read("Scene/light.wgsl");
+        string light = ViewportRenderer.Read("Gta5/lighting.wgsl");
         Assert.Equal(["water_wave_heights", "water_wave_foam"], Regex.Matches(light, @"var (water_wave_\w+):").Select(m => m.Groups[1].Value));
     }
 }

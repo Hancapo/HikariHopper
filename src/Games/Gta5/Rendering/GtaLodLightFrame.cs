@@ -21,7 +21,7 @@ internal sealed class GtaLodLightFrame
         Clusters = Columns * Rows * Slices, IndexCapacity = 1 << 19,
         LightBytes = Capacity * LocalLightFrame.Bytes, TileWords = Clusters * 2 + IndexCapacity, TileBytes = TileWords * 4;
 
-    /// <summary>The first slice's far depth, and the last's (light.wgsl's lod_light_cluster has both).</summary>
+    /// <summary>The first slice's far depth, and the last's (Gta5/lighting.wgsl's lod_light_cluster has both).</summary>
     internal const float FirstSlice = 2, LastSlice = 12000;
 
     private static readonly LightClusters Shape = new(Columns, Rows, Slices, FirstSlice, LastSlice, 0, 0);
