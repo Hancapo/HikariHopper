@@ -805,13 +805,17 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     public async Task TheChangelogIsTheRepositorysAndIsKeptForWhenItCantBeReached()
     {
         const string repository = "# Changelog\n\n## [9.9.9] - 2030-01-01\n\n### Fixed\n\n- Read from the repository.\n";
-        Infrastructure.ChangelogSource.Download = _ => Task.FromResult<string?>(repository);
+        // The read is held until the dialog is up: one that comes back at once (its copy kept on disk at once too)
+        // is shown before the constructor returns, and there would be no built-in copy to see first.
+        var read = new TaskCompletionSource<string?>();
+        Infrastructure.ChangelogSource.Download = _ => read.Task;
         Explorer ui = OpenExplorer();
 
         // At once the built-in copy (nothing was read before), then the repository's, which is kept.
         var changelog = new ChangelogDialog();
         Assert.Contains(changelog.Releases, release => release.Version == "0.0.1");
         changelog.Present(ui.Find<MenuRow>());
+        read.SetResult(repository);
         await changelog.Updated;
         Pump();
         Assert.Equal(["9.9.9"], changelog.Releases.Select(release => release.Version));
@@ -2847,6 +2851,9 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Explorer ui = OpenExplorer(files: 80);
         ScrollViewer scroller = ui.Find<EntryTable>().FindControl<ScrollViewer>("Scroller")!;
         ui.Window.MouseMove(new Point(600, 400));
+        // The clocks are held from the wheel to the press, so the glide is still under way however long the test's
+        // own work between them takes.
+        TestClock.Hold();
         ui.Window.MouseWheel(new Point(600, 400), new Vector(0, -3));
         Pump(20);
         // Pressing the scrollbar thumb (near the top of the lane at the panel's right edge) stops the
@@ -2855,6 +2862,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         ui.Window.MouseMove(lane);
         ui.Window.MouseDown(lane, MouseButton.Left);
         Pump(20);
+        TestClock.Release();
         double held = scroller.Offset.Y;
         Assert.InRange(held, 1, 3 * SmoothScrolling.NotchDistance - 1);
         Pump(150);

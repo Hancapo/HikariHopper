@@ -19,14 +19,9 @@ internal sealed partial class DisplayPacer : IDisposable
     private volatile bool stopped;
     private double period = 1.0 / 60;
 
-    // Refreshes a tick (1 to MaxDivisor), the display's refresh period as Windows has it (0 when it doesn't say), and
-    // the recent frames FrameTook saw: how many, how many ran past their slot, since when, and since when all were
-    // short enough for a faster rate.
-    private const int MaxDivisor = 4;
-    private volatile int divisor = 1;
+    // Refreshes a tick, and the display's refresh period as Windows has it (0 when it doesn't say).
+    private readonly TickDivisor divisor = new();
     private double refreshPeriod;
-    private int windowFrames, windowLate;
-    private long windowStart, fastSince;
 
     public DisplayPacer(nint window, Action tick)
     {
@@ -40,7 +35,7 @@ internal sealed partial class DisplayPacer : IDisposable
     public double Period => Volatile.Read(ref period);
 
     /// <summary>How many of the display's refreshes a tick is.</summary>
-    public int Divisor => divisor;
+    public int Divisor => divisor.Value;
 
     /// <summary>The display's refresh period in seconds, once a vertical blank has been waited for; 0 before, or when Windows doesn't say.</summary>
     public double RefreshPeriod => Volatile.Read(ref refreshPeriod);
@@ -52,33 +47,8 @@ internal sealed partial class DisplayPacer : IDisposable
     public void FrameTook(double seconds)
     {
         double refresh = Volatile.Read(ref refreshPeriod);
-        if (refresh <= 0)
-            return;
-        long now = Stopwatch.GetTimestamp();
-        int current = divisor;
-        if (windowStart == 0 || Stopwatch.GetElapsedTime(windowStart, now).TotalSeconds > .5)
-            (windowStart, windowFrames, windowLate) = (now, 0, 0);
-        windowFrames++;
-        if (seconds > current * refresh)
-            windowLate++;
-        if (windowLate >= Math.Max(3, windowFrames / 20) && current < MaxDivisor)
-        {
-            divisor = current + 1;
-            (windowStart, fastSince) = (0, 0);
-            return;
-        }
-        // A rate one refresh faster, with room to spare.
-        if (current > 1 && seconds < (current - 1) * refresh * .8)
-        {
-            fastSince = fastSince == 0 ? now : fastSince;
-            if (Stopwatch.GetElapsedTime(fastSince, now).TotalSeconds > 2)
-            {
-                divisor = current - 1;
-                (windowStart, fastSince) = (0, 0);
-            }
-        }
-        else
-            fastSince = 0;
+        if (refresh > 0)
+            divisor.FrameTook(seconds, refresh, Stopwatch.GetTimestamp());
     }
 
     private void Run()
@@ -93,7 +63,7 @@ internal sealed partial class DisplayPacer : IDisposable
                 Volatile.Write(ref refreshPeriod, blank.RefreshPeriod);
                 // Every divisor-th blank: one sooner than its slot, by more than half a refresh, isn't the tick's.
                 if (previous != 0 && blank.RefreshPeriod > 0
-                    && Stopwatch.GetElapsedTime(previous).TotalSeconds < blank.RefreshPeriod * (divisor - .5))
+                    && Stopwatch.GetElapsedTime(previous).TotalSeconds < blank.RefreshPeriod * (divisor.Value - .5))
                     continue;
                 long now = Stopwatch.GetTimestamp();
                 double interval = previous == 0 ? 0 : Stopwatch.GetElapsedTime(previous, now).TotalSeconds;
@@ -118,6 +88,51 @@ internal sealed partial class DisplayPacer : IDisposable
         stopped = true;
         if (Thread.CurrentThread != thread)
             thread.Join(250);
+    }
+
+    /// <summary>
+    /// How many refreshes a tick is (1 to <see cref="Max"/>), from the frames seen: how many, how many ran past their
+    /// slot, since when, and since when all were short enough for a faster rate. Its clock is the frames' timestamps,
+    /// so tests give their own.
+    /// </summary>
+    internal sealed class TickDivisor
+    {
+        public const int Max = 4;
+        private volatile int value = 1;
+        private int windowFrames, windowLate;
+        private long windowStart, fastSince;
+
+        public int Value => value;
+
+        /// <summary>A frame took <paramref name="seconds"/> on a display refreshing every <paramref name="refresh"/>
+        /// seconds, ending at <paramref name="now"/> (a <see cref="Stopwatch"/> timestamp).</summary>
+        public void FrameTook(double seconds, double refresh, long now)
+        {
+            int current = value;
+            if (windowStart == 0 || Stopwatch.GetElapsedTime(windowStart, now).TotalSeconds > .5)
+                (windowStart, windowFrames, windowLate) = (now, 0, 0);
+            windowFrames++;
+            if (seconds > current * refresh)
+                windowLate++;
+            if (windowLate >= Math.Max(3, windowFrames / 20) && current < Max)
+            {
+                value = current + 1;
+                (windowStart, fastSince) = (0, 0);
+                return;
+            }
+            // A rate one refresh faster, with room to spare.
+            if (current > 1 && seconds < (current - 1) * refresh * .8)
+            {
+                fastSince = fastSince == 0 ? now : fastSince;
+                if (Stopwatch.GetElapsedTime(fastSince, now).TotalSeconds > 2)
+                {
+                    value = current - 1;
+                    (windowStart, fastSince) = (0, 0);
+                }
+            }
+            else
+                fastSince = 0;
+        }
     }
 
     private sealed unsafe class VerticalBlank : IDisposable

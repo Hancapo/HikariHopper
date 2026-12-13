@@ -87,6 +87,8 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     private int revision, savedRevision, nextRevision;
     private string error = "";
     private string status = "No texture dictionary loaded";
+    // The "Decoding…" message the last preview request put up; the preview that lands replaces only that message.
+    private string decodingStatus = "";
     private Action? pendingChange;
     private bool changeAfterSave;
     private PendingImageImport? pendingImageImport;
@@ -614,7 +616,8 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     {
         if (SelectedRecord() is not { } record)
             return;
-        SetStatus($"Decoding {record.Name} · mip {mipLevel}…");
+        decodingStatus = $"Decoding {record.Name} · mip {mipLevel}…";
+        SetStatus(decodingStatus);
         wantedTexture = record.Texture;
         StartImageTask(selectedIndex, record.Texture, channel, mipLevel, thumbnail: false);
     }
@@ -694,7 +697,8 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
             bitmap = views[(mode, mip)];
         }
         if (mode == channel && mip == mipLevel && !ReferenceEquals(previewImage, bitmap))
-            ShowMip(row, mode, mip, bitmap);
+            // A preview that lands after something else was reported (an extract's error) leaves that on show.
+            ShowMip(row, mode, mip, bitmap, announce: status == decodingStatus);
         if (!prefetch)
             Prefetch(row, texture, mode, mip);
     }
@@ -732,13 +736,14 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     }
 
     /// <summary>Shows a decoded mip of the selected texture as the preview.</summary>
-    private void ShowMip(int row, string mode, int mip, Bitmap bitmap)
+    private void ShowMip(int row, string mode, int mip, Bitmap bitmap, bool announce = true)
     {
         previewRevision++;
         SetPreview($"image://textureviewer/{session}/preview/{row}/{mode}/{mip}/{previewRevision}", bitmap);
         previewTexture = RecordAt(row)?.Texture;
         previewLoading = false;
-        SetStatus($"Previewing {SelectedName} · mip {mip}");
+        if (announce)
+            SetStatus($"Previewing {SelectedName} · mip {mip}");
         EmitStateChanged();
         EmitSelectionChanged();
     }
