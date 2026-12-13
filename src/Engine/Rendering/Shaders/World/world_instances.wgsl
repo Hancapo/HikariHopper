@@ -55,8 +55,7 @@ fn instance_room(instance: WorldInstance) -> vec4f {
     return vec4f(instance.n3.y, instance.n3.w, -instance.n3.z - 1.0, 1.0);
 }
 
-// An ordinary placement's ambient scales, natural and artificial, as the game sets each entity's (GtaWorldIndex's
-// AmbientScaleOf): one each for a plant or in a room, whose own light they are.
+// An ordinary placement's ambient scales, natural and artificial, as its game sets each entity's (GameWorld): one each for a plant or in a room, whose own light they are.
 fn instance_ambient_scales(instance: WorldInstance) -> vec2f {
     if (is_grass(instance) || instance.n3.z < -0.5) {
         return vec2f(1.0);

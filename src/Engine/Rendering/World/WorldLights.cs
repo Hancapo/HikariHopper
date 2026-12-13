@@ -15,7 +15,7 @@ internal enum LocalLightType
     Capsule,
 }
 
-/// <summary>How a light is drawn beyond its shape, as Gta5/lighting.wgsl reads its flags (GTA V's rules, DrawableLightRules).</summary>
+/// <summary>How a light is drawn beyond its shape, as a game's material lighting reads its flags (its rules, DrawableLightRules).</summary>
 internal static class LocalLightFlags
 {
     /// <summary>It lights only what's inside an interior, or only what's outside.</summary>

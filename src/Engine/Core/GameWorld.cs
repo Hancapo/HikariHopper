@@ -317,7 +317,7 @@ internal sealed partial record WorldProgress(string Stage, double? Fraction)
     [GeneratedRegex(@"^Discovering maps (\d+)/(\d+)")]
     private static partial Regex Discovering();
 
-    /// <summary>RedFury's report while it reads the maps ("Discovering maps 640/7303 · …"), as a stage and how far.</summary>
+    /// <summary>The game's report while it reads the maps ("Discovering maps 640/7303 · …"), as a stage and how far.</summary>
     public static WorldProgress From(string message)
     {
         if (Discovering().Match(message) is { Success: true } match

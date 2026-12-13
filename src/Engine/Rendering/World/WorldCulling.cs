@@ -39,10 +39,10 @@ internal sealed class WorldCullSet
     // Per entry: which of its node's instances it is; -1 for a node without instances.
     internal int[] Instance = [];
 
-    /// <summary>The room ambient of a placement inside an interior; null outside (GtaWorldIndex knows GTA V's).</summary>
+    /// <summary>The room ambient of a placement inside an interior; null outside (its game's world knows them).</summary>
     internal Func<WorldLodNode, InteriorAmbient?>? Ambient { get; set; }
 
-    /// <summary>A placement's ambient scales, natural and artificial; whole where there's none (GtaWorldIndex knows GTA V's).</summary>
+    /// <summary>A placement's ambient scales, natural and artificial; whole where there's none (its game's world knows them).</summary>
     internal Func<WorldLodNode, Vector2>? AmbientScale { get; set; }
 
     // The coverage's nodes with no block yet, by index, at each update.
@@ -53,7 +53,7 @@ internal sealed class WorldCullSet
     private Dictionary<WorldLodNode, PreparedNode> nextPrepared = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
-    /// A node's placements, prepared once: each one's world matrix and its inverse transpose (as Rdr2/world.wgsl reads
+    /// A node's placements, prepared once: each one's world matrix and its inverse transpose (as World/world_instances.wgsl reads
     /// them), its sphere, its squared reach and which instance it is, a field to an array.
     /// </summary>
     internal sealed class PreparedNode

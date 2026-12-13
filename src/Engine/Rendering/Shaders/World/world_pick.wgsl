@@ -1,6 +1,6 @@
 // What's under the pointer in a game's world, and the outline of what's picked: each placement drawn into an id target
 // (its asset's number and its own), nearest first, cut-outs where their game's alpha test keeps them
-// (Rdr2/world_pick.wgsl, Gta5/world_pick.wgsl, put after this); and one placement's shape into Scene/outline.wgsl's mask. Put
+// (each game's, put after this); and one placement's shape into Scene/outline.wgsl's mask. Put
 // after Scene/scene.wgsl and World/world_instances.wgsl.
 
 // The asset being drawn: its number, from 1 (0 is nothing).

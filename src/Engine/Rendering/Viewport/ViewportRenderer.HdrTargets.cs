@@ -3,8 +3,8 @@ using HikariHopper.Gpu;
 namespace HikariHopper.Rendering;
 
 // The targets every HDR pass draws into: the HDR target itself; the sub-sampled alpha, which a game's cut-outs leave
-// beside it where their alpha isn't whole, for that game's combine to blend (Gta5's ViewportRenderer.SubSampleAlpha.cs,
-// Rdr2's ViewportRenderer.Rdr2SubSampleAlpha.cs); and what the world's ambient occlusion takes out
+// beside it where their alpha isn't whole, for that game's combine to blend (its material family's
+// CombineAfterOver or CombineInPass); and what the world's ambient occlusion takes out
 // (ViewportRenderer.AmbientOcclusion.cs). Every pipeline of the HDR passes has all four; each writes only its own.
 internal sealed unsafe partial class ViewportRenderer
 {

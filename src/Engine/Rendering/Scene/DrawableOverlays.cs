@@ -6,7 +6,7 @@ namespace HikariHopper.Rendering;
 /// What the 3D viewer can draw over a model, through it: its skeleton, each bone to its parent with a small cross at
 /// each joint; its collision (<see cref="Solid"/>); and its lights, a cross where each shines from in its colour, with
 /// how far it reaches (a sphere's three circles for a point light, a cone for a spot). Segments are relative to the
-/// scene's origin. Each game finds them in its own models (GtaOverlays, Rdr2Scene).
+/// scene's origin. Each game finds them in its own models.
 /// </summary>
 internal sealed record DrawableOverlays(ViewportSegment[] Skeleton, ViewportSegment[] Lights)
 {

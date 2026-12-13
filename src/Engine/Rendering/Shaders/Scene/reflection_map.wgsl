@@ -1,6 +1,6 @@
 // The reflection map drawables reflect, laid out as GTA V's is: a dual paraboloid, the upper hemisphere on the right
-// half and the lower on the left, which PS_directional_ambient samples at a mip chosen by gloss (Gta5/lighting.wgsl's
-// gta_reflection). The game renders its world and sky into it; the viewer has only the sky (Scene/sky_system.wgsl,
+// half and the lower on the left, which PS_directional_ambient samples at a mip chosen by gloss (a game's material
+// lighting does the same). The game renders its world and sky into it; the viewer has only the sky (Scene/sky_system.wgsl,
 // brightened as the game's reflection pass is) and, below the horizon, a stand-in ground in the sky map and the
 // backdrop's floor (its colour and grid, from the camera) in the map drawables reflect. Each mip is the one above it
 // averaged two by two.

@@ -25,7 +25,7 @@ internal abstract class WorldPasses : IDisposable
     internal abstract void DrawSky(RenderPassEncoder pass);
 
     /// <summary>
-    /// Whether the world's surfaces are fogged this frame, before the water (DrawFog: GTA V's, GtaLighting.WorldFog.cs).
+    /// Whether the world's surfaces are fogged this frame, before the water (DrawFog, where its game has one).
     /// </summary>
     internal virtual bool Fogs => false;
 
