@@ -12,6 +12,8 @@
     <PackageReference Include="Serilog" Version="4.4.0" />
     <!-- Texture images are read with Skia (TextureImport), the one the app's Avalonia draws with. -->
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <!-- XxHash3, which tells the world's textures apart by their content (WorldAsset). -->
+    <PackageReference Include="System.IO.Hashing" Version="10.0.0" />
   </ItemGroup>
   <ItemGroup>
     <!-- Shaders, read by their folder and name ("Scene/scene.wgsl"), with each game's from its own project, by the game's folder. -->
@@ -20,7 +22,11 @@
     <EmbeddedResource Include="Rendering/Shaders/Post/*" LogicalName="HikariHopper.Shaders.Post/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Rendering/Shaders/World/*" LogicalName="HikariHopper.Shaders.World/%(Filename)%(Extension)" />
   </ItemGroup>
-  <!-- FiveFury (GTA V), RedFury (RDR2) and the CommonFury they share; Direct3D 12. -->
+  <!-- CommonFury, which every game's library builds on, and Direct3D 12: no game's library, each game's project has its own. -->
+  <PropertyGroup>
+    <UsesFiveFury>false</UsesFiveFury>
+    <UsesRedFury>false</UsesRedFury>
+  </PropertyGroup>
   <Import Project="../../GameLibraries.props" />
   <!-- Every module of Rendering/Shaders/modules.txt is compiled to DXIL as this project is built (ShaderPack.targets). -->
   <PropertyGroup>

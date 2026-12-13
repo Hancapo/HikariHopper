@@ -34,7 +34,7 @@ public abstract class ExplorerTestBase : IDisposable
     private readonly Func<string, GameTarget, GameCrypto, GameTextures.Tables> previousTableBuilder;
     private readonly TimeSpan previousFade;
     private readonly Func<string, string, long, long, GameTarget, GameCrypto?, GameTextureDirectory.Part> previousScanner;
-    private readonly Func<string, ArchiveKeys, FiveFury.Assets.DlcLevel, Action<WorldProgress>, CancellationToken, WorldIndex> previousWorldBuilder;
+    private readonly Func<string, ArchiveKeys, WorldDlcLevel, Action<WorldProgress>, CancellationToken, WorldIndex> previousWorldBuilder;
     private readonly Func<Task> previousGpuReady;
     private readonly int previousSearchDelay = ExplorerViewModel.SearchDelay;
     private readonly IClipboardService previousClipboard;

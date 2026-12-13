@@ -1954,7 +1954,7 @@ public partial class ModelViewer : UserControl, IModalContent
         try
         {
             // An RDR2 collision's materials, read off the UI thread with the game's materials.meta.
-            RedFury.Collisions.CollisionMaterialCatalog? materials = null;
+            object? materials = null;
             if (file.CollisionMaterials is { } pending)
             {
                 try

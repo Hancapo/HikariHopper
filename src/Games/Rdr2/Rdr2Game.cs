@@ -90,11 +90,20 @@ public sealed class Rdr2Game : GameModule
     internal override HikariHopper.Rendering.GameLighting CreateLighting(HikariHopper.Rendering.ViewportRenderer renderer) => new Rendering.Rdr2Lighting(renderer);
 
     // Its world's surfaces (Rendering/Families): water before the rest.
-    internal override WorldIndex? BuildWorld(string root, ArchiveKeys keys, FiveFury.Assets.DlcLevel level, Action<WorldProgress> report,
+    internal override WorldIndex? BuildWorld(string root, ArchiveKeys keys, WorldDlcLevel level, Action<WorldProgress> report,
         CancellationToken cancellation) => keys is Rdr2Keys rdr2 ? Rdr2WorldIndex.Build(root, rdr2.Crypto, report, cancellation) : null;
 
     internal override IEnumerable<HikariHopper.Rendering.MaterialFamily> CreateMaterialFamilies(HikariHopper.Rendering.ViewportRenderer renderer) =>
         [new Rdr2WaterFamily(renderer), new Rdr2SurfaceFamily(renderer)];
+
+    // A resource on disk: its RSC8 header, the version and unpacked size from its flags.
+    internal override (string Format, int Version, long TotalSize)? ResourceHeader(ReadOnlySpan<byte> start)
+    {
+        if (start.Length < 16 || BitConverter.ToUInt32(start) != RedFury.Resources.Rsc8Header.Magic)
+            return null;
+        RedFury.Resources.Rsc8Header header = RedFury.Resources.Rsc8Header.Read(start);
+        return ("RSC8", header.ResourceVersion, (long)header.LogicalSize);
+    }
 
     // RPF8, read and written through RedFury, with the tables HikariHopper ships when it isn't given the game's.
     public override ArchiveFormat Archives { get; } = new(Rpf8ArchiveNode.Magic, Rpf8ArchiveNode.OpenRoot, Rpf8Writer.Instance);

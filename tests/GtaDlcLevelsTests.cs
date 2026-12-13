@@ -18,8 +18,8 @@ public sealed class GtaDlcLevelsTests
             "mpbeach_g9ec"], levels.Select(level => level.Name));
         Assert.Equal(["", "mpbeach", "mplts", "spupgrade", "mpheist", "mpsum2", "mp2099_01", "mpbeach_g9ec"], levels.Select(level => level.Folder));
         // The latest is all DLC: it mounts the same, and goes on to updates the game adds.
-        Assert.Equal([DlcLevel.Base, DlcLevel.Through("mpbeach"), DlcLevel.Through("mplts"), DlcLevel.Through("spupgrade"), DlcLevel.Through("mpheist"),
-            DlcLevel.Through("mpsum2_g9ec"), DlcLevel.Through("mp2099_01"), DlcLevel.All], levels.Select(level => level.Level));
+        Assert.Equal([WorldDlcLevel.Base, WorldDlcLevel.Through("mpbeach"), WorldDlcLevel.Through("mplts"), WorldDlcLevel.Through("spupgrade"), WorldDlcLevel.Through("mpheist"),
+            WorldDlcLevel.Through("mpsum2_g9ec"), WorldDlcLevel.Through("mp2099_01"), WorldDlcLevel.All], levels.Select(level => level.Level));
         // Only the base game without packs.
         Assert.Equal([GtaDlcLevels.Base], GtaDlcLevels.From([]));
 
@@ -51,10 +51,10 @@ public sealed class GtaDlcLevelsTests
     [Fact]
     public void A_level_is_kept_as_text_and_read_back()
     {
-        foreach (DlcLevel level in new[] { DlcLevel.All, DlcLevel.Base, DlcLevel.Through("mpheist4") })
+        foreach (WorldDlcLevel level in new[] { WorldDlcLevel.All, WorldDlcLevel.Base, WorldDlcLevel.Through("mpheist4") })
             Assert.Equal(level, WorldLevel.Parse(WorldLevel.Key(level)));
         // None kept: the base game, until another level is picked.
-        Assert.Equal(DlcLevel.Base, WorldLevel.Parse(""));
-        Assert.Equal(DlcLevel.Base, WorldLevel.Parse(null));
+        Assert.Equal(WorldDlcLevel.Base, WorldLevel.Parse(""));
+        Assert.Equal(WorldDlcLevel.Base, WorldLevel.Parse(null));
     }
 }

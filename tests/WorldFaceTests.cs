@@ -755,7 +755,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     [AvaloniaFact]
     public void A_world_with_DLC_levels_is_shown_at_the_one_picked_above_the_status_bar_and_lets_go_of_the_last()
     {
-        var built = new System.Collections.Concurrent.ConcurrentQueue<FiveFury.Assets.DlcLevel>();
+        var built = new System.Collections.Concurrent.ConcurrentQueue<WorldDlcLevel>();
         GameWorld.Builder = (root, _, level, _, _) =>
         {
             built.Enqueue(level);
@@ -802,14 +802,14 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.Null(status.LevelMenu);
         TestWait.Until(() => tab.WorldReady && tab.WorldIndex != first, "the level's index");
         Assert.Equal("Further Adventures in Finance and Felony", status.LevelButton.Text);
-        Assert.Equal([FiveFury.Assets.DlcLevel.Base, FiveFury.Assets.DlcLevel.Through("mpexecutive")], built);
+        Assert.Equal([WorldDlcLevel.Base, WorldDlcLevel.Through("mpexecutive")], built);
         Assert.Equal(spot, tab.WorldSpot);
         TestWait.Until(() => first.Closed, "the last level's index to close");
         Assert.False(((LevelledWorld)tab.WorldIndex!).Closed);
 
         // The level is the folder's: the world opens at it next time.
         GameWorld.ForgetAll();
-        Assert.Equal(FiveFury.Assets.DlcLevel.Through("mpexecutive"), GameWorld.ForGame(tab.WorldIndex!.Root, Rdr2Keys.Bundled).Level);
+        Assert.Equal(WorldDlcLevel.Through("mpexecutive"), GameWorld.ForGame(tab.WorldIndex!.Root, Rdr2Keys.Bundled).Level);
         window.Close();
     }
 

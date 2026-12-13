@@ -83,6 +83,9 @@ public static class GameCatalog
     public static IReadOnlyList<GameModule> Modules =>
         modules ?? throw new InvalidOperationException("No games are registered: the app registers them at startup (GameCatalog.Register).");
 
+    /// <summary>The games' modules registered so far, in the order the start page lists them; none before the app registers them.</summary>
+    internal static IReadOnlyList<GameModule> Registered => modules ?? [];
+
     /// <summary>Every game, in the order the start page lists them; each its editions in the order an installation is recognised.</summary>
     public static IReadOnlyList<SupportedGame> Games => modules is null ? Modules.Select(module => module.Game).ToList() : games;
 

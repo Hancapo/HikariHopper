@@ -174,7 +174,7 @@ public static class TextureOperations
         TextureFormats.IsSrgb(format) ? ImageColorSpace.Srgb : ImageColorSpace.Linear;
 
     // TexFury distinguished BC1 (opaque) from BC1A; DXGI does not. Keep an existing BC1 texture's punch-through
-    // alpha whenever its own pixels are re-encoded, exactly as FiveFury's inferred Resize/GenerateMipmaps do.
+    // alpha whenever its own pixels are re-encoded, exactly as CommonFury's inferred Resize/GenerateMipmaps do.
     private static Bc1AlphaMode SourceBc1Alpha(DictionaryTexture texture) =>
         IsBc1(texture.Format) ? SourceBc1Alpha(texture.Format, texture.Decode()) : Bc1AlphaMode.Opaque;
 

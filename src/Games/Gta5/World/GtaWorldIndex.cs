@@ -696,7 +696,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     /// cached. The DLC packs' map updates are run, as the game runs them when it loads its map (the texture tables'
     /// <see cref="GameTextures.Tables.MountGroups"/>).
     /// </summary>
-    public static GtaWorldIndex Build(string root, Rpf7Keys keys, DlcLevel level, Action<WorldProgress> report, CancellationToken cancellation)
+    public static GtaWorldIndex Build(string root, Rpf7Keys keys, WorldDlcLevel level, Action<WorldProgress> report, CancellationToken cancellation)
     {
         report(new WorldProgress("Reading the game's content", null));
         GameTarget target = Games.Gta5.Gta5Game.TargetOf(GameSettings.GameEditionForPath(root));
@@ -704,12 +704,12 @@ internal sealed class GtaWorldIndex : WorldIndex
         // A level that goes up to an update mounts the packs released up to it, which the game's load order says (every
         // listed pack, read from the base game alone).
         IReadOnlyList<string>? packs = null;
-        if (level.Kind == DlcLevelKind.Through)
+        if (level.Kind == WorldDlcKind.Through)
             using (GameInstallation listed = GameInstallation.Open(root, target, keys.Crypto, new GameInstallationOptions { DlcLevel = DlcLevel.Base, IndexCache = index }))
                 packs = GtaDlcLevels.Packs(level.PackName!, GtaDlcLevels.LoadOrder(listed));
         GameInstallation game = GameInstallation.Open(root, target, keys.Crypto, new GameInstallationOptions
         {
-            DlcLevel = level.Kind == DlcLevelKind.Base ? DlcLevel.Base : DlcLevel.All,
+            DlcLevel = level.Kind == WorldDlcKind.Base ? DlcLevel.Base : DlcLevel.All,
             DlcPacks = packs,
             Groups = GameTextures.Tables.MountGroups,
             MapName = GameTextures.Tables.MapName,
