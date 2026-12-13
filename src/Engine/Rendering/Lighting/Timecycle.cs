@@ -81,7 +81,7 @@ internal static class Timecycle
     }
 
     /// <summary>
-    /// Takes a game's clear weather from now on (<paramref name="weather"/>, GTA V's, read by GtaTimecycle), each field
+    /// Takes a game's clear weather from now on (<paramref name="weather"/>, as its game reads it), each field
     /// it has at the keyframes over the copy kept with the app, and its second region (<paramref name="region"/>, URBAN)
     /// to blend over it by place; none goes back to the copy. The keyframes are kept as the game keeps them, at half
     /// precision. Views pick it up the next time they set their hour.
@@ -104,7 +104,7 @@ internal static class Timecycle
     }
 
     /// <summary>
-    /// Takes this exposure curve and filmic tone map from now on (a game's visualsettings.dat's, read by GtaTimecycle);
+    /// Takes this exposure curve and filmic tone map from now on (a game's visualsettings.dat's, as its game reads it);
     /// null goes back to the game's code defaults. Views pick it up the next time they set their hour.
     /// </summary>
     internal static void UseVisuals(ToneMapVisuals? visuals) => toneMap = visuals ?? ToneMapVisuals.GameDefaults;

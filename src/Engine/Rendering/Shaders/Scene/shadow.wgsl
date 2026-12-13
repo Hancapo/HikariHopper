@@ -1,6 +1,6 @@
 // The key light's shadow map: drawables' depth seen from the sun, through an orthographic view fitted to them.
 // Standalone (no Scene/scene.wgsl): its inputs are the view below and the vertices' positions. A game's cut-out (masked)
-// casters are put after this (Gta5/shadow_masked.wgsl).
+// casters are put after this, in the game's own module.
 
 struct ShadowView {
     // From origin-relative positions to the shadow map's clip space.

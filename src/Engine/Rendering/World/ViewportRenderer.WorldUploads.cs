@@ -7,12 +7,12 @@ using Buffer = HikariHopper.Gpu.Buffer;
 
 namespace HikariHopper.Rendering;
 
-// An admitted asset goes to the GPU over several frames (after RedFury's WebGpuRenderer.Uploads): its textures a mip
+// An admitted asset goes to the GPU over several frames (first written for RedFury's world prototype): its textures a mip
 // level at a time, its vertices and indexes in chunks, within a byte budget and a soft time limit a frame, so a big
 // asset arriving doesn't stall one. It's drawn once all of it is there; one is uploaded at a time.
 internal sealed unsafe partial class ViewportRenderer
 {
-    // A frame's upload, as RedFury's UploadBudget has it: its bytes, its writes, its soft time limit (checked after each
+    // A frame's upload, as RedFury's world prototype had it: its bytes, its writes, its soft time limit (checked after each
     // write), and the largest write at once.
     private const long UploadBytes = 8L * 1024 * 1024;
     private const int UploadWrites = 64;

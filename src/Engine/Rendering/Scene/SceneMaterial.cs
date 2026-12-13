@@ -4,8 +4,8 @@ namespace HikariHopper.Rendering;
 
 /// <summary>
 /// A material a model's surfaces are drawn with, as every view reads it: its shader's name, how it blends, the textures
-/// it binds and those it names that weren't found. Each game's is its own (GTA V's SurfaceMaterial, Red Dead
-/// Redemption 2's Rdr2SurfaceMaterial), drawn with that game's families (MaterialFamily).
+/// it binds and those it names that weren't found. Each game's is its own type, drawn with that
+/// game's families (MaterialFamily).
 /// </summary>
 internal abstract class SceneMaterial
 {

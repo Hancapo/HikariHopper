@@ -12,7 +12,7 @@ internal sealed record WorldPick(WorldAssetKey Asset, WorldLodNode Node, int Ins
     public Vector3 Position => Transform.Translation;
 }
 
-// What's under the pointer in the world (Rdr2/world_pick.wgsl): on a click, every placement in view is drawn into a
+// What's under the pointer in the world (World/world_pick.wgsl and its game's): on a click, every placement in view is drawn into a
 // target of ids the frame's size, nearest first, and the pixel under the pointer read back; then the placement picked is
 // outlined as the model viewer outlines its parts, its shape drawn into Scene/outline.wgsl's mask.
 internal sealed unsafe partial class ViewportRenderer
@@ -172,7 +172,7 @@ internal sealed unsafe partial class ViewportRenderer
             });
         }
         var slots = new uint[listedAssets.Count * PickSlot / 4];
-        // Each with the day/night balance a night-only decal's alpha goes by (Gta5/world_pick.wgsl).
+        // Each with the day/night balance a night-only decal's alpha goes by.
         float balance = NightEmissives.Balance(Hours);
         uint night = BitConverter.SingleToUInt32Bits(balance);
         for (int i = 0; i < listedAssets.Count; i++)
@@ -211,8 +211,8 @@ internal sealed unsafe partial class ViewportRenderer
                     uint count = (uint)asset.LodCount[mesh.Level];
                     if (count == 0 || !mesh.Part.Shown || mesh.Decal != (decals == 1) || !mesh.Decal && !mesh.Opaque && !PickedBlended(mesh))
                         continue;
-                    // Night-only, it's drawn as nothing while the day/night balance is nought (Gta5/surface.wgsl's
-                    // day_night_vertex_scale), and so isn't picked: what's behind it is.
+                    // Night-only, it's drawn as nothing while the day/night balance is nought (as its game's
+                    // surface shader draws it), and so isn't picked: what's behind it is.
                     if (mesh.NightOnly && balance <= 0)
                         continue;
                     if (!bound)

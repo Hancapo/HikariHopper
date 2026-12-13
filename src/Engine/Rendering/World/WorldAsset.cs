@@ -5,14 +5,14 @@ using HikariHopper.Textures;
 namespace HikariHopper.Rendering.World;
 
 /// <summary>
-/// One of the world's assets made ready for the GPU on the streamer's worker (after RedFury's WorldAsset): an
+/// One of the world's assets made ready for the GPU on the streamer's worker (first written for RedFury's world prototype): an
 /// archetype's drawable, dictionary member or fragment read from the game's archives, as the viewer's RDR2 scene, its
 /// textures bound as the game binds them, and what it costs to keep.
 /// </summary>
 internal sealed class WorldAsset
 {
     /// <summary>
-    /// An asset made ready from its scene by its game (GtaWorldAssets, Rdr2WorldAssets): each level's switch distance
+    /// An asset made ready from its scene by its game: each level's switch distance
     /// (unlimited where it's none), the bones its lights are on, and what its textures hold, the dictionaries' shared with
     /// other assets.
     /// </summary>
@@ -161,9 +161,8 @@ internal readonly record struct WorldTextureId(uint Dictionary, uint Name);
 internal readonly record struct WorldTextureContent(ulong Pixels, string? Name, int Width, int Height, int Format, int Mips);
 
 /// <summary>
-/// An asset's surfaces as the world draws them, laid out for the GPU (RedFury's BufferLayout): RDR2's materials, water
-/// included, and GTA V's that Gta5/surface.wgsl, Gta5/terrain.wgsl, Gta5/cable.wgsl, Gta5/fur.wgsl and Gta5/water.wgsl draw,
-/// glass among them (not yet its water foams), by level of detail, each level's solid surfaces first so they cast as one,
+/// An asset's surfaces as the world draws them, laid out for the GPU: the materials its game's families draw,
+/// water and glass among them, by level of detail, each level's solid surfaces first so they cast as one,
 /// the indexes made the vertices' own, and the vertices in the asset's own space (the scene has them from its middle), as
 /// the placements' matrices take them.
 /// </summary>

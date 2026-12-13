@@ -1,7 +1,7 @@
 // The light drawables are shaded with, shared by every game's surfaces, Scene/ground_shadow.wgsl, Post/bloom.wgsl and
 // Post/tonemap.wgsl: the timecycle's light at the viewer's time of day (Timecycle.cs), the exposure, bloom and filmic curve
 // its post-process settles on, the directional light's shadow map, the reflection map (Scene/reflection_map.wgsl), and the
-// local lights. Put after Scene/scene.wgsl, as group 2; a game's own lighting goes with it (Gta5/lighting.wgsl).
+// local lights. Put after Scene/scene.wgsl, as group 2; a game's own lighting goes after it.
 
 struct Light {
     // Unit direction towards the directional light (the sun, or the moon).
@@ -46,8 +46,7 @@ struct Light {
     // The frame's clocks, in seconds: since the view began, an hour round (the water's time), and the level of detail
     // fades' (lod_fade_keeps); then the frame's near plane (depth is near over distance).
     clock: vec4f,
-    // Each game's own, a block each where its GameLighting.LightBlock puts it, read by its shaders by name
-    // (Gta5/lighting.wgsl, Rdr2/light.wgsl).
+    // Each game's own, a block each where its GameLighting.LightBlock puts it, read by its shaders by name.
     game: array<vec4f, 16>,
 };
 
@@ -57,12 +56,12 @@ struct Light {
 @group(2) @binding(3) var reflection_map: texture_2d<f32>;
 @group(2) @binding(4) var reflection_sampler: sampler;
 
-// The local lights drawables are lit by (ViewportRenderer.LocalLights.cs): a model's own in the 3D viewer, the cut's in
+// The local lights drawables are lit by (ViewportRenderer.LocalLights.cs, the frame's local lights): a model's own in the 3D viewer, the cut's in
 // a world. At most 512 nearest the camera that reach the screen, each a position relative to the scene's origin and
 // its radius, its colour times its intensity and its type (1 a spot, 2 a capsule), its direction and a spot's inner
 // cosine, then its outer cosine, falloff exponent and a capsule's length; a plane it lights only the front of (its
 // normal and offset from the scene's origin; none at zero); its flags (LocalLightFlags) and how much of its specular
-// is left (GTA V's rules, GtaLightRules); and its projected texture's way up and its layer of light_textures counted
+// is left (its game's rules, DrawableLightRules); and its projected texture's way up and its layer of light_textures counted
 // from one (none at nought); and a 32 by 18 grid of the screen, each tile's lights as a 512-bit mask.
 struct LocalLight {
     position_radius: vec4f,

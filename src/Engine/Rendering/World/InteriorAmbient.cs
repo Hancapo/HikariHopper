@@ -3,7 +3,7 @@ using System.Numerics;
 namespace HikariHopper.Rendering.World;
 
 /// <summary>
-/// An interior room's ambient, as GTA V lights what's in it (GtaInteriorAmbient.For): its artificial ambient from above and below, and how much
+/// An interior room's ambient, as GTA V lights what's in it (its game works it out): its artificial ambient from above and below, and how much
 /// of the natural ambient still reaches it. The room's timecycle modifiers set them, its secondary one over its primary
 /// (as the game's interior ambient cache and its ambient scales take them: the secondary's value wherever it has one),
 /// over the weather's own interior values, which are the same at every hour and in every region; a room without

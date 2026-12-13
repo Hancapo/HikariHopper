@@ -6,7 +6,7 @@ using Buffer = HikariHopper.Gpu.Buffer;
 
 namespace HikariHopper.Rendering;
 
-// How the world is drawn (RedFury's WebGpuRenderer.WorldBundles, its indirect path): each asset's solid surfaces, its
+// How the world is drawn (first written for RedFury's world prototype, its indirect path): each asset's solid surfaces, its
 // decals and its casters into each cascade are recorded once into render bundles that keep their bindings and read
 // their instance counts from one shared buffer of indirect arguments, rewritten when the view changes. A bundle is
 // recorded again only when what it binds changes, or it lacks a level of detail now in view. Blended surfaces keep
@@ -564,10 +564,10 @@ internal sealed unsafe partial class ViewportRenderer
             pass.SetBindGroup(2, lightGroup!);
             DrawBlended(pass, worldShoreFoamDraws);
         }
-        // The game's fog over what's drawn so far (GTA V's, once its sky is shown: GtaLighting.WorldFog.cs): the rest of
+        // The game's fog over what's drawn so far (WorldPasses.DrawFog, where its game has one): the rest of
         // the pass reads the depth, which nothing after writes.
         bool fog = passes is { Fogs: true };
-        // Or what the world's game lays over it (RDR2's aerial perspective and height fog, Rdr2WorldPasses.cs).
+        // Or what the world's game lays over it (WorldPasses.DrawOverlay, such as an aerial perspective).
         bool aerial = !fog && passes is { Overlays: true };
         bool overlaid = fog || aerial;
         // The water over what's behind it, which it refracts and reflects: the pass ends while that's copied. With the

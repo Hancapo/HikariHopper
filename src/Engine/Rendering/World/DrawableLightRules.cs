@@ -5,7 +5,7 @@ namespace HikariHopper.Rendering.World;
 /// <summary>
 /// How a game shows the lights a drawable carries beyond their shape, for each of them by its index, in the order the
 /// drawable gives them: when one's on, whether it lights the scene itself, its cone as the game clamps it, and what the
-/// game makes of it as a light (GTA V's, GtaDrawableLightRules). A drawable without any has its lights as their
+/// game makes of it as a light. A drawable without any has its lights as their
 /// definitions say.
 /// </summary>
 internal abstract class DrawableLightRules

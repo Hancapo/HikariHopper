@@ -5,7 +5,7 @@ using HikariHopper.Gpu;
 
 namespace HikariHopper.Rendering;
 
-// The sun's shadow over the world (RedFury's world shadows and schedule, copied), into the viewer's shadow map and read
+// The sun's shadow over the world (first written for RedFury's world prototype, with its schedule), into the viewer's shadow map and read
 // by Scene/light.wgsl as a drawable's is. The cascades follow the view, so any move makes them all stale, and casting every
 // caster into every cascade each frame would cost most of a moving frame: while stale, the nearest cascade is cast
 // every frame, the second every other and the far pair every fourth, in turn. A cascade waiting its turn is read with

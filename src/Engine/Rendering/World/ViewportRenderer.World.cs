@@ -8,8 +8,8 @@ using Buffer = HikariHopper.Gpu.Buffer;
 
 namespace HikariHopper.Rendering;
 
-// A game's world (after RedFury's WebGpuRenderer.World): the streamed assets, each uploaded once and drawn once per
-// placement in view with Rdr2/world.wgsl. The covered placements' matrices stay on the GPU per asset; when the view
+// A game's world (first written for RedFury's world prototype): the streamed assets, each uploaded once and drawn once
+// per placement in view with its material family's pipelines. The covered placements' matrices stay on the GPU per asset; when the view
 // changes, the camera's and the due shadow cascades' culls only write the indexes of the placements each sees, grouped
 // by the drawable level of detail each is at. The streamer (WorldStreamer) says what's covered and hands over the assets
 // it read; this keeps them within the budget. Drawing is in ViewportRenderer.WorldBundles.cs, the sun's shadow in
@@ -285,7 +285,7 @@ internal sealed unsafe partial class ViewportRenderer
     public WorldMemoryCost? WorldAssetMemory(WorldAssetKey key) => worldAssets.TryGetValue(key, out WorldGpuAsset? asset) ? asset.MemoryCost
         : pendingWorld?.Source.Key == key ? pendingWorld.Source.MemoryCost : null;
 
-    // Running totals (RedFury's WorldMemory, copied), so the budget's checks never add up every asset: shared textures
+    // Running totals (as RedFury's world prototype kept them), so the budget's checks never add up every asset: shared textures
     // are counted once, at the largest size any holder said, for as long as one holds them.
     private long worldOwnedBytes, worldSharedBytes;
     private readonly Dictionary<long, (long Bytes, int Holders)> worldShared = [];
