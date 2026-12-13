@@ -805,13 +805,17 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     public async Task TheChangelogIsTheRepositorysAndIsKeptForWhenItCantBeReached()
     {
         const string repository = "# Changelog\n\n## [9.9.9] - 2030-01-01\n\n### Fixed\n\n- Read from the repository.\n";
-        Infrastructure.ChangelogSource.Download = _ => Task.FromResult<string?>(repository);
+        // The read is held until the dialog is up: one that comes back at once (its copy kept on disk at once too)
+        // is shown before the constructor returns, and there would be no built-in copy to see first.
+        var read = new TaskCompletionSource<string?>();
+        Infrastructure.ChangelogSource.Download = _ => read.Task;
         Explorer ui = OpenExplorer();
 
         // At once the built-in copy (nothing was read before), then the repository's, which is kept.
         var changelog = new ChangelogDialog();
         Assert.Contains(changelog.Releases, release => release.Version == "0.0.1");
         changelog.Present(ui.Find<MenuRow>());
+        read.SetResult(repository);
         await changelog.Updated;
         Pump();
         Assert.Equal(["9.9.9"], changelog.Releases.Select(release => release.Version));
