@@ -1630,6 +1630,34 @@ public sealed class TextureWindowTests
     }
 
     [AvaloniaFact]
+    public void APreviewThatLandsAfterAFailedExtractLeavesTheErrorOnShow()
+    {
+        using var folder = new TempFolder();
+        TextureWindowHarness harness = Opened();
+        harness.ViewModel.DictionaryLoaded(harness.ViewModel.Generation,
+            TextureSet.Gta5([Solid("Foo", 4, 4), Solid("bar", 4, 4), Solid("foo", 4, 4)], GameTarget.Legacy));
+        harness.Settle();
+        // The thumbnails are made, so the only decode of bar now is its preview; it is held until the extract has failed.
+        using var release = new ManualResetEventSlim();
+        Func<DictionaryTexture, string, int, RgbaImage> decode = harness.ViewModel.DecodeImage;
+        harness.ViewModel.DecodeImage = (texture, mode, mip) =>
+        {
+            if (texture.Name == "bar")
+                Assert.True(release.Wait(TimeSpan.FromSeconds(10)));
+            return decode(texture, mode, mip);
+        };
+        harness.ViewModel.SelectTexture(1);
+        harness.ViewModel.Dialogs = new FakeDialogs { Folder = folder.Path };
+        _ = harness.ViewModel.ExtractAll();
+        Until(() => !harness.ViewModel.OperationBusy, "the extract to fail");
+        Assert.StartsWith("Could not extract textures: ", harness.ViewModel.Status);
+        release.Set();
+        harness.Settle();
+        Assert.Contains("/preview/1/", harness.ViewModel.PreviewUrl);
+        Assert.StartsWith("Could not extract textures: ", harness.ViewModel.Status);
+    }
+
+    [AvaloniaFact]
     public void AnExtractOfSelectedTexturesWhoseFileNamesCollideWritesNothing()
     {
         // Lookup hashes fold only ASCII case, so these two differ there yet are one file name on Windows.
