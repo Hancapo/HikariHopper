@@ -6,7 +6,9 @@ namespace HikariHopper.Tests;
 
 // The 3D viewport's pacer: it ticks at every first, second, third or fourth vertical blank, by how long frames take.
 // What it picks is worked out on the frames' own timestamps; the ticks are checked on a hidden window, skipped where no
-// display reports its refresh rate.
+// display reports its refresh rate. The ticks are timed on the wall clock, so the class runs on its own, after the
+// tests that run in parallel: under their load the ticking thread wakes late.
+[Collection(DisplayPacerCollection.Name)]
 public sealed class DisplayPacerTests
 {
     private const double Refresh = 1.0 / 360;
@@ -114,4 +116,10 @@ public sealed class DisplayPacerTests
 
     [DllImport("user32.dll")]
     private static extern bool DestroyWindow(nint hwnd);
+}
+
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class DisplayPacerCollection
+{
+    public const string Name = "Display pacer";
 }
