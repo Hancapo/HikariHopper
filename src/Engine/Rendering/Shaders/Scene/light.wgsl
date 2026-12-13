@@ -10,10 +10,9 @@ struct Light {
     sun_colour: vec4f,
     // The natural ambient's down light (from the sky, on what faces up), with the down wrap in w.
     natural_down: vec4f,
-    // The natural ambient's up light, its base, which every surface has whichever way it faces, with the props'
-    // occlusion multiplier in w.
+    // The natural ambient's up light, its base, which every surface has whichever way it faces.
     natural_up: vec4f,
-    // The directional ambient's colour times its intensity, with the vehicles' occlusion multiplier in w.
+    // The directional ambient's colour times its intensity.
     directional_ambient: vec4f,
     // The way the directional ambient comes from, a unit vector.
     directional_ambient_direction: vec4f,
@@ -44,28 +43,12 @@ struct Light {
     // The bloom (BloomParams): the exposed luminance its bright pass starts at, the timecycle's bloom intensity, and
     // one over the luminance range it fades in over.
     bloom: vec4f,
-    // The peds' ambient occlusion multiplier (light_amb_occ_mult_ped) and their rim light's (light_ped_rim_mult); then
-    // the ocean's specular intensity (water_specular_intensity).
-    ped: vec4f,
-    // The artificial ambient outside interiors, its down light and its base, as the natural ambient's
-    // (light_artificial_ext_*); with the timecycle's light_ambient_bake_ramp (gBakeAdjust) in the first's w, and in the
-    // second's what the game's alpha pass keeps of the directional light (one less cloud_shadow_opacity).
-    artificial_down: vec4f,
-    artificial_up: vec4f,
-    // The water's: seconds since the view began (its ripples' time), the timecycle's water_foglight, and the frame's
-    // near plane (depth is near over distance); then the level of detail fades' clock (lod_fade_keeps).
-    water: vec4f,
-    // The view GTA V's water reflection is drawn from, the scene's mirrored in the water's plane, from origin-relative
-    // positions to clip space (GtaLighting.WaterReflection.cs).
-    water_reflection: mat4x4<f32>,
-    // GTA V's water waves' square (GtaLighting.WaterWaves.cs): its corner on the map, how far their slope pushes
-    // the water sideways, and whether they're simulated this frame.
-    water_window: vec4f,
-    // Red Dead Redemption 2's sky's light on its world, in its own units, written each frame on the GPU
-    // (Rdr2/sky.wgsl's cs_rdr2_sky_light): the key light's illuminance, with one in w where it's given (none outside an
-    // RDR2 world with its sky); then its ambient cube (+x, -x, +z, +y, -y, -z), the irradiance over pi on what faces each.
-    rdr2_sun: vec4f,
-    rdr2_ambient: array<vec4f, 6>,
+    // The frame's clocks, in seconds: since the view began, an hour round (the water's time), and the level of detail
+    // fades' (lod_fade_keeps); then the frame's near plane (depth is near over distance).
+    clock: vec4f,
+    // Each game's own, a block each where its GameLighting.LightBlock puts it, read by its shaders by name
+    // (Gta5/lighting.wgsl, Rdr2/light.wgsl).
+    game: array<vec4f, 16>,
 };
 
 @group(2) @binding(0) var<uniform> light: Light;
@@ -181,12 +164,12 @@ const LOD_FADE_SECONDS: f32 = 0.4;
 // Whether a pixel of a placement fading between levels of detail is drawn (after GTA's dithered entity fade): one fading
 // in is drawn on more of its pixels each moment, one fading out on fewer, by a 4x4 ordered dither, so a model and the
 // ones replacing it, which began together, share the pixels between them as one gives way to the other. fade is when
-// the fade began on the fades' clock (water.w) and which way, 1 in, -1 out, 0 none.
+// the fade began on the fades' clock (clock.y) and which way, 1 in, -1 out, 0 none.
 fn lod_fade_keeps(pixel: vec2f, fade: vec2f) -> bool {
     if (abs(fade.y) < 0.5) {
         return true;
     }
-    let t = saturate((light.water.w - fade.x) / LOD_FADE_SECONDS);
+    let t = saturate((light.clock.y - fade.x) / LOD_FADE_SECONDS);
     var bayer = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
     let cell = vec2u(max(pixel, vec2f(0.0))) % vec2u(4u);
     let threshold = (bayer[cell.y * 4u + cell.x] + 0.5) / 16.0;

@@ -361,7 +361,7 @@ fn shade_terrain(input: TerrainOutput) -> vec4f {
 
     // The natural ambient the program stores is the draw's ambient level plus the vertex red, unscaled (where the
     // other families scale the red by the occlusion multiplier): taken here as one less the multiplier, plus the red.
-    let ambient = saturate(1.0 - light.natural_up.w + input.colour0.r);
+    let ambient = saturate(1.0 - gta_occlusion().x + input.colour0.r);
 
     let view = normalize(scene.eye.xyz - (input.place + scene.origin.xyz));
     let shadow = sun_shadow(input.place, normalize(input.normal)) * self_shadow;

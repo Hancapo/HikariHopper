@@ -108,7 +108,7 @@ const WATER_TERRAIN_FOAM: i32 = 6;
 // its vertices' green times the texture's alpha, squared.
 fn water_river_foam(input: WaterOutput, front: bool) -> vec4f {
     let normal = input.normal * select(-1.0, 1.0, front);
-    let uv = input.uv + vec2f(light.water.x * 0.1 * water.extra.y, 0.0);
+    let uv = input.uv + vec2f(light.clock.x * 0.1 * water.extra.y, 0.0);
     let foam = textureSample(foam_map, water_sampler, uv);
     let sun = normalize(light.sun_direction.xyz);
     let shadowed = sun_shadow(input.place, normal);
@@ -126,7 +126,7 @@ fn water_ripples(uv: vec2f) -> vec2f {
 // gFlowParams, as the game's CalcFlowParams makes it of its elapsed seconds times two: two phases of the flow a second
 // apart, each running from -1 to 1 over two seconds, and how much each counts, most half-way through it.
 fn water_flow_params() -> vec4f {
-    let s = light.water.x * 2.0;
+    let s = light.clock.x * 2.0;
     let t = vec2f(s, s + 1.0) % vec2f(2.0) - 1.0;
     let c = 1.0 - abs(t);
     return vec4f(t, c / length(c));
@@ -150,7 +150,7 @@ fn water_ocean_bump(world: vec2f, scale: f32, static_strength: f32, bumpiness: f
         bump = mix(shifted, plain, pow(max(cell.x, cell.y), 32.0));
     }
     // A tenth of the game's scaled time, a hundredth of a second.
-    let drift = light.water.x * 0.01;
+    let drift = light.clock.x * 0.01;
     let static0 = textureSample(static_bump, water_sampler, world * 0.001953 - drift).wy * 2.0 - 1.0;
     let static1 = textureSample(static_bump, water_sampler, world.yx * 0.002232 + drift).yw * 2.0 - 1.0;
     bump += (-static0 - static1) * static_strength;
@@ -246,7 +246,7 @@ fn vs_gta_water_grid(@builtin(vertex_index) index: u32, @builtin(instance_index)
             piece.rectangle.x, piece.rectangle.z);
     }
     var world = vec3f(corner_xy, piece.cells.x);
-    let base = light.water_window.xy;
+    let base = gta_water_window().xy;
     let extent = 512.0;
     let clamp_xy = saturate((extent * 0.5 - abs(base + extent * 0.5 - world.xy)) / 10.0);
     let scale = min(clamp_xy.x, clamp_xy.y);
@@ -257,7 +257,7 @@ fn vs_gta_water_grid(@builtin(vertex_index) index: u32, @builtin(instance_index)
         water_wave_height(field + vec2i(0, -1)), water_wave_height(field + vec2i(0, 1))) * scale + height;
     var normal = normalize(vec3f(heights.xz - heights.yw, 1.0));
     let chop = -normalize(normal.xy + 0.00001) * (sqrt(4.0 * length(normal.xy + 0.00001) + 1.0) - 1.0);
-    world = vec3f(world.xy + chop * light.water_window.z, world.z);
+    world = vec3f(world.xy + chop * gta_water_window().z, world.z);
     let f = saturate(distance(world, scene.eye.xyz) / (extent * 0.5));
     normal = normalize(mix(normal, vec3f(0.0, 0.0, 1.0), f * f));
     // The corners' alphas spread over the quad.
@@ -276,8 +276,8 @@ fn vs_gta_water_grid(@builtin(vertex_index) index: u32, @builtin(instance_index)
 fn fs_gta_water(input: WaterOutput, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     // An open water quad leaves the waves' square to its fine grid, as the game draws it there.
     let place = input.place + scene.origin.xyz;
-    if (water.extra.w > 0.5 && light.water_window.w > 0.5
-        && all(place.xy >= light.water_window.xy) && all(place.xy < light.water_window.xy + 512.0)) {
+    if (water.extra.w > 0.5 && gta_water_window().w > 0.5
+        && all(place.xy >= gta_water_window().xy) && all(place.xy < gta_water_window().xy + 512.0)) {
         discard;
     }
     return water_shaded(input, front);
@@ -293,9 +293,9 @@ fn fs_gta_water_grid(input: WaterOutput, @builtin(front_facing) front: bool) -> 
 // and offset, its opacity that times the ripples, its height above the water under it, its vertices' alpha and the foam.
 fn water_terrain_foam(input: WaterOutput, front: bool) -> vec4f {
     let world = input.place + scene.origin.xyz;
-    let wet_uv = (world.xy - light.water_window.xy) / 512.0;
+    let wet_uv = (world.xy - gta_water_window().xy) / 512.0;
     var wetness = textureSampleLevel(water_wave_foam, water_sampler, wet_uv, 0.0).r;
-    if (light.water_window.w < 0.5 || any(wet_uv < vec2f(0.0)) || any(wet_uv > vec2f(1.0))) {
+    if (gta_water_window().w < 0.5 || any(wet_uv < vec2f(0.0)) || any(wet_uv > vec2f(1.0))) {
         wetness = 0.0;
     }
     let local = water.fountain;
@@ -388,7 +388,7 @@ fn water_shaded(input: WaterOutput, front: bool) -> vec4f {
     let n = normalize(vec3f(bump * flat_normal.z * bump_intensity + geometric.xy, geometric.z));
     // The ocean's highlight is the timecycle's; a river's mouth's blends towards it, as its falloff and the sunlight
     // back out blend towards the ocean's.
-    let specular_intensity = select(mix(water.scales.y, light.ped.z, blend), light.ped.z, kind == WATER_OCEAN);
+    let specular_intensity = select(mix(water.scales.y, gta_water_light().x, blend), gta_water_light().x, kind == WATER_OCEAN);
     let specular_falloff = mix(water.scales.z, water.ocean.z, blend);
     let fog_pierce = mix(water.options.w, water.ocean.w, blend);
     let foam_factor = length(bump) * 0.27 + 0.44;
@@ -411,7 +411,7 @@ fn water_shaded(input: WaterOutput, front: bool) -> vec4f {
     let thickness = select(max(water_view_distance(scene_depth) - depth, 0.0), 100.0, scene_depth == 0.0);
     sun_through *= min(thickness * 0.1, 1.0);
     sun_through = sun_through * sun_through * fog_pierce;
-    colour = colour * light.water.y + tint * directional * sun_through;
+    colour = colour * gta_water_light().y + tint * directional * sun_through;
     var behind = water_background_at(pixel);
     if (scene_depth == 0.0) {
         behind = textureSampleLevel(reflection_map, reflection_sampler, paraboloid_uv(refracted), 0.0).rgb;
@@ -428,10 +428,10 @@ fn water_shaded(input: WaterOutput, front: bool) -> vec4f {
     // The foam the waves raise over their square (its wet map's, a 0.65 share), fading out over 512 metres of depth,
     // over the static foam (a 0.35 share); a fountain or pool has none. None outside the square: the sampler repeats,
     // which would bring the foam near the camera back further out.
-    let wet_uv = (world.xy - light.water_window.xy) / 512.0 + 0.5 / 256.0;
+    let wet_uv = (world.xy - gta_water_window().xy) / 512.0 + 0.5 / 256.0;
     let in_square = all(wet_uv >= vec2f(0.0)) && all(wet_uv <= vec2f(1.0));
     let wet_foam = textureSample(water_wave_foam, water_sampler, wet_uv).r * 0.65 * saturate((512.0 - depth) / 512.0)
-        * select(0.0, 1.0, light.water_window.w > 0.5 && in_square);
+        * select(0.0, 1.0, gta_water_window().w > 0.5 && in_square);
     let foam = select(water_foam(textureSample(foam_map, water_sampler, world.xy * water.scales.w).y * 0.35 * foam_factor + wet_foam), 0.0,
         kind == WATER_FOUNTAIN);
     colour += foam_light * shore * foam;

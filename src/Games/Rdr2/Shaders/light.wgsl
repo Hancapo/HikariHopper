@@ -8,23 +8,36 @@ fn rdr2_eye() -> vec3f {
     return scene.eye.xyz - scene.origin.xyz;
 }
 
+// RDR2's block of the light's game vectors (Scene/light.wgsl's light.game, Rdr2Lighting.LightBlock), from its start: its
+// sky's light on its world, in its own units, written each frame on the GPU (Rdr2/sky.wgsl's cs_rdr2_sky_light): the key
+// light's illuminance, with one in w where it's given (none outside an RDR2 world with its sky); then its ambient cube
+// (+x, -x, +z, +y, -y, -z), the irradiance over pi on what faces each.
+const RDR2_LIGHT: u32 = 9u;
+
+fn rdr2_sky_sun() -> vec4f {
+    return light.game[RDR2_LIGHT];
+}
+
+fn rdr2_sky_ambient(face: u32) -> vec3f {
+    return light.game[RDR2_LIGHT + 1u + face].rgb;
+}
+
 // Whether the world is lit by RDR2's own sky, in its own units (Rdr2WorldPasses.cs).
 fn rdr2_sky_lit() -> bool {
-    return light.rdr2_sun.w > 0.5;
+    return rdr2_sky_sun().w > 0.5;
 }
 
 // The key light's illuminance, as RedFury's sun_colour_intensity.xyz * w: RDR2's sky's, or the viewer's.
 fn rdr2_sun() -> vec3f {
-    return select(light.sun_colour.rgb * 3.14159265359, light.rdr2_sun.rgb, rdr2_sky_lit());
+    return select(light.sun_colour.rgb * 3.14159265359, rdr2_sky_sun().rgb, rdr2_sky_lit());
 }
 
 // RDR2's sky's ambient cube for a unit normal, as the game reads its ambient cube: each axis's face it faces, by the
 // square of the normal along it.
 fn rdr2_ambient_cube(n: vec3f) -> vec3f {
-    let cube = light.rdr2_ambient;
-    let x = select(cube[0].rgb, cube[1].rgb, n.x < 0.0);
-    let y = select(cube[3].rgb, cube[4].rgb, n.y < 0.0);
-    let z = select(cube[2].rgb, cube[5].rgb, n.z < 0.0);
+    let x = select(rdr2_sky_ambient(0u), rdr2_sky_ambient(1u), n.x < 0.0);
+    let y = select(rdr2_sky_ambient(3u), rdr2_sky_ambient(4u), n.y < 0.0);
+    let z = select(rdr2_sky_ambient(2u), rdr2_sky_ambient(5u), n.z < 0.0);
     return n.x * n.x * x + n.y * n.y * y + n.z * n.z * z;
 }
 

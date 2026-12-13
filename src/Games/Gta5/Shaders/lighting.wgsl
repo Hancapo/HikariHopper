@@ -2,6 +2,44 @@
 // projected textures), its artificial ambient and interior rooms, its reflection, its foliage's scatter depth, its water's
 // maps, and gta_lit, which puts them together. Put after Scene/light.wgsl (GtaLighting.cs binds its part of group 2).
 
+// GTA V's block of the light's game vectors (Scene/light.wgsl's light.game, GtaLighting.WriteLight), from its start.
+const GTA_LIGHT: u32 = 0u;
+
+// The timecycle's ambient occlusion multipliers: the props' (light_amb_occ_mult_prop), the vehicles'
+// (light_amb_occ_mult_veh) and the peds' (light_amb_occ_mult_ped); then the peds' rim light's (light_ped_rim_mult).
+fn gta_occlusion() -> vec4f {
+    return light.game[GTA_LIGHT];
+}
+
+// The ocean's specular intensity (water_specular_intensity) and the timecycle's water_foglight.
+fn gta_water_light() -> vec4f {
+    return light.game[GTA_LIGHT + 1u];
+}
+
+// The artificial ambient outside interiors, its down light and its base, as the natural ambient's
+// (light_artificial_ext_*); with the timecycle's light_ambient_bake_ramp (gBakeAdjust) in the down light's w, and in
+// the base's what the game's alpha pass keeps of the directional light (one less cloud_shadow_opacity).
+fn gta_artificial_down() -> vec4f {
+    return light.game[GTA_LIGHT + 2u];
+}
+
+fn gta_artificial_up() -> vec4f {
+    return light.game[GTA_LIGHT + 3u];
+}
+
+// The view the water's reflection is drawn from, the scene's mirrored in the water's plane, from origin-relative
+// positions to clip space (GtaLighting.WaterReflection.cs).
+fn gta_water_reflection() -> mat4x4f {
+    return mat4x4f(light.game[GTA_LIGHT + 4u], light.game[GTA_LIGHT + 5u], light.game[GTA_LIGHT + 6u],
+        light.game[GTA_LIGHT + 7u]);
+}
+
+// The water waves' square (GtaLighting.WaterWaves.cs): its corner on the map, how far their slope pushes the water
+// sideways, and whether they're simulated this frame.
+fn gta_water_window() -> vec4f {
+    return light.game[GTA_LIGHT + 8u];
+}
+
 // GTA V's LOD lights in a world (ViewportRenderer.LocalLights.cs, GtaLodLightSelection): at most 6144 as LocalLights,
 // and the clusters of the view (GtaLodLightFrame: 64 by 36 tiles of the screen, 20 slices along the view) as a list of each
 // one's: its first light's place and how many, then the places.
@@ -20,7 +58,7 @@ fn lod_light_cluster() -> u32 {
     return ((slice * 36u + cell.y) * 64u + cell.x) * 2u;
 }
 
-// What GTA V's water reflects: its sky and clouds, drawn from the mirrored view (light.water_reflection).
+// What GTA V's water reflects: its sky and clouds, drawn from the mirrored view (gta_water_reflection()).
 @group(2) @binding(13) var water_reflection_map: texture_2d<f32>;
 // GTA V's water ripples, simulated each frame (Gta5/water_ripples.wgsl): the bump all its water reads.
 @group(2) @binding(14) var water_ripple_map: texture_2d<f32>;
@@ -178,7 +216,7 @@ fn gta_artificial_ambient(n: vec3f) -> vec3f {
     if (shaded_room.w > 0.5) {
         return unpack_ambient(shaded_room.y) + unpack_ambient(shaded_room.x) * h;
     }
-    return light.artificial_up.rgb + light.artificial_down.rgb * h;
+    return gta_artificial_up().rgb + gta_artificial_down().rgb * h;
 }
 
 // How deep under the sun's first caster a point is, as the game's PS_directional_scatter measures it for its foliage's
@@ -275,7 +313,7 @@ fn gta_lit(stored: vec3f, normal: vec3f, view: vec3f, intensity: f32, power: f32
 // What the water reflects in a direction: where that direction meets the water reflection, drawn from the mirrored view,
 // projected as the game projects it (with no position, w nought).
 fn water_reflected(direction: vec3f) -> vec3f {
-    let clip = light.water_reflection * vec4f(direction, 0.0);
+    let clip = gta_water_reflection() * vec4f(direction, 0.0);
     let uv = clip.xy / max(clip.w, 1e-6) * vec2f(0.5, -0.5) + 0.5;
     return textureSampleLevel(water_reflection_map, reflection_sampler, uv, 0.0).rgb;
 }

@@ -32,9 +32,19 @@ internal sealed partial class Rdr2Lighting : GameLighting
         device = renderer.Device;
         queue = renderer.Queue;
         meter = device.CreateBuffer(new BufferDescriptor { Size = MeterBytes, Usage = BufferUsage.Storage });
-        noCube = device.CreateBuffer(new BufferDescriptor { Size = WorldPasses.SkyLightBytes, Usage = BufferUsage.Storage });
+        noCube = device.CreateBuffer(new BufferDescriptor { Size = Rdr2WorldPasses.SkyLightBytes, Usage = BufferUsage.Storage });
         CreateRdr2Grading();
     }
+
+    /// <summary>
+    /// Its block of the light's game vectors, as Rdr2/light.wgsl reads it (RDR2_LIGHT): its sky's light on its world,
+    /// which the GPU writes there each frame (Rdr2WorldPasses).
+    /// </summary>
+    internal static readonly Range Block = 9..16;
+
+    internal override Range LightBlock => Block;
+
+    internal override bool LightBlockOnGpu => true;
 
     // The sky's light, the cube's, of the RDR2 world's passes; none without them.
     private Buffer Cube => (renderer.WorldPasses as Rdr2WorldPasses)?.SkyLight ?? noCube;
@@ -82,7 +92,7 @@ internal sealed partial class Rdr2Lighting : GameLighting
         {
             Binding = 6,
             Visibility = ShaderStage.Compute,
-            Buffer = new BufferBindingLayout { Type = BufferBindingType.ReadOnlyStorage, MinBindingSize = WorldPasses.SkyLightBytes },
+            Buffer = new BufferBindingLayout { Type = BufferBindingType.ReadOnlyStorage, MinBindingSize = Rdr2WorldPasses.SkyLightBytes },
         },
     ];
 
@@ -92,7 +102,7 @@ internal sealed partial class Rdr2Lighting : GameLighting
         return
         [
             new BindGroupEntry { Binding = 5, Buffer = meter, Size = MeterBytes },
-            new BindGroupEntry { Binding = 6, Buffer = cube, Size = WorldPasses.SkyLightBytes },
+            new BindGroupEntry { Binding = 6, Buffer = cube, Size = Rdr2WorldPasses.SkyLightBytes },
         ];
     }
 

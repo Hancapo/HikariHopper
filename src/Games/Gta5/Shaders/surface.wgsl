@@ -449,7 +449,7 @@ fn distance_map_decal(input: SurfaceOutput, front: bool, uv_dx: vec2f, uv_dy: ve
     surface.intensity = 0.0;
     surface.power = 0.0;
     surface.fresnel = material.specular.x;
-    surface.ambient = occluded(input.colour0.r, light.natural_up.w);
+    surface.ambient = occluded(input.colour0.r, gta_occlusion().x);
     surface.artificial = input.colour0.g;
     surface.reflection = 1.0;
     surface.alpha = coverage;
@@ -545,7 +545,7 @@ fn glass(input: SurfaceOutput, diffuse: vec4f, specular_sample: vec4f, dirt: vec
     // Shadowed as a face turned to the sun, so light let through from behind isn't cut off at the terminator.
     let shadow = sun_shadow(input.place, select(-normal, normal, n_dot_l >= 0.0));
     // The alpha pass's sun: what it keeps of the directional light, as forward surfaces have no cloud shadow.
-    let sun = light.sun_colour.rgb * light.artificial_up.w * shadow * facing * (albedo * kept + vec3f(highlight));
+    let sun = light.sun_colour.rgb * gta_artificial_up().w * shadow * facing * (albedo * kept + vec3f(highlight));
 
     let ambient_scale = ao * ao;
     let ambient = albedo * kept * timecycle_ambient(normal) * ambient_scale;
@@ -616,7 +616,7 @@ fn map_glass(input: SurfaceOutput, diffuse: vec4f, bump: vec4f, specular_sample:
     if (!breakable) {
         let blend = saturate(dot(eye_offset, eye_offset) / (500.0 * 500.0));
         let inside = select(0.0, 1.0, shaded_room.w > 0.5);
-        let ramp = light.artificial_down.w;
+        let ramp = gta_artificial_down().w;
         let r = saturate(input.colour0.r * mix(1.0, ramp, saturate(blend - inside)));
         let g = saturate(input.colour0.g * mix(1.0, ramp, saturate(1.0 - blend - inside)));
         natural = r * r;
@@ -654,7 +654,7 @@ fn map_glass(input: SurfaceOutput, diffuse: vec4f, bump: vec4f, specular_sample:
         * fresnel(fresnel_value, saturate(dot(half_vector, to_light)));
     // Shadowed as a face turned to the sun, so light let through from behind isn't cut off at the terminator.
     let shadow = sun_shadow(input.place, select(-vertex_normal, vertex_normal, dot(vertex_normal, to_light) >= 0.0));
-    let sun = light.sun_colour.rgb * light.artificial_up.w * shadow * (albedo * kept * cosine + vec3f(highlight));
+    let sun = light.sun_colour.rgb * gta_artificial_up().w * shadow * (albedo * kept * cosine + vec3f(highlight));
 
     let ambient = albedo * kept * (timecycle_ambient(normal) * natural + gta_artificial_ambient(normal) * artificial);
     var local: vec3f;
@@ -715,7 +715,7 @@ fn textured_surface(input: SurfaceOutput, diffuse: vec4f, specular_sample: vec4f
     // The vertex colour's red is the natural ambient (its green the artificial, which the viewer leaves out), each by
     // its placement's scale, as the game's globalScalars carry them.
     let scales = vec2f(1.0) - input.ambient_cut;
-    surface.ambient = occluded(input.colour0.r * scales.x, light.natural_up.w);
+    surface.ambient = occluded(input.colour0.r * scales.x, gta_occlusion().x);
     surface.artificial = input.colour0.g * scales.y;
     surface.reflection = 1.0;
     surface.alpha = diffuse.a * select(1.0, input.colour0.a, material.parallax_global.y > 0.5);
@@ -901,7 +901,7 @@ fn vehicle_surface(input: SurfaceOutput, diffuse: vec4f, specular_sample: vec4f,
     }
 
     surface.base = base;
-    surface.ambient = occluded(occlusion, light.directional_ambient.w);
+    surface.ambient = occluded(occlusion, gta_occlusion().y);
     surface.reflection = 1.0;
     surface.alpha = diffuse.a * input.colour0.a;
     return surface;
@@ -953,7 +953,7 @@ fn ped_surface(input: SurfaceOutput, ped: u32, diffuse: vec4f, specular_sample: 
     // The rim light: light_ped_rim_mult times the vertex green above 10, towards the silhouette and away from the
     // ground; hair's is broader. The diffuse-only programs and the forward ped_alpha have none.
     let rims = material.ped.y > 0.5 && ped != 2u;
-    let rim_weight = select(0.0, saturate((green - 10.0 / 255.0) * (245.0 / 255.0) * light.ped.y), rims);
+    let rim_weight = select(0.0, saturate((green - 10.0 / 255.0) * (245.0 / 255.0) * gta_occlusion().w), rims);
     let upward = saturate(0.5 * normal.z + 0.2) / 0.7;
     let t = saturate(2.5 * (0.5 - n_dot_v));
     var rim = t * t * (3.0 - 2.0 * t) * upward * rim_weight;
@@ -1000,7 +1000,7 @@ fn ped_surface(input: SurfaceOutput, ped: u32, diffuse: vec4f, specular_sample: 
     // The natural ambient: the ped occlusion multiplier's share of the vertex occlusion, times the dynamic bake, which
     // lights what faces up more (one and a half straight up, a half straight down).
     let bake = 0.5 + (0.5 * normal.z + 0.5);
-    surface.ambient = 1.0 - light.ped.x + light.ped.x * saturate(input.colour0.r) * bake;
+    surface.ambient = 1.0 - gta_occlusion().z + gta_occlusion().z * saturate(input.colour0.r) * bake;
 
     // The reflection's scale: the vertex green plus 135, cubed, stored with the specular map's blue marking skin
     // (13 to 15 sixteenths) in the G-buffer's last channel, which the lighting decodes and squares.
@@ -1121,7 +1121,7 @@ fn shade_tree(input: SurfaceOutput, diffuse: vec4f, bump: vec4f, specular_sample
     // Each by its placement's scale.
     natural *= 1.0 - input.ambient_cut.x;
     artificial *= 1.0 - input.ambient_cut.y;
-    let ambient = clamp(occluded(natural, light.natural_up.w), 0.0, 2.0);
+    let ambient = clamp(occluded(natural, gta_occlusion().x), 0.0, 2.0);
     let artificial_scale = clamp(artificial, 0.0, 2.0);
     let view = normalize(scene.eye.xyz - (input.place + scene.origin.xyz));
     // ShadowFalloff as the G-buffer holds it, beside a skin blend of nought.

@@ -58,7 +58,7 @@ fn water_scene_reflection(p: vec3f, n: vec3f, direction: vec3f, fallback: vec3f)
     // silhouettes; the continuous sky reflection remains at every distance.
     let distance_fade = 1.0 - smoothstep(80.0, 180.0, length(p - rdr2_eye()));
     if (distance_fade <= 0.0) { return fallback; }
-    let near = light.water.z;
+    let near = light.clock.z;
     let origin = p + n * 0.08;
     let clip0 = scene.view_projection * vec4f(origin, 1.0);
     let rate = dot(direction, scene.forward.xyz);
@@ -119,7 +119,7 @@ fn shade_water(input: MaterialVertexOutput, front_facing: bool) -> vec4f {
     var flow = flow_sample.rg;
     if (material.water_detail.y > 0.5) { flow = mix(input.uv1, flow, clamp(input.uv2.x, 0.0, 1.0)); }
     flow = flow * 2.0 - 1.0;
-    let time = light.water.x;
+    let time = light.clock.x;
     // The world's own coordinates, so the ripples stay put as the camera moves.
     let world = input.world_position + scene.origin.xyz;
     var uv = world.xy * material.water_settings.y;

@@ -4,7 +4,7 @@
 
 // The view's distance to a point at this depth: the depth is the near plane over it (reversed Z, infinitely far).
 fn water_view_distance(depth: f32) -> f32 {
-    return light.water.z / max(depth, 1e-12);
+    return light.clock.z / max(depth, 1e-12);
 }
 
 fn water_viewport() -> vec2f {
