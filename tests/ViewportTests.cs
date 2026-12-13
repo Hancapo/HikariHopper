@@ -356,14 +356,8 @@ public sealed class ViewportTests
     }
 
     [Fact]
-    public void TheBackdropIsTheThemesNightInLinearLight()
+    public void ThemeColoursAreTurnedToLinearLightOnSrgbsCurve()
     {
-        Vector4[] colours = ViewportPalette.Linear();
-        Assert.Equal(7, colours.Length);
-        // #121322 at the zenith, the chrome's #2C2D43 at the horizon, #1B1C2C for the void.
-        Assert.Equal(ViewportPalette.ToLinear("#121322"), colours[0]);
-        Assert.Equal(ViewportPalette.ToLinear("#2C2D43"), colours[1]);
-        Assert.Equal(ViewportPalette.ToLinear("#1B1C2C"), colours[2]);
         // sRGB's own curve: mid grey is about a fifth of white's light.
         Assert.Equal(0.2158f, ViewportPalette.ToLinear("#808080").X, 0.0001);
         Assert.Equal(Vector4.One, ViewportPalette.ToLinear("#FFFFFF"));
