@@ -48,6 +48,7 @@ internal sealed partial class Rdr2WorldCatalog
         Action<Rdr2WorldCatalog>? publish = null, Action? interleave = null)
     {
         var archetypes = new Dictionary<uint, Archetype>(); var diagnostics = new List<string>(sourceDiagnostics);
+        using var files = new MapFiles(crypto, cancellation);
         var loadedTypes = new HashSet<TextureAssetLocation>();
         var typeRanks = types.Select((t, i) => (t, i)).ToDictionary(p => p.t, p => p.i);
         var archetypeRanks = new Dictionary<uint, int>(); var uses = new Dictionary<uint, HashSet<uint>>();
@@ -67,9 +68,8 @@ internal sealed partial class Rdr2WorldCatalog
             if (!loadedTypes.Add(location)) return;
             try
             {
-                location.Load(crypto, entry =>
                 {
-                    var meta = MetaDocument.Read(entry.ReadResource()); var reader = new WorldReader(meta, null);
+                    var meta = files.Read(location).Meta; var reader = new WorldReader(meta, null);
                     foreach (var v in reader.Objects(meta.Root, 0x018A3B1B))
                     {
                         uint name = v.ReadUInt32(0xE6E17F14), hash = v.ReadUInt32(0x9A77C7C5), kind = v.ReadUInt32(0x069004B2);
@@ -83,8 +83,7 @@ internal sealed partial class Rdr2WorldCatalog
                             v.ReadVector3(0xD61872FF), v.ReadSingle(0x82E8C5DE), v.ReadSingle(0xBF74DFA7), v.ReadUInt64(0xC067A638), ReadLights(reader, v),
                             v.Schema.NameHash == 0x76B0C56C ? v.ReadUInt32(0x8609D52C) : RedFury.Ytyp.TimeArchetype.AllHours);
                     }
-                    return true;
-                });
+                }
             }
             catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException or NotSupportedException)
             { diagnostics.Add($"YTYP {location}: {e.Message}"); }
@@ -97,16 +96,15 @@ internal sealed partial class Rdr2WorldCatalog
             var nodes = new List<WorldLodNode>(); int unsupported = 0;
             try
             {
-                location.Load(crypto, entry =>
                 {
-                    var meta = MetaDocument.Read(entry.ReadResource()); var root = meta.Root;
+                    var (meta, entryName) = files.Read(location); var root = meta.Root;
                     uint name = root.ReadUInt32(0xE6E17F14), parent = root.ReadUInt32(0xA99C4651);
-                    if (name != entry.Record.NameHash) throw new InvalidDataException("Map identity mismatch.");
-                    if ((root.ReadUInt32(0x67D26872) & 1) != 0) { excluded++; return true; }
+                    if (name != entryName) throw new InvalidDataException("Map identity mismatch.");
+                    if ((root.ReadUInt32(0x67D26872) & 1) != 0) { excluded++; return; }
                     if (parent != 0 && byHash.TryGetValue(parent, out var parentMap)) Map(parentMap, depth + 1);
                     if (guarmaHorizon.Contains(parent) || root.Schema.Find(0xE433D77D) is not null
                         && new WorldReader(meta, null).String(meta.ReadEmbedded(root, 0xE433D77D), 0xE6E17F14).StartsWith("gua_out_", StringComparison.OrdinalIgnoreCase))
-                    { guarmaHorizon.Add(name); return true; }
+                    { guarmaHorizon.Add(name); return; }
                     var reader = new WorldReader(meta, null); int index = 0;
                     int props = 0, grass = 0, interiors = 0;
                     RedFury.Ymap.PropInstanceBatch[] propBatches = [];
@@ -200,8 +198,8 @@ internal sealed partial class Rdr2WorldCatalog
                         { Grass = new(g, count, type.Center, type.Radius), EntityFlags = batch.ReadUInt32(0x67D26872), ArchetypeFlags = type.Flags, TimeFlags = type.TimeFlags, ArchetypeLights = type.Lights });
                     }
                     mapNodes[name] = nodes.ToArray(); incomplete[name] = unsupported;
-                    omitted[name] = (props, grass, interiors, reader.Array(root, 0xAEFF8D15, true).Count, propInstances); return true;
-                });
+                    omitted[name] = (props, grass, interiors, reader.Array(root, 0xAEFF8D15, true).Count, propInstances);
+                }
             }
             catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException or NotSupportedException or OverflowException)
             { diagnostics.Add($"YMAP {location}: {e.Message}"); }
@@ -215,6 +213,10 @@ internal sealed partial class Rdr2WorldCatalog
         int discovered = 0, typeIndex = 0; long lastPublish = Environment.TickCount64;
         foreach (var location in maps)
         {
+            // The files the next stretch of the walk reads, read and parsed ahead on other threads; the walk stays in order.
+            if (discovered % MapFiles.Batch == 0)
+                files.Prefetch([.. maps.Skip(discovered).Take(MapFiles.Batch).Where(map => !processed.Contains(map.NameHash)),
+                    .. types.Skip(typeIndex).Take(2 * MapFiles.Batch).Where(type => !loadedTypes.Contains(type))]);
             // Local declarations first; steadily discover shared archetypes without a full upfront pass.
             for (int i = 0; i < 2 && typeIndex < types.Count; i++) Type(types[typeIndex++]);
             Map(location); discovered++;
@@ -223,14 +225,63 @@ internal sealed partial class Rdr2WorldCatalog
             { publish(Snapshot()); lastPublish = Environment.TickCount64; }
             interleave?.Invoke();
         }
-        foreach (var type in types) { Type(type); interleave?.Invoke(); }
-        foreach (uint hash in pending.ToArray()) { processed.Remove(hash); Map(byHash[hash]); interleave?.Invoke(); }
+        foreach (var batch in types.Where(type => !loadedTypes.Contains(type)).Chunk(MapFiles.Batch))
+        {
+            files.Prefetch(batch);
+            foreach (var type in batch) { Type(type); interleave?.Invoke(); }
+        }
+        foreach (uint[] batch in pending.ToArray().Chunk(MapFiles.Batch))
+        {
+            files.Prefetch([.. batch.Select(hash => byHash[hash])]);
+            foreach (uint hash in batch) { processed.Remove(hash); Map(byHash[hash]); interleave?.Invoke(); }
+        }
         if (mapNodes.Values.All(n => n.Length == 0)) throw new InvalidDataException("No readable static world placements were found.");
         diagnostics.Add($"Static map policy: {mapNodes.Count} maps; {excluded} manual maps and {guarmaHorizon.Count} Guarma horizon maps excluded; {incomplete.Values.Sum()} placements lack supported archetypes/bounds.");
         diagnostics.Add($"Instanced props: {omitted.Values.Sum(v => v.PropInstances)} placements from {omitted.Values.Sum(v => v.Props)} batches; shared render assets, independent spatial requests.");
         diagnostics.Add($"Grass: {mapNodes.Values.SelectMany(n => n).Count(n => n.Grass is not null)} deferred batches; near-field streaming, no global instance expansion.");
         diagnostics.Add($"Coverage not expanded: {omitted.Values.Sum(v => v.Interiors)} interior placements, {omitted.Values.Sum(v => v.Containers)} container-LOD records.");
         return Snapshot();
+    }
+
+    /// <summary>
+    /// The catalog's map and type files, each read and parsed into an owned document. A batch is read ahead on worker
+    /// threads, each with its own read session, so the archives' tables are opened once a thread rather than once a
+    /// file; a file outside the batch (a parent map, a type of the same folder) is read on the caller's thread.
+    /// </summary>
+    private sealed class MapFiles(Rdr2Crypto? crypto, CancellationToken cancellation) : IDisposable
+    {
+        /// <summary>Maps read ahead at once, with twice as many types: a few hundred parsed documents, some fifty megabytes.</summary>
+        public const int Batch = 128;
+        private readonly RpfReadSession reads = new(crypto);
+        private readonly System.Collections.Concurrent.ConcurrentBag<RpfReadSession> workers = [];
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<TextureAssetLocation, (MetaDocument, uint)> ahead = new();
+
+        /// <summary>Reads <paramref name="locations"/> on worker threads; drops what the last batch read and was never asked for.</summary>
+        public void Prefetch(IReadOnlyList<TextureAssetLocation> locations)
+        {
+            ahead.Clear();
+            var options = new ParallelOptions { CancellationToken = cancellation, MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 8) };
+            Parallel.ForEach(locations, options, location =>
+            {
+                RpfReadSession session = workers.TryTake(out var idle) ? idle : new RpfReadSession(crypto, maximumArchives: 16, maximumMemoryBytes: 16L * 1024 * 1024);
+                try { ahead[location] = location.Load(crypto, Parse, session); }
+                // Left to the caller's thread, which reads it again and reports what went wrong where it always has.
+                catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException or NotSupportedException or OverflowException) { }
+                finally { workers.Add(session); }
+            });
+        }
+
+        /// <summary>The document and the name its archive entry has.</summary>
+        public (MetaDocument Meta, uint Name) Read(TextureAssetLocation location) =>
+            ahead.TryRemove(location, out var read) ? read : location.Load(crypto, Parse, reads);
+
+        private static (MetaDocument, uint) Parse(RpfEntry entry) => (MetaDocument.Read(entry.ReadResource()), entry.Record.NameHash);
+
+        public void Dispose()
+        {
+            reads.Dispose();
+            foreach (var session in workers) session.Dispose();
+        }
     }
 
     /// <summary>Copies the light's values; <paramref name="extensionOffset"/> is stored, not applied.</summary>
