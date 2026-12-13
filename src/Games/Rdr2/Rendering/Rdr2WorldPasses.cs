@@ -18,6 +18,12 @@ namespace HikariHopper.Games.Rdr2.Rendering;
 /// </summary>
 internal sealed class Rdr2WorldPasses : WorldPasses
 {
+    /// <summary>
+    /// The size of the sky's light on the world (Rdr2Lighting.Block), which the exposure reads its cube from: the key
+    /// light's illuminance and the ambient cube's six faces.
+    /// </summary>
+    internal const int SkyLightBytes = 7 * 16;
+
     private const TextureFormat TableFormat = TextureFormat.RGBA16Float;
 
     // The tables' sizes: the transmittance's, the scattering's (8 cosines to the sun of 32 sun heights, 64 view cosines,
@@ -394,7 +400,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
         foreach (Buffer buffer in (ReadOnlySpan<Buffer>)[tables, dome, vertices, indices, light])
             buffer.Destroy();
         if (renderer.LightBuffer is { } lightBuffer)
-            queue.WriteBuffer(lightBuffer, ViewportRenderer.LightWrittenBytes, (ReadOnlySpan<byte>)new byte[SkyLightBytes]);
+            queue.WriteBuffer(lightBuffer, (ulong)ViewportRenderer.GameLightOffset(Rdr2Lighting.Block), (ReadOnlySpan<byte>)new byte[SkyLightBytes]);
     }
 
     /// <summary>
@@ -446,7 +452,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
         pass.SetBindGroup(2, FogLight());
         pass.DispatchWorkgroups((FogSize.Width + 7) / 8, (FogSize.Height + 7) / 8, 1);
         pass.End();
-        encoder.CopyBufferToBuffer(light, 0, renderer.LightBuffer!, ViewportRenderer.LightWrittenBytes, SkyLightBytes);
+        encoder.CopyBufferToBuffer(light, 0, renderer.LightBuffer!, (ulong)ViewportRenderer.GameLightOffset(Rdr2Lighting.Block), SkyLightBytes);
         return true;
     }
 

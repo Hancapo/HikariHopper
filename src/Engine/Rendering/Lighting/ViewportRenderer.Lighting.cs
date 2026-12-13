@@ -15,9 +15,11 @@ internal sealed unsafe partial class ViewportRenderer
 {
     internal const TextureFormat HdrFormat = TextureFormat.RGBA16Float;
     // A cascade's view: its matrix, then (for the world's grass) the camera it was fitted for.
-    // Scene/light.wgsl's Light; the CPU writes all but its last, a world's sky's light, which the GPU writes from the sky
-    // (WorldPasses.SkyLightBytes, RDR2's).
-    internal const int LightBytes = 800, LightWrittenBytes = 688;
+    // Scene/light.wgsl's Light: the renderer's own vectors, then the games' (GameLighting.LightBlock), a block each.
+    internal const int LightVectors = 35, GameLightVectors = 16, LightBytes = (LightVectors + GameLightVectors) * 16;
+
+    /// <summary>Where a game's block of the light buffer (GameLighting.LightBlock) starts, in bytes.</summary>
+    internal static int GameLightOffset(Range block) => (LightVectors + block.Start.Value) * 16;
     private const int ShadowViewBytes = 80;
     private int shadowResolution = Core.GraphicsSettings.DefaultShadowResolution;
     private Sampler? shadowCompare;
@@ -529,13 +531,13 @@ internal sealed unsafe partial class ViewportRenderer
             else
                 FitCascades();
         }
-        Span<float> values = stackalloc float[LightWrittenBytes / sizeof(float)];
+        Span<float> values = stackalloc float[LightVectors * 4];
         Span<Vector4> vectors = MemoryMarshal.Cast<float, Vector4>(values);
         vectors[0] = new Vector4(key.Direction, 0);
         vectors[1] = new Vector4(cycle.Directional, 0);
         vectors[2] = new Vector4(cycle.NaturalDown, cycle.DownWrap);
-        vectors[3] = new Vector4(cycle.NaturalUp, cycle.OcclusionProp);
-        vectors[4] = new Vector4(cycle.DirectionalAmbient, cycle.OcclusionVehicle);
+        vectors[3] = new Vector4(cycle.NaturalUp, 0);
+        vectors[4] = new Vector4(cycle.DirectionalAmbient, 0);
         vectors[5] = new Vector4(Timecycle.DirectionalAmbientDirection(cycle, key.Direction), 0);
         // A world's game may tone-map it with its own filmic curves (RDR2's, from its own visualsettings.dat).
         ToneMapVisuals mapping = ShownPasses?.ToneMap ?? toneMap;
@@ -557,16 +559,19 @@ internal sealed unsafe partial class ViewportRenderer
         vectors[32] = new Vector4(0, 0, ShadowResolution, shadows && key.Direction.Z > 0 ? 1 : 0);
         // Without bloom, the tone map adds none.
         vectors[33] = Bloom ? Timecycle.BloomParameters(cycle) : Timecycle.BloomParameters(cycle) with { Y = 0 };
-        vectors[34] = new Vector4(cycle.OcclusionPed, cycle.PedRim, cycle.WaterSpecular, 0);
-        // With the timecycle's light_ambient_bake_ramp (gBakeAdjust), and what the game's alpha pass keeps of the sun
-        // (one less cloud_shadow_opacity: forward surfaces have no cloud shadow of their own).
-        vectors[35] = new Vector4(cycle.ArtificialDown, cycle.BakeRamp);
-        vectors[36] = new Vector4(cycle.ArtificialUp, 1 - cycle.CloudShadowOpacity);
-        vectors[37] = new Vector4((float)waterTime, cycle.WaterFogLight, Camera.Near, (float)lodFadeTime);
-        // Each game's own (GameLighting).
-        foreach (GameLighting lighting in gameLighting)
-            lighting.WriteLight(values);
+        vectors[34] = new Vector4((float)waterTime, (float)lodFadeTime, Camera.Near, 0);
         queue.WriteBuffer(lightBuffer!, 0, (ReadOnlySpan<float>)values);
+        // Each game's own block (GameLighting), but those the GPU writes.
+        Span<Vector4> game = stackalloc Vector4[GameLightVectors];
+        foreach (GameLighting lighting in gameLighting)
+        {
+            Range range = lighting.LightBlock;
+            if (lighting.LightBlockOnGpu || range.End.Value == range.Start.Value)
+                continue;
+            Span<Vector4> block = game[range];
+            lighting.WriteLight(block);
+            queue.WriteBuffer(lightBuffer!, (ulong)GameLightOffset(range), (ReadOnlySpan<Vector4>)block);
+        }
     }
 
     // The shadow map at ShadowResolution, its cascades' views, and the light groups that read it.

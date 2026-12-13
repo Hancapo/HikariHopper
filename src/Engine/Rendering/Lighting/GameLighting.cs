@@ -24,8 +24,17 @@ internal abstract class GameLighting : IDisposable
     {
     }
 
-    /// <summary>Its values in the light buffer (Scene/light.wgsl's Light), written each lit frame.</summary>
-    internal virtual void WriteLight(Span<float> values)
+    /// <summary>
+    /// Its block of the light buffer's game vectors (Scene/light.wgsl's light.game), where its shaders read it; none by
+    /// default. The games' blocks don't overlap (checked as the renderer is made).
+    /// </summary>
+    internal virtual Range LightBlock => 0..0;
+
+    /// <summary>Whether the GPU writes its block (a world's sky's light) rather than <see cref="WriteLight"/>.</summary>
+    internal virtual bool LightBlockOnGpu => false;
+
+    /// <summary>Its block of the light buffer (<see cref="LightBlock"/>), written each lit frame.</summary>
+    internal virtual void WriteLight(Span<Vector4> block)
     {
     }
 

@@ -12,12 +12,6 @@ namespace HikariHopper.Rendering.World;
 /// </summary>
 internal abstract class WorldPasses : IDisposable
 {
-    /// <summary>
-    /// The size of the sky's light on the world the exposure reads its cube from: the key light's illuminance and the
-    /// ambient cube's six faces.
-    /// </summary>
-    internal const int SkyLightBytes = 7 * 16;
-
     /// <summary>Whether the game's sky is shown behind the world.</summary>
     internal abstract bool HasSky { get; }
 

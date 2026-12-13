@@ -114,13 +114,23 @@ internal sealed partial class GtaLighting : GameLighting
 
     internal override void HdrResized() => CreateFogRayTargets();
 
-    // The view the water's reflection is drawn from, for it to be read by (light.water_reflection); the waves' square and
-    // whether they're simulated this frame (light.water_window).
-    internal override void WriteLight(Span<float> values)
+    // Its block of the light's game vectors, as Gta5/lighting.wgsl reads it (GTA_LIGHT and the accessors after it).
+    internal override Range LightBlock => 0..9;
+
+    // The timecycle's occlusion multipliers, its water's light and its artificial ambient; the view the water's
+    // reflection is drawn from, for it to be read by; and the waves' square and whether they're simulated this frame.
+    internal override void WriteLight(Span<Vector4> block)
     {
+        TimecycleLight cycle = renderer.Cycle;
+        block[0] = new Vector4(cycle.OcclusionProp, cycle.OcclusionVehicle, cycle.OcclusionPed, cycle.PedRim);
+        block[1] = new Vector4(cycle.WaterSpecular, cycle.WaterFogLight, 0, 0);
+        // With the timecycle's light_ambient_bake_ramp (gBakeAdjust), and what the game's alpha pass keeps of the sun
+        // (one less cloud_shadow_opacity: forward surfaces have no cloud shadow of their own).
+        block[2] = new Vector4(cycle.ArtificialDown, cycle.BakeRamp);
+        block[3] = new Vector4(cycle.ArtificialUp, 1 - cycle.CloudShadowOpacity);
         Matrix4x4 reflection = WaterReflectionViewProjection();
-        MemoryMarshal.Write(MemoryMarshal.AsBytes(values[152..168]), in reflection);
-        MemoryMarshal.Cast<float, Vector4>(values)[42] = new Vector4(WaveCorner(), 1, WavesSimulated ? 1 : 0);
+        MemoryMarshal.Write(MemoryMarshal.AsBytes(block[4..8]), in reflection);
+        block[8] = new Vector4(WaveCorner(), 1, WavesSimulated ? 1 : 0);
     }
 
     internal override void BeginFrame(CommandEncoder encoder) => BeginLightTextures(encoder);

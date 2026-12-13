@@ -89,7 +89,7 @@ fn fs_gta_fog_rays(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let z = min(min(textureLoad(fog_depth, min(corner, limit), 0), textureLoad(fog_depth, min(corner + vec2i(1, 0), limit), 0)),
         min(textureLoad(fog_depth, min(corner + vec2i(0, 1), limit), 0), textureLoad(fog_depth, min(corner + vec2i(1, 1), limit), 0)));
     let uv = position.xy / vec2f((full + vec2i(1)) / 2);
-    let depth = select(FOG_RAY_FAR, min(light.water.z / z, FOG_RAY_FAR), z > 0.0);
+    let depth = select(FOG_RAY_FAR, min(light.clock.z / z, FOG_RAY_FAR), z > 0.0);
     let to_point = fog_view_ray(uv) * depth;
     let eye_distance = length(to_point);
     let jitter = mix(0.0, 0.5 * fog_ray_random(uv),
@@ -168,7 +168,7 @@ fn fs_gta_world_fog(@builtin(position) position: vec4f) -> @location(0) vec4f {
     }
     // The pixel's point: along its ray, as far along the view as the depth says (the near plane over it).
     let size = vec2f(textureDimensions(fog_depth));
-    let depth = light.water.z / z;
+    let depth = light.clock.z / z;
     var fog = gta_fog(world_fog.fog, fog_view_ray(position.xy / size) * depth, 1.0);
     let strength = gta_fog_ray_strength();
     if (strength > 0.0) {

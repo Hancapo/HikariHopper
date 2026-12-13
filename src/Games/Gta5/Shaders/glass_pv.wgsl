@@ -52,7 +52,7 @@ fn glass_pv_vertex(place: vec3f, original_normal: vec3f, uv0: vec2f, colour0: ve
 
     let alpha = colour0.a;
     let inside = select(0.0, 1.0, room.w > 0.5);
-    let bake = saturate(light.artificial_down.w + inside);
+    let bake = saturate(gta_artificial_down().w + inside);
     var natural = 1.0;
     var artificial = bake;
     if (u32(material.glass.x + 0.5) == 6u) {
@@ -75,7 +75,7 @@ fn glass_pv_vertex(place: vec3f, original_normal: vec3f, uv0: vec2f, colour0: ve
     let shown = max(alpha, reflected);
     let kept = 1.0 - spec * mix(1.0, reflected, shown);
     let half_vector = normalize(view + to_light);
-    let sun = light.sun_colour.rgb * light.artificial_up.w;
+    let sun = light.sun_colour.rgb * gta_artificial_up().w;
     output.sun_diffuse = kept * cosine * sun;
     output.sun_specular = spec * cosine * (exponent + 2.0) / 8.0 * pow(saturate(dot(normal, half_vector) + 1e-8), exponent + 1e-8)
         * fresnel(fresnel_value, saturate(dot(half_vector, to_light))) * sun;

@@ -71,7 +71,10 @@ internal sealed unsafe partial class ViewportRenderer
 
     internal BindGroup SceneGroup => sceneGroup;
 
-    /// <summary>The light the world's drawn with (LightBytes), the last of it written by the GPU (from LightWrittenBytes).</summary>
+    /// <summary>
+    /// The light the world's drawn with (LightBytes), a game's block of it written by the GPU
+    /// (GameLighting.LightBlockOnGpu).
+    /// </summary>
     internal Buffer? LightBuffer => lightBuffer;
 
     internal TextureView? ShadowView => shadowView;

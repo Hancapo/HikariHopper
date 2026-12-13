@@ -577,7 +577,7 @@ internal sealed unsafe partial class ViewportRenderer
     private readonly Dictionary<WorldLodNode, double> worldFadingOut = new(ReferenceEqualityComparer.Instance);
     internal const double LodFadeSeconds = .4;
 
-    // The fades' clock, in seconds since the renderer was made (Scene/light.wgsl's water.w): it doesn't wrap, so a fade done
+    // The fades' clock, in seconds since the renderer was made (Scene/light.wgsl's clock.y): it doesn't wrap, so a fade done
     // stays done, and a float of it keeps to a hundredth of a second for days.
     private readonly System.Diagnostics.Stopwatch lodFadeClock = System.Diagnostics.Stopwatch.StartNew();
 
