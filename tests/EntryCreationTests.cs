@@ -32,7 +32,8 @@ public sealed class EntryCreationTests : ExplorerTestBase
         using (var writer = new StreamWriter(zip.CreateEntry("from-zip.txt").Open()))
             writer.Write("zip");
         string destination = Directory.CreateDirectory(Path.Combine(Work, "game")).FullName;
-        var target = new EntryCreationTarget(Directory: destination);
+        var target = new EntryCreationTarget(Directory: destination,
+            Game: LoadedGame.Gta5(Work, GameTarget.Enhanced, new FiveFury.Cryptography.GameCrypto(new byte[32])));
 
         Assert.Equal("stream", EntryOperations.CreateFolderAt(target, "stream"));
         Assert.Equal("empty.rpf", EntryOperations.CreateEmptyRpfAt(target, "empty"));
@@ -81,7 +82,8 @@ public sealed class EntryCreationTests : ExplorerTestBase
     [AvaloniaFact]
     public void CreationRejectsInvalidAndDuplicateNames()
     {
-        var target = new EntryCreationTarget(Directory: Work);
+        var target = new EntryCreationTarget(Directory: Work,
+            Game: LoadedGame.Gta5(Work, GameTarget.Enhanced, new FiveFury.Cryptography.GameCrypto(new byte[32])));
         EntryOperations.CreateFolderAt(target, "existing");
 
         Assert.Contains("already exists", Assert.Throws<EntryExistsException>(() => EntryOperations.CreateFolderAt(target, "EXISTING")).Message);
@@ -105,10 +107,10 @@ public sealed class EntryCreationTests : ExplorerTestBase
     public void SuffixedNamesAccountForTheExtension()
     {
         Assert.Contains("cannot exceed 255", Assert.Throws<ArgumentException>(() => EntryNames.NormalizeEntryName(new string('a', 256))).Message);
-        Assert.Contains("before .rpf", Assert.Throws<ArgumentException>(() => EntryNames.NormalizeRpfName(".rpf")).Message);
-        Assert.Contains("including .rpf", Assert.Throws<ArgumentException>(() => EntryNames.NormalizeRpfName(new string('a', 252))).Message);
-        Assert.Equal("textures.ytd", EntryNames.NormalizeYtdName("textures"));
-        Assert.Contains("before .ytd", Assert.Throws<ArgumentException>(() => EntryNames.NormalizeYtdName(".ytd")).Message);
+        Assert.Contains("before .rpf", Assert.Throws<ArgumentException>(() => EntryNames.NormalizeSuffixedName(".rpf", ".rpf")).Message);
+        Assert.Contains("including .rpf", Assert.Throws<ArgumentException>(() => EntryNames.NormalizeSuffixedName(new string('a', 252), ".rpf")).Message);
+        Assert.Equal("textures.ytd", EntryNames.NormalizeSuffixedName("textures", ".ytd"));
+        Assert.Contains("before .ytd", Assert.Throws<ArgumentException>(() => EntryNames.NormalizeSuffixedName(".ytd", ".ytd")).Message);
     }
 
     [AvaloniaFact]
@@ -268,11 +270,13 @@ public sealed class EntryCreationTests : ExplorerTestBase
         var bridge = new ExplorerViewModel();
         bridge.OpenArchive(archive);
 
-        Assert.True(bridge.CreateYtd("unknown"));
-        Settle(bridge);
-
+        var menu = new Views.ExplorerContextMenu { DataContext = bridge };
+        menu.Refresh();
+        Assert.False(menu.CreateYtdMenuItem.IsEnabled);
+        Assert.True(menu.CreateEmptyRpfMenuItem.IsEnabled);
+        Assert.False(bridge.CreateYtd("unknown"));
+        Assert.False(bridge.EntryOperationBusy);
         Assert.Contains("configured game", bridge.Status);
-        Assert.StartsWith("Could not create unknown.ytd: ", bridge.Status);
         Assert.Equal(original, File.ReadAllBytes(archive));
     }
 

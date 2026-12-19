@@ -27,10 +27,7 @@ public sealed record ArchiveEntryTarget(string RootPath, string EntryPath, Archi
 }
 
 /// <summary>
-/// Where a new entry is created: a loose folder or a directory inside an (optionally nested) RPF, which is written with
-/// <paramref name="Keys"/> when they're its format's. <paramref name="Writing"/> makes the new archives created in a
-/// loose folder: the open game's format, else <see cref="ArchiveWriting.Default"/>. <paramref name="Game"/>, the game
-/// open there, makes its new texture dictionaries.
+/// New entries use the containing archive's writer or, in a loose folder, the loaded game's.
 /// </summary>
 public sealed record EntryCreationTarget(
     string? Directory = null,
@@ -38,8 +35,7 @@ public sealed record EntryCreationTarget(
     string ArchivePrefix = "",
     string InternalDirectory = ".",
     LoadedGame? Game = null,
-    ArchiveKeys? Keys = null,
-    ArchiveWriting? Writing = null)
+    ArchiveKeys? Keys = null)
 {
     public bool InArchive => ArchivePath is not null;
 }

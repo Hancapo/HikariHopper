@@ -20,8 +20,8 @@ public static class EntryOperations
 
     public static string CreateEmptyRpfAt(EntryCreationTarget target, string name)
     {
-        string normalized = EntryNames.NormalizeRpfName(name);
-        StoreRpf(target, normalized, NewArchives(target).Create(normalized));
+        var (writer, normalized) = NewArchiveTarget(target, name);
+        StoreRpf(target, normalized, writer.Create(normalized));
         return normalized;
     }
 
@@ -30,10 +30,12 @@ public static class EntryOperations
     {
         if (target.Game is not { } game)
             throw new ArgumentException("Open a configured game before creating a YTD; the game it's for is unknown");
-        byte[] ytd = game.Module?.NewTextureDictionary(game)
-            ?? throw new ArgumentException($"{game.Module?.Game.Title ?? "This game"}'s texture dictionaries can't be created yet");
-        string normalized = EntryNames.NormalizeYtdName(name);
-        StoreFileBytes(target, normalized, ytd);
+        if (game.Module is not { NewTextureDictionary: { } create, TextureDictionaries: { } format } module)
+            throw new ArgumentException($"{game.Module?.Game.Title ?? "This game"}'s texture dictionaries can't be created yet");
+        if (target.InArchive && Writing(target) != module.Archives.Writing)
+            throw new ArgumentException("This archive belongs to another game");
+        string normalized = EntryNames.NormalizeSuffixedName(name, format.Extension);
+        StoreFileBytes(target, normalized, create(game));
         return normalized;
     }
 
@@ -42,8 +44,8 @@ public static class EntryOperations
         string sourcePath = Path.GetFullPath(source);
         if (!Directory.Exists(sourcePath))
             throw new ArgumentException($"RPF source folder does not exist: {sourcePath}");
-        string normalized = EntryNames.NormalizeRpfName(name);
-        StoreRpf(target, normalized, NewArchives(target).FromFolder(normalized, sourcePath));
+        var (writer, normalized) = NewArchiveTarget(target, name);
+        StoreRpf(target, normalized, writer.FromFolder(normalized, sourcePath));
         return normalized;
     }
 
@@ -52,7 +54,7 @@ public static class EntryOperations
         string sourcePath = Path.GetFullPath(source);
         if (!File.Exists(sourcePath))
             throw new ArgumentException($"RPF source ZIP does not exist: {sourcePath}");
-        string normalized = EntryNames.NormalizeRpfName(name);
+        var (writer, normalized) = NewArchiveTarget(target, name);
         using FileStream input = File.OpenRead(sourcePath);
         try
         {
@@ -63,7 +65,7 @@ public static class EntryOperations
             throw new ArgumentException($"Not a valid ZIP archive: {Path.GetFileName(sourcePath)}", exception);
         }
         input.Position = 0;
-        StoreRpf(target, normalized, NewArchives(target).FromZip(normalized, input));
+        StoreRpf(target, normalized, writer.FromZip(normalized, input));
         return normalized;
     }
 
@@ -511,10 +513,13 @@ public static class EntryOperations
         return Path.Combine(target.Directory, name);
     }
 
-    // A new archive in a game's folder is the game's format, or, where that can't be written, the one new archives are
-    // made with (ArchiveWriting.Default); inside an archive, the archive's own.
-    private static ArchiveWriting NewArchives(EntryCreationTarget target) =>
-        target.InArchive ? Writing(target) : target.Writing ?? ArchiveWriting.Default;
+    private static (ArchiveWriting Writer, string Name) NewArchiveTarget(EntryCreationTarget target, string name)
+    {
+        ArchiveFormat? format = target.ArchivePath is { } path ? ArchiveFormat.Of(path) : target.Game?.Module?.Archives;
+        if (format?.Writing is not { } writer)
+            throw new ArgumentException("Archives cannot be created here");
+        return (writer, EntryNames.NormalizeSuffixedName(name, format.Extension));
+    }
 
     private static void StoreRpf(EntryCreationTarget target, string name, NewArchive archive)
     {
@@ -556,7 +561,7 @@ public static class EntryOperations
         Writing(target).Edit(target.ArchivePath, target.Keys, target.ArchivePrefix, mutation);
     }
 
-    // How the target's archive is written: its format's, by its first four bytes. The explorer offers no change to an
+    // How the target's archive is written: its format's, by its extension and signature. The explorer offers no change to an
     // archive that can't be written (RpfProvider.ArchiveWritable); this is for anything that asks anyway.
     private static ArchiveWriting Writing(EntryCreationTarget target)
     {

@@ -177,8 +177,10 @@ public sealed partial class ExplorerViewModel
         {
             string normalized = kind switch
             {
-                "rpf" => EntryNames.NormalizeRpfName(name),
-                "ytd" => EntryNames.NormalizeYtdName(name),
+                "rpf" => EntryNames.NormalizeSuffixedName(name, Provider.NewArchiveExtension
+                    ?? throw new ArgumentException("Archives cannot be created here")),
+                "ytd" => EntryNames.NormalizeSuffixedName(name, Provider.NewDictionaryExtension
+                    ?? throw new ArgumentException("Open a configured game that can create texture dictionaries here")),
                 _ => EntryNames.NormalizeEntryName(name),
             };
             EntryNames.EnsureEntryNameAvailable(normalized, currentEntryNames);

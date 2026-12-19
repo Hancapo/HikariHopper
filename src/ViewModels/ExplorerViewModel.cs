@@ -567,30 +567,30 @@ public sealed partial class ExplorerViewModel : ObservableObject
             OpenArchive(paths[0]);
     }
 
-    /// <summary>Asks for a folder to pack as an RPF; suggests <c>&lt;folder&gt;.rpf</c>.</summary>
+    /// <summary>Asks for a folder to pack into an archive.</summary>
     public async Task<RpfSource> ChooseRpfFolderSource()
     {
-        string? path = await AppServices.Dialogs.PickFolderAsync("Choose a folder to pack as RPF", Provider.GamePath);
+        string? path = await AppServices.Dialogs.PickFolderAsync("Choose a folder to pack as an archive", Provider.GamePath);
         return RpfSourceResult(path, folder: true);
     }
 
-    /// <summary>Asks for a ZIP to pack as an RPF; suggests <c>&lt;zip stem&gt;.rpf</c>.</summary>
+    /// <summary>Asks for a ZIP to pack into an archive.</summary>
     public async Task<RpfSource> ChooseRpfZipSource()
     {
         IReadOnlyList<string> paths = await AppServices.Dialogs.PickOpenFilesAsync(
-            "Choose a ZIP archive to pack as RPF", [new FileFilter("ZIP archives", ["*.zip"])],
+            "Choose a ZIP to import", [new FileFilter("ZIP archives", ["*.zip"])],
             startPath: Provider.GamePath);
         return RpfSourceResult(paths.Count > 0 ? paths[0] : null, folder: false);
     }
 
-    internal static RpfSource RpfSourceResult(string? path, bool folder)
+    private RpfSource RpfSourceResult(string? path, bool folder)
     {
-        if (string.IsNullOrEmpty(path))
+        if (string.IsNullOrEmpty(path) || Provider.NewArchiveExtension is not { } extension)
             return new RpfSource("", "");
         string source = path.Replace('/', '\\');
         string trimmed = Path.TrimEndingDirectorySeparator(source);
         string stem = folder ? Path.GetFileName(trimmed) : Path.GetFileNameWithoutExtension(trimmed);
-        return new RpfSource(source, $"{stem}.rpf");
+        return new RpfSource(source, stem + extension);
     }
 
     public void OpenArchive(string path)

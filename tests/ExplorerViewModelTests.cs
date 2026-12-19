@@ -848,6 +848,7 @@ public sealed class ExplorerViewModelTests : ExplorerTestBase
     public async Task RpfSourcesSuggestArchiveNames()
     {
         var bridge = new ExplorerViewModel();
+        bridge.OpenGame(MakeGame());
         Assert.Equal(new RpfSource("", ""), await bridge.ChooseRpfFolderSource());
         string folder = Directory.CreateDirectory(Path.Combine(Work, "stream")).FullName;
         Dialogs.Folders.Enqueue(folder);
