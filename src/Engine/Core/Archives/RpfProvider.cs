@@ -169,8 +169,8 @@ public sealed class RpfProvider
         string resolved = Path.GetFullPath(path);
         if (!File.Exists(resolved))
             throw new ArgumentException($"Archive does not exist: {resolved}");
-        if (!string.Equals(Path.GetExtension(resolved), ".rpf", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("HikariHopper can only open .rpf archives");
+        if (!ArchiveFormat.IsArchive(resolved))
+            throw new ArgumentException("Unsupported archive extension");
         ArchiveNode opened = ArchiveNode.OpenRoot(resolved, keys);
         CloseArchiveCore();
         archive = opened;
@@ -235,14 +235,14 @@ public sealed class RpfProvider
     public WorkspaceInfo ShowArchive()
     {
         if (archive is null)
-            throw new ArgumentException("No RPF archive is open");
+            throw new ArgumentException("No archive is open");
         inArchive = true;
         return Info;
     }
 
     public WorkspaceInfo ShowRootArchive()
     {
-        ArchiveNode root = RootArchive() ?? throw new ArgumentException("No RPF archive is open");
+        ArchiveNode root = RootArchive() ?? throw new ArgumentException("No archive is open");
         archive = root;
         archivePath = root.SourcePath ?? root.Name;
         archiveIsNested = false;
@@ -289,7 +289,7 @@ public sealed class RpfProvider
             ArchiveNode root = RootArchive()!;
             string rootPath = Path.GetFullPath(root.SourcePath ?? "");
             if (!File.Exists(rootPath))
-                throw new ArgumentException("The root RPF archive is no longer available");
+                throw new ArgumentException("The root archive is no longer available");
             var target = new EntryCreationTarget(
                 ArchivePath: rootPath,
                 ArchivePrefix: ArchivePrefix,
@@ -445,8 +445,8 @@ public sealed class RpfProvider
     /// </summary>
     public string ExtractArchiveContents(EntryRecord entry, string destination)
     {
-        if (entry.IsDirectory || !entry.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException($"{entry.Name} is not an RPF archive");
+        if (entry.IsDirectory || !ArchiveFormat.IsArchive(entry.Name))
+            throw new ArgumentException($"{entry.Name} is not an archive");
         string root = Path.GetFullPath(destination);
         Directory.CreateDirectory(root);
         string target = FreeChild(root, Path.Combine(root, Path.GetFileNameWithoutExtension(entry.Name)), folder: true);
@@ -458,7 +458,7 @@ public sealed class RpfProvider
             try
             { nested = item.Node.OpenNested(item.Entry); }
             catch (InvalidDataException)
-            { throw new ArgumentException($"Could not decode {entry.Name} as a nested RPF archive"); }
+            { throw new ArgumentException($"Could not decode {entry.Name} as a nested archive"); }
             ExportArchiveContents(nested, target);
             return target;
         }
@@ -610,7 +610,7 @@ public sealed class RpfProvider
             sections.Add(new PropertySection("RESOURCE", rows));
         }
 
-        if (entry.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase) && DescribeArchive(entry) is { } archiveRows)
+        if (ArchiveFormat.IsArchive(entry.Name) && DescribeArchive(entry) is { } archiveRows)
             sections.Add(new PropertySection("ARCHIVE", archiveRows));
         string glyph = entry.Kind.Contains("Package", StringComparison.Ordinal) ? "archive" : "file";
         return new EntryProperties(entry.Name, entry.Kind, glyph, sections);
@@ -714,7 +714,7 @@ public sealed class RpfProvider
     public ArchiveEntryTarget GetArchiveEntryTarget(EntryRecord entry)
     {
         if (!InArchive || entry.ArchiveItem is not { } item)
-            throw new ArgumentException("The selected entry is not inside an RPF archive");
+            throw new ArgumentException("The selected entry is not inside an archive");
         if (item.Entry.IsDetached)
             throw new ArgumentException("The selected archive entry is detached");
         if (item.Node.Root.Writing is null)
@@ -722,7 +722,7 @@ public sealed class RpfProvider
         ArchiveNode root = item.Node.Root;
         string rootPath = Path.GetFullPath(root.SourcePath ?? "");
         if (!File.Exists(rootPath))
-            throw new ArgumentException("The root RPF archive is no longer available");
+            throw new ArgumentException("The root archive is no longer available");
         return new ArchiveEntryTarget(rootPath, item.FullPath, root.Keys, root);
     }
 
@@ -782,7 +782,7 @@ public sealed class RpfProvider
         try
         { nested = item.Node.OpenNested(item.Entry); }
         catch (InvalidDataException)
-        { throw new ArgumentException($"Could not decode {entry.Name} as a nested RPF archive"); }
+        { throw new ArgumentException($"Could not decode {entry.Name} as a nested archive"); }
         archive = nested;
         archivePath = entry.Path;
         archiveIsNested = true;
@@ -814,7 +814,7 @@ public sealed class RpfProvider
 
     public bool ArchiveHasTreeChildren(string archivePrefix, string directoryPath = ".") =>
         ArchiveEntriesAt(archivePrefix, directoryPath).Any(entry =>
-            entry.IsDirectory || entry.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase));
+            entry.IsDirectory || ArchiveFormat.IsArchive(entry.Name));
 
     public WorkspaceInfo ActivateEntryArchive(EntryRecord entry)
     {
@@ -921,7 +921,7 @@ public sealed class RpfProvider
         {
             int folders = item.Children.Count(child => child.IsDirectory);
             int navigable = folders + item.Children.Count(child =>
-                !child.IsDirectory && child.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase));
+                !child.IsDirectory && ArchiveFormat.IsArchive(child.Name));
             return new EntryRecord(item.Name, native.FullPath, EntryRecord.FolderKind, 0,
                 item.Children.Count, native, navigable);
         }
@@ -1047,7 +1047,7 @@ public sealed class RpfProvider
             foreach (FileSystemInfo item in directory.EnumerateFileSystemInfos())
             {
                 total++;
-                if (item is DirectoryInfo || item.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase))
+                if (item is DirectoryInfo || ArchiveFormat.IsArchive(item.Name))
                     navigable++;
             }
             return (total, navigable);

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
+using HikariHopper.Core;
 
 namespace HikariHopper.Views;
 
@@ -35,7 +36,7 @@ public static class EntryText
         string[] parts = location.Split('/');
         for (int index = 0; index < parts.Length; index++)
         {
-            bool archive = parts[index].EndsWith(".rpf", StringComparison.OrdinalIgnoreCase);
+            bool archive = ArchiveFormat.IsArchive(parts[index]);
             if (index > 0)
                 inlines.Add(Icon("chevron", selected ? Ui.Theme.SelectionInk : Ui.Theme.TextFaint, 9, 2, new Thickness(3, 0)));
             if (archive)

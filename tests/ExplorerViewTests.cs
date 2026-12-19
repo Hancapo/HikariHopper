@@ -334,7 +334,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.Equal(["New tab", "-", "Open game", "Open", "-", "Close archive or folder", "-", "Exit"],
             file.Items.Select(item => (item as Views.Controls.RetroMenuItem)?.Text ?? "-"));
         Views.Controls.RetroMenuItem open = file.Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text == "Open");
-        Assert.Equal(["RPF archive…|||Ctrl+Shift+O", "Folder…|||Ctrl+Shift+D"], Shown(open));
+        Assert.Equal(["Archive…|||Ctrl+Shift+O", "Folder…|||Ctrl+Shift+D"], Shown(open));
 
         // Nothing set up: each game's heading over one dimmed row, which goes to Settings.
         Assert.Same(menus.OpenGameItem, file.Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text == "Open game"));

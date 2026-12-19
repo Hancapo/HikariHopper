@@ -136,5 +136,5 @@ public sealed class Gta5Game : GameModule
     // RPF7, read and written through FiveFury; an archive opened without GTA V's keys gets any installation's that are
     // cached, which is all an encrypted one needs.
     public override ArchiveFormat Archives { get; } =
-        new(FiveFury.Rpf.RpfArchive.Magic, (path, keys) => Rpf7ArchiveNode.OpenRoot(path, keys as Rpf7Keys ?? Rpf7Keys.Default()), Rpf7Writer.Instance);
+        new(".rpf", FiveFury.Rpf.RpfArchive.Magic, (path, keys) => Rpf7ArchiveNode.OpenRoot(path, keys as Rpf7Keys ?? Rpf7Keys.Default()), Rpf7Writer.Instance);
 }

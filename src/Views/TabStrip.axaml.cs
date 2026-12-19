@@ -17,6 +17,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HikariHopper.ViewModels;
 using HikariHopper.Views.Controls;
+using HikariHopper.Core;
 
 namespace HikariHopper.Views;
 
@@ -658,7 +659,7 @@ public sealed class TabStripTab : Decorator
         edition.IsVisible = game && !searching;
         edition.Edition = Tab?.GameEditionId ?? "";
         glyph.IsVisible = !game && !searching;
-        glyph.Kind = text.EndsWith(".rpf", StringComparison.Ordinal) ? "archive" : "folder";
+        glyph.Kind = ArchiveFormat.IsArchive(text) ? "archive" : "folder";
         RefreshTip();
         title.Text = text;
         title.Foreground = active || hovered ? Ui.Theme.Text : Ui.Theme.TextDim;

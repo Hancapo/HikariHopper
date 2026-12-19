@@ -289,7 +289,7 @@ public sealed partial class ExplorerViewModel
     {
         foreach (EntryRecord entry in Provider.GameEntries(directoryPath))
         {
-            bool isArchive = !entry.IsDirectory && entry.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase);
+            bool isArchive = !entry.IsDirectory && ArchiveFormat.IsArchive(entry.Name);
             if (!entry.IsDirectory && !isArchive)
                 continue;
             string key = isArchive ? $"rpf://{entry.Path}" : $"game://{entry.Path}";
@@ -316,7 +316,7 @@ public sealed partial class ExplorerViewModel
     {
         foreach (EntryRecord entry in Provider.ArchiveEntriesAt(archivePrefix, directoryPath))
         {
-            bool isNestedArchive = entry.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase);
+            bool isNestedArchive = ArchiveFormat.IsArchive(entry.Name);
             if (!entry.IsDirectory && !isNestedArchive)
                 continue;
             string key = entry.IsDirectory ? ArchiveDirectoryKey(entry.Path) : NestedArchiveKey(entry.Path);
@@ -412,7 +412,7 @@ public sealed partial class ExplorerViewModel
         for (int index = 1; index < parts.Length; index++)
         {
             string candidate = string.Join('/', parts[..index]);
-            if (!candidate.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase))
+            if (!ArchiveFormat.IsArchive(candidate))
                 expandedNodes.Add(ArchiveDirectoryKey(candidate));
         }
     }

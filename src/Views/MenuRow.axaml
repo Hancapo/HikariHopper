@@ -22,7 +22,7 @@
       <!-- The games as the start page lists them, filled in from the catalog (MenuRow.RefreshGames). -->
       <c:RetroMenuItem Tag="OpenGame" Text="Open game" IconName="gamepad-2" />
       <c:RetroMenuItem Text="Open" IconName="folder-open">
-        <c:RetroMenuItem Text="RPF archive…" IconName="file-archive" ShortcutText="Ctrl+Shift+O" Triggered="OnOpenArchive" />
+        <c:RetroMenuItem Text="Archive…" IconName="file-archive" ShortcutText="Ctrl+Shift+O" Triggered="OnOpenArchive" />
         <!-- With the tab's game, or one asked for when it has none. -->
         <c:RetroMenuItem Text="Folder…" IconName="folder" ShortcutText="Ctrl+Shift+D" Triggered="OnOpenFolder">
           <c:RetroMenuItem.IsEnabled>

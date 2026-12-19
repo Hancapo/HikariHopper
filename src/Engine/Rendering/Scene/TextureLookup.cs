@@ -1,4 +1,5 @@
 using HikariHopper.Textures;
+using HikariHopper.Core;
 
 namespace HikariHopper.Rendering;
 
@@ -36,7 +37,7 @@ internal sealed record NearbyDictionary(string Name, long Size, Func<byte[]> Rea
     public static string? KeyForGameFile(string gameRoot, string path)
     {
         string[] parts = path.Split('/');
-        int first = Array.FindIndex(parts, part => part.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase));
+        int first = Array.FindIndex(parts, part => ArchiveFormat.IsArchive(part));
         return first < 0 || first == parts.Length - 1
             ? KeyFor(Path.Combine([gameRoot, .. parts]), "")
             : KeyFor(Path.Combine([gameRoot, .. parts[..(first + 1)]]), string.Join('/', parts[(first + 1)..]));

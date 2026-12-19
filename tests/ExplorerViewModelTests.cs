@@ -840,7 +840,7 @@ public sealed class ExplorerViewModelTests : ExplorerTestBase
 
         Assert.Equal("picked.rpf", bridge.ArchiveName);
         var request = Assert.Single(Dialogs.Requests);
-        Assert.Equal("Open RPF Archive", request.Title);
+        Assert.Equal("Open Archive", request.Title);
         Assert.Equal(["*.rpf"], request.Filters![0].Patterns);
     }
 
