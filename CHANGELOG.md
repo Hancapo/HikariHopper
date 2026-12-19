@@ -13,6 +13,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 ### Added
 
 - Added a search bar to the texture editor. Press Ctrl+F to filter textures by name and Esc to clear the search. ([#483](https://github.com/Hancapo/HikariHopper/pull/483))
+- Added sorting by name, resolution, format or file size in the texture editor. Sorting leaves the saved dictionary order unchanged.
 - Added a toolbar to the world, switched on from the status bar or with T, with a strip at the foot of the view naming the placement picked and its position, rotation or scale. ([#421](https://github.com/Hancapo/HikariHopper/pull/421))
 - Let placements in the world be moved with the move tool's gizmo, along an axis or in a plane, and the moves undone; they last for the session. ([#422](https://github.com/Hancapo/HikariHopper/pull/422))
 - Let placements in the world be turned and scaled with the rotate and scale tools' gizmos, in steps with snap; like moves, they last for the session. ([#423](https://github.com/Hancapo/HikariHopper/pull/423))

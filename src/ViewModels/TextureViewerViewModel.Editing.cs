@@ -379,6 +379,15 @@ public sealed partial class TextureViewerViewModel
         else
             PushUndo(label, TextureUndoKind.Insert, row, [record.Texture]);
         int current = Math.Min(row, textures.Length - 1);
+        if (SortBy != TextureSort.Dictionary && resultRows is not null)
+        {
+            // Continue at the next visible texture, or the preceding one at the end of the list.
+            int next = resultRows.Skip(CurrentResult + 1).FirstOrDefault(i => !selectedRows.Contains(i), -1);
+            if (next < 0)
+                next = resultRows.LastOrDefault(i => !selectedRows.Contains(i), -1);
+            if (next >= 0)
+                current = next - selectedRows.Count(i => i < next);
+        }
         RebuildTextureView(textures.Length > 0 ? [current] : [], current);
         SetStatus(textures.Length == 0 ? "Texture dictionary is empty"
             : count == 1 ? $"Removed {record.Name}" : $"Removed {count} textures");

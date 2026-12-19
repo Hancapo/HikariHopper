@@ -46,7 +46,9 @@ public partial class TextureRail : UserControl
         Scroller.AddHandler(PointerReleasedEvent, EmptyReleased);
         ClearButton.Click += (_, _) => ClearSearch();
         ResetButton.Click += (_, _) => ClearSearch();
-        SearchTools.SizeChanged += (_, _) => SearchField.TrailingSpace = SearchTools.IsVisible ? SearchTools.Bounds.Width : 0;
+        SortButton.Click += (_, _) => OpenSortMenu();
+        ThemedToolTip.Set(ClearButton, "Clear search (Esc)");
+        ThemedToolTip.Set(SortButton, "Sort textures");
         contextMenu.ResizeRequested += (_, _) => ResizeRequested?.Invoke(this, EventArgs.Empty);
         contextMenu.PowerOfTwoRequested += (_, _) => PowerOfTwoRequested?.Invoke(this, EventArgs.Empty);
         contextMenu.MipmapsRequested += (_, _) => MipmapsRequested?.Invoke(this, EventArgs.Empty);
@@ -69,6 +71,45 @@ public partial class TextureRail : UserControl
 
     /// <summary>The rail's context menu (QML <c>textureContextMenu</c>).</summary>
     public TextureContextMenu ContextMenuPopup => contextMenu;
+
+    internal RetroMenu? SortMenu { get; private set; }
+
+    private void OpenSortMenu()
+    {
+        if (viewModel is not { } model || SortMenu is not null)
+            return;
+        var menu = new RetroMenu();
+        void Option(string label, bool active, Action select)
+        {
+            var item = new RetroMenuItem { Text = label, Checkable = true, IsChecked = active };
+            item.Triggered += (_, _) => select();
+            menu.Items.Add(item);
+        }
+
+        void Column(string label, TextureSort sort) =>
+            Option(label, model.SortBy == sort, () => model.SortTextures(sort, model.SortBy == sort ? !model.SortDescending : null));
+
+        Column("Dictionary order", TextureSort.Dictionary);
+        menu.Items.Add(new RetroMenuSeparator());
+        Column("Name", TextureSort.Name);
+        Column("Resolution", TextureSort.Resolution);
+        Column("Format", TextureSort.Format);
+        Column("File size", TextureSort.FileSize);
+        if (model.SortBy != TextureSort.Dictionary)
+        {
+            menu.Items.Add(new RetroMenuSeparator());
+            Option("Ascending", !model.SortDescending, () => model.SortTextures(model.SortBy, false));
+            Option("Descending", model.SortDescending, () => model.SortTextures(model.SortBy, true));
+        }
+        SortMenu = menu;
+        SortButton.Sunken = true;
+        menu.Closed += (_, _) =>
+        {
+            SortButton.Sunken = model.SortBy != TextureSort.Dictionary;
+            SortMenu = null;
+        };
+        menu.OpenUnder(SortButton, 4);
+    }
 
     /// <summary>The focusable texture list (QML <c>textureSelectionList</c>).</summary>
     public ItemsControl SelectionList => List;
@@ -114,12 +155,11 @@ public partial class TextureRail : UserControl
         if (viewModel is null)
             return;
         bool searching = viewModel.TextureSearch.Length > 0;
-        int count = viewModel.VisibleTextures.Count;
-        SearchTools.IsVisible = searching;
-        SearchField.KeyCap = searching ? "" : "Ctrl+F";
-        SearchField.TrailingSpace = searching ? SearchTools.Bounds.Width : 0;
-        ResultCount.Text = $"{count} of {viewModel.TextureCount}";
-        NoResults.IsVisible = searching && count == 0;
+        SortButton.Sunken = SortMenu is not null || viewModel.SortBy != TextureSort.Dictionary;
+        ClearButton.IsVisible = searching;
+        SearchField.LeadingColor = searching ? Ui.Theme.Brass : Ui.Theme.TextFaint;
+        SearchField.TrailingSpace = searching ? ClearButton.Width : 0;
+        NoResults.IsVisible = searching && viewModel.VisibleTextures.Count == 0;
         Scroller.ScrollToHome();
         if (!searching && viewModel.CurrentResult is >= 0 and var result)
             List.ScrollIntoView(result);

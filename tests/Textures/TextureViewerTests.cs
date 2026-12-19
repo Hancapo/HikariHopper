@@ -22,6 +22,74 @@ public sealed class TextureViewerTests
     }
 
     [AvaloniaFact]
+    public void TextureSortingUsesPixelCountAndEncodedSizeWithoutReorderingTheDocument()
+    {
+        Texture compressed = new("Zinc", 16, 16, TextureFormat.BC1Unorm, 1, new byte[128]);
+        Texture wide = Bgra("amber", 16, 4, [1, 2, 3, 255]);
+        Texture tall = Bgra("Blue", 4, 16, [1, 2, 3, 255]);
+        var dictionary = TextureSet.Gta5([compressed, wide, tall], GameTarget.Legacy);
+        var viewer = Loaded(dictionary);
+        var preview = viewer.PreviewImage;
+        string[] Visible() => [.. viewer.VisibleTextures.Select(item => item.Name)];
+
+        viewer.SortTextures(TextureSort.Name);
+        Assert.Equal(["amber", "Blue", "Zinc"], Visible());
+        viewer.SortTextures(TextureSort.Name, descending: true);
+        Assert.Equal(["Zinc", "Blue", "amber"], Visible());
+        viewer.SortTextures(TextureSort.Resolution);
+        Assert.Equal(["Zinc", "amber", "Blue"], Visible());
+        viewer.SortTextures(TextureSort.Resolution, descending: false);
+        Assert.Equal(["amber", "Blue", "Zinc"], Visible());
+        viewer.SortTextures(TextureSort.Format);
+        Assert.Equal(["amber", "Blue", "Zinc"], Visible());
+        viewer.SortTextures(TextureSort.FileSize);
+        Assert.Equal(["amber", "Blue", "Zinc"], Visible());
+        Assert.Same(preview, viewer.PreviewImage);
+        Assert.Equal("Zinc", viewer.SelectedName);
+        Assert.Equal(2, viewer.CurrentResult);
+        Assert.Equal(["Zinc", "amber", "Blue"], Names(viewer));
+        Assert.Same(dictionary, viewer.Dictionary);
+        Assert.False(viewer.Modified);
+        Assert.False(viewer.CanUndo);
+        viewer.SortTextures(TextureSort.Dictionary);
+        Assert.Same(viewer.TexturesModel, viewer.VisibleTextures);
+    }
+
+    [AvaloniaFact]
+    public void RangeSelectionAndEditsFollowTheSortedSearchResults()
+    {
+        var viewer = Loaded(Dictionary("map_b", "plain", "map_d", "map_a", "map_c"));
+        viewer.TextureSearch = "map";
+        viewer.SortTextures(TextureSort.Name);
+        viewer.SelectResult(0);
+        viewer.SelectResult(1, KeyModifiers.Shift);
+        Assert.Equal([0, 3], viewer.SelectedRows);
+        viewer.SelectAllTextures();
+        Assert.Equal([0, 2, 3, 4], viewer.SelectedRows);
+        viewer.SelectResult(2, KeyModifiers.Shift);
+        Assert.Equal([0, 3, 4], viewer.SelectedRows);
+        viewer.SelectResult(0, KeyModifiers.Control);
+        Assert.Equal("map_b", viewer.SelectedName);
+        viewer.SelectResult(2);
+        Assert.True(viewer.RenameSelected("map_0"));
+        Assert.Equal(0, viewer.CurrentResult);
+        Assert.Equal(["map_b", "plain", "map_d", "map_a", "map_0"], Names(viewer));
+        Assert.True(viewer.Undo());
+        Settle(viewer);
+        Assert.Equal("map_c", viewer.SelectedName);
+        Assert.Equal(2, viewer.CurrentResult);
+        Assert.True(viewer.RemoveSelected());
+        Settle(viewer);
+        Assert.Equal("map_d", viewer.SelectedName);
+        Assert.True(viewer.RemoveSelected());
+        Settle(viewer);
+        Assert.Equal("map_b", viewer.SelectedName);
+        viewer.TextureSearch = "";
+        Assert.Equal("plain", viewer.VisibleTextures[^1].Name);
+        Assert.Equal(TextureSort.Name, viewer.SortBy);
+    }
+
+    [AvaloniaFact]
     public void TextureItemExposesViewerMetadata()
     {
         DictionaryTexture texture = Read(Red("paint"));
