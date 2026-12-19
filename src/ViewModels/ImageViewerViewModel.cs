@@ -136,13 +136,16 @@ public sealed class ImageViewerViewModel : ObservableObject, ITexturePreviewSour
         }
     }
 
+    internal static bool CanOpen(string name) => TextureImport.IsImagePath(name) || GameModule.ImageReaderFor(name) is not null;
+
     /// <summary>The file decoded: its texture for a DDS, its first mip as RGBA, and its kind.</summary>
     private static (TextureSurface? Texture, RgbaImage First, string Format) Decode(string name, byte[] data)
     {
         string extension = Path.GetExtension(name).ToLowerInvariant();
-        if (extension == ".dds")
+        var read = GameModule.ImageReaderFor(name);
+        if (extension == ".dds" || read is not null)
         {
-            TextureSurface dds = DdsCodec.Read(data);
+            TextureSurface dds = read is null ? DdsCodec.Read(data) : read(data);
             string format = Formatting.FormatTextureFormat(TextureFormatNames.Name(dds.Format), includeExact: true);
             return (dds, TextureCodec.Decode(dds), format);
         }

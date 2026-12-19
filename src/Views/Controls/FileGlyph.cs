@@ -68,6 +68,18 @@ public class FileGlyph : Control
         ["DDS Texture"] = ("image", "asset"),
         ["Data File"] = ("file", "data"),
         ["File"] = ("file", "data"),
+        ["FAT Package"] = ("package", "container"),
+        ["XBT Texture"] = ("image", "asset"),
+        ["XBG Model"] = ("box", "asset"),
+        ["XBG Model Levels"] = ("boxes", "asset"),
+        ["Batch"] = ("boxes", "asset"),
+        ["Binary Object"] = ("file-cog", "data"),
+        ["Object Library"] = ("library", "asset"),
+        ["Animation"] = ("clapperboard", "asset"),
+        ["Sound Pack"] = ("audio-waveform", "asset"),
+        ["Havok Data"] = ("triangle-dashed", "asset"),
+        ["Lua Script"] = ("file-code", "data"),
+        ["Localisation"] = ("languages", "data"),
     };
 
     static FileGlyph()

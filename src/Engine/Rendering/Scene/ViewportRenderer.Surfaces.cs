@@ -164,8 +164,8 @@ internal sealed unsafe partial class ViewportRenderer
     /// alpha where <paramref name="subSampled"/>.
     /// </summary>
     internal RenderPipeline ViewerSurfacePipeline(string name, Lazy<ShaderModule> shader, BindGroupLayout material, CullMode cull, bool blend,
-        bool reflected = false, bool modulate = false, bool subSampled = false) =>
-        gpu.Pipeline($"{name}/{cull}/{blend}/{reflected}/{(modulate ? "modulate/" : "")}{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
+        bool reflected = false, bool modulate = false, bool subSampled = false, string? variant = null, bool additive = false) =>
+        gpu.Pipeline($"{variant ?? name}/{cull}/{blend}/{reflected}/{(additive ? "add/" : "")}{(modulate ? "modulate/" : "")}{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor
             {
@@ -191,6 +191,10 @@ internal sealed unsafe partial class ViewportRenderer
                     {
                         Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Dst, DstFactor = BlendFactor.Zero },
                         Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Zero, DstFactor = BlendFactor.One },
+                    } : additive ? new BlendState
+                    {
+                        Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.One },
+                        Alpha = new BlendComponent { Operation = BlendOperation.Max, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.One },
                     } : blend ? new BlendState
                     {
                         Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.SrcAlpha, DstFactor = BlendFactor.OneMinusSrcAlpha },
@@ -423,7 +427,7 @@ internal sealed unsafe partial class ViewportRenderer
                 && Drawn(p.Part, reflected) && !(reflected && !p.Family.BlendsReflected) && !(reflected && Modulates(p.Part)))
             .OrderByDescending(p => Vector3.DistanceSquared(p.Part.Center, eye)).Select(p => (p.Part, p.Fringe ?? p.Material, p.Family, p.Culled)))
         {
-            pass.SetPipeline(family.ViewerBlended(Modulates(part), culled, reflected));
+            pass.SetPipeline(family.ViewerBlended(shownMaterials![part.Material], Modulates(part), culled, reflected));
             pass.SetBindGroup(1, group);
             pass.DrawIndexed(part.IndexCount, 1, part.FirstIndex, part.BaseVertex, 0);
         }

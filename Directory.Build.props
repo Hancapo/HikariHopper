@@ -10,7 +10,9 @@
     <!-- RedFury.NET checkout, for Red Dead Redemption 2: beside this repository's parent folder by default, or REDFURY_ROOT / -p:RedFuryRoot=... -->
     <RedFuryRoot Condition="'$(RedFuryRoot)' == '' and '$(REDFURY_ROOT)' != ''">$([MSBuild]::EnsureTrailingSlash('$(REDFURY_ROOT)'))</RedFuryRoot>
     <RedFuryRoot Condition="'$(RedFuryRoot)' == ''">$(MSBuildThisFileDirectory)../../RedFury.NET/</RedFuryRoot>
-    <!-- CommonFury.NET checkout, which both libraries build on: the submodule by default, or COMMONFURY_ROOT / -p:CommonFuryRoot=... -->
+    <DogsFuryRoot Condition="'$(DogsFuryRoot)' == '' and '$(DOGSFURY_ROOT)' != ''">$([MSBuild]::EnsureTrailingSlash('$(DOGSFURY_ROOT)'))</DogsFuryRoot>
+    <DogsFuryRoot Condition="'$(DogsFuryRoot)' == ''">$(MSBuildThisFileDirectory)../../DogsFury/</DogsFuryRoot>
+    <!-- CommonFury.NET checkout shared by the game libraries. -->
     <CommonFuryRoot Condition="'$(CommonFuryRoot)' == '' and '$(COMMONFURY_ROOT)' != ''">$([MSBuild]::EnsureTrailingSlash('$(COMMONFURY_ROOT)'))</CommonFuryRoot>
     <CommonFuryRoot Condition="'$(CommonFuryRoot)' == ''">$(MSBuildThisFileDirectory)external/CommonFury/</CommonFuryRoot>
     <!-- Restore the game libraries as they're built, with CommonFuryRoot set (see GameLibraries.props): otherwise a library

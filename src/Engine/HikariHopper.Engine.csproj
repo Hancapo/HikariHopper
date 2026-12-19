@@ -43,6 +43,7 @@
     <InternalsVisibleTo Include="HikariHopper" />
     <InternalsVisibleTo Include="HikariHopper.Gta5" />
     <InternalsVisibleTo Include="HikariHopper.Rdr2" />
+    <InternalsVisibleTo Include="HikariHopper.WatchDogs" />
     <InternalsVisibleTo Include="HikariHopper.Tests" />
   </ItemGroup>
 </Project>

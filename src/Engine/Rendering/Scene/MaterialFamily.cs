@@ -242,7 +242,7 @@ internal abstract class MaterialFamily(ViewportRenderer renderer)
     internal abstract RenderPipeline ViewerSolid(SceneMaterial material, AlphaMode mode, bool culled, bool reflected);
 
     /// <summary>The pipeline a blended part is drawn with: a modulating decal multiplying what's under it.</summary>
-    internal virtual RenderPipeline ViewerBlended(bool modulates, bool culled, bool reflected) =>
+    internal virtual RenderPipeline ViewerBlended(SceneMaterial material, bool modulates, bool culled, bool reflected) =>
         modulates ? ViewModulated! : reflected ? ViewBlendedReflected! : culled ? ViewBlendedCulled! : ViewBlended!;
 }
 

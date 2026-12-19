@@ -101,7 +101,7 @@ internal sealed partial class Rdr2SurfaceFamily(ViewportRenderer renderer) : Rdr
     internal override RenderPipeline ViewerSolid(Rdr2SurfaceMaterial material, AlphaMode mode, bool culled, bool reflected) =>
         reflected ? ViewReflected! : mode == AlphaMode.Mask || material.Material.DoubleSided ? ViewDoubleSided! : ViewSolid!;
 
-    internal override RenderPipeline ViewerBlended(bool modulates, bool culled, bool reflected) => reflected ? ViewBlendedReflected! : ViewBlended!;
+    internal override RenderPipeline ViewerBlended(SceneMaterial material, bool modulates, bool culled, bool reflected) => reflected ? ViewBlendedReflected! : ViewBlended!;
 
     // Its layout, its viewer pipelines, and its cut-outs' shadow: their depth where RedFury's simple alpha test keeps
     // them (Rdr2/shadow.wgsl).

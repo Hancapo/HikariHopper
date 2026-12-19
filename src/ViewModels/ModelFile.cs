@@ -9,6 +9,8 @@ namespace HikariHopper.ViewModels;
 /// </summary>
 public sealed record ModelFile(string Name, byte[] Data)
 {
+    internal Rendering.ModelSource? Source { get; init; }
+
     /// <summary>The largest file the viewer reads.</summary>
     public const long MaxSize = 256L * 1024 * 1024;
 

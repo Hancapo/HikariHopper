@@ -1,0 +1,149 @@
+// Watch Dogs' DriverGlass: the forward lit pass of meta\mesh_driverglass.fx (LIGHTING: the sun and the
+// ambient in one), ported line for line, with its variations as flags rather than defines
+// (Rendering/WatchDogs/DriverGlass.cs says which). Its ProcessLighting and ProcessAmbient are common.wgsl's
+// wd_forward_light (the sun's diffuse and specular, the sky's ambient), its ProcessReflection the viewer's reflection map
+// by the game's paraboloid, fresnel, gloss and specular occlusion. The vehicle is shown undamaged, unburnt and clean:
+// the damage morphing, the damage states' UV slide (DAMAGE_STATES' index, zero), the burn state
+// (InstanceMaterialValues.z), the run-time dirt (.x) and instance opacity (.y) are left out (zero), as are skinning and
+// instancing (bind pose), fog, the static lighting gradient (UseStaticLighting, its colour set in code from the time of
+// day), the static cube reflections (REFLECTION_STATIC, its transition and the ReflectionTexture override: the viewer's
+// map stands in), the ambient probes' influence on the reflection (REFLECTION_AFFECTED_BY_DAYLIGHT's
+// ReflectionGIControl, set in code) and the debug options. Put after common.wgsl.
+//
+// The game blends it One, SrcAlpha (its colour premultiplied, its alpha what lets through); the viewer blends SrcAlpha,
+// OneMinusSrcAlpha, so wd_shade returns the colour over the coverage (one minus that alpha) and the coverage.
+//
+// Constants (wd.v): 0 DiffuseUVTiling1, 1 SpecularUVTiling1, 2 NormalUVTiling1, 3 SpecularPower (power, a second one,
+// both over 8192), 4 TintColor and NormalIntensity, 5 Dust (colour, opacity), 6 Opacity (the slider, the instance
+// opacity's support) and Reflectance (value, fresnel bias), 7 the UV slide of the damage state shown (xy),
+// 8 DIFFUSETEXTURE, USE_DIFFUSE_AS_ALPHA, SPECULARMAP, NORMALMAP.
+// Textures: t0 DiffuseTexture1, t1 SpecularTexture1 (the mask), t2 NormalTexture1.
+
+fn wd_shade(input: WdVaryings, front: bool) -> vec4f {
+    let diffuse_texture_on = on(wd.v[8].x);
+    let use_diffuse_as_alpha = on(wd.v[8].y);
+    let specular_map = on(wd.v[8].z);
+    let normal_map = on(wd.v[8].w);
+    // GetSpecularPower, GetTintColor, GetDust and GetDiffuseColor at burn state zero: the values as they are.
+    let specular_power = wd.v[3];
+    let dust = wd.v[5];
+    let opacity = wd.v[6].xy;
+    let reflectance = wd.v[6].zw;
+
+    // ApplyDamageStateToUVs: undamaged, the slide of the state shown.
+    let diffuse_uv = switch_group_and_tiling(input.uvs, wd.v[0]) + wd.v[7].xy;
+    let mask_uv = switch_group_and_tiling(input.uvs, wd.v[1]) + wd.v[7].xy;
+    let normal_uv = switch_group_and_tiling(input.uvs, wd.v[2]) + wd.v[7].xy;
+
+    // Sampled up front: WGSL samples only where control flow is uniform.
+    let diffuse_sample = textureSample(wd_t0, wd_sampler, diffuse_uv);
+    let mask_sample = textureSample(wd_t1, wd_sampler, mask_uv);
+    let normal_sample = wd_uncompress_normal_map(textureSample(wd_t2, wd_sampler, normal_uv));
+
+    var normal_ws: vec3f;
+    if (normal_map) {
+        let normal_ts = vec3f(normal_sample.xy * wd.v[4].w, normal_sample.z);
+        normal_ws = normalize(wd_tangent_to_world(input, normal_ts));
+    } else {
+        normal_ws = normalize(input.normal);
+    }
+
+    if (!front) {
+        normal_ws = -normal_ws;
+    }
+
+    var diffuse_texture = vec4f(1.0, 1.0, 1.0, 0.5);
+    if (diffuse_texture_on) {
+        diffuse_texture = diffuse_sample;
+    }
+
+    var mask = vec4f(1.0, 0.0, 1.0, 1.0);
+    var glossiness = specular_power.z;
+    if (specular_map) {
+        mask = mask_sample;
+        let gloss_max = specular_power.z;
+        let gloss_min = specular_power.w;
+        let gloss_range = gloss_max - gloss_min;
+        glossiness = gloss_min + mask.r * gloss_range;
+    }
+
+    // Per-vertex opacity stored in alpha
+    var tint_opacity = opacity.x;
+    tint_opacity *= input.colour.a;
+
+    if (use_diffuse_as_alpha) {
+        tint_opacity *= diffuse_texture.g;
+    } else {
+        tint_opacity += diffuse_texture.a * 2.0 - 1.0;
+        tint_opacity = saturate(tint_opacity);
+    }
+
+    // The instance's opacity (InstanceMaterialValues.y) is set at run time: none.
+    tint_opacity = max(tint_opacity, 0.0 * opacity.y);
+
+    let tint_albedo = wd.v[4].rgb * diffuse_texture.rgb;
+
+    // The run-time dirt (InstanceMaterialValues.x) is zero: the dust by its opacity alone.
+    let dust_opacity = mask.y * saturate(0.0 + dust.w);
+
+    let final_albedo = (1.0 - dust_opacity) * (tint_albedo * tint_opacity) + dust.rgb * dust_opacity;
+    let final_inv_opacity = (1.0 - dust_opacity) * (1.0 - tint_opacity);
+
+    var spec_factor = 1.0;
+    if (!normal_map) {
+        // GetHighFrequencyNormalMask: off where the interpolated normal shortens.
+        spec_factor = smoothstep(0.98, 0.99, length(input.normal));
+    }
+
+    let specular_intensity = mask.w * spec_factor;
+    let material_specular_power = exp2(13.0 * glossiness);
+    let material_reflectance = reflectance.x * mask.z;
+
+    // ProcessReflection, dynamic (the paraboloid): with the fresnel bias, then its paraboloid stretch, fresnel, gloss
+    // and specular occlusion; reflectionIntensity is one.
+    let to_camera = wd_to_camera(input.relative);
+    // Apply fresnel bias for reflection computation
+    let reflection_reflectance = saturate(material_reflectance + reflectance.y);
+    let reflection_glossiness = saturate(glossiness + reflectance.y);
+    let reflected_ws = reflect(-to_camera, normal_ws);
+    // Stretch the outer part of the paraboloid to avoid black reflection
+    let paraboloid_fade_start_z = 0.1;
+    let paraboloid_fade_end_z = -0.3;
+    let paraboloid_fade_z_range = paraboloid_fade_start_z - paraboloid_fade_end_z;
+    let paraboloid_fade_max_z_offset = paraboloid_fade_z_range - paraboloid_fade_start_z;
+    let paraboloid_stretch_amount = paraboloid_fade_max_z_offset * saturate((paraboloid_fade_start_z - reflected_ws.z) / paraboloid_fade_z_range);
+    let paraboloid_reflected_ws = reflected_ws + vec3f(0.0, 0.0, paraboloid_stretch_amount * max(0.0, normal_ws.z));
+    // GetParaboloidReflection: the upper paraboloid only.
+    var reflection = vec3f(0.0);
+    if (paraboloid_reflected_ws.z > 0.0) {
+        reflection = wd_environment(normalize(paraboloid_reflected_ws), reflection_glossiness);
+    }
+    let reflection_fresnel = wd_reflection_fresnel(normal_ws, to_camera, reflection_glossiness, reflection_reflectance);
+    reflection *= reflection_fresnel;
+    // Mask reflection by gloss (not PBR per say, per easier to control)
+    reflection *= reflection_glossiness;
+    // Mask reflection by specOcclusion
+    reflection *= specular_intensity;
+    let reflection_intensity = saturate(reflection_fresnel);
+
+    // The sun and the ambient, the albedo through what the reflection leaves, the specular less where dust is.
+    let specular_scale = saturate(1.0 - dust_opacity * 2.0);
+    var lighting: WdForwardInput;
+    lighting.albedo = final_albedo * (1.0 - reflection_intensity);
+    lighting.normal = normal_ws;
+    lighting.reflection = vec3f(0.0);
+    lighting.specular = vec3f(specular_intensity * specular_scale);
+    lighting.specular_power = material_specular_power;
+    lighting.reflectance = material_reflectance;
+    lighting.ambient_occlusion = 1.0;
+    lighting.half_lambert = false;
+
+    // AddFog with no fog: by ExposureScale.
+    let output_colour = wd_forward_light(lighting, input.relative) + reflection * specular_scale * wd_light.parameters.x;
+    let output_alpha = final_inv_opacity * (1.0 - reflection_intensity);
+
+    // One, SrcAlpha as SrcAlpha, OneMinusSrcAlpha: what covers, and the colour over it (never quite zero, so the
+    // specular on clear glass survives the division).
+    let coverage = max(1.0 - output_alpha, 1.0 / 256.0);
+    return wd_output(output_colour / coverage, coverage);
+}

@@ -530,7 +530,7 @@ public sealed partial class ExplorerViewModel
         // A drawable found by search opens in the 3D viewer, as it does from its folder.
         bool texture = Textures.TextureDictionaryFormat.IsDictionary(name);
         bool text = TextDocument.IsTextName(name);
-        bool image = Textures.TextureImport.IsImagePath(name);
+        bool image = ImageViewerViewModel.CanOpen(name);
         bool model = IsModelName(name);
         if (!texture && !text && !image && !model)
         {
@@ -634,6 +634,7 @@ public sealed partial class ExplorerViewModel
         // isn't in it.
         return WithGameInputs(new ModelFile(name, data)
         {
+            Source = new(Provider.Game, PlaceOf(hit).RootFull),
             Dictionaries = named,
             Nearby = [.. dictionaries.Where(sibling => !namedFor.Contains(sibling.Name, StringComparer.OrdinalIgnoreCase)).Select(sibling =>
             {

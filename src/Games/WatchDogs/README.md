@@ -1,0 +1,56 @@
+# Watch Dogs (2014, PC)
+
+Open **Settings → Games → Watch Dogs** and select the installation folder containing
+`bin\Watch_Dogs.exe` and `data_win64`. Return to the launcher and open Watch Dogs.
+Keep each FAT index beside its DAT file. Archive access is read-only.
+
+Try these paths in the explorer's address bar with the game open.
+
+- `data_win64\common.fat\ui\fire\sources\textures\nexus_drivingjobs\medals2_gold.xbt` opens a texture with its mip levels.
+- `data_win64\worlds\windy_city\windy_city.fat\graphics\objects\_street_funiture\firehydrant_01.xbg` opens a model. The spelling of `funiture` matches the archive.
+
+Press Enter on the selected file. The model reader looks for external detail levels, materials and textures
+in the same archive first and then in the installed game. Opening a FAT alone can leave dependencies missing.
+
+Press **F6** in the game tab to stream Chicago. The first visit indexes the installed archives
+and caches the placements. Downtown starts over a street near the river. The viewer loads
+building façades, roof and skyline meshes, trees, shrubs, street furniture, ground and roads.
+It uses the model viewer's material shaders and the game's clear-weather lighting preset.
+
+## World preview limits
+
+- The viewer infers some missing archetype references. It requires one model matching all the
+  graphic node names and a combined error of at most one centimetre across the two bounds.
+  Ambiguous references are skipped. Editor markers and Digital Trip props are hidden.
+- Nearby roads add high-resolution junctions, raised curbs and paint to the merged road bed.
+  Curbs follow the game's spline profiles and paint projects onto the pavement. Connector curves
+  use their own path. Some corner joins and plaza edges are approximate.
+- Merged walls and roofs use the building palette. Detailed façades replace the walls as a
+  group once their pieces are ready. Each batch can replace named material slots on the model.
+  Unmatched slots keep the original material. Some additive effects and façade variations are missing.
+- Tree branches follow the stored skeleton and radii. Leaves and skinned models use the rest pose.
+  Traffic, crowds, wind and mission state are not simulated.
+- The sky, haze and water shading are approximations. The water plane uses the city's configured level.
+  It does not reproduce waves, reflections or local water masks.
+
+## Local dependencies
+
+Follow the [build instructions](../../../README.md#building). The Watch Dogs project and its tests also
+reference DogsFury. Set `DOGSFURY_ROOT` to the checkout containing `DogsFury/DogsFury.csproj` or use
+the default `..\..\DogsFury` relative to the repository root.
+
+Set `DOGSFURY_FILELISTS` to a directory containing `*.filelist` files before starting the app.
+By default it reads the `filelists` folder beside the executable. FAT entries store
+hashes. Without name lists, entries appear as hashes and some world geometry cannot be identified.
+The build contains no game data or name lists.
+
+## Check the port
+
+From the repository root, set `HIKARI_TEST_WATCHDOGS` to the installation folder or configure the
+game in Settings. To capture model and world renders, also set `HIKARI_TEST_RENDER_OUT` to a scratch
+folder. The installed-game tests use the name lists. The synthetic archive and material tests require
+no game installation.
+
+```powershell
+dotnet test --project tests/HikariHopper.Tests.csproj -c Release --filter-class '*WatchDogsGameTests' '*WatchDogsMaterialTests' '*WatchDogsEnvironmentTests'
+```
