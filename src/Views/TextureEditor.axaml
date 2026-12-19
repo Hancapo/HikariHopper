@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HikariHopper.ViewModels"
              xmlns:v="using:HikariHopper.Views"
              xmlns:c="using:HikariHopper.Views.Controls"
              xmlns:ui="using:HikariHopper.Ui"
@@ -47,6 +48,11 @@
                   </Grid.ColumnDefinitions>
                   <v:TextureRail Name="Rail" Grid.Column="0" />
                   <v:TexturePreview Name="Preview" Grid.Column="2" />
+                  <Border Name="OutsideResults" Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                          Margin="0,0,0,42" CornerRadius="{x:Static ui:Theme.ControlCorner}" Background="{x:Static ui:Theme.InsetBg}"
+                          IsVisible="{Binding SelectionOutsideResults}" x:DataType="vm:TextureViewerViewModel" Padding="9,5" IsHitTestVisible="False">
+                    <TextBlock Text="Selection outside results" Foreground="{x:Static ui:Theme.TextRow}" />
+                  </Border>
                   <c:SplitViewHandle Grid.Column="1" />
                 </Grid>
               </v:TextureImageDropArea.Body>

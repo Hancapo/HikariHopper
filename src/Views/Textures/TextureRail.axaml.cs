@@ -43,7 +43,10 @@ public partial class TextureRail : UserControl
         List.AddHandler(PointerPressedEvent, RowPressed);
         List.AddHandler(PointerReleasedEvent, RowReleased);
         List.KeyDown += ListKeyDown;
-        AddHandler(PointerReleasedEvent, EmptyReleased);
+        Scroller.AddHandler(PointerReleasedEvent, EmptyReleased);
+        ClearButton.Click += (_, _) => ClearSearch();
+        ResetButton.Click += (_, _) => ClearSearch();
+        SearchTools.SizeChanged += (_, _) => SearchField.TrailingSpace = SearchTools.IsVisible ? SearchTools.Bounds.Width : 0;
         contextMenu.ResizeRequested += (_, _) => ResizeRequested?.Invoke(this, EventArgs.Empty);
         contextMenu.PowerOfTwoRequested += (_, _) => PowerOfTwoRequested?.Invoke(this, EventArgs.Empty);
         contextMenu.MipmapsRequested += (_, _) => MipmapsRequested?.Invoke(this, EventArgs.Empty);
@@ -59,7 +62,6 @@ public partial class TextureRail : UserControl
     public event EventHandler? MipmapsRequested;
 
     public event EventHandler? FormatRequested;
-
 
     public event EventHandler? RenameRequested;
 
@@ -92,17 +94,78 @@ public partial class TextureRail : UserControl
         if (viewModel is not null)
             viewModel.PropertyChanged += ViewModelChanged;
         currentIndex = viewModel?.SelectedIndex ?? -1;
+        ShowResults();
     }
 
     private void ViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(TextureViewerViewModel.SelectedIndex) || viewModel is null)
+        if (e.PropertyName == nameof(TextureViewerViewModel.VisibleTextures))
+            ShowResults();
+        if (e.PropertyName == nameof(TextureViewerViewModel.SelectedIndex) && viewModel is not null && viewModel.SelectedIndex != currentIndex)
+        {
+            currentIndex = viewModel.SelectedIndex;
+            if (viewModel.CurrentResult is >= 0 and var result)
+                List.ScrollIntoView(result);
+        }
+    }
+
+    private void ShowResults()
+    {
+        if (viewModel is null)
             return;
-        if (viewModel.SelectedIndex == currentIndex)
+        bool searching = viewModel.TextureSearch.Length > 0;
+        int count = viewModel.VisibleTextures.Count;
+        SearchTools.IsVisible = searching;
+        SearchField.KeyCap = searching ? "" : "Ctrl+F";
+        SearchField.TrailingSpace = searching ? SearchTools.Bounds.Width : 0;
+        ResultCount.Text = $"{count} of {viewModel.TextureCount}";
+        NoResults.IsVisible = searching && count == 0;
+        Scroller.ScrollToHome();
+        if (!searching && viewModel.CurrentResult is >= 0 and var result)
+            List.ScrollIntoView(result);
+    }
+
+    internal void FocusSearch()
+    {
+        SearchField.Focus();
+        SearchField.SelectAll();
+    }
+
+    internal bool ClearSearch()
+    {
+        if (string.IsNullOrEmpty(SearchField.Text) && !SearchField.IsKeyboardFocusWithin)
+            return false;
+        SearchField.Clear();
+        List.Focus();
+        return true;
+    }
+
+    internal bool SearchKey(Key key)
+    {
+        if (viewModel is null || key is not (Key.Up or Key.Down or Key.Enter))
+            return false;
+        int result = viewModel.CurrentResult;
+        if (key == Key.Enter)
+        {
+            if (viewModel.VisibleTextures.Count > 0)
+            {
+                int target = Math.Max(0, result);
+                viewModel.SelectResult(target);
+                List.ScrollIntoView(target);
+                List.Focus();
+            }
+        }
+        else
+            Move(key, result, KeyModifiers.None);
+        return true;
+    }
+
+    private void Move(Key key, int result, KeyModifiers modifiers)
+    {
+        if (viewModel is null)
             return;
-        currentIndex = viewModel.SelectedIndex;
-        if (currentIndex >= 0 && currentIndex < viewModel.TextureCount)
-            List.ScrollIntoView(currentIndex);
+        int next = key == Key.Down ? result + 1 : result < 0 ? viewModel.VisibleTextures.Count - 1 : result - 1;
+        viewModel.SelectResult(next, modifiers);
     }
 
     private void UpdateScrollable()
@@ -175,18 +238,13 @@ public partial class TextureRail : UserControl
     {
         if (viewModel is null)
             return;
-        int selected = viewModel.SelectedIndex;
-        int count = viewModel.TextureCount;
+        int selected = viewModel.CurrentResult;
+        int count = viewModel.VisibleTextures.Count;
         switch (e.Key)
         {
             case Key.Up:
-                if (selected > 0)
-                    viewModel.SelectTexture(selected - 1, e.KeyModifiers);
-                e.Handled = true;
-                break;
             case Key.Down:
-                if (selected + 1 < count)
-                    viewModel.SelectTexture(selected + 1, e.KeyModifiers);
+                Move(e.Key, selected, e.KeyModifiers);
                 e.Handled = true;
                 break;
             case Key.A when e.KeyModifiers.HasFlag(KeyModifiers.Control):
@@ -194,16 +252,16 @@ public partial class TextureRail : UserControl
                 e.Handled = true;
                 break;
             case Key.Home when count > 0:
-                viewModel.SelectTexture(0, e.KeyModifiers);
+                viewModel.SelectResult(0, e.KeyModifiers);
                 e.Handled = true;
                 break;
             case Key.End when count > 0:
-                viewModel.SelectTexture(count - 1, e.KeyModifiers);
+                viewModel.SelectResult(count - 1, e.KeyModifiers);
                 e.Handled = true;
                 break;
             case Key.Apps:
             case Key.F10 when e.KeyModifiers.HasFlag(KeyModifiers.Shift):
-                if (List.ContainerFromIndex(selected) is Control container && container.IsVisible)
+                if (selected >= 0 && List.ContainerFromIndex(selected) is Control container && container.IsVisible)
                 {
                     OpenContextMenu(container, 76, container.Bounds.Height / 2);
                     e.Handled = true;
@@ -213,5 +271,27 @@ public partial class TextureRail : UserControl
         // Qt's ListView has key navigation off and its Flickable ignores keys: nothing else scrolls the list.
         if (e.Key is Key.PageUp or Key.PageDown or Key.Home or Key.End)
             e.Handled = true;
+    }
+}
+
+// Only realised rows need text runs. Refresh them when a recycled row changes its item or selection.
+internal sealed class TextureName : TextBlock
+{
+    public static readonly StyledProperty<string?> QueryProperty = AvaloniaProperty.Register<TextureName, string?>(nameof(Query));
+
+    public string? Query
+    {
+        get => GetValue(QueryProperty);
+        set => SetValue(QueryProperty, value);
+    }
+
+    protected override Type StyleKeyOverride => typeof(TextBlock);
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if ((change.Property == DataContextProperty || change.Property == QueryProperty || change.Property == ForegroundProperty)
+            && DataContext is TextureItem item)
+            EntryText.MarkMatch(Inlines!, item.Name, Query?.Trim(), item.TextureSelected ? Ui.Theme.SelectionText : Ui.Theme.Brass);
     }
 }

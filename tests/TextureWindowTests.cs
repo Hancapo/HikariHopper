@@ -17,8 +17,8 @@ namespace HikariHopper.Tests;
 /// <summary>Behaviour of the texture editor (once TextureDictionaryWindow.qml) and its parts.</summary>
 public sealed class TextureWindowTests
 {
-    // Window layout: title bar 30 + menu row 26; rail 340 + 1px handle; toolbar 38 above the viewport.
-    private const double RailTop = 56, RowHeight = 62, ViewportLeft = 341, ViewportTop = 94;
+    // The search and preview toolbars line up below the 30px title bar and 26px menu.
+    private const double RailTop = 94, RowHeight = 62, ViewportLeft = 341, ViewportTop = RailTop;
 
     private static TextureWindowHarness Opened(params Texture[] textures)
     {
@@ -191,6 +191,127 @@ public sealed class TextureWindowTests
         Assert.Equal(0, harness.ViewModel.SelectedIndex);
         harness.Key(Key.A, RawInputModifiers.Control);
         Assert.Equal(4, harness.ViewModel.SelectedCount);
+    }
+
+    [AvaloniaFact]
+    public void SearchingKeepsThePreviewUntilAResultIsChosen()
+    {
+        TextureWindowHarness harness = Opened(Solid("ground", 16, 16), Solid("cliff_01", 16, 16), Solid("cliff_02", 16, 16));
+        var model = harness.ViewModel;
+        var rail = harness.Window.Rail;
+        model.SelectTexture(model.TexturesModel.ToList().FindIndex(t => t.Name == "ground"));
+        harness.Settle();
+        var shown = model.PreviewImage;
+        Assert.NotNull(shown);
+
+        harness.Key(Key.F, RawInputModifiers.Control);
+        Assert.True(rail.SearchField.IsKeyboardFocusWithin);
+        harness.Host.KeyTextInput("CLiFf");
+        harness.Settle();
+        Assert.Equal("2 of 3", rail.ResultCount.Text);
+        Assert.Equal(2, rail.SelectionList.ItemCount);
+        Assert.Same(shown, model.PreviewImage);
+        Assert.True(harness.Window.OutsideResults.IsVisible);
+        Assert.False(model.CanRemove);
+        Assert.Contains(rail.GetVisualDescendants().OfType<TextureName>(), name => name.Inlines!.Count > 1);
+        harness.Key(Key.Down);
+        Assert.Equal(model.VisibleTextures[0].Name, model.SelectedName);
+        harness.Key(Key.Down);
+        harness.Key(Key.Enter);
+        Assert.True(rail.SelectionList.IsKeyboardFocusWithin);
+        Assert.Equal(model.VisibleTextures[1].Name, model.SelectedName);
+        Assert.False(harness.Window.OutsideResults.IsVisible);
+        int selected = model.SelectedIndex;
+        harness.Key(Key.Escape);
+        Assert.True(harness.Window.IsOpen);
+        Assert.Equal(3, rail.SelectionList.ItemCount);
+        Assert.Equal(selected, model.SelectedIndex);
+        harness.Key(Key.Escape);
+        Assert.False(harness.Window.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public void SearchOwnsTextEditingKeysAndCanRecoverFromNoMatches()
+    {
+        TextureWindowHarness harness = Opened();
+        var rail = harness.Window.Rail;
+        harness.Key(Key.F, RawInputModifiers.Control);
+        harness.Host.KeyTextInput("missing");
+        harness.Key(Key.Enter);
+        Assert.True(rail.NoResults.IsVisible);
+        Assert.Empty(harness.ViewModel.VisibleTextures);
+        Assert.False(harness.Window.RunShortcut(Key.F, KeyModifiers.None));
+        Assert.False(harness.Window.RunShortcut(Key.D1, KeyModifiers.None));
+        Assert.False(harness.Window.RunShortcut(Key.V, KeyModifiers.Control));
+        harness.Key(Key.A, RawInputModifiers.Control);
+        harness.Key(Key.Delete);
+        Assert.Null(harness.Window.ToolDialog);
+        Assert.Equal(3, rail.SelectionList.ItemCount);
+        Assert.False(rail.NoResults.IsVisible);
+        harness.Host.KeyTextInput("one");
+        harness.Key(Key.Enter);
+        Assert.Equal("one", harness.ViewModel.SelectedName);
+        rail.ClearButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        harness.Settle();
+        Assert.Equal(3, rail.SelectionList.ItemCount);
+        Assert.False(rail.SearchTools.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void FilteredSelectionAndUndoUseDocumentRows()
+    {
+        TextureWindowHarness harness = Opened([.. Enumerable.Range(0, 18).Select(i => Solid($"rock_{i:00}{(i % 2 == 0 ? "_n" : "")}", 16, 16))]);
+        var model = harness.ViewModel;
+        var rail = harness.Window.Rail;
+        var matches = model.TexturesModel.Where(t => t.Name.EndsWith("_n", StringComparison.Ordinal)).ToArray();
+        harness.Key(Key.F, RawInputModifiers.Control);
+        harness.Host.KeyTextInput("_n");
+        harness.Settle();
+        harness.Click(Row(0).X, Row(0).Y);
+        Assert.Equal(matches[0].Name, model.SelectedName);
+        harness.Key(Key.End, RawInputModifiers.Shift);
+        Assert.Equal(matches, model.TexturesModel.Where(t => t.TextureSelected));
+        harness.Key(Key.Home);
+        harness.Key(Key.A, RawInputModifiers.Control);
+        Assert.Equal(matches, model.TexturesModel.Where(t => t.TextureSelected));
+        Assert.True(model.RemoveSelected());
+        harness.Settle();
+        Assert.True(rail.NoResults.IsVisible);
+        Assert.Equal(9, model.TextureCount);
+        Assert.True(model.Undo());
+        harness.Settle();
+        Assert.Equal("9 of 18", rail.ResultCount.Text);
+        harness.Click(Row(1).X, Row(1).Y);
+        Assert.Equal(matches[1].Name, model.SelectedName);
+        Assert.True(model.RenameSelected("other"));
+        harness.Settle();
+        Assert.Equal("8 of 18", rail.ResultCount.Text);
+        Assert.True(model.SelectionOutsideResults);
+        harness.Key(Key.Escape);
+        Assert.Equal("other", model.SelectedName);
+        Assert.Equal(18, rail.SelectionList.ItemCount);
+    }
+
+    [AvaloniaFact]
+    public void ClearingSearchRevealsTheSelectionInALongList()
+    {
+        TextureWindowHarness harness = Opened([.. Enumerable.Range(0, 64).Select(i => Solid($"tile_{i:00}", 8, 8))]);
+        var rail = harness.Window.Rail;
+        string last = harness.ViewModel.TexturesModel[^1].Name;
+        harness.Key(Key.F, RawInputModifiers.Control);
+        harness.Host.KeyTextInput(last);
+        harness.Key(Key.Enter);
+        harness.Key(Key.Escape);
+        harness.Settle();
+        Assert.Equal(last, harness.ViewModel.SelectedName);
+        Assert.NotNull(rail.SelectionList.ContainerFromIndex(63));
+        harness.Key(Key.F, RawInputModifiers.Control);
+        harness.Host.KeyTextInput("tile");
+        harness.Settle();
+        Assert.NotNull(rail.SelectionList.ContainerFromIndex(0));
+        harness.Key(Key.Enter);
+        harness.Settle();
+        Assert.NotNull(rail.SelectionList.ContainerFromIndex(63));
     }
 
     [AvaloniaFact]

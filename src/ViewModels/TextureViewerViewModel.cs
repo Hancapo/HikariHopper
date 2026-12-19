@@ -40,7 +40,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     // Conveniences that combine both groups for compiled bindings.
     private static readonly string[] DerivedProperties =
     [
-        nameof(HasSelection), nameof(CanEditSingle), nameof(CanEditSelection), nameof(CanResizeToPowerOfTwo),
+        nameof(HasSelection), nameof(SelectionOutsideResults), nameof(CanEditSingle), nameof(CanEditSelection), nameof(CanResizeToPowerOfTwo),
         nameof(CanOptimizeSelection), nameof(CanExtractSelection), nameof(CanRemove), nameof(CanRemoveDuplicates),
         nameof(CanSave), nameof(CanSaveAs), nameof(CanExtractAll), nameof(HasMipChain), nameof(HasPreview),
         nameof(ShowPreviewPlaceholder),
@@ -224,7 +224,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
 
     public int DuplicateTextureCount => dictionary?.DuplicateCount ?? 0;
 
-    public bool CanRemoveSelection => SelectedCount > 0;
+    public bool CanRemoveSelection => SelectedCount > 0 && !SelectionOutsideResults;
 
     public bool CanOptimizeCompression => SelectionRecords().Any(record => TextureFormatNames.IsDxt(record.Item.Texture.Format));
 
@@ -271,16 +271,16 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     public bool HasSelection => selectedIndex >= 0;
 
     /// <summary>Rename, replace from image and copy image: exactly one texture and no running operation.</summary>
-    public bool CanEditSingle => SelectedCount == 1 && !OperationBusy;
+    public bool CanEditSingle => SelectedCount == 1 && CanEditSelection;
 
     /// <summary>Resize, mipmaps, format and alpha repair: a current texture and no running operation.</summary>
-    public bool CanEditSelection => HasSelection && !OperationBusy;
+    public bool CanEditSelection => HasSelection && !OperationBusy && !SelectionOutsideResults;
 
-    public bool CanResizeToPowerOfTwo => SelectedNeedsPowerOfTwo && !OperationBusy;
+    public bool CanResizeToPowerOfTwo => CanEditSelection && SelectedNeedsPowerOfTwo;
 
-    public bool CanOptimizeSelection => CanOptimizeCompression && !OperationBusy;
+    public bool CanOptimizeSelection => CanEditSelection && CanOptimizeCompression;
 
-    public bool CanExtractSelection => SelectedCount > 0 && !OperationBusy;
+    public bool CanExtractSelection => CanEditSelection;
 
     public bool CanRemove => CanRemoveSelection && !OperationBusy;
 
@@ -550,6 +550,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         nextRevision = 0;
         savesEachChange = false;
         error = "";
+        TextureSearch = "";
         SetTextures([]);
         SetStatus("No texture dictionary loaded");
     }
@@ -808,6 +809,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         TexturesModel.Clear();
         foreach (DictionaryTexture texture in textures)
             TexturesModel.Add(ItemOf(texture));
+        RefreshTextureResults();
         ApplyModelSelection();
     }
 
@@ -828,6 +830,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         if (samePixels)
             item.SetThumbnail(previous.ThumbnailUrl, previous.Thumbnail);
         TexturesModel[row] = item;
+        RefreshTextureResults();
         if (!samePixels)
             TextureBitmaps.DisposeLater(previous.Thumbnail);
     }
@@ -836,6 +839,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     {
         int resolved = Math.Clamp(row, 0, TexturesModel.Count);
         TexturesModel.Insert(resolved, ItemOf(texture));
+        RefreshTextureResults();
         // Rows moved, so every published thumbnail is stale until it is decoded again.
         foreach (TextureItem item in TexturesModel)
             item.SetThumbnail("", null);

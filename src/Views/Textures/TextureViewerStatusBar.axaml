@@ -35,7 +35,27 @@
       <Border Grid.Column="1" Classes="seam" />
       <TextBlock Name="StatusText" Grid.Column="2" Margin="10,0,0,0" TextTrimming="CharacterEllipsis" />
       <Border Grid.Column="3" Classes="seam" />
-      <StackPanel Name="Hints" Grid.Column="4" Orientation="Horizontal" Spacing="14">
+      <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="14" Margin="10,0,24,0"
+                  IsVisible="{Binding TextureSearch, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <StackPanel Orientation="Horizontal" Spacing="5">
+          <TextBlock Classes="key" Text="Ctrl+F" />
+          <TextBlock Classes="label" Text="Search" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="5">
+          <TextBlock Classes="key" Text="↑ ↓" />
+          <TextBlock Classes="label" Text="Browse" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="5">
+          <TextBlock Classes="key" Text="Enter" />
+          <TextBlock Classes="label" Text="Select" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="5">
+          <TextBlock Classes="key" Text="Esc" />
+          <TextBlock Classes="label" Text="Clear" />
+        </StackPanel>
+      </StackPanel>
+      <StackPanel Name="Hints" Grid.Column="4" Orientation="Horizontal" Spacing="14"
+                  IsVisible="{Binding TextureSearch, Converter={x:Static StringConverters.IsNullOrEmpty}}">
         <StackPanel Orientation="Horizontal" Spacing="5">
           <TextBlock Classes="key" Text="Ctrl+E" />
           <TextBlock Classes="label" Text="Extract DDS" />

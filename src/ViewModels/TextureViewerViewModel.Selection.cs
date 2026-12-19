@@ -5,6 +5,50 @@ namespace HikariHopper.ViewModels;
 
 public sealed partial class TextureViewerViewModel
 {
+    private string textureSearch = "";
+    private string searchTerm = "";
+    private List<TextureItem>? results;
+
+    public string TextureSearch
+    {
+        get => textureSearch;
+        set
+        {
+            if (!SetProperty(ref textureSearch, value ?? ""))
+                return;
+            searchTerm = textureSearch.Trim();
+            RefreshTextureResults();
+            OnPropertyChanged(nameof(CanRemoveSelection));
+            EmitDerived();
+        }
+    }
+
+    // Keep document indices stable for edits, undo and thumbnail jobs. The rail reuses the same rows.
+    public IReadOnlyList<TextureItem> VisibleTextures => results is null ? TexturesModel : results;
+
+    public bool SelectionOutsideResults => results is not null && selectedRows.Any(row => !Matches(row));
+
+    internal int CurrentResult => results is null ? selectedIndex
+        : SelectedRecord() is { } current ? results.IndexOf(current) : -1;
+
+    private bool Matches(int row) => RecordAt(row) is { } item && (results is null || Matches(item));
+
+    private bool Matches(TextureItem item) => item.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase);
+
+    private void RefreshTextureResults()
+    {
+        if (textureSearch.Length == 0 && results is null)
+            return;
+        results = textureSearch.Length == 0 ? null : [.. TexturesModel.Where(Matches)];
+        OnPropertyChanged(nameof(VisibleTextures));
+    }
+
+    internal void SelectResult(int index, KeyModifiers modifiers = KeyModifiers.None)
+    {
+        if (index >= 0 && index < VisibleTextures.Count)
+            SelectTexture(results is null ? index : TexturesModel.IndexOf(results[index]), modifiers);
+    }
+
     /// <summary>Selects a row: plain click selects only it, Ctrl toggles it, Shift selects the range from the anchor
     /// (Ctrl+Shift adds the range).</summary>
     public void SelectTexture(int row, KeyModifiers modifiers = KeyModifiers.None)
@@ -16,15 +60,15 @@ public sealed partial class TextureViewerViewModel
         SortedSet<int> rows;
         if (shift)
         {
-            int anchor = selectionAnchor >= 0 ? selectionAnchor : row;
-            rows = [.. Enumerable.Range(Math.Min(anchor, row), Math.Abs(anchor - row) + 1)];
+            int anchor = Matches(selectionAnchor) ? selectionAnchor : row;
+            rows = [.. Enumerable.Range(Math.Min(anchor, row), Math.Abs(anchor - row) + 1).Where(Matches)];
             if (control)
-                rows.UnionWith(selectedRows);
+                rows.UnionWith(selectedRows.Where(Matches));
             selectionAnchor = anchor;
         }
         else if (control)
         {
-            rows = [.. selectedRows];
+            rows = [.. selectedRows.Where(Matches)];
             if (!rows.Remove(row))
                 rows.Add(row);
             selectionAnchor = row;
@@ -41,7 +85,7 @@ public sealed partial class TextureViewerViewModel
     /// <summary>Right-click: keeps a selection that already contains <paramref name="row"/>, making it current.</summary>
     public void SelectContextTexture(int row)
     {
-        if (!selectedRows.Contains(row))
+        if (!selectedRows.Contains(row) || SelectionOutsideResults)
             SelectTexture(row);
         else if (!OperationBusy)
             SetTextureSelection(selectedRows, row);
@@ -51,9 +95,11 @@ public sealed partial class TextureViewerViewModel
     {
         if (OperationBusy)
             return;
-        SortedSet<int> rows = [.. Enumerable.Range(0, TextureCount)];
-        selectionAnchor = rows.Count > 0 ? 0 : -1;
-        SetTextureSelection(rows, rows.Count > 0 ? Math.Max(0, selectedIndex) : -1);
+        SortedSet<int> rows = [.. Enumerable.Range(0, TextureCount).Where(Matches)];
+        if (rows.Count == 0)
+            return;
+        selectionAnchor = rows.Min;
+        SetTextureSelection(rows, rows.Contains(selectedIndex) ? selectedIndex : rows.Min);
     }
 
     public void SetMipLevel(int level)
