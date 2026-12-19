@@ -22,7 +22,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### Watch Dogs
 
-- Added read-only support for Watch Dogs (2014). Browse FAT/DAT archives, view textures and models, and press F6 to fly through Chicago.
+- Added read-only support for Watch Dogs (2014). Browse FAT/DAT archives, view textures and models, and press F6 to fly through Chicago. ([#482](https://github.com/Hancapo/HikariHopper/pull/482))
 
 ### Fixed
 
