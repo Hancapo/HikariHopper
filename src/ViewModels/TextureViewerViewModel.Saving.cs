@@ -48,10 +48,10 @@ public sealed partial class TextureViewerViewModel
         if (dictionary is null || OperationBusy)
             return false;
         bool drawable = IsDrawable;
-        string extension = drawable ? ".ydr" : ".ytd";
-        string suggested = sourceName.Length > 0 ? sourceName : "textures.ytd";
+        string extension = drawable ? Path.GetExtension(sourceName) : dictionary.Source.Format.Extension;
+        string suggested = sourceName.Length > 0 ? sourceName : "textures" + extension;
         string? path = await Dialogs.PickSaveFileAsync(drawable ? "Save drawable" : "Save texture dictionary",
-            suggested, [drawable ? new FileFilter("Drawable", ["*.ydr"]) : new FileFilter("Texture Dictionary", ["*.ytd"])]);
+            suggested, [new FileFilter(drawable ? "Drawable" : "Texture Dictionary", ["*" + extension])]);
         if (string.IsNullOrEmpty(path) || dictionary is null)
             return false;
         // Another extension is kept, with the file's added after it.

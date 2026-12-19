@@ -529,7 +529,7 @@ public sealed partial class ExplorerViewModel
             return;
         }
         // A drawable found by search opens in the 3D viewer, as it does from its folder.
-        bool texture = name.EndsWith(".ytd", StringComparison.OrdinalIgnoreCase);
+        bool texture = Textures.TextureDictionaryFormat.IsDictionary(name);
         bool text = TextDocument.IsTextName(name);
         bool image = Textures.TextureImport.IsImagePath(name);
         bool model = IsModelName(name);
@@ -611,7 +611,7 @@ public sealed partial class ExplorerViewModel
         byte[] data = file.Data;
         string name = hit.Name;
         List<SearchHit> dictionaries = ModelFile.IsDrawableName(name)
-            ? [.. SearchSiblings(hit).Where(sibling => sibling.Name.EndsWith(".ytd", StringComparison.OrdinalIgnoreCase))
+            ? [.. SearchSiblings(hit).Where(sibling => Textures.TextureDictionaryFormat.IsDictionary(sibling.Name))
                 .OrderBy(sibling => sibling.Name, StringComparer.OrdinalIgnoreCase)]
             : [];
         IReadOnlyList<string> namedFor = ModelFile.DictionaryNames(name);

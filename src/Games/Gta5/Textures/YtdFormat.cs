@@ -16,6 +16,8 @@ public sealed class YtdFormat : TextureDictionaryFormat
 {
     public static YtdFormat Instance { get; } = new();
 
+    public override string Extension => ".ytd";
+
     public override uint Magic => FiveFury.Resources.ResourceHeader.Magic;
 
     public override TextureSet Read(ReadOnlySpan<byte> data)
@@ -34,6 +36,8 @@ public sealed class YtdFormat : TextureDictionaryFormat
 /// </summary>
 public sealed record YtdSource(GameTarget Target) : TextureDictionarySource
 {
+    public override TextureDictionaryFormat Format => YtdFormat.Instance;
+
     // The FiveFury texture each texture of the editor's was read as; edits find theirs through DictionaryTexture.Original.
     private static readonly ConditionalWeakTable<DictionaryTexture, Texture> Read = [];
     // And back: one texture each, so the viewers and the editor share it, and its upload.

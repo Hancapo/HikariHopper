@@ -11,7 +11,7 @@ namespace HikariHopper.Games.Rdr2.Rendering;
 /// and a navmesh at its map coordinates. Textures edited from a model can't go back into it yet: they are a dictionary
 /// of their own, saved elsewhere.
 /// </summary>
-internal sealed class Rdr2ModelFormat : ModelFormat
+internal sealed class Rdr2ModelFormat : RageModelFormat
 {
     public static Rdr2ModelFormat Instance { get; } = new();
 

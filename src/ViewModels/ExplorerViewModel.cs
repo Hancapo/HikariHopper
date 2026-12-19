@@ -86,13 +86,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
     /// <summary>A collision, navmesh or drawable file was opened for viewing; the 3D viewer shows it.</summary>
     public event EventHandler<ModelFile>? ModelFileOpened;
 
-    /// <summary>
-    /// Whether the 3D viewer opens a file of this name: collisions (.ybn), navmeshes (.ynv), drawables (.ydr),
-    /// drawable dictionaries (.ydd) and fragments (.yft).
-    /// </summary>
-    public static bool IsModelName(string name) =>
-        name.EndsWith(".ybn", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".ynv", StringComparison.OrdinalIgnoreCase)
-        || ModelFile.IsDrawableName(name);
+    public static bool IsModelName(string name) => Rendering.ModelFormat.ForName(name) is not null;
 
     /// <summary>
     /// Files changed at a location (an <see cref="EntryCreationTarget"/> or <see cref="EntryDeletionTarget"/>),

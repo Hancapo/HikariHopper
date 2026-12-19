@@ -12,7 +12,7 @@ internal static class Rdr2ModelInputs
 {
     public static ModelGameInputs For(LoadedGame game, string modelName) => game.Keys is not Rdr2Keys keys ? ModelGameInputs.None : new()
     {
-        Dictionaries = HikariHopper.Rendering.ModelFormat.IsDrawableName(modelName) ? Dictionaries(Rdr2TextureIndex.ForGame(game.Root, keys.Crypto), modelName) : null,
+        Dictionaries = Rendering.Rdr2ModelFormat.Instance.IsDrawable(modelName) ? Dictionaries(Rdr2TextureIndex.ForGame(game.Root, keys.Crypto), modelName) : null,
         CollisionMaterials = modelName.EndsWith(".ybn", StringComparison.OrdinalIgnoreCase)
             ? Opaque(Rdr2CollisionMaterials.ForGame(game.Root, keys.Crypto)) : null,
     };

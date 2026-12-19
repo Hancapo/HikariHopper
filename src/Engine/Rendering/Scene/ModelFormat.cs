@@ -11,8 +11,18 @@ namespace HikariHopper.Rendering;
 /// </summary>
 internal abstract class ModelFormat
 {
-    /// <summary>Whether a file is a drawable, by its name: a .ydr, .ydd or .yft.</summary>
-    public static bool IsDrawableName(string name) => Path.GetExtension(name).ToLowerInvariant() is ".ydr" or ".ydd" or ".yft";
+    // The explorer needs to offer a viewer before reading the file. The header selects the reader when names overlap.
+    public abstract string? Kind(string name);
+    public virtual bool IsDrawable(string name) => true;
+    public virtual IReadOnlyList<string> DictionaryNames(string name) => [];
+
+    public static ModelFormat? ForName(string name)
+    {
+        foreach (GameModule module in GameCatalog.Modules)
+            if (module.Models is { } format && format.Kind(name) is not null)
+                return format;
+        return null;
+    }
 
     /// <summary>The first four bytes of one of its resources, little-endian (RSC7, RSC8).</summary>
     public abstract uint Magic { get; }
@@ -55,11 +65,11 @@ internal abstract class ModelFormat
     /// <summary>The format of the game whose resources start as <paramref name="data"/> does.</summary>
     /// <exception cref="InvalidDataException">No game's models start so.</exception>
     [SupportedOSPlatform("windows")]
-    public static ModelFormat Of(ReadOnlySpan<byte> data)
+    public static ModelFormat Of(string name, ReadOnlySpan<byte> data)
     {
-        uint magic = data.Length >= 4 ? BinaryPrimitives.ReadUInt32LittleEndian(data) : 0;
+        uint? magic = data.Length >= 4 ? BinaryPrimitives.ReadUInt32LittleEndian(data) : null;
         foreach (GameModule module in GameCatalog.Modules)
-            if (module.Models is { } format && format.Magic == magic)
+            if (module.Models is { } format && format.Magic == magic && format.Kind(name) is not null)
                 return format;
         throw new InvalidDataException("This isn't a model of a game HikariHopper reads");
     }

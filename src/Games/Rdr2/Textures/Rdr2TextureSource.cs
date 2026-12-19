@@ -17,6 +17,8 @@ namespace HikariHopper.Games.Rdr2.Textures;
 /// </summary>
 public sealed record Rdr2TextureSource : TextureDictionarySource
 {
+    public override TextureDictionaryFormat Format => Rdr2TextureFormat.Instance;
+
     // The RedFury texture each texture of the editor's was read as; edits find theirs through DictionaryTexture.Original.
     private static readonly ConditionalWeakTable<DictionaryTexture, RedTexture> Stored = [];
 
@@ -132,6 +134,8 @@ public sealed record Rdr2TextureSource : TextureDictionarySource
 public sealed class Rdr2TextureFormat : TextureDictionaryFormat
 {
     public static Rdr2TextureFormat Instance { get; } = new();
+
+    public override string Extension => ".ytd";
 
     public override uint Magic => RedFury.Resources.Rsc8Header.Magic;
 

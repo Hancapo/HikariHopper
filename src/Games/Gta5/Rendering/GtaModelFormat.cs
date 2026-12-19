@@ -21,7 +21,7 @@ namespace HikariHopper.Games.Gta5.Rendering;
 /// with its materials, its textures from its own dictionary first; a collision (.ybn) or a navmesh (.ynv) at its map
 /// coordinates. Textures edited from a model go back into it: a .ydr's in its file, which the texture editor opens.
 /// </summary>
-internal sealed class GtaModelFormat : ModelFormat
+internal sealed class GtaModelFormat : RageModelFormat
 {
     public static GtaModelFormat Instance { get; } = new();
 
