@@ -30,7 +30,7 @@ public sealed class Rdr2GameTests : ExplorerTestBase
         Assert.Equal("RDR2.exe", GameSettings.GameExecutable(Rdr2Game.Edition));
         Assert.Equal(Rdr2Game.RootKey, GameSettings.GameRootKey(Rdr2Game.Edition));
         // After GTA V's, which the start page and Settings keep first.
-        Assert.Equal([Gta5Game.Enhanced, Gta5Game.Legacy, Rdr2Game.Edition], GameSettings.AllEditions);
+        Assert.Equal([Gta5Game.Enhanced, Gta5Game.Legacy, Rdr2Game.Edition], GameSettings.AllEditions.Take(3));
         Assert.Equal(Rdr2Game.Edition, GameSettings.GameEditionForPath(FakeRdr2()));
     }
 

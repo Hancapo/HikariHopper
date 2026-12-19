@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HikariHopper.ViewModels;
+using GameCatalog = HikariHopper.Core.GameCatalog;
 using HikariHopper.Views;
 using HikariHopper.Games.Gta5;
 using HikariHopper.Games.Rdr2;
@@ -220,7 +221,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.Matches(@"^\d+\.\d+\.\d+", StartPage.AppVersion);
 
         // Nothing set up: each game gets one row that leads to Settings, GTA V's first.
-        Assert.Equal([(Gta5Game.Id, false), (Rdr2Game.Id, false)],
+        Assert.Equal(GameCatalog.Games.Select(game => (game.Id, false)),
             start.Rows.Select(row => (row.Entry.Game.Id, row.Entry.SetUp)));
         LauncherRow lone = start.Rows[0];
         Assert.Contains("Settings", string.Concat(lone.Detail.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(run => run.Text)));
@@ -262,7 +263,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         HikariHopper.Core.AppSettings.SetStringList(HikariHopper.Core.GameSettings.RecentGameRootsKey, [enhanced, other]);
         ui.Tabs.GamePathSettings.Refresh();
         Pump();
-        LauncherRow[] rows = [.. start.Rows];
+        LauncherRow[] rows = [.. start.Rows.Where(row => row.Entry.SetUp)];
         Assert.Equal([("Enhanced", enhanced), ("Legacy", other), ("Standard", rdr2)], rows.Select(row => (row.Entry.Title, row.Entry.Path)));
         Assert.Equal(Gta5Game.Enhanced, ((Views.Controls.EditionMark)rows[0].Mark).Shown.Id);
         Assert.Equal(((Avalonia.Media.ISolidColorBrush)HikariHopper.Ui.Theme.Selection).Color, ((Avalonia.Media.ISolidColorBrush)((Views.Controls.EditionMark)rows[0].Mark).Fill).Color);
@@ -338,7 +339,11 @@ public sealed class ExplorerViewTests : ExplorerTestBase
 
         // Nothing set up: each game's heading over one dimmed row, which goes to Settings.
         Assert.Same(menus.OpenGameItem, file.Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text == "Open game"));
-        Assert.Equal(["# GRAND THEFT AUTO V", "Not set up|legacy|dim|Settings…", "# RED DEAD REDEMPTION 2", "Not set up|rdr2|dim|Settings…"],
+        string[] remaining = [.. GameCatalog.Games.Skip(2).SelectMany(game => new[]
+        {
+            "# " + game.Title.ToUpperInvariant(), $"Not set up|{game.Editions[^1].Id}|dim|Settings…",
+        })];
+        Assert.Equal(["# GRAND THEFT AUTO V", "Not set up|legacy|dim|Settings…", "# RED DEAD REDEMPTION 2", "Not set up|rdr2|dim|Settings…", .. remaining],
             Shown(menus.OpenGameItem));
         Trigger(menus.OpenGameItem.Items.OfType<Views.Controls.RetroMenuItem>().First());
         Pump();
@@ -359,7 +364,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         // RDR2's row named as the start page names it.
         string rdr2Row = HikariHopper.Core.GameCatalog.Launcher(edition => edition == Rdr2Game.Edition ? rdr2 : "", [])
             .Single(group => group.Game.Id == Rdr2Game.Id).Entries.Single().Title;
-        Assert.Equal(["# GRAND THEFT AUTO V", "Enhanced|enhanced||", "Legacy|legacy||Ctrl+O", "# RED DEAD REDEMPTION 2", $"{rdr2Row}|rdr2||"],
+        Assert.Equal(["# GRAND THEFT AUTO V", "Enhanced|enhanced||", "Legacy|legacy||Ctrl+O", "# RED DEAD REDEMPTION 2", $"{rdr2Row}|rdr2||", .. remaining],
             Shown(menus.OpenGameItem));
 
         // A change while its rows are open waits until they close, so the rows under the pointer stay put.
@@ -371,7 +376,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.Same(firstRow, menus.OpenGameItem.Items[1]);
         menus.OpenGameItem.IsSubMenuOpen = false;
         Pump();
-        Assert.Equal(["# GRAND THEFT AUTO V", "Enhanced|enhanced||", "Legacy|legacy||Ctrl+O", "# RED DEAD REDEMPTION 2", "Not set up|rdr2|dim|Settings…"],
+        Assert.Equal(["# GRAND THEFT AUTO V", "Enhanced|enhanced||", "Legacy|legacy||Ctrl+O", "# RED DEAD REDEMPTION 2", "Not set up|rdr2|dim|Settings…", .. remaining],
             Shown(menus.OpenGameItem));
         HikariHopper.Core.AppSettings.SetString(Rdr2Game.RootKey, rdr2);
         ui.Tabs.GamePathSettings.Refresh();
@@ -927,7 +932,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         SettingsDialog settings = menus.Settings!;
 
         // One row per edition, in the catalogue's order, each with its own executable.
-        Assert.Equal([("Enhanced", "GTA5_Enhanced.exe"), ("Legacy", "GTA5.exe"), ("Red Dead Redemption 2", "RDR2.exe")],
+        Assert.Equal(GameCatalog.Editions.Select(edition => (edition.Title.Length > 0 ? edition.Title : edition.Game.Title, edition.Executable)),
             settings.Rows.Select(row => (row.Title, row.ExpectedExecutable)));
         GamePathRow legacyRow = settings.Rows[1];
         Assert.Equal("Not set", legacyRow.StatusMessage);
