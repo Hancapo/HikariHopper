@@ -82,7 +82,7 @@ public abstract class ArchiveNode
     public bool IsClosed { get; private set; }
 
     /// <summary>
-    /// Opens a root archive in whichever game's format it is, by its first four bytes (<see cref="ArchiveFormat"/>), with
+    /// Opens a root archive in whichever game's format it is, by its extension and signature (<see cref="ArchiveFormat"/>), with
     /// <paramref name="keys"/> when they're that format's.
     /// </summary>
     /// <exception cref="InvalidDataException">No game's archives start as it does.</exception>
@@ -116,7 +116,7 @@ public abstract class ArchiveNode
             for (int count = 1; count <= parts.Length && next is null; count++)
             {
                 if (current.EntryAt(string.Join('/', parts[..count])) is { IsBinaryFile: true } binary
-                    && binary.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase))
+                    && ArchiveFormat.IsArchive(binary.Name))
                 {
                     next = current.OpenNested(binary);
                     remaining = string.Join('/', parts[count..]);
@@ -159,7 +159,7 @@ public abstract class ArchiveNode
         if (EntryAt(normalized) is { } direct)
             return (this, direct);
         foreach (ArchiveEntry nested in EnumerateEntries().Where(item => item.IsBinaryFile
-            && item.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase)))
+            && ArchiveFormat.IsArchive(item.Name)))
         {
             string nestedPath = nested.Path;
             if (!normalized.StartsWith(nestedPath + "/", StringComparison.OrdinalIgnoreCase))

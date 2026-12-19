@@ -80,7 +80,7 @@ public sealed class ArchiveTreeProbe
                             : root.FindEntry(request.NestedPath) is ({ } node, { IsBinaryFile: true } entry) ? node.OpenNested(entry) : null;
                         if (archive is not null)
                             has = archive.RootDirectory.Children.Any(child => child.IsDirectory
-                                || child.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase));
+                                || ArchiveFormat.IsArchive(child.Name));
                     }
                     catch (Exception)
                     {

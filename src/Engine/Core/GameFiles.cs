@@ -9,7 +9,7 @@ internal static class GameFiles
     public static byte[] Read(LoadedGame game, string path)
     {
         string[] parts = path.Split('/');
-        int first = Array.FindIndex(parts, part => part.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase));
+        int first = Array.FindIndex(parts, part => ArchiveFormat.IsArchive(part));
         if (first < 0 || first == parts.Length - 1)
             return File.ReadAllBytes(Path.Combine([game.Root, .. parts]));
         var reader = new RpfProvider();

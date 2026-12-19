@@ -409,7 +409,7 @@ public sealed partial class ExplorerViewModel
     private HitPlace PlaceOf(SearchHit hit)
     {
         string[] parts = hit.Path.Split('/');
-        int[] containers = [.. Enumerable.Range(0, parts.Length - 1).Where(i => parts[i].EndsWith(".rpf", StringComparison.OrdinalIgnoreCase))];
+        int[] containers = [.. Enumerable.Range(0, parts.Length - 1).Where(i => ArchiveFormat.IsArchive(parts[i]))];
         bool standalone = searchIndex?.StandaloneArchive == true;
         if (containers.Length == 0)
             return new HitPlace(hit, "", "", "", hit.Path, "", Path.Combine([HitRoot, .. parts]));
@@ -522,7 +522,7 @@ public sealed partial class ExplorerViewModel
             return;
         }
         string name = hit.Name;
-        if (IsArchiveFile(name))
+        if (ArchiveFormat.IsArchive(name))
         {
             OpenInNewTabRequested?.Invoke(this, hit.Path);
             SetStatus($"Opened {name} in a new tab");

@@ -93,8 +93,9 @@ public sealed class ArchiveLayerTests : IDisposable
     {
         Assert.Equal(RpfArchive.Magic, new HikariHopper.Games.Gta5.Gta5Game().Archives.Magic);
         Assert.Equal(RedFury.Rpf.RpfHeader.Magic, new HikariHopper.Games.Rdr2.Rdr2Game().Archives.Magic);
-        // The games' formats tell their archives apart.
-        Assert.Equal(GameCatalog.Modules.Count, GameCatalog.Modules.Select(module => module.Archives.Magic).Distinct().Count());
+        Assert.True(ArchiveFormat.IsArchive("folder/PACK.RpF"));
+        Assert.False(ArchiveFormat.IsArchive("pack.rpf.bak"));
+        Assert.Throws<ArgumentException>(() => GameCatalog.Register([.. GameCatalog.Modules, new HikariHopper.Games.Gta5.Gta5Game()]));
     }
 
     [Fact]

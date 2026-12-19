@@ -11,7 +11,7 @@ public sealed partial class ExplorerViewModel
 
     /// <summary>Whether the one selected item is an RPF whose content can be extracted.</summary>
     public bool CanExtractArchiveContent => SelectedEntries() is [var entry]
-        && !entry.IsDirectory && entry.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase);
+        && !entry.IsDirectory && ArchiveFormat.IsArchive(entry.Name);
 
     /// <summary>Extract…: asks for a folder and copies the selected files and folders into it.</summary>
     public async Task<bool> ExtractSelection()

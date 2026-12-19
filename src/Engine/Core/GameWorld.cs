@@ -189,7 +189,8 @@ internal sealed class GameWorld
     internal static string Fingerprint(string root, string version)
     {
         var input = new StringBuilder(version);
-        foreach (string path in Directory.EnumerateFiles(root, "*.rpf", SearchOption.AllDirectories).Order(StringComparer.OrdinalIgnoreCase))
+        foreach (string path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+            .Where(ArchiveFormat.IsArchive).Order(StringComparer.OrdinalIgnoreCase))
         {
             var file = new FileInfo(path);
             input.Append('\n').Append(Path.GetRelativePath(root, path).ToUpperInvariant()).Append('|').Append(file.Length).Append('|')

@@ -563,11 +563,12 @@ public sealed partial class ExplorerViewModel : ObservableObject
         }
     }
 
-    /// <summary>Asks for an RPF with the native picker and opens it.</summary>
+    /// <summary>Asks for an archive with the native picker and opens it.</summary>
     public async Task OpenArchiveDialog()
     {
         IReadOnlyList<string> paths = await AppServices.Dialogs.PickOpenFilesAsync(
-            "Open RPF Archive", [new FileFilter("RPF archives", ["*.rpf"])], startPath: Provider.GamePath);
+            "Open Archive", [new FileFilter("Game archives", [.. GameCatalog.ArchiveExtensions.Select(extension => "*" + extension)])],
+            startPath: Provider.GamePath);
         if (paths.Count > 0 && paths[0].Length > 0)
             OpenArchive(paths[0]);
     }

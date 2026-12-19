@@ -1,23 +1,47 @@
+using System.Buffers.Binary;
+
 namespace HikariHopper.Core;
 
 /// <summary>
-/// A game's archive format, as its module gives it (<see cref="GameModule.Archives"/>): the four bytes every root
-/// archive of it starts with, read as a little-endian number; how one opens, with the keys it's given when they're the
-/// format's own, else the ones it finds without a game (<see cref="ArchiveNode.OpenRoot"/> picks the format); and how
-/// one is written, null while HikariHopper can't write them.
+/// A game's archive extension (including the dot), optional little-endian signature and reader.
+/// Formats sharing an extension must have distinct signatures. A reader without a signature validates the file itself.
 /// </summary>
-public sealed record ArchiveFormat(uint Magic, Func<string, ArchiveKeys?, ArchiveNode> Open, ArchiveWriting? Writing = null)
+public sealed record ArchiveFormat(string Extension, uint? Magic, Func<string, ArchiveKeys?, ArchiveNode> Open, ArchiveWriting? Writing = null)
 {
-    /// <summary>The format of the root archive at <paramref name="path"/>, by its first four bytes.</summary>
-    /// <exception cref="InvalidDataException">No game's archives start as it does.</exception>
+    internal static bool IsArchive(string path)
+    {
+        ReadOnlySpan<char> extension = Path.GetExtension(path.AsSpan());
+        foreach (string candidate in GameCatalog.ArchiveExtensions)
+            if (extension.Equals(candidate, StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
+    }
+
+    /// <summary>Chooses a reader by extension and, where present, the first four bytes.</summary>
     public static ArchiveFormat Of(string path)
     {
+        string extension = Path.GetExtension(path);
+        uint? magic = null;
+        foreach (GameModule module in GameCatalog.Modules)
+        {
+            ArchiveFormat format = module.Archives;
+            if (!extension.Equals(format.Extension, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (format.Magic is null)
+                return format;
+            magic ??= ReadMagic(path);
+            if (format.Magic == magic)
+                return format;
+        }
+        throw new InvalidDataException($"{Path.GetFileName(path)} isn't an archive of a game HikariHopper reads");
+    }
+
+    private static uint ReadMagic(string path)
+    {
         Span<byte> start = stackalloc byte[4];
-        uint magic = 0;
-        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            if (stream.ReadAtLeast(start, 4, throwOnEndOfStream: false) == 4)
-                magic = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(start);
-        return GameCatalog.Modules.Select(module => module.Archives).FirstOrDefault(format => format.Magic == magic)
-            ?? throw new InvalidDataException($"{Path.GetFileName(path)} isn't an archive of a game HikariHopper reads");
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        if (stream.ReadAtLeast(start, 4, throwOnEndOfStream: false) < 4)
+            throw new InvalidDataException($"{Path.GetFileName(path)} isn't an archive of a game HikariHopper reads");
+        return BinaryPrimitives.ReadUInt32LittleEndian(start);
     }
 }

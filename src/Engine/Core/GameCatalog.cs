@@ -64,6 +64,7 @@ public sealed record LauncherEntry(SupportedGame Game, string Edition, string Ti
 [SupportedOSPlatform("windows")]
 public static class GameCatalog
 {
+    internal static string[] ArchiveExtensions { get; private set; } = [];
     private static IReadOnlyList<GameModule>? modules;
     private static IReadOnlyList<SupportedGame> games = [];
     private static IReadOnlyList<GameEditionInfo> editions = [];
@@ -74,6 +75,12 @@ public static class GameCatalog
     /// </summary>
     public static void Register(IReadOnlyList<GameModule> all)
     {
+        var formats = all.Select(module => module.Archives).GroupBy(format => format.Extension, StringComparer.OrdinalIgnoreCase);
+        foreach (var group in formats)
+            if (group.Count() > 1 && (group.Any(format => format.Magic is null)
+                || group.Select(format => format.Magic).Distinct().Count() != group.Count()))
+                throw new ArgumentException($"Ambiguous archive formats for {group.Key}", nameof(all));
+        ArchiveExtensions = [.. formats.Select(group => group.Key)];
         modules = [.. all];
         games = [.. modules.Select(module => module.Game)];
         editions = [.. games.SelectMany(game => game.Editions)];

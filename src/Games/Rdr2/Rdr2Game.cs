@@ -106,5 +106,5 @@ public sealed class Rdr2Game : GameModule
     }
 
     // RPF8, read and written through RedFury, with the tables HikariHopper ships when it isn't given the game's.
-    public override ArchiveFormat Archives { get; } = new(Rpf8ArchiveNode.Magic, Rpf8ArchiveNode.OpenRoot, Rpf8Writer.Instance);
+    public override ArchiveFormat Archives { get; } = new(".rpf", Rpf8ArchiveNode.Magic, Rpf8ArchiveNode.OpenRoot, Rpf8Writer.Instance);
 }

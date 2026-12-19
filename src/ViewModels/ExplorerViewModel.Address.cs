@@ -86,7 +86,7 @@ public sealed partial class ExplorerViewModel
 
         if (Directory.Exists(full))
             return GoToFolder(full, typed);
-        if (File.Exists(full) && !IsArchiveFile(full))
+        if (File.Exists(full) && !ArchiveFormat.IsArchive(full))
         {
             string folder = Path.GetDirectoryName(full)!;
             if (!GoToFolder(folder, typed))
@@ -101,7 +101,7 @@ public sealed partial class ExplorerViewModel
         {
             if (File.Exists(step))
             {
-                archivePath = IsArchiveFile(step) ? step : null;
+                archivePath = ArchiveFormat.IsArchive(step) ? step : null;
                 break;
             }
             if (Directory.Exists(step))
@@ -135,7 +135,7 @@ public sealed partial class ExplorerViewModel
             NavigateTree(ArchiveDirectoryKey(inner));
             return true;
         }
-        if (IsArchiveFile(entry.Name))
+        if (ArchiveFormat.IsArchive(entry.Name))
         {
             NavigateTree(NestedArchiveKey(inner));
             return true;
@@ -146,7 +146,7 @@ public sealed partial class ExplorerViewModel
         string parent = slash < 0 ? "" : inner[..slash];
         if (parent.Length == 0)
             NavigateTree("archive://.");
-        else if (IsArchiveFile(parent) && Provider.ArchiveEntryFromRoot(parent) is { IsDirectory: false })
+        else if (ArchiveFormat.IsArchive(parent) && Provider.ArchiveEntryFromRoot(parent) is { IsDirectory: false })
             NavigateTree(NestedArchiveKey(parent));
         else
             NavigateTree(ArchiveDirectoryKey(parent));
@@ -176,8 +176,6 @@ public sealed partial class ExplorerViewModel
         return true;
     }
 
-    private static bool IsArchiveFile(string path) => path.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase);
-
     /// <summary>Whether <paramref name="full"/> is a folder or file on disk, or lies inside an RPF that is.</summary>
     private static bool Reachable(string full)
     {
@@ -186,7 +184,7 @@ public sealed partial class ExplorerViewModel
             if (Directory.Exists(step))
                 return step == full;
             if (File.Exists(step))
-                return step == full || IsArchiveFile(step);
+                return step == full || ArchiveFormat.IsArchive(step);
         }
         return false;
     }

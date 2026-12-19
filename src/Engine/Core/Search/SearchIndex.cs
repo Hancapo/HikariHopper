@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.IO.Compression;
+using HikariHopper.Core;
 
 namespace HikariHopper.Core.Search;
 
@@ -321,7 +322,7 @@ public sealed class SearchIndex
                 folderIndex[folder] = index;
             }
             files.Add(new IndexedEntry(index, file.Name, file.Length));
-            if (file.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase))
+            if (ArchiveFormat.IsArchive(file.Name))
                 archives.Add((relative, file.FullName, file.Length, file.LastWriteTimeUtc.Ticks));
         }
         return new IndexedGroup(LooseGroup, 0, 0, [.. folders], [.. files]);
@@ -349,7 +350,7 @@ public sealed class SearchIndex
                     folderIndex[folder] = index;
                 }
                 files.Add(new IndexedEntry(index, entry.Name, entry.Size));
-                if (entry.IsBinaryFile && entry.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase))
+                if (entry.IsBinaryFile && ArchiveFormat.IsArchive(entry.Name))
                 {
                     try
                     {

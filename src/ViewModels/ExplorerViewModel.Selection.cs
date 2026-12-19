@@ -378,7 +378,7 @@ public sealed partial class ExplorerViewModel
     /// </summary>
     internal static bool Opens(EntryRecord entry) =>
         entry.IsDirectory
-        || entry.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase)
+        || ArchiveFormat.IsArchive(entry.Name)
         || entry.Name.EndsWith(".ytd", StringComparison.OrdinalIgnoreCase)
         || TextDocument.IsTextName(entry.Name)
         || Textures.TextureImport.IsImagePath(entry.Name)
@@ -429,7 +429,7 @@ public sealed partial class ExplorerViewModel
             OpenModelFile(entry);
             return;
         }
-        if (!entry.Name.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase))
+        if (!ArchiveFormat.IsArchive(entry.Name))
             return;
         OpenArchiveEntry(entry);
     }
