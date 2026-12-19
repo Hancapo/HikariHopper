@@ -99,10 +99,9 @@ public abstract class GameModule
     internal virtual ModelGameInputs ModelInputs(LoadedGame game, string modelName, string? gamePath) => ModelGameInputs.None;
 
     /// <summary>
-    /// A texture dictionary of the game's with no textures, as New texture dictionary creates it for
-    /// <paramref name="game"/>; null for a game whose dictionaries HikariHopper can't write yet.
+    /// Creates an empty texture dictionary for an installation. Null disables creation.
     /// </summary>
-    public virtual byte[]? NewTextureDictionary(LoadedGame game) => null;
+    public virtual Func<LoadedGame, byte[]>? NewTextureDictionary => null;
 
     /// <summary>Its texture dictionaries: how the editor recognises one of them, and reads it; null for none it reads.</summary>
     public virtual Textures.TextureDictionaryFormat? TextureDictionaries => null;

@@ -106,7 +106,7 @@ public sealed class Gta5Game : GameModule
         GtaModelInputs.For(game, modelName, gamePath);
 
     // Written by FiveFury for the installation's edition, whose layouts differ.
-    public override byte[]? NewTextureDictionary(LoadedGame game) => new FiveFury.Ytd.Ytd(game.Target).Write(allowEmpty: true);
+    public override Func<LoadedGame, byte[]> NewTextureDictionary => static game => new FiveFury.Ytd.Ytd(game.Target).Write(allowEmpty: true);
 
     public override HikariHopper.Textures.TextureDictionaryFormat TextureDictionaries => Textures.YtdFormat.Instance;
 

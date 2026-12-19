@@ -60,9 +60,9 @@ public partial class ExplorerCreateDialog : UserControl
     {
         "folder" => "NEW FOLDER",
         "ytd" => "NEW TEXTURE DICTIONARY",
-        "empty-rpf" => "NEW EMPTY RPF",
-        "folder-rpf" => "RPF FROM FOLDER",
-        "zip-rpf" => "RPF FROM ZIP",
+        "empty-rpf" => "NEW EMPTY ARCHIVE",
+        "folder-rpf" => "ARCHIVE FROM FOLDER",
+        "zip-rpf" => "ARCHIVE FROM ZIP",
         "rename" => "RENAME",
         _ => "NEW ENTRY",
     };

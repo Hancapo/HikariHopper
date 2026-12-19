@@ -88,6 +88,9 @@ public partial class ExplorerContextMenu : RetroMenu
         NewEntryMenu.IsVisible = PasteItem.IsVisible = RefreshSeparator.IsVisible = RefreshItem.IsVisible = ForFolder;
         PasteItem.IsEnabled = bridge?.CanPaste == true;
         NewEntryMenu.IsEnabled = !busy && bridge?.CanCreateHere == true;
+        CreateYtdMenuItem.IsEnabled = bridge?.Provider.NewDictionaryExtension is not null;
+        CreateEmptyRpfMenuItem.IsEnabled = CreateRpfFromFolderMenuItem.IsEnabled = CreateRpfFromZipMenuItem.IsEnabled =
+            bridge?.Provider.NewArchiveExtension is not null;
         RefreshItem.IsEnabled = !busy;
     }
 
@@ -103,9 +106,9 @@ public partial class ExplorerContextMenu : RetroMenu
 
     private void OnNewFolder(object? sender, RoutedEventArgs e) => RequestCreation("folder", "New folder", "");
 
-    private void OnNewYtd(object? sender, RoutedEventArgs e) => RequestCreation("ytd", "new_texture_dictionary.ytd", "");
+    private void OnNewYtd(object? sender, RoutedEventArgs e) => RequestCreation("ytd", "new_texture_dictionary" + Bridge?.Provider.NewDictionaryExtension, "");
 
-    private void OnNewEmptyRpf(object? sender, RoutedEventArgs e) => RequestCreation("empty-rpf", "new_archive.rpf", "");
+    private void OnNewEmptyRpf(object? sender, RoutedEventArgs e) => RequestCreation("empty-rpf", "new_archive" + Bridge?.Provider.NewArchiveExtension, "");
 
     private void OnNewRpfFromFolder(object? sender, RoutedEventArgs e)
     {

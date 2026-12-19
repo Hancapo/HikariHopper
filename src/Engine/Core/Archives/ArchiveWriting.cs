@@ -8,12 +8,6 @@ namespace HikariHopper.Core;
 public abstract class ArchiveWriting
 {
     /// <summary>
-    /// What new archives are made with where nothing says otherwise, a folder of a game whose archives can't be written
-    /// among them: the first game's that can write them.
-    /// </summary>
-    public static ArchiveWriting Default => GameCatalog.Modules.Select(module => module.Archives.Writing).OfType<ArchiveWriting>().First();
-
-    /// <summary>
     /// Applies <paramref name="edit"/> to the archive at <paramref name="archivePrefix"/> (its full path from the root
     /// archive; empty for the root) in the root archive at <paramref name="rootPath"/>, then saves the root in place.
     /// </summary>

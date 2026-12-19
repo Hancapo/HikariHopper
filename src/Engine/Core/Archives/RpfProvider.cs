@@ -68,8 +68,13 @@ public sealed class RpfProvider
     /// <summary>The open game's keys, whatever the game; null without a game.</summary>
     public ArchiveKeys? Keys => keys;
 
-    /// <summary>What makes the new archives created in the game's folders: its format's, when it can write them.</summary>
-    public ArchiveWriting? NewArchiveWriting => GameCatalog.Edition(GameEditionId)?.Game.Module.Archives.Writing;
+    internal string? NewArchiveExtension => InArchive
+        ? ArchiveWritable ? Path.GetExtension(ArchivePath) : null
+        : game?.Module?.Archives is { Writing: not null } format ? format.Extension : null;
+
+    internal string? NewDictionaryExtension => game?.Module is { NewTextureDictionary: not null } module
+        && (!InArchive || archive!.Root.Writing is { } writer && writer == module.Archives.Writing)
+        ? module.TextureDictionaries?.Extension : null;
 
     public string GameName => gameRoot is not null ? Path.GetFileName(gameRoot) : "No game";
 
@@ -308,7 +313,7 @@ public sealed class RpfProvider
             throw new ArgumentException($"Folder is outside {(folderRoot is null ? "the game installation" : FolderName)}: {normalized}");
         if (!Directory.Exists(directory))
             throw new ArgumentException($"Folder does not exist: {normalized}");
-        return new EntryCreationTarget(Directory: directory, Game: game, Keys: keys, Writing: NewArchiveWriting);
+        return new EntryCreationTarget(Directory: directory, Game: game, Keys: keys);
     }
 
     public EntryDeletionTarget DeletionTarget(IReadOnlyList<EntryRecord> entries, string directoryPath = ".")

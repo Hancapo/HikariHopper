@@ -30,11 +30,7 @@ public static class EntryNames
         return normalized;
     }
 
-    public static string NormalizeRpfName(string name) => NormalizeSuffixedName(name, ".rpf", "RPF");
-
-    public static string NormalizeYtdName(string name) => NormalizeSuffixedName(name, ".ytd", "YTD");
-
-    public static string NormalizeSuffixedName(string name, string suffix, string label)
+    public static string NormalizeSuffixedName(string name, string suffix)
     {
         string normalized = NormalizeEntryName(name);
         if (string.Equals(normalized, suffix, StringComparison.OrdinalIgnoreCase))
@@ -43,7 +39,7 @@ public static class EntryNames
             ? normalized
             : normalized + suffix;
         if (candidate.Length > MaxEntryNameLength)
-            throw new ArgumentException($"{label} names cannot exceed 255 characters including {suffix}");
+            throw new ArgumentException($"File names cannot exceed 255 characters including {suffix}");
         return candidate;
     }
 
