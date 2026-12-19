@@ -51,6 +51,8 @@ Built with .NET 10 and Avalonia.
 
 ## Building
 
+To support another game, see [Adding a game](ADDING_A_GAME.md) for a working example and integration tests.
+
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), this repository's
 CommonFury submodule (`git submodule update --init`), and checkouts of FiveFury.NET and
 RedFury.NET beside this repository's parent folder (`..\..\FiveFury.NET`,
