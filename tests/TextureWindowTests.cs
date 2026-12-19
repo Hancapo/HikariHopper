@@ -194,6 +194,56 @@ public sealed class TextureWindowTests
     }
 
     [AvaloniaFact]
+    public void SortMenuOrdersTheResultsAndRestoresDictionaryOrder()
+    {
+        var harness = Opened(Solid("rock_small", 4, 4), Solid("rock_big", 32, 16), Solid("water", 8, 8));
+        var rail = harness.Window.Rail;
+        var model = harness.ViewModel;
+        string[] original = [.. model.TexturesModel.Select(t => t.Name)];
+
+        void Choose(string label)
+        {
+            var origin = rail.SortButton.TranslatePoint(default, harness.Window)!.Value;
+            harness.Click(origin.X + 12, origin.Y + 12);
+            var menu = Assert.IsType<RetroMenu>(rail.SortMenu);
+            var item = menu.Items.OfType<RetroMenuItem>().Single(i => i.Text == label);
+            var point = item.TranslatePoint(default, harness.Window)!.Value;
+            harness.Click(point.X + 30, point.Y + item.Bounds.Height / 2);
+            harness.Settle();
+            Assert.Null(rail.SortMenu);
+        }
+
+        harness.Key(Key.F, RawInputModifiers.Control);
+        harness.Host.KeyTextInput("rock");
+        Choose("File size");
+        var status = harness.Window.StatusBar;
+        Assert.Equal("2 of 3 textures", status.ResultCount.Text);
+        Assert.True(rail.SortButton.Sunken);
+        Assert.Equal("File size ↓ · Reset", status.SortLabel.Text);
+        Assert.Equal("rock_big", model.VisibleTextures[0].Name);
+        harness.Click(Row(0).X, Row(0).Y);
+        Assert.Equal("rock_big", model.SelectedName);
+        Choose("Ascending");
+        Assert.Equal("File size ↑ · Reset", status.SortLabel.Text);
+        Assert.Equal("rock_small", model.VisibleTextures[0].Name);
+        Assert.Equal("rock_big", model.SelectedName);
+        harness.Key(Key.Escape);
+        Assert.Equal("water", model.VisibleTextures[1].Name);
+        Assert.Equal("rock_small", model.VisibleTextures[0].Name);
+        Choose("File size");
+        Assert.Equal("rock_big", model.VisibleTextures[0].Name);
+        Choose("Dictionary order");
+        Assert.False(rail.SortButton.Sunken);
+        Assert.False(status.SortStatus.IsVisible);
+        Choose("Name");
+        var reset = status.ResetSort.TranslatePoint(default, harness.Window)!.Value;
+        harness.Click(reset.X + 12, reset.Y + 9);
+        Assert.False(status.SortStatus.IsVisible);
+        Assert.Equal(original, model.VisibleTextures.Select(t => t.Name));
+        Assert.True(harness.Window.IsOpen);
+    }
+
+    [AvaloniaFact]
     public void SearchingKeepsThePreviewUntilAResultIsChosen()
     {
         TextureWindowHarness harness = Opened(Solid("ground", 16, 16), Solid("cliff_01", 16, 16), Solid("cliff_02", 16, 16));
@@ -208,7 +258,7 @@ public sealed class TextureWindowTests
         Assert.True(rail.SearchField.IsKeyboardFocusWithin);
         harness.Host.KeyTextInput("CLiFf");
         harness.Settle();
-        Assert.Equal("2 of 3", rail.ResultCount.Text);
+        Assert.Equal("2 of 3 textures", harness.Window.StatusBar.ResultCount.Text);
         Assert.Equal(2, rail.SelectionList.ItemCount);
         Assert.Same(shown, model.PreviewImage);
         Assert.True(harness.Window.OutsideResults.IsVisible);
@@ -254,7 +304,8 @@ public sealed class TextureWindowTests
         rail.ClearButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         harness.Settle();
         Assert.Equal(3, rail.SelectionList.ItemCount);
-        Assert.False(rail.SearchTools.IsVisible);
+        Assert.False(rail.ClearButton.IsVisible);
+        Assert.Equal("3 textures", harness.Window.StatusBar.ResultCount.Text);
     }
 
     [AvaloniaFact]
@@ -280,12 +331,12 @@ public sealed class TextureWindowTests
         Assert.Equal(9, model.TextureCount);
         Assert.True(model.Undo());
         harness.Settle();
-        Assert.Equal("9 of 18", rail.ResultCount.Text);
+        Assert.Equal("9 of 18 textures", harness.Window.StatusBar.ResultCount.Text);
         harness.Click(Row(1).X, Row(1).Y);
         Assert.Equal(matches[1].Name, model.SelectedName);
         Assert.True(model.RenameSelected("other"));
         harness.Settle();
-        Assert.Equal("8 of 18", rail.ResultCount.Text);
+        Assert.Equal("8 of 18 textures", harness.Window.StatusBar.ResultCount.Text);
         Assert.True(model.SelectionOutsideResults);
         harness.Key(Key.Escape);
         Assert.Equal("other", model.SelectedName);

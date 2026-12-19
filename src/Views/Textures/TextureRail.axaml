@@ -65,20 +65,19 @@
     </Style>
   </UserControl.Styles>
   <DockPanel>
-    <Panel DockPanel.Dock="Top" Height="{x:Static ui:Theme.TextureToolbarHeight}" Background="{x:Static ui:Theme.ChromeBg}">
-      <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static ui:Theme.BorderHard}" />
-      <c:FlatTextField Name="SearchField" Margin="7,0" Height="{x:Static ui:Theme.ToolbarControlHeight}"
-                       VerticalAlignment="Center" LeadingIcon="search" KeyCap="Ctrl+F"
-                       Text="{Binding TextureSearch, Mode=TwoWay}" PlaceholderText="Search textures"
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Height="{x:Static ui:Theme.TextureToolbarHeight}" Background="{x:Static ui:Theme.ChromeBg}">
+      <Border Grid.ColumnSpan="2" Height="1" VerticalAlignment="Bottom" Background="{x:Static ui:Theme.BorderHard}" />
+      <c:FlatTextField Name="SearchField" Margin="8,0,6,0" Height="26"
+                       VerticalAlignment="Center" LeadingIcon="search"
+                       Text="{Binding TextureSearch, Mode=TwoWay}" PlaceholderText="Filter textures"
                        AutomationProperties.Name="Search textures by name" />
-      <StackPanel Name="SearchTools" Orientation="Horizontal" Spacing="6" Margin="0,0,10,0"
-                  HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="False">
-        <TextBlock Name="ResultCount" VerticalAlignment="Center" Foreground="{x:Static ui:Theme.TextDim}"
-                   FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.SmallFontSize}" />
-        <c:ChromeToolButton Name="ClearButton" Width="23" Height="23" Bordered="False" IconKind="close"
-                            IconSize="12" AutomationProperties.Name="Clear texture search" ToolTip.Tip="Clear search (Esc)" />
-      </StackPanel>
-    </Panel>
+      <c:ChromeToolButton Name="ClearButton" Margin="0,0,9,0" Width="22" Height="22" Bordered="False"
+                          HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="False"
+                          IconKind="close" IconSize="12" AutomationProperties.Name="Clear texture search" />
+      <c:ChromeToolButton Name="SortButton" Grid.Column="1" Margin="0,0,8,0" Width="26" Height="26"
+                          VerticalAlignment="Center" Bordered="False" InWell="True" CornerRadius="{x:Static ui:Theme.InnerCorner}"
+                          IconKind="sort" IconSize="15" IconThickness="1.7" AutomationProperties.Name="Sort textures" />
+    </Grid>
     <Panel>
       <ScrollViewer Name="Scroller" Theme="{StaticResource QuietOverlayScrollViewer}">
         <ItemsControl Name="List" ItemsSource="{Binding VisibleTextures}" Focusable="True" FocusAdorner="{x:Null}"

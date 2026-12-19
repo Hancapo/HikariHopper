@@ -550,6 +550,8 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         nextRevision = 0;
         savesEachChange = false;
         error = "";
+        SortBy = TextureSort.Dictionary;
+        SortDescending = false;
         TextureSearch = "";
         SetTextures([]);
         SetStatus("No texture dictionary loaded");

@@ -126,7 +126,7 @@ public partial class TextureEditor : UserControl, IModalContent
     public TexturePasteDialog? PasteDialog => pasteDialog;
 
     /// <summary>Whether a modal dialog or a menu is showing; window shortcuts are blocked meanwhile.</summary>
-    public bool PopupOpen => DialogLayer.HasDialogs || MenuRow.MenuOpen || Rail.ContextMenuPopup.IsOpen;
+    public bool PopupOpen => DialogLayer.HasDialogs || MenuRow.MenuOpen || Rail.ContextMenuPopup.IsOpen || Rail.SortMenu is not null;
 
     /// <summary>QML <c>present()</c>: shows the editor over the main window, or leaves it up if it is.</summary>
     public void Present()
@@ -163,6 +163,8 @@ public partial class TextureEditor : UserControl, IModalContent
     {
         if (Rail.ContextMenuPopup.IsOpen)
             Rail.ContextMenuPopup.Close();
+        else if (Rail.SortMenu is { } sort)
+            sort.Close();
         else if (MenuRow.MenuOpen)
             MenuRow.CloseMenus();
         else if (!DialogLayer.HasDialogs && !Rail.ClearSearch())

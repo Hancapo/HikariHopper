@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using HikariHopper.ViewModels;
+using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -17,6 +18,8 @@ public partial class TextureViewerStatusBar : UserControl
     public TextureViewerStatusBar()
     {
         InitializeComponent();
+        ResetSort.Click += (_, _) => viewModel?.SortTextures(TextureSort.Dictionary);
+        ThemedToolTip.Set(ResetSort, "Restore dictionary order");
         // statusHintInset, then the row's 14px spacing before the trailing statusHintInset spacer.
         Hints.Margin = new Thickness(Ui.Theme.StatusHintInset, 0, 14 + Ui.Theme.StatusHintInset, 0);
     }
@@ -35,7 +38,8 @@ public partial class TextureViewerStatusBar : UserControl
     private void ViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(TextureViewerViewModel.Status) or nameof(TextureViewerViewModel.Error)
-            or nameof(TextureViewerViewModel.OperationBusy))
+            or nameof(TextureViewerViewModel.OperationBusy) or nameof(TextureViewerViewModel.TextureCount)
+            or nameof(TextureViewerViewModel.VisibleTextures))
             Refresh();
     }
 
@@ -43,10 +47,22 @@ public partial class TextureViewerStatusBar : UserControl
     {
         if (viewModel is null)
         {
+            ResultCount.Text = "";
+            SortStatus.IsVisible = false;
             StatusText.Text = "";
             return;
         }
-        StatusText.Text = viewModel.OperationBusy || viewModel.Error.Length > 0 ? viewModel.Status : "";
+        int total = viewModel.TextureCount;
+        ResultCount.Text = viewModel.TextureSearch.Length > 0 ? $"{viewModel.VisibleTextures.Count} of {total} textures"
+            : total == 1 ? "1 texture" : $"{total} textures";
+        bool showStatus = viewModel.OperationBusy || viewModel.Error.Length > 0;
+        SortStatus.IsVisible = !showStatus && viewModel.SortBy != TextureSort.Dictionary;
+        if (SortStatus.IsVisible)
+        {
+            string label = viewModel.SortBy == TextureSort.FileSize ? "File size" : viewModel.SortBy.ToString();
+            SortLabel.Text = $"{label} {(viewModel.SortDescending ? "↓" : "↑")} · Reset";
+        }
+        StatusText.Text = showStatus ? viewModel.Status : "";
         StatusText.Foreground = viewModel.Error.Length == 0 ? Ui.Theme.TextFaint : Ui.Theme.Error;
     }
 }

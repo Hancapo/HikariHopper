@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:HikariHopper.Views.Controls"
              xmlns:vm="using:HikariHopper.ViewModels"
              xmlns:ui="using:HikariHopper.Ui"
              x:Class="HikariHopper.Views.TextureViewerStatusBar"
@@ -29,11 +30,15 @@
   </UserControl.Styles>
   <Panel>
     <Border Height="1" VerticalAlignment="Top" Background="{x:Static ui:Theme.Border}" />
-    <Grid Margin="0,1,0,0" ColumnDefinitions="150,Auto,*,Auto,Auto">
-      <TextBlock Grid.Column="0" Margin="10,0,0,0" Foreground="{x:Static ui:Theme.TextDim}"
-                 Text="{Binding TextureCount, StringFormat='{}{0} textures'}" />
+    <Grid Margin="0,1,0,0" ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+      <TextBlock Name="ResultCount" Grid.Column="0" MinWidth="130" Margin="10,0" Foreground="{x:Static ui:Theme.TextDim}" />
       <Border Grid.Column="1" Classes="seam" />
       <TextBlock Name="StatusText" Grid.Column="2" Margin="10,0,0,0" TextTrimming="CharacterEllipsis" />
+      <Panel Name="SortStatus" Grid.Column="2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0" IsVisible="False">
+        <c:ChromeToolButton Name="ResetSort" Height="18" Bordered="False" InWell="True"
+                            CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Restore dictionary order" />
+        <TextBlock Name="SortLabel" Classes="label" Margin="6,0" IsHitTestVisible="False" />
+      </Panel>
       <Border Grid.Column="3" Classes="seam" />
       <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="14" Margin="10,0,24,0"
                   IsVisible="{Binding TextureSearch, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
@@ -56,6 +61,10 @@
       </StackPanel>
       <StackPanel Name="Hints" Grid.Column="4" Orientation="Horizontal" Spacing="14"
                   IsVisible="{Binding TextureSearch, Converter={x:Static StringConverters.IsNullOrEmpty}}">
+        <StackPanel Orientation="Horizontal" Spacing="5">
+          <TextBlock Classes="key" Text="Ctrl+F" />
+          <TextBlock Classes="label" Text="Search" />
+        </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="5">
           <TextBlock Classes="key" Text="Ctrl+E" />
           <TextBlock Classes="label" Text="Extract DDS" />
