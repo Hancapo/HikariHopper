@@ -381,7 +381,7 @@ public sealed partial class ExplorerViewModel
         || ArchiveFormat.IsArchive(entry.Name)
         || Textures.TextureDictionaryFormat.IsDictionary(entry.Name)
         || TextDocument.IsTextName(entry.Name)
-        || Textures.TextureImport.IsImagePath(entry.Name)
+        || ImageViewerViewModel.CanOpen(entry.Name)
         || IsModelName(entry.Name);
 
     /// <summary>Enter/double-click: opens folders, RPFs, YTD texture dictionaries, text files, images and 3D files.</summary>
@@ -419,7 +419,7 @@ public sealed partial class ExplorerViewModel
             OpenTextFile(entry);
             return;
         }
-        if (Textures.TextureImport.IsImagePath(entry.Name))
+        if (ImageViewerViewModel.CanOpen(entry.Name))
         {
             OpenImageFile(entry);
             return;
@@ -506,6 +506,7 @@ public sealed partial class ExplorerViewModel
         }
         ModelFileOpened?.Invoke(this, WithGameInputs(new ModelFile(entry.Name, data)
         {
+            Source = new(Provider.Game, entry.ArchiveItem?.Node.Root.SourcePath),
             Dictionaries = DictionariesBeside(entry),
             OpenTextures = OpenModelTextures,
             Nearby = NearbyDictionaries(entry),

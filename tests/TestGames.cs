@@ -34,6 +34,30 @@ internal static partial class TestGames
         return root;
     }
 
+    private static readonly Lazy<string?> watchDogs = new(FindWatchDogs);
+
+    /// <summary>The Watch Dogs folder (<c>HIKARI_TEST_WATCHDOGS</c>, or its folder in HikariHopper's settings), or skips the test.</summary>
+    internal static string WatchDogs()
+    {
+        SkipWhenAsked();
+        if (watchDogs.Value is not { } root)
+        {
+            Assert.Skip("No Watch Dogs found: set HIKARI_TEST_WATCHDOGS or its folder in HikariHopper's settings.");
+            throw new InvalidOperationException();
+        }
+        return root;
+    }
+
+    private static string? FindWatchDogs()
+    {
+        static bool IsWatchDogs(string? folder) => !string.IsNullOrEmpty(folder) && File.Exists(Path.Combine(folder, "bin", "Watch_Dogs.exe"));
+        string? named = Environment.GetEnvironmentVariable("HIKARI_TEST_WATCHDOGS");
+        if (!string.IsNullOrEmpty(named))
+            return IsWatchDogs(named) ? named : null;
+        return AppSettings.ReadFrom($@"Software\{AppSettings.OrganizationName}\{AppSettings.ApplicationName}", GameSettings.GameRootKey(Games.WatchDogs.WatchDogsGame.Id)) is string set
+            && IsWatchDogs(set) ? set : null;
+    }
+
     // HIKARI_TEST_SKIP_GAMES=1: the tests that read a real game are skipped.
     private static void SkipWhenAsked()
     {

@@ -82,6 +82,7 @@ internal abstract class ModelFormat
 /// </summary>
 internal sealed record ModelReadInputs
 {
+    public ModelSource? Source { get; init; }
     public static ModelReadInputs None { get; } = new();
 
     /// <summary>The dictionaries named for the model, in the order they're looked in.</summary>
@@ -125,3 +126,5 @@ internal sealed record ModelReadInputs
         return named;
     }
 }
+
+internal sealed record ModelSource(LoadedGame? Game, string? ArchivePath);

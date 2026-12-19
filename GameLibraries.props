@@ -1,8 +1,7 @@
 <Project>
   <!--
-    The game libraries: FiveFury (GTA V) and RedFury (RDR2), consumed as managed .NET libraries, and the CommonFury both
-    build on. Every project gets CommonFury; a game's library goes to the projects that read that game (the engine none,
-    each game its own, the app and the tests both), as UsesFiveFury and UsesRedFury say. They share the app's checkout of CommonFury (CommonFuryRoot, see
+    FiveFury (GTA V), RedFury (RDR2) and DogsFury (Watch Dogs) are managed .NET libraries.
+    Each game module references its own library. They share the app's checkout of CommonFury (CommonFuryRoot, see
     Directory.Build.props): each is built with CommonFuryRoot set alike and CommonFury is referenced directly, so it is
     one project built once, and the libraries' own CommonFury submodules aren't built at all.
     They're always built in their Release configuration, a Debug build of the app and its tests included: unoptimised,
@@ -20,6 +19,9 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsesRedFury)' != 'false'">
     <ProjectReference Include="$(RedFuryRoot)RedFury/RedFury.csproj" AdditionalProperties="CommonFuryRoot=$(CommonFuryRoot);Configuration=Release" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsesDogsFury)' == 'true'">
+    <ProjectReference Include="$(DogsFuryRoot)DogsFury/DogsFury.csproj" AdditionalProperties="CommonFuryRoot=$(CommonFuryRoot);Configuration=Release" />
   </ItemGroup>
   <!-- Direct3D 12, which the 3D views draw with: Vortice's bindings, AMD's allocator for placing resources in heaps. -->
   <ItemGroup>

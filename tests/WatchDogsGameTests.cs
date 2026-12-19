@@ -1,0 +1,421 @@
+using HikariHopper.Games.WatchDogs;
+using System.Numerics;
+using DogsFury.Archives;
+using DogsFury.Hashing;
+using HikariHopper.Core;
+using HikariHopper.ViewModels;
+
+namespace HikariHopper.Tests;
+
+/// <summary>Watch Dogs as a game HikariHopper knows: its catalog entry, its FAT archives, and opening it.</summary>
+[Collection(ExplorerCollection.Name)]
+public sealed class WatchDogsGameTests : ExplorerTestBase
+{
+    // A folder with Watch Dogs' executable where the game keeps it, not a real installation.
+    private string FakeWatchDogs()
+    {
+        string path = Directory.CreateDirectory(Path.Combine(Work, "Watch_Dogs", "bin")).Parent!.FullName;
+        File.WriteAllBytes(Path.Combine(path, "bin", "Watch_Dogs.exe"), []);
+        return path;
+    }
+
+    // A FAT archive of three files, two of them on a name list beside it, and the names it's listed by.
+    private (string Fat, WatchDogsKeys Keys) FakeArchive()
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(Work, "archive")).FullName;
+        var archive = new FatArchive();
+        archive.Set(@"graphics\props\crate.xbg", "GEOM"u8);
+        archive.Set(@"graphics\props\textures\crate_d.xbt", "TBX\0"u8);
+        archive.Set(0x12345678, "nbCF"u8);
+        string fat = Path.Combine(folder, "common.fat");
+        archive.Save(fat);
+        string lists = Directory.CreateDirectory(Path.Combine(Work, "lists")).FullName;
+        File.WriteAllLines(Path.Combine(lists, "common.filelist"), ["; a comment", @"graphics\props\crate.xbg", @"graphics\props\textures\crate_d.xbt", @"not\in\the\archive.xbt"]);
+        return (fat, new WatchDogsKeys(WatchDogsNames.Load(lists)));
+    }
+
+    [Fact]
+    public void Watch_Dogs_is_a_game_of_one_edition_in_the_catalog()
+    {
+        GameEditionInfo watchDogs = GameCatalog.Edition(WatchDogsGame.Id)!;
+        Assert.Equal(WatchDogsGame.Id, watchDogs.Game.Id);
+        Assert.Single(watchDogs.Game.Editions);
+        Assert.Equal("Watch Dogs", watchDogs.ShortName);
+        Assert.Equal(@"bin\Watch_Dogs.exe", GameSettings.GameExecutable(WatchDogsGame.Id));
+        // Its world starts downtown.
+        Assert.True(watchDogs.Game.HasWorld);
+        Assert.Equal("Downtown", watchDogs.Game.Landmark!.Name);
+        Assert.Equal(WatchDogsGame.Id, GameSettings.GameEditionForPath(FakeWatchDogs()));
+    }
+
+    [Fact]
+    public void A_fat_archive_lists_its_files_by_the_name_lists()
+    {
+        var (fat, keys) = FakeArchive();
+        Assert.True(ArchiveFormat.IsArchive(fat));
+        ArchiveNode archive = ArchiveNode.OpenRoot(fat, keys);
+        try
+        {
+            Assert.IsType<FatArchiveNode>(archive);
+            Assert.Equal("FAT3", archive.Format);
+            Assert.Equal("common.fat", archive.Name);
+            // Named files in their folders; the unnamed one at the root, as its hash.
+            Assert.Equal(["graphics", "0x12345678"], archive.RootDirectory.Children.Select(entry => entry.Name));
+            ArchiveEntry model = archive.EntryAt("graphics/props/crate.xbg")!;
+            Assert.False(model.IsDirectory);
+            Assert.Equal("GEOM"u8.ToArray(), model.Read());
+            Assert.Equal(["textures", "crate.xbg"], archive.EntryAt("graphics/props")!.Children.Select(entry => entry.Name));
+            Assert.Equal("nbCF"u8.ToArray(), archive.EntryAt("0x12345678")!.Read());
+            Assert.Equal(6, archive.EnumerateEntries().Count());
+        }
+        finally
+        {
+            archive.Close();
+        }
+    }
+
+    [Fact]
+    public void The_explorer_opens_a_fat_archive()
+    {
+        var (fat, _) = FakeArchive();
+        var provider = new RpfProvider();
+        provider.OpenArchive(fat);
+        Assert.True(provider.InArchive);
+        Assert.False(provider.ArchiveWritable);
+        Assert.Throws<ArgumentException>(() => provider.CreationTarget());
+        Assert.Equal("FAT3", provider.Info.Version);
+        provider.Close();
+        Assert.True(ExplorerViewModel.Opens(new EntryRecord("common.fat", fat, "File", 0, 0, null)));
+    }
+
+    [Fact]
+    public void The_installed_game_opens_with_its_name_lists()
+    {
+        string root = TestGames.WatchDogs();
+        LoadedGame game = RpfProvider.LoadGame(root);
+        Assert.Equal(WatchDogsGame.Id, game.Edition);
+        Assert.IsType<WatchDogsKeys>(game.Keys);
+        Assert.IsType<WatchDogsGame>(game.Module);
+
+        var provider = new RpfProvider();
+        provider.ApplyLoadedGame(game);
+        Assert.Equal("Watch Dogs", provider.GameEdition);
+        Assert.Null(provider.NewArchiveExtension);
+        provider.OpenArchive(Path.Combine(root, "data_win64", "common.fat"));
+        var entries = provider.ArchiveEntries(".");
+        Assert.Contains(entries, entry => entry.IsDirectory);
+        provider.Close();
+        // With the name lists, almost every file of common.fat has its name.
+        if (((WatchDogsKeys)game.Keys).Names.Count > 0)
+        {
+            var archive = ArchiveNode.OpenRoot(Path.Combine(root, "data_win64", "common.fat"), game.Keys);
+            try
+            {
+                int files = archive.EnumerateEntries().Count(entry => !entry.IsDirectory);
+                int unnamed = archive.RootDirectory.Children.Count(entry => !entry.IsDirectory && entry.Name.StartsWith("0x", StringComparison.Ordinal));
+                Assert.True(unnamed < files / 10, $"{unnamed} of {files} files are unnamed");
+                Assert.NotNull(archive.FindEntry(@"generated/nomadobjecttemplates.fcb"));
+            }
+            finally
+            {
+                archive.Close();
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public void A_model_draws_with_its_streamed_detail_levels()
+    {
+        WatchDogsFiles files = WatchDogsFiles.ForGame(TestGames.WatchDogs());
+        foreach (string path in new[] { @"graphics\objects\_street_funiture\firehydrant_01.xbg", @"graphics\characters\char\char17\char17_dlc_body.xbg" })
+        {
+            byte[] data = files.Read(path) ?? throw new InvalidOperationException($"{path} isn't in the game");
+            var content = HikariHopper.Rendering.ModelContent.Read(Path.GetFileName(path), data, source: new(RpfProvider.LoadGame(TestGames.WatchDogs()), null));
+            var scene = content.Surfaces!;
+            Assert.DoesNotContain(scene.Diagnostics, line => line.StartsWith("Detail levels", StringComparison.Ordinal));
+            Assert.Contains(scene.Parts, part => part.Primary && part.TriangleCount > 0);
+            // The most detailed level is the streamed one, with more triangles than any level the .xbg stores.
+            var model = DogsFury.Models.XbgFile.Read(data);
+            Assert.True(model.StreamedLodCount > 0);
+            int primary = scene.Parts.Where(part => part.Primary).Sum(part => part.TriangleCount);
+            Assert.True(primary >= scene.Parts.Where(part => !part.Primary).GroupBy(part => part.Lod).Max(group => group.Sum(part => part.TriangleCount)));
+            // Its triangles face the viewer's way: counter-clockwise, along their corners' normals.
+            int along = 0, against = 0;
+            foreach (var part in scene.Parts)
+                for (uint i = part.FirstIndex; i + 2 < part.FirstIndex + part.IndexCount; i += 3)
+                {
+                    // A part's indices count from its first vertex.
+                    var (a, b, c) = (scene.Vertices[part.BaseVertex + (int)scene.Indices[i]], scene.Vertices[part.BaseVertex + (int)scene.Indices[i + 1]],
+                        scene.Vertices[part.BaseVertex + (int)scene.Indices[i + 2]]);
+                    Vector3 face = Vector3.Cross(b.Position - a.Position, c.Position - a.Position);
+                    float dot = Vector3.Dot(face, a.Normal + b.Normal + c.Normal);
+                    if (dot > 0) along++; else if (dot < 0) against++;
+                }
+            Assert.True(along > 9 * against, $"{along} triangles face along their normals, {against} against");
+            // Every corner inside the model's own box, a little margin allowed.
+            Vector3 size = model.BoundsMax - model.BoundsMin;
+            foreach (var vertex in scene.Vertices)
+            {
+                Vector3 at = vertex.Position + scene.Origin;
+                Assert.True(Vector3.Distance(Vector3.Clamp(at, model.BoundsMin, model.BoundsMax), at) <= .02f * size.Length() + 1e-3f);
+            }
+            if (Environment.GetEnvironmentVariable("HIKARI_TEST_RENDER_OUT") is { Length: > 0 } output)
+                WatchDogsRender.SavePng(scene, Path.Combine(output, Path.GetFileNameWithoutExtension(path) + ".png"));
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task A_texture_opens_in_the_image_viewer_as_the_dds_it_wraps()
+    {
+        LoadHook = RpfProvider.LoadGame;
+        var bridge = new ExplorerViewModel();
+        bridge.OpenGame(TestGames.WatchDogs());
+        Settle(bridge);
+        Assert.True(bridge.HasWorld);
+        Assert.Equal("Downtown", bridge.WorldLandmark?.Name);
+        Assert.True(bridge.GoToAddress(@"data_win64\common.fat\ui\fire\sources\textures\nexus_drivingjobs\medals2_gold.xbt"), bridge.Status);
+        ImageViewerViewModel? image = null;
+        bridge.ImageFileOpened += (_, opened) => image = opened;
+        bridge.ActivateEntry(bridge.SelectedIndex);
+        using var viewer = Assert.IsType<ImageViewerViewModel>(image);
+        bridge.Provider.Close();
+        await viewer.Loading;
+        Assert.Equal("", viewer.Error);
+        Assert.True(viewer.Width > 0 && viewer.Height > 0);
+    }
+
+    [AvaloniaFact]
+    public void An_archived_model_keeps_its_lookup_paths_when_the_tab_moves_on()
+    {
+        LoadHook = RpfProvider.LoadGame;
+        var bridge = new ExplorerViewModel();
+        bridge.OpenGame(TestGames.WatchDogs());
+        Settle(bridge);
+        Assert.True(bridge.GoToAddress(@"data_win64\worlds\windy_city\windy_city.fat\graphics\objects\_street_funiture\firehydrant_01.xbg"), bridge.Status);
+        ModelFile? model = null;
+        bridge.ModelFileOpened += (_, opened) => model = opened;
+        bridge.ActivateEntry(bridge.SelectedIndex);
+        bridge.Provider.Close();
+        Assert.NotNull(model);
+        Assert.Null(model.SaveTarget);
+        Assert.EndsWith("windy_city.fat", model.Source?.ArchivePath, StringComparison.OrdinalIgnoreCase);
+        var scene = Rendering.ModelContent.Read(model.Name, model.Data, source: model.Source).Surfaces!;
+        Assert.Contains(scene.Materials, item => item is WatchDogsSurface { Material.Type: "DriverGeneric", Diffuse: not null });
+        Assert.DoesNotContain(scene.Diagnostics, line => line.StartsWith("Detail levels", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public void DriverGeneric_materials_are_drawn_with_the_ported_shader()
+    {
+        WatchDogsFiles files = WatchDogsFiles.ForGame(TestGames.WatchDogs());
+        string[] paths =
+        [
+            @"graphics\objects\_street_funiture\firehydrant_01.xbg",
+            @"graphics\buildings\_interior\cafe\cafe_exit_sign_01.xbg",
+            @"graphics\buildings\specific\07_motel_roadsign.xbg",
+            @"graphics\buildings\specific\07_drugstore_sign_01.xbg",
+            @"graphics\objects\_buildingdressing\00_fire_hydrant_wall_01.xbg",
+            @"graphics\objects\_exterior_furniture\06_toy_mechanicalhorse_02_body.xbg",
+        ];
+        int ported = 0;
+        foreach (string path in paths)
+        {
+            byte[] data = files.Read(path) ?? throw new InvalidOperationException($"{path} isn't in the game");
+            var scene = HikariHopper.Rendering.ModelContent.Read(Path.GetFileName(path), data, source: new(RpfProvider.LoadGame(TestGames.WatchDogs()), null)).Surfaces!;
+            ported += scene.Materials.OfType<WatchDogsSurface>().Count(material => material.Material is not null);
+        }
+        Assert.True(ported > 0, "No DriverGeneric material among them");
+        // The Clear weather's preset follows the hour: no sun at night, the most by day.
+        byte[] hydrant = files.Read(paths[0])!;
+        var lit = HikariHopper.Rendering.ModelContent.Read("firehydrant_01.xbg", hydrant, source: new(RpfProvider.LoadGame(TestGames.WatchDogs()), null)).Surfaces!;
+        var environment = Assert.IsType<WatchDogsEnvironment>(((WatchDogsSurface)lit.Materials[0]).Environment);
+        Assert.Equal(WatchDogsEnvironment.ClearPreset, environment.Name);
+        Assert.True(environment.At(12).SunFront.Length() > 50 && environment.At(22).SunFront.Length() < 1);
+        Assert.True(environment.At(12).ExposureScale < 1 && environment.At(22).ExposureScale > 1);
+        if (Environment.GetEnvironmentVariable("HIKARI_TEST_RENDER_OUT") is { Length: > 0 } hours)
+            foreach (float hour in new[] { 7f, 12f, 18f, 22f })
+                WatchDogsRender.SavePng(lit, Path.Combine(hours, $"hours_{hour:00}.png"), 384, 0, -12, hour);
+    }
+
+    [Fact]
+    public void Every_shipped_material_of_a_ported_type_maps_without_error()
+    {
+        string root = TestGames.WatchDogs();
+        WatchDogsFiles files = WatchDogsFiles.ForGame(root);
+        var shaders = new WatchDogsShaderFiles(files.Read);
+        var names = WatchDogsNames.Default;
+        Assert.True(names.Count > 0, "The name lists are needed to find the material files");
+        int materials = 0, ported = 0;
+        var types = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (string path in names.Paths.Where(path => path.EndsWith(".material.bin", StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (files.Read(path) is not { } bytes)
+                continue;
+            var file = DogsFury.Materials.MaterialFile.Read(bytes);
+            materials++;
+            // Without textures: the mapping alone, for every value the game ships.
+            if (WatchDogsMaterial.From(file, shaders.Descriptor(file.Type), _ => null) is { } material)
+            {
+                ported++;
+                Assert.Equal(file.Type, material.Type);
+                Assert.Equal(WatchDogsMaterial.UniformBytes, material.Uniforms.Length);
+                Assert.All(System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(material.Uniforms).ToArray(), value => Assert.True(float.IsFinite(value), $"{path}: a constant isn't finite"));
+            }
+            else
+                types.Add(file.Type);
+        }
+        Assert.True(materials > 12_000, $"{materials} materials");
+        // All but the types with no shader of their own.
+        Assert.True(ported > 0.99 * materials, $"{ported} of {materials} ported; not: {string.Join(", ", types)}");
+    }
+
+    [AvaloniaFact]
+    public void A_model_of_every_ported_type_draws()
+    {
+        WatchDogsFiles files = WatchDogsFiles.ForGame(TestGames.WatchDogs());
+        (string Type, string Path)[] models =
+        [
+            ("AloneBarrier", @"graphics\objects\_pills\07_alone\07_barrier_25m.xbg"),
+            ("Character", @"graphics\characters\kits\common\female\head\com_f_hea_cau03\com_f_hea_cau03.xbg"),
+            ("Dots", @"graphics\minimap_e3\minimap_b_04_building_minimapdots.xbg"),
+            ("DriverBuilding", @"graphics\buildings\facade\facade_industrial_base_12x20_07c.xbg"),
+            ("DriverCarGeneric", @"graphics\vehicles_nexus\sea\boat\sportboat_01\sportboat_01.xbg"),
+            ("DriverCarPaint", @"graphics\vehicles_nexus\sea\boat\sportboat_01\sportboat_01.xbg"),
+            ("DriverCloth", @"graphics\characters\kits\casual\male\legs\cas_m_leg_jeans03\cas_m_leg_jeans03.xbg"),
+            ("DriverEye", @"graphics\characters\kits\common\female\head\com_f_hea_cau03\com_f_hea_cau03.xbg"),
+            ("DriverGeneric", @"graphics\infrastructures\parking\parkingbooth_barrier_01.xbg"),
+            ("DriverGlass", @"graphics\buildings\landmark\00_atrium_wall_base_door_01.xbg"),
+            ("DriverHair", @"graphics\characters\kits\common\female\wig\com_f_wig_short02\com_f_wig_short02.xbg"),
+            ("DriverMinimap", @"graphics\minimap_e3\minimap_e_04_building_minimapdots.xbg"),
+            ("DriverNexusmon", @"graphics\objects\_interactive\goldrushcoin_finish.xbg"),
+            ("DriverVegetation", @"graphics\vegetation\bushes\bush_a_hedge_8m.xbg"),
+            ("DriverWater", @"graphics\infrastructures\plaza\02_fountain_05.xbg"),
+            ("DriverWaterDecal", @"graphics\objects\_decal\waterpuddle_01.xbg"),
+            ("DriverWire", @"graphics\test\test_electricpost\test_electricwire.xbg"),
+            ("NeonSign", @"graphics\buildings\store\windyneonsign_01a.xbg"),
+            ("Unlit", @"graphics\buildings\specific\07_drugstore_sign_01.xbg"),
+            ("VehicleLightHalo", @"graphics\objects\_street_funiture\trafficlight_02a.xbg"),
+            ("WaterFlow", @"graphics\terrain\07_rivers\07_riverbloom.xbg"),
+            ("WindowLight", @"graphics\buildings\facade\facade_parkersquare_mid_12x4_04a.xbg"),
+        ];
+        var lines = new List<string>();
+        foreach (var (type, path) in models)
+        {
+            byte[] data = files.Read(path) ?? throw new InvalidOperationException($"{path} isn't in the game");
+            var scene = HikariHopper.Rendering.ModelContent.Read(Path.GetFileName(path), data, source: new(RpfProvider.LoadGame(TestGames.WatchDogs()), null)).Surfaces!;
+            var ofType = scene.Materials.OfType<WatchDogsSurface>().Where(material => material.Material?.Type == type).ToList();
+            Assert.True(ofType.Count > 0, $"{path} has no {type} material drawn with its shader");
+            lines.Add($"{type}: {path} [{string.Join("; ", ofType.Select(m => string.Join(",", m.Material!.Defines)))}] missing {ofType.Sum(m => m.Material!.MissingTextures.Count)}");
+            if (Environment.GetEnvironmentVariable("HIKARI_TEST_RENDER_OUT") is { Length: > 0 } output)
+            {
+                // From the light's side, by day and by night.
+                WatchDogsRender.SavePng(scene, System.IO.Path.Combine(output, $"type_{type}.png"), 384, pitch: -12, fromLight: 30);
+                WatchDogsRender.SavePng(scene, System.IO.Path.Combine(output, $"night_{type}.png"), 384, pitch: -12, hours: 23, fromLight: 30);
+                WatchDogsRender.SavePng(scene, System.IO.Path.Combine(output, $"side_{type}.png"), 384, pitch: -12, fromLight: 100);
+            }
+        }
+        if (Environment.GetEnvironmentVariable("HIKARI_TEST_RENDER_OUT") is { Length: > 0 } folder)
+            File.WriteAllLines(System.IO.Path.Combine(folder, "types.txt"), lines);
+    }
+
+    [Fact]
+    public void The_world_places_the_city_s_buildings_ground_and_entity_models()
+    {
+        string root = TestGames.WatchDogs();
+        var stages = new List<string>();
+        WatchDogsWorldIndex index = WatchDogsWorldIndex.Build(root, WatchDogsKeys.Default, progress => stages.Add(progress.Stage), TestContext.Current.CancellationToken);
+        // Each unit once: windy_city_cache.fat holds 1,322 of windy_city.fat's again.
+        Assert.True(index.MapCount > 2300, $"{index.MapCount} units");
+        var nodes = index.Lod.Nodes;
+        int tiles = nodes.Count(node => index.NameOf(node.Asset.Hash).EndsWith("_building_low.xbg", StringComparison.OrdinalIgnoreCase));
+        int roofs = nodes.Count(node => index.NameOf(node.Asset.Hash).EndsWith("_building_roofs.xbg", StringComparison.OrdinalIgnoreCase));
+        var skyline = Assert.Single(nodes, node => index.NameOf(node.Asset.Hash).Contains("_c0_", StringComparison.OrdinalIgnoreCase)
+            && index.NameOf(node.Asset.Hash).EndsWith("_building_low.xbg", StringComparison.OrdinalIgnoreCase));
+        Assert.InRange(Vector3.Distance(skyline.Transform.Translation, new Vector3(-334.695f, -349.603f, 106.318f)), 0, .01f);
+        Assert.Contains(nodes, node => node.Id.Map == skyline.Id.Map && node.Transform == skyline.Transform
+            && index.NameOf(node.Asset.Hash).EndsWith("_building_roofs.xbg", StringComparison.OrdinalIgnoreCase));
+        Assert.True(skyline.ExpectedChildren > 0);
+        Assert.Equal(skyline.ExpectedChildren, nodes.Count(node => node.Parent == skyline.Id));
+        Assert.True(tiles > 190, $"{tiles} building tiles");
+        Assert.True(roofs > 190, $"{roofs} roof tiles");
+        // Every terrain sector, and the road meshes with geometry (four of the 444 are empty).
+        int sectors = nodes.Count(node => node.Asset.Extension == 3), roads = nodes.Count(node => node.Asset.Extension == 4);
+        Assert.Equal(320, sectors);
+        int detailed = nodes.Count(node => node.Asset.Extension == 6);
+        Assert.True(detailed >= 250, $"{detailed} high-resolution roads");
+        Assert.True(roads >= 440, $"{roads} road meshes");
+        Assert.True(nodes.Count - tiles - roofs - sectors - roads > 1000, $"{nodes.Count - tiles - roofs - sectors - roads} entity models");
+        int placements = nodes.Sum(node => Math.Max(1, node.Instances.Count));
+        int trees = nodes.Where(node => node.Asset.Extension == 5).Sum(node => Math.Max(1, node.Instances.Count));
+        Assert.Contains(nodes, node => index.NameOf(node.Asset.Hash).EndsWith("ctos_roadspike_stand_01_kinematic.xbg", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(nodes, node => index.NameOf(node.Asset.Hash).StartsWith(@"graphics\objects\_pills\", StringComparison.OrdinalIgnoreCase));
+        Assert.True(trees > 35_000, $"{trees} trees and shrubs");
+        Assert.True(placements > 3_400_000, $"{placements} placements");
+        Assert.Empty(index.Lod.Diagnostics);
+        // Exercise every kind of world asset through the streaming layout.
+        var read = new List<string>();
+        foreach (Func<Rendering.World.WorldLodNode, bool> kind in (Func<Rendering.World.WorldLodNode, bool>[])[
+            node => index.NameOf(node.Asset.Hash).EndsWith("_building_low.xbg", StringComparison.OrdinalIgnoreCase),
+            node => node.Asset.Extension == 3, node => node.Asset.Extension == 4, node => node.Asset.Extension == 5,
+            node => node.Asset.Extension == 6, node => node.Asset.Extension == 7, node => node.Asset.Extension == 8])
+        {
+            Rendering.World.WorldAsset asset = index.LoadAsset(nodes.First(kind).Asset);
+            Assert.NotEmpty(asset.Layout.Vertices);
+            var scene = asset.Scene;
+            if (asset.Key.Extension is 7 or 8)
+                Assert.Contains(scene.Vertices, vertex => vertex.Uv2.X == 1 && vertex.Colour0 != uint.MaxValue);
+            if (asset.Key.Extension == 6)
+                Assert.Contains(scene.Materials, material => material is WatchDogsSurface { Diffuse: not null });
+            if (asset.Key.Extension == 5)
+            {
+                var surfaces = scene.Materials.Cast<WatchDogsSurface>().ToArray();
+                Assert.Equal(["RealTreeDriverTrunk", "RealTreeDriverLeaf"], surfaces.Select(surface => surface.Material?.Type));
+                Assert.All(surfaces, surface => Assert.NotNull(surface.Diffuse));
+            }
+            read.Add($"{scene.Models[0].Name}: {scene.Materials.OfType<WatchDogsSurface>().Count(material => material.Diffuse is not null)} of {scene.Materials.Count} materials textured; "
+                + string.Join("; ", scene.Diagnostics));
+        }
+        // Read again, from the cache.
+        WatchDogsWorldIndex cached = WatchDogsWorldIndex.Build(root, WatchDogsKeys.Default, _ => { }, TestContext.Current.CancellationToken);
+        Assert.Contains("Ready", stages);
+        Assert.Equal(nodes.Count, cached.Lod.Nodes.Count);
+        Assert.Equal(nodes[^1].Center, cached.Lod.Nodes[^1].Center);
+        // These façades share the same diffuse texture. The batch overrides change the shader constants.
+        uint facade = FileHash.Compute(@"graphics\buildings\facade\facade_deco_middle_4x16_02a.xbg");
+        var variants = nodes.Select(n => n.Asset).Where(k => k.Hash == facade && k.Member != 0).Distinct().ToArray();
+        Assert.True(variants.Length > 1);
+        byte[] Finish(WatchDogsWorldIndex world, Rendering.World.WorldAssetKey key) =>
+            Assert.IsType<WatchDogsSurface>(world.LoadAsset(key).Scene.Materials[0]).Material!.Uniforms;
+        var original = Finish(index, variants[0]);
+        Assert.Equal(original, Finish(cached, variants[0]));
+        Assert.Contains(variants.Skip(1), key => !original.SequenceEqual(Finish(cached, key)));
+        // Both raised curb faces point towards the lane at the same cross-section.
+        uint street = FileHash.Compute(@"worlds\windy_city\generated\roadresources\roadres_00000000887b79eb.hgfx");
+        var road = cached.LoadAsset(nodes.First(n => n.Asset.Hash == street).Asset).Scene;
+        foreach (int side in new[] { -1, 1 })
+        {
+            var lip = new Vector3(-906.316f + side * 11, -1210.81f, 67.64f);
+            Assert.Contains(road.Vertices, v => side * v.Normal.X < -.9f && Vector3.Distance(v.Position + road.Origin, lip) < .25f);
+        }
+        int batch = Enumerable.Range(0, nodes.Count).First(i => nodes[i].Instances.Count > 1);
+        Assert.Equal(nodes[batch].Instances, cached.Lod.Nodes[batch].Instances);
+        Assert.Equal(skyline.ExpectedChildren, cached.Lod.Nodes.Count(node => node.Parent == skyline.Id));
+        Assert.Equal(placements, cached.Lod.Nodes.Sum(node => Math.Max(1, node.Instances.Count)));
+        if (Environment.GetEnvironmentVariable("HIKARI_TEST_RENDER_OUT") is { Length: > 0 } folder)
+        {
+            // The tallest tiles, for the world's landmark.
+            var tallest = nodes.Where(node => index.NameOf(node.Asset.Hash).EndsWith("_building_low.xbg", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(node => node.Center.Z + node.Radius).Take(8)
+                .Select(node => $"{index.NameOf(node.Asset.Hash)} centre {node.Center} radius {node.Radius} reach {node.Distance}");
+            File.WriteAllLines(System.IO.Path.Combine(folder, "world.txt"),
+                [$"units {index.MapCount} nodes {nodes.Count} placements {placements} trees {trees} tiles {tiles} roofs {roofs} sectors {sectors} roads {roads} detailed {detailed}", .. read, .. tallest]);
+            // Downtown, from the south, looking north (-π/2) and a little down; and from above.
+            WatchDogsRender.SaveWorldPng(index, System.IO.Path.Combine(folder, "world_downtown.png"), new Vector3(-902, -1300, 103), -MathF.PI / 2, .15f);
+            WatchDogsRender.SaveWorldPng(index, System.IO.Path.Combine(folder, "world_above.png"), new Vector3(-600, -2200, 900), -MathF.PI / 2, .6f);
+            // Junction and lane paint up close, then a pedestrian's view of the same block.
+            WatchDogsRender.SaveWorldPng(index, System.IO.Path.Combine(folder, "world_junction.png"), new Vector3(-911, -1220, 77), -MathF.PI / 2, .37f);
+            WatchDogsRender.SaveWorldPng(index, System.IO.Path.Combine(folder, "world_curb.png"), new Vector3(-896.2f, -1215, 68.1f), -1.7f, .18f);
+            WatchDogsRender.SaveWorldPng(index, System.IO.Path.Combine(folder, "world_street.png"), new Vector3(-895, -1210, 69), -MathF.PI / 2, .08f);
+        }
+    }
+}

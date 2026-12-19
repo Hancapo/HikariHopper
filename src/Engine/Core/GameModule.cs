@@ -50,6 +50,17 @@ public abstract class GameModule
     /// </summary>
     internal virtual string? FileKind(string name) => null;
 
+    // Standalone game images that the image viewer can decode into a texture with mip levels.
+    internal virtual Func<byte[], CommonFury.Textures.TextureSurface>? ImageReader(string name) => null;
+
+    internal static Func<byte[], CommonFury.Textures.TextureSurface>? ImageReaderFor(string name)
+    {
+        foreach (GameModule module in GameCatalog.Modules)
+            if (module.ImageReader(name) is { } read)
+                return read;
+        return null;
+    }
+
     /// <summary>How many bytes from the start of a file <see cref="ResourceHeader"/> is given: every game's resource header fits.</summary>
     internal const int ResourceHeaderBytes = 16;
 

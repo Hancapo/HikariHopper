@@ -50,6 +50,7 @@
     <ProjectReference Include="Engine/HikariHopper.Engine.csproj" />
     <ProjectReference Include="Games/Gta5/HikariHopper.Gta5.csproj" />
     <ProjectReference Include="Games/Rdr2/HikariHopper.Rdr2.csproj" />
+    <ProjectReference Include="Games/WatchDogs/HikariHopper.WatchDogs.csproj" />
   </ItemGroup>
   <!-- FiveFury (GTA V), RedFury (RDR2) and the CommonFury they share, which the app's views read too. -->
   <Import Project="../GameLibraries.props" />

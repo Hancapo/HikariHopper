@@ -20,6 +20,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - Made Red Dead Redemption 2's RPFs editable: files can be pasted, created, renamed, deleted and saved into them, and New RPF works in its folders. ([#438](https://github.com/Hancapo/HikariHopper/pull/438))
 
+#### Watch Dogs
+
+- Added read-only support for Watch Dogs (2014). Browse FAT/DAT archives, view textures and models, and press F6 to fly through Chicago.
+
 ### Fixed
 
 #### Red Dead Redemption 2

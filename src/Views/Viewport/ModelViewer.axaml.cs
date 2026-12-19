@@ -1965,7 +1965,7 @@ public partial class ModelViewer : UserControl, IModalContent
                 {
                 }
             }
-            return (ModelContent.Read(file.Name, data, file.Dictionaries, game, savedTextures, file.GameHolding, file.Nearby, materials, renamed), null);
+            return (ModelContent.Read(file.Name, data, file.Dictionaries, game, savedTextures, file.GameHolding, file.Nearby, materials, renamed, file.Source), null);
         }
         catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException
             or NotSupportedException or OverflowException)

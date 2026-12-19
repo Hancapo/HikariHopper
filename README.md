@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://github.com/Hancapo/HikariHopper/releases/latest"><img src="https://img.shields.io/github/v/release/Hancapo/HikariHopper?style=for-the-badge&label=release" alt="Latest release"></a>
   <a href="https://github.com/Hancapo/HikariHopper/releases"><img src="https://img.shields.io/github/downloads/Hancapo/HikariHopper/total?style=for-the-badge" alt="Downloads"></a>
-  <a href="#features"><img src="https://img.shields.io/badge/games-GTA%20V%20%7C%20RDR2-7C83DB?style=for-the-badge" alt="Games: GTA V and RDR2"></a>
+  <a href="#features"><img src="https://img.shields.io/badge/games-GTA%20V%20%7C%20RDR2%20%7C%20Watch%20Dogs-7C83DB?style=for-the-badge" alt="Games: GTA V, RDR2 and Watch Dogs"></a>
   <a href="https://dotnet.microsoft.com/download/dotnet/10.0"><img src="https://img.shields.io/badge/.NET-10-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 10"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Hancapo/HikariHopper?style=for-the-badge" alt="License"></a>
 </p>
@@ -37,6 +37,7 @@ Browse a game's folders and archives, then open, edit, extract and repack what i
 ## Features
 
 - Browse a game's folders and RPF archives in tabs, with search.
+- Browse Watch Dogs FAT/DAT archives, inspect XBT textures and XBG models, and fly through Chicago with F6.
 - Fly through GTA V's and Red Dead Redemption 2's worlds, streamed around the camera and lit
   by each game's own sky, fog and time of day.
 - Open models, vehicles, collisions and navmeshes in a 3D viewer that draws them with the
@@ -45,7 +46,9 @@ Browse a game's folders and archives, then open, edit, extract and repack what i
 - View texture dictionaries by channel and mip, and extract textures as DDS.
 - Read and edit text files, loose or inside RPFs.
 
-Supported games: Grand Theft Auto V (Legacy and Enhanced) and Red Dead Redemption 2.
+Supported games include Grand Theft Auto V (Legacy and Enhanced), Red Dead Redemption 2 and
+[Watch Dogs (2014)](src/Games/WatchDogs/README.md). Watch Dogs support is read-only.
+Set `DOGSFURY_FILELISTS` to your folder of name lists to see file paths and load the full set of named world assets.
 
 Built with .NET 10 and Avalonia.
 
@@ -54,9 +57,9 @@ Built with .NET 10 and Avalonia.
 To support another game, see [Adding a game](ADDING_A_GAME.md) for a working example and integration tests.
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), this repository's
-CommonFury submodule (`git submodule update --init`), and checkouts of FiveFury.NET and
-RedFury.NET beside this repository's parent folder (`..\..\FiveFury.NET`,
-`..\..\RedFury.NET`), or point `FIVEFURY_ROOT` and `REDFURY_ROOT` at them. Both build on
+CommonFury submodule (`git submodule update --init`), and checkouts of FiveFury.NET,
+RedFury.NET and DogsFury beside this repository's parent folder. For other locations,
+set `FIVEFURY_ROOT`, `REDFURY_ROOT` and `DOGSFURY_ROOT` to their checkout paths. All three build on
 this repository's CommonFury, so their own submodules aren't needed. The shaders are compiled
 for Direct3D 12 as the app is built, which needs [Rust](https://rustup.rs) (`cargo`).
 

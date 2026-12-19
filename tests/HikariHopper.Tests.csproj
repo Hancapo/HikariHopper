@@ -2,6 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <OutputType>Exe</OutputType>
+    <UsesDogsFury>true</UsesDogsFury>
     <IsPackable>false</IsPackable>
     <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
   </PropertyGroup>
@@ -24,6 +25,7 @@
     <ProjectReference Include="../src/Engine/HikariHopper.Engine.csproj" />
     <ProjectReference Include="../src/Games/Gta5/HikariHopper.Gta5.csproj" />
     <ProjectReference Include="../src/Games/Rdr2/HikariHopper.Rdr2.csproj" />
+    <ProjectReference Include="../src/Games/WatchDogs/HikariHopper.WatchDogs.csproj" />
   </ItemGroup>
   <!-- The tests use the game libraries directly too, from the same place as the app. -->
   <Import Project="../GameLibraries.props" />
