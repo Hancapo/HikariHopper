@@ -24,7 +24,7 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
         IReadOnlyList<NearbyDictionary>? nearby = null, IReadOnlyList<DictionaryTexture>? overrides = null,
         Func<string, IReadOnlyList<NearbyDictionary>?>? elsewhere = null, IReadOnlyList<NearbyDictionary>? beside = null,
         object? collisionMaterials = null, IReadOnlyDictionary<string, string>? renamed = null) =>
-        ModelFormat.Of(data).Read(name, data, new ModelReadInputs
+        ModelFormat.Of(name, data).Read(name, data, new ModelReadInputs
         {
             Dictionaries = dictionaries ?? [],
             Nearby = nearby ?? [],
@@ -38,5 +38,5 @@ internal sealed record ModelContent(Aabb3 Box, ViewportMesh Mesh, DrawableScene?
     /// <summary>The textures a model of any game's carries in its own dictionaries, each name once.</summary>
     /// <exception cref="InvalidDataException">The file isn't a model this can read.</exception>
     public static IReadOnlyList<DictionaryTexture> EmbeddedTextures(string name, ReadOnlySpan<byte> data) =>
-        ModelFormat.Of(data).EmbeddedTextures(name, data);
+        ModelFormat.Of(name, data).EmbeddedTextures(name, data);
 }

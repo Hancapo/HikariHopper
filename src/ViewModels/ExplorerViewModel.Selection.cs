@@ -379,7 +379,7 @@ public sealed partial class ExplorerViewModel
     internal static bool Opens(EntryRecord entry) =>
         entry.IsDirectory
         || ArchiveFormat.IsArchive(entry.Name)
-        || entry.Name.EndsWith(".ytd", StringComparison.OrdinalIgnoreCase)
+        || Textures.TextureDictionaryFormat.IsDictionary(entry.Name)
         || TextDocument.IsTextName(entry.Name)
         || Textures.TextureImport.IsImagePath(entry.Name)
         || IsModelName(entry.Name);
@@ -409,7 +409,7 @@ public sealed partial class ExplorerViewModel
             Navigate(Provider.InArchive ? RpfProvider.EntryLocalPath(entry) : entry.Path);
             return;
         }
-        if (entry.Name.EndsWith(".ytd", StringComparison.OrdinalIgnoreCase))
+        if (Textures.TextureDictionaryFormat.IsDictionary(entry.Name))
         {
             OpenTextureDictionary(entry);
             return;
@@ -561,7 +561,7 @@ public sealed partial class ExplorerViewModel
         bool intoModel;
         try
         {
-            Rendering.ModelFormat format = Rendering.ModelFormat.Of(data);
+            Rendering.ModelFormat format = Rendering.ModelFormat.Of(name, data);
             intoModel = format.TakesTexturesBack;
             if (!intoModel || !format.EditsTexturesInFile(name) || textures.Textures is not null)
             {
@@ -618,7 +618,7 @@ public sealed partial class ExplorerViewModel
         var named = ModelFile.DictionaryNames(entry.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         RpfProvider provider = Provider;
         return [.. FolderRecords()
-            .Where(sibling => !sibling.IsDirectory && sibling.Name.EndsWith(".ytd", StringComparison.OrdinalIgnoreCase) && !named.Contains(sibling.Name))
+            .Where(sibling => !sibling.IsDirectory && Textures.TextureDictionaryFormat.IsDictionary(sibling.Name) && !named.Contains(sibling.Name))
             .Select(sibling => new Rendering.NearbyDictionary(sibling.Name, sibling.Size,
                 () => Dispatcher.UIThread.CheckAccess() ? provider.ReadEntryBytes(sibling) : Dispatcher.UIThread.Invoke(() => provider.ReadEntryBytes(sibling))))];
     }

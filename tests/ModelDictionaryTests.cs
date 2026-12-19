@@ -5,6 +5,18 @@ namespace HikariHopper.Tests;
 [Collection(ExplorerCollection.Name)]
 public sealed class ModelDictionaryTests : ExplorerTestBase
 {
+    [Fact]
+    public void Models_and_their_dictionaries_follow_the_registered_formats()
+    {
+        Assert.True(ExplorerViewModel.IsModelName("street.YNV"));
+        Assert.False(ModelFile.IsDrawableName("street.YNV"));
+        Assert.True(ModelFile.IsDrawableName("car_hi.YFT"));
+        Assert.Equal(["car+hi.ytd", "car.ytd", "vehshare.ytd"], ModelFile.DictionaryNames("car_hi.YFT"));
+        Assert.False(ExplorerViewModel.IsModelName("prop.ydr.bak"));
+        Assert.True(HikariHopper.Textures.TextureDictionaryFormat.IsDictionary("PROP.YTD"));
+        Assert.False(HikariHopper.Textures.TextureDictionaryFormat.IsDictionary("prop.ytd.bak"));
+    }
+
     [AvaloniaFact]
     public void A_drawable_finds_its_texture_dictionary_even_when_the_folder_filter_hides_it()
     {

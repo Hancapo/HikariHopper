@@ -605,7 +605,7 @@ public sealed class RpfProvider
             var rows = new List<(string, string)> { ("Format", $"{resource.Format} · version {resource.Version}") };
             if (GameEdition.Length > 0)
                 rows.Add(("Game", GameEdition));
-            if (entry.Name.EndsWith(".ytd", StringComparison.OrdinalIgnoreCase) && TextureCount(entry) is { } textures)
+            if (Textures.TextureDictionaryFormat.IsDictionary(entry.Name) && TextureCount(entry) is { } textures)
                 rows.Add(("Contents", textures == 1 ? "1 texture" : $"{textures} textures"));
             sections.Add(new PropertySection("RESOURCE", rows));
         }

@@ -58,32 +58,10 @@ public sealed record ModelFile(string Name, byte[] Data)
     internal IReadOnlyList<Rendering.NearbyDictionary> Nearby { get; init; } = [];
 
     /// <summary>Whether a file of this name is a drawable, a drawable dictionary or a fragment, which have textures.</summary>
-    public static bool IsDrawableName(string name) => Rendering.ModelFormat.IsDrawableName(name);
+    public static bool IsDrawableName(string name) => Rendering.ModelFormat.ForName(name)?.IsDrawable(name) == true;
 
-    /// <summary>
-    /// The texture dictionaries that usually hold a drawable's textures when it doesn't embed them, in the order they're
-    /// looked in: the one sharing its name; for a vehicle's high-detail model (adder_hi.yft), its own (adder+hi.ytd)
-    /// and then the vehicle's; and for any fragment, the textures vehicles share (vehshare.ytd).
-    /// </summary>
-    public static IReadOnlyList<string> DictionaryNames(string name)
-    {
-        if (!IsDrawableName(name))
-            return [];
-        string stem = Path.GetFileNameWithoutExtension(name);
-        var names = new List<string>();
-        bool fragment = name.EndsWith(".yft", StringComparison.OrdinalIgnoreCase);
-        if (fragment && stem.EndsWith("_hi", StringComparison.OrdinalIgnoreCase))
-        {
-            string vehicle = stem[..^3];
-            names.Add(vehicle + "+hi.ytd");
-            names.Add(vehicle + ".ytd");
-        }
-        else
-            names.Add(stem + ".ytd");
-        if (fragment)
-            names.Add("vehshare.ytd");
-        return names;
-    }
+    public static IReadOnlyList<string> DictionaryNames(string name) =>
+        Rendering.ModelFormat.ForName(name)?.DictionaryNames(name) ?? [];
 }
 
 /// <summary>

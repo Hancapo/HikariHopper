@@ -364,7 +364,7 @@ public partial class ModelViewer : UserControl, IModalContent
         if (!TexturesOpenable || saving || file.OpenTextures is not { } open)
             return false;
         // A .ydr's are in what it is read from; a fragment's or a dictionary's, once changed, are laid over its own.
-        bool inData = ModelFormat.Of(data).EditsTexturesInFile(file.Name);
+        bool inData = ModelFormat.Of(file.Name, data).EditsTexturesInFile(file.Name);
         open(new EmbeddedTextures(file.Name, data, inData ? null : modelTextures, saved => TexturesSaved = ShowSaved(saved)));
         return true;
     }
@@ -397,7 +397,7 @@ public partial class ModelViewer : UserControl, IModalContent
     {
         if (closed || surfaces is null)
             return Task.CompletedTask;
-        ModelFormat format = ModelFormat.Of(data);
+        ModelFormat format = ModelFormat.Of(file.Name, data);
         bool own = format.TakesTexturesBack;
         TextureState? before = own ? TexturesNow : null;
         IReadOnlyList<DictionaryTexture> textures = saved.Textures;
@@ -448,7 +448,7 @@ public partial class ModelViewer : UserControl, IModalContent
     // as they are then.
     private bool PutBackTextures(TextureState state, IReadOnlyDictionary<string, string>? renamed)
     {
-        ModelFormat format = ModelFormat.Of(data);
+        ModelFormat format = ModelFormat.Of(file.Name, data);
         if (format.EditsTexturesInFile(file.Name))
         {
             try
@@ -524,7 +524,7 @@ public partial class ModelViewer : UserControl, IModalContent
             ShowTextures(after);
             ShowStats(after);
             // A .ydr read again from what the editor saved has its materials as it left them, renames and all.
-            if (ModelFormat.Of(data).EditsTexturesInFile(file.Name))
+            if (ModelFormat.Of(file.Name, data).EditsTexturesInFile(file.Name))
                 renamedSinceShown = null;
         }
         if (started)
@@ -1004,7 +1004,7 @@ public partial class ModelViewer : UserControl, IModalContent
         if (saving || surfaces?.Saving is null)
             return false;
         string extension = Path.GetExtension(file.Name);
-        string kind = extension.ToLowerInvariant() switch { ".yft" => "Fragment", ".ydd" => "Drawable dictionary", _ => "Drawable" };
+        string kind = ModelFormat.ForName(file.Name)?.Kind(file.Name) ?? "Model";
         string? path = await Dialogs.PickSaveFileAsync($"Save {documentName} as", documentName,
             [new FileFilter(kind, [$"*{extension}"])]);
         if (string.IsNullOrEmpty(path) || closed)

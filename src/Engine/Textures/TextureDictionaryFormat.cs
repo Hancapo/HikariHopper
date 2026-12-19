@@ -12,6 +12,17 @@ namespace HikariHopper.Textures;
 /// </summary>
 public abstract class TextureDictionaryFormat
 {
+    public abstract string Extension { get; }
+
+    internal static bool IsDictionary(string name)
+    {
+        ReadOnlySpan<char> extension = Path.GetExtension(name.AsSpan());
+        foreach (GameModule module in GameCatalog.Modules)
+            if (module.TextureDictionaries is { } format && extension.Equals(format.Extension, StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
+    }
+
     /// <summary>The first four bytes of one of its dictionaries, little-endian (RSC7, RSC8).</summary>
     public abstract uint Magic { get; }
 
@@ -28,7 +39,7 @@ public abstract class TextureDictionaryFormat
     [SupportedOSPlatform("windows")]
     public static TextureDictionaryFormat Of(ReadOnlySpan<byte> data)
     {
-        uint magic = data.Length >= 4 ? BinaryPrimitives.ReadUInt32LittleEndian(data) : 0;
+        uint? magic = data.Length >= 4 ? BinaryPrimitives.ReadUInt32LittleEndian(data) : null;
         foreach (GameModule module in GameCatalog.Modules)
             if (module.TextureDictionaries is { } format && format.Magic == magic)
                 return format;
@@ -48,6 +59,8 @@ public abstract class TextureDictionaryFormat
 /// </summary>
 public abstract record TextureDictionarySource
 {
+    public abstract TextureDictionaryFormat Format { get; }
+
     /// <summary>The largest width or height a texture of it can have.</summary>
     public abstract int MaximumDimension { get; }
 

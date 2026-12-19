@@ -13,7 +13,7 @@ internal static class GtaModelInputs
 {
     public static GtaModelGameInputs For(LoadedGame game, string modelName, string? gamePath) => new()
     {
-        Dictionaries = HikariHopper.Rendering.ModelFormat.IsDrawableName(modelName) ? Dictionaries(game, modelName) : null,
+        Dictionaries = Rendering.GtaModelFormat.Instance.IsDrawable(modelName) ? Dictionaries(game, modelName) : null,
         Holding = Holding(game, gamePath),
         Paints = modelName.EndsWith(".yft", StringComparison.OrdinalIgnoreCase) ? GameTextures.ForGame(game).PaintsFor(modelName) : null,
         Sky = SkyOf(game),
@@ -54,7 +54,7 @@ internal static class GtaModelInputs
     /// </summary>
     internal static Func<string, IReadOnlyList<HikariHopper.Rendering.NearbyDictionary>?>? Holding(LoadedGame game, string? modelPath)
     {
-        if (modelPath is null || !HikariHopper.Rendering.ModelFormat.IsDrawableName(modelPath)
+        if (modelPath is null || !Rendering.GtaModelFormat.Instance.IsDrawable(modelPath)
             || !modelPath.Split('/')[..^1].Any(part => part.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase)))
             return null;
         GameTextureDirectory directory = GameTextureDirectory.ForGame(game);

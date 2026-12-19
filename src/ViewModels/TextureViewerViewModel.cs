@@ -142,7 +142,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     public string SourceName => sourceName;
 
     /// <summary>True when the open document is a YDR rather than a YTD.</summary>
-    public bool IsDrawable => sourceName.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase);
+    public bool IsDrawable => Rendering.ModelFormat.ForName(sourceName)?.EditsTexturesInFile(sourceName) == true;
 
     public string SourcePath => sourcePath;
 
