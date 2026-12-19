@@ -30,8 +30,8 @@ public enum TextureTool
 /// File › Close) asks the view model via <see cref="TextureViewerViewModel.RequestClose"/>, which may
 /// show the unsaved-changes dialog; <see cref="TextureViewerViewModel.CloseRequested"/> then hides
 /// it. Its tab closing removes it for good (<see cref="Destroy"/>).</para>
-/// <para>Its shortcuts (F2, Del, Ctrl+C, Ctrl+Z, Ctrl+V, Ctrl+S, Ctrl+Shift+S, Ctrl+E, Ctrl+W, F, 1)
-/// take precedence over the focused control, and none fire while a dialog or menu is open. The main
+/// <para>Ctrl+F focuses texture search. The field keeps its own editing keys and printable characters.
+/// Editor shortcuts are blocked while a dialog or menu is open. The main
 /// window's own shortcuts are blocked while it is up, as under any modal.</para>
 /// </remarks>
 public partial class TextureEditor : UserControl, IModalContent
@@ -157,7 +157,7 @@ public partial class TextureEditor : UserControl, IModalContent
 
     /// <summary>
     /// Escape peels back one layer at a time: an open menu or context menu closes first, a dialog
-    /// handles its own Escape, and only then does the editor itself close.
+    /// handles its own Escape, and an active search clears before the editor itself closes.
     /// </summary>
     void IModalContent.RequestClose()
     {
@@ -165,7 +165,7 @@ public partial class TextureEditor : UserControl, IModalContent
             Rail.ContextMenuPopup.Close();
         else if (MenuRow.MenuOpen)
             MenuRow.CloseMenus();
-        else if (!DialogLayer.HasDialogs)
+        else if (!DialogLayer.HasDialogs && !Rail.ClearSearch())
             Close();
     }
 
@@ -338,15 +338,28 @@ public partial class TextureEditor : UserControl, IModalContent
     {
         bool anyDialog = toolDialog is not null || unsavedDialog is not null || importDialog is not null || pasteDialog is not null;
         const KeyModifiers none = KeyModifiers.None, ctrl = KeyModifiers.Control;
+        if (key == Key.F && modifiers == ctrl && !anyDialog)
+        {
+            Rail.FocusSearch();
+            return true;
+        }
+        // Text input owns editing shortcuts and printable keys, including the viewport's F and 1.
+        if (Rail.SearchField.IsKeyboardFocusWithin)
+        {
+            if (modifiers == none)
+                return Rail.SearchKey(key);
+            if (modifiers == ctrl && key is Key.C or Key.Z or Key.V)
+                return false;
+        }
         switch (key, modifiers)
         {
-            case (Key.F2, none) when viewModel.SelectedCount == 1 && !viewModel.OperationBusy && pasteDialog is null:
+            case (Key.F2, none) when viewModel.CanEditSingle && pasteDialog is null:
                 OpenToolDialog(TextureTool.Rename);
                 return true;
-            case (Key.Delete, none) when viewModel.CanRemoveSelection && !viewModel.OperationBusy && pasteDialog is null:
+            case (Key.Delete, none) when viewModel.CanRemove && pasteDialog is null:
                 OpenToolDialog(TextureTool.Remove);
                 return true;
-            case (Key.C, ctrl) when viewModel.SelectedCount == 1 && !viewModel.OperationBusy && !anyDialog:
+            case (Key.C, ctrl) when viewModel.CanEditSingle && !anyDialog:
                 viewModel.CopySelectedImage();
                 return true;
             case (Key.Z, ctrl) when viewModel.CanUndo && pasteDialog is null:
@@ -364,7 +377,7 @@ public partial class TextureEditor : UserControl, IModalContent
             case (Key.S, ctrl | KeyModifiers.Shift) when viewModel.HasDocument && !viewModel.OperationBusy:
                 _ = viewModel.SaveYtdAs();
                 return true;
-            case (Key.E, ctrl) when viewModel.SelectedIndex >= 0:
+            case (Key.E, ctrl) when viewModel.CanExtractSelection:
                 _ = viewModel.ExtractSelected();
                 return true;
             case (Key.W, ctrl):

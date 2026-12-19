@@ -463,7 +463,7 @@ public sealed partial class TextureViewerViewModel
             SetStatus("Clipboard does not contain a readable image");
             return false;
         }
-        TextureItem? record = SelectedCount == 1 ? SelectedRecord() : null;
+        TextureItem? record = CanEditSingle ? SelectedRecord() : null;
         pendingPaste = new PasteRequest(generation, revision, record is not null ? selectedIndex : -1, image, record?.Texture);
         EmitStateChanged();
         PasteImageRequested?.Invoke(this, EventArgs.Empty);
