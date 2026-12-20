@@ -23,6 +23,10 @@ public class TextureToolDialog : TextureModalDialog
     public static readonly StyledProperty<string> HeadingProperty =
         AvaloniaProperty.Register<TextureToolDialog, string>(nameof(Heading), "");
 
+    /// <summary>Optional footer for tools that take effect immediately, in place of Cancel and Apply.</summary>
+    public static readonly StyledProperty<Control?> FooterProperty =
+        AvaloniaProperty.Register<TextureToolDialog, Control?>(nameof(Footer));
+
     public static readonly StyledProperty<string> ApplyLabelProperty =
         AvaloniaProperty.Register<TextureToolDialog, string>(nameof(ApplyLabel), "Apply");
 
@@ -50,6 +54,12 @@ public class TextureToolDialog : TextureModalDialog
     {
         get => GetValue(HeadingProperty);
         set => SetValue(HeadingProperty, value);
+    }
+
+    public Control? Footer
+    {
+        get => GetValue(FooterProperty);
+        set => SetValue(FooterProperty, value);
     }
 
     public string ApplyLabel

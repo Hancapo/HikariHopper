@@ -53,7 +53,8 @@ public partial class TextureViewerStatusBar : UserControl
             return;
         }
         int total = viewModel.TextureCount;
-        ResultCount.Text = viewModel.TextureSearch.Length > 0 ? $"{viewModel.VisibleTextures.Count} of {total} textures"
+        ResultCount.Text = viewModel.ReadingAlpha ? "Checking alpha…"
+            : viewModel.Filtering ? $"{viewModel.VisibleTextures.Count} of {total} textures"
             : total == 1 ? "1 texture" : $"{total} textures";
         bool showStatus = viewModel.OperationBusy || viewModel.Error.Length > 0;
         SortStatus.IsVisible = !showStatus && viewModel.SortBy != TextureSort.Dictionary;

@@ -40,16 +40,14 @@ public sealed partial class TextureViewerViewModel
             if (!SetProperty(ref textureSearch, value ?? ""))
                 return;
             searchTerm = textureSearch.Trim();
-            RefreshTextureResults();
-            OnPropertyChanged(nameof(CanRemoveSelection));
-            EmitDerived();
+            RefreshFilteredSelection();
         }
     }
 
     // Keep document indices stable for edits, undo and thumbnail jobs. The rail reuses the same rows.
     public IReadOnlyList<TextureItem> VisibleTextures => results is null ? TexturesModel : results;
 
-    public bool SelectionOutsideResults => searchTerm.Length > 0 && selectedRows.Any(row => !Matches(row));
+    public bool SelectionOutsideResults => Filtering && selectedRows.Any(row => !Matches(row));
 
     internal int CurrentResult => ResultIndex(selectedIndex);
 
@@ -57,11 +55,11 @@ public sealed partial class TextureViewerViewModel
 
     private int DocumentRow(int index) => resultRows?[index] ?? index;
 
-    private bool Matches(int row) => RecordAt(row) is { } item && item.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase);
+    private bool Matches(int row) => RecordAt(row) is { } item && Matches(item, Filters);
 
     private void RefreshTextureResults()
     {
-        if (textureSearch.Length == 0 && SortBy == TextureSort.Dictionary)
+        if (!Filtering && SortBy == TextureSort.Dictionary)
         {
             if (results is null)
                 return;
@@ -71,7 +69,9 @@ public sealed partial class TextureViewerViewModel
         else
         {
             IEnumerable<int> rows = Enumerable.Range(0, TextureCount);
-            if (searchTerm.Length > 0)
+            if (Filters.UsesAlpha.HasValue)
+                EnsureAlphaReadings();
+            if (Filtering)
                 rows = rows.Where(Matches);
 
             // Stable ordering keeps ties in dictionary order in either direction.

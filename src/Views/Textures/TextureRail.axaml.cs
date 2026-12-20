@@ -45,7 +45,9 @@ public partial class TextureRail : UserControl
         List.KeyDown += ListKeyDown;
         Scroller.AddHandler(PointerReleasedEvent, EmptyReleased);
         ClearButton.Click += (_, _) => ClearSearch();
-        ResetButton.Click += (_, _) => ClearSearch();
+        ClearEmptySearch.Click += (_, _) => ClearSearch();
+        FiltersButton.Click += (_, _) => FiltersRequested?.Invoke(this, EventArgs.Empty);
+        ThemedToolTip.Set(FiltersButton, "Filter by format, resolution, alpha or mipmaps");
         SortButton.Click += (_, _) => OpenSortMenu();
         ThemedToolTip.Set(ClearButton, "Clear search (Esc)");
         ThemedToolTip.Set(SortButton, "Sort textures");
@@ -68,6 +70,8 @@ public partial class TextureRail : UserControl
     public event EventHandler? RenameRequested;
 
     public event EventHandler? RemoveRequested;
+
+    internal event EventHandler? FiltersRequested;
 
     /// <summary>The rail's context menu (QML <c>textureContextMenu</c>).</summary>
     public TextureContextMenu ContextMenuPopup => contextMenu;
@@ -159,7 +163,13 @@ public partial class TextureRail : UserControl
         ClearButton.IsVisible = searching;
         SearchField.LeadingColor = searching ? Ui.Theme.Brass : Ui.Theme.TextFaint;
         SearchField.TrailingSpace = searching ? ClearButton.Width : 0;
-        NoResults.IsVisible = searching && viewModel.VisibleTextures.Count == 0;
+        bool filtered = viewModel.Filters != default;
+        FiltersButton.Sunken = filtered;
+        FiltersButton.Foreground = filtered ? Ui.Theme.Brass : Ui.Theme.TextDim;
+        ClearEmptySearch.IsVisible = searching;
+        NoResultsHint.Text = !filtered ? "Try a different name." : searching
+            ? "Try a different name or fewer filters." : "Try fewer filters.";
+        NoResults.IsVisible = viewModel.Filtering && viewModel.VisibleTextures.Count == 0 && !viewModel.ReadingAlpha;
         Scroller.ScrollToHome();
         if (!searching && viewModel.CurrentResult is >= 0 and var result)
             List.ScrollIntoView(result);
