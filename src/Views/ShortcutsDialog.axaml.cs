@@ -48,6 +48,7 @@ public partial class ShortcutsDialog : ModalSheet
             new("Backspace", "Up one level"),
             new("Enter", "Open the selected entry"),
             new("Ctrl+L · Alt+D", "Type or paste an address"),
+            new("Ctrl+D", "Add or remove a bookmark"),
             new("Ctrl+Shift+F", "Search the whole game"),
             new("Ctrl+Enter", "Open a search result's location"),
         ]),

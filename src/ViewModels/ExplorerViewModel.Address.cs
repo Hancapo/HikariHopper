@@ -24,9 +24,14 @@ public sealed partial class ExplorerViewModel
             string local = currentPath == "." ? "" : currentPath;
             if (!Provider.InArchive)
                 return local.Replace('/', '\\');
-            string archive = Provider.ArchiveGamePath.Length > 0 ? Provider.ArchiveGamePath : Path.GetFileName(Provider.ArchivePath);
-            return string.Join('\\', new[] { archive, Provider.ArchivePrefix, local }.Where(part => part.Length > 0)).Replace('/', '\\');
+            return ArchiveAddress(Provider.ArchivePrefix, local);
         }
+    }
+
+    private string ArchiveAddress(string inner, string local = "")
+    {
+        string archive = Provider.ArchiveGamePath.Length > 0 ? Provider.ArchiveGamePath : Path.GetFileName(Provider.ArchivePath);
+        return string.Join('\\', new[] { archive, inner, local }.Where(part => part.Length > 0)).Replace('/', '\\');
     }
 
     /// <summary>Copies <see cref="AddressText"/>.</summary>

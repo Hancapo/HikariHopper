@@ -12,6 +12,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Added
 
+- Added Explorer bookmarks for folders and locations inside archives. Press Ctrl+D to add or remove the current location, and middle-click a bookmark to open it in a new tab.
 - Added a search bar to the texture editor. Press Ctrl+F to filter textures by name and Esc to clear the search. ([#483](https://github.com/Hancapo/HikariHopper/pull/483))
 - Added sorting by name, resolution, format or file size in the texture editor. Sorting leaves the saved dictionary order unchanged. ([#484](https://github.com/Hancapo/HikariHopper/pull/484))
 - Added live filters for texture format, resolution, alpha and mipmaps. Clearing filters keeps the name search and sort order. ([#487](https://github.com/Hancapo/HikariHopper/pull/487))

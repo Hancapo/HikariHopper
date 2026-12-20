@@ -32,6 +32,95 @@ public sealed class AddressBarTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void BookmarksRestoreNestedFoldersAndStayWithTheirInstallation()
+    {
+        var source = Game();
+        const string path = @"mods\mods.rpf\inner.rpf\deep";
+        Assert.True(source.GoToAddress(path));
+        source.ToggleBookmark(source.AddressText);
+        var mark = Assert.Single(source.Bookmarks);
+        Assert.Equal("deep", mark.Label);
+        source.RenameBookmark(mark, "Nested assets");
+        var restored = new ExplorerViewModel();
+        restored.OpenGame(Work);
+        var saved = Assert.Single(restored.Bookmarks);
+        Assert.Equal(new ExplorerBookmark(path, "Nested assets"), saved);
+        restored.OpenLocation(saved.Address);
+        Assert.Equal(path, restored.AddressText);
+        Assert.Equal(["b.txt"], Names(restored));
+        restored.OpenGame(MakeGame("other"));
+        Assert.Empty(restored.Bookmarks);
+        restored.OpenGame(Work);
+        Assert.Equal(saved, Assert.Single(restored.Bookmarks));
+        restored.ToggleBookmark(path.ToUpperInvariant());
+        Assert.Empty(restored.Bookmarks);
+        restored.CloseWorkspace();
+        restored.OpenGame(Work);
+        Assert.Empty(restored.Bookmarks);
+    }
+
+    [AvaloniaFact]
+    public void SameNamedBookmarksHaveSeparateTargetsAndMissingFoldersCanBeRemoved()
+    {
+        var model = Game();
+        Directory.CreateDirectory(Path.Combine(Work, "other", "levels"));
+        Assert.True(model.GoToAddress(@"x64\levels"));
+        model.ToggleBookmark(model.AddressText);
+        Assert.True(model.GoToAddress(@"other\levels"));
+        model.ToggleBookmark(model.AddressText);
+        Assert.Equal(["levels", "levels"], model.Bookmarks.Select(b => b.Label));
+        model.OpenLocation(model.Bookmarks[0].Address);
+        Assert.Equal(["notes.txt"], Names(model));
+        Directory.Delete(Path.Combine(Work, "other", "levels"));
+        model.OpenLocation(model.Bookmarks[1].Address);
+        Assert.Contains("Not found", model.Status);
+        Assert.Equal(@"x64\levels", model.AddressText);
+        model.ToggleBookmark(model.Bookmarks[1].Address);
+        Assert.Equal(@"x64\levels", Assert.Single(model.Bookmarks).Address);
+    }
+
+    [AvaloniaFact]
+    public void FolderAndTreeMenusUseTheWholeNestedArchiveAddress()
+    {
+        var model = Game();
+        const string nested = @"mods\mods.rpf\inner.rpf";
+        Assert.True(model.GoToAddress(nested));
+        Settle(model);
+        model.SelectEntry(Enumerable.Range(0, model.EntriesModel.Count).Single(i => model.EntriesModel[i].Name == "deep"));
+        Assert.Equal(nested + @"\deep", model.SelectedLocation);
+        model.ToggleBookmark(model.SelectedLocation);
+        Assert.Equal(model.SelectedLocation, model.TreeAddress(model.TreeModel.Single(item => item.Label == "deep").Path));
+        model.OpenLocation(Assert.Single(model.Bookmarks).Address);
+        Assert.Equal(["b.txt"], Names(model));
+    }
+
+    [AvaloniaFact]
+    public void FolderAndStandaloneArchiveBookmarksAreScopedToTheirRoots()
+    {
+        var model = Game();
+        string folder = Directory.CreateDirectory(Path.Combine(Work, "project")).FullName;
+        Directory.CreateDirectory(Path.Combine(folder, "data"));
+        Assert.True(model.OpenFolder(folder));
+        Assert.True(model.GoToAddress("data"));
+        model.ToggleBookmark(model.AddressText);
+        model.CloseWorkspace();
+        model.OpenGame(Work);
+        Assert.Empty(model.Bookmarks);
+        Assert.True(model.OpenFolder(folder));
+        Assert.Equal("data", Assert.Single(model.Bookmarks).Address);
+        model.CloseWorkspace();
+        string archive = SaveArchive(Path.Combine(Work, "outside.rpf"), ("data/file.txt", "file"));
+        model.OpenArchive(archive);
+        Assert.Empty(model.Bookmarks);
+        Assert.True(model.GoToAddress(@"outside.rpf\data"));
+        model.ToggleBookmark(model.AddressText);
+        model.CloseWorkspace();
+        model.OpenArchive(archive);
+        model.OpenLocation(Assert.Single(model.Bookmarks).Address);
+        Assert.Equal(["file.txt"], Names(model));
+    }
+
+    [AvaloniaFact]
     public void TheAddressIsRelativeToTheGameAndRunsThroughArchives()
     {
         ExplorerViewModel bridge = Game();

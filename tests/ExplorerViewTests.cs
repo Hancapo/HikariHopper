@@ -1349,6 +1349,107 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void TogglingBookmarksKeepsTheFolderTreeWhereItWasScrolled()
+    {
+        Explorer ui = OpenExplorer(folders: 80);
+        var panel = ui.Find<FolderPanel>();
+        ui.Bridge.Navigate("folder00");
+        ui.Bridge.ToggleBookmark(ui.Bridge.AddressText);
+        Pump();
+        Assert.Equal(0, panel.CurrentIndex);
+
+        // Scroll away from the current folder without navigating to a different one.
+        panel.Scroller.Offset = new Vector(0, 735);
+        Pump();
+        double offset = panel.Scroller.Offset.Y;
+        Assert.True(offset > 0);
+        var toggle = panel.BookmarksToggle.TranslatePoint(new Point(10, 12), ui.Window)!.Value;
+        Click(ui.Window, toggle);
+        Assert.False(panel.BookmarkScroll.IsVisible);
+        Assert.Equal(offset, panel.Scroller.Offset.Y);
+        Click(ui.Window, toggle);
+        Assert.True(panel.BookmarkScroll.IsVisible);
+        Assert.Equal(offset, panel.Scroller.Offset.Y);
+    }
+
+    [AvaloniaFact]
+    public void BookmarksToggleRenameAndOpenAcrossTabs()
+    {
+        Explorer ui = OpenExplorer();
+        var model = ui.Bridge;
+        var panel = ui.Find<FolderPanel>();
+        var button = ui.Find<NavigationBar>().BookmarkButton;
+        Point At(Control control) => control.TranslatePoint(new Point(10, 12), ui.Window)!.Value;
+        Border Bookmark() => panel.BookmarkList.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("bookmark"));
+        Assert.False(panel.BookmarkGroup.IsVisible);
+        Assert.False(button.IsEnabled);
+        model.Navigate("folder00");
+        Pump();
+        Key(ui.Window, PhysicalKey.D, RawInputModifiers.Control);
+        Assert.Equal("bookmark-filled", button.IconKind);
+        Assert.True(panel.BookmarkGroup.IsVisible);
+        Assert.Equal("folder00", Assert.Single(model.Bookmarks).Address);
+        Click(ui.Window, At(panel.BookmarksToggle));
+        Assert.False(panel.BookmarkScroll.IsVisible);
+        Click(ui.Window, At(panel.BookmarksToggle));
+        model.Navigate("folder01");
+        Pump();
+        Assert.Equal("bookmark", button.IconKind);
+        var row = Bookmark();
+        var rightEdge = row.TranslatePoint(new Point(row.Bounds.Width - 10, 12), ui.Window)!.Value;
+        ui.Window.MouseMove(rightEdge);
+        Pump();
+        Assert.Empty(row.GetVisualDescendants().OfType<Button>());
+        Click(ui.Window, rightEdge, MouseButton.Right);
+        var menu = Assert.IsType<Views.Controls.RetroMenu>(panel.LocationMenu);
+        var rename = menu.Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text.StartsWith("Rename"));
+        rename.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        Pump();
+        var field = Assert.Single(panel.BookmarkList.GetVisualDescendants().OfType<Views.Controls.FlatTextField>());
+        field.Text = "Quick access";
+        Key(ui.Window, PhysicalKey.Enter);
+        Assert.Equal("Quick access", Assert.Single(model.Bookmarks).Label);
+        Assert.True(Directory.Exists(Path.Combine(Work, "folder00")));
+        Bookmark().Focus();
+        Key(ui.Window, PhysicalKey.F10, RawInputModifiers.Shift);
+        Assert.True(panel.LocationMenu?.IsOpen);
+        Key(ui.Window, PhysicalKey.Escape);
+        Assert.Null(panel.LocationMenu);
+        Bookmark().Focus();
+        Key(ui.Window, PhysicalKey.F2);
+        field = Assert.Single(panel.BookmarkList.GetVisualDescendants().OfType<Views.Controls.FlatTextField>());
+        field.Text = "Cancel this";
+        Key(ui.Window, PhysicalKey.Escape);
+        Assert.Equal("Quick access", Assert.Single(model.Bookmarks).Label);
+        Assert.DoesNotContain(panel.BookmarkList.GetVisualDescendants(), v => v is Views.Controls.FlatTextField);
+        Click(ui.Window, At(Bookmark()), MouseButton.Middle);
+        Assert.Equal(2, ui.Tabs.Tabs.Count);
+        Assert.Equal("folder01", model.CurrentPath);
+        Assert.Equal("folder00", ui.Bridge.CurrentPath);
+        Click(ui.Window, At(ui.Find<NavigationBar>().BookmarkButton));
+        Assert.Empty(ui.Bridge.Bookmarks);
+        Assert.Empty(model.Bookmarks);
+        Assert.False(ui.Find<FolderPanel>().BookmarkGroup.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void GoOpensBookmarksWhileTheFolderPaneIsHidden()
+    {
+        Explorer ui = OpenExplorer();
+        ui.Bridge.ToggleBookmark("folder01");
+        ui.Bridge.SetFoldersVisible(false);
+        Pump();
+        var menus = ui.Find<MenuRow>();
+        menus.Toggle(menus.GoButton);
+        Pump();
+        var link = menus.MenuFor(menus.GoButton).Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text == "folder01");
+        link.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        Pump();
+        Assert.Equal("folder01", ui.Bridge.CurrentPath);
+        Assert.False(ui.Bridge.FoldersVisible);
+    }
+
+    [AvaloniaFact]
     public void TheContextMenuFitsWhatWasRightClicked()
     {
         Write(Path.Combine(Work, "tool.exe"), "MZ");
@@ -1363,7 +1464,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
 
         // An item: what you can do with it, and nothing about making something new.
         ui.Bridge.SelectEntry(Row("folder00"));
-        Assert.Equal(["Open", "Copy", "Copy name", "Copy path", "Show in Explorer", "Rename…", "Extract…", "Delete", "Properties"], Shown());
+        Assert.Equal(["Open", "Open in new tab", "Bookmark this location", "Copy", "Copy name", "Copy path", "Show in Explorer", "Rename…", "Extract…", "Delete", "Properties"], Shown());
         Assert.False(menu.ForFolder);
         ui.Bridge.SelectEntry(Row("file000.txt"));
         Assert.Equal(["Open", "Copy", "Copy name", "Copy path", "Show in Explorer", "Rename…", "Extract…", "Delete", "Properties"], Shown());
@@ -1485,8 +1586,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         ui.Bridge.Navigate(string.Join('/', path));
         Pump();
         NavigationBar navigation = ui.Find<NavigationBar>();
-        Views.Controls.ChromeToolButton refresh = navigation.AddressBar.GetVisualDescendants()
-            .OfType<Views.Controls.ChromeToolButton>().Single();
+        var bookmark = navigation.BookmarkButton;
         double Right(Control control) => control.TranslatePoint(new Point(control.Bounds.Width, 0), navigation)!.Value.X;
         double Left(Control control) => control.TranslatePoint(default, navigation)!.Value.X;
 
@@ -1494,11 +1594,11 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.InRange(hidden, 1, path.Length - 1);
         NavigationSegment[] crumbs = [.. navigation.Segments.GetVisualDescendants().OfType<NavigationSegment>()
             .Where(segment => segment != navigation.OverflowSegment)];
-        // The current folder shows whole, and everything shown ends before the refresh button.
+        // The current folder shows whole, and everything shown ends before the bookmark button.
         NavigationSegment current = crumbs[^1];
         Assert.Equal("props_and_their_textures", current.Label);
         Assert.Equal(current.DesiredSize.Width, current.Bounds.Width, 1);
-        Assert.True(Right(current) <= Left(refresh), $"{Right(current)} runs past {Left(refresh)}");
+        Assert.True(Right(current) <= Left(bookmark), $"{Right(current)} runs past {Left(bookmark)}");
         Assert.True(navigation.OverflowSegment!.Bounds.Width > 0);
         Assert.All(crumbs.Take(hidden), segment => Assert.Equal(0, segment.Bounds.Width));
 
@@ -1531,12 +1631,11 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         ui.Bridge.Navigate($"x64/{name}");
         Pump();
         NavigationBar navigation = ui.Find<NavigationBar>();
-        Views.Controls.ChromeToolButton refresh = navigation.AddressBar.GetVisualDescendants()
-            .OfType<Views.Controls.ChromeToolButton>().Single();
+        var bookmark = navigation.BookmarkButton;
         NavigationSegment current = navigation.Segments.GetVisualDescendants().OfType<NavigationSegment>().Last();
         Assert.Equal(name, current.Label);
         double right = current.TranslatePoint(new Point(current.Bounds.Width, 0), navigation)!.Value.X;
-        Assert.True(right <= refresh.TranslatePoint(default, navigation)!.Value.X);
+        Assert.True(right <= bookmark.TranslatePoint(default, navigation)!.Value.X);
         Assert.True(current.Bounds.Width > 40);
         // Shorter than the whole name would be, and trimmed with an ellipsis.
         var whole = new NavigationSegment();

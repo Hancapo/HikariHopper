@@ -45,7 +45,8 @@ public partial class WorkspaceView : UserControl
             () => Bridge!.OpenSelectedLocation()));
         // F2 renames the one selected item, unless a text field is being typed in.
         WindowShortcuts.Register(this, new WindowShortcut("F2",
-            () => Bridge?.CanRenameSelection == true && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not TextBox,
+            () => Bridge?.CanRenameSelection == true && !Folders.BookmarkList.IsKeyboardFocusWithin
+                && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not TextBox,
             () => OpenCreateDialog("rename", Bridge!.RenameSource, "")));
         // Alt+Enter shows the one selected item's properties, as in Windows Explorer.
         contextMenu.PropertiesRequested += (_, _) => _ = OpenPropertiesDialog();

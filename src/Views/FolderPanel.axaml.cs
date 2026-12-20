@@ -33,6 +33,8 @@ public partial class FolderPanel : UserControl
     {
         InitializeComponent();
         wheel = SmoothScrolling.Attach(Scroller);
+        SmoothScrolling.Attach(BookmarkScroll);
+        BookmarksToggle.Click += (_, _) => ExpandBookmarks(!BookmarkScroll.IsVisible);
         FolderList.Owner = this;
         FolderList.KeyDown += OnListKeyDown;
         Scroller.ScrollChanged += (_, e) =>
@@ -60,11 +62,14 @@ public partial class FolderPanel : UserControl
         bridge = Bridge;
         if (bridge is not null)
             bridge.PropertyChanged += OnBridgePropertyChanged;
+        RefreshBookmarks();
         RefreshRows();
     }
 
     private void OnBridgePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ExplorerViewModel.Bookmarks))
+            RefreshBookmarks();
         if (e.PropertyName != nameof(ExplorerViewModel.TreeFocusIndex))
             return;
         RefreshRows();
@@ -365,6 +370,12 @@ public sealed class FolderRow : Panel
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        if (e.InitialPressMouseButton == MouseButton.Right && Item is { } target && panel?.Bridge is { } model)
+        {
+            panel.OpenLocationMenu(this, e.GetPosition(this), model.TreeAddress(target.Path));
+            e.Handled = true;
+            return;
+        }
         if (e.InitialPressMouseButton != MouseButton.Left || (!togglePressed && !rowPressed))
             return;
         e.Handled = true;

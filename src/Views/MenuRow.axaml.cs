@@ -198,6 +198,8 @@ public partial class MenuRow : UserControl
     private void Open(MenuBarButton button)
     {
         RetroMenu menu = menus[button];
+        if (button == GoButton)
+            RefreshBookmarks(menu);
         // Over a world, a window of its own, as the viewers' menus are: the world's view is a native window, which
         // would cover a menu drawn in the main window, so it would have to hide while the menu is open.
         if (Bridge?.InWorld == true)
@@ -212,6 +214,32 @@ public partial class MenuRow : UserControl
         Control target = TopLevel.GetTopLevel(this) ?? (Control)this;
         Point at = button.TranslatePoint(new Point(PopupOpticalOffset, button.Bounds.Height), target) ?? default;
         menu.Open(target, at.X, at.Y);
+    }
+
+    private void RefreshBookmarks(RetroMenu menu)
+    {
+        while (menu.Items[^1] is Control { Tag: "Bookmark" })
+            menu.Items.RemoveAt(menu.Items.Count - 1);
+        if (Bridge is not { HasWorkspace: true, InWorld: false } model)
+            return;
+        menu.Items.Add(new RetroMenuSeparator { Tag = "Bookmark" });
+        var toggle = new RetroMenuItem
+        {
+            Tag = "Bookmark", IconName = "bookmark", ShortcutText = "Ctrl+D", IsEnabled = model.CanBookmark,
+            Text = model.IsBookmarked(model.AddressText) ? "Remove bookmark" : "Bookmark this location",
+        };
+        toggle.Triggered += (_, _) => model.ToggleBookmark(model.AddressText);
+        menu.Items.Add(toggle);
+        if (model.Bookmarks.Count == 0)
+            return;
+        menu.Items.Add(new RetroMenuSection { Tag = "Bookmark", Text = "BOOKMARKS" });
+        foreach (var bookmark in model.Bookmarks)
+        {
+            var item = new RetroMenuItem { Tag = "Bookmark", IconName = bookmark.Icon, Text = bookmark.Label, IsEnabled = !model.EntryOperationBusy };
+            ThemedToolTip.Set(item, bookmark.Address);
+            item.Triggered += (_, _) => model.OpenLocation(bookmark.Address);
+            menu.Items.Add(item);
+        }
     }
 
     private void OpenAsWindow(MenuBarButton button, RetroMenu menu)
