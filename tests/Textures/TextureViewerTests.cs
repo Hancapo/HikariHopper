@@ -228,9 +228,11 @@ public sealed class TextureViewerTests
     }
 
     [AvaloniaFact]
-    public void RenamingKeepsTheTexturesThumbnail()
+    public void RenamingKeepsTheThumbnailAndThePreviewBeingDecoded()
     {
         TextureViewerViewModel viewer = Opened("textures.ytd", Bytes(Dictionary("paint", "detail")));
+        viewer.SelectTexture(1);
+        Assert.True(viewer.PreviewLoading);
         TextureItem before = viewer.TexturesModel[viewer.SelectedIndex];
         Bitmap thumbnail = Assert.IsAssignableFrom<Bitmap>(before.Thumbnail);
         string url = before.ThumbnailUrl;
@@ -243,6 +245,8 @@ public sealed class TextureViewerTests
         Assert.Same(thumbnail, after.Thumbnail);
         Assert.Equal(url, after.ThumbnailUrl);
         Settle(viewer);
+        Assert.False(viewer.PreviewLoading);
+        Assert.True(viewer.HasPreview);
         Assert.Same(thumbnail, viewer.TexturesModel[viewer.SelectedIndex].Thumbnail);
     }
 
@@ -285,12 +289,34 @@ public sealed class TextureViewerTests
     {
         TextureViewerViewModel viewer = Loaded(TextureSet.Gta5([Red("paint")], GameTarget.Legacy));
         Assert.True(viewer.RenameSelected("body"));
+        Assert.True(viewer.TexturesModel[0].Modified);
         viewer.SaveCompleted(viewer.Generation, "textures.ytd", null);
         Assert.False(viewer.Modified);
+        Assert.False(viewer.TexturesModel[0].Modified);
         Assert.Equal("Saved textures.ytd", viewer.Status);
         Assert.True(viewer.Undo());
         Assert.Equal("paint", viewer.SelectedName);
         Assert.True(viewer.Modified);
+        Assert.True(viewer.TexturesModel[0].Modified);
+        Assert.True(viewer.RenameSelected("body"));
+        Assert.False(viewer.TexturesModel[0].Modified);
+    }
+
+    [AvaloniaFact]
+    public void ModifiedRowsFollowTheirTexturesAcrossRemovalAndUndo()
+    {
+        var viewer = Loaded(Dictionary("paint", "trim", "glass"));
+        viewer.SelectTexture(1);
+        Assert.True(viewer.ResizeSelected(8, 8, "point", 4, true));
+        Settle(viewer);
+        viewer.SelectTexture(0);
+        Assert.True(viewer.RemoveSelected());
+        Assert.Equal("trim", Assert.Single(viewer.TexturesModel, item => item.Modified).Name);
+        viewer.SaveCompleted(viewer.Generation, "textures.ytd", null);
+        Assert.True(viewer.Undo());
+        Assert.Equal("paint", Assert.Single(viewer.TexturesModel, item => item.Modified).Name);
+        Assert.True(viewer.Undo());
+        Assert.Equal(["paint", "trim"], viewer.TexturesModel.Where(item => item.Modified).Select(item => item.Name));
     }
 
     [AvaloniaFact]

@@ -55,6 +55,8 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     private int generation;
     private string session = "";
     private TextureSet? dictionary;
+    // The original survives renames and edits, even when names repeat or rows move.
+    private readonly Dictionary<DictionaryTexture, DictionaryTexture> savedTextures = [];
     private YdrTextureDocument? ydrDocument;
     private Dictionary<string, string> textureRenames = new(StringComparer.Ordinal);
     private HashSet<string> deletedTextureOrigins = new(StringComparer.Ordinal);
@@ -529,6 +531,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         pool.Clear();
         session = Guid.NewGuid().ToString("N");
         dictionary = null;
+        savedTextures.Clear();
         ydrDocument = null;
         textureRenames = new(StringComparer.Ordinal);
         renamesSaved = new(StringComparer.Ordinal);
@@ -589,6 +592,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         if (token != generation)
             return;
         dictionary = loaded;
+        RememberSavedTextures(loaded);
         SetTextures(loaded.Textures);
         loading = false;
         error = "";
@@ -686,8 +690,8 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
                 bitmap.Dispose();
             return;
         }
-        // A view of another channel is kept too: it is one a channel switch can show at once.
-        if (row != selectedIndex || !ReferenceEquals(SelectedRecord()?.Texture, texture))
+        // Renaming a row while it decodes changes the texture object but keeps its immutable surface.
+        if (row != selectedIndex || !ReferenceEquals(SelectedRecord()?.Texture.Surface, texture.Surface))
         {
             bitmap.Dispose();
             return;
@@ -824,8 +828,17 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         ApplyModelSelection();
     }
 
-    // A row for the texture, with what its dictionary's game uses it for.
-    private TextureItem ItemOf(DictionaryTexture texture) => new(texture, dictionary?.Source.Usage(texture) ?? "");
+    private void RememberSavedTextures(TextureSet snapshot)
+    {
+        savedTextures.Clear();
+        foreach (DictionaryTexture texture in snapshot.Textures)
+            savedTextures[texture.Original] = texture;
+    }
+
+    private TextureItem ItemOf(DictionaryTexture texture) => new(texture, dictionary?.Source.Usage(texture) ?? "")
+    {
+        Modified = !savedTextures.TryGetValue(texture.Original, out var saved) || !texture.SameContent(saved),
+    };
 
     /// <summary>
     /// Puts <paramref name="texture"/> in a row. Its thumbnail is made again by the caller, unless

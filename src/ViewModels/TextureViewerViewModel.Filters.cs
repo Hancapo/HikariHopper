@@ -4,7 +4,8 @@ using HikariHopper.Textures;
 
 namespace HikariHopper.ViewModels;
 
-internal readonly record struct TextureFilters(string? Format, TextureSize? Resolution, bool? UsesAlpha, bool? HasMipmaps);
+internal readonly record struct TextureFilters(string? Format, TextureSize? Resolution, bool? UsesAlpha, bool? HasMipmaps,
+    bool ModifiedOnly = false);
 
 public sealed partial class TextureViewerViewModel
 {
@@ -29,7 +30,8 @@ public sealed partial class TextureViewerViewModel
     }
 
     internal bool Matches(TextureItem item, TextureFilters filters) =>
-        item.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)
+        (!filters.ModifiedOnly || item.Modified)
+        && item.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)
         && (filters.Format is null || filters.Format == item.ExactFormatName)
         && (filters.Resolution is not { } size || size.Width == item.Texture.Width && size.Height == item.Texture.Height)
         && (filters.HasMipmaps is null || filters.HasMipmaps == (item.MipCount > 1))

@@ -300,6 +300,11 @@ public sealed partial class TextureViewerViewModel
             afterSave = null;
         }
         savedRevision = revision;
+        RememberSavedTextures(dictionary!);
+        foreach (TextureItem item in TexturesModel)
+            item.Modified = false;
+        if (Filters.ModifiedOnly)
+            RefreshFilteredSelection();
         renamesSaved = renamesSaving;
         SavedDocument? saved = savedNow;
         savedNow = null;
