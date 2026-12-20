@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
 using HikariHopper.ViewModels;
@@ -55,6 +56,11 @@ public partial class TexturePreviewToolbar : UserControl
         ZoomOutButton.Click += (_, _) => ZoomOutRequested?.Invoke(this, EventArgs.Empty);
         ZoomInButton.Click += (_, _) => ZoomInRequested?.Invoke(this, EventArgs.Empty);
         ZoomButton.Click += (_, _) => OpenZoomPresets();
+        ViewLockButton.Click += (_, _) =>
+        {
+            if (viewModel is TextureViewerViewModel editor)
+                editor.ZoomPanLocked = !editor.ZoomPanLocked;
+        };
 
         ThemedToolTip.Set(CheckerboardButton, "Transparency grid");
         ThemedToolTip.Set(ZoomOutButton, "Zoom out");
@@ -137,12 +143,29 @@ public partial class TexturePreviewToolbar : UserControl
         if (viewModel is not null)
             viewModel.PropertyChanged += ViewModelChanged;
         RefreshChannels();
+        RefreshViewLock();
     }
 
     private void ViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(TextureViewerViewModel.Channel))
             RefreshChannels();
+        else if (e.PropertyName == nameof(TextureViewerViewModel.ZoomPanLocked))
+            RefreshViewLock();
+    }
+
+    private void RefreshViewLock()
+    {
+        if (ViewLockWell is null)
+            return;
+        ViewLockWell.IsVisible = viewModel is TextureViewerViewModel;
+        bool locked = viewModel is TextureViewerViewModel { ZoomPanLocked: true };
+        ViewLockButton.Sunken = locked;
+        ViewLockButton.IconKind = locked ? "lock" : "lock-open";
+        ViewLockButton.Foreground = locked ? Ui.Theme.Brass : Ui.Theme.TextDim;
+        string action = locked ? "Reset to Fit when switching textures" : "Keep zoom and pan when switching textures";
+        AutomationProperties.SetName(ViewLockButton, action);
+        ThemedToolTip.Set(ViewLockButton, action);
     }
 
     private void RefreshChannels()
