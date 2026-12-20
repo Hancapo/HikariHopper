@@ -69,6 +69,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     private SortedSet<int> selectedRows = [];
     private int selectionAnchor = -1;
     private string channel = "rgba";
+    private bool zoomPanLocked;
     private int mipLevel;
     private string previewUrl = "";
     private Bitmap? previewImage;
@@ -247,6 +248,12 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     public int PreviewWidth => Math.Max(1, SelectedWidth >> mipLevel);
 
     public int PreviewHeight => Math.Max(1, SelectedHeight >> mipLevel);
+
+    internal bool ZoomPanLocked
+    {
+        get => zoomPanLocked;
+        set => SetProperty(ref zoomPanLocked, value);
+    }
 
     public string SelectedFormat => SelectedRecord() is { } record ? Formatting.FormatTextureFormat(record.ExactFormatName, includeExact: true) : "";
 
@@ -537,6 +544,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         selectionAnchor = -1;
         ApplyModelSelection();
         channel = "rgba";
+        ZoomPanLocked = false;
         mipLevel = 0;
         ClearPreview();
         previewRevision = 0;

@@ -684,6 +684,69 @@ public sealed class TextureWindowTests
     }
 
     [AvaloniaFact]
+    public void ViewLockKeepsTheLatestZoomAndPanUntilTheNextUnlockedSwitch()
+    {
+        var harness = Opened(Solid("rock", 128, 128), Solid("rock_n", 128, 128));
+        var viewport = harness.Viewport;
+        var button = harness.Window.Preview.Toolbar.ViewLockButton;
+        Assert.True(button.IsEffectivelyVisible);
+        Assert.Equal("lock-open", button.IconKind);
+        var point = button.TranslatePoint(new Point(14, 12), harness.Window)!.Value;
+        viewport.ZoomTo(1.5);
+        viewport.PanBy(40, -20);
+        var frame = viewport.ImageFrameRect;
+        harness.Click(point.X, point.Y);
+        Assert.Equal("lock", button.IconKind);
+        Assert.True(button.Sunken);
+        Assert.Equal(Ui.Theme.Brass, button.Foreground);
+        harness.Click(Row(1).X, Row(1).Y);
+        harness.Settle();
+        Assert.Equal(1, harness.ViewModel.SelectedIndex);
+        Assert.Equal(frame, viewport.ImageFrameRect);
+
+        viewport.ZoomBy(2);
+        viewport.PanBy(-15, 10);
+        Assert.Equal((65d, -30d), (viewport.PanX, viewport.PanY));
+        frame = viewport.ImageFrameRect;
+        harness.ViewModel.SelectTexture(0);
+        harness.Settle();
+        Assert.Equal("300%", viewport.ZoomPercent);
+        Assert.Equal(frame, viewport.ImageFrameRect);
+        harness.Click(point.X, point.Y);
+        Assert.False(button.Sunken);
+        Assert.Equal(frame, viewport.ImageFrameRect);
+        harness.ViewModel.SelectTexture(1);
+        harness.Settle();
+        Assert.True(viewport.FitMode);
+        Assert.Equal((0d, 0d), (viewport.PanX, viewport.PanY));
+        Assert.False(harness.ViewModel.Modified);
+    }
+
+    [AvaloniaFact]
+    public void ViewLockRespectsFitAndActualSizeAndResetsForANewDictionary()
+    {
+        var harness = Opened(Solid("a", 128, 64), Solid("b", 64, 64));
+        var viewport = harness.Viewport;
+        var button = harness.Window.Preview.Toolbar.ViewLockButton;
+        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        harness.Key(Key.D1);
+        harness.ViewModel.SelectTexture(1);
+        harness.Settle();
+        Assert.Equal(1, viewport.DisplayScale);
+        harness.Key(Key.F);
+        harness.ViewModel.SelectTexture(0);
+        harness.Settle();
+        Assert.True(viewport.FitMode);
+        Assert.Equal(viewport.FittedScale, viewport.DisplayScale);
+        Assert.True(button.Sunken);
+
+        viewport.ZoomTo(2);
+        harness.Open("other.ytd", TextureTestKit.Bytes(TextureSet.Gta5([Solid("other", 32, 32)], GameTarget.Legacy)));
+        Assert.False(button.Sunken);
+        Assert.True(viewport.FitMode);
+    }
+
+    [AvaloniaFact]
     public void MipSliderStepsWithArrowKeys()
     {
         Texture mipped = new("mips", 64, 64, TextureFormat.B8G8R8A8Unorm, 3,
@@ -1482,8 +1545,8 @@ public sealed class TextureWindowTests
         TexturePreviewToolbar toolbar = harness.Window.Preview.Toolbar;
         TexturePreview preview = harness.Window.Preview;
 
-        // Two wells (the grid toggle, zoom) and three switches: the channel, Smooth / Pixels, and Fit / 1:1.
-        Assert.Equal(2, toolbar.GetVisualDescendants().OfType<Border>().Count(border => border.Classes.Contains("well")));
+        // The grid, zoom and view lock have their own wells alongside the three switches.
+        Assert.Equal(3, toolbar.GetVisualDescendants().OfType<Border>().Count(border => border.Classes.Contains("well")));
         Assert.Equal(3, toolbar.GetVisualDescendants().OfType<SegmentedSwitch>().Count());
 
         // The channel: the raised segment under the one shown, each letter in its own colour, full strength
@@ -1575,6 +1638,14 @@ public sealed class TextureWindowTests
         Assert.True(items[3].IsChecked);
         Assert.Single(items, item => item.IsChecked);
         menu.Close();
+
+        // At minimum window width with the rail fully expanded, both ends must still be reachable.
+        harness.Host.Width = 940;
+        harness.Window.SplitGrid.ColumnDefinitions[0].Width = new GridLength(440);
+        harness.Settle();
+        Assert.True(toolbar.ChannelSwitch.TranslatePoint(default, toolbar)!.Value.X >= 0);
+        var padlock = toolbar.ViewLockButton;
+        Assert.True(padlock.TranslatePoint(new Point(padlock.Bounds.Width, 0), toolbar)!.Value.X <= toolbar.Bounds.Width);
     }
 
     [AvaloniaFact]

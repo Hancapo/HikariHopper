@@ -13,7 +13,7 @@ namespace HikariHopper.Views;
 /// In fit mode the texture fills the viewport less 48px; any zoom switches to a manual scale
 /// clamped to 5%–1600%. The wheel zooms by 1.25 per notch around the pointer, dragging pans (with
 /// a closed-hand cursor) and gives the viewport focus, and the arrow keys pan by 48px while it is
-/// focused. A new current texture fits again.
+/// focused. A new current texture fits again unless the editor keeps the view locked.
 /// </remarks>
 public partial class TextureViewport : UserControl
 {
@@ -286,7 +286,10 @@ public partial class TextureViewport : UserControl
         if (e.PropertyName == nameof(TextureViewerViewModel.SelectedIndex) && viewModel.SelectedIndex != selectedIndexMirror)
         {
             selectedIndexMirror = viewModel.SelectedIndex;
-            FitTexture();
+            if (selectedIndexMirror >= 0 && viewModel is TextureViewerViewModel { ZoomPanLocked: true })
+                Refresh();
+            else
+                FitTexture();
             return;
         }
         if (e.PropertyName is nameof(TextureViewerViewModel.PreviewWidth) or nameof(TextureViewerViewModel.PreviewHeight)

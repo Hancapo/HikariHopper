@@ -40,6 +40,8 @@ public class ChromeIcon : Control
         ["list"] = "list",
         ["sort"] = "sort",
         ["funnel"] = "funnel",
+        ["lock"] = "lock",
+        ["lock-open"] = "lock-open",
         ["grid"] = "layout-grid",
         ["checkerboard"] = "grid-3x3",
         ["smooth"] = "filter-smooth",
