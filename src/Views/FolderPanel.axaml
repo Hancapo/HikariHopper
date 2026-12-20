@@ -2,20 +2,60 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:HikariHopper.ViewModels"
              xmlns:v="using:HikariHopper.Views"
+             xmlns:c="using:HikariHopper.Views.Controls"
              xmlns:ui="using:HikariHopper.Ui"
              x:Class="HikariHopper.Views.FolderPanel"
              x:DataType="vm:ExplorerViewModel">
-  <!-- Port of FolderPanel.qml: the flattened folder tree with dotted depth guides and chevron
-       toggles. Rows sit 6px inside the panel; the scrollbar floats over its right edge. -->
-  <ScrollViewer Name="Scroller" Theme="{StaticResource QuietOverlayScrollViewer}" Margin="0,6">
-    <v:FolderTreeList Name="FolderList" ItemsSource="{Binding TreeModel}" Focusable="True" IsTabStop="True"
-                      Margin="{x:Static v:FolderPanel.RowInset}"
-                      FocusAdorner="{x:Null}" AutomationProperties.Name="Archive folders">
-      <v:FolderTreeList.ItemsPanel>
-        <ItemsPanelTemplate>
-          <VirtualizingStackPanel />
-        </ItemsPanelTemplate>
-      </v:FolderTreeList.ItemsPanel>
-    </v:FolderTreeList>
-  </ScrollViewer>
+  <UserControl.Styles>
+    <Style Selector="Border.bookmark:pointerover, Border.bookmark:focus-within">
+      <Setter Property="Background" Value="{x:Static ui:Theme.HoverChrome}" />
+    </Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <Border Name="BookmarkGroup" DockPanel.Dock="Top" IsVisible="False" BorderThickness="0,0,0,1"
+            BorderBrush="{x:Static ui:Theme.Border}" Padding="6,6,6,5">
+      <StackPanel>
+        <Panel Height="{x:Static ui:Theme.RowHeight}">
+          <c:ChromeToolButton Name="BookmarksToggle" Bordered="False" CornerRadius="{x:Static ui:Theme.ItemCorner}"
+                              AutomationProperties.Name="Collapse bookmarks" />
+          <Grid ColumnDefinitions="25,22,*,Auto" IsHitTestVisible="False">
+            <c:ChromeIcon Name="BookmarksChevron" Width="11" Height="11" Kind="caretDown" Thickness="1.3" Stroke="{x:Static ui:Theme.TextDim}" />
+            <c:ChromeIcon Grid.Column="1" Width="16" Height="16" HorizontalAlignment="Left" Kind="bookmark-filled" Stroke="{x:Static ui:Theme.Brass}" />
+            <TextBlock Grid.Column="2" Text="Bookmarks" VerticalAlignment="Center" FontFamily="{x:Static ui:Theme.MonoFont}"
+                       FontSize="{x:Static ui:Theme.FontSize}" Foreground="{x:Static ui:Theme.Text}" FontWeight="Bold" />
+            <TextBlock Name="BookmarkCount" Grid.Column="3" Margin="0,0,10,0" VerticalAlignment="Center"
+                       FontSize="{x:Static ui:Theme.SmallFontSize}" FontFamily="{x:Static ui:Theme.MonoFont}" Foreground="{x:Static ui:Theme.TextDim}" />
+          </Grid>
+        </Panel>
+        <ScrollViewer Name="BookmarkScroll" Theme="{StaticResource QuietOverlayScrollViewer}" MaxHeight="130">
+          <ItemsControl Name="BookmarkList" Margin="0,0,5,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ExplorerBookmark">
+                <Border Classes="bookmark" CornerRadius="{x:Static ui:Theme.ItemCorner}" Height="{x:Static ui:Theme.RowHeight}"
+                        Focusable="True" FocusAdorner="{x:Null}" Cursor="Hand" AutomationProperties.Name="{Binding Label}"
+                        ToolTip.Tip="{Binding Address}" PointerReleased="BookmarkReleased" KeyDown="BookmarkKeyDown">
+                  <Grid ColumnDefinitions="47,*" Background="Transparent">
+                    <c:FileGlyph Kind="{Binding Icon}" Width="16" Height="16" HorizontalAlignment="Left" Margin="25,0,0,0" />
+                    <TextBlock Grid.Column="1" Margin="0,0,8,0" Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                               FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.FontSize}" Foreground="{x:Static ui:Theme.TextRow}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </StackPanel>
+    </Border>
+    <ScrollViewer Name="Scroller" Theme="{StaticResource QuietOverlayScrollViewer}" Margin="0,6">
+      <v:FolderTreeList Name="FolderList" ItemsSource="{Binding TreeModel}" Focusable="True" IsTabStop="True"
+                        Margin="{x:Static v:FolderPanel.RowInset}"
+                        FocusAdorner="{x:Null}" AutomationProperties.Name="Archive folders">
+        <v:FolderTreeList.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </v:FolderTreeList.ItemsPanel>
+      </v:FolderTreeList>
+    </ScrollViewer>
+  </DockPanel>
 </UserControl>

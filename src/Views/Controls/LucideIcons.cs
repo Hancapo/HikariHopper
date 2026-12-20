@@ -15,6 +15,7 @@ namespace HikariHopper.Views.Controls;
 public static class LucideIcons
 {
     private const string LockBody = "M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z";
+    private const string Bookmark = "M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4Z";
 
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> Paths { get; } = new Dictionary<string, IReadOnlyList<string>>
     {
@@ -88,6 +89,8 @@ public static class LucideIcons
         ["filter-pixels"] = ["M4 20v-4h4v-4h4V8h4V4h4"],
         ["sort"] = ["M3 16l4 4 4-4", "M7 20V4", "M12 5h10", "M12 10h7", "M14 15h2"],
         ["funnel"] = ["M3 4h18l-7 8.5v6l-4 2v-8z"],
+        ["bookmark"] = [Bookmark],
+        ["bookmark-filled"] = ["fill:" + Bookmark, Bookmark],
         ["lock"] = ["M7 10V7a5 5 0 0 1 10 0v3", LockBody, "M12 14v3"],
         ["lock-open"] = ["M7 10V7a5 5 0 0 1 9.9-1", LockBody, "M12 14v3"],
         ["image"] = ["M 5.0 3.0 h 14.0 a 2.0 2.0 0 0 1 2.0 2.0 v 14.0 a 2.0 2.0 0 0 1 -2.0 2.0 h -14.0 a 2.0 2.0 0 0 1 -2.0 -2.0 v -14.0 a 2.0 2.0 0 0 1 2.0 -2.0 Z", "M 7.0 9.0 a 2.0 2.0 0 1 0 4.0 0 a 2.0 2.0 0 1 0 -4.0 0", "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"],

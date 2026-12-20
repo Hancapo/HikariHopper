@@ -64,6 +64,8 @@
           <c:ChromeToolButton DockPanel.Dock="Right" Width="26" Height="24" Bordered="False" IconKind="refresh" IconSize="14" IconThickness="1.5"
                               CornerRadius="{x:Static ui:Theme.InnerCorner}"
                               IsEnabled="{Binding HasWorkspace}" AutomationProperties.Name="Refresh" Click="OnRefresh" />
+          <c:ChromeToolButton Name="BookmarkButton" DockPanel.Dock="Right" Width="26" Height="24" Bordered="False"
+                              CornerRadius="{x:Static ui:Theme.InnerCorner}" IconKind="bookmark" IconSize="16" IconThickness="1.6" />
           <DockPanel>
             <!-- Root segment: the game, or a standalone archive. -->
             <v:NavigationSegment Name="RootSegment" DockPanel.Dock="Left" Margin="0,0,2,0" />

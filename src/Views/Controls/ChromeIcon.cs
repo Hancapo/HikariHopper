@@ -40,6 +40,8 @@ public class ChromeIcon : Control
         ["list"] = "list",
         ["sort"] = "sort",
         ["funnel"] = "funnel",
+        ["bookmark"] = "bookmark",
+        ["bookmark-filled"] = "bookmark-filled",
         ["lock"] = "lock",
         ["lock-open"] = "lock-open",
         ["grid"] = "layout-grid",

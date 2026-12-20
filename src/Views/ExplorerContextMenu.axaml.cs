@@ -61,6 +61,10 @@ public partial class ExplorerContextMenu : RetroMenu
 
         // An item's: opening one the app can open, copying, deleting.
         OpenItem.IsVisible = count == 1;
+        string address = bridge?.SelectedLocation ?? "";
+        NewTabItem.IsVisible = BookmarkItem.IsVisible = address.Length > 0;
+        NewTabItem.IsEnabled = BookmarkItem.IsEnabled = !busy;
+        BookmarkItem.Text = bridge?.IsBookmarked(address) == true ? "Remove bookmark" : "Bookmark this location";
         OpenLocationItem.IsVisible = count == 1 && bridge?.IsSearching == true;
         OpenLocationItem.IsEnabled = !busy;
         OpenItem.IsEnabled = !busy && bridge?.CanOpenSelection == true;
@@ -103,6 +107,10 @@ public partial class ExplorerContextMenu : RetroMenu
         if (Bridge is { } bridge)
             bridge.ActivateEntry(bridge.SelectedIndex);
     }
+
+    private void OnNewTab(object? sender, RoutedEventArgs e) => Bridge?.OpenLocation(Bridge.SelectedLocation, true);
+
+    private void OnBookmark(object? sender, RoutedEventArgs e) => Bridge?.ToggleBookmark(Bridge.SelectedLocation);
 
     private void OnNewFolder(object? sender, RoutedEventArgs e) => RequestCreation("folder", "New folder", "");
 

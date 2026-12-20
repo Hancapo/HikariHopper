@@ -399,6 +399,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
 
     private void PublishWorkspace()
     {
+        LoadBookmarks();
         // One of the game's own RPFs: its files, the game's world kept as it is (it's the game's, not the folder's).
         // Another game, an archive on its own, or none: back to its files, the world forgotten.
         if (KeepsWorld())
@@ -749,6 +750,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
         if (EntryOperationBusy)
             return;
         Provider.Close();
+        LoadBookmarks();
         LeaveWorld();
         SetEntries([]);
         SetTreeRows([]);

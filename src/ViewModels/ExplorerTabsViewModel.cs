@@ -251,6 +251,12 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         EventHandler<object> contentChanged = (_, target) => ContentChanged(bridge, target);
         EventHandler<string> archiveWrite = (_, rootPath) => PrepareArchiveWrite(rootPath);
         EventHandler<string> newTab = (_, path) => OpenInNewTab(bridge, path);
+        EventHandler bookmarksEdited = (_, _) =>
+        {
+            foreach (ExplorerViewModel peer in tabs)
+                if (peer != bridge)
+                    peer.SyncBookmarks(bridge);
+        };
         EventHandler<string> gameTab = (_, path) => OpenInGameTab(bridge, path);
         EventHandler<WorldFile> modelTab = (_, model) => OpenModelInGameTab(bridge, model);
         bridge.PropertyChanged += propertyChanged;
@@ -259,6 +265,7 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         bridge.ContentChanged += contentChanged;
         bridge.ArchiveWriteRequested += archiveWrite;
         bridge.OpenInNewTabRequested += newTab;
+        bridge.BookmarksEdited += bookmarksEdited;
         bridge.OpenInGameTabRequested += gameTab;
         bridge.OpenModelInTabRequested += modelTab;
         unsubscribers[bridge] = () =>
@@ -269,6 +276,7 @@ public sealed class ExplorerTabsViewModel : ObservableObject
             bridge.ContentChanged -= contentChanged;
             bridge.ArchiveWriteRequested -= archiveWrite;
             bridge.OpenInNewTabRequested -= newTab;
+            bridge.BookmarksEdited -= bookmarksEdited;
             bridge.OpenInGameTabRequested -= gameTab;
             bridge.OpenModelInTabRequested -= modelTab;
         };

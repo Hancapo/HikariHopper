@@ -24,6 +24,7 @@ public partial class NavigationBar : UserControl
     public NavigationBar()
     {
         InitializeComponent();
+        BookmarkButton.Click += (_, _) => ToggleBookmark();
         PointerClick.Attach(RootSegment, _ => OnRootClicked(), () => Bridge?.HasWorkspace == true);
         ViewModeSwitch.SideRequested += (_, side) => Bridge?.SetViewMode(side == 1 ? "grid" : "list");
         // Its room set before it is shown, so the first width isn't animated to.
@@ -73,6 +74,7 @@ public partial class NavigationBar : UserControl
             new WindowShortcut("F3", () => FilesShown, FocusSearch),
             new WindowShortcut("Ctrl+Shift+F", () => FilesShown, () => BeginSearch(ViewModels.SearchScope.Everywhere)),
             new WindowShortcut("Ctrl+L", () => FilesShown, BeginAddressEdit),
+            new WindowShortcut("Ctrl+D", () => !EditingAddress && Bridge?.CanBookmark == true, ToggleBookmark),
             new WindowShortcut("Alt+D", () => FilesShown, BeginAddressEdit),
             new WindowShortcut("Alt+Left", () => Bridge?.GoBack()),
             new WindowShortcut("Alt+Right", () => Bridge?.GoForward()),
@@ -172,6 +174,10 @@ public partial class NavigationBar : UserControl
     {
         switch (e.PropertyName)
         {
+            case nameof(ExplorerViewModel.Bookmarks):
+            case nameof(ExplorerViewModel.EntryOperationBusy):
+                RefreshBookmark();
+                break;
             case nameof(ExplorerViewModel.NavigationPathSegments):
             case nameof(ExplorerViewModel.HasWorkspace):
             case nameof(ExplorerViewModel.HasGame):
@@ -187,9 +193,13 @@ public partial class NavigationBar : UserControl
                 RefreshViewMode();
                 break;
             case nameof(ExplorerViewModel.InWorld):
+                RefreshBookmark();
                 RefreshFace();
                 break;
             case nameof(ExplorerViewModel.IsSearching):
+                RefreshBookmark();
+                RefreshSearchRow();
+                break;
             case nameof(ExplorerViewModel.SearchScopeValue):
             case nameof(ExplorerViewModel.SearchText):
             case nameof(ExplorerViewModel.SearchError):
@@ -202,8 +212,29 @@ public partial class NavigationBar : UserControl
         }
     }
 
+    private void ToggleBookmark()
+    {
+        if (Bridge is { CanBookmark: true } model)
+            model.ToggleBookmark(model.AddressText);
+    }
+
+    private void RefreshBookmark()
+    {
+        bool saved = Bridge is { } model && model.IsBookmarked(model.AddressText);
+        BookmarkButton.IsEnabled = Bridge?.CanBookmark == true;
+        string icon = saved ? "bookmark-filled" : "bookmark";
+        if (BookmarkButton.IconKind == icon && ToolTip.GetTip(BookmarkButton) is not null)
+            return;
+        BookmarkButton.IconKind = icon;
+        BookmarkButton.Foreground = saved ? Ui.Theme.Brass : Ui.Theme.TextDim;
+        string action = saved ? "Remove bookmark" : "Bookmark this location";
+        AutomationProperties.SetName(BookmarkButton, action);
+        ThemedToolTip.Set(BookmarkButton, action + "  (Ctrl+D)");
+    }
+
     private void RefreshSegments()
     {
+        RefreshBookmark();
         ExplorerViewModel? model = Bridge;
         bool hasWorkspace = model?.HasWorkspace == true;
         IReadOnlyList<PathSegment> parts = model?.NavigationPathSegments ?? [];
@@ -374,7 +405,7 @@ public partial class NavigationBar : UserControl
 
     private void OnAddressBarPressed(object? sender, PointerPressedEventArgs e)
     {
-        // Segments and the refresh button keep their own clicks; the rest of the bar is for the address.
+        // Segments and buttons keep their own clicks; the rest of the bar is for the address.
         if (e.Source is Visual source && source.GetSelfAndVisualAncestors()
                 .Any(visual => visual is NavigationSegment or ChromeToolButton))
             return;
