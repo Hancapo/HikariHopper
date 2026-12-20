@@ -39,6 +39,7 @@ public class ChromeIcon : Control
         ["reset"] = "rotate-ccw",
         ["list"] = "list",
         ["sort"] = "sort",
+        ["funnel"] = "funnel",
         ["grid"] = "layout-grid",
         ["checkerboard"] = "grid-3x3",
         ["smooth"] = "filter-smooth",

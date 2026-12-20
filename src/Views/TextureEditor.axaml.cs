@@ -18,6 +18,7 @@ public enum TextureTool
     Format,
     Rename,
     Remove,
+    Filters,
 }
 
 /// <summary>
@@ -95,6 +96,7 @@ public partial class TextureEditor : UserControl, IModalContent
         Rail.FormatRequested += (_, _) => OpenToolDialog(TextureTool.Format);
         Rail.RenameRequested += (_, _) => OpenToolDialog(TextureTool.Rename);
         Rail.RemoveRequested += (_, _) => OpenToolDialog(TextureTool.Remove);
+        Rail.FiltersRequested += (_, _) => OpenToolDialog(TextureTool.Filters);
         AddHandler(KeyDownEvent, ShortcutKeyDown, RoutingStrategies.Tunnel);
         RefreshTitle();
         RefreshDropEnabled();
@@ -188,6 +190,7 @@ public partial class TextureEditor : UserControl, IModalContent
             TextureTool.Format => new TextureFormatDialog(),
             TextureTool.Rename => new TextureRenameDialog(),
             TextureTool.Remove => new TextureRemoveDialog(),
+            TextureTool.Filters => new TextureFiltersDialog(),
             _ => throw new ArgumentOutOfRangeException(nameof(tool)),
         };
         dialog.DataContext = viewModel;

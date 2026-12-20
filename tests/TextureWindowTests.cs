@@ -194,6 +194,126 @@ public sealed class TextureWindowTests
     }
 
     [AvaloniaFact]
+    public void TextureFiltersUpdateLiveAndClearWithoutChangingSearchOrSort()
+    {
+        TextureWindowHarness harness = Opened(Solid("rock", 8, 8), Solid("rock_large", 32, 16), Solid("water", 8, 8));
+        var model = harness.ViewModel;
+        var rail = harness.Window.Rail;
+        var status = harness.Window.StatusBar;
+        TextureFiltersDialog OpenFilters()
+        {
+            var point = rail.FiltersButton.TranslatePoint(default, harness.Window)!.Value;
+            harness.Click(point.X + 13, point.Y + 13);
+            return Assert.IsType<TextureFiltersDialog>(harness.Window.ToolDialog);
+        }
+
+        model.TextureSearch = "rock";
+        model.SortTextures(ViewModels.TextureSort.FileSize);
+        harness.Settle();
+        var dialog = OpenFilters();
+        Assert.Equal("2 of 3 textures", dialog.MatchCount.Text);
+        Assert.False(dialog.ClearFilters.IsEnabled);
+        Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<ChromeToolButton>(),
+            b => b.IsEffectivelyVisible && b.Text is "Apply" or "Cancel");
+        Assert.Equal(3, dialog.ResolutionCombo.ItemCount);
+        dialog.ResolutionCombo.IsDropDownOpen = true;
+        harness.Settle();
+        Assert.Equal(["2", "1", "1"], dialog.ResolutionCombo.GetRealizedContainers().OfType<FlatComboBoxItem>().Select(row => row.Note));
+        dialog.ResolutionCombo.IsDropDownOpen = false;
+        dialog.ResolutionCombo.SelectedIndex = 1;
+        Assert.Equal("1 of 3 textures", dialog.MatchCount.Text);
+        Assert.Equal(1, rail.SelectionList.ItemCount);
+        dialog.MipSwitch.Pick(1);
+        harness.Key(Key.Escape);
+        harness.Settle();
+        Assert.Null(harness.Window.ToolDialog);
+        Assert.Equal("rock", Assert.Single(model.VisibleTextures).Name);
+        Assert.Equal("1 of 3 textures", status.ResultCount.Text);
+        Assert.Equal(RailTop, rail.SelectionList.TranslatePoint(default, harness.Window)!.Value.Y);
+        Assert.True(rail.FiltersButton.Sunken);
+        Assert.True(status.SortStatus.IsVisible);
+        dialog = OpenFilters();
+        Assert.Equal(1, dialog.MipSwitch.SelectedIndex);
+        Assert.Equal(1, dialog.ResolutionCombo.SelectedIndex);
+        var clear = dialog.ClearFilters.TranslatePoint(default, harness.Window)!.Value;
+        harness.Click(clear.X + 20, clear.Y + 12);
+        Assert.True(dialog.IsOpen);
+        Assert.False(dialog.ClearFilters.IsEnabled);
+        Assert.Equal(0, dialog.MipSwitch.SelectedIndex);
+        Assert.Equal(0, dialog.ResolutionCombo.SelectedIndex);
+        Assert.Equal("2 of 3 textures", dialog.MatchCount.Text);
+        var close = dialog.GetVisualDescendants().OfType<ChromeToolButton>().Single(b => b.Name == "PART_CloseMark");
+        var mark = close.TranslatePoint(default, harness.Window)!.Value;
+        harness.Click(mark.X + 13, mark.Y + 13);
+        Assert.Null(harness.Window.ToolDialog);
+        Assert.False(rail.FiltersButton.Sunken);
+        Assert.Equal("rock", model.TextureSearch);
+        Assert.Equal(["rock_large", "rock"], model.VisibleTextures.Select(t => t.Name));
+        Assert.False(model.Modified);
+    }
+
+    [AvaloniaFact]
+    public void ClearingFiltersDuringAnAlphaScanKeepsTheNameSearch()
+    {
+        var harness = Opened(Solid("rock", 8, 8), Solid("water", 8, 8));
+        var model = harness.ViewModel;
+        model.TextureSearch = "rock";
+        var dialog = (TextureFiltersDialog)harness.Window.OpenToolDialog(TextureTool.Filters);
+        dialog.AlphaSwitch.Pick(2);
+        Assert.True(model.ReadingAlpha);
+        dialog.ClearFilters.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.False(model.ReadingAlpha);
+        harness.Settle();
+        Assert.Equal("rock", Assert.Single(model.VisibleTextures).Name);
+        Assert.Equal("1 of 2 textures", dialog.MatchCount.Text);
+        Assert.Equal(0, dialog.AlphaSwitch.SelectedIndex);
+    }
+
+    [AvaloniaFact]
+    public void AlphaFiltersReadAllMipLevelsAndRespectTheSelectedFormat()
+    {
+        byte[] pixels = TextureTestKit.Repeat([1, 2, 3, 255], 8 * 8 + 4 * 4);
+        pixels[^1] = 0;
+        Texture lowerAlpha = new("lower", 8, 8, TextureFormat.B8G8R8A8Unorm, 2, pixels);
+        Texture compressed = new("blocks", 8, 8, TextureFormat.BC1Unorm, 1, new byte[32]);
+        var harness = Opened(lowerAlpha, Solid("solid", 8, 8), compressed);
+        var model = harness.ViewModel;
+        model.SelectTexture(model.TexturesModel.ToList().FindIndex(t => t.Name == "solid"));
+        harness.Settle();
+        var shown = model.PreviewImage;
+        var dialog = (TextureFiltersDialog)harness.Window.OpenToolDialog(TextureTool.Filters);
+        Assert.Equal(3, dialog.FormatCombo.ItemCount);
+        dialog.AlphaSwitch.Pick(2);
+        harness.Settle();
+        Assert.Equal("1 of 3 textures", dialog.MatchCount.Text);
+        dialog.MipSwitch.Pick(1);
+        Assert.Equal("0 of 3 textures", dialog.MatchCount.Text);
+        dialog.MipSwitch.Pick(2);
+        dialog.Close();
+        harness.Settle();
+        Assert.Same(shown, model.PreviewImage);
+        Assert.False(model.CanRemove);
+        Assert.Equal("lower", Assert.Single(model.VisibleTextures).Name);
+        dialog = (TextureFiltersDialog)harness.Window.OpenToolDialog(TextureTool.Filters);
+        dialog.AlphaSwitch.Pick(1);
+        dialog.MipSwitch.Pick(0);
+        Assert.Equal("2 of 3 textures", dialog.MatchCount.Text);
+        dialog.FormatCombo.SelectedIndex = dialog.FormatCombo.Items.Cast<FlatComboOption>().ToList()
+            .FindIndex(option => Equals(option.Value, "BC1"));
+        dialog.Close();
+        harness.Settle();
+        Assert.Equal("blocks", Assert.Single(model.VisibleTextures).Name);
+        model.SelectAllTextures();
+        Assert.Equal("blocks", model.SelectedName);
+        Assert.True(model.RemoveSelected());
+        harness.Settle();
+        Assert.True(harness.Window.Rail.NoResults.IsVisible);
+        Assert.True(model.Undo());
+        harness.Settle();
+        Assert.Equal("blocks", Assert.Single(model.VisibleTextures).Name);
+    }
+
+    [AvaloniaFact]
     public void SortMenuOrdersTheResultsAndRestoresDictionaryOrder()
     {
         var harness = Opened(Solid("rock_small", 4, 4), Solid("rock_big", 32, 16), Solid("water", 8, 8));

@@ -22,6 +22,25 @@ public sealed class TextureViewerTests
     }
 
     [AvaloniaFact]
+    public void ResolutionFilterFollowsEditsAndClearsOnClose()
+    {
+        var viewer = Loaded(Dictionary("paint", "trim"));
+        viewer.ApplyFilters(new TextureFilters(null, new TextureSize(2, 2), null, null));
+        Assert.Equal(2, viewer.VisibleTextures.Count);
+        Assert.True(viewer.ResizeSelected(8, 8, "point", 4, true));
+        Settle(viewer);
+        Assert.Equal("trim", Assert.Single(viewer.VisibleTextures).Name);
+        Assert.True(viewer.SelectionOutsideResults);
+        Assert.False(viewer.CanEditSelection);
+        Assert.True(viewer.Undo());
+        Settle(viewer);
+        Assert.Equal(2, viewer.VisibleTextures.Count);
+        Assert.False(viewer.SelectionOutsideResults);
+        viewer.CloseDocument();
+        Assert.False(viewer.Filtering);
+    }
+
+    [AvaloniaFact]
     public void TextureSortingUsesPixelCountAndEncodedSizeWithoutReorderingTheDocument()
     {
         Texture compressed = new("Zinc", 16, 16, TextureFormat.BC1Unorm, 1, new byte[128]);

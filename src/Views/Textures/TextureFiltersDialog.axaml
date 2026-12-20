@@ -1,0 +1,25 @@
+<v:TextureToolDialog xmlns="https://github.com/avaloniaui"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:v="using:HikariHopper.Views"
+                     xmlns:c="using:HikariHopper.Views.Controls"
+                     xmlns:ui="using:HikariHopper.Ui"
+                     x:Class="HikariHopper.Views.TextureFiltersDialog"
+                     Heading="FILTER TEXTURES" Width="462" BodyHeight="176">
+  <v:TextureToolDialog.Footer>
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Name="MatchCount" VerticalAlignment="Center" Foreground="{x:Static ui:Theme.TextDim}"
+                 FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.SmallFontSize}" />
+      <c:ChromeToolButton Name="ClearFilters" Grid.Column="1" Width="104" Height="28" Raised="True" Text="Clear filters" />
+    </Grid>
+  </v:TextureToolDialog.Footer>
+  <Grid Margin="16" ColumnDefinitions="108,8,*" RowDefinitions="28,10,28,10,28,10,28">
+    <TextBlock Classes="label" Text="Format" />
+    <c:FlatComboBox Name="FormatCombo" Grid.Column="2" AutomationProperties.Name="Format" />
+    <TextBlock Classes="label" Grid.Row="2" Text="Resolution" />
+    <c:FlatComboBox Name="ResolutionCombo" Grid.Row="2" Grid.Column="2" AutomationProperties.Name="Resolution" />
+    <TextBlock Classes="label" Grid.Row="4" Text="Alpha" />
+    <c:SegmentedSwitch Name="AlphaSwitch" Grid.Row="4" Grid.Column="2" AutomationProperties.Name="Alpha" />
+    <TextBlock Classes="label" Grid.Row="6" Text="Mipmaps" />
+    <c:SegmentedSwitch Name="MipSwitch" Grid.Row="6" Grid.Column="2" AutomationProperties.Name="Mipmaps" />
+  </Grid>
+</v:TextureToolDialog>

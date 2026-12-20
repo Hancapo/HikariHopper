@@ -21,11 +21,13 @@
               <c:ChromeToolButton Name="PART_CloseMark" Width="26" Height="26" Margin="0,0,8,0" HorizontalAlignment="Right"
                                   VerticalAlignment="Center" Bordered="False" CornerRadius="{x:Static ui:Theme.InnerCorner}"
                                   IconKind="close" IconSize="12" IconThickness="1.4" IsTabStop="False"
-                                  AutomationProperties.Name="Cancel" />
+                                  AutomationProperties.Name="Close" />
             </Panel>
             <Panel DockPanel.Dock="Bottom" Height="{x:Static ui:Theme.DialogFooterHeight}" Background="{x:Static ui:Theme.ChromeBg}">
               <Border Height="1" VerticalAlignment="Top" Background="{x:Static ui:Theme.BorderHard}" />
+              <ContentPresenter Margin="16,0,12,0" Content="{TemplateBinding Footer}" VerticalAlignment="Center" />
               <StackPanel Margin="0,0,12,0" Orientation="Horizontal" Spacing="6"
+                          IsVisible="{TemplateBinding Footer, Converter={x:Static ObjectConverters.IsNull}}"
                           HorizontalAlignment="Right" VerticalAlignment="Center">
                 <c:ChromeToolButton Name="PART_CancelButton" Width="88" Height="28" Raised="True" Text="Cancel" />
                 <c:ChromeToolButton Name="PART_ApplyButton" Width="88" Height="28" Primary="True"
