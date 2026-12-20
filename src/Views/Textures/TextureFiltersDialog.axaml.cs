@@ -13,6 +13,7 @@ public partial class TextureFiltersDialog : TextureToolDialog
         InitializeComponent();
         Configure(AlphaSwitch, "Opaque", "Uses alpha");
         Configure(MipSwitch, "Base only", "With mips");
+        Configure(ChangesSwitch, "Modified only");
         foreach (var combo in new[] { FormatCombo, ResolutionCombo })
         {
             combo.PropertyChanged += (_, e) =>
@@ -31,7 +32,7 @@ public partial class TextureFiltersDialog : TextureToolDialog
         {
             setting = true;
             FormatCombo.SelectedIndex = ResolutionCombo.SelectedIndex = 0;
-            AlphaSwitch.SelectedIndex = MipSwitch.SelectedIndex = 0;
+            AlphaSwitch.SelectedIndex = MipSwitch.SelectedIndex = ChangesSwitch.SelectedIndex = 0;
             setting = false;
             ApplyChoices();
             FormatCombo.Focus();
@@ -39,11 +40,12 @@ public partial class TextureFiltersDialog : TextureToolDialog
         ThemedToolTip.Set(ClearFilters, "Clear filters and keep the name search and sort order");
     }
 
-    private void Configure(SegmentedSwitch control, string no, string yes)
+    private void Configure(SegmentedSwitch control, string first, string? second = null)
     {
         control.Sides.Add(new SwitchSide { Text = "Any", Label = "Any", Width = 82 });
-        control.Sides.Add(new SwitchSide { Text = no, Label = no, Width = 112 });
-        control.Sides.Add(new SwitchSide { Text = yes, Label = yes, Width = 114 });
+        control.Sides.Add(new SwitchSide { Text = first, Label = first, Width = second is null ? 226 : 112 });
+        if (second is not null)
+            control.Sides.Add(new SwitchSide { Text = second, Label = second, Width = 114 });
         control.SideRequested += (_, side) =>
         {
             control.SelectedIndex = side;
@@ -57,7 +59,7 @@ public partial class TextureFiltersDialog : TextureToolDialog
     {
         if (!setting && IsOpen)
             ViewModel!.ApplyFilters(new TextureFilters(FormatCombo.CurrentValue as string, ResolutionCombo.CurrentValue as TextureSize,
-                Choice(AlphaSwitch), Choice(MipSwitch)));
+                Choice(AlphaSwitch), Choice(MipSwitch), ChangesSwitch.SelectedIndex == 1));
     }
 
     protected override void OnOpened()
@@ -76,6 +78,7 @@ public partial class TextureFiltersDialog : TextureToolDialog
         Fill(ResolutionCombo, sizes.Select(size => new FlatComboOption($"{size.Width} × {size.Height}", size)), filters.Resolution);
         AlphaSwitch.SelectedIndex = filters.UsesAlpha switch { null => 0, false => 1, true => 2 };
         MipSwitch.SelectedIndex = filters.HasMipmaps switch { null => 0, false => 1, true => 2 };
+        ChangesSwitch.SelectedIndex = filters.ModifiedOnly ? 1 : 0;
         setting = false;
         Refresh();
         FormatCombo.Focus();

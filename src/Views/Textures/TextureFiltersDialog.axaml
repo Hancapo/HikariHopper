@@ -4,7 +4,7 @@
                      xmlns:c="using:HikariHopper.Views.Controls"
                      xmlns:ui="using:HikariHopper.Ui"
                      x:Class="HikariHopper.Views.TextureFiltersDialog"
-                     Heading="FILTER TEXTURES" Width="462" BodyHeight="176">
+                     Heading="FILTER TEXTURES" Width="462" BodyHeight="214">
   <v:TextureToolDialog.Footer>
     <Grid ColumnDefinitions="*,Auto">
       <TextBlock Name="MatchCount" VerticalAlignment="Center" Foreground="{x:Static ui:Theme.TextDim}"
@@ -12,7 +12,7 @@
       <c:ChromeToolButton Name="ClearFilters" Grid.Column="1" Width="104" Height="28" Raised="True" Text="Clear filters" />
     </Grid>
   </v:TextureToolDialog.Footer>
-  <Grid Margin="16" ColumnDefinitions="108,8,*" RowDefinitions="28,10,28,10,28,10,28">
+  <Grid Margin="16" ColumnDefinitions="108,8,*" RowDefinitions="28,10,28,10,28,10,28,10,28">
     <TextBlock Classes="label" Text="Format" />
     <c:FlatComboBox Name="FormatCombo" Grid.Column="2" AutomationProperties.Name="Format" />
     <TextBlock Classes="label" Grid.Row="2" Text="Resolution" />
@@ -21,5 +21,7 @@
     <c:SegmentedSwitch Name="AlphaSwitch" Grid.Row="4" Grid.Column="2" AutomationProperties.Name="Alpha" />
     <TextBlock Classes="label" Grid.Row="6" Text="Mipmaps" />
     <c:SegmentedSwitch Name="MipSwitch" Grid.Row="6" Grid.Column="2" AutomationProperties.Name="Mipmaps" />
+    <TextBlock Classes="label" Grid.Row="8" Text="Changes" />
+    <c:SegmentedSwitch Name="ChangesSwitch" Grid.Row="8" Grid.Column="2" AutomationProperties.Name="Changes" />
   </Grid>
 </v:TextureToolDialog>

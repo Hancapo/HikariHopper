@@ -16,6 +16,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Added sorting by name, resolution, format or file size in the texture editor. Sorting leaves the saved dictionary order unchanged. ([#484](https://github.com/Hancapo/HikariHopper/pull/484))
 - Added live filters for texture format, resolution, alpha and mipmaps. Clearing filters keeps the name search and sort order. ([#487](https://github.com/Hancapo/HikariHopper/pull/487))
 - Added a padlock beside the zoom controls to keep zoom and pan when switching textures. ([#488](https://github.com/Hancapo/HikariHopper/pull/488))
+- Marked unsaved textures with a brass dot and added a Modified only filter to the texture editor. ([#489](https://github.com/Hancapo/HikariHopper/pull/489))
 - Added a toolbar to the world, switched on from the status bar or with T, with a strip at the foot of the view naming the placement picked and its position, rotation or scale. ([#421](https://github.com/Hancapo/HikariHopper/pull/421))
 - Let placements in the world be moved with the move tool's gizmo, along an axis or in a plane, and the moves undone; they last for the session. ([#422](https://github.com/Hancapo/HikariHopper/pull/422))
 - Let placements in the world be turned and scaled with the rotate and scale tools' gizmos, in steps with snap; like moves, they last for the session. ([#423](https://github.com/Hancapo/HikariHopper/pull/423))
@@ -29,6 +30,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Added read-only support for Watch Dogs (2014). Browse FAT/DAT archives, view textures and models, and press F6 to fly through Chicago. ([#482](https://github.com/Hancapo/HikariHopper/pull/482))
 
 ### Fixed
+
+- Fixed the texture preview getting stuck when a texture was renamed while its image was loading. ([#489](https://github.com/Hancapo/HikariHopper/pull/489))
 
 #### Red Dead Redemption 2
 

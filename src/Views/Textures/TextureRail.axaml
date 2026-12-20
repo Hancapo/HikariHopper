@@ -51,6 +51,12 @@
     <Style Selector="Panel.row.selected Border.thumbnail">
       <Setter Property="BorderBrush" Value="{x:Static ui:Theme.SelectionInk}" />
     </Style>
+    <Style Selector="Panel.row Border.modified">
+      <Setter Property="Background" Value="{x:Static ui:Theme.Brass}" />
+    </Style>
+    <Style Selector="Panel.row.selected Border.modified">
+      <Setter Property="Background" Value="{x:Static ui:Theme.BrassOnSelection}" />
+    </Style>
     <Style Selector="Panel.row c|LucideIcon">
       <Setter Property="Stroke" Value="{x:Static ui:Theme.InkAsset}" />
     </Style>
@@ -110,8 +116,13 @@
                                   IsVisible="{Binding ThumbnailUrl, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
                   </Panel>
                 </Border>
-                <v:TextureName Classes="name" Margin="68,10,12,0"
-                               Query="{Binding $parent[v:TextureRail].DataContext.TextureSearch}" />
+                <Grid ColumnDefinitions="*,Auto" Margin="68,10,12,0" VerticalAlignment="Top">
+                  <v:TextureName Classes="name" Query="{Binding $parent[v:TextureRail].DataContext.TextureSearch}" />
+                  <Panel Grid.Column="1" Width="18" Height="18" Background="Transparent" IsVisible="{Binding Modified}"
+                         ToolTip.Tip="Unsaved changes" AutomationProperties.Name="Unsaved changes">
+                    <Border Classes="modified" Width="8" Height="8" CornerRadius="4" HorizontalAlignment="Right" Margin="0,0,2,0" />
+                  </Panel>
+                </Grid>
                 <TextBlock Classes="dimensions" Margin="68,33,0,0" Text="{Binding Dimensions}" />
                 <StackPanel Classes="info" Orientation="Horizontal" Spacing="10"
                             HorizontalAlignment="Right" VerticalAlignment="Top">
@@ -126,7 +137,7 @@
       </ScrollViewer>
       <StackPanel Name="NoResults" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
         <c:LucideIcon IconName="search" Stroke="{x:Static ui:Theme.TextFaint}" Width="22" Height="22" HorizontalAlignment="Center" />
-        <TextBlock Text="No matching textures" Foreground="{x:Static ui:Theme.Text}" HorizontalAlignment="Center" />
+        <TextBlock Name="NoResultsTitle" Text="No matching textures" Foreground="{x:Static ui:Theme.Text}" HorizontalAlignment="Center" />
         <TextBlock Name="NoResultsHint" Foreground="{x:Static ui:Theme.TextDim}" />
         <c:ChromeToolButton Name="ClearEmptySearch" Text="Clear search" Width="108" Height="28" HorizontalAlignment="Center" />
       </StackPanel>

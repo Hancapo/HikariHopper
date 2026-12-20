@@ -65,6 +65,10 @@ public sealed partial class TextureItem : ObservableObject
     [ObservableProperty]
     public partial bool TextureSelected { get; internal set; }
 
+    /// <summary>The texture is new or differs from its last saved name or pixels.</summary>
+    [ObservableProperty]
+    public partial bool Modified { get; internal set; }
+
     internal void SetThumbnail(string url, Bitmap? bitmap)
     {
         Bitmap? previous = Thumbnail;

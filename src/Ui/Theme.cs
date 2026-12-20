@@ -104,6 +104,7 @@ public static class Theme
 
     // Brass: the app emblem, and search matches.
     public static IImmutableSolidColorBrush Brass { get; } = Hex(Rendering.ThemeColours.Brass);
+    public static IImmutableSolidColorBrush BrassOnSelection { get; } = Hex("#A26207");
 
     // Kept for archive-parsing failures surfaced in the status bar. Outside the
     // character palette on purpose — nothing else in the UI should be red.

@@ -108,6 +108,7 @@ public sealed class CompressionTests
         Assert.True(viewer.OptimizeSelectedCompression());
         Settle(viewer);
         Assert.Equal(TextureFormat.BC1Unorm, viewer.Dictionary!.Textures[0].Format);
+        Assert.Equal("tex_0", Assert.Single(viewer.TexturesModel, item => item.Modified).Name);
         for (int index = 1; index < 5; index++)
             Assert.Same(set.Textures[index], viewer.Dictionary.Textures[index]);
         Assert.Equal([0, 1, 2, 3, 4], viewer.SelectedRows);
@@ -115,6 +116,7 @@ public sealed class CompressionTests
         Assert.Equal("Optimize compression", viewer.UndoLabel);
         Assert.True(viewer.Undo());
         Settle(viewer);
+        Assert.DoesNotContain(viewer.TexturesModel, item => item.Modified);
         viewer.SelectTexture(1);
         Assert.False(viewer.CanOptimizeCompression);
         Assert.False(viewer.OptimizeSelectedCompression());

@@ -253,6 +253,46 @@ public sealed class TextureWindowTests
     }
 
     [AvaloniaFact]
+    public void ModifiedOnlyFiltersUnsavedRowsAndUpdatesOnSaveAndUndo()
+    {
+        var harness = Opened(Solid("rock", 8, 8), Solid("water", 8, 8));
+        var model = harness.ViewModel;
+        var rail = harness.Window.Rail;
+        IEnumerable<Border> Dots() => rail.GetVisualDescendants().OfType<Border>()
+            .Where(dot => dot.Classes.Contains("modified") && dot.IsEffectivelyVisible);
+        Assert.Empty(Dots());
+        Assert.True(model.RenameSelected("rock_detail"));
+        harness.Settle();
+        Assert.Equal(Ui.Theme.BrassOnSelection, Assert.Single(Dots()).Background);
+        model.SelectTexture(1);
+        harness.Settle();
+        Assert.Equal(Ui.Theme.Brass, Assert.Single(Dots()).Background);
+
+        var dialog = (TextureFiltersDialog)harness.Window.OpenToolDialog(TextureTool.Filters);
+        dialog.ChangesSwitch.Pick(1);
+        Assert.Equal("1 of 2 textures", dialog.MatchCount.Text);
+        Assert.Equal("rock_detail", Assert.Single(model.VisibleTextures).Name);
+        dialog.Close();
+        model.TextureSearch = "missing";
+        Assert.Empty(model.VisibleTextures);
+        model.TextureSearch = "";
+        model.SaveCompleted(model.Generation, "test.ytd", null);
+        harness.Settle();
+        Assert.Empty(Dots());
+        Assert.Empty(model.VisibleTextures);
+        Assert.Equal("No modified textures", rail.NoResultsTitle.Text);
+        Assert.True(model.Undo());
+        harness.Settle();
+        Assert.Single(Dots());
+        Assert.Single(model.VisibleTextures);
+        dialog = (TextureFiltersDialog)harness.Window.OpenToolDialog(TextureTool.Filters);
+        Assert.Equal(1, dialog.ChangesSwitch.SelectedIndex);
+        dialog.ClearFilters.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(0, dialog.ChangesSwitch.SelectedIndex);
+        Assert.Equal("2 of 2 textures", dialog.MatchCount.Text);
+    }
+
+    [AvaloniaFact]
     public void ClearingFiltersDuringAnAlphaScanKeepsTheNameSearch()
     {
         var harness = Opened(Solid("rock", 8, 8), Solid("water", 8, 8));

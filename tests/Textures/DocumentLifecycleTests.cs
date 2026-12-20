@@ -35,6 +35,7 @@ public sealed class DocumentLifecycleTests
         Settle(viewer);
         Assert.Equal(1, tries);
         Assert.True(viewer.Modified);
+        Assert.True(viewer.TexturesModel[0].Modified);
         Assert.False(viewer.OperationBusy);
         Assert.Contains("Could not save tri.ytd", viewer.Status);
 
@@ -71,6 +72,7 @@ public sealed class DocumentLifecycleTests
         Settle(viewer);
         Assert.Equal(3, tries);
         Assert.False(viewer.Modified);
+        Assert.False(viewer.TexturesModel[0].Modified);
     }
 
     [AvaloniaFact]

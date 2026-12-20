@@ -24,6 +24,7 @@ public sealed class ImageImportTests
         Assert.True(await viewer.ImportImagesFromFiles());
         Settle(viewer);
         Assert.Equal(["detail", "existing", "paint"], Names(viewer).Order());
+        Assert.Equal(["detail", "paint"], viewer.TexturesModel.Where(item => item.Modified).Select(item => item.Name).Order());
         Assert.Equal(["Import images"], dialogs.Titles);
         Assert.Equal("Import textures", viewer.UndoLabel);
 
