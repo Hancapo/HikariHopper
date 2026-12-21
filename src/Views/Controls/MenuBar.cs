@@ -97,7 +97,7 @@ internal sealed class MenuBar
             Close(open);
         title.Open();
         if (light && title.IsOpen())
-            Move(title, 1);
+            Move(title.Menu, 1);
     }
 
     private void Watch(TopLevel? next)
@@ -131,17 +131,29 @@ internal sealed class MenuBar
     {
         if (e.Handled || e.KeyModifiers != KeyModifiers.None || OpenTitle is not { } open)
             return;
+        ItemsControl menu = open.Menu;
+        while (menu.Items.OfType<RetroMenuItem>().FirstOrDefault(row => row.IsSubMenuOpen) is { } child)
+            menu = child;
+        var lit = Items(menu).FirstOrDefault(row => row.IsSelected);
         switch (e.Key)
         {
+            case Key.Left or Key.Escape when menu is RetroMenuItem parent:
+                parent.IsSubMenuOpen = false;
+                parent.IsSelected = true;
+                break;
+            case Key.Right or Key.Enter or Key.Space when lit is { HasSubMenu: true }:
+                lit.IsSubMenuOpen = true;
+                Move(lit, 1);
+                break;
             case Key.Left or Key.Right:
                 Step(open, e.Key == Key.Right ? 1 : -1);
                 break;
             case Key.Up or Key.Down:
-                Move(open, e.Key == Key.Down ? 1 : -1);
+                Move(menu, e.Key == Key.Down ? 1 : -1);
                 break;
             case Key.Enter or Key.Space:
                 // Closed first, as a click on it does, so what it opens comes up over the window, not the menu.
-                if (Lit(open) is { } item)
+                if (lit is { } item)
                 {
                     Close(open);
                     // Checked or cleared first, as Avalonia's own menus do before the click, so the item sees itself
@@ -186,22 +198,20 @@ internal sealed class MenuBar
     }
 
     // The items the keys move through: those shown that can be used, not the separators.
-    private static List<RetroMenuItem> Items(Title title) =>
-        [.. title.Menu.Items.OfType<RetroMenuItem>().Where(item => item.IsVisible && item.IsEffectivelyEnabled)];
-
-    // The item lit, by the pointer or the keys.
-    private static RetroMenuItem? Lit(Title title) => Items(title).FirstOrDefault(item => item.IsSelected);
+    private static List<RetroMenuItem> Items(ItemsControl menu) =>
+        [.. menu.Items.OfType<RetroMenuItem>().Where(item => item.IsVisible && item.IsEffectivelyEnabled)];
 
     // Lights the next item that can be used, round from the last to the first; the first or last when none is lit.
-    private static void Move(Title title, int by)
+    private static void Move(ItemsControl menu, int by)
     {
-        List<RetroMenuItem> items = Items(title);
+        List<RetroMenuItem> items = Items(menu);
         if (items.Count == 0)
             return;
-        int at = Lit(title) is { } lit ? items.IndexOf(lit) : -1;
+        int at = items.FindIndex(item => item.IsSelected);
         int next = at < 0 ? (by > 0 ? 0 : items.Count - 1) : ((at + by) % items.Count + items.Count) % items.Count;
         // Only that one lit, whatever the pointer lit before.
-        foreach (RetroMenuItem item in title.Menu.Items.OfType<RetroMenuItem>())
+        foreach (RetroMenuItem item in menu.Items.OfType<RetroMenuItem>())
             item.IsSelected = item == items[next];
+        items[next].BringIntoView();
     }
 }

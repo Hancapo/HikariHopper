@@ -555,28 +555,22 @@ public sealed partial class ExplorerViewModel
         }
         if (texture)
         {
-            OpenHitDictionary(name, file);
+            OpenTextureDictionary(name, file.Source, file.Data, file.Target);
+            return;
         }
-        else if (text)
+        if (text && !TextDocument.LooksLikeText(file.Data))
         {
-            if (!TextDocument.LooksLikeText(file.Data))
-            {
-                SetStatus($"{name} isn't a text file");
-                return;
-            }
+            SetStatus($"{name} isn't a text file");
+            return;
+        }
+        RecentSource(file.Source).Remember();
+        if (text)
             TextFileOpened?.Invoke(this, new TextFile(TextDocument.Load(name, file.Data)) { SaveTarget = SaveTargetOf(file.Source, file.Target, name) });
-            SetStatus($"Opened {name}");
-        }
         else if (model)
-        {
             ModelFileOpened?.Invoke(this, ModelFileOf(hit, file));
-            SetStatus($"Opened {name}");
-        }
         else
-        {
             ImageFileOpened?.Invoke(this, new ImageViewerViewModel(name, file.Data));
-            SetStatus($"Opened {name}");
-        }
+        SetStatus($"Opened {name}");
     }
 
     /// <summary>
@@ -587,18 +581,6 @@ public sealed partial class ExplorerViewModel
         RunReader([PlaceOf(hit)], ReaderGame(), ReaderFolder(), (reader, records) =>
             new[] { (reader.ReadEntryBytes(records[0]), reader.EntrySourcePath(records[0]),
                 reader.InArchive && reader.ArchiveWritable ? reader.GetArchiveEntryTarget(records[0]) : null) })[0];
-
-    /// <summary>A texture dictionary, or a drawable's own, in the texture editor, saving back into its RPF.</summary>
-    private void OpenHitDictionary(string name, (byte[] Data, string Source, ArchiveEntryTarget? Target) file,
-        Action<SavedDocument>? afterSave = null)
-    {
-        ArchiveEntryTarget? target = file.Target;
-        TextureViewer.OpenDictionary(name, file.Source, file.Data,
-            sourceSaver: target is not null ? target.Save : null,
-            sourcePrepare: target is not null ? () => PrepareTextureWrite(target) : null,
-            sourceRootPath: target?.RootPath ?? "", afterSave: afterSave);
-        SetStatus($"Opening {name}");
-    }
 
     /// <summary>
     /// A 3D file found by search, with its textures found as they are from its folder: the dictionaries named for it

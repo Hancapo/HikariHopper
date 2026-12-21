@@ -56,6 +56,8 @@ public class RetroMenuItem : MenuItem
     private Control? content;
     private Border? bridge;
     private Panel? submenuFrame;
+    internal double SubmenuWidth { get; set; } = Ui.Theme.MenuWidth;
+    internal Control? RowContent { get; init; }
     // Avalonia toggles IsChecked just before raising Click, in the same call; this marks that window.
     private bool checkChangedPending;
 
@@ -120,10 +122,16 @@ public class RetroMenuItem : MenuItem
         label = e.NameScope.Find<TextBlock>("PART_Text");
         shortcut = e.NameScope.Find<TextBlock>("PART_Shortcut");
         content = e.NameScope.Find<Control>("PART_Content");
+        if (RowContent is not null && content is DockPanel panel)
+        {
+            panel.Children.Clear();
+            panel.Children.Add(RowContent);
+        }
         bridge = e.NameScope.Find<Border>("PART_SubmenuBridge");
         submenuFrame = e.NameScope.Find<Panel>("PART_SubmenuFrame");
         if (submenuFrame is not null)
         {
+            submenuFrame.Width = SubmenuWidth;
             Thickness shadow = Ui.Theme.MenuShadowMargin;
             submenuFrame.Margin = new Thickness(0, 0, shadow.Left + shadow.Right, shadow.Bottom);
         }
@@ -234,6 +242,6 @@ public class RetroMenuItem : MenuItem
         shortcut.IsVisible = ShortcutText.Length > 0;
         // Dim, not faint: the menu is a raised surface, where faint ink is too light to read at this size.
         shortcut.Foreground = enabled ? Ui.Theme.TextDim : Ui.Theme.TextFaint;
-        content.Margin = new Thickness(32, 0, HasSubMenu ? 26 : 10, 0);
+        content.Margin = new Thickness(RowContent is null ? 32 : 8, 0, HasSubMenu ? 26 : 10, 0);
     }
 }

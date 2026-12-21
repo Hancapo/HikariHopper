@@ -47,6 +47,8 @@ public partial class MenuRow : UserControl
         Bind(GoButton, "GoMenu");
         Bind(HelpButton, "HelpMenu");
         OpenGameItem = menus[FileButton].Items.OfType<RetroMenuItem>().First(item => item.Tag is "OpenGame");
+        openRecent = menus[FileButton].Items.OfType<RetroMenuItem>().Single(item => item.Tag is "OpenRecent");
+        openRecent.SubmenuWidth = RecentMenuWidth;
         // A change while its rows are open (a game loading in another tab) waits until they close, so the rows under the
         // pointer stay put.
         OpenGameItem.PropertyChanged += (_, e) =>
@@ -198,6 +200,8 @@ public partial class MenuRow : UserControl
 
     private void Open(MenuBarButton button)
     {
+        if (button == FileButton)
+            RefreshRecentFiles();
         RetroMenu menu = menus[button];
         // Over a world, a window of its own, as the viewers' menus are: the world's view is a native window, which
         // would cover a menu drawn in the main window, so it would have to hide while the menu is open.

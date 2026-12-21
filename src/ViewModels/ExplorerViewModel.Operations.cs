@@ -486,7 +486,7 @@ public sealed partial class ExplorerViewModel
             Path.TrimEndingDirectorySeparator(Path.GetFullPath(right)), StringComparison.OrdinalIgnoreCase);
     }
 
-    private void OpenTextureDictionary(EntryRecord entry, Action<SavedDocument>? afterSave = null)
+    private void OpenTextureDictionary(EntryRecord entry)
     {
         byte[] data;
         string sourcePath;
@@ -503,11 +503,16 @@ public sealed partial class ExplorerViewModel
             SetStatus($"Could not open texture dictionary: {error.Message}");
             return;
         }
-        TextureViewer.OpenDictionary(entry.Name, sourcePath, data,
-            sourceSaver: sourceTarget is not null ? sourceTarget.Save : null,
-            sourcePrepare: sourceTarget is not null ? () => PrepareTextureWrite(sourceTarget) : null,
-            sourceRootPath: sourceTarget?.RootPath ?? "", afterSave: afterSave);
-        SetStatus($"Opening {entry.Name}");
+        OpenTextureDictionary(entry.Name, sourcePath, data, sourceTarget);
+    }
+
+    private void OpenTextureDictionary(string name, string source, byte[] data, ArchiveEntryTarget? target)
+    {
+        TextureViewer.OpenDictionary(name, source, data,
+            sourceSaver: target is not null ? target.Save : null,
+            sourcePrepare: target is not null ? () => PrepareTextureWrite(target) : null,
+            sourceRootPath: target?.RootPath ?? "", onLoaded: RecentSource(source).Remember);
+        SetStatus($"Opening {name}");
     }
 
     private void PrepareArchiveWrite(string rootPath)
