@@ -33,6 +33,7 @@
           </c:RetroMenuItem.IsEnabled>
         </c:RetroMenuItem>
       </c:RetroMenuItem>
+      <c:RetroMenuItem Tag="OpenRecent" Text="Open recent" IconName="clock" />
       <c:RetroMenuSeparator />
       <c:RetroMenuItem Text="Close archive or folder" IconName="folder-x" IsEnabled="{Binding ActiveBridge.CanCloseArchiveOrFolder}" Triggered="OnCloseArchive" />
       <c:RetroMenuSeparator />

@@ -6,17 +6,19 @@ using HikariHopper.Core;
 namespace HikariHopper.ViewModels;
 
 // Only paths survive a close. The provider, its open archives and the viewers belong to the old tab.
-internal sealed record TabLocation(string Game, string Folder, string Address)
+internal sealed record TabLocation(string Game, string Folder, string Address, bool OpenFile = false)
 {
     internal static TabLocation From(ExplorerViewModel tab, string? address = null) =>
         new(tab.GamePath, tab.FolderPath, tab.LocationAddress(address ?? tab.AddressText));
 
     internal void OpenIn(ExplorerViewModel tab)
     {
-        if (Folder.Length > 0 && !tab.OpenFolder(Folder))
+        if (Folder.Length > 0 && !string.Equals(tab.FolderPath, Folder, StringComparison.OrdinalIgnoreCase) && !tab.OpenFolder(Folder))
             return;
-        if (Address.Length > 0)
-            tab.GoToAddress(Address);
+        if (Address.Length == 0 || !tab.GoToAddress(Address))
+            return;
+        if (OpenFile && string.Equals(tab.SelectedName, Path.GetFileName(Address), StringComparison.OrdinalIgnoreCase))
+            tab.ActivateEntry(tab.SelectedIndex);
     }
 }
 
@@ -117,9 +119,25 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         OpenTab(location, row, reuse: reuse);
     }
 
+    internal void OpenRecentFile(RecentFile file)
+    {
+        ExplorerViewModel tab = ActiveBridge;
+        if (RefusedWhileWriting(tab))
+            return;
+        var location = new TabLocation(file.Game, file.Folder, file.Address, OpenFile: true);
+        if (tab.HasWorkspace && !tab.EntryOperationBusy && !tab.InWorld && !tab.IsSearching
+            && string.Equals(tab.GamePath, file.Game, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(tab.FolderPath, file.Folder, StringComparison.OrdinalIgnoreCase))
+        {
+            location.OpenIn(tab);
+            return;
+        }
+        OpenTab(location, activeIndex + 1, reuse: !tab.HasWorkspace && !tab.EntryOperationBusy);
+    }
+
     private ExplorerViewModel OpenTab(TabLocation location, int index, ExplorerViewModel? copyTreeFrom = null, bool reuse = false)
     {
-        int row = reuse ? 0 : AddTab();
+        int row = reuse ? activeIndex : AddTab();
         ExplorerViewModel tab = tabs[row];
         if (index < row)
             MoveTab(row, index);
@@ -132,6 +150,8 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         }
         if (location.Game.Length > 0)
             tab.OpenGame(location.Game);
+        if (location.OpenFile)
+            ActivateTab(tabs.IndexOf(tab));
         if (location.Game.Length == 0 || tab.HasGame)
             location.OpenIn(tab);
         if (copyTreeFrom is not null)

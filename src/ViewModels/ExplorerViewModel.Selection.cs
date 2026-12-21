@@ -275,6 +275,9 @@ public sealed partial class ExplorerViewModel
         }
     }
 
+    private string CopyPathOf(EntryRecord entry) =>
+        Provider.InArchive ? $"{Provider.ArchivePath}::{entry.Path}" : GameChildPath(entry.Path);
+
     public void CopySelectedPath()
     {
         List<EntryRecord> selection = SelectedEntries();
@@ -285,9 +288,7 @@ public sealed partial class ExplorerViewModel
             CopySearchPaths(SelectedHits());
             return;
         }
-        List<string> values = Provider.InArchive
-            ? selection.Select(entry => $"{Provider.ArchivePath}::{entry.Path}").ToList()
-            : selection.Select(entry => GameChildPath(entry.Path)).ToList();
+        List<string> values = [.. selection.Select(CopyPathOf)];
         _ = AppServices.Clipboard.SetTextAsync(string.Join("\n", values));
         SetStatus($"Copied {(values.Count == 1 ? "path" : $"{values.Count} paths")}");
     }
@@ -434,6 +435,13 @@ public sealed partial class ExplorerViewModel
         OpenArchiveEntry(entry);
     }
 
+    private RecentFile RecentSource(string source)
+    {
+        string folder = gameHits ? "" : FolderPath;
+        string path = source.Replace("::", "\\").Replace('/', '\\');
+        return new RecentFile(GamePath, folder, GameEditionId, Path.Combine(folder.Length > 0 ? folder : GamePath, path));
+    }
+
     /// <summary>Reads a text file and hands it to the text viewer, unless it is too big or isn't really text.</summary>
     private void OpenTextFile(EntryRecord entry)
     {
@@ -457,6 +465,7 @@ public sealed partial class ExplorerViewModel
             SetStatus($"{entry.Name} isn't a text file");
             return;
         }
+        RecentSource(CopyPathOf(entry)).Remember();
         TextFileOpened?.Invoke(this, new TextFile(TextDocument.Load(entry.Name, data)) { SaveTarget = SaveTargetOf(entry) });
         SetStatus($"Opened {entry.Name}");
     }
@@ -479,6 +488,7 @@ public sealed partial class ExplorerViewModel
             SetStatus($"Could not open {entry.Name}: {error.Message}");
             return;
         }
+        RecentSource(CopyPathOf(entry)).Remember();
         ImageFileOpened?.Invoke(this, new ImageViewerViewModel(entry.Name, data));
         SetStatus($"Opened {entry.Name}");
     }
@@ -504,6 +514,7 @@ public sealed partial class ExplorerViewModel
             SetStatus($"Could not open {entry.Name}: {error.Message}");
             return;
         }
+        RecentSource(CopyPathOf(entry)).Remember();
         ModelFileOpened?.Invoke(this, WithGameInputs(new ModelFile(entry.Name, data)
         {
             Source = new(Provider.Game, entry.ArchiveItem?.Node.Root.SourcePath),

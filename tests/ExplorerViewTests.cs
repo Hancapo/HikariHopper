@@ -318,6 +318,52 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void OpenRecentShowsFileNamesAndPathsAndClearsOnlyFileHistory()
+    {
+        Explorer ui = OpenExplorer();
+        var menus = ui.Find<MenuRow>();
+        var file = menus.MenuFor(menus.FileButton);
+        var recent = file.Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text == "Open recent");
+        Views.Controls.RetroMenuItem[] Open()
+        {
+            menus.Toggle(menus.FileButton);
+            Pump();
+            Assert.True(file.IsOpen);
+            recent.IsSubMenuOpen = true;
+            Pump();
+            return [.. recent.Items.OfType<Views.Controls.RetroMenuItem>()];
+        }
+        Assert.Equal("No recent files", Assert.Single(Open()).Text);
+        menus.Toggle(menus.FileButton);
+        Pump();
+        new RecentFile(Work, "", "legacy", Path.Combine(Work, "common.rpf", "data", "timecycle", "w_clear.xml")).Remember();
+        var items = Open();
+        Assert.Equal(["w_clear.xml", "Clear history"], items.Select(item => item.Text));
+        Assert.Contains(items[0].GetVisualDescendants().OfType<TextBlock>(), label => label.Text == @"GTA V Legacy  ·  common.rpf\data\timecycle");
+        Click(ui.Window, items[1].TranslatePoint(new Point(48, 12), ui.Window)!.Value);
+        Assert.Empty(RecentFile.Read());
+        Assert.Single(ui.Tabs.RecentGames);
+    }
+
+    [AvaloniaFact]
+    public void TheKeyboardReopensARecentFileInItsViewer()
+    {
+        Explorer ui = OpenExplorer();
+        new RecentFile(Work, "", "legacy", Path.Combine(Work, "file001.txt")).Remember();
+        var menus = ui.Find<MenuRow>();
+        menus.Toggle(menus.FileButton);
+        Pump();
+        for (int i = 0; i < 4; i++)
+            Key(ui.Window, PhysicalKey.ArrowDown);
+        Key(ui.Window, PhysicalKey.ArrowRight);
+        Key(ui.Window, PhysicalKey.Enter);
+        Assert.False(menus.MenuFor(menus.FileButton).IsOpen);
+        Assert.Equal("file001.txt", ui.Bridge.SelectedName);
+        Assert.NotNull(ui.Session.TextViewer);
+        ui.Session.TextViewer.CloseWithoutAsking();
+    }
+
+    [AvaloniaFact]
     public void FileOpenGameListsTheGamesAsTheLauncherDoes()
     {
         Explorer ui = OpenExplorer(openGame: false);
@@ -332,7 +378,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         })];
 
         // Open game and Open, each a submenu, where the three Open items were.
-        Assert.Equal(["New tab", "-", "Open game", "Open", "-", "Close archive or folder", "-", "Exit"],
+        Assert.Equal(["New tab", "-", "Open game", "Open", "Open recent", "-", "Close archive or folder", "-", "Exit"],
             file.Items.Select(item => (item as Views.Controls.RetroMenuItem)?.Text ?? "-"));
         Views.Controls.RetroMenuItem open = file.Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text == "Open");
         Assert.Equal(["Archive…|||Ctrl+Shift+O", "Folder…|||Ctrl+Shift+D"], Shown(open));

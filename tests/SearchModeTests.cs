@@ -267,6 +267,7 @@ public sealed class SearchModeTests : ExplorerTestBase
         bridge.ActivateEntry(Row(bridge, "x64i.rpf/levels/gta5/props/v_street.rpf/notes/readme.txt"));
         Assert.True(bridge.IsSearching);
         Assert.Equal("readme.txt", opened?.Document.Name);
+        Assert.Equal(@"x64i.rpf\levels\gta5\props\v_street.rpf\notes", Assert.Single(RecentFile.Read()).Parent);
         // Saved back where it was found, into its RPF, as from its folder.
         Assert.NotNull(opened?.SaveTarget);
         Assert.Equal(3, bridge.SearchHitCount);

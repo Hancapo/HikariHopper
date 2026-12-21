@@ -37,7 +37,7 @@ public static class QtElide
         return text[..leftPos] + Ellipsis + text[rightPos..];
     }
 
-    private static double Measure(string text, Typeface typeface, double size)
+    internal static double Measure(string text, Typeface typeface, double size)
     {
         using var layout = new TextLayout(text, typeface, size, Brushes.Black);
         return layout.WidthIncludingTrailingWhitespace;

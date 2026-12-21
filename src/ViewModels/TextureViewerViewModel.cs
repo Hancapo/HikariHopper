@@ -322,12 +322,12 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     /// </summary>
     public void OpenDictionary(string name, string sourcePath, byte[] data,
         Action<byte[]>? sourceSaver = null, Action? sourcePrepare = null, string sourceRootPath = "",
-        Action<SavedDocument>? afterSave = null, bool savesEachChange = false)
+        Action<SavedDocument>? afterSave = null, bool savesEachChange = false, Action? onLoaded = null)
     {
         byte[] copy = data.ToArray();
         RequestDocumentChange(() =>
         {
-            OpenDictionaryNow(name, sourcePath, copy, sourceSaver, sourcePrepare, sourceRootPath);
+            OpenDictionaryNow(name, sourcePath, copy, sourceSaver, sourcePrepare, sourceRootPath, onLoaded);
             this.afterSave = afterSave;
             this.savesEachChange = savesEachChange;
             failedEachChange = -1;
@@ -477,7 +477,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
             Dispatcher.UIThread.Post(action);
     }
 
-    private void OpenDictionaryNow(string name, string path, byte[] data, Action<byte[]>? saver, Action? prepare, string rootPath)
+    private void OpenDictionaryNow(string name, string path, byte[] data, Action<byte[]>? saver, Action? prepare, string rootPath, Action? onLoaded)
     {
         ResetDocument();
         sourceName = name;
@@ -501,12 +501,12 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
                 if (drawable)
                 {
                     YdrTextureDocument document = YdrTextureDocument.Read(data);
-                    Post(() => DrawableLoaded(token, document));
+                    Post(() => DrawableLoaded(token, document, onLoaded));
                 }
                 else
                 {
                     TextureSet loaded = YtdSaving.Read(data);
-                    Post(() => DictionaryLoaded(token, loaded));
+                    Post(() => DictionaryLoaded(token, loaded, onLoaded));
                 }
             }
             catch (Exception exception)
@@ -569,7 +569,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         SetStatus("No texture dictionary loaded");
     }
 
-    private void DrawableLoaded(int token, YdrTextureDocument document)
+    private void DrawableLoaded(int token, YdrTextureDocument document, Action? onLoaded)
     {
         if (token != generation)
             return;
@@ -583,15 +583,16 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         }
         ydrDocument = document;
         OpenRequested?.Invoke(this, EventArgs.Empty);
-        DictionaryLoaded(token, document.Dictionary);
+        DictionaryLoaded(token, document.Dictionary, onLoaded);
     }
 
     /// <summary>Python <c>_dictionary_loaded</c>; tests call it with the current <see cref="Generation"/>.</summary>
-    internal void DictionaryLoaded(int token, TextureSet loaded)
+    internal void DictionaryLoaded(int token, TextureSet loaded, Action? onLoaded = null)
     {
         if (token != generation)
             return;
         dictionary = loaded;
+        onLoaded?.Invoke();
         RememberSavedTextures(loaded);
         SetTextures(loaded.Textures);
         loading = false;
