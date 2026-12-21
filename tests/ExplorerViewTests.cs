@@ -476,9 +476,38 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.Equal(["x64"], Paths());
         Assert.Equal(0, ui.Tabs.ActiveIndex);
         // A lone tab has no others to close.
-        Assert.Equal([("Duplicate tab", ""), ("Close tab", "Ctrl+W")], Menu(0));
+        Assert.Equal([("Duplicate tab", ""), ("Close tab", "Ctrl+W"), ("Reopen closed tab", "Ctrl+Shift+T")], Menu(0));
+        Choose("Reopen closed tab");
+        Assert.Equal(["x64", "update"], Paths());
+        Assert.Equal(1, ui.Tabs.ActiveIndex);
+        Key(ui.Window, PhysicalKey.T, RawInputModifiers.Control | RawInputModifiers.Shift);
+        Assert.Equal(["x64", "update", "mods"], Paths());
+        Key(ui.Window, PhysicalKey.T, RawInputModifiers.Control | RawInputModifiers.Shift);
+        Assert.Equal(["x64", "update", "update", "mods"], Paths());
+        Assert.Equal(2, ui.Tabs.ActiveIndex);
+        Assert.DoesNotContain(("Reopen closed tab", "Ctrl+Shift+T"), Menu(2));
         Choose("Close tab");
+        Assert.Equal(["x64", "update", "mods"], Paths());
+    }
+
+    [AvaloniaFact]
+    public void ReopeningTheLastTabRestoresItsGameFolderAndNestedArchive()
+    {
+        Explorer ui = OpenExplorer();
+        string folder = Path.Combine(Work, "folder00");
+        SaveArchive(Path.Combine(folder, "outer.rpf"), ("inner.rpf", Archive("inner.rpf", ("deep/car.txt", "x"))));
+        const string address = @"outer.rpf\inner.rpf\deep";
+        Assert.True(ui.Bridge.OpenFolder(folder));
+        Assert.True(ui.Bridge.GoToAddress(address));
+        Key(ui.Window, PhysicalKey.W, RawInputModifiers.Control);
         Assert.False(ui.Bridge.HasWorkspace);
+        Key(ui.Window, PhysicalKey.T, RawInputModifiers.Control | RawInputModifiers.Shift);
+        Settle(ui.Tabs);
+        Assert.Single(ui.Tabs.Tabs);
+        Assert.Equal(Work, ui.Bridge.GamePath);
+        Assert.Equal(folder, ui.Bridge.FolderPath);
+        Assert.Equal(address, ui.Bridge.AddressText);
+        Assert.Equal(["car.txt"], ListedNames(ui.Bridge));
     }
 
     [AvaloniaFact]
@@ -519,9 +548,10 @@ public sealed class ExplorerViewTests : ExplorerTestBase
 
         // An RPF from outside the game opened in the game's tab: the copy has both, at the same folder of that RPF.
         ui.Tabs.ActivateTab(ui.Tabs.Tabs.IndexOf(source));
+        SaveArchive(Path.Combine(Work, "props.rpf"), ("stream/props/other.ydr", "x"));
         source.OpenArchive(outside);
         Settle(source);
-        source.GoToAddress(@"props.rpf\stream\props");
+        source.GoToAddress(Path.Combine(outside, "stream", "props"));
         Settle(source);
         Assert.True(source.HasGame && source.ArchiveIsRoot);
         Assert.Equal(@"props.rpf\stream\props", source.AddressText);

@@ -108,13 +108,10 @@ public sealed partial class ExplorerViewModel
     {
         if (EntryOperationBusy || InWorld || address.Length == 0)
             return;
-        // A game file could have the same name as an archive opened from outside it.
-        if (ArchiveIsRoot)
-            address = Path.Combine(Path.GetDirectoryName(Provider.ArchivePath)!, address);
         if (newTab)
             OpenInNewTabRequested?.Invoke(this, address);
         else
-            GoToAddress(address);
+            GoToAddress(LocationAddress(address));
     }
 
     internal string TreeAddress(string key)

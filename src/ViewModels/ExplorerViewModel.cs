@@ -452,6 +452,14 @@ public sealed partial class ExplorerViewModel : ObservableObject
         PublishOpenedGame();
     }
 
+    private TabLocation? pendingLocation;
+
+    internal void LoadGameAt(TabLocation location)
+    {
+        if (OpenGameAsync(location.Game))
+            pendingLocation = location;
+    }
+
     /// <summary>Loads the game's keys in the background; false while another operation runs.</summary>
     public bool OpenGameAsync(string path)
     {
@@ -503,13 +511,10 @@ public sealed partial class ExplorerViewModel : ObservableObject
             SetStatus($"Could not load game: {error.Message}");
         }
         SetGameLoading(false);
-        // Loaded to open a folder with it (OpenFolderWithGame), once it's no longer loading.
-        if (folderAsked is { } folder)
-        {
-            folderAsked = null;
-            if (Provider.HasGame)
-                OpenFolder(folder);
-        }
+        TabLocation? location = pendingLocation;
+        pendingLocation = null;
+        if (Provider.HasGame)
+            location?.OpenIn(this);
     }
 
     private void GameLoadFailed(string message)
@@ -518,7 +523,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
         SetStatus($"Could not load game: {message}");
         SetGameLoading(false);
         worldAsked = false;
-        folderAsked = null;
+        pendingLocation = null;
     }
 
     private void SetGameLoading(bool loading)
@@ -671,9 +676,6 @@ public sealed partial class ExplorerViewModel : ObservableObject
         }
     }
 
-    // The folder the game being loaded opens with (OpenFolderWithGame), once it's open.
-    private string? folderAsked;
-
     /// <summary>
     /// Opens <paramref name="path"/> with the tab's game, in its place: its loose files listed from it, and its RPFs,
     /// models and textures read with the game's keys and textures. False, with the reason in the status bar, when it
@@ -707,21 +709,6 @@ public sealed partial class ExplorerViewModel : ObservableObject
         PublishWorkspace();
         SetStatus($"Opened {Provider.FolderName}");
         return true;
-    }
-
-    /// <summary>
-    /// Opens <paramref name="folder"/> with the game at <paramref name="gameRoot"/>: at once when the tab has that game
-    /// loaded, else once it has loaded it, behind the loading screen.
-    /// </summary>
-    public void OpenFolderWithGame(string folder, string gameRoot)
-    {
-        if (Provider.HasGame && SamePath(Provider.GamePath, gameRoot))
-        {
-            OpenFolder(folder);
-            return;
-        }
-        if (OpenGameAsync(gameRoot))
-            folderAsked = folder;
     }
 
     /// <summary>Whether File's Close has something to close: an RPF, or a folder open with the game.</summary>

@@ -28,6 +28,11 @@ public sealed partial class ExplorerViewModel
         }
     }
 
+    // A standalone archive can share its name with one in the game. Keep its full path across tabs.
+    internal string LocationAddress(string address) => InArchive && ArchiveIsRoot
+        ? Path.Combine(Path.GetDirectoryName(Provider.ArchivePath)!, address)
+        : address;
+
     private string ArchiveAddress(string inner, string local = "")
     {
         string archive = Provider.ArchiveGamePath.Length > 0 ? Provider.ArchiveGamePath : Path.GetFileName(Provider.ArchivePath);
