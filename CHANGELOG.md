@@ -41,7 +41,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### Watch Dogs
 
-- Fixed missing roads, curbs and lane markings when file lists are absent. Chicago rebuilds older world indexes automatically.
+- Fixed missing roads, curbs and lane markings when file lists are absent. Chicago rebuilds older world indexes automatically. ([#492](https://github.com/Hancapo/HikariHopper/pull/492))
 
 ### Performance
 
@@ -51,7 +51,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### Watch Dogs
 
-- Reduced the time to index Chicago by reading world files in parallel and skipping media and shader archives.
+- Reduced the time to index Chicago by reading world files in parallel and skipping media and shader archives. ([#492](https://github.com/Hancapo/HikariHopper/pull/492))
 
 ## [0.4.1] - 2026-12-06
 
