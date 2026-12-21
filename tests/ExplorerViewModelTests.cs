@@ -914,6 +914,49 @@ public sealed class ExplorerViewModelTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void ReopenKeepsOnlyTheLastTenClosedWorkspacesInThisSession()
+    {
+        var tabs = new ExplorerTabsViewModel();
+        tabs.ActiveBridge.OpenGame(MakeGame());
+        for (int i = 0; i < 11; i++)
+        {
+            string folder = Directory.CreateDirectory(Path.Combine(Work, $"folder{i}")).FullName;
+            tabs.OpenFolderInNewTab(folder, Work);
+            tabs.CloseActiveTab();
+        }
+        tabs.NewTab();
+        tabs.CloseActiveTab();
+        Assert.False(new ExplorerTabsViewModel().CanReopenClosedTab);
+        for (int i = 10; i > 0; i--)
+        {
+            tabs.ReopenClosedTab();
+            Assert.Equal(Path.Combine(Work, $"folder{i}"), tabs.ActiveBridge.FolderPath);
+        }
+        Assert.False(tabs.CanReopenClosedTab);
+        tabs.ReopenClosedTab();
+        Assert.Equal(11, tabs.Tabs.Count);
+    }
+
+    [AvaloniaFact]
+    public void OnlyAConfirmedCloseCanReopenAStandaloneArchive()
+    {
+        var tabs = new ExplorerTabsViewModel();
+        string archive = SaveArchive(Path.Combine(Work, "cars.rpf"), ("data/car.txt", "x"));
+        tabs.ActiveBridge.OpenArchive(archive);
+        Assert.True(tabs.ActiveBridge.GoToAddress(@"cars.rpf\data"));
+        tabs.NewTab();
+        tabs.ConfirmClose = (_, _) => { };
+        tabs.CloseTab(0);
+        Assert.False(tabs.CanReopenClosedTab);
+        tabs.ConfirmClose = null;
+        tabs.CloseTab(0);
+        tabs.ReopenClosedTab();
+        Assert.False(tabs.ActiveBridge.HasGame);
+        Assert.Equal(@"cars.rpf\data", tabs.ActiveBridge.AddressText);
+        Assert.Equal(["car.txt"], ListedNames(tabs.ActiveBridge));
+    }
+
+    [AvaloniaFact]
     public void TabCloseUsesIdentityAfterAnotherTabCloses()
     {
         var tabs = new ExplorerTabsViewModel();

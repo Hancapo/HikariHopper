@@ -219,6 +219,11 @@ public partial class TabStrip : UserControl
             Item("copy-x", "Close other tabs", "", owner.CloseOtherTabs);
         if (index < owner.Tabs.Count - 1)
             Item("arrow-right-to-line", "Close tabs to the right", "", owner.CloseTabsToTheRight);
+        if (owner.CanReopenClosedTab)
+        {
+            items.Children.Add(new RetroMenuSeparator());
+            Item("rotate-ccw", "Reopen closed tab", "Ctrl+Shift+T", _ => owner.ReopenClosedTab());
+        }
         tabMenu = DropdownWindow.OpenAt(anchor, at, items);
         if (tabMenu is { } shown)
             shown.Closed += (_, _) =>

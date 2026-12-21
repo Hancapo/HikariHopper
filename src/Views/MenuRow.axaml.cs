@@ -61,6 +61,7 @@ public partial class MenuRow : UserControl
 
         WindowShortcuts.Register(this,
             new WindowShortcut("Ctrl+T", () => Tabs?.NewTab()),
+            new WindowShortcut("Ctrl+Shift+T", () => Tabs?.CanReopenClosedTab == true, () => Tabs?.ReopenClosedTab()),
             new WindowShortcut("Ctrl+O", () => Tabs is { } tabs && ConfiguredGameAvailable(tabs), () => Bridge?.OpenConfiguredGame("")),
             new WindowShortcut("Ctrl+Shift+O", () => _ = Bridge?.OpenArchiveDialog()),
             new WindowShortcut("Ctrl+Shift+D", () => Tabs is { } tabs && CanOpenFolder(tabs), OpenFolder),

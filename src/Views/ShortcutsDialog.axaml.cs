@@ -35,6 +35,7 @@ public partial class ShortcutsDialog : ModalSheet
         [
             new("Ctrl+T", "New tab"),
             new("Ctrl+W", "Close tab"),
+            new("Ctrl+Shift+T", "Reopen closed tab"),
             new("Ctrl+O", "Open the configured game"),
             new("Ctrl+Shift+O", "Open an archive"),
             new("Ctrl+Shift+D", "Open a folder"),
