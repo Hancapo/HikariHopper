@@ -11,7 +11,7 @@ internal static partial class WatchDogsScene
     {
         var box = new Aabb3(tree.BoundsMin, tree.BoundsMax);
         var plain = new HashSet<string>();
-        WatchDogsSurface Surface(string path) => Material(path, files, shaders, plain, (tree.BoundsMin, tree.BoundsMax), ported: true);
+        WatchDogsSurface Surface(string path) => ReadMaterial(path, files(path), shaders, plain, (tree.BoundsMin, tree.BoundsMax), ported: true);
         WatchDogsSurface[] materials = [Surface(tree.TrunkMaterial), Surface(tree.LeafMaterial)];
         const int Sides = 6;
         int trunk = tree.Joints.Length * (Sides + 1);

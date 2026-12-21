@@ -1,5 +1,6 @@
 using System.Numerics;
 using CommonFury.Numerics;
+using DogsFury.Hashing;
 using DogsFury.Materials;
 using DogsFury.Models;
 using DogsFury.Worlds;
@@ -27,13 +28,15 @@ internal static partial class WatchDogsScene
     /// <param name="overrides">Material slots replaced for this instance group.</param>
     /// <param name="byHash">Resolves overrides without requiring names for the material files.</param>
     /// <param name="walls">Use the merged building vertex layout and atlas.</param>
-    /// <param name="decal">Treat generic surfaces of a decal mesh as alpha-blended.</param>
+    /// <param name="modelHash">Archive path hash for identifying decal meshes without a file list.</param>
     /// <exception cref="InvalidDataException">The file isn't an .xbg DogsFury reads.</exception>
     public static DrawableScene Read(string name, ReadOnlySpan<byte> data, Func<string, byte[]?>? files,
-        out float[] lodDistances, WatchDogsShaderFiles? shaders = null, bool decal = false, bool walls = false,
+        out float[] lodDistances, WatchDogsShaderFiles? shaders = null, uint? modelHash = null, bool walls = false,
         BuildingPalette[]? palette = null, BatchMaterial[]? overrides = null, Func<uint, byte[]?>? byHash = null)
     {
         XbgFile model = XbgFile.Read(data.ToArray());
+        // Road dirt and leaf litter use diffuse alpha even when the material omits BlendingType.
+        bool decal = modelHash is { } asset && InFolder(model, asset, @"graphics\objects\_decal");
         var diagnostics = new List<string>();
 
         // The detailed levels are streamed from the model's .xbgmip.
@@ -162,14 +165,12 @@ internal static partial class WatchDogsScene
     /// A road's low-resolution mesh (.lgfx) as a scene in world space: its vertices once, a part per material over the
     /// draws that cover the whole mesh (DogsFury's MaterialDraws). Nothing is drawn when the file has no such draws.
     /// </summary>
-    /// <param name="materialPaths">The path of each of the road's materials, by place; null where it isn't known.</param>
-    public static DrawableScene ReadRoad(string name, LowResolutionRoadFile road, IReadOnlyList<string?> materialPaths, Func<string, byte[]?> files,
-        WatchDogsShaderFiles shaders)
+    public static DrawableScene ReadRoad(string name, LowResolutionRoadFile road, WatchDogsFiles files, WatchDogsShaderFiles shaders)
     {
         var diagnostics = new List<string>();
         var plain = new HashSet<string>(StringComparer.Ordinal);
-        List<WatchDogsSurface> materials = [.. materialPaths.Select(path => path is null ? WatchDogsSurface.PlainSurface(name)
-            : Material(path, files, shaders, plain, (road.BoundsMin, road.BoundsMax), ported: true))];
+        List<WatchDogsSurface> materials = [.. road.Materials.Select(hash =>
+            ReadMaterial($"{hash:X8}", files.Read(hash), shaders, plain, (road.BoundsMin, road.BoundsMax), ported: true))];
         if (materials.Count == 0)
             materials.Add(WatchDogsSurface.PlainSurface(name));
         RoadVertices vertices = road.ReadVertices();
@@ -303,12 +304,12 @@ internal static partial class WatchDogsScene
         };
     }
 
+    // A node name alone is ambiguous. Verify the entire candidate path against the FAT entry.
+    internal static bool InFolder(XbgFile model, uint hash, string folder) =>
+        model.NodeNames.Any(node => node.All(char.IsAscii) && FileHash.Compute($@"{folder}\{node}.xbg") == hash);
+
     // The plain program takes only DiffuseTexture1. The normal maps store X in alpha and Y in green,
     // which only the ported shaders unpack.
-    private static WatchDogsSurface Material(string path, Func<string, byte[]?>? files, WatchDogsShaderFiles shaders, ISet<string> plainTypes,
-        (Vector3 Min, Vector3 Max) bounds, bool ported, bool decal = false) =>
-        ReadMaterial(path, files?.Invoke(path), shaders, plainTypes, bounds, ported, decal);
-
     private static WatchDogsSurface ReadMaterial(string path, byte[]? bytes, WatchDogsShaderFiles shaders, ISet<string> plainTypes,
         (Vector3 Min, Vector3 Max) bounds, bool ported, bool decal = false)
     {

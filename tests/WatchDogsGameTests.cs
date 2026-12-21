@@ -319,21 +319,45 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
     }
 
     [Fact]
-    public void The_world_places_the_city_s_buildings_ground_and_entity_models()
+    public void An_index_from_before_road_discovery_is_rebuilt_once()
+    {
+        string root = FakeWatchDogs();
+        string cache = GameWorld.CachePath(root, "watchdogs-world");
+        Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
+        using (var writer = new BinaryWriter(File.Create(cache)))
+        {
+            writer.Write(GameWorld.Fingerprint(root, "hh-watchdogs-world-16"));
+            writer.Write(42); // A valid but stale unit count for this empty installation.
+            writer.Write(0); // No material variants.
+            writer.Write(0); // No nodes.
+        }
+        var keys = new WatchDogsKeys(WatchDogsNames.Empty);
+        var stages = new List<string>();
+        WatchDogsWorldIndex Open() => WatchDogsWorldIndex.Build(root, keys, p => stages.Add(p.Stage), TestContext.Current.CancellationToken);
+        Assert.Equal(0, Open().MapCount);
+        Assert.Contains("Finding the world's loading units", stages);
+        stages.Clear();
+        Assert.Equal(0, Open().MapCount);
+        Assert.Equal(["Reading the world from the cache", "Ready"], stages);
+    }
+
+    [Fact]
+    public void The_world_places_the_city_s_buildings_ground_and_entity_models_without_name_lists()
     {
         string root = TestGames.WatchDogs();
         var stages = new List<string>();
-        WatchDogsWorldIndex index = WatchDogsWorldIndex.Build(root, WatchDogsKeys.Default, progress => stages.Add(progress.Stage), TestContext.Current.CancellationToken);
+        var unnamed = new WatchDogsKeys(WatchDogsNames.Empty);
+        WatchDogsWorldIndex index = WatchDogsWorldIndex.Build(root, unnamed, progress => stages.Add(progress.Stage), TestContext.Current.CancellationToken);
         // Each unit once: windy_city_cache.fat holds 1,322 of windy_city.fat's again.
         Assert.True(index.MapCount > 2300, $"{index.MapCount} units");
         var nodes = index.Lod.Nodes;
-        int tiles = nodes.Count(node => index.NameOf(node.Asset.Hash).EndsWith("_building_low.xbg", StringComparison.OrdinalIgnoreCase));
-        int roofs = nodes.Count(node => index.NameOf(node.Asset.Hash).EndsWith("_building_roofs.xbg", StringComparison.OrdinalIgnoreCase));
-        var skyline = Assert.Single(nodes, node => index.NameOf(node.Asset.Hash).Contains("_c0_", StringComparison.OrdinalIgnoreCase)
-            && index.NameOf(node.Asset.Hash).EndsWith("_building_low.xbg", StringComparison.OrdinalIgnoreCase));
+        int tiles = nodes.Count(node => node.Asset.Extension == 7);
+        int roofs = nodes.Count(node => node.Asset.Extension == 8);
+        uint skylineHash = FileHash.Compute(@"worlds\windy_city\generated\batchmeshentity\batchmeshentity_c0_i0_xn2047_yn2559_xp2047_yp2559_building_low.xbg");
+        var skyline = Assert.Single(nodes, node => node.Asset.Hash == skylineHash);
         Assert.InRange(Vector3.Distance(skyline.Transform.Translation, new Vector3(-334.695f, -349.603f, 106.318f)), 0, .01f);
         Assert.Contains(nodes, node => node.Id.Map == skyline.Id.Map && node.Transform == skyline.Transform
-            && index.NameOf(node.Asset.Hash).EndsWith("_building_roofs.xbg", StringComparison.OrdinalIgnoreCase));
+            && node.Asset.Extension == 8);
         Assert.True(skyline.ExpectedChildren > 0);
         Assert.Equal(skyline.ExpectedChildren, nodes.Count(node => node.Parent == skyline.Id));
         Assert.True(tiles > 190, $"{tiles} building tiles");
@@ -342,20 +366,23 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
         int sectors = nodes.Count(node => node.Asset.Extension == 3), roads = nodes.Count(node => node.Asset.Extension == 4);
         Assert.Equal(320, sectors);
         int detailed = nodes.Count(node => node.Asset.Extension == 6);
-        Assert.True(detailed >= 250, $"{detailed} high-resolution roads");
+        Assert.True(detailed >= 251, $"{detailed} high-resolution roads");
         Assert.True(roads >= 440, $"{roads} road meshes");
         Assert.True(nodes.Count - tiles - roofs - sectors - roads > 1000, $"{nodes.Count - tiles - roofs - sectors - roads} entity models");
         int placements = nodes.Sum(node => Math.Max(1, node.Instances.Count));
         int trees = nodes.Where(node => node.Asset.Extension == 5).Sum(node => Math.Max(1, node.Instances.Count));
-        Assert.Contains(nodes, node => index.NameOf(node.Asset.Hash).EndsWith("ctos_roadspike_stand_01_kinematic.xbg", StringComparison.OrdinalIgnoreCase));
-        Assert.DoesNotContain(nodes, node => index.NameOf(node.Asset.Hash).StartsWith(@"graphics\objects\_pills\", StringComparison.OrdinalIgnoreCase));
+        uint spike = FileHash.Compute(@"graphics\objects\_interactive\ctos_roadspike_stand_01_kinematic.xbg");
+        uint arrow = FileHash.Compute(@"graphics\editor\gd_arrow.xbg");
+        uint flower = FileHash.Compute(@"graphics\objects\_pills\07_bouncingflowerfar_l.xbg");
+        Assert.Contains(nodes, node => node.Asset.Hash == spike);
+        Assert.DoesNotContain(nodes, node => node.Asset.Hash == arrow || node.Asset.Hash == flower);
         Assert.True(trees > 35_000, $"{trees} trees and shrubs");
         Assert.True(placements > 3_400_000, $"{placements} placements");
         Assert.Empty(index.Lod.Diagnostics);
         // Exercise every kind of world asset through the streaming layout.
         var read = new List<string>();
         foreach (Func<Rendering.World.WorldLodNode, bool> kind in (Func<Rendering.World.WorldLodNode, bool>[])[
-            node => index.NameOf(node.Asset.Hash).EndsWith("_building_low.xbg", StringComparison.OrdinalIgnoreCase),
+            node => node.Asset.Hash == spike,
             node => node.Asset.Extension == 3, node => node.Asset.Extension == 4, node => node.Asset.Extension == 5,
             node => node.Asset.Extension == 6, node => node.Asset.Extension == 7, node => node.Asset.Extension == 8])
         {
@@ -364,7 +391,7 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
             var scene = asset.Scene;
             if (asset.Key.Extension is 7 or 8)
                 Assert.Contains(scene.Vertices, vertex => vertex.Uv2.X == 1 && vertex.Colour0 != uint.MaxValue);
-            if (asset.Key.Extension == 6)
+            if (asset.Key.Extension is 4 or 6)
                 Assert.Contains(scene.Materials, material => material is WatchDogsSurface { Diffuse: not null });
             if (asset.Key.Extension == 5)
             {
@@ -376,8 +403,12 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
                 + string.Join("; ", scene.Diagnostics));
         }
         // Read again, from the cache.
-        WatchDogsWorldIndex cached = WatchDogsWorldIndex.Build(root, WatchDogsKeys.Default, _ => { }, TestContext.Current.CancellationToken);
         Assert.Contains("Ready", stages);
+        stages.Clear();
+        WatchDogsWorldIndex cached = WatchDogsWorldIndex.Build(root, WatchDogsKeys.Default, progress => stages.Add(progress.Stage), TestContext.Current.CancellationToken);
+        Assert.Equal(["Reading the world from the cache", "Ready"], stages);
+        Assert.Equal(roads, cached.Lod.Nodes.Count(node => node.Asset.Extension == 4));
+        Assert.Equal(detailed, cached.Lod.Nodes.Count(node => node.Asset.Extension == 6));
         Assert.Equal(nodes.Count, cached.Lod.Nodes.Count);
         Assert.Equal(nodes[^1].Center, cached.Lod.Nodes[^1].Center);
         // These façades share the same diffuse texture. The batch overrides change the shader constants.
@@ -404,7 +435,7 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
         if (Environment.GetEnvironmentVariable("HIKARI_TEST_RENDER_OUT") is { Length: > 0 } folder)
         {
             // The tallest tiles, for the world's landmark.
-            var tallest = nodes.Where(node => index.NameOf(node.Asset.Hash).EndsWith("_building_low.xbg", StringComparison.OrdinalIgnoreCase))
+            var tallest = nodes.Where(node => node.Asset.Extension == 7)
                 .OrderByDescending(node => node.Center.Z + node.Radius).Take(8)
                 .Select(node => $"{index.NameOf(node.Asset.Hash)} centre {node.Center} radius {node.Radius} reach {node.Distance}");
             File.WriteAllLines(System.IO.Path.Combine(folder, "world.txt"),

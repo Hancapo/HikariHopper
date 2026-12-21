@@ -18,10 +18,9 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
     List<BatchMaterial[]> variants)
     : WorldIndex(root, mapCount, lod)
 {
-    // The world loading units' magic, "BASE".
-    private const uint UnitMagic = 0x42415345;
+    private const uint UnitMagic = 0x42415345, BatchMagic = 0x42544348;
 
-    private const string CacheVersion = "hh-watchdogs-world-16";
+    private const string CacheVersion = "hh-watchdogs-world-17";
 
     // Where a model without level-of-detail distances is drawn up to.
     private const float DefaultReach = 300;
@@ -75,20 +74,16 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
                         $@"worlds\windy_city\generated\sdat\atlas{cell}_diffuse_high.xbt", shaders);
                     break;
                 case DetailedRoadAsset:
-                    scene = WatchDogsScene.ReadDetailedRoad(name, HighResolutionRoadFile.Read(data), files, shaders, path);
+                    scene = WatchDogsScene.ReadDetailedRoad(name, HighResolutionRoadFile.Read(data), files, shaders);
                     break;
                 case RoadAsset:
                     var road = LowResolutionRoadFile.Read(data);
-                    scene = WatchDogsScene.ReadRoad(name, road, [.. road.Materials.Select(material => names.TryGetPath(material, out string? named) ? named : null)],
-                        files.Read, shaders);
+                    scene = WatchDogsScene.ReadRoad(name, road, files, shaders);
                     break;
                 default:
-                    // These meshes carry road dirt and leaf litter on textured quads. Their materials
-                    // often omit the descriptor's BlendingType even though the diffuse alpha is coverage.
-                    bool decal = path?.Contains(@"\_decal\", StringComparison.OrdinalIgnoreCase) == true;
                     var palette = key.Extension is WallAsset or RoofAsset ? palettes.GetOrAdd(key.Member, Palette) : null;
                     var overrides = key.Extension == ModelAsset && key.Member != 0 ? variants[(int)key.Member - 1] : null;
-                    scene = WatchDogsScene.Read(name, data, files.Read, out distances, shaders, decal, key.Extension == WallAsset,
+                    scene = WatchDogsScene.Read(name, data, files.Read, out distances, shaders, key.Hash, key.Extension == WallAsset,
                         palette, overrides, files.Read);
                     break;
             }
@@ -136,7 +131,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
             {
             }
         }
-        var (unitCount, placed, variants) = Place(files, names, report, cancellation);
+        var (unitCount, placed, variants) = Place(files, report, cancellation);
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
@@ -152,15 +147,49 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
     // A model's box and how far it's drawn, read once per model.
     private readonly record struct ModelExtent(Vector3 Min, Vector3 Max, float Reach);
 
-    // Every placement of every world loading unit: the units are the archives' files that start with their magic (the
-    // name lists name about two thirds of them), each entity numbered by its place in its unit.
-    private static (int Units, List<WorldLodNode> Nodes, List<BatchMaterial[]> Variants) Place(WatchDogsFiles files, WatchDogsNames names, Action<WorldProgress> report,
+    // Decode independent entries in bounded batches. Place them in archive order so parallelism never changes IDs.
+    private static IEnumerable<(uint Hash, uint Magic, byte[] Data)> WorldFiles(WatchDogsFiles files, Action<WorldProgress> report,
         CancellationToken cancellation)
     {
         report(new WorldProgress("Finding the world's loading units", null));
-        List<FatEntry> candidates = [.. files.Entries().Where(entry => entry.Size >= 8
-            && (!names.TryGetPath(entry.NameHash, out string? path) || path.EndsWith(".data.fcb", StringComparison.OrdinalIgnoreCase)
-                || path.EndsWith(".xbg", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".cbatch", StringComparison.OrdinalIgnoreCase)))];
+        FatEntry[] candidates = [.. files.WorldEntries().Where(entry => entry.Size >= 8)];
+        var options = new ParallelOptions
+        {
+            CancellationToken = cancellation,
+            MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 12),
+        };
+        var batch = new (uint Magic, byte[]? Data)[1024];
+        int count;
+        for (int start = 0; start < candidates.Length; start += count)
+        {
+            report(new WorldProgress("Reading the world's loading units", (double)start / candidates.Length));
+            // Limit decoded bytes as well as entry count, even when many large textures are adjacent.
+            int remaining = (64 << 20) - candidates[start].Size;
+            count = 1;
+            while (count < batch.Length && start + count < candidates.Length && candidates[start + count].Size <= remaining)
+            {
+                remaining -= candidates[start + count].Size;
+                count++;
+            }
+            Parallel.For(0, count, options, i =>
+            {
+                if (files.Read(candidates[start + i].NameHash) is not { Length: >= 8 } data)
+                    return;
+                uint magic = BinaryPrimitives.ReadUInt32LittleEndian(data);
+                if (magic is UnitMagic or WatchDogsScene.Magic or LowResolutionRoadFile.Magic or HighResolutionRoadFile.Magic
+                    || magic == BatchMagic && data.Length >= 12 && data[8] != (byte)BatchKind.Physics)
+                    batch[i] = (magic, data);
+            });
+            for (int i = 0; i < count; i++)
+                if (batch[i].Data is { } data)
+                    yield return (candidates[start + i].NameHash, batch[i].Magic, data);
+            Array.Clear(batch);
+        }
+    }
+
+    private static (int Units, List<WorldLodNode> Nodes, List<BatchMaterial[]> Variants) Place(WatchDogsFiles files,
+        Action<WorldProgress> report, CancellationToken cancellation)
+    {
         var extents = new Dictionary<uint, ModelExtent?>();
         var byNode = new Dictionary<uint, HashSet<uint>>();
         var unresolved = new List<(WorldEntityId Id, Matrix4x4 Transform, GraphicReference Graphic)>();
@@ -181,6 +210,11 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
                     else
                     {
                         XbgFile model = XbgFile.Read(data);
+                        // Editor helpers and Digital Trip scenery are not part of ordinary Chicago.
+                        if (model.MipFiles.Any(m => m.Path.StartsWith(@"graphics\objects\_pills\", StringComparison.OrdinalIgnoreCase))
+                            || WatchDogsScene.InFolder(model, hash, @"graphics\editor")
+                            || WatchDogsScene.InFolder(model, hash, @"graphics\objects\_pills\07_spidertank"))
+                            return extents[hash] = null;
                         foreach (string name in model.NodeNames)
                         {
                             uint key = NameHash.Compute(name);
@@ -201,10 +235,6 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
         }
 
         var nodes = new List<WorldLodNode>();
-        // The Digital Trips have their own scenery, including floating flowers over the streets in Psychedelic.
-        bool InCity(uint model) => !names.TryGetPath(model, out string? path)
-            || !(path.StartsWith(@"graphics\editor\", StringComparison.OrdinalIgnoreCase)
-                || path.StartsWith(@"graphics\objects\_pills\", StringComparison.OrdinalIgnoreCase));
 
         // A model may have different finishes in different batches. Share an asset only for identical bindings.
         var variants = new List<BatchMaterial[]>();
@@ -232,8 +262,6 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
         var facades = new Dictionary<uint, List<int>>();
         void Add(WorldEntityId id, Matrix4x4 transform, uint model, byte kind = ModelAsset, uint palette = 0)
         {
-            if (!InCity(model))
-                return;
             if (Extent(model) is not { } extent)
                 return;
             Vector3 middle = (extent.Min + extent.Max) / 2;
@@ -245,21 +273,20 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
         }
 
         int units = 0;
-        for (int i = 0; i < candidates.Count; i++)
+        foreach (var (unit, magic, data) in WorldFiles(files, report, cancellation))
         {
             cancellation.ThrowIfCancellationRequested();
-            if (i % 2000 == 0)
-                report(new WorldProgress("Reading the world's loading units", (double)i / candidates.Count));
-            uint unit = candidates[i].NameHash;
-            if (extents.GetValueOrDefault(unit) is not null || files.Read(unit) is not { Length: >= 8 } data)
+            if (magic is LowResolutionRoadFile.Magic or HighResolutionRoadFile.Magic)
+            {
+                PlaceRoad(files, nodes, unit, data, magic == HighResolutionRoadFile.Magic);
                 continue;
-            uint magic = BinaryPrimitives.ReadUInt32LittleEndian(data);
+            }
             if (magic == WatchDogsScene.Magic)
             {
                 Extent(unit, bytes: data);
                 continue;
             }
-            if (magic == 0x42544348 && data.Length >= 12 && data[8] != (byte)BatchKind.Physics)
+            if (magic == BatchMagic)
             {
                 try
                 {
@@ -281,7 +308,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
                     foreach (BatchMeshGroup group in batch.ReadMeshGroups())
                     {
                         var groupId = new WorldEntityId(unit, ordinal++);
-                        if (group.Instances.Length > 0 && InCity(group.Model) && Extent(group.Model, group.IsTree) is { } extent)
+                        if (group.Instances.Length > 0 && Extent(group.Model, group.IsTree) is { } extent)
                         {
                             children?.Add(nodes.Count);
                             nodes.Add(PlaceGroup(groupId, group, extent, children is not null, Variant(group.Overrides)));
@@ -294,8 +321,6 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
                 }
                 continue;
             }
-            if (magic != UnitMagic)
-                continue;
             IReadOnlyList<WorldEntity> entities;
             try
             {
@@ -357,7 +382,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
             if (match.HasValue)
                 Add(id, transform, match.Value);
         }
-        PlaceGround(files, names, nodes, report, cancellation);
+        PlaceGround(files, nodes);
         return (units, nodes, variants);
     }
 
@@ -395,12 +420,8 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
         };
     }
 
-    // The terrain's sectors, found by their file names' numbers, and the road meshes, by the name lists; each is placed
-    // where its world-space geometry is, as its own root.
-    private static void PlaceGround(WatchDogsFiles files, WatchDogsNames names, List<WorldLodNode> nodes, Action<WorldProgress> report,
-        CancellationToken cancellation)
+    private static void PlaceGround(WatchDogsFiles files, List<WorldLodNode> nodes)
     {
-        report(new WorldProgress("Placing the terrain and the roads", null));
         for (int row = 0; row < GridRows; row += 4)
             for (int column = 0; column < GridColumns; column += 4)
             {
@@ -414,41 +435,35 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
                 nodes.Add(new WorldLodNode(new WorldEntityId(hash, 0), null, new WorldAssetKey(hash, TerrainAsset, (uint)cell), Matrix4x4.Identity,
                     center, 128 * MathF.Sqrt(2) + 100, GroundReach, 0, 0));
             }
-        foreach (FatEntry entry in files.Entries())
+    }
+
+    private static void PlaceRoad(WatchDogsFiles files, List<WorldLodNode> nodes, uint hash, byte[] data, bool detailed)
+    {
+        Vector3 min, max;
+        try
         {
-            cancellation.ThrowIfCancellationRequested();
-            if (!names.TryGetPath(entry.NameHash, out string? path))
-                continue;
-            bool detailed = path.EndsWith(".hgfx", StringComparison.OrdinalIgnoreCase);
-            if ((!detailed && !path.EndsWith(".lgfx", StringComparison.OrdinalIgnoreCase)) || files.Read(entry.NameHash) is not { } data)
-                continue;
-            Vector3 min, max;
-            try
+            if (detailed)
             {
-                if (detailed)
-                {
-                    var road = HighResolutionRoadFile.Read(data);
-                    (min, max) = WatchDogsScene.RoadBounds(road, files.RoadProfiles);
-                    if (min.X > max.X)
-                        continue;
-                }
-                else
-                {
-                    var road = LowResolutionRoadFile.Read(data);
-                    if (road.VertexCount == 0)
-                        continue;
-                    (min, max) = (road.BoundsMin, road.BoundsMax);
-                }
+                var road = HighResolutionRoadFile.Read(data);
+                (min, max) = WatchDogsScene.RoadBounds(road, files.RoadProfiles);
+                if (min.X > max.X)
+                    return;
             }
-            catch (InvalidDataException)
+            else
             {
-                continue;
+                var road = LowResolutionRoadFile.Read(data);
+                if (road.VertexCount == 0)
+                    return;
+                (min, max) = (road.BoundsMin, road.BoundsMax);
             }
-            // Junction meshes, curbs and paint sit over the merged road bed.
-            var key = new WorldAssetKey(entry.NameHash, detailed ? DetailedRoadAsset : RoadAsset);
-            nodes.Add(new WorldLodNode(new WorldEntityId(entry.NameHash, 0), null, key, Matrix4x4.Identity,
-                (min + max) / 2, Vector3.Distance(min, max) / 2, detailed ? 300 : GroundReach, 0, 0));
         }
+        catch (InvalidDataException)
+        {
+            return;
+        }
+        var key = new WorldAssetKey(hash, detailed ? DetailedRoadAsset : RoadAsset);
+        nodes.Add(new WorldLodNode(new WorldEntityId(hash, 0), null, key, Matrix4x4.Identity,
+            (min + max) / 2, Vector3.Distance(min, max) / 2, detailed ? 300 : GroundReach, 0, 0));
     }
 
     private static void WriteCache(string path, string fingerprint, int units, List<WorldLodNode> nodes, List<BatchMaterial[]> variants)

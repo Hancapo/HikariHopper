@@ -27,7 +27,7 @@ internal static partial class WatchDogsScene
     }
 
     /// <summary>Draws with local indices in the .hgfx buffers, including spline paint and curbs.</summary>
-    public static DrawableScene ReadDetailedRoad(string name, HighResolutionRoadFile road, WatchDogsFiles files, WatchDogsShaderFiles shaders, string? path)
+    public static DrawableScene ReadDetailedRoad(string name, HighResolutionRoadFile road, WatchDogsFiles files, WatchDogsShaderFiles shaders)
     {
         var (min, max) = RoadBounds(road, files.RoadProfiles);
         var box = new Aabb3(min, max);
@@ -57,7 +57,7 @@ internal static partial class WatchDogsScene
 
         var profiles = files.RoadProfiles;
         bool hasPaint = road.Splines.Any(s => profiles.TryGetValue(s.Profile, out var profile) && !profile.IsCurb);
-        TriangleBvh? pavement = hasPaint ? Pavement(path, files) : null;
+        TriangleBvh? pavement = hasPaint ? Pavement(road.LowResolutionHash, files) : null;
         foreach (var group in road.Splines.Where(s => profiles.ContainsKey(s.Profile)).GroupBy(s => (s.Material, profiles[s.Profile].IsCurb)))
         {
             int first = built.VertexCount, start = built.IndexCount;
@@ -70,9 +70,9 @@ internal static partial class WatchDogsScene
     }
 
     // Project paint onto the same road bed used to fill the gaps between the explicit junction meshes.
-    private static TriangleBvh? Pavement(string? path, WatchDogsFiles files)
+    private static TriangleBvh? Pavement(uint hash, WatchDogsFiles files)
     {
-        if (path is null || files.Read(Path.ChangeExtension(path, ".lgfx")) is not { } bytes)
+        if (files.Read(hash) is not { } bytes)
             return null;
         try
         {

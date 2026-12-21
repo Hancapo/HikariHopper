@@ -48,7 +48,7 @@ Browse a game's folders and archives, then open, edit, extract and repack what i
 
 Supported games include Grand Theft Auto V (Legacy and Enhanced), Red Dead Redemption 2 and
 [Watch Dogs (2014)](src/Games/WatchDogs/README.md). Watch Dogs support is read-only.
-Set `DOGSFURY_FILELISTS` to your folder of name lists to see file paths and load the full set of named world assets.
+Chicago loads without name lists. Set `DOGSFURY_FILELISTS` to your folder of lists to see file paths in Watch Dogs archives.
 
 Built with .NET 10 and Avalonia.
 

@@ -13,7 +13,8 @@ Press Enter on the selected file. The model reader looks for external detail lev
 in the same archive first and then in the installed game. Opening a FAT alone can leave dependencies missing.
 
 Press **F6** in the game tab to stream Chicago. The first visit indexes the installed archives
-and caches the placements. Downtown starts over a street near the river. The viewer loads
+and caches the placements. Older indexes that could be missing roads rebuild automatically.
+Downtown starts over a street near the river. The viewer loads
 building façades, roof and skyline meshes, trees, shrubs, street furniture, ground and roads.
 It uses the model viewer's material shaders and the game's clear-weather lighting preset.
 
@@ -39,16 +40,17 @@ Follow the [build instructions](../../../README.md#building). The Watch Dogs pro
 reference DogsFury. Set `DOGSFURY_ROOT` to the checkout containing `DogsFury/DogsFury.csproj` or use
 the default `..\..\DogsFury` relative to the repository root.
 
-Set `DOGSFURY_FILELISTS` to a directory containing `*.filelist` files before starting the app.
-By default it reads the `filelists` folder beside the executable. FAT entries store
-hashes. Without name lists, entries appear as hashes and some world geometry cannot be identified.
+To browse archives by name, set `DOGSFURY_FILELISTS` to a directory containing `*.filelist` files
+or put them in the `filelists` folder beside the executable. Without lists, archive entries appear
+as hashes. The world viewer identifies geometry and road materials directly from the archives.
 The build contains no game data or name lists.
 
 ## Check the port
 
 From the repository root, set `HIKARI_TEST_WATCHDOGS` to the installation folder or configure the
 game in Settings. To capture model and world renders, also set `HIKARI_TEST_RENDER_OUT` to a scratch
-folder. The installed-game tests use the name lists. The synthetic archive and material tests require
+folder. The world test builds the index without name lists. Archive browsing and the full material
+survey still need lists. The synthetic archive and material tests require
 no game installation.
 
 ```powershell
