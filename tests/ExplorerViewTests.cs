@@ -1463,7 +1463,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void GoOpensBookmarksWhileTheFolderPaneIsHidden()
+    public void GoOnlyListsNavigationCommandsEvenWithBookmarks()
     {
         Explorer ui = OpenExplorer();
         ui.Bridge.ToggleBookmark("folder01");
@@ -1472,11 +1472,10 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         var menus = ui.Find<MenuRow>();
         menus.Toggle(menus.GoButton);
         Pump();
-        var link = menus.MenuFor(menus.GoButton).Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text == "folder01");
-        link.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
-        Pump();
-        Assert.Equal("folder01", ui.Bridge.CurrentPath);
-        Assert.False(ui.Bridge.FoldersVisible);
+        var go = menus.MenuFor(menus.GoButton);
+        Assert.Equal(["Back", "Forward", "Up one level"], go.Items.OfType<Views.Controls.RetroMenuItem>().Select(item => item.Text));
+        go.Close();
+        Assert.Equal("folder01", Assert.Single(ui.Bridge.Bookmarks).Address);
     }
 
     [AvaloniaFact]
