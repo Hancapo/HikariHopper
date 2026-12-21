@@ -39,11 +39,19 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - Made a renamed texture keep its usage and tile mode when its dictionary is saved, instead of taking the defaults. ([#439](https://github.com/Hancapo/HikariHopper/pull/439))
 
+#### Watch Dogs
+
+- Fixed missing roads, curbs and lane markings when file lists are absent. Chicago rebuilds older world indexes automatically. ([#492](https://github.com/Hancapo/HikariHopper/pull/492))
+
 ### Performance
 
 #### Red Dead Redemption 2
 
 - Made the world build its index 6× faster when it first opens, or after a game update. ([#471](https://github.com/Hancapo/HikariHopper/pull/471))
+
+#### Watch Dogs
+
+- Reduced the time to index Chicago by reading world files in parallel and skipping media and shader archives. ([#492](https://github.com/Hancapo/HikariHopper/pull/492))
 
 ## [0.4.1] - 2026-12-06
 

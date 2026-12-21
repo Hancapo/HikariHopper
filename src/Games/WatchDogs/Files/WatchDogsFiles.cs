@@ -15,7 +15,7 @@ namespace HikariHopper.Games.WatchDogs;
 public sealed class WatchDogsFiles
 {
     private static readonly ConcurrentDictionary<string, WatchDogsFiles> Opened = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Lazy<FatArchive[]> archives;
+    private readonly Lazy<(string Name, FatArchive Archive)[]> archives;
 
     private readonly Lazy<IReadOnlyDictionary<uint, RoadProfile>> profiles;
 
@@ -38,31 +38,38 @@ public sealed class WatchDogsFiles
     public byte[]? Read(string path) => Read(FileHash.Compute(path));
 
     /// <summary>Whether an archive holds the file of this path hash.</summary>
-    public bool Contains(uint hash) => archives.Value.Any(archive => archive.TryGetEntry(hash, out _));
+    public bool Contains(uint hash) => archives.Value.Any(item => item.Archive.TryGetEntry(hash, out _));
 
     /// <summary>The size of the file of this path hash, as the archive that's read first holds it; null when none does.</summary>
     public long? SizeOf(uint hash)
     {
-        foreach (FatArchive archive in archives.Value)
+        foreach (var (_, archive) in archives.Value)
             if (archive.TryGetEntry(hash, out FatEntry entry))
                 return entry.Size;
         return null;
     }
 
     /// <summary>Every file's path hash, each once, in the order the archives are read.</summary>
-    public IEnumerable<FatEntry> Entries()
+    public IEnumerable<FatEntry> Entries() => archives.Value.SelectMany(item => item.Archive.Entries).DistinctBy(entry => entry.NameHash);
+
+    // Walk the DAT files in storage order. Media and shader packs contain no world geometry.
+    internal IEnumerable<FatEntry> WorldEntries()
     {
         var seen = new HashSet<uint>();
-        foreach (FatArchive archive in archives.Value)
-            foreach (FatEntry entry in archive.Entries)
+        foreach (var (name, archive) in archives.Value)
+        {
+            if (name is "sound" or "videos" or "shaders" or "shadersobj" || name.StartsWith("sound_", StringComparison.Ordinal))
+                continue;
+            foreach (FatEntry entry in archive.EntriesInDataOrder())
                 if (seen.Add(entry.NameHash))
                     yield return entry;
+        }
     }
 
     /// <summary>The file of this path hash, or null when no archive holds it or it can't be read.</summary>
     public byte[]? Read(uint hash)
     {
-        foreach (FatArchive archive in archives.Value)
+        foreach (var (_, archive) in archives.Value)
         {
             if (!archive.TryGetEntry(hash, out _))
                 continue;
@@ -79,12 +86,12 @@ public sealed class WatchDogsFiles
     }
 
     // The patches first (the newest first), then the rest by name.
-    private static FatArchive[] Open(string root)
+    private static (string, FatArchive)[] Open(string root)
     {
         string data = Path.Combine(root, "data_win64");
         if (!Directory.Exists(data))
             return [];
-        var opened = new List<FatArchive>();
+        var opened = new List<(string, FatArchive)>();
         foreach (string fat in Directory.EnumerateFiles(data, "*.fat", SearchOption.AllDirectories)
             .OrderBy(fat => Path.GetFileName(fat).StartsWith("patch", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
             .ThenByDescending(fat => Path.GetFileName(fat).StartsWith("patch", StringComparison.OrdinalIgnoreCase) ? fat : "", StringComparer.OrdinalIgnoreCase)
@@ -92,7 +99,7 @@ public sealed class WatchDogsFiles
         {
             try
             {
-                opened.Add(FatArchive.Open(fat));
+                opened.Add((Path.GetFileNameWithoutExtension(fat).ToLowerInvariant(), FatArchive.Open(fat)));
             }
             catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
             {
