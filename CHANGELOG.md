@@ -15,7 +15,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Added Explorer bookmarks for folders and locations inside archives. Press Ctrl+D to add or remove the current location, and middle-click a bookmark to open it in a new tab. ([#490](https://github.com/Hancapo/HikariHopper/pull/490))
 - Added Reopen closed tab to the Explorer tab menu. Press Ctrl+Shift+T to restore up to 10 recently closed tabs, including locations inside archives. ([#491](https://github.com/Hancapo/HikariHopper/pull/491))
 - Added File → Open recent to reopen the last 10 files across sessions, including files inside nested archives. ([#494](https://github.com/Hancapo/HikariHopper/pull/494))
-- Added file type and size filters to Explorer search. Clearing the filters keeps the search text and sort order.
+- Added file type and size filters to Explorer search. Clearing the filters keeps the search text and sort order. ([#495](https://github.com/Hancapo/HikariHopper/pull/495))
 - Added a search bar to the texture editor. Press Ctrl+F to filter textures by name and Esc to clear the search. ([#483](https://github.com/Hancapo/HikariHopper/pull/483))
 - Added sorting by name, resolution, format or file size in the texture editor. Sorting leaves the saved dictionary order unchanged. ([#484](https://github.com/Hancapo/HikariHopper/pull/484))
 - Added live filters for texture format, resolution, alpha and mipmaps. Clearing filters keeps the name search and sort order. ([#487](https://github.com/Hancapo/HikariHopper/pull/487))
