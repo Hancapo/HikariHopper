@@ -29,6 +29,8 @@ internal sealed record WorldLodNode(WorldEntityId Id, WorldEntityId? Parent, Wor
     public bool StreamLowPriority => (EntityFlags & 2) != 0;
     /// <summary>World-space instances sharing this asset; empty means a single regular placement.</summary>
     public IReadOnlyList<WorldInstance> Instances { get; init; } = [];
+    /// <summary>Optional weights for the two local X offsets in UV2, one pair per placement including a single placement.</summary>
+    public Vector2[]? MorphWeights { get; init; }
     /// <summary>An unexpanded grass batch must not be drawn as a regular entity.</summary>
     public WorldGrassBatch? Grass { get; init; }
 }

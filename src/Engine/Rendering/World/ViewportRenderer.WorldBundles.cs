@@ -165,7 +165,7 @@ internal sealed unsafe partial class ViewportRenderer
             {
                 Module = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "world/shadow", Code = Module("world/shadow") }),
                 EntryPoint = "vs_world_shadow",
-                Buffers = [WorldVertex.Layout(0), WorldInstanceLayout()],
+                Buffers = [WorldVertex.Layout(0, 7), WorldInstanceLayout()],
             },
             Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, CullMode = CullMode.None },
             DepthStencil = CasterDepth(),

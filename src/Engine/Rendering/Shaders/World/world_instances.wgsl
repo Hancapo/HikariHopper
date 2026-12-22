@@ -28,6 +28,14 @@ fn is_grass(instance: WorldInstance) -> bool {
     return instance.n3.z > 0.5;
 }
 
+// Apply the placement's two shape weights before the model transform in every pass.
+fn instance_position(instance: WorldInstance, position: vec3f, uv2: vec2f) -> vec3f {
+    if (instance.n2.w < 0.0 && !is_grass(instance)) {
+        return position + vec3f(dot(uv2, instance.n3.yw), 0.0, 0.0);
+    }
+    return position;
+}
+
 // An ordinary placement's level of detail fade: when it began (the fades' clock, Scene/light.wgsl) and which way, 1 in, -1
 // out, 0 none.
 fn instance_lod_fade(instance: WorldInstance) -> vec2f {
@@ -57,7 +65,7 @@ fn instance_room(instance: WorldInstance) -> vec4f {
 
 // An ordinary placement's ambient scales, natural and artificial, as its game sets each entity's (GameWorld): one each for a plant or in a room, whose own light they are.
 fn instance_ambient_scales(instance: WorldInstance) -> vec2f {
-    if (is_grass(instance) || instance.n3.z < -0.5) {
+    if (is_grass(instance) || instance.n3.z < -0.5 || instance.n2.w < 0.0) {
         return vec2f(1.0);
     }
     return vec2f(1.0) - vec2f(instance.n3.y, instance.n3.w);

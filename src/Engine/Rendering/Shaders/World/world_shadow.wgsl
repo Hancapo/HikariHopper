@@ -20,8 +20,8 @@ fn caster_position(position: vec3f, source_index: u32) -> vec4f {
 
 // Solid casters: depth alone, no fragment stage.
 @vertex
-fn vs_world_shadow(@location(0) position: vec3f, @location(8) source_index: u32) -> @builtin(position) vec4f {
-    return caster_position(position, source_index);
+fn vs_world_shadow(@location(0) position: vec3f, @location(7) uv2: vec2f, @location(8) source_index: u32) -> @builtin(position) vec4f {
+    return caster_position(instance_position(world_instances[source_index], position, uv2), source_index);
 }
 
 struct MaskedOutput {

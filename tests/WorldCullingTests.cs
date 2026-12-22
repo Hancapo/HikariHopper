@@ -90,6 +90,18 @@ public sealed class WorldCullingTests
     }
 
     [Fact]
+    public void Shape_weights_follow_their_placement_in_single_and_batched_draws()
+    {
+        var single = Node(1) with { MorphWeights = [new(1, -1)] };
+        var batch = Node(2) with { Instances = [Instance(10), Instance(20)], MorphWeights = [new(0, 1), new(-1, 0)] };
+        var set = new WorldCullSet([single, batch, Node(3)]);
+        Assert.Equal((-1f, 1f, -1f), (set.Pair(1).M34, set.Pair(1).M42, set.Pair(1).M44));
+        Assert.Equal((-1f, 0f, 1f), (set.Pair(3).M34, set.Pair(3).M42, set.Pair(3).M44));
+        Assert.Equal((-1f, -1f, 0f), (set.Pair(5).M34, set.Pair(5).M42, set.Pair(5).M44));
+        Assert.Equal(0, set.Pair(7).M34);
+    }
+
+    [Fact]
     public void A_single_placement_carries_its_tint_palette_row()
     {
         var set = new WorldCullSet([Node(1) with { TintValue = 3 }]);

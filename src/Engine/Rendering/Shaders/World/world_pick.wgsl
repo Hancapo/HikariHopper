@@ -29,9 +29,9 @@ struct PickOutput {
 
 @vertex
 fn vs_world_pick(@location(0) position: vec3f, @location(3) uv: vec2f, @location(5) colour: vec4f,
-    @location(8) source_index: u32) -> PickOutput {
+    @location(7) uv2: vec2f, @location(8) source_index: u32) -> PickOutput {
     var output: PickOutput;
-    output.position = placed(position, source_index);
+    output.position = placed(instance_position(world_instances[source_index], position, uv2), source_index);
     output.uv = uv;
     output.alpha = colour.a;
     output.source = source_index;
@@ -45,8 +45,8 @@ fn fs_world_pick(input: PickOutput) -> @location(0) vec2u {
 
 // The picked placement's shape, all of it, into the outline's mask.
 @vertex
-fn vs_world_mask(@location(0) position: vec3f, @location(8) source_index: u32) -> @builtin(position) vec4f {
-    return placed(position, source_index);
+fn vs_world_mask(@location(0) position: vec3f, @location(7) uv2: vec2f, @location(8) source_index: u32) -> @builtin(position) vec4f {
+    return placed(instance_position(world_instances[source_index], position, uv2), source_index);
 }
 
 @fragment
