@@ -4,8 +4,8 @@ using HikariHopper.Core;
 
 namespace HikariHopper.Core.Search;
 
-/// <summary>One indexed file: the folder it is in (an index into its group's folders) and its name and size.</summary>
-public readonly record struct IndexedEntry(int Folder, string Name, long Size);
+/// <summary>Size is the unpacked size used by viewers. Compressed files show their stored size in Explorer.</summary>
+public readonly record struct IndexedEntry(int Folder, string Name, long Size, long? CompressedSize = null);
 
 /// <summary>
 /// A group of indexed files that share a stamp: the loose files of the game, or everything inside one RPF on disk
@@ -21,7 +21,7 @@ public sealed record IndexedGroup(string ArchivePath, long Length, long WriteTic
 }
 
 /// <summary>A file found by a search: its path from the game folder, its size, and the parts of its name that matched.</summary>
-public sealed record SearchHit(string Path, long Size, IReadOnlyList<(int Start, int Length)> Spans)
+public sealed record SearchHit(string Path, long Size, IReadOnlyList<(int Start, int Length)> Spans, long? CompressedSize = null)
 {
     public string Name => Path[(Path.LastIndexOf('/') + 1)..];
 
@@ -63,9 +63,9 @@ public sealed record SearchIndexState(IReadOnlyList<IndexedGroup> Groups, int Ar
                 if (!inScope[entry.Folder])
                     continue;
                 var spans = pattern is null ? [] : pattern.Match(entry.Name);
-                if (spans is null || !filters.Matches(entry.Name, entry.Size, counts) || hits.Count >= limit)
+                if (spans is null || !filters.Matches(entry.Name, entry.CompressedSize ?? entry.Size, counts) || hits.Count >= limit)
                     continue;
-                hits.Add(new SearchHit(group.PathOf(entry), entry.Size, spans));
+                hits.Add(new SearchHit(group.PathOf(entry), entry.Size, spans, entry.CompressedSize));
                 if (hits.Count >= limit && counts is null)
                     return hits;
             }
@@ -81,8 +81,8 @@ public sealed record SearchIndexState(IReadOnlyList<IndexedGroup> Groups, int Ar
 /// </summary>
 public sealed class SearchIndex
 {
-    // Older indexes can contain only hashes for archives whose paths are now resolved.
-    private const int CacheVersion = 2;
+    // Older indexes lack the compressed sizes shown in Explorer.
+    private const int CacheVersion = 3;
     private const string LooseGroup = "";
     private static readonly ConcurrentDictionary<string, SearchIndex> Shared = new(StringComparer.OrdinalIgnoreCase);
 
@@ -357,7 +357,7 @@ public sealed class SearchIndex
                     folders.Add(folder);
                     folderIndex[folder] = index;
                 }
-                files.Add(new IndexedEntry(index, entry.Name, entry.Size));
+                files.Add(new IndexedEntry(index, entry.Name, entry.Size, entry.Compressed ? entry.StoredSize : null));
                 if (entry.IsBinaryFile && ArchiveFormat.IsArchive(entry.Name))
                 {
                     try
@@ -419,7 +419,8 @@ public sealed class SearchIndex
                     folders[f] = reader.ReadString();
                 var files = new IndexedEntry[reader.ReadInt32()];
                 for (int e = 0; e < files.Length; e++)
-                    files[e] = new IndexedEntry(reader.Read7BitEncodedInt(), reader.ReadString(), reader.Read7BitEncodedInt64());
+                    files[e] = new IndexedEntry(reader.Read7BitEncodedInt(), reader.ReadString(), reader.Read7BitEncodedInt64(),
+                        reader.ReadBoolean() ? reader.Read7BitEncodedInt64() : null);
                 groups.Add(new IndexedGroup(path, length, ticks, folders, files));
             }
         }
@@ -461,6 +462,9 @@ public sealed class SearchIndex
                         writer.Write7BitEncodedInt(entry.Folder);
                         writer.Write(entry.Name);
                         writer.Write7BitEncodedInt64(entry.Size);
+                        writer.Write(entry.CompressedSize.HasValue);
+                        if (entry.CompressedSize is long stored)
+                            writer.Write7BitEncodedInt64(stored);
                     }
                 }
             }

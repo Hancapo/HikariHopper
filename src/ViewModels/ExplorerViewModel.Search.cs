@@ -422,7 +422,8 @@ public sealed partial class ExplorerViewModel
     private void RefreshSearchEntries()
     {
         var records = SortedEntries([.. searchHits.Select(hit =>
-            new EntryRecord(hit.Name, hit.Path, RpfProvider.FileKind(hit.Name), hit.Size, NativeEntry: hit))]);
+            new EntryRecord(hit.Name, hit.Path, RpfProvider.FileKind(hit.Name), hit.Size, NativeEntry: hit,
+                Storage: hit.CompressedSize.HasValue ? EntryStorage.Compressed : EntryStorage.Loose, StoredSize: hit.CompressedSize ?? 0))]);
         SetEntries(records);
         totalCount = visibleCount = records.Count;
         currentEntryNames = [];
@@ -845,7 +846,7 @@ public sealed partial class ExplorerViewModel
             foreach (IndexedEntry entry in group.Files)
             {
                 if (entry.Folder == folder && entry.Name != hit.Name)
-                    yield return new SearchHit(group.PathOf(entry), entry.Size, []);
+                    yield return new SearchHit(group.PathOf(entry), entry.Size, [], entry.CompressedSize);
             }
         }
     }

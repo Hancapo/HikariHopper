@@ -34,6 +34,28 @@ public sealed class SearchModeTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public async Task Compressed_files_keep_their_displayed_size_and_viewer_size_across_search_scopes()
+    {
+        var archive = new RpfArchive("sizes.rpf");
+        archive.AddBinary("small.txt", new byte[16384], RpfBinaryCompression.Deflate);
+        archive.AddBinary("large.txt", new byte[16384]);
+        string path = Path.Combine(Work, "sizes.rpf");
+        archive.Save(path);
+        var bridge = new ExplorerViewModel();
+        bridge.OpenArchive(path);
+        bridge.BeginSearch(SearchScope.Folder);
+        bridge.ApplySearchFilters(new SearchFilters([".txt"], maximum: new SearchSize(1, SearchSizeUnit.KB)));
+        var row = Assert.Single(bridge.EntriesModel);
+        Assert.Equal("small.txt", row.Name);
+        bridge.ToggleSearchSubfolders();
+        await Searched(bridge);
+        var result = Assert.Single(bridge.EntriesModel);
+        Assert.Equal(row.Name, result.Name);
+        Assert.Equal(row.SizeText, result.SizeText);
+        Assert.Equal(16384, result.Size);
+    }
+
+    [AvaloniaFact]
     public async Task FileFiltersWorkWithoutANameFollowTheScopeAndEndWithTheSearch()
     {
         ExplorerViewModel bridge = Game();
