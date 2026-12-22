@@ -186,6 +186,7 @@ internal static partial class WatchDogsScene
                 int current = built.VertexCount - first;
                 foreach (var point in profile.Section)
                 {
+                    Vector2 rate = profile.IsSidewalk ? profile.Tiling : point.UvRate;
                     Vector3 position = center + across * (offset.X + sign * point.Position.X) + normal * (offset.Y + point.Position.Y);
                     Vector3 face = normal, tangent = right;
                     float handedness = sign;
@@ -193,9 +194,9 @@ internal static partial class WatchDogsScene
                     {
                         face = Normalized(right * (sign * point.Normal.X) + normal * point.Normal.Y, normal);
                         Vector3 along = Vector3.Cross(normal, right);
-                        if (Math.Abs(point.UvRate.X) > Math.Abs(point.UvRate.Y))
+                        if (Math.Abs(rate.X) > Math.Abs(rate.Y))
                         {
-                            float direction = point.UvRate.X < 0 ? -1 : 1;
+                            float direction = rate.X < 0 ? -1 : 1;
                             tangent = direction * along;
                             handedness *= direction;
                         }
@@ -211,7 +212,16 @@ internal static partial class WatchDogsScene
                             position.Z += .5f - hit.Distance;
                         position += normal * .012f;
                     }
-                    built.Add(new SurfaceVertex(position - origin, face, new Vector4(tangent, handedness), point.Uv + distance * point.UvRate,
+                    // Sidewalks tile from the spline origin. Keep the coordinate across
+                    // the strip fixed so the paving joints stay aligned on both edges.
+                    Vector2 uv = distance * rate;
+                    if (!profile.IsSidewalk)
+                        uv += point.Uv;
+                    else if (rate.X != 0)
+                        uv.Y = point.Uv.Y;
+                    else
+                        uv.X = point.Uv.X;
+                    built.Add(new SurfaceVertex(position - origin, face, new Vector4(tangent, handedness), uv,
                         Vector2.Zero, uint.MaxValue, uint.MaxValue));
                 }
                 if (previous >= 0)
