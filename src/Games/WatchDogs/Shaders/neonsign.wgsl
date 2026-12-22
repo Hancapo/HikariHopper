@@ -1,12 +1,5 @@
-// Watch Dogs' NeonSign: the colour pass of meta\mesh_neonsign.fx (with the vertex stage's animation time
-// worked per pixel), ported line for line, with its variations as flags rather than defines
-// (Rendering/WatchDogs/NeonSign.cs says which), blended as its BlendingType says (unlit.wgsl's blends, repeated
-// here). Its colour goes out by ExposureScale as ApplyFog's pre-lerped fog (or BLACKFOG's factor) leaves it with no fog.
-// Time is set in code: nought, so each animation stands at its start (a flashing sign without fading, and most of an
-// alternating one, are off then). The lights are on (ELECTRIC_MATERIAL, ELECTRIC_MESH and AFFECTED_BY_TIMEOFDAY leave the
-// colour as it is). Left out: the distance fade (FadeoutParams, from the object's world position: HDRMul unfaded), the
-// fog, skinning, instancing, the paraboloid reflection, TEXTURE_ERROR's flashing and debug outputs. Put after
-// common.wgsl.
+// NeonSign scrolls, flashes or alternates its mask on the scene clock. The selected light curve
+// switches time-sensitive signs by block. Electricity is assumed available.
 //
 // Constants (wd.v): 0 DiffuseTiling1 and MaskTiling1, 1 DiffuseColor1 and HDRMul, 2 ActiveMaskChannel and ChaosBias,
 // 3 AnimSpeed, Threshold, Parameters.x (invert intensity) and the animation (0 SCROLLING, 1 FLASHING, 2 ALTERNATING,
@@ -42,11 +35,10 @@ fn wd_shade(input: WdVaryings, front: bool) -> vec4f {
     let flashing = anim_type > 0.5 && anim_type < 1.5;
     let alternating = anim_type > 1.5 && anim_type < 2.5;
     let alternating_then_full = anim_type > 2.5;
-    // Time is set in code.
-    let time = 0.0;
+    let time = wd_light.parameters.w;
 
     // The vertex stage: HDRMul unfaded, the animation's time in [0,1].
-    let hdr_mul_faded = wd.v[1].w;
+    let hdr_mul_faded = wd.v[1].w * select(1.0, wd_switched_on(input.placement, wd.v[6]), on(wd.v[5].x));
     let uv = input.uvs.xy;
     var local_time = time * wd.v[3].x;
     if (back_and_forth || (flashing && fade)) {

@@ -41,8 +41,15 @@ public sealed class WatchDogsGame() : GameModule(new SupportedGame(Id, "Watch Do
 
     internal override ModelFormat Models { get; } = new WatchDogsModelFormat();
 
-    internal override IEnumerable<MaterialFamily> CreateMaterialFamilies(ViewportRenderer renderer) =>
-        WatchDogsMaterial.Types.Append("plain").Select(type => new WatchDogsFamily(renderer, type));
+    internal override IEnumerable<MaterialFamily> CreateMaterialFamilies(ViewportRenderer renderer)
+    {
+        foreach (string type in WatchDogsMaterial.Types.Append("plain").Append("terrain"))
+        {
+            yield return new WatchDogsFamily(renderer, type, type is "WindowLight" or "Dots");
+            if (type is "Unlit" or "NeonSign" or "VehicleLightHalo")
+                yield return new WatchDogsFamily(renderer, type, additive: true);
+        }
+    }
 
     internal override GameLighting CreateLighting(ViewportRenderer renderer) => new WatchDogsLighting(renderer);
 

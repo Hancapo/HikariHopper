@@ -49,6 +49,8 @@ public sealed class WatchDogsEnvironmentTests
         preset.Children.Add(Gradient("gradAmbientSkyColor", (0, 0xFFFFFFFF)));
         preset.Children.Add(Curve("curveAmbientSkyIntensity", new(0, 4, .1f, 0), new(1, 4, -.1f, 0)));
         preset.Children.Add(Curve("curveExposureValue", new(0, -2, .1f, 0), new(1, -2, -.1f, 0)));
+        preset.Children.Add(Curve("curveGlobalLightsIntensity0", new(0, 1, .1f, 0), new(.5f, 0, -.1f, 0)));
+        preset.Children.Add(Curve("curveGlobalLightsIntensity2", new Vector4(0, .25f, 0, 0)));
         var other = new FcbObject(0x72DE4948);
         other.SetString("text_hidName", "Interior.Lighting");
         var root = new FcbObject("lib");
@@ -56,6 +58,37 @@ public sealed class WatchDogsEnvironmentTests
         root.Children.Add(preset);
         byte[] bytes = new FcbFile(root).Write();
         return path => path == @"generated\databases\generic\environmentlighting.lib" ? bytes : null;
+    }
+
+    [Fact]
+    public void Sky_colours_interpolate_across_both_time_and_elevation()
+    {
+        var lighting = Library();
+        var sky = new FcbObject("sky");
+        sky.SetString("text_hidName", "E3_2013.Clear_Sky");
+        var ramp = new FcbObject("kfgradSkyDomeColorSunSide");
+        var knots = new FcbObject("Knots");
+        foreach (var (time, colour) in new[] { (0f, 0xFF0000FFu), (.5f, 0xFFFF0000u) })
+        {
+            var key = new FcbObject("Knot");
+            key.Set("Position", time);
+            key.Children.Add(Gradient("Gradient", (0, 0xFF000000), (1, colour)));
+            knots.Children.Add(key);
+        }
+        ramp.Children.Add(knots);
+        sky.Children.Add(ramp);
+        sky.Children.Add(Curve("curveSkyDomeIntensity", new Vector4(0, 2, 0, 0)));
+        var root = new FcbObject("lib");
+        root.Children.Add(sky);
+        byte[] bytes = new FcbFile(root).Write();
+        var env = WatchDogsEnvironment.Read(path => path.EndsWith(@"\sky.lib", StringComparison.Ordinal) ? bytes : lighting(path))!;
+        var values = new Vector4[24];
+        env.Atmosphere(6, .5f, values);
+        Assert.Equal(new Vector4(.5f, 0, .5f, 1), values[8]);
+        Assert.Equal(new Vector4(0, 0, 0, 1), values[15]);
+        Assert.Equal(Vector4.Zero, values[0]);
+        Assert.Equal(new Vector4(1, 0, .25f, 0), env.CityLights(24));
+        Assert.Equal(new Vector4(0, 0, .25f, 0), env.CityLights(12));
     }
 
     [Fact]

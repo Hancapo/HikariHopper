@@ -117,6 +117,8 @@ internal static partial class WatchDogsScene
             if (indices.Length < 3 || corners == 0)
                 continue;
             int baseVertex = built.VertexCount;
+            int material = mesh.MaterialIndex >= 0 && mesh.MaterialIndex < materials.Count ? mesh.MaterialIndex : 0;
+            bool windows = walls && materials[material].Material?.Type == "WindowLight";
             for (int v = 0; v < corners; v++)
             {
                 var vertex = Vertex(vertices, v, origin);
@@ -127,19 +129,22 @@ internal static partial class WatchDogsScene
                     {
                         // Linear palette colours reach 2. Both UNORM channels keep half the value.
                         var colors = palette[row];
+                        Vector4 light = colors.Windows;
+                        Vector3 primary = windows ? new Vector3(light.X, light.Y, light.Z) : colors.Primary;
+                        uint secondary = windows ? SurfaceVertex.Pack(new Vector4(1, 1, 1, light.W))
+                            : SurfaceVertex.Pack(new(colors.Secondary * .5f, 1));
                         vertex = vertex with
                         {
-                            Colour0 = SurfaceVertex.Pack(new(colors.Primary * .5f, 1)),
-                            Colour1 = walls ? SurfaceVertex.Pack(new(colors.Secondary * .5f, 1)) : vertex.Colour1,
+                            Colour0 = SurfaceVertex.Pack(new(primary * .5f, 1)),
+                            Colour1 = walls ? secondary : vertex.Colour1,
                             Uv2 = new Vector2(1, 0),
                         };
                     }
                 }
                 built.Add(vertex);
             }
-            int material = mesh.MaterialIndex >= 0 && mesh.MaterialIndex < materials.Count ? mesh.MaterialIndex : 0;
             // A shape built in the vertex stage (a wire from its template) casts no shadow: the shadow draws the mesh as stored.
-            ScenePasses passes = materials[material].Material is { ShapedInVertexStage: true }
+            ScenePasses passes = materials[material].Material is { ShapedInVertexStage: true } or { Additive: true }
                 ? ScenePasses.Main : ScenePasses.Main | ScenePasses.Shadow;
             AddPart(built, parts, indices, baseVertex, corners, material, Math.Min(lod - Math.Max(best, 0), 3), lod == best, passes, clockwise: true);
         }
@@ -197,24 +202,11 @@ internal static partial class WatchDogsScene
         return Finished(name, box, origin, built, parts, materials, diagnostics);
     }
 
-    /// <summary>
-    /// A terrain sector (.sdhr) as a scene in world space, a sample every <paramref name="step"/> metres (the viewer's
-    /// choice, to keep a streamed world's memory down; the files hold one a metre), lit by normals from the full grid and
-    /// covered by <paramref name="atlasPath"/>, the sector's 256 m texture, with its rows along +Y.
-    /// </summary>
-    /// <param name="corner">The sector's minimum corner in the world.</param>
-    public static DrawableScene ReadTerrain(string name, TerrainSector sector, Vector2 corner, string atlasPath, WatchDogsShaderFiles shaders, int step = 2)
+    /// <summary>Terrain in world space. Each patch has its own paint, with atlas rows along +Y.</summary>
+    public static DrawableScene ReadTerrain(string name, TerrainSector sector, Vector2 corner, WatchDogsSurface[] surfaces, bool detailed)
     {
-        if (step <= 0 || 64 % step != 0)
-            throw new ArgumentOutOfRangeException(nameof(step), "The step divides a 64 m patch.");
-        const int Samples = TerrainPatch.SamplesPerSide;
-        var diagnostics = new List<string>();
-        var missing = new List<string>();
-        Texture? atlas = shaders.Texture(atlasPath)?.Texture;
-        if (atlas is null)
-            missing.Add(atlasPath);
-        List<WatchDogsSurface> materials = [WatchDogsSurface.PlainSurface(name, atlas, missing)];
-
+        int step = detailed ? 1 : 2;
+        var materials = new List<WatchDogsSurface>();
         int side = 64 / step + 1, patches = sector.Patches.Count(patch => patch is not null);
         var positions = new Vector3[patches * side * side];
         var normals = new Vector3[positions.Length];
@@ -224,14 +216,27 @@ internal static partial class WatchDogsScene
         {
             if (sector.Patches[k] is not { } patch)
                 continue;
-            float[] heights = patch.ReadHeights();
-            float H(int x, int y) => heights[Math.Clamp(y, 0, Samples - 1) * Samples + Math.Clamp(x, 0, Samples - 1)];
+            // Sample across internal patch edges so the shared vertices get the same normal on both sides.
+            float H(int x, int y)
+            {
+                if (x < 0 && k % 4 > 0 && sector.Patches[k - 1] is { } left) return left.HeightAt(63, y);
+                if (x > 64 && k % 4 < 3 && sector.Patches[k + 1] is { } right) return right.HeightAt(1, y);
+                if (y < 0 && k >= 4 && sector.Patches[k - 4] is { } below) return below.HeightAt(x, 63);
+                if (y > 64 && k < 12 && sector.Patches[k + 4] is { } above) return above.HeightAt(x, 1);
+                return patch.HeightAt(Math.Clamp(x, 0, 64), Math.Clamp(y, 0, 64));
+            }
             Vector2 patchCorner = corner + new Vector2(k % 4, k / 4) * 64;
             for (int j = 0; j < side; j++)
                 for (int i = 0; i < side; i++)
                 {
                     int x = i * step, y = j * step;
-                    Vector3 position = new(patchCorner.X + x, patchCorner.Y + y, H(x, y));
+                    float height = H(x, y);
+                    // An adjacent sector may still be coarse. Keep odd boundary samples on its two-metre edges.
+                    if ((x & 1) != 0 && k / 4 * 64 + y is 0 or 256)
+                        height = (H(x - 1, y) + H(x + 1, y)) / 2;
+                    if ((y & 1) != 0 && k % 4 * 64 + x is 0 or 256)
+                        height = (H(x, y - 1) + H(x, y + 1)) / 2;
+                    Vector3 position = new(patchCorner.X + x, patchCorner.Y + y, height);
                     positions[at] = position;
                     normals[at++] = Vector3.Normalize(new Vector3((H(x - 1, y) - H(x + 1, y)) / 2, (H(x, y - 1) - H(x, y + 1)) / 2, 1));
                     box = box.Merge(new Aabb3(position, position));
@@ -252,9 +257,19 @@ internal static partial class WatchDogsScene
                 c += 6;
             }
         var parts = new List<SurfacePart>();
-        for (int p = 0; p < patches; p++)
-            AddPart(built, parts, cells, p * side * side, side * side, 0, 0, true, (ScenePasses.Main | ScenePasses.Shadow), clockwise: false);
-        return Finished(name, box, origin, built, parts, materials, diagnostics);
+        for (int k = 0; k < sector.Patches.Length; k++)
+        {
+            if (sector.Patches[k] is null)
+                continue;
+            int material = materials.IndexOf(surfaces[k]);
+            if (material < 0)
+            {
+                material = materials.Count;
+                materials.Add(surfaces[k]);
+            }
+            AddPart(built, parts, cells, parts.Count * side * side, side * side, material, 0, true, ScenePasses.Main | ScenePasses.Shadow, clockwise: false);
+        }
+        return Finished(name, box, origin, built, parts, materials, []);
     }
 
     // Adds a part of triangles whose indexes count from baseVertex, over the corners vertices from there. Watch Dogs'
@@ -324,7 +339,7 @@ internal static partial class WatchDogsScene
         {
             return WatchDogsSurface.PlainSurface(path);
         }
-        if (ported)
+        if (ported || file.Type == "WindowLight")
         {
             if (WatchDogsMaterial.From(file, shaders.Descriptor(file.Type), shaders.Texture, bounds, decal) is { } shaded)
                 return WatchDogsSurface.Shaded(shaded);

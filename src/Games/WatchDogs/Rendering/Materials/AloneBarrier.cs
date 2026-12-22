@@ -35,6 +35,7 @@ internal static class AloneBarrier
         _ = flow;
         _ = overlay;
         r.Put(13, r.Define(power != 0, "ATTENUATION"), normalMap ? 1 : 0);
+        r.Put(14, r.Value("UVAnimControlParams", 2));
 
         var m = r.Material;
         m.Blended = true;

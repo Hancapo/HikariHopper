@@ -1,3 +1,4 @@
+using System.Numerics;
 using HikariHopper.Gpu;
 using HikariHopper.Rendering;
 using Buffer = HikariHopper.Gpu.Buffer;
@@ -6,10 +7,12 @@ namespace HikariHopper.Games.WatchDogs;
 
 internal sealed class WatchDogsLighting(ViewportRenderer renderer) : GameLighting
 {
-    internal const int Bytes = 64;
+    internal const int Bytes = 31 * 16;
+    private readonly Vector4[] values = new Vector4[Bytes / 16];
     private Buffer? buffer;
     private WatchDogsEnvironment? environment;
     private float hour = float.NaN;
+    private bool world;
 
     internal Buffer For(WatchDogsEnvironment? preset)
     {
@@ -23,34 +26,45 @@ internal sealed class WatchDogsLighting(ViewportRenderer renderer) : GameLightin
         return buffer;
     }
 
-    internal override void BeginFrame(CommandEncoder encoder) => Update();
+    internal override void BeginFrame(CommandEncoder encoder)
+    {
+        if (buffer is null)
+            return;
+        Update();
+        values[3].W = (float)renderer.SceneTime.TotalSeconds;
+        renderer.Queue.WriteBuffer<Vector4>(buffer, 3 * 16, values.AsSpan(3, 1));
+    }
 
     private void Update()
     {
-        if (buffer is null || hour == renderer.Hours)
+        if (buffer is null || (hour == renderer.Hours && world == renderer.WorldShown))
             return;
+        world = renderer.WorldShown;
         hour = renderer.Hours;
-        Span<float> values = stackalloc float[Bytes / sizeof(float)];
-        values.Clear();
+        Array.Clear(values);
+        float night = Math.Clamp((MathF.Abs(hour - 12) - 5) / 2, 0, 1);
+        values[4] = new(DayCycle.SunDirection(hour, renderer.Sky), DayCycle.Wrap(hour));
+        values[5] = new(DayCycle.MoonDirection(hour, renderer.Sky), night);
+        values[30] = world ? environment?.CityLights(hour) ?? new Vector4(night) : Vector4.One;
         if (environment?.At(hour) is { } sample)
         {
-            sample.SunFront.CopyTo(values[0..3]);
-            sample.AmbientSky.CopyTo(values[4..7]);
-            sample.AmbientGround.CopyTo(values[8..11]);
+            var fades = DayCycle.Fades(hour, renderer.Sky);
+            values[0] = new(renderer.Key.Sun ? sample.SunFront * fades.Sun : sample.Moon * fades.Moon, 0);
+            values[1] = new(sample.AmbientSky, 0);
+            values[2] = new(sample.AmbientGround, 0);
             float contribution = Math.Clamp(sample.ShadowContribution, 0, 1);
-            values[12] = sample.ExposureScale;
-            values[13] = contribution;
-            values[14] = 1 - contribution;
+            values[3] = new(sample.ExposureScale, contribution, 1 - contribution, 0);
+            if (world)
+                environment.Atmosphere(hour, sample.ExposureScale, values.AsSpan(6, 24));
         }
         else
         {
-            values[0] = values[1] = values[2] = 1;
-            values[4] = values[5] = values[6] = .3f;
-            values[8] = values[9] = values[10] = .15f;
-            values[12] = 1;
-            values[13] = 1;
+            values[0] = Vector4.One;
+            values[1] = new(.3f);
+            values[2] = new(.15f);
+            values[3] = new(1, 1, 0, 0);
         }
-        renderer.Queue.WriteBuffer(buffer, 0, (ReadOnlySpan<float>)values);
+        renderer.Queue.WriteBuffer(buffer, 0, values);
     }
 
     public override void Dispose() => buffer?.Destroy();

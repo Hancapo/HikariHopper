@@ -25,10 +25,11 @@ internal sealed class WatchDogsMaterial
     /// <summary>The bytes of common.wgsl's WdParams: 32 vec4f.</summary>
     public const int UniformBytes = 32 * 16;
 
-    /// <summary>The texture slots, bound at slot + 2 (wd_t0 to wd_t9).</summary>
-    public const int Slots = 10;
+    /// <summary>The texture slots, bound at slot + 2. Terrain needs three atlases and four diffuse/normal pairs.</summary>
+    public const int Slots = 11;
+    public const int LightBinding = Slots + 2;
 
-    private WatchDogsMaterial(string type) => Type = type;
+    internal WatchDogsMaterial(string type) => Type = type;
 
     /// <summary>The material's descriptor name, which picks its shader (&lt;type&gt;.wgsl).</summary>
     public string Type { get; }

@@ -49,61 +49,6 @@ fn water_ripple_slope(uv: vec2f, footprint: f32) -> vec2f {
     return result;
 }
 
-// Bounded screen-space ray march with perspective-correct depth and binary hit refinement.
-// Off-screen/disoccluded hits fade to the sky. Only opaque scene geometry can be reflected. p and the hit are
-// relative to the scene's origin, where the view projection takes them.
-fn water_scene_reflection(p: vec3f, n: vec3f, direction: vec3f, fallback: vec3f) -> vec3f {
-    // A single-layer screen depth cannot resolve distant thin trees consistently.
-    // Fade local reflections before that undersampled regime instead of showing striped
-    // silhouettes; the continuous sky reflection remains at every distance.
-    let distance_fade = 1.0 - smoothstep(80.0, 180.0, length(p - rdr2_eye()));
-    if (distance_fade <= 0.0) { return fallback; }
-    let near = light.clock.z;
-    let origin = p + n * 0.08;
-    let clip0 = scene.view_projection * vec4f(origin, 1.0);
-    let rate = dot(direction, scene.forward.xyz);
-    var ray_length = min(200.0, max(40.0, clip0.w * 2.0));
-    if (rate < 0.0) { ray_length = min(ray_length, (near - clip0.w) / rate * 0.98); }
-    if (ray_length <= 0.1 || clip0.w <= near) { return fallback; }
-    let clip1 = scene.view_projection * vec4f(origin + direction * ray_length, 1.0);
-    let uv0 = clip0.xy / clip0.w * vec2f(0.5, -0.5) + vec2f(0.5);
-    let uv1 = clip1.xy / clip1.w * vec2f(0.5, -0.5) + vec2f(0.5);
-    let steps = clamp(ceil(length((uv1 - uv0) * water_viewport()) / 4.0), 1.0, 40.0);
-    var previous = 0.0;
-    for (var i = 1.0; i <= steps; i += 1.0) {
-        let t = i / steps;
-        let uv = mix(uv0, uv1, t);
-        if (any(uv <= vec2f(0.001)) || any(uv >= vec2f(0.999))) { break; }
-        let scene_depth = water_depth_at(vec2i(uv * water_viewport()));
-        let ray_distance = 1.0 / mix(1.0 / clip0.w, 1.0 / clip1.w, t);
-        if (scene_depth > 0.0 && ray_distance >= water_view_distance(scene_depth)) {
-            var lo = previous; var hi = t;
-            for (var b = 0; b < 6; b++) {
-                let mid = (lo + hi) * 0.5;
-                let q = mix(uv0, uv1, mid);
-                let d = water_depth_at(vec2i(q * water_viewport()));
-                if (d > 0.0 && 1.0 / mix(1.0 / clip0.w, 1.0 / clip1.w, mid) >= water_view_distance(d)) { hi = mid; }
-                else { lo = mid; }
-            }
-            let hit_uv = mix(uv0, uv1, hi);
-            let hit_depth = water_depth_at(vec2i(hit_uv * water_viewport()));
-            let hit_distance = water_view_distance(hit_depth);
-            let gap = 1.0 / mix(1.0 / clip0.w, 1.0 / clip1.w, hi) - hit_distance;
-            let hit = water_point(hit_uv * water_viewport(), hit_depth);
-            // Do not reflect the riverbed or a discontinuous silhouette as an above-water object.
-            if (gap >= 0.0 && gap < max(0.2, hit_distance * 0.002) && dot(hit - origin, n) > 0.08) {
-                let edge = min(min(hit_uv.x, hit_uv.y), min(1.0 - hit_uv.x, 1.0 - hit_uv.y));
-                let confidence = distance_fade * smoothstep(0.0, 0.08, edge) * (1.0 - smoothstep(0.8, 1.0, hi));
-                let colour = water_background_at(vec2i(hit_uv * water_viewport()));
-                return mix(fallback, colour, confidence);
-            }
-            return fallback;
-        }
-        previous = t;
-    }
-    return fallback;
-}
-
 fn shade_water(input: MaterialVertexOutput, front_facing: bool) -> vec4f {
     let flags = u32(material.water_settings.w);
     let kind = u32(material.water_settings.z);

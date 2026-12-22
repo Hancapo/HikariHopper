@@ -30,6 +30,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
 
     // The key's extension distinguishes the wall layout from ordinary XBGs and the two road formats.
     private const byte ModelAsset = 2, TerrainAsset = 3, RoadAsset = 4, TreeAsset = 5, DetailedRoadAsset = 6, WallAsset = 7, RoofAsset = 8;
+    private const byte DetailedTerrainAsset = 9;
 
     // windy_city.game.xml's world descriptor: the grid's corner is WorldOffsetX/Y below the origin, and it counts 64 by
     // 80 cells of 64 m; a sector file covers 4 by 4 of them, numbered by its first.
@@ -37,6 +38,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
     private const int GridColumns = 64, GridRows = 80;
 
     private readonly WatchDogsShaderFiles shared = new(files.Read);
+    private readonly Lazy<WatchDogsTerrain> terrain = new(() => new WatchDogsTerrain(files));
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, BuildingPalette[]> palettes = new();
 
@@ -52,7 +54,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
 
     public override GameModule Module => GameCatalog.Game(WatchDogsGame.Id)!.Module;
 
-    public override WorldEnvironment CreateEnvironment() => new WatchDogsWorldEnvironment(shared.Environment);
+    public override WorldEnvironment CreateEnvironment() => new WatchDogsWorldEnvironment(shared.ForAsset());
 
     public override WorldAsset LoadAsset(WorldAssetKey key)
     {
@@ -69,9 +71,12 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
                     scene = WatchDogsScene.ReadTree(name, RealTreeFile.Read(data), files.Read, shaders);
                     break;
                 case TerrainAsset:
+                case DetailedTerrainAsset:
                     int cell = (int)key.Member;
-                    scene = WatchDogsScene.ReadTerrain(name, TerrainSector.Read(data), GridCorner + new Vector2(cell % GridColumns, cell / GridColumns) * 64,
-                        $@"worlds\windy_city\generated\sdat\atlas{cell}_diffuse_high.xbt", shaders);
+                    bool detailed = key.Extension == DetailedTerrainAsset;
+                    var surfaces = terrain.Value.Surfaces(cell, shaders, detailed);
+                    scene = WatchDogsScene.ReadTerrain(name, TerrainSector.Read(data),
+                        GridCorner + new Vector2(cell % GridColumns, cell / GridColumns) * 64, surfaces, detailed);
                     break;
                 case DetailedRoadAsset:
                     scene = WatchDogsScene.ReadDetailedRoad(name, HighResolutionRoadFile.Read(data), files, shaders);
@@ -124,7 +129,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
             {
                 var (units, nodes, cachedVariants) = ReadCache(cache, fingerprint);
                 report(new WorldProgress("Ready", 1));
-                return new WatchDogsWorldIndex(root, units, new WorldLodGraph(nodes), files, names, cachedVariants);
+                return new WatchDogsWorldIndex(root, units, Graph(nodes), files, names, cachedVariants);
             }
             catch (Exception error) when (error is IOException or InvalidDataException or EndOfStreamException or ArgumentException
                 or UnauthorizedAccessException)
@@ -141,7 +146,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
         {
         }
         report(new WorldProgress("Ready", 1));
-        return new WatchDogsWorldIndex(root, unitCount, new WorldLodGraph(placed), files, names, variants);
+        return new WatchDogsWorldIndex(root, unitCount, Graph(placed), files, names, variants);
     }
 
     // A model's box and how far it's drawn, read once per model.
@@ -418,6 +423,27 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
             Instances = single ? [] : instances,
             EntityFlags = !building && largest < 1 ? 2u : 0,
         };
+    }
+
+    // The cached placements are the same for both meshes. Keep the coarse ground until the detailed
+    // sector and its paint are resident, including when opening a city indexed before terrain detail.
+    private static WorldLodGraph Graph(List<WorldLodNode> nodes)
+    {
+        int count = nodes.Count;
+        for (int i = 0; i < count; i++)
+        {
+            var node = nodes[i];
+            if (node.Asset.Extension != TerrainAsset)
+                continue;
+            nodes[i] = node with { ChildDistance = 120, ExpectedChildren = 1 };
+            nodes.Add(node with
+            {
+                Id = new WorldEntityId(node.Id.Map, 1),
+                Parent = node.Id,
+                Asset = node.Asset with { Extension = DetailedTerrainAsset },
+            });
+        }
+        return new WorldLodGraph(nodes);
     }
 
     private static void PlaceGround(WatchDogsFiles files, List<WorldLodNode> nodes)

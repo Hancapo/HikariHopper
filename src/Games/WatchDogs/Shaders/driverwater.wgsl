@@ -1,16 +1,6 @@
-// Watch Dogs' DriverWater: the colour pass of meta\mesh_driverwater.fx (LIGHTING: SUN, AMBIENT,
-// SAMPLE_SHADOW), ported line for line: its four normal map samples at Time = 0 (set in code), the mask, the colour, the
-// sun, the sky's ambient and the dynamic paraboloid reflection by fresnel (ProcessLighting, ProcessAmbient and
-// ProcessReflection of lighting.inc.fx), and its alpha, (1 - fresnel) by the opacity. The game adds the colour and keeps
-// what is behind by one less that alpha (SrcBlend One, DestBlend InvSrcAlpha); the viewer's blend scales the colour by
-// its alpha, so the colour is divided by it first. Left out: the water fog and the reflection's fade near walls, which
-// read the depth buffer (the water stands in as deep: the opacity and the paraboloid's intensity are one), the screen's
-// refraction (there is none in this program: what is behind shows through the blend), the wave motion of the vertices
-// (the surface variation it shades with is taken per pixel at Time = 0), the scene's fog (ApplyFog keeps only its
-// ExposureScale), the raindrop ripples (a dry day), the custom cube reflection, the light probes (the sky's ambient
-// stands in), the extra lights' additive passes and the G-buffer depth pass (clip(-1): it draws nothing). The material's
-// WaterFogColor, FresnelPower, FresnelMinimum, ReflectionIntensity and ReflectionType are declared but unread by this
-// pass. Put after common.wgsl.
+// DriverWater scrolls four normal samples and the specular mask on the scene clock.
+// It approximates the waves per pixel and treats the water as deep. The open water plane
+// has its own depth, reflection and refraction pass.
 //
 // Constants (wd.v): 0 NormalUVTiling1, 1 SpecularUVTiling1, 2 SpecularPower (power, a second one, both over 8192),
 // 3 WaterParameters1 (wave amplitude, wave speed, ripples, normal map speed), 4 WaterParameters2 (opacity, mask
@@ -60,8 +50,7 @@ fn wd_shade(input: WdVaryings, front: bool) -> vec4f {
     let diffuse_color2 = wd.v[6].rgb;
     let normal_intensity = wd.v[6].w;
     let has_normal_texture = on(wd.v[7].x);
-    // Time is set in code: the still frame at zero.
-    let time = 0.0;
+    let time = wd_light.parameters.w;
 
     // The vertex shader's outputs: the world-space UVs, the world axes as the tangent frame.
     let position_ws = wd_driverwater_position_ws(input);
@@ -69,7 +58,6 @@ fn wd_shade(input: WdVaryings, front: bool) -> vec4f {
     let specular_uv = position_ws.xy * specular_uv_tiling1.xy;
     let binormal = vec3f(1.0, 0.0, 0.0);
     let tangent = vec3f(0.0, 1.0, 0.0);
-    // ComputeImprovedPrecisionPositionsWithWaveEffect2's wave height, at Time = 0, which the surface variation shades by.
     let wave_parameters = water_parameters1.xyz;
     let delta_height = wave_parameters.x * (cos(time * wave_parameters.y + position_ws.x * wave_parameters.z)
         - sin(time * wave_parameters.y - position_ws.y * wave_parameters.z));

@@ -231,6 +231,8 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
         var environment = Assert.IsType<WatchDogsEnvironment>(((WatchDogsSurface)lit.Materials[0]).Environment);
         Assert.Equal(WatchDogsEnvironment.ClearPreset, environment.Name);
         Assert.True(environment.At(12).SunFront.Length() > 50 && environment.At(22).SunFront.Length() < 1);
+        Assert.True(environment.At(22).Moon.Length() > 0);
+        Assert.True(environment.CityLights(22).X > environment.CityLights(12).X);
         Assert.True(environment.At(12).ExposureScale < 1 && environment.At(22).ExposureScale > 1);
         if (Environment.GetEnvironmentVariable("HIKARI_TEST_RENDER_OUT") is { Length: > 0 } hours)
             foreach (float hour in new[] { 7f, 12f, 18f, 22f })
@@ -365,6 +367,18 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
         // Every terrain sector, and the road meshes with geometry (four of the 444 are empty).
         int sectors = nodes.Count(node => node.Asset.Extension == 3), roads = nodes.Count(node => node.Asset.Extension == 4);
         Assert.Equal(320, sectors);
+        Assert.Equal(sectors, nodes.Count(node => node.Asset.Extension == 9));
+        var hillside = nodes.Single(node => node.Asset is { Extension: 9, Member: 816 });
+        var coarse = nodes.Single(node => node.Id == hillside.Parent);
+        Assert.Equal(3, coarse.Asset.Extension);
+        var ground = index.LoadAsset(hillside.Asset).Scene;
+        Assert.Equal(16 * 65 * 65, ground.Vertices.Length);
+        var paint = Assert.IsType<WatchDogsSurface>(ground.Materials[0]).Material!;
+        Assert.Equal("terrain", paint.Type);
+        Assert.Equal(9, paint.Textures[0]!.MipCount);
+        Assert.True(paint.Srgb[1]);
+        Assert.False(paint.Srgb[2]);
+        Assert.All(paint.Textures, texture => Assert.NotNull(texture));
         int detailed = nodes.Count(node => node.Asset.Extension == 6);
         Assert.True(detailed >= 251, $"{detailed} high-resolution roads");
         Assert.True(roads >= 440, $"{roads} road meshes");
@@ -410,6 +424,7 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
         Assert.Equal(roads, cached.Lod.Nodes.Count(node => node.Asset.Extension == 4));
         Assert.Equal(detailed, cached.Lod.Nodes.Count(node => node.Asset.Extension == 6));
         Assert.Equal(nodes.Count, cached.Lod.Nodes.Count);
+        Assert.Contains(cached.Lod.Nodes, node => node.Asset == hillside.Asset && node.Parent == hillside.Parent);
         Assert.Equal(nodes[^1].Center, cached.Lod.Nodes[^1].Center);
         // These façades share the same diffuse texture. The batch overrides change the shader constants.
         uint facade = FileHash.Compute(@"graphics\buildings\facade\facade_deco_middle_4x16_02a.xbg");
@@ -443,6 +458,8 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
             // Downtown, from the south, looking north (-π/2) and a little down; and from above.
             WatchDogsRender.SaveWorldPng(index, System.IO.Path.Combine(folder, "world_downtown.png"), new Vector3(-902, -1300, 103), -MathF.PI / 2, .15f);
             WatchDogsRender.SaveWorldPng(index, System.IO.Path.Combine(folder, "world_above.png"), new Vector3(-600, -2200, 900), -MathF.PI / 2, .6f);
+            WatchDogsRender.SaveWorldPng(index, System.IO.Path.Combine(folder, "world_bank.png"), new Vector3(830, -1160, 98), -1.57f, .45f);
+            WatchDogsRender.SaveWorldPng(index, System.IO.Path.Combine(folder, "world_night.png"), new Vector3(-600, -2200, 240), -1.57f, .08f, 22);
             // Junction and lane paint up close, then a pedestrian's view of the same block.
             WatchDogsRender.SaveWorldPng(index, System.IO.Path.Combine(folder, "world_junction.png"), new Vector3(-911, -1220, 77), -MathF.PI / 2, .37f);
             WatchDogsRender.SaveWorldPng(index, System.IO.Path.Combine(folder, "world_curb.png"), new Vector3(-896.2f, -1215, 68.1f), -1.7f, .18f);

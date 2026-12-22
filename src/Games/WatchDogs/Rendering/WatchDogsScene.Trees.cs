@@ -72,7 +72,8 @@ internal static partial class WatchDogsScene
             {
                 Vector3 corner = i switch { 0 => leaf.First, 1 => leaf.Second, 2 => -leaf.First, _ => -leaf.Second };
                 built.Add(new SurfaceVertex(leaf.Center + corner - box.Center, normal, new Vector4(1, 0, 0, 1),
-                    tree.TexCoords[4 * leaf.Tile + i], Vector2.Zero, uint.MaxValue, colour));
+                    tree.TexCoords[4 * leaf.Tile + i], new Vector2(leaf.Center.X, leaf.Center.Y), uint.MaxValue, colour,
+                    new Vector2(0, leaf.Center.Z)));
             }
             Quad(first, first + 1, first + 2, first + 3);
         }

@@ -30,6 +30,20 @@ internal sealed class WatchDogsShaderFiles(Func<string, byte[]?>? files, WatchDo
     public WatchDogsEnvironment? Environment => metadata.Environment.Value;
     public WatchDogsShaderFiles ForAsset() => new(files, this);
 
+    // The high file holds just the sharpest level. The ordinary XBT starts at the next level down.
+    public Texture? WithHighMip(string path)
+    {
+        var low = Texture(path)?.Texture;
+        var high = Texture(Path.ChangeExtension(path, null) + "_high.xbt")?.Texture;
+        if (low is null || high is null)
+            return low ?? high;
+        if (high.MipCount != 1 || high.Width != low.Width * 2 || high.Height != low.Height * 2
+            || high.Format != low.Format || high.Shape != TextureShape.TwoD || low.Shape != TextureShape.TwoD)
+            return low;
+        byte[] pixels = [.. high.Data, .. low.Data];
+        return new Texture(high.Name, new TextureSurface(high.Width, high.Height, high.Format, low.MipCount + 1, pixels));
+    }
+
     private readonly Dictionary<string, (Texture Texture, bool Srgb)?> textures = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The textures loaded so far, by path.</summary>

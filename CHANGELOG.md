@@ -32,6 +32,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 #### Watch Dogs
 
 - Added read-only support for Watch Dogs (2014). Browse FAT/DAT archives, view textures and models, and press F6 to fly through Chicago. ([#482](https://github.com/Hancapo/HikariHopper/pull/482))
+- Added time-of-day sky and fog, lit windows, animated signs and foliage, and reflections and refraction on Chicago's waterways. ([#496](https://github.com/Hancapo/HikariHopper/pull/496))
 
 ### Fixed
 
@@ -44,6 +45,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 #### Watch Dogs
 
 - Fixed missing roads, curbs and lane markings when file lists are absent. Chicago rebuilds older world indexes automatically. ([#492](https://github.com/Hancapo/HikariHopper/pull/492))
+- Restored ground texture detail on nearby slopes, riverbanks and streets. Reduced the grid pattern on distant water. ([#496](https://github.com/Hancapo/HikariHopper/pull/496))
 
 ### Performance
 

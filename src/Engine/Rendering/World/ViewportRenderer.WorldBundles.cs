@@ -217,7 +217,7 @@ internal sealed unsafe partial class ViewportRenderer
                     {
                         Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Dst, DstFactor = BlendFactor.Zero },
                         Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Zero, DstFactor = BlendFactor.One },
-                    } : blend ? new BlendState
+                    } : blend && family.WorldAdditive ? AdditiveBlend : blend ? new BlendState
                     {
                         Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.SrcAlpha, DstFactor = BlendFactor.OneMinusSrcAlpha },
                         Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.OneMinusSrcAlpha },
@@ -573,10 +573,11 @@ internal sealed unsafe partial class ViewportRenderer
         // The water over what's behind it, which it refracts and reflects: the pass ends while that's copied. With the
         // fog it ends here anyway, and the depth is copied for the cloud hats to fade against.
         bool depthCopied = false;
-        if (worldWaterDraws.Count > 0 || worldRiverFoamDraws.Count > 0 || overlaid)
+        bool water = worldWaterDraws.Count > 0 || passes is { HasOpenWater: true };
+        if (water || worldRiverFoamDraws.Count > 0 || overlaid)
         {
             pass.End();
-            if (worldWaterDraws.Count > 0 || worldRiverFoamDraws.Count > 0)
+            if (water || worldRiverFoamDraws.Count > 0)
                 CopyWaterBackground(encoder);
             else
                 encoder.CopyTextureToTexture(new TexelCopyTextureInfo { Texture = hdrDepth!, Aspect = TextureAspect.DepthOnly },
@@ -601,7 +602,7 @@ internal sealed unsafe partial class ViewportRenderer
         DrawBlended(pass, worldWaterDraws);
         // What the game draws of its water over that (GTA V's open water near the camera, as the waves raise it); then the
         // rivers' foam over all of it.
-        if (worldWaterDraws.Count > 0)
+        if (water)
             passes?.DrawWater(pass);
         DrawBlended(pass, worldRiverFoamDraws);
         // The game's overlay over the solid surfaces and the water, which writes no depth: it takes the haze of what's
