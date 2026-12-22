@@ -110,10 +110,27 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
 
     public override Func<WorldLodNode, CancellationToken, WorldLodNode>? CreateGrass() => null;
 
-    // The explorer's paths for the game's files aren't worked out yet.
-    public override WorldFile? Locate(uint hash, byte extension) => null;
+    public override WorldFile? Locate(uint hash, byte extension) => files.Locate(hash, names);
 
-    public override string NameOf(uint hash) => names.TryGetPath(hash, out string? path) ? path : $"{hash:X8}";
+    public override string NameOf(uint hash) => names.TryGetPath(hash, out string? path) ? path : $"0x{hash:X8}";
+
+    public override (string Name, string Source, WorldFile? Model, WorldFile? Map) PlacementFiles(WorldAssetKey asset, uint mapHash)
+    {
+        // The member selects a material variant, palette or terrain cell. The hash names the file itself.
+        WorldFile? file = Locate(asset.Hash, asset.Extension);
+        WorldFile? source = asset.Hash == mapHash ? file : files.Locate(mapHash, names);
+        WorldFile? model = file?.Name.EndsWith(".xbg", StringComparison.OrdinalIgnoreCase) == true ? file : null;
+        return (file?.Title ?? NameOf(asset.Hash), source?.Name ?? NameOf(mapHash), model, source);
+    }
+
+    public override string? PlacementDetail(WorldLodNode node) => node.Asset.Extension switch
+    {
+        TerrainAsset or DetailedTerrainAsset => $"terrain sector {node.Asset.Member}",
+        RoadAsset or DetailedRoadAsset => "road",
+        WallAsset => "walls",
+        RoofAsset => "roofs",
+        _ => null,
+    };
 
     /// <summary>The index of the Watch Dogs game at <paramref name="root"/>: read from the cache, or made and cached.</summary>
     public static WatchDogsWorldIndex Build(string root, WatchDogsKeys keys, Action<WorldProgress> report, CancellationToken cancellation)
