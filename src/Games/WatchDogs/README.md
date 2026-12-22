@@ -11,6 +11,8 @@ Try these paths in the explorer's address bar with the game open.
 
 Press Enter on the selected file. The model reader looks for external detail levels, materials and textures
 in the same archive first and then in the installed game. Opening a FAT alone can leave dependencies missing.
+The model and world viewers hide breakable props’ damage fragments when the intact part is
+available at the same level of detail.
 
 Press **F6** in the game tab to stream Chicago. The first visit indexes the installed archives
 and caches the placements. Older indexes that could be missing roads rebuild automatically.

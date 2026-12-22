@@ -5,12 +5,13 @@ using DogsFury.Materials;
 using DogsFury.Models;
 using DogsFury.Worlds;
 using HikariHopper.Rendering;
+using HikariHopper.Rendering.World;
 using Texture = HikariHopper.Textures.DictionaryTexture;
 
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// A Watch Dogs model (.xbg) as a scene, read through DogsFury: every level of detail it has geometry for,
+/// A Watch Dogs model (.xbg) as a scene, read through DogsFury: up to four levels of detail,
 /// the detailed ones from its .xbgmip when <c>files</c> finds it, each mesh drawn with its material.
 /// </summary>
 internal static partial class WatchDogsScene
@@ -81,18 +82,37 @@ internal static partial class WatchDogsScene
                 surface.Environment = environment;
 
         var meshes = new List<(XbgMesh Mesh, int Lod, XbgVertices Vertices, ushort[] Indices)>();
+        bool breakable = model.NodeNames.Any(name => FragmentRoot(name) > 0);
         int best = -1;
         for (int lod = 0; lod < model.Lods.Count; lod++)
         {
+            // Each draw slot represents a single level. Some props supply a fifth, coarser mesh.
+            if (best >= 0 && lod - best >= WorldAsset.Lods)
+                break;
             XbgLod level = model.Lods[lod];
             if (!level.HasGeometry)
                 continue;
             if (best < 0)
                 best = lod;
+            // A broken piece can have its own material or share one with the intact prop.
+            // Only hide it when this level actually includes the intact node.
+            var nodes = breakable ? level.Meshes.SelectMany(m => m.Subsets).Where(s => s.IndexCount > 0 && FragmentRoot(s.Node) < 0)
+                .Select(s => s.Node).ToHashSet(StringComparer.OrdinalIgnoreCase) : null;
             foreach (XbgMesh mesh in level.Meshes)
             {
                 try
                 {
+                    if (nodes != null && mesh.Subsets.Any(s => IsFragment(s.Node, nodes)))
+                    {
+                        foreach (var subset in mesh.Subsets)
+                        {
+                            if (subset.IndexCount == 0 || IsFragment(subset.Node, nodes))
+                                continue;
+                            var (vertices, indices) = level.ReadSubset(mesh, subset);
+                            meshes.Add((mesh, lod, vertices, indices));
+                        }
+                        continue;
+                    }
                     meshes.Add((mesh, lod, walls ? level.ReadBuildingWalls(mesh) : level.ReadVertices(mesh), level.ReadIndices(mesh)));
                 }
                 catch (Exception error) when (error is InvalidDataException or NotSupportedException or InvalidOperationException)
@@ -101,7 +121,7 @@ internal static partial class WatchDogsScene
                 }
             }
         }
-        lodDistances = [.. model.Lods.Skip(Math.Max(0, best)).Take(HikariHopper.Rendering.World.WorldAsset.Lods).Select(level => level.Distance)];
+        lodDistances = [.. model.Lods.Skip(Math.Max(0, best)).Take(WorldAsset.Lods).Select(level => level.Distance)];
         Aabb3 box = Aabb3.Empty;
         foreach (var item in meshes.Where(item => item.Lod == best))
             foreach (Vector3 position in item.Vertices.Positions)
@@ -158,7 +178,7 @@ internal static partial class WatchDogsScene
             // A shape built in the vertex stage (a wire from its template) casts no shadow: the shadow draws the mesh as stored.
             ScenePasses passes = materials[material].Material is { ShapedInVertexStage: true } or { Additive: true }
                 ? ScenePasses.Main : ScenePasses.Main | ScenePasses.Shadow;
-            AddPart(built, parts, indices, baseVertex, corners, material, Math.Min(lod - Math.Max(best, 0), 3), lod == best, passes, clockwise: true);
+            AddPart(built, parts, indices, baseVertex, corners, material, lod - best, lod == best, passes, clockwise: true);
         }
         if (meshes.Any(item => (item.Mesh.VertexFormat & XbgVertexFormat.Skinning) != 0))
             diagnostics.Add("Skinned parts are shown in their authored pose.");
@@ -176,6 +196,20 @@ internal static partial class WatchDogsScene
             Variants = [ModelVariant.Always],
             Diagnostics = diagnostics,
         };
+    }
+
+    // Each damage stage appends another _frag_NN to the intact node's name.
+    private static int FragmentRoot(string name)
+    {
+        const string suffix = "_frag_";
+        int marker = name.IndexOf(suffix, StringComparison.OrdinalIgnoreCase);
+        return marker > 0 && marker + suffix.Length < name.Length && char.IsAsciiDigit(name[marker + suffix.Length]) ? marker : -1;
+    }
+
+    private static bool IsFragment(string name, HashSet<string> nodes)
+    {
+        int marker = FragmentRoot(name);
+        return marker > 0 && nodes.GetAlternateLookup<ReadOnlySpan<char>>().Contains(name.AsSpan(0, marker));
     }
 
     /// <summary>
