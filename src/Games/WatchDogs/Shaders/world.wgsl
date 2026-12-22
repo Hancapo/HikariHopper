@@ -2,6 +2,7 @@
 fn vs_wd_world(stored: WdVertex, @location(8) source_index: u32) -> WdVaryings {
     let instance = world_instances[source_index];
     var vertex = wd_vertex(stored);
+    vertex.position = instance_position(instance, vertex.position, stored.uv2);
     let model = instance_model(instance);
     vertex.position = (model * vec4f(vertex.position, 1.0)).xyz - scene.origin.xyz;
     vertex.normal = normalize((instance_normal_matrix(instance) * vec4f(vertex.normal, 0.0)).xyz);

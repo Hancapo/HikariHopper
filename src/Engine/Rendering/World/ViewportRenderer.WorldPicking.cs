@@ -75,7 +75,7 @@ internal sealed unsafe partial class ViewportRenderer
             {
                 Module = shader.Value,
                 EntryPoint = "vs_world_mask",
-                Buffers = [WorldVertex.Layout(0), instance],
+                Buffers = [WorldVertex.Layout(0, 7), instance],
             },
             Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, CullMode = CullMode.None },
             Fragment = new FragmentState { Module = shader.Value, EntryPoint = "fs_world_mask", Targets = new[] { new ColorTargetState { Format = MaskFormat } } },
@@ -98,7 +98,7 @@ internal sealed unsafe partial class ViewportRenderer
         bool decal) => gpu.Pipeline($"world-{family.Name}-{fragment}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = layout,
-            Vertex = new VertexState { Module = shader.Value, EntryPoint = vertexEntry, Buffers = [WorldVertex.Layout(0, 3, 5), WorldInstanceLayout()] },
+            Vertex = new VertexState { Module = shader.Value, EntryPoint = vertexEntry, Buffers = [WorldVertex.Layout(0, 3, 5, 7), WorldInstanceLayout()] },
             Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, CullMode = CullMode.None },
             Fragment = new FragmentState
             {
@@ -121,7 +121,7 @@ internal sealed unsafe partial class ViewportRenderer
         gpu.Pipeline($"world-{family.Name}-mask-decal/{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = layout,
-            Vertex = new VertexState { Module = shader.Value, EntryPoint = "vs_world_pick", Buffers = [WorldVertex.Layout(0, 3, 5), WorldInstanceLayout()] },
+            Vertex = new VertexState { Module = shader.Value, EntryPoint = "vs_world_pick", Buffers = [WorldVertex.Layout(0, 3, 5, 7), WorldInstanceLayout()] },
             Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, CullMode = CullMode.None },
             Fragment = new FragmentState { Module = shader.Value, EntryPoint = "fs_world_mask_decal", Targets = new[] { new ColorTargetState { Format = MaskFormat } } },
         }));

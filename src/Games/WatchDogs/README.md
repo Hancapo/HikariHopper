@@ -31,7 +31,8 @@ the sky, moonlight, windows and signs change together.
   Curbs follow the game's spline profiles and paint projects onto the pavement. Connector curves
   use their own path. Some corner joins and plaza edges are approximate.
 - Merged walls and roofs use the building palette. Detailed façades replace the walls as a
-  group once their pieces are ready. Each batch can replace named material slots on the model.
+  group once their pieces are ready. Each section uses its two corner angles to join adjacent
+  walls and trim. Each batch can replace named material slots on the model.
   Unmatched slots keep the original material. Window colours and light masks use the building
   palette on merged walls. Blackouts and some façade variations are missing.
 - Tree branches follow the stored skeleton and radii. Leaf colour varies per tree and leaf.

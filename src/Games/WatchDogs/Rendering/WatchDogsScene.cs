@@ -28,11 +28,12 @@ internal static partial class WatchDogsScene
     /// <param name="overrides">Material slots replaced for this instance group.</param>
     /// <param name="byHash">Resolves overrides without requiring names for the material files.</param>
     /// <param name="walls">Use the merged building vertex layout and atlas.</param>
+    /// <param name="facade">Prepare the end offsets of a detailed building section for instanced drawing.</param>
     /// <param name="modelHash">Archive path hash for identifying decal meshes without a file list.</param>
     /// <exception cref="InvalidDataException">The file isn't an .xbg DogsFury reads.</exception>
     public static DrawableScene Read(string name, ReadOnlySpan<byte> data, Func<string, byte[]?>? files,
         out float[] lodDistances, WatchDogsShaderFiles? shaders = null, uint? modelHash = null, bool walls = false,
-        BuildingPalette[]? palette = null, BatchMaterial[]? overrides = null, Func<uint, byte[]?>? byHash = null)
+        BuildingPalette[]? palette = null, BatchMaterial[]? overrides = null, Func<uint, byte[]?>? byHash = null, bool facade = false)
     {
         XbgFile model = XbgFile.Read(data.ToArray());
         // Road dirt and leaf litter use diffuse alpha even when the material omits BlendingType.
@@ -119,9 +120,20 @@ internal static partial class WatchDogsScene
             int baseVertex = built.VertexCount;
             int material = mesh.MaterialIndex >= 0 && mesh.MaterialIndex < materials.Count ? mesh.MaterialIndex : 0;
             bool windows = walls && materials[material].Material?.Type == "WindowLight";
+            bool cornersMove = facade && vertices.Colors != null && materials[material].Material?.Type is "DriverBuilding" or "DriverGeneric";
             for (int v = 0; v < corners; v++)
             {
                 var vertex = Vertex(vertices, v, origin);
+                if (cornersMove)
+                {
+                    // Green and blue mark the left and right ends. Each end extends with its depth
+                    // times the placement's half-angle tangent. Overlap the seams slightly for rounding.
+                    Vector3 local = vertices.Positions[v];
+                    var ends = new Vector2(-vertices.Colors![4 * v + 1], vertices.Colors[4 * v + 2]) / 255;
+                    local.X += .001f * (ends.X + ends.Y);
+                    local.Z *= 1.0001f;
+                    vertex = vertex with { Position = local - origin, Uv2 = ends * local.Y };
+                }
                 if (palette is { Length: > 0 })
                 {
                     int row = model.Lods[lod].BuildingPaletteIndex(mesh, v);

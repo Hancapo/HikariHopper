@@ -83,7 +83,7 @@ internal sealed class WorldCullSet
                 if (node.Grass is null)
                 {
                     (Matrix4x4 transform, Vector3 center, float radius) = Moved(node.Transform, node.Center, node.Radius, node, -1, moves);
-                    Add(transform, center, radius, float.PositiveInfinity, null, node.TintValue, -1, room, scale);
+                    Add(transform, center, radius, float.PositiveInfinity, null, node.TintValue, -1, room, scale, node.MorphWeights?[0]);
                 }
             }
             else
@@ -92,7 +92,7 @@ internal sealed class WorldCullSet
                     WorldInstance instance = node.Instances[i];
                     (Matrix4x4 transform, Vector3 center, float radius) = Moved(instance.Transform, instance.Center, instance.Radius, node, i, moves);
                     float reach = node.Distance + radius;
-                    Add(transform, center, radius, reach * reach, instance.Grass, 0, i, scale: scale);
+                    Add(transform, center, radius, reach * reach, instance.Grass, 0, i, scale: scale, morph: node.MorphWeights?[i]);
                 }
         }
 
@@ -111,7 +111,7 @@ internal sealed class WorldCullSet
         }
 
         private void Add(Matrix4x4 transform, Vector3 center, float radius, float reach2, WorldGrassAttributes? grass, uint tint, int index,
-            InteriorAmbient? room = null, Vector2? scale = null)
+            InteriorAmbient? room = null, Vector2? scale = null, Vector2? morph = null)
         {
             // Degenerate or non-invertible transforms were never drawn.
             if (transform == default || !Matrix4x4.Invert(transform, out Matrix4x4 inverse))
@@ -138,7 +138,14 @@ internal sealed class WorldCullSet
             {
                 normal.M14 = normal.M24 = normal.M34 = 0;
                 normal.M41 = tint;
-                if (room is { } ambient)
+                // A morph uses the ambient lanes. Mark it in n2.w so ordinary meshes keep UV2 for textures.
+                if (morph is { } weights)
+                {
+                    normal.M34 = -1;
+                    normal.M42 = weights.X;
+                    normal.M44 = weights.Y;
+                }
+                else if (room is { } ambient)
                 {
                     normal.M42 = InteriorAmbient.Pack(ambient.Down);
                     normal.M43 = -1 - Math.Max(0, ambient.Natural);

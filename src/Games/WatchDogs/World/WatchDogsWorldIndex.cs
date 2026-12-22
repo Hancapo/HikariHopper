@@ -20,7 +20,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
 {
     private const uint UnitMagic = 0x42415345, BatchMagic = 0x42544348;
 
-    private const string CacheVersion = "hh-watchdogs-world-17";
+    private const string CacheVersion = "hh-watchdogs-world-18";
 
     // Where a model without level-of-detail distances is drawn up to.
     private const float DefaultReach = 300;
@@ -30,7 +30,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
 
     // The key's extension distinguishes the wall layout from ordinary XBGs and the two road formats.
     private const byte ModelAsset = 2, TerrainAsset = 3, RoadAsset = 4, TreeAsset = 5, DetailedRoadAsset = 6, WallAsset = 7, RoofAsset = 8;
-    private const byte DetailedTerrainAsset = 9;
+    private const byte DetailedTerrainAsset = 9, FacadeAsset = 10;
 
     // windy_city.game.xml's world descriptor: the grid's corner is WorldOffsetX/Y below the origin, and it counts 64 by
     // 80 cells of 64 m; a sector file covers 4 by 4 of them, numbered by its first.
@@ -87,9 +87,9 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
                     break;
                 default:
                     var palette = key.Extension is WallAsset or RoofAsset ? palettes.GetOrAdd(key.Member, Palette) : null;
-                    var overrides = key.Extension == ModelAsset && key.Member != 0 ? variants[(int)key.Member - 1] : null;
+                    var overrides = key.Extension is ModelAsset or FacadeAsset && key.Member != 0 ? variants[(int)key.Member - 1] : null;
                     scene = WatchDogsScene.Read(name, data, files.Read, out distances, shaders, key.Hash, key.Extension == WallAsset,
-                        palette, overrides, files.Read);
+                        palette, overrides, files.Read, facade: key.Extension == FacadeAsset);
                     break;
             }
         }
@@ -97,7 +97,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
         {
             throw new NotSupportedException($"{name} couldn't be read: {error.Message}", error);
         }
-        if (key.Extension != ModelAsset)
+        if (key.Extension is not (ModelAsset or FacadeAsset))
             foreach (WatchDogsSurface surface in scene.Materials.OfType<WatchDogsSurface>())
                 surface.Environment = shared.Environment;
         var known = new Dictionary<HikariHopper.Textures.DictionaryTexture, WorldTextureId>(ReferenceEqualityComparer.Instance);
@@ -316,7 +316,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
                         if (group.Instances.Length > 0 && Extent(group.Model, group.IsTree) is { } extent)
                         {
                             children?.Add(nodes.Count);
-                            nodes.Add(PlaceGroup(groupId, group, extent, children is not null, Variant(group.Overrides)));
+                            nodes.Add(PlaceGroup(groupId, group, extent, Variant(group.Overrides)));
                         }
                     }
                 }
@@ -396,8 +396,11 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
         MathF.Max(new Vector3(transform.M21, transform.M22, transform.M23).Length(), new Vector3(transform.M31, transform.M32, transform.M33).Length()));
 
     // Keep each source range together for instanced drawing. The packed translations already include the tile origin.
-    private static WorldLodNode PlaceGroup(WorldEntityId id, BatchMeshGroup group, ModelExtent extent, bool building, uint variant)
+    private static WorldLodNode PlaceGroup(WorldEntityId id, BatchMeshGroup group, ModelExtent extent, uint variant)
     {
+        bool building = group.FacadeAngles.Length != 0;
+        byte kind = building ? FacadeAsset : group.IsTree ? TreeAsset : ModelAsset;
+        Vector2[]? weights = building ? new Vector2[group.Instances.Length] : null;
         Vector3 middle = (extent.Min + extent.Max) / 2;
         float radius = Vector3.Distance(extent.Min, extent.Max) / 2;
         Vector3 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity);
@@ -409,6 +412,13 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
             Matrix4x4 transform = TransformMath.FromPackedBasis(rows);
             Vector3 center = Vector3.Transform(middle, transform);
             float size = radius * Scale(transform);
+            if (weights is not null)
+            {
+                Vector2 angles = group.FacadeAngles[i];
+                weights[i] = new Vector2(MathF.Tan(angles.X), MathF.Tan(angles.Y));
+                float depth = MathF.Max(MathF.Abs(extent.Min.Y), MathF.Abs(extent.Max.Y));
+                size += depth * MathF.Max(MathF.Abs(weights[i].X), MathF.Abs(weights[i].Y));
+            }
             instances[i] = new WorldInstance(rows, center, size);
             min = Vector3.Min(min, center);
             max = Vector3.Max(max, center);
@@ -417,10 +427,11 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
         // Keep small props local. The merged tiles supply the distant skyline.
         float reach = building ? 450 : Math.Clamp(MathF.Min(extent.Reach, largest * 60), 40, 350);
         bool single = instances.Length == 1;
-        return new WorldLodNode(id, null, new WorldAssetKey(group.Model, group.IsTree ? TreeAsset : ModelAsset, variant), single ? instances[0].Transform : Matrix4x4.Identity,
+        return new WorldLodNode(id, null, new WorldAssetKey(group.Model, kind, variant), single ? instances[0].Transform : Matrix4x4.Identity,
             (min + max) / 2, Vector3.Distance(min, max) / 2 + largest, reach, 0, 0)
         {
             Instances = single ? [] : instances,
+            MorphWeights = weights,
             EntityFlags = !building && largest < 1 ? 2u : 0,
         };
     }
@@ -538,6 +549,12 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
                         instance.Center.X, instance.Center.Y, instance.Center.Z, instance.Radius])
                         writer.Write(value);
                 }
+                if (node.MorphWeights is { } weights)
+                    foreach (Vector2 pair in weights)
+                    {
+                        writer.Write(pair.X);
+                        writer.Write(pair.Y);
+                    }
             }
         }
         File.Move(temporary, path, overwrite: true);
@@ -575,7 +592,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
             uint asset = reader.ReadUInt32();
             byte extension = reader.ReadByte();
             uint member = reader.ReadUInt32();
-            if (extension == ModelAsset && member > variantCount)
+            if (extension is ModelAsset or FacadeAsset && member > variantCount)
                 throw new InvalidDataException("Invalid cached material variant.");
             for (int k = 0; k < v.Length; k++)
                 v[k] = reader.ReadSingle();
@@ -591,8 +608,15 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
             Vector4 Row() => new(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
             for (int j = 0; j < length; j++)
                 instances[j] = new(new(Row(), Row(), Row()), new(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()), reader.ReadSingle());
+            Vector2[]? weights = null;
+            if (extension == FacadeAsset)
+            {
+                weights = new Vector2[Math.Max(1, length)];
+                for (int j = 0; j < weights.Length; j++)
+                    weights[j] = new(reader.ReadSingle(), reader.ReadSingle());
+            }
             nodes.Add(new WorldLodNode(new WorldEntityId(map, index), parent, new WorldAssetKey(asset, extension, member), transform, new Vector3(v[16], v[17], v[18]),
-                v[19], v[20], childDistance, children) { EntityFlags = flags, Instances = instances });
+                v[19], v[20], childDistance, children) { EntityFlags = flags, Instances = instances, MorphWeights = weights });
         }
         return (units, nodes, variants);
     }

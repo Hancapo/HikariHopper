@@ -435,6 +435,28 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
         var original = Finish(index, variants[0]);
         Assert.Equal(original, Finish(cached, variants[0]));
         Assert.Contains(variants.Skip(1), key => !original.SequenceEqual(Finish(cached, key)));
+        // The two ends of this roof trim meet at an oblique corner. Check the outer lip after a cache reload.
+        Vector3 RoofCorner(uint model, Vector3 placement, bool left)
+        {
+            foreach (var node in cached.Lod.Nodes.Where(n => n.Asset.Hash == model))
+            {
+                for (int i = 0; i < Math.Max(1, node.Instances.Count); i++)
+                {
+                    var transform = node.Instances.Count == 0 ? node.Transform : node.Instances[i].Transform;
+                    if (Vector3.Distance(transform.Translation, placement) > .02f)
+                        continue;
+                    var scene = cached.LoadAsset(node.Asset).Scene;
+                    var tip = scene.Vertices.Where(v => left ? v.Uv2.X < -.34f : v.Uv2.Y > .34f).MaxBy(v => v.Position.Z);
+                    Vector3 local = tip.Position + scene.Origin;
+                    local.X += Vector2.Dot(tip.Uv2, node.MorphWeights![i]);
+                    return Vector3.Transform(local, transform);
+                }
+            }
+            throw new InvalidOperationException($"Missing roof section at {placement}.");
+        }
+        var leftTip = RoofCorner(0x135EF2A6, new(649.86f, 275.11f, 83.81f), true);
+        var rightTip = RoofCorner(0x89D73259, new(655.77f, 276.92f, 83.81f), false);
+        Assert.InRange(Vector3.Distance(leftTip, rightTip), 0, .005f);
         // Both raised curb faces point towards the lane at the same cross-section.
         uint street = FileHash.Compute(@"worlds\windy_city\generated\roadresources\roadres_00000000887b79eb.hgfx");
         var road = cached.LoadAsset(nodes.First(n => n.Asset.Hash == street).Asset).Scene;
