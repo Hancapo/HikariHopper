@@ -16,10 +16,14 @@ Press **F6** in the game tab to stream Chicago. The first visit indexes the inst
 and caches the placements. Older indexes that could be missing roads rebuild automatically.
 Downtown starts over a street near the river. The viewer loads
 building façades, roof and skyline meshes, trees, shrubs, street furniture, ground and roads.
-It uses the model viewer's material shaders and the game's clear-weather lighting preset.
+It reads the game's clear-weather lighting, sky and fog presets. Change the hour to see
+the sky, moonlight, windows and signs change together.
 
 ## World preview limits
 
+- Nearby terrain uses the one-metre height grid and up to four painted texture layers per patch.
+  It blends into the sector's baked colour at a distance. The texture scale and transition distances
+  are approximate. Missing paint data falls back to the baked colour.
 - The viewer infers some missing archetype references. It requires one model matching all the
   graphic node names and a combined error of at most one centimetre across the two bounds.
   Ambiguous references are skipped. Editor markers and Digital Trip props are hidden.
@@ -28,11 +32,14 @@ It uses the model viewer's material shaders and the game's clear-weather lightin
   use their own path. Some corner joins and plaza edges are approximate.
 - Merged walls and roofs use the building palette. Detailed façades replace the walls as a
   group once their pieces are ready. Each batch can replace named material slots on the model.
-  Unmatched slots keep the original material. Some additive effects and façade variations are missing.
-- Tree branches follow the stored skeleton and radii. Leaves and skinned models use the rest pose.
-  Traffic, crowds, wind and mission state are not simulated.
-- The sky, haze and water shading are approximations. The water plane uses the city's configured level.
-  It does not reproduce waves, reflections or local water masks.
+  Unmatched slots keep the original material. Window colours and light masks use the building
+  palette on merged walls. Blackouts and some façade variations are missing.
+- Tree branches follow the stored skeleton and radii. Leaf colour varies per tree and leaf.
+  Leaf motion approximates wind. Traffic, crowds and mission state are not simulated.
+- Sky colours use the sun-facing and opposite gradients. Cloud placement and drift are approximate.
+  Open water uses the city's configured level, moving normals and depth-based refraction.
+  Nearby opaque surfaces reflect only while visible on screen. The sky supplies the rest of
+  the reflection. Local water masks and physical wave displacement are missing.
 
 ## Local dependencies
 
@@ -42,7 +49,7 @@ the default `..\..\DogsFury` relative to the repository root.
 
 To browse archives by name, set `DOGSFURY_FILELISTS` to a directory containing `*.filelist` files
 or put them in the `filelists` folder beside the executable. Without lists, archive entries appear
-as hashes. The world viewer identifies geometry and road materials directly from the archives.
+as hashes. The world viewer identifies geometry, terrain layers and road materials directly from the archives.
 The build contains no game data or name lists.
 
 ## Check the port
@@ -54,5 +61,5 @@ survey still need lists. The synthetic archive and material tests require
 no game installation.
 
 ```powershell
-dotnet test --project tests/HikariHopper.Tests.csproj -c Release --filter-class '*WatchDogsGameTests' '*WatchDogsMaterialTests' '*WatchDogsEnvironmentTests'
+dotnet test --project tests/HikariHopper.Tests.csproj -c Release --filter-class '*WatchDogsGameTests' '*WatchDogsMaterialTests' '*WatchDogsEnvironmentTests' '*WatchDogsTerrainTests'
 ```

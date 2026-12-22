@@ -1,12 +1,5 @@
-// Watch Dogs' DriverVegetation: the G-buffer pass of meta\mesh_drivervegetation.fx, ported line for line,
-// with its variations as flags rather than defines (Rendering/WatchDogs/DriverVegetation.cs says which), then the
-// deferred lighting (common.wgsl). The plant is drawn in its rest pose from the model's own vertices: the wind
-// animation (VEGETATION_ANIM, VEGETATION_ANIM_LEAF, USE_GLOBAL_WIND, and with it VegetationAnimDiffuseColorBoost, which
-// scales by the wind's strength), the obstacle displacement (USE_DISPLACEMENT_TEXTURE, LAST_DISPLACEMENT_SPHERE_INDEX,
-// REDUCE_STRETCHING), instancing and the debug outputs and options are left out. The random diffuse colour is picked
-// per plant from the instance's world position, set in code: the model stands at the origin, so only the vertex colour's
-// green (the main animation's phase shift) picks it. The program writes no occlusion (the vertex colour's alpha is the
-// leaf animation's weight) and no specular. Put after common.wgsl.
+// DriverVegetation samples the plant's colour using its placement and the green vertex channel.
+// The mesh stays in its rest pose. Obstacle displacement and the wind colour boost are omitted.
 //
 // Constants (wd.v): 0-7 DiffuseColors (the eight random diffuse colours), 8 DiffuseUVTiling1 (its xy on the first UV
 // set, as the program reads it), 9 NormalUVTiling1, 10 DiffuseColor1 and NormalIntensity, 11 DIFFUSE_MAP_BASE and
@@ -23,8 +16,7 @@ fn wd_drivervegetation_gbuffer(input: WdVaryings) -> WdGBuffer {
     // What the vertex stage passes on.
     let albedo_uv = input.uvs.xy * wd.v[8].xy;
     let normal_uv = switch_group_and_tiling(input.uvs, wd.v[9]);
-    // worldMatrix._m30 + worldMatrix._m31 + 2 * color.g, the instance at the origin.
-    let per_plant_random_value = 2.0 * input.colour.g;
+    let per_plant_random_value = input.placement.x + input.placement.y + 2.0 * input.colour.g;
     let random_color_index = clamp(i32(floor(fract(per_plant_random_value) * 8.0)), 0, 7);
     // Random diffuse color; without wind (windStrength 0) the wind animation's boost leaves it as it is.
     let diffuse_color = wd.v[10].rgb * wd.v[random_color_index].xyz;

@@ -26,11 +26,11 @@ internal static class WatchDogsRender
                 renderer.RenderTo(view);
         });
 
-    internal static void SaveWorldPng(Core.WorldIndex index, string path, Vector3 eye, float yaw, float pitch) =>
+    internal static void SaveWorldPng(Core.WorldIndex index, string path, Vector3 eye, float yaw, float pitch, float hours = 13) =>
         Capture(path, 1024, 576, (renderer, view) =>
         {
             renderer.WorldShown = true;
-            renderer.SetTime(13);
+            renderer.SetTime(hours);
             renderer.Camera.Free = true;
             renderer.Camera.Place(eye, yaw, pitch);
             using var streamer = new WorldStreamer(index);

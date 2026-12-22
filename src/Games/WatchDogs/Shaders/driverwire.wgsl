@@ -1,14 +1,5 @@
-// Watch Dogs' DriverWire: meta\mesh_driverwire.fx's colour pass (AMBIENT, SUN, SAMPLE_SHADOW), a cable, ported
-// line for line. Its vertex stage (MainVS) builds the wire from its template, a tube along the model's y axis whose
-// normals the mesh stores in its colour attribute (the shader declares NORMAL, the mesh's format COLOR: four bytes, x, y,
-// z then a spare): flattened onto its axis, pushed out by WireRadius or a pixel, whichever is wider, sagged by gravity
-// to the template's depth below its axis, swayed by WaveParams at Time, its normal turned to the camera. The pixel stage
-// lights its albedo by the sun and the sky's ambient (ProcessLighting and ProcessAmbient of lighting.inc.fx, specular
-// intensity nought; the reflection is commented out in the game) and blends it by how much of the pixel the wire covers,
-// WireRadius over the radius drawn (its technique: SrcAlpha, InvSrcAlpha). The model stands at its own origin, unscaled
-// and unrotated (its world matrix the identity): the wire's length is its template's, its axis the model's y. Time is set
-// in code: nought, so it hangs at rest. Left out: the scene's fog (ApplyFog keeps only its ExposureScale), the light
-// probes (the sky's ambient stands in) and the extra lights' additive passes. Put after common.wgsl.
+// DriverWire builds a sagging cable from the model's template and WaveParams. Its coverage is
+// the wire radius divided by the radius drawn. The template uses the local Y axis.
 //
 // Constants (wd.v): 0 DiffuseTiling1 and WireRadius, 1 DiffuseColor1, 2 Mesh_BoundingBoxMin, 3 Mesh_BoundingBoxMax (set in
 // code: the model's box), 4 WaveParams (intensity, speed, noise intensity).
@@ -57,8 +48,7 @@ fn wd_vertex(stored: WdVertex) -> WdVertex {
     let wave_intensity = wd.v[4].x;
     let wave_speed = wd.v[4].y;
     let wave_noise_intensity = wd.v[4].z;
-    // Time, set in code: nought. The world matrix's translation: the model's origin.
-    let time = 0.0;
+    let time = wd_light.parameters.w;
     let instance_position_frac = vec3f(0.0) * wave_noise_intensity;
     let noise = wave_speed * (time + instance_position_frac.x + instance_position_frac.y + instance_position_frac.z);
     position_ws += vec3f(1.0, 0.0, 0.0) * sin(noise) * weight * wave_intensity * (wire_length * bounding_box_max.x - wire_radius);

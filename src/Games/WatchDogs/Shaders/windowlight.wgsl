@@ -1,16 +1,6 @@
-// Watch Dogs' WindowLight: the colour pass of meta\mesh_windowlight.fx for a single model drawn with its own
-// material (no INSTANCING, so not a building tool facade: neither IS_BUILDING nor IS_LOW_RES_BUILDING), with the vertex
-// stage's values worked per pixel, ported line for line, with its variations as flags rather than defines
-// (Rendering/WatchDogs/WindowLight.cs says which). Its technique adds it (One, One), so its alpha goes out as one; its
-// colour goes out by ExposureScale as ApplyFog's pre-lerped fog leaves it with no fog. The lights are shown on, as at night:
-// GlobalLightsIntensity (set in code) full on every curve, the electric power full (ELECTRIC_MATERIAL, ELECTRIC_MESH leave
-// the colour as it is), and the mask's random windows' on-off cycle by TimeOfDay left on. The model stands at its own
-// origin, unrotated (its world matrix the identity), which the fake ceilings (CEILINGS) take their heights, the fade
-// with distance and their axes from; their base height (CeilingHeightParams.yz) picks from the mesh's bounds, which the
-// viewer doesn't give: the pivot height stands in. Its vertex stage's pull towards the camera, against z-fighting with
-// the building under it, is the shared vertex stage's (WindowLight.cs sets it). Left out: the fog, the low-res buildings'
-// palette and batches, the paraboloid reflection, TEXTURE_ERROR's flashing and debug outputs. WindowVariations and its
-// random colours aren't read by the shader. Put after common.wgsl.
+// WindowLight adds emissive windows over the facade. Merged walls supply window coordinates,
+// colour and the unlit fraction from their building palette. Individual models use their material.
+// Ceiling projection uses the world axes and the model pivot. Blackouts are not simulated.
 //
 // Constants (wd.v): 0 DiffuseTiling1, HDRMul and AmountOfUnlitWindows, 1 DiffuseColor1, 2 MaskTiling1 and LightsOffset,
 // 3 LightIntensityCurveSel, 4 MASK_TEXTURE, ATTENUATION, VERTEX_COLOR, CEILINGS, 5 CeilingIntensity (intensity, fade
@@ -32,9 +22,8 @@ fn wd_shade(input: WdVaryings, front: bool) -> vec4f {
     let vertex_color = on(wd.v[4].z);
     let ceilings = on(wd.v[4].w);
 
-    // The world as the model's own space (worldMatrix the identity).
-    let position_ws = input.relative;
-    let camera_position = scene.eye.xyz - scene.origin.xyz;
+    let position_ws = input.relative + scene.origin.xyz;
+    let camera_position = scene.eye.xyz;
     let model_position = vec3f(0.0);
     let normal_ws = normalize(input.normal);
 
@@ -43,7 +32,9 @@ fn wd_shade(input: WdVaryings, front: bool) -> vec4f {
 
     // Window light mask texture UVs: MaskTexture1Size.zw is one over its size.
     let mask_texture1_size_zw = 1.0 / vec2f(textureDimensions(wd_t1));
-    let mask_uv = uv * mask_texture1_size_zw * wd.v[2].xy + wd.v[2].zw * mask_texture1_size_zw;
+    let merged = input.building_tint.w > 0.5;
+    let texel = select(uv * wd.v[2].xy + wd.v[2].zw, input.uvs.zw, merged);
+    let mask_uv = texel * mask_texture1_size_zw;
 
     // Window light intensity attenuation
     let view_direction_ws = wd_to_camera(input.relative);
@@ -110,28 +101,30 @@ fn wd_shade(input: WdVaryings, front: bool) -> vec4f {
         // When using a mask texture, window color and random value come from the texture
         window_color = mask_sample.rgb;
         window_random_value = mask_sample.a;
-    } else if (vertex_color) {
+    } else if (vertex_color && !merged) {
         // For mesh buildings not done with the building tool, window color come from the vertex color
         window_color = input.colour.rgb * wd.v[1].rgb * wd.v[0].z;
     }
 
-    let amount_of_unlit_windows = wd.v[0].w;
-    let hdr_mul = wd.v[0].z;
-    let diffuse_color1 = wd.v[1].rgb;
+    let amount_of_unlit_windows = select(wd.v[0].w, input.colour.a, merged);
+    let hdr_mul = select(wd.v[0].z, 1.0, merged);
+    let diffuse_color1 = select(wd.v[1].rgb, input.building_tint.rgb, merged);
 
     // Window mask is in the green channel of the diffuse texture
     var final_color = vec4f(window_color, 1.0);
     final_color *= diffuse_sample.gggg;
 
-    // Window lights turn-on/turn-off animation using light intensity curve: GlobalLightsIntensity is set in code, here
-    // the night's, every curve full on.
-    let global_lights_intensity = vec4f(1.0);
+    let global_lights_intensity = wd_light.city_lights;
     let light_intensity_bias = fract(window_random_value) + amount_of_unlit_windows;
     let global_light_intensity = dot(global_lights_intensity, wd.v[3]);
     final_color = vec4f(final_color.rgb * smoothstep(0.001, 0.05, global_light_intensity - light_intensity_bias), final_color.a);
+    if (mask_texture && window_random_value > 0.2 && window_random_value < 0.7) {
+        let cycle = abs(fract((wd_light.sun_hour.w / 24.0 + window_random_value - 0.5) * 4.0) * 2.0 - 1.0);
+        final_color = vec4f(final_color.rgb * smoothstep(0.2, 0.201, cycle), final_color.a);
+    }
 
     // Fake ceilings
-    if (ceilings) {
+    if (ceilings && !merged) {
         var ceiling_fade_factor = saturate(ceiling_fade);
         // Calculate distance fade
         let distance_to_window = dot(vec3f(intersection_point, 1.0), ceiling_fade_plane);
@@ -143,12 +136,12 @@ fn wd_shade(input: WdVaryings, front: bool) -> vec4f {
         final_color = vec4f(final_color.rgb * (ceiling_color * ceiling_fade_factor + 1.0), final_color.a);
     }
 
-    if (!vertex_color) {
+    if (!vertex_color || merged) {
         final_color = vec4f(final_color.rgb * diffuse_color1 * hdr_mul, final_color.a);
     }
 
-    if (attenuation) {
-        final_color *= normal_attn;
+    if (attenuation && !merged) {
+        final_color *= saturate(normal_attn);
     }
 
     // ApplyFog with no fog: by ExposureScale.

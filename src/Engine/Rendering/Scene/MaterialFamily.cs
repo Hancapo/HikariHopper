@@ -60,6 +60,9 @@ internal abstract class MaterialFamily(ViewportRenderer renderer)
     /// <summary>Water: blended after the copy of the scene behind it, and never picked.</summary>
     internal virtual bool Water => false;
 
+    /// <summary>Blended surfaces that add light over the world in premultiplied colour.</summary>
+    internal virtual bool WorldAdditive => false;
+
     // Its world shaders: the module, its entry points, and the fragment its blended surfaces take.
     protected abstract string WorldModule { get; }
 

@@ -34,6 +34,23 @@ public sealed class WatchDogsMaterialTests
     private static float[] Floats(WatchDogsMaterial material) => MemoryMarshal.Cast<byte, float>(material.Uniforms).ToArray();
 
     [Fact]
+    public void Window_lights_and_additive_signs_are_kept_in_the_world()
+    {
+        foreach (string type in new[] { "WindowLight", "NeonSign", "Unlit" })
+        {
+            var file = new MaterialFile("light", type);
+            file.Parameters.Add(new MaterialParameter(NameHash.Compute("BlendingType"), MaterialValueKind.Int, 0, BitConverter.GetBytes(2)));
+            var material = WatchDogsMaterial.From(file, null, _ => null)!;
+            var surface = WatchDogsSurface.Shaded(material);
+            Assert.True(surface.DrawnInWorld);
+            Assert.True(material.Additive);
+            Assert.Equal(AlphaMode.Blend, surface.AlphaMode);
+            Assert.Equal(1, Floats(material)[127]);
+        }
+        Assert.False(WatchDogsSurface.PlainSurface("unsupported", added: true).DrawnInWorld);
+    }
+
+    [Fact]
     public void A_road_decal_keeps_diffuse_alpha_even_without_a_blend_parameter()
     {
         var file = new MaterialFile("leaves", "DriverGeneric");

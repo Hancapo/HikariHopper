@@ -1,18 +1,5 @@
-// Watch Dogs' AloneBarrier: the colour pass of meta\mesh_alonebarrier.fx (AMBIENT, SUN), the "Alone"
-// mission's energy barrier, ported line for line, with its variation as a flag rather than a define
-// (Rendering/WatchDogs/AloneBarrier.cs says which). Near the camera it is WaterFlow's surface: the flow map moving the
-// normal map and the overlay at Time = 0 (set in code), the static reflection (ProcessReflection of lighting.inc.fx) and
-// the sun's specular through ForwardLighting's ComputeLighting (no shadow: SAMPLE_SHADOW is commented out of its meta),
-// over WaterColor; far off, the overlay scrolled over the second UV set in the vertex colour times DiffuseColor1 and
-// HDRMul (at Time = 0 it doesn't scroll), dimmed at grazing angles with ATTENUATION; between FadeDist's two distances it
-// fades from one to the other. Blended by its alpha (SrcAlpha, InvSrcAlpha). Left out: the collision colour where
-// something stands close behind it (ColorZC by AlphaZC, from the depth buffer: nothing stands behind, so neither of its
-// branches is taken), the cube reflections (its static reflection samples the paraboloid's sky-only half for the part of
-// the cube that holds sky: here the whole cube, at ReflectionFadeTarget one, set in code), the static cube transition,
-// the scene's fog (ApplyFog keeps only its ExposureScale) and the extra lights' additive passes.
-// ExposedWhitePointOverExposureScale, set in code, stands in as one over ExposureScale: the far colour unexposed, at a
-// white point of one. The distance it fades by is the clip-space depth the game interpolates, here the view depth along
-// the camera's forward. Put after common.wgsl.
+// AloneBarrier uses the animated flow and overlay maps nearby and an emissive overlay at
+// a distance. Collision highlights and static cube transitions are omitted.
 //
 // Constants (wd.v): 0 NormalUVTiling1, 1 OverlayUVTiling, 2 FlowUVTiling, 3 FlowParams (speed, cycle, half cycle, one
 // over it), 4 OverlayParams (the same), 5 WaterColor (colour, opacity), 6 SpecularPower (power, a second one, both over
@@ -55,9 +42,8 @@ fn wd_shade(input: WdVaryings, front: bool) -> vec4f {
     let alpha_zc = wd.v[12].w;
     let attenuation = on(wd.v[13].x);
     let has_normal_texture = on(wd.v[13].y);
-    // Time is set in code: the still frame at zero.
-    let time = 0.0;
-    let uv_anim_control_params = vec2f(0.0);
+    let time = wd_light.parameters.w;
+    let uv_anim_control_params = wd.v[14].xy;
 
     let vertex_to_camera = wd_to_camera(input.relative);
 

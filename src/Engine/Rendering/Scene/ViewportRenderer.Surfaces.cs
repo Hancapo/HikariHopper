@@ -12,6 +12,11 @@ namespace HikariHopper.Rendering;
 // ViewportRenderer.Lighting.cs lights and tone-maps them.
 internal sealed unsafe partial class ViewportRenderer
 {
+    private static readonly BlendState AdditiveBlend = new()
+    {
+        Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.One },
+        Alpha = new BlendComponent { Operation = BlendOperation.Max, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.One },
+    };
 
     private readonly bool compressedTextures;
     private Sampler? surfaceSampler;
@@ -191,11 +196,7 @@ internal sealed unsafe partial class ViewportRenderer
                     {
                         Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Dst, DstFactor = BlendFactor.Zero },
                         Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Zero, DstFactor = BlendFactor.One },
-                    } : additive ? new BlendState
-                    {
-                        Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.One },
-                        Alpha = new BlendComponent { Operation = BlendOperation.Max, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.One },
-                    } : blend ? new BlendState
+                    } : additive ? AdditiveBlend : blend ? new BlendState
                     {
                         Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.SrcAlpha, DstFactor = BlendFactor.OneMinusSrcAlpha },
                         Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.OneMinusSrcAlpha },

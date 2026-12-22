@@ -7,7 +7,7 @@ namespace HikariHopper.Games.WatchDogs;
 /// variation from the descriptor's interface: DIFFUSE_MAP_BASE, or VIDEO_MAP_BASE when VideoTexture1 is set; VERTEX_COLOR
 /// from UseVertexColor; ATTENUATION when NormalAttenuationPower is above nought; ALPHA_TEST from AlphaTestEnabled;
 /// AFFECTED_BY_EXPOSURE from AffectedByExposure; the lights' defines from NeedsElectricPower and IsAffectedByTimeOfDay (both
-/// shown on); the blending from BlendingType (<see cref="Blending"/>).
+/// powered, with time-of-day switches driven by the selected light curve). Blending follows BlendingType (<see cref="Blending"/>).
 /// </summary>
 internal static class Unlit
 {
@@ -33,7 +33,8 @@ internal static class Unlit
         r.Define(diffuse && !video, "DIFFUSE_MAP_BASE");
         r.Define(video, "VIDEO_MAP_BASE");
         r.Define(r.Flag("NeedsElectricPower", true), "ELECTRIC_MATERIAL");
-        r.Define(r.Flag("IsAffectedByTimeOfDay"), "AFFECTED_BY_TIMEOFDAY");
+        r.Put(6, r.Define(r.Flag("IsAffectedByTimeOfDay"), "AFFECTED_BY_TIMEOFDAY"));
+        r.Put(7, r.Value("LightIntensityCurveSel", 4, 1, 0, 0, 0));
     }
 
     /// <summary>

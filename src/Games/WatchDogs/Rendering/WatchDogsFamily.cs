@@ -4,14 +4,16 @@ using Buffer = HikariHopper.Gpu.Buffer;
 
 namespace HikariHopper.Games.WatchDogs;
 
-internal sealed class WatchDogsFamily(ViewportRenderer renderer, string program) : MaterialFamily<WatchDogsSurface>(renderer)
+internal sealed class WatchDogsFamily(ViewportRenderer renderer, string program, bool additive = false) : MaterialFamily<WatchDogsSurface>(renderer)
 {
     private static readonly byte[] Plain = new byte[WatchDogsMaterial.UniformBytes];
     private readonly Dictionary<(string Type, CullMode Cull, bool Blend, bool Add), RenderPipeline> pipelines = [];
     private BindGroupLayout? layout;
 
-    internal override string Name => "watchdogs-" + program;
-    internal override bool Claims(WatchDogsSurface material) => (material.Material?.Type ?? "plain") == program;
+    internal override string Name => "watchdogs-" + program + (additive ? "-add" : "");
+    internal override bool WorldAdditive => additive;
+    internal override bool Claims(WatchDogsSurface material) =>
+        (material.Material?.Type ?? "plain") == program && (material.Material?.Additive == true) == additive;
     internal override BindGroupLayout Layout => layout ??= CreateLayout();
     internal override int UniformBytes => WatchDogsMaterial.UniformBytes;
     internal override ReadOnlySpan<byte> Uniforms(WatchDogsSurface material, int copy) => material.Material?.Uniforms ?? Plain;
@@ -32,7 +34,6 @@ internal sealed class WatchDogsFamily(ViewportRenderer renderer, string program)
     private RenderPipeline Pipeline(WatchDogsSurface surface, bool both, bool blend)
     {
         string type = surface.Material?.Type ?? "plain";
-        bool additive = surface.Material?.Additive == true;
         CullMode cull = both ? CullMode.None : CullMode.Back;
         var key = (type, cull, blend, additive);
         if (!pipelines.TryGetValue(key, out var pipeline))
@@ -65,8 +66,8 @@ internal sealed class WatchDogsFamily(ViewportRenderer renderer, string program)
             });
         entries.Add(new BindGroupLayoutEntry
         {
-            Binding = 12,
-            Visibility = ShaderStage.Fragment,
+            Binding = WatchDogsMaterial.LightBinding,
+            Visibility = ShaderStage.Vertex | ShaderStage.Fragment,
             Buffer = new BufferBindingLayout { Type = BufferBindingType.Uniform, MinBindingSize = WatchDogsLighting.Bytes },
         });
         return Renderer.Device.CreateBindGroupLayout(new BindGroupLayoutDescriptor { Entries = [.. entries] });
@@ -88,7 +89,7 @@ internal sealed class WatchDogsFamily(ViewportRenderer renderer, string program)
             entries.Add(new BindGroupEntry { Binding = (uint)(slot + 2), TextureView = view });
         }
         var light = Renderer.Lighting<WatchDogsLighting>().For(surface.Environment);
-        entries.Add(new BindGroupEntry { Binding = 12, Buffer = light, Offset = 0, Size = WatchDogsLighting.Bytes });
+        entries.Add(new BindGroupEntry { Binding = WatchDogsMaterial.LightBinding, Buffer = light, Offset = 0, Size = WatchDogsLighting.Bytes });
         return Renderer.MaterialBindGroup(new BindGroupDescriptor { Layout = Layout, Entries = [.. entries] });
     }
 }

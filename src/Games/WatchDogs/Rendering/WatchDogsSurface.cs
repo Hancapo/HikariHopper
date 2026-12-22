@@ -10,7 +10,7 @@ internal sealed class WatchDogsSurface : SceneMaterial
     public WatchDogsEnvironment? Environment { get; set; }
     private bool Added { get; init; }
 
-    internal override bool DrawnInWorld => !Added && Material?.Additive != true;
+    internal override bool DrawnInWorld => !Added;
     internal override IEnumerable<DictionaryTexture?> BoundTextures() => Material?.Textures ?? [Diffuse];
 
     public static WatchDogsSurface Shaded(WatchDogsMaterial material) =>

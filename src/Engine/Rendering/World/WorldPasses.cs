@@ -29,6 +29,9 @@ internal abstract class WorldPasses : IDisposable
     /// </summary>
     internal virtual bool Fogs => false;
 
+    /// <summary>Whether DrawWater needs the scene copy even when no water meshes are visible.</summary>
+    internal virtual bool HasOpenWater => false;
+
     /// <summary>
     /// When <see cref="Fogs"/>, before the fog: what it reads, drawn with the HDR pass ended and the scene's depth
     /// copied (GTA V's fog rays).

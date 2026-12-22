@@ -1,11 +1,5 @@
-// Watch Dogs' Unlit: the colour pass of meta\mesh_unlit.fx (its forward MainPS, with the vertex stage's
-// colour and UVs worked per pixel), ported line for line, with its variations as flags rather than defines
-// (Rendering/WatchDogs/Unlit.cs says which), blended as its BlendingType says. Its colour goes out by ExposureScale as
-// ApplyFog's pre-lerped fog leaves it with no fog. Time is set in code: nought, so the UV animations stand at their start.
-// The lights are on (ELECTRIC_MATERIAL, ELECTRIC_MESH and AFFECTED_BY_TIMEOFDAY leave the colour as it is). Left out: the
-// video texture (VIDEO_MAP_BASE: DiffuseTexture1 stands in for the Bink video), the static cube reflection (REFLECTION),
-// the depth intersection highlight (it reads the depth buffer), the distance fade (FadeoutParams, from the object's world
-// position), the fog, skinning, instancing, the paraboloid reflection and debug passes. Put after common.wgsl.
+// Unlit animates the texture UVs on the scene clock and applies the selected time-of-day curve.
+// DiffuseTexture1 stands in for video. Reflections and depth intersection highlights are omitted.
 //
 // Constants (wd.v): 0 DiffuseTiling1, DiffuseUV1 and HDRMul, 1 DiffuseColor1 and InverseNormalAttenuation,
 // 2 UVAnimControlFlags (scrolling, flipbook, ping-pong scrolling, rotation), 3 UVAnimControlParams (speed U, speed V,
@@ -36,8 +30,7 @@ fn wd_shade(input: WdVaryings, front: bool) -> vec4f {
     let affected_by_exposure = on(wd.v[5].w);
     let uv_anim_control_flags = wd.v[2];
     let uv_anim_control_params = wd.v[3];
-    // Time is set in code.
-    let time = 0.0;
+    let time = wd_light.parameters.w;
 
     // The vertex stage's UVs, on the set DiffuseUV1 picks, animated.
     var uv = select(input.uvs.xy, input.uvs.zw, wd.v[0].z != 0.0);
@@ -81,6 +74,7 @@ fn wd_shade(input: WdVaryings, front: bool) -> vec4f {
     // Not affected by exposure: by ExposedWhitePointOverExposureScale, which ApplyFog's ExposureScale then leaves at the
     // exposed white point (set in code: one). Not affected by auto exposure either: the viewer has none to cancel.
     var rgb = final_color.rgb;
+    if (on(wd.v[6].x)) { rgb *= wd_switched_on(input.placement, wd.v[7]); }
     if (!affected_by_exposure) {
         let exposed_white_point = 1.0;
         rgb *= exposed_white_point / wd_light.parameters.x;

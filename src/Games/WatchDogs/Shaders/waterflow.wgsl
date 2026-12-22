@@ -1,14 +1,5 @@
-// Watch Dogs' WaterFlow: the colour pass of meta\mesh_waterflow.fx (AMBIENT, SUN, SAMPLE_SHADOW), ported
-// line for line, with its variations as flags rather than defines (Rendering/WatchDogs/WaterFlow.cs says which): the
-// flow map moving the normal map and the overlay at Time = 0 (set in code: the first cycle's offsets), the reflection
-// (ProcessReflection of lighting.inc.fx, world static or dynamic) by its own fresnel, the sun through ForwardLighting's
-// ComputeLighting and the ambient, blended by WaterColor's alpha (SrcAlpha, InvSrcAlpha). Left out: what reads the depth
-// buffer (DEPTH_OPACITY's fade at the shore and DEPTH_MASK's border: the water stands in as deep), the distortion pass
-// (DISTORTION: the screen's refraction), the raindrop ripples (a dry day), the vertex displacement, the custom cube
-// reflection and the world's static cube (REFLECTION_STATIC samples the paraboloid's sky-only half for the part of the
-// cube that holds sky: here the whole cube, at ReflectionFadeTarget one, set in code), the static cube transition, the
-// scene's fog (ApplyFog keeps only its ExposureScale) and the extra lights' additive passes. DefaultAmbientProbesColour,
-// set in code from the probes, stands in as the sky's ambient at the normal. Put after common.wgsl.
+// WaterFlow runs two phases of the flow and overlay maps on the scene clock and blends by
+// WaterColor's alpha. Shore fading and refraction are handled separately for open water.
 //
 // Constants (wd.v): 0 NormalUVTiling1, 1 OverlayUVTiling, 2 MaskUVTiling, 3 FlowUVTiling, 4 FlowParams (speed, cycle,
 // half cycle, one over it), 5 OverlayParams (the same), 6 WaterColor (colour, opacity), 7 ExtraParams (overlay
@@ -58,8 +49,7 @@ fn wd_shade(input: WdVaryings, front: bool) -> vec4f {
     let mask = on(wd.v[11].y);
     let reflection_static = on(wd.v[11].z);
     let has_normal_texture = on(wd.v[11].w);
-    // Time is set in code: the still frame at zero.
-    let time = 0.0;
+    let time = wd_light.parameters.w;
 
     // The vertex shader's UVs and flow offsets.
     let normal_uv = switch_group_and_tiling(input.uvs, wd.v[0]);

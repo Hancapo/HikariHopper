@@ -152,7 +152,7 @@ internal static class DayCycle
     // When the sun rises and sets, and when the light passes from one to the other: an hour and a half past each.
     private const float SunRise = 6, SunSet = 20, SunToMoon = SunSet + 1.5f, MoonToSun = SunRise - 1.5f;
 
-    private static float Wrap(float hours)
+    internal static float Wrap(float hours)
     {
         float hour = hours % 24;
         return hour < 0 ? hour + 24 : hour;

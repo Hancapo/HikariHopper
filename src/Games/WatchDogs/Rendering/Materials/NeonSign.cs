@@ -6,7 +6,7 @@ namespace HikariHopper.Games.WatchDogs;
 /// BACK_AND_FORTH from BackAndForth (scrolling and alternating only) and FADE from Fade (scrolling and flashing only), as
 /// the meta.xml's options and the UI's hide_if have them; AnimMaskChannel 3 MASK_FROM_ALPHA_CHANNEL, 0 to 2 the mask's
 /// channel (ActiveMaskChannel, when the file doesn't store it); MASK_TEXTURE when MaskTexture1 is set; the lights' defines
-/// from NeedsElectricPower and IsAffectedByTimeOfDay (both shown on); the blending from BlendingType as Unlit's.
+/// from NeedsElectricPower and IsAffectedByTimeOfDay, with the same light curves and blending as Unlit.
 /// </summary>
 internal static class NeonSign
 {
@@ -41,6 +41,7 @@ internal static class NeonSign
         r.Define(animType == 3, "ALTERNATING_THEN_FULL");
         r.Define(mask && channel != 3, "MASK_TEXTURE");
         r.Define(r.Flag("NeedsElectricPower", true), "ELECTRIC_MATERIAL");
-        r.Define(r.Flag("IsAffectedByTimeOfDay"), "AFFECTED_BY_TIMEOFDAY");
+        r.Put(5, r.Define(r.Flag("IsAffectedByTimeOfDay"), "AFFECTED_BY_TIMEOFDAY"));
+        r.Put(6, r.Value("LightIntensityCurveSel", 4, 1, 0, 0, 0));
     }
 }

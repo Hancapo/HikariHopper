@@ -23,6 +23,7 @@ struct WdParams {
 @group(1) @binding(9) var wd_t7: texture_2d<f32>;
 @group(1) @binding(10) var wd_t8: texture_2d<f32>;
 @group(1) @binding(11) var wd_t9: texture_2d<f32>;
+@group(1) @binding(12) var wd_t10: texture_2d<f32>;
 
 struct WdVertex {
     @location(0) position: vec3f,
@@ -49,6 +50,7 @@ struct WdVaryings {
     @location(5) colour: vec4f,
     @location(6) fade: vec2f,
     @location(7) building_tint: vec4f,
+    @location(8) @interpolate(flat) placement: vec3f,
 };
 
 @vertex
@@ -77,6 +79,7 @@ fn wd_project(vertex: WdVertex) -> WdVaryings {
     output.uvs = vec4f(vertex.uv0, vertex.uv1);
     output.colour = vertex.colour1;
     output.building_tint = vec4f(vertex.colour0.rgb * 2.0, vertex.uv2.x);
+    output.placement = vec3f(0.0);
     return output;
 }
 
@@ -87,6 +90,13 @@ fn fs_wd(input: WdVaryings, @builtin(front_facing) front: bool) -> @location(0) 
 
 fn on(flag: f32) -> bool {
     return flag > 0.5;
+}
+
+// ElectricPowerHelpers staggers the switches across 128 blocks. The grid size is approximate.
+fn wd_switched_on(placement: vec3f, selector: vec4f) -> f32 {
+    let block = floor(placement.xy / 32.0);
+    let delay = fract(abs(dot(block, vec2f(17.123, 23.456)) * 0.2));
+    return step(0.5, dot(wd_light.city_lights, selector) * 128.0 - delay * 127.0);
 }
 
 // What wd_shade returns: the colour, and the alpha only when the material is blended. The viewport reads its target's
