@@ -382,14 +382,14 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
     }
 
     [Fact]
-    public void An_index_from_before_road_discovery_is_rebuilt_once()
+    public void An_index_from_before_road_lod_pairing_is_rebuilt_once()
     {
         string root = FakeWatchDogs();
         string cache = GameWorld.CachePath(root, "watchdogs-world");
         Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
         using (var writer = new BinaryWriter(File.Create(cache)))
         {
-            writer.Write(GameWorld.Fingerprint(root, "hh-watchdogs-world-16"));
+            writer.Write(GameWorld.Fingerprint(root, "hh-watchdogs-world-18"));
             writer.Write(42); // A valid but stale unit count for this empty installation.
             writer.Write(0); // No material variants.
             writer.Write(0); // No nodes.
@@ -441,8 +441,11 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
         Assert.False(paint.Srgb[2]);
         Assert.All(paint.Textures, texture => Assert.NotNull(texture));
         int detailed = nodes.Count(node => node.Asset.Extension == 6);
-        Assert.True(detailed >= 251, $"{detailed} high-resolution roads");
+        Assert.True(detailed >= 444, $"{detailed} high-resolution roads and plazas");
         Assert.True(roads >= 440, $"{roads} road meshes");
+        var parents = nodes.Where(n => n.Asset.Extension == 6 && n.Parent.HasValue).Select(n => n.Parent!.Value).ToHashSet();
+        Assert.Equal(roads, parents.Count);
+        Assert.All(nodes.Where(n => n.Asset.Extension == 4), n => Assert.Contains(n.Id, parents));
         Assert.True(nodes.Count - tiles - roofs - sectors - roads > 1000, $"{nodes.Count - tiles - roofs - sectors - roads} entity models");
         int placements = nodes.Sum(node => Math.Max(1, node.Instances.Count));
         int trees = nodes.Where(node => node.Asset.Extension == 5).Sum(node => Math.Max(1, node.Instances.Count));
@@ -518,9 +521,24 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
         var leftTip = RoofCorner(0x135EF2A6, new(649.86f, 275.11f, 83.81f), true);
         var rightTip = RoofCorner(0x89D73259, new(655.77f, 276.92f, 83.81f), false);
         Assert.InRange(Vector3.Distance(leftTip, rightTip), 0, .005f);
+        // At the park bend the coarse curb cuts across the path. Keep it only until the full path loads.
+        uint park = FileHash.Compute(@"worlds\windy_city\generated\roadresources\roadres_000000001aeda6fe.hgfx");
+        var path = cached.Lod.Nodes.Single(n => n.Asset.Hash == park);
+        var fallback = cached.Lod.Nodes.Single(n => n.Id == path.Parent);
+        var pair = new Rendering.World.WorldLodGraph([fallback, path]);
+        var eye = new Vector3(-935.34f, 8.26f, 66.76f);
+        Assert.Equal(fallback, Assert.Single(pair.Select(eye, key => key == fallback.Asset).Visible));
+        Assert.Equal(path, Assert.Single(pair.Select(eye, _ => true).Visible));
+        Assert.Equal(fallback, Assert.Single(pair.Select(fallback.Center + Vector3.UnitZ * (fallback.Radius + 400), _ => true).Visible));
+        var pavement = cached.LoadAsset(path.Asset).Scene;
+        foreach (var edge in new Vector3[] { new(-931.67f, 4.80f, 60.39f), new(-933.37f, .10f, 60.39f) })
+            Assert.Contains(pavement.Vertices, v => v.Normal.Z > .99f && Vector3.Distance(v.Position + pavement.Origin, edge) < .04f);
         // Both raised curb faces point towards the lane at the same cross-section.
         uint street = FileHash.Compute(@"worlds\windy_city\generated\roadresources\roadres_00000000887b79eb.hgfx");
         var road = cached.LoadAsset(nodes.First(n => n.Asset.Hash == street).Asset).Scene;
+        // The sidewalk is wider than the turn. Its two straight back edges meet behind the bend.
+        var corner = new Vector3(-887.24f, -1239.30f, 67.51f);
+        Assert.Contains(road.Vertices, v => v.Normal.Z > .99f && Vector3.Distance(v.Position + road.Origin, corner) < .1f);
         foreach (int side in new[] { -1, 1 })
         {
             var lip = new Vector3(-906.316f + side * 11, -1210.81f, 67.64f);

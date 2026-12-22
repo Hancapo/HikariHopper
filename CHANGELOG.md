@@ -49,6 +49,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Fixed gaps where walls, trim and roof edges meet at building corners in Chicago. ([#497](https://github.com/Hancapo/HikariHopper/pull/497))
 - Fixed Explorer showing only hashes in Watch Dogs archives without local file lists. Known paths now work offline, and Explorer can identify some unnamed models and textures by their headers. ([#498](https://github.com/Hancapo/HikariHopper/pull/498))
 - Fixed broken pieces appearing over intact props in the model and world viewers. ([#499](https://github.com/Hancapo/HikariHopper/pull/499))
+- Fixed doubled curbs and missing pavement where detailed roads and plazas overlapped their distant meshes.
 
 ### Performance
 
