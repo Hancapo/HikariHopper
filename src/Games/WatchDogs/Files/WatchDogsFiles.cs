@@ -10,18 +10,21 @@ namespace HikariHopper.Games.WatchDogs;
 /// <summary>
 /// Reads Watch Dogs' files by path from every FAT archive of an installation: what a model needs from
 /// beside it, its .xbgmip and materials, wherever they are. Patches are looked in first, as the game does. Each
-/// installation's archives are opened once and kept open, shared by every reader.
+/// set of archives is shared while its FAT indexes and DAT files stay the same.
 /// </summary>
 public sealed class WatchDogsFiles
 {
     private static readonly ConcurrentDictionary<string, WatchDogsFiles> Opened = new(StringComparer.OrdinalIgnoreCase);
     private readonly Lazy<(string Path, FatArchive Archive)[]> archives;
+    private readonly int archiveCount;
 
     private readonly Lazy<IReadOnlyDictionary<uint, RoadProfile>> profiles;
 
-    private WatchDogsFiles(string root)
+    private WatchDogsFiles(string root, string[] paths, string fingerprint)
     {
-        archives = new(() => Open(root));
+        Fingerprint = fingerprint;
+        archiveCount = paths.Length;
+        archives = new(() => Open(root, paths));
         profiles = new(() =>
         {
             try { return RoadProfile.ReadLibrary(Read); }
@@ -30,9 +33,21 @@ public sealed class WatchDogsFiles
     }
 
     internal IReadOnlyDictionary<uint, RoadProfile> RoadProfiles => profiles.Value;
+    internal string Fingerprint { get; }
+    internal bool Complete => archives.Value.Length == archiveCount;
 
-    /// <summary>The reader of the installation at <paramref name="root"/>.</summary>
-    public static WatchDogsFiles ForGame(string root) => Opened.GetOrAdd(Path.GetFullPath(root), path => new WatchDogsFiles(path));
+    /// <summary>Share one snapshot between models and the world. Existing streamers can finish using the old one.</summary>
+    public static WatchDogsFiles ForGame(string root)
+    {
+        root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        string data = Path.Combine(root, "data_win64");
+        string[] paths = Directory.Exists(data) ? Directory.GetFiles(data, "*.fat", SearchOption.AllDirectories) : [];
+        var payloads = paths.Select(path => Path.ChangeExtension(path, ".dat")).Where(File.Exists);
+        string fingerprint = GameWorld.Fingerprint(root, "watchdogs", paths.Concat(payloads));
+        return Opened.AddOrUpdate(root, _ => new WatchDogsFiles(root, paths, fingerprint),
+            (_, current) => current.Fingerprint == fingerprint && (!current.archives.IsValueCreated || current.Complete)
+                ? current : new WatchDogsFiles(root, paths, fingerprint));
+    }
 
     /// <summary>The file at <paramref name="path"/>, or null when no archive holds it or it can't be read.</summary>
     public byte[]? Read(string path) => Read(FileHash.Compute(path));
@@ -98,13 +113,10 @@ public sealed class WatchDogsFiles
     }
 
     // The patches first (the newest first), then the rest by name.
-    private static (string, FatArchive)[] Open(string root)
+    private static (string, FatArchive)[] Open(string root, string[] paths)
     {
-        string data = Path.Combine(root, "data_win64");
-        if (!Directory.Exists(data))
-            return [];
         var opened = new List<(string, FatArchive)>();
-        foreach (string fat in Directory.EnumerateFiles(data, "*.fat", SearchOption.AllDirectories)
+        foreach (string fat in paths
             .OrderBy(fat => Path.GetFileName(fat).StartsWith("patch", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
             .ThenByDescending(fat => Path.GetFileName(fat).StartsWith("patch", StringComparison.OrdinalIgnoreCase) ? fat : "", StringComparer.OrdinalIgnoreCase)
             .ThenBy(fat => fat, StringComparer.OrdinalIgnoreCase))

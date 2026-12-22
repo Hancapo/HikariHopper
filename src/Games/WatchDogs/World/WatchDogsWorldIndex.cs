@@ -20,7 +20,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
 {
     private const uint UnitMagic = 0x42415345, BatchMagic = 0x42544348;
 
-    private const string CacheVersion = "hh-watchdogs-world-19";
+    private const string CacheVersion = "hh-watchdogs-world-20";
 
     // Where a model without level-of-detail distances is drawn up to.
     private const float DefaultReach = 300;
@@ -51,6 +51,19 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
     }
 
     public override bool LoadsConcurrently => true;
+
+    internal override bool IsCurrent
+    {
+        get
+        {
+            try { return files == WatchDogsFiles.ForGame(Root); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // Let the background build report an inaccessible installation.
+                return false;
+            }
+        }
+    }
 
     public override GameModule Module => GameCatalog.Game(WatchDogsGame.Id)!.Module;
 
@@ -138,7 +151,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
         cancellation.ThrowIfCancellationRequested();
         WatchDogsFiles files = WatchDogsFiles.ForGame(root);
         WatchDogsNames names = keys.Names;
-        string fingerprint = GameWorld.Fingerprint(root, CacheVersion), cache = GameWorld.CachePath(root, "watchdogs-world");
+        string fingerprint = CacheVersion + files.Fingerprint, cache = GameWorld.CachePath(root, "watchdogs-world");
         if (File.Exists(cache))
         {
             report(new WorldProgress("Reading the world from the cache", null));
@@ -156,8 +169,12 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
         var (unitCount, placed, variants) = Place(files, report, cancellation);
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
-            WriteCache(cache, fingerprint, unitCount, placed, variants);
+            // An update can leave an archive temporarily unavailable. Never persist a partial scan.
+            if (files.Complete)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
+                WriteCache(cache, fingerprint, unitCount, placed, variants);
+            }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

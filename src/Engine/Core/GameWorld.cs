@@ -136,16 +136,22 @@ internal sealed class GameWorld
     /// <summary>Why the index couldn't be made; null while it's being made, or once it is.</summary>
     public string? Failure => index is { IsFaulted: true } failed ? failed.Exception!.GetBaseException().Message : null;
 
-    /// <summary>Starts making (or reading) the index in the background; does nothing while that runs or once it's done.</summary>
+    /// <summary>Starts making or reading the index, reusing a running build or a current index.</summary>
     public Task<WorldIndex> Load()
     {
+        Task<WorldIndex>? made = null;
+        WorldIndex? previous = null;
         lock (gate)
         {
             if (index is not null)
-                return index;
+            {
+                if (!index.IsCompletedSuccessfully || index.Result.IsCurrent)
+                    return index;
+                previous = index.Result;
+                progress = new WorldProgress("", null);
+            }
             var cancellation = building = new CancellationTokenSource();
             WorldDlcLevel at = level;
-            Task<WorldIndex>? made = null;
             void Report(WorldProgress value)
             {
                 lock (gate)
@@ -178,19 +184,26 @@ internal sealed class GameWorld
                     Logger.Information("Prepared the world of {Root} at {Level}", root, at);
                 IndexChanged?.Invoke();
             }, TaskScheduler.Default);
-            return made;
         }
+        if (previous is not null)
+        {
+            previous.Release();
+            IndexChanged?.Invoke();
+        }
+        return made;
     }
 
     /// <summary>
     /// What a cache must be made with to be read: HikariHopper's own format (<paramref name="version"/>), and every RPF
     /// of the game as it is.
     /// </summary>
-    internal static string Fingerprint(string root, string version)
+    internal static string Fingerprint(string root, string version) =>
+        Fingerprint(root, version, Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Where(ArchiveFormat.IsArchive));
+
+    internal static string Fingerprint(string root, string version, IEnumerable<string> archives)
     {
         var input = new StringBuilder(version);
-        foreach (string path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-            .Where(ArchiveFormat.IsArchive).Order(StringComparer.OrdinalIgnoreCase))
+        foreach (string path in archives.Order(StringComparer.OrdinalIgnoreCase))
         {
             var file = new FileInfo(path);
             input.Append('\n').Append(Path.GetRelativePath(root, path).ToUpperInvariant()).Append('|').Append(file.Length).Append('|')
@@ -216,6 +229,9 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
 {
     /// <summary>The game folder.</summary>
     public string Root { get; } = root;
+
+    /// <summary>Checked when a tab reopens a world that is already in memory.</summary>
+    internal virtual bool IsCurrent => true;
 
     /// <summary>The maps the index read.</summary>
     public int MapCount { get; } = mapCount;

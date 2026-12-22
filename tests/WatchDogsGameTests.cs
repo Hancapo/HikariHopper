@@ -403,6 +403,56 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
     }
 
     [Fact]
+    public async Task A_new_patch_refreshes_model_reads_and_the_shared_and_saved_world_indexes()
+    {
+        string root = FakeWatchDogs();
+        string data = Directory.CreateDirectory(Path.Combine(root, "data_win64")).FullName;
+        using var common = new FatArchive();
+        common.Set("model.xbg", "old"u8);
+        common.Set(@"worlds\windy_city\generated\sdat\sd0.sdhr", "one"u8);
+        common.Save(Path.Combine(data, "common.fat"));
+        var keys = new WatchDogsKeys(WatchDogsNames.Empty);
+        GameWorld.Builder = (path, _, _, report, cancel) => WatchDogsWorldIndex.Build(path, keys, report, cancel);
+        var world = GameWorld.ForGame(root, keys);
+        var original = WatchDogsFiles.ForGame(root);
+        Assert.Equal("old"u8.ToArray(), original.Read("model.xbg"));
+        var first = await world.Load();
+        Assert.Equal(2, first.Lod.Nodes.Count);
+        Assert.Same(first, await world.Load());
+
+        using var patch = new FatArchive();
+        patch.Set("model.xbg", "new"u8);
+        patch.Set(@"worlds\windy_city\generated\sdat\sd4.sdhr", "two"u8);
+        patch.Save(Path.Combine(data, "patch.fat"));
+        var current = WatchDogsFiles.ForGame(root);
+        Assert.Equal("new"u8.ToArray(), current.Read("model.xbg"));
+        Assert.Equal("old"u8.ToArray(), original.Read("model.xbg"));
+        var second = await world.Load();
+        Assert.Equal(4, second.Lod.Nodes.Count);
+        Assert.Same(second, await world.Load());
+        var stages = new List<string>();
+        var cached = WatchDogsWorldIndex.Build(root, keys, p => stages.Add(p.Stage), TestContext.Current.CancellationToken);
+        Assert.Equal(["Reading the world from the cache", "Ready"], stages);
+        Assert.Equal(4, cached.Lod.Nodes.Count);
+    }
+
+    [Fact]
+    public void An_unavailable_data_file_does_not_leave_a_partial_world_in_the_cache()
+    {
+        string root = FakeWatchDogs();
+        string data = Directory.CreateDirectory(Path.Combine(root, "data_win64")).FullName;
+        using var archive = new FatArchive();
+        archive.Set(@"worlds\windy_city\generated\sdat\sd0.sdhr", "one"u8);
+        archive.Save(Path.Combine(data, "common.fat"));
+        var keys = new WatchDogsKeys(WatchDogsNames.Empty);
+        WatchDogsWorldIndex Open() => WatchDogsWorldIndex.Build(root, keys, _ => { }, TestContext.Current.CancellationToken);
+        using (File.Open(Path.Combine(data, "common.dat"), FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Empty(Open().Lod.Nodes);
+        Assert.False(File.Exists(GameWorld.CachePath(root, "watchdogs-world")));
+        Assert.Equal(2, Open().Lod.Nodes.Count);
+    }
+
+    [Fact]
     public void An_index_from_before_road_lod_pairing_is_rebuilt_once()
     {
         string root = FakeWatchDogs();
