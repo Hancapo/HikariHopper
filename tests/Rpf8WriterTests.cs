@@ -92,6 +92,34 @@ public sealed class Rpf8WriterTests : ExplorerTestBase
     }
 
     [Fact]
+    public void Ambiguous_edits_leave_every_entry_untouched()
+    {
+        string path = Saved(("a.txt", "one"u8.ToArray()), ("a.txt", "two"u8.ToArray()),
+            ("b", "file"u8.ToArray()), ("b/c.txt", "child"u8.ToArray()));
+        byte[] before = File.ReadAllBytes(path);
+        var writer = Rpf8Writer.Instance;
+        Assert.Throws<ArgumentException>(() => writer.Replace(path, null, "a.txt", "new"u8.ToArray()));
+        Assert.Throws<ArgumentException>(() => writer.Edit(path, null, "", edit => edit.Remove("A.txt")));
+        Assert.Throws<ArgumentException>(() => writer.Edit(path, null, "", edit => edit.Rename("", "a.txt", "other.txt")));
+        Assert.Throws<ArgumentException>(() => writer.Edit(path, null, "", edit => edit.Remove("b")));
+        Assert.Equal(before, File.ReadAllBytes(path));
+
+        writer.Edit(path, null, "", edit => edit.Add("unrelated.txt", "ok"u8.ToArray()));
+        using var archive = RpfArchive.Open(path);
+        Assert.Equal(5, archive.Entries.Count);
+    }
+
+    [Fact]
+    public void Editing_inside_duplicate_nested_archives_is_refused()
+    {
+        byte[] inner = Rpf8Writer.Instance.Create("inner.rpf").Write();
+        string path = Saved(("inner.rpf", inner), ("inner.rpf", inner));
+        byte[] before = File.ReadAllBytes(path);
+        Assert.Throws<ArgumentException>(() => Rpf8Writer.Instance.Edit(path, null, "inner.rpf", edit => edit.Add("file.txt", [1])));
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    [Fact]
     public void An_archive_inside_another_is_edited_in_place()
     {
         byte[] inner = Rpf8Writer.Instance.Create("inner.rpf").Write();

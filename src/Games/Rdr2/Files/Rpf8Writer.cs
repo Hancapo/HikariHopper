@@ -193,7 +193,7 @@ public sealed class Rpf8Writer : ArchiveWriting
         // The nested archive at path, opened for editing; null when there's none there.
         private Contents? Open(string path)
         {
-            if (ItemAt(path) is not { } item || !path.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase))
+            if (!path.EndsWith(".rpf", StringComparison.OrdinalIgnoreCase) || ItemAt(path) is not { } item)
                 return null;
             if (item.Nested is { } open)
                 return open;
@@ -206,7 +206,21 @@ public sealed class Rpf8Writer : ArchiveWriting
             return nested;
         }
 
-        private Item? ItemAt(string path) => items.FirstOrDefault(item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase));
+        // RPF8 can store multiple entries under the same displayed path. A path alone
+        // cannot identify which one to change, including when opening a nested archive.
+        private Item? ItemAt(string path)
+        {
+            Item? match = null;
+            foreach (Item item in items)
+            {
+                if (!string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (match is not null)
+                    throw new ArgumentException($"Multiple archive entries share the path {path}. The archive was left unchanged.");
+                match = item;
+            }
+            return match;
+        }
 
         /// <summary>The archive as RedFury writes it, adding the names it gives files to <paramref name="names"/>.</summary>
         public RpfBuilder Build(List<string> names)
@@ -257,12 +271,13 @@ public sealed class Rpf8Writer : ArchiveWriting
             string normalized = Normalized(path);
             if (normalized.Length == 0)
                 return ArchiveEditItem.Folder;
-            if (ItemAt(normalized) is not null)
-                return ArchiveEditItem.File;
+            bool file = ItemAt(normalized) is not null;
             string under = normalized + "/";
-            return items.Any(item => item.Path.StartsWith(under, StringComparison.OrdinalIgnoreCase))
-                || folders.Any(folder => string.Equals(folder, normalized, StringComparison.OrdinalIgnoreCase) || folder.StartsWith(under, StringComparison.OrdinalIgnoreCase))
-                ? ArchiveEditItem.Folder : ArchiveEditItem.None;
+            bool folder = items.Any(item => item.Path.StartsWith(under, StringComparison.OrdinalIgnoreCase))
+                || folders.Any(folder => string.Equals(folder, normalized, StringComparison.OrdinalIgnoreCase) || folder.StartsWith(under, StringComparison.OrdinalIgnoreCase));
+            if (file && folder)
+                throw new ArgumentException($"A file and folder share the path {path}. The archive was left unchanged.");
+            return file ? ArchiveEditItem.File : folder ? ArchiveEditItem.Folder : ArchiveEditItem.None;
         }
 
         public override void AddFolder(string path)
