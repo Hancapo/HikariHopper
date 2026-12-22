@@ -24,6 +24,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Added a toolbar to the world, switched on from the status bar or with T, with a strip at the foot of the view naming the placement picked and its position, rotation or scale. ([#421](https://github.com/Hancapo/HikariHopper/pull/421))
 - Let placements in the world be moved with the move tool's gizmo, along an axis or in a plane, and the moves undone; they last for the session. ([#422](https://github.com/Hancapo/HikariHopper/pull/422))
 - Let placements in the world be turned and scaled with the rotate and scale tools' gizmos, in steps with snap; like moves, they last for the session. ([#423](https://github.com/Hancapo/HikariHopper/pull/423))
+- Press Esc in the world viewer to clear the selected placement. ([#500](https://github.com/Hancapo/HikariHopper/pull/500))
 
 #### Red Dead Redemption 2
 
@@ -50,6 +51,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Fixed Explorer showing only hashes in Watch Dogs archives without local file lists. Known paths now work offline, and Explorer can identify some unnamed models and textures by their headers. ([#498](https://github.com/Hancapo/HikariHopper/pull/498))
 - Fixed broken pieces appearing over intact props in the model and world viewers. ([#499](https://github.com/Hancapo/HikariHopper/pull/499))
 - Fixed the world viewer’s right-click menu showing a .ymap for Watch Dogs placements. It now shows the source filename when known and links to the file in Explorer. ([#502](https://github.com/Hancapo/HikariHopper/pull/502))
+- Fixed doubled curbs and missing pavement where detailed roads and plazas overlapped their distant meshes. ([#503](https://github.com/Hancapo/HikariHopper/pull/503))
+- Fixed stretched bark and dark horizontal streaks on tree trunks. ([#504](https://github.com/Hancapo/HikariHopper/pull/504))
 
 ### Performance
 

@@ -4,6 +4,8 @@ using Avalonia.Headless.XUnit;
 using Avalonia;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using System.Numerics;
+using System.Runtime.CompilerServices;
 using HikariHopper.Core;
 using HikariHopper.Rendering.World;
 using HikariHopper.ViewModels;
@@ -225,6 +227,38 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.False(world.ToolbarOverlay.IsShown);
         Assert.False(status.ToolbarWell.IsVisible);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Escape_clears_the_world_pick_without_reverting_the_placement()
+    {
+        // The headless host has no native window. Give it an offscreen renderer and send WM_KEYDOWN directly.
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "renderer")]
+        static extern ref Rendering.ViewportRenderer? Renderer(ViewportHost host);
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "Handle")]
+        static extern nint? Handle(ViewportHost host, nint window, uint message, nuint key, nint data);
+
+        var tab = OpenRdr2();
+        tab.ShowWorld();
+        var world = new WorldView { DataContext = tab };
+        var gpu = Rendering.GpuDevice.Shared;
+        lock (gpu.Gate)
+        {
+            using var renderer = new Rendering.ViewportRenderer(gpu);
+            Renderer(world.Viewport) = renderer;
+            var node = new WorldLodNode(new(1, 1), null, new(2, 1), Matrix4x4.Identity, Vector3.Zero, 1, 100, 0, 0);
+            var moved = Matrix4x4.CreateTranslation(10, 0, 0);
+            renderer.MoveWorldPlacement(node, -1, moved);
+            renderer.PickWorld(new(node.Asset, node, -1, moved));
+            world.Strip.Show("sign", moved);
+            Handle(world.Viewport, 0, 0x0100, 0x1B, 0);
+            TestWait.Pump(30);
+            Assert.Null(renderer.WorldPicked);
+            Assert.Equal("Click a placement to select it", world.Strip.Text);
+            Assert.False(world.Toolbar.Frame.IsEnabled);
+            Assert.Equal(moved, renderer.WorldMoves[(node.Id, -1)]);
+            Assert.True(tab.InWorld);
+        }
     }
 
     [Fact]

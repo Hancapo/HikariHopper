@@ -29,15 +29,17 @@ the sky, moonlight, windows and signs change together.
 - The viewer infers some missing archetype references. It requires one model matching all the
   graphic node names and a combined error of at most one centimetre across the two bounds.
   Ambiguous references are skipped. Editor markers and Digital Trip props are hidden.
-- Nearby roads add high-resolution junctions, raised curbs and paint to the merged road bed.
-  Curbs follow the game's spline profiles and paint projects onto the pavement. Connector curves
-  use their own path. Some corner joins and plaza edges are approximate.
+- Nearby roads and plazas replace their distant meshes once the detailed geometry is ready.
+  Road surfaces, sidewalks and curbs follow the game's spline profiles. Lane markings project
+  onto the detailed pavement. Some corner joins and plaza edges are approximate. Dirt and
+  puddle overlays are omitted.
 - Merged walls and roofs use the building palette. Detailed façades replace the walls as a
   group once their pieces are ready. Each section uses its two corner angles to join adjacent
   walls and trim. Each batch can replace named material slots on the model.
   Unmatched slots keep the original material. Window colours and light masks use the building
   palette on merged walls. Blackouts and some façade variations are missing.
-- Tree branches follow the stored skeleton and radii. Leaf colour varies per tree and leaf.
+- Tree branches use the stored cross-section directions, bark coordinates and shading.
+  The trunk silhouette still uses six sides per ring. Leaf colour varies per tree and leaf.
   Leaf motion approximates wind. Traffic, crowds and mission state are not simulated.
 - Sky colours use the sun-facing and opposite gradients. Cloud placement and drift are approximate.
   Open water uses the city's configured level, moving normals and depth-based refraction.
