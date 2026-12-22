@@ -48,9 +48,18 @@ internal static class Rdr2Names
                 .Select(name => new RpfNameRecord(Jenkins.Hash(name), name, Source))];
             if (added.Length == 0)
                 return;
-            Directory.CreateDirectory(Path.GetDirectoryName(File)!);
-            System.IO.File.AppendAllLines(File, added.Select(record => $"{record.Hash:X8}\t{record.Name}"));
+            // The archive has already been written. Keep the names for this session even
+            // when the local name list cannot be updated.
             index = new RpfNameIndex(known.Records.Concat(added));
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(File)!);
+                System.IO.File.AppendAllLines(File, added.Select(record => $"{record.Hash:X8}\t{record.Name}"));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                Serilog.Log.Warning(error, "Could not save the RDR2 archive name list");
+            }
         }
     }
 

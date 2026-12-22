@@ -73,6 +73,16 @@ public sealed class Rpf8WriterTests : ExplorerTestBase
     }
 
     [Fact]
+    public void A_failed_name_list_write_keeps_the_saved_archive_and_the_names_in_memory()
+    {
+        Rdr2Names.File = Directory.CreateDirectory(Path.Combine(Work, "not-a-file")).FullName;
+        string path = Saved(("hikari/added.txt", "new"u8.ToArray()));
+        Assert.Equal("new"u8.ToArray(), Read(path)["hikari/added.txt"]);
+        Rpf8Writer.Instance.Edit(path, null, "", edit => edit.Rename("hikari", "added.txt", "renamed.txt"));
+        Assert.Equal("new"u8.ToArray(), Read(path)["hikari/renamed.txt"]);
+    }
+
+    [Fact]
     public void An_edit_renames_removes_and_replaces_files_keeping_the_rest()
     {
         string path = Saved(("a.txt", "a"u8.ToArray()), ("folder/b.txt", "b"u8.ToArray()), ("folder/c.txt", "c"u8.ToArray()), ("d.ydr", Drawable));
