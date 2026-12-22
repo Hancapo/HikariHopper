@@ -97,6 +97,7 @@ internal sealed class WorldView : UserControl
             Refresh();
         };
         Viewport.PixelClicked += PickAt;
+        Viewport.EscapePressed += ClearSelection;
         Toolbar = new WorldToolbar();
         Toolbar.FrameRequested += FrameSelection;
         Toolbar.UndoRequested += Undo;
@@ -229,6 +230,16 @@ internal sealed class WorldView : UserControl
             double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
             OpenMenu(placement, new Point(x / scale, y / scale));
         }
+    }
+
+    private void ClearSelection()
+    {
+        if (bridge is not { InWorld: true } || Covered || menu is not null || Viewport.Renderer is not { WorldPicked: not null } renderer)
+            return;
+        // Finish any drag while its placement is still known, so the edit stays undoable.
+        ReleaseGizmo();
+        renderer.PickWorld(null);
+        ShowSelection();
     }
 
     /// <summary>
