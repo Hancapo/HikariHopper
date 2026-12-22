@@ -3,6 +3,7 @@ using System.ComponentModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using HikariHopper.Core;
+using HikariHopper.Core.Search;
 using HikariHopper.Infrastructure;
 
 namespace HikariHopper.ViewModels;
@@ -328,9 +329,11 @@ public sealed partial class ExplorerViewModel : ObservableObject
         currentEntryNames = records.Select(entry => entry.Name).ToArray();
         totalCount = records.Count;
         string query = CaseFold(search).Trim();
+        var counts = countingTypes ? new SearchCounts() : null;
         var visible = SortedEntries(records
-            .Where(entry => searching ? PassesFolderSearch(entry) : query.Length == 0 || CaseFold(entry.Name).Contains(query, StringComparison.Ordinal))
+            .Where(entry => searching ? PassesFolderSearch(entry, counts) : query.Length == 0 || CaseFold(entry.Name).Contains(query, StringComparison.Ordinal))
             .ToList());
+        PublishCounts(counts);
         SetEntries(visible);
         RefreshTree();
         visibleCount = visible.Count;

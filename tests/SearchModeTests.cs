@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using FiveFury.Rpf;
 using HikariHopper.Core;
+using HikariHopper.Core.Search;
 using HikariHopper.ViewModels;
 
 namespace HikariHopper.Tests;
@@ -30,6 +31,29 @@ public sealed class SearchModeTests : ExplorerTestBase
         bridge.OpenGame(Work);
         Settle(bridge);
         return bridge;
+    }
+
+    [AvaloniaFact]
+    public async Task FileFiltersWorkWithoutANameFollowTheScopeAndEndWithTheSearch()
+    {
+        ExplorerViewModel bridge = Game();
+        bridge.BeginSearch(SearchScope.Folder);
+        bridge.ApplySearchFilters(new SearchFilters([".rpf", ".ydr"]));
+        Assert.True(bridge.HasSearchQuery);
+        Assert.Equal(["x64i.rpf"], bridge.EntriesModel.Select(item => item.Name));
+        bridge.ToggleSearchSubfolders();
+        await Searched(bridge);
+        Assert.Equal(5, bridge.SearchHitCount);
+        bridge.BeginSearch();
+        bridge.SetSearchText("prop_");
+        await Searched(bridge);
+        Assert.Equal(2, bridge.SearchHitCount);
+        bridge.ToggleSearchRegex();
+        bridge.SetSearchText("(");
+        await Searched(bridge);
+        Assert.Empty(bridge.EntriesModel);
+        bridge.EndSearch();
+        Assert.False(bridge.Filters.Active);
     }
 
     [AvaloniaFact]

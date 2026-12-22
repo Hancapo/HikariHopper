@@ -1,0 +1,73 @@
+<v:ModalSheet xmlns="https://github.com/avaloniaui"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:v="using:HikariHopper.Views"
+              xmlns:c="using:HikariHopper.Views.Controls"
+              xmlns:ui="using:HikariHopper.Ui"
+              x:Class="HikariHopper.Views.SearchFiltersDialog"
+              Heading="FILTER SEARCH RESULTS" MinSize="462,386" MaxSize="462,386" BodyMargin="16">
+  <v:ModalSheet.Styles>
+    <Style Selector="TextBlock.label">
+      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextDim}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Panel.choice:pointerover">
+      <Setter Property="Background" Value="{x:Static ui:Theme.HoverBg}" />
+    </Style>
+    <Style Selector="TextBlock.selected">
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+  </v:ModalSheet.Styles>
+  <v:ModalSheet.Footer>
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Name="MatchCount" VerticalAlignment="Center" Foreground="{x:Static ui:Theme.TextDim}"
+                 FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.SmallFontSize}" />
+      <c:ChromeToolButton Name="ClearFilters" Grid.Column="1" Width="104" Height="28" Raised="True" Text="Clear filters" />
+    </Grid>
+  </v:ModalSheet.Footer>
+  <Grid ColumnDefinitions="108,8,*" RowDefinitions="*,10,28,10,28">
+    <TextBlock Classes="label" Text="File type" VerticalAlignment="Top" Margin="0,7,0,0" />
+    <Border Grid.Column="2" Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}"
+            BorderThickness="1" BorderBrush="{x:Static ui:Theme.BorderHard}">
+      <Grid RowDefinitions="29,1,*">
+        <c:FlatTextField Name="FindType" LeadingIcon="search" PlaceholderText="Find a file type" TrailingSpace="22"
+                         AutomationProperties.Name="Find a file type" />
+        <c:ChromeToolButton Name="ClearFind" Width="24" Height="24" Bordered="False" IconKind="close" IconSize="12"
+                            HorizontalAlignment="Right" Margin="0,0,3,0" IsVisible="False" AutomationProperties.Name="Clear file type search" />
+        <Border Grid.Row="1" Background="{x:Static ui:Theme.BorderSoft}" />
+        <ScrollViewer Name="Scroller" Grid.Row="2" Margin="0,2" Theme="{StaticResource QuietOverlayScrollViewer}"
+                      HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl Name="Types" AutomationProperties.Name="File types">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="v:SearchTypeChoice">
+                <Panel Classes="choice" Height="26">
+                  <c:SquareCheckBox Padding="9,0" IsChecked="{Binding Selected, Mode=TwoWay}" AutomationProperties.Name="{Binding Label}" />
+                  <Grid ColumnDefinitions="58,*,Auto" Margin="33,0,14,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                    <TextBlock Text="{Binding Label}" Classes.selected="{Binding Selected}" TextTrimming="CharacterEllipsis"
+                               FontFamily="{x:Static ui:Theme.MonoFont}" />
+                    <TextBlock Grid.Column="1" Classes="label" Text="{Binding Kind}" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" />
+                    <TextBlock Grid.Column="2" Classes="label" Text="{Binding Count, StringFormat={}{0:N0}}"
+                               FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.SmallFontSize}" />
+                  </Grid>
+                </Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        <TextBlock Grid.Row="2" Name="EmptyTypes" Classes="label" Text="No matching file types" HorizontalAlignment="Center" IsVisible="False" />
+      </Grid>
+    </Border>
+    <TextBlock Classes="label" Grid.Row="2" Text="Minimum size" />
+    <Grid Grid.Row="2" Grid.Column="2" ColumnDefinitions="*,6,75">
+      <c:FlatTextField Name="Minimum" PlaceholderText="Any" FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Minimum size" />
+      <c:FlatComboBox Name="MinimumUnit" Grid.Column="2" AutomationProperties.Name="Minimum size unit" />
+    </Grid>
+    <TextBlock Classes="label" Grid.Row="4" Text="Maximum size" />
+    <Grid Grid.Row="4" Grid.Column="2" ColumnDefinitions="*,6,75">
+      <c:FlatTextField Name="Maximum" PlaceholderText="Any" FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Maximum size" />
+      <c:FlatComboBox Name="MaximumUnit" Grid.Column="2" AutomationProperties.Name="Maximum size unit" />
+    </Grid>
+  </Grid>
+</v:ModalSheet>
