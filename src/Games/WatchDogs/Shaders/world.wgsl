@@ -16,6 +16,7 @@ fn vs_wd_world(stored: WdVertex, @location(8) source_index: u32) -> WdVaryings {
 
 @fragment
 fn fs_wd_world(input: WdVaryings, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+    use_local_lights(input.position.xy, input.relative);
     let colour = wd_shade(input, front);
     if (!lod_fade_keeps(input.position.xy, input.fade)) { discard; }
     let point = input.relative + scene.origin.xyz;

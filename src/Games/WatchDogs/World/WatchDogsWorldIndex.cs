@@ -15,12 +15,12 @@ namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>Indexes the city's loading units, world-space batch meshes, terrain and roads.</summary>
 internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGraph lod, WatchDogsFiles files, WatchDogsNames names,
-    List<BatchMaterial[]> variants)
+    List<BatchMaterial[]> variants, WatchDogsWorldLights lights)
     : WorldIndex(root, mapCount, lod)
 {
     private const uint UnitMagic = 0x42415345, BatchMagic = 0x42544348;
 
-    private const string CacheVersion = "hh-watchdogs-world-20";
+    private const string CacheVersion = "hh-watchdogs-world-22";
 
     // Where a model without level-of-detail distances is drawn up to.
     private const float DefaultReach = 300;
@@ -67,7 +67,9 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
 
     public override GameModule Module => GameCatalog.Game(WatchDogsGame.Id)!.Module;
 
-    public override WorldEnvironment CreateEnvironment() => new WatchDogsWorldEnvironment(shared.ForAsset());
+    internal WatchDogsWorldLights Lights { get; } = lights;
+
+    public override WorldEnvironment CreateEnvironment() => new WatchDogsWorldEnvironment(shared.ForAsset(), Lights);
 
     public override WorldAsset LoadAsset(WorldAssetKey key)
     {
@@ -157,30 +159,30 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
             report(new WorldProgress("Reading the world from the cache", null));
             try
             {
-                var (units, nodes, cachedVariants) = ReadCache(cache, fingerprint);
+                var (units, nodes, cachedVariants, cachedLights) = ReadCache(cache, fingerprint);
                 report(new WorldProgress("Ready", 1));
-                return new WatchDogsWorldIndex(root, units, Graph(nodes), files, names, cachedVariants);
+                return new WatchDogsWorldIndex(root, units, Graph(nodes), files, names, cachedVariants, cachedLights);
             }
             catch (Exception error) when (error is IOException or InvalidDataException or EndOfStreamException or ArgumentException
                 or UnauthorizedAccessException)
             {
             }
         }
-        var (unitCount, placed, variants) = Place(files, report, cancellation);
+        var (unitCount, placed, variants, lights) = Place(files, report, cancellation);
         try
         {
             // An update can leave an archive temporarily unavailable. Never persist a partial scan.
             if (files.Complete)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
-                WriteCache(cache, fingerprint, unitCount, placed, variants);
+                WriteCache(cache, fingerprint, unitCount, placed, variants, lights);
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
         }
         report(new WorldProgress("Ready", 1));
-        return new WatchDogsWorldIndex(root, unitCount, Graph(placed), files, names, variants);
+        return new WatchDogsWorldIndex(root, unitCount, Graph(placed), files, names, variants, lights);
     }
 
     // A model's box and how far it's drawn, read once per model.
@@ -226,7 +228,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
         }
     }
 
-    private static (int Units, List<WorldLodNode> Nodes, List<BatchMaterial[]> Variants) Place(WatchDogsFiles files,
+    private static (int Units, List<WorldLodNode> Nodes, List<BatchMaterial[]> Variants, WatchDogsWorldLights Lights) Place(WatchDogsFiles files,
         Action<WorldProgress> report, CancellationToken cancellation)
     {
         var extents = new Dictionary<uint, ModelExtent?>();
@@ -274,6 +276,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
         }
 
         var nodes = new List<WorldLodNode>();
+        var lights = new WatchDogsWorldLights();
 
         // A model may have different finishes in different batches. Share an asset only for identical bindings.
         var variants = new List<BatchMaterial[]>();
@@ -331,6 +334,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
                 try
                 {
                     BatchFile batch = BatchFile.Read(data);
+                    lights.Add(batch);
                     if (batch.ReadBuildingTile() is { } tile)
                     {
                         var placement = Matrix4x4.CreateTranslation(tile.Origin);
@@ -434,7 +438,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
                 Add(id, transform, match.Value);
         }
         PlaceGround(files, nodes);
-        return (units, nodes, variants);
+        return (units, nodes, variants, lights);
     }
 
     private static float Scale(Matrix4x4 transform) =>
@@ -554,7 +558,8 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
             (min + max) / 2, Vector3.Distance(min, max) / 2, detailed ? 300 : GroundReach, 0, 0));
     }
 
-    private static void WriteCache(string path, string fingerprint, int units, List<WorldLodNode> nodes, List<BatchMaterial[]> variants)
+    private static void WriteCache(string path, string fingerprint, int units, List<WorldLodNode> nodes, List<BatchMaterial[]> variants,
+        WatchDogsWorldLights lights)
     {
         string temporary = path + ".tmp";
         using (var writer = new BinaryWriter(File.Create(temporary)))
@@ -571,6 +576,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
                     writer.Write(binding.FileHash);
                 }
             }
+            lights.Write(writer);
             writer.Write(nodes.Count);
             foreach (WorldLodNode node in nodes)
             {
@@ -611,7 +617,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
         File.Move(temporary, path, overwrite: true);
     }
 
-    private static (int Units, List<WorldLodNode> Nodes, List<BatchMaterial[]> Variants) ReadCache(string path, string fingerprint)
+    private static (int Units, List<WorldLodNode> Nodes, List<BatchMaterial[]> Variants, WatchDogsWorldLights Lights) ReadCache(string path, string fingerprint)
     {
         using var reader = new BinaryReader(File.OpenRead(path));
         if (reader.ReadString() != fingerprint)
@@ -630,6 +636,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
                 bindings[j] = new(reader.ReadUInt32(), reader.ReadUInt32());
             variants.Add(bindings);
         }
+        var lights = WatchDogsWorldLights.Read(reader);
         int count = reader.ReadInt32();
         const int recordBytes = 7 * sizeof(uint) + 2 * sizeof(byte) + 22 * sizeof(float);
         if (count < 0 || units < 0 || count > (reader.BaseStream.Length - reader.BaseStream.Position) / recordBytes)
@@ -669,6 +676,6 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
             nodes.Add(new WorldLodNode(new WorldEntityId(map, index), parent, new WorldAssetKey(asset, extension, member), transform, new Vector3(v[16], v[17], v[18]),
                 v[19], v[20], childDistance, children) { EntityFlags = flags, Instances = instances, MorphWeights = weights });
         }
-        return (units, nodes, variants);
+        return (units, nodes, variants, lights);
     }
 }

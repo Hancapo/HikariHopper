@@ -143,6 +143,7 @@ internal sealed class WorldStreamer : IDisposable
     private bool lightsTruncated;
     private Vector3 lightEye;
     private int? lightHour;
+    private IReadOnlyList<LocalLight>? nearbyLights;
 
     // The camera's place in the world's timecycle, worked out each frame into the same one.
     private readonly TimecyclePlace place = new();
@@ -344,6 +345,7 @@ internal sealed class WorldStreamer : IDisposable
             // Another viewport (the native view was made again): it holds nothing yet. The game's pipelines start
             // compiling now, while the first assets are read.
             renderer = viewport;
+            nearbyLights = null;
             if (index.Module is { } game)
                 viewport.PrepareWorld(game);
             selectionPending = true;
@@ -554,6 +556,16 @@ internal sealed class WorldStreamer : IDisposable
         viewport.WorldAmbient = ambient;
         viewport.WorldAmbientScale = ambientScale;
         viewport.SetWorldSelection(display);
+        if (environment.LightsNear(eye) is { } nearby)
+        {
+            if (!ReferenceEquals(nearbyLights, nearby))
+            {
+                viewport.SetLocalLights(nearby);
+                nearbyLights = nearby;
+                LightCount = nearby.Count;
+            }
+            return;
+        }
         // The lights again when the cut or its uploads changed, the hour did, or the camera moved and some were left out.
         long ready = viewport.WorldReadyRevision;
         lightDisplay = (display, eye, hour);

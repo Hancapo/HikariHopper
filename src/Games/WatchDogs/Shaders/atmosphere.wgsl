@@ -22,6 +22,13 @@ struct WdLight {
 
 @group(1) @binding(13) var<uniform> wd_light: WdLight;
 
+// ElectricPowerHelpers staggers the switches across 128 blocks. The grid size is approximate.
+fn wd_switched_on(placement: vec3f, selector: vec4f) -> f32 {
+    let block = floor(placement.xy / 32.0);
+    let delay = fract(abs(dot(block, vec2f(17.123, 23.456)) * 0.2));
+    return step(0.5, dot(wd_light.city_lights, selector) * 128.0 - delay * 127.0);
+}
+
 // Approximate clear-weather aerial perspective from the same light and exposure as the surfaces.
 fn wd_horizon() -> vec3f {
     return (wd_light.ambient_sky.rgb * 1.55 + wd_light.sun_front.rgb * 0.14) * wd_light.parameters.x;

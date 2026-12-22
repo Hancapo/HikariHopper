@@ -92,13 +92,6 @@ fn on(flag: f32) -> bool {
     return flag > 0.5;
 }
 
-// ElectricPowerHelpers staggers the switches across 128 blocks. The grid size is approximate.
-fn wd_switched_on(placement: vec3f, selector: vec4f) -> f32 {
-    let block = floor(placement.xy / 32.0);
-    let delay = fract(abs(dot(block, vec2f(17.123, 23.456)) * 0.2));
-    return step(0.5, dot(wd_light.city_lights, selector) * 128.0 - delay * 127.0);
-}
-
 // What wd_shade returns: the colour, and the alpha only when the material is blended. The viewport reads its target's
 // alpha as coverage (tonemap.wgsl's composite), so an opaque or cut-out surface writes one, as surface.wgsl's do. An
 // added one (v[31].w) goes out already scaled by its alpha, as the game's SrcAlpha-One blend scales it, and covers the
@@ -233,6 +226,36 @@ fn wd_environment(reflected: vec3f, glossiness: f32) -> vec3f {
     return textureSampleLevel(reflection_map, reflection_sampler, paraboloid_uv(reflected), glossiness * -mips + mips).rgb;
 }
 
+// Batch lights use the same screen clusters as the other worlds. The game's
+// quadratic falloff uses (distance + 1) and reaches zero at the authored radius.
+fn wd_local_light(normal: vec3f, to_camera: vec3f, albedo: vec3f, specular: vec3f, power: f32, reflectance: f32) -> vec3f {
+    let list = local_light_list();
+    var sum = vec3f(0.0);
+    for (var i = 0u; i < list.y; i++) {
+        let source = local_lights[local_light_tiles[list.x + i]];
+        let delta = source.position_radius.xyz - local_place;
+        let radius = source.position_radius.w;
+        let d2 = dot(delta, delta);
+        if (d2 >= radius * radius || dot(normal, delta) <= 0.0) { continue; }
+        let distance = sqrt(d2);
+        let incoming = delta / max(distance, 0.0001);
+        let edge = 1.0 / ((radius + 1.0) * (radius + 1.0));
+        var falloff = (1.0 / ((distance + 1.0) * (distance + 1.0)) - edge) / max(1.0 - edge, 0.0001);
+        if (source.colour_type.w == 1.0) {
+            let cone = dot(-incoming, source.direction_inner.xyz);
+            let outer = source.outer_falloff.x;
+            falloff *= saturate((cone - outer) / max(source.direction_inner.w - outer, 0.0001));
+        }
+        if ((u32(source.flags_specular.x) & 32u) != 0u) {
+            falloff *= wd_switched_on(source.position_radius.xyz + scene.origin.xyz, vec4f(1.0, 0.0, 0.0, 0.0));
+        }
+        if (falloff <= 0.0) { continue; }
+        let highlight = wd_specular(normal, to_camera, incoming, power, reflectance, 1.0);
+        sum += source.colour_type.rgb * falloff * (albedo * dot(normal, incoming) + specular * highlight);
+    }
+    return sum;
+}
+
 // meta\deferredlighting.fx's ComputePixel over a G-buffer: its occlusion on the albedo and the specular, the sun
 // (ProcessLight's SSunLight), the sky's ambient (ProcessAmbient without probes) and the reflection (ProcessReflection),
 // then albedo times the diffuse plus the specular, by ExposureScale.
@@ -276,7 +299,8 @@ fn wd_deferred_light(g: WdGBuffer, relative: vec3f) -> vec3f {
         specular_sum += reflection;
     }
 
-    return (albedo * diffuse_sum + specular_sum) * wd_light.parameters.x;
+    let local = wd_local_light(normal, to_camera, albedo, vec3f(specular_intensity), specular_power, g.reflectance);
+    return (albedo * diffuse_sum + specular_sum + local) * wd_light.parameters.x;
 }
 
 // ForwardLighting.inc.fx's ComputeLighting for the sun and the ambient (SUN, AMBIENT, SAMPLE_SHADOW), for what is drawn
@@ -318,5 +342,6 @@ fn wd_forward_light(input: WdForwardInput, relative: vec3f) -> vec3f {
     var specular = incoming * specular_attenuation * input.specular;
     specular += diffuse * input.reflection;
     diffuse *= input.albedo;
-    return (diffuse + specular) * wd_light.parameters.x;
+    let local = wd_local_light(normal, to_camera, input.albedo, input.specular, n, input.reflectance);
+    return (diffuse + specular + local) * wd_light.parameters.x;
 }

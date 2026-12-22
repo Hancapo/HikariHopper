@@ -10,6 +10,12 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+### Added
+
+#### Watch Dogs
+
+- Added street lamps and spotlights that illuminate nearby surfaces in the world viewer. Street lamps switch on at dusk.
+
 ### Fixed
 
 - Kept the selection on a visible texture after deleting one from a filtered list. ([#510](https://github.com/Hancapo/HikariHopper/pull/510))

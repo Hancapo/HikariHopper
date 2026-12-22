@@ -505,6 +505,21 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
     }
 
     [Fact]
+    public void The_light_cache_accepts_empty_lists_and_rejects_impossible_counts()
+    {
+        using var memory = new MemoryStream();
+        using var reader = new BinaryReader(memory);
+        using var writer = new BinaryWriter(memory);
+        new WatchDogsWorldLights().Write(writer);
+        memory.Position = 0;
+        Assert.Empty(WatchDogsWorldLights.Read(reader).Near((0, 0)));
+        memory.Position = 0;
+        writer.Write(int.MaxValue);
+        memory.Position = 0;
+        Assert.Throws<InvalidDataException>(() => WatchDogsWorldLights.Read(reader));
+    }
+
+    [Fact]
     public void The_world_places_the_city_s_buildings_ground_and_entity_models_without_name_lists()
     {
         string root = TestGames.WatchDogs();
@@ -588,6 +603,19 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
         Assert.Equal(roads, cached.Lod.Nodes.Count(node => node.Asset.Extension == 4));
         Assert.Equal(detailed, cached.Lod.Nodes.Count(node => node.Asset.Extension == 6));
         Assert.Equal(nodes.Count, cached.Lod.Nodes.Count);
+        var lamp = new Vector3(-896.112f, -1197.24f, 76.128f);
+        var block = WatchDogsWorldLights.Cell(lamp);
+        Assert.Equal((-8, -10), block);
+        var nearby = cached.Lights.Near(block);
+        Assert.Contains(nearby, light => Vector3.Distance(light.Position, lamp) < .01f
+            && light.Type == Rendering.World.LocalLightType.Point && light.Flags == WatchDogsWorldLights.CitySwitch
+            && light.Radius == 25 && light.Intensity == 120 && light.Colour.Z > light.Colour.X);
+        Assert.Contains(nearby, light => light.Type == Rendering.World.LocalLightType.Spot
+            && light.Direction.Z < -.95f && light.InnerCos > light.OuterCos);
+        Assert.DoesNotContain(cached.Lights.Near((block.X + 2, block.Y)), light => Vector3.Distance(light.Position, lamp) < .01f);
+        Assert.Equal(index.Lights.Near(block).Select(light => light.Position), nearby.Select(light => light.Position));
+        Assert.True(index.Lights.Halos.Length > 35_000 * 4);
+        Assert.True(cached.Lights.Halos.SequenceEqual(index.Lights.Halos));
         Assert.Contains(cached.Lod.Nodes, node => node.Asset == hillside.Asset && node.Parent == hillside.Parent);
         Assert.Equal(nodes[^1].Center, cached.Lod.Nodes[^1].Center);
         // These façades share the same diffuse texture. The batch overrides change the shader constants.

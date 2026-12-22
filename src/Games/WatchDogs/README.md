@@ -19,10 +19,14 @@ and caches the placements. Older indexes that could be missing roads rebuild aut
 Downtown starts over a street near the river. The viewer loads
 building façades, roof and skyline meshes, trees, shrubs, street furniture, ground and roads.
 It reads the game's clear-weather lighting, sky and fog presets. Change the hour to see
-the sky, moonlight, windows and signs change together.
+the sky, moonlight, windows, street lamps and signs change together. Nearby point lights and
+spotlights illuminate the streets. The viewer reads their positions and colours from the city batches.
 
 ## World preview limits
 
+- Local lights use approximate falloff and switching times. They do not cast shadows or clip to
+  walls, so some light can spill between rooms. The viewer draws the common lamp halo texture.
+  Other flare types and scripted light effects are omitted.
 - Nearby terrain uses the one-metre height grid and up to four painted texture layers per patch.
   It blends into the sector's baked colour at a distance. The texture scale and transition distances
   are approximate. Missing paint data falls back to the baked colour.
