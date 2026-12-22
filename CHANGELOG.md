@@ -14,57 +14,40 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Added
 
-- Added Explorer bookmarks for folders and locations inside archives. Press Ctrl+D to add or remove the current location, and middle-click a bookmark to open it in a new tab. ([#490](https://github.com/Hancapo/HikariHopper/pull/490))
-- Added Reopen closed tab to the Explorer tab menu. Press Ctrl+Shift+T to restore up to 10 recently closed tabs, including locations inside archives. ([#491](https://github.com/Hancapo/HikariHopper/pull/491))
-- Added File → Open recent to reopen the last 10 files across sessions, including files inside nested archives. ([#494](https://github.com/Hancapo/HikariHopper/pull/494))
-- Added file type and size filters to Explorer search. Clearing the filters keeps the search text and sort order. ([#495](https://github.com/Hancapo/HikariHopper/pull/495))
-- Added a search bar to the texture editor. Press Ctrl+F to filter textures by name and Esc to clear the search. ([#483](https://github.com/Hancapo/HikariHopper/pull/483))
-- Added sorting by name, resolution, format or file size in the texture editor. Sorting leaves the saved dictionary order unchanged. ([#484](https://github.com/Hancapo/HikariHopper/pull/484))
-- Added live filters for texture format, resolution, alpha and mipmaps. Clearing filters keeps the name search and sort order. ([#487](https://github.com/Hancapo/HikariHopper/pull/487))
-- Added a padlock beside the zoom controls to keep zoom and pan when switching textures. ([#488](https://github.com/Hancapo/HikariHopper/pull/488))
-- Marked unsaved textures with a brass dot and added a Modified only filter to the texture editor. ([#489](https://github.com/Hancapo/HikariHopper/pull/489))
-- Added a toolbar to the world, switched on from the status bar or with T, with a strip at the foot of the view naming the placement picked and its position, rotation or scale. ([#421](https://github.com/Hancapo/HikariHopper/pull/421))
-- Let placements in the world be moved with the move tool's gizmo, along an axis or in a plane, and the moves undone; they last for the session. ([#422](https://github.com/Hancapo/HikariHopper/pull/422))
-- Let placements in the world be turned and scaled with the rotate and scale tools' gizmos, in steps with snap; like moves, they last for the session. ([#423](https://github.com/Hancapo/HikariHopper/pull/423))
-- Press Esc in the world viewer to clear the selected placement. ([#500](https://github.com/Hancapo/HikariHopper/pull/500))
+- Added a move tool to the world viewer. You can undo changes during the session, and the original map stays untouched. ([#422](https://github.com/Hancapo/HikariHopper/pull/422))
+- Added rotation, scaling and snapping to the world viewer. ([#423](https://github.com/Hancapo/HikariHopper/pull/423))
+- Added a toolbar to the world viewer and a readout of the selected object’s position, rotation or scale. ([#421](https://github.com/Hancapo/HikariHopper/pull/421))
+- Made Esc clear the selection in the world viewer. ([#500](https://github.com/Hancapo/HikariHopper/pull/500))
+- Added Explorer bookmarks for folders and locations inside archives. Middle-click a bookmark to open it in a new tab. ([#490](https://github.com/Hancapo/HikariHopper/pull/490), [#493](https://github.com/Hancapo/HikariHopper/pull/493))
+- Added filters for file type and size to Explorer search. ([#495](https://github.com/Hancapo/HikariHopper/pull/495))
+- Added Open recent to the File menu. It remembers the last 10 files across sessions, including files inside archives. ([#494](https://github.com/Hancapo/HikariHopper/pull/494))
+- Added Reopen closed tab to the Explorer tab menu. You can restore the last 10 tabs, one at a time. ([#491](https://github.com/Hancapo/HikariHopper/pull/491))
+- Added a search box to filter textures by name. ([#483](https://github.com/Hancapo/HikariHopper/pull/483))
+- Added filters for texture format, resolution, alpha and mipmaps. ([#487](https://github.com/Hancapo/HikariHopper/pull/487))
+- Added texture sorting by name, resolution, format or file size. Sorting leaves the saved order unchanged. ([#484](https://github.com/Hancapo/HikariHopper/pull/484))
+- Marked unsaved textures with a dot and added a filter to show just those textures. Renaming a texture no longer interrupts its preview. ([#489](https://github.com/Hancapo/HikariHopper/pull/489))
+- Added a lock to keep zoom and pan in place when switching textures. ([#488](https://github.com/Hancapo/HikariHopper/pull/488))
 
 #### Red Dead Redemption 2
 
-- Made Red Dead Redemption 2's RPFs editable: files can be pasted, created, renamed, deleted and saved into them, and New RPF works in its folders. ([#438](https://github.com/Hancapo/HikariHopper/pull/438))
+- Added support for creating and editing RPF archives. You can add, rename and delete files and save edits directly inside an archive. ([#438](https://github.com/Hancapo/HikariHopper/pull/438))
 
 #### Watch Dogs
 
-- Added read-only support for Watch Dogs (2014). Browse FAT/DAT archives, view textures and models, and press F6 to fly through Chicago. ([#482](https://github.com/Hancapo/HikariHopper/pull/482))
-- Added time-of-day sky and fog, lit windows, animated signs and foliage, and reflections and refraction on Chicago's waterways. ([#496](https://github.com/Hancapo/HikariHopper/pull/496))
+- Added read-only support for the 2014 PC game. You can browse and search archives, preview textures and models, and fly through Chicago. ([#482](https://github.com/Hancapo/HikariHopper/pull/482), [#492](https://github.com/Hancapo/HikariHopper/pull/492), [#497](https://github.com/Hancapo/HikariHopper/pull/497), [#498](https://github.com/Hancapo/HikariHopper/pull/498), [#499](https://github.com/Hancapo/HikariHopper/pull/499), [#502](https://github.com/Hancapo/HikariHopper/pull/502), [#503](https://github.com/Hancapo/HikariHopper/pull/503), [#504](https://github.com/Hancapo/HikariHopper/pull/504))
+- Made the sky, fog and city lights change with the time of day. Added moving foliage and reflections on the water. ([#496](https://github.com/Hancapo/HikariHopper/pull/496))
+
+### Changed
+
+- Disabled the options to create archives and texture dictionaries in unsupported locations. ([#436](https://github.com/Hancapo/HikariHopper/pull/436), [#479](https://github.com/Hancapo/HikariHopper/pull/479))
 
 ### Fixed
 
-- Fixed the texture preview getting stuck when a texture was renamed while its image was loading. ([#489](https://github.com/Hancapo/HikariHopper/pull/489))
+- Stopped texture previews from hiding errors after a failed extraction. ([#469](https://github.com/Hancapo/HikariHopper/pull/469))
 
 #### Red Dead Redemption 2
 
-- Made a renamed texture keep its usage and tile mode when its dictionary is saved, instead of taking the defaults. ([#439](https://github.com/Hancapo/HikariHopper/pull/439))
-
-#### Watch Dogs
-
-- Fixed missing roads, curbs and lane markings when file lists are absent. Chicago rebuilds older world indexes automatically. ([#492](https://github.com/Hancapo/HikariHopper/pull/492))
-- Restored ground texture detail on nearby slopes, riverbanks and streets. Reduced the grid pattern on distant water. ([#496](https://github.com/Hancapo/HikariHopper/pull/496))
-- Fixed gaps where walls, trim and roof edges meet at building corners in Chicago. ([#497](https://github.com/Hancapo/HikariHopper/pull/497))
-- Fixed Explorer showing only hashes in Watch Dogs archives without local file lists. Known paths now work offline, and Explorer can identify some unnamed models and textures by their headers. ([#498](https://github.com/Hancapo/HikariHopper/pull/498))
-- Fixed broken pieces appearing over intact props in the model and world viewers. ([#499](https://github.com/Hancapo/HikariHopper/pull/499))
-- Fixed the world viewer’s right-click menu showing a .ymap for Watch Dogs placements. It now shows the source filename when known and links to the file in Explorer. ([#502](https://github.com/Hancapo/HikariHopper/pull/502))
-- Fixed doubled curbs and missing pavement where detailed roads and plazas overlapped their distant meshes. ([#503](https://github.com/Hancapo/HikariHopper/pull/503))
-- Fixed stretched bark and dark horizontal streaks on tree trunks. ([#504](https://github.com/Hancapo/HikariHopper/pull/504))
-
-### Performance
-
-#### Red Dead Redemption 2
-
-- Made the world build its index 6× faster when it first opens, or after a game update. ([#471](https://github.com/Hancapo/HikariHopper/pull/471))
-
-#### Watch Dogs
-
-- Reduced the time to index Chicago by reading world files in parallel and skipping media and shader archives. ([#492](https://github.com/Hancapo/HikariHopper/pull/492))
+- Fixed renamed textures losing their usage and tile mode when saved. ([#439](https://github.com/Hancapo/HikariHopper/pull/439))
 
 ## [0.4.1] - 2026-12-06
 
