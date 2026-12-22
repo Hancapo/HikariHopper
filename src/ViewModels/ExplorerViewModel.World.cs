@@ -160,11 +160,14 @@ public sealed partial class ExplorerViewModel
     /// </summary>
     internal void EnsureWorld()
     {
-        if (world is not null || !HasWorld || Provider.Keys is not { } keys)
+        if (!HasWorld || Provider.Keys is not { } keys)
             return;
-        world = GameWorld.ForGame(Provider.GamePath, keys);
-        world.ProgressChanged += OnWorldProgress;
-        world.IndexChanged += OnWorldIndexChanged;
+        if (world is null)
+        {
+            world = GameWorld.ForGame(Provider.GamePath, keys);
+            world.ProgressChanged += OnWorldProgress;
+            world.IndexChanged += OnWorldIndexChanged;
+        }
         world.Load();
         PublishWorldIndex();
     }

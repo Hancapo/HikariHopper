@@ -20,6 +20,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Stopped an edit from changing or deleting multiple archive entries that share a path. ([#507](https://github.com/Hancapo/HikariHopper/pull/507))
 - Fixed archive saves reporting a failure when only the local filename list couldn’t be updated. ([#508](https://github.com/Hancapo/HikariHopper/pull/508))
 
+#### Watch Dogs
+
+- Fixed the world viewer loading outdated files after a game update or a new mod. ([#512](https://github.com/Hancapo/HikariHopper/pull/512))
+
 ## [0.5.0] - 2026-12-22
 
 ### Added
