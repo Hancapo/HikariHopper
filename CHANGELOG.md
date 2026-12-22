@@ -9,11 +9,13 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 `Removed` and `Performance`. In each, the changes to the whole app come first, then each game's under its name.
 
 ## [Unreleased]
+
 ### Fixed
 
 #### Red Dead Redemption 2
 
 - Stopped an edit from changing or deleting multiple archive entries that share a path. ([#507](https://github.com/Hancapo/HikariHopper/pull/507))
+- Fixed archive saves reporting a failure when only the local filename list couldn’t be updated. ([#508](https://github.com/Hancapo/HikariHopper/pull/508))
 
 ## [0.5.0] - 2026-12-22
 
