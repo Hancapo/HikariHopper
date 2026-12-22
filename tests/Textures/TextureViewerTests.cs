@@ -75,6 +75,29 @@ public sealed class TextureViewerTests
     }
 
     [AvaloniaFact]
+    public void Removing_filtered_textures_in_dictionary_order_skips_hidden_rows()
+    {
+        var viewer = Loaded(Dictionary("map_b", "plain", "map_a", "trim", "map_c"));
+        viewer.TextureSearch = "map";
+        viewer.SelectResult(0);
+        Assert.True(viewer.RemoveSelected());
+        Settle(viewer);
+        Assert.Equal("map_a", viewer.SelectedName);
+        viewer.SelectResult(1);
+        Assert.True(viewer.RemoveSelected());
+        Settle(viewer);
+        Assert.Equal("map_a", viewer.SelectedName);
+        Assert.True(viewer.RemoveSelected());
+        Settle(viewer);
+        Assert.Empty(viewer.VisibleTextures);
+        Assert.False(viewer.HasSelection);
+        Assert.Equal(["plain", "trim"], Names(viewer));
+        Assert.True(viewer.Undo());
+        Settle(viewer);
+        Assert.Equal("map_a", viewer.SelectedName);
+    }
+
+    [AvaloniaFact]
     public void RangeSelectionAndEditsFollowTheSortedSearchResults()
     {
         var viewer = Loaded(Dictionary("map_b", "plain", "map_d", "map_a", "map_c"));
