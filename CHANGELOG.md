@@ -46,7 +46,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - Fixed missing roads, curbs and lane markings when file lists are absent. Chicago rebuilds older world indexes automatically. ([#492](https://github.com/Hancapo/HikariHopper/pull/492))
 - Restored ground texture detail on nearby slopes, riverbanks and streets. Reduced the grid pattern on distant water. ([#496](https://github.com/Hancapo/HikariHopper/pull/496))
-- Fixed gaps where walls, trim and roof edges meet at building corners in Chicago.
+- Fixed gaps where walls, trim and roof edges meet at building corners in Chicago. ([#497](https://github.com/Hancapo/HikariHopper/pull/497))
 
 ### Performance
 
