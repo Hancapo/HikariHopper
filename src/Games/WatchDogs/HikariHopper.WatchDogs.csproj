@@ -21,6 +21,21 @@
     <UsesFiveFury>false</UsesFiveFury>
   </PropertyGroup>
   <Import Project="../../../GameLibraries.props" />
+  <!-- FAT indexes contain hashes only. Keep the community paths available offline in the single-file build. -->
+  <ItemGroup>
+    <WatchDogsFileList Include="../../../external/WDFileLists/**/*.filelist" />
+  </ItemGroup>
+  <Target Name="PackWatchDogsNames" BeforeTargets="BeforeBuild"
+          Inputs="@(WatchDogsFileList);$(MSBuildProjectFullPath)" Outputs="$(IntermediateOutputPath)watchdogs-names.zip">
+    <Error Condition="!Exists('../../../external/WDFileLists/common.filelist')"
+           Text="Missing WDFileLists. Run git submodule update --init external/WDFileLists from the repository root." />
+    <RemoveDir Directories="$(IntermediateOutputPath)watchdogs-names" />
+    <Copy SourceFiles="@(WatchDogsFileList)" DestinationFolder="$(IntermediateOutputPath)watchdogs-names/%(RecursiveDir)" />
+    <ZipDirectory SourceDirectory="$(IntermediateOutputPath)watchdogs-names" DestinationFile="$(IntermediateOutputPath)watchdogs-names.zip" Overwrite="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)watchdogs-names.zip" LogicalName="WatchDogs.FileLists.zip" Visible="false" />
+    </ItemGroup>
+  </Target>
   <!-- Every module of Shaders/modules.txt is compiled to DXIL as this project is built (ShaderPack.targets): this game's
        shaders, with the engine's they're made with. -->
   <PropertyGroup>

@@ -1,6 +1,10 @@
 # Third-party notices
 
-HikariHopper includes code from the following projects.
+HikariHopper includes code and data from the following projects.
+
+## Watch Dogs file lists
+
+Explorer resolves archive paths using [WDFileLists](https://github.com/gibbed/WDFileLists), maintained for Gibbed’s Disrupt Tools.
 
 ## CMAA2
 
