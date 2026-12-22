@@ -515,6 +515,22 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
         uint facade = FileHash.Compute(@"graphics\buildings\facade\facade_deco_middle_4x16_02a.xbg");
         var variants = nodes.Select(n => n.Asset).Where(k => k.Hash == facade && k.Member != 0).Distinct().ToArray();
         Assert.True(variants.Length > 1);
+        // A façade's member selects its finish. Its model and the batch that placed it have their own paths.
+        var section = nodes.First(n => n.Asset == variants[0]);
+        var named = cached.PlacementFiles(section.Asset, section.Id.Map);
+        Assert.Equal("facade_deco_middle_4x16_02a", named.Name);
+        Assert.EndsWith(".cbatch", named.Source);
+        Assert.Equal(named.Source, named.Map!.Name);
+        Assert.EndsWith("/graphics/buildings/facade/facade_deco_middle_4x16_02a.xbg", named.Model!.Path);
+        Assert.Contains(".fat/", named.Map.Path);
+        var unknown = index.PlacementFiles(section.Asset, section.Id.Map);
+        Assert.Equal($"0x{facade:X8}", unknown.Name);
+        Assert.Equal($"0x{section.Id.Map:X8}", unknown.Source);
+        Assert.Null(unknown.Map);
+        Assert.Null(unknown.Model);
+        var sector = cached.PlacementFiles(hillside.Asset, hillside.Id.Map);
+        Assert.Equal("sd816.sdhr", sector.Source);
+        Assert.Null(sector.Model);
         byte[] Finish(WatchDogsWorldIndex world, Rendering.World.WorldAssetKey key) =>
             Assert.IsType<WatchDogsSurface>(world.LoadAsset(key).Scene.Materials[0]).Material!.Uniforms;
         var original = Finish(index, variants[0]);

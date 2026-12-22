@@ -283,8 +283,17 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     /// <summary>What expands grass batches, for a streamer's worker; null for a game whose grass isn't drawn yet.</summary>
     public abstract Func<WorldLodNode, CancellationToken, WorldLodNode>? CreateGrass();
 
-    /// <summary>Where an asset or a map (extension 73) is among the game's files; null when it isn't found. Under <see cref="Gate"/>.</summary>
+    /// <summary>Where an asset or map is among the game's files; null when it isn't found. Under <see cref="Gate"/>.</summary>
     public abstract WorldFile? Locate(uint hash, byte extension);
+
+    /// <summary>The names and file links for a picked placement. The default uses RAGE dictionaries and maps.</summary>
+    public virtual (string Name, string Source, WorldFile? Model, WorldFile? Map) PlacementFiles(WorldAssetKey asset, uint mapHash)
+    {
+        WorldFile? model = Locate(asset.Hash, asset.Extension);
+        WorldFile? map = Locate(mapHash, 73);
+        string name = asset.Member != 0 ? NameOf(asset.Member) : model?.Title ?? NameOf(asset.Hash);
+        return (name, map?.Name ?? $"{NameOf(mapHash)}.ymap", model, map);
+    }
 
     /// <summary>A name the game is known to use for a hash, or the hash itself as the explorer writes it.</summary>
     public abstract string NameOf(uint hash);

@@ -15,7 +15,7 @@ namespace HikariHopper.Games.WatchDogs;
 public sealed class WatchDogsFiles
 {
     private static readonly ConcurrentDictionary<string, WatchDogsFiles> Opened = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Lazy<(string Name, FatArchive Archive)[]> archives;
+    private readonly Lazy<(string Path, FatArchive Archive)[]> archives;
 
     private readonly Lazy<IReadOnlyDictionary<uint, RoadProfile>> profiles;
 
@@ -40,6 +40,17 @@ public sealed class WatchDogsFiles
     /// <summary>Whether an archive holds the file of this path hash.</summary>
     public bool Contains(uint hash) => archives.Value.Any(item => item.Archive.TryGetEntry(hash, out _));
 
+    /// <summary>The entry in the same archive that supplies its bytes, including any patch override.</summary>
+    internal WorldFile? Locate(uint hash, WatchDogsNames names)
+    {
+        if (!names.TryGetPath(hash, out string? path))
+            return null;
+        foreach (var (fat, archive) in archives.Value)
+            if (archive.TryGetEntry(hash, out FatEntry entry))
+                return new WorldFile($"{fat}/{path.Replace('\\', '/')}", entry.Size);
+        return null;
+    }
+
     /// <summary>The size of the file of this path hash, as the archive that's read first holds it; null when none does.</summary>
     public long? SizeOf(uint hash)
     {
@@ -56,8 +67,9 @@ public sealed class WatchDogsFiles
     internal IEnumerable<FatEntry> WorldEntries()
     {
         var seen = new HashSet<uint>();
-        foreach (var (name, archive) in archives.Value)
+        foreach (var (path, archive) in archives.Value)
         {
+            string name = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
             if (name is "sound" or "videos" or "shaders" or "shadersobj" || name.StartsWith("sound_", StringComparison.Ordinal))
                 continue;
             foreach (FatEntry entry in archive.EntriesInDataOrder())
@@ -99,7 +111,7 @@ public sealed class WatchDogsFiles
         {
             try
             {
-                opened.Add((Path.GetFileNameWithoutExtension(fat).ToLowerInvariant(), FatArchive.Open(fat)));
+                opened.Add((Path.GetRelativePath(root, fat).Replace('\\', '/'), FatArchive.Open(fat)));
             }
             catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
             {
