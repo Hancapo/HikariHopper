@@ -24,7 +24,7 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
     {
         string folder = Directory.CreateDirectory(Path.Combine(Work, "archive")).FullName;
         var archive = new FatArchive();
-        archive.Set(@"graphics\props\crate.xbg", "GEOM"u8);
+        archive.Set(@"graphics\props\crate.xbg", "MOEG"u8);
         archive.Set(@"graphics\props\textures\crate_d.xbt", "TBX\0"u8);
         archive.Set(0x12345678, "nbCF"u8);
         string fat = Path.Combine(folder, "common.fat");
@@ -60,13 +60,54 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
             Assert.Equal("FAT3", archive.Format);
             Assert.Equal("common.fat", archive.Name);
             // Named files in their folders; the unnamed one at the root, as its hash.
-            Assert.Equal(["graphics", "0x12345678"], archive.RootDirectory.Children.Select(entry => entry.Name));
+            Assert.Equal(["graphics", "0x12345678.fcb"], archive.RootDirectory.Children.Select(entry => entry.Name));
             ArchiveEntry model = archive.EntryAt("graphics/props/crate.xbg")!;
+            Assert.Same(model, archive.EntryAt($"0x{FileHash.Compute(model.Path):X8}"));
             Assert.False(model.IsDirectory);
-            Assert.Equal("GEOM"u8.ToArray(), model.Read());
+            Assert.Equal("MOEG"u8.ToArray(), model.Read());
             Assert.Equal(["textures", "crate.xbg"], archive.EntryAt("graphics/props")!.Children.Select(entry => entry.Name));
             Assert.Equal("nbCF"u8.ToArray(), archive.EntryAt("0x12345678")!.Read());
+            Assert.Same(archive.EntryAt("0x12345678"), archive.EntryAt("0x12345678.fcb"));
             Assert.Equal(6, archive.EnumerateEntries().Count());
+        }
+        finally
+        {
+            archive.Close();
+        }
+    }
+
+    [Fact]
+    public void The_build_includes_archive_paths_and_local_lists_can_add_or_override_them()
+    {
+        const string model = @"graphics\objects\_street_funiture\firehydrant_01.xbg";
+        const string texture = @"ui\fire\sources\textures\nexus_drivingjobs\medals2_gold.xbt";
+        const string custom = @"mods\my_model.xbg";
+        string folder = Directory.CreateDirectory(Path.Combine(Work, "lists")).FullName;
+        File.WriteAllLines(Path.Combine(folder, "extra.filelist"), [custom, model.ToUpperInvariant()]);
+        var names = WatchDogsNames.WithBuiltInNames(folder);
+        foreach (string path in new[] { model.ToUpperInvariant(), custom, texture, @"generated\nomadobjecttemplates.fcb" })
+        {
+            Assert.True(names.TryGetPath(FileHash.Compute(path), out var found));
+            Assert.Equal(path, found);
+        }
+        Assert.True(WatchDogsNames.Default.TryGetPath(FileHash.Compute(model), out _));
+    }
+
+    [Fact]
+    public void Unlisted_assets_keep_their_hash_and_open_by_format()
+    {
+        var (fat, _) = FakeArchive();
+        var archive = FatArchiveNode.OpenRoot(fat, new WatchDogsKeys(WatchDogsNames.Empty));
+        try
+        {
+            string model = $"0x{FileHash.Compute(@"graphics\props\crate.xbg"):X8}.xbg";
+            string texture = $"0x{FileHash.Compute(@"graphics\props\textures\crate_d.xbt"):X8}.xbt";
+            Assert.Equal("MOEG"u8.ToArray(), archive.EntryAt(model)!.Read());
+            Assert.Equal("TBX\0"u8.ToArray(), archive.EntryAt(texture)!.Read());
+            Assert.Equal("XBG Model", RpfProvider.FileKind(model));
+            Assert.Equal("XBT Texture", RpfProvider.FileKind(texture));
+            Assert.Equal("Material", RpfProvider.FileKind("street.material.bin"));
+            Assert.NotNull(GameModule.ImageReaderFor(texture));
         }
         finally
         {
@@ -105,21 +146,17 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
         var entries = provider.ArchiveEntries(".");
         Assert.Contains(entries, entry => entry.IsDirectory);
         provider.Close();
-        // With the name lists, almost every file of common.fat has its name.
-        if (((WatchDogsKeys)game.Keys).Names.Count > 0)
+        var archive = ArchiveNode.OpenRoot(Path.Combine(root, "data_win64", "common.fat"), game.Keys);
+        try
         {
-            var archive = ArchiveNode.OpenRoot(Path.Combine(root, "data_win64", "common.fat"), game.Keys);
-            try
-            {
-                int files = archive.EnumerateEntries().Count(entry => !entry.IsDirectory);
-                int unnamed = archive.RootDirectory.Children.Count(entry => !entry.IsDirectory && entry.Name.StartsWith("0x", StringComparison.Ordinal));
-                Assert.True(unnamed < files / 10, $"{unnamed} of {files} files are unnamed");
-                Assert.NotNull(archive.FindEntry(@"generated/nomadobjecttemplates.fcb"));
-            }
-            finally
-            {
-                archive.Close();
-            }
+            int files = archive.EnumerateEntries().Count(entry => !entry.IsDirectory);
+            int unnamed = archive.RootDirectory.Children.Count(entry => !entry.IsDirectory && entry.Name.StartsWith("0x", StringComparison.Ordinal));
+            Assert.True(unnamed < files / 10, $"{unnamed} of {files} files are unnamed");
+            Assert.NotNull(archive.FindEntry("generated/nomadobjecttemplates.fcb"));
+        }
+        finally
+        {
+            archive.Close();
         }
     }
 

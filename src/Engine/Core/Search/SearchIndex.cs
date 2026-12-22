@@ -81,7 +81,8 @@ public sealed record SearchIndexState(IReadOnlyList<IndexedGroup> Groups, int Ar
 /// </summary>
 public sealed class SearchIndex
 {
-    private const int CacheVersion = 1;
+    // Older indexes can contain only hashes for archives whose paths are now resolved.
+    private const int CacheVersion = 2;
     private const string LooseGroup = "";
     private static readonly ConcurrentDictionary<string, SearchIndex> Shared = new(StringComparer.OrdinalIgnoreCase);
 

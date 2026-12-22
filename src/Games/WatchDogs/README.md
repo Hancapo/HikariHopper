@@ -48,18 +48,21 @@ Follow the [build instructions](../../../README.md#building). The Watch Dogs pro
 reference DogsFury. Set `DOGSFURY_ROOT` to the checkout containing `DogsFury/DogsFury.csproj` or use
 the default `..\..\DogsFury` relative to the repository root.
 
-To browse archives by name, set `DOGSFURY_FILELISTS` to a directory containing `*.filelist` files
-or put them in the `filelists` folder beside the executable. Without lists, archive entries appear
-as hashes. The world viewer identifies geometry, terrain layers and road materials directly from the archives.
-The build contains no game data or name lists.
+FAT archives store path hashes. The build embeds [Gibbed’s Watch Dogs file lists](https://github.com/gibbed/WDFileLists)
+so Explorer can recover known folders and filenames offline. To add or override paths, put
+`*.filelist` files in the `filelists` folder beside the executable or set `DOGSFURY_FILELISTS`
+to their folder. Each line contains one archive path. Lines beginning with `;` are comments.
+
+Unknown files stay at the archive root under their hashes. Explorer checks a limited number
+of these files for recognised headers so unnamed models and textures can still open in their viewers.
+Large files and entries with unknown formats can remain extensionless.
 
 ## Check the port
 
 From the repository root, set `HIKARI_TEST_WATCHDOGS` to the installation folder or configure the
 game in Settings. To capture model and world renders, also set `HIKARI_TEST_RENDER_OUT` to a scratch
-folder. The world test builds the index without name lists. Archive browsing and the full material
-survey still need lists. The synthetic archive and material tests require
-no game installation.
+folder. The world test builds the index without name lists. The synthetic archive and material
+tests require no game installation.
 
 ```powershell
 dotnet test --project tests/HikariHopper.Tests.csproj -c Release --filter-class '*WatchDogsGameTests' '*WatchDogsMaterialTests' '*WatchDogsEnvironmentTests' '*WatchDogsTerrainTests'

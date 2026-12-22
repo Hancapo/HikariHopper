@@ -48,7 +48,7 @@ Browse a game's folders and archives, then open, edit, extract and repack what i
 
 Supported games include Grand Theft Auto V (Legacy and Enhanced), Red Dead Redemption 2 and
 [Watch Dogs (2014)](src/Games/WatchDogs/README.md). Watch Dogs support is read-only.
-Chicago loads without name lists. Set `DOGSFURY_FILELISTS` to your folder of lists to see file paths in Watch Dogs archives.
+Watch Dogs archives use built-in file lists to show known paths offline. Set `DOGSFURY_FILELISTS` to add your own lists.
 
 Built with .NET 10 and Avalonia.
 
@@ -57,7 +57,7 @@ Built with .NET 10 and Avalonia.
 To support another game, see [Adding a game](ADDING_A_GAME.md) for a working example and integration tests.
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), this repository's
-CommonFury submodule (`git submodule update --init`), and checkouts of FiveFury.NET,
+CommonFury and WDFileLists submodules (`git submodule update --init`), and checkouts of FiveFury.NET,
 RedFury.NET and DogsFury beside this repository's parent folder. For other locations,
 set `FIVEFURY_ROOT`, `REDFURY_ROOT` and `DOGSFURY_ROOT` to their checkout paths. All three build on
 this repository's CommonFury, so their own submodules aren't needed. The shaders are compiled

@@ -1,4 +1,8 @@
+using System.Buffers.Binary;
+using System.Globalization;
 using DogsFury.Archives;
+using DogsFury.Models;
+using DogsFury.Worlds;
 
 using HikariHopper.Core;
 
@@ -7,7 +11,7 @@ namespace HikariHopper.Games.WatchDogs;
 /// <summary>
 /// A Watch Dogs FAT archive (a <c>.fat</c> index and the <c>.dat</c> beside it), read through DogsFury. FAT stores no
 /// names, only their hashes: its folders are rebuilt from the name lists (<see cref="WatchDogsNames"/>), and an entry
-/// whose name isn't on them shows at the root as its hash (<c>0x1A2B3C4D</c>). Read only.
+/// whose name isn't on them shows at the root as its hash and any recognised extension. Read only.
 /// </summary>
 public sealed class FatArchiveNode : ArchiveNode
 {
@@ -63,7 +67,18 @@ public sealed class FatArchiveNode : ArchiveNode
 
     public override IEnumerable<ArchiveEntry> EnumerateEntries() => all;
 
-    public override ArchiveEntry? EntryAt(string path) => byPath.GetValueOrDefault(path.Replace('\\', '/').Trim('/'));
+    public override ArchiveEntry? EntryAt(string path)
+    {
+        string key = path.Replace('\\', '/').Trim('/');
+        if (byPath.TryGetValue(key, out var entry))
+            return entry;
+        // Paths copied before the lists shipped used a bare hash, even for files now in a folder.
+        if (key.Length == 10 && key.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+            && uint.TryParse(key.AsSpan(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint hash)
+            && Keys is WatchDogsKeys keys && keys.Names.TryGetPath(hash, out string? resolved))
+            return byPath.GetValueOrDefault(resolved.Replace('\\', '/'));
+        return null;
+    }
 
     protected override ArchiveNode ReadNested(ArchiveEntry entry) =>
         throw new InvalidDataException($"{entry.Name} can't hold a nested archive: FAT archives don't nest");
@@ -73,11 +88,22 @@ public sealed class FatArchiveNode : ArchiveNode
     private FatEntryNode Build(WatchDogsNames names)
     {
         var top = new Folder("", "");
-        foreach (FatEntry entry in archive.Entries)
+        // Reading a compressed entry requires decoding it in full. Bound the work even on an
+        // unfamiliar archive, and visit neighbouring entries together in the DAT.
+        int probes = 1024, remaining = 64 << 20;
+        foreach (FatEntry entry in archive.EntriesInDataOrder())
         {
             if (!names.TryGetPath(entry.NameHash, out string? path))
             {
-                top.Files.Add((Name: $"0x{entry.NameHash:X8}", entry));
+                string extension = "";
+                int bytes = Math.Max(entry.Size, entry.StoredSize);
+                if (probes > 0 && entry.Size >= 4 && bytes <= Math.Min(remaining, 8 << 20))
+                {
+                    probes--;
+                    remaining -= bytes;
+                    extension = Identify(entry);
+                }
+                top.Files.Add(($"0x{entry.NameHash:X8}{extension}", entry));
                 continue;
             }
             string[] parts = path.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
@@ -87,6 +113,32 @@ public sealed class FatArchiveNode : ArchiveNode
             folder.Files.Add((parts[^1], entry));
         }
         return Directory(top);
+    }
+
+    private string Identify(FatEntry entry)
+    {
+        try
+        {
+            var data = archive.Read(entry.NameHash);
+            return BinaryPrimitives.ReadUInt32LittleEndian(data) switch
+            {
+                WatchDogsScene.Magic => ".xbg",
+                0x474D4950 => ".xbgmip",
+                0x00584254 => ".xbt",
+                0x004D4154 => ".material.bin",
+                0x4643626E => ".fcb",
+                0x42544348 => ".cbatch",
+                RealTreeFile.Magic => ".rtx",
+                LowResolutionRoadFile.Magic => ".lgfx",
+                HighResolutionRoadFile.Magic => ".hgfx",
+                _ => "",
+            };
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException or IOException)
+        {
+            // Keep the hash browsable even when the content can't be read.
+            return "";
+        }
     }
 
     // Folders, then files, each by name: the index is in hash order, which means nothing to a reader.
@@ -102,6 +154,8 @@ public sealed class FatArchiveNode : ArchiveNode
         {
             var node = new FatEntryNode(this, name, Join(folder.Path, name), file);
             Add(node);
+            if (folder.Path.Length == 0 && name.Length > 10 && name.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+                byPath.TryAdd($"0x{file.NameHash:X8}", node);
             children.Add(node);
         }
         entry.SetChildren(children);

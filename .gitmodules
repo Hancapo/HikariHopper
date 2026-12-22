@@ -1,3 +1,6 @@
 [submodule "external/CommonFury"]
 	path = external/CommonFury
 	url = https://github.com/Hancapo/CommonFury.NET.git
+[submodule "external/WDFileLists"]
+	path = external/WDFileLists
+	url = https://github.com/gibbed/WDFileLists.git
