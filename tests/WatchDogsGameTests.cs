@@ -185,6 +185,35 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
     }
 
     [Fact]
+    public void Paving_joints_line_up_on_both_sidewalks_of_the_bridge()
+    {
+        const string path = @"worlds\windy_city\generated\roadresources\roadres_00000000e4f4d6cf.hgfx";
+        var files = WatchDogsFiles.ForGame(TestGames.WatchDogs());
+        var road = DogsFury.Worlds.HighResolutionRoadFile.Read(files.Read(path)!);
+        var scene = WatchDogsScene.ReadDetailedRoad(path, road, files, new WatchDogsShaderFiles(files.Read));
+
+        void Check(Vector3 position, float u, float v)
+        {
+            var matches = scene.Vertices.Where(vertex => vertex.Normal.Z > .99f
+                && Vector3.Distance(vertex.Position + scene.Origin, position) < .01f).ToArray();
+            Assert.NotEmpty(matches);
+            Assert.All(matches, vertex => Assert.InRange(Vector2.Distance(vertex.Uv0, new(u, v)), 0, .001f));
+        }
+
+        // Both edges share the same repeat at the join, including the strip across the road.
+        Check(new(1585.504f, 473.127f, 71.955f), .97447f, 12.7571f);
+        Check(new(1584.997f, 468.456f, 71.925f), -.18072f, 12.7571f);
+        Check(new(1586.914f, 486.089f, 71.955f), .97447f, 12.7571f);
+        Check(new(1587.421f, 490.760f, 71.925f), -.18072f, 12.7571f);
+        // At the next knot only V has advanced.
+        Check(new(1547.116f, 477.863f, 70.205f), .97447f, 21.954f);
+        Check(new(1546.485f, 473.207f, 70.175f), -.18072f, 21.954f);
+        // The curb tiles along U instead.
+        Check(new(1585.487f, 472.966f, 71.989f), 8.859f, 1.19885f);
+        Check(new(1547.094f, 477.703f, 70.239f), 15.24565f, 1.19885f);
+    }
+
+    [Fact]
     public void Bark_follows_the_branch_and_uses_the_tree_s_blend_for_the_second_texture()
     {
         const string path = @"graphics\vegetation\realtree\rt_huge_a.rtx";
