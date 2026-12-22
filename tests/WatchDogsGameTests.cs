@@ -160,6 +160,30 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
         }
     }
 
+    [Theory]
+    [InlineData(@"graphics\objects\_street_funiture\02_busstation_01.xbg", "02_BusStation_01")]
+    [InlineData(@"graphics\objects\_street_funiture\02_urbanstreetbench_02_bk.xbg", "02_UrbanStreetBench_02_BK")]
+    [InlineData(@"graphics\objects\_gunshop\tv_gunshop_02.xbg", "Tv_Gunshop_02")]
+    [InlineData(@"graphics\objects\_interactive\junctionbox_large.xbg", "JunctionBox_Large")]
+    public void Breakable_props_draw_the_intact_node_at_each_available_detail_level(string path, string intact)
+    {
+        var files = WatchDogsFiles.ForGame(TestGames.WatchDogs());
+        byte[] data = files.Read(path)!;
+        var model = DogsFury.Models.XbgFile.Read(data);
+        var scene = WatchDogsScene.Read(path, data, files.Read, out var distances);
+        Assert.Contains(model.NodeNames, name => name.StartsWith(intact + "_frag_", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(Math.Min(model.Lods.Count, Rendering.World.WorldAsset.Lods), distances.Length);
+        for (int lod = 0; lod < distances.Length; lod++)
+        {
+            var meshes = model.Lods[lod].Meshes;
+            int expected = meshes.SelectMany(mesh => mesh.Subsets).Where(s => s.Node == intact).Sum(s => s.IndexCount);
+            // The distant TV only has fragments. Keep that level visible.
+            if (expected == 0)
+                expected = meshes.Sum(mesh => mesh.IndexCount);
+            Assert.Equal(expected, scene.Parts.Where(part => part.Lod == lod).Sum(part => (int)part.IndexCount));
+        }
+    }
+
     [AvaloniaFact]
     public void A_model_draws_with_its_streamed_detail_levels()
     {
