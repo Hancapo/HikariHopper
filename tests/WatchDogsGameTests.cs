@@ -184,6 +184,27 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
         }
     }
 
+    [Fact]
+    public void Bark_follows_the_branch_and_uses_the_tree_s_blend_for_the_second_texture()
+    {
+        const string path = @"graphics\vegetation\realtree\rt_huge_a.rtx";
+        var files = WatchDogsFiles.ForGame(TestGames.WatchDogs());
+        var tree = DogsFury.Models.RealTreeFile.Read(files.Read(path)!);
+        var scene = WatchDogsScene.ReadTree(path, tree, files.Read, new WatchDogsShaderFiles(files.Read));
+        var trunk = Assert.IsType<WatchDogsSurface>(scene.Materials[0]).Material!;
+        Assert.NotNull(trunk.Textures[1]);
+
+        // The base layer wraps three times. The second wraps once but has zero weight here.
+        var root = scene.Vertices[0];
+        Assert.Equal(0u, root.Colour1 & 0xFF00);
+        Assert.InRange(root.Colour1 & 255, 250u, 253u);
+        Assert.Contains(scene.Vertices, v => v.Uv0 == new Vector2(3, 0) && v.Uv1 == Vector2.UnitX);
+        Assert.Contains(scene.Vertices, v => Vector2.Distance(v.Uv0, new(.08248f, .32387f)) < .0001f
+            && Vector2.Distance(v.Uv1, new(0, .05499f)) < .0001f);
+        var tangent = new Vector3(root.Tangent.X, root.Tangent.Y, root.Tangent.Z);
+        Assert.Equal(Vector3.UnitZ, Vector3.Cross(tangent, root.Normal) * root.Tangent.W);
+    }
+
     [AvaloniaFact]
     public void A_model_draws_with_its_streamed_detail_levels()
     {
