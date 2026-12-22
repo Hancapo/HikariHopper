@@ -38,7 +38,11 @@ public sealed record SearchIndexState(IReadOnlyList<IndexedGroup> Groups, int Ar
     /// The files whose names match <paramref name="pattern"/>, under <paramref name="scope"/> (a folder path from
     /// the game folder; empty for everything), at most <paramref name="limit"/>.
     /// </summary>
-    public List<SearchHit> Search(SearchPattern pattern, string scope, int limit, CancellationToken cancel = default)
+    public List<SearchHit> Search(SearchPattern pattern, string scope, int limit, CancellationToken cancel = default) =>
+        Search(pattern, scope, limit, SearchFilters.None, null, cancel);
+
+    internal List<SearchHit> Search(SearchPattern? pattern, string scope, int limit, SearchFilters filters,
+        SearchCounts? counts, CancellationToken cancel = default)
     {
         var hits = new List<SearchHit>();
         string prefix = scope.Length == 0 ? "" : scope.TrimEnd('/') + "/";
@@ -56,10 +60,13 @@ public sealed record SearchIndexState(IReadOnlyList<IndexedGroup> Groups, int Ar
                 if ((index & 255) == 0)
                     cancel.ThrowIfCancellationRequested();
                 IndexedEntry entry = group.Files[index];
-                if (!inScope[entry.Folder] || pattern.Match(entry.Name) is not { } spans)
+                if (!inScope[entry.Folder])
+                    continue;
+                var spans = pattern is null ? [] : pattern.Match(entry.Name);
+                if (spans is null || !filters.Matches(entry.Name, entry.Size, counts) || hits.Count >= limit)
                     continue;
                 hits.Add(new SearchHit(group.PathOf(entry), entry.Size, spans));
-                if (hits.Count >= limit)
+                if (hits.Count >= limit && counts is null)
                     return hits;
             }
         }

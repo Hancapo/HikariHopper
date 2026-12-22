@@ -60,6 +60,7 @@ public partial class NavigationBar : UserControl
         ThemedToolTip.Set(RegexToggle, "Regular expression");
         ThemedToolTip.Set(SubfoldersToggle, "Include subfolders: everything under this folder, inside RPFs too");
         ThemedToolTip.Set(EndSearchButton, "Leave search · Esc");
+        ThemedToolTip.Set(SearchFiltersButton, "Filter search results by file type and size");
         // The query and the folder's box keep clear of what sits at their ends, however wide the scope's name.
         SearchTools.SizeChanged += (_, _) => FitTrailingSpace();
         ScopeWell.SizeChanged += (_, _) => FitTrailingSpace();
@@ -538,6 +539,8 @@ public partial class NavigationBar : UserControl
         bool folder = model.SearchScopeValue == ViewModels.SearchScope.Folder;
         SubfoldersToggle.IsVisible = folder;
         SubfoldersToggle.Raised = model.SearchSubfolders && folder;
+        SearchFiltersButton.Raised = model.Filters.Active;
+        SearchFiltersButton.Foreground = model.Filters.Active ? Ui.Theme.Brass : Ui.Theme.TextDim;
         FitTrailingSpace();
     }
 
@@ -607,6 +610,12 @@ public partial class NavigationBar : UserControl
     private void OnRegexToggle(object? sender, RoutedEventArgs e) => Bridge?.ToggleSearchRegex();
 
     private void OnSubfoldersToggle(object? sender, RoutedEventArgs e) => Bridge?.ToggleSearchSubfolders();
+
+    private void OnSearchFilters(object? sender, RoutedEventArgs e)
+    {
+        if (Bridge is { IsSearching: true } model)
+            new SearchFiltersDialog { DataContext = model }.Present(SearchFiltersButton);
+    }
 
     private void OnBack(object? sender, RoutedEventArgs e) => Bridge?.GoBack();
 

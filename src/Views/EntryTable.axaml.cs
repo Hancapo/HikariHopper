@@ -242,14 +242,14 @@ public partial class EntryTable : UserControl, IEntryItemsView
         if (Bridge is { IsSearching: true, SearchShowsLocation: false } folder)
         {
             EmptyText.Text = folder.SearchError.Length > 0 ? folder.SearchError
-                : folder.SearchText.Length == 0 ? "This folder is empty" : "Nothing here matches";
+                : !folder.HasSearchQuery ? "This folder is empty" : "Nothing here matches";
             OpenGameButton.IsVisible = false;
             return;
         }
         if (Bridge is { IsSearching: true } model)
         {
             EmptyText.Text = model.SearchError.Length > 0 ? model.SearchError
-                : model.SearchText.Length == 0 ? "Type a name to search"
+                : !model.HasSearchQuery ? "Type a name to search"
                 : model.SearchIndexing ? "Searching…" : "No files match";
             OpenGameButton.IsVisible = false;
             return;

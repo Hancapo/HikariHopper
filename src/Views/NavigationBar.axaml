@@ -112,6 +112,8 @@
                                 AutomationProperties.Name="Regular expression" Click="OnRegexToggle" />
             <c:ChromeToolButton Name="SubfoldersToggle" Width="28" Height="24" Bordered="False" IconKind="subfolders" IconSize="14" IconThickness="1.6"
                                 CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Include subfolders" Click="OnSubfoldersToggle" />
+            <c:ChromeToolButton Name="SearchFiltersButton" Width="28" Height="24" Bordered="False" IconKind="funnel" IconSize="15" IconThickness="1.7"
+                                CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Filter search results" Click="OnSearchFilters" />
             <!-- How the text is read, then where it is looked for. -->
             <Border Width="1" Height="14" Margin="2,0" VerticalAlignment="Center" Background="{x:Static ui:Theme.Border}" />
             <Panel Name="SearchScopeSlot" VerticalAlignment="Center" />

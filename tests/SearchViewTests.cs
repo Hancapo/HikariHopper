@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using FiveFury.Rpf;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
+using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Tests;
 
@@ -38,6 +39,84 @@ public sealed class SearchViewTests : ExplorerTestBase
         TestWait.Settle();
         return (window, bridge, window.GetVisualDescendants().OfType<NavigationBar>().Single(),
             window.GetVisualDescendants().OfType<WorkspaceView>().Single());
+    }
+
+    [AvaloniaFact]
+    public async Task AnEmptySearchOffersTypesWithoutListingTheWholeGame()
+    {
+        var (window, bridge, navigation, workspace) = Open();
+        bridge.BeginSearch();
+        navigation.SearchFiltersButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        await Searched(bridge);
+        var sheet = Assert.Single(window.GetVisualDescendants().OfType<SearchFiltersDialog>());
+        Assert.Empty(bridge.EntriesModel);
+        Assert.True(workspace.ShowsFolders);
+        foreach (string type in new[] { ".YDR", "txt" })
+        {
+            sheet.FindType.Text = type;
+            TestWait.Settle();
+            Assert.Single(sheet.Types.GetVisualDescendants().OfType<SquareCheckBox>()).IsChecked = true;
+            await Searched(bridge);
+        }
+        Assert.Equal(3, bridge.SearchHitCount);
+        Assert.False(workspace.ShowsFolders);
+        Assert.Equal("3 files", bridge.TabTitle);
+        sheet.Close();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task FileFiltersApplyLiveReopenAndClearWithoutChangingTheSearchOrSort()
+    {
+        var (window, bridge, navigation, _) = Open();
+        bridge.BeginSearch();
+        navigation.QueryField.Text = "prop_*";
+        bridge.SortEntries("size");
+        await Searched(bridge);
+
+        async Task<SearchFiltersDialog> OpenFilters()
+        {
+            navigation.SearchFiltersButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+            await Searched(bridge);
+            return window.GetVisualDescendants().OfType<SearchFiltersDialog>().Single(dialog => dialog.IsOpen);
+        }
+
+        var sheet = await OpenFilters();
+        Assert.False(sheet.ClearFilters.IsEnabled);
+        Assert.Equal("2 of 2 files", sheet.MatchCount.Text);
+        sheet.FindType.Text = "draw";
+        TestWait.Settle();
+        var check = Assert.Single(sheet.Types.GetVisualDescendants().OfType<SquareCheckBox>());
+        check.IsChecked = true;
+        await Searched(bridge);
+        Assert.True(navigation.SearchFiltersButton.Raised);
+        sheet.MinimumUnit.SelectedIndex = 0;
+        sheet.Minimum.Text = "0,5";
+        await Searched(bridge);
+        Assert.Equal("0 of 2 files", sheet.MatchCount.Text);
+        Assert.Empty(bridge.EntriesModel);
+        sheet.Maximum.Text = "0";
+        Assert.Equal("Minimum exceeds maximum", sheet.MatchCount.Text);
+        sheet.Maximum.Text = "-1";
+        Assert.True(sheet.Maximum.Invalid);
+        sheet.Maximum.Text = "1";
+        await Searched(bridge);
+        Key(window, Avalonia.Input.Key.Escape, RawInputModifiers.None, PhysicalKey.Escape);
+        Assert.True(bridge.IsSearching);
+        Assert.False(sheet.IsOpen);
+        sheet = await OpenFilters();
+        Assert.Equal("0.5", sheet.Minimum.Text);
+        Assert.Equal("KB", sheet.MinimumUnit.DisplayText);
+        Assert.True(Assert.Single(sheet.Types.GetVisualDescendants().OfType<SquareCheckBox>()).IsChecked);
+        sheet.ClearFilters.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        await Searched(bridge);
+        Assert.Equal("2 of 2 files", sheet.MatchCount.Text);
+        Assert.False(navigation.SearchFiltersButton.Raised);
+        Assert.Equal("prop_*", navigation.QueryField.Text);
+        Assert.Equal("size", bridge.SortColumn);
+        Assert.False(bridge.SortAscending);
+        sheet.Close();
+        window.Close();
     }
 
     [AvaloniaFact]

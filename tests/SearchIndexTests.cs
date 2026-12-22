@@ -9,6 +9,25 @@ public sealed class SearchIndexTests : ExplorerTestBase
 {
     private string cache = "";
 
+    [Fact]
+    public void FiltersPrecedeTheResultLimitAndCountsCoverEveryFileInScope()
+    {
+        var group = new IndexedGroup("", 0, 0, ["mods", "other"],
+        [
+            new(0, "small.ydr", 1023), new(0, "notes.txt", 1400), new(0, "first.YDR", 1024),
+            new(0, "second.ytd", 1536), new(0, "large.ydr", 1537), new(1, "outside.ydr", 1400),
+        ]);
+        var state = new SearchIndexState([group], 1, 1, true);
+        var filters = new SearchFilters([".ydr", ".ytd"], new SearchSize(1, SearchSizeUnit.KB), new SearchSize(1.5m, SearchSizeUnit.KB));
+        var counts = new SearchCounts();
+        var hits = state.Search(null, "mods", 1, filters, counts);
+        Assert.Equal("first.YDR", Assert.Single(hits).Name);
+        Assert.Equal((2, 5), (counts.Matching, counts.Total));
+        Assert.Equal(1, counts.ByType[".ydr"]);
+        Assert.Equal(1, counts.ByType[".txt"]);
+        Assert.Equal(1, counts.ByType[".ytd"]);
+    }
+
     private SearchIndex Index()
     {
         cache = Directory.CreateDirectory(Path.GetFullPath(Path.Combine(Work, "..", "index-cache"))).FullName;

@@ -49,6 +49,7 @@ public sealed partial class ExplorerViewModel
     private bool searchRegex;
     private bool searchSubfolders;
     private SearchPattern? folderPattern;
+    private bool countingTypes;
     private string searchError = "";
     private string searchPrefix = "";
     private List<SearchHit> searchHits = [];
@@ -85,8 +86,47 @@ public sealed partial class ExplorerViewModel
     /// </summary>
     public bool SearchShowsLocation => searching && (searchScope != SearchScope.Folder || searchSubfolders);
 
-    /// <summary>Whether something is being searched for: the search row is open with a query typed in it.</summary>
-    public bool HasSearchQuery => searching && searchText.Length > 0;
+    public bool HasSearchQuery => searching && (searchText.Length > 0 || Filters.Active);
+
+    internal SearchFilters Filters { get; private set; } = SearchFilters.None;
+    internal SearchCounts? FilterCounts { get; private set; }
+
+    internal void ApplySearchFilters(SearchFilters filters)
+    {
+        if (!searching)
+            return;
+        Filters = filters;
+        appliedSearchKey = "";
+        RunSearch(immediately: true);
+        RaiseAll(SearchProperties);
+    }
+
+    internal void CountSearchTypes(bool enabled)
+    {
+        countingTypes = enabled;
+        FilterCounts = null;
+        if (!enabled || !searching)
+            return;
+        if (SearchShowsLocation)
+        {
+            RunSearch(immediately: true);
+            return;
+        }
+        // Opening the sheet alone must leave the folder's selection and scroll position intact.
+        var counts = new SearchCounts();
+        foreach (var entry in Provider.Entries(currentPath))
+            PassesFolderSearch(entry, counts);
+        PublishCounts(counts);
+    }
+
+    private void PublishCounts(SearchCounts? counts)
+    {
+        if (countingTypes)
+        {
+            FilterCounts = counts;
+            OnPropertyChanged(nameof(FilterCounts));
+        }
+    }
 
     /// <summary>Why the text can't be searched (a regular expression that doesn't parse); empty when it can.</summary>
     public string SearchError => searchError;
@@ -123,8 +163,8 @@ public sealed partial class ExplorerViewModel
                 return shown == 0 ? "No items" : shown == 1 ? "1 item" : $"{shown:N0} items";
             }
             int count = searchHits.Count;
-            if (searchError.Length > 0 || searchText.Length == 0)
-                return searchText.Length == 0 ? "Search" : "No files";
+            if (searchError.Length > 0 || !HasSearchQuery)
+                return !HasSearchQuery ? "Search" : "No files";
             if (count == 0)
                 return SearchIndexing || !searchedComplete ? "Searching…" : "No files";
             string number = count >= SearchLimit ? $"{SearchLimit:N0}+" : $"{count:N0}";
@@ -191,6 +231,8 @@ public sealed partial class ExplorerViewModel
         if (!searching)
             return;
         searching = false;
+        Filters = SearchFilters.None;
+        CountSearchTypes(false);
         searchRun?.Cancel();
         if (searchIndex is not null)
             searchIndex.Changed -= OnSearchIndexChanged;
@@ -281,26 +323,34 @@ public sealed partial class ExplorerViewModel
             RaiseAll(SearchProperties);
             return;
         }
-        if (pattern is null || searchIndex is null)
+        var counts = countingTypes ? new SearchCounts() : null;
+        if (searchError.Length > 0 || searchIndex is null || (!HasSearchQuery && counts is null))
         {
+            PublishCounts(counts);
             ApplyHits([], complete: true);
             return;
         }
         SearchIndexState state = searchIndex.State;
+        SearchFilters filters = Filters;
+        // An empty search can list the available types without filling the explorer with every file.
+        int limit = HasSearchQuery ? SearchLimit : 0;
         string prefix = searchPrefix;
         int delay = immediately ? 0 : SearchDelay;
         searchTask = Task.Run(async () =>
         {
             if (delay > 0)
                 await Task.Delay(delay, run.Token).ConfigureAwait(false);
-            return state.Search(pattern, prefix, SearchLimit, run.Token);
+            return state.Search(pattern, prefix, limit, filters, counts, run.Token);
         }, run.Token).ContinueWith(task =>
         {
             if (task.IsCompletedSuccessfully)
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (searchRun == run && searching)
+                    {
+                        PublishCounts(counts);
                         ApplyHits(task.Result, state.Complete);
+                    }
                 });
         }, TaskScheduler.Default);
     }
@@ -386,8 +436,9 @@ public sealed partial class ExplorerViewModel
         searching && folderPattern?.Match(name) is { } spans ? spans : [];
 
     /// <summary>Whether a folder's entry passes the search of the folder.</summary>
-    private bool PassesFolderSearch(EntryRecord entry) =>
-        searchError.Length == 0 && (folderPattern is null || folderPattern.Match(entry.Name) is not null);
+    private bool PassesFolderSearch(EntryRecord entry, SearchCounts? counts) =>
+        searchError.Length == 0 && (folderPattern is null || folderPattern.Match(entry.Name) is not null)
+        && (entry.IsDirectory ? !Filters.Active : Filters.Matches(entry.Name, entry.ShownSize, counts));
 
     // ---------------- Where a result lives ----------------
 
