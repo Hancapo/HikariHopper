@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace HikariHopper.Rendering.World;
 
 /// <summary>
@@ -18,6 +20,9 @@ internal abstract class WorldEnvironment
 
     /// <summary>Whether the cut's lights are to be bound with their coronas: once it can draw them.</summary>
     public virtual bool DrawsCoronas => false;
+
+    /// <summary>For worlds with independent light placements. Null uses the lights attached to the visible models.</summary>
+    public virtual IReadOnlyList<LocalLight>? LightsNear(Vector3 eye) => null;
 
     /// <summary>
     /// Gives <paramref name="viewport"/> what is read and it hasn't (a viewport made again has nothing), and what changes

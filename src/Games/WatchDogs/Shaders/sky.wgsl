@@ -3,6 +3,38 @@
 @group(1) @binding(2) var cloud_plane: texture_2d<f32>;
 @group(1) @binding(3) var moon_map: texture_2d<f32>;
 @group(1) @binding(4) var water_map: texture_2d<f32>;
+@group(1) @binding(5) var halo_map: texture_2d<f32>;
+
+struct HaloVertex {
+    @builtin(position) position: vec4f,
+    @location(0) uv: vec2f,
+    @location(1) colour: vec3f,
+};
+
+@vertex
+fn vs_halo(@builtin(vertex_index) index: u32, @location(0) point: vec4f, @location(1) direction: vec4f,
+           @location(2) colour: vec4f, @location(3) size: vec4f) -> HaloVertex {
+    let ray = scene.eye.xyz - point.xyz;
+    let distance = length(ray);
+    let facing = dot(direction.xyz, ray) / max(distance, 0.001);
+    if (distance >= point.w || distance < 0.2 || facing < direction.w ||
+        (size.w > 0.5 && wd_switched_on(point.xyz, vec4f(1.0, 0.0, 0.0, 0.0)) == 0.0)) {
+        return HaloVertex(vec4f(2.0, 2.0, 2.0, 1.0), vec2f(0.0), vec3f(0.0));
+    }
+    let uv = vec2f(f32(index & 1u), f32(index >> 1u));
+    // Bring the sprite just clear of its lamp housing. Depth still hides it behind intervening surfaces.
+    let centre = point.xyz - scene.origin.xyz + ray * (0.12 / distance);
+    let offset = (uv * 2.0 - 1.0) * size.xy * (1.0 + distance * 0.025);
+    let vertex = centre + scene.right.xyz * offset.x + scene.up.xyz * offset.y;
+    let fade = saturate((point.w - distance) / max(size.z, 0.001)) * smoothstep(direction.w, direction.w + 0.1, facing);
+    let energy = colour.w * wd_light.parameters.x * fade * (1.0 - wd_fog_factor(distance, point.z));
+    return HaloVertex(scene.view_projection * vec4f(vertex, 1.0), uv, colour.rgb * energy);
+}
+
+@fragment
+fn fs_halo(input: HaloVertex) -> @location(0) vec4f {
+    return vec4f(textureSample(halo_map, sky_wrap, input.uv).rgb * input.colour, 0.0);
+}
 
 struct SkyVertex {
     @builtin(position) position: vec4f,
