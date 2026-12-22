@@ -7,6 +7,39 @@ namespace HikariHopper.Tests;
 
 public sealed class WatchDogsTerrainTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_cutout_keeps_its_one_metre_outline_at_both_detail_levels(bool detailed)
+    {
+        var sector = new TerrainSector();
+        var data = new byte[TerrainPatch.DataLength];
+        for (int y = 0; y < 64; y++)
+            for (int x = 0; x < 64; x++)
+                data[339 + 4 * (y * 65 + x)] = 0xE0;
+        sector.Patches[0] = new TerrainPatch(data);
+        // Leave just the south-east and north-west corners of a two-metre square.
+        data[339 + 4 * (2 * 65 + 3)] = 0;
+        data[339 + 4 * (3 * 65 + 2)] = 0;
+        sector.Patches[1] = new TerrainPatch(data);
+        sector.Patches[2] = new TerrainPatch(new byte[TerrainPatch.DataLength]);
+        var paints = new[] { "empty", "cut", "solid" }.Select(name => WatchDogsSurface.PlainSurface(name)).ToArray();
+        var scene = WatchDogsScene.ReadTerrain("test", sector, Vector2.Zero, paints, detailed);
+
+        Assert.Equal(2, scene.Parts.Count);
+        var cut = scene.Parts[0];
+        Assert.Same(paints[1], scene.Materials[cut.Material]);
+        Assert.Equal(12u, cut.IndexCount);
+        Vector3 Corner(int index) => scene.Vertices[cut.BaseVertex + scene.Indices[index]].Position + scene.Origin;
+        Assert.Equal(new Vector3(67, 2, 0), Corner(0));
+        Assert.Equal(new Vector3(68, 3, 0), Corner(2));
+        Assert.Equal(new Vector3(66, 3, 0), Corner(6));
+        Assert.Equal(new Vector3(67, 4, 0), Corner(8));
+        var solid = scene.Parts[1];
+        Assert.Same(paints[2], scene.Materials[solid.Material]);
+        Assert.Equal(new Vector3(128, 0, 0), scene.Vertices[solid.BaseVertex].Position + scene.Origin);
+    }
+
     [Fact]
     public void FineGroundKeepsInteriorSamplesAndMeetsTheCoarseSectorAtItsEdge()
     {
