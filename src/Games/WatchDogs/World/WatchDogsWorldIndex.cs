@@ -20,7 +20,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
 {
     private const uint UnitMagic = 0x42415345, BatchMagic = 0x42544348;
 
-    private const string CacheVersion = "hh-watchdogs-world-18";
+    private const string CacheVersion = "hh-watchdogs-world-19";
 
     // Where a model without level-of-detail distances is drawn up to.
     private const float DefaultReach = 300;
@@ -265,6 +265,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
 
         var walls = new Dictionary<uint, int>();
         var facades = new Dictionary<uint, List<int>>();
+        var roadDetails = new Dictionary<uint, int>();
         void Add(WorldEntityId id, Matrix4x4 transform, uint model, byte kind = ModelAsset, uint palette = 0)
         {
             if (Extent(model) is not { } extent)
@@ -283,7 +284,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
             cancellation.ThrowIfCancellationRequested();
             if (magic is LowResolutionRoadFile.Magic or HighResolutionRoadFile.Magic)
             {
-                PlaceRoad(files, nodes, unit, data, magic == HighResolutionRoadFile.Magic);
+                PlaceRoad(files, nodes, roadDetails, unit, data, magic == HighResolutionRoadFile.Magic);
                 continue;
             }
             if (magic == WatchDogsScene.Magic)
@@ -350,6 +351,17 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
                     unresolved.Add((id, transform, graphic));
             }
         }
+        // The high-resolution file names its coarse mesh. Either can occur first in the archives.
+        // Leave unpaired meshes as roots, including the roads with empty coarse geometry.
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            var coarse = nodes[i];
+            if (coarse.Asset.Extension != RoadAsset || !roadDetails.TryGetValue(coarse.Asset.Hash, out int child))
+                continue;
+            nodes[i] = coarse with { ExpectedChildren = 1, ChildDistance = nodes[child].Distance };
+            nodes[child] = nodes[child] with { Parent = coarse.Id, Distance = coarse.Distance };
+        }
+
         // Replace the walls only once the whole set of detailed pieces can draw. Roofs stay at both levels.
         foreach (var (compound, children) in facades)
         {
@@ -474,7 +486,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
             }
     }
 
-    private static void PlaceRoad(WatchDogsFiles files, List<WorldLodNode> nodes, uint hash, byte[] data, bool detailed)
+    private static void PlaceRoad(WatchDogsFiles files, List<WorldLodNode> nodes, Dictionary<uint, int> details, uint hash, byte[] data, bool detailed)
     {
         Vector3 min, max;
         try
@@ -482,8 +494,13 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
             if (detailed)
             {
                 var road = HighResolutionRoadFile.Read(data);
+                // Keep the coarse mesh if the loft library cannot supply the full road.
+                if (road.Splines.Any(s => !files.RoadProfiles.ContainsKey(s.Profile)))
+                    return;
                 (min, max) = WatchDogsScene.RoadBounds(road, files.RoadProfiles);
                 if (min.X > max.X)
+                    return;
+                if (!details.TryAdd(road.LowResolutionHash, nodes.Count))
                     return;
             }
             else
