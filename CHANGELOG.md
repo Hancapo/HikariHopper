@@ -14,7 +14,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### Watch Dogs
 
-- Added street lamps and spotlights that illuminate nearby surfaces in the world viewer. Street lamps switch on at dusk.
+- Added street lamps and spotlights that illuminate nearby surfaces in the world viewer. Street lamps switch on at dusk. ([#514](https://github.com/Hancapo/HikariHopper/pull/514))
 
 ### Fixed
 
