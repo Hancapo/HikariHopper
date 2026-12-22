@@ -32,28 +32,29 @@ internal static partial class WatchDogsScene
 
         // Transport a radial direction along the branch so the rings do not twist at a change of axis.
         var radial = new Vector3[tree.Joints.Length];
-        var heights = new float[tree.Joints.Length];
         for (int i = 0; i < tree.Joints.Length; i++)
         {
             TreeJoint joint = tree.Joints[i];
             int parent = joint.Parent;
             Vector3 segment = parent < 0 ? Vector3.Zero : joint.Position - tree.Joints[parent].Position;
-            Vector3 axis = Normalized(segment, Vector3.UnitZ);
+            Vector3 axis = Normalized(joint.Direction, Vector3.UnitZ);
             Vector3 previous = parent < 0 ? Vector3.UnitX : radial[parent];
             Vector3 side = Vector3.Cross(axis, previous);
             if (side.LengthSquared() < 1e-6f)
                 side = Vector3.Cross(axis, Math.Abs(axis.Z) > .9f ? Vector3.UnitY : Vector3.UnitZ);
             side = Vector3.Normalize(side);
             radial[i] = Vector3.Cross(side, axis);
-            heights[i] = parent < 0 ? 0 : heights[parent] + segment.Length();
+            uint colour = SurfaceVertex.Pack(new(joint.Occlusion, joint.TextureBlend, 0, 1));
             for (int j = 0; j <= Sides; j++)
             {
                 float u = (float)j / Sides;
                 var (sin, cos) = MathF.SinCos(MathF.Tau * u);
                 Vector3 normal = cos * radial[i] + sin * side;
                 Vector3 position = joint.Position + normal * joint.Radius;
-                built.Add(new SurfaceVertex(position - box.Center, normal, new Vector4(Vector3.Cross(axis, normal), 1),
-                    new Vector2(u, heights[i]), Vector2.Zero, uint.MaxValue, uint.MaxValue));
+                Vector2 layerU = joint.UOffset + u * joint.URepeats;
+                // The trunk shader's binormal runs along the branch.
+                built.Add(new SurfaceVertex(position - box.Center, normal, new Vector4(Vector3.Cross(axis, normal), -1),
+                    new Vector2(layerU.X, joint.V.X), new Vector2(layerU.Y, joint.V.Y), uint.MaxValue, colour));
                 if (j == Sides || segment.LengthSquared() < 1e-8f)
                     continue;
                 int a = parent * (Sides + 1) + j, b = i * (Sides + 1) + j;

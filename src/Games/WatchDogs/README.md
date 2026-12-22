@@ -38,7 +38,8 @@ the sky, moonlight, windows and signs change together.
   walls and trim. Each batch can replace named material slots on the model.
   Unmatched slots keep the original material. Window colours and light masks use the building
   palette on merged walls. Blackouts and some façade variations are missing.
-- Tree branches follow the stored skeleton and radii. Leaf colour varies per tree and leaf.
+- Tree branches use the stored cross-section directions, bark coordinates and shading.
+  The trunk silhouette still uses six sides per ring. Leaf colour varies per tree and leaf.
   Leaf motion approximates wind. Traffic, crowds and mission state are not simulated.
 - Sky colours use the sun-facing and opposite gradients. Cloud placement and drift are approximate.
   Open water uses the city's configured level, moving normals and depth-based refraction.
