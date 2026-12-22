@@ -69,6 +69,24 @@ public sealed class SearchIndexTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public async Task Cached_search_results_keep_the_compressed_size()
+    {
+        MakeGame();
+        var archive = new RpfArchive("test.rpf");
+        archive.AddBinary("small.txt", new byte[16384], RpfBinaryCompression.Deflate);
+        archive.Save(Path.Combine(Work, "test.rpf"));
+        await Index().Refresh();
+        SearchIndex.ForgetAll();
+        var restored = SearchIndex.ForGame(Work, null);
+        await restored.Refresh();
+        Assert.Equal(0, restored.ArchivesRead);
+        var filters = new SearchFilters([".txt"], maximum: new SearchSize(1, SearchSizeUnit.KB));
+        var hit = Assert.Single(restored.State.Search(null, "", 10, filters, null));
+        Assert.InRange(hit.CompressedSize!.Value, 1, 1024);
+        Assert.Equal(16384, hit.Size);
+    }
+
+    [AvaloniaFact]
     public async Task ARefreshReadsOnlyTheRpfsThatChanged()
     {
         Game();
