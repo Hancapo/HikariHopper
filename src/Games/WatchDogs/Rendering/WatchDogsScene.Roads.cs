@@ -59,15 +59,25 @@ internal static partial class WatchDogsScene
                 Slot(draw.Material, false), 0, true, ScenePasses.Main | ScenePasses.Shadow, clockwise: true);
 
         var profiles = files.RoadProfiles;
-        TriangleBvh? pavement = null;
+        TriangleBvh? pavement = null, medians = null;
+        // Paint goes on the road itself, not on the medians nor on the paint and dirt the junctions come with.
+        HashSet<uint> Materials(Func<RoadProfile, bool> which) =>
+            [.. road.Splines.Where(s => profiles.TryGetValue(s.Profile, out var profile) && which(profile)).Select(s => s.Material)];
+        var laid = Materials(profile => profile.IsMarking || profile.IsOverlay);
+        var raised = Materials(profile => profile.IsProjected && !profile.IsMarking && !profile.IsOverlay);
         foreach (var group in road.Splines.Where(s => profiles.TryGetValue(s.Profile, out var profile) && !profile.IsOverlay)
             .GroupBy(s => (s.Material, profiles[s.Profile].IsMarking)).OrderBy(g => g.Key.IsMarking))
         {
-            if (group.Key.IsMarking)
-                pavement ??= Pavement(built, parts, box.Center);
+            if (group.Key.IsMarking && pavement is null)
+            {
+                var kinds = slots.ToDictionary(slot => slot.Value, slot => slot.Key.Hash);
+                pavement = Surface(built, parts.Where(part => !laid.Contains(kinds[part.Material]) && !raised.Contains(kinds[part.Material])), box.Center);
+                if (raised.Count > 0)
+                    medians = Surface(built, parts.Where(part => raised.Contains(kinds[part.Material])), box.Center);
+            }
             int first = built.VertexCount, start = built.IndexCount;
             foreach (var strip in group)
-                AddStrip(strip, profiles[strip.Profile], box.Center, built, first, pavement);
+                AddStrip(strip, group.Key.IsMarking ? Pliable(profiles[strip.Profile]) : OnRoad(strip, road, profiles), box.Center, built, first, pavement, medians);
             if (built.IndexCount > start)
                 FinishPart(built, parts, start, first, built.VertexCount - first, Slot(group.Key.Material, group.Key.IsMarking), 0, true,
                     group.Key.IsMarking ? ScenePasses.Main : ScenePasses.Main | ScenePasses.Shadow);
@@ -76,20 +86,64 @@ internal static partial class WatchDogsScene
     }
 
     // Project onto the geometry being drawn. A coarse road can cut across a bend by several metres.
-    private static TriangleBvh Pavement(SceneGeometry built, List<SurfacePart> parts, Vector3 origin)
+    private static TriangleBvh Surface(SceneGeometry built, IEnumerable<SurfacePart> parts, Vector3 origin)
     {
         var positions = new Vector3[built.VertexCount];
         for (int i = 0; i < positions.Length; i++)
             positions[i] = built[i].Position + origin;
-        var indices = new int[built.IndexCount];
+        var indices = new List<int>(built.IndexCount);
         foreach (var part in parts)
+            foreach (uint index in built.Indices((int)part.FirstIndex, (int)part.IndexCount))
+                indices.Add(part.BaseVertex + (int)index);
+        return new TriangleBvh(positions, [.. indices]);
+    }
+
+    // As high over the road as the paint in the junctions' meshes.
+    private const float PaintHeight = .04f;
+
+    // Paint a median covers, below its lowest edge. Its depth bias would show it through otherwise.
+    private const float CoveredPaintHeight = .012f;
+
+    // A median rises with the road under it.
+    private static RoadProfile OnRoad(RoadSpline strip, HighResolutionRoadFile road, IReadOnlyDictionary<uint, RoadProfile> profiles)
+    {
+        var profile = profiles[strip.Profile];
+        if (!profile.IsProjected || strip.IsConnector)
+            return profile;
+        float Shared(RoadSpline other) => Math.Min(strip.End, other.End) - Math.Max(strip.Start, other.Start);
+        var under = road.Splines.Where(s => s.Knots.Equals(strip.Knots) && Shared(s) > 0 && profiles.TryGetValue(s.Profile, out var p) && p.CrownAt(0) > 0)
+            .OrderByDescending(Shared).Select(s => profiles[s.Profile]).FirstOrDefault();
+        if (under is null)
+            return profile;
+        float origin = profile.Origin(strip).X, sign = profile.Mirror ? -1 : 1;
+        return profile with
         {
-            int first = (int)part.FirstIndex;
-            var local = built.Indices(first, (int)part.IndexCount);
-            for (int i = 0; i < local.Length; i++)
-                indices[first + i] = part.BaseVertex + (int)local[i];
+            Section = [.. profile.Section.Select(v => v with { Position = v.Position + new Vector2(0, under.CrownAt(origin + sign * v.Position.X)) })],
+        };
+    }
+
+    // Roads are higher in the middle. Paint wider than half a metre needs vertices in between to follow them.
+    internal static RoadProfile Pliable(RoadProfile paint)
+    {
+        const float Widest = .5f;
+        List<RoadProfileVertex> section = [.. paint.Section];
+        var edges = new List<RoadProfileEdge>();
+        foreach (var edge in paint.Edges)
+        {
+            var (a, b) = (paint.Section[edge.A], paint.Section[edge.B]);
+            int pieces = Math.Clamp((int)MathF.Ceiling(Vector2.Distance(a.Position, b.Position) / Widest), 1, 64);
+            int previous = edge.A;
+            for (int i = 1; i < pieces; i++)
+            {
+                float t = (float)i / pieces;
+                edges.Add(new(previous, section.Count));
+                previous = section.Count;
+                section.Add(new(Vector2.Lerp(a.Position, b.Position, t), Vector2.Lerp(a.Normal, b.Normal, t),
+                    Vector2.Lerp(a.Uv, b.Uv, t), Vector2.Lerp(a.UvRate, b.UvRate, t)));
+            }
+            edges.Add(new(previous, edge.B));
         }
-        return new TriangleBvh(positions, indices);
+        return edges.Count == paint.Edges.Length ? paint : paint with { Section = [.. section], Edges = [.. edges] };
     }
 
     // A plaza corner stores the outgoing and incoming headings. Intersect the two
@@ -127,7 +181,7 @@ internal static partial class WatchDogsScene
 
     // Sweep the cross-section along the spline. Follow the road's
     // control frames and accumulated distance so adjacent pieces keep the same dash phase.
-    private static void AddStrip(RoadSpline strip, RoadProfile profile, Vector3 origin, SceneGeometry built, int first, TriangleBvh? pavement)
+    private static void AddStrip(RoadSpline strip, RoadProfile profile, Vector3 origin, SceneGeometry built, int first, TriangleBvh? pavement, TriangleBvh? medians)
     {
         var knots = strip.Knots.Span;
         Vector2 offset = profile.Origin(strip);
@@ -184,10 +238,15 @@ internal static partial class WatchDogsScene
                     across = (center - corner.Back) / corner.Width;
                 }
                 int current = built.VertexCount - first;
+                Vector3 Place(RoadProfileVertex point) =>
+                    center + across * (offset.X + sign * point.Position.X) + normal * (offset.Y + point.Position.Y);
+                bool covered = profile.IsMarking && medians is not null
+                    && profile.Section.Any(point => medians.Raycast(Place(point) + Vector3.UnitZ * .5f, -Vector3.UnitZ, 1, out _));
+                float paintHeight = covered ? CoveredPaintHeight : PaintHeight;
                 foreach (var point in profile.Section)
                 {
                     Vector2 rate = profile.IsSidewalk ? profile.Tiling : point.UvRate;
-                    Vector3 position = center + across * (offset.X + sign * point.Position.X) + normal * (offset.Y + point.Position.Y);
+                    Vector3 position = Place(point);
                     Vector3 face = normal, tangent = right;
                     float handedness = sign;
                     if (!profile.IsMarking)
@@ -210,7 +269,7 @@ internal static partial class WatchDogsScene
                         // Only project paint. Flattening curbs here would erase the raised lip.
                         if (pavement is not null && pavement.Raycast(position + Vector3.UnitZ * .5f, -Vector3.UnitZ, 1, out var hit))
                             position.Z += .5f - hit.Distance;
-                        position += normal * .012f;
+                        position += normal * paintHeight;
                     }
                     // Sidewalks tile from the spline origin. Keep the coordinate across
                     // the strip fixed so the paving joints stay aligned on both edges.

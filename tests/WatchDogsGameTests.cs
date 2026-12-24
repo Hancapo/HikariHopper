@@ -214,6 +214,40 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
     }
 
     [Fact]
+    public void Roads_meet_the_junctions_and_carry_their_paint_and_medians()
+    {
+        var files = WatchDogsFiles.ForGame(TestGames.WatchDogs());
+        float[] Heights(string road, float x, float y, float reach)
+        {
+            string path = $@"worlds\windy_city\generated\roadresources\{road}.hgfx";
+            var scene = WatchDogsScene.ReadDetailedRoad(path, DogsFury.Worlds.HighResolutionRoadFile.Read(files.Read(path)!), files, new WatchDogsShaderFiles(files.Read));
+            return [.. scene.Vertices.Select(v => v.Position + scene.Origin).Where(p => Vector2.Distance(new(p.X, p.Y), new(x, y)) < reach).Select(p => p.Z)];
+        }
+
+        // Where a street runs into a junction: the road's middle, and the paint four centimetres over it.
+        float[] seam = Heights("roadres_000000007e516dc5", 172.93f, -10.98f, .35f);
+        Assert.Contains(seam, z => Math.Abs(z - 72.405f) < .005f);
+        Assert.All(seam, z => Assert.True(Math.Abs(z - 72.405f) < .005f || Math.Abs(z - 72.445f) < .005f, $"{z}"));
+        // A median's edge, its own ten centimetres over the middle of the road.
+        float[] median = Heights("roadres_0000000000ab006b", -749, -1621, 2.5f);
+        Assert.Contains(median, z => Math.Abs(z - 67.281f) < .01f);
+        // It covers the stripes, which stay on the road.
+        Assert.All(median, z => Assert.True(z < 67.36f, $"{z}"));
+    }
+
+    [Fact]
+    public void Wide_paint_bends_with_the_road()
+    {
+        var paint = new DogsFury.Worlds.RoadProfile(Vector2.Zero, false, false, 0,
+            [new(new(-1, 0), Vector2.UnitY, Vector2.Zero, Vector2.UnitY), new(new(1, 0), Vector2.UnitY, Vector2.UnitX, Vector2.UnitY)], [new(0, 1)]);
+        var split = WatchDogsScene.Pliable(paint);
+        Assert.Equal([-1f, -.5f, 0, .5f, 1], split.Section.Select(v => v.Position.X).Order());
+        Assert.Equal([0f, .25f, .5f, .75f, 1], split.Section.Select(v => v.Uv.X).Order());
+        Assert.Equal(4, split.Edges.Length);
+        Assert.Same(split, WatchDogsScene.Pliable(split));
+    }
+
+    [Fact]
     public void Bark_follows_the_branch_and_uses_the_tree_s_blend_for_the_second_texture()
     {
         const string path = @"graphics\vegetation\realtree\rt_huge_a.rtx";
