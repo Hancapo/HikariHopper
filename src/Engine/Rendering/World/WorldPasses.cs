@@ -94,5 +94,22 @@ internal abstract class WorldPasses : IDisposable
     /// <summary>The filmic curves the frame is tone-mapped with; null for the timecycle's.</summary>
     internal virtual ToneMapVisuals? ToneMap => null;
 
+    /// <summary>
+    /// The bloom's threshold, intensity and one over the range it fades in over (light.wgsl's bloom); null for the
+    /// timecycle's.
+    /// </summary>
+    internal virtual Vector4? Bloom => null;
+
+    /// <summary>Whether it draws what the world reflects (<see cref="DrawReflections"/>) rather than leave it to GTA's sky.</summary>
+    internal virtual bool HasReflections => false;
+
+    /// <summary>
+    /// Its sky and ground over the whole of the reflection map (Scene/reflection_map.wgsl's dual paraboloid), whose mips are
+    /// drawn from it.
+    /// </summary>
+    internal virtual void DrawReflections(RenderPassEncoder pass)
+    {
+    }
+
     public abstract void Dispose();
 }

@@ -291,6 +291,18 @@ internal sealed unsafe partial class ViewportRenderer
         float light = Vector3.Dot(Timecycle.GroundRadiance(cycle, key.Direction), new Vector3(.2126f, .7152f, .0722f)) / .18f;
         Span<Vector4> floor = [new Vector4(Camera.Eye, Ground), new Vector4(GridSpacing(Camera.Radius), light, 0, 0), palette[2], palette[3], palette[4]];
         queue.WriteBuffer(floorBuffer!, 0, (ReadOnlySpan<Vector4>)floor);
+        // A world whose game draws its own sky reflects that.
+        if (worldShown && ShownPasses is { HasReflections: true } passes)
+        {
+            RenderPassEncoder own = encoder.BeginRenderPass(new RenderPassDescriptor
+            {
+                ColorAttachments = [new RenderPassColorAttachment { View = sceneMap!.Mips[0], LoadOp = LoadOp.Clear, StoreOp = StoreOp.Store, ClearValue = new Color(0, 0, 0, 1) }],
+            });
+            passes.DrawReflections(own);
+            own.End();
+            DrawMips(encoder, sceneMap);
+            return;
+        }
         var whole = new Extent3D(ReflectionWidth, ReflectionHeight, 1);
         encoder.CopyTextureToTexture(
             new TexelCopyTextureInfo { Texture = skyMap!.Texture, MipLevel = 0, Aspect = TextureAspect.All },

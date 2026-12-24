@@ -21,7 +21,7 @@ fn fs_wd_world(input: WdVaryings, @builtin(front_facing) front: bool) -> @locati
     if (!lod_fade_keeps(input.position.xy, input.fade)) { discard; }
     let point = input.relative + scene.origin.xyz;
     let ray = point - scene.eye.xyz;
-    let fog = wd_fog_factor(length(ray), point.z);
+    let fog = wd_fog_factor(ray);
     // The surface behind an additive light already contributed the fog colour.
     let haze = select(wd_fog_colour(ray), vec3f(0.0), on(wd.v[31].w));
     return vec4f(mix(colour.rgb, haze, fog), colour.a);

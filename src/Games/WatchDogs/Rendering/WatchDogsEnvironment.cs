@@ -27,7 +27,7 @@ internal sealed class WatchDogsEnvironment
     public const string ClearPreset = "E3_2013.Clear_Lighting";
 
     private readonly FcbObject preset;
-    private readonly FcbObject? sky, fog, clouds;
+    private readonly FcbObject? sky, fog, clouds, bloom;
 
     private WatchDogsEnvironment(FcbObject preset, string name, Func<string, byte[]?> files)
     {
@@ -35,7 +35,10 @@ internal sealed class WatchDogsEnvironment
         Name = name;
         sky = ReadPreset(files, "sky", "E3_2013.Clear_Sky");
         fog = ReadPreset(files, "environmentfog", "E3_2013.Clear_Fog");
-        clouds = ReadPreset(files, "clouds", "CloudGeneric_01.CloudGeneric_01");
+        // The first of the recipes Clear picks its clouds from.
+        clouds = ReadPreset(files, "clouds", "CloudGeneric_01.CloudGeneric_01.Cumulonimbus_02");
+        bloom = ReadPreset(files, "bloom", "E3_2013.Clear_Bloom");
+        CloudSteps = ReadClouds(clouds);
     }
 
     public string Name { get; }
@@ -89,54 +92,138 @@ internal sealed class WatchDogsEnvironment
         };
     }
 
-    // Sky gradients are keyed twice, first by hour and then by elevation. Sample more densely
-    // at the horizon, where the colours change over just a few degrees.
+    /// <summary>How the preset's AutoExposure exposes an hour: the luminance it aims for, the exposures it may take (in
+    /// stops) and how fast it takes them.</summary>
+    internal readonly record struct AutoExposure(float Target, float Minimum, float Maximum, float Speed);
+
+    internal AutoExposure ExposureAt(float hours)
+    {
+        float t = DayCycle.Wrap(hours) / 24;
+        return Child(preset, "AutoExposure") is { } node
+            ? new(Curve(node, "curveTargetLuminance", t), Curve(node, "curveMinimumExposureValue", t),
+                Curve(node, "curveMaximumExposureValue", t), Curve(node, "curveSpeed", t))
+            : new(.18f, 0, 0, 1);
+    }
+
+    /// <summary>The luminance the preset's tone map shows as white (fExposedWhitePoint).</summary>
+    internal float WhitePoint => preset["fExposedWhitePoint"] is { Length: 4 } white ? BinaryPrimitives.ReadSingleLittleEndian(white) : 4;
+
+    /// <summary>The bloom's luminance threshold and intensity at an hour.</summary>
+    internal (float Threshold, float Intensity) BloomAt(float hours)
+    {
+        float t = DayCycle.Wrap(hours) / 24;
+        return bloom is null ? (2, 0) : (Curve(bloom, "curveLuminanceThreshold", t), Curve(bloom, "curveIntensity", t));
+    }
+
+    /// <summary>atmosphere.wgsl's fog, sky and clouds: its vectors from fog_density to the end of sky_opposite.</summary>
+    internal const int AtmosphereVectors = 12 + 2 * SkySteps;
+    private const int SkySteps = 16;
+
+    internal void Atmosphere(float hours, float exposure, Span<Vector4> values)
+    {
+        float hour = DayCycle.Wrap(hours), t = hour / 24;
+        values.Clear();
+        // The exponential height fog the PC draws with. Its curves are keyed in hours, its colour like the rest by day.
+        if (fog is not null && Child(fog, "FogNextGen") is { } next && Child(next, "FogBottom") is { } bottom && Child(next, "FogTop") is { } top)
+        {
+            float Scalar(FcbObject node, string name, float fallback) =>
+                node[name] is { Length: 4 } value ? BinaryPrimitives.ReadSingleLittleEndian(value) : fallback;
+            values[0] = new(Curve(bottom, "curveDensity", hour), Curve(top, "curveDensity", hour),
+                Curve(bottom, "curveHeightFalloff", hour), Curve(top, "curveHeightFalloff", hour));
+            values[1] = new(Scalar(bottom, "fHeightBase", 0), Scalar(top, "fHeightBase", 0), Curve(next, "curveFogMax", hour), Scalar(next, "fGamma", 1));
+            values[2] = new(Gradient(next, "gradColor", t), 0);
+        }
+        if (sky is not null)
+        {
+            float intensity = Curve(sky, "curveSkyDomeIntensity", t) * exposure;
+            values[3] = new(Curve(sky, "curveSunSpriteIntensity", t) * exposure, Curve(sky, "curveMoonSpriteIntensity", t) * exposure, 0, 0);
+            SkyRamp(sky, "kfgradSkyDomeColorSunSide", t, intensity, values.Slice(12, SkySteps));
+            SkyRamp(sky, "kfgradSkyDomeColorSunOppositeSide", t, intensity, values.Slice(12 + SkySteps, SkySteps));
+        }
+        if (clouds is not null && CloudsAt(hour) is { } step)
+        {
+            values[4] = new(Gradient(clouds, "gradAmbientColor", t), Curve(clouds, "curvePlaneShapeIntensity", t) * exposure);
+            values[5] = new(Gradient(clouds, "gradSubsurfaceLowerLayerColor", t), Curve(clouds, "curveRingShapeIntensity", t) * exposure);
+            values[6] = new(Gradient(clouds, "gradSubsurfaceUpperLayerColor", t), step.Plane.SubsurfacePower);
+            values[7] = new(Gradient(clouds, "gradSubsurfaceBorderColor", t), step.Ring.SubsurfacePower);
+            values[8] = new(step.Plane.Lower.Tiling, step.Plane.Upper.Tiling, step.Plane.Lower.Speed, step.Plane.Upper.Speed);
+            values[9] = new(step.Ring.Lower.Tiling, step.Ring.Upper.Tiling, step.Ring.Lower.Speed, step.Ring.Upper.Speed);
+            values[10] = new(step.Plane.VerticalScale, step.Plane.VerticalOffset, step.Ring.VerticalScale, step.Ring.VerticalOffset);
+            float start = clouds["fCrossFadeStart"] is { Length: 4 } from ? BinaryPrimitives.ReadSingleLittleEndian(from) : 0;
+            float end = clouds["fCrossFadeEnd"] is { Length: 4 } to ? BinaryPrimitives.ReadSingleLittleEndian(to) : 1;
+            values[11] = new(start, 1 / MathF.Max(end - start, .001f), 0, 0);
+        }
+    }
+
+    // A sky gradient is keyed by hour, then by the angle down from straight up. Sampled more densely at the horizon,
+    // where the colours change over just a few degrees.
     private static void SkyRamp(FcbObject sky, string name, float t, float intensity, Span<Vector4> ramp)
+    {
+        if (SkyGradient(sky, name, t) is not { } colour)
+            return;
+        for (int i = 0; i < ramp.Length; i++)
+        {
+            float h = (float)i / (ramp.Length - 1);
+            ramp[i] = new Vector4(colour(1 - h * h) * intensity, 1);
+        }
+    }
+
+    // The gradient at an hour, from 0 straight up to 1 at the horizon.
+    private static Func<float, Vector3>? SkyGradient(FcbObject sky, string name, float t)
     {
         var keys = Knots(sky, name).Where(k => k["Position"] is { Length: 4 })
             .OrderBy(k => k.Get<float>("Position")).ToArray();
         if (keys.Length == 0)
-            return;
+            return null;
         var a = keys.LastOrDefault(k => k.Get<float>("Position") <= t) ?? keys[0];
         var b = keys.FirstOrDefault(k => k.Get<float>("Position") >= t) ?? keys[^1];
         float start = a.Get<float>("Position");
         float weight = a == b ? 0 : (t - start) / (b.Get<float>("Position") - start);
         var first = Colours(a, "Gradient");
         var second = a == b ? first : Colours(b, "Gradient");
-        for (int i = 0; i < ramp.Length; i++)
-        {
-            float h = (float)i / (ramp.Length - 1);
-            float u = 1 - h * h;
-            ramp[i] = new Vector4(Vector3.Lerp(Interpolate(first, u), Interpolate(second, u), weight) * intensity, 1);
-        }
+        return at => Vector3.Lerp(Interpolate(first, at), Interpolate(second, at), weight);
     }
 
-    internal void Atmosphere(float hours, float exposure, Span<Vector4> values)
+    internal readonly record struct CloudLayer(string Texture, float Tiling, float Speed);
+    internal readonly record struct CloudShape(CloudLayer Lower, CloudLayer Upper, float SubsurfacePower, float VerticalScale, float VerticalOffset);
+    /// <summary>The clouds from <see cref="Hour"/> on: a shallow dome of them overhead and a ring round the horizon.</summary>
+    internal sealed record CloudStep(int Hour, CloudShape Plane, CloudShape Ring);
+
+    internal IReadOnlyList<CloudStep> CloudSteps { get; }
+
+    /// <summary>The clouds at an hour: the last step's until the first starts, as the game wraps them round the day.</summary>
+    internal CloudStep? CloudsAt(float hours) =>
+        CloudSteps.LastOrDefault(step => step.Hour <= DayCycle.Wrap(hours)) ?? CloudSteps.LastOrDefault();
+
+    private static IReadOnlyList<CloudStep> ReadClouds(FcbObject? clouds)
     {
-        float t = DayCycle.Wrap(hours) / 24;
-        values.Clear();
-        if (fog is not null)
+        if (clouds is null || Child(clouds, "TimeOfDaySteps") is not { } steps)
+            return [];
+        CloudLayer Layer(FcbObject? shape, string name)
         {
-            float F(string key) => Curve(fog, key, t);
-            Vector4 Colour(string side) => new(Gradient(fog, "gradColor" + side, t) * F("curveColor" + side + "Intensity") * exposure, 0);
-            values[0] = new(F("curveStart"), F("curveEnd"), F("curveStartOpacity"), F("curveEndOpacity"));
-            values[1] = new(F("curveStartHeight"), F("curveEndHeight"), F("curveStartHeightOpacity"), F("curveEndHeightOpacity"));
-            values[2] = Colour("SunSide");
-            values[3] = Colour("Sides");
-            values[4] = Colour("SunOppositeSide");
+            if (shape is null || Child(shape, name) is not { } layer)
+                return new("", 1, 0);
+            string path = layer["text_fileAlbedo"] is { Length: > 1 } text ? Encoding.ASCII.GetString(text, 0, text.Length - 1) : "";
+            return new(path, layer["vector2Tiling"] is { Length: 8 } ? layer.Get<Vector2>("vector2Tiling").X : 1,
+                layer["fSpeed"] is { Length: 4 } ? layer.Get<float>("fSpeed") : 0);
         }
-        if (sky is not null)
+        CloudShape Shape(FcbObject step, string name)
         {
-            float intensity = Curve(sky, "curveSkyDomeIntensity", t) * exposure;
-            values[5] = new(Curve(sky, "curveSunSpriteIntensity", t) * exposure, Curve(sky, "curveMoonSpriteIntensity", t) * exposure, 0, 0);
-            SkyRamp(sky, "kfgradSkyDomeColorSunSide", t, intensity, values[8..16]);
-            SkyRamp(sky, "kfgradSkyDomeColorSunOppositeSide", t, intensity, values[16..24]);
+            FcbObject? shape = Child(step, name);
+            if (shape?["bEnabled"] is [0, ..])
+                shape = null;
+            float Scalar(string field, float fallback) => shape?[field] is { Length: 4 } ? shape.Get<float>(field) : fallback;
+            return new(Layer(shape, "LowerLayer"), Layer(shape, "UpperLayer"), Scalar("fSubsurfacePower", 1),
+                Scalar("fVerticalScale", 1), Scalar("fVerticalOffset", 0));
         }
-        if (clouds is not null)
-        {
-            values[6] = new(Gradient(clouds, "gradAmbientColor", t), Curve(clouds, "curveRingShapeIntensity", t) * exposure);
-            values[7] = new(Gradient(clouds, "gradSubsurfaceBorderColor", t), Curve(clouds, "curvePlaneShapeIntensity", t) * exposure);
-        }
+        return [.. steps.Children.Where(step => step["iHour"] is { Length: > 0 })
+            .Select(step => new CloudStep(step["iHour"]![0], Shape(step, "PlaneShape"), Shape(step, "RingShape"))).OrderBy(step => step.Hour)];
+    }
+
+    private static FcbObject? Child(FcbObject parent, string name)
+    {
+        uint hash = NameHash.Compute(name);
+        return parent.Children.FirstOrDefault(child => child.NameHash == hash);
     }
 
     internal Vector4 CityLights(float hours)
@@ -148,8 +235,7 @@ internal sealed class WatchDogsEnvironment
 
     private static IReadOnlyList<FcbObject> Knots(FcbObject preset, string name)
     {
-        uint hash = NameHash.Compute(name);
-        return preset.Children.FirstOrDefault(child => child.NameHash == hash)?.Children.FirstOrDefault()?.Children ?? [];
+        return Child(preset, name)?.Children.FirstOrDefault()?.Children ?? [];
     }
 
     // A gradient's colour at t: its knots' colours (ABGR, red in the low byte, sRGB) interpolated in linear light.
