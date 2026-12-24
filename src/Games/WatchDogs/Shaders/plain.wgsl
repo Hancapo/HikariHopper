@@ -9,7 +9,7 @@ fn wd_shade(input: WdVaryings, front: bool) -> vec4f {
     }
     let normal = normalize(input.normal);
     let sun = max(dot(normal, light.sun_direction.xyz), 0.0) * wd_sun_shadow(input.relative, normal);
-    let ambient = wd_ambient_sky_light(normal, wd_light.ambient_sky.rgb, wd_light.ambient_ground.rgb);
+    let ambient = wd_ambient(normal, wd_to_camera(input.relative), input.relative);
     let local = wd_local_light(normal, wd_to_camera(input.relative), albedo, vec3f(0.0), 1.0, 0.0);
     return vec4f((albedo * (ambient + sun * wd_light.sun_front.rgb) + local) * wd_light.parameters.x, 1.0);
 }

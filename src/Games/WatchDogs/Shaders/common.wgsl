@@ -207,13 +207,6 @@ fn wd_reflection_fresnel(normal: vec3f, to_camera: vec3f, glossiness: f32, refle
     return s * pow(saturate(1.0 - ndotv), 5.0) + reflectance;
 }
 
-// Ambient.inc.fx's EvaluateAmbientSkyLight, high contrast.
-fn wd_ambient_sky_light(normal: vec3f, upper: vec3f, lower: vec3f) -> vec3f {
-    var weights = normal.z * vec2f(0.5, -0.5) + vec2f(0.5, 0.5);
-    weights *= weights;
-    return upper * weights.x + lower * weights.y;
-}
-
 // The sun's shadow at the pixel, by LightShadowFactor.
 fn wd_sun_shadow(relative: vec3f, normal: vec3f) -> f32 {
     return sun_shadow(relative, normal) * wd_light.parameters.y + wd_light.parameters.z;
@@ -257,14 +250,16 @@ fn wd_local_light(normal: vec3f, to_camera: vec3f, albedo: vec3f, specular: vec3
 }
 
 // meta\deferredlighting.fx's ComputePixel over a G-buffer: its occlusion on the albedo and the specular, the sun
-// (ProcessLight's SSunLight), the sky's ambient (ProcessAmbient without probes) and the reflection (ProcessReflection),
+// (ProcessLight's SSunLight), the light probes' ambient (LightProbes.fx) and the reflection (ProcessReflection),
 // then albedo times the diffuse plus the specular, by ExposureScale.
 fn wd_deferred_light(g: WdGBuffer, relative: vec3f) -> vec3f {
     let to_camera = wd_to_camera(relative);
     let normal = normalize(g.normal);
     let specular_power = exp2(13.0 * g.glossiness);
-    let albedo = g.albedo * g.ambient_occlusion;
-    let specular_intensity = g.specular_mask * g.ambient_occlusion;
+    // GBuffer.inc.fx keeps only VertexAOIntensity of the vertices' occlusion.
+    let ambient_occlusion = mix(1.0, g.ambient_occlusion, wd_light.ambient_sky.w);
+    let albedo = g.albedo * ambient_occlusion;
+    let specular_intensity = g.specular_mask * ambient_occlusion;
 
     var diffuse_sum = vec3f(0.0);
     var specular_sum = vec3f(0.0);
@@ -279,8 +274,7 @@ fn wd_deferred_light(g: WdGBuffer, relative: vec3f) -> vec3f {
     diffuse_sum += mix(back_colour, light_colour, wd_clamp_facing(-intensity, g.half_lambert, false, false)) * g.translucency;
     specular_sum += wd_specular(normal, to_camera, to_light, specular_power, g.reflectance, specular_intensity) * light_colour;
 
-    // The ambient: the sky above, the ground below.
-    diffuse_sum += wd_ambient_sky_light(normal, wd_light.ambient_sky.rgb, wd_light.ambient_ground.rgb);
+    diffuse_sum += wd_ambient(normal, to_camera, relative);
 
     // The reflection, by fresnel, glossiness and the specular occlusion, and by the occlusion; a character's wraps
     // towards the sky (skinReflectionWrap).
@@ -295,7 +289,7 @@ fn wd_deferred_light(g: WdGBuffer, relative: vec3f) -> vec3f {
         reflection *= wd_reflection_fresnel(normal, to_camera, g.glossiness, g.reflectance);
         reflection *= g.glossiness;
         reflection *= specular_intensity;
-        reflection *= g.ambient_occlusion;
+        reflection *= ambient_occlusion;
         specular_sum += reflection;
     }
 
@@ -305,7 +299,7 @@ fn wd_deferred_light(g: WdGBuffer, relative: vec3f) -> vec3f {
 
 // ForwardLighting.inc.fx's ComputeLighting for the sun and the ambient (SUN, AMBIENT, SAMPLE_SHADOW), for what is drawn
 // forward: (albedo times the diffuse and ambient) plus the specular by its colour, plus the reflection scaled by the
-// incoming light, by ExposureScale. The ambient is the sky's, the game's probes being absent.
+// incoming light, by ExposureScale. The ambient is the light probes'.
 struct WdForwardInput {
     albedo: vec3f,
     normal: vec3f,
@@ -321,7 +315,7 @@ struct WdForwardInput {
 fn wd_forward_light(input: WdForwardInput, relative: vec3f) -> vec3f {
     let to_camera = wd_to_camera(relative);
     let normal = normalize(input.normal);
-    let ambient = wd_ambient_sky_light(normal, wd_light.ambient_sky.rgb, wd_light.ambient_ground.rgb) * input.ambient_occlusion;
+    let ambient = wd_ambient(normal, to_camera, relative) * input.ambient_occlusion;
     let to_light = normalize(light.sun_direction.xyz);
     let n_dot_l = dot(normal, to_light);
     var facing = saturate(n_dot_l);

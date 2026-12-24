@@ -92,6 +92,25 @@ internal sealed class WatchDogsEnvironment
         };
     }
 
+    /// <summary>What the world's light probes are lit with at an hour, by the sun or the moon, whichever is the key light.</summary>
+    internal WatchDogsProbeLight ProbesAt(float hours, Vector3 sun, Vector3 moon, bool bySun, Vector3 keyLight)
+    {
+        float t = DayCycle.Wrap(hours) / 24;
+        static Vector3 White(float at) => Vector3.One;
+        var dome = new WatchDogsProbeLight.Dome((sky is null ? null : SkyGradient(sky, "kfgradSkyDomeColorSunSide", t)) ?? White,
+            (sky is null ? null : SkyGradient(sky, "kfgradSkyDomeColorSunOppositeSide", t)) ?? White,
+            sky is null ? 0 : Curve(sky, "curveSkyDomeIntensity", t));
+        var multipliers = new WatchDogsProbeLight.Multipliers(Curve(preset, "curveProbeSkyBounceMultiplier", t),
+            Curve(preset, "curveProbeSkyDirectMultiplier", t), Curve(preset, "curveProbeSunBounceMultiplier", t),
+            Curve(preset, "curveProbeSkySaturation", t), Curve(preset, "curveProbeScale", t),
+            Curve(preset, "curveProbeLocalLightsMultiplier", t), Curve(preset, "curveProbeBackgroundAmbientStrength", t));
+        return WatchDogsProbeLight.At(dome, multipliers, sun, moon, At(hours).Moon, bySun ? sun : moon, keyLight);
+    }
+
+    /// <summary>How much of the occlusion in a model's vertices darkens it, the probes having the rest.</summary>
+    internal float VertexOcclusion(float hours) =>
+        Child(preset, "AmbientOcclusion") is { } occlusion ? Curve(occlusion, "curveVertexAOMultiply", DayCycle.Wrap(hours) / 24) : 1;
+
     /// <summary>How the preset's AutoExposure exposes an hour: the luminance it aims for, the exposures it may take (in
     /// stops) and how fast it takes them.</summary>
     internal readonly record struct AutoExposure(float Target, float Minimum, float Maximum, float Speed);

@@ -37,10 +37,11 @@ internal sealed class WatchDogsSky : WorldPasses
     // The dome of clouds' lower and upper layers, then the ring's.
     private const uint CloudSlots = 4;
 
-    internal WatchDogsSky(ViewportRenderer renderer, WatchDogsEnvironment? preset, WatchDogsSkyTextures textures, ReadOnlySpan<Vector4> halos)
+    internal WatchDogsSky(ViewportRenderer renderer, WatchDogsEnvironment? preset, Func<string, byte[]?>? files, WatchDogsSkyTextures textures, ReadOnlySpan<Vector4> halos)
     {
         this.renderer = renderer;
         this.preset = preset;
+        Files = files;
         var device = renderer.Device;
         var sampler = device.CreateSampler(new SamplerDescriptor
         {
@@ -153,6 +154,9 @@ internal sealed class WatchDogsSky : WorldPasses
             },
         }));
     }
+
+    /// <summary>The game's files, which the light probes are read from.</summary>
+    internal Func<string, byte[]?>? Files { get; }
 
     internal override bool HasSky => true;
     internal override bool HasOpenWater => renderer.Camera.Eye.Z > 59;

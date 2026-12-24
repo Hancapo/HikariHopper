@@ -28,6 +28,9 @@ internal sealed class WatchDogsShaderFiles(Func<string, byte[]?>? files, WatchDo
     private readonly Metadata metadata = shared?.metadata ?? new Metadata(files);
 
     public WatchDogsEnvironment? Environment => metadata.Environment.Value;
+    /// <summary>The game's files, by path; null without a game.</summary>
+    public Func<string, byte[]?>? Files => files;
+
     public WatchDogsShaderFiles ForAsset() => new(files, this);
 
     // The high file holds just the sharpest level. The ordinary XBT starts at the next level down.

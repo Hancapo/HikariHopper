@@ -135,7 +135,7 @@ fn wd_shade(input: WdVaryings, front: bool) -> vec4f {
     let specular_term = incoming_light * wd_specular(normal_ws, vertex_to_camera_norm, to_light, specular_power.x, reflectance.x, 1.0);
 
     // DefaultAmbientProbesColour, set in code: the sky's ambient at the normal.
-    let ambient = wd_ambient_sky_light(normal_ws, wd_light.ambient_sky.rgb, wd_light.ambient_ground.rgb);
+    let ambient = wd_ambient(normal_ws, wd_to_camera(input.relative), input.relative);
     diffuse_term += ambient;
 
     let mix_diffuse = mix(water_color.rgb * ambient, overlay_map.rgb * diffuse_term * extra_params.xxx, overlay_map.a);
