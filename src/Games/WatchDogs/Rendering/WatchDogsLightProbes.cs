@@ -56,7 +56,8 @@ internal sealed class WatchDogsLightProbes : IDisposable
         {
             atlases[i] = device.CreateTexture(new TextureDescriptor
             {
-                Usage = TextureUsage.StorageBinding | TextureUsage.TextureBinding,
+                // Read back by the tests too.
+                Usage = TextureUsage.StorageBinding | TextureUsage.TextureBinding | TextureUsage.CopySrc,
                 Dimension = TextureDimension.D3,
                 Size = new Extent3D(GridX * AtlasAcross, GridY * AtlasDown, GridZ),
                 Format = TextureFormat.RGBA16Float,
@@ -180,6 +181,22 @@ internal sealed class WatchDogsLightProbes : IDisposable
         else if (stale)
             renderer.Queue.WriteBuffer<Vector4>(relight, 0, light.Relight);
         stale = false;
+    }
+
+    /// <summary>What an atlas holds at a texel, read back; for tests.</summary>
+    internal Vector4 Texel(int atlas, uint x, uint y, uint z)
+    {
+        var device = renderer.Device;
+        Buffer readback = device.CreateBuffer(new BufferDescriptor { Size = 256, Usage = BufferUsage.CopyDst | BufferUsage.MapRead });
+        CommandEncoder encoder = device.CreateCommandEncoder();
+        encoder.CopyTextureToBuffer(new TexelCopyTextureInfo { Texture = atlases[atlas], Origin = new Origin3D(x, y, z) },
+            new TexelCopyBufferInfo { Buffer = readback, Layout = new TexelCopyBufferLayout { BytesPerRow = 256, RowsPerImage = 1 } }, new Extent3D(1, 1, 1));
+        renderer.Queue.Submit(encoder.Finish());
+        readback.MapSync(MapMode.Read);
+        Half[] read = readback.GetConstMappedRange<Half[], Half>(0, 4, span => span.ToArray());
+        readback.Unmap();
+        readback.Destroy();
+        return new((float)read[0], (float)read[1], (float)read[2], (float)read[3]);
     }
 
     // The window's lowest volume, with the camera's in the middle.
