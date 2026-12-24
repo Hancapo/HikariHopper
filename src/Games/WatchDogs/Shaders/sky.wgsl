@@ -203,7 +203,7 @@ fn fs_water(input: SkyVertex) -> @location(0) vec4f {
     let reflected = reflect(ray, normal);
     let sky = wd_clouds(reflected, wd_sky_colour(reflected), 2.0);
     let fresnel = 0.025 + 0.975 * pow(1.0 - saturate(-dot(ray, normal)), 5.0);
-    let water = wd_light.ambient_sky.rgb * vec3f(0.08, 0.29, 0.32) * wd_light.parameters.x;
+    let water = wd_light.ambient_sky.rgb * vec3f(0.04, 0.11, 0.12) * wd_light.parameters.x;
     let glint = pow(saturate(dot(reflected, light.sun_direction.xyz)), 600.0);
     let point = input.ray + (scene.eye.xyz - scene.origin.xyz);
     let reflection = water_scene_reflection(point, vec3f(0.0, 0.0, 1.0), reflected, sky);

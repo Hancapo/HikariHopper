@@ -16,6 +16,12 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - Added street lamps and spotlights that illuminate nearby surfaces in the world viewer. Street lamps switch on at dusk. ([#514](https://github.com/Hancapo/HikariHopper/pull/514))
 
+### Changed
+
+#### Watch Dogs
+
+- Matched the world viewer’s sky, clouds, fog and exposure to the game’s clear weather at every hour.
+
 ### Fixed
 
 - Kept the selection on a visible texture after deleting one from a filtered list. ([#510](https://github.com/Hancapo/HikariHopper/pull/510))

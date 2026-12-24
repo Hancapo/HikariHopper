@@ -45,7 +45,9 @@ spotlights illuminate the streets. The viewer reads their positions and colours 
 - Tree branches use the stored cross-section directions, bark coordinates and shading.
   The trunk silhouette still uses six sides per ring. Leaf colour varies per tree and leaf.
   Leaf motion approximates wind. Traffic, crowds and mission state are not simulated.
-- Sky colours use the sun-facing and opposite gradients. Cloud placement and drift are approximate.
+- The sky, clouds, fog, exposure, bloom and tone curve follow the game's clear weather through the day. Other weather
+  is not available. Clouds change at the game's hours without blending, and their drift is approximate. Cloud shadows
+  and lens artefacts are omitted.
   Open water uses the city's configured level, moving normals and depth-based refraction.
   Nearby opaque surfaces reflect only while visible on screen. The sky supplies the rest of
   the reflection. Local water masks and physical wave displacement are missing.
