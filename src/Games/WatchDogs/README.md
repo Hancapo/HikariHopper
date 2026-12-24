@@ -24,6 +24,8 @@ spotlights illuminate the streets. The viewer reads their positions and colours 
 
 ## World preview limits
 
+- Ambient light comes from the city's light probes, fine ones near the camera and coarse ones further out. Interiors use
+  the street's probes, not their own.
 - Local lights use approximate falloff and switching times. They do not cast shadows or clip to
   walls, so some light can spill between rooms. The viewer draws the common lamp halo texture.
   Other flare types and scripted light effects are omitted.

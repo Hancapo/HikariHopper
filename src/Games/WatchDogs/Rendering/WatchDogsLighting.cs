@@ -16,6 +16,7 @@ internal sealed class WatchDogsLighting(ViewportRenderer renderer) : GameLightin
     private Texture? noProbes;
     private TextureView? noProbesView;
     private WatchDogsLightProbes? probes;
+    private bool probesShown;
     private WatchDogsEnvironment? environment;
     private WatchDogsProbeLight probeLight = new(new Vector4[11], new Vector3[4]);
     private float hour = float.NaN;
@@ -40,13 +41,23 @@ internal sealed class WatchDogsLighting(ViewportRenderer renderer) : GameLightin
         Update();
         if (renderer.ShownPasses is WatchDogsSky { Files: { } files })
         {
-            if (probes is null)
+            // A world opened again reads its files again.
+            if (probes?.Files != files)
             {
+                probes?.Dispose();
                 probes = new(renderer, files);
                 // The light groups take in the atlases.
                 renderer.CreateLightGroups();
             }
             probes.Update(encoder, renderer.Camera.Eye, probeLight, ProbeValues);
+            probesShown = true;
+        }
+        else if (probesShown)
+        {
+            // Back to a model, which has none.
+            renderer.Queue.WriteBuffer<Vector4>(ProbeValues, 16, [Vector4.Zero]);
+            probes?.Relight();
+            probesShown = false;
         }
         values[3].W = (float)renderer.SceneTime.TotalSeconds;
         renderer.Queue.WriteBuffer<Vector4>(buffer, 3 * 16, values.AsSpan(3, 1));

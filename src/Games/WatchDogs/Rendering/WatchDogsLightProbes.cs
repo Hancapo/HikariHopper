@@ -105,6 +105,9 @@ internal sealed class WatchDogsLightProbes : IDisposable
     /// <summary>The atlases the probes are lit from.</summary>
     internal TextureView[] Views { get; } = new TextureView[3];
 
+    /// <summary>The game's files the volumes are read from.</summary>
+    internal Func<string, byte[]?> Files => files;
+
     /// <summary>Whether volumes round the camera are still to be read or lit.</summary>
     internal bool Busy => reading is not null || window.Any(place => !resident.ContainsKey(place) && !absent.Contains(place));
 
@@ -223,7 +226,8 @@ internal sealed class WatchDogsLightProbes : IDisposable
             return files(place.Path) is { } bytes
                 ? LightProbeFile.Read(bytes).Volumes.FirstOrDefault(volume => !volume.IsInterior && volume.Data.Length == VolumeBytes) : null;
         }
-        catch (InvalidDataException)
+        // The world may be closed while its volumes are read.
+        catch (Exception error) when (error is InvalidDataException or IOException or ObjectDisposedException)
         {
             return null;
         }
