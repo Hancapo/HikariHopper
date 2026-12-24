@@ -27,7 +27,7 @@ internal sealed class WatchDogsWorldEnvironment(WatchDogsShaderFiles shaders, Wa
     public override bool Update(ViewportRenderer viewport, float hours)
     {
         if (!Reading && viewport.WorldPasses is not WatchDogsSky)
-            viewport.ShowWorldPasses(new WatchDogsSky(viewport, shaders.Environment, textures.GetAwaiter().GetResult(), lights.Halos));
+            viewport.ShowWorldPasses(new WatchDogsSky(viewport, shaders.Environment, shaders.Files, textures.GetAwaiter().GetResult(), lights.Halos));
         return false;
     }
 }

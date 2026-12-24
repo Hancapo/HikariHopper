@@ -141,7 +141,7 @@ fn wd_shade(input: WdVaryings, front: bool) -> vec4f {
 
     // Ambient: the sky's (the probes absent), by the occlusion (one: no OCCLUSION_IN_BINORMAL_ALPHA).
     let ambient_occlusion = 1.0;
-    diffuse_sum += wd_ambient_sky_light(normal, wd_light.ambient_sky.rgb, wd_light.ambient_ground.rgb) * ambient_occlusion;
+    diffuse_sum += wd_ambient(normal, wd_to_camera(input.relative), input.relative) * ambient_occlusion;
 
     // Reflection: dynamic, faded close to walls and borders by the depth behind (saturate(dist)), by fresnel, gloss,
     // the specular occlusion (one) and reflectionIntensity (one).

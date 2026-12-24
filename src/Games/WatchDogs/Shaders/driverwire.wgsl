@@ -88,7 +88,7 @@ fn wd_shade(input: WdVaryings, front: bool) -> vec4f {
     diffuse_sum += mix(back_colour, light_colour, wd_clamp_facing(intensity, false, false, false));
 
     // ambient, by an occlusion of one
-    diffuse_sum += wd_ambient_sky_light(normal_ws, wd_light.ambient_sky.rgb, wd_light.ambient_ground.rgb) * 1.0;
+    diffuse_sum += wd_ambient(normal_ws, wd_to_camera(input.relative), input.relative) * 1.0;
 
     var output_color = albedo * diffuse_sum;
 
