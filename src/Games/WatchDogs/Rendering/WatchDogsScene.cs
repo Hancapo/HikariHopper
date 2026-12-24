@@ -290,22 +290,19 @@ internal static partial class WatchDogsScene
         }
         Vector3 origin = box.IsEmpty ? Vector3.Zero : box.Center;
         var built = new SceneGeometry(positions.Length, patches * (side - 1) * (side - 1) * 6);
-        for (int v = 0; v < positions.Length; v++)
-            built.Add(new SurfaceVertex(positions[v] - origin, normals[v], new Vector4(1, 0, 0, 1),
-                (new Vector2(positions[v].X, positions[v].Y) - corner) / 256, Vector2.Zero, 0xFFFFFFFF, 0xFFFFFFFF));
-        // Two counter-clockwise triangles a cell, the same for every patch.
-        var cells = new ushort[(side - 1) * (side - 1) * 6];
-        for (int j = 0, c = 0; j < side - 1; j++)
-            for (int i = 0; i < side - 1; i++)
-            {
-                ushort a = (ushort)(j * side + i), b = (ushort)(a + 1), d = (ushort)(a + side + 1), e = (ushort)(a + side);
-                (cells[c], cells[c + 1], cells[c + 2], cells[c + 3], cells[c + 4], cells[c + 5]) = (a, b, d, a, d, e);
-                c += 6;
-            }
+        at = 0;
         var parts = new List<SurfacePart>();
         for (int k = 0; k < sector.Patches.Length; k++)
         {
-            if (sector.Patches[k] is null)
+            if (sector.Patches[k] is not { } patch)
+                continue;
+            int first = built.IndexCount, start = built.VertexCount;
+            int end = at + side * side;
+            for (; at < end; at++)
+                built.Add(new SurfaceVertex(positions[at] - origin, normals[at], new Vector4(1, 0, 0, 1),
+                    (new Vector2(positions[at].X, positions[at].Y) - corner) / 256, Vector2.Zero, uint.MaxValue, uint.MaxValue));
+            TerrainCells(built, patch, start, side, step);
+            if (built.IndexCount == first)
                 continue;
             int material = materials.IndexOf(surfaces[k]);
             if (material < 0)
@@ -313,9 +310,62 @@ internal static partial class WatchDogsScene
                 material = materials.Count;
                 materials.Add(surfaces[k]);
             }
-            AddPart(built, parts, cells, parts.Count * side * side, side * side, material, 0, true, ScenePasses.Main | ScenePasses.Shadow, clockwise: false);
+            FinishPart(built, parts, first, start, built.VertexCount - start, material, 0, true, ScenePasses.Main | ScenePasses.Shadow);
         }
         return Finished(name, box, origin, built, parts, materials, []);
+    }
+
+    private static void TerrainCells(SceneGeometry built, TerrainPatch patch, int start, int side, int step)
+    {
+        void Quad(uint a, uint b, uint c, uint d)
+        {
+            var indices = built.AddIndices(6);
+            (indices[0], indices[1], indices[2], indices[3], indices[4], indices[5]) = (a, b, c, a, c, d);
+        }
+
+        uint Midpoint(uint a, uint b)
+        {
+            var left = built[start + (int)a];
+            var right = built[start + (int)b];
+            uint index = (uint)(built.VertexCount - start);
+            built.Add(left with
+            {
+                Position = (left.Position + right.Position) * .5f,
+                Normal = Vector3.Normalize(left.Normal + right.Normal),
+                Uv0 = (left.Uv0 + right.Uv0) * .5f,
+            });
+            return index;
+        }
+
+        for (int j = 0; j < side - 1; j++)
+            for (int i = 0; i < side - 1; i++)
+            {
+                int x = i * step, y = j * step;
+                uint a = (uint)(j * side + i), b = a + 1, d = a + (uint)side, c = d + 1;
+                bool sw = patch.IsHole(x, y);
+                if (step == 1)
+                {
+                    if (!sw) Quad(a, b, c, d);
+                    continue;
+                }
+                bool se = patch.IsHole(x + 1, y), ne = patch.IsHole(x + 1, y + 1), nw = patch.IsHole(x, y + 1);
+                if (sw && se && ne && nw)
+                    continue;
+                if (!sw && !se && !ne && !nw)
+                {
+                    Quad(a, b, c, d);
+                    continue;
+                }
+
+                // Split only coarse cells straddling a cutout. Stay on the original
+                // triangles so the new edge vertices meet unsplit neighbours.
+                uint south = Midpoint(a, b), east = Midpoint(b, c), north = Midpoint(d, c), west = Midpoint(a, d);
+                uint middle = Midpoint(a, c);
+                if (!sw) Quad(a, south, middle, west);
+                if (!se) Quad(south, b, east, middle);
+                if (!ne) Quad(middle, east, c, north);
+                if (!nw) Quad(west, middle, north, d);
+            }
     }
 
     // Adds a part of triangles whose indexes count from baseVertex, over the corners vertices from there. Watch Dogs'
