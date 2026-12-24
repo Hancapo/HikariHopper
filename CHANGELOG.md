@@ -20,7 +20,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### Watch Dogs
 
-- Matched the world viewer’s sky, clouds, fog and exposure to the game’s clear weather at every hour.
+- Matched the world viewer’s sky, clouds, fog and exposure to the game’s clear weather at every hour. ([#516](https://github.com/Hancapo/HikariHopper/pull/516))
 
 ### Fixed
 
