@@ -507,7 +507,8 @@ internal sealed unsafe partial class ViewportRenderer
         vectors[31] = shadowDepths;
         vectors[32] = new Vector4(0, 0, ShadowResolution, shadows && key.Direction.Z > 0 ? 1 : 0);
         // Without bloom, the tone map adds none.
-        vectors[33] = Bloom ? Timecycle.BloomParameters(cycle) : Timecycle.BloomParameters(cycle) with { Y = 0 };
+        Vector4 bloom = ShownPasses?.Bloom ?? Timecycle.BloomParameters(cycle);
+        vectors[33] = Bloom ? bloom : bloom with { Y = 0 };
         vectors[34] = new Vector4((float)waterTime, (float)lodFadeTime, Camera.Near, 0);
         queue.WriteBuffer(lightBuffer!, 0, (ReadOnlySpan<float>)values);
         // Each game's own block (GameLighting), but those the GPU writes.

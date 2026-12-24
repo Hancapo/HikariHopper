@@ -82,10 +82,11 @@ public sealed class WatchDogsEnvironmentTests
         root.Children.Add(sky);
         byte[] bytes = new FcbFile(root).Write();
         var env = WatchDogsEnvironment.Read(path => path.EndsWith(@"\sky.lib", StringComparison.Ordinal) ? bytes : lighting(path))!;
-        var values = new Vector4[24];
+        var values = new Vector4[WatchDogsEnvironment.AtmosphereVectors];
         env.Atmosphere(6, .5f, values);
-        Assert.Equal(new Vector4(.5f, 0, .5f, 1), values[8]);
-        Assert.Equal(new Vector4(0, 0, 0, 1), values[15]);
+        // From the horizon up to straight overhead.
+        Assert.Equal(new Vector4(.5f, 0, .5f, 1), values[12]);
+        Assert.Equal(new Vector4(0, 0, 0, 1), values[27]);
         Assert.Equal(Vector4.Zero, values[0]);
         Assert.Equal(new Vector4(1, 0, .25f, 0), env.CityLights(24));
         Assert.Equal(new Vector4(0, 0, .25f, 0), env.CityLights(12));
@@ -112,5 +113,76 @@ public sealed class WatchDogsEnvironmentTests
         Assert.Equal(environment.At(6).SunFront, environment.At(30).SunFront);
         Assert.Null(WatchDogsEnvironment.Read(Library(), "No.Such.Preset"));
         Assert.Null(WatchDogsEnvironment.Read(_ => null));
+    }
+
+    private static FcbObject Node(string name, params FcbObject[] children)
+    {
+        var node = new FcbObject(name);
+        node.Children.AddRange(children);
+        return node;
+    }
+
+    private static byte[] LibraryOf(string name, params FcbObject[] children)
+    {
+        var preset = Node("preset", children);
+        preset.SetString("text_hidName", name);
+        return new FcbFile(Node("lib", preset)).Write();
+    }
+
+    [Fact]
+    public void Fog_curves_are_keyed_in_hours()
+    {
+        FcbObject Layer(string name, float height, float noon)
+        {
+            var layer = Node(name, Curve("curveDensity", new(0, 0, 4, noon / 3), new(12, noon, -4, -noon / 3)), Curve("curveHeightFalloff", new Vector4(0, .5f, 0, 0)));
+            layer.Set("fHeightBase", height);
+            return layer;
+        }
+        var fog = Node("FogNextGen", Layer("FogBottom", 80, 2), Layer("FogTop", 500, 4), Gradient("gradColor", (0, 0xFFFFFFFF)), Curve("curveFogMax", new Vector4(0, .4f, 0, 0)));
+        fog.Set("fGamma", 2f);
+        byte[] bytes = LibraryOf("E3_2013.Clear_Fog", fog);
+        Func<string, byte[]?> lighting = Library();
+        var environment = WatchDogsEnvironment.Read(path => path.EndsWith("environmentfog.lib", StringComparison.Ordinal) ? bytes : lighting(path))!;
+        var values = new Vector4[WatchDogsEnvironment.AtmosphereVectors];
+        environment.Atmosphere(6, 1, values);
+        Assert.Equal(1, values[0].X, 3);
+        Assert.Equal(2, values[0].Y, 3);
+        Assert.Equal(new Vector2(.5f), new Vector2(values[0].Z, values[0].W));
+        Assert.Equal(new Vector4(80, 500, .4f, 2), values[1]);
+        Assert.Equal(new Vector4(1, 1, 1, 0), values[2]);
+    }
+
+    [Fact]
+    public void Clouds_follow_the_hours_steps_round_the_day()
+    {
+        FcbObject Shape(string name, string texture)
+        {
+            var lower = new FcbObject("LowerLayer");
+            lower.SetString("text_fileAlbedo", texture);
+            lower.Set("vector2Tiling", new Vector2(5, 5));
+            lower.Set("fSpeed", -.05f);
+            var shape = Node(name, lower);
+            shape.Set("fVerticalScale", 2f);
+            return shape;
+        }
+        FcbObject Step(byte hour)
+        {
+            var step = Node("Step", Shape("PlaneShape", $"plane{hour}.xbt"), Shape("RingShape", $"ring{hour}.xbt"));
+            step.Fields[DogsFury.Hashing.NameHash.Compute("iHour")] = [hour];
+            return step;
+        }
+        byte[] bytes = LibraryOf("CloudGeneric_01.CloudGeneric_01.Cumulonimbus_02", Node("TimeOfDaySteps", Step(13), Step(7)));
+        Func<string, byte[]?> lighting = Library();
+        var environment = WatchDogsEnvironment.Read(path => path.EndsWith("clouds.lib", StringComparison.Ordinal) ? bytes : lighting(path))!;
+        Assert.Equal([7, 13], environment.CloudSteps.Select(step => step.Hour));
+        Assert.Equal(7, environment.CloudsAt(12.9f)!.Hour);
+        Assert.Equal(13, environment.CloudsAt(23)!.Hour);
+        // Before the first step, the day before's last still holds.
+        Assert.Equal(13, environment.CloudsAt(3)!.Hour);
+        var plane = environment.CloudsAt(8)!.Plane;
+        Assert.Equal(new("plane7.xbt", 5, -.05f), plane.Lower);
+        Assert.Equal("", plane.Upper.Texture);
+        Assert.Equal(2, plane.VerticalScale);
+        Assert.Null(WatchDogsEnvironment.Read(lighting)!.CloudsAt(12));
     }
 }

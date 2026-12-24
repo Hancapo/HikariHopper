@@ -7,7 +7,8 @@ namespace HikariHopper.Games.WatchDogs;
 
 internal sealed class WatchDogsLighting(ViewportRenderer renderer) : GameLighting
 {
-    internal const int Bytes = 31 * 16;
+    private const int CityLights = 6 + WatchDogsEnvironment.AtmosphereVectors;
+    internal const int Bytes = (CityLights + 1) * 16;
     private readonly Vector4[] values = new Vector4[Bytes / 16];
     private Buffer? buffer;
     private WatchDogsEnvironment? environment;
@@ -45,7 +46,7 @@ internal sealed class WatchDogsLighting(ViewportRenderer renderer) : GameLightin
         float night = Math.Clamp((MathF.Abs(hour - 12) - 5) / 2, 0, 1);
         values[4] = new(DayCycle.SunDirection(hour, renderer.Sky), DayCycle.Wrap(hour));
         values[5] = new(DayCycle.MoonDirection(hour, renderer.Sky), night);
-        values[30] = world ? environment?.CityLights(hour) ?? new Vector4(night) : Vector4.One;
+        values[CityLights] = world ? environment?.CityLights(hour) ?? new Vector4(night) : Vector4.One;
         if (environment?.At(hour) is { } sample)
         {
             var fades = DayCycle.Fades(hour, renderer.Sky);
@@ -55,7 +56,7 @@ internal sealed class WatchDogsLighting(ViewportRenderer renderer) : GameLightin
             float contribution = Math.Clamp(sample.ShadowContribution, 0, 1);
             values[3] = new(sample.ExposureScale, contribution, 1 - contribution, 0);
             if (world)
-                environment.Atmosphere(hour, sample.ExposureScale, values.AsSpan(6, 24));
+                environment.Atmosphere(hour, sample.ExposureScale, values.AsSpan(6, WatchDogsEnvironment.AtmosphereVectors));
         }
         else
         {
@@ -66,6 +67,11 @@ internal sealed class WatchDogsLighting(ViewportRenderer renderer) : GameLightin
         }
         renderer.Queue.WriteBuffer(buffer, 0, values);
     }
+
+    // Its world is exposed and tone-mapped as its own post-process does it (exposure.wgsl, tonemap.wgsl).
+    internal override string ToneMapModule => "watchdogs/tonemap";
+    internal override string ExposureModule => "watchdogs/exposure";
+    internal override bool PostShown => renderer.ShownPasses is WatchDogsSky;
 
     public override void Dispose() => buffer?.Destroy();
 }
