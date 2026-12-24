@@ -38,8 +38,7 @@ public sealed class WatchDogsMaterialTests
     {
         foreach (string type in new[] { "WindowLight", "NeonSign", "Unlit" })
         {
-            var file = new MaterialFile("light", type);
-            file.Parameters.Add(new MaterialParameter(NameHash.Compute("BlendingType"), MaterialValueKind.Int, 0, BitConverter.GetBytes(2)));
+            var file = new MaterialFile("light", type) { Blending = MaterialBlending.Additive };
             var material = WatchDogsMaterial.From(file, null, _ => null)!;
             var surface = WatchDogsSurface.Shaded(material);
             Assert.True(surface.DrawnInWorld);
@@ -48,6 +47,22 @@ public sealed class WatchDogsMaterialTests
             Assert.Equal(1, Floats(material)[127]);
         }
         Assert.False(WatchDogsSurface.PlainSurface("unsupported", added: true).DrawnInWorld);
+    }
+
+    [Fact]
+    public void A_lamps_glow_is_added_and_keeps_its_switched_off_colour()
+    {
+        var file = new MaterialFile("Globe_Unlit_Additive", "Unlit") { Flags = MaterialFlags.Unlit, Blending = MaterialBlending.Additive };
+        file.Parameters.Add(new MaterialParameter(NameHash.Compute("IsAffectedByTimeOfDay"), MaterialValueKind.Bool, 0, [1]));
+        file.Parameters.Add(Parameter("LightOffColor", MaterialValueKind.Float3, .1f, .2f, .3f));
+        // As a file has it, read back from its bytes.
+        var material = WatchDogsMaterial.From(MaterialFile.Read(file.Write()), null, _ => null)!;
+        float[] f = Floats(material);
+        Assert.True(material.Blended && material.Additive);
+        Assert.False(material.DoubleSided || material.AlphaTest);
+        Assert.Equal(1, f[4 * 4 + 2]);
+        Assert.Equal(1, f[6 * 4]);
+        Assert.Equal([.1f, .2f, .3f], f[(8 * 4)..(8 * 4 + 3)]);
     }
 
     [Fact]
@@ -96,12 +111,10 @@ public sealed class WatchDogsMaterialTests
     [Fact]
     public void Its_variation_follows_its_textures_and_modes()
     {
-        var file = new MaterialFile("horse", "DriverGeneric");
+        var file = new MaterialFile("horse", "DriverGeneric") { Flags = MaterialFlags.TwoSided | MaterialFlags.AlphaTest };
         file.Parameters.Add(Path("NormalTexture1", "n.xbt"));
         file.Parameters.Add(Path("SpecularTexture1", "m.xbt"));
         file.Parameters.Add(new MaterialParameter(NameHash.Compute("UseColorizeDiffuse1"), MaterialValueKind.Bool, 0, [1]));
-        file.Parameters.Add(new MaterialParameter(NameHash.Compute("AlphaTestEnabled"), MaterialValueKind.Bool, 0, [1]));
-        file.Parameters.Add(new MaterialParameter(NameHash.Compute("TwoSided"), MaterialValueKind.Bool, 0, [1]));
         var any = new Texture("t", new CommonFury.Textures.TextureSurface(4, 4, GameFormat.BC1Unorm, 1, new byte[8]));
         var material = WatchDogsMaterial.From(file, MaterialDescriptor.Read(Descriptor), _ => (any, false));
         // Colorize mode 1 (the descriptor's default): by the mask's green, which needs the mask.

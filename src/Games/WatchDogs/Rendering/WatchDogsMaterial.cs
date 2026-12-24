@@ -79,7 +79,7 @@ internal sealed class WatchDogsMaterial
     /// <summary>The material ready for its type's shader; null for a type not ported yet.</summary>
     /// <param name="loadTexture">Loads a texture by path, with its profile's colour space (true for sRGB); null when it isn't found.</param>
     /// <param name="meshBounds">The box of the model it's on, which the engine gives some vertex stages (Mesh_BoundingBoxMin and Max).</param>
-    /// <param name="decal">The mesh is a decal even if its material omits BlendingType.</param>
+    /// <param name="decal">The mesh is a road marking, blended whatever its material stores.</param>
     public static WatchDogsMaterial? From(MaterialFile file, MaterialDescriptor? descriptor, Func<string, (Texture Texture, bool Srgb)?> loadTexture,
         (Vector3 Min, Vector3 Max) meshBounds = default, bool decal = false)
     {
@@ -148,6 +148,16 @@ internal sealed class WatchDogsMaterialReader
         }
         return values;
     }
+
+    /// <summary>
+    /// The descriptors' TwoSided, AlphaTestEnabled and BlendingType: files keep them in their render state, not among the
+    /// values <see cref="Value"/> finds.
+    /// </summary>
+    public bool TwoSided => File.Flags.HasFlag(MaterialFlags.TwoSided);
+
+    public bool AlphaTest => File.Flags.HasFlag(MaterialFlags.AlphaTest);
+
+    public MaterialBlending Blending => File.Blending;
 
     /// <summary>The first float of <see cref="Value"/>.</summary>
     public float Scalar(string name, float fallback = 0) => Value(name, 1, fallback)[0];

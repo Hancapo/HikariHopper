@@ -31,8 +31,8 @@ internal static class DriverHair
 
         var m = r.Material;
         m.ColourSlot = 0;
-        m.AlphaTest = r.Flag("AlphaTestEnabled") && (mask || alpha);
-        m.DoubleSided = r.Flag("TwoSided");
+        m.AlphaTest = r.AlphaTest && (mask || alpha);
+        m.DoubleSided = r.TwoSided;
         r.Put(8, r.Define(normalMap, "NORMALMAP"), r.Define(mask, "SPECULARMAP"), r.Define(alpha && m.AlphaTest, "ALPHAMAP"),
             r.Define(m.AlphaTest, "ALPHA_TEST"));
         r.Put(9, r.Define(r.Flag("UseColorMask"), "COLORMASK"), r.Define(r.Integer("DiffuseColor1BlendingType") == 1, "DIFFUSECOLOR_OVERLAY"));

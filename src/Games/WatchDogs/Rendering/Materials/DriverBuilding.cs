@@ -1,3 +1,5 @@
+using DogsFury.Materials;
+
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
@@ -35,9 +37,9 @@ internal static class DriverBuilding
 
         var m = r.Material;
         m.ColourSlot = 0;
-        m.AlphaTest = r.Flag("AlphaTestEnabled");
-        m.Blended = r.Integer("BlendingType") != 0;
-        m.DoubleSided = r.Flag("TwoSided");
+        m.AlphaTest = r.AlphaTest;
+        m.Blended = r.Blending != MaterialBlending.Opaque;
+        m.DoubleSided = r.TwoSided;
         bool matcap = r.Integer("ReflectionType") == 3 && diffuse2 && !m.Blended;
         int colorize = r.Flag("UseColorizeDiffuse1") ? r.Integer("ColorizeDiffuse1Mode", 1) : -1;
         if ((colorize == 1 && !mask) || matcap)

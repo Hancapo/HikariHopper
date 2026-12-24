@@ -103,7 +103,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
                 default:
                     var palette = key.Extension is WallAsset or RoofAsset ? palettes.GetOrAdd(key.Member, Palette) : null;
                     var overrides = key.Extension is ModelAsset or FacadeAsset && key.Member != 0 ? variants[(int)key.Member - 1] : null;
-                    scene = WatchDogsScene.Read(name, data, files.Read, out distances, shaders, key.Hash, key.Extension == WallAsset,
+                    scene = WatchDogsScene.Read(name, data, files.Read, out distances, shaders, key.Extension == WallAsset,
                         palette, overrides, files.Read, facade: key.Extension == FacadeAsset);
                     break;
             }

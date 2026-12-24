@@ -32,7 +32,7 @@ internal static class DriverGlass
         var m = r.Material;
         m.ColourSlot = 0;
         m.Blended = true;
-        m.DoubleSided = r.Flag("TwoSided");
+        m.DoubleSided = r.TwoSided;
         r.Put(8, r.Define(diffuse, "DIFFUSETEXTURE"), r.Define(diffuse && r.Flag("UseDiffuseAsAlpha"), "USE_DIFFUSE_AS_ALPHA"),
             r.Define(mask, "SPECULARMAP"), r.Define(normalMap, "NORMALMAP"));
         r.Define(damageStates, "DAMAGE_STATES");

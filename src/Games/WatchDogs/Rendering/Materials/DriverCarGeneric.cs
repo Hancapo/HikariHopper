@@ -1,3 +1,5 @@
+using DogsFury.Materials;
+
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
@@ -33,9 +35,9 @@ internal static class DriverCarGeneric
 
         var m = r.Material;
         m.ColourSlot = 0;
-        m.DoubleSided = r.Flag("TwoSided");
-        m.Blended = r.Integer("BlendingType") != 0;
-        m.AlphaTest = r.Flag("AlphaTestEnabled") && !m.Blended;
+        m.DoubleSided = r.TwoSided;
+        m.Blended = r.Blending != MaterialBlending.Opaque;
+        m.AlphaTest = r.AlphaTest && !m.Blended;
         bool matcap = r.Integer("ReflectionType") == 3 && diffuse2 && !m.Blended && !m.AlphaTest;
         r.Put(10, r.Define(normalMap, "NORMALMAP"), r.Define(mask, "SPECULARMAP"), r.Define(diffuse2 && (mask || matcap), "DIFFUSETEXTURE2"),
             r.Define(alpha && (m.AlphaTest || m.Blended), "ALPHAMAP"));

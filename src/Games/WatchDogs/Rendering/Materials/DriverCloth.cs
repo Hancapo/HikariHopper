@@ -34,8 +34,8 @@ internal static class DriverCloth
 
         var m = r.Material;
         m.ColourSlot = 0;
-        m.AlphaTest = r.Flag("AlphaTestEnabled");
-        m.DoubleSided = r.Flag("TwoSided");
+        m.AlphaTest = r.AlphaTest;
+        m.DoubleSided = r.TwoSided;
         int maskGreenChannelMode = r.Integer("MaskGreenChannelMode");
         r.Put(10, [.. r.Value("NormalOffset2", 2), maskGreenChannelMode]);
         r.Put(11, r.Define(normalMap, "NORMALMAP"), r.Define(normalMap && normalMap2, "NORMALMAP2"), r.Define(diffuse2, "DIFFUSE2"),

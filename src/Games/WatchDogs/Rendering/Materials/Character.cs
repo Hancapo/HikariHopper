@@ -32,8 +32,8 @@ internal static class Character
 
         var m = r.Material;
         m.ColourSlot = 0;
-        m.AlphaTest = r.Flag("AlphaTestEnabled");
-        m.DoubleSided = r.Flag("TwoSided");
+        m.AlphaTest = r.AlphaTest;
+        m.DoubleSided = r.TwoSided;
         int maskGreenChannelMode = r.Integer("MaskGreenChannelMode");
         // The alpha test's reference is the engine's RenderState AlphaValues.x, set in code: one half until it's known.
         r.Put(10, maskGreenChannelMode, .5f);

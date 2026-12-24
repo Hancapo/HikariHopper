@@ -27,7 +27,7 @@ internal static class WindowLight
         m.ColourSlot = 0;
         m.Blended = true;
         m.Additive = true;
-        m.DoubleSided = r.Flag("TwoSided");
+        m.DoubleSided = r.TwoSided;
         // The vertex stage's pull towards the camera "to prevent zfighting of the windows layer and the buildings" (not a
         // low-res building's, which pulls 0.15 + 0.002 per metre).
         m.CameraPull = (.02f, .0002f);
