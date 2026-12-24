@@ -36,6 +36,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 #### Watch Dogs
 
 - Fixed lamps, signs and light beams showing as solid black shapes by day. Decals now blend into what’s behind them, and fences and girders show their gaps. ([#518](https://github.com/Hancapo/HikariHopper/pull/518))
+- Fixed steps in the road where streets meet intersections in the world viewer. Roads now curve up towards the middle, as in the game. ([#519](https://github.com/Hancapo/HikariHopper/pull/519))
 - Fixed the world viewer loading outdated files after a game update or a new mod. ([#512](https://github.com/Hancapo/HikariHopper/pull/512))
 - Fixed stretched and misaligned sidewalk textures in the world viewer. ([#513](https://github.com/Hancapo/HikariHopper/pull/513))
 - Fixed terrain covering walkways, steps and building entrances in the world viewer. ([#515](https://github.com/Hancapo/HikariHopper/pull/515))
