@@ -77,7 +77,7 @@ internal static partial class WatchDogsScene
             }
             int first = built.VertexCount, start = built.IndexCount;
             foreach (var strip in group)
-                AddStrip(strip, group.Key.IsMarking ? Pliable(profiles[strip.Profile]) : OnRoad(strip, road, profiles), box.Center, built, first, pavement, medians);
+                AddStrip(strip, group.Key.IsMarking ? Pliable(profiles[strip.Profile]) : Lapped(OnRoad(strip, road, profiles)), box.Center, built, first, pavement, medians);
             if (built.IndexCount > start)
                 FinishPart(built, parts, start, first, built.VertexCount - first, Slot(group.Key.Material, group.Key.IsMarking), 0, true,
                     group.Key.IsMarking ? ScenePasses.Main : ScenePasses.Main | ScenePasses.Shadow);
@@ -122,6 +122,30 @@ internal static partial class WatchDogsScene
         };
     }
 
+    // Where a road bends beside a junction, the junction's mesh takes the bend in other steps. A lip under the neighbour
+    // fills the sliver between them.
+    internal static RoadProfile Lapped(RoadProfile road)
+    {
+        const float Lip = .05f, Drop = .01f;
+        if (!road.IsRoad)
+            return road;
+        List<RoadProfileVertex> section = [.. road.Section];
+        List<RoadProfileEdge> edges = [.. road.Edges];
+        float left = road.Section.Min(v => v.Position.X), right = road.Section.Max(v => v.Position.X);
+        foreach (var edge in road.Edges)
+            foreach (var (outer, inner) in new[] { (edge.A, edge.B), (edge.B, edge.A) })
+            {
+                var (v, from) = (road.Section[outer], road.Section[inner]);
+                float across = v.Position.X - from.Position.X;
+                if (across == 0 || v.Position.X != (across < 0 ? left : right))
+                    continue;
+                float shift = MathF.CopySign(Lip, across);
+                edges.Add(outer == edge.A ? new(section.Count, outer) : new(outer, section.Count));
+                section.Add(v with { Position = v.Position + new Vector2(shift, -Drop), Uv = v.Uv + (v.Uv - from.Uv) * (shift / across) });
+            }
+        return road with { Section = [.. section], Edges = [.. edges] };
+    }
+
     // Roads are higher in the middle. Paint wider than half a metre needs vertices in between to follow them.
     internal static RoadProfile Pliable(RoadProfile paint)
     {
@@ -158,31 +182,117 @@ internal static partial class WatchDogsScene
         return (incoming + outgoing) / scale;
     }
 
-    // A sidewalk wider than the bend would fold back over itself. Intersect its
-    // two back edges and extend the curb tangents until they meet that section.
-    private static (float Before, float After, Vector3 Back, float Width) SidewalkCorner(RoadProfile profile,
-        Vector3 origin, Vector3 delta, Quaternion first, Quaternion last)
+    // A place along a spline: its position, and the frame across and up from it.
+    private static (Vector3 Position, Vector3 Right, Vector3 Up) Along(ReadOnlySpan<RoadKnot> knots, float at)
     {
-        Vector3 start = Vector3.Transform(Vector3.UnitX, first), end = Vector3.Transform(Vector3.UnitX, last);
-        float turn = Vector3.Cross(start, end).Z;
-        if (turn < .25f)
-            return default;
-        float width = -profile.Section.Min(p => p.Position.X);
-        if (width <= 0)
-            return default;
-        var span = delta + width * (start - end);
-        float before = -Vector3.Dot(span, end) / turn;
-        float after = Vector3.Dot(span, start) / turn;
-        if (before <= 0 || after <= 0 || Math.Max(before, after) >= 2 * width)
-            return default;
-        var back = origin - before * Vector3.Transform(Vector3.UnitY, first) - width * start;
-        return (before, after, back, width);
+        int i = Math.Clamp((int)at, 0, knots.Length - 2);
+        float t = at - i;
+        var (a, b) = (knots[i], knots[i + 1]);
+        Vector3 delta = b.Position - a.Position;
+        float length = delta.Length();
+        var start = new Quaternion(a.Frame.X, a.Frame.Y, a.Frame.Z, a.Frame.W);
+        var end = new Quaternion(b.Frame.X, b.Frame.Y, b.Frame.Z, b.Frame.W);
+        Quaternion rotation = Quaternion.Slerp(start, end, t);
+        Vector3 t0 = (a.Outgoing > 0 ? a.Outgoing : length) * Vector3.Transform(Vector3.UnitY, start);
+        Vector3 t1 = (b.Incoming > 0 ? b.Incoming : length) * Vector3.Transform(Vector3.UnitY, end);
+        return (Vector3.Lerp(a.Position, b.Position, t) + t * (1 - t) * ((1 - t) * (t0 - delta) - t * (t1 - delta)),
+            Vector3.Transform(Vector3.UnitX, rotation), Vector3.Transform(Vector3.UnitZ, rotation));
+    }
+
+    // Points of a spline at most two metres and ten degrees apart, Offset metres to its right.
+    private static IEnumerable<(Vector3 Position, Vector3 Up)> Edge(RoadEdge edge)
+    {
+        float direction = edge.To < edge.From ? -1 : 1, at = edge.From;
+        while (true)
+        {
+            var (position, right, up) = Along(edge.Knots.Span, at);
+            yield return (position + right * edge.Offset, up);
+            if (at == edge.To)
+                yield break;
+            float next = direction > 0 ? Math.Min(MathF.Floor(at) + 1, edge.To) : Math.Max(MathF.Ceiling(at) - 1, edge.To);
+            var (ahead, turned, _) = Along(edge.Knots.Span, next);
+            float bend = MathF.Acos(Math.Clamp(Vector3.Dot(right, turned), -1, 1));
+            float steps = MathF.Max(MathF.Ceiling(Vector3.Distance(position, ahead) / 2), MathF.Ceiling(bend / (MathF.PI / 18)));
+            at = steps <= 1 ? next : at + (next - at) / Math.Min(steps, 64);
+        }
+    }
+
+    // A corner's sidewalk is a fan. It follows the first road's curb, the corner and the second road's curb, all joined to
+    // where the back edges of the two roads' sidewalks meet. Its texture lies flat from that point, one repeat to the
+    // sidewalk's width, half a right angle off the corner's middle.
+    private static bool AddCorner(RoadSpline strip, RoadProfile profile, Vector3 origin, SceneGeometry built, int first)
+    {
+        float width = -profile.Section.Min(point => point.Position.X);
+        if (strip.Before is not { } before || strip.After is not { } after || width <= 0 || strip.Knots.Length < 2)
+            return false;
+        Vector3 Far(RoadEdge edge)
+        {
+            var (position, right, _) = Along(edge.Knots.Span, edge.From);
+            return position + right * (edge.Offset + MathF.CopySign(width, edge.Offset));
+        }
+        var (start, end) = (Far(before), Far(after));
+        var path = new List<(Vector3 Position, Vector3 Up, Vector3 Back)>();
+        void Add(IEnumerable<(Vector3 Position, Vector3 Up)> points, Vector3 from, Vector3 to)
+        {
+            var stretch = points.ToList();
+            for (int i = 0; i < stretch.Count; i++)
+                if (path.Count == 0 || Vector3.DistanceSquared(path[^1].Position, stretch[i].Position) > .0001f)
+                    path.Add((stretch[i].Position, stretch[i].Up, Vector3.Lerp(from, to, (float)i / Math.Max(stretch.Count - 1, 1))));
+        }
+        var road = Edge(before).ToList();
+        var other = Edge(after).Reverse().ToList();
+        Add(road, start, start);
+        Add(Edge(new RoadEdge(strip.Knots, strip.Start, strip.End, 0)), start, end);
+        Add(other, end, end);
+        if (path.Count < 2)
+            return false;
+
+        Vector3 Heading(List<(Vector3 Position, Vector3 Up)> edge) => Normalized((edge[^1].Position - edge[0].Position) with { Z = 0 }, Vector3.Zero);
+        Vector3 back = (start + end) / 2;
+        Vector3 middle = Normalized(Heading(road) - Heading(other), Normalized((path[path.Count / 2].Position - back) with { Z = 0 }, Vector3.UnitX));
+        var u = Vector3.Transform(middle, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathF.PI / 4));
+        var v = Vector3.Cross(Vector3.UnitZ, u);
+        bool mirror = profile.Mirror != strip.Reversed;
+        float height = profile.Origin(strip).Y;
+        int previous = -1;
+        foreach (var (position, up, behind) in path)
+        {
+            int current = built.VertexCount - first;
+            Vector3 inwards = (behind - position) / width, outwards = Normalized(-inwards, Vector3.UnitX);
+            foreach (var point in profile.Section)
+            {
+                Vector3 place = position - inwards * point.Position.X + up * (height + point.Position.Y);
+                Vector3 face = Normalized(outwards * point.Normal.X + up * point.Normal.Y, up);
+                var uv = new Vector2(Vector3.Dot(place - back, u), Vector3.Dot(place - back, v)) / width;
+                built.Add(new SurfaceVertex(place - origin, face, new Vector4(u, 1), uv, Vector2.Zero, uint.MaxValue, uint.MaxValue));
+            }
+            if (previous >= 0)
+                Join(built, profile, mirror, previous, current);
+            previous = current;
+        }
+        return true;
+    }
+
+    private static void Join(SceneGeometry built, RoadProfile profile, bool mirror, int previous, int current)
+    {
+        Span<uint> indices = built.AddIndices(6 * profile.Edges.Length);
+        foreach (var edge in profile.Edges)
+        {
+            var (start, end) = mirror ? (edge.B, edge.A) : (edge.A, edge.B);
+            indices[0] = (uint)(previous + start);
+            indices[1] = indices[4] = (uint)(previous + end);
+            indices[2] = indices[3] = (uint)(current + start);
+            indices[5] = (uint)(current + end);
+            indices = indices[6..];
+        }
     }
 
     // Sweep the cross-section along the spline. Follow the road's
     // control frames and accumulated distance so adjacent pieces keep the same dash phase.
     private static void AddStrip(RoadSpline strip, RoadProfile profile, Vector3 origin, SceneGeometry built, int first, TriangleBvh? pavement, TriangleBvh? medians)
     {
+        if (profile.IsSidewalk && !profile.IsCurb && AddCorner(strip, profile, origin, built, first))
+            return;
         var knots = strip.Knots.Span;
         Vector2 offset = profile.Origin(strip);
         bool mirror = profile.Mirror != strip.Reversed;
@@ -210,13 +320,9 @@ internal static partial class WatchDogsScene
                 float turn = 2 * MathF.Acos(Math.Min(1, Math.Abs(Quaternion.Dot(start, end))));
                 steps = Math.Max(steps, (int)MathF.Ceiling(turn * (to - from) / (MathF.PI / 18)));
             }
-            var corner = strip.IsConnector && oriented && !profile.IsCurb && !profile.IsMarking && !mirror && from == 0 && to == 1
-                ? SidewalkCorner(profile, a.Position, delta, start, end)
-                : default;
-            int extraSteps = corner.Width > 0 ? 1 : 0;
-            for (int j = previous >= 0 ? 1 : -extraSteps; j <= steps + extraSteps; j++)
+            for (int j = previous >= 0 ? 1 : 0; j <= steps; j++)
             {
-                float t = float.Lerp(from, to, Math.Clamp((float)j / steps, 0, 1));
+                float t = float.Lerp(from, to, (float)j / steps);
                 Vector3 center = Vector3.Lerp(a.Position, b.Position, t);
                 Vector3 normal = Vector3.UnitZ, right = lateral;
                 if (oriented)
@@ -230,13 +336,6 @@ internal static partial class WatchDogsScene
                 }
                 float distance = float.Lerp(a.Distance, b.Distance, t);
                 var across = oriented ? right : Vector3.Lerp(startOffset, endOffset, t);
-                if (corner.Width > 0)
-                {
-                    float extra = j < 0 ? -corner.Before : j > steps ? corner.After : 0;
-                    center += extra * Vector3.Cross(normal, right);
-                    distance += extra;
-                    across = (center - corner.Back) / corner.Width;
-                }
                 int current = built.VertexCount - first;
                 Vector3 Place(RoadProfileVertex point) =>
                     center + across * (offset.X + sign * point.Position.X) + normal * (offset.Y + point.Position.Y);
@@ -284,18 +383,7 @@ internal static partial class WatchDogsScene
                         Vector2.Zero, uint.MaxValue, uint.MaxValue));
                 }
                 if (previous >= 0)
-                {
-                    Span<uint> indices = built.AddIndices(6 * profile.Edges.Length);
-                    foreach (var edge in profile.Edges)
-                    {
-                        var (edgeStart, edgeEnd) = mirror ? (edge.B, edge.A) : (edge.A, edge.B);
-                        indices[0] = (uint)(previous + edgeStart);
-                        indices[1] = indices[4] = (uint)(previous + edgeEnd);
-                        indices[2] = indices[3] = (uint)(current + edgeStart);
-                        indices[5] = (uint)(current + edgeEnd);
-                        indices = indices[6..];
-                    }
-                }
+                    Join(built, profile, mirror, previous, current);
                 previous = current;
             }
         }

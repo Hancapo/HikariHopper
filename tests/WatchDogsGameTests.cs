@@ -201,16 +201,16 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
         }
 
         // Both edges share the same repeat at the join, including the strip across the road.
-        Check(new(1585.504f, 473.127f, 71.955f), .97447f, 12.7571f);
-        Check(new(1584.997f, 468.456f, 71.925f), -.18072f, 12.7571f);
-        Check(new(1586.914f, 486.089f, 71.955f), .97447f, 12.7571f);
-        Check(new(1587.421f, 490.760f, 71.925f), -.18072f, 12.7571f);
+        Check(new(1585.504f, 473.127f, 71.870f), .97447f, 12.7571f);
+        Check(new(1584.997f, 468.456f, 71.840f), -.18072f, 12.7571f);
+        Check(new(1586.914f, 486.089f, 71.870f), .97447f, 12.7571f);
+        Check(new(1587.421f, 490.760f, 71.840f), -.18072f, 12.7571f);
         // At the next knot only V has advanced.
-        Check(new(1547.116f, 477.863f, 70.205f), .97447f, 21.954f);
-        Check(new(1546.485f, 473.207f, 70.175f), -.18072f, 21.954f);
+        Check(new(1547.116f, 477.863f, 70.120f), .97447f, 21.954f);
+        Check(new(1546.485f, 473.207f, 70.090f), -.18072f, 21.954f);
         // The curb tiles along U instead.
-        Check(new(1585.487f, 472.966f, 71.989f), 8.859f, 1.19885f);
-        Check(new(1547.094f, 477.703f, 70.239f), 15.24565f, 1.19885f);
+        Check(new(1585.487f, 472.966f, 71.904f), 8.859f, 1.19885f);
+        Check(new(1547.094f, 477.703f, 70.154f), 15.24565f, 1.19885f);
     }
 
     [Fact]
@@ -233,6 +233,26 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
         Assert.Contains(median, z => Math.Abs(z - 67.281f) < .01f);
         // It covers the stripes, which stay on the road.
         Assert.All(median, z => Assert.True(z < 67.36f, $"{z}"));
+    }
+
+    [Fact]
+    public void An_island_s_pavement_fills_it_and_stays_off_the_street()
+    {
+        const string path = @"worlds\windy_city\generated\roadresources\roadres_00000000c20cc3f3.hgfx";
+        var files = WatchDogsFiles.ForGame(TestGames.WatchDogs());
+        var road = DogsFury.Worlds.HighResolutionRoadFile.Read(files.Read(path)!);
+        var scene = WatchDogsScene.ReadDetailedRoad(path, road, files, new WatchDogsShaderFiles(files.Read));
+        var positions = scene.Vertices.Select(v => v.Position + scene.Origin).ToArray();
+        var indices = scene.Parts.SelectMany(part => Enumerable.Range((int)part.FirstIndex, (int)part.IndexCount).Select(i => part.BaseVertex + (int)scene.Indices[i])).ToArray();
+        var ground = new CommonFury.Geometry.TriangleBvh(positions, indices);
+        float Height(float x, float y) => ground.Raycast(new Vector3(x, y, 76), -Vector3.UnitZ, 4, out var hit) ? 76 - hit.Distance : float.NaN;
+
+        // Beside both curbs and at the tip, where the two roads part: the pavement, six centimetres over the street.
+        foreach (var (x, y) in new[] { (-612f, 129.5f), (-612f, 137.8f), (-606f, 131.8f), (-606f, 136f), (-603f, 133.6f), (-618f, 133.7f) })
+            Assert.InRange(Height(x, y), 74.49f, 74.6f);
+        // The street on either side, which the corner used to spill over, and between the roads past the tip.
+        foreach (var (x, y) in new[] { (-606f, 126.5f), (-601f, 128f), (-606f, 141.5f), (-601f, 140f), (-594.5f, 134.1f) })
+            Assert.InRange(Height(x, y), 74.5f, 74.575f);
     }
 
     [Fact]
