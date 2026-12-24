@@ -27,8 +27,8 @@ internal static class DriverCarPaint
 
         var m = r.Material;
         m.ColourSlot = 2;
-        m.DoubleSided = r.Flag("TwoSided");
-        m.AlphaTest = r.Flag("AlphaTestEnabled") && damage;
+        m.DoubleSided = r.TwoSided;
+        m.AlphaTest = r.AlphaTest && damage;
         r.Put(8, [.. r.Value("Intensities", 2, .3f, .5f), r.Flag("DualCarpaint") ? 1f : 0f]);
         r.Put(9, r.Define(mask, "SPECULARMAP"), r.Define(decal, "DECALMAP"), r.Define(m.AlphaTest, "ALPHA_TEST"));
     }

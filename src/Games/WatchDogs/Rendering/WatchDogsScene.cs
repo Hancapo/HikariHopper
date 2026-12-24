@@ -30,15 +30,12 @@ internal static partial class WatchDogsScene
     /// <param name="byHash">Resolves overrides without requiring names for the material files.</param>
     /// <param name="walls">Use the merged building vertex layout and atlas.</param>
     /// <param name="facade">Prepare the end offsets of a detailed building section for instanced drawing.</param>
-    /// <param name="modelHash">Archive path hash for identifying decal meshes without a file list.</param>
     /// <exception cref="InvalidDataException">The file isn't an .xbg DogsFury reads.</exception>
     public static DrawableScene Read(string name, ReadOnlySpan<byte> data, Func<string, byte[]?>? files,
-        out float[] lodDistances, WatchDogsShaderFiles? shaders = null, uint? modelHash = null, bool walls = false,
+        out float[] lodDistances, WatchDogsShaderFiles? shaders = null, bool walls = false,
         BuildingPalette[]? palette = null, BatchMaterial[]? overrides = null, Func<uint, byte[]?>? byHash = null, bool facade = false)
     {
         XbgFile model = XbgFile.Read(data.ToArray());
-        // Road dirt and leaf litter use diffuse alpha even when the material omits BlendingType.
-        bool decal = modelHash is { } asset && InFolder(model, asset, @"graphics\objects\_decal");
         var diagnostics = new List<string>();
 
         // The detailed levels are streamed from the model's .xbgmip.
@@ -69,7 +66,7 @@ internal static partial class WatchDogsScene
         foreach (string path in model.Materials)
         {
             byte[]? bytes = replacements.TryGetValue(surfaces.Count, out uint hash) ? byHash?.Invoke(hash) : null;
-            surfaces.Add(ReadMaterial(path, bytes ?? files?.Invoke(path), shaders, plainTypes, (model.BoundsMin, model.BoundsMax), !walls, decal));
+            surfaces.Add(ReadMaterial(path, bytes ?? files?.Invoke(path), shaders, plainTypes, (model.BoundsMin, model.BoundsMax), !walls));
         }
         IReadOnlyList<WatchDogsSurface> materials = surfaces;
         if (plainTypes.Count > 0)

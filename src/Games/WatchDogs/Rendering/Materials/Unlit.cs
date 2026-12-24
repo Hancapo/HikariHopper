@@ -26,8 +26,8 @@ internal static class Unlit
 
         var m = r.Material;
         m.ColourSlot = 0;
-        m.AlphaTest = r.Flag("AlphaTestEnabled");
-        m.DoubleSided = r.Flag("TwoSided");
+        m.AlphaTest = r.AlphaTest;
+        m.DoubleSided = r.TwoSided;
         r.Put(5, r.Define(r.Flag("UseVertexColor"), "VERTEX_COLOR"), r.Define(power > 0, "ATTENUATION"), r.Define(m.AlphaTest, "ALPHA_TEST"),
             r.Define(r.Flag("AffectedByExposure", true), "AFFECTED_BY_EXPOSURE"));
         r.Define(diffuse && !video, "DIFFUSE_MAP_BASE");
@@ -35,6 +35,7 @@ internal static class Unlit
         r.Define(r.Flag("NeedsElectricPower", true), "ELECTRIC_MATERIAL");
         r.Put(6, r.Define(r.Flag("IsAffectedByTimeOfDay"), "AFFECTED_BY_TIMEOFDAY"));
         r.Put(7, r.Value("LightIntensityCurveSel", 4, 1, 0, 0, 0));
+        r.Put(8, r.Value("LightOffColor", 3, .25f, .25f, .25f));
     }
 
     /// <summary>
@@ -46,19 +47,19 @@ internal static class Unlit
     internal static int Blending(WatchDogsMaterialReader r)
     {
         var m = r.Material;
-        switch (r.Integer("BlendingType"))
+        switch (r.Blending)
         {
-            case 1:
+            case MaterialBlending.Alpha:
                 m.Blended = true;
                 return 0;
-            case 2 or 3 or 5:
+            case MaterialBlending.Additive or MaterialBlending.Screen or MaterialBlending.MultiplyAdd:
                 m.Blended = true;
                 m.Additive = true;
                 return 1;
-            case 4:
+            case MaterialBlending.PremultipliedAlpha:
                 m.Blended = true;
                 return 2;
-            case 6 or 9:
+            case MaterialBlending.ZMask or MaterialBlending.WaterMask:
                 m.Blended = true;
                 return 3;
             default:

@@ -24,7 +24,7 @@ internal static class DriverWater
 
         var m = r.Material;
         m.Blended = true;
-        m.DoubleSided = r.Flag("TwoSided");
+        m.DoubleSided = r.TwoSided;
         m.ColourSlot = 1;
         r.Define(true, "SUN");
         r.Define(true, "AMBIENT");

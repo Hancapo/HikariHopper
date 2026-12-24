@@ -30,7 +30,7 @@ internal static class NeonSign
 
         var m = r.Material;
         m.ColourSlot = 0;
-        m.DoubleSided = r.Flag("TwoSided");
+        m.DoubleSided = r.TwoSided;
         bool backAndForth = r.Flag("BackAndForth") && animType is 0 or 2;
         bool fade = r.Flag("Fade") && animType is 0 or 1;
         r.Put(4, r.Define(channel == 3, "MASK_FROM_ALPHA_CHANNEL"), r.Define(backAndForth, "BACK_AND_FORTH"), r.Define(fade, "FADE"),

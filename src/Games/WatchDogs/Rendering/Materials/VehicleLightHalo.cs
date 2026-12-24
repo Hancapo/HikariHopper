@@ -1,3 +1,5 @@
+using DogsFury.Materials;
+
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
@@ -21,11 +23,11 @@ internal static class VehicleLightHalo
 
         var m = r.Material;
         m.ColourSlot = 0;
-        m.DoubleSided = r.Flag("TwoSided");
-        m.AlphaTest = r.Flag("AlphaTestEnabled");
-        int blending = r.Integer("BlendingType");
-        m.Blended = blending is >= 1 and <= 5;
-        m.Additive = blending is 2 or 3 or 5;
-        r.Put(7, r.Define(true, "USE_INTENSITIES"), r.Define(m.AlphaTest, "ALPHA_TEST"), blending == 4 ? 1 : 0, blending == 6 ? 1 : 0);
+        m.DoubleSided = r.TwoSided;
+        m.AlphaTest = r.AlphaTest;
+        MaterialBlending blending = r.Blending;
+        m.Blended = blending is >= MaterialBlending.Alpha and <= MaterialBlending.MultiplyAdd;
+        m.Additive = blending is MaterialBlending.Additive or MaterialBlending.Screen or MaterialBlending.MultiplyAdd;
+        r.Put(7, r.Define(true, "USE_INTENSITIES"), r.Define(m.AlphaTest, "ALPHA_TEST"), blending == MaterialBlending.PremultipliedAlpha ? 1 : 0, blending == MaterialBlending.ZMask ? 1 : 0);
     }
 }

@@ -26,7 +26,7 @@ internal static class DriverVegetation
         m.DoubleSided = true;
         m.ColourSlot = 0;
         r.Put(11, r.Define(diffuse, "DIFFUSE_MAP_BASE"), r.Define(normalMap, "NORMALMAP"));
-        r.Define(r.Flag("AlphaTestEnabled", true), "ALPHA_TEST");
+        r.Define(r.AlphaTest, "ALPHA_TEST");
     }
 
     // An element of an array parameter (DiffuseColors[8]) as stored, else the descriptor's default: white.
