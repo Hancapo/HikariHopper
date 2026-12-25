@@ -489,7 +489,10 @@ internal sealed unsafe partial class ViewportRenderer
                     continue;
                 movedAssets++;
                 // Its placements are read where they are now, and its bundles bind its ranges as they were.
+                ReleaseAssetBundles(asset);
                 if (kind == 2 && asset.SourceInstances is { } sources)
+                {
+                    asset.SourceGroup?.Dispose();
                     asset.SourceGroup = device.CreateBindGroup(new BindGroupDescriptor
                     {
                         Layout = worldInstanceLayout!,
@@ -498,7 +501,7 @@ internal sealed unsafe partial class ViewportRenderer
                             new BindGroupEntry { Binding = 0, Buffer = sources.Buffer, Offset = sources.Offset, Size = sources.Size },
                         ],
                     });
-                ReleaseAssetBundles(asset);
+                }
             }
             // What stays in it has nowhere to go, or isn't an asset's yet (one on its way up): another time.
             if (stuck || !more && movedAssets == before)
@@ -714,6 +717,9 @@ internal sealed unsafe partial class ViewportRenderer
             if (changed)
                 ReleaseAssetBundles(asset);
         }
+        foreach (var (group, resampled) in made)
+            if (!ReferenceEquals(group, resampled))
+                group.Dispose();
         // The blended surfaces' draws, listed with their groups, are listed again.
         worldVisibilityDirty = true;
     }
@@ -733,6 +739,12 @@ internal sealed unsafe partial class ViewportRenderer
         }
         ReleaseWorldMemory(asset.MemoryCost);
         ReleaseAssetBundles(asset);
+        // Its groups' descriptors go back with it: left to the finalizers, which wait for a collection, a long flight
+        // used up every one the GPU has.
+        asset.SourceGroup?.Dispose();
+        asset.SourceGroup = null;
+        foreach (WorldMesh mesh in asset.Meshes)
+            mesh.Material.Dispose();
         if (asset.IndirectFirst >= 0)
             worldArgumentAllocator.Free(asset.IndirectFirst, ArgumentSlots(asset));
         // Its ranges of the pages go back now.
@@ -915,6 +927,7 @@ internal sealed unsafe partial class ViewportRenderer
                 asset.Data.Reserve(capacity);
                 WorldSlice sources = StoragePages.Allocate((ulong)capacity * 128);
                 asset.SourceInstances = sources;
+                asset.SourceGroup?.Dispose();
                 asset.SourceGroup = device.CreateBindGroup(new BindGroupDescriptor
                 {
                     Layout = worldInstanceLayout!,

@@ -27,7 +27,10 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
     /// <summary>The game's files by their virtual paths, its update's over its base's; none for an index made without them.</summary>
     public WorldGameSource? Sources { get; init; }
 
-    public override WorldAsset LoadAsset(WorldAssetKey key) => Rdr2WorldAssets.Load(key, Assets, Crypto, Reads);
+    // The drawable dictionaries read lately, for the other members the world asks for.
+    private readonly RecentReads<TextureAssetLocation, RedFury.Ydd.Ydd> dictionaries = new(Rdr2WorldAssets.DictionaryBudget);
+
+    public override WorldAsset LoadAsset(WorldAssetKey key) => Rdr2WorldAssets.Load(key, Assets, Crypto, Reads, dictionaries);
 
     public override Func<WorldLodNode, CancellationToken, WorldLodNode>? CreateGrass()
     {
@@ -45,6 +48,12 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
             ? Rendering.Rdr2Sky.Read(sources.Read, () => Rendering.Rdr2SkyDome.Read(sources, Crypto), () => Rendering.Rdr2Grading.Read(sources, Crypto))
             : null);
 
+    protected override void Close()
+    {
+        lock (Gate)
+            Reads.Dispose();
+    }
+
     /// <summary>HikariHopper's RDR2 world cache format; RedFury checks its own inside the file.</summary>
     private const string CacheVersion = "hh-rdr2-world-1";
 
@@ -54,6 +63,20 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
         report(new WorldProgress("Reading the game's content", null));
         WorldGameSource sources = WorldGameSource.ForGame(root, crypto);
         var reads = new RpfReadSession(crypto);
+        try
+        {
+            return Build(root, crypto, sources, reads, report, cancellation);
+        }
+        catch
+        {
+            reads.Dispose();
+            throw;
+        }
+    }
+
+    private static Rdr2WorldIndex Build(string root, Rdr2Crypto crypto, WorldGameSource sources, RpfReadSession reads,
+        Action<WorldProgress> report, CancellationToken cancellation)
+    {
         RpfTextureCatalog assets = sources.CreateBaseCatalog(readSession: reads);
         // The archives' scan is the index's and the streaming's alike: it overlaps reading the cache.
         Task scanning = Task.Run(() => assets.Scan(cancellation), cancellation);
