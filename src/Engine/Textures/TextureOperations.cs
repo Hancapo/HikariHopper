@@ -123,44 +123,36 @@ public static class TextureOperations
         return Resize(texture, width, height, filter, TextureDimensions.MipStopSize(width, height, minMipSize), generateMipmaps);
     }
 
-    /// <summary>Port of <c>_replace_texture_from_image</c>: a DDS keeps its encoded chain when it already matches;
-    /// other images are resampled to the texture's size and encoded in its format at quality 0.7.</summary>
+    /// <summary>Port of <c>_replace_texture_from_image</c>: a DDS keeps its encoded chain when it already matches, whether
+    /// or not it says it's sRGB; other images are resampled to the texture's size and encoded in its format, once, at
+    /// quality 0.7.</summary>
     public static DictionaryTexture ReplaceFromImage(DictionaryTexture texture, string path, int width, int height, bool generateMipmaps, int mipStopSize)
     {
-        DictionaryTexture replacement;
+        RgbaImage image;
         if (string.Equals(Path.GetExtension(path), ".dds", StringComparison.OrdinalIgnoreCase))
         {
-            replacement = new DictionaryTexture(texture.Name, DdsCodec.Read(path));
-            if (replacement.Width != width || replacement.Height != height)
-                replacement = Resize(replacement, width, height, ImageFilter.Mitchell, mipStopSize, generateMipmaps);
-            if (replacement.Format != texture.Format)
-            {
-                var options = new TextureEncodingOptions
-                {
-                    Format = texture.Format,
-                    Quality = DefaultQuality,
-                    GenerateMipmaps = generateMipmaps,
-                    MinimumMipDimension = Math.Max(1, mipStopSize),
-                    Bc1Alpha = SourceBc1Alpha(texture.Format, replacement.Decode()),
-                };
-                replacement = replacement.With(TextureCodec.Encode(replacement.Decode(), options));
-            }
+            TextureSurface surface = DdsCodec.Read(path);
+            bool fits = surface.Width == width && surface.Height == height;
+            if (fits && TextureFormats.Linear(surface.Format) == TextureFormats.Linear(texture.Format))
+                return Adopt(new DictionaryTexture(texture.Name, TextureProcessing.ConvertFormat(surface, texture.Format)), texture);
+            image = TextureCodec.Decode(surface);
+            if (!fits)
+                image = image.Resize(width, height, new ImageResizeOptions(ImageFilter.Mitchell, ColorSpace(surface.Format)));
         }
         else
         {
-            RgbaImage image = TextureImport.ReadImageFile(path)
+            image = TextureImport.ReadImageFile(path)
                 .Resize(width, height, new ImageResizeOptions(ImageFilter.Mitchell, ColorSpace(texture.Format)));
-            var options = new TextureEncodingOptions
-            {
-                Format = texture.Format,
-                Quality = DefaultQuality,
-                GenerateMipmaps = generateMipmaps,
-                MinimumMipDimension = Math.Max(1, mipStopSize),
-                Bc1Alpha = SourceBc1Alpha(texture.Format, image),
-            };
-            replacement = new DictionaryTexture(texture.Name, TextureCodec.Encode(image, options));
         }
-        return Adopt(replacement, texture);
+        var options = new TextureEncodingOptions
+        {
+            Format = texture.Format,
+            Quality = DefaultQuality,
+            GenerateMipmaps = generateMipmaps,
+            MinimumMipDimension = Math.Max(1, mipStopSize),
+            Bc1Alpha = SourceBc1Alpha(texture.Format, image),
+        };
+        return Adopt(new DictionaryTexture(texture.Name, TextureCodec.Encode(image, options)), texture);
     }
 
     /// <summary>Port of <c>_to_fivefury_texture(texture, source)</c>: a texture made in place of <paramref name="source"/>

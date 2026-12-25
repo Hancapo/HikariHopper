@@ -25,9 +25,22 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Fixed
 
+- Fixed changes to a game’s archives failing once its world had been opened. The world reloads with your changes the next time you show it. ([#523](https://github.com/Hancapo/HikariHopper/pull/523))
+- Fixed the app closing when a model couldn’t be saved. It now says why and keeps your changes. ([#524](https://github.com/Hancapo/HikariHopper/pull/524))
+- Fixed the world viewer freezing after long flights. ([#525](https://github.com/Hancapo/HikariHopper/pull/525))
 - Fixed graphics errors closing the whole app. The 3D view now stops and says why. ([#537](https://github.com/Hancapo/HikariHopper/pull/537))
 - Kept the selection on a visible texture after deleting one from a filtered list. ([#510](https://github.com/Hancapo/HikariHopper/pull/510))
 - Fixed compressed files disappearing from size-filtered searches when subfolders were included. ([#511](https://github.com/Hancapo/HikariHopper/pull/511))
+- Made Refresh show what other programs changed in an open archive. Tabs also update when the archive they show is replaced. ([#526](https://github.com/Hancapo/HikariHopper/pull/526))
+- Stopped replacing a read-only file from leaving a backup copy behind, which blocked replacing it again. ([#527](https://github.com/Hancapo/HikariHopper/pull/527))
+- Added a warning before deleting files the Recycle Bin can’t hold. They were deleted for good without asking. ([#528](https://github.com/Hancapo/HikariHopper/pull/528))
+- Fixed tabs staying in memory when they were closed during a search or after showing the world. ([#529](https://github.com/Hancapo/HikariHopper/pull/529))
+- Fixed search results showing old file sizes after a file changed. ([#530](https://github.com/Hancapo/HikariHopper/pull/530))
+- Fixed quality loss when replacing a texture with a DDS that differs only in its sRGB setting. Its pixels are now kept as they are. ([#532](https://github.com/Hancapo/HikariHopper/pull/532))
+- Fixed Reset not restoring a shader value after a change was applied to the selected part only. ([#533](https://github.com/Hancapo/HikariHopper/pull/533))
+- Fixed text files with a wrong encoding mark losing characters when saved. ([#534](https://github.com/Hancapo/HikariHopper/pull/534))
+- Stopped extracting a texture from overwriting a file you didn’t pick. ([#535](https://github.com/Hancapo/HikariHopper/pull/535))
+- Fixed missing texture thumbnails after undoing a change while they were loading. ([#536](https://github.com/Hancapo/HikariHopper/pull/536))
 
 #### Red Dead Redemption 2
 
@@ -42,6 +55,18 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Fixed the world viewer loading outdated files after a game update or a new mod. ([#512](https://github.com/Hancapo/HikariHopper/pull/512))
 - Fixed stretched and misaligned sidewalk textures in the world viewer. ([#513](https://github.com/Hancapo/HikariHopper/pull/513))
 - Fixed terrain covering walkways, steps and building entrances in the world viewer. ([#515](https://github.com/Hancapo/HikariHopper/pull/515))
+
+### Performance
+
+- Made copying and extracting search results up to 40× faster when many are in the same folder. ([#531](https://github.com/Hancapo/HikariHopper/pull/531))
+
+#### Red Dead Redemption 2
+
+- Made towns stream in up to 2.3× faster in the world viewer. ([#522](https://github.com/Hancapo/HikariHopper/pull/522))
+
+#### Watch Dogs
+
+- Made the world stream in 4× faster. ([#521](https://github.com/Hancapo/HikariHopper/pull/521))
 
 ## [0.5.0] - 2026-12-22
 

@@ -108,9 +108,12 @@ public sealed partial class ExplorerViewModel
     {
         try
         {
+            // It stays open while the tab shows the files around it, where it can be replaced.
+            if (Provider.ArchiveFileChanged)
+                Provider.ReloadArchive(Provider.ArchivePath);
             Provider.ShowRootArchive();
         }
-        catch (ArgumentException error)
+        catch (Exception error) when (OperationErrors.IsExpected(error))
         {
             SetStatus(error.Message);
             return;
