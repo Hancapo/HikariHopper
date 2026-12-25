@@ -45,7 +45,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### GTA V
 
-- Made the world open 1.3× faster after the first time.
+- Made the world open 1.3× faster after the first time. ([#540](https://github.com/Hancapo/HikariHopper/pull/540))
 
 ## [0.5.0] - 2026-12-22
 
