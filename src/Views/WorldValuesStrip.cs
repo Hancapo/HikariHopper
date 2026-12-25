@@ -12,8 +12,7 @@ namespace HikariHopper.Views;
 /// <summary>
 /// The World side's strip at the foot of its view, under the toolbar's tools (mockup A): the selected placement's name,
 /// then what the tool in hand works on, axis by axis in the gizmo's colours (its position in world coordinates, its
-/// rotation in degrees, or its scale), the axes it follows and its snap step. With nothing selected it says how to
-/// select.
+/// rotation in degrees, or its scale), the axes it follows and its snap step. With nothing selected it isn't shown.
 /// </summary>
 internal sealed class WorldValuesStrip : Border
 {
@@ -37,29 +36,20 @@ internal sealed class WorldValuesStrip : Border
         CornerRadius = Ui.Theme.ControlCorner;
         Padding = new Thickness(12, 5);
         Child = text;
-        Show(null, null);
     }
 
     /// <summary>What it says now, for tests.</summary>
     internal string Text => string.Concat(text.Inlines!.OfType<Run>().Select(run => run.Text));
 
-    /// <summary>
-    /// Shows a selected placement's values for the tool in hand: its name and its transform; with none, how to select.
-    /// </summary>
-    public void Show(string? name, Matrix4x4? transform)
+    /// <summary>Shows the selected placement's values for the tool in hand: its name and its transform.</summary>
+    public void Show(string name, Matrix4x4 transform)
     {
-        InlineCollection inlines = text.Inlines!;
-        inlines.Clear();
-        if (name is null || transform is not { } matrix)
-        {
-            Add("Click a placement to select it", Ui.Theme.TextDim);
-            return;
-        }
+        text.Inlines!.Clear();
         Add(name, Ui.Theme.Text);
         Gap();
         Add("|", Ui.Theme.BorderSoft);
         Gap();
-        Matrix4x4.Decompose(matrix, out Vector3 scale, out Quaternion rotation, out Vector3 position);
+        Matrix4x4.Decompose(transform, out Vector3 scale, out Quaternion rotation, out Vector3 position);
         WorldTool tool = WorldToolSettings.Tool;
         (string label, Vector3 value, string format) = tool switch
         {

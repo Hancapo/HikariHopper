@@ -189,7 +189,7 @@ internal sealed class WorldView : UserControl
     /// <summary>The toolbar over the view's top, while it's switched on (<see cref="WorldToolSettings.Toolbar"/>).</summary>
     internal WorldToolbar Toolbar { get; }
 
-    /// <summary>The strip at the view's foot, with the toolbar: what's selected and the tool's values.</summary>
+    /// <summary>The strip at the view's foot, with the toolbar while something is selected: what it is, and the tool's values.</summary>
     internal WorldValuesStrip Strip { get; }
 
     /// <summary>The toolbar's window over the viewport; for tests.</summary>
@@ -222,7 +222,7 @@ internal sealed class WorldView : UserControl
         if (!right)
         {
             renderer.PickWorld(renderer.PickWorldAt(x, y));
-            ShowSelection();
+            ShowTools();
             return;
         }
         if (renderer.WorldPicked is { } picked && model.DescribePlacement(picked) is { } placement)
@@ -239,7 +239,7 @@ internal sealed class WorldView : UserControl
         // Finish any drag while its placement is still known, so the edit stays undoable.
         ReleaseGizmo();
         renderer.PickWorld(null);
-        ShowSelection();
+        ShowTools();
     }
 
     /// <summary>
@@ -346,11 +346,7 @@ internal sealed class WorldView : UserControl
 
     private void OnWorldSpotRequested(object? sender, EventArgs e) => Place();
 
-    private void OnToolsChanged()
-    {
-        ShowTools();
-        ShowSelection();
-    }
+    private void OnToolsChanged() => ShowTools();
 
     /// <summary>
     /// A key pressed in the view: T shows or hides the toolbar; with it shown, 1 to 4 take a tool and F frames what's
@@ -378,26 +374,25 @@ internal sealed class WorldView : UserControl
         }
     }
 
-    /// <summary>Shows the toolbar and its strip over the view while they're switched on; the tool in hand on them.</summary>
+    /// <summary>
+    /// Shows the toolbar over the view while it's switched on and, with a placement picked, the strip that names it.
+    /// </summary>
     private void ShowTools()
-    {
-        bool shown = WorldToolSettings.Toolbar && bridge is { InWorld: true };
-        toolbarOverlay.IsWanted = stripOverlay.IsWanted = shown;
-    }
-
-    /// <summary>The strip shows the placement picked, or how to pick one; framing it needs one.</summary>
-    private void ShowSelection()
     {
         Rendering.WorldPick? picked = Viewport.Renderer?.WorldPicked;
         selectionName = picked is not null ? bridge?.DescribePlacement(picked)?.Name : null;
         ShowValues();
+        bool shown = WorldToolSettings.Toolbar && bridge is { InWorld: true };
+        toolbarOverlay.IsWanted = shown;
+        stripOverlay.IsWanted = shown && selectionName is not null;
     }
 
     // The strip's values as the picked placement now stands, and what the toolbar can do.
     private void ShowValues()
     {
         Rendering.WorldPick? picked = Viewport.Renderer?.WorldPicked;
-        Strip.Show(picked is not null ? selectionName : null, picked?.Transform);
+        if (picked is not null && selectionName is not null)
+            Strip.Show(selectionName, picked.Transform);
         Toolbar.Frame.IsEnabled = picked is not null;
         Toolbar.Undo.IsEnabled = edits.CanUndo;
         Toolbar.Redo.IsEnabled = edits.CanRedo;

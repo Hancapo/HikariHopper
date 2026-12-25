@@ -203,7 +203,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void The_toolbar_shows_over_the_world_from_the_status_bar_or_T_and_its_strip_says_what_is_selected()
+    public void The_toolbar_shows_over_the_world_from_the_status_bar_or_T()
     {
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
@@ -220,15 +220,14 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.False(WorldToolSettings.Toolbar);
         Assert.False(world.ToolbarOverlay.IsWanted);
 
-        // The status bar's switch shows it over the view's top, and the strip at its foot, for every tab.
+        // The status bar's switch shows it over the view's top, for every tab.
         status.ToolbarButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
         TestWait.Pump(50);
         Assert.True(WorldToolSettings.Toolbar);
         Assert.True(status.ToolbarButton.Raised);
         Assert.True(world.ToolbarOverlay.IsWanted);
-        Assert.True(world.StripOverlay.IsWanted);
-        Assert.Equal("Click a placement to select it", world.Strip.Text);
-        // Nothing picked: nothing to frame, nothing to undo.
+        // Nothing picked: no strip, nothing to frame, nothing to undo.
+        Assert.False(world.StripOverlay.IsWanted);
         Assert.False(world.Toolbar.Frame.IsEnabled);
         Assert.False(world.Toolbar.Undo.IsEnabled);
 
@@ -278,15 +277,58 @@ public sealed class WorldFaceTests : ExplorerTestBase
             var moved = Matrix4x4.CreateTranslation(10, 0, 0);
             renderer.MoveWorldPlacement(node, -1, moved);
             renderer.PickWorld(new(node.Asset, node, -1, moved));
-            world.Strip.Show("sign", moved);
             Handle(world.Viewport, 0, 0x0100, 0x1B, 0);
             TestWait.Pump(30);
             Assert.Null(renderer.WorldPicked);
-            Assert.Equal("Click a placement to select it", world.Strip.Text);
             Assert.False(world.Toolbar.Frame.IsEnabled);
             Assert.Equal(moved, renderer.WorldMoves[(node.Id, -1)]);
             Assert.True(tab.InWorld);
         }
+    }
+
+    [AvaloniaFact]
+    public void The_strip_names_what_is_selected_and_is_there_only_while_something_is()
+    {
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "renderer")]
+        static extern ref Rendering.ViewportRenderer? Renderer(ViewportHost host);
+
+        GameWorld.Builder = (root, _, _, _, _) => new LevelledWorld(root);
+        var (window, session) = OpenWindow();
+        ExplorerViewModel tab = session.Tabs.ActiveBridge;
+        tab.ShowWorld();
+        TestWait.Until(() => tab.WorldReady, "the world's index");
+        TestWait.Pump(100);
+        WorldView world = Find<WorkspaceView>(window).World!;
+        WorldToolSettings.Toolbar = true;
+        Assert.True(world.ToolbarOverlay.IsWanted);
+        Assert.False(world.StripOverlay.IsWanted);
+
+        var gpu = Rendering.GpuDevice.Shared;
+        lock (gpu.Gate)
+        {
+            using var renderer = new Rendering.ViewportRenderer(gpu);
+            Renderer(world.Viewport) = renderer;
+            var node = new WorldLodNode(new(1, 1), null, new(2, 1), Matrix4x4.Identity, Vector3.Zero, 1, 100, 0, 0);
+            renderer.PickWorld(new(node.Asset, node, -1, Matrix4x4.CreateTranslation(10, 0, 0)));
+            WorldToolSettings.Tool = WorldTool.Move;
+            Assert.True(world.StripOverlay.IsWanted);
+            Assert.StartsWith("0x00000002   |   Position   X 10.00", world.Strip.Text);
+            // It's the toolbar's: hidden with it.
+            WorldToolSettings.Toolbar = false;
+            Assert.False(world.StripOverlay.IsWanted);
+            WorldToolSettings.Toolbar = true;
+            Assert.True(world.StripOverlay.IsWanted);
+
+            // Another level's world comes with nothing selected.
+            WorldIndex shown = tab.WorldIndex!;
+            tab.SetWorldLevel(tab.WorldLevels.Single(level => level.Folder == "mpbeach"));
+            TestWait.Until(() => tab.WorldReady && tab.WorldIndex != shown, "the level's index");
+            Assert.Null(renderer.WorldPicked);
+            Assert.False(world.StripOverlay.IsWanted);
+            Assert.False(world.Toolbar.Frame.IsEnabled);
+            Renderer(world.Viewport) = null;
+        }
+        window.Close();
     }
 
     [Fact]
@@ -306,8 +348,6 @@ public sealed class WorldFaceTests : ExplorerTestBase
             WorldToolSettings.Tool = WorldTool.Scale;
             strip.Show("prop_ls_sculpture_01", transform);
             Assert.Equal("prop_ls_sculpture_01   |   Scale   X 2.00   Y 2.00   Z 3.00   Local", strip.Text);
-            strip.Show(null, null);
-            Assert.Equal("Click a placement to select it", strip.Text);
         }
         finally
         {
