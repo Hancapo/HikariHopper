@@ -38,6 +38,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Fixed quality loss when replacing a texture with a DDS that differs only in its sRGB setting. Its pixels are now kept as they are. ([#532](https://github.com/Hancapo/HikariHopper/pull/532))
 - Fixed Reset not restoring a shader value after a change was applied to the selected part only. ([#533](https://github.com/Hancapo/HikariHopper/pull/533))
 - Fixed text files with a wrong encoding mark losing characters when saved. ([#534](https://github.com/Hancapo/HikariHopper/pull/534))
+- Stopped extracting a texture from overwriting a file you didn’t pick. ([#535](https://github.com/Hancapo/HikariHopper/pull/535))
 
 #### Red Dead Redemption 2
 
