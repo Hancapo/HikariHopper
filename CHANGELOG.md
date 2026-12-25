@@ -41,6 +41,11 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Fixed the world viewer loading outdated files after a game update or a new mod. ([#512](https://github.com/Hancapo/HikariHopper/pull/512))
 - Fixed stretched and misaligned sidewalk textures in the world viewer. ([#513](https://github.com/Hancapo/HikariHopper/pull/513))
 - Fixed terrain covering walkways, steps and building entrances in the world viewer. ([#515](https://github.com/Hancapo/HikariHopper/pull/515))
+### Performance
+
+#### GTA V
+
+- Made the world open 1.3× faster after the first time.
 
 ## [0.5.0] - 2026-12-22
 
