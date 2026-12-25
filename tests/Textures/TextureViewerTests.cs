@@ -563,6 +563,13 @@ public sealed class TextureViewerTests
         Assert.Equal("Extracted texture_0", viewer.Status);
         Assert.Equal(30, Texture.FromSurface(DdsCodec.Read(folder.File("single.dds")), "x").Width);
 
+        // A file of that name wasn't the one picked, so nobody was asked about it.
+        File.WriteAllText(folder.File("other.dds"), "mine");
+        dialogs.SaveFile = folder.File("other.png");
+        await viewer.ExtractSelected();
+        Assert.Equal("mine", File.ReadAllText(folder.File("other.dds")));
+        Assert.StartsWith("Could not extract other.dds: a file of that name is already there", viewer.Status);
+
         dialogs.Folder = folder.File("all");
         await viewer.ExtractAll();
         Settle(viewer);
