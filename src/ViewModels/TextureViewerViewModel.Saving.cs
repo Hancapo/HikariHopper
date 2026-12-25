@@ -114,6 +114,11 @@ public sealed partial class TextureViewerViewModel
             return;
         string destination = string.Equals(Path.GetExtension(path), ".dds", StringComparison.OrdinalIgnoreCase)
             ? path : Path.ChangeExtension(path, ".dds");
+        if (SaveNames.ReplacesUnpicked(path, destination))
+        {
+            SetStatus($"Could not extract {Path.GetFileName(destination)}: a file of that name is already there. Pick it in Extract to replace it");
+            return;
+        }
         try
         {
             AtomicFile.Write(destination, DdsCodec.Write(record.Texture.Surface));

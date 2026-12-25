@@ -27,7 +27,10 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
     /// <summary>The game's files by their virtual paths, its update's over its base's; none for an index made without them.</summary>
     public WorldGameSource? Sources { get; init; }
 
-    public override WorldAsset LoadAsset(WorldAssetKey key) => Rdr2WorldAssets.Load(key, Assets, Crypto, Reads);
+    // The drawable dictionaries read lately, for the other members the world asks for.
+    private readonly RecentReads<TextureAssetLocation, RedFury.Ydd.Ydd> dictionaries = new(Rdr2WorldAssets.DictionaryBudget);
+
+    public override WorldAsset LoadAsset(WorldAssetKey key) => Rdr2WorldAssets.Load(key, Assets, Crypto, Reads, dictionaries);
 
     public override Func<WorldLodNode, CancellationToken, WorldLodNode>? CreateGrass()
     {

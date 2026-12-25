@@ -34,6 +34,34 @@ public sealed class WatchDogsMaterialTests
     private static float[] Floats(WatchDogsMaterial material) => MemoryMarshal.Cast<byte, float>(material.Uniforms).ToArray();
 
     [Fact]
+    public void The_assets_of_a_world_share_the_textures_they_read()
+    {
+        // An XBT is a header (its magic, version and length), then a DDS file.
+        byte[] header = new byte[44];
+        "TBX\0"u8.CopyTo(header);
+        BitConverter.TryWriteBytes(header.AsSpan(4), 123);
+        BitConverter.TryWriteBytes(header.AsSpan(8), header.Length);
+        byte[] xbt = [.. header, .. CommonFury.Textures.DdsCodec.Write(new CommonFury.Textures.TextureSurface(4, 4, GameFormat.BC1Unorm, 1, new byte[8]))];
+        var read = new List<string>();
+        var world = new WatchDogsShaderFiles(path =>
+        {
+            if (!path.EndsWith(".xbt", StringComparison.OrdinalIgnoreCase))
+                return null;
+            read.Add(path);
+            return xbt;
+        });
+        WatchDogsShaderFiles walls = world.ForAsset(), roofs = world.ForAsset();
+        var atlas = walls.Texture(@"graphics\atlas.xbt");
+        Assert.NotNull(atlas);
+        Assert.Same(atlas.Value.Texture, roofs.Texture(@"graphics\ATLAS.xbt")!.Value.Texture);
+        Assert.Equal([@"graphics\atlas.xbt"], read);
+        // Each still knows which it binds itself.
+        roofs.Texture(@"graphics\gravel.xbt");
+        Assert.Equal([@"graphics\atlas.xbt"], walls.Loaded.Select(texture => texture.Path));
+        Assert.Equal(2, roofs.Loaded.Count());
+    }
+
+    [Fact]
     public void Window_lights_and_additive_signs_are_kept_in_the_world()
     {
         foreach (string type in new[] { "WindowLight", "NeonSign", "Unlit" })

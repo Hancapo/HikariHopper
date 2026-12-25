@@ -645,6 +645,13 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
             StartImageTask(row, TexturesModel[row].Texture, "rgba", 0, thumbnail: true);
     }
 
+    private void RequestMissingThumbnails()
+    {
+        for (int row = 0; row < TexturesModel.Count; row++)
+            if (TexturesModel[row].Thumbnail is null)
+                StartImageTask(row, TexturesModel[row].Texture, "rgba", 0, thumbnail: true);
+    }
+
     private void StartImageTask(int row, DictionaryTexture texture, string mode, int mip, bool thumbnail, bool prefetch = false)
     {
         int token = generation;

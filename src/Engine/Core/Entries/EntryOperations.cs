@@ -206,7 +206,7 @@ public static class EntryOperations
                         if (Directory.Exists(created[index]))
                             Directory.Delete(created[index]);
                         else
-                            File.Delete(created[index]);
+                            DeleteCopy(created[index]);
                     }
                     catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
                 }
@@ -225,7 +225,7 @@ public static class EntryOperations
             foreach (var (_, backup) in replaced)
             {
                 try
-                { File.Delete(backup); }
+                { DeleteCopy(backup); }
                 catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
             }
             return destinations.Select(item => Path.GetFileName(item.Destination)).ToArray();
@@ -339,6 +339,7 @@ public static class EntryOperations
             string backup = destination + ".hikari-backup";
             try
             {
+                DeleteCopy(staging);
                 using (FileStream input = OpenSource(source))
                 using (var output = new FileStream(staging, FileMode.Create, FileAccess.Write, FileShare.None, 1024 * 1024))
                     OperationProgress.Current.Copy(input, output);
@@ -346,18 +347,19 @@ public static class EntryOperations
             }
             catch
             {
-                File.Delete(staging);
+                DeleteCopy(staging);
                 throw;
             }
             // Until the new one is in its place.
             using IDisposable released = ReleaseArchive(destination);
             try
             {
+                DeleteCopy(backup);
                 File.Move(destination, backup, overwrite: true);
             }
             catch
             {
-                File.Delete(staging);
+                DeleteCopy(staging);
                 throw;
             }
             // Kept until the import is done, so an undone import can put the old file back.
@@ -370,7 +372,7 @@ public static class EntryOperations
             }
             catch
             {
-                File.Delete(staging);
+                DeleteCopy(staging);
                 throw;
             }
             return;
@@ -406,6 +408,16 @@ public static class EntryOperations
                 continue;
             CopyLoose(folder, Path.Combine(destination, Path.GetFileName(folder)), created, replaced, replace);
         }
+    }
+
+    // Deletes a file an import made, if it's there: a copy of a read-only file is read-only too, and Windows doesn't
+    // delete one.
+    private static void DeleteCopy(string path)
+    {
+        if (!File.Exists(path))
+            return;
+        File.SetAttributes(path, FileAttributes.Normal);
+        File.Delete(path);
     }
 
     // Each game lets go of a file before it's replaced, renamed or deleted (GameModule.ReleaseArchive), and so does its
