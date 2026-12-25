@@ -455,8 +455,7 @@ public partial class ModelViewer : UserControl, IModalContent
             {
                 data = format.PutTextures(file.Name, data, state.Textures, renamed);
             }
-            catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException
-                or NotSupportedException or InvalidOperationException)
+            catch (Exception error) when (OperationErrors.IsExpected(error))
             {
                 Logger.Warning(error, "Couldn't put the textures back into {File}", file.Name);
                 StatusText.Text = $"Couldn't put the textures back: {error.Message}";

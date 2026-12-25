@@ -88,6 +88,20 @@ public sealed class ShaderSaveTests
     }
 
     [AvaloniaFact]
+    public void A_model_that_cant_be_written_says_why_and_keeps_the_changes()
+    {
+        // As the game libraries refuse one with something in it they can't write back.
+        var refused = new CommonFury.ValidationException(new CommonFury.ValidationReport(
+            [new CommonFury.Diagnostic("YDR001", "Its skeleton can't be written.", "Skeleton")]));
+        Views.ModelViewer viewer = Open(ShaderValuesTests.Triangle(), new SaveTarget(_ => { }, () => throw refused));
+        Bump(viewer, "3");
+        viewer.Save();
+        Assert.StartsWith("Couldn't save tri.ydr: ", viewer.StatusText.Text);
+        Assert.Contains("Its skeleton can't be written.", viewer.StatusText.Text);
+        Assert.True(viewer.ShaderEdits.Dirty);
+    }
+
+    [AvaloniaFact]
     public void A_value_changed_while_saving_before_the_app_closes_is_not_counted_saved()
     {
         byte[]? written = null;
