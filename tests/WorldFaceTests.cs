@@ -29,6 +29,34 @@ public sealed class WorldFaceTests : ExplorerTestBase
         return root;
     }
 
+    [AvaloniaFact]
+    public void An_archive_looked_into_can_be_renamed_and_replaced()
+    {
+        string root = MakeRdr2(), path = Path.Combine(root, "mod.rpf");
+        void Save(string to, string text) =>
+            Rpf8Writer.Instance.FromFolder("mod.rpf", Path.GetDirectoryName(Write(Path.Combine(Work, text, "readme.txt"), text))!).Save(to);
+        Save(path, "before");
+        var tab = new ExplorerViewModel();
+        tab.OpenGame(root);
+        Settle([tab]);
+        tab.ActivateEntry(RowFor(tab, "mod.rpf"));
+        Assert.Equal(["readme.txt"], ListedNames(tab));
+        tab.ShowGame();
+
+        var folder = new EntryCreationTarget(Directory: root);
+        Assert.Equal("renamed.rpf", EntryOperations.RenameAt(folder, "mod.rpf", "renamed.rpf"));
+
+        // Another in its place while the first is still open.
+        string other = Path.Combine(Work, "other", "renamed.rpf");
+        Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+        Save(other, "after");
+        EntryOperations.ImportAt(folder, [other], ImportConflict.Replace);
+        Assert.False(File.Exists(path));
+        using (var now = RedFury.Rpf.RpfArchive.Open(Path.Combine(root, "renamed.rpf")))
+            Assert.Equal("after", System.Text.Encoding.UTF8.GetString(now.Entries[0].Read()));
+        tab.CloseWorkspace();
+    }
+
     private ExplorerViewModel OpenRdr2()
     {
         var tab = new ExplorerViewModel();

@@ -449,10 +449,8 @@ public sealed partial class TextureViewerViewModel
         EmitStateChanged();
         EmitSelectionChanged();
         RequestPreview();
-        if (action.Kind == TextureUndoKind.Replace)
-            StartImageTask(action.Row, action.Textures[0], "rgba", 0, thumbnail: true);
-        else
-            RequestAllThumbnails();
+        // Those that were still being made were let go of with the rest of the work.
+        RequestMissingThumbnails();
         return true;
     }
 
