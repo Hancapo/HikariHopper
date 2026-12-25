@@ -576,6 +576,8 @@ internal sealed class WorldView : UserControl
 
     private void Refresh()
     {
+        if (top is not null)
+            bridge?.ResumeWorld();
         Stream(top is null ? null : bridge?.WorldIndex);
         // The loading screen while the index is made: the stage, small and capitalised, and how far, when known. Then
         // while the shaders compile, if they still are.

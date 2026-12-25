@@ -233,10 +233,7 @@ public sealed partial class ExplorerViewModel
         searching = false;
         Filters = SearchFilters.None;
         CountSearchTypes(false);
-        searchRun?.Cancel();
-        if (searchIndex is not null)
-            searchIndex.Changed -= OnSearchIndexChanged;
-        searchIndex = null;
+        LeaveSearchIndex();
         searchHits = [];
         folderPattern = null;
         appliedSearchKey = "";
@@ -244,6 +241,15 @@ public sealed partial class ExplorerViewModel
         RefreshEntries();
         RaiseAll(SearchProperties);
         RaiseAll(CountsProperties);
+    }
+
+    // The index is the game's, shared by its tabs and kept: it doesn't keep a tab that no longer searches.
+    private void LeaveSearchIndex()
+    {
+        searchRun?.Cancel();
+        if (searchIndex is not null)
+            searchIndex.Changed -= OnSearchIndexChanged;
+        searchIndex = null;
     }
 
     public void SetSearchText(string text)
@@ -379,7 +385,8 @@ public sealed partial class ExplorerViewModel
         bool again = key == appliedSearchKey;
         appliedSearchKey = key;
         searchedComplete = complete;
-        if (again && hits.Count == searchHits.Count && hits.Select(hit => hit.Path).SequenceEqual(searchHits.Select(hit => hit.Path), StringComparer.Ordinal))
+        if (again && hits.Count == searchHits.Count && hits.Zip(searchHits).All(pair => pair.First.Path == pair.Second.Path
+            && pair.First.Size == pair.Second.Size && pair.First.CompressedSize == pair.Second.CompressedSize))
         {
             RaiseAll(SearchProperties);
             return;

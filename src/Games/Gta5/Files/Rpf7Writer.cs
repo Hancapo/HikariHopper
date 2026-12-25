@@ -119,7 +119,7 @@ public sealed class Rpf7Writer : ArchiveWriting
             // Before the archive is replaced, so no save that ends meanwhile keeps the tables for it.
             if (!keepsTables)
                 GameTextures.Changed(path);
-            File.Move(staging, path, overwrite: true);
+            PutInPlace(staging, path);
         }
         finally
         {
