@@ -28,7 +28,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Fixed changes to a game’s archives failing once its world had been opened. The world reloads with your changes the next time you show it. ([#523](https://github.com/Hancapo/HikariHopper/pull/523))
 - Kept the selection on a visible texture after deleting one from a filtered list. ([#510](https://github.com/Hancapo/HikariHopper/pull/510))
 - Fixed compressed files disappearing from size-filtered searches when subfolders were included. ([#511](https://github.com/Hancapo/HikariHopper/pull/511))
-- Fixed changes to an archive sometimes failing with “Access to the path is denied”.
+- Fixed changes to an archive sometimes failing with “Access to the path is denied”. ([#542](https://github.com/Hancapo/HikariHopper/pull/542))
 
 #### Red Dead Redemption 2
 
