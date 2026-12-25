@@ -566,6 +566,32 @@ public sealed class ShaderApplyToTests
     }
 
     [Fact]
+    public void A_split_after_a_change_can_still_be_reset_to_what_the_file_has()
+    {
+        Drawable drawable = FiveFury.Ydr.Ydr.Read(Pair()).Drawable;
+        List<DrawableMaterial> list = drawable.Materials;
+        DrawableMaterial material = list[0];
+        float[] file = ShaderEdits.Current(material, "bumpiness");
+        var edits = new ShaderEdits();
+        edits.Set(material, "bumpiness", [4, 0, 0, 0]);
+        edits.Close();
+        DrawableMaterial copy = edits.Split(drawable.Lods[DrawableLod.High].Models[0].Geometries[0], list, material);
+        Assert.True(edits.IsChanged(copy, "bumpiness"));
+        edits.Set(copy, "bumpiness", [5, 0, 0, 0]);
+        edits.Close();
+
+        // Undone and done again, it still knows.
+        Assert.True(edits.Undo());
+        Assert.True(edits.Redo());
+        Assert.Equal(file, edits.Original(copy, "bumpiness"));
+        edits.Reset(copy, "bumpiness");
+
+        Assert.Equal(file, ShaderEdits.Current(copy, "bumpiness"));
+        Assert.False(edits.IsChanged(copy, "bumpiness"));
+        Assert.True(edits.IsChanged(material, "bumpiness"));
+    }
+
+    [Fact]
     public void Another_geometry_split_in_place_of_a_saved_one_is_a_change()
     {
         Drawable drawable = FiveFury.Ydr.Ydr.Read(Pair()).Drawable;
