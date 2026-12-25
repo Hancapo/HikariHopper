@@ -265,7 +265,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
     public bool CanGoUp => IsFileTab || !InWorld && (searching || currentPath is not ("" or "."));
 
     /// <summary>Whether the folder panel is shown; on a file's tab, the list of its folder's files, which is one choice for them all.</summary>
-    public bool FoldersVisible => IsFileTab ? AppSettings.GetInt(FolderListKey, 1) != 0 : foldersVisible;
+    public bool FoldersVisible => IsFileTab ? AppSettings.GetInt(FolderListKey, 0) != 0 : foldersVisible;
 
     public bool GameLoading => gameLoading;
 
