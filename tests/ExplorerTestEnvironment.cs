@@ -228,6 +228,22 @@ public abstract class ExplorerTestBase : IDisposable
     protected static bool SavedEntryExists(string archivePath, string entryPath) =>
         ReadSavedEntry(archivePath, entryPath) is not null;
 
+    /// <summary>The text file last opened in any of the tabs, those made from now on too.</summary>
+    protected static Func<TextFile?> TextsOpened(ExplorerTabsViewModel tabs)
+    {
+        TextFile? last = null;
+        void Watch(ExplorerViewModel tab) => tab.TextFileOpened += (_, file) => last = file;
+        foreach (ExplorerViewModel tab in tabs.Tabs)
+            Watch(tab);
+        tabs.Tabs.CollectionChanged += (_, e) =>
+        {
+            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add)
+                foreach (ExplorerViewModel tab in e.NewItems!)
+                    Watch(tab);
+        };
+        return () => last;
+    }
+
     /// <summary>Kept so explorer tests read as before; <c>[AvaloniaFact]</c> already runs them on the UI thread.</summary>
     /// <summary>Waits for every queued operation and delivers results (Python's <c>waitForDone</c> + events).</summary>
     protected static void Settle(params ExplorerViewModel[] bridges)

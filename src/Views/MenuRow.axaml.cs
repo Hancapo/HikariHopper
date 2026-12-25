@@ -206,7 +206,7 @@ public partial class MenuRow : UserControl
         string undo = Textures?.UndoLabel ?? "";
         menus[EditButton].Items.OfType<RetroMenuItem>().First(item => item.Tag is "UndoTextures").Text =
             undo.Length == 0 ? "Undo" : $"Undo {char.ToLowerInvariant(undo[0])}{undo[1..]}";
-        RefreshModelItems();
+        RefreshViewerItems();
         RetroMenu menu = menus[button];
         // Over a world or a model, a window of its own, as the viewers' menus are: the 3D view is a native window, which
         // would cover a menu drawn in the main window, so it would have to hide while the menu is open.
@@ -315,27 +315,27 @@ public partial class MenuRow : UserControl
 
     private void OnRemoveDuplicates(object? sender, RoutedEventArgs e) => Textures?.RemoveDuplicatesByName();
 
-    // ---- A model's own commands, on its tab ----
+    // ---- A model's or a text's own commands, on its tab ----
 
-    /// <summary>The 3D viewer of a tab that shows a model; set by the session, which has them.</summary>
-    internal Func<ExplorerViewModel, ModelViewer?>? ModelViewerOf { get; set; }
+    /// <summary>The menus of the viewer of a tab that shows a model or a text; set by the session, which has them.</summary>
+    internal Func<ExplorerViewModel, ViewerMenuRow?>? ViewerMenusOf { get; set; }
 
-    private ModelViewer? Model => Bridge is { IsModelTab: true } tab ? ModelViewerOf?.Invoke(tab) : null;
+    private ViewerMenuRow? ViewerMenus => Bridge is { HasViewer: true } tab ? ViewerMenusOf?.Invoke(tab) : null;
 
-    // The model's items are its viewer's, by the menu they're in and what they say: each can be used when the viewer's can.
-    private void RefreshModelItems()
+    // The file's items are its viewer's, by the menu they're in and what they say: each can be used when the viewer's can.
+    private void RefreshViewerItems()
     {
-        if (Model is not { } viewer)
+        if (ViewerMenus is not { } viewer)
             return;
         foreach (RetroMenuItem item in menus.Values.SelectMany(menu => menu.Items.OfType<RetroMenuItem>()))
-            if (item.Tag is string tag && tag.StartsWith("Model:", StringComparison.Ordinal))
-                item.IsEnabled = viewer.Menus.CanRun(tag["Model:".Length..], item.Text);
+            if (item.Tag is string tag && tag.StartsWith("Viewer:", StringComparison.Ordinal))
+                item.IsEnabled = viewer.CanRun(tag["Viewer:".Length..], item.Text);
     }
 
-    private void OnModelItem(object? sender, RoutedEventArgs e)
+    private void OnViewerItem(object? sender, RoutedEventArgs e)
     {
         if (sender is RetroMenuItem { Tag: string tag } item)
-            Model?.Menus.Run(tag["Model:".Length..], item.Text);
+            ViewerMenus?.Run(tag["Viewer:".Length..], item.Text);
     }
 
     private void OnExit(object? sender, RoutedEventArgs e)

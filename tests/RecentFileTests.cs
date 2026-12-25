@@ -23,9 +23,11 @@ public sealed class RecentFileTests : ExplorerTestBase
         Assert.Equal("file10.txt", recent[1].Name);
         Assert.Equal("file2.txt", recent[^1].Name);
         File.Delete(recent[1].Address);
-        tab.TextFileOpened += (_, _) => Assert.Fail("Opened the previously selected file");
+        Func<TextFile?> opened = TextsOpened(tabs);
         tabs.OpenRecentFile(recent[1]);
-        Assert.Contains("Not found", tab.Status);
+        Assert.Null(opened());
+        Assert.Contains(recent[1].Name, tabs.ActiveBridge.Status);
+        Assert.Equal("file1.txt", tabs.ActiveBridge.FileName);
         Assert.Equal(recent, RecentFile.Read());
         RecentFile.Clear();
         Assert.Empty(RecentFile.Read());
@@ -51,17 +53,18 @@ public sealed class RecentFileTests : ExplorerTestBase
         Assert.Equal([parent, "project"], RecentFile.Read().Select(file => file.Parent));
 
         var tabs = new ExplorerTabsViewModel();
-        TextFile? opened = null;
-        tabs.ActiveBridge.TextFileOpened += (_, file) => opened = file;
+        Func<TextFile?> opened = TextsOpened(tabs);
         tabs.OpenRecentFile(RecentFile.Read().First());
         Settle(tabs);
         Assert.Equal(game, tabs.ActiveBridge.GamePath);
         Assert.Equal(folder, tabs.ActiveBridge.FolderPath);
         Assert.Equal(parent, tabs.ActiveBridge.AddressText);
-        Assert.Equal("readme.txt", opened?.Document.Name);
-        Assert.NotNull(opened?.SaveTarget);
+        Assert.Equal("readme.txt", tabs.ActiveBridge.FileName);
+        Assert.NotNull(opened()?.SaveTarget);
+        // The folder, and the file in a tab that the next one takes.
         tabs.OpenRecentFile(RecentFile.Read().Last());
-        Assert.Single(tabs.Tabs);
+        Assert.Equal(2, tabs.Tabs.Count);
+        Assert.Equal("loose", opened()?.Document.Text);
         Assert.Equal("project", RecentFile.Read().First().Parent);
     }
 
@@ -73,14 +76,14 @@ public sealed class RecentFileTests : ExplorerTestBase
         foreach (string root in new[] { legacy, enhanced })
         {
             Write(Path.Combine(root, "handling.meta"), "<Item />");
-            tabs.ActiveBridge.OpenGame(root);
+            tabs.TabToOpenIn().OpenGame(root);
             tabs.ActiveBridge.ActivateEntry(RowFor(tabs.ActiveBridge, "handling.meta"));
         }
         Assert.Equal(["enhanced", "legacy"], RecentFile.Read().Select(file => file.Edition));
         tabs.OpenRecentFile(RecentFile.Read().Last());
         Settle(tabs);
-        Assert.Equal([enhanced, legacy], tabs.Tabs.Select(tab => tab.GamePath));
-        Assert.Equal("handling.meta", tabs.ActiveBridge.SelectedName);
+        Assert.Equal([legacy, legacy, enhanced], tabs.Tabs.Select(tab => tab.GamePath));
+        Assert.Equal("handling.meta", tabs.ActiveBridge.FileName);
         Assert.Equal(["legacy", "enhanced"], RecentFile.Read().Select(file => file.Edition));
     }
 
@@ -91,11 +94,11 @@ public sealed class RecentFileTests : ExplorerTestBase
         var tab = tabs.ActiveBridge;
         tab.OpenArchive(SaveArchive(Path.Combine(Work, "solo.rpf"), ("entry.txt", "data")));
         tab.ActivateEntry(RowFor(tab, "entry.txt"));
+        tabs.CloseActiveTab();
         tab.CloseWorkspace();
-        TextFile? opened = null;
-        tab.TextFileOpened += (_, file) => opened = file;
+        Func<TextFile?> opened = TextsOpened(tabs);
         tabs.OpenRecentFile(Assert.Single(RecentFile.Read()));
-        Assert.Equal("entry.txt", opened?.Document.Name);
+        Assert.Equal("entry.txt", opened()?.Document.Name);
         Assert.False(tab.HasGame);
         Assert.Equal("solo.rpf", tab.AddressText);
     }

@@ -14,15 +14,7 @@
   <DockPanel>
     <v:FileTabBar Name="TabBar" DockPanel.Dock="Top" />
     <DockPanel DockPanel.Dock="Bottom" Height="{x:Static ui:Theme.ExplorerStatusHeight}">
-      <!-- The game, as the explorer's status bar shows it. -->
-      <Border Name="Edition" DockPanel.Dock="Left" Height="22" Margin="8,0,0,0" Padding="8,0" VerticalAlignment="Center"
-              Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}">
-        <StackPanel Orientation="Horizontal" Spacing="7">
-          <c:EditionMark Name="EditionMark" Width="12" Height="12" VerticalAlignment="Center" />
-          <TextBlock Name="EditionText" VerticalAlignment="Center" FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="11"
-                     Foreground="{x:Static ui:Theme.TextRow}" />
-        </StackPanel>
-      </Border>
+      <v:EditionChip Name="Edition" DockPanel.Dock="Left" />
       <ContentControl Name="FooterHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </DockPanel>
     <Grid Name="Sides" ColumnDefinitions="0,0,*" Margin="{x:Static v:WorkspaceView.PanelMargin}">

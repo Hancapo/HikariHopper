@@ -360,7 +360,6 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.False(menus.MenuFor(menus.FileButton).IsOpen);
         Assert.Equal("file001.txt", ui.Bridge.SelectedName);
         Assert.NotNull(ui.Session.TextViewer);
-        ui.Session.TextViewer.CloseWithoutAsking();
     }
 
     [AvaloniaFact]
@@ -1757,7 +1756,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void ATextFileOpensInTheTextViewerOverTheExplorer()
+    public void ATextFileOpensInTheTextViewerOnItsOwnTab()
     {
         Explorer ui = OpenExplorer();
         const string meta = "<CHandlingDataMgr>\r\n  <Item>\r\n    <fInitialDriveForce value=\"0.3\" />\r\n"
@@ -1778,8 +1777,8 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Pump();
         TextViewer viewer = ui.Session.TextViewer!;
         Assert.True(viewer.IsOpen);
-        Assert.True(ModalOverlay.IsOpen(ui.Window));
-        Assert.Equal("handling.meta", viewer.TitleText.Text);
+        Assert.False(ModalOverlay.IsOpen(ui.Window));
+        Assert.Equal("handling.meta", ui.Bridge.TabTitle);
         Assert.Equal(["6 lines", "UTF-8", "CRLF", "XML"], new[] { viewer.LinesText.Text, viewer.EncodingText.Text, viewer.EndingText.Text, viewer.FormatText.Text });
         // It can be saved where it is, so the status has nothing to say yet.
         Assert.Equal("", viewer.StatusText.Text);
@@ -1810,13 +1809,16 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.Equal(meta, Clipboard.Text);
         Assert.Equal("Copied handling.meta", viewer.StatusText.Text);
 
-        // Then Escape closes it.
+        // Then Escape goes back to the folder, the file still open on its tab.
         Key(ui.Window, PhysicalKey.Escape);
         Pump();
-        Assert.False(viewer.IsOpen);
-        Assert.False(ModalOverlay.IsOpen(ui.Window));
+        Assert.False(ui.Bridge.IsFileTab);
+        Assert.True(viewer.IsOpen);
         // Closed, it is let go of, and the whole file with it.
-        Assert.Null(ui.Session.TextViewer);
+        ui.Tabs.CloseTab(1);
+        Pump();
+        Assert.False(viewer.IsOpen);
+        Assert.Empty(ui.Session.TextViewers);
     }
 
     [AvaloniaFact]
@@ -1862,8 +1864,6 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.Equal(0, viewer.ViewSwitch.SelectedIndex);
         Assert.Equal("6 lines", viewer.LinesText.Text);
         Assert.Equal(1, viewer.MatchCount);
-        viewer.Close();
-        Pump();
     }
 
     [AvaloniaFact]

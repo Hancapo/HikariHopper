@@ -1009,7 +1009,7 @@ public partial class ModelViewer : UserControl, IModalContent
     {
         TitleText.Text = Dirty ? $"{documentName} *" : documentName;
         if (!closed)
-            fileTab?.SetModelModified(Dirty);
+            fileTab?.SetFileModified(Dirty);
     }
 
     /// <summary>Whether the file can be saved where it lives: it was opened from one, and can be written again.</summary>
@@ -1089,7 +1089,7 @@ public partial class ModelViewer : UserControl, IModalContent
                 // From now on it is that file: Save saves there, and the title says so.
                 saveTarget = target;
                 documentName = name;
-                fileTab?.ModelSavedAs(destination);
+                fileTab?.FileSavedAs(destination);
                 RefreshTitle();
             }))
             return false;
@@ -1143,7 +1143,7 @@ public partial class ModelViewer : UserControl, IModalContent
             }
             // From now on it is that file, as a drawable saved as another is: the title says so.
             documentName = name;
-            fileTab?.ModelSavedAs(destination);
+            fileTab?.FileSavedAs(destination);
             RefreshTitle();
             if (!closed)
                 StatusText.Text = $"Saved {name}";

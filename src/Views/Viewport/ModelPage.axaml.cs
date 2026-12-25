@@ -51,7 +51,7 @@ public partial class ModelPage : UserControl
         };
         RoundCorners();
         tab.PropertyChanged += OnTabChanged;
-        ShowEdition();
+        Edition.Tab = tab;
     }
 
     /// <summary>The model shown; none before the first.</summary>
@@ -89,6 +89,7 @@ public partial class ModelPage : UserControl
     internal void Destroy()
     {
         tab.PropertyChanged -= OnTabChanged;
+        Edition.Tab = null;
         Viewer?.Discard();
         filesTab.Close();
     }
@@ -150,17 +151,8 @@ public partial class ModelPage : UserControl
 
     private void OnTabChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ExplorerViewModel.GameEdition))
-            ShowEdition();
-        else if (e.PropertyName == nameof(ExplorerViewModel.Status) && StatusBar.StatusWorthShowing(tab.Status, tab.GameEdition))
+        if (e.PropertyName == nameof(ExplorerViewModel.Status) && StatusBar.StatusWorthShowing(tab.Status, tab.GameEdition))
             Viewer?.Say(tab.Status);
-    }
-
-    private void ShowEdition()
-    {
-        Edition.IsVisible = tab.GameEdition.Length > 0;
-        EditionText.Text = tab.GameEdition;
-        EditionMark.Edition = tab.GameEditionId;
     }
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)

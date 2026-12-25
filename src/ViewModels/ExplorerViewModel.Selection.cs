@@ -414,27 +414,22 @@ public sealed partial class ExplorerViewModel
             Navigate(Provider.InArchive ? RpfProvider.EntryLocalPath(entry) : entry.Path);
             return;
         }
-        if (Textures.TextureDictionaryFormat.IsDictionary(entry.Name))
+        if (KindOf(entry.Name) is { } kind)
         {
             // In a tab of its own; over this one with nobody to make it.
-            if (!RequestFileTab(PathOf(entry.Name)))
+            if (RequestFileTab(PathOf(entry.Name)))
+                return;
+            if (kind == TabFileKind.Textures)
                 OpenTextureDictionary(entry);
-            return;
-        }
-        if (TextDocument.IsTextName(entry.Name))
-        {
-            OpenTextFile(entry);
+            else if (kind == TabFileKind.Text)
+                OpenTextFile(entry);
+            else
+                OpenModelFile(entry);
             return;
         }
         if (ImageViewerViewModel.CanOpen(entry.Name))
         {
             OpenImageFile(entry);
-            return;
-        }
-        if (IsModelName(entry.Name))
-        {
-            if (!RequestFileTab(PathOf(entry.Name)))
-                OpenModelFile(entry);
             return;
         }
         if (!ArchiveFormat.IsArchive(entry.Name))
@@ -450,31 +445,38 @@ public sealed partial class ExplorerViewModel
     }
 
     /// <summary>Reads a text file and hands it to the text viewer, unless it is too big or isn't really text.</summary>
-    private void OpenTextFile(EntryRecord entry)
+    private bool OpenTextFile(EntryRecord entry)
     {
         if (entry.Size > TextDocument.MaxSize)
         {
             SetStatus($"{entry.Name} is too large to view ({Formatting.FormatSize(entry.Size)})");
-            return;
+            return false;
         }
         byte[] data;
+        string source;
         try
         {
             data = Provider.ReadEntryBytes(entry);
+            source = Provider.EntrySourcePath(entry);
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {
             SetStatus($"Could not open {entry.Name}: {error.Message}");
-            return;
+            return false;
         }
         if (!TextDocument.LooksLikeText(data))
         {
             SetStatus($"{entry.Name} isn't a text file");
-            return;
+            return false;
         }
         RecentSource(CopyPathOf(entry)).Remember();
+        TabFileKind before = IsFileTab ? TakeTab(TabFileKind.Text, entry.Name, source) : default;
         TextFileOpened?.Invoke(this, new TextFile(TextDocument.Load(entry.Name, data)) { SaveTarget = SaveTargetOf(entry) });
-        SetStatus($"Opened {entry.Name}");
+        if (IsFileTab)
+            FileShown(before);
+        // On its own tab the name is said already.
+        SetStatus(IsFileTab ? "" : $"Opened {entry.Name}");
+        return true;
     }
 
     /// <summary>Reads an image file and hands it to the image viewer, which decodes it; unless it is too big.</summary>
@@ -524,8 +526,7 @@ public sealed partial class ExplorerViewModel
             return false;
         }
         RecentSource(CopyPathOf(entry)).Remember();
-        if (IsFileTab)
-            TakeModel(entry.Name, source);
+        TabFileKind before = IsFileTab ? TakeTab(TabFileKind.Model, entry.Name, source) : default;
         ModelFileOpened?.Invoke(this, WithGameInputs(new ModelFile(entry.Name, data)
         {
             Source = new(Provider.Game, entry.ArchiveItem?.Node.Root.SourcePath),
@@ -535,10 +536,7 @@ public sealed partial class ExplorerViewModel
             SaveTarget = SaveTargetOf(entry),
         }, Provider.Game, GamePathOf(entry)));
         if (IsFileTab)
-        {
-            ListsModels = true;
-            RaiseFileShown();
-        }
+            FileShown(before);
         // On its own tab the name is said already.
         SetStatus(IsFileTab ? "" : $"Opened {entry.Name}");
         return true;

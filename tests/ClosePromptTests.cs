@@ -100,16 +100,17 @@ public sealed class ClosePromptTests : ExplorerTestBase
     public void ClosingWithFilesUnsavedAsksOnceAndCancelKeepsEverything()
     {
         Explorer explorer = Open();
+        ExplorerViewModel folder = explorer.Session.Tabs.ActiveBridge;
+        string ytd = EditTextures(folder);
         TextViewer text = EditText(explorer);
-        string ytd = EditTextures(explorer.Session.Tabs.ActiveBridge);
 
         explorer.Window.Close();
         UnsavedFilesDialog prompt = Prompt(explorer);
         Assert.False(explorer.Closed);
         Assert.Equal("2 FILES HAVE UNSAVED CHANGES", prompt.HeadingText.Text);
         Assert.Equal("Save them before HikariHopper closes?", prompt.QuestionText.Text);
-        // One tab: where each is open, and no tab named.
-        Assert.Equal([("handling.meta", "Text editor"), ("vehicles.ytd", "Texture editor")], Rows(prompt));
+        // Two tabs: each says which it is in.
+        Assert.Equal([("handling.meta", "Text editor · tab 2"), ("vehicles.ytd", "Texture editor · tab 1")], Rows(prompt));
         Assert.Equal([Ui.Theme.InkData, Ui.Theme.InkAsset],
             prompt.FileRows.Children.Cast<Border>().Select(row => ((Grid)row.Child!).Children.OfType<LucideIcon>().Single().Stroke));
 
@@ -122,7 +123,7 @@ public sealed class ClosePromptTests : ExplorerTestBase
         TestWait.Until(() => explorer.Session.UnsavedPrompt is null, "the prompt to go");
         Assert.False(explorer.Closed);
         Assert.True(text.IsOpen && text.IsModified);
-        Assert.True(explorer.Session.Tabs.ActiveBridge.TextureViewer.Modified);
+        Assert.True(folder.TextureViewer.Modified);
         Assert.Equal(["paint"], SavedNames(ytd));
 
         // The close mark and Escape cancel as well.
@@ -142,8 +143,8 @@ public sealed class ClosePromptTests : ExplorerTestBase
     public void DontSaveClosesAndLeavesTheFilesAsTheyWere()
     {
         Explorer explorer = Open();
-        EditText(explorer);
         string ytd = EditTextures(explorer.Session.Tabs.ActiveBridge);
+        EditText(explorer);
 
         explorer.Window.Close();
         Click(Prompt(explorer).DiscardButton);
@@ -156,8 +157,8 @@ public sealed class ClosePromptTests : ExplorerTestBase
     public void SaveAllSavesEveryFileWhereItsEditorWouldThenCloses()
     {
         Explorer explorer = Open();
-        EditText(explorer);
         string ytd = EditTextures(explorer.Session.Tabs.ActiveBridge);
+        EditText(explorer);
 
         explorer.Window.Close();
         UnsavedFilesDialog prompt = Prompt(explorer);
@@ -176,18 +177,17 @@ public sealed class ClosePromptTests : ExplorerTestBase
         Explorer explorer = Open();
         TextViewer text = EditText(explorer);
         ExplorerViewModel first = explorer.Session.Tabs.ActiveBridge;
-        // The textures are in a second tab, which isn't showing when the window is closed.
+        // The textures are in another tab, which isn't showing when the window is closed.
         explorer.Session.Tabs.NewTab();
         ExplorerViewModel second = explorer.Session.Tabs.ActiveBridge;
         string ytd = EditTextures(second);
         second.TextureViewer.WriteFile = (_, _) => throw new IOException("the disk is full");
-        explorer.Session.Tabs.ActivateTab(0);
+        explorer.Session.Tabs.ActivateTab(1);
         Assert.Same(first, explorer.Session.Tabs.ActiveBridge);
 
         explorer.Window.Close();
         UnsavedFilesDialog prompt = Prompt(explorer);
-        // Two tabs: each says which it is in.
-        Assert.Equal([("handling.meta", "Text editor · tab 1"), ("vehicles.ytd", "Texture editor · tab 2")], Rows(prompt));
+        Assert.Equal([("handling.meta", "Text editor · tab 2"), ("vehicles.ytd", "Texture editor · tab 3")], Rows(prompt));
         Click(prompt.SaveButton);
         TestWait.Until(() => explorer.Session.UnsavedPrompt is null, "the prompt to go");
         Pump(300);
@@ -205,7 +205,7 @@ public sealed class ClosePromptTests : ExplorerTestBase
 
         // Asked again, it can still be let go.
         explorer.Window.Close();
-        Assert.Equal([("vehicles.ytd", "Texture editor · tab 2")], Rows(Prompt(explorer)));
+        Assert.Equal([("vehicles.ytd", "Texture editor · tab 3")], Rows(Prompt(explorer)));
         Click(explorer.Session.UnsavedPrompt!.DiscardButton);
         TestWait.Until(() => explorer.Closed, "the window to close");
     }
@@ -286,28 +286,28 @@ public sealed class ClosePromptTests : ExplorerTestBase
     {
         Explorer explorer = Open();
         ExplorerTabsViewModel tabs = explorer.Session.Tabs;
-        EditText(explorer);
-        // The text viewer is the first tab's; the second tab's textures are what its closing asks about.
+        TextViewer text = EditText(explorer);
+        // The text is in a tab of its own; the third tab's textures are what its closing asks about.
         tabs.NewTab();
         ExplorerViewModel second = tabs.ActiveBridge;
         string ytd = EditTextures(second);
 
-        tabs.CloseTab(1);
+        tabs.CloseTab(2);
         UnsavedFilesDialog prompt = Prompt(explorer);
         Assert.Equal("1 FILE HAS UNSAVED CHANGES", prompt.HeadingText.Text);
         Assert.Equal("Save it before the tab closes?", prompt.QuestionText.Text);
-        Assert.Equal([("vehicles.ytd", "Texture editor · tab 2")], Rows(prompt));
+        Assert.Equal([("vehicles.ytd", "Texture editor · tab 3")], Rows(prompt));
         Click(prompt.CancelButton);
         TestWait.Until(() => explorer.Session.UnsavedPrompt is null, "the prompt to go");
-        Assert.Equal(2, tabs.Tabs.Count);
+        Assert.Equal(3, tabs.Tabs.Count);
         Assert.True(second.TextureViewer.Modified);
 
-        tabs.CloseTab(1);
+        tabs.CloseTab(2);
         Click(Prompt(explorer).SaveButton);
-        TestWait.Until(() => tabs.Tabs.Count == 1, "the tab to close once its file is saved");
+        TestWait.Until(() => tabs.Tabs.Count == 2, "the tab to close once its file is saved");
         Assert.Equal(["tuned"], SavedNames(ytd));
         Assert.False(explorer.Closed);
-        Assert.True(explorer.Session.TextViewer!.IsModified);
+        Assert.True(text.IsOpen && text.IsModified);
     }
 
     [AvaloniaFact]
@@ -320,13 +320,13 @@ public sealed class ClosePromptTests : ExplorerTestBase
         second.OpenGame(Work);
         Settle(second);
         TextViewer text = EditText(explorer);
-        Assert.Same(second, explorer.Session.TextViewerTab);
+        Assert.Same(second, tabs.ActiveBridge.OpenedFrom);
 
-        tabs.CloseTab(1);
+        tabs.CloseTab(2);
         UnsavedFilesDialog prompt = Prompt(explorer);
-        Assert.Equal([("handling.meta", "Text editor · tab 2")], Rows(prompt));
+        Assert.Equal([("handling.meta", "Text editor · tab 3")], Rows(prompt));
         Click(prompt.DiscardButton);
-        TestWait.Until(() => tabs.Tabs.Count == 1, "the tab to close");
+        TestWait.Until(() => tabs.Tabs.Count == 2, "the tab to close");
         Assert.False(text.IsOpen);
         Assert.Null(explorer.Session.TextViewer);
         Assert.Equal("<CHandlingData />", File.ReadAllText(Path.Combine(Work, "handling.meta")));
@@ -386,7 +386,7 @@ public sealed class ClosePromptTests : ExplorerTestBase
         var screen = (ExplorerScreen)explorer.Window.ExplorerScreenHost.Content!;
         RetroMenuItem exit = screen.Menu.MenuFor(screen.Menu.FileButton).Items.OfType<RetroMenuItem>().Single(item => item.Text == "Exit");
         exit.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        Assert.Equal([("handling.meta", "Text editor")], Rows(Prompt(explorer)));
+        Assert.Equal([("handling.meta", "Text editor · tab 2")], Rows(Prompt(explorer)));
         Assert.False(explorer.Closed);
     }
 

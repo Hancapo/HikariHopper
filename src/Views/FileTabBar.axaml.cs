@@ -25,6 +25,12 @@ public partial class FileTabBar : UserControl
         PointerClick.Attach(RootSegment, _ => tab?.ShowFolder(tab.FolderAddress(0)));
     }
 
+    /// <summary>Whether what is typed goes into the file, Backspace with it: a text's.</summary>
+    internal bool TypesText
+    {
+        set => ThemedToolTip.Set(UpButton, value ? "Open the folder" : "Open the folder · Backspace");
+    }
+
     /// <summary>Where the preview's tools go.</summary>
     internal ContentControl ToolsHost => Tools;
 

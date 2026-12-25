@@ -134,8 +134,8 @@ public partial class ExplorerScreen : UserControl
             RefreshPage(opened: true);
             RefreshStrip();
         }
-        // The file's tab shows a model now, or textures.
-        else if (e.PropertyName == nameof(ExplorerViewModel.IsModelTab))
+        // The file's tab shows one of another kind now.
+        else if (e.PropertyName == nameof(ExplorerViewModel.IsTextureTab))
         {
             RefreshPage();
         }

@@ -603,7 +603,7 @@ public sealed partial class ExplorerViewModel
             SetStatus($"{name} has no viewer here; Open location shows it in its folder");
             return;
         }
-        if (texture || model)
+        if (texture || model || text)
         {
             HitPlace place = PlaceOf(hit);
             string address = place.InArchive ? Path.Combine(place.RootFull, place.FromRoot.Replace('/', '\\')) : place.LooseFull;

@@ -5,10 +5,25 @@ using HikariHopper.Textures;
 namespace HikariHopper.ViewModels;
 
 /// <summary>A file to show in a tab of its own; <paramref name="Keep"/> as a kept tab rather than the temporary one.</summary>
-internal sealed record FileTabRequest(TabLocation File, bool Keep);
+internal sealed record FileTabRequest(TabLocation File, bool Keep)
+{
+    /// <summary>Set when the file couldn't be shown: gone, too large, or not what its name says.</summary>
+    public bool Unreadable { get; set; }
+}
+
+/// <summary>The kinds of file a tab shows, in the order the list beside it offers them.</summary>
+public enum TabFileKind
+{
+    /// <summary>A drawable, a collision or a navmesh.</summary>
+    Model,
+    /// <summary>A texture dictionary.</summary>
+    Textures,
+    /// <summary>A text file.</summary>
+    Text,
+}
 
 /// <summary>
-/// A tab that shows a file, a texture dictionary or a model, rather than a folder. It is an explorer tab like the others,
+/// A tab that shows a file, a texture dictionary, a model or a text, rather than a folder. It is an explorer tab like the others,
 /// at the file's folder, so what the others do (writing to an RPF, reading it again when another tab changes it) holds
 /// for it too; the view shows the file in the files' place, with the folder's others of its kind beside it.
 /// </summary>
@@ -18,10 +33,11 @@ public sealed partial class ExplorerViewModel
     internal const string FolderListKey = "files/folderList";
 
     private readonly ItemCollection<EntryItem> folderFiles = [];
-    private bool listsModels;
-    // The model shown, as opened or last saved as; none while the tab shows textures.
-    private string modelName = "", modelSource = "";
-    private bool modelModified;
+    private TabFileKind listedKind = TabFileKind.Textures;
+    private TabFileKind shownKind = TabFileKind.Textures;
+    // The model or text shown, as opened or last saved as; none while the tab shows textures, whose editor knows.
+    private string viewedName = "", viewedSource = "";
+    private bool viewedModified;
     private TextureViewerViewModel? modelTextures;
     private bool isTemporary;
 
@@ -36,44 +52,56 @@ public sealed partial class ExplorerViewModel
     }
 
     /// <summary>Whether the tab's file has changes not saved.</summary>
-    public bool FileModified => IsFileTab && (IsModelTab ? modelModified : TextureViewer.Modified);
+    public bool FileModified => IsFileTab && (IsTextureTab ? TextureViewer.Modified : viewedModified);
 
     /// <summary>Whether the file the tab shows is a model (a drawable, a collision or a navmesh).</summary>
-    public bool IsModelTab => modelName.Length > 0;
+    public bool IsModelTab => IsFileTab && shownKind == TabFileKind.Model;
+
+    /// <summary>Whether the file the tab shows is a text.</summary>
+    public bool IsTextTab => IsFileTab && shownKind == TabFileKind.Text;
 
     /// <summary>Whether the file the tab shows is a texture dictionary.</summary>
-    public bool IsTextureTab => IsFileTab && !IsModelTab;
+    public bool IsTextureTab => IsFileTab && shownKind == TabFileKind.Textures;
+
+    /// <summary>Whether the file has a viewer of its own, whose commands the window's menus hold: a model or a text.</summary>
+    public bool HasViewer => IsModelTab || IsTextTab;
 
     /// <summary>Whether the tab shows a 3D view, a native window over which nothing the main window draws can be seen.</summary>
     public bool Shows3D => InWorld || IsModelTab;
 
     /// <summary>The name of the file shown, "" with none.</summary>
-    public string FileName => !IsFileTab ? "" : IsModelTab ? modelName : TextureViewer.SourceName;
+    public string FileName => !IsFileTab ? "" : IsTextureTab ? TextureViewer.SourceName : viewedName;
 
-    private string FileSource => IsModelTab ? modelSource : TextureViewer.SourcePath;
+    private string FileSource => IsTextureTab ? TextureViewer.SourcePath : viewedSource;
 
     /// <summary>A workspace on its Files side: what the files' own commands need.</summary>
     public bool FilesShown => HasWorkspace && !InWorld && !IsFileTab;
 
-    /// <summary>The folder's files of the kind listed (<see cref="ListsModels"/>), for the list beside the file shown.</summary>
+    /// <summary>The folder's files of the kind listed (<see cref="ListedKind"/>), for the list beside the file shown.</summary>
     public ObservableCollection<EntryItem> FolderFiles => folderFiles;
 
-    /// <summary>Whether the list beside the file has the folder's models or its textures: the kind shown, until switched.</summary>
-    public bool ListsModels
+    /// <summary>Which of the folder's files the list beside the one shown has: those of its kind, until switched.</summary>
+    public TabFileKind ListedKind
     {
-        get => listsModels;
+        get => listedKind;
         set
         {
-            if (SetProperty(ref listsModels, value))
+            if (SetProperty(ref listedKind, value))
                 RefreshFolderFiles();
         }
     }
 
-    /// <summary>Whether the folder has both models and texture dictionaries, to switch the list between.</summary>
-    public bool FolderHasBothKinds => entries.Any(item => IsOfKind(item, model: true)) && entries.Any(item => IsOfKind(item, model: false));
+    /// <summary>The kinds the folder has files of, to switch the list between.</summary>
+    public IReadOnlyList<TabFileKind> FolderKinds { get; private set; } = [];
 
-    private static bool IsOfKind(EntryItem item, bool model) => !item.Record.IsDirectory
-        && (model ? IsModelName(item.Name) : TextureDictionaryFormat.IsDictionary(item.Name));
+    /// <summary>The kind of file a tab of its own shows a file as, by its name; none for one that has none.</summary>
+    internal static TabFileKind? KindOf(string name) =>
+        TextureDictionaryFormat.IsDictionary(name) ? TabFileKind.Textures
+        : TextDocument.IsTextName(name) ? TabFileKind.Text
+        : IsModelName(name) ? TabFileKind.Model
+        : null;
+
+    private static TabFileKind? KindOf(EntryItem item) => item.Record.IsDirectory ? null : KindOf(item.Name);
 
     /// <summary>The tab a file tab was opened from, which its way back to the folder shows.</summary>
     internal ExplorerViewModel? OpenedFrom { get; set; }
@@ -126,12 +154,16 @@ public sealed partial class ExplorerViewModel
             return false;
         }
         SelectEntriesByName([entry.Name]);
-        if (IsModelName(entry.Name))
-            return OpenModelFile(entry);
+        switch (KindOf(entry.Name))
+        {
+            case TabFileKind.Model:
+                return OpenModelFile(entry);
+            case TabFileKind.Text:
+                return OpenTextFile(entry);
+        }
         if (!OpenTextureDictionary(entry))
             return false;
-        LeaveModel();
-        ListsModels = false;
+        FileShown(TakeTab(TabFileKind.Textures));
         OnFileTabTextures(nameof(TextureViewerViewModel.HasDocument));
         return true;
     }
@@ -146,25 +178,33 @@ public sealed partial class ExplorerViewModel
     /// <summary>The folder's next file of the kind shown, or with -1 the one before; at the end, the first again.</summary>
     public void StepFolderFile(int step)
     {
-        List<EntryItem> files = [.. entries.Where(item => IsOfKind(item, IsModelTab))];
+        List<EntryItem> files = [.. entries.Where(item => KindOf(item) == shownKind)];
         if (files.Count == 0)
             return;
         int at = files.FindIndex(item => string.Equals(item.Name, FileName, StringComparison.OrdinalIgnoreCase));
-        int next = at < 0 ? 0 : (at + step + files.Count) % files.Count;
-        if (next != at)
-            OpenFolderFile(files[next].Name);
+        if (at < 0)
+            at = step > 0 ? -1 : 0;
+        // Past those that can't be shown: a folder has binary files with a text's name (.meta).
+        for (int next = (at + step + files.Count) % files.Count, tries = files.Count; next != at && tries > 0; next = (next + step + files.Count) % files.Count, tries--)
+        {
+            if (EntryOperationBusy || AskForFileTab(PathOf(files[next].Name)) is not { Unreadable: true })
+                return;
+        }
     }
 
     /// <summary>Back to the folder: as its tab was left, or at <paramref name="address"/>.</summary>
     public void ShowFolder(string? address = null) => FolderRequested?.Invoke(this, address);
 
     // Whether a tab of its own was asked for: false when nobody listens.
-    private bool RequestFileTab(string address, bool keep = false, string? folder = null)
+    private bool RequestFileTab(string address, bool keep = false, string? folder = null) => AskForFileTab(address, keep, folder) is not null;
+
+    private FileTabRequest? AskForFileTab(string address, bool keep = false, string? folder = null)
     {
-        if (FileTabRequested is not { } request)
-            return false;
-        request(this, new FileTabRequest(new TabLocation(GamePath, folder ?? FolderPath, address, OpenFile: true), keep));
-        return true;
+        if (FileTabRequested is not { } listeners)
+            return null;
+        var request = new FileTabRequest(new TabLocation(GamePath, folder ?? FolderPath, address, OpenFile: true), keep);
+        listeners(this, request);
+        return request;
     }
 
     // ---- A model's tab ----
@@ -195,55 +235,61 @@ public sealed partial class ExplorerViewModel
     /// <summary>The editor for the model's textures is needed, over the tab.</summary>
     internal event EventHandler<TextureViewerViewModel>? ModelTexturesMade;
 
-    /// <summary>The tab shows no model any more: its view can go.</summary>
-    internal event EventHandler? ModelLeft;
+    // ---- The file shown ----
 
-    // The model takes the tab, from textures or another model; before its view is made.
-    private void TakeModel(string name, string source)
+    /// <summary>The tab shows no file of this kind any more: its page can go.</summary>
+    internal event EventHandler<TabFileKind>? KindLeft;
+
+    // A file takes the tab, before its view is made: a model or a text by its name and where it is, textures by what
+    // their editor has. The kind of the one before, for FileShown.
+    private TabFileKind TakeTab(TabFileKind kind, string name = "", string source = "")
     {
-        (modelName, modelSource, modelModified) = (name, source, false);
+        TabFileKind before = shownKind;
+        (shownKind, viewedName, viewedSource, viewedModified) = (kind, name, source, false);
         modelTextures?.CloseDocument();
-        if (TextureViewer.HasDocument)
+        if (kind != TabFileKind.Textures && TextureViewer.HasDocument)
             TextureViewer.CloseDocument();
+        return before;
     }
 
-    private void LeaveModel()
+    // The file's view is made, and can be shown; that of the one before goes, when it was of another kind.
+    private void FileShown(TabFileKind before)
     {
-        if (!IsModelTab)
-            return;
-        (modelName, modelSource, modelModified) = ("", "", false);
-        modelTextures?.CloseDocument();
+        ListedKind = shownKind;
         RaiseFileShown();
-        ModelLeft?.Invoke(this, EventArgs.Empty);
+        if (before != shownKind)
+            KindLeft?.Invoke(this, before);
     }
 
     private void RaiseFileShown()
     {
         OnPropertyChanged(nameof(IsModelTab));
+        OnPropertyChanged(nameof(IsTextTab));
         OnPropertyChanged(nameof(IsTextureTab));
+        OnPropertyChanged(nameof(HasViewer));
         OnPropertyChanged(nameof(Shows3D));
         OnPropertyChanged(nameof(TabTitle));
         OnPropertyChanged(nameof(FilePath));
         OnPropertyChanged(nameof(FileModified));
     }
 
-    /// <summary>The model's view says whether it has changes not saved: with any, the tab is worth keeping.</summary>
-    internal void SetModelModified(bool modified)
+    /// <summary>The file's viewer says whether it has changes not saved: with any, the tab is worth keeping.</summary>
+    internal void SetFileModified(bool modified)
     {
-        if (!IsModelTab || modified == modelModified)
+        if (!HasViewer || modified == viewedModified)
             return;
-        modelModified = modified;
+        viewedModified = modified;
         if (modified)
             IsTemporary = false;
         OnPropertyChanged(nameof(FileModified));
     }
 
-    /// <summary>The model was saved as another file, which the tab shows from now on.</summary>
-    internal void ModelSavedAs(string path)
+    /// <summary>The file was saved by its viewer as another, which the tab shows from now on.</summary>
+    internal void FileSavedAs(string path)
     {
-        if (!IsModelTab)
+        if (!HasViewer)
             return;
-        (modelName, modelSource) = (Path.GetFileName(path), path);
+        (viewedName, viewedSource) = (Path.GetFileName(path), path);
         RaiseFileShown();
     }
 
@@ -259,15 +305,18 @@ public sealed partial class ExplorerViewModel
     {
         if (!IsFileTab)
             return;
-        List<EntryItem> found = [.. entries.Where(item => IsOfKind(item, listsModels))];
+        List<EntryItem> found = [.. entries.Where(item => KindOf(item) == listedKind)];
         if (!found.Select(item => item.Name).SequenceEqual(folderFiles.Select(item => item.Name)))
             folderFiles.ResetItems(found);
-        OnPropertyChanged(nameof(FolderHasBothKinds));
+        TabFileKind[] kinds = [.. Enum.GetValues<TabFileKind>().Intersect(entries.Select(KindOf).OfType<TabFileKind>())];
+        if (!kinds.SequenceEqual(FolderKinds))
+            FolderKinds = kinds;
+        OnPropertyChanged(nameof(FolderKinds));
     }
 
     private void OnFileTabTextures(string? property)
     {
-        if (!IsFileTab || IsModelTab)
+        if (!IsTextureTab)
             return;
         bool all = string.IsNullOrEmpty(property);
         if (all || property == nameof(TextureViewerViewModel.Modified))
