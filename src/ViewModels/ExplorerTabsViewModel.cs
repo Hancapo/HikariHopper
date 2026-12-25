@@ -9,7 +9,7 @@ namespace HikariHopper.ViewModels;
 internal sealed record TabLocation(string Game, string Folder, string Address, bool OpenFile = false)
 {
     internal static TabLocation From(ExplorerViewModel tab, string? address = null) =>
-        new(tab.GamePath, tab.FolderPath, tab.LocationAddress(address ?? tab.AddressText));
+        address is null && tab.IsFileTab ? tab.FileLocation : new(tab.GamePath, tab.FolderPath, tab.LocationAddress(address ?? tab.AddressText));
 
     internal void OpenIn(ExplorerViewModel tab)
     {
@@ -26,7 +26,7 @@ internal sealed record TabLocation(string Game, string Folder, string Address, b
 /// Independent explorer sessions exposed as browser-style tabs: the port of <c>tabs.py::ExplorerTabs</c>.
 /// Coordinates writes between tabs that show the same files.
 /// </summary>
-public sealed class ExplorerTabsViewModel : ObservableObject
+public sealed partial class ExplorerTabsViewModel : ObservableObject
 {
     private const int MaxRecentGames = 6;
     private const int MaxClosedTabs = 10;
@@ -90,7 +90,7 @@ public sealed class ExplorerTabsViewModel : ObservableObject
     /// </summary>
     public void DuplicateTab(int row)
     {
-        if (row < 0 || row >= tabs.Count)
+        if (row < 0 || row >= tabs.Count || tabs[row].IsFileTab)
             return;
         ExplorerViewModel source = tabs[row];
         if (!source.HasWorkspace)
@@ -114,6 +114,11 @@ public sealed class ExplorerTabsViewModel : ObservableObject
             return;
         (int row, TabLocation location) = closedTabs[^1];
         closedTabs.RemoveAt(closedTabs.Count - 1);
+        if (location.OpenFile && HasGameOpen(location))
+        {
+            OpenFileTab(ActiveBridge, new FileTabRequest(location, Keep: true), row);
+            return;
+        }
         // Closing the last workspace leaves its tab on the start page.
         bool reuse = tabs.Count == 1 && !ActiveBridge.HasWorkspace && !ActiveBridge.GameLoading;
         OpenTab(location, row, reuse: reuse);
@@ -125,7 +130,13 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         if (RefusedWhileWriting(tab))
             return;
         var location = new TabLocation(file.Game, file.Folder, file.Address, OpenFile: true);
-        if (tab.HasWorkspace && !tab.EntryOperationBusy && !tab.InWorld && !tab.IsSearching
+        // A dictionary has a tab of its own, whatever this one shows, once its game is open.
+        if (tab.HasWorkspace && Textures.TextureDictionaryFormat.IsDictionary(file.Name) && HasGameOpen(location))
+        {
+            OpenFileTab(tab, new FileTabRequest(location, Keep: false));
+            return;
+        }
+        if (tab.FilesShown && !tab.EntryOperationBusy && !tab.IsSearching
             && string.Equals(tab.GamePath, file.Game, StringComparison.OrdinalIgnoreCase)
             && string.Equals(tab.FolderPath, file.Folder, StringComparison.OrdinalIgnoreCase))
         {
@@ -141,7 +152,7 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         ExplorerViewModel tab = tabs[row];
         if (index < row)
             MoveTab(row, index);
-        if (location.Game.Length > 0 && !tabs.Any(other => other.HasGame && SamePath(other.GamePath, location.Game)))
+        if (!HasGameOpen(location))
         {
             // With no other tab on this game, load it behind the loading screen first.
             ActivateTab(tabs.IndexOf(tab));
@@ -257,10 +268,10 @@ public sealed class ExplorerTabsViewModel : ObservableObject
 
     // An empty tab at the end, not shown: one that opens something at once is shown only once it has, so its start page
     // never shows (and fades out) on the way.
-    private int AddTab()
+    private int AddTab(bool file = false)
     {
         int row = tabs.Count;
-        var bridge = new ExplorerViewModel();
+        var bridge = new ExplorerViewModel { IsFileTab = file };
         PropertyChangedEventHandler propertyChanged = (_, e) =>
         {
             if (e.PropertyName == nameof(ExplorerViewModel.TabTitle))
@@ -285,6 +296,10 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         };
         EventHandler<string> gameTab = (_, path) => OpenInGameTab(bridge, path);
         EventHandler<WorldFile> modelTab = (_, model) => OpenModelInGameTab(bridge, model);
+        EventHandler<FileTabRequest> fileTab = (_, request) => OpenFileTab(bridge, request);
+        EventHandler<string?> folder = (_, address) => ShowFolderOf(bridge, address);
+        bridge.FileTabRequested += fileTab;
+        bridge.FolderRequested += folder;
         bridge.PropertyChanged += propertyChanged;
         bridge.GameOpened += gameOpened;
         bridge.LooseFilesAboutToBeDeleted += looseFiles;
@@ -296,6 +311,8 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         bridge.OpenModelInTabRequested += modelTab;
         unsubscribers[bridge] = () =>
         {
+            bridge.FileTabRequested -= fileTab;
+            bridge.FolderRequested -= folder;
             bridge.PropertyChanged -= propertyChanged;
             bridge.GameOpened -= gameOpened;
             bridge.LooseFilesAboutToBeDeleted -= looseFiles;
@@ -374,12 +391,20 @@ public sealed class ExplorerTabsViewModel : ObservableObject
                 closedTabs.RemoveAt(0);
             closedTabs.Add((row, TabLocation.From(bridge)));
         }
+        // The last tab stays, on the start page; a file's can't be that, so one that can takes its place.
+        if (tabs.Count == 1 && bridge.IsFileTab)
+            AddTab();
         bridge.TextureViewer.CloseDocument();
         if (tabs.Count == 1)
         {
             bridge.CloseWorkspace();
             return;
         }
+        RemoveTab(bridge, row);
+    }
+
+    private void RemoveTab(ExplorerViewModel bridge, int row)
+    {
         tabs.RemoveAt(row);
         bridge.TextureViewer.Shutdown();
         bridge.Provider.Close();
@@ -390,7 +415,11 @@ public sealed class ExplorerTabsViewModel : ObservableObject
         if (activeIndex > row)
             activeIndex--;
         else if (activeIndex == row)
-            activeIndex = Math.Min(row, tabs.Count - 1);
+            // From a file, back to the folder it was opened from.
+            activeIndex = bridge.OpenedFrom is { } from && tabs.IndexOf(from) is var folder and >= 0
+                ? folder : Math.Min(row, tabs.Count - 1);
+        foreach (ExplorerViewModel tab in tabs.Where(tab => tab.OpenedFrom == bridge))
+            tab.OpenedFrom = null;
         RaiseActiveTabChanged();
         bridge.TabActive = false;
         tabs[activeIndex].TabActive = true;

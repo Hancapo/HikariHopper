@@ -70,6 +70,16 @@ public partial class TexturePreviewToolbar : UserControl
         RefreshChannels();
     }
 
+    /// <summary>As part of a tab's toolbar rather than a bar of its own: no edge or margin, its wells as tall as that one's.</summary>
+    internal void JoinToolbar()
+    {
+        Rule.IsVisible = false;
+        Fitted.Margin = default;
+        ChannelSwitch.Height = FilterSwitch.Height = FitSwitch.Height = Ui.Theme.ToolbarControlHeight;
+        foreach (ChromeToolButton button in new[] { CheckerboardButton, ZoomOutButton, ZoomButton, ZoomInButton, ViewLockButton })
+            button.Height = Ui.Theme.ToolbarControlHeight - 4;
+    }
+
     public event EventHandler? FitRequested;
 
     public event EventHandler? ActualSizeRequested;

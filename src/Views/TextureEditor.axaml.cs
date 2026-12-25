@@ -22,8 +22,9 @@ public enum TextureTool
 }
 
 /// <summary>
-/// The texture editor of one explorer tab, shown as a modal that fills the main window over its
-/// blurred explorer (see <see cref="ModalOverlay"/>).
+/// The texture editor of one explorer tab. On a texture dictionary's own tab it is the tab's page
+/// (<see cref="InTab"/>); over a folder's, for the textures of a model open in the 3D viewer, it is a modal
+/// that fills the main window over its blurred explorer (see <see cref="ModalOverlay"/>).
 /// </summary>
 /// <remarks>
 /// <para>It shows itself over <see cref="Anchor"/> when the view model raises
@@ -53,9 +54,10 @@ public partial class TextureEditor : UserControl, IModalContent
     {
     }
 
-    public TextureEditor(TextureViewerViewModel viewModel)
+    public TextureEditor(TextureViewerViewModel viewModel, ExplorerViewModel? fileTab = null)
     {
         this.viewModel = viewModel;
+        this.fileTab = fileTab;
         InitializeComponent();
         // Its shortcuts tunnel down to the focused element, so focus lives inside the editor.
         Focusable = true;
@@ -97,7 +99,10 @@ public partial class TextureEditor : UserControl, IModalContent
         Rail.RenameRequested += (_, _) => OpenToolDialog(TextureTool.Rename);
         Rail.RemoveRequested += (_, _) => OpenToolDialog(TextureTool.Remove);
         Rail.FiltersRequested += (_, _) => OpenToolDialog(TextureTool.Filters);
-        AddHandler(KeyDownEvent, ShortcutKeyDown, RoutingStrategies.Tunnel);
+        if (fileTab is not null)
+            ShowInTab(fileTab);
+        else
+            AddHandler(KeyDownEvent, ShortcutKeyDown, RoutingStrategies.Tunnel);
         RefreshTitle();
         RefreshDropEnabled();
     }
@@ -111,7 +116,7 @@ public partial class TextureEditor : UserControl, IModalContent
     public string Title { get; private set; } = "";
 
     /// <summary>Whether the editor is showing.</summary>
-    public bool IsOpen => overlay?.IsShown == true;
+    public bool IsOpen => InTab || overlay?.IsShown == true;
 
     private bool destroying;
 
@@ -170,7 +175,13 @@ public partial class TextureEditor : UserControl, IModalContent
         else if (MenuRow.MenuOpen)
             MenuRow.CloseMenus();
         else if (!DialogLayer.HasDialogs && !Rail.ClearSearch())
-            Close();
+        {
+            // From its own tab, Escape goes back to the folder and leaves the file open.
+            if (fileTab is not null)
+                fileTab.ShowFolder();
+            else
+                Close();
+        }
     }
 
     /// <summary>QML <c>openToolDialog(component)</c>: replaces any open tool dialog with a new one.</summary>
@@ -385,8 +396,20 @@ public partial class TextureEditor : UserControl, IModalContent
             case (Key.E, ctrl) when viewModel.CanExtractSelection:
                 _ = viewModel.ExtractSelected();
                 return true;
-            case (Key.W, ctrl):
+            case (Key.W, ctrl) when !InTab:
                 Close();
+                return true;
+            case (Key.PageDown, none) when fileTab is not null && !anyDialog:
+                fileTab.StepFolderDictionary(1);
+                return true;
+            case (Key.PageUp, none) when fileTab is not null && !anyDialog:
+                fileTab.StepFolderDictionary(-1);
+                return true;
+            case (Key.Left, KeyModifiers.Alt) when fileTab is not null:
+                fileTab.GoBack();
+                return true;
+            case (Key.Back, none) when fileTab is not null:
+                fileTab.GoUp();
                 return true;
             case (Key.F, none):
                 Preview.FitTexture();

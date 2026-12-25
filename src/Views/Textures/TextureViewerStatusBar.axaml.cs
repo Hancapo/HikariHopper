@@ -14,6 +14,7 @@ namespace HikariHopper.Views;
 public partial class TextureViewerStatusBar : UserControl
 {
     private TextureViewerViewModel? viewModel;
+    private ExplorerViewModel? tab;
 
     public TextureViewerStatusBar()
     {
@@ -22,6 +23,31 @@ public partial class TextureViewerStatusBar : UserControl
         ThemedToolTip.Set(ResetSort, "Restore dictionary order");
         // statusHintInset, then the row's 14px spacing before the trailing statusHintInset spacer.
         Hints.Margin = new Thickness(Ui.Theme.StatusHintInset, 0, 14 + Ui.Theme.StatusHintInset, 0);
+    }
+
+    /// <summary>As the explorer's status bar, for a dictionary's own tab: the game, the count, and the tab's messages and keys.</summary>
+    internal void ShowInTab(ExplorerViewModel fileTab)
+    {
+        tab = fileTab;
+        Height = Ui.Theme.ExplorerStatusHeight;
+        Background = null;
+        Edge.IsVisible = CountSeam.IsVisible = HintSeam.IsVisible = false;
+        ResultCount.MinWidth = 0;
+        ResultCount.FontSize = EditionText.FontSize = StatusText.FontSize = 11;
+        Hints.Children.Clear();
+        foreach ((string key, string action) in new[] { ("Esc", "Folder"), ("PgUp PgDn", "Other files") })
+        {
+            var hint = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 5 };
+            hint.Children.Add(new TextBlock { Text = key, Classes = { "key" }, FontSize = 11 });
+            hint.Children.Add(new TextBlock { Text = action, Classes = { "label" }, FontSize = 11 });
+            Hints.Children.Add(hint);
+        }
+        tab.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ExplorerViewModel.Status) or nameof(ExplorerViewModel.GameEdition))
+                Refresh();
+        };
+        Refresh();
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -63,7 +89,12 @@ public partial class TextureViewerStatusBar : UserControl
             string label = viewModel.SortBy == TextureSort.FileSize ? "File size" : viewModel.SortBy.ToString();
             SortLabel.Text = $"{label} {(viewModel.SortDescending ? "↓" : "↑")} · Reset";
         }
-        StatusText.Text = showStatus ? viewModel.Status : "";
+        string edition = tab?.GameEdition ?? "";
+        Edition.IsVisible = edition.Length > 0;
+        EditionText.Text = edition;
+        EditionMark.Edition = tab?.GameEditionId ?? "";
+        StatusText.Text = showStatus ? viewModel.Status
+            : tab is not null && StatusBar.StatusWorthShowing(tab.Status, edition) ? tab.Status : "";
         StatusText.Foreground = viewModel.Error.Length == 0 ? Ui.Theme.TextFaint : Ui.Theme.Error;
     }
 }

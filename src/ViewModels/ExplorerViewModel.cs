@@ -26,7 +26,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
     [
         nameof(ArchiveName), nameof(ArchivePath), nameof(GameName), nameof(GamePath), nameof(ArchiveTabName),
         nameof(ArchiveRootName), nameof(TabTitle), nameof(ArchiveIsRoot), nameof(HasWorkspace), nameof(HasGame), nameof(HasArchive),
-        nameof(InArchive), nameof(GameEdition), nameof(GameEditionId), nameof(CanCreateHere), nameof(HasWorld),
+        nameof(FilesShown), nameof(InArchive), nameof(GameEdition), nameof(GameEditionId), nameof(CanCreateHere), nameof(HasWorld),
         nameof(HasFolder), nameof(FolderPath), nameof(RootTitle), nameof(CanCloseArchiveOrFolder),
     ];
     private static readonly string[] CurrentPathProperties = [nameof(CurrentPath), nameof(CanGoUp)];
@@ -154,7 +154,8 @@ public sealed partial class ExplorerViewModel : ObservableObject
     /// <see cref="HomeTitle"/>, since the tab's mark already names the game; at a lone RPF's root, the RPF.
     /// </summary>
     public string TabTitle =>
-        InWorld ? "World"
+        IsFileTab && TextureViewer.SourceName.Length > 0 ? TextureViewer.SourceName
+        : InWorld ? "World"
         : searching ? SearchTabTitle
         : NavigationPathSegments is [.., var current] ? current.Label
         : Provider.IsOpen ? RootTitle : "New tab";
@@ -257,13 +258,14 @@ public sealed partial class ExplorerViewModel : ObservableObject
 
     public int VisibleCount => visibleCount;
 
-    public bool CanGoBack => searching || historyIndex > 0;
+    public bool CanGoBack => IsFileTab || searching || historyIndex > 0;
 
-    public bool CanGoForward => historyIndex + 1 < history.Count;
+    public bool CanGoForward => !IsFileTab && historyIndex + 1 < history.Count;
 
-    public bool CanGoUp => !InWorld && (searching || currentPath is not ("" or "."));
+    public bool CanGoUp => IsFileTab || !InWorld && (searching || currentPath is not ("" or "."));
 
-    public bool FoldersVisible => foldersVisible;
+    /// <summary>Whether the folder panel is shown; on a file's tab, the list of its folder's files, which is one choice for them all.</summary>
+    public bool FoldersVisible => IsFileTab ? AppSettings.GetInt(FolderListKey, 1) != 0 : foldersVisible;
 
     public bool GameLoading => gameLoading;
 
@@ -387,6 +389,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
     {
         modelSelectedRows.Clear();
         entries.ResetItems(records.Select(record => new EntryItem(record)));
+        RefreshFolderDictionaries();
     }
 
     private EntryRecord? EntryAt(int row) => row >= 0 && row < entries.Count ? entries[row].Record : null;
@@ -783,6 +786,12 @@ public sealed partial class ExplorerViewModel : ObservableObject
     {
         if (EntryOperationBusy)
             return;
+        // Back from a file is its folder.
+        if (IsFileTab)
+        {
+            ShowFolder();
+            return;
+        }
         // Back from a search is the folder it started from.
         if (searching)
         {
@@ -798,7 +807,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
 
     public void GoForward()
     {
-        if (EntryOperationBusy)
+        if (EntryOperationBusy || IsFileTab)
             return;
         if (historyIndex + 1 < history.Count)
         {
@@ -809,6 +818,11 @@ public sealed partial class ExplorerViewModel : ObservableObject
 
     public void GoUp()
     {
+        if (IsFileTab)
+        {
+            ShowFolder(AddressText);
+            return;
+        }
         if (searching)
         {
             EndSearch();
@@ -905,9 +919,12 @@ public sealed partial class ExplorerViewModel : ObservableObject
 
     public void SetFoldersVisible(bool visible)
     {
-        if (visible == foldersVisible)
+        if (visible == FoldersVisible)
             return;
-        foldersVisible = visible;
+        if (IsFileTab)
+            AppSettings.SetInt(FolderListKey, visible ? 1 : 0);
+        else
+            foldersVisible = visible;
         OnPropertyChanged(nameof(FoldersVisible));
     }
 

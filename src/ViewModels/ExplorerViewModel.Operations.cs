@@ -28,6 +28,7 @@ public sealed partial class ExplorerViewModel
 
     private void OnTextureViewerPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        OnFileTabTextures(e.PropertyName);
         if (e.PropertyName is not (nameof(TextureViewerViewModel.Saving) or null or ""))
             return;
         bool saving = TextureViewer.Saving;
@@ -500,7 +501,7 @@ public sealed partial class ExplorerViewModel
             Path.TrimEndingDirectorySeparator(Path.GetFullPath(right)), StringComparison.OrdinalIgnoreCase);
     }
 
-    private void OpenTextureDictionary(EntryRecord entry)
+    private bool OpenTextureDictionary(EntryRecord entry)
     {
         byte[] data;
         string sourcePath;
@@ -515,9 +516,10 @@ public sealed partial class ExplorerViewModel
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {
             SetStatus($"Could not open texture dictionary: {error.Message}");
-            return;
+            return false;
         }
         OpenTextureDictionary(entry.Name, sourcePath, data, sourceTarget);
+        return true;
     }
 
     private void OpenTextureDictionary(string name, string source, byte[] data, ArchiveEntryTarget? target)

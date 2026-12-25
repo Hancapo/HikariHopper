@@ -59,6 +59,14 @@ public partial class TexturePreview : UserControl
 
     public string ZoomPercent => Viewport.ZoomPercent;
 
+    /// <summary>Hands its toolbar over, to be shown in a tab's own; it goes on acting on this preview.</summary>
+    internal TexturePreviewToolbar DetachToolbar()
+    {
+        Parts.Children.Remove(Toolbar);
+        Toolbar.JoinToolbar();
+        return Toolbar;
+    }
+
     public void FitTexture() => Viewport.FitTexture();
 
     public void ShowActualSize() => Viewport.ShowActualSize();

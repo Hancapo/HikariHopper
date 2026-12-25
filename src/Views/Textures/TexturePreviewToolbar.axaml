@@ -31,8 +31,8 @@
     </Style>
   </UserControl.Styles>
   <Panel>
-    <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static ui:Theme.BorderHard}" />
-    <Viewbox Margin="8,0" HorizontalAlignment="Right" VerticalAlignment="Center" StretchDirection="DownOnly">
+    <Border Name="Rule" Height="1" VerticalAlignment="Bottom" Background="{x:Static ui:Theme.BorderHard}" />
+    <Viewbox Name="Fitted" Margin="8,0" HorizontalAlignment="Right" VerticalAlignment="Center" StretchDirection="DownOnly">
       <StackPanel Orientation="Horizontal" Spacing="8">
         <!-- Switches: the channel, each letter in its own colour; the raised segment slides to the one shown. -->
         <c:SegmentedSwitch Name="ChannelSwitch">

@@ -379,7 +379,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
 
         // Open game and Open, each a submenu, where the three Open items were.
         Assert.Equal(["New tab", "-", "Open game", "Open", "Open recent", "-", "Close archive or folder", "-", "Exit"],
-            file.Items.Select(item => (item as Views.Controls.RetroMenuItem)?.Text ?? "-"));
+            file.Items.Cast<Control>().Where(item => item.IsVisible).Select(item => (item as Views.Controls.RetroMenuItem)?.Text ?? "-"));
         Views.Controls.RetroMenuItem open = file.Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text == "Open");
         Assert.Equal(["Archive…|||Ctrl+Shift+O", "Folder…|||Ctrl+Shift+D"], Shown(open));
 

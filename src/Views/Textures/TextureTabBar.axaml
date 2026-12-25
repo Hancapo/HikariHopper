@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:HikariHopper.Views"
+             xmlns:c="using:HikariHopper.Views.Controls"
+             xmlns:ui="using:HikariHopper.Ui"
+             x:Class="HikariHopper.Views.TextureTabBar"
+             Height="{x:Static ui:Theme.NavigationHeight}"
+             Background="{x:Static ui:Theme.NavigationBg}">
+  <!-- The toolbar of a texture dictionary's tab, in the navigation bar's place and shape: the ways back to the folder,
+       the file's path, whose folders go to them, and the preview's tools where a folder has its search. -->
+  <UserControl.Styles>
+    <Style Selector="c|ChromeToolButton.segment">
+      <Setter Property="Width" Value="30" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="Bordered" Value="False" />
+      <Setter Property="InWell" Value="True" />
+      <Setter Property="CornerRadius" Value="{x:Static ui:Theme.InnerCorner}" />
+      <Setter Property="IconThickness" Value="1.5" />
+      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextRow}" />
+    </Style>
+    <Style Selector="c|ChromeToolButton.segment:disabled">
+      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextFaint}" />
+    </Style>
+  </UserControl.Styles>
+  <Panel>
+    <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static ui:Theme.BorderHard}" />
+    <Grid Margin="10,0" ColumnDefinitions="Auto,*,Auto">
+      <Border Height="{x:Static ui:Theme.ToolbarControlHeight}" Padding="2" VerticalAlignment="Center"
+              CornerRadius="{x:Static ui:Theme.ControlCorner}" Background="{x:Static ui:Theme.InsetBg}">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <c:ChromeToolButton Name="BackButton" Classes="segment" IconKind="back" AutomationProperties.Name="Back to the folder" />
+          <c:ChromeToolButton Classes="segment" IconKind="forward" IsEnabled="False" AutomationProperties.Name="Forward" />
+          <c:ChromeToolButton Name="UpButton" Classes="segment" IconKind="up" IconSize="15" AutomationProperties.Name="Open the folder" />
+        </StackPanel>
+      </Border>
+      <Border Name="AddressBar" Grid.Column="1" Margin="8,0" Height="{x:Static ui:Theme.ToolbarControlHeight}" VerticalAlignment="Center"
+              ClipToBounds="True" CornerRadius="{x:Static ui:Theme.ControlCorner}" Background="{x:Static ui:Theme.InsetBg}"
+              AutomationProperties.Name="File path">
+        <DockPanel Margin="3,0,2,0">
+          <v:NavigationSegment Name="RootSegment" DockPanel.Dock="Left" Margin="0,0,2,0" />
+          <v:PathCrumbPanel Name="Segments" HorizontalAlignment="Left" />
+        </DockPanel>
+      </Border>
+      <ContentControl Name="Tools" Grid.Column="2" VerticalAlignment="Center" />
+    </Grid>
+  </Panel>
+</UserControl>

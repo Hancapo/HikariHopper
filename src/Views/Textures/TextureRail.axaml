@@ -71,7 +71,14 @@
     </Style>
   </UserControl.Styles>
   <DockPanel>
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Height="{x:Static ui:Theme.TextureToolbarHeight}" Background="{x:Static ui:Theme.ChromeBg}">
+    <DockPanel DockPanel.Dock="Top" Background="{x:Static ui:Theme.ChromeBg}">
+    <!-- On a file's tab with the folder's files hidden: brings them back. -->
+    <Panel Name="FolderSlot" DockPanel.Dock="Left" Width="0" ClipToBounds="True" IsVisible="False">
+    <c:ChromeToolButton Name="FolderButton" Margin="8,0,0,0" Width="26" Height="26"
+                        HorizontalAlignment="Left" VerticalAlignment="Center" Bordered="False" InWell="True" CornerRadius="{x:Static ui:Theme.InnerCorner}"
+                        IconKind="parts" IconSize="15" IconThickness="1.7" AutomationProperties.Name="Show the folder’s files" />
+    </Panel>
+    <Grid ColumnDefinitions="*,Auto,Auto" Height="{x:Static ui:Theme.TextureToolbarHeight}" Background="{x:Static ui:Theme.ChromeBg}">
       <Border Grid.ColumnSpan="3" Height="1" VerticalAlignment="Bottom" Background="{x:Static ui:Theme.BorderHard}" />
       <c:FlatTextField Name="SearchField" Margin="8,0,6,0" Height="26"
                        VerticalAlignment="Center" LeadingIcon="search"
@@ -88,6 +95,7 @@
                           VerticalAlignment="Center" Bordered="False" InWell="True" CornerRadius="{x:Static ui:Theme.InnerCorner}"
                           IconKind="sort" IconSize="15" IconThickness="1.7" AutomationProperties.Name="Sort textures" />
     </Grid>
+    </DockPanel>
     <Panel>
       <ScrollViewer Name="Scroller" Theme="{StaticResource QuietOverlayScrollViewer}">
         <ItemsControl Name="List" ItemsSource="{Binding VisibleTextures}" Focusable="True" FocusAdorner="{x:Null}"
