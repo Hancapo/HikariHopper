@@ -35,14 +35,36 @@
       </c:RetroMenuItem>
       <c:RetroMenuItem Tag="OpenRecent" Text="Open recent" IconName="clock" />
       <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Close archive or folder" IconName="folder-x" IsEnabled="{Binding ActiveBridge.CanCloseArchiveOrFolder}" Triggered="OnCloseArchive" />
+      <!-- On a texture dictionary's tab, the dictionary's commands in the folder's place. -->
+      <c:RetroMenuItem Text="Save" IconName="download" ShortcutText="Ctrl+S" IsVisible="{Binding ActiveBridge.IsFileTab}"
+                       IsEnabled="{Binding ActiveBridge.TextureViewer.CanSave}" Triggered="OnSaveTextures" />
+      <c:RetroMenuItem Text="Save as…" ShortcutText="Ctrl+Shift+S" IsVisible="{Binding ActiveBridge.IsFileTab}"
+                       IsEnabled="{Binding ActiveBridge.TextureViewer.CanSaveAs}" Triggered="OnSaveTexturesAs" />
+      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsFileTab}" />
+      <c:RetroMenuItem Text="Import images…" IconName="folder-input" ShortcutText="Ctrl+I" IsVisible="{Binding ActiveBridge.IsFileTab}"
+                       IsEnabled="{Binding ActiveBridge.TextureViewer.CanImportImages}" Triggered="OnImportImages" />
+      <c:RetroMenuItem Text="Extract all textures…" IconName="folder-output" IsVisible="{Binding ActiveBridge.IsFileTab}"
+                       IsEnabled="{Binding ActiveBridge.TextureViewer.CanExtractAll}" Triggered="OnExtractTextures" />
+      <c:RetroMenuItem Text="Close archive or folder" IconName="folder-x" IsVisible="{Binding !ActiveBridge.IsFileTab}"
+                       IsEnabled="{Binding ActiveBridge.CanCloseArchiveOrFolder}" Triggered="OnCloseArchive" />
       <c:RetroMenuSeparator />
       <c:RetroMenuItem Text="Exit" IconName="log-out" ShortcutText="Alt+F4" Triggered="OnExit" />
     </c:RetroMenu>
 
     <!-- The files' items are off while the tab shows its world: they act on the files, which aren't shown. -->
     <c:RetroMenu x:Key="EditMenu" x:DataType="vm:ExplorerTabsViewModel">
-      <c:RetroMenuItem Text="Copy" IconName="copy" ShortcutText="Ctrl+C" Triggered="OnCopy">
+      <!-- On a texture dictionary's tab, the dictionary's commands instead of the files'. -->
+      <c:RetroMenuItem Tag="UndoTextures" Text="Undo" IconName="undo-2" ShortcutText="Ctrl+Z" IsVisible="{Binding ActiveBridge.IsFileTab}"
+                       IsEnabled="{Binding ActiveBridge.TextureViewer.CanUndo}" Triggered="OnUndoTextures" />
+      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsFileTab}" />
+      <c:RetroMenuItem Text="Copy image" IconName="copy" ShortcutText="Ctrl+C" IsVisible="{Binding ActiveBridge.IsFileTab}"
+                       IsEnabled="{Binding ActiveBridge.TextureViewer.CanEditSingle}" Triggered="OnCopyImage" />
+      <c:RetroMenuItem Text="Paste image…" IconName="clipboard-paste" ShortcutText="Ctrl+V" IsVisible="{Binding ActiveBridge.IsFileTab}"
+                       IsEnabled="{Binding ActiveBridge.TextureViewer.CanPasteImage}" Triggered="OnPasteImage" />
+      <c:RetroMenuItem Text="Remove duplicates by name" IconName="copy-x" IsVisible="{Binding ActiveBridge.IsFileTab}"
+                       IsEnabled="{Binding ActiveBridge.TextureViewer.CanRemoveDuplicates}" Triggered="OnRemoveDuplicates" />
+      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsFileTab}" />
+      <c:RetroMenuItem Text="Copy" IsVisible="{Binding !ActiveBridge.IsFileTab}" IconName="copy" ShortcutText="Ctrl+C" Triggered="OnCopy">
         <c:RetroMenuItem.IsEnabled>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="ActiveBridge.HasSelection" />
@@ -50,7 +72,7 @@
           </MultiBinding>
         </c:RetroMenuItem.IsEnabled>
       </c:RetroMenuItem>
-      <c:RetroMenuItem Text="Paste" IconName="clipboard-paste" ShortcutText="Ctrl+V" Triggered="OnPaste">
+      <c:RetroMenuItem Text="Paste" IsVisible="{Binding !ActiveBridge.IsFileTab}" IconName="clipboard-paste" ShortcutText="Ctrl+V" Triggered="OnPaste">
         <c:RetroMenuItem.IsEnabled>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="ActiveBridge.CanCreateHere" />
@@ -58,8 +80,8 @@
           </MultiBinding>
         </c:RetroMenuItem.IsEnabled>
       </c:RetroMenuItem>
-      <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Copy name" IconName="type" Triggered="OnCopyName">
+      <c:RetroMenuSeparator IsVisible="{Binding !ActiveBridge.IsFileTab}" />
+      <c:RetroMenuItem Text="Copy name" IsVisible="{Binding !ActiveBridge.IsFileTab}" IconName="type" Triggered="OnCopyName">
         <c:RetroMenuItem.IsEnabled>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="ActiveBridge.HasSelection" />
@@ -67,7 +89,7 @@
           </MultiBinding>
         </c:RetroMenuItem.IsEnabled>
       </c:RetroMenuItem>
-      <c:RetroMenuItem Text="Copy path" IconName="link" ShortcutText="Ctrl+Shift+C" Triggered="OnCopyPath">
+      <c:RetroMenuItem Text="Copy path" IsVisible="{Binding !ActiveBridge.IsFileTab}" IconName="link" ShortcutText="Ctrl+Shift+C" Triggered="OnCopyPath">
         <c:RetroMenuItem.IsEnabled>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="ActiveBridge.HasSelection" />
@@ -75,7 +97,7 @@
           </MultiBinding>
         </c:RetroMenuItem.IsEnabled>
       </c:RetroMenuItem>
-      <c:RetroMenuItem Text="Delete" IconName="trash-2" ShortcutText="Del" Triggered="OnDelete">
+      <c:RetroMenuItem Text="Delete" IsVisible="{Binding !ActiveBridge.IsFileTab}" IconName="trash-2" ShortcutText="Del" Triggered="OnDelete">
         <c:RetroMenuItem.IsEnabled>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="ActiveBridge.SelectionDeletable" />
@@ -84,8 +106,8 @@
           </MultiBinding>
         </c:RetroMenuItem.IsEnabled>
       </c:RetroMenuItem>
-      <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Select all" IconName="square-dashed-mouse-pointer" ShortcutText="Ctrl+A" Triggered="OnSelectAll">
+      <c:RetroMenuSeparator IsVisible="{Binding !ActiveBridge.IsFileTab}" />
+      <c:RetroMenuItem Text="Select all" IsVisible="{Binding !ActiveBridge.IsFileTab}" IconName="square-dashed-mouse-pointer" ShortcutText="Ctrl+A" Triggered="OnSelectAll">
         <c:RetroMenuItem.IsEnabled>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="ActiveBridge.VisibleCount" Converter="{x:Static v:ViewConverters.IsPositive}" />
@@ -93,8 +115,8 @@
           </MultiBinding>
         </c:RetroMenuItem.IsEnabled>
       </c:RetroMenuItem>
-      <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Search current location…" IconName="search" ShortcutText="F3" Triggered="OnSearch">
+      <c:RetroMenuSeparator IsVisible="{Binding !ActiveBridge.IsFileTab}" />
+      <c:RetroMenuItem Text="Search current location…" IsVisible="{Binding !ActiveBridge.IsFileTab}" IconName="search" ShortcutText="F3" Triggered="OnSearch">
         <c:RetroMenuItem.IsEnabled>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="ActiveBridge.HasWorkspace" />
@@ -102,7 +124,7 @@
           </MultiBinding>
         </c:RetroMenuItem.IsEnabled>
       </c:RetroMenuItem>
-      <c:RetroMenuSeparator />
+      <c:RetroMenuSeparator IsVisible="{Binding !ActiveBridge.IsFileTab}" />
       <c:RetroMenuItem Text="Settings…" IconName="settings" Triggered="OnSettings" />
     </c:RetroMenu>
 
@@ -110,13 +132,13 @@
     <c:RetroMenu x:Key="ViewMenu" x:DataType="vm:ExplorerTabsViewModel">
       <c:RetroMenuItem Text="List view" Checkable="True" AutoExclusive="True" Triggered="OnListView"
                        IsChecked="{Binding ActiveBridge.ShownViewMode, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=list}"
-                       IsEnabled="{Binding !ActiveBridge.InWorld, Mode=OneWay}" />
+                       IsEnabled="{Binding ActiveBridge.FilesShown, Mode=OneWay}" />
       <c:RetroMenuItem Text="Grid view" Checkable="True" AutoExclusive="True" Triggered="OnGridView"
                        IsChecked="{Binding ActiveBridge.ShownViewMode, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=grid}">
         <c:RetroMenuItem.IsEnabled>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="ActiveBridge.CanChooseViewMode" Mode="OneWay" />
-            <Binding Path="!ActiveBridge.InWorld" Mode="OneWay" />
+            <Binding Path="ActiveBridge.FilesShown" Mode="OneWay" />
           </MultiBinding>
         </c:RetroMenuItem.IsEnabled>
       </c:RetroMenuItem>

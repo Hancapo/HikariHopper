@@ -36,7 +36,10 @@ public partial class ExplorerScreen : UserControl
     /// </summary>
     public MenuRow Menu { get; } = new();
 
-    /// <summary>The page currently shown (a <see cref="WorkspaceView"/> or a <see cref="StartPage"/>).</summary>
+    /// <summary>The editor of a tab that shows a file, which is its page; set by the session, which has one per tab.</summary>
+    public Func<ExplorerViewModel, TextureEditor?>? FileEditor { get; init; }
+
+    /// <summary>The page currently shown (a <see cref="WorkspaceView"/>, a file's editor or a <see cref="StartPage"/>).</summary>
     public Control? Page => PageHost.Content as Control;
 
     private ExplorerTabsViewModel? Tabs => DataContext as ExplorerTabsViewModel;
@@ -135,7 +138,14 @@ public partial class ExplorerScreen : UserControl
             Show(null);
             return;
         }
-        if (bridge.HasWorkspace)
+        if (bridge.IsFileTab)
+        {
+            EndFadeOut();
+            TextureEditor? editor = FileEditor?.Invoke(bridge);
+            if (PageHost.Content != editor)
+                Show(editor);
+        }
+        else if (bridge.HasWorkspace)
         {
             if (PageHost.Content is not WorkspaceView workspace)
             {
@@ -210,7 +220,8 @@ public partial class ExplorerScreen : UserControl
     /// </summary>
     private void Show(Control? page)
     {
-        if (PageHost.Content is Control old)
+        // A file's editor is its tab's, shown again when that is: it keeps what it shows.
+        if (PageHost.Content is Control old and not TextureEditor)
         {
             old.DataContext = null;
             if (old is StartPage start)

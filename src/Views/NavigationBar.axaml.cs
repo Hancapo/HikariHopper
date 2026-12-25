@@ -271,7 +271,7 @@ public partial class NavigationBar : UserControl
     }
 
     /// <summary>A segment after its chevron. The row clips, so a segment folded away shows nothing.</summary>
-    private static DockPanel Row(NavigationSegment segment)
+    internal static DockPanel Row(NavigationSegment segment)
     {
         var row = new DockPanel { ClipToBounds = true };
         row.Children.Add(new ChromeIcon

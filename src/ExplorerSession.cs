@@ -8,7 +8,8 @@ namespace HikariHopper;
 /// <summary>
 /// The startup session (Python: the <c>ExplorerTabs</c> handed to <c>main.qml</c>): builds the
 /// <see cref="ExplorerScreen"/> into the main window, keeps the window title on the active tab and
-/// keeps one <see cref="TextureEditor"/> per tab (main.qml's <c>Instantiator</c>), shown as a modal over the window.
+/// keeps one <see cref="TextureEditor"/> per tab (main.qml's <c>Instantiator</c>), shown as the page of
+/// a texture dictionary's tab, or as a modal over the window for a model's textures.
 /// </summary>
 public sealed class ExplorerSession : IStartupSession
 {
@@ -66,7 +67,7 @@ public sealed class ExplorerSession : IStartupSession
     public void Attach(MainWindow mainWindow)
     {
         window = mainWindow;
-        var screen = new ExplorerScreen { DataContext = Tabs };
+        var screen = new ExplorerScreen { FileEditor = tab => textureEditors.GetValueOrDefault(tab), DataContext = Tabs };
         mainWindow.ExplorerScreenHost.Content = screen;
         // A new version is offered once the window is up.
         mainWindow.Opened += (_, _) => _ = screen.Menu.Updates.CheckAtStartup();
@@ -127,7 +128,7 @@ public sealed class ExplorerSession : IStartupSession
     {
         if (textureEditors.ContainsKey(tab))
             return;
-        textureEditors[tab] = new TextureEditor(tab.TextureViewer) { Anchor = window?.ExplorerScreenHost };
+        textureEditors[tab] = new TextureEditor(tab.TextureViewer, tab.IsFileTab ? tab : null) { Anchor = window?.ExplorerScreenHost };
         tab.TextFileOpened += OnTextFileOpened;
         tab.ImageFileOpened += OnImageFileOpened;
         tab.ModelFileOpened += OnModelFileOpened;

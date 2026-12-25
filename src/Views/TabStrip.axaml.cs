@@ -211,8 +211,12 @@ public partial class TabStrip : UserControl
             };
             items.Children.Add(row);
         }
-        Item("copy-plus", "Duplicate tab", "", owner.DuplicateTab);
-        items.Children.Add(new RetroMenuSeparator());
+        if (tab.IsTemporary)
+            Item("pin", "Keep open", "", owner.KeepTab);
+        if (!tab.IsFileTab)
+            Item("copy-plus", "Duplicate tab", "", owner.DuplicateTab);
+        if (items.Children.Count > 0)
+            items.Children.Add(new RetroMenuSeparator());
         // Ctrl+W closes the tab shown, so it is said on that one's.
         Item("x", "Close tab", tab.TabActive ? "Ctrl+W" : "", owner.CloseTab);
         if (owner.Tabs.Count > 1)
@@ -232,6 +236,8 @@ public partial class TabStrip : UserControl
                     tabMenu = null;
             };
     }
+
+    internal void KeepTab(ExplorerViewModel tab) => Tabs?.KeepTab(IndexOf(tab));
 
     internal void ActivateTab(ExplorerViewModel tab)
     {
@@ -527,9 +533,16 @@ public sealed class TabStripTab : Decorator
         IconSize = 12,
         IconThickness = 1.4,
     };
+    // A file with unsaved changes: a dot in the close mark's place, until the tab is pointed at.
+    private readonly Avalonia.Controls.Shapes.Ellipse unsaved = new()
+    {
+        Width = 8, Height = 8, IsHitTestVisible = false, IsVisible = false,
+        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+    };
     private readonly Border clickArea = new() { Background = Brushes.Transparent, Margin = new Thickness(0, 0, 27, 0) };
     private ExplorerViewModel? subscribed;
     private bool pressed;
+    private int clicks;
     private bool divider;
     private bool dropTarget;
 
@@ -549,6 +562,8 @@ public sealed class TabStripTab : Decorator
         row.Children.Add(title);
         Grid.SetColumn(close, 2);
         row.Children.Add(close);
+        Grid.SetColumn(unsaved, 2);
+        row.Children.Add(unsaved);
         var panel = new Panel();
         panel.Children.Add(row);
         panel.Children.Add(clickArea);
@@ -642,7 +657,8 @@ public sealed class TabStripTab : Decorator
     {
         if (e.PropertyName is nameof(ExplorerViewModel.TabTitle) or nameof(ExplorerViewModel.TabActive)
             or nameof(ExplorerViewModel.GameEdition) or nameof(ExplorerViewModel.HasArchive) or nameof(ExplorerViewModel.IsSearching)
-            or nameof(ExplorerViewModel.HasFolder))
+            or nameof(ExplorerViewModel.HasFolder) or nameof(ExplorerViewModel.IsTemporary) or nameof(ExplorerViewModel.FileModified)
+            or nameof(ExplorerViewModel.FilePath))
             Refresh();
     }
 
@@ -657,18 +673,26 @@ public sealed class TabStripTab : Decorator
         // The active tab's feet overlap its neighbours, a hovered tab's feet overlap bare ones.
         if (Parent is Control host)
             host.ZIndex = active ? 2 : hovered ? 1 : 0;
-        bool game = Tab?.HasGame == true;
+        // A file's tab wears the file's own mark; the temporary one's name is in italics.
+        bool file = Tab?.IsFileTab == true;
+        bool game = Tab?.HasGame == true && !file;
         // A searching tab wears the search mark, its title the number of files found.
         bool searching = Tab?.IsSearching == true;
         searchMark.IsVisible = searching;
         edition.IsVisible = game && !searching;
         edition.Edition = Tab?.GameEditionId ?? "";
         glyph.IsVisible = !game && !searching;
-        glyph.Kind = ArchiveFormat.IsArchive(text) ? "archive" : "folder";
+        glyph.Kind = file ? "file" : ArchiveFormat.IsArchive(text) ? "archive" : "folder";
+        glyph.FileKind = file ? "Texture Dictionary" : "";
         RefreshTip();
         title.Text = text;
         title.Foreground = active || hovered ? Ui.Theme.Text : Ui.Theme.TextDim;
-        title.FontWeight = active ? FontWeight.Bold : FontWeight.Normal;
+        bool temporary = Tab?.IsTemporary == true;
+        title.FontWeight = active && !temporary ? FontWeight.Bold : FontWeight.Normal;
+        title.FontStyle = temporary ? FontStyle.Italic : FontStyle.Normal;
+        unsaved.IsVisible = Tab?.FileModified == true && !hovered;
+        unsaved.Fill = active ? Ui.Theme.Text : Ui.Theme.TextDim;
+        close.Opacity = unsaved.IsVisible ? 0 : 1;
         if (active || hovered)
             close.ClearValue(TemplatedControl.ForegroundProperty);
         else
@@ -681,7 +705,7 @@ public sealed class TabStripTab : Decorator
     private void RefreshTip()
     {
         ExplorerViewModel? tab = Tab;
-        tip.Text = tab is null ? "" : tab.HasFolder ? tab.FolderPath : tab.HasGame ? tab.GamePath : tab.HasArchive ? tab.ArchivePath : "";
+        tip.Text = tab is null ? "" : tab.IsFileTab ? tab.FilePath : tab.HasFolder ? tab.FolderPath : tab.HasGame ? tab.GamePath : tab.HasArchive ? tab.ArchivePath : "";
         // Built on the first tab that has something to say, the tooltip stays and follows the text.
         if (tip.Text.Length > 0 && ToolTip.GetTip(clickArea) is null)
         {
@@ -791,6 +815,7 @@ public sealed class TabStripTab : Decorator
         if (!e.GetCurrentPoint(clickArea).Properties.IsLeftButtonPressed)
             return;
         pressed = true;
+        clicks = e.ClickCount;
         if (Tab is { } tab)
             Strip?.PressTab(tab, e);
         e.Pointer.Capture(clickArea);
@@ -817,7 +842,12 @@ public sealed class TabStripTab : Decorator
         bool dragged = Strip?.DropTab() == true;
         e.Pointer.Capture(null);
         if (!dragged && new Rect(clickArea.Bounds.Size).Contains(e.GetPosition(clickArea)) && Tab is { } tab)
+        {
             Strip?.ActivateTab(tab);
+            // A double-click keeps the temporary tab.
+            if (clicks == 2)
+                Strip?.KeepTab(tab);
+        }
         e.Handled = true;
     }
 }

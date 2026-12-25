@@ -603,6 +603,13 @@ public sealed partial class ExplorerViewModel
             SetStatus($"{name} has no viewer here; Open location shows it in its folder");
             return;
         }
+        if (texture)
+        {
+            HitPlace place = PlaceOf(hit);
+            string address = place.InArchive ? Path.Combine(place.RootFull, place.FromRoot.Replace('/', '\\')) : place.LooseFull;
+            if (RequestFileTab(address, folder: gameHits ? "" : null))
+                return;
+        }
         long limit = text ? TextDocument.MaxSize : image ? ImageViewerViewModel.MaxSize : model ? ModelFile.MaxSize : long.MaxValue;
         if (hit.Size > limit)
         {

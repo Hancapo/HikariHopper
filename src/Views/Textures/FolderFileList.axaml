@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HikariHopper.ViewModels"
+             xmlns:v="using:HikariHopper.Views"
+             xmlns:c="using:HikariHopper.Views.Controls"
+             xmlns:ui="using:HikariHopper.Ui"
+             x:Class="HikariHopper.Views.FolderFileList"
+             x:DataType="vm:ExplorerViewModel">
+  <!-- The other texture dictionaries of the folder, beside the one open: one click shows another. -->
+  <DockPanel>
+    <Grid DockPanel.Dock="Top" Height="34" Margin="14,4,8,0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+      <c:FileGlyph Name="FolderGlyph" Kind="folder" Width="15" Height="15" VerticalAlignment="Center" />
+      <TextBlock Name="FolderName" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                 FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.FontSize}" Foreground="{x:Static ui:Theme.TextDim}" />
+      <c:ChromeToolButton Name="HideButton" Grid.Column="2" Width="26" Height="24" VerticalAlignment="Center" Bordered="False"
+                          CornerRadius="{x:Static ui:Theme.InnerCorner}" IconKind="parts" IconSize="14" IconThickness="1.6"
+                          AutomationProperties.Name="Hide the folder’s files" />
+    </Grid>
+    <ScrollViewer Name="Scroller" Theme="{StaticResource QuietOverlayScrollViewer}" Margin="0,0,0,6">
+      <ItemsControl Name="Files" ItemsSource="{Binding FolderDictionaries}" Margin="{x:Static v:FolderPanel.RowInset}"
+                    AutomationProperties.Name="Texture dictionaries in this folder">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:EntryItem">
+            <v:FolderFileRow Item="{Binding}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

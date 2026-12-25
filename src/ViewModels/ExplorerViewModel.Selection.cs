@@ -416,7 +416,9 @@ public sealed partial class ExplorerViewModel
         }
         if (Textures.TextureDictionaryFormat.IsDictionary(entry.Name))
         {
-            OpenTextureDictionary(entry);
+            // In a tab of its own; over this one with nobody to make it.
+            if (!RequestFileTab(PathOf(entry.Name)))
+                OpenTextureDictionary(entry);
             return;
         }
         if (TextDocument.IsTextName(entry.Name))

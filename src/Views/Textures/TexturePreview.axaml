@@ -6,7 +6,7 @@
              Background="{x:Static ui:Theme.AppBg}">
   <!-- Port of TexturePreview.qml: toolbar, viewport and mip bar stacked; owns the transparency
        grid and filtering toggles. -->
-  <DockPanel>
+  <DockPanel Name="Parts">
     <v:TexturePreviewToolbar Name="Toolbar" DockPanel.Dock="Top" />
     <v:TextureMipBar Name="MipBar" DockPanel.Dock="Bottom" />
     <v:TextureViewport Name="Viewport" />

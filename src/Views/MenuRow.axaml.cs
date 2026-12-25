@@ -64,13 +64,13 @@ public partial class MenuRow : UserControl
         WindowShortcuts.Register(this,
             new WindowShortcut("Ctrl+T", () => Tabs?.NewTab()),
             new WindowShortcut("Ctrl+Shift+T", () => Tabs?.CanReopenClosedTab == true, () => Tabs?.ReopenClosedTab()),
-            new WindowShortcut("Ctrl+O", () => Tabs is { } tabs && ConfiguredGameAvailable(tabs), () => Bridge?.OpenConfiguredGame("")),
-            new WindowShortcut("Ctrl+Shift+O", () => _ = Bridge?.OpenArchiveDialog()),
+            new WindowShortcut("Ctrl+O", () => Tabs is { } tabs && ConfiguredGameAvailable(tabs), () => Tabs?.TabToOpenIn().OpenConfiguredGame("")),
+            new WindowShortcut("Ctrl+Shift+O", () => _ = Tabs?.TabToOpenIn().OpenArchiveDialog()),
             new WindowShortcut("Ctrl+Shift+D", () => Tabs is { } tabs && CanOpenFolder(tabs), OpenFolder),
             new WindowShortcut("Ctrl+W", () => Tabs?.CloseActiveTab()),
-            // The files' shortcuts, not while the tab shows its world: the files aren't shown.
-            new WindowShortcut("Ctrl+C", () => Bridge is { HasSelection: true, InWorld: false }, () => _ = Bridge?.CopySelection()),
-            new WindowShortcut("Ctrl+V", () => Bridge is { HasWorkspace: true, InWorld: false }, () => _ = Bridge?.Paste()),
+            // The files' shortcuts, not while the tab shows its world or a file: the files aren't shown.
+            new WindowShortcut("Ctrl+C", () => Bridge is { HasSelection: true, FilesShown: true }, () => _ = Bridge?.CopySelection()),
+            new WindowShortcut("Ctrl+V", () => Bridge?.FilesShown == true, () => _ = Bridge?.Paste()),
             new WindowShortcut("Ctrl+Shift+C", () => Bridge is { HasSelection: true, InWorld: false }, () => Bridge?.CopySelectedPath()),
             new WindowShortcut("Ctrl+Shift+E", () => Bridge?.CanShowInExplorer == true, () => Bridge?.ShowInExplorer()),
             // A game with a world: its tab's other side.
@@ -173,7 +173,7 @@ public partial class MenuRow : UserControl
                 item.Triggered += (_, _) =>
                 {
                     if (entry.SetUp)
-                        Bridge?.OpenGameAsync(entry.Path);
+                        Tabs?.TabToOpenIn().OpenGameAsync(entry.Path);
                     else
                         OpenSettings();
                 };
@@ -202,6 +202,10 @@ public partial class MenuRow : UserControl
     {
         if (button == FileButton)
             RefreshRecentFiles();
+        // What Undo undoes, said in it.
+        string undo = Textures?.UndoLabel ?? "";
+        menus[EditButton].Items.OfType<RetroMenuItem>().First(item => item.Tag is "UndoTextures").Text =
+            undo.Length == 0 ? "Undo" : $"Undo {char.ToLowerInvariant(undo[0])}{undo[1..]}";
         RetroMenu menu = menus[button];
         // Over a world, a window of its own, as the viewers' menus are: the world's view is a native window, which
         // would cover a menu drawn in the main window, so it would have to hide while the menu is open.
@@ -284,11 +288,31 @@ public partial class MenuRow : UserControl
 
     private void OnNewTab(object? sender, RoutedEventArgs e) => Tabs?.NewTab();
 
-    private void OnOpenArchive(object? sender, RoutedEventArgs e) => _ = Bridge?.OpenArchiveDialog();
+    private void OnOpenArchive(object? sender, RoutedEventArgs e) => _ = Tabs?.TabToOpenIn().OpenArchiveDialog();
 
     private void OnOpenFolder(object? sender, RoutedEventArgs e) => OpenFolder();
 
     private void OnCloseArchive(object? sender, RoutedEventArgs e) => Bridge?.CloseArchiveOrFolder();
+
+    // ---- A texture dictionary's own commands, on its tab ----
+
+    private TextureViewerViewModel? Textures => Bridge is { IsFileTab: true } file ? file.TextureViewer : null;
+
+    private void OnSaveTextures(object? sender, RoutedEventArgs e) => Textures?.SaveYtd();
+
+    private void OnSaveTexturesAs(object? sender, RoutedEventArgs e) => _ = Textures?.SaveYtdAs();
+
+    private void OnImportImages(object? sender, RoutedEventArgs e) => _ = Textures?.ImportImagesFromFiles();
+
+    private void OnExtractTextures(object? sender, RoutedEventArgs e) => _ = Textures?.ExtractAll();
+
+    private void OnUndoTextures(object? sender, RoutedEventArgs e) => Textures?.Undo();
+
+    private void OnCopyImage(object? sender, RoutedEventArgs e) => Textures?.CopySelectedImage();
+
+    private void OnPasteImage(object? sender, RoutedEventArgs e) => _ = Textures?.RequestPasteImage();
+
+    private void OnRemoveDuplicates(object? sender, RoutedEventArgs e) => Textures?.RemoveDuplicatesByName();
 
     private void OnExit(object? sender, RoutedEventArgs e)
     {

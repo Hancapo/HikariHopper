@@ -69,7 +69,7 @@ public sealed partial class ExplorerViewModel
     private string worldStatus = "";
 
     private static readonly string[] FaceProperties =
-        [nameof(Face), nameof(InWorld), nameof(TabTitle), nameof(CanGoBack), nameof(CanGoForward), nameof(CanGoUp), nameof(WorldCoordinates)];
+        [nameof(Face), nameof(InWorld), nameof(FilesShown), nameof(TabTitle), nameof(CanGoBack), nameof(CanGoForward), nameof(CanGoUp), nameof(WorldCoordinates)];
 
     /// <summary>The side the tab shows.</summary>
     public TabFace Face => face;
@@ -81,7 +81,7 @@ public sealed partial class ExplorerViewModel
     public WorldLandmark? WorldLandmark => Provider.HasGame ? GameCatalog.Edition(Provider.GameEditionId)?.Game.Landmark : null;
 
     /// <summary>Whether the tab's game has a world to show.</summary>
-    public bool HasWorld => WorldLandmark is not null;
+    public bool HasWorld => !IsFileTab && WorldLandmark is not null;
 
     /// <summary>Where the world's camera is, or goes when it's shown: where it was left, or the game's landmark.</summary>
     public WorldSpot WorldSpot => worldSpot ?? StoredSpot() ?? (WorldLandmark is { } landmark
