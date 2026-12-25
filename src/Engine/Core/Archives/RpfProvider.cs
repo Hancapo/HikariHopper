@@ -731,7 +731,13 @@ public sealed class RpfProvider
         return new ArchiveEntryTarget(rootPath, item.FullPath, root.Keys, root);
     }
 
-    /// <summary>Reopens the archive chain after <paramref name="rootPath"/> was rewritten, keeping navigation.</summary>
+    /// <summary>Whether the open archive's file was written since it was opened, or replaced by another.</summary>
+    public bool ArchiveFileChanged => RootArchive() is { FileChanged: true };
+
+    /// <summary>
+    /// Reopens the archive chain after <paramref name="rootPath"/> was rewritten, keeping navigation. One that can't be
+    /// opened again leaves what was open as it is.
+    /// </summary>
     public bool ReloadArchive(string rootPath)
     {
         if (archive is null)
@@ -743,7 +749,6 @@ public sealed class RpfProvider
 
         string currentPrefix = archive.Prefix;
         bool wasInArchive = inArchive;
-        root.Close();
         ArchiveNode reloadedRoot = ArchiveNode.OpenRoot(expected, keys ?? root.Keys);
         ArchiveNode reloaded = reloadedRoot;
         if (currentPrefix.Length > 0)
@@ -761,6 +766,7 @@ public sealed class RpfProvider
                 throw;
             }
         }
+        root.Close();
         archive = reloaded;
         archivePath = reloaded.SourcePath ?? reloaded.Name;
         archiveIsNested = reloaded.Parent is not null;

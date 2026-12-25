@@ -128,9 +128,17 @@ internal sealed partial class ViewportHost : NativeControlHost
     // Frames drawn one after another, as fast as they go, rather than at the pacer's ticks (GraphicsSettings.UnlockedFrameRate).
     private volatile bool unlocked;
 
+    // Some make the frame's targets or the materials again, which a GPU out of room or lost can't.
     private void OnGraphicsChanged()
     {
-        ApplyGraphics();
+        try
+        {
+            ApplyGraphics();
+        }
+        catch (Exception error) when (Rendering.GpuDevice.IsFailure(error))
+        {
+            Fail(error);
+        }
         GraphicsChanged?.Invoke();
     }
 
@@ -451,8 +459,8 @@ internal sealed partial class ViewportHost : NativeControlHost
             pacer = new DisplayPacer(hwnd, RequestFrame);
             Started?.Invoke(renderer.AdapterName);
         }
-        catch (Exception error) when (error is InvalidOperationException or NotSupportedException or DllNotFoundException
-            or EntryPointNotFoundException or TimeoutException or HikariHopper.Gpu.GpuException)
+        catch (Exception error) when (Rendering.GpuDevice.IsFailure(error) || error is NotSupportedException or DllNotFoundException
+            or EntryPointNotFoundException or TimeoutException)
         {
             Fail(error);
         }
@@ -532,7 +540,7 @@ internal sealed partial class ViewportHost : NativeControlHost
                 }
             }
         }
-        catch (InvalidOperationException error)
+        catch (Exception error) when (Rendering.GpuDevice.IsFailure(error))
         {
             Fail(error);
         }
@@ -661,7 +669,7 @@ internal sealed partial class ViewportHost : NativeControlHost
         {
             renderer?.Dispose();
         }
-        catch (Exception error) when (error is InvalidOperationException or HikariHopper.Gpu.GpuException)
+        catch (Exception error) when (Rendering.GpuDevice.IsFailure(error))
         {
             // A lost device can't let go of what it held; it goes with the device.
         }
@@ -702,7 +710,7 @@ internal sealed partial class ViewportHost : NativeControlHost
         {
             click();
         }
-        catch (Exception error) when (error is InvalidOperationException or HikariHopper.Gpu.GpuException)
+        catch (Exception error) when (Rendering.GpuDevice.IsFailure(error))
         {
             if (!stopped)
                 Fail(error);
@@ -719,7 +727,7 @@ internal sealed partial class ViewportHost : NativeControlHost
             if (host.Handle(window, message, wParam, lParam) is { } handled)
                 return handled;
         }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentOutOfRangeException)
+        catch (Exception error) when (Rendering.GpuDevice.IsFailure(error) || error is ArgumentOutOfRangeException)
         {
             host.Fail(error);
         }
