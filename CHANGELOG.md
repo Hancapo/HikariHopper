@@ -43,6 +43,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Fixed terrain covering walkways, steps and building entrances in the world viewer. ([#515](https://github.com/Hancapo/HikariHopper/pull/515))
 ### Performance
 
+#### Red Dead Redemption 2
+
+- Made towns stream in up to 2.3× faster in the world viewer.
+
 #### Watch Dogs
 
 - Made the world stream in 4× faster. ([#521](https://github.com/Hancapo/HikariHopper/pull/521))
