@@ -27,6 +27,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - Kept the selection on a visible texture after deleting one from a filtered list. ([#510](https://github.com/Hancapo/HikariHopper/pull/510))
 - Fixed compressed files disappearing from size-filtered searches when subfolders were included. ([#511](https://github.com/Hancapo/HikariHopper/pull/511))
+- Fixed quality loss when replacing a texture with a DDS that differs only in its sRGB setting. Its pixels are now kept as they are.
 
 #### Red Dead Redemption 2
 
