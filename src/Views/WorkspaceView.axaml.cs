@@ -63,6 +63,13 @@ public partial class WorkspaceView : UserControl
         Split.IsVisible = !world;
     }
 
+    /// <summary>Hides the page while a file's is shown in its place, as it is, its world with it; or shows it again.</summary>
+    internal void SetAside(bool aside)
+    {
+        IsVisible = !aside;
+        World?.SetAside(aside);
+    }
+
     /// <summary>Whether the folder panel is shown, or on its way there (it slides).</summary>
     internal bool ShowsFolders => folders.Shown;
 

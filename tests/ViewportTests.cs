@@ -389,19 +389,22 @@ public sealed class ModelViewerTests : ExplorerTestBase
         TestWait.Settle();
         Settle(viewer);
         Assert.True(viewer.IsOpen);
-        Assert.Equal("Opened ch2_04_15.ybn", bridge.Status);
-        Assert.Equal("ch2_04_15.ybn", viewer.TitleText.Text);
+        // In a tab of its own.
+        Assert.Equal("ch2_04_15.ybn", session.Tabs.ActiveBridge.TabTitle);
+        Assert.True(viewer.InTab);
         Assert.Equal("12 triangles · 221 × 202 × 68.5 m at 356.5, 501, 151.3", viewer.Location);
-        // The viewport, a native window, shows once the sheet has settled.
         Assert.True(viewer.Viewport.IsVisible);
 
-        // Escape closes it, the viewport first, and the session lets it go.
+        // Escape goes back to the folder and leaves it open; closed with its tab, the session lets it go.
         window.KeyPress(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Escape, null);
         window.KeyRelease(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Escape, null);
         TestWait.Settle();
+        Assert.Same(bridge, session.Tabs.ActiveBridge);
+        Assert.True(viewer.IsOpen);
+        session.Tabs.CloseTab(1);
+        TestWait.Until(() => session.Tabs.Tabs.Count == 1, "the model's tab closed");
         Assert.False(viewer.IsOpen);
-        Assert.False(viewer.Viewport.IsVisible);
-        Assert.Null(session.ModelViewer);
+        Assert.Empty(session.ModelViewers);
         window.Close();
     }
 
@@ -544,10 +547,10 @@ public sealed class ModelViewerTests : ExplorerTestBase
         Assert.False(viewer.PartsShown);
         // Closed, its edge goes, and the arrow over the viewport points the way it would open.
         Assert.False(viewer.PartsHandle.IsVisible);
-        Assert.Equal("forward", viewer.PartsArrow.IconKind);
+        Assert.Equal("back", viewer.PartsArrow.IconKind);
         viewer.PartsArrow.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
         Assert.True(viewer.PartsShown);
-        Assert.Equal("back", viewer.PartsArrow.IconKind);
+        Assert.Equal("forward", viewer.PartsArrow.IconKind);
         // Its edge resizes it, within limits.
         double width = Views.ModelViewer.PartsWidth;
         viewer.ResizeParts(300);
@@ -741,7 +744,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         Assert.Equal("No lights", Views.Controls.WindowToolTip.ShownText);
         tools.MouseMove(Avalonia.VisualExtensions.TranslatePoint(viewer.SolidButton, new Avalonia.Point(13, 13), tools)!.Value);
         Assert.Null(Views.Controls.WindowToolTip.ShownText);
-        // The arrow on the viewport's left edge, at its top; the row a little down from the top, centred across it.
+        // The arrow on the viewport's right edge, at its top; the row a little down from the top, centred across it.
         void Centred()
         {
             Avalonia.PixelPoint edge = Avalonia.VisualExtensions.PointToScreen(viewer.Viewport, default);
@@ -753,15 +756,15 @@ public sealed class ModelViewerTests : ExplorerTestBase
                 return new Avalonia.Rect(corner.X / scale, corner.Y / scale, control.Bounds.Width, control.Bounds.Height);
             }
             Avalonia.Rect arrow = On(viewer.PartsTab), well = On(viewer.ToolStrip);
-            Assert.Equal(edge.X / scale, arrow.X, 0.5);
+            Assert.Equal(edge.X / scale + viewer.Viewport.Bounds.Width, arrow.Right, 0.5);
             Assert.Equal(edge.Y / scale + Ui.Theme.PartsTabTop, arrow.Y, 0.5);
             Assert.Equal(edge.Y / scale + Ui.Theme.ToolStripInset, well.Y, 0.5);
             Assert.Equal(middle, well.Center.X, 1.0);
             // Apart: the arrow takes nothing from the row.
-            Assert.True(arrow.Right < well.X);
-            // The axes in the top right corner.
+            Assert.True(arrow.X > well.Right);
+            // The axes in the top right corner, beside the arrow.
             Avalonia.Rect axes = On(viewer.Gizmo);
-            Assert.Equal(edge.X / scale + viewer.Viewport.Bounds.Width - Ui.Theme.GizmoInset, axes.Right, 0.5);
+            Assert.Equal(edge.X / scale + viewer.Viewport.Bounds.Width - Ui.Theme.PartsTabWidth - Ui.Theme.GizmoInset, axes.Right, 0.5);
             Assert.Equal(edge.Y / scale + Ui.Theme.GizmoInset, axes.Y, 0.5);
         }
         Centred();

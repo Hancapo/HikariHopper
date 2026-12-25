@@ -13,8 +13,8 @@ using PathSegment = HikariHopper.ViewModels.PathSegment;
 namespace HikariHopper.Views;
 
 /// <summary>
-/// The texture dictionaries of an open one's folder, that one marked. A click shows another in the temporary tab, a
-/// double-click keeps it. Its DataContext is the tab.
+/// The files of an open one's folder, of its kind, that one marked. A click shows another in the temporary tab, a
+/// double-click keeps it. A switch lists the folder's models or its texture dictionaries. Its DataContext is the tab.
 /// </summary>
 public partial class FolderFileList : UserControl
 {
@@ -25,17 +25,26 @@ public partial class FolderFileList : UserControl
     {
         InitializeComponent();
         wheel = SmoothScrolling.Attach(Scroller);
-        HideButton.Click += (_, _) => tab?.SetFoldersVisible(false);
-        ThemedToolTip.Set(HideButton, "Hide the folder’s files");
+        KindSwitch.Sides.Add(new SwitchSide { Icon = "models", Label = "Models", Width = 26, IconSize = 13 });
+        KindSwitch.Sides.Add(new SwitchSide { Icon = "textures", Label = "Texture dictionaries", Width = 26, IconSize = 13 });
+        KindSwitch.RefreshSides();
+        KindSwitch.SideRequested += (_, side) => tab?.ListsModels = side == 0;
+        Avalonia.Automation.AutomationProperties.SetName(KindSwitch, "Files listed");
     }
 
-    internal string Current => tab?.TextureViewer.SourceName ?? "";
+    internal string Current => tab?.FileName ?? "";
+
+    // Names that go by with another extension beside them (a model and its collision): those rows say theirs.
+    private HashSet<string> shared = [];
+
+    /// <summary>What a row says: the name alone, or whole when only its extension tells it from another.</summary>
+    internal string LabelOf(string name) => Path.GetFileNameWithoutExtension(name) is var stem && shared.Contains(stem) ? name : stem;
 
     /// <summary>The rows drawn, for tests.</summary>
     internal IReadOnlyList<FolderFileRow> Rows =>
         [.. Files.GetRealizedContainers().OfType<ContentPresenter>().Select(row => row.Child).OfType<FolderFileRow>()];
 
-    internal void Open(string name, bool keep) => tab?.OpenFolderDictionary(name, keep);
+    internal void Open(string name, bool keep) => tab?.OpenFolderFile(name, keep);
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -56,7 +65,8 @@ public partial class FolderFileList : UserControl
 
     private void OnTabChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ExplorerViewModel.TabTitle) or nameof(ExplorerViewModel.FilePath))
+        if (e.PropertyName is nameof(ExplorerViewModel.TabTitle) or nameof(ExplorerViewModel.FilePath)
+            or nameof(ExplorerViewModel.ListsModels) or nameof(ExplorerViewModel.FolderHasBothKinds))
             Refresh();
     }
 
@@ -67,6 +77,10 @@ public partial class FolderFileList : UserControl
         PathSegment? folder = tab.NavigationPathSegments.LastOrDefault();
         FolderName.Text = folder?.Label ?? tab.RootTitle;
         FolderGlyph.Kind = folder?.Archive == true || folder is null && tab.ArchiveIsRoot ? "archive" : "folder";
+        KindSwitch.IsVisible = tab.FolderHasBothKinds;
+        KindSwitch.SelectedIndex = tab.ListsModels ? 0 : 1;
+        shared = [.. tab.FolderFiles.GroupBy(item => Path.GetFileNameWithoutExtension(item.Name), StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Skip(1).Any()).Select(group => group.Key)];
         foreach (FolderFileRow row in Rows)
             row.Refresh();
         Dispatcher.UIThread.Post(ShowCurrent, DispatcherPriority.Loaded);
@@ -74,13 +88,13 @@ public partial class FolderFileList : UserControl
 
     private void ShowCurrent()
     {
-        int index = tab?.FolderDictionaries.ToList().FindIndex(item => string.Equals(item.Name, Current, StringComparison.OrdinalIgnoreCase)) ?? -1;
+        int index = tab?.FolderFiles.ToList().FindIndex(item => string.Equals(item.Name, Current, StringComparison.OrdinalIgnoreCase)) ?? -1;
         if (index >= 0)
             wheel.EnsureVisible(index * Ui.Theme.RowHeight, (index + 1) * Ui.Theme.RowHeight);
     }
 }
 
-/// <summary>One dictionary of the folder: its mark and its name, washed as the folder tree's current row when it is the one open.</summary>
+/// <summary>One file of the folder: its mark and its name, washed as the folder tree's current row when it is the one open.</summary>
 public sealed class FolderFileRow : Border
 {
     public static readonly StyledProperty<EntryItem?> ItemProperty = AvaloniaProperty.Register<FolderFileRow, EntryItem?>(nameof(Item));
@@ -91,6 +105,8 @@ public sealed class FolderFileRow : Border
         VerticalAlignment = VerticalAlignment.Center,
     };
 
+    private readonly FileGlyph glyph = new() { Width = 15, Height = 15, VerticalAlignment = VerticalAlignment.Center };
+
     public FolderFileRow()
     {
         Height = Ui.Theme.RowHeight;
@@ -98,7 +114,7 @@ public sealed class FolderFileRow : Border
         BorderThickness = new Thickness(1);
         Padding = new Thickness(8, 0);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
-        row.Children.Add(new FileGlyph { FileKind = "Texture Dictionary", Width = 15, Height = 15, VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(glyph);
         Grid.SetColumn(label, 1);
         row.Children.Add(label);
         Child = row;
@@ -112,7 +128,7 @@ public sealed class FolderFileRow : Border
         set => SetValue(ItemProperty, value);
     }
 
-    /// <summary>Whether it is the dictionary the tab shows.</summary>
+    /// <summary>Whether it is the file the tab shows.</summary>
     public bool IsCurrent { get; private set; }
 
     private FolderFileList? List => this.FindAncestorOfType<FolderFileList>();
@@ -147,8 +163,9 @@ public sealed class FolderFileRow : Border
     {
         string name = Item?.Name ?? "";
         IsCurrent = name.Length > 0 && string.Equals(name, List?.Current, StringComparison.OrdinalIgnoreCase);
-        // Every one is a dictionary: the name alone, whole when pointed at.
-        label.Text = Path.GetFileNameWithoutExtension(name);
+        glyph.FileKind = Core.RpfProvider.FileKind(name);
+        // Its mark says its kind: the name alone, whole when pointed at.
+        label.Text = List?.LabelOf(name) ?? Path.GetFileNameWithoutExtension(name);
         label.Foreground = IsCurrent ? Ui.Theme.Text : Ui.Theme.TextRow;
         if (name.Length > 0)
             ThemedToolTip.Set(this, name);

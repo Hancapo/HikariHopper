@@ -217,14 +217,15 @@ public static class Theme
     /// <summary>How far the 3D viewer's parts arrow sits below the viewport's top.</summary>
     public const double PartsTabTop = 8;
 
-    /// <summary>How far the 3D viewer's axes gizmo sits in from the viewport's top right corner.</summary>
+    /// <summary>How wide the 3D viewer's parts arrow is, at the viewport's right edge.</summary>
+    public const double PartsTabWidth = 16;
+
+    /// <summary>How far the 3D viewer's axes gizmo sits in from the viewport's top, and from the parts arrow at its right.</summary>
     public const double GizmoInset = 6;
 
     /// <summary>How far the 3D viewer's overlay row sits below the viewport's top, centred across it.</summary>
     public const double ToolStripInset = 8;
 
-    /// <summary>How far the 3D viewer's shader values card sits in from the viewport's left, clear of the parts arrow.</summary>
-    public const double ShaderCardLeft = 24;
     public const double TextureMipBarHeight = 32;
     public const double TextureCheckerCellSize = 16;
 

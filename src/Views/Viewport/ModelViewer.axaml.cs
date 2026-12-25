@@ -14,8 +14,10 @@ using HikariHopper.Games.Gta5.Textures;
 namespace HikariHopper.Views;
 
 /// <summary>
-/// A 3D file shown over the main window like the image viewer: a collision's shapes in their materials' colours, or a
-/// navmesh's polygons, where they are in the world, over a grid. A left drag orbits, the wheel zooms, and Escape closes.
+/// A 3D file: a drawable as the game draws it, a collision's shapes in their materials' colours, or a navmesh's polygons,
+/// where they are in the world, over a grid. A left drag orbits and the wheel zooms. It is part of the page of the file's
+/// own tab (<see cref="ModelPage"/>), or, for a file opened with no tab to have it, shown over the main window like the
+/// image viewer.
 /// </summary>
 public partial class ModelViewer : UserControl, IModalContent
 {
@@ -32,22 +34,33 @@ public partial class ModelViewer : UserControl, IModalContent
     private readonly ShaderValuesCard card;
 
     /// <summary>An empty viewer, for the XAML loader and previews.</summary>
-    public ModelViewer() : this(new ModelFile("", []))
+    public ModelViewer() : this(new ModelFile("", []), null)
     {
     }
 
-    public ModelViewer(ModelFile file)
+    /// <param name="fileTab">The file's own tab, whose page this is a part of; none for a modal.</param>
+    /// <param name="viewport">The page's 3D view, which this one shows its file in; none makes one.</param>
+    /// <param name="before">The viewer that had the view until now, whose tools over it this one's take the place of.</param>
+    internal ModelViewer(ModelFile file, ExplorerViewModel? fileTab = null, ViewportHost? viewport = null, ModelViewer? before = null)
     {
+        this.fileTab = fileTab;
         InitializeComponent();
+        Viewport = viewport ?? new ViewportHost();
+        if (viewport is null)
+            ViewportSlot.Children.Add(Viewport);
         // Its tooltips are drawn over the viewport, which covers the app's in-window popups.
         WindowToolTip.SetIsEnabled(this, true);
         ToolsHolder.Children.Clear();
-        partsTab = new ViewportOverlay(Viewport, PartsTab, top: Ui.Theme.PartsTabTop);
-        // The debug overlay past the parts tab, where the shader card starts.
-        Viewport.PerformanceOverlayLeft = Ui.Theme.ShaderCardLeft;
+        partsTab = new ViewportOverlay(Viewport, PartsTab, top: Ui.Theme.PartsTabTop, right: 0);
         // Centred across the view's top.
         toolStrip = new ViewportOverlay(Viewport, ToolStrip, left: null, top: Ui.Theme.ToolStripInset);
-        gizmo = new ViewportOverlay(Viewport, Gizmo, top: Ui.Theme.GizmoInset, right: Ui.Theme.GizmoInset);
+        gizmo = new ViewportOverlay(Viewport, Gizmo, top: Ui.Theme.GizmoInset, right: Ui.Theme.GizmoInset + Ui.Theme.PartsTabWidth);
+        if (before is not null)
+        {
+            partsTab.Replace(before.partsTab);
+            toolStrip.Replace(before.toolStrip);
+            gizmo.Replace(before.gizmo);
+        }
         // An axis looks at the model from that side, orbiting it: flying stops, as framing it does.
         Gizmo.AxisPicked += axis =>
         {
@@ -59,7 +72,7 @@ public partial class ModelViewer : UserControl, IModalContent
         Gizmo.Basis = Viewport.CameraBasis;
         card = new ShaderValuesCard(shaderEdits);
         WindowToolTip.SetIsEnabled(card, true);
-        shaderCard = new ViewportOverlay(Viewport, card, left: Ui.Theme.ShaderCardLeft, top: Ui.Theme.ToolStripInset);
+        shaderCard = new ViewportOverlay(Viewport, card, top: Ui.Theme.ToolStripInset);
         // It points at the row it shows, and follows it as the rows scroll and the card grows.
         Parts.RowsMoved += () => PlaceCard();
         card.PropertyChanged += (_, e) =>
@@ -85,12 +98,14 @@ public partial class ModelViewer : UserControl, IModalContent
             return true;
         };
         shaderEdits.Saved += RefreshTitle;
-        Viewport.CommandPressed += (key, shift) => Command(key, shift);
-        Viewport.PropertyChanged += (_, e) =>
+        Viewport.CommandPressed += (key, shift) =>
         {
-            if (e.Property == BoundsProperty)
-                card.Room = Viewport.Bounds.Height - 2 * Ui.Theme.ToolStripInset;
+            // One that isn't the viewer's is the window's, on a tab: Ctrl+W, Ctrl+T.
+            if (!Command(key, shift) && InTab && TopLevel.GetTopLevel(this) is { } top)
+                WindowShortcuts.Raise(top, Avalonia.Input.Key.A + (key - 'A'),
+                    Avalonia.Input.KeyModifiers.Control | (shift ? Avalonia.Input.KeyModifiers.Shift : Avalonia.Input.KeyModifiers.None));
         };
+        Viewport.PropertyChanged += OnViewportChanged;
         WindowToolTip.SetIsEnabled(PartsTab, true);
         WindowToolTip.SetIsEnabled(ToolStrip, true);
         documentName = file.Name;
@@ -98,9 +113,13 @@ public partial class ModelViewer : UserControl, IModalContent
         TitleText.Text = file.Name;
         drawable = ModelFile.IsDrawableName(file.Name);
         Menus = BuildMenus(drawable);
-        MenuHolder.Children.Add(Menus);
+        if (InTab)
+            ShowInTab();
+        else
+            MenuHolder.Children.Add(Menus);
         TitleGlyph.FileKind = RpfProvider.FileKind(file.Name);
         CloseMark.Click += (_, _) => Close();
+        started = Viewport.Renderer is not null;
         StatusText.Text = file.Data.Length > 0 ? $"Reading {file.Name}…" : "Starting the GPU…";
         // Read in the background while the window opens and the GPU starts, then shown.
         Reading = Load(file);
@@ -118,7 +137,8 @@ public partial class ModelViewer : UserControl, IModalContent
             StatusText.Foreground = Ui.Theme.Error;
         };
         Viewport.EscapePressed += Escape;
-        TimeButton.Text = TimeDial.Clock(DayCycle.DefaultHours);
+        TimeButton.Text = TimeDial.Clock(Viewport.Hours);
+        Dial.Hours = TimeGlyph.Hours = Viewport.Hours;
         Dial.Moved += SetHours;
         timeBody = TimeBody();
         TimeButton.Click += (_, _) => ToggleTime();
@@ -194,8 +214,27 @@ public partial class ModelViewer : UserControl, IModalContent
         ThemedToolTip.Set(StatsButton, "Triangles, vertices and edges drawn");
         ThemedToolTip.Set(LodWell, "Level of detail  (1 to 4)");
         PaintLevelWell();
+        SpeedStat.IsVisible = Viewport.FreeCamera;
+        ShowSpeed(Viewport.FreeSpeed);
         RefreshToggles();
         Viewport.ShortcutPressed += key => Shortcut(key);
+        // On its tab the panel is there from the start, as the last one was, so the view keeps its size as files go by.
+        if (InTab && PartsWanted)
+        {
+            partsShown = PartsHandle.IsVisible = true;
+            PartsSide.Width = partsWidth;
+        }
+    }
+
+    /// <summary>The 3D view the file is shown in.</summary>
+    internal ViewportHost Viewport { get; }
+
+    private void OnViewportChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property != BoundsProperty)
+            return;
+        card.Room = Viewport.Bounds.Height - CardTop - Ui.Theme.ToolStripInset;
+        PlaceCard();
     }
 
     /// <summary>The game's sky paths being read and put on the viewport; done at once outside a game.</summary>
@@ -595,14 +634,22 @@ public partial class ModelViewer : UserControl, IModalContent
     /// <summary>The parts panel's width when open.</summary>
     internal static double PartsWidth => partsWidth;
 
-    /// <summary>Slides the parts panel open or closed; its edge's arrow points the way it would go.</summary>
+    /// <summary>Slides the parts panel open or closed, as every tab has it from then on.</summary>
     internal void SetPartsShown(bool shown)
+    {
+        if (InTab && Parts.Parts is not null)
+            PartsWanted = shown;
+        ShowPartsPanel(shown, slide: true);
+    }
+
+    // Open or closed; its edge's arrow points the way it would go.
+    private void ShowPartsPanel(bool shown, bool slide)
     {
         partsShown = shown && Parts.Parts is not null;
         PartsHandle.IsVisible = partsShown;
-        PartsSide.Transitions ??= PartsSlide;
+        PartsSide.Transitions = slide ? PartsSlide : null;
         PartsSide.Width = partsShown ? partsWidth : 0;
-        PartsArrow.IconKind = partsShown ? "back" : "forward";
+        PartsArrow.IconKind = partsShown ? "forward" : "back";
         PlaceCard();
         ThemedToolTip.Set(PartsArrow, partsShown ? "Hide the parts  (P)" : "Show the parts  (P)");
         RefreshToggles();
@@ -622,7 +669,8 @@ public partial class ModelViewer : UserControl, IModalContent
     {
         if (!partsShown || !e.GetCurrentPoint(PartsHandle).Properties.IsLeftButtonPressed)
             return;
-        resizeFrom = e.GetPosition(this);
+        // Told apart from the viewer, which on a tab is as wide as the panel: from the window.
+        resizeFrom = e.GetPosition(null);
         resizeWidth = partsWidth;
         PartsSide.Transitions = null;
         e.Pointer.Capture(PartsHandle);
@@ -632,7 +680,7 @@ public partial class ModelViewer : UserControl, IModalContent
     private void OnHandleMoved(object? sender, Avalonia.Input.PointerEventArgs e)
     {
         if (resizeFrom is { } from)
-            ResizeParts(resizeWidth + e.GetPosition(this).X - from.X);
+            ResizeParts(resizeWidth + from.X - e.GetPosition(null).X);
     }
 
     private void EndResize(Avalonia.Input.IPointer? pointer)
@@ -754,11 +802,13 @@ public partial class ModelViewer : UserControl, IModalContent
         shaderCard.IsWanted = false;
     }
 
-    // Escape closes the card first, then the viewer.
-    private void Escape()
+    // Escape closes the card first, then the viewer; from its own tab it goes back to the folder and leaves the file open.
+    internal void Escape()
     {
         if (cardOpen)
             CloseShaderValues();
+        else if (fileTab is not null)
+            fileTab.ShowFolder();
         else
             Close();
     }
@@ -783,30 +833,33 @@ public partial class ModelViewer : UserControl, IModalContent
 
     /// <summary>
     /// Puts the card beside the row it shows, out of the parts panel's edge, its notch at the row's middle and the
-    /// whole of it in the view, below the parts arrow; with the panel closed, or the row scrolled away, at the view's
-    /// top left without a notch.
+    /// whole of it in the view, below the parts arrow and the axes; with the panel closed, or the row scrolled away,
+    /// under the axes without a notch.
     /// </summary>
     private void PlaceCard(bool force = false)
     {
         if (!shaderCard.IsWanted && !force)
             return;
-        double inset = Ui.Theme.ToolStripInset, height = Viewport.Bounds.Height;
+        double inset = Ui.Theme.ToolStripInset, height = Viewport.Bounds.Height, first = CardTop;
+        double left = Math.Max(0, Math.Round(Viewport.Bounds.Width - card.Width));
         // Its height as measured for what it shows now; laid out, it may still hold the last geometry's.
         double cardHeight = card.DesiredSize.Height > 0 ? card.DesiredSize.Height : card.Bounds.Height;
         if (partsShown && Parts.SelectedRow is { IsEffectivelyVisible: true } row
             && row.TranslatePoint(new Point(0, row.Bounds.Height / 2), Viewport) is { } middle && middle.Y >= 0 && middle.Y <= height)
         {
-            double first = Ui.Theme.PartsTabTop + PartsTab.Bounds.Height + 6;
             double top = Math.Clamp(middle.Y - 20, first, Math.Max(first, height - cardHeight - inset));
-            shaderCard.MoveTo(0, Math.Round(top));
+            shaderCard.MoveTo(left, Math.Round(top));
             card.PointAt(middle.Y - Math.Round(top));
         }
         else
         {
-            shaderCard.MoveTo(Ui.Theme.ShaderCardLeft, inset);
+            shaderCard.MoveTo(left, first);
             card.PointAt(null);
         }
     }
+
+    // The highest the card goes: under the axes, which are at the same edge.
+    private double CardTop => Ui.Theme.GizmoInset + AxesGizmo.Span + 6;
 
     /// <summary>Where the card is put, from the view's left and top, and where its notch points (none when it doesn't).</summary>
     internal (double? Left, double? Top, double? Notch) CardPlace => (shaderCard.Left, shaderCard.Top, card.PointedAt);
@@ -884,6 +937,9 @@ public partial class ModelViewer : UserControl, IModalContent
     internal void FlushEdits()
     {
         frameAsked = false;
+        // Its view may be another file's by now.
+        if (closed)
+            return;
         if (surfaces?.Editing is GtaSceneEditing editing && edited.Count > 0)
             for (int i = 0; i < editing.Sources.Count; i++)
                 if (edited.Contains(editing.Sources[i]) && editing.Remake(i))
@@ -900,6 +956,9 @@ public partial class ModelViewer : UserControl, IModalContent
     {
         if (char.ToUpperInvariant(key) == 'W')
         {
+            // A tab's is the window's to close.
+            if (InTab)
+                return false;
             Close();
             return true;
         }
@@ -946,7 +1005,12 @@ public partial class ModelViewer : UserControl, IModalContent
     private SaveTarget? saveTarget;
 
     /// <summary>The file's name in the title, marked with an asterisk while it has unsaved changes.</summary>
-    private void RefreshTitle() => TitleText.Text = Dirty ? $"{documentName} *" : documentName;
+    private void RefreshTitle()
+    {
+        TitleText.Text = Dirty ? $"{documentName} *" : documentName;
+        if (!closed)
+            fileTab?.SetModelModified(Dirty);
+    }
 
     /// <summary>Whether the file can be saved where it lives: it was opened from one, and can be written again.</summary>
     internal bool CanSave => saveTarget is not null && surfaces?.Saving is not null;
@@ -971,7 +1035,10 @@ public partial class ModelViewer : UserControl, IModalContent
     {
         closeApproved = true;
         UnsavedDialog?.Close();
-        Close();
+        if (InTab)
+            Discard();
+        else
+            Close();
     }
 
     private bool saving;
@@ -1022,6 +1089,7 @@ public partial class ModelViewer : UserControl, IModalContent
                 // From now on it is that file: Save saves there, and the title says so.
                 saveTarget = target;
                 documentName = name;
+                fileTab?.ModelSavedAs(destination);
                 RefreshTitle();
             }))
             return false;
@@ -1075,6 +1143,7 @@ public partial class ModelViewer : UserControl, IModalContent
             }
             // From now on it is that file, as a drawable saved as another is: the title says so.
             documentName = name;
+            fileTab?.ModelSavedAs(destination);
             RefreshTitle();
             if (!closed)
                 StatusText.Text = $"Saved {name}";
@@ -1694,6 +1763,12 @@ public partial class ModelViewer : UserControl, IModalContent
     protected override void OnKeyDown(Avalonia.Input.KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        RunKey(e);
+    }
+
+    /// <summary>Runs the viewer's shortcut for a key not taken yet, if it has one.</summary>
+    internal void RunKey(Avalonia.Input.KeyEventArgs e)
+    {
         // Typing in a field (the parts filter) isn't a shortcut.
         if (e.Handled || e.Source is TextBox)
             return;
@@ -1798,6 +1873,9 @@ public partial class ModelViewer : UserControl, IModalContent
         data = file.Data;
         gameDictionaries = game;
         (ModelContent? content, string? failure) = await Task.Run(() => Read(file, file.Data, game, null));
+        // Gone meanwhile, and its view another file's, as they're gone through one after another.
+        if (closed)
+            return;
         // A vehicle from a game is painted in the first of its colour combinations, as the game spawns it: from the first
         // frame on when the game's texture tables are ready, otherwise once they are. It doesn't wait for them, which
         // can take seconds while they are worked out afresh.
@@ -1809,6 +1887,8 @@ public partial class ModelViewer : UserControl, IModalContent
             ChoosePaint(paints, painted);
             paintedNow = true;
         }
+        if (content is null)
+            ShowNothing();
         Location = content is not null ? Locate(content) : failure!;
         ShowPaint();
         if (asked is not null && !paintedNow)
@@ -1981,7 +2061,10 @@ public partial class ModelViewer : UserControl, IModalContent
     private string Locate(ModelContent content)
     {
         if (content.Box.IsEmpty)
+        {
+            ShowNothing();
             return "Nothing in it";
+        }
         Viewport.Frame(content.Box);
         contentShown = true;
         gizmo.IsWanted = true;
@@ -1997,7 +2080,7 @@ public partial class ModelViewer : UserControl, IModalContent
             visibility = new PartVisibility(surfaces);
             ShowLevels();
             Parts.Parts = visibility;
-            SetPartsShown(false);
+            ShowPartsPanel(InTab && PartsWanted, slide: false);
             ShowTextures(surfaces);
             ShowOverlayButtons(surfaces);
             this.surfaces = surfaces;
@@ -2006,7 +2089,12 @@ public partial class ModelViewer : UserControl, IModalContent
             ToolTip.SetTip(StatusText, surfaces.Diagnostics.Count > 0 ? string.Join("\n", surfaces.Diagnostics) : null);
             return Describe(surfaces);
         }
+        // Nothing of a drawable's shown in the view before it.
+        Viewport.Pick([]);
+        Viewport.ShowOverlays([]);
+        Viewport.ShowSolid([]);
         Viewport.Show(content.Mesh);
+        toolStrip.IsWanted = false;
         // Collisions and navmeshes are drawn flat: of the footer, they have the camera, and the parts panel lists what
         // their colours mean (a collision's materials), to show, hide and find each, when asked for.
         ModelTools.IsVisible = TimeWell.IsVisible = false;
@@ -2015,12 +2103,20 @@ public partial class ModelViewer : UserControl, IModalContent
         Parts.Parts = marks;
         Parts.ShowTextures(0);
         partsTab.IsWanted = marks is not null;
-        SetPartsShown(false);
+        ShowPartsPanel(InTab && PartsWanted, slide: false);
         RefreshToggles();
         int triangles = content.Mesh.TriangleCount, skipped = content.Mesh.Skipped.Values.Sum();
         return string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"{triangles:N0} {(triangles == 1 ? "triangle" : "triangles")}{(skipped > 0 ? $" ({skipped:N0} shapes not drawn)" : "")} · "
             + $"{size.X:0.#} × {size.Y:0.#} × {size.Z:0.#} m at {center.X:0.#}, {center.Y:0.#}, {center.Z:0.#}");
+    }
+
+    // An empty view, for a file with nothing to show: not the one before it.
+    private void ShowNothing()
+    {
+        Viewport.Show((DrawableScene?)null);
+        gizmo.IsWanted = partsTab.IsWanted = toolStrip.IsWanted = false;
+        ShowPartsPanel(false, slide: false);
     }
 
     /// <summary>A drawable's triangles, vertices and edges, beside their button while it is on.</summary>
@@ -2054,9 +2150,9 @@ public partial class ModelViewer : UserControl, IModalContent
     /// <summary>The control the viewer opens over, in the main window.</summary>
     public Control? Anchor { get; set; }
 
-    public bool IsOpen => overlay?.IsShown == true;
+    public bool IsOpen => InTab ? !closed : overlay?.IsShown == true;
 
-    /// <summary>The parts arrow, drawn over the viewport's top left in a window of its own.</summary>
+    /// <summary>The parts arrow, drawn over the viewport's top right in a window of its own.</summary>
     internal ViewportOverlay PartsTabOverlay => partsTab;
 
     /// <summary>The overlay row, drawn over the viewport's top, centred across it, in a window of its own.</summary>
@@ -2117,6 +2213,9 @@ public partial class ModelViewer : UserControl, IModalContent
 
     public void Close()
     {
+        // Its tab closes it.
+        if (InTab)
+            return;
         if (!closeApproved && !closed)
         {
             // Already asked: the dialog answers.

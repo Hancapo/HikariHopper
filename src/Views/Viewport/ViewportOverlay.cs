@@ -45,19 +45,65 @@ internal sealed class ViewportOverlay
         this.right = right;
         this.top = bottom is null ? top : null;
         this.bottom = bottom;
-        viewport.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == Visual.BoundsProperty || e.Property == Visual.IsVisibleProperty)
-                Place();
-        };
-        viewport.AttachedToVisualTree += (_, _) => Place();
-        viewport.DetachedFromVisualTree += (_, _) => Place();
+        viewport.PropertyChanged += OnViewportChanged;
+        viewport.AttachedToVisualTree += OnViewportMoved;
+        viewport.DetachedFromVisualTree += OnViewportMoved;
+        viewport.LayoutUpdated += OnLayoutUpdated;
         // Its own size, as what's in it shows and hides, keeps it centred.
         content.PropertyChanged += (_, e) =>
         {
             if (e.Property == Visual.BoundsProperty)
                 Place();
         };
+    }
+
+    private void OnViewportChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Visual.BoundsProperty || e.Property == Visual.IsVisibleProperty)
+            Place();
+    }
+
+    // Where the viewport's corner was as it was last placed. Laid out for the first time, the viewport says its size before
+    // what it is in has its place; and what it is in can move without it changing.
+    private PixelPoint corner;
+
+    private void OnLayoutUpdated(object? sender, EventArgs e)
+    {
+        if (wanted && viewport.IsAttachedToVisualTree() && (window?.IsVisible != true || viewport.PointToScreen(default) != corner))
+            Place();
+    }
+
+    private void OnViewportMoved(object? sender, VisualTreeAttachmentEventArgs e) => Place();
+
+    /// <summary>
+    /// Takes the place of <paramref name="before"/>, the same controls of the viewer whose viewport this one has now, in
+    /// its window: nothing closes and opens again where the pointer is. The other is closed.
+    /// </summary>
+    public void Replace(ViewportOverlay before)
+    {
+        if (before.window is { } shared)
+        {
+            before.window = null;
+            before.LeaveOwner();
+            shared.Tag = this;
+            shared.Content = content;
+            window = shared;
+            if (shared.IsVisible && shared.Owner is Window main)
+            {
+                owner = main;
+                main.PositionChanged += OwnerMoved;
+            }
+        }
+        wanted = before.wanted;
+        before.Close();
+        Place();
+    }
+
+    private void LeaveOwner()
+    {
+        if (owner is not null)
+            owner.PositionChanged -= OwnerMoved;
+        owner = null;
     }
 
     /// <summary>Moves it to this far in from the viewport's left and down from its top, as a row it points at moves.</summary>
@@ -96,7 +142,8 @@ internal sealed class ViewportOverlay
     /// <summary>Shows it over the viewport's left edge, where it goes, or hides it with the viewport.</summary>
     public void Place()
     {
-        Window? main = viewport.IsVisible && viewport.IsEffectivelyVisible ? TopLevel.GetTopLevel(viewport) as Window : null;
+        // Not while its page is being put in the window, before the viewport itself is in it: it is placed as that is.
+        Window? main = viewport.IsAttachedToVisualTree() && viewport.IsEffectivelyVisible ? TopLevel.GetTopLevel(viewport) as Window : null;
         if (!wanted || main is not { IsVisible: true } || viewport.Bounds.Height <= 0)
         {
             Hide();
@@ -111,6 +158,7 @@ internal sealed class ViewportOverlay
         double width = Math.Max(content.DesiredSize.Width, content.Bounds.Width);
         double x = right is { } fromRight ? viewport.Bounds.Width - width - fromRight : left ?? Math.Round((viewport.Bounds.Width - width) / 2);
         double y = bottom is { } fromBottom ? viewport.Bounds.Height - height - fromBottom : top ?? Math.Round((viewport.Bounds.Height - height) / 2);
+        corner = viewport.PointToScreen(default);
         window.Position = viewport.PointToScreen(new Point(x, y));
         if (!window.IsVisible)
         {
@@ -122,17 +170,19 @@ internal sealed class ViewportOverlay
     /// <summary>Hides it; it shows again, where the viewport then is, on the next <see cref="Place"/>.</summary>
     public void Hide()
     {
-        if (owner is not null)
-            owner.PositionChanged -= OwnerMoved;
+        LeaveOwner();
         if (window?.IsVisible == true)
             window.Hide();
-        owner = null;
     }
 
     /// <summary>Closes it for good, with the viewer.</summary>
     public void Close()
     {
         wanted = false;
+        viewport.PropertyChanged -= OnViewportChanged;
+        viewport.AttachedToVisualTree -= OnViewportMoved;
+        viewport.DetachedFromVisualTree -= OnViewportMoved;
+        viewport.LayoutUpdated -= OnLayoutUpdated;
         Hide();
         window?.Close();
         window = null;
@@ -166,6 +216,8 @@ internal sealed class ViewportOverlay
             Background = Brushes.Transparent,
             TransparencyLevelHint = [WindowTransparencyLevel.Transparent],
             Content = content,
+            // Whose it is: another viewer's takes it over (Replace).
+            Tag = this,
         };
         if (OperatingSystem.IsWindows())
         {
@@ -178,7 +230,7 @@ internal sealed class ViewportOverlay
                 if (message != WmNcHitTest)
                     return 0;
                 var screen = new PixelPoint((short)(lParam.ToInt64() & 0xFFFF), (short)((lParam.ToInt64() >> 16) & 0xFFFF));
-                if (Covers(created.PointToClient(screen)))
+                if (((ViewportOverlay)created.Tag!).Covers(created.PointToClient(screen)))
                     return 0;
                 handled = true;
                 return HtTransparent;

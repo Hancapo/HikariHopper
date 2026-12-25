@@ -9,63 +9,16 @@
              FontFamily="{x:Static ui:Theme.UiFont}"
              FontSize="{x:Static ui:Theme.FontSize}"
              Foreground="{x:Static ui:Theme.Text}">
-  <!-- A 3D file, to look at, as a modal that fills the main window, in the image viewer's frame: a header naming
-       the file with a close mark; the 3D viewport, with what is drawn over the model at its top; and the footer: for a
-       drawable its level of detail and counts, what the content holds or lacks, the camera, and the time of day. -->
-  <UserControl.Styles>
-    <!-- The footer's wells and the buttons in them, as the texture viewer's toolbar's. -->
-    <Style Selector="Border.well">
-      <Setter Property="Background" Value="{x:Static ui:Theme.InsetBg}" />
-      <Setter Property="CornerRadius" Value="{x:Static ui:Theme.ControlCorner}" />
-      <Setter Property="Padding" Value="2" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Border.well > StackPanel">
-      <Setter Property="Orientation" Value="Horizontal" />
-      <Setter Property="Spacing" Value="2" />
-    </Style>
-    <Style Selector="c|ChromeToolButton.tool">
-      <Setter Property="Height" Value="20" />
-      <Setter Property="Width" Value="26" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="Bordered" Value="False" />
-      <Setter Property="InWell" Value="True" />
-      <Setter Property="CornerRadius" Value="{x:Static ui:Theme.InnerCorner}" />
-      <Setter Property="IconSize" Value="14" />
-      <Setter Property="IconThickness" Value="1.5" />
-    </Style>
-    <Style Selector="c|LucideIcon.stat">
-      <Setter Property="Width" Value="11" />
-      <Setter Property="Height" Value="11" />
-      <Setter Property="Weight" Value="1.7" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="Stroke" Value="{x:Static ui:Theme.TextFaint}" />
-    </Style>
-    <Style Selector="TextBlock.count">
-      <Setter Property="FontFamily" Value="{x:Static ui:Theme.MonoFont}" />
-      <Setter Property="FontSize" Value="{x:Static ui:Theme.SmallFontSize}" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextRow}" />
-    </Style>
-    <Style Selector="TextBlock.unit">
-      <Setter Property="FontFamily" Value="{x:Static ui:Theme.MonoFont}" />
-      <Setter Property="FontSize" Value="{x:Static ui:Theme.SmallFontSize}" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextFaint}" />
-    </Style>
-    <Style Selector="TextBlock.status">
-      <Setter Property="FontFamily" Value="{x:Static ui:Theme.MonoFont}" />
-      <Setter Property="FontSize" Value="{x:Static ui:Theme.SmallFontSize}" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextDim}" />
-    </Style>
-  </UserControl.Styles>
-  <Border Background="{x:Static ui:Theme.AppBg}"
+  <!-- A 3D file, to look at: the 3D viewport, with what is drawn over the model at its top, its parts on the right, and
+       the footer: for a drawable its level of detail and counts, what the content holds or lacks, the camera, and the
+       time of day. On the file's own tab it is a part of the tab's page (ModelPage), which has the viewport and the
+       footer; otherwise a modal that fills the main window, with a header naming the file and a close mark. -->
+  <Border Name="Sheet" Background="{x:Static ui:Theme.AppBg}"
           CornerRadius="{x:Static ui:Theme.SheetCorner}" BoxShadow="{x:Static ui:Theme.SheetShadow}">
-    <c:RoundedClip Radius="{x:Static ui:Theme.SheetRadius}">
+    <c:RoundedClip Name="SheetClip" Radius="{x:Static ui:Theme.SheetRadius}">
       <Panel>
         <DockPanel>
-          <Panel DockPanel.Dock="Top" Height="{x:Static ui:Theme.WindowTitleHeight}" Background="{x:Static ui:Theme.ChromeRaised}">
+          <Panel Name="Header" DockPanel.Dock="Top" Height="{x:Static ui:Theme.WindowTitleHeight}" Background="{x:Static ui:Theme.ChromeRaised}">
             <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static ui:Theme.BorderHard}" />
             <StackPanel Margin="12,0,44,0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <c:FileGlyph Name="TitleGlyph" Width="13" Height="13" VerticalAlignment="Center" />
@@ -85,9 +38,59 @@
                counts of what is drawn, behind a button. Then the status line. On the right: how fast the camera flies,
                while it does; whether it orbits or flies; and, for a drawable, the time of day it is lit at. -->
           <Panel Name="Footer" DockPanel.Dock="Bottom" Height="{x:Static ui:Theme.ModelFooterHeight}" Background="{x:Static ui:Theme.ChromeBg}">
-            <Border Height="1" VerticalAlignment="Top" Background="{x:Static ui:Theme.BorderHard}" />
-            <DockPanel Margin="8,1,8,0">
+            <Panel.Styles>
+              <!-- The footer's wells and the buttons in them, as the texture viewer's toolbar's. -->
+              <Style Selector="Border.well">
+                <Setter Property="Background" Value="{x:Static ui:Theme.InsetBg}" />
+                <Setter Property="CornerRadius" Value="{x:Static ui:Theme.ControlCorner}" />
+                <Setter Property="Padding" Value="2" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+              </Style>
+              <Style Selector="Border.well > StackPanel">
+                <Setter Property="Orientation" Value="Horizontal" />
+                <Setter Property="Spacing" Value="2" />
+              </Style>
+              <Style Selector="c|ChromeToolButton.tool">
+                <Setter Property="Height" Value="20" />
+                <Setter Property="Width" Value="26" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Bordered" Value="False" />
+                <Setter Property="InWell" Value="True" />
+                <Setter Property="CornerRadius" Value="{x:Static ui:Theme.InnerCorner}" />
+                <Setter Property="IconSize" Value="14" />
+                <Setter Property="IconThickness" Value="1.5" />
+              </Style>
+              <Style Selector="c|LucideIcon.stat">
+                <Setter Property="Width" Value="11" />
+                <Setter Property="Height" Value="11" />
+                <Setter Property="Weight" Value="1.7" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Stroke" Value="{x:Static ui:Theme.TextFaint}" />
+              </Style>
+              <Style Selector="TextBlock.count">
+                <Setter Property="FontFamily" Value="{x:Static ui:Theme.MonoFont}" />
+                <Setter Property="FontSize" Value="{x:Static ui:Theme.SmallFontSize}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Foreground" Value="{x:Static ui:Theme.TextRow}" />
+              </Style>
+              <Style Selector="TextBlock.unit">
+                <Setter Property="FontFamily" Value="{x:Static ui:Theme.MonoFont}" />
+                <Setter Property="FontSize" Value="{x:Static ui:Theme.SmallFontSize}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Foreground" Value="{x:Static ui:Theme.TextFaint}" />
+              </Style>
+              <Style Selector="TextBlock.status">
+                <Setter Property="FontFamily" Value="{x:Static ui:Theme.MonoFont}" />
+                <Setter Property="FontSize" Value="{x:Static ui:Theme.SmallFontSize}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Foreground" Value="{x:Static ui:Theme.TextDim}" />
+              </Style>
+            </Panel.Styles>
+            <Border Name="FooterEdge" Height="1" VerticalAlignment="Top" Background="{x:Static ui:Theme.BorderHard}" />
+            <DockPanel Name="FooterRow" Margin="8,1,8,0">
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                <!-- The tab's keys, on the file's own tab. -->
+                <StackPanel Name="Hints" Orientation="Horizontal" Spacing="14" Margin="0,0,6,0" VerticalAlignment="Center" IsVisible="False" />
                 <StackPanel Name="SpeedStat" Orientation="Horizontal" Spacing="5" Background="Transparent" IsVisible="False">
                   <c:LucideIcon Classes="stat" IconName="gauge" />
                   <TextBlock Name="SpeedText" Classes="status" />
@@ -168,33 +171,34 @@
             </DockPanel>
           </Panel>
 
-          <!-- The parts panel, beside the viewport: it slides open and closed, its content clipped as it does. For a
+          <!-- The parts panel, right of the viewport: it slides open and closed, its content clipped as it does. For a
                collision or a navmesh it lists what the colours mean: the materials, or the ground and what is drawn on it. -->
-          <Border Name="PartsSide" DockPanel.Dock="Left" Width="0" ClipToBounds="True">
+          <Border Name="PartsSide" DockPanel.Dock="Right" Width="0" ClipToBounds="True">
             <v:PartsPanel Name="Parts" HorizontalAlignment="Left" />
           </Border>
           <!-- Its edge, while it's open: dragged, it resizes the panel. The panel's header runs on across it, to the
                edge's line, so the header is as wide as the panel's body, which is the edge's colour. -->
-          <Panel Name="PartsHandle" DockPanel.Dock="Left" Width="{x:Static ui:Theme.PartsEdgeWidth}" IsVisible="False"
+          <Panel Name="PartsHandle" DockPanel.Dock="Right" Width="{x:Static ui:Theme.PartsEdgeWidth}" IsVisible="False"
                  Background="{x:Static ui:Theme.AppBg}" Cursor="SizeWestEast">
             <Border Name="PartsHandleHeader" VerticalAlignment="Top" Height="{x:Static ui:Theme.ListHeaderHeight}"
                     Background="{x:Static ui:Theme.ListHeaderBg}" BorderBrush="{x:Static ui:Theme.BorderHard}" BorderThickness="0,0,0,1" />
-            <Border Width="1" HorizontalAlignment="Right" Background="{x:Static ui:Theme.BorderHard}" />
+            <Border Width="1" HorizontalAlignment="Left" Background="{x:Static ui:Theme.BorderHard}" />
           </Panel>
 
-          <v:ViewportHost Name="Viewport" />
+          <!-- The 3D view, unless the page has it. -->
+          <Panel Name="ViewportSlot" />
         </DockPanel>
 
         <!-- Drawn over the viewport, each in a window of its own (ViewportOverlay), as Blender draws its tools over its
-             view: at the left edge's top, the parts panel's arrow, a tab that shows or hides it; and centred at the top,
+             view: at the right edge's top, the parts panel's arrow, a tab that shows or hides it; and centred at the top,
              a drawable's overlay row: whether the sun casts shadows, and whether its skeleton, collision and lights are
              drawn over it. Taken from here when the viewer is made. -->
         <Panel Name="ToolsHolder" IsVisible="False">
-          <Border Name="PartsTab" Padding="1,2,2,2" TextElement.Foreground="{x:Static ui:Theme.Text}"
+          <Border Name="PartsTab" Padding="2,2,1,2" TextElement.Foreground="{x:Static ui:Theme.Text}"
                   Background="{x:Static ui:Theme.ChromeBg}" BorderBrush="{x:Static ui:Theme.BorderHard}"
-                  BorderThickness="0,1,1,1" CornerRadius="0,5,5,0">
+                  BorderThickness="1,1,0,1" CornerRadius="5,0,0,5">
             <c:ChromeToolButton Name="PartsArrow" Width="12" Height="40" Bordered="False"
-                                CornerRadius="{x:Static ui:Theme.InnerCorner}" IconKind="back" IconSize="10"
+                                CornerRadius="{x:Static ui:Theme.InnerCorner}" IconKind="forward" IconSize="10"
                                 IconThickness="1.7" Cursor="Hand" AutomationProperties.Name="Parts" />
           </Border>
           <!-- The overlay toggles, joined into one rounded row with no panel behind them, as Blender's viewport
@@ -222,7 +226,7 @@
               </StackPanel>
             </c:RoundedClip>
           </Border>
-          <!-- The world's axes as the camera sees them, at the view's top right: an axis clicked looks along it. -->
+          <!-- The world's axes as the camera sees them, at the view's top right, beside the arrow: an axis clicked looks along it. -->
           <v:AxesGizmo Name="Gizmo" />
         </Panel>
 
@@ -230,7 +234,7 @@
         <v:TextureDialogLayer Name="DialogLayer" />
 
         <!-- The card's outline, drawn over the content so the content keeps the whole card. -->
-        <Border BorderBrush="{x:Static ui:Theme.Border}" BorderThickness="1" CornerRadius="{x:Static ui:Theme.SheetCorner}"
+        <Border Name="SheetOutline" BorderBrush="{x:Static ui:Theme.Border}" BorderThickness="1" CornerRadius="{x:Static ui:Theme.SheetCorner}"
                 IsHitTestVisible="False" />
       </Panel>
     </c:RoundedClip>

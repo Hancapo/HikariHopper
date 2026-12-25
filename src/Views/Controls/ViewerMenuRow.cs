@@ -71,6 +71,10 @@ internal sealed class ViewerMenuRow : Panel
         return [.. menu.Items.Select(item => item is RetroMenuItem entry ? (entry.Text, entry.ShortcutText, entry.IsEnabled) : ("-", "", false))];
     }
 
+    /// <summary>Whether a menu has an item and it can be used now.</summary>
+    internal bool CanRun(string title, string text) => menus.Where(entry => entry.Title.Text == title).SelectMany(entry => entry.Items)
+        .Any(entry => entry.Key.Text == text && entry.Value.Enabled?.Invoke() != false);
+
     /// <summary>Runs an item, as a click on it does, when it can be used; false when it can't.</summary>
     internal bool Run(string title, string text)
     {

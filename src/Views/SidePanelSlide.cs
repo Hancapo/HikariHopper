@@ -23,9 +23,6 @@ internal sealed class SidePanelSlide(Grid split, Control frame, Control panel, C
     /// <summary>The width it has open.</summary>
     public double Width { get; private set; } = FolderPanel.PreferredWidth;
 
-    /// <summary>How much of it shows, from 0 to 1, told as it slides: for what comes or goes with it.</summary>
-    public Action<double>? Moved { get; init; }
-
     /// <summary>Shows or hides the panel: sliding, with <paramref name="animate"/>, or at once at <paramref name="width"/>, if given.</summary>
     public void Show(bool visible, bool animate, double? width = null)
     {
@@ -75,7 +72,6 @@ internal sealed class SidePanelSlide(Grid split, Control frame, Control panel, C
             // Closing, it is gone a little before its room is; opening, it shows as it comes.
             double fade = visible ? eased : Math.Min(1, eased * 1.4);
             frame.Opacity = fromOpacity + ((visible ? 1 : 0) - fromOpacity) * fade;
-            Moved?.Invoke(Width > 0 ? shown / Width : 0);
             if (progress < 1)
                 top.RequestAnimationFrame(Step);
             else
@@ -103,6 +99,5 @@ internal sealed class SidePanelSlide(Grid split, Control frame, Control panel, C
         split.ColumnDefinitions[1].Width = new GridLength(visible ? Ui.Theme.PanelGutter : 0);
         column.MinWidth = visible ? minimumWidth : 0;
         column.Width = new GridLength(visible ? Width : 0);
-        Moved?.Invoke(visible ? 1 : 0);
     }
 }

@@ -33,10 +33,10 @@ internal sealed class UnsavedWork
                 () => BringForward(owner, text)));
         }
         // The 3D viewer's, and a change its texture editor hasn't put into it yet, which is its to save: put in, then saved.
-        if (session.ModelViewer is { IsOpen: true } model && Of(session.ModelViewerTab, tab)
-            && (model.HasUnsavedChanges || model.CanSave && PutsInto(session.ModelViewerTab) is not null))
+        foreach ((ModelViewer model, ExplorerViewModel? owner) in session.ModelViewers)
         {
-            ExplorerViewModel? owner = session.ModelViewerTab;
+            if (!model.IsOpen || !Of(owner, tab) || !model.HasUnsavedChanges && !(model.CanSave && PutsInto(owner) is not null))
+                continue;
             files.Add(new UnsavedFile(model.DocumentName, Where("3D viewer", owner), owner, async () =>
                 {
                     if (PutsInto(owner) is { } pending && !await pending.SaveDocument())
@@ -47,12 +47,16 @@ internal sealed class UnsavedWork
         }
         foreach (ExplorerViewModel each in session.Tabs.Tabs)
         {
-            TextureViewerViewModel textures = each.TextureViewer;
-            // One that puts each change into the 3D viewer is the viewer's.
-            if (!Of(each, tab) || !textures.HasDocument || !textures.Modified || textures.SavesEachChange)
+            if (!Of(each, tab))
                 continue;
-            files.Add(new UnsavedFile(textures.SourceName, Where("Texture editor", each), each, textures.SaveDocument,
-                () => BringForward(each, session.TextureEditors.GetValueOrDefault(each))));
+            foreach (TextureViewerViewModel? textures in new[] { each.TextureViewer, each.ModelTexturesOpen })
+            {
+                // One that puts each change into the 3D viewer is the viewer's.
+                if (textures is not { HasDocument: true, Modified: true, SavesEachChange: false })
+                    continue;
+                files.Add(new UnsavedFile(textures.SourceName, Where("Texture editor", each), each, textures.SaveDocument,
+                    () => BringForward(each, textures == each.TextureViewer ? session.TextureEditors.GetValueOrDefault(each) : session.ModelTextureEditor(each))));
+            }
         }
         return files;
     }
@@ -64,8 +68,9 @@ internal sealed class UnsavedWork
     /// </summary>
     public bool Busy(ExplorerViewModel? tab = null) =>
         session.TextViewer is { IsSaving: true } && Of(session.TextViewerTab, tab)
-        || session.ModelViewer is { IsSaving: true } && Of(session.ModelViewerTab, tab)
-        || session.Tabs.Tabs.Any(each => Of(each, tab) && each.TextureViewer.OperationBusy || each.LocalEntryOperationBusy);
+        || session.ModelViewers.Any(open => open.Viewer.IsSaving && Of(open.Tab, tab))
+        || session.Tabs.Tabs.Any(each => Of(each, tab) && (each.TextureViewer.OperationBusy || each.ModelTexturesOpen?.OperationBusy == true)
+            || each.LocalEntryOperationBusy);
 
     /// <summary>Done once nothing is being saved, there or anywhere: at once when nothing is.</summary>
     public async Task WhenIdle(ExplorerViewModel? tab = null)
@@ -87,7 +92,7 @@ internal sealed class UnsavedWork
 
     // A tab's texture editor with a change not yet put into the 3D viewer that opened it; none otherwise.
     private static TextureViewerViewModel? PutsInto(ExplorerViewModel? owner) =>
-        owner?.TextureViewer is { HasDocument: true, Modified: true, SavesEachChange: true } textures ? textures : null;
+        (owner?.ModelTexturesOpen ?? owner?.TextureViewer) is { HasDocument: true, Modified: true, SavesEachChange: true } textures ? textures : null;
 
     // A file in no tab of its own (a viewer opened without one) goes with every close.
     private static bool Of(ExplorerViewModel? owner, ExplorerViewModel? tab) => tab is null || owner == tab;

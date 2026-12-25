@@ -419,6 +419,7 @@ public sealed class GpuLayerTests
                 [
                     new BindGroupLayoutEntry { Binding = 0, Visibility = ShaderStage.Fragment, Texture = new TextureBindingLayout() },
                     new BindGroupLayoutEntry { Binding = 1, Visibility = ShaderStage.Fragment, Texture = new TextureBindingLayout() },
+                    new BindGroupLayoutEntry { Binding = 2, Visibility = ShaderStage.Fragment, Buffer = new BufferBindingLayout { Type = BufferBindingType.Uniform } },
                 ],
             });
             ShaderModule present = gpu.Device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "post/present", Code = ViewportRenderer.Module("post/present") });
@@ -431,7 +432,7 @@ public sealed class GpuLayerTests
             BindGroup presented = gpu.Device.CreateBindGroup(new BindGroupDescriptor
             {
                 Layout = pipeline.GetBindGroupLayout(0),
-                Entries = [new BindGroupEntry { Binding = 0, TextureView = colourView }, new BindGroupEntry { Binding = 1, TextureView = colourView }],
+                Entries = [new BindGroupEntry { Binding = 0, TextureView = colourView }, new BindGroupEntry { Binding = 1, TextureView = colourView }, new BindGroupEntry { Binding = 2, Buffer = uniforms, Offset = 0, Size = 32 }],
             });
             Assert.Equal(NoError, gpu.Device.PopErrorScopeSync());
             foreach (GpuObject made in new GpuObject[] { presented, pipeline, present, presentLayout, pipelineLayout, group, cubeView, depthView, colourView, cube, depth, colour, storage, uniforms, layout })

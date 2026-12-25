@@ -11,6 +11,28 @@ fn vs_present(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
 @group(0) @binding(0) var present_frame: texture_2d<f32>;
 @group(0) @binding(1) var present_blended: texture_2d<f32>;
 
+// The panel the view is in has rounded corners, and the view, a window of its own, isn't cut by them: it draws what is
+// behind the panel there itself.
+struct PresentCorners {
+    behind: vec3f,  // linear
+    radius: f32,    // in pixels; 0 for square ones
+    size: vec2f,    // the view's, in pixels
+    left: f32,      // 1 where that side's corners are rounded
+    right: f32,
+}
+@group(0) @binding(2) var<uniform> present_corners: PresentCorners;
+
+// How much of a pixel is outside the rounded corners.
+fn outside_corners(at: vec2f) -> f32 {
+    let r = present_corners.radius;
+    let rounded = select(present_corners.right, present_corners.left, at.x < present_corners.size.x * 0.5);
+    let in_from_edge = min(at, present_corners.size - at);
+    if (r <= 0.0 || rounded < 0.5 || in_from_edge.x >= r || in_from_edge.y >= r) {
+        return 0.0;
+    }
+    return clamp(length(vec2f(r) - in_from_edge) - r + 0.5, 0.0, 1.0);
+}
+
 fn linear_to_srgb(c: vec3f) -> vec3f {
     return select(1.055 * pow(c, vec3f(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3f(0.0031308));
 }
@@ -35,5 +57,5 @@ fn fs_present(@builtin(position) frag: vec4f) -> @location(0) vec4f {
     let pixel = vec2i(frag.xy);
     let blended = textureLoad(present_blended, pixel, 0);
     let colour = select(textureLoad(present_frame, pixel, 0).rgb, blended.rgb, blended.a > 0.5);
-    return vec4f(dither(colour, frag.xy), 1.0);
+    return vec4f(mix(dither(colour, frag.xy), present_corners.behind, outside_corners(frag.xy)), 1.0);
 }

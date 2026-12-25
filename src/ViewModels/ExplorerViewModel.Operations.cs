@@ -628,6 +628,7 @@ public sealed partial class ExplorerViewModel
     {
         TextureViewer.SourceWriteFinished -= OnTextureSourceWriteFinished;
         TextureViewer.PropertyChanged -= OnTextureViewerPropertyChanged;
+        ReleaseModel();
         LeaveSearchIndex();
         DetachWorld();
         ReleaseDragStaging();

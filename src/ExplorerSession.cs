@@ -9,13 +9,17 @@ namespace HikariHopper;
 /// The startup session (Python: the <c>ExplorerTabs</c> handed to <c>main.qml</c>): builds the
 /// <see cref="ExplorerScreen"/> into the main window, keeps the window title on the active tab and
 /// keeps one <see cref="TextureEditor"/> per tab (main.qml's <c>Instantiator</c>), shown as the page of
-/// a texture dictionary's tab, or as a modal over the window for a model's textures.
+/// a texture dictionary's tab, or as a modal over the window for a model's textures; and a <see cref="ModelPage"/> per
+/// tab that shows a model.
 /// </summary>
 public sealed class ExplorerSession : IStartupSession
 {
     private static readonly Serilog.ILogger Logger = HikariHopper.Infrastructure.AppLog.For<ExplorerSession>();
 
     private readonly Dictionary<ExplorerViewModel, TextureEditor> textureEditors = [];
+    // The tabs that show a model, and the editors their models' textures were opened in.
+    private readonly Dictionary<ExplorerViewModel, ModelPage> modelPages = [];
+    private readonly Dictionary<ExplorerViewModel, TextureEditor> modelTextureEditors = [];
     private readonly UnsavedWork unsaved;
     private MainWindow? window;
     private ExplorerViewModel? titleBridge;
@@ -47,13 +51,29 @@ public sealed class ExplorerSession : IStartupSession
     /// <summary>The image viewer while one is open.</summary>
     public ImageViewer? ImageViewer { get; private set; }
 
-    /// <summary>The 3D viewer, while it is open.</summary>
-    public ModelViewer? ModelViewer { get; private set; }
+    /// <summary>The 3D viewer open over the window, for a model opened with no tab to have it; or that of the tab shown.</summary>
+    public ModelViewer? ModelViewer => modelModal ?? ModelPageOf(Tabs.ActiveBridge)?.Viewer;
+
+    private ModelViewer? modelModal;
+
+    /// <summary>The page of a tab that shows a model; none for another.</summary>
+    internal ModelPage? ModelPageOf(ExplorerViewModel tab) => modelPages.GetValueOrDefault(tab);
+
+    /// <summary>Every 3D viewer open, and the tab it is on, or was opened from.</summary>
+    internal IReadOnlyList<(ModelViewer Viewer, ExplorerViewModel? Tab)> ModelViewers =>
+    [
+        .. modelPages.Where(page => page.Value.Viewer is not null).Select(page => (page.Value.Viewer!, (ExplorerViewModel?)page.Key)),
+        .. modelModal is { } modal ? [(modal, ModelViewerTab)] : Array.Empty<(ModelViewer, ExplorerViewModel?)>(),
+    ];
+
+    /// <summary>The texture editor a tab's model has its textures opened in: the tab's own, or one over a model's own tab.</summary>
+    internal TextureEditor? ModelTextureEditor(ExplorerViewModel tab) =>
+        tab.IsFileTab ? modelTextureEditors.GetValueOrDefault(tab) : textureEditors.GetValueOrDefault(tab);
 
     /// <summary>The tab the text viewer was opened from.</summary>
     public ExplorerViewModel? TextViewerTab { get; private set; }
 
-    /// <summary>The tab the 3D viewer was opened from.</summary>
+    /// <summary>The tab the 3D viewer over the window was opened from.</summary>
     public ExplorerViewModel? ModelViewerTab { get; private set; }
 
     /// <summary>The prompt asking about unsaved files before the app or a tab closes, while it is up.</summary>
@@ -67,7 +87,7 @@ public sealed class ExplorerSession : IStartupSession
     public void Attach(MainWindow mainWindow)
     {
         window = mainWindow;
-        var screen = new ExplorerScreen { FileEditor = tab => textureEditors.GetValueOrDefault(tab), DataContext = Tabs };
+        var screen = new ExplorerScreen { FileEditor = tab => tab.IsModelTab ? ModelPageOf(tab) : textureEditors.GetValueOrDefault(tab), DataContext = Tabs };
         mainWindow.ExplorerScreenHost.Content = screen;
         // A new version is offered once the window is up.
         mainWindow.Opened += (_, _) => _ = screen.Menu.Updates.CheckAtStartup();
@@ -76,6 +96,7 @@ public sealed class ExplorerSession : IStartupSession
         mainWindow.AskBeforeClosing = AskBeforeClosing;
         Tabs.ConfirmClose = ConfirmTabClose;
         screen.Menu.Updates.Unsaved = unsaved;
+        screen.Menu.ModelViewerOf = tab => ModelPageOf(tab)?.Viewer;
         Tabs.PropertyChanged += OnTabsPropertyChanged;
         Tabs.Tabs.CollectionChanged += OnTabsChanged;
         foreach (ExplorerViewModel tab in Tabs.Tabs)
@@ -119,6 +140,11 @@ public sealed class ExplorerSession : IStartupSession
             tab.TextFileOpened -= OnTextFileOpened;
             tab.ImageFileOpened -= OnImageFileOpened;
             tab.ModelFileOpened -= OnModelFileOpened;
+            tab.ModelTexturesMade -= OnModelTexturesMade;
+            tab.ModelLeft -= OnModelLeft;
+            OnModelLeft(tab, EventArgs.Empty);
+            if (modelTextureEditors.Remove(tab, out TextureEditor? over))
+                over.Destroy();
         }
         foreach (ExplorerViewModel tab in Tabs.Tabs)
             AddTextureEditor(tab);
@@ -132,20 +158,41 @@ public sealed class ExplorerSession : IStartupSession
         tab.TextFileOpened += OnTextFileOpened;
         tab.ImageFileOpened += OnImageFileOpened;
         tab.ModelFileOpened += OnModelFileOpened;
+        tab.ModelTexturesMade += OnModelTexturesMade;
+        tab.ModelLeft += OnModelLeft;
+    }
+
+    private void OnModelTexturesMade(object? sender, TextureViewerViewModel textures)
+    {
+        if (sender is ExplorerViewModel tab)
+            modelTextureEditors[tab] = new TextureEditor(textures) { Anchor = window?.ExplorerScreenHost };
+    }
+
+    private void OnModelLeft(object? sender, EventArgs e)
+    {
+        if (sender is ExplorerViewModel tab && modelPages.Remove(tab, out ModelPage? page))
+            page.Destroy();
     }
 
     private void OnModelFileOpened(object? sender, ModelFile file)
     {
         Logger.Information("Opening {File} in the model viewer", file.Name);
-        ModelViewer?.Close();
+        if (sender is ExplorerViewModel { IsFileTab: true } tab)
+        {
+            if (!modelPages.TryGetValue(tab, out ModelPage? page))
+                modelPages[tab] = page = new ModelPage(tab);
+            page.Show(file);
+            return;
+        }
+        modelModal?.Close();
         var viewer = new ModelViewer(file) { Anchor = window?.ExplorerScreenHost };
-        ModelViewer = viewer;
+        modelModal = viewer;
         ModelViewerTab = sender as ExplorerViewModel;
         viewer.Closed += (_, _) =>
         {
-            if (ReferenceEquals(ModelViewer, viewer))
+            if (ReferenceEquals(modelModal, viewer))
             {
-                ModelViewer = null;
+                modelModal = null;
                 ModelViewerTab = null;
             }
         };
@@ -222,7 +269,7 @@ public sealed class ExplorerSession : IStartupSession
             if (ReferenceEquals(TextViewerTab, tab))
                 TextViewer?.CloseWithoutAsking();
             if (ReferenceEquals(ModelViewerTab, tab))
-                ModelViewer?.CloseWithoutAsking();
+                modelModal?.CloseWithoutAsking();
             close();
         });
     }

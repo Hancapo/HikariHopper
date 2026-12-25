@@ -130,8 +130,8 @@ public sealed partial class ExplorerTabsViewModel : ObservableObject
         if (RefusedWhileWriting(tab))
             return;
         var location = new TabLocation(file.Game, file.Folder, file.Address, OpenFile: true);
-        // A dictionary has a tab of its own, whatever this one shows, once its game is open.
-        if (tab.HasWorkspace && Textures.TextureDictionaryFormat.IsDictionary(file.Name) && HasGameOpen(location))
+        // A dictionary or a model has a tab of its own, whatever this one shows, once its game is open.
+        if (tab.HasWorkspace && (Textures.TextureDictionaryFormat.IsDictionary(file.Name) || ExplorerViewModel.IsModelName(file.Name)) && HasGameOpen(location))
         {
             OpenFileTab(tab, new FileTabRequest(location, Keep: false));
             return;
@@ -191,23 +191,13 @@ public sealed partial class ExplorerTabsViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Opens a world's model in a new tab just after <paramref name="source"/>, on its game alone, as if it had been opened
-    /// there from its folder: shown selected in it, and opened in the 3D viewer over that tab. The world stays as it was
-    /// in its own.
+    /// Opens a world's model in a file's tab, from the game rather than a folder open with it. The world stays as it was
+    /// in its own tab, which the model's goes back to.
     /// </summary>
     private void OpenModelInGameTab(ExplorerViewModel source, WorldFile model)
     {
-        if (!source.HasGame || RefusedWhileWriting(source))
-            return;
-        string game = source.GamePath;
-        int row = AddTab();
-        ExplorerViewModel tab = tabs[row];
-        int after = tabs.IndexOf(source);
-        if (after >= 0 && after + 1 < tabs.Count)
-            MoveTab(row, after + 1);
-        tab.OpenGame(game);
-        ActivateTab(tabs.IndexOf(tab));
-        tab.OpenWorldModelInFiles(model);
+        if (source.HasGame)
+            OpenFileTab(source, new FileTabRequest(new TabLocation(source.GamePath, "", Path.Combine(source.GamePath, model.Path.Replace('/', '\\')), OpenFile: true), Keep: false));
     }
 
     /// <summary>

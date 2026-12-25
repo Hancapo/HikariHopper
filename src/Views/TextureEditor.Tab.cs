@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -12,12 +11,9 @@ namespace HikariHopper.Views;
 // folder's other dictionaries on the left, and the window's File and Edit menus instead of its own.
 public partial class TextureEditor
 {
-    // The list's width is one for every tab, as its being shown is.
-    private static double folderListWidth = FolderPanel.PreferredWidth;
-
     private readonly ExplorerViewModel? fileTab;
     private TopLevel? window;
-    private SidePanelSlide? folderSlide;
+    private FolderListSide? folderSide;
 
     /// <summary>Whether it is the page of a dictionary's own tab, rather than a modal.</summary>
     public bool InTab => fileTab is not null;
@@ -30,7 +26,7 @@ public partial class TextureEditor
         CardClip.Radius = 0;
         CardOutline.IsVisible = Header.IsVisible = MenuRow.IsVisible = false;
         TabBar.IsVisible = true;
-        TabBar.DataContext = FolderFiles.DataContext = tab;
+        TabBar.DataContext = tab;
         TexturePreviewToolbar tools = Preview.DetachToolbar();
         tools.DataContext = viewModel;
         TabBar.ToolsHost.Content = tools;
@@ -38,46 +34,21 @@ public partial class TextureEditor
         Sides.Margin = WorkspaceView.PanelMargin;
         BodyFrame.CornerRadius = Ui.Theme.PanelCorner;
         BodyFrame.Background = Ui.Theme.AppBg;
-        Rail.ShowFolderRequested += (_, _) => tab.SetFoldersVisible(true);
-        tab.PropertyChanged += OnFileTabChanged;
-        // As the list slides shut, the button that brings it back comes out, and the other way round.
-        folderSlide = new SidePanelSlide(Sides, FolderFrame, FolderFiles, FolderHandle, FolderPanel.MinimumWidth)
-        {
-            Moved = shown => Rail.ShowFolderButton(1 - shown),
-        };
-        RefreshFolderList(animate: false);
+        Rail.FolderButton.IsVisible = true;
+        folderSide = new FolderListSide(tab, Sides, FolderFrame, FolderFiles, FolderHandle, Rail.FolderButton);
     }
 
     /// <summary>The list of the folder's dictionaries, while it is shown.</summary>
-    internal FolderFileList? FolderList => folderSlide?.Shown == true ? FolderFiles : null;
+    internal FolderFileList? FolderList => folderSide?.List;
 
-    internal TextureTabBar Toolbar => TabBar;
-
-    private void OnFileTabChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(ExplorerViewModel.FoldersVisible))
-            RefreshFolderList(animate: true);
-    }
-
-    private void RefreshFolderList(bool animate)
-    {
-        folderSlide?.Show(fileTab?.FoldersVisible == true, animate, animate ? null : folderListWidth);
-        KeepFolderListWidth();
-    }
-
-    private void KeepFolderListWidth()
-    {
-        folderSlide?.KeepWidth();
-        folderListWidth = folderSlide?.Width ?? folderListWidth;
-    }
+    internal FileTabBar Toolbar => TabBar;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         if (!InTab)
             return;
-        // Shown or hidden, or resized, from another file's tab meanwhile.
-        RefreshFolderList(animate: false);
+        folderSide?.Enter();
         // The page's keys work wherever the focus is, as a folder's do.
         window = TopLevel.GetTopLevel(this);
         window?.AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
@@ -93,7 +64,7 @@ public partial class TextureEditor
         base.OnDetachedFromVisualTree(e);
         if (!InTab)
             return;
-        KeepFolderListWidth();
+        folderSide?.Leave();
         window?.RemoveHandler(KeyDownEvent, OnWindowKeyDown);
         window = null;
     }

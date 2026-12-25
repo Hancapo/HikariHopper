@@ -830,6 +830,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         DestroyAmbientOcclusionTargets();
         bloom?.Destroy();
         bloomUnfiltered?.Destroy();
+        cornersBuffer?.Destroy();
         shadowMap?.Destroy();
         vertexBuffer?.Destroy();
         segmentBuffer?.Destroy();

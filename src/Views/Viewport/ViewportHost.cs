@@ -36,6 +36,7 @@ internal sealed partial class ViewportHost : NativeControlHost
     private ViewportRenderer? renderer;
     private DisplayPacer? pacer;
     private nint hwnd;
+    private nint mainWindow;
     private nint previousProcedure;
     private volatile bool chained;
     // When the last frame asked for the next itself (a Stopwatch timestamp), read by the pacer's thread.
@@ -96,7 +97,52 @@ internal sealed partial class ViewportHost : NativeControlHost
     public void Frame(CommonFury.Numerics.Aabb3 box)
     {
         framed = box;
+        left = null;
         renderer?.Frame(box);
+    }
+
+    // Where the camera was as the view stopped, its tab left for another: it starts again there, unless something else
+    // is framed meanwhile.
+    private OrbitCamera.State? left;
+
+    /// <summary>
+    /// Lets go of the viewer whose view it was, for another to have it: nothing of it is told any more, and what it draws
+    /// stays until the next shows something. The camera's mode and the time of day are as they were.
+    /// </summary>
+    internal void Release()
+    {
+        Clicked = null;
+        PixelClicked = null;
+        CameraTurned = null;
+        SpeedChanged = null;
+        GraphicsChanged = null;
+        Drawing = null;
+        Started = null;
+        Failed = null;
+        EscapePressed = null;
+        CommandPressed = null;
+        ShortcutPressed = null;
+        KeyForwarded = null;
+    }
+
+    private (double Radius, bool Left, bool Right) corners;
+
+    /// <summary>
+    /// Rounds the view's corners on a side or both, as the panel it is in has them: a native window isn't cut by it, so
+    /// it draws the window's base colour there.
+    /// </summary>
+    internal void RoundCorners(double radius, bool left, bool right)
+    {
+        corners = (radius, left, right);
+        ApplyCorners();
+    }
+
+    private void ApplyCorners()
+    {
+        if (renderer is null)
+            return;
+        double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        renderer.Corners = new ViewCorners((float)(corners.Radius * scale), corners.Left, corners.Right, ViewportPalette.ToLinear(Rendering.ThemeColours.WindowBg));
     }
 
     /// <summary>Whether the sun casts shadows: the graphics setting, which every viewer draws with.</summary>
@@ -147,6 +193,8 @@ internal sealed partial class ViewportHost : NativeControlHost
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        // Kept, as the window can't be asked for any more once the viewport is out of it.
+        mainWindow = TopLevel.GetTopLevel(this)?.TryGetPlatformHandle()?.Handle ?? 0;
         Core.GraphicsSettings.Changed += OnGraphicsChanged;
         OnGraphicsChanged();
         FollowDebugSettings();
@@ -156,6 +204,9 @@ internal sealed partial class ViewportHost : NativeControlHost
     {
         Core.GraphicsSettings.Changed -= OnGraphicsChanged;
         LeaveDebugSettings();
+        // Its window goes, with the keyboard if it has it: the main window has it from now on.
+        if (hwnd != 0 && GetFocus() == hwnd && mainWindow != 0)
+            SetFocus(mainWindow);
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -400,10 +451,13 @@ internal sealed partial class ViewportHost : NativeControlHost
     internal (int Width, int Height) SurfaceSize => (surfaceWidth, surfaceHeight);
 
     /// <summary>
-    /// A key the window's shortcuts handle (F6, Alt+Left, Alt+Right) was pressed while the viewport had the keyboard, which
+    /// A key the window's shortcuts handle (F6, Alt+Left, Alt+Right, PageUp, PageDown, Back) was pressed while the viewport had the keyboard, which
     /// the window never sees then: named as <see cref="WindowShortcut"/> names it.
     /// </summary>
     public event Action<string>? KeyForwarded;
+
+    /// <summary>Forwards a key as if it had been pressed in the view; for tests, which have no native window.</summary>
+    internal void ForwardKey(string key) => KeyForwarded?.Invoke(key);
 
     protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent)
     {
@@ -438,6 +492,8 @@ internal sealed partial class ViewportHost : NativeControlHost
             (surfaceWidth, surfaceHeight) = ClientSize();
             renderer = new ViewportRenderer(hwnd, GetModuleHandleW(null), surfaceWidth, surfaceHeight);
             renderer.Frame(framed);
+            if (left is { } camera)
+                renderer.Camera.Restore(camera);
             if (placed is { } spot)
                 renderer.Camera.Place(spot.Eye, spot.Yaw, spot.Pitch);
             renderer.SetSky(sky);
@@ -445,6 +501,7 @@ internal sealed partial class ViewportHost : NativeControlHost
             ApplyGraphics();
             renderer.Camera.Free = free;
             renderer.WorldShown = world;
+            ApplyCorners();
             if (surfaces is not null)
             {
                 renderer.Show(surfaces);
@@ -517,6 +574,7 @@ internal sealed partial class ViewportHost : NativeControlHost
                 if (width != surfaceWidth || height != surfaceHeight)
                 {
                     renderer.Resize(width, height);
+                    ApplyCorners();
                     (surfaceWidth, surfaceHeight) = (width, height);
                 }
                 Fly(renderer.Camera);
@@ -665,6 +723,7 @@ internal sealed partial class ViewportHost : NativeControlHost
         dragging = false;
         pacer?.Dispose();
         pacer = null;
+        left = renderer?.Camera.Current ?? left;
         try
         {
             renderer?.Dispose();
@@ -861,6 +920,10 @@ internal sealed partial class ViewportHost : NativeControlHost
                 return 0;
             case KeyPressed when wParam == 0x75:
                 Dispatcher.UIThread.Post(() => KeyForwarded?.Invoke("F6"));
+                return 0;
+            case KeyPressed when (uint)wParam is 0x21 or 0x22 or 0x08:
+                string paging = (uint)wParam switch { 0x21 => "PageUp", 0x22 => "PageDown", _ => "Back" };
+                Dispatcher.UIThread.Post(() => KeyForwarded?.Invoke(paging));
                 return 0;
             case SystemKeyPressed when (uint)wParam is 0x25 or 0x27:
                 string arrow = (uint)wParam == 0x25 ? "Alt+Left" : "Alt+Right";

@@ -567,7 +567,18 @@ internal sealed class WorldView : UserControl
     }
 
     /// <summary>Whether something the main window draws covers the viewport now: a dialog, a menu, the loading cover.</summary>
-    internal bool Covered => top is not null && (ModalOverlay.IsDrawnIn(top) || Controls.RetroMenu.AnyOpenOver(top)) || bridge?.GameLoading == true;
+    internal bool Covered => aside || top is not null && (ModalOverlay.IsDrawnIn(top) || Controls.RetroMenu.AnyOpenOver(top)) || bridge?.GameLoading == true;
+
+    private bool aside;
+
+    /// <summary>A file's page is shown in place of the tab's: the world waits as it is, its view and its tools hidden.</summary>
+    internal void SetAside(bool value)
+    {
+        if (aside == value)
+            return;
+        aside = value;
+        Refresh();
+    }
 
     private void Refresh()
     {
