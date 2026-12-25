@@ -496,6 +496,9 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         return true;
     }
 
+    /// <summary>A colour, in linear light, drawn behind a drawable in place of the sky and the ground's grid; null draws those.</summary>
+    internal Vector3? Background { get; set; }
+
     /// <summary>
     /// Draws a frame to a target in the window's format (the window's own, or a test's), with the scene as last
     /// written.
@@ -538,7 +541,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
                     View = frameView!,
                     LoadOp = LoadOp.Clear,
                     StoreOp = StoreOp.Store,
-                    ClearValue = new Color(0, 0, 0, 1),
+                    ClearValue = Background is { } colour ? new Color(colour.X, colour.Y, colour.Z, 1) : new Color(0, 0, 0, 1),
                 },
             ],
             // Reversed Z: cleared to zero, infinitely far.
@@ -551,8 +554,11 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             },
         });
         pass.SetBindGroup(0, sceneGroup);
-        pass.SetPipeline(backdrop);
-        pass.Draw(3);
+        if (Background is null)
+        {
+            pass.SetPipeline(backdrop);
+            pass.Draw(3);
+        }
         if (drawable && Shadows)
             DrawGroundShadow(pass);
         if (vertexBuffer is not null)
@@ -692,7 +698,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         worldPasses?.Submitted();
     }
 
-    /// <summary>Draws a frame offscreen, to a target in the window's format, for tests.</summary>
+    /// <summary>Draws a frame offscreen, to a target in the window's format: an object's picture, or a test's.</summary>
     internal void RenderTo(TextureView target)
     {
         ThrowIfFailed();

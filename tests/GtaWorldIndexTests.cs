@@ -160,6 +160,21 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.Equal(0, sky.Indices.Length % 3);
             Assert.InRange(sky.Vertices.Chunk(7).Max(vertex => new Vector3(vertex[0], vertex[1], vertex[2]).Length()), .99f, 1.01f);
             Assert.All(new[] { sky.Noise, sky.HighDetail, sky.Dither, sky.Stars, sky.Moon }, Assert.NotNull);
+            // Every object its maps can place, by name: a bench placed all over, and what no map of the base game places.
+            Assert.True(index.Objects.Count > 40_000, $"{index.Objects.Count} objects");
+            Assert.Equal(index.Objects.OrderBy(placeable => placeable.Name, StringComparer.Ordinal), index.Objects);
+            WorldObject bench = index.Objects.Single(placeable => placeable.Name == "prop_bench_01a");
+            Assert.Equal(new CommonFury.Hashing.Hash32("prop_bench_01a").Value, bench.Hash);
+            Assert.InRange(bench.Radius, .5f, 3);
+            var used = index.Lod.Nodes.Select(node => node.Asset).ToHashSet();
+            Assert.Contains(bench.Asset, used);
+            Assert.Contains(index.Objects, placeable => placeable.Name.StartsWith("prop_", StringComparison.Ordinal) && !used.Contains(placeable.Asset));
+            Assert.DoesNotContain(index.Objects, placeable => placeable.Name.StartsWith("0x", StringComparison.Ordinal));
+            // Their pictures, a piece of wall seen from one side only among them.
+            TestGpu.Device();
+            using var pictures = new ObjectPictures(index);
+            foreach (string name in new[] { "prop_bench_01a", "prop_fib_wallfrag01" })
+                Assert.True(ObjectPicturesTests.Coverage(ObjectPicturesTests.Make(pictures, index.Objects.Single(placeable => placeable.Name == name).Asset)!) > .1, name);
         }
         finally
         {
@@ -175,6 +190,7 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.Equal(index.Lod.Nodes.Count, cached.Lod.Nodes.Count);
             Assert.Equal(index.Lod.Nodes[^1].Transform, cached.Lod.Nodes[^1].Transform);
             Assert.Equal(index.Lod.Nodes[^1].Parent, cached.Lod.Nodes[^1].Parent);
+            Assert.Equal(index.Objects, cached.Objects);
             Assert.Equal(index.TimecycleZones!.ModifierBoxes, cached.TimecycleZones!.ModifierBoxes);
             TestContext.Current.SendDiagnosticMessage($"GTA world: {index.MapCount} maps, {index.Lod.Nodes.Count} placements, made in {made.Elapsed.TotalSeconds:0.0} s, read back in {read.Elapsed.TotalSeconds:0.0} s");
         }
