@@ -12,6 +12,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Added
 
+- Opened models, collisions and navmeshes in tabs of their own, with their parts on the right and the folder’s other models a Page Down away. Going back to a world from a file leaves it as it was, moved objects included. ([#552](https://github.com/Hancapo/HikariHopper/pull/552))
 - Opened texture dictionaries in tabs of their own, with the folder’s other dictionaries a button away beside the textures. The next one you open replaces a tab in italics; edit the dictionary or double-click its tab to keep it. ([#547](https://github.com/Hancapo/HikariHopper/pull/547), [#551](https://github.com/Hancapo/HikariHopper/pull/551), [#550](https://github.com/Hancapo/HikariHopper/pull/550))
 
 ## [0.5.1] - 2026-12-25
