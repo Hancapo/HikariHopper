@@ -62,6 +62,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - Made copying and extracting search results up to 40× faster when many are in the same folder. ([#531](https://github.com/Hancapo/HikariHopper/pull/531))
 
+#### GTA V
+
+- Made the world open 1.3× faster after the first time. ([#540](https://github.com/Hancapo/HikariHopper/pull/540))
+
 #### Red Dead Redemption 2
 
 - Made towns stream in up to 2.3× faster in the world viewer. ([#522](https://github.com/Hancapo/HikariHopper/pull/522))
