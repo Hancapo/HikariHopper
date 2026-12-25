@@ -83,7 +83,7 @@ public static class EntryOperations
             string destination = Path.Combine(target.Directory, newName);
             if (!Path.Exists(source))
                 throw new FileNotFoundException($"Not found: {name}", source);
-            ReleaseArchive(source);
+            using IDisposable released = ReleaseArchive(source);
             bool caseOnly = string.Equals(name, newName, StringComparison.OrdinalIgnoreCase);
             // Every other entry, so a case-only rename is checked too: a case-sensitive folder can hold "pack" and "Pack".
             EntryNames.EnsureEntryNameAvailable(newName,
@@ -214,7 +214,10 @@ public static class EntryOperations
                 for (int index = replaced.Count - 1; index >= 0; index--)
                 {
                     try
-                    { File.Move(replaced[index].Backup, replaced[index].Original, overwrite: true); }
+                    {
+                        using (ReleaseArchive(replaced[index].Original))
+                            File.Move(replaced[index].Backup, replaced[index].Original, overwrite: true);
+                    }
                     catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
                 }
                 throw;
@@ -341,7 +344,16 @@ public static class EntryOperations
                 using (var output = new FileStream(staging, FileMode.Create, FileAccess.Write, FileShare.None, 1024 * 1024))
                     OperationProgress.Current.Copy(input, output);
                 CopyStat(source, staging);
-                ReleaseArchive(destination);
+            }
+            catch
+            {
+                DeleteCopy(staging);
+                throw;
+            }
+            // Until the new one is in its place.
+            using IDisposable released = ReleaseArchive(destination);
+            try
+            {
                 DeleteCopy(backup);
                 File.Move(destination, backup, overwrite: true);
             }
@@ -408,12 +420,13 @@ public static class EntryOperations
         File.Delete(path);
     }
 
-    // A file to copy, read from start to end.
-    // Each game lets go of a file before it's replaced, renamed or deleted (GameModule.ReleaseArchive).
-    private static void ReleaseArchive(string path)
+    // Each game lets go of a file before it's replaced, renamed or deleted (GameModule.ReleaseArchive), and so does its
+    // world, until what this returns is disposed (GameWorld.LetGo).
+    private static IDisposable ReleaseArchive(string path)
     {
         foreach (GameModule module in GameCatalog.Modules)
             module.ReleaseArchive(path);
+        return GameWorld.LetGo(path);
     }
 
     // Each game makes again what it made from a file written, replaced or renamed (GameModule.FileChanged).
@@ -423,6 +436,7 @@ public static class EntryOperations
             module.FileChanged(path);
     }
 
+    // A file to copy, read from start to end.
     private static FileStream OpenSource(string path) =>
         new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
 
@@ -489,7 +503,7 @@ public static class EntryOperations
             OperationProgress.Current.Item(Path.GetFileName(path));
             if (!Path.Exists(path))
                 continue;
-            ReleaseArchive(path);
+            using IDisposable released = ReleaseArchive(path);
             if (IsLinkedPath(path) || !RecycleBin.MoveToTrash(path))
             {
                 failed.Add(Path.GetFileName(path));

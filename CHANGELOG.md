@@ -25,8 +25,12 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Fixed
 
+- Fixed changes to a game’s archives failing once its world had been opened. The world reloads with your changes the next time you show it. ([#523](https://github.com/Hancapo/HikariHopper/pull/523))
+- Fixed the app closing when a model couldn’t be saved. It now says why and keeps your changes. ([#524](https://github.com/Hancapo/HikariHopper/pull/524))
+- Fixed the world viewer freezing after long flights. ([#525](https://github.com/Hancapo/HikariHopper/pull/525))
 - Kept the selection on a visible texture after deleting one from a filtered list. ([#510](https://github.com/Hancapo/HikariHopper/pull/510))
 - Fixed compressed files disappearing from size-filtered searches when subfolders were included. ([#511](https://github.com/Hancapo/HikariHopper/pull/511))
+- Made Refresh show what other programs changed in an open archive. Tabs also update when the archive they show is replaced. ([#526](https://github.com/Hancapo/HikariHopper/pull/526))
 - Stopped replacing a read-only file from leaving a backup copy behind, which blocked replacing it again. ([#527](https://github.com/Hancapo/HikariHopper/pull/527))
 
 #### Red Dead Redemption 2
@@ -42,6 +46,16 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Fixed the world viewer loading outdated files after a game update or a new mod. ([#512](https://github.com/Hancapo/HikariHopper/pull/512))
 - Fixed stretched and misaligned sidewalk textures in the world viewer. ([#513](https://github.com/Hancapo/HikariHopper/pull/513))
 - Fixed terrain covering walkways, steps and building entrances in the world viewer. ([#515](https://github.com/Hancapo/HikariHopper/pull/515))
+
+### Performance
+
+#### Red Dead Redemption 2
+
+- Made towns stream in up to 2.3× faster in the world viewer. ([#522](https://github.com/Hancapo/HikariHopper/pull/522))
+
+#### Watch Dogs
+
+- Made the world stream in 4× faster. ([#521](https://github.com/Hancapo/HikariHopper/pull/521))
 
 ## [0.5.0] - 2026-12-22
 
