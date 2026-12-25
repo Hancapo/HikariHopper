@@ -30,7 +30,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### Red Dead Redemption 2
 
-- Fixed renaming or replacing an archive failing after you had looked inside it.
+- Fixed renaming or replacing an archive failing after you had looked inside it. ([#543](https://github.com/Hancapo/HikariHopper/pull/543))
 - Stopped an edit from changing or deleting multiple archive entries that share a path. ([#507](https://github.com/Hancapo/HikariHopper/pull/507))
 - Fixed archive saves reporting a failure when only the local filename list couldn’t be updated. ([#508](https://github.com/Hancapo/HikariHopper/pull/508))
 
