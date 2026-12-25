@@ -274,6 +274,25 @@ public sealed class TextureViewerTests
     }
 
     [AvaloniaFact]
+    public void UndoingARenameWhileThumbnailsAreMadeStillMakesThem()
+    {
+        TextureViewerViewModel viewer = Viewer();
+        using var decoding = new ManualResetEventSlim();
+        viewer.DecodeImage = (texture, mode, mip) =>
+        {
+            Assert.True(decoding.Wait(TimeSpan.FromSeconds(10)));
+            return TextureOperations.DecodeImage(texture, mode, mip);
+        };
+        viewer.OpenDictionary("textures.ytd", "", Bytes(Dictionary("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t")));
+        TestWait.Until(() => viewer.TexturesModel.Count > 0, "the dictionary");
+        Assert.True(viewer.RenameSelected("renamed"));
+        Assert.True(viewer.Undo());
+        decoding.Set();
+        Settle(viewer);
+        Assert.Equal([], viewer.TexturesModel.Where(item => item.Thumbnail is null).Select(item => item.Name));
+    }
+
+    [AvaloniaFact]
     public void UndoesRenameAndRemoveOperations()
     {
         TextureViewerViewModel viewer = Loaded(TextureSet.Gta5([Red("paint"), Red("detail")], GameTarget.Legacy));
