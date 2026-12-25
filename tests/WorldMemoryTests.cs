@@ -59,6 +59,34 @@ public sealed class WorldMemoryTests
     }
 
     [Fact]
+    public void Assets_let_go_of_give_their_descriptors_back_without_waiting_for_a_collection()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            var (renderer, target, view) = Scene(gpu);
+            int settled = 0;
+            for (int round = 0; round < 4; round++)
+            {
+                WorldLodNode[] nodes = [.. Enumerable.Range(1, 12).Select(i => Place(renderer, (uint)i, new Vector3(i % 4, 0, i / 4), [200, 20, (byte)i, 255]))];
+                // More placements the second time: its assets' storage is replaced by a larger one.
+                WorldAssetKey[] keys = [.. nodes.Select(node => node.Asset)];
+                renderer.SetWorldSelection(new WorldSelection(nodes[..6], keys));
+                renderer.RenderTo(view);
+                renderer.SetWorldSelection(new WorldSelection([.. nodes, .. Enumerable.Range(1, 40).Select(i => nodes[0] with { Id = new WorldEntityId(2, i) })], keys));
+                renderer.RenderTo(view);
+                renderer.ClearWorld();
+                gpu.Device.Poll(wait: true);
+                if (round == 0)
+                    settled = gpu.Device.Heaps.RangesTaken;
+            }
+            Assert.InRange(gpu.Device.Heaps.RangesTaken - settled, -1000, 6);
+            renderer.Dispose();
+            target.Destroy();
+        }
+    }
+
+    [Fact]
     public void Assets_the_cut_left_behind_go_once_they_have_waited_and_those_it_asks_for_or_draws_stay()
     {
         GpuDevice gpu = TestGpu.Device();
