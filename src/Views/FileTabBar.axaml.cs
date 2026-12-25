@@ -8,14 +8,14 @@ using PathSegment = HikariHopper.ViewModels.PathSegment;
 namespace HikariHopper.Views;
 
 /// <summary>
-/// The toolbar of a tab that shows a texture dictionary: back to its folder, the file's path, and the preview's tools
-/// (<see cref="ToolsHost"/>). Its DataContext is the tab.
+/// The toolbar of a tab that shows a file: back to its folder, the file's path, and, for a texture dictionary, the
+/// preview's tools (<see cref="ToolsHost"/>). Its DataContext is the tab.
 /// </summary>
-public partial class TextureTabBar : UserControl
+public partial class FileTabBar : UserControl
 {
     private ExplorerViewModel? tab;
 
-    public TextureTabBar()
+    public FileTabBar()
     {
         InitializeComponent();
         BackButton.Click += (_, _) => tab?.GoBack();

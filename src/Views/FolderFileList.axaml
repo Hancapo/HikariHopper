@@ -6,19 +6,21 @@
              xmlns:ui="using:HikariHopper.Ui"
              x:Class="HikariHopper.Views.FolderFileList"
              x:DataType="vm:ExplorerViewModel">
-  <!-- The other texture dictionaries of the folder, beside the one open: one click shows another. -->
+  <!-- The folder's files of the kind open, beside it: one click shows another. With both models and texture dictionaries
+       in the folder, a switch between them. -->
   <DockPanel>
-    <Grid DockPanel.Dock="Top" Height="34" Margin="14,4,8,0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+    <Grid DockPanel.Dock="Top" Height="34" Margin="14,4,8,0" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
       <c:FileGlyph Name="FolderGlyph" Kind="folder" Width="15" Height="15" VerticalAlignment="Center" />
-      <TextBlock Name="FolderName" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+      <TextBlock Name="FolderName" Grid.Column="1" VerticalAlignment="Center" TextTrimming="{x:Static ui:Theme.NameTrimming}"
                  FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.FontSize}" Foreground="{x:Static ui:Theme.TextDim}" />
-      <c:ChromeToolButton Name="HideButton" Grid.Column="2" Width="26" Height="24" VerticalAlignment="Center" Bordered="False"
+      <c:SegmentedSwitch Name="KindSwitch" Grid.Column="2" Height="24" VerticalAlignment="Center" />
+      <c:ChromeToolButton Name="HideButton" Grid.Column="3" Width="26" Height="24" VerticalAlignment="Center" Bordered="False"
                           CornerRadius="{x:Static ui:Theme.InnerCorner}" IconKind="parts" IconSize="14" IconThickness="1.6"
                           AutomationProperties.Name="Hide the folder’s files" />
     </Grid>
     <ScrollViewer Name="Scroller" Theme="{StaticResource QuietOverlayScrollViewer}" Margin="0,0,0,6">
-      <ItemsControl Name="Files" ItemsSource="{Binding FolderDictionaries}" Margin="{x:Static v:FolderPanel.RowInset}"
-                    AutomationProperties.Name="Texture dictionaries in this folder">
+      <ItemsControl Name="Files" ItemsSource="{Binding FolderFiles}" Margin="{x:Static v:FolderPanel.RowInset}"
+                    AutomationProperties.Name="Files in this folder">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <VirtualizingStackPanel />

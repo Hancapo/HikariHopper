@@ -286,10 +286,10 @@ internal sealed class ShaderValuesCard : Border
     // The card's width, the room a value's control has, and the room of a colour's numbers beside its swatch.
     private const double CardWidth = 300, ControlWidth = 140, SwatchWidth = 30;
 
-    /// <summary>How far the notch that points at the picked row reaches out of the card's left edge.</summary>
+    /// <summary>How far the notch that points at the picked row reaches out of the card's right edge.</summary>
     public const double NotchWidth = 8;
 
-    // The notch, on the card's left edge, pointing at the row picked in the parts panel.
+    // The notch, on the card's right edge, pointing at the row picked in the parts panel.
     private readonly Avalonia.Controls.Shapes.Path notch;
 
     // The slots a vehicle paint's colour can be, (2, n, n), as SurfaceMaterial.PaintColour reads them.
@@ -403,17 +403,17 @@ internal sealed class ShaderValuesCard : Border
             BorderThickness = new Thickness(1),
             CornerRadius = Ui.Theme.PanelCorner,
             ClipToBounds = true,
-            Margin = new Thickness(NotchWidth, 0, 0, 0),
+            Margin = new Thickness(0, 0, NotchWidth, 0),
             Child = new Panel { Children = { new DockPanel { Children = { foot, scroller } }, close } },
         };
         // Its fill covers the card's edge where it meets it; its outline is the card's.
         notch = new Avalonia.Controls.Shapes.Path
         {
-            Data = Geometry.Parse($"M {NotchWidth + 1},0 L 1,7 L {NotchWidth + 1},14"),
+            Data = Geometry.Parse($"M 0,0 L {NotchWidth},7 L 0,14"),
             Fill = Ui.Theme.ChromeBg,
             Stroke = Ui.Theme.Border,
             StrokeThickness = 1,
-            HorizontalAlignment = HorizontalAlignment.Left,
+            HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             IsVisible = false,
         };

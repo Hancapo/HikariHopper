@@ -84,6 +84,8 @@ public class ChromeIcon : Control
         ["undo"] = "undo-2",
         ["redo"] = "redo-2",
         ["toolbar"] = "wrench",
+        ["models"] = "box",
+        ["textures"] = "book-image",
     };
 
     static ChromeIcon()

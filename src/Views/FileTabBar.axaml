@@ -3,11 +3,11 @@
              xmlns:v="using:HikariHopper.Views"
              xmlns:c="using:HikariHopper.Views.Controls"
              xmlns:ui="using:HikariHopper.Ui"
-             x:Class="HikariHopper.Views.TextureTabBar"
+             x:Class="HikariHopper.Views.FileTabBar"
              Height="{x:Static ui:Theme.NavigationHeight}"
              Background="{x:Static ui:Theme.NavigationBg}">
-  <!-- The toolbar of a texture dictionary's tab, in the navigation bar's place and shape: the ways back to the folder,
-       the file's path, whose folders go to them, and the preview's tools where a folder has its search. -->
+  <!-- The toolbar of a file's tab, in the navigation bar's place and shape: the ways back to the folder, the file's path,
+       whose folders go to them, and a dictionary's preview's tools where a folder has its search. -->
   <UserControl.Styles>
     <Style Selector="c|ChromeToolButton.segment">
       <Setter Property="Width" Value="30" />

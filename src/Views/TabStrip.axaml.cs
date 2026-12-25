@@ -683,7 +683,7 @@ public sealed class TabStripTab : Decorator
         edition.Edition = Tab?.GameEditionId ?? "";
         glyph.IsVisible = !game && !searching;
         glyph.Kind = file ? "file" : ArchiveFormat.IsArchive(text) ? "archive" : "folder";
-        glyph.FileKind = file ? "Texture Dictionary" : "";
+        glyph.FileKind = file ? Core.RpfProvider.FileKind(text) : "";
         RefreshTip();
         title.Text = text;
         title.Foreground = active || hovered ? Ui.Theme.Text : Ui.Theme.TextDim;

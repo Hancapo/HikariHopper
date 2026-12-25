@@ -414,14 +414,14 @@ public sealed class ShaderValuesTests
         Avalonia.Controls.Control row = viewer.Parts.SelectedRow!;
         double middle = row.TranslatePoint(new Avalonia.Point(0, row.Bounds.Height / 2), viewer.Viewport)!.Value.Y;
         (double? left, double? top, double? notch) = viewer.CardPlace;
-        Assert.Equal(0, left);
+        Assert.Equal(viewer.Viewport.Bounds.Width - viewer.Card.Width, left);
         Assert.NotNull(notch);
         Assert.Equal(middle, top!.Value + notch!.Value, 0);
 
-        // With the panel closed there's no row to come from: the view's top left, no notch.
+        // With the panel closed there's no row to come from: under the axes, no notch.
         viewer.SetPartsShown(false);
         TestWait.Pump(300);
-        Assert.Equal((Ui.Theme.ShaderCardLeft, Ui.Theme.ToolStripInset, (double?)null), viewer.CardPlace);
+        Assert.Equal((viewer.Viewport.Bounds.Width - viewer.Card.Width, Ui.Theme.GizmoInset + Views.AxesGizmo.Span + 6, (double?)null), viewer.CardPlace);
         window.Close();
     }
 
@@ -437,7 +437,7 @@ public sealed class ShaderValuesTests
         viewer.SetPartsShown(true);
         TestWait.Pump(300);
         viewer.PickAt(new Vector3(.2f, .2f, 3), -Vector3.UnitZ);
-        // First out of the picked row, then closed; with the panel gone its place is the view's top left.
+        // First out of the picked row, then closed; with the panel gone its place is under the axes.
         Assert.True(viewer.OpenShaderValues());
         TestWait.Pump(100);
         PixelPoint atRow = viewer.CardOverlay.Window!.Position;
@@ -445,7 +445,7 @@ public sealed class ShaderValuesTests
         viewer.SetPartsShown(false);
         TestWait.Pump(300);
 
-        // Opened again: the position it shows at is already the top left one, not the row's it had.
+        // Opened again: the position it shows at is already the one under the axes, not the row's it had.
         PixelPoint? shownAt = null;
         viewer.CardOverlay.Window.PropertyChanged += (_, e) =>
         {
@@ -454,7 +454,7 @@ public sealed class ShaderValuesTests
         };
         Assert.True(viewer.OpenShaderValues());
         TestWait.Pump(100);
-        Assert.Equal((Ui.Theme.ShaderCardLeft, Ui.Theme.ToolStripInset, (double?)null), viewer.CardPlace);
+        Assert.Equal((viewer.Viewport.Bounds.Width - viewer.Card.Width, Ui.Theme.GizmoInset + Views.AxesGizmo.Span + 6, (double?)null), viewer.CardPlace);
         Assert.NotEqual(atRow, viewer.CardOverlay.Window.Position);
         Assert.Equal(viewer.CardOverlay.Window.Position, shownAt);
         window.Close();

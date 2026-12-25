@@ -400,10 +400,10 @@ public partial class TextureEditor : UserControl, IModalContent
                 Close();
                 return true;
             case (Key.PageDown, none) when fileTab is not null && !anyDialog:
-                fileTab.StepFolderDictionary(1);
+                fileTab.StepFolderFile(1);
                 return true;
             case (Key.PageUp, none) when fileTab is not null && !anyDialog:
-                fileTab.StepFolderDictionary(-1);
+                fileTab.StepFolderFile(-1);
                 return true;
             case (Key.Left, KeyModifiers.Alt) when fileTab is not null:
                 fileTab.GoBack();

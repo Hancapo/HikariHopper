@@ -98,7 +98,7 @@ public sealed class FileTabTests : ExplorerTestBase
         Activate(folder, "a.ytd");
         Edit();
         Assert.Equal("Home >a.ytd*", Strip());
-        Active.OpenFolderDictionary("b.ytd");
+        Active.OpenFolderFile("b.ytd");
         Loaded();
         Assert.Equal("Home a.ytd* >b.ytd~", Strip());
         Tabs.KeepTab(2);
@@ -115,7 +115,7 @@ public sealed class FileTabTests : ExplorerTestBase
         ExplorerViewModel folder = Open();
         Activate(folder, "a.ytd");
         Edit();
-        Active.OpenFolderDictionary("b.ytd");
+        Active.OpenFolderFile("b.ytd");
         Loaded();
         Tabs.ActivateTab(0);
         Activate(folder, "a.ytd");
@@ -222,7 +222,7 @@ public sealed class FileTabTests : ExplorerTestBase
         folder.GoToAddress("cars.rpf\\vehicles");
         Activate(folder, "adder.ytd");
         Edit();
-        Active.OpenFolderDictionary("zentorno.ytd");
+        Active.OpenFolderFile("zentorno.ytd");
         Loaded();
         Edit();
         Assert.Equal("vehicles adder.ytd* >zentorno.ytd*", Strip());
@@ -293,7 +293,7 @@ public sealed class FileTabTests : ExplorerTestBase
         // Hidden, it is hidden for every file, until it is asked back.
         Active.SetFoldersVisible(false);
         Assert.Null(Editor.FolderList);
-        Active.StepFolderDictionary(1);
+        Active.StepFolderFile(1);
         Loaded();
         Assert.Equal("Home b.ytd >c.ytd~", Strip());
         Assert.Null(Editor.FolderList);

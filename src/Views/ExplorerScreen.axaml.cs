@@ -37,10 +37,10 @@ public partial class ExplorerScreen : UserControl
     public MenuRow Menu { get; } = new();
 
     /// <summary>The editor of a tab that shows a file, which is its page; set by the session, which has one per tab.</summary>
-    public Func<ExplorerViewModel, TextureEditor?>? FileEditor { get; init; }
+    public Func<ExplorerViewModel, Control?>? FileEditor { get; init; }
 
     /// <summary>The page currently shown (a <see cref="WorkspaceView"/>, a file's editor or a <see cref="StartPage"/>).</summary>
-    public Control? Page => PageHost.Content as Control;
+    public Control? Page => (FileHost.Content ?? PageHost.Content) as Control;
 
     private ExplorerTabsViewModel? Tabs => DataContext as ExplorerTabsViewModel;
 
@@ -70,7 +70,13 @@ public partial class ExplorerScreen : UserControl
             TrackBridge();
     }
 
-    private void OnTabsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => RefreshStrip();
+    private void OnTabsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        // The folder's page set aside goes with its tab.
+        if (FileHost.Content is not null && PageHost.Content is WorkspaceView { DataContext: ExplorerViewModel aside } && tabs?.Tabs.Contains(aside) == false)
+            Show(null);
+        RefreshStrip();
+    }
 
     /// <summary>
     /// The tab strip, hidden while the window's only tab is the launcher: there is nothing to switch
@@ -128,6 +134,11 @@ public partial class ExplorerScreen : UserControl
             RefreshPage(opened: true);
             RefreshStrip();
         }
+        // The file's tab shows a model now, or textures.
+        else if (e.PropertyName == nameof(ExplorerViewModel.IsModelTab))
+        {
+            RefreshPage();
+        }
     }
 
     /// <summary>The Loader: the same component keeps its instance and only rebinds to the new tab.</summary>
@@ -141,11 +152,18 @@ public partial class ExplorerScreen : UserControl
         if (bridge.IsFileTab)
         {
             EndFadeOut();
-            TextureEditor? editor = FileEditor?.Invoke(bridge);
-            if (PageHost.Content != editor)
-                Show(editor);
+            Control? editor = FileEditor?.Invoke(bridge);
+            // The folder it was opened from stays as it is behind it: its place in the list, and its world, streamed and
+            // with what was moved in it.
+            if (PageHost.Content is WorkspaceView behind)
+                behind.SetAside(true);
+            else if (PageHost.Content is not null)
+                Show(null);
+            FileHost.Content = editor;
+            return;
         }
-        else if (bridge.HasWorkspace)
+        FileHost.Content = null;
+        if (bridge.HasWorkspace)
         {
             if (PageHost.Content is not WorkspaceView workspace)
             {
@@ -160,6 +178,7 @@ public partial class ExplorerScreen : UserControl
                 Show(workspace = new WorkspaceView());
             }
             workspace.DataContext = bridge;
+            workspace.SetAside(false);
         }
         else
         {
@@ -220,8 +239,7 @@ public partial class ExplorerScreen : UserControl
     /// </summary>
     private void Show(Control? page)
     {
-        // A file's editor is its tab's, shown again when that is: it keeps what it shows.
-        if (PageHost.Content is Control old and not TextureEditor)
+        if (PageHost.Content is Control old)
         {
             old.DataContext = null;
             if (old is StartPage start)

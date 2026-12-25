@@ -154,7 +154,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
     /// <see cref="HomeTitle"/>, since the tab's mark already names the game; at a lone RPF's root, the RPF.
     /// </summary>
     public string TabTitle =>
-        IsFileTab && TextureViewer.SourceName.Length > 0 ? TextureViewer.SourceName
+        FileName.Length > 0 ? FileName
         : InWorld ? "World"
         : searching ? SearchTabTitle
         : NavigationPathSegments is [.., var current] ? current.Label
@@ -389,7 +389,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
     {
         modelSelectedRows.Clear();
         entries.ResetItems(records.Select(record => new EntryItem(record)));
-        RefreshFolderDictionaries();
+        RefreshFolderFiles();
     }
 
     private EntryRecord? EntryAt(int row) => row >= 0 && row < entries.Count ? entries[row].Record : null;

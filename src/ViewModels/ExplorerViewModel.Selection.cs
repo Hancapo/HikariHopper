@@ -433,7 +433,8 @@ public sealed partial class ExplorerViewModel
         }
         if (IsModelName(entry.Name))
         {
-            OpenModelFile(entry);
+            if (!RequestFileTab(PathOf(entry.Name)))
+                OpenModelFile(entry);
             return;
         }
         if (!ArchiveFormat.IsArchive(entry.Name))
@@ -503,24 +504,28 @@ public sealed partial class ExplorerViewModel
     internal long ModelSizeLimit { get; set; } = ModelFile.MaxSize;
 
     /// <summary>Reads a collision, navmesh or drawable file and hands it to the 3D viewer; unless it is too big.</summary>
-    private void OpenModelFile(EntryRecord entry)
+    private bool OpenModelFile(EntryRecord entry)
     {
         if (entry.Size > ModelSizeLimit)
         {
             SetStatus($"{entry.Name} is too large to view ({Formatting.FormatSize(entry.Size)})");
-            return;
+            return false;
         }
         byte[] data;
+        string source;
         try
         {
             data = Provider.ReadEntryBytes(entry);
+            source = Provider.EntrySourcePath(entry);
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {
             SetStatus($"Could not open {entry.Name}: {error.Message}");
-            return;
+            return false;
         }
         RecentSource(CopyPathOf(entry)).Remember();
+        if (IsFileTab)
+            TakeModel(entry.Name, source);
         ModelFileOpened?.Invoke(this, WithGameInputs(new ModelFile(entry.Name, data)
         {
             Source = new(Provider.Game, entry.ArchiveItem?.Node.Root.SourcePath),
@@ -529,7 +534,14 @@ public sealed partial class ExplorerViewModel
             Nearby = NearbyDictionaries(entry),
             SaveTarget = SaveTargetOf(entry),
         }, Provider.Game, GamePathOf(entry)));
-        SetStatus($"Opened {entry.Name}");
+        if (IsFileTab)
+        {
+            ListsModels = true;
+            RaiseFileShown();
+        }
+        // On its own tab the name is said already.
+        SetStatus(IsFileTab ? "" : $"Opened {entry.Name}");
+        return true;
     }
 
     /// <summary>
@@ -592,9 +604,10 @@ public sealed partial class ExplorerViewModel
             SetStatus($"Could not open the textures of {name}: {error.Message}");
             return;
         }
-        TextureViewer.OpenDictionary(title, "", data, sourceSaver: intoModel ? _ => { } : null, afterSave: textures.Saved,
+        ModelTextures.OpenDictionary(title, "", data, sourceSaver: intoModel ? _ => { } : null, afterSave: textures.Saved,
             savesEachChange: intoModel);
-        SetStatus($"Opening the textures of {name}");
+        if (!IsFileTab)
+            SetStatus($"Opening the textures of {name}");
     }
 
     /// <summary>

@@ -106,7 +106,9 @@ public sealed partial class ExplorerTabsViewModel
     private void ShowFolderOf(ExplorerViewModel tab, string? address)
     {
         TabLocation file = tab.FileLocation;
-        ExplorerViewModel? folder = tab.OpenedFrom is { } from && tabs.Contains(from) && from.HasWorkspace ? from
+        // One on other files (a folder open with the game, whose world a model was opened from) can only be gone back to.
+        ExplorerViewModel? folder = tab.OpenedFrom is { } from && tabs.Contains(from) && from.HasWorkspace
+            && (address is null || SameRoot(from, file)) ? from
             : tabs.FirstOrDefault(other => !other.IsFileTab && other.HasWorkspace && SameRoot(other, file));
         if (folder is null)
         {

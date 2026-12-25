@@ -107,7 +107,7 @@ public partial class NavigationBar : UserControl
 
     private void OnWindowEscape(object? sender, KeyEventArgs e)
     {
-        if (e.Handled || e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None || Bridge is not { IsSearching: true } model
+        if (e.Handled || !IsEffectivelyVisible || e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None || Bridge is not { IsSearching: true } model
             || sender is TopLevel top && ModalOverlay.IsOpen(top))
             return;
         model.EndSearch();

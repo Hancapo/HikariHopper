@@ -231,8 +231,7 @@ public sealed partial class ExplorerViewModel
     }
 
     /// <summary>
-    /// Asks for a placement's model to be opened in a tab of the game's own beside this one (<see cref="OpenWorldModelInFiles"/>):
-    /// the world stays as it is in its tab.
+    /// Asks for a placement's model to be opened in a tab of its own beside this one: the world stays as it is in its tab.
     /// </summary>
     internal event EventHandler<WorldFile>? OpenModelInTabRequested;
 
@@ -245,21 +244,6 @@ public sealed partial class ExplorerViewModel
         if (OpenModelInTabRequested is { } openInTab)
         {
             openInTab(this, model);
-            return;
-        }
-        OpenGameModel(model);
-    }
-
-    /// <summary>
-    /// Shows a placement's model in its folder on this tab's Files side, selected, and opens it there as Enter would;
-    /// read from the game when it can't be shown there.
-    /// </summary>
-    internal void OpenWorldModelInFiles(WorldFile model)
-    {
-        if (GoToAddress(model.Path) && selectedRows.Count == 1 && selectedRows.First() is int row
-            && EntryAt(row) is { IsDirectory: false } entry && IsModelName(entry.Name))
-        {
-            ActivateEntry(row);
             return;
         }
         OpenGameModel(model);

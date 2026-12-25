@@ -36,15 +36,21 @@
       <c:RetroMenuItem Tag="OpenRecent" Text="Open recent" IconName="clock" />
       <c:RetroMenuSeparator />
       <!-- On a texture dictionary's tab, the dictionary's commands in the folder's place. -->
-      <c:RetroMenuItem Text="Save" IconName="download" ShortcutText="Ctrl+S" IsVisible="{Binding ActiveBridge.IsFileTab}"
+      <c:RetroMenuItem Text="Save" IconName="download" ShortcutText="Ctrl+S" IsVisible="{Binding ActiveBridge.IsTextureTab}"
                        IsEnabled="{Binding ActiveBridge.TextureViewer.CanSave}" Triggered="OnSaveTextures" />
-      <c:RetroMenuItem Text="Save as…" ShortcutText="Ctrl+Shift+S" IsVisible="{Binding ActiveBridge.IsFileTab}"
+      <c:RetroMenuItem Text="Save as…" ShortcutText="Ctrl+Shift+S" IsVisible="{Binding ActiveBridge.IsTextureTab}"
                        IsEnabled="{Binding ActiveBridge.TextureViewer.CanSaveAs}" Triggered="OnSaveTexturesAs" />
-      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsFileTab}" />
-      <c:RetroMenuItem Text="Import images…" IconName="folder-input" ShortcutText="Ctrl+I" IsVisible="{Binding ActiveBridge.IsFileTab}"
+      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsTextureTab}" />
+      <c:RetroMenuItem Text="Import images…" IconName="folder-input" ShortcutText="Ctrl+I" IsVisible="{Binding ActiveBridge.IsTextureTab}"
                        IsEnabled="{Binding ActiveBridge.TextureViewer.CanImportImages}" Triggered="OnImportImages" />
-      <c:RetroMenuItem Text="Extract all textures…" IconName="folder-output" IsVisible="{Binding ActiveBridge.IsFileTab}"
+      <c:RetroMenuItem Text="Extract all textures…" IconName="folder-output" IsVisible="{Binding ActiveBridge.IsTextureTab}"
                        IsEnabled="{Binding ActiveBridge.TextureViewer.CanExtractAll}" Triggered="OnExtractTextures" />
+      <!-- On a model's tab, the model's: what its viewer has for them (MenuRow.RefreshModelItems). -->
+      <c:RetroMenuItem Tag="Model:File" Text="Save" IconName="download" ShortcutText="Ctrl+S" IsVisible="{Binding ActiveBridge.IsModelTab}" Triggered="OnModelItem" />
+      <c:RetroMenuItem Tag="Model:File" Text="Save as…" ShortcutText="Ctrl+Shift+S" IsVisible="{Binding ActiveBridge.IsModelTab}" Triggered="OnModelItem" />
+      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsModelTab}" />
+      <c:RetroMenuItem Tag="Model:File" Text="Embedded textures…" IconName="book-image" ShortcutText="T" IsVisible="{Binding ActiveBridge.IsModelTab}" Triggered="OnModelItem" />
+      <c:RetroMenuItem Tag="Model:File" Text="Extract all textures…" IconName="folder-output" IsVisible="{Binding ActiveBridge.IsModelTab}" Triggered="OnModelItem" />
       <c:RetroMenuItem Text="Close archive or folder" IconName="folder-x" IsVisible="{Binding !ActiveBridge.IsFileTab}"
                        IsEnabled="{Binding ActiveBridge.CanCloseArchiveOrFolder}" Triggered="OnCloseArchive" />
       <c:RetroMenuSeparator />
@@ -54,16 +60,23 @@
     <!-- The files' items are off while the tab shows its world: they act on the files, which aren't shown. -->
     <c:RetroMenu x:Key="EditMenu" x:DataType="vm:ExplorerTabsViewModel">
       <!-- On a texture dictionary's tab, the dictionary's commands instead of the files'. -->
-      <c:RetroMenuItem Tag="UndoTextures" Text="Undo" IconName="undo-2" ShortcutText="Ctrl+Z" IsVisible="{Binding ActiveBridge.IsFileTab}"
+      <c:RetroMenuItem Tag="UndoTextures" Text="Undo" IconName="undo-2" ShortcutText="Ctrl+Z" IsVisible="{Binding ActiveBridge.IsTextureTab}"
                        IsEnabled="{Binding ActiveBridge.TextureViewer.CanUndo}" Triggered="OnUndoTextures" />
-      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsFileTab}" />
-      <c:RetroMenuItem Text="Copy image" IconName="copy" ShortcutText="Ctrl+C" IsVisible="{Binding ActiveBridge.IsFileTab}"
+      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsTextureTab}" />
+      <c:RetroMenuItem Text="Copy image" IconName="copy" ShortcutText="Ctrl+C" IsVisible="{Binding ActiveBridge.IsTextureTab}"
                        IsEnabled="{Binding ActiveBridge.TextureViewer.CanEditSingle}" Triggered="OnCopyImage" />
-      <c:RetroMenuItem Text="Paste image…" IconName="clipboard-paste" ShortcutText="Ctrl+V" IsVisible="{Binding ActiveBridge.IsFileTab}"
+      <c:RetroMenuItem Text="Paste image…" IconName="clipboard-paste" ShortcutText="Ctrl+V" IsVisible="{Binding ActiveBridge.IsTextureTab}"
                        IsEnabled="{Binding ActiveBridge.TextureViewer.CanPasteImage}" Triggered="OnPasteImage" />
-      <c:RetroMenuItem Text="Remove duplicates by name" IconName="copy-x" IsVisible="{Binding ActiveBridge.IsFileTab}"
+      <c:RetroMenuItem Text="Remove duplicates by name" IconName="copy-x" IsVisible="{Binding ActiveBridge.IsTextureTab}"
                        IsEnabled="{Binding ActiveBridge.TextureViewer.CanRemoveDuplicates}" Triggered="OnRemoveDuplicates" />
-      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsFileTab}" />
+      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsTextureTab}" />
+      <!-- On a model's tab, its shader values' and textures' changes. -->
+      <c:RetroMenuItem Tag="Model:Edit" Text="Undo" IconName="undo-2" ShortcutText="Ctrl+Z" IsVisible="{Binding ActiveBridge.IsModelTab}" Triggered="OnModelItem" />
+      <c:RetroMenuItem Tag="Model:Edit" Text="Redo" IconName="redo-2" ShortcutText="Ctrl+Y" IsVisible="{Binding ActiveBridge.IsModelTab}" Triggered="OnModelItem" />
+      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsModelTab}" />
+      <c:RetroMenuItem Tag="Model:Edit" Text="Reset the picked shader's values" IsVisible="{Binding ActiveBridge.IsModelTab}" Triggered="OnModelItem" />
+      <c:RetroMenuItem Tag="Model:Edit" Text="Reset every shader value" IsVisible="{Binding ActiveBridge.IsModelTab}" Triggered="OnModelItem" />
+      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsModelTab}" />
       <c:RetroMenuItem Text="Copy" IsVisible="{Binding !ActiveBridge.IsFileTab}" IconName="copy" ShortcutText="Ctrl+C" Triggered="OnCopy">
         <c:RetroMenuItem.IsEnabled>
           <MultiBinding Converter="{x:Static BoolConverters.And}">

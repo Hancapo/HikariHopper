@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:HikariHopper.Views"
+             xmlns:c="using:HikariHopper.Views.Controls"
+             xmlns:ui="using:HikariHopper.Ui"
+             x:Class="HikariHopper.Views.ModelPage"
+             Focusable="True"
+             Background="{x:Static ui:Theme.WindowBg}"
+             FontFamily="{x:Static ui:Theme.UiFont}"
+             FontSize="{x:Static ui:Theme.FontSize}"
+             Foreground="{x:Static ui:Theme.Text}">
+  <!-- A model's own tab: the path back to its folder, the folder's other files on the left when asked for, the 3D view in
+       the middle, the model's parts on the right, and along the window's base the game and the model's footer. -->
+  <DockPanel>
+    <v:FileTabBar Name="TabBar" DockPanel.Dock="Top" />
+    <DockPanel DockPanel.Dock="Bottom" Height="{x:Static ui:Theme.ExplorerStatusHeight}">
+      <!-- The game, as the explorer's status bar shows it. -->
+      <Border Name="Edition" DockPanel.Dock="Left" Height="22" Margin="8,0,0,0" Padding="8,0" VerticalAlignment="Center"
+              Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}">
+        <StackPanel Orientation="Horizontal" Spacing="7">
+          <c:EditionMark Name="EditionMark" Width="12" Height="12" VerticalAlignment="Center" />
+          <TextBlock Name="EditionText" VerticalAlignment="Center" FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="11"
+                     Foreground="{x:Static ui:Theme.TextRow}" />
+        </StackPanel>
+      </Border>
+      <ContentControl Name="FooterHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    </DockPanel>
+    <Grid Name="Sides" ColumnDefinitions="0,0,*" Margin="{x:Static v:WorkspaceView.PanelMargin}">
+      <Border Name="FolderFrame" ClipToBounds="True" IsVisible="False"
+              CornerRadius="{x:Static ui:Theme.PanelCorner}" Background="{x:Static ui:Theme.SidebarBg}">
+        <v:FolderFileList Name="FolderFiles" />
+      </Border>
+      <c:SplitViewHandle Name="FolderHandle" Grid.Column="1" Margin="0" ShowsLineAtRest="False" IsVisible="False" />
+      <Border Grid.Column="2" ClipToBounds="True" CornerRadius="{x:Static ui:Theme.PanelCorner}" Background="{x:Static ui:Theme.AppBg}">
+        <Panel>
+          <DockPanel>
+            <!-- The model's viewer, of which only its parts are here: the view stays as models go by. -->
+            <ContentControl Name="ViewerHost" DockPanel.Dock="Right" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+            <v:ViewportHost Name="View" />
+          </DockPanel>
+          <!-- Drawn over the view in a window of its own (ViewportOverlay), at its top left while the folder's files are
+               hidden: brings them back. -->
+          <Panel Name="ToolsHolder" IsVisible="False">
+            <c:RoundedClip Name="FilesTab" Radius="{x:Static ui:Theme.ControlRadius}">
+              <c:ChromeToolButton Name="ShowFilesButton" Width="30" Height="26" Bordered="False" Segment="True" CornerRadius="0"
+                                  IconKind="parts" IconSize="14" IconThickness="1.5" Foreground="{x:Static ui:Theme.TextRow}"
+                                  AutomationProperties.Name="Show the folder’s files" />
+            </c:RoundedClip>
+          </Panel>
+        </Panel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>

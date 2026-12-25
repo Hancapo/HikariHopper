@@ -36,7 +36,7 @@
           </Panel>
           <v:TextureViewerMenuRow Name="MenuRow" DockPanel.Dock="Top" />
           <!-- In a tab of its own, in the header's and the menus' place: the tab's toolbar (ShowInTab). -->
-          <v:TextureTabBar Name="TabBar" DockPanel.Dock="Top" IsVisible="False" />
+          <v:FileTabBar Name="TabBar" DockPanel.Dock="Top" IsVisible="False" />
           <v:TextureViewerStatusBar Name="StatusBar" DockPanel.Dock="Bottom" />
           <Grid Name="Sides" ColumnDefinitions="0,0,*">
           <!-- In a tab: the folder's other dictionaries, where a folder has its tree. -->

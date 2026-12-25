@@ -72,6 +72,15 @@ internal sealed class OrbitCamera
         Center = eye + Forward * Distance;
     }
 
+    /// <summary>Where the camera is and how it moves, all of it, for another to take up (<see cref="Restore"/>).</summary>
+    public readonly record struct State(Vector3 Center, float Radius, float Distance, float Yaw, float Pitch, float Speed);
+
+    public State Current => new(Center, Radius, Distance, Yaw, Pitch, Speed);
+
+    /// <summary>As another camera was.</summary>
+    public void Restore(State state) =>
+        (Center, Radius, Distance, Yaw, Pitch, Speed) = (state.Center, state.Radius, state.Distance, state.Yaw, state.Pitch, state.Speed);
+
     /// <summary>Turns about the eye by a drag in pixels, as <see cref="Orbit"/> turns about the centre: dragging right looks right.</summary>
     public void Look(float dx, float dy)
     {

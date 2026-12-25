@@ -24,14 +24,15 @@ public sealed record WindowShortcut(KeyGesture Gesture, Func<bool> Enabled, Acti
 /// is in a window: they see a key press before the focused control does, are blocked while a modal
 /// overlay is open (Qt Quick Controls' shortcut matcher), and give way when a focused text field
 /// claims the key in its <c>ShortcutOverride</c> (copy/paste/undo, Backspace, Delete, plain typing…).
-/// A disabled shortcut lets the key through to the focused control.
+/// A disabled shortcut lets the key through to the focused control, as do those of an owner that isn't shown (a folder's
+/// page, set aside while a file's is).
 /// </summary>
 public static class WindowShortcuts
 {
     public static void Register(Control owner, params WindowShortcut[] shortcuts)
     {
         TopLevel? host = null;
-        void OnKeyDown(object? sender, KeyEventArgs e) => Dispatch(host, shortcuts, e);
+        void OnKeyDown(object? sender, KeyEventArgs e) => Dispatch(owner, host, shortcuts, e);
         owner.AttachedToVisualTree += (_, _) =>
         {
             host = TopLevel.GetTopLevel(owner);
@@ -44,9 +45,13 @@ public static class WindowShortcuts
         };
     }
 
-    private static void Dispatch(TopLevel? host, WindowShortcut[] shortcuts, KeyEventArgs e)
+    /// <summary>Presses a key on <paramref name="window"/>, for a native view that has the keyboard: the window never sees it then.</summary>
+    internal static void Raise(TopLevel window, Key key, KeyModifiers modifiers) =>
+        window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Source = window, Key = key, KeyModifiers = modifiers });
+
+    private static void Dispatch(Control owner, TopLevel? host, WindowShortcut[] shortcuts, KeyEventArgs e)
     {
-        if (host is null || e.Handled || ModalOverlay.IsOpen(host))
+        if (host is null || e.Handled || !owner.IsEffectivelyVisible || ModalOverlay.IsOpen(host))
             return;
         if (host.FocusManager?.GetFocusedElement() is TextBox { IsReadOnly: false } && TextFieldOverrides(e))
             return;

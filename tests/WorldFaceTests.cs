@@ -813,23 +813,22 @@ public sealed class WorldFaceTests : ExplorerTestBase
         TestWait.Pump(50);
         WorldStreamer streamer = Find<WorkspaceView>(window).World!.Streamer!;
 
-        // As if opened from its folder in a tab of its own: shown there selected, the viewer over that tab.
+        // In a file's tab, on the game's files.
         tab.OpenWorldModel(new WorldFile("x64/props.rpf/sign.ydr", 1));
         Settle([.. session.Tabs.Tabs]);
         TestWait.Pump(50);
         Assert.Equal(2, session.Tabs.Tabs.Count);
         ExplorerViewModel opened = session.Tabs.Tabs[1];
         Assert.Same(opened, session.Tabs.ActiveBridge);
-        Assert.Same(opened, session.ModelViewerTab);
+        Assert.True(opened.IsModelTab);
         Assert.NotNull(session.ModelViewer);
         Assert.False(opened.InWorld);
         Assert.Equal(["sign.ydr"], opened.EntriesModel.Where(item => item.Selected).Select(item => item.Name));
         // The world stays in its tab, streamed as it was.
         Assert.True(tab.InWorld);
         Assert.True(tab.WorldReady);
-        // Back on its tab, closed the viewer, it's where it was.
-        session.ModelViewer!.Close();
-        session.Tabs.ActivateTab(0);
+        // Back from the model, it's where it was.
+        opened.GoBack();
         TestWait.Pump(50);
         Assert.True(tab.InWorld);
         Assert.Same(streamer, Find<WorkspaceView>(window).World!.Streamer);

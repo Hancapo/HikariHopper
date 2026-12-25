@@ -17,6 +17,8 @@
   <Grid RowDefinitions="Auto,*">
     <Panel Name="Pages" Grid.Row="1">
       <ContentControl Name="PageHost" />
+      <!-- A file's own page, over the folder's, which is set aside meanwhile. -->
+      <ContentControl Name="FileHost" />
       <!-- A long operation in the tab: the loading overlay over its page. -->
       <v:ExplorerWorkView Name="WorkView" DataContext="{Binding ActiveBridge}" />
     </Panel>

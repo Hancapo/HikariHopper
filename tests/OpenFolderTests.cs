@@ -86,7 +86,12 @@ public sealed class OpenFolderTests : ExplorerTestBase
         opened.Navigate("stream");
         Settle(opened);
         ModelFile? model = null;
-        opened.ModelFileOpened += (_, file) => model = file;
+        // In a tab of its own.
+        tabs.Tabs.CollectionChanged += (_, e) =>
+        {
+            foreach (ExplorerViewModel added in e.NewItems?.OfType<ExplorerViewModel>() ?? [])
+                added.ModelFileOpened += (_, file) => model = file;
+        };
         opened.ActivateEntry(RowFor(opened, "sign.ydr"));
         Settle(opened);
 
@@ -156,9 +161,12 @@ public sealed class OpenFolderTests : ExplorerTestBase
         saving.Prepare!();
         opened.ShowWorldFile(model);
         Assert.Null(tabs.OpenFolders([folder], game));
-        opened.OpenWorldModel(model);
         Assert.Equal(4, tabs.Tabs.Count);
         Assert.Contains("write under way", tabs.ActiveBridge.Status);
+        // One open already is shown all the same.
+        opened.OpenWorldModel(model);
+        Assert.Equal(4, tabs.Tabs.Count);
+        Assert.Same(openedIn, tabs.ActiveBridge);
         saving.Finished!(true);
         Settle(tabs);
         opened.ShowWorldFile(model);
