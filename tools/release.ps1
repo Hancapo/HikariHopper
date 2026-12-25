@@ -143,14 +143,15 @@ $download = @"
 Unzip it to a folder you can write to and run ``HikariHopper.exe``.
 "@
 $notes = Join-Path $Output "$name-notes.md"
-# Each game's changes as the app shows them: its mark (.github/marks, by its name) beside its name, its entries a step in.
+# Each game's changes as the app shows them: its mark (.github/marks, by its name) beside its name, a step in,
+# and its entries another. Two lists deep, since GitHub steps each in by only half a bullet.
 $changes = [regex]::Replace(($section -replace '^[^\n]*\n+', ''), '(?ms)^#### (?<game>[^\n]+)\n+(?<entries>.*?)\s*(?=^#{3,4} |\z)', {
     param($match)
     $game = $match.Groups['game'].Value.Trim()
     $file = ($game.ToLowerInvariant() -replace '[^a-z0-9]+', '-') + '.svg'
     $mark = (Test-Path (Join-Path $PSScriptRoot "..\.github\marks\$file")) ?
         "<img src=`"https://raw.githubusercontent.com/Hancapo/HikariHopper/v$version/.github/marks/$file`" width=`"16`" height=`"16`" alt=`"`"> " : ''
-    "#### $mark$game`n`n<dl><dd>`n`n$($match.Groups['entries'].Value)`n`n</dd></dl>`n`n"
+    "<dl><dd><dl><dd>`n`n#### $mark$game`n`n$($match.Groups['entries'].Value)`n`n</dd></dl></dd></dl>`n`n"
 }).TrimEnd()
 Set-Content $notes ($changes + "`n`n" + ($download -replace "`r`n", "`n") + "`n") -NoNewline
 
