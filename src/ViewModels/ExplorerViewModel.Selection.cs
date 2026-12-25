@@ -585,7 +585,7 @@ public sealed partial class ExplorerViewModel
                 title = $"{name} textures";
             }
         }
-        catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException or NotSupportedException or InvalidOperationException)
+        catch (Exception error) when (OperationErrors.IsExpected(error))
         {
             SetStatus($"Could not open the textures of {name}: {error.Message}");
             return;

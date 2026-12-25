@@ -431,25 +431,22 @@ public sealed class TextDocument
     };
 
     /// <summary>
-    /// The text and how it was stored: by its byte-order mark, else UTF-8 when it is valid UTF-8, else
-    /// Windows-1252, which every byte decodes in.
+    /// The text and how it was stored: by its byte-order mark, else UTF-8, when it's valid in that; else Windows-1252,
+    /// which every byte decodes in, so a save writes back what the file had.
     /// </summary>
     private static (string Text, string Encoding) Decode(byte[] data)
     {
-        switch (Bom(data))
-        {
-            case "UTF-8 BOM":
-                return (new UTF8Encoding(false).GetString(data, 3, data.Length - 3), "UTF-8 BOM");
-            case "UTF-16 LE":
-                return (System.Text.Encoding.Unicode.GetString(data, 2, data.Length - 2), "UTF-16 LE");
-            case "UTF-16 BE":
-                return (System.Text.Encoding.BigEndianUnicode.GetString(data, 2, data.Length - 2), "UTF-16 BE");
-        }
         try
         {
-            return (new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(data), "UTF-8");
+            return Bom(data) switch
+            {
+                "UTF-8 BOM" => (new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(data, 3, data.Length - 3), "UTF-8 BOM"),
+                "UTF-16 LE" => (new UnicodeEncoding(false, false, throwOnInvalidBytes: true).GetString(data, 2, data.Length - 2), "UTF-16 LE"),
+                "UTF-16 BE" => (new UnicodeEncoding(true, false, throwOnInvalidBytes: true).GetString(data, 2, data.Length - 2), "UTF-16 BE"),
+                _ => (new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(data), "UTF-8"),
+            };
         }
-        catch (DecoderFallbackException)
+        catch (ArgumentException)
         {
             return (Latin1Windows(data), "Windows-1252");
         }

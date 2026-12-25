@@ -29,6 +29,9 @@ internal sealed class GameWorld
     private IReadOnlyList<WorldLevel> levels = [];
     // The build of the index being made, cancelled when another level is chosen meanwhile.
     private CancellationTokenSource? building;
+    // The changes to its archives under way (LetGo), and what an index asked for meanwhile waits for: the last to end.
+    private int changes;
+    private TaskCompletionSource? changed;
 
     internal GameWorld(string root, ArchiveKeys keys)
     {
@@ -63,13 +66,98 @@ internal sealed class GameWorld
         throw new NotSupportedException("This game has no world HikariHopper shows yet.");
     }
 
+    // How long a change to an archive waits for the worlds that read it: a streamer finishes the assets it's reading, a
+    // build the maps. One that holds on longer is left, and the change says the file is in use.
+    private static readonly TimeSpan LetGoTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Has the worlds that read what's at <paramref name="path"/> (a game's archive, or a folder of them) close their
+    /// archives, as Windows doesn't replace, rename or delete an open file. Their indexes go, no longer the game's as it
+    /// is: a tab that shows the world has it made again once what this returns is disposed, the others when they show it.
+    /// </summary>
+    public static IDisposable LetGo(string path)
+    {
+        string full = Normalized(path);
+        List<GameWorld> reading = [.. Shared.Values.Where(world => world.Reads(full))];
+        Task[] closing = [.. reading.Select(world => world.Drop())];
+        if (!Task.WaitAll(closing, LetGoTimeout))
+            Logger.Warning("The world still reads {Path}, which is about to change", full);
+        return new Change(reading);
+    }
+
+    // A change to archives under way: once it's over, the worlds that read them can be made again.
+    private sealed class Change(List<GameWorld> worlds) : IDisposable
+    {
+        public void Dispose()
+        {
+            foreach (GameWorld world in worlds)
+                world.EndChange();
+            worlds.Clear();
+        }
+    }
+
+    // Whether what's at path is one of the game's archives, or a folder with some of them.
+    private bool Reads(string path)
+    {
+        if (IsWithin(root, path))
+            return true;
+        return IsWithin(path, root) && (ArchiveFormat.IsArchive(path) || Directory.Exists(path)
+            && Directory.EnumerateFiles(path, "*", new EnumerationOptions { RecurseSubdirectories = true }).Any(ArchiveFormat.IsArchive));
+    }
+
+    private static bool IsWithin(string path, string folder) => path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)
+        && (path.Length == folder.Length || path[folder.Length] == Path.DirectorySeparatorChar);
+
+    // Lets its index go, made or being made, and makes none until the change is over: done once its archives are closed.
+    private Task Drop()
+    {
+        Task<WorldIndex>? dropped;
+        lock (gate)
+        {
+            changes++;
+            changed ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            dropped = index;
+            if (dropped is null)
+                return Task.CompletedTask;
+            building?.Cancel();
+            if (dropped.IsCompletedSuccessfully)
+                dropped.Result.Retire();
+            index = null;
+            progress = new WorldProgress("", null);
+        }
+        IndexChanged?.Invoke();
+        // One still being made is let go of as it ends (Load).
+        return dropped.ContinueWith(made => made.IsCompletedSuccessfully ? made.Result.WhenClosed : Task.CompletedTask, TaskScheduler.Default).Unwrap();
+    }
+
+    private void EndChange()
+    {
+        lock (gate)
+        {
+            if (--changes > 0)
+                return;
+            changed?.SetResult();
+            changed = null;
+        }
+    }
+
+    /// <summary>Whether it has no index, nor one being made: it was never asked for, or was let go of (<see cref="LetGo"/>).</summary>
+    public bool IsIdle
+    {
+        get
+        {
+            lock (gate)
+                return index is null;
+        }
+    }
+
     /// <summary>The game folder.</summary>
     public string Root => root;
 
     /// <summary>Where the index has got, while it's being made; raised on the thread making it.</summary>
     public event Action<WorldProgress>? ProgressChanged;
 
-    /// <summary>Raised when the index is done (or failed), and when another level drops it; on any thread.</summary>
+    /// <summary>Raised when the index is done (or failed), and when another level or a change to its archives drops it; on any thread.</summary>
     public event Action? IndexChanged;
 
     /// <summary>The DLC level the world is shown at (GTA V's): the base game unless another was chosen for the folder.</summary>
@@ -107,7 +195,7 @@ internal sealed class GameWorld
             AppSettings.SetString(LevelKey, WorldLevel.Key(value));
             building?.Cancel();
             if (index is { IsCompletedSuccessfully: true } shown)
-                shown.Result.Release();
+                shown.Result.Retire();
             index = null;
             progress = new WorldProgress("", null);
         }
@@ -162,7 +250,12 @@ internal sealed class GameWorld
                 }
                 ProgressChanged?.Invoke(value);
             }
-            made = Task.Run(() => Builder(root, keys, at, Report, cancellation.Token), cancellation.Token);
+            Task ready = changed?.Task ?? Task.CompletedTask;
+            made = Task.Run(async () =>
+            {
+                await ready.WaitAsync(cancellation.Token);
+                return Builder(root, keys, at, Report, cancellation.Token);
+            }, cancellation.Token);
             index = made;
             made.ContinueWith(done =>
             {
@@ -170,9 +263,9 @@ internal sealed class GameWorld
                 {
                     if (index != done)
                     {
-                        // Another level was chosen while this one was made.
+                        // Another level was chosen while this one was made, or its archives are being changed.
                         if (done.IsCompletedSuccessfully)
-                            done.Result.Release();
+                            done.Result.Retire();
                         return;
                     }
                     if (done.IsCompletedSuccessfully)
@@ -187,7 +280,7 @@ internal sealed class GameWorld
         }
         if (previous is not null)
         {
-            previous.Release();
+            previous.Retire();
             IndexChanged?.Invoke();
         }
         return made;
@@ -254,6 +347,11 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
 
     // Held by its world while it's the one shown, and by each streamer streaming it; the last to let go closes it.
     private int holds = 1;
+    private int retired;
+    private readonly TaskCompletionSource closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Done once nothing holds it and the game's archives are closed.</summary>
+    internal Task WhenClosed => closed.Task;
 
     /// <summary>Holds the index open for a streamer; false once it's closed.</summary>
     public bool Hold()
@@ -264,11 +362,26 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
         return false;
     }
 
+    /// <summary>Its world's hold let go of, once: it isn't the one shown any more.</summary>
+    internal void Retire()
+    {
+        if (Interlocked.Exchange(ref retired, 1) == 0)
+            Release();
+    }
+
     /// <summary>Lets go of a hold: the last closes the game's archives (<see cref="Close"/>).</summary>
     public void Release()
     {
-        if (Interlocked.Decrement(ref holds) == 0)
+        if (Interlocked.Decrement(ref holds) != 0)
+            return;
+        try
+        {
             Close();
+        }
+        finally
+        {
+            closed.TrySetResult();
+        }
     }
 
     /// <summary>Closes what the index reads from, once nothing holds it.</summary>

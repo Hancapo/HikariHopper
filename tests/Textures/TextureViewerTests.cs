@@ -274,6 +274,25 @@ public sealed class TextureViewerTests
     }
 
     [AvaloniaFact]
+    public void UndoingARenameWhileThumbnailsAreMadeStillMakesThem()
+    {
+        TextureViewerViewModel viewer = Viewer();
+        using var decoding = new ManualResetEventSlim();
+        viewer.DecodeImage = (texture, mode, mip) =>
+        {
+            Assert.True(decoding.Wait(TimeSpan.FromSeconds(10)));
+            return TextureOperations.DecodeImage(texture, mode, mip);
+        };
+        viewer.OpenDictionary("textures.ytd", "", Bytes(Dictionary("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t")));
+        TestWait.Until(() => viewer.TexturesModel.Count > 0, "the dictionary");
+        Assert.True(viewer.RenameSelected("renamed"));
+        Assert.True(viewer.Undo());
+        decoding.Set();
+        Settle(viewer);
+        Assert.Equal([], viewer.TexturesModel.Where(item => item.Thumbnail is null).Select(item => item.Name));
+    }
+
+    [AvaloniaFact]
     public void UndoesRenameAndRemoveOperations()
     {
         TextureViewerViewModel viewer = Loaded(TextureSet.Gta5([Red("paint"), Red("detail")], GameTarget.Legacy));
@@ -563,6 +582,13 @@ public sealed class TextureViewerTests
         Assert.Equal("Extracted texture_0", viewer.Status);
         Assert.Equal(30, Texture.FromSurface(DdsCodec.Read(folder.File("single.dds")), "x").Width);
 
+        // A file of that name wasn't the one picked, so nobody was asked about it.
+        File.WriteAllText(folder.File("other.dds"), "mine");
+        dialogs.SaveFile = folder.File("other.png");
+        await viewer.ExtractSelected();
+        Assert.Equal("mine", File.ReadAllText(folder.File("other.dds")));
+        Assert.StartsWith("Could not extract other.dds: a file of that name is already there", viewer.Status);
+
         dialogs.Folder = folder.File("all");
         await viewer.ExtractAll();
         Settle(viewer);
@@ -717,6 +743,24 @@ public sealed class TextureViewerTests
         Assert.True(pixel[0] > 190 && pixel[1] < 100 && pixel[2] < 100 && pixel[3] == 255, string.Join(",", pixel));
         Assert.Equal("Replace texture", viewer.UndoLabel);
         Assert.Equal(["Replace texture from image"], dialogs.Titles);
+    }
+
+    [AvaloniaFact]
+    public void ReplacingWithADdsThatOnlySaysItsSrgbKeepsItsPixels()
+    {
+        using var folder = new TempFolder();
+        var random = new Random(3);
+        byte[] noise = new byte[32 * 32 * 4];
+        random.NextBytes(noise);
+        TextureSurface painted = TextureCodec.Encode(new RgbaImage(32, 32, noise), new TextureEncodingOptions { Format = TextureFormat.BC7UnormSrgb });
+        File.WriteAllBytes(folder.File("painted.dds"), DdsCodec.Write(painted));
+        DictionaryTexture source = TextureSet.Gta5([Texture.Encode(Solid(32, 32, 9, 9, 9, 255), new TextureEncodingOptions { Format = TextureFormat.BC7Unorm }, "paint")],
+            GameTarget.Legacy).Textures[0];
+
+        DictionaryTexture replaced = TextureOperations.ReplaceFromImage(source, folder.File("painted.dds"), 32, 32, generateMipmaps: true, mipStopSize: 4);
+
+        Assert.Equal(("paint", TextureFormat.BC7Unorm, painted.MipCount), (replaced.Name, replaced.Format, replaced.MipCount));
+        Assert.True(replaced.Surface.Data.Span.SequenceEqual(painted.Data.Span));
     }
 
     internal static byte[] FirstPixel(Bitmap bitmap)

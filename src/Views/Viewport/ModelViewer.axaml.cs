@@ -455,8 +455,7 @@ public partial class ModelViewer : UserControl, IModalContent
             {
                 data = format.PutTextures(file.Name, data, state.Textures, renamed);
             }
-            catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException
-                or NotSupportedException or InvalidOperationException)
+            catch (Exception error) when (OperationErrors.IsExpected(error))
             {
                 Logger.Warning(error, "Couldn't put the textures back into {File}", file.Name);
                 StatusText.Text = $"Couldn't put the textures back: {error.Message}";
@@ -1234,9 +1233,12 @@ public partial class ModelViewer : UserControl, IModalContent
         if (string.IsNullOrEmpty(folder) || closed)
             return false;
         int count;
+        StatusText.Foreground = Ui.Theme.TextFaint;
+        StatusText.Text = "Extracting the textures…";
         try
         {
-            count = FiveFury.Textures.TextureDirectory.ExportDds(YtdSource.Dictionary(DrawnTextures()), folder).Count;
+            var dictionary = YtdSource.Dictionary(DrawnTextures());
+            count = await Task.Run(() => FiveFury.Textures.TextureDirectory.ExportDds(dictionary, folder).Count);
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {
