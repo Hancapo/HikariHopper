@@ -9,7 +9,8 @@ using HikariHopper.Rendering.World;
 namespace HikariHopper.Tests;
 
 // What a world gives back once the camera has left: the assets its cut no longer asks for, the buffer pages they leave
-// half empty, and their memory to the system.
+// half empty, and their memory to the system. On their own: that memory is the process's, which other tests take of too.
+[Collection(WorldMemoryCollection.Name)]
 public sealed class WorldMemoryTests
 {
     private const int Width = 64, Height = 32;
@@ -345,9 +346,7 @@ public sealed class WorldMemoryTests
     private static ulong DeviceBytes(GpuDevice gpu)
     {
         gpu.Device.Poll(wait: true);
-        var (buffers, textures, allocations) = gpu.Device.MemoryCounters();
-        if (allocations == 0 && buffers == 0)
-            Assert.Skip("The GPU layer counted nothing its device holds.");
+        var (buffers, textures, _) = gpu.Device.MemoryCounters();
         return (ulong)(buffers + textures);
     }
 
@@ -448,4 +447,10 @@ public sealed class WorldMemoryTests
             Thread.Sleep(10);
         }
     }
+}
+
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class WorldMemoryCollection
+{
+    public const string Name = "World memory";
 }
