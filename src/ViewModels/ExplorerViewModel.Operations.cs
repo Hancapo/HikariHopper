@@ -426,29 +426,25 @@ public sealed partial class ExplorerViewModel
             return;
         if (location.InArchive)
         {
-            string previousPrefix = Provider.ArchivePrefix;
-            bool reloaded;
             try
             {
-                reloaded = Provider.ReloadArchive(location.ArchivePath!);
+                ReloadArchive(location.ArchivePath!);
             }
             catch (Exception error) when (OperationErrors.IsExpected(error))
             {
-                return;
-            }
-            if (reloaded)
-            {
-                if (Provider.ArchivePrefix != previousPrefix)
-                {
-                    ClearArchiveExpansion();
-                    ResetNavigation();
-                    ExpandCurrentBranch();
-                    PublishWorkspace();
-                }
-                ClearSelection();
-                RefreshEntries();
             }
             return;
+        }
+        // The RPF this tab shows may be one of the files replaced.
+        if (Provider.InArchive && Provider.ArchiveFileChanged)
+        {
+            try
+            {
+                ReloadArchive(Provider.ArchivePath);
+            }
+            catch (Exception error) when (OperationErrors.IsExpected(error))
+            {
+            }
         }
         if (location.Directory is null || !Provider.HasGame)
             return;
@@ -476,6 +472,24 @@ public sealed partial class ExplorerViewModel
             }
         }
         RefreshTree();
+    }
+
+    // Reads the open RPF from its file again, when it's the one at path, and shows what this tab had open of it: its
+    // root if that was in a nested RPF that isn't there any more.
+    private void ReloadArchive(string path)
+    {
+        string previousPrefix = Provider.ArchivePrefix;
+        if (!Provider.ReloadArchive(path))
+            return;
+        if (Provider.ArchivePrefix != previousPrefix)
+        {
+            ClearArchiveExpansion();
+            ResetNavigation();
+            ExpandCurrentBranch();
+            PublishWorkspace();
+        }
+        ClearSelection();
+        RefreshEntries();
     }
 
     private static bool SamePath(string? left, string? right)

@@ -1,3 +1,4 @@
+using HikariHopper.Core;
 using HikariHopper.Rendering.World;
 using RedFury.Rpf;
 using RedFury.Textures;
@@ -106,5 +107,28 @@ public sealed class Rdr2WorldCatalogIntegrationTests(ITestOutputHelper output)
         }
         finally { File.Delete(temporary); }
         output.WriteLine($"World {world.MapCount} maps, {world.Lod.Nodes.Count} nodes, {selected.Visible.Count} visible, start {world.StartPosition}; diagnostics {world.Diagnostics.Count}");
+    }
+
+    [Fact]
+    public void A_drawable_dictionary_is_read_once_for_all_its_members()
+    {
+        string game = TestGames.Rdr2();
+        var crypto = Rdr2Keys.Bundled.Crypto;
+        using var reads = new RpfReadSession(crypto);
+        var catalog = new RpfTextureCatalog([Path.Combine(game, "levels_1.rpf")], crypto);
+        // A small one with several members, all of them drawable.
+        var (location, names) = catalog.Assets(4).Take(200).Select(found => (found, Members: found.Load(crypto, entry =>
+                entry.Record.LogicalSize > 2 << 20 ? [] : RedFury.Ydd.Ydd.FromEntry(entry).Drawables.Select(member => member.NameHash).ToArray(), reads)))
+            .First(found => found.Members.Length is > 1 and < 20);
+        var dictionaries = new RecentReads<TextureAssetLocation, RedFury.Ydd.Ydd>(Rdr2WorldAssets.DictionaryBudget);
+        WorldAsset Load(uint member) => Rdr2WorldAssets.Load(new WorldAssetKey(location.NameHash, 4, member), catalog, crypto, reads, dictionaries);
+
+        WorldAsset first = Load(names[0]);
+        long read = reads.OpenedArchives + reads.CacheHits;
+        WorldAsset second = Load(names[1]);
+
+        Assert.Equal(read, reads.OpenedArchives + reads.CacheHits);
+        Assert.NotEmpty(first.Scene.Models);
+        Assert.NotEmpty(second.Scene.Models);
     }
 }

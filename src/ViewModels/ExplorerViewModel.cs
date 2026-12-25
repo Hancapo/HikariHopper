@@ -880,12 +880,27 @@ public sealed partial class ExplorerViewModel : ObservableObject
             RunSearch(immediately: true);
             return;
         }
-        if (Provider.IsOpen)
+        if (!Provider.IsOpen)
+            return;
+        // An open RPF is read from its file again: another program may have changed it.
+        if (Provider.InArchive)
+        {
+            try
+            {
+                ReloadArchive(Provider.ArchivePath);
+            }
+            catch (Exception error) when (OperationErrors.IsExpected(error))
+            {
+                SetStatus($"Could not refresh {ArchiveName}: {error.Message}");
+                return;
+            }
+        }
+        else
         {
             ClearSelection();
             RefreshEntries();
-            SetStatus($"Refreshed {ArchiveName}");
         }
+        SetStatus($"Refreshed {ArchiveName}");
     }
 
     public void SetFoldersVisible(bool visible)
