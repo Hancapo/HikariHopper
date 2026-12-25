@@ -298,6 +298,28 @@ public sealed class FileTabTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void ALongNameIsCutInTheMiddle()
+    {
+        MakeGame();
+        foreach (string end in new[] { "kitchen", "bedroom" })
+            File.WriteAllBytes(Path.Combine(Work, $"brofx_mansion_18_interior_furniture_{end}.ytd"), Kit.Bytes(Kit.Dictionary("paint")));
+        session.Attach(window);
+        window.Show();
+        Active.OpenGame(Work);
+        Settle(Active);
+        Activate(Active, "brofx_mansion_18_interior_furniture_kitchen.ytd");
+        window.CaptureRenderedFrame()?.Dispose();
+        // What the label draws, rather than its text: the runs of its one line.
+        static string Drawn(Visual row) => string.Concat(row.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text!.StartsWith("brofx"))
+            .TextLayout.TextLines[0].TextRuns.Select(run => run.Text.ToString()));
+        string tab = Drawn(window.GetVisualDescendants().OfType<TabStripTab>().Single(item => item.Tab == Active));
+        Assert.StartsWith("brofx", tab);
+        Assert.Contains("\u2026", tab);
+        Assert.EndsWith("kitchen.ytd", tab);
+        Assert.All(Editor.FolderList!.Rows.Zip(["bedroom", "kitchen"]), row => Assert.EndsWith(row.Second, Drawn(row.First)));
+    }
+
+    [AvaloniaFact]
     public void ADoubleClickOnTheTemporaryTabKeepsIt()
     {
         Activate(Open(), "a.ytd");

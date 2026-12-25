@@ -519,7 +519,7 @@ public sealed class TabStripTab : Decorator
     {
         FontFamily = Ui.Theme.MonoFont,
         FontSize = Ui.Theme.FontSize,
-        TextTrimming = TextTrimming.CharacterEllipsis,
+        TextTrimming = Ui.Theme.NameTrimming,
         VerticalAlignment = VerticalAlignment.Center,
     };
     private readonly ChromeToolButton close = new()
