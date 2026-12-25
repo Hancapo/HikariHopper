@@ -95,6 +95,56 @@ public sealed class ArchiveWriteCoordinationTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void RefreshShowsWhatAnotherProgramPutInTheOpenRpf()
+    {
+        string path = SaveArchive(Path.Combine(Work, "edited.rpf"), ("before.txt", "before"));
+        var tab = new ExplorerViewModel();
+        tab.OpenArchive(path);
+        Assert.Equal(["before.txt"], ListedNames(tab));
+        // Written in place, as another program does with the RPF open here.
+        byte[] written = Archive("edited.rpf", ("after.txt", "after"), ("before.txt", "before")).Write();
+        using (var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+            file.Write(written);
+
+        tab.Refresh();
+
+        Assert.Equal(["after.txt", "before.txt"], ListedNames(tab));
+        Assert.Equal("Refreshed edited.rpf", tab.Status);
+
+        // One that's gone says so, and shows what it had.
+        File.Delete(path);
+        tab.Refresh();
+        Assert.StartsWith("Could not refresh edited.rpf: ", tab.Status);
+        Assert.Equal(["after.txt", "before.txt"], ListedNames(tab));
+        tab.CloseWorkspace();
+    }
+
+    [AvaloniaFact]
+    public void ReplacingAnRpfOpenInAnotherTabShowsTheNewOneThere()
+    {
+        MakeGame();
+        string path = SaveArchive(Path.Combine(Work, "mods", "pack.rpf"), ("before.txt", "before"));
+        string source = SaveArchive(Path.Combine(Work, "elsewhere", "pack.rpf"), ("after.txt", "after"));
+        var tabs = new ExplorerTabsViewModel();
+        ExplorerViewModel reader = tabs.ActiveBridge;
+        reader.OpenGame(Work);
+        Settle(tabs);
+        reader.OpenArchive(path);
+        Assert.Equal(["before.txt"], ListedNames(reader));
+        tabs.NewTab();
+        ExplorerViewModel files = tabs.ActiveBridge;
+        files.OpenGame(Work);
+        Settle(tabs);
+        files.Navigate("mods");
+
+        Assert.True(files.ImportDroppedFiles([source], ImportConflict.Replace));
+        Settle(tabs);
+
+        Assert.StartsWith("Imported 1 file", files.Status);
+        Assert.Equal(["after.txt"], ListedNames(reader));
+    }
+
+    [AvaloniaFact]
     public void FailedEntryWriteRestoresPeers()
     {
         var (tabs, first, peer, path) = SharedArchive();

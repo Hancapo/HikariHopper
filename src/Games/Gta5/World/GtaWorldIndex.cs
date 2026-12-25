@@ -700,6 +700,13 @@ internal sealed class GtaWorldIndex : WorldIndex
     {
         report(new WorldProgress("Reading the game's content", null));
         GameTarget target = Games.Gta5.Gta5Game.TargetOf(GameSettings.GameEditionForPath(root));
+        // Read while the game's archives are mounted, as neither needs the other: the cache is checked against the files
+        // alone, and the water is read from its own.
+        LoadedGame loaded = LoadedGame.Gta5(root, target, keys.Crypto);
+        string key = WorldLevel.Key(level);
+        string fingerprint = GameWorld.Fingerprint(root, $"{CacheVersion}|{target}|{key}"), cache = GameWorld.CachePath(root, $"gta-world-{key}");
+        var cached = Task.Run(() => File.Exists(cache) ? GtaWorldCache.Read(cache, fingerprint) : null, cancellation);
+        Task<GtaWorldWater> reading = Task.Run(() => GtaWorldWater.Read(loaded), cancellation);
         var index = new GameIndexCache(GameTextures.IndexFolder);
         // A level that goes up to an update mounts the packs released up to it, which the game's load order says (every
         // listed pack, read from the base game alone).
@@ -717,33 +724,29 @@ internal sealed class GtaWorldIndex : WorldIndex
         });
         try
         {
-            string key = WorldLevel.Key(level);
-            string fingerprint = GameWorld.Fingerprint(root, $"{CacheVersion}|{target}|{key}"), cache = GameWorld.CachePath(root, $"gta-world-{key}");
-            (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, InteriorAmbient> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
-        TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales)? catalog = null;
-            if (File.Exists(cache))
-            {
+            if (!cached.IsCompleted)
                 report(new WorldProgress("Reading the world from the cache", null));
-                catalog = GtaWorldCache.Read(cache, fingerprint);
-            }
+            var catalog = cached.GetAwaiter().GetResult();
+            // The open water, read from the game each time: its placements are none of the cache's, but in the graph with them.
+            GtaWorldWater water = reading.GetAwaiter().GetResult();
             WorldLodGraph? lod = null;
             if (catalog is not null)
             {
                 try
                 {
-                    lod = new WorldLodGraph(catalog.Value.Nodes);
+                    lod = new WorldLodGraph([.. catalog.Value.Nodes, .. water.Nodes()]);
                 }
                 catch (ArgumentException)
                 {
                     catalog = null;
                 }
             }
-            GameTimecycle? timecycle = GameTimecycle.ForGame(LoadedGame.Gta5(root, target, keys.Crypto));
+            GameTimecycle? timecycle = GameTimecycle.ForGame(loaded);
             if (catalog is null)
             {
                 catalog = GtaWorldCatalog.Load(game.FileSystem, timecycle, report, cancellation);
                 // Made into a graph before it's cached, so only a good index is.
-                lod = new WorldLodGraph(catalog.Value.Nodes);
+                lod = new WorldLodGraph([.. catalog.Value.Nodes, .. water.Nodes()]);
                 try
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
@@ -755,14 +758,11 @@ internal sealed class GtaWorldIndex : WorldIndex
                 }
             }
             KeepLevelCaches(root, cache);
-            // The open water, read from the game each time (its placements are none of the cache's).
-            GtaWorldWater water = GtaWorldWater.Read(LoadedGame.Gta5(root, target, keys.Crypto));
-            VisualSettings? visuals = GtaVisualSettings.Read(LoadedGame.Gta5(root, target, keys.Crypto));
-            GameClouds? clouds = GameClouds.Read(LoadedGame.Gta5(root, target, keys.Crypto));
-            lod = new WorldLodGraph([.. catalog.Value.Nodes, .. water.Nodes()]);
+            VisualSettings? visuals = GtaVisualSettings.Read(loaded);
+            GameClouds? clouds = GameClouds.Read(loaded);
             report(new WorldProgress("Ready", 1));
             Rendering.TimecycleZones? zones = timecycle is null ? null : new Rendering.TimecycleZones(timecycle, catalog.Value.Boxes);
-            return new GtaWorldIndex(root, catalog.Value.Maps, lod, game, catalog.Value.Ambients, catalog.Value.Interiors, water, visuals, clouds, zones,
+            return new GtaWorldIndex(root, catalog.Value.Maps, lod!, game, catalog.Value.Ambients, catalog.Value.Interiors, water, visuals, clouds, zones,
                 catalog.Value.Scales, GtaDlcLevels.From(GtaDlcLevels.LoadOrder(game)));
         }
         catch
