@@ -233,10 +233,7 @@ public sealed partial class ExplorerViewModel
         searching = false;
         Filters = SearchFilters.None;
         CountSearchTypes(false);
-        searchRun?.Cancel();
-        if (searchIndex is not null)
-            searchIndex.Changed -= OnSearchIndexChanged;
-        searchIndex = null;
+        LeaveSearchIndex();
         searchHits = [];
         folderPattern = null;
         appliedSearchKey = "";
@@ -244,6 +241,15 @@ public sealed partial class ExplorerViewModel
         RefreshEntries();
         RaiseAll(SearchProperties);
         RaiseAll(CountsProperties);
+    }
+
+    // The index is the game's, shared by its tabs and kept: it doesn't keep a tab that no longer searches.
+    private void LeaveSearchIndex()
+    {
+        searchRun?.Cancel();
+        if (searchIndex is not null)
+            searchIndex.Changed -= OnSearchIndexChanged;
+        searchIndex = null;
     }
 
     public void SetSearchText(string text)
