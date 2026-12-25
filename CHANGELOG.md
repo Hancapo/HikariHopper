@@ -43,7 +43,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Fixed terrain covering walkways, steps and building entrances in the world viewer. ([#515](https://github.com/Hancapo/HikariHopper/pull/515))
 ### Performance
 
-- Made copying and extracting search results up to 40× faster when many are in the same folder.
+- Made copying and extracting search results up to 40× faster when many are in the same folder. ([#531](https://github.com/Hancapo/HikariHopper/pull/531))
 
 ## [0.5.0] - 2026-12-22
 
