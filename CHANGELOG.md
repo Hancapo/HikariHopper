@@ -34,6 +34,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Stopped replacing a read-only file from leaving a backup copy behind, which blocked replacing it again. ([#527](https://github.com/Hancapo/HikariHopper/pull/527))
 - Added a warning before deleting files the Recycle Bin can’t hold. They were deleted for good without asking. ([#528](https://github.com/Hancapo/HikariHopper/pull/528))
 - Fixed tabs staying in memory when they were closed during a search or after showing the world. ([#529](https://github.com/Hancapo/HikariHopper/pull/529))
+- Fixed search results showing old file sizes after a file changed. ([#530](https://github.com/Hancapo/HikariHopper/pull/530))
 
 #### Red Dead Redemption 2
 

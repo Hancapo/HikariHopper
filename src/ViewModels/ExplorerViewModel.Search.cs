@@ -385,7 +385,8 @@ public sealed partial class ExplorerViewModel
         bool again = key == appliedSearchKey;
         appliedSearchKey = key;
         searchedComplete = complete;
-        if (again && hits.Count == searchHits.Count && hits.Select(hit => hit.Path).SequenceEqual(searchHits.Select(hit => hit.Path), StringComparer.Ordinal))
+        if (again && hits.Count == searchHits.Count && hits.Zip(searchHits).All(pair => pair.First.Path == pair.Second.Path
+            && pair.First.Size == pair.Second.Size && pair.First.CompressedSize == pair.Second.CompressedSize))
         {
             RaiseAll(SearchProperties);
             return;

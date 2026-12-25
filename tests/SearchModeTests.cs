@@ -94,6 +94,23 @@ public sealed class SearchModeTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public async Task TheSameResultsShowTheSizesTheyHaveNow()
+    {
+        ExplorerViewModel bridge = Game();
+        bridge.BeginSearch();
+        bridge.SetSearchText("readme");
+        await Searched(bridge);
+        int row = Row(bridge, "mods/readme.txt");
+        Assert.Equal("loose readme".Length, bridge.EntriesModel[row].Size);
+        Write(Path.Combine(Work, "mods", "readme.txt"), "a loose readme that says more");
+
+        bridge.Refresh();
+        await Searched(bridge);
+
+        Assert.Equal("a loose readme that says more".Length, bridge.EntriesModel[Row(bridge, "mods/readme.txt")].Size);
+    }
+
+    [AvaloniaFact]
     public async Task FileFiltersWorkWithoutANameFollowTheScopeAndEndWithTheSearch()
     {
         ExplorerViewModel bridge = Game();
