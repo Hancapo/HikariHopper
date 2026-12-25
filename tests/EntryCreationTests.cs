@@ -452,4 +452,27 @@ public sealed class EntryCreationTests : ExplorerTestBase
         Assert.Equal([file, file], FileDrops.LocalDropPaths([file, new Uri(file).AbsoluteUri]));
         Assert.Throws<FileNotFoundException>(() => FileDrops.LocalDropPaths([Path.Combine(Work, "missing.txt")]));
     }
+
+    [AvaloniaFact]
+    public void ReplacingAReadOnlyFileLeavesNothingBehindAndCanBeDoneAgain()
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(Work, "target")).FullName, old = Write(Path.Combine(folder, "notes.txt"), "old");
+        string source = Write(Path.Combine(Work, "source", "notes.txt"), "new");
+        File.SetAttributes(old, FileAttributes.ReadOnly);
+        File.SetAttributes(source, FileAttributes.ReadOnly);
+        try
+        {
+            for (int time = 0; time < 2; time++)
+            {
+                EntryOperations.ImportAt(new EntryCreationTarget(Directory: folder), [source], ImportConflict.Replace);
+                Assert.Equal(["notes.txt"], Directory.EnumerateFileSystemEntries(folder).Select(Path.GetFileName));
+                Assert.Equal("new", File.ReadAllText(old));
+            }
+        }
+        finally
+        {
+            foreach (string file in Directory.EnumerateFiles(Work, "*", SearchOption.AllDirectories))
+                File.SetAttributes(file, FileAttributes.Normal);
+        }
+    }
 }

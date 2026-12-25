@@ -51,6 +51,36 @@ public sealed class CopyPasteTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public async Task CopyingAgainLeavesTheFilesExplorerMayStillBePasting()
+    {
+        MakeGame();
+        string path = SaveArchive(Path.Combine(Work, "mods.rpf"), ("first.txt", "first"), ("second.txt", "second"));
+        var bridge = new ExplorerViewModel();
+        bridge.OpenArchive(path);
+        bridge.SelectEntry(RowFor(bridge, "first.txt"));
+        Assert.True(await bridge.CopySelection());
+        Settle(bridge);
+        string first = Assert.Single(Clipboard.Files);
+
+        TimeSpan kept = DragStaging.KeptFor;
+        DragStaging.KeptFor = TimeSpan.FromMilliseconds(400);
+        try
+        {
+            bridge.SelectEntry(RowFor(bridge, "second.txt"));
+            Assert.True(await bridge.CopySelection());
+            Settle(bridge);
+            Assert.Equal("second", File.ReadAllText(Assert.Single(Clipboard.Files)));
+            // The one before stays for a while, then goes.
+            Assert.Equal("first", File.ReadAllText(first));
+            TestWait.Until(() => !File.Exists(first), "the first copy to go");
+        }
+        finally
+        {
+            DragStaging.KeptFor = kept;
+        }
+    }
+
+    [AvaloniaFact]
     public async Task PastingIntoAFolderCopiesFilesAndFoldersUnderFreeNames()
     {
         MakeGame();
