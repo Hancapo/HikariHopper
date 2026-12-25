@@ -45,7 +45,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### Red Dead Redemption 2
 
-- Made towns stream in up to 2.3× faster in the world viewer.
+- Made towns stream in up to 2.3× faster in the world viewer. ([#522](https://github.com/Hancapo/HikariHopper/pull/522))
 
 #### Watch Dogs
 
