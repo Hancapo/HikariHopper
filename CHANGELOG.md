@@ -10,6 +10,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-25
+
 ### Added
 
 - Opened texture dictionaries in tabs of their own, with the folder’s other dictionaries listed beside the textures. The next one you open replaces a tab in italics; edit the dictionary or double-click its tab to keep it. ([#547](https://github.com/Hancapo/HikariHopper/pull/547))
@@ -576,7 +578,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Added an explorer for GTA V Legacy and Enhanced game files, with nested RPF archives, a folder tree, list and grid views, search and tabs.
 - Added a texture editor for YTD dictionaries and textures embedded in YDR drawables.
 
-[Unreleased]: https://github.com/Hancapo/HikariHopper/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Hancapo/HikariHopper/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/Hancapo/HikariHopper/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/Hancapo/HikariHopper/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/Hancapo/HikariHopper/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Hancapo/HikariHopper/compare/v0.3.0...v0.4.0
