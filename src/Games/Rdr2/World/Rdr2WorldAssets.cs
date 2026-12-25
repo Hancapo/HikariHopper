@@ -1,4 +1,5 @@
 using System.Numerics;
+using HikariHopper.Core;
 using HikariHopper.Rendering;
 using HikariHopper.Rendering.World;
 using HikariHopper.Textures;
@@ -15,24 +16,34 @@ namespace HikariHopper.Games.Rdr2.World;
 internal static class Rdr2WorldAssets
 {
     /// <summary>
+    /// How much of the drawable dictionaries read lately a world keeps for its next assets, by their size unpacked. Each
+    /// member is an asset of its own, and its dictionary's others are asked for close after it: Saint Denis asks for 2,345
+    /// members of 297 dictionaries.
+    /// </summary>
+    internal const long DictionaryBudget = 64L * 1024 * 1024;
+
+    /// <summary>
     /// Reads an asset from the catalog's archives: a drawable (extension 2), a fragment's intact drawables (3) or a
-    /// drawable dictionary's member, or all of it (4). Holds no archive open after.
+    /// drawable dictionary's member, or all of it (4), the dictionary kept in <paramref name="dictionaries"/> for its
+    /// other members. Holds no archive open after.
     /// </summary>
     /// <exception cref="FileNotFoundException">The catalog has no such asset.</exception>
     /// <exception cref="NotSupportedException">An asset of another kind.</exception>
-    public static WorldAsset Load(WorldAssetKey key, RpfTextureCatalog catalog, Rdr2Crypto crypto, RpfReadSession reads)
+    public static WorldAsset Load(WorldAssetKey key, RpfTextureCatalog catalog, Rdr2Crypto crypto, RpfReadSession reads,
+        RecentReads<TextureAssetLocation, RedFury.Ydd.Ydd> dictionaries)
     {
         TextureAssetLocation location = catalog.Find(key.Hash, key.Extension).LastOrDefault()
             ?? throw new FileNotFoundException($"Asset {key} not found.");
         string name = $"{key.Hash:X8}";
-        IReadOnlyList<Rdr2Scene.Placed> models = location.Load(crypto, entry => key.Extension switch
+        IReadOnlyList<Rdr2Scene.Placed> models = key.Extension switch
         {
-            2 => (IReadOnlyList<Rdr2Scene.Placed>)[new Rdr2Scene.Placed(name, RedFury.Ydr.Ydr.FromEntry(entry).Drawable, Matrix4x4.Identity)],
-            3 => [.. Rdr2Scene.Fragment(RedFury.Yft.Yft.FromEntry(entry), name).Where(placed => placed.Variant != ModelVariant.Damaged)],
-            4 => [.. RedFury.Ydd.Ydd.FromEntry(entry).Drawables.Where(member => key.Member == 0 || member.NameHash == key.Member)
+            2 => [new Rdr2Scene.Placed(name, location.Load(crypto, entry => RedFury.Ydr.Ydr.FromEntry(entry), reads).Drawable, Matrix4x4.Identity)],
+            3 => [.. Rdr2Scene.Fragment(location.Load(crypto, entry => RedFury.Yft.Yft.FromEntry(entry), reads), name).Where(placed => placed.Variant != ModelVariant.Damaged)],
+            4 => [.. dictionaries.Get(location, () => location.Load(crypto, entry => (RedFury.Ydd.Ydd.FromEntry(entry), (long)entry.Record.LogicalSize), reads))
+                .Drawables.Where(member => key.Member == 0 || member.NameHash == key.Member)
                 .Select(member => new Rdr2Scene.Placed(member.Label, member.Drawable, Matrix4x4.Identity))],
             _ => throw new NotSupportedException($"Unsupported world asset {key}."),
-        }, reads);
+        };
         TextureBindingPlan binding = catalog.Bind(key.Member == 0 ? key.Hash : key.Member, key.Extension, location.RootPath, [key.TextureDictionary]);
         DictionaryTexture? Find(RedFury.Drawables.TextureReference reference) =>
             binding.Resolve(reference.NameHash) is { } found ? Rdr2Textures.Of(found) : null;
