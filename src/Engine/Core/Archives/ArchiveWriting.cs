@@ -36,7 +36,20 @@ public abstract class ArchiveWriting
     protected static void PutInPlace(string staging, string path)
     {
         using (GameWorld.LetGo(path))
-            File.Move(staging, path, overwrite: true);
+        {
+            try
+            {
+                File.Move(staging, path, overwrite: true);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Windows moves no file over one that's being read, though it was opened to be replaced (the folder tree
+                // and the search index read archives in the background), but swaps the two.
+                string old = staging + ".old";
+                File.Replace(staging, path, old, ignoreMetadataErrors: true);
+                File.Delete(old);
+            }
+        }
     }
 }
 

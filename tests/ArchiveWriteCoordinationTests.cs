@@ -47,6 +47,29 @@ public sealed class ArchiveWriteCoordinationTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void AnArchiveIsChangedWhileItsBeingRead()
+    {
+        var (tabs, first, _, path) = SharedArchive();
+        // As the folder tree and the search index have it for a moment, on threads of their own.
+        ArchiveNode reader = ArchiveNode.OpenRoot(path, null);
+        try
+        {
+            Assert.True(first.CreateFolder("new"));
+            Settle(tabs);
+            Assert.Equal("Created new", first.Status);
+            Assert.Contains("new", ListedNames(first));
+            Assert.Equal(["shared.rpf"], Directory.EnumerateFiles(Path.GetDirectoryName(path)!).Select(Path.GetFileName));
+            // It goes on reading the one it opened.
+            Assert.Null(reader.EntryAt("new"));
+            Assert.Equal(Bytes("untouched"), reader.EntryAt("sibling.txt")!.Read());
+        }
+        finally
+        {
+            reader.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void SharedArchiveCreationImportAndDeletion()
     {
         var (tabs, first, peer, path) = SharedArchive();
