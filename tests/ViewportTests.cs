@@ -388,10 +388,9 @@ public sealed class ModelViewerTests : ExplorerTestBase
         Views.ModelViewer viewer = Assert.IsType<Views.ModelViewer>(session.ModelViewer);
         TestWait.Settle();
         Settle(viewer);
-        Assert.True(viewer.IsOpen);
+        Assert.False(viewer.Closing);
         // In a tab of its own.
         Assert.Equal("ch2_04_15.ybn", session.Tabs.ActiveBridge.TabTitle);
-        Assert.True(viewer.InTab);
         Assert.Equal("12 triangles · 221 × 202 × 68.5 m at 356.5, 501, 151.3", viewer.Location);
         Assert.True(viewer.Viewport.IsVisible);
 
@@ -400,10 +399,10 @@ public sealed class ModelViewerTests : ExplorerTestBase
         window.KeyRelease(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Escape, null);
         TestWait.Settle();
         Assert.Same(bridge, session.Tabs.ActiveBridge);
-        Assert.True(viewer.IsOpen);
+        Assert.False(viewer.Closing);
         session.Tabs.CloseTab(1);
         TestWait.Until(() => session.Tabs.Tabs.Count == 1, "the model's tab closed");
-        Assert.False(viewer.IsOpen);
+        Assert.True(viewer.Closing);
         Assert.Empty(session.ModelViewers);
         window.Close();
     }
@@ -426,11 +425,11 @@ public sealed class ModelViewerTests : ExplorerTestBase
         window.Show();
         Settle(viewer);
         TestWait.Pump(100);
-        // As far from the footer's top line and its bottom as from the window's side: 8 px, give or take the line.
+        // In the middle of the footer, 8 px from its side.
         var well = new Avalonia.Rect(Avalonia.VisualExtensions.TranslatePoint(viewer.LodWell, default, viewer.Footer)!.Value, viewer.LodWell.Bounds.Size);
         Assert.Equal(8, well.Left);
-        Assert.InRange(well.Top - 1, 7, 8);
-        Assert.InRange(viewer.Footer.Bounds.Height - well.Bottom, 7, 8);
+        Assert.Equal(Ui.Theme.ExplorerStatusHeight, viewer.Footer.Bounds.Height);
+        Assert.Equal(viewer.Footer.Bounds.Height - well.Bottom, well.Top);
         // The glyph, the level in the app's font, and its triangles after it; with one level, no arrow.
         double X(Avalonia.Controls.Control part) => Avalonia.VisualExtensions.TranslatePoint(part, default, viewer.LodWell)!.Value.X;
         Assert.True(X(viewer.LodGlyph) < X(viewer.LodText) && X(viewer.LodText) < X(viewer.LodCount));
@@ -691,8 +690,8 @@ public sealed class ModelViewerTests : ExplorerTestBase
         byte[] ydr = TestDrawables.Triangle(bound: true);
         var window = new Views.MainWindow { Width = 1360, Height = 840 };
         window.Show();
-        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", ydr)) { Anchor = window.ExplorerScreenHost };
-        viewer.Present();
+        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", ydr));
+        window.ExplorerScreenHost.Content = viewer;
         Settle(viewer);
         TestWait.Settle();
 
@@ -784,22 +783,19 @@ public sealed class ModelViewerTests : ExplorerTestBase
         Assert.True(viewer.PartsTabOverlay.Covers(Middle(viewer.PartsArrow, tab)));
         Assert.True(viewer.ToolStripOverlay.Covers(Middle(viewer.SolidButton, tools)));
 
-        // It hides while the viewport does, under another overlay, and shows again after. The viewport is a native
-        // window, which would cover anything above it.
-        Views.ModalOverlay above = Assert.IsType<Views.ModalOverlay>(Views.ModalOverlay.Show(window.ExplorerScreenHost, new Avalonia.Controls.Border { Width = 200, Height = 100 }));
+        // They hide while the viewport does, as its page hides it under a dialog, and show again after.
+        viewer.Viewport.IsVisible = false;
         TestWait.Pump(50);
-        Assert.False(viewer.Viewport.IsVisible);
         Assert.False(viewer.ToolStripOverlay.IsShown);
         Assert.False(viewer.PartsTabOverlay.IsShown);
-        above.Close();
+        viewer.Viewport.IsVisible = true;
         TestWait.Settle();
-        Assert.True(viewer.Viewport.IsVisible);
         Assert.True(viewer.ToolStripOverlay.IsShown);
         Assert.True(viewer.PartsTabOverlay.IsShown);
         Centred();
 
         // And goes with the viewer.
-        viewer.Close();
+        viewer.Discard();
         TestWait.Settle();
         Assert.False(viewer.ToolStripOverlay.IsShown);
         Assert.False(viewer.GizmoOverlay.IsShown);
@@ -833,8 +829,8 @@ public sealed class ModelViewerTests : ExplorerTestBase
         byte[] ydr = TestDrawables.Triangle();
         var window = new Views.MainWindow { Width = 1360, Height = 840 };
         window.Show();
-        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", ydr)) { Anchor = window.ExplorerScreenHost };
-        viewer.Present();
+        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", ydr));
+        window.ExplorerScreenHost.Content = viewer;
         Settle(viewer);
         TestWait.Settle();
 
@@ -866,7 +862,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         TestWait.Pump(100);
         Assert.False(viewer.TimeOpen);
 
-        viewer.Close();
+        viewer.Discard();
         TestWait.Settle();
         window.Close();
     }
@@ -876,8 +872,8 @@ public sealed class ModelViewerTests : ExplorerTestBase
     {
         var window = new Views.MainWindow { Width = 1360, Height = 840 };
         window.Show();
-        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", [])) { Anchor = window.ExplorerScreenHost };
-        viewer.Present();
+        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", []));
+        window.ExplorerScreenHost.Content = viewer;
         TestWait.Settle();
 
         // In the viewer: drawn in a window of its own, in place of the in-window tooltip the viewport would cover.
@@ -892,10 +888,11 @@ public sealed class ModelViewerTests : ExplorerTestBase
         // A tooltip that changes, as the parts arrow's does when it's pressed, closes it.
         Avalonia.Controls.ToolTip.SetTip(viewer.StatsButton, "Changed");
         Assert.Null(Views.Controls.WindowToolTip.ShownText);
-        // So does the viewer closing.
+        // So does the viewer going.
         Avalonia.Controls.ToolTip.SetIsOpen(viewer.TimeButton, true);
         Assert.Equal("Time of day", Views.Controls.WindowToolTip.ShownText);
-        viewer.Close();
+        window.ExplorerScreenHost.Content = null;
+        viewer.Discard();
         TestWait.Settle();
         Assert.Null(Views.Controls.WindowToolTip.ShownText);
 

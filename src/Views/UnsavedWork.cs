@@ -34,9 +34,9 @@ internal sealed class UnsavedWork
                 () => BringForward(owner, text)));
         }
         // The 3D viewer's, and a change its texture editor hasn't put into it yet, which is its to save: put in, then saved.
-        foreach ((ModelViewer model, ExplorerViewModel? owner) in session.ModelViewers)
+        foreach ((ModelViewer model, ExplorerViewModel owner) in session.ModelViewers)
         {
-            if (!model.IsOpen || !Of(owner, tab) || !model.HasUnsavedChanges && !(model.CanSave && PutsInto(owner) is not null))
+            if (!Of(owner, tab) || !model.HasUnsavedChanges && !(model.CanSave && PutsInto(owner) is not null))
                 continue;
             files.Add(new UnsavedFile(model.DocumentName, Where("3D viewer", owner), owner, async () =>
                 {

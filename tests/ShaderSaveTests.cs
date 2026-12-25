@@ -53,22 +53,22 @@ public sealed class ShaderSaveTests
             new SaveTarget(bytes => written = bytes, () => prepared = true, finished.Add));
         // Nothing changed, nothing to save.
         Assert.False(viewer.Command('S'));
-        Assert.Equal("tri.ydr", viewer.TitleText.Text);
+        Assert.Equal(("tri.ydr", false), (viewer.DocumentName, viewer.Dirty));
 
         Bump(viewer, "2.5");
-        Assert.Equal("tri.ydr *", viewer.TitleText.Text);
+        Assert.Equal(("tri.ydr", true), (viewer.DocumentName, viewer.Dirty));
         Assert.True(viewer.Command('S'));
         Wait(viewer.Saving);
         Assert.True(viewer.Saving.Result);
         Assert.True(prepared);
         Assert.Equal([true], finished);
-        // The file as written has the new value, and is the file's now: no reset, no asterisk.
+        // The file as written has the new value, and is the file's now: no reset, not modified.
         Assert.Equal(2.5f, BumpinessOf(written!));
         Assert.False(viewer.ShaderEdits.Dirty);
         Assert.False(viewer.Card.ResetShown("bumpiness"));
-        Assert.Equal("tri.ydr", viewer.TitleText.Text);
+        Assert.Equal(("tri.ydr", false), (viewer.DocumentName, viewer.Dirty));
         Assert.Equal("Saved tri.ydr", viewer.StatusText.Text);
-        viewer.Close();
+        viewer.Discard();
     }
 
     [AvaloniaFact]
@@ -84,7 +84,7 @@ public sealed class ShaderSaveTests
         Assert.Equal([false], finished);
         Assert.Equal("Couldn't save tri.ydr: The file is in use.", viewer.StatusText.Text);
         Assert.True(viewer.ShaderEdits.Dirty);
-        Assert.Equal("tri.ydr *", viewer.TitleText.Text);
+        Assert.Equal(("tri.ydr", true), (viewer.DocumentName, viewer.Dirty));
     }
 
     [AvaloniaFact]
@@ -129,106 +129,6 @@ public sealed class ShaderSaveTests
         Assert.True(again.Result);
         Assert.Equal(4f, BumpinessOf(written!));
         Assert.False(viewer.ShaderEdits.Dirty);
-    }
-
-    [AvaloniaFact]
-    public void Closing_with_unsaved_values_asks_first()
-    {
-        byte[]? written = null;
-        Views.ModelViewer viewer = Open(ShaderValuesTests.Triangle(), new SaveTarget(bytes => written = bytes));
-        Bump(viewer, "2");
-
-        // Asked: Cancel stays open, with the change.
-        viewer.Close();
-        Views.TextureUnsavedChangesDialog dialog = viewer.UnsavedDialog!;
-        Assert.Equal("Save changes to tri.ydr?", dialog.QuestionText.Text);
-        Assert.False(viewer.Viewport.IsVisible);
-        dialog.CancelButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
-        Assert.Null(viewer.UnsavedDialog);
-        Assert.True(viewer.ShaderEdits.Dirty);
-
-        // Asked again: Save writes it, then closes.
-        viewer.Close();
-        viewer.UnsavedDialog!.SaveButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
-        Wait(viewer.Saving);
-        TestWait.Pump(20);
-        Assert.Equal(2, BumpinessOf(written!));
-        Assert.Null(viewer.UnsavedDialog);
-    }
-
-    [AvaloniaFact]
-    public void Closing_while_a_save_is_written_waits_for_it()
-    {
-        using var written = new ManualResetEventSlim();
-        Views.ModelViewer viewer = Open(ShaderValuesTests.Triangle(), new SaveTarget(_ => written.Wait()));
-        Bump(viewer, "2");
-        Assert.True(viewer.Save());
-        viewer.Close();
-        Assert.Null(viewer.UnsavedDialog);
-        Assert.False(viewer.Closing);
-        // Once written there is nothing left to save: it closes without asking.
-        written.Set();
-        Wait(viewer.Saving);
-        TestWait.Pump(20);
-        Assert.Null(viewer.UnsavedDialog);
-        Assert.True(viewer.Closing);
-    }
-
-    [AvaloniaFact]
-    public void A_change_undone_while_a_save_is_written_is_asked_about_once_it_is()
-    {
-        using var written = new ManualResetEventSlim();
-        Views.ModelViewer viewer = Open(ShaderValuesTests.Triangle(), new SaveTarget(_ => written.Wait()));
-        Bump(viewer, "2");
-        Assert.True(viewer.Save());
-        // The file gets 2 and the viewer is back at 1, which only the finished save makes a change.
-        Assert.True(viewer.ShaderEdits.Undo());
-        viewer.Close();
-        Assert.Null(viewer.UnsavedDialog);
-        written.Set();
-        Wait(viewer.Saving);
-        TestWait.Pump(20);
-        Assert.NotNull(viewer.UnsavedDialog);
-        Assert.False(viewer.Closing);
-    }
-
-    [AvaloniaFact]
-    public void Save_and_close_asks_again_for_a_change_made_while_it_was_written()
-    {
-        using var written = new ManualResetEventSlim();
-        Views.ModelViewer viewer = Open(ShaderValuesTests.Triangle(), new SaveTarget(_ => written.Wait()));
-        Bump(viewer, "2");
-        viewer.Close();
-        viewer.UnsavedDialog!.SaveButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
-        Bump(viewer, "3");
-        written.Set();
-        Wait(viewer.Saving);
-        TestWait.Pump(20);
-        Assert.False(viewer.Closing);
-        Assert.NotNull(viewer.UnsavedDialog);
-        Assert.True(viewer.ShaderEdits.Dirty);
-    }
-
-    [AvaloniaFact]
-    public void Dont_save_closes_without_writing()
-    {
-        bool written = false;
-        Views.ModelViewer viewer = Open(ShaderValuesTests.Triangle(), new SaveTarget(_ => written = true));
-        Bump(viewer, "2");
-        viewer.Close();
-        viewer.UnsavedDialog!.DiscardButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
-        Assert.Null(viewer.UnsavedDialog);
-        Assert.False(written);
-    }
-
-    [AvaloniaFact]
-    public void A_file_with_nowhere_to_save_closes_without_asking()
-    {
-        Views.ModelViewer viewer = Open(ShaderValuesTests.Triangle(), target: null);
-        Bump(viewer, "2");
-        Assert.False(viewer.Save());
-        viewer.Close();
-        Assert.Null(viewer.UnsavedDialog);
     }
 
     [AvaloniaFact]

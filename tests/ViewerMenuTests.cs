@@ -64,7 +64,7 @@ public sealed class ViewerMenuTests
         Views.ModelViewer viewer = Open(Textured(), new SaveTarget(_ => { }));
         Views.Controls.ViewerMenuRow menus = viewer.Menus;
         Assert.Equal(["File", "Edit"], menus.Titles);
-        Assert.Equal(["Save", "Save as…", "-", "Embedded textures…", "Extract all textures…", "-", "Close"],
+        Assert.Equal(["Save", "Save as…", "-", "Embedded textures…", "Extract all textures…"],
             menus.ItemsOf("File").Select(item => item.Text));
         Assert.Equal(["Undo", "Redo", "-", "Reset the picked shader's values", "Reset every shader value"],
             menus.ItemsOf("Edit").Select(item => item.Text));
@@ -106,7 +106,8 @@ public sealed class ViewerMenuTests
         viewer.Command('Z');
         Bump(viewer, "4");
         Assert.False(viewer.Command('Y'));
-        Assert.True(viewer.Command('W'));
+        // Closing is the window's, by its tab.
+        Assert.False(viewer.Command('W'));
     }
 
     [AvaloniaFact]
@@ -125,12 +126,12 @@ public sealed class ViewerMenuTests
         string copy = folder.File("copy.ydr");
         Assert.Equal(2.5f, ShaderEdits.Current(FiveFury.Ydr.Ydr.Read(File.ReadAllBytes(copy)).Drawable.Materials[0], "bumpiness")[0]);
         Assert.Equal("Save tri.ydr as", Assert.Single(dialogs.Titles));
-        Assert.Equal("copy.ydr", viewer.TitleText.Text);
+        Assert.Equal(("copy.ydr", false), (viewer.DocumentName, viewer.Dirty));
         Assert.False(viewer.ShaderEdits.Dirty);
 
         // From now on Save saves there.
         Bump(viewer, "3");
-        Assert.Equal("copy.ydr *", viewer.TitleText.Text);
+        Assert.Equal(("copy.ydr", true), (viewer.DocumentName, viewer.Dirty));
         Assert.True(viewer.Save());
         Wait(viewer.Saving);
         Assert.Equal(3f, ShaderEdits.Current(FiveFury.Ydr.Ydr.Read(File.ReadAllBytes(copy)).Drawable.Materials[0], "bumpiness")[0]);
@@ -153,7 +154,7 @@ public sealed class ViewerMenuTests
         Assert.True(saving.Result, viewer.StatusText.Text);
         Assert.True(File.Exists(folder.File("tri.backup.ydr")));
         Assert.Equal([(byte)1, 2, 3], File.ReadAllBytes(beside));
-        Assert.Equal("tri.backup.ydr", viewer.TitleText.Text);
+        Assert.Equal(("tri.backup.ydr", false), (viewer.DocumentName, viewer.Dirty));
 
         // Typed without one, a file of the name it gets is there, which the dialog didn't ask about replacing.
         viewer.Dialogs = new FakeDialogs { SaveFile = folder.File("tri") };
@@ -240,7 +241,7 @@ public sealed class ViewerMenuTests
         {
             var viewer = new Views.ModelViewer(file);
             Assert.Equal(["File"], viewer.Menus.Titles);
-            Assert.Equal([("Save as…", "Ctrl+Shift+S", true), ("-", "", false), ("Close", "Ctrl+W", true)], viewer.Menus.ItemsOf("File"));
+            Assert.Equal([("Save as…", "Ctrl+Shift+S", true)], viewer.Menus.ItemsOf("File"));
         }
         // A drawable keeps both, whatever it has to offer now.
         var drawable = new Views.ModelViewer(new ModelFile("tri.ydr", Textured()));
@@ -260,7 +261,7 @@ public sealed class ViewerMenuTests
         Wait(viewer.Saving);
         Assert.Equal(box, File.ReadAllBytes(folder.File("copy.ybn")));
         Assert.Equal("Save box.ybn as", Assert.Single(dialogs.Titles));
-        Assert.Equal("copy.ybn", viewer.TitleText.Text);
+        Assert.Equal(("copy.ybn", false), (viewer.DocumentName, viewer.Dirty));
         Assert.Equal("Saved copy.ybn", viewer.StatusText.Text);
         // A file of the name with the extension added, which wasn't the one picked, isn't replaced.
         File.WriteAllBytes(folder.File("other.ybn"), [9]);

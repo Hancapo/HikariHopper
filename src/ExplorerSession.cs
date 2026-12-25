@@ -59,27 +59,19 @@ public sealed class ExplorerSession : IStartupSession
     /// <summary>The image viewer while one is open.</summary>
     public ImageViewer? ImageViewer { get; private set; }
 
-    /// <summary>The 3D viewer open over the window, for a model opened with no tab to have it; or that of the tab shown.</summary>
-    public ModelViewer? ModelViewer => modelModal ?? ModelPageOf(Tabs.ActiveBridge)?.Viewer;
-
-    private ModelViewer? modelModal;
+    /// <summary>The 3D viewer of the tab shown; none when it shows no model.</summary>
+    public ModelViewer? ModelViewer => ModelPageOf(Tabs.ActiveBridge)?.Viewer;
 
     /// <summary>The page of a tab that shows a model; none for another.</summary>
     internal ModelPage? ModelPageOf(ExplorerViewModel tab) => modelPages.GetValueOrDefault(tab);
 
-    /// <summary>Every 3D viewer open, and the tab it is on, or was opened from.</summary>
-    internal IReadOnlyList<(ModelViewer Viewer, ExplorerViewModel? Tab)> ModelViewers =>
-    [
-        .. modelPages.Where(page => page.Value.Viewer is not null).Select(page => (page.Value.Viewer!, (ExplorerViewModel?)page.Key)),
-        .. modelModal is { } modal ? [(modal, ModelViewerTab)] : Array.Empty<(ModelViewer, ExplorerViewModel?)>(),
-    ];
+    /// <summary>Every 3D viewer open, and the tab it is on.</summary>
+    internal IEnumerable<(ModelViewer Viewer, ExplorerViewModel Tab)> ModelViewers =>
+        modelPages.Where(page => page.Value.Viewer is not null).Select(page => (page.Value.Viewer!, page.Key));
 
     /// <summary>The texture editor a tab's model has its textures opened in: the tab's own, or one over a model's own tab.</summary>
     internal TextureEditor? ModelTextureEditor(ExplorerViewModel tab) =>
         tab.IsFileTab ? modelTextureEditors.GetValueOrDefault(tab) : textureEditors.GetValueOrDefault(tab);
-
-    /// <summary>The tab the 3D viewer over the window was opened from.</summary>
-    public ExplorerViewModel? ModelViewerTab { get; private set; }
 
     /// <summary>The prompt asking about unsaved files before the app or a tab closes, while it is up.</summary>
     public UnsavedFilesDialog? UnsavedPrompt { get; private set; }
@@ -190,27 +182,12 @@ public sealed class ExplorerSession : IStartupSession
 
     private void OnModelFileOpened(object? sender, ModelFile file)
     {
-        Logger.Information("Opening {File} in the model viewer", file.Name);
-        if (sender is ExplorerViewModel { IsFileTab: true } tab)
-        {
-            if (!modelPages.TryGetValue(tab, out ModelPage? page))
-                modelPages[tab] = page = new ModelPage(tab);
-            page.Show(file);
+        if (sender is not ExplorerViewModel { IsFileTab: true } tab)
             return;
-        }
-        modelModal?.Close();
-        var viewer = new ModelViewer(file) { Anchor = window?.ExplorerScreenHost };
-        modelModal = viewer;
-        ModelViewerTab = sender as ExplorerViewModel;
-        viewer.Closed += (_, _) =>
-        {
-            if (ReferenceEquals(modelModal, viewer))
-            {
-                modelModal = null;
-                ModelViewerTab = null;
-            }
-        };
-        viewer.Present();
+        Logger.Information("Opening {File} in the model viewer", file.Name);
+        if (!modelPages.TryGetValue(tab, out ModelPage? page))
+            modelPages[tab] = page = new ModelPage(tab);
+        page.Show(file);
     }
 
     private void OnImageFileOpened(object? sender, ImageViewerViewModel image)
@@ -254,18 +231,11 @@ public sealed class ExplorerSession : IStartupSession
         return false;
     }
 
-    /// <summary>A tab is about to close: as the window, for the files it has unsaved and the viewers it opened.</summary>
+    /// <summary>A tab is about to close: as the window, for the files it has unsaved.</summary>
     private void ConfirmTabClose(ExplorerViewModel tab, Action close)
     {
-        if (askingToClose)
-            return;
-        Closing = AskThenClose(tab, () =>
-        {
-            // What the tab opened goes with it, its changes saved or let go by now.
-            if (ReferenceEquals(ModelViewerTab, tab))
-                modelModal?.CloseWithoutAsking();
-            close();
-        });
+        if (!askingToClose)
+            Closing = AskThenClose(tab, close);
     }
 
     /// <summary>

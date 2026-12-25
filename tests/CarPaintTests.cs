@@ -306,7 +306,7 @@ public sealed class CarPaintTests
         viewer.TogglePaint();
         TestWait.Pump(50);
         Assert.Null(viewer.PaintPanel);
-        viewer.Close();
+        viewer.Discard();
         window.Close();
     }
 
@@ -362,7 +362,7 @@ public sealed class CarPaintTests
         TestWait.Pump(50);
         Assert.Equal([silver.X, silver.Y, silver.Z], Drawn());
         Assert.Equal(4, viewer.PaintIndices[0]);
-        viewer.Close();
+        viewer.Discard();
         window.Close();
     }
 
@@ -394,10 +394,10 @@ public sealed class CarPaintTests
         Views.ModelViewer loose = Open(new ModelFile("car.ydr", Car()));
         Assert.False(loose.PaintWell.IsVisible);
         Assert.Equal(150 / 255f, loose.Surfaces!.Materials[0].Gta().Uniforms[16], 4);
-        loose.Close();
+        loose.Discard();
         // Something that isn't a vehicle, from a game: no well either.
         Views.ModelViewer prop = Open(new ModelFile("prop.ydr", Prop()) { GamePaints = Task.FromResult<CarPaints?>(Paints) });
         Assert.False(prop.PaintWell.IsVisible);
-        prop.Close();
+        prop.Discard();
     }
 }

@@ -306,7 +306,7 @@ public sealed class ShaderValuesTests
         bump.FinishTyping(keep: true);
         Assert.False(viewer.ShaderEdits.Dirty);
         Assert.Equal(1 / 3f, ShaderEdits.Current(viewer.Card.Material!, "bumpiness")[0]);
-        viewer.Close();
+        viewer.Discard();
     }
 
     private static Views.ModelViewer Open(byte[] ydr)
@@ -392,7 +392,7 @@ public sealed class ShaderValuesTests
         Assert.False(viewer.PickAt(new Vector3(9, 9, 3), -Vector3.UnitZ));
         Assert.True(viewer.PickAt(new Vector3(.2f, .2f, 3), -Vector3.UnitZ));
         Assert.False(viewer.CardOverlay.IsWanted);
-        viewer.Close();
+        viewer.Discard();
     }
 
     [AvaloniaFact]
@@ -576,6 +576,6 @@ public sealed class ShaderValuesTests
         Assert.Equal(before, bump.Value);
         Assert.Equal(before, viewer.Surfaces.Materials[0].Gta().Uniforms[3]);
         Assert.False(viewer.ShaderEdits.Dirty);
-        viewer.Close();
+        viewer.Discard();
     }
 }
