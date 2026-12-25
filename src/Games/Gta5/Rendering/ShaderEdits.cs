@@ -172,6 +172,10 @@ internal sealed class ShaderEdits
         Close();
         DrawableMaterial copy = material.Clone();
         ushort before = geometry.MaterialIndex;
+        // The values changed already are the copy's as well, and so is what the file has for them.
+        Dictionary<string, float[]>? own = originals.TryGetValue(material, out var changed) ? new(changed, StringComparer.Ordinal) : null;
+        if (own is not null)
+            originals[copy] = own;
         list.Add(copy);
         geometry.MaterialIndex = (ushort)(list.Count - 1);
         splits.Add(copy);
@@ -187,6 +191,8 @@ internal sealed class ShaderEdits
             },
             Redo = () =>
             {
+                if (own is not null)
+                    originals[copy] = own;
                 list.Add(copy);
                 geometry.MaterialIndex = (ushort)(list.Count - 1);
                 splits.Add(copy);

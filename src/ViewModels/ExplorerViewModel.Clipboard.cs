@@ -41,7 +41,7 @@ public sealed partial class ExplorerViewModel
             }
             return await PutOnClipboard(paths, noun);
         }
-        clipboardStaging?.Cleanup();
+        clipboardStaging?.Retire();
         var staging = new DragStaging();
         clipboardStaging = staging;
         return StartReadOperation($"Copying {noun}…", () => Provider.ExportEntries(selection, staging.Name),

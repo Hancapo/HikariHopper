@@ -213,6 +213,12 @@ internal sealed class GpuDevice
     internal const string LostMessage = "The GPU device was lost. Restart HikariHopper to see the 3D view again.";
 
     /// <summary>
+    /// Whether an error is one that drawing fails with: the GPU layer's, or Direct3D's own. The view that met it stops,
+    /// saying why, and the app goes on.
+    /// </summary>
+    internal static bool IsFailure(Exception error) => error is InvalidOperationException or GpuException or SharpGen.Runtime.SharpGenException;
+
+    /// <summary>
     /// Whether an error is the device being lost: reported by the device's lost callback, or met first as a call on it
     /// fails (a swap chain that gives errors, a map that can't be made).
     /// </summary>

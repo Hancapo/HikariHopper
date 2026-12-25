@@ -233,10 +233,7 @@ public sealed partial class ExplorerViewModel
         searching = false;
         Filters = SearchFilters.None;
         CountSearchTypes(false);
-        searchRun?.Cancel();
-        if (searchIndex is not null)
-            searchIndex.Changed -= OnSearchIndexChanged;
-        searchIndex = null;
+        LeaveSearchIndex();
         searchHits = [];
         folderPattern = null;
         appliedSearchKey = "";
@@ -244,6 +241,15 @@ public sealed partial class ExplorerViewModel
         RefreshEntries();
         RaiseAll(SearchProperties);
         RaiseAll(CountsProperties);
+    }
+
+    // The index is the game's, shared by its tabs and kept: it doesn't keep a tab that no longer searches.
+    private void LeaveSearchIndex()
+    {
+        searchRun?.Cancel();
+        if (searchIndex is not null)
+            searchIndex.Changed -= OnSearchIndexChanged;
+        searchIndex = null;
     }
 
     public void SetSearchText(string text)
@@ -379,7 +385,8 @@ public sealed partial class ExplorerViewModel
         bool again = key == appliedSearchKey;
         appliedSearchKey = key;
         searchedComplete = complete;
-        if (again && hits.Count == searchHits.Count && hits.Select(hit => hit.Path).SequenceEqual(searchHits.Select(hit => hit.Path), StringComparer.Ordinal))
+        if (again && hits.Count == searchHits.Count && hits.Zip(searchHits).All(pair => pair.First.Path == pair.Second.Path
+            && pair.First.Size == pair.Second.Size && pair.First.CompressedSize == pair.Second.CompressedSize))
         {
             RaiseAll(SearchProperties);
             return;
@@ -530,11 +537,18 @@ public sealed partial class ExplorerViewModel
                 {
                     if (reader.InArchive)
                         reader.ShowGame();
+                    // Each folder listed once, however many of the results are in it.
+                    var folders = new Dictionary<string, Dictionary<string, EntryRecord>>(StringComparer.OrdinalIgnoreCase);
                     foreach (HitPlace place in group)
                     {
-                        string folder = Path.GetDirectoryName(place.Hit.Path.Replace('/', Path.DirectorySeparatorChar)) ?? "";
-                        records.Add(reader.GameEntries(folder.Length == 0 ? "." : folder.Replace('\\', '/'))
-                            .FirstOrDefault(entry => string.Equals(entry.Name, place.Hit.Name, StringComparison.OrdinalIgnoreCase))
+                        string folder = place.Hit.Location;
+                        if (!folders.TryGetValue(folder, out Dictionary<string, EntryRecord>? listed))
+                        {
+                            folders.Add(folder, listed = new Dictionary<string, EntryRecord>(StringComparer.OrdinalIgnoreCase));
+                            foreach (EntryRecord entry in reader.GameEntries(folder.Length == 0 ? "." : folder))
+                                listed.TryAdd(entry.Name, entry);
+                        }
+                        records.Add(listed.GetValueOrDefault(place.Hit.Name)
                             ?? throw new FileNotFoundException($"{place.Hit.Name} is no longer there"));
                     }
                 }
@@ -794,7 +808,7 @@ public sealed partial class ExplorerViewModel
 
     private bool CopySearchFiles(IReadOnlyList<SearchHit> hits, string noun)
     {
-        clipboardStaging?.Cleanup();
+        clipboardStaging?.Retire();
         var staging = new DragStaging();
         clipboardStaging = staging;
         return StartReadOperation($"Copying {noun}…", ReaderWork(hits, (reader, records) => reader.ExportEntries(records, staging.Name)),
