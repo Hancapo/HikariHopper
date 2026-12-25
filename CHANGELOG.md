@@ -62,7 +62,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Removed
 
-- Removed the “Click a placement to select it” hint from the world viewer. The readout now shows only while something is selected.
+- Removed the “Click a placement to select it” hint from the world viewer. The readout now shows only while something is selected. ([#546](https://github.com/Hancapo/HikariHopper/pull/546))
 
 ### Performance
 
