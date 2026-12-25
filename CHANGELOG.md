@@ -27,7 +27,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - Kept the selection on a visible texture after deleting one from a filtered list. ([#510](https://github.com/Hancapo/HikariHopper/pull/510))
 - Fixed compressed files disappearing from size-filtered searches when subfolders were included. ([#511](https://github.com/Hancapo/HikariHopper/pull/511))
-- Fixed tabs staying in memory when they were closed during a search or after showing the world.
+- Fixed tabs staying in memory when they were closed during a search or after showing the world. ([#529](https://github.com/Hancapo/HikariHopper/pull/529))
 
 #### Red Dead Redemption 2
 
