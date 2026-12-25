@@ -38,13 +38,12 @@
             <ContentControl Name="ViewerHost" DockPanel.Dock="Right" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
             <v:ViewportHost Name="View" />
           </DockPanel>
-          <!-- Drawn over the view in a window of its own (ViewportOverlay), at its top left while the folder's files are
-               hidden: brings them back. -->
+          <!-- Drawn over the view in a window of its own (ViewportOverlay), at its top left: shows and hides the
+               folder's files. -->
           <Panel Name="ToolsHolder" IsVisible="False">
             <c:RoundedClip Name="FilesTab" Radius="{x:Static ui:Theme.ControlRadius}">
-              <c:ChromeToolButton Name="ShowFilesButton" Width="30" Height="26" Bordered="False" Segment="True" CornerRadius="0"
-                                  IconKind="parts" IconSize="14" IconThickness="1.5" Foreground="{x:Static ui:Theme.TextRow}"
-                                  AutomationProperties.Name="Show the folder’s files" />
+              <c:ChromeToolButton Name="FilesButton" Width="30" Height="26" Bordered="False" Segment="True" CornerRadius="0"
+                                  IconKind="parts" IconSize="14" IconThickness="1.5" Foreground="{x:Static ui:Theme.TextRow}" />
             </c:RoundedClip>
           </Panel>
         </Panel>

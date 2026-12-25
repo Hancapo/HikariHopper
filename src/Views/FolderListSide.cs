@@ -1,12 +1,13 @@
 using System.ComponentModel;
 using Avalonia.Controls;
 using HikariHopper.ViewModels;
+using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
 /// <summary>
-/// The list of a folder's files at the left of a file's own tab, slid shut and open. Whether it shows, and how wide it is,
-/// is one choice for every tab.
+/// The list of a folder's files at the left of a file's own tab, slid shut and open by a button beside it, which is always
+/// there. Whether it shows, and how wide it is, is one choice for every tab.
 /// </summary>
 internal sealed class FolderListSide
 {
@@ -15,14 +16,17 @@ internal sealed class FolderListSide
     private readonly ExplorerViewModel tab;
     private readonly FolderFileList list;
     private readonly SidePanelSlide slide;
+    private readonly ChromeToolButton button;
 
-    /// <param name="moved">Told how much of the list shows, from 0 to 1: for the button that brings it back.</param>
-    public FolderListSide(ExplorerViewModel tab, Grid split, Control frame, FolderFileList list, Control handle, Action<double> moved)
+    /// <param name="button">Shows and hides the list; raised while it shows.</param>
+    public FolderListSide(ExplorerViewModel tab, Grid split, Control frame, FolderFileList list, Control handle, ChromeToolButton button)
     {
+        this.button = button;
+        button.Click += (_, _) => tab.SetFoldersVisible(!tab.FoldersVisible);
         this.tab = tab;
         this.list = list;
         list.DataContext = tab;
-        slide = new SidePanelSlide(split, frame, list, handle, FolderPanel.MinimumWidth) { Moved = moved };
+        slide = new SidePanelSlide(split, frame, list, handle, FolderPanel.MinimumWidth);
         tab.PropertyChanged += OnTabChanged;
         Refresh(animate: false);
     }
@@ -44,7 +48,12 @@ internal sealed class FolderListSide
 
     private void Refresh(bool animate)
     {
-        slide.Show(tab.FoldersVisible, animate, animate ? null : width);
+        bool shown = tab.FoldersVisible;
+        string says = shown ? "Hide the folder’s files" : "Show the folder’s files";
+        button.Sunken = shown;
+        ThemedToolTip.Set(button, says);
+        Avalonia.Automation.AutomationProperties.SetName(button, says);
+        slide.Show(shown, animate, animate ? null : width);
         KeepWidth();
     }
 

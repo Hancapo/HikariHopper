@@ -49,8 +49,6 @@ public partial class TextureRail : UserControl
         FiltersButton.Click += (_, _) => FiltersRequested?.Invoke(this, EventArgs.Empty);
         ThemedToolTip.Set(FiltersButton, "Filter by format, resolution, alpha, mipmaps or changes");
         SortButton.Click += (_, _) => OpenSortMenu();
-        FolderButton.Click += (_, _) => ShowFolderRequested?.Invoke(this, EventArgs.Empty);
-        ThemedToolTip.Set(FolderButton, "Show the folder’s files");
         ThemedToolTip.Set(ClearButton, "Clear search (Esc)");
         ThemedToolTip.Set(SortButton, "Sort textures");
         contextMenu.ResizeRequested += (_, _) => ResizeRequested?.Invoke(this, EventArgs.Empty);
@@ -74,17 +72,6 @@ public partial class TextureRail : UserControl
     public event EventHandler? RemoveRequested;
 
     internal event EventHandler? FiltersRequested;
-
-    /// <summary>The folder's other dictionaries, hidden, should be shown again.</summary>
-    internal event EventHandler? ShowFolderRequested;
-
-    /// <summary>How far out the button that brings those back is, from 0, gone, to 1.</summary>
-    internal void ShowFolderButton(double shown)
-    {
-        FolderSlot.IsVisible = shown > 0;
-        FolderSlot.Width = (FolderButton.Margin.Left + FolderButton.Width) * shown;
-        FolderSlot.Opacity = shown;
-    }
 
     /// <summary>The rail's context menu (QML <c>textureContextMenu</c>).</summary>
     public TextureContextMenu ContextMenuPopup => contextMenu;

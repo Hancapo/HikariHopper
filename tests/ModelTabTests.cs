@@ -152,15 +152,18 @@ public sealed class ModelTabTests : ExplorerTestBase
         Assert.True(Viewer.PartsShown);
         double X(Control control) => control.TranslatePoint(default, window)!.Value.X;
         Assert.True(X(Viewer.Parts) > X(Page.View) + Page.View.Bounds.Width - 1);
-        // The list is hidden until its button over the view is pressed, which goes then.
+        // The list is hidden until its button over the view is pressed, which stays to hide it again.
         Assert.Null(Page.FolderList);
         Assert.True(Page.FilesTabOverlay.IsShown);
         PixelPoint corner = Page.View.PointToScreen(default);
         Assert.Equal(new PixelPoint(corner.X + 8, corner.Y + 8), Page.FilesTabOverlay.Window!.Position);
-        Page.ShowFilesButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Page.FilesButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         TestWait.Until(() => Page.FolderHandle.IsVisible, "the list to slide open");
         window.CaptureRenderedFrame()?.Dispose();
-        Assert.False(Page.FilesTabOverlay.IsShown);
+        Assert.True(Page.FilesTabOverlay.IsShown);
+        Assert.True(Page.FilesButton.Sunken);
+        corner = Page.View.PointToScreen(default);
+        Assert.Equal(new PixelPoint(corner.X + 8, corner.Y + 8), Page.FilesTabOverlay.Window!.Position);
         FolderFileList list = Page.FolderList!;
         Assert.Equal(["a.ydr", "b.ydr", "c.ydr"], list.Rows.Select(row => row.Item!.Name));
         Assert.True(X(list) < X(Page.View));

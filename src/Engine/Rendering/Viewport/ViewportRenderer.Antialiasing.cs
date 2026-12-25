@@ -93,9 +93,20 @@ internal sealed unsafe partial class ViewportRenderer
                 },
             ],
         });
+        cornersBuffer = device.CreateBuffer(new BufferDescriptor { Size = CornersBytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
         presentLayout = device.CreateBindGroupLayout(new BindGroupLayoutDescriptor
         {
-            Entries = [FloatTexture(0, ShaderStage.Fragment), FloatTexture(1, ShaderStage.Fragment)],
+            Entries =
+            [
+                FloatTexture(0, ShaderStage.Fragment),
+                FloatTexture(1, ShaderStage.Fragment),
+                new BindGroupLayoutEntry
+                {
+                    Binding = 2,
+                    Visibility = ShaderStage.Fragment,
+                    Buffer = new BufferBindingLayout { Type = BufferBindingType.Uniform, MinBindingSize = CornersBytes },
+                },
+            ],
         });
 
         Lazy<ShaderModule> cmaa = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "post/cmaa2", Code = Module("post/cmaa2") }));
@@ -141,6 +152,7 @@ internal sealed unsafe partial class ViewportRenderer
         edgesTexture?.Destroy();
         foreach (Buffer? buffer in new[] { cmaaCandidates, cmaaHeads, cmaaItems, cmaaLocations })
             buffer?.Destroy();
+        WriteCorners();
         uint w = (uint)width, h = (uint)height;
         frameTexture = device.CreateTexture(new TextureDescriptor
         {
@@ -226,7 +238,12 @@ internal sealed unsafe partial class ViewportRenderer
         presentGroup = device.CreateBindGroup(new BindGroupDescriptor
         {
             Layout = presentLayout!,
-            Entries = [new BindGroupEntry { Binding = 0, TextureView = frameView }, new BindGroupEntry { Binding = 1, TextureView = blendedView }],
+            Entries =
+            [
+                new BindGroupEntry { Binding = 0, TextureView = frameView },
+                new BindGroupEntry { Binding = 1, TextureView = blendedView },
+                Whole(2, cornersBuffer),
+            ],
         });
     }
 
@@ -262,6 +279,24 @@ internal sealed unsafe partial class ViewportRenderer
         pass.End();
     }
 
+    private const int CornersBytes = 32;
+    private Buffer? cornersBuffer;
+    private ViewCorners corners;
+
+    /// <summary>The corners of the panel the view is in, which it draws; square ones to start with.</summary>
+    internal ViewCorners Corners
+    {
+        get => corners;
+        set
+        {
+            corners = value;
+            WriteCorners();
+        }
+    }
+
+    private void WriteCorners() => queue.WriteBuffer(cornersBuffer!, 0, (ReadOnlySpan<float>)
+        [corners.Behind.X, corners.Behind.Y, corners.Behind.Z, corners.Radius, width, height, corners.Left ? 1 : 0, corners.Right ? 1 : 0]);
+
     /// <summary>The frame, with its anti-aliased pixels over it, to the window.</summary>
     private void Present(CommandEncoder encoder, TextureView window)
     {
@@ -284,3 +319,8 @@ internal sealed unsafe partial class ViewportRenderer
             buffer?.Destroy();
     }
 }
+
+/// <summary>
+/// A view's rounded corners: their radius in pixels, on which sides, and the linear colour behind the panel it is in.
+/// </summary>
+internal readonly record struct ViewCorners(float Radius, bool Left, bool Right, System.Numerics.Vector4 Behind);

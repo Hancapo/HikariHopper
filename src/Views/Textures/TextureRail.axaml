@@ -72,12 +72,10 @@
   </UserControl.Styles>
   <DockPanel>
     <DockPanel DockPanel.Dock="Top" Background="{x:Static ui:Theme.ChromeBg}">
-    <!-- On a file's tab with the folder's files hidden: brings them back. -->
-    <Panel Name="FolderSlot" DockPanel.Dock="Left" Width="0" ClipToBounds="True" IsVisible="False">
-    <c:ChromeToolButton Name="FolderButton" Margin="8,0,0,0" Width="26" Height="26"
-                        HorizontalAlignment="Left" VerticalAlignment="Center" Bordered="False" InWell="True" CornerRadius="{x:Static ui:Theme.InnerCorner}"
-                        IconKind="parts" IconSize="15" IconThickness="1.7" AutomationProperties.Name="Show the folder’s files" />
-    </Panel>
+    <!-- On a file's own tab: shows and hides the folder's other files. -->
+    <c:ChromeToolButton Name="FolderButton" DockPanel.Dock="Left" Margin="8,0,0,0" Width="26" Height="26" IsVisible="False"
+                        VerticalAlignment="Center" Bordered="False" InWell="True" CornerRadius="{x:Static ui:Theme.InnerCorner}"
+                        IconKind="parts" IconSize="15" IconThickness="1.7" />
     <Grid ColumnDefinitions="*,Auto,Auto" Height="{x:Static ui:Theme.TextureToolbarHeight}" Background="{x:Static ui:Theme.ChromeBg}">
       <Border Grid.ColumnSpan="3" Height="1" VerticalAlignment="Bottom" Background="{x:Static ui:Theme.BorderHard}" />
       <c:FlatTextField Name="SearchField" Margin="8,0,6,0" Height="26"

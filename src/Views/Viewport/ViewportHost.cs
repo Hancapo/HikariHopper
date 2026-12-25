@@ -125,6 +125,26 @@ internal sealed partial class ViewportHost : NativeControlHost
         KeyForwarded = null;
     }
 
+    private (double Radius, bool Left, bool Right) corners;
+
+    /// <summary>
+    /// Rounds the view's corners on a side or both, as the panel it is in has them: a native window isn't cut by it, so
+    /// it draws the window's base colour there.
+    /// </summary>
+    internal void RoundCorners(double radius, bool left, bool right)
+    {
+        corners = (radius, left, right);
+        ApplyCorners();
+    }
+
+    private void ApplyCorners()
+    {
+        if (renderer is null)
+            return;
+        double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        renderer.Corners = new ViewCorners((float)(corners.Radius * scale), corners.Left, corners.Right, ViewportPalette.ToLinear(Rendering.ThemeColours.WindowBg));
+    }
+
     /// <summary>Whether the sun casts shadows: the graphics setting, which every viewer draws with.</summary>
     public bool Shadows
     {
@@ -481,6 +501,7 @@ internal sealed partial class ViewportHost : NativeControlHost
             ApplyGraphics();
             renderer.Camera.Free = free;
             renderer.WorldShown = world;
+            ApplyCorners();
             if (surfaces is not null)
             {
                 renderer.Show(surfaces);
@@ -553,6 +574,7 @@ internal sealed partial class ViewportHost : NativeControlHost
                 if (width != surfaceWidth || height != surfaceHeight)
                 {
                     renderer.Resize(width, height);
+                    ApplyCorners();
                     (surfaceWidth, surfaceHeight) = (width, height);
                 }
                 Fly(renderer.Camera);

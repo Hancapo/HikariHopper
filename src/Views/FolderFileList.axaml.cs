@@ -25,8 +25,6 @@ public partial class FolderFileList : UserControl
     {
         InitializeComponent();
         wheel = SmoothScrolling.Attach(Scroller);
-        HideButton.Click += (_, _) => tab?.SetFoldersVisible(false);
-        ThemedToolTip.Set(HideButton, "Hide the folder’s files");
         KindSwitch.Sides.Add(new SwitchSide { Icon = "models", Label = "Models", Width = 26, IconSize = 13 });
         KindSwitch.Sides.Add(new SwitchSide { Icon = "textures", Label = "Texture dictionaries", Width = 26, IconSize = 13 });
         KindSwitch.RefreshSides();

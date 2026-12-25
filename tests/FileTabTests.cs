@@ -276,9 +276,14 @@ public sealed class FileTabTests : ExplorerTestBase
         Activate(Open(), "a.ytd");
         // Not there until it is asked for.
         Assert.Null(Editor.FolderList);
-        Assert.True(Editor.Rail.FolderSlot.IsVisible);
-        Active.SetFoldersVisible(true);
-        TestWait.Until(() => !Editor.Rail.FolderSlot.IsVisible, "the list to slide open");
+        ChromeToolButton button = Editor.Rail.FolderButton;
+        Assert.True(button.IsVisible);
+        Assert.False(button.Sunken);
+        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        TestWait.Until(() => Editor.FolderHandle.IsVisible, "the list to slide open");
+        // The button stays, raised, to hide it again.
+        Assert.True(button.IsVisible);
+        Assert.True(button.Sunken);
         window.CaptureRenderedFrame()?.Dispose();
         FolderFileList list = Editor.FolderList!;
         Assert.Equal(["a.ytd", "b.ytd", "c.ytd"], list.Rows.Select(row => row.Item!.Name));
@@ -423,11 +428,11 @@ public sealed class FileTabTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void TheListSlidesShutAndTheButtonThatBringsItBackComesOut()
+    public void TheListSlidesShutAndBackOpen()
     {
         Activate(Open(), "a.ytd");
         Active.SetFoldersVisible(true);
-        TestWait.Until(() => !Editor.Rail.FolderSlot.IsVisible, "the list to slide open");
+        TestWait.Until(() => Editor.FolderHandle.IsVisible, "the list to slide open");
         window.CaptureRenderedFrame()?.Dispose();
         TextureEditor editor = Editor;
         double width = editor.FolderFrame.Bounds.Width;
@@ -438,16 +443,13 @@ public sealed class FileTabTests : ExplorerTestBase
             Active.SetFoldersVisible(false);
             TestWait.Pump(600);
             Assert.InRange(editor.FolderFrame.Bounds.Width, 1, width - 1);
-            Assert.InRange(editor.Rail.FolderSlot.Bounds.Width, 1, 33);
             TestWait.Until(() => !editor.FolderFrame.IsVisible, "the list to slide shut");
-            window.CaptureRenderedFrame()?.Dispose();
-            Assert.Equal(34, editor.Rail.FolderSlot.Bounds.Width);
 
             // Asked back, it comes out to the width it had.
             Active.SetFoldersVisible(true);
             TestWait.Pump(600);
             Assert.InRange(editor.FolderFrame.Bounds.Width, 1, width - 1);
-            TestWait.Until(() => !editor.Rail.FolderSlot.IsVisible, "the list to slide open");
+            TestWait.Until(() => editor.FolderHandle.IsVisible, "the list to slide open");
             window.CaptureRenderedFrame()?.Dispose();
             Assert.Equal(width, editor.FolderFrame.Bounds.Width, 1);
         }

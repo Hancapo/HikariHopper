@@ -34,9 +34,8 @@ public partial class TextureEditor
         Sides.Margin = WorkspaceView.PanelMargin;
         BodyFrame.CornerRadius = Ui.Theme.PanelCorner;
         BodyFrame.Background = Ui.Theme.AppBg;
-        Rail.ShowFolderRequested += (_, _) => tab.SetFoldersVisible(true);
-        // As the list slides shut, the button that brings it back comes out, and the other way round.
-        folderSide = new FolderListSide(tab, Sides, FolderFrame, FolderFiles, FolderHandle, shown => Rail.ShowFolderButton(1 - shown));
+        Rail.FolderButton.IsVisible = true;
+        folderSide = new FolderListSide(tab, Sides, FolderFrame, FolderFiles, FolderHandle, Rail.FolderButton);
     }
 
     /// <summary>The list of the folder's dictionaries, while it is shown.</summary>

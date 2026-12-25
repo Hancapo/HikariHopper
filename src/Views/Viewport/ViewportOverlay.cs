@@ -69,7 +69,7 @@ internal sealed class ViewportOverlay
 
     private void OnLayoutUpdated(object? sender, EventArgs e)
     {
-        if (window?.IsVisible == true && viewport.IsAttachedToVisualTree() && viewport.PointToScreen(default) != corner)
+        if (wanted && viewport.IsAttachedToVisualTree() && (window?.IsVisible != true || viewport.PointToScreen(default) != corner))
             Place();
     }
 

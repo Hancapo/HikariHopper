@@ -39,12 +39,17 @@ public partial class ModelPage : UserControl
         TabBar.DataContext = tab;
         ToolsHolder.Children.Clear();
         WindowToolTip.SetIsEnabled(FilesTab, true);
-        ThemedToolTip.Set(ShowFilesButton, "Show the folder’s files");
-        ShowFilesButton.Click += (_, _) => tab.SetFoldersVisible(true);
-        filesTab = new ViewportOverlay(View, FilesTab, left: Ui.Theme.ToolStripInset, top: Ui.Theme.ToolStripInset);
+        filesTab = new ViewportOverlay(View, FilesTab, left: Ui.Theme.ToolStripInset, top: Ui.Theme.ToolStripInset) { IsWanted = true };
         // The debug overlay past it.
-        View.PerformanceOverlayLeft = Ui.Theme.ToolStripInset * 2 + ShowFilesButton.Width;
-        folderSide = new FolderListSide(tab, Sides, FolderFrame, FolderFiles, FolderHandle, shown => filesTab.IsWanted = shown <= 0);
+        View.PerformanceOverlayLeft = Ui.Theme.ToolStripInset * 2 + FilesButton.Width;
+        folderSide = new FolderListSide(tab, Sides, FolderFrame, FolderFiles, FolderHandle, FilesButton);
+        // The view's corners are the panel's: on the right too, unless the parts are there.
+        ViewerHost.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == BoundsProperty)
+                RoundCorners();
+        };
+        RoundCorners();
         tab.PropertyChanged += OnTabChanged;
         ShowEdition();
     }
@@ -57,8 +62,10 @@ public partial class ModelPage : UserControl
 
     internal FileTabBar Toolbar => TabBar;
 
-    /// <summary>The window over the view of the button that brings the folder's files back.</summary>
+    /// <summary>The window over the view of the button that shows and hides the folder's files.</summary>
     internal ViewportOverlay FilesTabOverlay => filesTab;
+
+    private void RoundCorners() => View.RoundCorners(Ui.Theme.PanelRadius, left: true, right: ViewerHost.Bounds.Width < 1);
 
     /// <summary>Shows a model in place of the one before, which is let go; what the view draws stays until this one is read.</summary>
     internal void Show(ModelFile file)
