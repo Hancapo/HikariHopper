@@ -55,6 +55,44 @@ public sealed class SearchModeTests : ExplorerTestBase
         Assert.Equal(16384, result.Size);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATabClosedWhileItSearchesIsLetGoOf(bool last)
+    {
+        Game();
+        var tabs = new ExplorerTabsViewModel();
+        WeakReference closed = SearchAndClose(tabs, last);
+        for (int i = 0; i < 20 && closed.IsAlive; i++)
+        {
+            TestWait.Pump(20);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+        // The last tab stays, with nothing open and no search.
+        Assert.Equal(last, closed.IsAlive);
+        Assert.False(tabs.ActiveBridge.IsSearching);
+    }
+
+    // Apart, and without an await, so nothing here holds the tab.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private WeakReference SearchAndClose(ExplorerTabsViewModel tabs, bool last)
+    {
+        if (!last)
+            tabs.NewTab();
+        ExplorerViewModel tab = tabs.ActiveBridge;
+        tab.OpenGame(Work);
+        Settle(tabs);
+        // Its world too, which the game's tabs share.
+        tab.ShowWorld();
+        tab.ShowFiles();
+        tab.BeginSearch();
+        tab.SetSearchText("prop_");
+        TestWait.Until(() => tab.SearchHitCount == 2, "the results");
+        tabs.CloseTab(last ? 0 : 1);
+        return new WeakReference(tab);
+    }
+
     [AvaloniaFact]
     public async Task FileFiltersWorkWithoutANameFollowTheScopeAndEndWithTheSearch()
     {

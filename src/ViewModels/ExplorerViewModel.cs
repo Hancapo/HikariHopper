@@ -739,6 +739,8 @@ public sealed partial class ExplorerViewModel : ObservableObject
     {
         if (EntryOperationBusy)
             return;
+        if (searching)
+            EndSearch();
         Provider.Close();
         LoadBookmarks();
         LeaveWorld();
