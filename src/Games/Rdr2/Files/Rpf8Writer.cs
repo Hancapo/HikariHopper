@@ -110,7 +110,7 @@ public sealed class Rpf8Writer : ArchiveWriting
                 }
                 // The last moment to stop: after this the archive is the new one.
                 OperationProgress.Current.Check();
-                File.Move(staging, path, overwrite: true);
+                PutInPlace(staging, path);
             }
             finally
             {

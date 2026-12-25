@@ -45,6 +45,12 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
             ? Rendering.Rdr2Sky.Read(sources.Read, () => Rendering.Rdr2SkyDome.Read(sources, Crypto), () => Rendering.Rdr2Grading.Read(sources, Crypto))
             : null);
 
+    protected override void Close()
+    {
+        lock (Gate)
+            Reads.Dispose();
+    }
+
     /// <summary>HikariHopper's RDR2 world cache format; RedFury checks its own inside the file.</summary>
     private const string CacheVersion = "hh-rdr2-world-1";
 
@@ -54,6 +60,20 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
         report(new WorldProgress("Reading the game's content", null));
         WorldGameSource sources = WorldGameSource.ForGame(root, crypto);
         var reads = new RpfReadSession(crypto);
+        try
+        {
+            return Build(root, crypto, sources, reads, report, cancellation);
+        }
+        catch
+        {
+            reads.Dispose();
+            throw;
+        }
+    }
+
+    private static Rdr2WorldIndex Build(string root, Rdr2Crypto crypto, WorldGameSource sources, RpfReadSession reads,
+        Action<WorldProgress> report, CancellationToken cancellation)
+    {
         RpfTextureCatalog assets = sources.CreateBaseCatalog(readSession: reads);
         // The archives' scan is the index's and the streaming's alike: it overlaps reading the cache.
         Task scanning = Task.Run(() => assets.Scan(cancellation), cancellation);

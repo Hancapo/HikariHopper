@@ -25,6 +25,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Fixed
 
+- Fixed changes to a game’s archives failing once its world had been opened. The world reloads with your changes the next time you show it.
 - Kept the selection on a visible texture after deleting one from a filtered list. ([#510](https://github.com/Hancapo/HikariHopper/pull/510))
 - Fixed compressed files disappearing from size-filtered searches when subfolders were included. ([#511](https://github.com/Hancapo/HikariHopper/pull/511))
 

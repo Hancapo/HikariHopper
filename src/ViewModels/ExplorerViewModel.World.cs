@@ -186,8 +186,24 @@ public sealed partial class ExplorerViewModel
     private void OnWorldProgress(WorldProgress progress) =>
         Avalonia.Threading.Dispatcher.UIThread.Post(PublishWorldIndex);
 
-    private void OnWorldIndexChanged() =>
-        Avalonia.Threading.Dispatcher.UIThread.Post(PublishWorldIndex);
+    // At once on the UI thread, which waits there for the world to let go of an archive it's about to change.
+    private void OnWorldIndexChanged()
+    {
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+            PublishWorldIndex();
+        else
+            Avalonia.Threading.Dispatcher.UIThread.Post(PublishWorldIndex);
+    }
+
+    /// <summary>
+    /// Has the world's index made again if it was let go of for a change to the game's archives
+    /// (<see cref="GameWorld.LetGo"/>), while the tab shows the world.
+    /// </summary>
+    internal void ResumeWorld()
+    {
+        if (InWorld && world is { IsIdle: true })
+            EnsureWorld();
+    }
 
     private void PublishWorldIndex()
     {
