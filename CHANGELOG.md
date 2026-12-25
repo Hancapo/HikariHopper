@@ -35,6 +35,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Added a warning before deleting files the Recycle Bin can’t hold. They were deleted for good without asking. ([#528](https://github.com/Hancapo/HikariHopper/pull/528))
 - Fixed tabs staying in memory when they were closed during a search or after showing the world. ([#529](https://github.com/Hancapo/HikariHopper/pull/529))
 - Fixed search results showing old file sizes after a file changed. ([#530](https://github.com/Hancapo/HikariHopper/pull/530))
+- Fixed quality loss when replacing a texture with a DDS that differs only in its sRGB setting. Its pixels are now kept as they are. ([#532](https://github.com/Hancapo/HikariHopper/pull/532))
 
 #### Red Dead Redemption 2
 

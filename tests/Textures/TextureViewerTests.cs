@@ -719,6 +719,24 @@ public sealed class TextureViewerTests
         Assert.Equal(["Replace texture from image"], dialogs.Titles);
     }
 
+    [AvaloniaFact]
+    public void ReplacingWithADdsThatOnlySaysItsSrgbKeepsItsPixels()
+    {
+        using var folder = new TempFolder();
+        var random = new Random(3);
+        byte[] noise = new byte[32 * 32 * 4];
+        random.NextBytes(noise);
+        TextureSurface painted = TextureCodec.Encode(new RgbaImage(32, 32, noise), new TextureEncodingOptions { Format = TextureFormat.BC7UnormSrgb });
+        File.WriteAllBytes(folder.File("painted.dds"), DdsCodec.Write(painted));
+        DictionaryTexture source = TextureSet.Gta5([Texture.Encode(Solid(32, 32, 9, 9, 9, 255), new TextureEncodingOptions { Format = TextureFormat.BC7Unorm }, "paint")],
+            GameTarget.Legacy).Textures[0];
+
+        DictionaryTexture replaced = TextureOperations.ReplaceFromImage(source, folder.File("painted.dds"), 32, 32, generateMipmaps: true, mipStopSize: 4);
+
+        Assert.Equal(("paint", TextureFormat.BC7Unorm, painted.MipCount), (replaced.Name, replaced.Format, replaced.MipCount));
+        Assert.True(replaced.Surface.Data.Span.SequenceEqual(painted.Data.Span));
+    }
+
     internal static byte[] FirstPixel(Bitmap bitmap)
     {
         nint buffer = System.Runtime.InteropServices.Marshal.AllocHGlobal(4);
