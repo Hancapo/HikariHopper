@@ -14,7 +14,8 @@ internal sealed record FileTabRequest(TabLocation File, bool Keep);
 /// </summary>
 public sealed partial class ExplorerViewModel
 {
-    internal const string FolderListKey = "textures/folderList";
+    // Whether the folder's files are listed beside the one open: one choice for every file's tab, hidden until asked for.
+    internal const string FolderListKey = "files/folderList";
 
     private readonly ItemCollection<EntryItem> dictionaries = [];
     private bool isTemporary;

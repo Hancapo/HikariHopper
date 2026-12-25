@@ -274,6 +274,11 @@ public sealed class FileTabTests : ExplorerTestBase
     public void TheListBesideTheTexturesShowsAnotherFileWithAClick()
     {
         Activate(Open(), "a.ytd");
+        // Not there until it is asked for.
+        Assert.Null(Editor.FolderList);
+        Assert.True(Editor.Rail.FolderSlot.IsVisible);
+        Active.SetFoldersVisible(true);
+        TestWait.Until(() => !Editor.Rail.FolderSlot.IsVisible, "the list to slide open");
         window.CaptureRenderedFrame()?.Dispose();
         FolderFileList list = Editor.FolderList!;
         Assert.Equal(["a.ytd", "b.ytd", "c.ytd"], list.Rows.Select(row => row.Item!.Name));
@@ -308,6 +313,7 @@ public sealed class FileTabTests : ExplorerTestBase
         Active.OpenGame(Work);
         Settle(Active);
         Activate(Active, "brofx_mansion_18_interior_furniture_kitchen.ytd");
+        Active.SetFoldersVisible(true);
         window.CaptureRenderedFrame()?.Dispose();
         // What the label draws, rather than its text: the runs of its one line.
         static string Drawn(Visual row) => string.Concat(row.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text!.StartsWith("brofx"))
@@ -420,6 +426,8 @@ public sealed class FileTabTests : ExplorerTestBase
     public void TheListSlidesShutAndTheButtonThatBringsItBackComesOut()
     {
         Activate(Open(), "a.ytd");
+        Active.SetFoldersVisible(true);
+        TestWait.Until(() => !Editor.Rail.FolderSlot.IsVisible, "the list to slide open");
         window.CaptureRenderedFrame()?.Dispose();
         TextureEditor editor = Editor;
         double width = editor.FolderFrame.Bounds.Width;
