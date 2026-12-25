@@ -6,6 +6,7 @@ using DogsFury.Materials;
 using DogsFury.Textures;
 using Texture = HikariHopper.Textures.DictionaryTexture;
 
+using HikariHopper.Core;
 using HikariHopper.Rendering;
 
 namespace HikariHopper.Games.WatchDogs;
@@ -13,13 +14,19 @@ namespace HikariHopper.Games.WatchDogs;
 /// <summary>
 /// What a Watch Dogs scene reads from the game's shaders archive, each once: the material descriptors
 /// (engine\shaders\materialdescriptors\&lt;type&gt;.xml) and the texture profiles (engine\shaders\textureprofiles.xml),
-/// whose colour space says whether a texture is read as sRGB; and the textures themselves, each loaded once.
+/// whose colour space says whether a texture is read as sRGB; and the textures themselves, each loaded once, for every
+/// asset of a world that binds it.
 /// </summary>
 internal sealed class WatchDogsShaderFiles(Func<string, byte[]?>? files, WatchDogsShaderFiles? shared = null)
 {
-    // The world shares descriptors and profiles between jobs. Each asset owns its textures.
+    // How much of the textures read lately a world keeps for its next assets. Most bind the same few atlases: a
+    // street's 2,400 assets bind 14.8 GB of textures, 0.3 GB of them different, and this finds all but 2% of the rest.
+    private const long TextureBudget = 128L * 1024 * 1024;
+
+    // What a world's assets share, whichever threads read them.
     private sealed class Metadata(Func<string, byte[]?>? read)
     {
+        public readonly RecentReads<string, (Texture Texture, bool Srgb)?> Textures = new(TextureBudget, StringComparer.OrdinalIgnoreCase);
         public readonly ConcurrentDictionary<string, MaterialDescriptor?> Descriptors = new(StringComparer.OrdinalIgnoreCase);
         public readonly Lazy<WatchDogsEnvironment?> Environment = new(() => WatchDogsEnvironment.Read(read));
         public readonly Lazy<Dictionary<int, bool>> Profiles = new(() => SrgbProfiles(read));
@@ -47,6 +54,7 @@ internal sealed class WatchDogsShaderFiles(Func<string, byte[]?>? files, WatchDo
         return new Texture(high.Name, new TextureSurface(high.Width, high.Height, high.Format, low.MipCount + 1, pixels));
     }
 
+    // The ones this asset binds.
     private readonly Dictionary<string, (Texture Texture, bool Srgb)?> textures = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The textures loaded so far, by path.</summary>
@@ -75,9 +83,13 @@ internal sealed class WatchDogsShaderFiles(Func<string, byte[]?>? files, WatchDo
     /// <summary>A texture by path, and whether its profile reads it as sRGB; null when it isn't found or can't be read.</summary>
     public (Texture Texture, bool Srgb)? Texture(string path)
     {
-        if (textures.TryGetValue(path, out var known))
-            return known;
-        (Texture, bool)? loaded = null;
+        if (!textures.TryGetValue(path, out var texture))
+            textures[path] = texture = metadata.Textures.Get(path, () => Load(path) is { } loaded ? (loaded, loaded.Texture.Data.Length) : (null, 0));
+        return texture;
+    }
+
+    private (Texture Texture, bool Srgb)? Load(string path)
+    {
         if (files?.Invoke(path) is { } bytes)
         {
             try
@@ -85,14 +97,13 @@ internal sealed class WatchDogsShaderFiles(Func<string, byte[]?>? files, WatchDo
                 XbtFile xbt = XbtFile.Read(bytes);
                 string name = Path.GetFileNameWithoutExtension(path.Replace('\\', '/'));
                 // A profile not in the list: sRGB, as most of them are.
-                loaded = (new Texture(name, DdsCodec.Read(xbt.Dds)), metadata.Profiles.Value.GetValueOrDefault(xbt.ProfileId, true));
+                return (new Texture(name, DdsCodec.Read(xbt.Dds)), metadata.Profiles.Value.GetValueOrDefault(xbt.ProfileId, true));
             }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or ArgumentException)
             {
             }
         }
-        textures[path] = loaded;
-        return loaded;
+        return null;
     }
 
     // Each profile's id and whether its colour space is sRGB.
