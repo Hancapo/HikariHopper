@@ -130,8 +130,8 @@ public sealed partial class ExplorerTabsViewModel : ObservableObject
         if (RefusedWhileWriting(tab))
             return;
         var location = new TabLocation(file.Game, file.Folder, file.Address, OpenFile: true);
-        // A dictionary or a model has a tab of its own, whatever this one shows, once its game is open.
-        if (tab.HasWorkspace && (Textures.TextureDictionaryFormat.IsDictionary(file.Name) || ExplorerViewModel.IsModelName(file.Name)) && HasGameOpen(location))
+        // A dictionary, a model or a text has a tab of its own, whatever this one shows, once its game is open.
+        if (tab.HasWorkspace && ExplorerViewModel.KindOf(file.Name) is not null && HasGameOpen(location))
         {
             OpenFileTab(tab, new FileTabRequest(location, Keep: false));
             return;

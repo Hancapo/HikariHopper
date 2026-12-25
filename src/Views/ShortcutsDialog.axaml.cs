@@ -105,6 +105,7 @@ public partial class ShortcutsDialog : ModalSheet
             new("Ctrl++ · Ctrl+-", "Zoom in or out"),
             new("Ctrl+0", "Reset the zoom"),
             new("Alt+Z", "Word wrap"),
+            new("Ctrl+PgUp · PgDn", "The folder’s other text files"),
         ], NewArea: true),
         new("IMAGE VIEWER",
         [

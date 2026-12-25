@@ -490,7 +490,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
         MenuRow menus = Find<MenuRow>(window);
         HikariHopper.Views.Controls.RetroMenuItem Item(HikariHopper.Views.Controls.MenuBarButton title, string text) => menus.MenuFor(title).Items
-            .OfType<HikariHopper.Views.Controls.RetroMenuItem>().Single(item => item.Text == text);
+            .OfType<HikariHopper.Views.Controls.RetroMenuItem>().Single(item => item.IsVisible && item.Text == text);
         string[] edit = ["Copy", "Copy name", "Copy path", "Select all", "Search current location…"];
         string[] view = ["List view", "Folders pane"];
         // The files, all selected: their items are on.

@@ -10,7 +10,7 @@ namespace HikariHopper.Views;
 public sealed record UnsavedFile(string Name, string Where, ExplorerViewModel? Tab, Func<Task<bool>> Save, Action BringForward);
 
 /// <summary>
-/// What the session has unsaved, everywhere or in one tab: the text viewer's edits, the 3D viewer's shader values and textures, and
+/// What the session has unsaved, everywhere or in one tab: the text viewers' edits, the 3D viewers' shader values and textures, and
 /// each tab's texture document. It knows which saves are being written, waits for them, and saves the files as their
 /// own editors do.
 /// </summary>
@@ -26,9 +26,10 @@ internal sealed class UnsavedWork
     public IReadOnlyList<UnsavedFile> Files(ExplorerViewModel? tab = null)
     {
         var files = new List<UnsavedFile>();
-        if (session.TextViewer is { IsOpen: true, IsModified: true } text && Of(session.TextViewerTab, tab))
+        foreach ((TextViewer text, ExplorerViewModel owner) in session.TextViewers)
         {
-            ExplorerViewModel? owner = session.TextViewerTab;
+            if (!text.IsModified || !Of(owner, tab))
+                continue;
             files.Add(new UnsavedFile(text.DocumentName, Where("Text editor", owner), owner, text.SaveBeforeClosing,
                 () => BringForward(owner, text)));
         }
@@ -67,7 +68,7 @@ internal sealed class UnsavedWork
     /// the files another shows, and a tab doesn't close while one runs.
     /// </summary>
     public bool Busy(ExplorerViewModel? tab = null) =>
-        session.TextViewer is { IsSaving: true } && Of(session.TextViewerTab, tab)
+        session.TextViewers.Any(open => open.Viewer.IsSaving && Of(open.Tab, tab))
         || session.ModelViewers.Any(open => open.Viewer.IsSaving && Of(open.Tab, tab))
         || session.Tabs.Tabs.Any(each => Of(each, tab) && (each.TextureViewer.OperationBusy || each.ModelTexturesOpen?.OperationBusy == true)
             || each.LocalEntryOperationBusy);

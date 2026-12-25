@@ -177,7 +177,7 @@ public sealed class ModelTabTests : ExplorerTestBase
         list.Open("t.ytd", keep: false);
         Loaded();
         Assert.Equal("Home >t.ytd~", Strip());
-        Assert.False(Active.ListsModels);
+        Assert.Equal(TabFileKind.Textures, Active.ListedKind);
 
         // The parts, hidden, are hidden for the next model too.
         Active.OpenFolderFile("b.ydr");

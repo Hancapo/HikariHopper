@@ -58,6 +58,7 @@ public sealed partial class ExplorerTabsViewModel
         }
         if (!tab!.ShowFile(file))
         {
+            request.Unreadable = true;
             // Said where the file was opened from: the tab made for it goes, one that showed another file still does.
             string reason = tab.Status;
             if (made)

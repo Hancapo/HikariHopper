@@ -11,7 +11,8 @@ using HikariHopper.Views.Controls;
 namespace HikariHopper.Views;
 
 /// <summary>
-/// A text file, shown over the main window like the texture editor and edited as typed: TXT, XML and META, JSON,
+/// A text file, shown on a tab of its own (<see cref="TextPage"/>) or, the app's own notices, over the main window like
+/// the texture editor, and edited as typed: TXT, XML and META, JSON,
 /// CSV, INI and the rest <see cref="TextDocument"/> knows. The text is coloured, selectable and searchable;
 /// long lines can wrap, the type can be zoomed, and a CSV file reads as a table (or as text, which is where it is
 /// edited). Save puts it back where it was read from, in its own encoding and line endings; closing with changes
@@ -119,7 +120,7 @@ public partial class TextViewer : UserControl, IModalContent
     /// <summary>The control the viewer opens over, in the main window.</summary>
     public Control? Anchor { get; set; }
 
-    public bool IsOpen => overlay?.IsShown == true;
+    public bool IsOpen => InTab ? !closed : overlay?.IsShown == true;
 
     /// <summary>The viewer closed.</summary>
     public event EventHandler? Closed;
@@ -156,8 +157,6 @@ public partial class TextViewer : UserControl, IModalContent
     // Whether the viewer has closed, or may close with its changes unsaved (they were saved, or the dialog was told not to).
     private bool closed;
     private bool closeApproved;
-    // What to do once the viewer has closed (open another file in it), unless the closing is cancelled.
-    private Action? afterClose;
     private TextureUnsavedChangesDialog? unsavedDialog;
 
     /// <summary>The dialog asking whether to save before the viewer closes, while it is open.</summary>
@@ -177,36 +176,9 @@ public partial class TextViewer : UserControl, IModalContent
             findAgain.Stop();
             overlay?.Close();
         }
-        Action? next = afterClose;
-        afterClose = null;
-        next?.Invoke();
     }
 
-    /// <summary>
-    /// Closes the viewer as <see cref="Close"/> does, then runs <paramref name="next"/>: at once, or once the changes are
-    /// saved or let go. Cancelled, the viewer stays and <paramref name="next"/> never runs.
-    /// </summary>
-    public void CloseThen(Action next)
-    {
-        if (UnsavedDialog is not null)
-            return;
-        afterClose = next;
-        Close();
-    }
-
-    /// <summary>Escape: clears the find (and goes back to the text) first, then closes.</summary>
-    void IModalContent.RequestClose()
-    {
-        if (UnsavedDialog is not null)
-            return;
-        if (!string.IsNullOrEmpty(FindField.Text) || FindField.IsKeyboardFocusWithin)
-        {
-            FindField.Text = "";
-            FocusBody();
-            return;
-        }
-        Close();
-    }
+    void IModalContent.RequestClose() => Escape();
 
     /// <summary>
     /// Asks whether to save the changes before the viewer closes: Save closes it once they are saved (into a file picked
@@ -225,14 +197,14 @@ public partial class TextViewer : UserControl, IModalContent
                 Close();
             }
             else
-                StayOpen();
+                FocusBody();
         };
         dialog.DiscardRequested += (_, _) =>
         {
             closeApproved = true;
             Close();
         };
-        dialog.Rejected += (_, _) => StayOpen();
+        dialog.Rejected += (_, _) => FocusBody();
         unsavedDialog = dialog;
         dialog.Open(DialogLayer);
     }
@@ -246,22 +218,6 @@ public partial class TextViewer : UserControl, IModalContent
     {
         bool saved = saveTarget is not null ? Save() && await Saving : await SaveAs();
         return saved && !Lines.IsModified;
-    }
-
-    /// <summary>Closes the viewer without asking, its changes let go: its tab closes, and was told not to save them.</summary>
-    internal void CloseWithoutAsking()
-    {
-        closeApproved = true;
-        afterClose = null;
-        UnsavedDialog?.Close();
-        Close();
-    }
-
-    // The closing was called off: nothing waits on it, and the text has the keyboard again.
-    private void StayOpen()
-    {
-        afterClose = null;
-        FocusBody();
     }
 
     /// <summary>Shows the CSV as a table, or as text.</summary>
@@ -466,8 +422,13 @@ public partial class TextViewer : UserControl, IModalContent
         EndingText.IsVisible = document.LineEnding.Length > 0;
     }
 
-    /// <summary>The file's name in the title, marked with an asterisk while it has unsaved changes.</summary>
-    private void RefreshTitle() => TitleText.Text = Lines.IsModified ? $"{documentName} *" : documentName;
+    /// <summary>The file's name in the title, marked with an asterisk while it has unsaved changes; its tab marks them its own way.</summary>
+    private void RefreshTitle()
+    {
+        TitleText.Text = Lines.IsModified ? $"{documentName} *" : documentName;
+        if (!closed)
+            fileTab?.SetFileModified(Lines.IsModified);
+    }
 
     // An edit, an undo or a redo: the title, the facts and the caret catch up; the table and the find follow later.
     private void OnTextChanged()
@@ -540,6 +501,8 @@ public partial class TextViewer : UserControl, IModalContent
                 saveTarget = target;
                 documentName = name;
                 TitleGlyph.FileKind = RpfProvider.FileKind(name);
+                if (!closed)
+                    fileTab?.FileSavedAs(path);
             }))
             return false;
         return await Saving;
@@ -660,7 +623,8 @@ public partial class TextViewer : UserControl, IModalContent
         FindField.SelectAll();
     }
 
-    private void FocusBody()
+    /// <summary>Gives the keyboard to the text, or to the table.</summary>
+    internal void FocusBody()
     {
         if (ShowingTable)
             Table.Focus();
@@ -698,7 +662,8 @@ public partial class TextViewer : UserControl, IModalContent
             case Key.F when ctrl:
                 FocusFind();
                 break;
-            case Key.W when ctrl:
+            // A tab's is the window's to close.
+            case Key.W when ctrl && !InTab:
                 Close();
                 break;
             case Key.F3:

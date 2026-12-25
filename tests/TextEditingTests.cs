@@ -399,12 +399,11 @@ public sealed class TextEditingTests : ExplorerTestBase
         Settle(bridge);
         Assert.True(bridge.GoToAddress(@"data.rpf\notes"));
         Settle(bridge);
-        TextFile? opened = null;
-        bridge.TextFileOpened += (_, file) => opened = file;
+        Func<TextFile?> opened = TextsOpened(tabs);
         bridge.ActivateEntry(RowFor(bridge, "readme.txt"));
-        Assert.NotNull(opened?.SaveTarget);
+        Assert.NotNull(opened()?.SaveTarget);
 
-        var viewer = new TextViewer(opened!);
+        var viewer = new TextViewer(opened()!);
         viewer.Lines.MoveCaret(new TextPosition(1, 5));
         viewer.Lines.Type("!");
         // Just after the game opens, the folder tree is still looking into its RPFs on a worker of its own, which holds
@@ -423,7 +422,7 @@ public sealed class TextEditingTests : ExplorerTestBase
         Settle(bridge);
         Assert.Equal("hello\nworld!\n"u8.ToArray(), ReadSavedEntry(archivePath, "notes/readme.txt"));
         Assert.Equal("untouched"u8.ToArray(), ReadSavedEntry(archivePath, "notes/keep.txt"));
-        Assert.Equal("Saved readme.txt", bridge.Status);
+        Assert.Equal("Saved readme.txt", tabs.ActiveBridge.Status);
     }
 
     private sealed class SaveDialogs(string? path) : IFileDialogs
@@ -542,40 +541,6 @@ public sealed class TextEditingTests : ExplorerTestBase
         Pump(400);
         Assert.False(viewer.IsOpen);
         Assert.Null(written);
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public void OpeningAnotherFileOverChangesAsksAndCancelledKeepsTheFirst()
-    {
-        (MainWindow window, ExplorerSession session) = Explorer(("a.txt", "first"), ("b.txt", "second"));
-        Activate(session, "a.txt");
-        TextViewer first = session.TextViewer!;
-        first.Lines.Type("1");
-
-        // Cancelled, the first stays, and the second doesn't open.
-        Activate(session, "b.txt");
-        Assert.Same(first, session.TextViewer);
-        Assert.NotNull(first.UnsavedDialog);
-        Click(first.UnsavedDialog!.CancelButton);
-        Pump(400);
-        Assert.Same(first, session.TextViewer);
-        Assert.True(first.IsOpen);
-
-        // Don't save: the first goes unsaved and the second opens.
-        Activate(session, "b.txt");
-        Click(first.UnsavedDialog!.DiscardButton);
-        Pump(400);
-        TextViewer second = session.TextViewer!;
-        Assert.NotSame(first, second);
-        Assert.Equal("b.txt", second.TitleText.Text);
-        Assert.True(second.IsOpen);
-        Assert.False(first.IsOpen);
-        Assert.Equal("first", File.ReadAllText(Path.Combine(Work, "a.txt")));
-
-        // Unchanged, the next file opens over it at once.
-        Activate(session, "a.txt");
-        Assert.Equal("a.txt", session.TextViewer!.TitleText.Text);
         window.Close();
     }
 
@@ -703,12 +668,11 @@ public sealed class TextEditingTests : ExplorerTestBase
         tabs.NewTab();
         ExplorerViewModel peer = tabs.ActiveBridge;
         peer.OpenArchive(path);
-        TextFile? opened = null;
-        first.TextFileOpened += (_, file) => opened = file;
+        Func<TextFile?> opened = TextsOpened(tabs);
         first.ActivateEntry(RowFor(first, "readme.txt"));
-        Assert.NotNull(opened?.SaveTarget);
+        Assert.NotNull(opened()?.SaveTarget);
 
-        var viewer = new TextViewer(opened!);
+        var viewer = new TextViewer(opened()!);
         viewer.Lines.MoveCaret(new TextPosition(0, 5));
         viewer.Lines.Type("!");
         var changes = new List<string?>();

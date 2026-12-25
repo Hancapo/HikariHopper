@@ -14,21 +14,20 @@ namespace HikariHopper.Views;
 
 /// <summary>
 /// The files of an open one's folder, of its kind, that one marked. A click shows another in the temporary tab, a
-/// double-click keeps it. A switch lists the folder's models or its texture dictionaries. Its DataContext is the tab.
+/// double-click keeps it. A switch lists its files of another kind, when it has any. Its DataContext is the tab.
 /// </summary>
 public partial class FolderFileList : UserControl
 {
     private readonly SmoothScrolling wheel;
     private ExplorerViewModel? tab;
+    // The kinds the switch offers, side by side.
+    private IReadOnlyList<TabFileKind> kinds = [];
 
     public FolderFileList()
     {
         InitializeComponent();
         wheel = SmoothScrolling.Attach(Scroller);
-        KindSwitch.Sides.Add(new SwitchSide { Icon = "models", Label = "Models", Width = 26, IconSize = 13 });
-        KindSwitch.Sides.Add(new SwitchSide { Icon = "textures", Label = "Texture dictionaries", Width = 26, IconSize = 13 });
-        KindSwitch.RefreshSides();
-        KindSwitch.SideRequested += (_, side) => tab?.ListsModels = side == 0;
+        KindSwitch.SideRequested += (_, side) => tab?.ListedKind = kinds[side];
         Avalonia.Automation.AutomationProperties.SetName(KindSwitch, "Files listed");
     }
 
@@ -37,8 +36,12 @@ public partial class FolderFileList : UserControl
     // Names that go by with another extension beside them (a model and its collision): those rows say theirs.
     private HashSet<string> shared = [];
 
-    /// <summary>What a row says: the name alone, or whole when only its extension tells it from another.</summary>
-    internal string LabelOf(string name) => Path.GetFileNameWithoutExtension(name) is var stem && shared.Contains(stem) ? name : stem;
+    /// <summary>
+    /// What a row says: the name alone, or whole when only its extension tells it from another; a text's always, whose
+    /// extension says what it is for.
+    /// </summary>
+    internal string LabelOf(string name) => tab?.ListedKind == TabFileKind.Text ? name
+        : Path.GetFileNameWithoutExtension(name) is var stem && shared.Contains(stem) ? name : stem;
 
     /// <summary>The rows drawn, for tests.</summary>
     internal IReadOnlyList<FolderFileRow> Rows =>
@@ -66,7 +69,7 @@ public partial class FolderFileList : UserControl
     private void OnTabChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(ExplorerViewModel.TabTitle) or nameof(ExplorerViewModel.FilePath)
-            or nameof(ExplorerViewModel.ListsModels) or nameof(ExplorerViewModel.FolderHasBothKinds))
+            or nameof(ExplorerViewModel.ListedKind) or nameof(ExplorerViewModel.FolderKinds))
             Refresh();
     }
 
@@ -77,13 +80,29 @@ public partial class FolderFileList : UserControl
         PathSegment? folder = tab.NavigationPathSegments.LastOrDefault();
         FolderName.Text = folder?.Label ?? tab.RootTitle;
         FolderGlyph.Kind = folder?.Archive == true || folder is null && tab.ArchiveIsRoot ? "archive" : "folder";
-        KindSwitch.IsVisible = tab.FolderHasBothKinds;
-        KindSwitch.SelectedIndex = tab.ListsModels ? 0 : 1;
+        RefreshKinds(tab);
         shared = [.. tab.FolderFiles.GroupBy(item => Path.GetFileNameWithoutExtension(item.Name), StringComparer.OrdinalIgnoreCase)
             .Where(group => group.Skip(1).Any()).Select(group => group.Key)];
         foreach (FolderFileRow row in Rows)
             row.Refresh();
         Dispatcher.UIThread.Post(ShowCurrent, DispatcherPriority.Loaded);
+    }
+
+    private void RefreshKinds(ExplorerViewModel tab)
+    {
+        if (!kinds.SequenceEqual(tab.FolderKinds))
+        {
+            kinds = tab.FolderKinds;
+            KindSwitch.Sides.Clear();
+            KindSwitch.Sides.AddRange(kinds.Select(kind => new SwitchSide
+            {
+                Icon = kind switch { TabFileKind.Model => "models", TabFileKind.Textures => "textures", _ => "text" },
+                Label = kind switch { TabFileKind.Model => "Models", TabFileKind.Textures => "Texture dictionaries", _ => "Text files" },
+                Width = 26, IconSize = 13,
+            }));
+        }
+        KindSwitch.IsVisible = kinds.Count > 1;
+        KindSwitch.SelectedIndex = kinds.ToList().IndexOf(tab.ListedKind);
     }
 
     private void ShowCurrent()
