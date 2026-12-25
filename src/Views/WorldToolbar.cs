@@ -10,8 +10,8 @@ namespace HikariHopper.Views;
 
 /// <summary>
 /// The World side's toolbar, over the top of its view (mockup C): the tools (select, move, rotate, scale), whether the
-/// gizmo follows the world's axes or the placement's own and whether it snaps, framing what's selected, and undo and
-/// redo. Each group is a strip of segments, as the model viewer's tool strip is; the tool in hand and the switches that
+/// gizmo follows the world's axes or the placement's own and whether it snaps, framing what's selected, undo and redo,
+/// and the shelf of the game's objects, for a game that lists them. Each group is a strip of segments, as the model viewer's tool strip is; the tool in hand and the switches that
 /// are on are pressed in. What it sets is <see cref="WorldToolSettings"/>'s.
 /// </summary>
 internal sealed class WorldToolbar : Border
@@ -19,6 +19,7 @@ internal sealed class WorldToolbar : Border
     private readonly Dictionary<WorldTool, ChromeToolButton> tools = [];
     private readonly ChromeToolButton space;
     private readonly ChromeToolButton snap;
+    private readonly Control objects;
 
     public WorldToolbar()
     {
@@ -37,6 +38,10 @@ internal sealed class WorldToolbar : Border
         Undo = Button("undo", "Undo  Ctrl+Z", () => UndoRequested?.Invoke());
         Redo = Button("redo", "Redo  Ctrl+Y", () => RedoRequested?.Invoke());
         row.Children.Add(Group(Undo, Redo));
+        Objects = Button("objects", "Objects  O", () => WorldToolSettings.Objects = !WorldToolSettings.Objects);
+        objects = Group(Objects);
+        objects.IsVisible = false;
+        row.Children.Add(objects);
         Child = row;
         AttachedToVisualTree += (_, _) =>
         {
@@ -65,6 +70,16 @@ internal sealed class WorldToolbar : Border
     /// <summary>The redo button; enabled while there's a change undone to make again.</summary>
     public ChromeToolButton Redo { get; }
 
+    /// <summary>The switch of the shelf of objects; there for a game that lists them (<see cref="HasObjects"/>).</summary>
+    public ChromeToolButton Objects { get; }
+
+    /// <summary>Whether the world's game lists its objects.</summary>
+    public bool HasObjects
+    {
+        get => objects.IsVisible;
+        set => objects.IsVisible = value;
+    }
+
     /// <summary>A tool's button; for tests.</summary>
     internal ChromeToolButton ToolButton(WorldTool tool) => tools[tool];
 
@@ -85,6 +100,7 @@ internal sealed class WorldToolbar : Border
         AutomationProperties.SetName(space, local ? "Local axes" : "World axes");
         Set(space, false);
         Set(snap, WorldToolSettings.Snap);
+        Set(Objects, WorldToolSettings.Objects);
         foreach (ChromeToolButton button in new[] { Frame, Undo, Redo })
             Set(button, false);
     }
