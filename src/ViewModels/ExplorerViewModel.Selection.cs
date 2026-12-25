@@ -364,7 +364,11 @@ public sealed partial class ExplorerViewModel
 
     private void ReleaseDragStaging()
     {
-        dragStaging?.Cleanup();
+        // One never dropped holds nothing anybody reads.
+        if (EntryDragPending)
+            dragStaging?.Cleanup();
+        else
+            dragStaging?.Retire();
         dragStaging = null;
         dragPending = null;
         dragPendingHits = null;
@@ -696,6 +700,15 @@ internal sealed class DragStaging
     }
 
     public string Name { get; }
+
+    /// <summary>How long a folder another drag or copy took the place of is kept (<see cref="Retire"/>).</summary>
+    internal static TimeSpan KeptFor { get; set; } = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// Another drag or copy takes its place: it goes in a while, or as the app closes, as Explorer may still be copying
+    /// what was dropped or pasted out of it.
+    /// </summary>
+    public void Retire() => Task.Delay(KeptFor).ContinueWith(_ => Cleanup(), TaskScheduler.Default);
 
     /// <summary>Deletes the folder, ignoring errors (a drop target may still hold a file open).</summary>
     public void Cleanup()
