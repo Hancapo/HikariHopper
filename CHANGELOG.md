@@ -46,7 +46,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### Red Dead Redemption 2
 
-- Made the world open 2× faster after the first time.
+- Made the world open 2× faster after the first time. ([#541](https://github.com/Hancapo/HikariHopper/pull/541))
 
 ## [0.5.0] - 2026-12-22
 
