@@ -25,7 +25,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Fixed
 
-- Fixed graphics errors closing the whole app. The 3D view now stops and says why.
+- Fixed graphics errors closing the whole app. The 3D view now stops and says why. ([#537](https://github.com/Hancapo/HikariHopper/pull/537))
 - Kept the selection on a visible texture after deleting one from a filtered list. ([#510](https://github.com/Hancapo/HikariHopper/pull/510))
 - Fixed compressed files disappearing from size-filtered searches when subfolders were included. ([#511](https://github.com/Hancapo/HikariHopper/pull/511))
 
