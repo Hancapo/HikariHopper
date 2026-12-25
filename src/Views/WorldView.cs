@@ -127,12 +127,15 @@ internal sealed class WorldView : UserControl
                 Loading,
             },
         };
-        Shelf = new ObjectShelf { IsVisible = false };
+        Shelf = new ObjectShelf();
+        drawer = new BottomDrawer(Shelf, ObjectShelf.LeastHeight) { OpenHeight = WorldToolSettings.ObjectsHeight };
+        drawer.Moved += Viewport.DrawNow;
+        drawer.Resized += height => WorldToolSettings.ObjectsHeight = (int)height;
         Shelf.Left += Viewport.FocusViewport;
         Shelf.OpenRequested += OpenObject;
         Shelf.MenuRequested += OpenObjectMenu;
-        Grid.SetRow(Shelf, 1);
-        Content = new Panel { Children = { new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { Viewport, Shelf } }, Cover } };
+        DockPanel.SetDock(drawer, Dock.Bottom);
+        Content = new Panel { Children = { new DockPanel { Children = { drawer, Viewport } }, Cover } };
         Background = Ui.Theme.WindowBg;
         Viewport.Started += _ =>
         {
@@ -203,8 +206,10 @@ internal sealed class WorldView : UserControl
     /// <summary>The strip's window over the viewport; for tests.</summary>
     internal ViewportOverlay StripOverlay => stripOverlay;
 
-    /// <summary>The shelf of the game's objects under the view, with the toolbar while it's switched on (<see cref="WorldToolSettings.Objects"/>).</summary>
+    /// <summary>The shelf of the game's objects, which slides up under the view (<see cref="WorldToolSettings.Objects"/>).</summary>
     internal ObjectShelf Shelf { get; }
+
+    private readonly BottomDrawer drawer;
 
     /// <summary>The loading screen, shown while the world's index is made.</summary>
     internal Panel Cover { get; }
@@ -283,7 +288,7 @@ internal sealed class WorldView : UserControl
         if (bridge is not { } model)
             return;
         WorldFile? file = ModelOf(item);
-        OpenMenu(Shelf, at, item.Name, file?.Name ?? "", items =>
+        OpenMenu(Shelf, at, item.Name, string.Join(" · ", new[] { file?.Name, item.File }.Where(name => name is { Length: > 0 })), items =>
         {
             items.Item("box", "Open model", () => model.OpenWorldModel(file!), file is not null);
             items.Item("folder", "Show model in Files", () => model.ShowWorldFile(file!), file is not null);
@@ -396,13 +401,14 @@ internal sealed class WorldView : UserControl
 
     private void OnToolsChanged()
     {
-        ShowTools();
-        if (objects == WorldToolSettings.Objects)
-            return;
-        // The shelf opened takes the keyboard, to type what to look for; closed, the view has it again. Not when it only
-        // comes and goes with the toolbar.
+        bool switched = objects != WorldToolSettings.Objects;
         objects = WorldToolSettings.Objects;
-        if (Shelf.IsVisible)
+        drawer.OpenHeight = WorldToolSettings.ObjectsHeight;
+        ShowTools(slide: switched);
+        if (!switched)
+            return;
+        // The shelf opened takes the keyboard, to type what to look for; closed, the view has it again.
+        if (drawer.Shown)
             Shelf.FocusSearch();
         else if (bridge is { InWorld: true })
             Viewport.FocusViewport();
@@ -412,8 +418,8 @@ internal sealed class WorldView : UserControl
     private bool objects = WorldToolSettings.Objects;
 
     /// <summary>
-    /// A key pressed in the view: T shows or hides the toolbar; with it shown, 1 to 4 take a tool and F frames what's
-    /// selected, and O shows or hides the shelf of objects. W, A, S, D, Q and E fly the camera, so the tools have numbers.
+    /// A key pressed in the view: T shows or hides the toolbar, and O opens or closes the shelf of objects; with the
+    /// toolbar shown, 1 to 4 take a tool and F frames what's selected. W, A, S, D, Q and E fly the camera, so the tools have numbers.
     /// </summary>
     internal void Shortcut(char key)
     {
@@ -422,6 +428,11 @@ internal sealed class WorldView : UserControl
         if (key == 'T')
         {
             WorldToolSettings.Toolbar = !WorldToolSettings.Toolbar;
+            return;
+        }
+        if (key == 'O' && HasObjects)
+        {
+            WorldToolSettings.Objects = !WorldToolSettings.Objects;
             return;
         }
         if (!WorldToolSettings.Toolbar)
@@ -434,26 +445,26 @@ internal sealed class WorldView : UserControl
             case 'F':
                 FrameSelection();
                 break;
-            case 'O' when Toolbar.HasObjects:
-                WorldToolSettings.Objects = !WorldToolSettings.Objects;
-                break;
         }
     }
 
     /// <summary>
-    /// Shows the toolbar over the view while it's switched on and, with a placement picked, the strip that names it.
+    /// Shows the toolbar over the view while it's switched on and, with a placement picked, the strip that names it; and
+    /// the shelf of objects under it, sliding there with <paramref name="slide"/>.
     /// </summary>
-    private void ShowTools()
+    private void ShowTools(bool slide = false)
     {
         Rendering.WorldPick? picked = Viewport.Renderer?.WorldPicked;
         selectionName = picked is not null ? bridge?.DescribePlacement(picked)?.Name : null;
         ShowValues();
         bool shown = WorldToolSettings.Toolbar && bridge is { InWorld: true };
-        Toolbar.HasObjects = streamed is { Objects.Count: > 0 };
-        Shelf.IsVisible = shown && Toolbar.HasObjects && WorldToolSettings.Objects && !Cover.IsVisible;
+        drawer.Show(bridge is { InWorld: true } && HasObjects && WorldToolSettings.Objects && !Cover.IsVisible, slide);
         toolbarOverlay.IsWanted = shown;
         stripOverlay.IsWanted = shown && selectionName is not null;
     }
+
+    /// <summary>Whether the world's game lists its objects.</summary>
+    private bool HasObjects => streamed is { Objects.Count: > 0 };
 
     // The strip's values as the picked placement now stands, and what the toolbar can do.
     private void ShowValues()

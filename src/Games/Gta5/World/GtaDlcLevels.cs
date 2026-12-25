@@ -79,6 +79,13 @@ internal static class GtaDlcLevels
     // The updates the game loads out of the order they came out in, by their pack's folder: the one each came out after.
     private static readonly (string Late, string After)[] ReleasedAfter = [("spupgrade", "mplts")];
 
+    /// <summary>An update's name, by one of its packs' folder; the folder for one not known here.</summary>
+    internal static string NameOf(string folder) =>
+        Names.GetValueOrDefault(folder.EndsWith("_g9ec", StringComparison.OrdinalIgnoreCase) ? folder[..^"_g9ec".Length] : folder, folder);
+
+    /// <summary>Where an update comes among those known here, by its name: about as they came out, the ones not known last.</summary>
+    internal static int OrderOf(string name) => Names.Values.ToList().IndexOf(name) is >= 0 and var at ? at : int.MaxValue;
+
     private static bool IsContent(DlcPackType type) => type.Value is "EXTRACONTENT_COMPAT_PACK" or "EXTRACONTENT_PAID_PACK";
 
     // The updates' names, by their pack's folder; a pack without one here shows its folder.

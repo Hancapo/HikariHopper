@@ -8,7 +8,7 @@ using Avalonia.Threading;
 namespace HikariHopper.Views;
 
 /// <summary>
-/// Smooth mouse-wheel scrolling for a <see cref="ScrollViewer"/> that goes down, or sideways. Each notch moves a target
+/// Smooth mouse-wheel scrolling for a vertical <see cref="ScrollViewer"/>. Each notch moves a target
 /// by Windows' wheel-scroll lines × 24px and the view glides after it, once per frame, with an
 /// exponential ease-out, so a fast spin builds up speed instead of restarting every notch. Turning
 /// the wheel at either end stretches the content a little and lets it spring back.
@@ -38,11 +38,9 @@ public sealed class SmoothScrolling
     private double stretchTarget;
     private double? pending;
 
-    private readonly bool sideways;
-
-    private SmoothScrolling(ScrollViewer viewer, bool sideways)
+    private SmoothScrolling(ScrollViewer viewer)
     {
-        (this.viewer, this.sideways) = (viewer, sideways);
+        this.viewer = viewer;
         fallback = new DispatcherTimer(TimeSpan.FromMilliseconds(8), DispatcherPriority.Render, (_, _) => Step());
         viewer.AddHandler(InputElement.PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
         // A press anywhere in the view, the scrollbar included, takes over from a glide.
@@ -55,18 +53,7 @@ public sealed class SmoothScrolling
         viewer.ScrollChanged += OnScrollChanged;
     }
 
-    /// <param name="viewer">What scrolls.</param>
-    /// <param name="sideways">Whether it goes sideways, left as the wheel turns up.</param>
-    public static SmoothScrolling Attach(ScrollViewer viewer, bool sideways = false) => new(viewer, sideways);
-
-    // The view's place, and its size, along the way it goes.
-    private double Offset
-    {
-        get => sideways ? viewer.Offset.X : viewer.Offset.Y;
-        set => viewer.Offset = sideways ? viewer.Offset.WithX(value) : viewer.Offset.WithY(value);
-    }
-
-    private double Shown => sideways ? viewer.Viewport.Width : viewer.Viewport.Height;
+    public static SmoothScrolling Attach(ScrollViewer viewer) => new(viewer);
 
     /// <summary>The user took the view in hand: turned the wheel over it or pressed in it (the scrollbar too).</summary>
     public event Action? UserScrolled;
@@ -75,9 +62,9 @@ public sealed class SmoothScrolling
     public bool Animating => running;
 
     /// <summary>Where the current glide ends.</summary>
-    public double Target => running ? target : Offset;
+    public double Target => running ? target : viewer.Offset.Y;
 
-    private double Maximum => Math.Max(0, (sideways ? viewer.Extent.Width : viewer.Extent.Height) - Shown);
+    private double Maximum => Math.Max(0, viewer.Extent.Height - viewer.Viewport.Height);
 
     /// <summary>Jumps to <paramref name="y"/> (clamped), stopping any glide.</summary>
     public void ScrollTo(double y)
@@ -85,31 +72,31 @@ public sealed class SmoothScrolling
         Stop();
         // A position past the content the view has not laid out yet is applied once it has.
         pending = y > Maximum ? y : null;
-        Offset = Math.Clamp(y, 0, Maximum);
+        viewer.Offset = viewer.Offset.WithY(Math.Clamp(y, 0, Maximum));
     }
 
     /// <summary>
     /// ListView.Contain: the smallest move that shows <paramref name="top"/>…<paramref name="bottom"/>
-    /// (the top wins when the range is taller than the view); left to right for one that goes sideways.
+    /// (the top wins when the range is taller than the view).
     /// </summary>
     public void EnsureVisible(double top, double bottom)
     {
-        double offset = Offset;
-        double height = Shown;
+        double offset = viewer.Offset.Y;
+        double height = viewer.Viewport.Height;
         if (bottom > offset + height)
             offset = bottom - height;
         if (top < offset)
             offset = top;
-        if (offset != Offset)
+        if (offset != viewer.Offset.Y)
             ScrollTo(offset);
     }
 
     private void OnScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
-        if (sideways ? e.ExtentDelta.X == 0 && e.ViewportDelta.X == 0 : e.ExtentDelta.Y == 0 && e.ViewportDelta.Y == 0)
+        if (e.ExtentDelta.Y == 0 && e.ViewportDelta.Y == 0)
         {
             // Something else moved the view: it takes over.
-            if (running && Math.Abs(Offset - position) > 0.5)
+            if (running && Math.Abs(viewer.Offset.Y - position) > 0.5)
                 Stop();
             return;
         }
@@ -118,7 +105,7 @@ public sealed class SmoothScrolling
             return;
         if (y <= Maximum)
             pending = null;
-        Offset = Math.Clamp(y, 0, Maximum);
+        viewer.Offset = viewer.Offset.WithY(Math.Clamp(y, 0, Maximum));
     }
 
     private void OnWheel(object? sender, PointerWheelEventArgs e)
@@ -131,7 +118,7 @@ public sealed class SmoothScrolling
         double maximum = Maximum;
         if (!running)
         {
-            position = Offset;
+            position = viewer.Offset.Y;
             target = position;
         }
         double wanted = target - e.Delta.Y * NotchDistance;
@@ -186,7 +173,7 @@ public sealed class SmoothScrolling
         position += (target - position) * Ease(seconds, GlideSeconds);
         if (Math.Abs(target - position) < 0.5)
             position = target;
-        Offset = Math.Clamp(position, 0, Maximum);
+        viewer.Offset = viewer.Offset.WithY(Math.Clamp(position, 0, Maximum));
 
         stretch += (stretchTarget - stretch) * Ease(seconds, StretchSeconds);
         stretchTarget -= stretchTarget * Ease(seconds, ReleaseSeconds);
@@ -214,9 +201,9 @@ public sealed class SmoothScrolling
         if (stretch == 0)
             content.RenderTransform = null;
         else if (content.RenderTransform is TranslateTransform translate)
-            (translate.X, translate.Y) = sideways ? (stretch, 0d) : (0d, stretch);
+            translate.Y = stretch;
         else
-            content.RenderTransform = sideways ? new TranslateTransform(stretch, 0) : new TranslateTransform(0, stretch);
+            content.RenderTransform = new TranslateTransform(0, stretch);
     }
 
     private static int WheelScrollLines()

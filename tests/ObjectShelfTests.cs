@@ -9,6 +9,7 @@ using HikariHopper.Rendering;
 using HikariHopper.Rendering.World;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
+using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Tests;
 
@@ -22,7 +23,19 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         public readonly HashSet<uint> Read = [];
 
         public override IReadOnlyList<WorldObject> Objects { get; } = [.. names.Order(StringComparer.Ordinal).Select((name, i) =>
-            new WorldObject((uint)i + 1, name, new WorldAssetKey((uint)i + 1, name.Contains("broken", StringComparison.Ordinal) ? (byte)3 : (byte)2), 1))];
+            new WorldObject((uint)i + 1, name, new WorldAssetKey((uint)i + 1, name.Contains("broken", StringComparison.Ordinal) ? (byte)3 : (byte)2), 1,
+                $"x64/props.rpf/v_{name.Split('_')[1]}.ytyp"))];
+
+        // The benches and the signs in Street, the palms in Nature.
+        public override IReadOnlyList<WorldObjectFolder> ObjectFolders => field ??= Objects.Count == 0 ? [] :
+        [
+            Of("Street", ("Seating", "bench"), ("Signs", "sign")),
+            Of("Nature", ("Palms", "palm")),
+        ];
+
+        private WorldObjectFolder Of(string name, params (string Name, string Word)[] folders) => new(name,
+            [.. folders.Select(folder => new WorldObjectFolder(folder.Name, [], [.. Objects.Where(item => item.Name.Contains(folder.Word, StringComparison.Ordinal))]))],
+            [.. Objects.Where(item => folders.Any(folder => item.Name.Contains(folder.Word, StringComparison.Ordinal)))]);
 
         public override DrawableScene LoadScene(WorldAssetKey key)
         {
@@ -67,54 +80,202 @@ public sealed class ObjectShelfTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void The_shelf_opens_under_the_world_from_the_toolbar_or_O_and_makes_the_pictures_in_sight()
+    public void The_shelf_opens_under_the_world_from_the_status_bar_or_O_and_makes_the_pictures_in_sight()
     {
         TestGpu.Device();
         var (window, tab, world) = Open(Many, out Stocked index);
         ObjectShelf shelf = world.Shelf;
-        // The toolbar's, so not without it.
-        world.Shortcut('O');
+        StatusBar status = window.GetVisualDescendants().OfType<StatusBar>().First();
+        Border well = status.FindControl<Border>("ObjectsWell")!;
+        ChromeToolButton button = status.FindControl<ChromeToolButton>("ObjectsButton")!;
+        Assert.True(well.IsVisible);
+        Assert.False(button.Raised);
         Assert.False(shelf.IsVisible);
-        WorldToolSettings.Toolbar = true;
         double whole = world.Viewport.Bounds.Height;
         world.Shortcut('O');
         TestWait.Pump(50);
         Assert.True(WorldToolSettings.Objects);
         Assert.True(shelf.IsVisible);
-        Assert.True(world.Toolbar.Objects.Sunken);
+        Assert.True(button.Raised);
         Assert.True(world.Viewport.Bounds.Height < whole - 150);
         // Ready to type into, the first props first.
         Assert.True(shelf.Search.IsKeyboardFocusWithin);
         Assert.Equal("prop_bench_000", shelf.Tiles[0].Item!.Name);
-        Assert.InRange(shelf.Tiles.Count, 8, 16);
+        Assert.InRange(shelf.Tiles.Count, 2 * shelf.Columns, 4 * shelf.Columns);
         // Those in sight have theirs; the rest of the two hundred aren't read.
         TestWait.Until(() => shelf.Tiles.All(tile => tile.HasPicture), "the pictures in sight", 20_000);
         lock (index.Read)
-            Assert.InRange(index.Read.Count, shelf.Tiles.Count, 20);
+            Assert.InRange(index.Read.Count, shelf.Tiles.Count, 4 * shelf.Columns);
 
-        // Hidden with the toolbar, and on the Files side; closed by its button.
-        world.Shortcut('T');
-        Assert.False(shelf.IsVisible);
+        // The toolbar comes and goes over it, the keyboard left where it is: the camera's.
         window.FocusManager!.Focus(null);
         world.Shortcut('T');
         Assert.True(shelf.IsVisible);
-        // Back with the toolbar, it leaves the keyboard where it is: the camera's.
         Assert.False(shelf.Search.IsKeyboardFocusWithin);
+        // Hidden on the Files side, with its button; closed by the button.
         tab.ShowFiles();
         TestWait.Pump(50);
         Assert.False(shelf.IsVisible);
+        Assert.False(well.IsVisible);
         tab.ShowWorld();
         TestWait.Pump(50);
-        shelf.CloseButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.True(shelf.IsVisible);
+        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        TestWait.Pump(50);
         Assert.False(shelf.IsVisible);
         Assert.False(WorldToolSettings.Objects);
+        TestWait.Until(() => world.Viewport.Bounds.Height == whole, "the view its room back");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void It_slides_up_and_can_turn_round_halfway()
+    {
+        SidePanelSlide.Duration = TimeSpan.FromMilliseconds(400);
+        Ui.Motion.ReducedOverride = false;
+        try
+        {
+            var (window, _, world) = Open(["prop_bench_01"], out _);
+            double Height() => world.Shelf.FindAncestorOfType<BottomDrawer>()!.Bounds.Height;
+            world.Shortcut('O');
+            double before = 0;
+            // Up, every frame at least as far as the last.
+            TestWait.Until(() =>
+            {
+                double now = Height();
+                Assert.True(now >= before);
+                before = now;
+                return now > 60;
+            }, "the shelf on its way up");
+            Assert.True(world.Shelf.IsVisible);
+            Assert.True(Height() < WorldToolSettings.ObjectsHeight);
+            world.Shortcut('O');
+            TestWait.Until(() => !world.Shelf.IsVisible, "the shelf back down");
+            Assert.Equal(0, Height());
+            world.Shortcut('O');
+            TestWait.Until(() => Height() == WorldToolSettings.ObjectsHeight, "the shelf up");
+            window.Close();
+        }
+        finally
+        {
+            TestMotion.Restore();
+        }
+    }
+
+    [AvaloniaFact]
+    public void Its_objects_are_in_rows_the_keys_go_up_and_down_and_its_edge_is_dragged_for_more_of_them()
+    {
+        WorldToolSettings.Objects = true;
+        var (window, _, world) = Open(Many, out _);
+        ObjectShelf shelf = world.Shelf;
+        BottomDrawer drawer = shelf.FindAncestorOfType<BottomDrawer>()!;
+        int columns = shelf.Columns;
+        Assert.InRange(columns, 7, 10);
+        shelf.FocusTiles();
+        shelf.Pick(shelf.Found[1]);
+        window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        Assert.Same(shelf.Found[1 + 2 * columns], shelf.Picked);
+        window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
+        Assert.Same(shelf.Found[1 + columns], shelf.Picked);
+        // Up from the first row, to the search.
+        window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
+        window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
+        Assert.True(shelf.Search.IsKeyboardFocusWithin);
+
+        // Its edge, dragged up by a row and kept so; never down past one row, nor over most of the view.
+        double before = drawer.Bounds.Height, foot = drawer.TranslatePoint(new Point(0, before), window)!.Value.Y;
+        Assert.Equal(WorldToolSettings.ObjectsHeight, before);
+        void Drag(double by)
+        {
+            Point edge = drawer.TranslatePoint(new Point(500, 4), window)!.Value;
+            window.MouseDown(edge, MouseButton.Left);
+            window.MouseMove(edge.WithY(edge.Y + by / 2));
+            TestWait.Pump(20);
+            window.MouseMove(edge.WithY(edge.Y + by));
+            TestWait.Pump(20);
+            window.MouseUp(edge.WithY(edge.Y + by), MouseButton.Left);
+            TestWait.Pump(20);
+        }
+        Drag(-80);
+        Assert.Equal(before + 80, drawer.Bounds.Height);
+        Assert.Equal(before + 80, WorldToolSettings.ObjectsHeight);
+        Assert.Equal(foot, drawer.TranslatePoint(new Point(0, drawer.Bounds.Height), window)!.Value.Y);
+        Drag(700);
+        Assert.Equal(ObjectShelf.LeastHeight, drawer.Bounds.Height);
+        Drag(-900);
+        Assert.InRange(drawer.Bounds.Height, before + 100, 600);
+
+        // A narrower window has fewer in a row, the one at the top still in it.
+        shelf.Pick(shelf.Found[^1]);
+        window.Width = 1000;
+        TestWait.Pump(100);
+        Assert.True(shelf.Columns < columns);
+        Assert.Equal(shelf.Found, shelf.Found.Distinct());
+        Assert.All(shelf.Tiles, tile => Assert.NotNull(tile.Item));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Its_folders_open_and_show_their_objects_and_the_search_looks_in_the_one_picked()
+    {
+        WorldToolSettings.Objects = true;
+        var (window, _, world) = Open(Many, out _);
+        ObjectShelf shelf = world.Shelf;
+        ObjectFolderTree folders = shelf.Folders;
+        void Click(string name, double x)
+        {
+            ObjectFolderRow row = folders.Rows.First(row => row.Line!.Name == name);
+            Point at = row.TranslatePoint(new Point(x, 12), window)!.Value;
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+            TestWait.Pump(50);
+        }
+        string[] Lines() => [.. folders.Lines.Select(line => line.Name)];
+        Assert.Equal(["All objects", "Street", "Nature"], Lines());
+        Assert.Equal("204 objects", shelf.Counted);
+
+        // One of folders shows all of theirs, and opens; one inside it its own, and the file they're from.
+        Click("Street", 60);
+        Assert.Equal(["All objects", "Street", "Seating", "Signs", "Nature"], Lines());
+        Assert.Equal("201 objects", shelf.Counted);
+        Click("Signs", 60);
+        Assert.Equal("prop_broken_sign", Assert.Single(shelf.Found).Name);
+        Assert.Equal("v_broken.ytyp · 1", shelf.Counted);
+        Assert.Equal("Search in Signs", shelf.Search.PlaceholderText);
+        shelf.Search.Text = "palm";
+        Assert.Equal("No object in Signs is called “palm”", shelf.Nothing);
+        shelf.Search.Text = "";
+
+        // The arrow keys: up the folders, closing the one they're in, to all of them; Enter to the objects.
+        window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
+        Assert.Equal("Seating", folders.Picked!.Name);
+        window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.None);
+        Assert.Equal("Street", folders.Picked!.Name);
+        window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.None);
+        Assert.Equal(["All objects", "Street", "Nature"], Lines());
+        window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
+        window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
+        Assert.Equal("Seating", folders.Picked!.Name);
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Assert.Equal("prop_bench_000", shelf.Picked!.Name);
+
+        // Its chevron only opens and closes it, the folder picked inside giving way to it.
+        Click("Nature", 8);
+        Assert.Equal(["All objects", "Street", "Seating", "Signs", "Nature", "Palms"], Lines());
+        Assert.Equal("Seating", folders.Picked!.Name);
+        Click("Street", 8);
+        Assert.Equal("Street", folders.Picked!.Name);
+        Click("All objects", 60);
+        Assert.Null(folders.Picked);
+        Assert.Equal(Many.Length, shelf.Found.Count);
         window.Close();
     }
 
     [AvaloniaFact]
     public void Its_search_finds_objects_the_keys_go_through_them_and_Enter_opens_the_one_picked()
     {
-        WorldToolSettings.Toolbar = WorldToolSettings.Objects = true;
+        WorldToolSettings.Objects = true;
         var (window, tab, world) = Open(Many, out _);
         ObjectShelf shelf = world.Shelf;
         shelf.FocusSearch();
@@ -156,7 +317,7 @@ public sealed class ObjectShelfTests : ExplorerTestBase
     public void A_tile_is_picked_by_a_click_and_its_right_click_menu_opens_the_model_and_copies_the_name()
     {
         TestGpu.Device();
-        WorldToolSettings.Toolbar = WorldToolSettings.Objects = true;
+        WorldToolSettings.Objects = true;
         var (window, _, world) = Open(["prop_broken_sign", "prop_bench_01"], out _);
         ObjectShelf shelf = world.Shelf;
         Point At(ObjectTile tile) => tile.TranslatePoint(new Point(40, 40), window)!.Value;
@@ -184,9 +345,9 @@ public sealed class ObjectShelfTests : ExplorerTestBase
     [AvaloniaFact]
     public void A_world_whose_objects_arent_listed_has_no_shelf()
     {
-        WorldToolSettings.Toolbar = WorldToolSettings.Objects = true;
+        WorldToolSettings.Objects = true;
         var (window, _, world) = Open([], out _);
-        Assert.False(world.Toolbar.HasObjects);
+        Assert.False(window.GetVisualDescendants().OfType<StatusBar>().First().FindControl<Border>("ObjectsWell")!.IsVisible);
         Assert.False(world.Shelf.IsVisible);
         world.Shortcut('O');
         Assert.True(WorldToolSettings.Objects);

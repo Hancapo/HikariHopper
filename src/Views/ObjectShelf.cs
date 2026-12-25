@@ -18,14 +18,22 @@ using HikariHopper.Views.Controls;
 namespace HikariHopper.Views;
 
 /// <summary>
-/// The shelf under the world: the pictures of every object its game's maps can place, found by name. The pictures in
-/// sight are the ones made (<see cref="ObjectPictures"/>), as they come into sight. A click picks an object, or the arrow
-/// keys do from the search field or the shelf; a double-click or Enter opens its model.
+/// The shelf under the world: the pictures of every object its game's maps can place, in folders by what they're for
+/// (<see cref="ObjectFolderTree"/>) and found by name. The pictures in sight are the ones made
+/// (<see cref="ObjectPictures"/>), as they come into sight. A click picks an object, or the arrow keys do from the search
+/// field or the shelf; a double-click or Enter opens its model.
 /// </summary>
 internal sealed class ObjectShelf : Border
 {
     internal const double TileWidth = 118;
     internal const double PictureHeight = 98;
+    internal const double TileHeight = 132;
+
+    /// <summary>The least height it's shown at, its margins included: one row of objects.</summary>
+    internal const double LeastHeight = 200;
+
+    // The folders', and the search field's above them.
+    private const double SideWidth = 260;
 
     private readonly ScrollViewer scroller;
     private readonly ItemsControl list;
@@ -37,22 +45,27 @@ internal sealed class ObjectShelf : Border
     private IReadOnlyList<WorldObject> found = [];
     private bool wanting;
 
+    // How many objects are in a row; 0 before they're in rows.
+    private int columns;
+
+    // Whether the folders and tiles are this world's.
+    private bool filled;
+
     public ObjectShelf()
     {
         Background = Ui.Theme.SidebarBg;
         CornerRadius = Ui.Theme.PanelCorner;
         Margin = new Thickness(8);
-        Height = 192;
         ClipToBounds = true;
         // Its tooltips can reach over the 3D view, a native window.
         WindowToolTip.SetIsEnabled(this, true);
         Search = new FlatTextField
         {
-            Width = 280,
+            Width = SideWidth,
             Height = 28,
+            HorizontalAlignment = HorizontalAlignment.Left,
             LeadingIcon = "search",
             PlaceholderText = "Search objects",
-            TrailingSpace = 48,
         };
         AutomationProperties.SetName(Search, "Search objects by name");
         count = new TextBlock
@@ -62,29 +75,17 @@ internal sealed class ObjectShelf : Border
             Foreground = Ui.Theme.TextFaint,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 10, 0),
-            IsHitTestVisible = false,
+            Margin = new Thickness(0, 0, 6, 0),
         };
-        CloseButton = new ChromeToolButton
-        {
-            Width = 26,
-            Height = 26,
-            Bordered = false,
-            IconKind = "close",
-            IconSize = 13,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        ThemedToolTip.Set(CloseButton, "Close  O");
-        AutomationProperties.SetName(CloseButton, "Close the objects");
-        CloseButton.Click += (_, _) => WorldToolSettings.Objects = false;
-        var top = new Panel
-        {
-            Height = 44,
-            Margin = new Thickness(8, 0),
-            Children = { new Panel { Width = 280, HorizontalAlignment = HorizontalAlignment.Left, Children = { Search, count } }, CloseButton },
-        };
+        var top = new Panel { Height = 44, Margin = new Thickness(8, 0), Children = { Search, count } };
         DockPanel.SetDock(top, Dock.Top);
+        Folders = new ObjectFolderTree { Width = SideWidth, Margin = new Thickness(8, 0, 0, 6) };
+        Folders.Changed += Find;
+        Folders.Entered += EnterTiles;
+        Folders.Left += () => Left?.Invoke();
+        DockPanel.SetDock(Folders, Dock.Left);
+        var divider = new Border { Width = 1, Margin = new Thickness(8, 0, 0, 8), Background = Ui.Theme.BorderSoft };
+        DockPanel.SetDock(divider, Dock.Left);
         list = new ItemsControl
         {
             Focusable = true,
@@ -92,19 +93,20 @@ internal sealed class ObjectShelf : Border
             Background = Brushes.Transparent,
             Margin = new Thickness(6, 0),
             VerticalAlignment = VerticalAlignment.Top,
-            ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel { Orientation = Orientation.Horizontal }),
-            ItemTemplate = new FuncDataTemplate<WorldObject>((_, _) => new ObjectTile(), supportsRecycling: true),
+            ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
+            ItemTemplate = new FuncDataTemplate<ObjectTileRow>((_, _) => new ObjectTileStrip(), supportsRecycling: true),
         };
         AutomationProperties.SetName(list, "Objects");
         scroller = new ScrollViewer
         {
-            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+            Margin = new Thickness(0, 0, 0, 6),
             Content = list,
         };
-        if (Application.Current?.TryGetResource("QuietBothScrollViewer", null, out object? theme) == true)
+        if (Application.Current?.TryGetResource("QuietScrollViewer", null, out object? theme) == true)
             scroller.Theme = (ControlTheme)theme!;
-        wheel = SmoothScrolling.Attach(scroller, sideways: true);
+        wheel = SmoothScrolling.Attach(scroller);
+        scroller.SizeChanged += (_, _) => Wrap();
         none = new TextBlock
         {
             FontFamily = Ui.Theme.UiFont,
@@ -115,7 +117,7 @@ internal sealed class ObjectShelf : Border
             Margin = new Thickness(0, 0, 0, 30),
             IsVisible = false,
         };
-        Child = new DockPanel { Children = { top, new Panel { Children = { scroller, none } } } };
+        Child = new DockPanel { Children = { top, Folders, divider, new Panel { Children = { scroller, none } } } };
         Search.PropertyChanged += (_, e) =>
         {
             if (e.Property == TextBox.TextProperty)
@@ -142,8 +144,11 @@ internal sealed class ObjectShelf : Border
     /// <summary>The search field.</summary>
     internal FlatTextField Search { get; }
 
-    /// <summary>The button that closes it.</summary>
-    internal ChromeToolButton CloseButton { get; }
+    /// <summary>The folders of the objects.</summary>
+    internal ObjectFolderTree Folders { get; }
+
+    /// <summary>What it says of the objects shown: the file they're from, if it's one or two, and how many they are; for tests.</summary>
+    internal string? Counted => count.Text;
 
     /// <summary>The object picked; none before one is, or once the search leaves it out.</summary>
     public WorldObject? Picked { get; private set; }
@@ -154,9 +159,9 @@ internal sealed class ObjectShelf : Border
     /// <summary>What it says in the tiles' place when it finds none; for tests.</summary>
     internal string? Nothing => none.IsVisible ? none.Text : null;
 
-    /// <summary>The tiles drawn, from the left.</summary>
+    /// <summary>The tiles drawn, row by row.</summary>
     internal IReadOnlyList<ObjectTile> Tiles => [.. list.GetRealizedContainers().OrderBy(list.IndexFromContainer)
-        .OfType<ContentPresenter>().Select(place => place.Child).OfType<ObjectTile>()];
+        .OfType<ContentPresenter>().Select(place => place.Child).OfType<ObjectTileStrip>().SelectMany(strip => strip.Tiles)];
 
     /// <summary>The world whose objects it shows; null lets go of the last one's.</summary>
     public WorldIndex? World
@@ -170,14 +175,20 @@ internal sealed class ObjectShelf : Border
             pictures = null;
             world = value;
             Picked = null;
-            Find();
+            filled = false;
             ShowWorld();
         }
     }
 
-    // The pictures' threads and renderer are only made once the shelf is seen.
+    // The folders, and the pictures' threads and renderer, are only made once the shelf is seen.
     private void ShowWorld()
     {
+        if (IsVisible && !filled)
+        {
+            filled = true;
+            Folders.Show(world?.ObjectFolders ?? [], world?.Objects.Count ?? 0);
+            Find();
+        }
         if (IsVisible && world is not null && pictures is null)
         {
             pictures = new ObjectPictures(world);
@@ -193,14 +204,38 @@ internal sealed class ObjectShelf : Border
 
     private void Find()
     {
-        found = world is null ? [] : WorldObjectSearch.Find(world.Objects, Search.Text ?? "");
+        WorldObjectFolder? folder = Folders.Picked;
+        found = world is null ? [] : WorldObjectSearch.Find(folder?.Objects ?? world.Objects, Search.Text ?? "");
+        Search.PlaceholderText = folder is null ? "Search objects" : $"Search in {folder.Name}";
         if (Picked is not null && !found.Contains(Picked))
             Picked = null;
         wheel.ScrollTo(0);
-        list.ItemsSource = found;
-        count.Text = found.Count.ToString("N0", CultureInfo.CurrentCulture);
+        columns = 0;
+        Wrap();
+        string total = found.Count.ToString("N0", CultureInfo.CurrentCulture);
+        count.Text = folder is { Folders.Count: 0, Files: { Count: 1 or 2 } files } ? $"{string.Join(", ", files)} · {total}" : found.Count == 1 ? "1 object" : $"{total} objects";
         none.IsVisible = found.Count == 0 && world is not null;
-        none.Text = $"No object is called “{Search.Text?.Trim()}”";
+        none.Text = $"No object{(folder is null ? "" : $" in {folder.Name}")} is called “{Search.Text?.Trim()}”";
+    }
+
+    /// <summary>How many objects are in a row.</summary>
+    internal int Columns => Math.Max(1, columns);
+
+    // The objects found in rows as wide as the shelf, wrapped again as that many more or fewer fit.
+    private void Wrap()
+    {
+        int fit = Math.Max(1, (int)((scroller.Bounds.Width - list.Margin.Left - Ui.Theme.ScrollbarWidth) / TileWidth));
+        if (fit == columns)
+            return;
+        // What was at the top stays there.
+        int first = columns == 0 ? 0 : (int)(scroller.Offset.Y / TileHeight) * columns;
+        columns = fit;
+        list.ItemsSource = Enumerable.Range(0, (found.Count + fit - 1) / fit).Select(row => new ObjectTileRow(found, row * fit, fit)).ToArray();
+        if (first > 0)
+        {
+            UpdateLayout();
+            wheel.ScrollTo(first / fit * TileHeight);
+        }
     }
 
     /// <summary>The picture of an object, if it's made, and whether it can't have one; a tile coming into sight asks.</summary>
@@ -245,7 +280,7 @@ internal sealed class ObjectShelf : Border
     {
         Picked = item;
         if (item is not null && IndexOf(item) is >= 0 and var at)
-            wheel.EnsureVisible(at * TileWidth, (at + 1) * TileWidth + list.Margin.Left + list.Margin.Right);
+            wheel.EnsureVisible(at / Columns * TileHeight, (at / Columns + 1) * TileHeight);
         foreach (ObjectTile tile in Tiles)
             tile.Refresh();
     }
@@ -267,6 +302,15 @@ internal sealed class ObjectShelf : Border
 
     internal void FocusTiles() => list.Focus();
 
+    // The keyboard to the tiles, on the first if none is picked.
+    private void EnterTiles()
+    {
+        if (found.Count == 0)
+            return;
+        list.Focus();
+        Pick(Picked ?? found[0]);
+    }
+
     private void OnSearchKey(object? sender, KeyEventArgs e)
     {
         switch (e.Key)
@@ -278,8 +322,7 @@ internal sealed class ObjectShelf : Border
                 Left?.Invoke();
                 break;
             case Key.Down or Key.Enter when found.Count > 0:
-                list.Focus();
-                Pick(Picked ?? found[0]);
+                EnterTiles();
                 break;
             default:
                 return;
@@ -289,11 +332,13 @@ internal sealed class ObjectShelf : Border
 
     private void OnListKey(object? sender, KeyEventArgs e)
     {
-        int at = Picked is null ? -1 : IndexOf(Picked), page = Math.Max(1, (int)(scroller.Viewport.Width / TileWidth));
+        int at = Picked is null ? -1 : IndexOf(Picked), page = Math.Max(1, (int)(scroller.Viewport.Height / TileHeight)) * Columns;
         int? to = e.Key switch
         {
             Key.Left => at - 1,
             Key.Right => at + 1,
+            Key.Up when at >= Columns => at - Columns,
+            Key.Down => at < 0 ? 0 : at + Columns,
             Key.PageUp => at - page,
             Key.PageDown => at + page,
             Key.Home => 0,
@@ -311,6 +356,37 @@ internal sealed class ObjectShelf : Border
         else
             return;
         e.Handled = true;
+    }
+}
+
+/// <summary>A row of the shelf: some of the objects found, from one on.</summary>
+internal sealed record ObjectTileRow(IReadOnlyList<WorldObject> Found, int First, int Columns);
+
+/// <summary>A row's tiles, which others' objects take the place of as the shelf scrolls.</summary>
+internal sealed class ObjectTileStrip : StackPanel
+{
+    public ObjectTileStrip()
+    {
+        Orientation = Orientation.Horizontal;
+        Height = ObjectShelf.TileHeight;
+    }
+
+    /// <summary>Those with an object: a last row can be short.</summary>
+    public IEnumerable<ObjectTile> Tiles => Children.OfType<ObjectTile>().Where(tile => tile.IsVisible);
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (DataContext is not ObjectTileRow row)
+            return;
+        while (Children.Count < row.Columns)
+            Children.Add(new ObjectTile());
+        for (int i = 0; i < Children.Count; i++)
+        {
+            WorldObject? item = i < row.Columns && row.First + i < row.Found.Count ? row.Found[row.First + i] : null;
+            Children[i].IsVisible = item is not null;
+            Children[i].DataContext = item;
+        }
     }
 }
 
@@ -350,6 +426,7 @@ internal sealed class ObjectTile : Border
     public ObjectTile()
     {
         Width = ObjectShelf.TileWidth;
+        Height = ObjectShelf.TileHeight;
         Padding = new Thickness(5);
         BorderThickness = new Thickness(1);
         CornerRadius = Ui.Theme.ItemCorner;

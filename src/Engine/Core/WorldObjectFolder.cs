@@ -1,0 +1,19 @@
+namespace HikariHopper.Core;
+
+/// <summary>A folder of a game's objects on the world's shelf: of other folders, or of objects.</summary>
+/// <param name="name">What its objects are for, or where they're from, in plain words.</param>
+/// <param name="folders">The folders in it; none for one of objects.</param>
+/// <param name="objects">Its objects by name, its folders' included.</param>
+internal sealed class WorldObjectFolder(string name, IReadOnlyList<WorldObjectFolder> folders, IReadOnlyList<WorldObject> objects)
+{
+    public string Name => name;
+
+    public IReadOnlyList<WorldObjectFolder> Folders => folders;
+
+    public IReadOnlyList<WorldObject> Objects => objects;
+
+    /// <summary>The names of the files that define its objects (GTA V's YTYPs).</summary>
+    public IReadOnlyList<string> Files { get; } = [.. (folders.Count > 0 ? folders.SelectMany(folder => folder.Files)
+        : objects.Select(item => item.Source).Distinct().Select(Path.GetFileName).OfType<string>().Where(file => file.Length > 0))
+        .Distinct().Order(StringComparer.Ordinal)];
+}

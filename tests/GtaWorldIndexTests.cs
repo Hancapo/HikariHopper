@@ -170,6 +170,13 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.Contains(bench.Asset, used);
             Assert.Contains(index.Objects, placeable => placeable.Name.StartsWith("prop_", StringComparison.Ordinal) && !used.Contains(placeable.Asset));
             Assert.DoesNotContain(index.Objects, placeable => placeable.Name.StartsWith("0x", StringComparison.Ordinal));
+            // In folders, each in one: the road signs, and next to none that no folder is for.
+            Assert.Equal(index.Objects.Count, index.ObjectFolders.Sum(folder => folder.Objects.Count));
+            Assert.All(index.ObjectFolders, folder => Assert.Equal(folder.Objects.Count, folder.Folders.Sum(inside => inside.Objects.Count)));
+            WorldObjectFolder signs = index.ObjectFolders.Single(folder => folder.Name == "Street").Folders.Single(folder => folder.Name == "Signs");
+            Assert.Equal("v_signs.ytyp", Assert.Single(signs.Files));
+            Assert.Contains(signs.Objects, placeable => placeable.Name == "prop_sign_road_01a");
+            Assert.True(index.ObjectFolders.Where(folder => folder.Name == "Other").Sum(folder => folder.Objects.Count) < 10);
             // Their pictures, a piece of wall seen from one side only among them.
             TestGpu.Device();
             using var pictures = new ObjectPictures(index);

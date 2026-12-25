@@ -1,0 +1,290 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Collections;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Templates;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using HikariHopper.Core;
+using HikariHopper.Views.Controls;
+
+namespace HikariHopper.Views;
+
+/// <summary>A line of the shelf's folders: one of the game's, one inside it, or, with none, every object.</summary>
+internal sealed record ObjectFolderLine(WorldObjectFolder? Folder, WorldObjectFolder? Parent, int Count)
+{
+    public string Name => Folder?.Name ?? "All objects";
+
+    public bool Opens => Folder is { Folders.Count: > 0 };
+}
+
+/// <summary>
+/// The folders of the shelf's objects, down its left side: all of them, then each folder with those in it once it's
+/// opened. A click shows a folder's objects, and opens one of folders; its chevron opens and closes it only. The arrow
+/// keys go through them.
+/// </summary>
+internal sealed class ObjectFolderTree : ScrollViewer
+{
+    internal const double RowHeight = 24;
+
+    private readonly ItemsControl list;
+    private readonly SmoothScrolling wheel;
+    private readonly AvaloniaList<ObjectFolderLine> lines = [];
+    private readonly HashSet<string> open = new(StringComparer.Ordinal);
+
+    public ObjectFolderTree()
+    {
+        HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
+        if (Application.Current?.TryGetResource("QuietScrollViewer", null, out object? theme) == true)
+            Theme = (ControlTheme)theme!;
+        list = new ItemsControl
+        {
+            Focusable = true,
+            FocusAdorner = null,
+            Background = Brushes.Transparent,
+            ItemsSource = lines,
+            ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
+            ItemTemplate = new FuncDataTemplate<ObjectFolderLine>((_, _) => new ObjectFolderRow(), supportsRecycling: true),
+        };
+        AutomationProperties.SetName(list, "Folders of objects");
+        Content = list;
+        wheel = SmoothScrolling.Attach(this);
+        list.KeyDown += OnKey;
+    }
+
+    protected override Type StyleKeyOverride => typeof(ScrollViewer);
+
+    /// <summary>Another folder was picked.</summary>
+    public event Action? Changed;
+
+    /// <summary>Enter: on to the folder's objects.</summary>
+    public event Action? Entered;
+
+    /// <summary>Escape: the keyboard goes back to the world.</summary>
+    public event Action? Left;
+
+    /// <summary>The folder picked; null for all the objects.</summary>
+    public WorldObjectFolder? Picked { get; private set; }
+
+    /// <summary>The lines shown, from the top.</summary>
+    internal IReadOnlyList<ObjectFolderLine> Lines => lines;
+
+    /// <summary>The rows drawn; for tests.</summary>
+    internal IEnumerable<ObjectFolderRow> Rows => list.GetRealizedContainers().OfType<ContentPresenter>().Select(place => place.Child).OfType<ObjectFolderRow>();
+
+    /// <summary>Shows a world's folders: those open stay so, and the one picked too if this world has it.</summary>
+    public void Show(IReadOnlyList<WorldObjectFolder> folders, int count)
+    {
+        ObjectFolderLine? before = lines.FirstOrDefault(line => ReferenceEquals(line.Folder, Picked));
+        lines.Clear();
+        lines.Add(new ObjectFolderLine(null, null, count));
+        foreach (WorldObjectFolder folder in folders)
+        {
+            lines.Add(new ObjectFolderLine(folder, null, folder.Objects.Count));
+            if (open.Contains(folder.Name))
+                lines.AddRange(Inside(folder));
+        }
+        Picked = lines.FirstOrDefault(line => line.Name == before?.Name && line.Parent?.Name == before.Parent?.Name)?.Folder;
+        Refresh();
+    }
+
+    private static IEnumerable<ObjectFolderLine> Inside(WorldObjectFolder folder) =>
+        folder.Folders.Select(inside => new ObjectFolderLine(inside, folder, inside.Objects.Count));
+
+    internal bool IsOpen(ObjectFolderLine line) => line.Opens && open.Contains(line.Name);
+
+    /// <summary>Opens a folder of folders, or closes it; closed over the one picked, it's picked in its place.</summary>
+    internal void Toggle(ObjectFolderLine line)
+    {
+        int at = lines.IndexOf(line);
+        if (at < 0 || line.Folder is not { Folders.Count: > 0 } folder)
+            return;
+        if (open.Add(folder.Name))
+        {
+            lines.InsertRange(at + 1, Inside(folder));
+        }
+        else
+        {
+            open.Remove(folder.Name);
+            bool inside = Picked is not null && folder.Folders.Contains(Picked);
+            lines.RemoveRange(at + 1, folder.Folders.Count);
+            if (inside)
+                Pick(line);
+        }
+        Refresh();
+    }
+
+    /// <summary>Picks a line's folder, brought into sight.</summary>
+    internal void Pick(ObjectFolderLine line)
+    {
+        bool same = ReferenceEquals(Picked, line.Folder);
+        Picked = line.Folder;
+        int at = lines.IndexOf(line);
+        wheel.EnsureVisible(at * RowHeight, (at + 1) * RowHeight);
+        Refresh();
+        if (!same)
+            Changed?.Invoke();
+    }
+
+    /// <summary>A click on a line, or on its chevron.</summary>
+    internal void Click(ObjectFolderLine line, bool chevron)
+    {
+        list.Focus();
+        if (chevron && line.Opens)
+        {
+            Toggle(line);
+            return;
+        }
+        // One of folders opens as it's picked; once picked, a click closes and opens it.
+        if (line.Opens && (!IsOpen(line) || ReferenceEquals(Picked, line.Folder)))
+            Toggle(line);
+        Pick(line);
+    }
+
+    private void Refresh()
+    {
+        foreach (ObjectFolderRow row in Rows)
+            row.Refresh();
+    }
+
+    private void OnKey(object? sender, KeyEventArgs e)
+    {
+        int at = 0;
+        while (at < lines.Count - 1 && !ReferenceEquals(lines[at].Folder, Picked))
+            at++;
+        if (lines.Count == 0)
+            return;
+        ObjectFolderLine line = lines[at];
+        switch (e.Key)
+        {
+            case Key.Up:
+                Pick(lines[Math.Max(0, at - 1)]);
+                break;
+            case Key.Down:
+                Pick(lines[Math.Min(lines.Count - 1, at + 1)]);
+                break;
+            case Key.Home:
+                Pick(lines[0]);
+                break;
+            case Key.End:
+                Pick(lines[^1]);
+                break;
+            case Key.Right when line.Opens && !IsOpen(line):
+            case Key.Left when IsOpen(line):
+                Toggle(line);
+                break;
+            case Key.Right when line.Opens:
+                Pick(lines[at + 1]);
+                break;
+            case Key.Left when line.Parent is { } parent:
+                Pick(lines.First(other => ReferenceEquals(other.Folder, parent)));
+                break;
+            case Key.Left or Key.Right:
+                break;
+            case Key.Enter:
+                Entered?.Invoke();
+                break;
+            case Key.Escape:
+                Left?.Invoke();
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+    }
+}
+
+/// <summary>A folder's row: its chevron, if it has folders, its icon and name, and how many objects are in it.</summary>
+internal sealed class ObjectFolderRow : Border
+{
+    private const double ChevronCell = 20;
+
+    private readonly LucideIcon chevron = new() { Width = 11, Height = 11, Weight = 1.6, Stroke = Ui.Theme.TextDim, IsHitTestVisible = false };
+
+    private readonly FileGlyph glyph = new() { Kind = "folder", Width = 16, Height = 16, IsHitTestVisible = false };
+
+    private readonly TextBlock label = new()
+    {
+        FontFamily = Ui.Theme.UiFont,
+        FontSize = Ui.Theme.FontSize,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+        Margin = new Thickness(7, 0, 8, 0),
+    };
+
+    private readonly TextBlock count = new()
+    {
+        FontFamily = Ui.Theme.MonoFont,
+        FontSize = Ui.Theme.SmallFontSize,
+        Foreground = Ui.Theme.TextFaint,
+        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+        Margin = new Thickness(0, 0, 7, 0),
+    };
+
+    private readonly Panel cell;
+
+    public ObjectFolderRow()
+    {
+        Height = ObjectFolderTree.RowHeight;
+        BorderThickness = new Thickness(1);
+        CornerRadius = Ui.Theme.ItemCorner;
+        cell = new Panel { Width = ChevronCell, Children = { chevron } };
+        DockPanel.SetDock(cell, Dock.Left);
+        DockPanel.SetDock(glyph, Dock.Left);
+        DockPanel.SetDock(count, Dock.Right);
+        Child = new DockPanel { Children = { cell, glyph, count, label } };
+        PointerPressed += (_, e) =>
+        {
+            if (Line is not { } line || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+                return;
+            Tree?.Click(line, e.GetPosition(cell).X < ChevronCell);
+            e.Handled = true;
+        };
+        Refresh();
+    }
+
+    /// <summary>The line it shows: its DataContext, which another takes the place of as the folders scroll.</summary>
+    public ObjectFolderLine? Line => DataContext as ObjectFolderLine;
+
+    private ObjectFolderTree? Tree => this.FindAncestorOfType<ObjectFolderTree>();
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsPointerOverProperty)
+            Refresh();
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        Refresh();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Refresh();
+    }
+
+    internal void Refresh()
+    {
+        if (Line is not { } line)
+            return;
+        ObjectFolderTree? tree = Tree;
+        bool picked = tree is not null && ReferenceEquals(tree.Picked, line.Folder);
+        chevron.IsVisible = line.Opens;
+        chevron.IconName = tree?.IsOpen(line) == true ? "chevron-down" : "chevron-right";
+        cell.Margin = new Thickness(line.Parent is null ? 0 : 16, 0, 0, 0);
+        label.Text = line.Name;
+        label.Foreground = picked ? Ui.Theme.Text : Ui.Theme.TextRow;
+        count.Text = line.Count.ToString("N0", CultureInfo.CurrentCulture);
+        Background = picked ? Ui.Theme.SelectionWash : IsPointerOver ? Ui.Theme.HoverChrome : Brushes.Transparent;
+        BorderBrush = picked ? Ui.Theme.SelectionRing : Brushes.Transparent;
+        AutomationProperties.SetName(this, line.Name);
+    }
+}

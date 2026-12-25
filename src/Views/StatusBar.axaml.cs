@@ -32,6 +32,10 @@ public partial class StatusBar : UserControl
         // The World side's toolbar, shown or hidden for every tab.
         ToolbarButton.Click += (_, _) => Core.WorldToolSettings.Toolbar = !Core.WorldToolSettings.Toolbar;
         Controls.ThemedToolTip.Set(ToolbarButton, "Toolbar  T");
+        // The shelf of the world's objects, opened or closed for every tab.
+        ObjectsButton.Click += (_, _) => Core.WorldToolSettings.Objects = !Core.WorldToolSettings.Objects;
+        ObjectsButton.Width = WidthOf(ObjectsButton);
+        Controls.ThemedToolTip.Set(ObjectsButton, "Objects  O");
         AttachedToVisualTree += (_, _) => Core.WorldToolSettings.Changed += Refresh;
         DetachedFromVisualTree += (_, _) => Core.WorldToolSettings.Changed -= Refresh;
         // GTA V's DLC level, in a menu above its button.
@@ -210,16 +214,18 @@ public partial class StatusBar : UserControl
         ToolbarWell.IsVisible = world;
         ToolbarButton.Raised = Core.WorldToolSettings.Toolbar;
         ToolbarButton.Foreground = Core.WorldToolSettings.Toolbar ? Ui.Theme.Text : Ui.Theme.TextDim;
+        bool objects = Core.WorldToolSettings.Objects;
+        ObjectsWell.IsVisible = world && Bridge!.WorldIndex is { Objects.Count: > 0 };
+        ObjectsButton.Raised = objects;
+        ObjectsButton.Foreground = ObjectsIcon.Stroke = ObjectsChevron.Stroke = objects ? Ui.Theme.Text : Ui.Theme.TextDim;
+        ObjectsChevron.IconName = objects ? "chevron-down" : "chevron-up";
         if (!world)
             timeDropdown?.Close();
         // The DLC level, for a world that has them (GTA V's), once its first index found them.
         bool levels = world && Bridge!.WorldLevels.Count > 0;
         LevelWell.IsVisible = levels;
         LevelButton.Text = levels ? Bridge!.WorldLevel?.Name ?? "" : "";
-        // The button keeps a fixed size of its own: as wide as the name, between the icon and the chevron.
-        var name = new TextBlock { Text = LevelButton.Text, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize };
-        name.Measure(Avalonia.Size.Infinity);
-        LevelButton.Width = Math.Ceiling(name.DesiredSize.Width) + LevelButton.Padding.Left + LevelButton.Padding.Right;
+        LevelButton.Width = WidthOf(LevelButton);
         if (!levels)
             levelDropdown?.Close();
         float hours = Bridge?.WorldHours ?? Rendering.DayCycle.DefaultHours;
@@ -230,6 +236,14 @@ public partial class StatusBar : UserControl
             StatusDivider.IsVisible = StatusText.IsVisible = false;
             SelectionText.Text = "";
         }
+    }
+
+    // A button's fixed size of its own: as wide as its text, between the icon and the chevron.
+    private static double WidthOf(Controls.ChromeToolButton button)
+    {
+        var text = new TextBlock { Text = button.Text, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize };
+        text.Measure(Avalonia.Size.Infinity);
+        return Math.Ceiling(text.DesiredSize.Width) + button.Padding.Left + button.Padding.Right;
     }
 
     /// <summary>"3 selected · 1.2 MB", or "" with nothing selected.</summary>

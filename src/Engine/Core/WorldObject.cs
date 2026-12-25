@@ -10,4 +10,9 @@ namespace HikariHopper.Core;
 /// <param name="Name">Its name, in lower case.</param>
 /// <param name="Asset">What it's drawn with; several objects can share one.</param>
 /// <param name="Radius">Its bounding sphere's, in metres.</param>
-internal sealed record WorldObject(uint Hash, string Name, WorldAssetKey Asset, float Radius);
+/// <param name="Source">The path of the file that defines it, as the game mounts it (GTA V's YTYP).</param>
+internal sealed record WorldObject(uint Hash, string Name, WorldAssetKey Asset, float Radius, string Source = "")
+{
+    /// <summary>The name of the file that defines it.</summary>
+    public string File => Path.GetFileName(Source);
+}
