@@ -115,6 +115,9 @@ public static class Theme
     public static FontFamily UiFont { get; } = new("avares://HikariHopper/Assets/Fonts#Archivo");
     public static FontFamily MonoFont { get; } = new("avares://HikariHopper/Assets/Fonts#Space Mono");
 
+    /// <summary>A file's name with no room for it: cut in the middle, as names that start alike differ at their ends.</summary>
+    public static TextTrimming NameTrimming { get; } = TextTrimming.PrefixCharacterEllipsis;
+
     // Corner radii, largest to smallest. The window and its floating panels carry the largest;
     // anything that sits inside a well steps down so the inner curve stays parallel to the outer.
     public const double WindowRadius = 7;      // Windows 11 rounds by 8

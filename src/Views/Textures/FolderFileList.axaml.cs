@@ -87,7 +87,7 @@ public sealed class FolderFileRow : Border
 
     private readonly TextBlock label = new()
     {
-        FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.FontSize, TextTrimming = TextTrimming.CharacterEllipsis,
+        FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.FontSize, TextTrimming = Ui.Theme.NameTrimming,
         VerticalAlignment = VerticalAlignment.Center,
     };
 
