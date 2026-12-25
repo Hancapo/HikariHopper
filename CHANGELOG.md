@@ -60,6 +60,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Fixed stretched and misaligned sidewalk textures in the world viewer. ([#513](https://github.com/Hancapo/HikariHopper/pull/513))
 - Fixed terrain covering walkways, steps and building entrances in the world viewer. ([#515](https://github.com/Hancapo/HikariHopper/pull/515))
 
+### Removed
+
+- Removed the “Click a placement to select it” hint from the world viewer. The readout now shows only while something is selected.
+
 ### Performance
 
 - Made copying and extracting search results up to 40× faster when many are in the same folder. ([#531](https://github.com/Hancapo/HikariHopper/pull/531))
