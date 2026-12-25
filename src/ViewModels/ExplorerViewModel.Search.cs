@@ -530,11 +530,18 @@ public sealed partial class ExplorerViewModel
                 {
                     if (reader.InArchive)
                         reader.ShowGame();
+                    // Each folder listed once, however many of the results are in it.
+                    var folders = new Dictionary<string, Dictionary<string, EntryRecord>>(StringComparer.OrdinalIgnoreCase);
                     foreach (HitPlace place in group)
                     {
-                        string folder = Path.GetDirectoryName(place.Hit.Path.Replace('/', Path.DirectorySeparatorChar)) ?? "";
-                        records.Add(reader.GameEntries(folder.Length == 0 ? "." : folder.Replace('\\', '/'))
-                            .FirstOrDefault(entry => string.Equals(entry.Name, place.Hit.Name, StringComparison.OrdinalIgnoreCase))
+                        string folder = place.Hit.Location;
+                        if (!folders.TryGetValue(folder, out Dictionary<string, EntryRecord>? listed))
+                        {
+                            folders.Add(folder, listed = new Dictionary<string, EntryRecord>(StringComparer.OrdinalIgnoreCase));
+                            foreach (EntryRecord entry in reader.GameEntries(folder.Length == 0 ? "." : folder))
+                                listed.TryAdd(entry.Name, entry);
+                        }
+                        records.Add(listed.GetValueOrDefault(place.Hit.Name)
                             ?? throw new FileNotFoundException($"{place.Hit.Name} is no longer there"));
                     }
                 }
