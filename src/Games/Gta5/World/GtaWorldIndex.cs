@@ -34,11 +34,12 @@ internal sealed class GtaWorldIndex : WorldIndex
 {
     private GtaWorldIndex(string root, int mapCount, WorldLodGraph lod, GameInstallation game, Dictionary<WorldEntityId, InteriorAmbient> ambients,
         Dictionary<WorldEntityId, (int Set, int Entity)> interiorEntities, GtaWorldWater water, VisualSettings? visuals, GameClouds? clouds,
-        Rendering.TimecycleZones? zones, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> scales, IReadOnlyList<WorldLevel> levels)
+        Rendering.TimecycleZones? zones, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> scales, IReadOnlyList<WorldLevel> levels,
+        IReadOnlyList<WorldObject> objects, string fingerprint)
         : base(root, mapCount, lod)
     {
-        (Game, this.ambients, this.interiorEntities, this.water, this.visuals, this.clouds, TimecycleZones, this.scales, Levels) =
-            (game, ambients, interiorEntities, water, visuals, clouds, zones, scales, levels);
+        (Game, this.ambients, this.interiorEntities, this.water, this.visuals, this.clouds, TimecycleZones, this.scales, Levels, Objects, Fingerprint) =
+            (game, ambients, interiorEntities, water, visuals, clouds, zones, scales, levels, objects, fingerprint);
         foreach (WorldLodNode node in lod.Nodes)
             if ((node.ArchetypeFlags & (ulong)ArchetypeFlags.IsTree) != 0)
                 trees.Add(node.Asset);
@@ -142,6 +143,10 @@ internal sealed class GtaWorldIndex : WorldIndex
 
     public override IReadOnlyList<WorldLevel> Levels { get; }
 
+    public override IReadOnlyList<WorldObject> Objects { get; }
+
+    public override string Fingerprint { get; }
+
     protected override void Close()
     {
         lock (Gate)
@@ -203,6 +208,15 @@ internal sealed class GtaWorldIndex : WorldIndex
             quad.GameData = water.QuadOnMap((int)key.Member);
             return quad;
         }
+        (DrawableScene scene, IReadOnlyList<SceneModel> models) = ReadModel(key);
+        return GtaWorldAssets.From(key, scene, models.Select(model => model.Drawable), TextureId, trees.Contains(key));
+    }
+
+    public override DrawableScene LoadScene(WorldAssetKey key) => ReadModel(key).Scene;
+
+    // An archetype's drawables, and the scene they make with the textures the game binds them.
+    private (DrawableScene Scene, IReadOnlyList<SceneModel> Models) ReadModel(WorldAssetKey key)
+    {
         GameFileType type = TypeOf(key.Extension) is { } known and not GameFileType.Ymap ? known
             : throw new NotSupportedException($"Unsupported world asset {key}.");
         (byte[] Bytes, int Length) lent;
@@ -263,7 +277,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                     OceanFogPierce = global.FogPierce,
                 };
             }
-        return GtaWorldAssets.From(key, scene, models.Select(model => model.Drawable), TextureId, trees.Contains(key));
+        return (scene, models);
     }
 
     // Where the game looks for the textures of a model whose archetype names a dictionary (as FiveFury's ResolveTexture):
@@ -686,7 +700,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     };
 
     /// <summary>HikariHopper's GTA V world cache format: change it whenever what's cached changes.</summary>
-    private const string CacheVersion = "hh-gta-world-15";
+    private const string CacheVersion = "hh-gta-world-16";
 
     /// <summary>How many levels' caches are kept for a game: the ones read or made last.</summary>
     internal const int CachedLevels = 3;
@@ -751,7 +765,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
                     GtaWorldCache.Write(cache, fingerprint, catalog.Value.Maps, catalog.Value.Nodes, catalog.Value.Ambients, catalog.Value.Interiors,
-                        catalog.Value.Boxes, catalog.Value.Scales);
+                        catalog.Value.Boxes, catalog.Value.Scales, catalog.Value.Objects);
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
@@ -763,7 +777,7 @@ internal sealed class GtaWorldIndex : WorldIndex
             report(new WorldProgress("Ready", 1));
             Rendering.TimecycleZones? zones = timecycle is null ? null : new Rendering.TimecycleZones(timecycle, catalog.Value.Boxes);
             return new GtaWorldIndex(root, catalog.Value.Maps, lod!, game, catalog.Value.Ambients, catalog.Value.Interiors, water, visuals, clouds, zones,
-                catalog.Value.Scales, GtaDlcLevels.From(GtaDlcLevels.LoadOrder(game)));
+                catalog.Value.Scales, GtaDlcLevels.From(GtaDlcLevels.LoadOrder(game)), catalog.Value.Objects, fingerprint);
         }
         catch
         {
@@ -803,7 +817,7 @@ internal static class GtaWorldCatalog
         bool Animated, uint TimeFlags);
 
     public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, InteriorAmbient> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
-        TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales)
+        TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales, WorldObject[] Objects)
         Load(GameFileSystem files, GameTimecycle? timecycle, Action<WorldProgress> report, CancellationToken cancellation)
     {
         var ambients = new Dictionary<WorldEntityId, InteriorAmbient>();
@@ -919,7 +933,25 @@ internal static class GtaWorldCatalog
                     nodes[n] = nodes[n] with { ExpectedChildren = Math.Max(0, nodes[n].ExpectedChildren + extra) };
         if (nodes.Count == 0)
             throw new InvalidDataException("No readable world placements were found in the game's maps.");
-        return (read, [.. nodes], ambients, interiorEntities, [.. boxes], scales);
+        return (read, [.. nodes], ambients, interiorEntities, [.. boxes], scales, Placeable(files, archetypes));
+    }
+
+    // The archetypes whose model the game has, by name. A map file has their hashes alone: an archetype is named after its
+    // model's file, or a file of another kind. Those with no such name are the members of the dictionaries the game's
+    // tools made for the maps' distant models (tens of thousands), which no one places.
+    private static WorldObject[] Placeable(GameFileSystem files, Dictionary<uint, Archetype> archetypes)
+    {
+        var names = new Dictionary<uint, string>();
+        var models = new HashSet<(uint Hash, byte Extension)>();
+        foreach ((GameFileType type, byte extension) in new[] { (GameFileType.Ydr, (byte)2), (GameFileType.Yft, (byte)3), (GameFileType.Ydd, (byte)4), (GameFileType.Ytd, (byte)0) })
+            foreach (GameFile file in files.EnumerateFiles(type))
+            {
+                names.TryAdd(file.NameHash.Value, Path.GetFileNameWithoutExtension(file.VirtualPath).ToLowerInvariant());
+                models.Add((file.NameHash.Value, extension));
+            }
+        return [.. archetypes.Where(entry => names.ContainsKey(entry.Key) && models.Contains((entry.Value.Asset.Hash, entry.Value.Asset.Extension)))
+            .Select(entry => new WorldObject(entry.Key, names[entry.Key], entry.Value.Asset, entry.Value.Radius))
+            .OrderBy(placeable => placeable.Name, StringComparer.Ordinal)];
     }
 
     // How many files are decoded at once: enough to keep every core busy, few enough that their models don't pile up.
@@ -1170,7 +1202,7 @@ internal static class GtaWorldCache
 
     public static void Write(string path, string fingerprint, int maps, IReadOnlyList<WorldLodNode> nodes, IReadOnlyDictionary<WorldEntityId, InteriorAmbient> ambients,
         IReadOnlyDictionary<WorldEntityId, (int Set, int Entity)> interiors, IReadOnlyList<TimecycleBox> boxes,
-        IReadOnlyDictionary<WorldEntityId, (byte Natural, byte Artificial)> scales)
+        IReadOnlyDictionary<WorldEntityId, (byte Natural, byte Artificial)> scales, IReadOnlyList<WorldObject> objects)
     {
         string temporary = path + ".tmp";
         using (var writer = new BinaryWriter(File.Create(temporary)))
@@ -1189,10 +1221,7 @@ internal static class GtaWorldCache
                     writer.Write(parent.Map);
                     writer.Write(parent.Index);
                 }
-                writer.Write(node.Asset.Hash);
-                writer.Write(node.Asset.Extension);
-                writer.Write(node.Asset.Member);
-                writer.Write(node.Asset.TextureDictionary);
+                Write(writer, node.Asset);
                 Matrix4x4 t = node.Transform;
                 foreach (float value in new[] { t.M11, t.M12, t.M13, t.M14, t.M21, t.M22, t.M23, t.M24, t.M31, t.M32, t.M33, t.M34, t.M41, t.M42, t.M43, t.M44 })
                     writer.Write(value);
@@ -1266,6 +1295,14 @@ internal static class GtaWorldCache
                 writer.Write(scale.Natural);
                 writer.Write(scale.Artificial);
             }
+            writer.Write(objects.Count);
+            foreach (WorldObject placeable in objects)
+            {
+                writer.Write(placeable.Hash);
+                writer.Write(placeable.Name);
+                Write(writer, placeable.Asset);
+                writer.Write(placeable.Radius);
+            }
         }
         File.Move(temporary, path, overwrite: true);
     }
@@ -1277,11 +1314,21 @@ internal static class GtaWorldCache
         writer.Write(value.Z);
     }
 
+    private static void Write(BinaryWriter writer, WorldAssetKey asset)
+    {
+        writer.Write(asset.Hash);
+        writer.Write(asset.Extension);
+        writer.Write(asset.Member);
+        writer.Write(asset.TextureDictionary);
+    }
+
+    private static WorldAssetKey ReadAsset(BinaryReader reader) => new(reader.ReadUInt32(), reader.ReadByte(), reader.ReadUInt32(), reader.ReadUInt32());
+
     private static Vector3 Read(BinaryReader reader) => new(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
 
     /// <summary>The cached index; null when there's none for the game as it is, or it can't be read.</summary>
     public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, InteriorAmbient> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
-        TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales)? Read(
+        TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales, WorldObject[] Objects)? Read(
         string path, string fingerprint)
     {
         try
@@ -1297,7 +1344,7 @@ internal static class GtaWorldCache
             {
                 var id = new WorldEntityId(reader.ReadUInt32(), reader.ReadInt32());
                 WorldEntityId? parent = reader.ReadBoolean() ? new WorldEntityId(reader.ReadUInt32(), reader.ReadInt32()) : null;
-                var asset = new WorldAssetKey(reader.ReadUInt32(), reader.ReadByte(), reader.ReadUInt32(), reader.ReadUInt32());
+                WorldAssetKey asset = ReadAsset(reader);
                 var m = new float[16];
                 for (int k = 0; k < 16; k++)
                     m[k] = reader.ReadSingle();
@@ -1354,7 +1401,13 @@ internal static class GtaWorldCache
             var scales = new Dictionary<WorldEntityId, (byte Natural, byte Artificial)>(scaled);
             for (int i = 0; i < scaled; i++)
                 scales[new WorldEntityId(reader.ReadUInt32(), reader.ReadInt32())] = (reader.ReadByte(), reader.ReadByte());
-            return (maps, nodes, ambients, interiors, boxes, scales);
+            int placeable = reader.ReadInt32();
+            if (placeable is < 0 or > 10_000_000)
+                return null;
+            var objects = new WorldObject[placeable];
+            for (int i = 0; i < placeable; i++)
+                objects[i] = new WorldObject(reader.ReadUInt32(), reader.ReadString(), ReadAsset(reader), reader.ReadSingle());
+            return (maps, nodes, ambients, interiors, boxes, scales, objects);
         }
         catch (Exception error) when (error is IOException or EndOfStreamException or UnauthorizedAccessException or ArgumentException)
         {

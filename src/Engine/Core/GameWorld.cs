@@ -409,6 +409,17 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     /// <exception cref="NotSupportedException">An asset this can't read.</exception>
     public abstract WorldAsset LoadAsset(WorldAssetKey key);
 
+    /// <summary>Every object the game's maps can place, by name; none for a game whose objects aren't listed yet.</summary>
+    public virtual IReadOnlyList<WorldObject> Objects => [];
+
+    /// <summary>What the index was made from (<see cref="GameWorld.Fingerprint(string, string)"/>), for what else is kept of it; empty for none.</summary>
+    public virtual string Fingerprint => "";
+
+    /// <summary>Reads an asset as a model of its own, for its picture (<see cref="Rendering.World.ObjectPictures"/>). On any thread.</summary>
+    /// <exception cref="FileNotFoundException">The game has no such asset.</exception>
+    /// <exception cref="NotSupportedException">An asset this can't read, or a game whose objects aren't listed yet.</exception>
+    public virtual Rendering.DrawableScene LoadScene(WorldAssetKey key) => throw new NotSupportedException($"No model of {key}.");
+
     /// <summary>What expands grass batches, for a streamer's worker; null for a game whose grass isn't drawn yet.</summary>
     public abstract Func<WorldLodNode, CancellationToken, WorldLodNode>? CreateGrass();
 
