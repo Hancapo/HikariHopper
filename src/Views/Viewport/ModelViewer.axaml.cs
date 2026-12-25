@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using HikariHopper.Core;
 using HikariHopper.Infrastructure;
@@ -16,14 +15,12 @@ namespace HikariHopper.Views;
 /// <summary>
 /// A 3D file: a drawable as the game draws it, a collision's shapes in their materials' colours, or a navmesh's polygons,
 /// where they are in the world, over a grid. A left drag orbits and the wheel zooms. It is part of the page of the file's
-/// own tab (<see cref="ModelPage"/>), or, for a file opened with no tab to have it, shown over the main window like the
-/// image viewer.
+/// own tab (<see cref="ModelPage"/>).
 /// </summary>
-public partial class ModelViewer : UserControl, IModalContent
+public partial class ModelViewer : UserControl
 {
     private static readonly Serilog.ILogger Logger = Infrastructure.AppLog.For<ModelViewer>();
 
-    private ModalOverlay? overlay;
     // The parts arrow and the tool strip, over the viewport.
     private readonly ViewportOverlay partsTab;
     private readonly ViewportOverlay toolStrip;
@@ -38,7 +35,7 @@ public partial class ModelViewer : UserControl, IModalContent
     {
     }
 
-    /// <param name="fileTab">The file's own tab, whose page this is a part of; none for a modal.</param>
+    /// <param name="fileTab">The file's own tab, whose page this is a part of; none for a viewer alone.</param>
     /// <param name="viewport">The page's 3D view, which this one shows its file in; none makes one.</param>
     /// <param name="before">The viewer that had the view until now, whose tools over it this one's take the place of.</param>
     internal ModelViewer(ModelFile file, ExplorerViewModel? fileTab = null, ViewportHost? viewport = null, ModelViewer? before = null)
@@ -97,11 +94,11 @@ public partial class ModelViewer : UserControl, IModalContent
             CloseShaderValues();
             return true;
         };
-        shaderEdits.Saved += RefreshTitle;
+        shaderEdits.Saved += ShowModified;
         Viewport.CommandPressed += (key, shift) =>
         {
-            // One that isn't the viewer's is the window's, on a tab: Ctrl+W, Ctrl+T.
-            if (!Command(key, shift) && InTab && TopLevel.GetTopLevel(this) is { } top)
+            // One that isn't the viewer's is the window's: Ctrl+W, Ctrl+T.
+            if (!Command(key, shift) && TopLevel.GetTopLevel(this) is { } top)
                 WindowShortcuts.Raise(top, Avalonia.Input.Key.A + (key - 'A'),
                     Avalonia.Input.KeyModifiers.Control | (shift ? Avalonia.Input.KeyModifiers.Shift : Avalonia.Input.KeyModifiers.None));
         };
@@ -110,15 +107,9 @@ public partial class ModelViewer : UserControl, IModalContent
         WindowToolTip.SetIsEnabled(ToolStrip, true);
         documentName = file.Name;
         saveTarget = file.SaveTarget;
-        TitleText.Text = file.Name;
         drawable = ModelFile.IsDrawableName(file.Name);
         Menus = BuildMenus(drawable);
-        if (InTab)
-            ShowInTab();
-        else
-            MenuHolder.Children.Add(Menus);
-        TitleGlyph.FileKind = RpfProvider.FileKind(file.Name);
-        CloseMark.Click += (_, _) => Close();
+        ShowHints();
         started = Viewport.Renderer is not null;
         StatusText.Text = file.Data.Length > 0 ? $"Reading {file.Name}…" : "Starting the GPU…";
         // Read in the background while the window opens and the GPU starts, then shown.
@@ -219,7 +210,7 @@ public partial class ModelViewer : UserControl, IModalContent
         RefreshToggles();
         Viewport.ShortcutPressed += key => Shortcut(key);
         // On its tab the panel is there from the start, as the last one was, so the view keeps its size as files go by.
-        if (InTab && PartsWanted)
+        if (fileTab is not null && PartsWanted)
         {
             partsShown = PartsHandle.IsVisible = true;
             PartsSide.Width = partsWidth;
@@ -416,7 +407,7 @@ public partial class ModelViewer : UserControl, IModalContent
     private int textureRevision, savedTextureRevision;
 
     /// <summary>Whether shader values or embedded textures are changed and not saved.</summary>
-    private bool Dirty => shaderEdits.Dirty || textureRevision != savedTextureRevision;
+    internal bool Dirty => shaderEdits.Dirty || textureRevision != savedTextureRevision;
 
     /// <summary>Done once the drawable is shown with the textures last saved in the texture viewer.</summary>
     internal Task TexturesSaved { get; private set; } = Task.CompletedTask;
@@ -457,7 +448,7 @@ public partial class ModelViewer : UserControl, IModalContent
             TextureState after = TexturesNow;
             IReadOnlyDictionary<string, string>? renamed = saved.Renames, back = Reversed(saved.Renames);
             shaderEdits.Record(() => PutBackTextures(before!.Value, back), () => PutBackTextures(after, renamed));
-            RefreshTitle();
+            ShowModified();
         }
         return ReadAgain();
     }
@@ -509,7 +500,7 @@ public partial class ModelViewer : UserControl, IModalContent
         modelTextures = state.Textures;
         textureRevision = state.Revision;
         renamedSinceShown = Renamed(renamedSinceShown, renamed);
-        RefreshTitle();
+        ShowModified();
         TexturesSaved = ReadAgain();
         return true;
     }
@@ -637,7 +628,7 @@ public partial class ModelViewer : UserControl, IModalContent
     /// <summary>Slides the parts panel open or closed, as every tab has it from then on.</summary>
     internal void SetPartsShown(bool shown)
     {
-        if (InTab && Parts.Parts is not null)
+        if (fileTab is not null && Parts.Parts is not null)
             PartsWanted = shown;
         ShowPartsPanel(shown, slide: true);
     }
@@ -802,15 +793,13 @@ public partial class ModelViewer : UserControl, IModalContent
         shaderCard.IsWanted = false;
     }
 
-    // Escape closes the card first, then the viewer; from its own tab it goes back to the folder and leaves the file open.
+    // Escape closes the card first, then goes back to the folder and leaves the file open.
     internal void Escape()
     {
         if (cardOpen)
             CloseShaderValues();
-        else if (fileTab is not null)
-            fileTab.ShowFolder();
         else
-            Close();
+            fileTab?.ShowFolder();
     }
 
     /// <summary>
@@ -933,7 +922,7 @@ public partial class ModelViewer : UserControl, IModalContent
     private readonly HashSet<FiveFury.Drawables.DrawableMaterial> edited = new(ReferenceEqualityComparer.Instance);
     private bool frameAsked;
 
-    /// <summary>Draws the entries changed since the last frame with their values now, and marks the title.</summary>
+    /// <summary>Draws the entries changed since the last frame with their values now, and marks the tab.</summary>
     internal void FlushEdits()
     {
         frameAsked = false;
@@ -945,23 +934,15 @@ public partial class ModelViewer : UserControl, IModalContent
                 if (edited.Contains(editing.Sources[i]) && editing.Remake(i))
                     Viewport.UpdateMaterial(i);
         edited.Clear();
-        RefreshTitle();
+        ShowModified();
     }
 
     /// <summary>
     /// The viewer's Ctrl keys: Z undoes the last change to the shader values, Y (or Shift+Z) redoes it, S saves them,
-    /// Shift+S saves them as another file, and W closes the viewer. A collision or a navmesh has Shift+S and W.
+    /// and Shift+S saves them as another file, which a collision or a navmesh has too.
     /// </summary>
     internal bool Command(char key, bool shift = false)
     {
-        if (char.ToUpperInvariant(key) == 'W')
-        {
-            // A tab's is the window's to close.
-            if (InTab)
-                return false;
-            Close();
-            return true;
-        }
         if (!drawable && char.ToUpperInvariant(key) == 'S' && shift)
         {
             _ = SaveAs();
@@ -1004,10 +985,9 @@ public partial class ModelViewer : UserControl, IModalContent
     private string documentName;
     private SaveTarget? saveTarget;
 
-    /// <summary>The file's name in the title, marked with an asterisk while it has unsaved changes.</summary>
-    private void RefreshTitle()
+    // The tab is marked while the file has unsaved changes.
+    private void ShowModified()
     {
-        TitleText.Text = Dirty ? $"{documentName} *" : documentName;
         if (!closed)
             fileTab?.SetFileModified(Dirty);
     }
@@ -1029,17 +1009,6 @@ public partial class ModelViewer : UserControl, IModalContent
     /// changed while it was written isn't, and stays unsaved: then it is false, and the closing stops.
     /// </summary>
     internal async Task<bool> SaveBeforeClosing() => Save() && await Saving && !Dirty;
-
-    /// <summary>Closes the viewer without asking, its changes let go: its tab closes, and was told not to save them.</summary>
-    internal void CloseWithoutAsking()
-    {
-        closeApproved = true;
-        UnsavedDialog?.Close();
-        if (InTab)
-            Discard();
-        else
-            Close();
-    }
 
     private bool saving;
 
@@ -1090,7 +1059,7 @@ public partial class ModelViewer : UserControl, IModalContent
                 saveTarget = target;
                 documentName = name;
                 fileTab?.FileSavedAs(destination);
-                RefreshTitle();
+                ShowModified();
             }))
             return false;
         return await Saving;
@@ -1144,7 +1113,7 @@ public partial class ModelViewer : UserControl, IModalContent
             // From now on it is that file, as a drawable saved as another is: the title says so.
             documentName = name;
             fileTab?.FileSavedAs(destination);
-            RefreshTitle();
+            ShowModified();
             if (!closed)
                 StatusText.Text = $"Saved {name}";
             return true;
@@ -1239,7 +1208,7 @@ public partial class ModelViewer : UserControl, IModalContent
                 afterwards?.Invoke();
                 shaderEdits.MarkSaved(saved);
                 savedTextureRevision = textures;
-                RefreshTitle();
+                ShowModified();
                 ReadWaiting();
                 if (gameTexturesWaiting && !closed && !shaderEdits.HasUnsavedSplits)
                 {
@@ -1322,8 +1291,8 @@ public partial class ModelViewer : UserControl, IModalContent
     }
 
     /// <summary>
-    /// The menu bar under the title: for a drawable, File and Edit; for a collision or a navmesh, which has no shader
-    /// values to edit and save, nor textures, File with Save as (a copy of it as it was opened) and Close.
+    /// The file's own commands, which the window's menus have: for a drawable, File and Edit; for a collision or a navmesh,
+    /// which has no shader values to edit and save, nor textures, File with Save as (a copy of it as it was opened).
     /// </summary>
     internal ViewerMenuRow Menus { get; }
 
@@ -1334,8 +1303,6 @@ public partial class ModelViewer : UserControl, IModalContent
         ? new(("File",
         [
             new("Save as…", "Ctrl+Shift+S", () => _ = SaveAs(), () => data.Length > 0 && !saving),
-            null,
-            new("Close", "Ctrl+W", Close),
         ]))
         : new(
         ("File",
@@ -1345,8 +1312,6 @@ public partial class ModelViewer : UserControl, IModalContent
             null,
             new("Embedded textures…", "T", () => OpenTextures(), () => TexturesOpenable && !saving),
             new("Extract all textures…", "", () => _ = ExtractTextures(), () => HasTextures),
-            null,
-            new("Close", "Ctrl+W", Close),
         ]),
         ("Edit",
         [
@@ -1357,55 +1322,6 @@ public partial class ModelViewer : UserControl, IModalContent
                 () => card.Material is { } material && ShaderEdits.ValuesOf(material).Any(value => shaderEdits.IsChanged(material, value.Name))),
             new("Reset every shader value", "", shaderEdits.ResetEverything, () => shaderEdits.AnyChanged),
         ]));
-
-    // Whether the viewer may close with its changes unsaved: the dialog was told not to save them.
-    private bool closeApproved;
-    // Counts the closes asked for and the dialogs cancelled: a save from the dialog closes the viewer only while its
-    // close is still the last one asked for.
-    private int closeRequest;
-    private TextureUnsavedChangesDialog? unsavedDialog;
-
-    /// <summary>The dialog asking whether to save before the viewer closes, while it is open.</summary>
-    internal TextureUnsavedChangesDialog? UnsavedDialog => unsavedDialog is { IsOpen: true } ? unsavedDialog : null;
-
-    /// <summary>
-    /// Asks whether to save the changed shader values before the viewer closes: Save closes it once they are saved,
-    /// Don't save closes it, Cancel stays. The viewport, a native window that would cover the dialog, hides meanwhile.
-    /// </summary>
-    private void AskToSave()
-    {
-        if (UnsavedDialog is not null)
-            return;
-        Viewport.IsVisible = false;
-        int request = closeRequest;
-        var dialog = new TextureUnsavedChangesDialog { DocumentName = documentName };
-        dialog.SaveRequested += async (_, _) =>
-        {
-            bool saved = Save() && await Saving;
-            // Closes as asked, unless a later close or cancel came meanwhile: asking again if a change made while it
-            // was written is unsaved.
-            if (request != closeRequest)
-                return;
-            if (saved)
-                Close();
-            else
-                ShowViewportAgain();
-        };
-        dialog.DiscardRequested += (_, _) =>
-        {
-            closeApproved = true;
-            Close();
-        };
-        dialog.Rejected += (_, _) =>
-        {
-            closeRequest++;
-            ShowViewportAgain();
-        };
-        unsavedDialog = dialog;
-        dialog.Open(DialogLayer);
-    }
-
-    private void ShowViewportAgain() => Viewport.IsVisible = IsOpen && overlay?.IsTopmost != false && !closed;
 
     /// <summary>Turns the camera to the parts under these rows of the parts panel.</summary>
     internal void FrameParts(IReadOnlyList<PartNode> nodes)
@@ -1944,7 +1860,7 @@ public partial class ModelViewer : UserControl, IModalContent
 
     private bool closed;
 
-    /// <summary>Whether it has closed, or begun to.</summary>
+    /// <summary>Whether it has been let go.</summary>
     internal bool Closing => closed;
 
     /// <summary>
@@ -2080,7 +1996,7 @@ public partial class ModelViewer : UserControl, IModalContent
             visibility = new PartVisibility(surfaces);
             ShowLevels();
             Parts.Parts = visibility;
-            ShowPartsPanel(InTab && PartsWanted, slide: false);
+            ShowPartsPanel(fileTab is not null && PartsWanted, slide: false);
             ShowTextures(surfaces);
             ShowOverlayButtons(surfaces);
             this.surfaces = surfaces;
@@ -2103,7 +2019,7 @@ public partial class ModelViewer : UserControl, IModalContent
         Parts.Parts = marks;
         Parts.ShowTextures(0);
         partsTab.IsWanted = marks is not null;
-        ShowPartsPanel(InTab && PartsWanted, slide: false);
+        ShowPartsPanel(fileTab is not null && PartsWanted, slide: false);
         RefreshToggles();
         int triangles = content.Mesh.TriangleCount, skipped = content.Mesh.Skipped.Values.Sum();
         return string.Create(System.Globalization.CultureInfo.InvariantCulture,
@@ -2147,11 +2063,6 @@ public partial class ModelViewer : UserControl, IModalContent
     /// <summary>What the parts panel lists for a collision or a navmesh: what its colours mean. None for a drawable.</summary>
     internal MeshParts? Marks => marks;
 
-    /// <summary>The control the viewer opens over, in the main window.</summary>
-    public Control? Anchor { get; set; }
-
-    public bool IsOpen => InTab ? !closed : overlay?.IsShown == true;
-
     /// <summary>The parts arrow, drawn over the viewport's top right in a window of its own.</summary>
     internal ViewportOverlay PartsTabOverlay => partsTab;
 
@@ -2161,94 +2072,6 @@ public partial class ModelViewer : UserControl, IModalContent
     /// <summary>The axes gizmo, drawn over the viewport's top right in a window of its own.</summary>
     internal ViewportOverlay GizmoOverlay => gizmo;
 
-    /// <summary>The viewer closed; its GPU resources are let go.</summary>
-    public event EventHandler? Closed;
-
-    public void Present()
-    {
-        if (IsOpen)
-            return;
-        Control? anchor = Anchor
-            ?? ((Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow)?.ExplorerScreenHost;
-        if (anchor is null)
-            return;
-        // The viewport is a native window: it can't follow the sheet's opening animation (a scale), so it shows
-        // once the sheet has settled, where it then is.
-        Viewport.IsVisible = false;
-        overlay = ModalOverlay.Show(anchor, this);
-        if (overlay is not null)
-        {
-            ModalOverlay.StackChanged += OverlaysChanged;
-            overlay.Closed += (_, _) =>
-            {
-                ModalOverlay.StackChanged -= OverlaysChanged;
-                partsTab.Close();
-                toolStrip.Close();
-                gizmo.Close();
-                shaderCard.Close();
-                overlay = null;
-                Closed?.Invoke(this, EventArgs.Empty);
-            };
-            DispatcherTimer.RunOnce(() => Viewport.IsVisible = IsOpen, SettleTime);
-        }
-        Dispatcher.UIThread.Post(() => Focus(), DispatcherPriority.Loaded);
-    }
-
-    /// <summary>
-    /// Another overlay opened over the viewer (the texture viewer, say) or closed: the viewport, a native window, would
-    /// cover it, so it hides while the viewer isn't the top one, and shows once that one has gone.
-    /// </summary>
-    private void OverlaysChanged(object? sender, TopLevel host)
-    {
-        if (overlay is not { IsShown: true } own)
-            return;
-        if (!own.IsTopmost)
-            Viewport.IsVisible = false;
-        else if (!Viewport.IsVisible)
-            DispatcherTimer.RunOnce(() => Viewport.IsVisible = IsOpen && overlay?.IsTopmost == true, SettleTime);
-    }
-
-    /// <summary>How long the sheet takes to open, after which the viewport shows.</summary>
+    /// <summary>How long a dialog or a menu over the view takes to go, after which the view shows again.</summary>
     internal static TimeSpan SettleTime { get; set; } = TimeSpan.FromMilliseconds(200);
-
-    public void Close()
-    {
-        // Its tab closes it.
-        if (InTab)
-            return;
-        if (!closeApproved && !closed)
-        {
-            // Already asked: the dialog answers.
-            if (UnsavedDialog is not null)
-                return;
-            int request = ++closeRequest;
-            // What is unsaved is known once a save under way is written: it waits for that first.
-            if (saving)
-            {
-                _ = CloseOnceSaved(request);
-                return;
-            }
-            if (Dirty && CanSave)
-            {
-                AskToSave();
-                return;
-            }
-        }
-        closed = true;
-        timeDropdown?.Close();
-        levelsDropdown?.Close();
-        paintDropdown?.Close();
-        // Nor the closing one: it goes first, so the sheet leaves as a whole.
-        Viewport.IsVisible = false;
-        overlay?.Close();
-    }
-
-    private async Task CloseOnceSaved(int request)
-    {
-        await Saving;
-        if (request == closeRequest)
-            Close();
-    }
-
-    void IModalContent.RequestClose() => Escape();
 }

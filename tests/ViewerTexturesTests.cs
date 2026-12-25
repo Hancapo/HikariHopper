@@ -47,7 +47,7 @@ public sealed class ViewerTexturesTests
         Wait(viewer.TexturesSaved);
         Assert.Equal(8, viewer.Surfaces!.Materials.Single().Gta().Diffuse!.Width);
         Assert.True(viewer.HasUnsavedChanges);
-        Assert.Equal("tri.ydr *", viewer.TitleText.Text);
+        Assert.Equal(("tri.ydr", true), (viewer.DocumentName, viewer.Dirty));
         Assert.Null(written);
 
         Assert.True(viewer.Command('S'));
@@ -55,7 +55,7 @@ public sealed class ViewerTexturesTests
         Assert.True(viewer.Saving.Result, viewer.StatusText.Text);
         Assert.Equal(8, ModelContent.EmbeddedTextures("tri.ydr", written!).Single().Width);
         Assert.False(viewer.HasUnsavedChanges);
-        Assert.Equal("tri.ydr", viewer.TitleText.Text);
+        Assert.Equal(("tri.ydr", false), (viewer.DocumentName, viewer.Dirty));
 
         // Opened again, the editor has what the viewer saved.
         Assert.True(viewer.OpenTextures());

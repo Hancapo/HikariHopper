@@ -259,7 +259,7 @@ public sealed class ShaderApplyToTests
         Assert.Equal(8, ModelContent.EmbeddedTextures("pair.ydr", written!).Single().Width);
         Assert.Equal(2f, ShaderEdits.Current(FiveFury.Ydr.Ydr.Read(written!).Drawable.Materials[0], "bumpiness")[0]);
         Wait(viewer.TexturesSaved);
-        Assert.Equal("pair.ydr", viewer.TitleText.Text);
+        Assert.Equal(("pair.ydr", false), (viewer.DocumentName, viewer.Dirty));
     }
 
     [AvaloniaFact]
@@ -404,7 +404,7 @@ public sealed class ShaderApplyToTests
         Assert.True(viewer.Command('Z'));
         Assert.Equal((1f, 1f), Drawn(viewer));
         Assert.False(viewer.HasUnsavedChanges);
-        Assert.Equal("pair.ydr", viewer.TitleText.Text);
+        Assert.Equal(("pair.ydr", false), (viewer.DocumentName, viewer.Dirty));
 
         // Ctrl+Y does both again, and Ctrl+S writes both.
         Assert.True(viewer.Command('Y'));

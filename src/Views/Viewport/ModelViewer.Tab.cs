@@ -6,15 +6,12 @@ using HikariHopper.ViewModels;
 namespace HikariHopper.Views;
 
 // The viewer as a part of a model's own tab (ModelPage): its parts beside the page's view, its footer along the window's
-// base, and the window's File and Edit menus instead of its own.
+// base, and its commands in the window's File and Edit menus.
 public partial class ModelViewer
 {
     private const string PartsKey = "models/parts";
 
     private readonly ExplorerViewModel? fileTab;
-
-    /// <summary>Whether it is a part of the model's own tab, rather than a modal.</summary>
-    public bool InTab => fileTab is not null;
 
     // Whether the parts show beside a model, on every tab.
     private static bool PartsWanted
@@ -23,15 +20,9 @@ public partial class ModelViewer
         set => AppSettings.SetInt(PartsKey, value ? 1 : 0);
     }
 
-    private void ShowInTab()
+    // The tab's keys, in the footer.
+    private void ShowHints()
     {
-        Sheet.CornerRadius = default;
-        Sheet.BoxShadow = default;
-        SheetClip.Radius = 0;
-        Header.IsVisible = SheetOutline.IsVisible = FooterEdge.IsVisible = false;
-        Footer.Height = Ui.Theme.ExplorerStatusHeight;
-        Footer.Background = null;
-        FooterRow.Margin = new Avalonia.Thickness(8, 0);
         foreach ((string key, string action) in new[] { ("Esc", "Folder"), ("PgUp PgDn", "Other models") })
         {
             var hint = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
@@ -39,7 +30,6 @@ public partial class ModelViewer
             hint.Children.Add(new TextBlock { Text = action, FontFamily = Ui.Theme.MonoFont, FontSize = 11, Foreground = Ui.Theme.TextFaint });
             Hints.Children.Add(hint);
         }
-        Hints.IsVisible = true;
     }
 
     /// <summary>The footer, for the page to have along the window's base.</summary>
@@ -70,6 +60,5 @@ public partial class ModelViewer
         toolStrip.Close();
         gizmo.Close();
         shaderCard.Close();
-        Closed?.Invoke(this, EventArgs.Empty);
     }
 }
