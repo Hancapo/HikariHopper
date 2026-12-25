@@ -18,7 +18,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### GTA V
 
-- Added a shelf of the game’s objects under the world, with a picture of each: search all 59,000 by name, and open the model of any of them. Press T for the world’s toolbar, then O.
+- Added a shelf of the game’s objects under the world, with a picture of each: search all 59,000 by name, and open the model of any of them. Press T for the world’s toolbar, then O. ([#557](https://github.com/Hancapo/HikariHopper/pull/557))
 
 ## [0.5.1] - 2026-12-25
 
