@@ -45,7 +45,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### Watch Dogs
 
-- Made the world stream in 4× faster.
+- Made the world stream in 4× faster. ([#521](https://github.com/Hancapo/HikariHopper/pull/521))
 
 ## [0.5.0] - 2026-12-22
 
