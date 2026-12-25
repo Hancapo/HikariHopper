@@ -28,6 +28,16 @@ public abstract class ArchiveWriting
 
     /// <summary>A new archive named <paramref name="name"/>, holding what the zip in <paramref name="zip"/> holds.</summary>
     public abstract NewArchive FromZip(string name, Stream zip);
+
+    /// <summary>
+    /// Puts the archive just written at <paramref name="staging"/> in the place of the one at <paramref name="path"/>,
+    /// which the game's world lets go of first (<see cref="GameWorld.LetGo"/>).
+    /// </summary>
+    protected static void PutInPlace(string staging, string path)
+    {
+        using (GameWorld.LetGo(path))
+            File.Move(staging, path, overwrite: true);
+    }
 }
 
 /// <summary>A new archive, not yet anywhere: saved as a file, or written to bytes to go inside another archive.</summary>

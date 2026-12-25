@@ -86,7 +86,23 @@ public abstract class ArchiveNode
     /// <paramref name="keys"/> when they're that format's.
     /// </summary>
     /// <exception cref="InvalidDataException">No game's archives start as it does.</exception>
-    public static ArchiveNode OpenRoot(string path, ArchiveKeys? keys) => ArchiveFormat.Of(path).Open(path, keys);
+    public static ArchiveNode OpenRoot(string path, ArchiveKeys? keys)
+    {
+        // Taken first: one written while it's being opened counts as changed.
+        var opened = StampOf(path);
+        ArchiveNode root = ArchiveFormat.Of(path).Open(path, keys);
+        root.stamp = opened;
+        return root;
+    }
+
+    // A root archive's file as it was opened: its length, and when it was written.
+    private (long Length, DateTime Written) stamp;
+
+    /// <summary>Whether a root archive's file was written since it was opened, replaced by another, or has gone.</summary>
+    public bool FileChanged => SourcePath is { } path && StampOf(path) != stamp;
+
+    private static (long Length, DateTime Written) StampOf(string path) =>
+        new FileInfo(path) is { Exists: true } file ? (file.Length, file.LastWriteTimeUtc) : default;
 
     /// <summary>How it's written, the root archive and every one nested in it; null while it can't be.</summary>
     public virtual ArchiveWriting? Writing => null;

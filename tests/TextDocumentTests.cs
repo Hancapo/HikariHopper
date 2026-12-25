@@ -48,6 +48,19 @@ public sealed class TextDocumentTests
     }
 
     [Fact]
+    public void WhatItsMarkSaysItIsntIsWrittenBackAsItWas()
+    {
+        // Marked as UTF-8 or UTF-16, with bytes that aren't: an é in Windows-1252, half a character.
+        foreach (byte[] data in new byte[][] { [0xEF, 0xBB, 0xBF, (byte)'c', (byte)'a', (byte)'f', 0xE9, (byte)'!'], [0xFF, 0xFE, (byte)'a', 0, 0x00, 0xD8, (byte)'b', 0],
+            [0xFE, 0xFF, 0, (byte)'a', 0x7A] })
+        {
+            TextDocument document = TextDocument.Load("a.txt", data);
+            Assert.Equal("Windows-1252", document.Encoding);
+            Assert.Equal(data, document.Encode());
+        }
+    }
+
+    [Fact]
     public void ShowsTabsAsSpacesButKeepsTheTextAsItIs()
     {
         TextDocument document = Load("a.meta", "<a>\r\n\t<b>\tx</b>\r\n</a>");
