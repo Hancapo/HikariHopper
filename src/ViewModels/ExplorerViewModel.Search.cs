@@ -808,7 +808,7 @@ public sealed partial class ExplorerViewModel
 
     private bool CopySearchFiles(IReadOnlyList<SearchHit> hits, string noun)
     {
-        clipboardStaging?.Cleanup();
+        clipboardStaging?.Retire();
         var staging = new DragStaging();
         clipboardStaging = staging;
         return StartReadOperation($"Copying {noun}…", ReaderWork(hits, (reader, records) => reader.ExportEntries(records, staging.Name)),

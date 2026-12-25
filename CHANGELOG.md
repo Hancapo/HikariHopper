@@ -42,6 +42,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Stopped extracting a texture from overwriting a file you didn’t pick. ([#535](https://github.com/Hancapo/HikariHopper/pull/535))
 - Fixed missing texture thumbnails after undoing a change while they were loading. ([#536](https://github.com/Hancapo/HikariHopper/pull/536))
 - Fixed the model viewer freezing while it extracts textures. ([#538](https://github.com/Hancapo/HikariHopper/pull/538))
+- Fixed files dragged or copied out of an archive disappearing before Windows had finished copying them. ([#539](https://github.com/Hancapo/HikariHopper/pull/539))
 
 #### Red Dead Redemption 2
 

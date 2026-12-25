@@ -735,7 +735,7 @@ public sealed class ExplorerViewModelTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void ArchivedDragStagesStandaloneCopiesUntilTheNextDrag()
+    public void ArchivedDragStagesStandaloneCopiesThatOutliveTheNextDrag()
     {
         string archive = SaveArchive(Path.Combine(Work, "sample.rpf"),
             ("data/root.txt", "root"), ("data/nested/child.txt", "child"), ("loose.txt", "loose"));
@@ -763,8 +763,15 @@ public sealed class ExplorerViewModelTests : ExplorerTestBase
         bridge.SelectAllEntries();
         IReadOnlyList<string> second = bridge.StartEntryDrag(0);
         Assert.Equal(2, second.Count);
-        Assert.False(Directory.Exists(Path.GetDirectoryName(folder)));
+        // Explorer copies what was dropped on its own time, and may still be at it.
+        Assert.Equal("child", File.ReadAllText(Path.Combine(folder, "nested", "child.txt")));
         Assert.Equal("Dragging 2 items as copies", bridge.Status);
+
+        // One never dropped goes at once.
+        string undropped = Path.GetDirectoryName(second[0])!;
+        Assert.Single(bridge.StartEntryDrag(RowFor(bridge, "loose.txt")).Take(1));
+        Assert.False(Directory.Exists(undropped));
+        Directory.Delete(Path.GetDirectoryName(folder)!, recursive: true);
     }
 
     [AvaloniaFact]
