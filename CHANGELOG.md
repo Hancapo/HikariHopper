@@ -28,6 +28,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Fixed changes to a game’s archives failing once its world had been opened. The world reloads with your changes the next time you show it. ([#523](https://github.com/Hancapo/HikariHopper/pull/523))
 - Fixed the app closing when a model couldn’t be saved. It now says why and keeps your changes. ([#524](https://github.com/Hancapo/HikariHopper/pull/524))
 - Fixed the world viewer freezing after long flights. ([#525](https://github.com/Hancapo/HikariHopper/pull/525))
+- Fixed graphics errors closing the whole app. The 3D view now stops and says why. ([#537](https://github.com/Hancapo/HikariHopper/pull/537))
 - Kept the selection on a visible texture after deleting one from a filtered list. ([#510](https://github.com/Hancapo/HikariHopper/pull/510))
 - Fixed compressed files disappearing from size-filtered searches when subfolders were included. ([#511](https://github.com/Hancapo/HikariHopper/pull/511))
 - Made Refresh show what other programs changed in an open archive. Tabs also update when the archive they show is replaced. ([#526](https://github.com/Hancapo/HikariHopper/pull/526))
