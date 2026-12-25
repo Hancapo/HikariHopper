@@ -1234,9 +1234,12 @@ public partial class ModelViewer : UserControl, IModalContent
         if (string.IsNullOrEmpty(folder) || closed)
             return false;
         int count;
+        StatusText.Foreground = Ui.Theme.TextFaint;
+        StatusText.Text = "Extracting the textures…";
         try
         {
-            count = FiveFury.Textures.TextureDirectory.ExportDds(YtdSource.Dictionary(DrawnTextures()), folder).Count;
+            var dictionary = YtdSource.Dictionary(DrawnTextures());
+            count = await Task.Run(() => FiveFury.Textures.TextureDirectory.ExportDds(dictionary, folder).Count);
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {
