@@ -41,6 +41,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Fixed text files with a wrong encoding mark losing characters when saved. ([#534](https://github.com/Hancapo/HikariHopper/pull/534))
 - Stopped extracting a texture from overwriting a file you didn’t pick. ([#535](https://github.com/Hancapo/HikariHopper/pull/535))
 - Fixed missing texture thumbnails after undoing a change while they were loading. ([#536](https://github.com/Hancapo/HikariHopper/pull/536))
+- Fixed the model viewer freezing while it extracts textures. ([#538](https://github.com/Hancapo/HikariHopper/pull/538))
 
 #### Red Dead Redemption 2
 
