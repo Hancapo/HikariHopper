@@ -394,6 +394,39 @@ public sealed class FileTabTests : ExplorerTestBase
         Assert.Equal([away], Editor.Toolbar.PathSegments.Select(segment => segment.Label));
     }
 
+    [AvaloniaFact]
+    public void TheListSlidesShutAndTheButtonThatBringsItBackComesOut()
+    {
+        Activate(Open(), "a.ytd");
+        window.CaptureRenderedFrame()?.Dispose();
+        TextureEditor editor = Editor;
+        double width = editor.FolderFrame.Bounds.Width;
+        TimeSpan speed = SidePanelSlide.Duration;
+        SidePanelSlide.Duration = TimeSpan.FromMilliseconds(1200);
+        try
+        {
+            Active.SetFoldersVisible(false);
+            TestWait.Pump(600);
+            Assert.InRange(editor.FolderFrame.Bounds.Width, 1, width - 1);
+            Assert.InRange(editor.Rail.FolderSlot.Bounds.Width, 1, 33);
+            TestWait.Until(() => !editor.FolderFrame.IsVisible, "the list to slide shut");
+            window.CaptureRenderedFrame()?.Dispose();
+            Assert.Equal(34, editor.Rail.FolderSlot.Bounds.Width);
+
+            // Asked back, it comes out to the width it had.
+            Active.SetFoldersVisible(true);
+            TestWait.Pump(600);
+            Assert.InRange(editor.FolderFrame.Bounds.Width, 1, width - 1);
+            TestWait.Until(() => !editor.Rail.FolderSlot.IsVisible, "the list to slide open");
+            window.CaptureRenderedFrame()?.Dispose();
+            Assert.Equal(width, editor.FolderFrame.Bounds.Width, 1);
+        }
+        finally
+        {
+            SidePanelSlide.Duration = speed;
+        }
+    }
+
     private void Click(Control control)
     {
         Point at = control.TranslatePoint(new Point(30, control.Bounds.Height / 2), window)!.Value;

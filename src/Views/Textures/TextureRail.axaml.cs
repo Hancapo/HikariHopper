@@ -78,10 +78,12 @@ public partial class TextureRail : UserControl
     /// <summary>The folder's other dictionaries, hidden, should be shown again.</summary>
     internal event EventHandler? ShowFolderRequested;
 
-    internal bool FolderButtonVisible
+    /// <summary>How far out the button that brings those back is, from 0, gone, to 1.</summary>
+    internal void ShowFolderButton(double shown)
     {
-        get => FolderButton.IsVisible;
-        set => FolderButton.IsVisible = value;
+        FolderSlot.IsVisible = shown > 0;
+        FolderSlot.Width = (FolderButton.Margin.Left + FolderButton.Width) * shown;
+        FolderSlot.Opacity = shown;
     }
 
     /// <summary>The rail's context menu (QML <c>textureContextMenu</c>).</summary>

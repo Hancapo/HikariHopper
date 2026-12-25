@@ -17,6 +17,7 @@ public partial class TextureEditor
 
     private readonly ExplorerViewModel? fileTab;
     private TopLevel? window;
+    private SidePanelSlide? folderSlide;
 
     /// <summary>Whether it is the page of a dictionary's own tab, rather than a modal.</summary>
     public bool InTab => fileTab is not null;
@@ -39,36 +40,35 @@ public partial class TextureEditor
         BodyFrame.Background = Ui.Theme.AppBg;
         Rail.ShowFolderRequested += (_, _) => tab.SetFoldersVisible(true);
         tab.PropertyChanged += OnFileTabChanged;
-        RefreshFolderList();
+        // As the list slides shut, the button that brings it back comes out, and the other way round.
+        folderSlide = new SidePanelSlide(Sides, FolderFrame, FolderFiles, FolderHandle, FolderPanel.MinimumWidth)
+        {
+            Moved = shown => Rail.ShowFolderButton(1 - shown),
+        };
+        RefreshFolderList(animate: false);
     }
 
     /// <summary>The list of the folder's dictionaries, while it is shown.</summary>
-    internal FolderFileList? FolderList => FolderFrame.IsVisible ? FolderFiles : null;
+    internal FolderFileList? FolderList => folderSlide?.Shown == true ? FolderFiles : null;
 
     internal TextureTabBar Toolbar => TabBar;
 
     private void OnFileTabChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ExplorerViewModel.FoldersVisible))
-            RefreshFolderList();
+            RefreshFolderList(animate: true);
     }
 
-    private void RefreshFolderList()
+    private void RefreshFolderList(bool animate)
     {
-        bool shown = fileTab?.FoldersVisible == true;
+        folderSlide?.Show(fileTab?.FoldersVisible == true, animate, animate ? null : folderListWidth);
         KeepFolderListWidth();
-        FolderFrame.IsVisible = FolderHandle.IsVisible = shown;
-        ColumnDefinition list = Sides.ColumnDefinitions[0];
-        list.MinWidth = shown ? FolderPanel.MinimumWidth : 0;
-        list.Width = new GridLength(shown ? folderListWidth : 0);
-        Sides.ColumnDefinitions[1].Width = new GridLength(shown ? Ui.Theme.PanelGutter : 0);
-        Rail.FolderButtonVisible = InTab && !shown;
     }
 
     private void KeepFolderListWidth()
     {
-        if (FolderFrame.IsVisible && FolderFrame.Bounds.Width > 0)
-            folderListWidth = Sides.ColumnDefinitions[0].Width.Value;
+        folderSlide?.KeepWidth();
+        folderListWidth = folderSlide?.Width ?? folderListWidth;
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -77,8 +77,7 @@ public partial class TextureEditor
         if (!InTab)
             return;
         // Shown or hidden, or resized, from another file's tab meanwhile.
-        FolderFrame.IsVisible = false;
-        RefreshFolderList();
+        RefreshFolderList(animate: false);
         // The page's keys work wherever the focus is, as a folder's do.
         window = TopLevel.GetTopLevel(this);
         window?.AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
