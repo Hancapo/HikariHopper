@@ -27,7 +27,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - Kept the selection on a visible texture after deleting one from a filtered list. ([#510](https://github.com/Hancapo/HikariHopper/pull/510))
 - Fixed compressed files disappearing from size-filtered searches when subfolders were included. ([#511](https://github.com/Hancapo/HikariHopper/pull/511))
-- Made Refresh show what other programs changed in an open archive. Tabs also update when the archive they show is replaced.
+- Made Refresh show what other programs changed in an open archive. Tabs also update when the archive they show is replaced. ([#526](https://github.com/Hancapo/HikariHopper/pull/526))
 
 #### Red Dead Redemption 2
 
