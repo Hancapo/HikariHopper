@@ -371,6 +371,7 @@ internal sealed partial class WorldView : UserControl
             items.Item("box", "Open model", () => model.OpenWorldModel(file!), file is not null);
             items.Item("folder", "Show model in Files", () => model.ShowWorldFile(file!), file is not null);
             items.Separator();
+            items.Item("star", Shelf.IsFavourite(item) ? "Remove from favourites" : "Add to favourites", () => Shelf.ToggleFavourite(item));
             items.Item("copy", "Copy name", () => model.CopyWorldText(item.Name, "name"));
         });
     }
@@ -800,6 +801,7 @@ internal sealed partial class WorldView : UserControl
         streamer = null;
         streamed = index;
         Viewport.Renderer?.ClearWorld();
+        Shelf.Game = bridge is { } tab ? GameCatalog.Edition(tab.GameEditionId)?.Game.Id ?? "" : "";
         Shelf.World = index;
         // What was moved went with the world.
         edits.Clear();
