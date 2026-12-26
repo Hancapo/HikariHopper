@@ -32,14 +32,14 @@ namespace HikariHopper.Games.Gta5.World;
 /// </summary>
 internal sealed class GtaWorldIndex : WorldIndex
 {
-    private GtaWorldIndex(string root, int mapCount, WorldLodGraph lod, GameInstallation game, Dictionary<WorldEntityId, InteriorAmbient> ambients,
+    private GtaWorldIndex(string root, int mapCount, WorldLodGraph lod, GameInstallation game, Dictionary<WorldEntityId, Vector2> ambients,
         Dictionary<WorldEntityId, (int Set, int Entity)> interiorEntities, GtaWorldWater water, VisualSettings? visuals, GameClouds? clouds,
         Rendering.TimecycleZones? zones, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> scales, IReadOnlyList<WorldLevel> levels,
-        IReadOnlyList<WorldObject> objects, string fingerprint)
+        IReadOnlyList<WorldObject> objects, GtaInteriors? rooms, string fingerprint)
         : base(root, mapCount, lod)
     {
-        (Game, this.ambients, this.interiorEntities, this.water, this.visuals, this.clouds, TimecycleZones, this.scales, Levels, Objects, Fingerprint) =
-            (game, ambients, interiorEntities, water, visuals, clouds, zones, scales, levels, objects, fingerprint);
+        (Game, this.ambients, this.interiorEntities, this.water, this.visuals, this.clouds, TimecycleZones, this.scales, Levels, Objects, this.rooms, Fingerprint) =
+            (game, ambients, interiorEntities, water, visuals, clouds, zones, scales, levels, objects, rooms, fingerprint);
         foreach (WorldLodNode node in lod.Nodes)
             if ((node.ArchetypeFlags & (ulong)ArchetypeFlags.IsTree) != 0)
                 trees.Add(node.Asset);
@@ -80,13 +80,34 @@ internal sealed class GtaWorldIndex : WorldIndex
     /// <summary>The timecycle's boxes over the world, which the camera's place in it is worked out from.</summary>
     public Rendering.TimecycleZones? TimecycleZones { get; }
 
-    internal override bool PlaceTimecycle(Vector3 position, float hours, HikariHopper.Rendering.TimecyclePlace place)
+    internal override bool PlaceTimecycle(HikariHopper.Rendering.OrbitCamera camera, float aspect, float hours, HikariHopper.Rendering.TimecyclePlace place)
     {
         if (TimecycleZones is not { } zones)
             return false;
-        zones.Evaluate(position, hours, place);
+        place.ClearRooms();
+        zones.Evaluate(camera.Eye, hours, place);
+        rooms?.Evaluate(camera.Eye, camera.Right, camera.Up, camera.Forward, HikariHopper.Rendering.OrbitCamera.TanHalf * new Vector2(aspect, 1), place);
+        // What only interiors take changes nothing where none is in view.
+        if (place.Rooms.Count == 0)
+            place.InteriorModifiers.Clear();
         return true;
     }
+
+    // An interior's collision, which the game names as its archetype; none for one without, or that can't be read.
+    private static GtaInteriorFloor? FloorOf(GameFileSystem files, uint name)
+    {
+        try
+        {
+            return files.ResolveRegistered(new Hash32(name), GameFileType.Ybn) is { } file ? GtaInteriorFloor.Read(FiveFury.Ybn.Ybn.Read(file.ReadStandalone())) : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    // The interiors' rooms, which the camera in one, or looking into one, takes its timecycle from.
+    private readonly GtaInteriors? rooms;
 
     // The game's visualsettings.dat, read with the index.
     private readonly VisualSettings? visuals;
@@ -138,10 +159,10 @@ internal sealed class GtaWorldIndex : WorldIndex
             return waterTextures ??= made;
     }
 
-    // The interior rooms' ambients of the placements inside them.
-    private readonly Dictionary<WorldEntityId, InteriorAmbient> ambients;
+    // The ambient scales, natural and artificial, of what's in interiors.
+    private readonly Dictionary<WorldEntityId, Vector2> ambients;
 
-    public override InteriorAmbient? AmbientOf(WorldLodNode node) => ambients.TryGetValue(node.Id, out InteriorAmbient ambient) ? ambient : null;
+    public override Vector2? AmbientOf(WorldLodNode node) => ambients.TryGetValue(node.Id, out Vector2 ambient) ? ambient : null;
 
     /// <summary>The game, mounted at the world's DLC level.</summary>
     public GameInstallation Game { get; }
@@ -733,7 +754,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     };
 
     /// <summary>HikariHopper's GTA V world cache format: change it whenever what's cached changes.</summary>
-    private const string CacheVersion = "hh-gta-world-18";
+    private const string CacheVersion = "hh-gta-world-22";
 
     /// <summary>How many levels' caches are kept for a game: the ones read or made last.</summary>
     internal const int CachedLevels = 3;
@@ -798,7 +819,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
                     GtaWorldCache.Write(cache, fingerprint, catalog.Value.Maps, catalog.Value.Nodes, catalog.Value.Ambients, catalog.Value.Interiors,
-                        catalog.Value.Boxes, catalog.Value.Scales, catalog.Value.Objects);
+                        catalog.Value.Boxes, catalog.Value.Scales, catalog.Value.Objects, catalog.Value.Rooms);
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
@@ -810,7 +831,8 @@ internal sealed class GtaWorldIndex : WorldIndex
             report(new WorldProgress("Ready", 1));
             Rendering.TimecycleZones? zones = timecycle is null ? null : new Rendering.TimecycleZones(timecycle, catalog.Value.Boxes);
             return new GtaWorldIndex(root, catalog.Value.Maps, lod!, game, catalog.Value.Ambients, catalog.Value.Interiors, water, visuals, clouds, zones,
-                catalog.Value.Scales, GtaDlcLevels.From(GtaDlcLevels.LoadOrder(game)), catalog.Value.Objects, fingerprint);
+                catalog.Value.Scales, GtaDlcLevels.From(GtaDlcLevels.LoadOrder(game)), catalog.Value.Objects,
+                timecycle is null ? null : new GtaInteriors(catalog.Value.Rooms.Shapes, catalog.Value.Rooms.Placed, timecycle, name => FloorOf(game.FileSystem, name)), fingerprint);
         }
         catch
         {
@@ -849,14 +871,19 @@ internal static class GtaWorldCatalog
     private sealed record Archetype(WorldAssetKey Asset, Vector3 Center, float Radius, float Distance, ArchetypeFlags Flags, ArchetypeAssetType Type,
         bool Animated, uint TimeFlags, string Source);
 
-    public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, InteriorAmbient> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
-        TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales, WorldObject[] Objects)
+    public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, Vector2> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
+        TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales, WorldObject[] Objects,
+        (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) Rooms)
         Load(GameFileSystem files, GameTimecycle? timecycle, Action<WorldProgress> report, CancellationToken cancellation)
     {
-        var ambients = new Dictionary<WorldEntityId, InteriorAmbient>();
+        var ambients = new Dictionary<WorldEntityId, Vector2>();
         var scales = new Dictionary<WorldEntityId, (byte Natural, byte Artificial)>();
         var boxes = new List<TimecycleBox>();
         var interiorEntities = new Dictionary<WorldEntityId, (int Set, int Entity)>();
+        // The interiors' rooms and openings, each interior's once, and where each is placed.
+        var shapes = new List<GtaInteriorShape>();
+        var shapeOf = new Dictionary<uint, int>();
+        var placedRooms = new List<GtaPlacedInterior>();
         // How many more children each LOD model an interior is placed under has than it expects.
         var adopted = new Dictionary<WorldEntityId, int>();
         // Each name's winning file, as the game streams it.
@@ -956,7 +983,8 @@ internal static class GtaWorldCatalog
             }
             int next = AddInstances(ymap, map, archetypes, nodes);
             foreach (var (instance, parent) in placedInteriors)
-                next = AddInterior(instance, parent, map, next, archetypes, interiors, nodes, timecycle, ambients, adopted, interiorEntities);
+                next = AddInterior(instance, parent, map, next, archetypes, interiors, nodes, timecycle, ambients, adopted, interiorEntities,
+                    (shapes, shapeOf, placedRooms));
         }
         // The LOD models interiors were placed under expect the interior placement as one child: they have its
         // contents in its place.
@@ -966,7 +994,7 @@ internal static class GtaWorldCatalog
                     nodes[n] = nodes[n] with { ExpectedChildren = Math.Max(0, nodes[n].ExpectedChildren + extra) };
         if (nodes.Count == 0)
             throw new InvalidDataException("No readable world placements were found in the game's maps.");
-        return (read, [.. nodes], ambients, interiorEntities, [.. boxes], scales, Placeable(files, archetypes));
+        return (read, [.. nodes], ambients, interiorEntities, [.. boxes], scales, Placeable(files, archetypes), ([.. shapes], [.. placedRooms]));
     }
 
     // The archetypes whose model the game has, by name. A map file has their hashes alone: an archetype is named after its
@@ -1092,14 +1120,15 @@ internal static class GtaWorldCatalog
     /// place in the LOD tree: children of its LOD parent (<paramref name="parent"/>, the interior's LOD model), which
     /// gives way to all of them together as it would to the instance (<paramref name="adopted"/> counts the extra
     /// children); none reaches further than the instance does, as the game shows an interior's contents only within
-    /// that. Each one in a room (not the limbo, room nought, which is outside) takes that room's ambient
-    /// (<paramref name="ambients"/>), by its timecycle modifiers. Interiors only cutscenes show are left out, and so are rooms the outside can't see
+    /// that. Each one is lit as inside, by its own scales of the interior's ambient (<paramref name="ambients"/>), which its
+    /// room's timecycle modifiers give it: in room nought too, the limbo, where most have their shell. Interiors only cutscenes show are left out, and so are rooms the outside can't see
     /// into (<see cref="SeenFromOutside"/>). Returns the
     /// next number.
     /// </summary>
     private static int AddInterior(MloInstanceDef instance, WorldEntityId? parent, uint map, int next, Dictionary<uint, Archetype> archetypes,
-        Dictionary<uint, MloArchetypeDef> interiors, List<WorldLodNode> nodes, GameTimecycle? timecycle, Dictionary<WorldEntityId, InteriorAmbient> ambients,
-        Dictionary<WorldEntityId, int> adopted, Dictionary<WorldEntityId, (int Set, int Entity)> interiorEntities)
+        Dictionary<uint, MloArchetypeDef> interiors, List<WorldLodNode> nodes, GameTimecycle? timecycle, Dictionary<WorldEntityId, Vector2> ambients,
+        Dictionary<WorldEntityId, int> adopted, Dictionary<WorldEntityId, (int Set, int Entity)> interiorEntities,
+        (List<GtaInteriorShape> All, Dictionary<uint, int> Of, List<GtaPlacedInterior> Placed) shapes)
     {
         if (!interiors.TryGetValue(instance.ArchetypeName.Value, out MloArchetypeDef? interior) || (interior.MloFlags & MloInteriorFlags.CutsceneOnly) != 0)
             return next;
@@ -1112,6 +1141,13 @@ internal static class GtaWorldCatalog
         {
             return next;
         }
+        if (!shapes.Of.TryGetValue(instance.ArchetypeName.Value, out int shapeNumber))
+        {
+            shapes.Of[instance.ArchetypeName.Value] = shapeNumber = shapes.All.Count;
+            shapes.All.Add(ShapeOf(interior, archetypes));
+        }
+        GtaInteriorShape shape = shapes.All[shapeNumber];
+        shapes.Placed.Add(new GtaPlacedInterior(shapeNumber, placement));
         // Which room each entity is in: the rooms name theirs, the portals theirs, and an entity set's say where each of
         // theirs is.
         var rooms = new Dictionary<YmapEntity, MloRoomDef>(ReferenceEqualityComparer.Instance);
@@ -1119,10 +1155,10 @@ internal static class GtaWorldCatalog
             foreach (LocalReference<YmapEntity> attached in room.AttachedObjects)
                 if (attached.Target is { } held)
                     rooms[held] = room;
-        // A portal's objects (its doors) are in the room on its inner side.
-        MloRoomDef? limbo = interior.Rooms.Count > 0 ? interior.Rooms[0] : null;
+        // A portal's objects (its doors) are in the later of its rooms, so never outside.
         foreach (MloPortalDef portal in interior.Portals)
-            if ((portal.RoomTo.Target is { } to && to != limbo ? to : portal.RoomFrom.Target) is { } side)
+            if (((portal.RoomTo.Target is { } to ? interior.Rooms.IndexOf(to) : -1) > (portal.RoomFrom.Target is { } from ? interior.Rooms.IndexOf(from) : -1)
+                ? portal.RoomTo.Target : portal.RoomFrom.Target) is { } side)
                 foreach (LocalReference<YmapEntity> attached in portal.AttachedObjects)
                     if (attached.Target is { } held)
                         rooms.TryAdd(held, side);
@@ -1134,7 +1170,6 @@ internal static class GtaWorldCatalog
         var contents = interior.Entities.Select((entity, at) => (Entity: entity, Room: rooms.GetValueOrDefault(entity), Set: -1, At: at))
             .Concat(interior.EntitySets.Select((set, number) => (set, number)).Where(pair => sets.Contains(pair.set.Name.Value)).SelectMany(pair => pair.set.Entities
                 .Select((item, at) => (item.Entity, Room: item.Location.Room ?? rooms.GetValueOrDefault(item.Entity), Set: pair.number, At: at))));
-        var roomAmbients = new Dictionary<MloRoomDef, InteriorAmbient>(ReferenceEqualityComparer.Instance);
         float reach = instance.LodDistance > 0 ? instance.LodDistance : interior.LodDistance;
         int placedCount = 0;
         foreach (var (value, room, set, at) in contents)
@@ -1144,12 +1179,13 @@ internal static class GtaWorldCatalog
             if (value is not EntityDef entity || value is MloInstanceDef || room is not null && !seen.Contains(room)
                 || !archetypes.TryGetValue(entity.ArchetypeName.Value, out Archetype? type) || Place(entity, type, placement) is not { } placed)
                 continue;
-            if (timecycle is not null && room is not null && interior.Rooms.IndexOf(room) > 0)
-            {
-                if (!roomAmbients.TryGetValue(room, out InteriorAmbient ambient))
-                    roomAmbients[room] = ambient = GtaInteriorAmbient.For(room.TimecycleName.Value, room.SecondaryTimecycleName.Value, timecycle);
-                ambients[new WorldEntityId(map, index)] = ambient;
-            }
+            // How much of the ambient light it takes, everything in an interior being lit as inside, its shell too, which
+            // most have in room 0: all, over what its vertices have baked in, unless its archetype takes the scales;
+            // then the interior's own for it, or those of where it is in it.
+            ambients[new WorldEntityId(map, index)] = (type.Flags & ArchetypeFlags.UseAmbientScale) == 0 ? Vector2.One
+                : entity.AmbientOcclusionMultiplier is >= 0 and < 255 and var natural
+                    ? new Vector2(natural, Math.Clamp(entity.ArtificialAmbientOcclusion, 0, 255)) / 255
+                    : timecycle is null ? Vector2.UnitX : shape.AmbientScale(room is null ? 0 : Math.Max(interior.Rooms.IndexOf(room), 0), entity.Position, timecycle);
             placedCount++;
             nodes.Add(new WorldLodNode(new WorldEntityId(map, index), parent, type.Asset, placed.Transform, placed.Center, placed.Radius,
                 reach > 0 ? Math.Min(placed.Distance, reach) : placed.Distance, 0, 0)
@@ -1163,6 +1199,23 @@ internal static class GtaWorldCatalog
         if (parent is { } lod)
             adopted[lod] = adopted.GetValueOrDefault(lod) + placedCount - 1;
         return next;
+    }
+
+    // An interior's rooms and the openings between them.
+    private static GtaInteriorShape ShapeOf(MloArchetypeDef interior, Dictionary<uint, Archetype> archetypes)
+    {
+        bool IsDoor(LocalReference<YmapEntity> attached) => attached.Target is EntityDef entity
+            && archetypes.TryGetValue(entity.ArchetypeName.Value, out Archetype? type) && (type.Flags & ArchetypeFlags.DoorPhysics) != 0;
+        // Around where everything in it is, its openings too, with some to spare: the rooms' own boxes aren't in its coordinates.
+        Vector3 min = new(float.MaxValue), max = new(float.MinValue);
+        foreach (Vector3 point in interior.Entities.OfType<EntityDef>().Select(entity => entity.Position).Concat(interior.Portals.SelectMany(portal => portal.Corners)))
+            (min, max) = (Vector3.Min(min, point), Vector3.Max(max, point));
+        return new(interior.Name.Value, min - new Vector3(4), max + new Vector3(4), [.. interior.Rooms.Select(room => new GtaRoom(room.Bounds.Maximum.Z - room.Bounds.Minimum.Z, room.TimecycleName.Value,
+                room.SecondaryTimecycleName.Value, room.Blend, (uint)room.Flags))],
+            [.. interior.Portals.Where(portal => portal.Corners.Count == 4 && portal.RoomFrom.Target is not null && portal.RoomTo.Target is not null)
+                .Select(portal => new GtaPortal(interior.Rooms.IndexOf(portal.RoomFrom.Target!), interior.Rooms.IndexOf(portal.RoomTo.Target!), (uint)portal.Flags,
+                    (portal.Flags & PortalFlags.AllowClosing) != 0 && portal.AttachedObjects.Any(IsDoor),
+                    portal.Corners[0], portal.Corners[1], portal.Corners[2], portal.Corners[3]))]);
     }
 
     /// <summary>
@@ -1241,9 +1294,10 @@ internal static class GtaWorldCache
 {
     private const uint Magic = 0x57474848; // "HHGW"
 
-    public static void Write(string path, string fingerprint, int maps, IReadOnlyList<WorldLodNode> nodes, IReadOnlyDictionary<WorldEntityId, InteriorAmbient> ambients,
+    public static void Write(string path, string fingerprint, int maps, IReadOnlyList<WorldLodNode> nodes, IReadOnlyDictionary<WorldEntityId, Vector2> ambients,
         IReadOnlyDictionary<WorldEntityId, (int Set, int Entity)> interiors, IReadOnlyList<TimecycleBox> boxes,
-        IReadOnlyDictionary<WorldEntityId, (byte Natural, byte Artificial)> scales, IReadOnlyList<WorldObject> objects)
+        IReadOnlyDictionary<WorldEntityId, (byte Natural, byte Artificial)> scales, IReadOnlyList<WorldObject> objects,
+        (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) rooms = default)
     {
         string temporary = path + ".tmp";
         using (var writer = new BinaryWriter(File.Create(temporary)))
@@ -1305,9 +1359,8 @@ internal static class GtaWorldCache
             {
                 writer.Write(id.Map);
                 writer.Write(id.Index);
-                Write(writer, ambient.Down);
-                Write(writer, ambient.Up);
-                writer.Write(ambient.Natural);
+                writer.Write(ambient.X);
+                writer.Write(ambient.Y);
             }
             writer.Write(interiors.Count);
             foreach (var (id, inside) in interiors)
@@ -1357,6 +1410,46 @@ internal static class GtaWorldCache
                 writer.Write(placeable.FixedSize);
                 writer.Write(placeable.Animated);
             }
+            GtaInteriorShape[] shapes = rooms.Shapes ?? [];
+            writer.Write(shapes.Length);
+            foreach (GtaInteriorShape shape in shapes)
+            {
+                writer.Write(shape.Name);
+                Write(writer, shape.Min);
+                Write(writer, shape.Max);
+                writer.Write(shape.Rooms.Length);
+                foreach (GtaRoom room in shape.Rooms)
+                {
+                    writer.Write(room.Height);
+                    writer.Write(room.Primary);
+                    writer.Write(room.Secondary);
+                    writer.Write(room.Blend);
+                    writer.Write(room.Flags);
+                }
+                writer.Write(shape.Portals.Length);
+                foreach (GtaPortal portal in shape.Portals)
+                {
+                    writer.Write(portal.From);
+                    writer.Write(portal.To);
+                    writer.Write(portal.Flags);
+                    writer.Write(portal.Shut);
+                    Write(writer, portal.A);
+                    Write(writer, portal.B);
+                    Write(writer, portal.C);
+                    Write(writer, portal.D);
+                }
+            }
+            GtaPlacedInterior[] placed = rooms.Placed ?? [];
+            writer.Write(placed.Length);
+            foreach (GtaPlacedInterior interior in placed)
+            {
+                writer.Write(interior.Shape);
+                Matrix4x4 t = interior.Transform;
+                Write(writer, new Vector3(t.M11, t.M12, t.M13));
+                Write(writer, new Vector3(t.M21, t.M22, t.M23));
+                Write(writer, new Vector3(t.M31, t.M32, t.M33));
+                Write(writer, t.Translation);
+            }
         }
         File.Move(temporary, path, overwrite: true);
     }
@@ -1381,8 +1474,9 @@ internal static class GtaWorldCache
     private static Vector3 Read(BinaryReader reader) => new(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
 
     /// <summary>The cached index; null when there's none for the game as it is, or it can't be read.</summary>
-    public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, InteriorAmbient> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
-        TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales, WorldObject[] Objects)? Read(
+    public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, Vector2> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
+        TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales, WorldObject[] Objects,
+        (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) Rooms)? Read(
         string path, string fingerprint)
     {
         try
@@ -1434,9 +1528,9 @@ internal static class GtaWorldCache
             int rooms = reader.ReadInt32();
             if (rooms is < 0 or > 10_000_000)
                 return null;
-            var ambients = new Dictionary<WorldEntityId, InteriorAmbient>(rooms);
+            var ambients = new Dictionary<WorldEntityId, Vector2>(rooms);
             for (int i = 0; i < rooms; i++)
-                ambients[new WorldEntityId(reader.ReadUInt32(), reader.ReadInt32())] = new InteriorAmbient(Read(reader), Read(reader), reader.ReadSingle());
+                ambients[new WorldEntityId(reader.ReadUInt32(), reader.ReadInt32())] = new Vector2(reader.ReadSingle(), reader.ReadSingle());
             int placed = reader.ReadInt32();
             if (placed is < 0 or > 10_000_000)
                 return null;
@@ -1475,7 +1569,28 @@ internal static class GtaWorldCache
                     FixedSize = reader.ReadBoolean(),
                     Animated = reader.ReadBoolean(),
                 };
-            return (maps, nodes, ambients, interiors, boxes, scales, objects);
+            var shapes = new GtaInteriorShape[reader.ReadInt32()];
+            for (int i = 0; i < shapes.Length; i++)
+            {
+                uint shapeName = reader.ReadUInt32();
+                Vector3 min = Read(reader), max = Read(reader);
+                var shapeRooms = new GtaRoom[reader.ReadInt32()];
+                for (int room = 0; room < shapeRooms.Length; room++)
+                    shapeRooms[room] = new GtaRoom(reader.ReadSingle(), reader.ReadUInt32(), reader.ReadUInt32(), reader.ReadSingle(), reader.ReadUInt32());
+                var portals = new GtaPortal[reader.ReadInt32()];
+                for (int portal = 0; portal < portals.Length; portal++)
+                    portals[portal] = new GtaPortal(reader.ReadInt32(), reader.ReadInt32(), reader.ReadUInt32(), reader.ReadBoolean(),
+                        Read(reader), Read(reader), Read(reader), Read(reader));
+                shapes[i] = new GtaInteriorShape(shapeName, min, max, shapeRooms, portals);
+            }
+            var placedInteriors = new GtaPlacedInterior[reader.ReadInt32()];
+            for (int i = 0; i < placedInteriors.Length; i++)
+            {
+                int shape = reader.ReadInt32();
+                Vector3 x = Read(reader), y = Read(reader), z = Read(reader), at = Read(reader);
+                placedInteriors[i] = new GtaPlacedInterior(shape, new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1));
+            }
+            return (maps, nodes, ambients, interiors, boxes, scales, objects, (shapes, placedInteriors));
         }
         catch (Exception error) when (error is IOException or EndOfStreamException or UnauthorizedAccessException or ArgumentException or IndexOutOfRangeException)
         {

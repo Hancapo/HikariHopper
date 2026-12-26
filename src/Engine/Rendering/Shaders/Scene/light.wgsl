@@ -47,7 +47,7 @@ struct Light {
     // fades' (lod_fade_keeps); then the frame's near plane (depth is near over distance).
     clock: vec4f,
     // Each game's own, a block each where its GameLighting.LightBlock puts it, read by its shaders by name.
-    game: array<vec4f, 16>,
+    game: array<vec4f, 18>,
 };
 
 @group(2) @binding(0) var<uniform> light: Light;
@@ -253,9 +253,7 @@ fn ambient_down_share(n: vec3f) -> f32 {
 // PS_directional_ambient's natural ambient for a unit normal: the up light, its base, everywhere, plus the down light
 // by its share (ambient_down_share); and the directional ambient on what faces it.
 fn timecycle_ambient(n: vec3f) -> vec3f {
-    // An interior room keeps only so much of the natural ambient.
-    let room_natural = select(1.0, shaded_room.z, shaded_room.w > 0.5);
-    let natural = (light.natural_up.rgb + light.natural_down.rgb * ambient_down_share(n)) * room_natural;
+    let natural = light.natural_up.rgb + light.natural_down.rgb * ambient_down_share(n);
     let directional = light.directional_ambient.rgb * saturate(dot(light.directional_ambient_direction.xyz, n));
     return natural + directional;
 }

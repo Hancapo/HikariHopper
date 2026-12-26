@@ -69,7 +69,7 @@ internal sealed class WorldStreamer : IDisposable
     private const int MaximumGrassInstances = 131072;
 
     private readonly WorldIndex index;
-    private readonly Func<WorldLodNode, InteriorAmbient?> ambient;
+    private readonly Func<WorldLodNode, Vector2?> ambient;
 
     // A placement's ambient scales at the hour it's first prepared, as the game sets them when it makes its drawable.
     private readonly Func<WorldLodNode, Vector2> ambientScale;
@@ -358,7 +358,7 @@ internal sealed class WorldStreamer : IDisposable
         Apply(viewport);
         // The timecycle at the camera's place, every frame as the game works it out; the view takes it only where it changed.
         // A world without them (RDR2's) has GLOBAL's alone, whatever world the view showed before.
-        viewport.SetTimecyclePlace(index.PlaceTimecycle(viewport.Camera.Eye, viewport.Hours, place) ? place : null);
+        viewport.SetTimecyclePlace(index.PlaceTimecycle(viewport.Camera, viewport.Aspect, viewport.Hours, place) ? place : null);
         // What the game draws around the world as soon as it's read; the cut's lights again once their coronas can be drawn.
         if (environment.Update(viewport, hours) && lightDisplay is var (display, eye, hour))
             BindLights(viewport, display, eye, hour, viewport.WorldReadyRevision);

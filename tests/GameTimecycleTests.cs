@@ -61,31 +61,6 @@ public sealed class GameTimecycleTests
             .ToDictionary(pair => new Hash32(pair.m.Name.ToLowerInvariant()).Value, pair => new TimecycleModifier(pair.order, pair.m.Flags, pair.m.Fields));
 
     [Fact]
-    public void A_rooms_ambient_takes_its_secondary_modifier_over_its_primary_over_the_weather()
-    {
-        var timecycle = GameTimecycle.From(TimecycleXml.ParseWeather(Weather), Read(Modifiers));
-        InteriorAmbient room = GtaInteriorAmbient.For(new Hash32("v_room").Value, new Hash32("v_house").Value, timecycle);
-        // Red: the room's .8 (the house hasn't it), by the house's intensity 2, by the house's multiplier .25 over the
-        // room's .5; the weather has no green.
-        Assert.Equal(.4f, room.Down.X, 3);
-        Assert.Equal(0, room.Down.Y);
-        Assert.Equal(.2f, room.Natural, 3);
-        // Without modifiers: the weather's, whose interior multiplier it doesn't have.
-        Assert.Equal(Vector3.Zero, GtaInteriorAmbient.For(0, 0, timecycle).Down);
-    }
-
-    [Fact]
-    public void A_packed_ambient_keeps_a_byte_a_channel_over_its_range()
-    {
-        float packed = InteriorAmbient.Pack(new Vector3(4, 2, 0));
-        uint bits = (uint)packed;
-        Assert.Equal(255u, bits & 255);
-        Assert.Equal(128u, (bits >> 8) & 255);
-        Assert.Equal(0u, bits >> 16);
-        Assert.Equal(255u * 65536, (uint)InteriorAmbient.Pack(new Vector3(0, 0, 99)));
-    }
-
-    [Fact]
     public void The_game_weather_replaces_the_kept_copy_field_by_field_and_can_be_put_back()
     {
         float kept = Timecycle.Evaluate(13).Directional.X;

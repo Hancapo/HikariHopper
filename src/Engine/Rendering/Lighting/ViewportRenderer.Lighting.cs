@@ -16,7 +16,7 @@ internal sealed unsafe partial class ViewportRenderer
     internal const TextureFormat HdrFormat = TextureFormat.RGBA16Float;
     // A cascade's view: its matrix, then (for the world's grass) the camera it was fitted for.
     // Scene/light.wgsl's Light: the renderer's own vectors, then the games' (GameLighting.LightBlock), a block each.
-    internal const int LightVectors = 35, GameLightVectors = 16, LightBytes = (LightVectors + GameLightVectors) * 16;
+    internal const int LightVectors = 35, GameLightVectors = 18, LightBytes = (LightVectors + GameLightVectors) * 16;
 
     /// <summary>Where a game's block of the light buffer (GameLighting.LightBlock) starts, in bytes.</summary>
     internal static int GameLightOffset(Range block) => (LightVectors + block.Start.Value) * 16;

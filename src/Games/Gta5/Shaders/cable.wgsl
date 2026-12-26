@@ -105,8 +105,9 @@ fn cable_colour(input: CableOutput) -> vec4f {
     }
     // The natural ambient (with the directional ambient) and the artificial, each by the material's scale squared. Lit
     // as the game does: the ambient by the colour squared, the emissive by the colour.
-    let natural = cable.ambient.x * cable.ambient.x;
-    let artificial = cable.ambient.y * cable.ambient.y;
+    let scales = cable.ambient.xy * room_scales();
+    let natural = scales.x * scales.x;
+    let artificial = scales.y * scales.y;
     let d = input.colour.rgb;
     let ambient = timecycle_ambient(normal) * natural + gta_artificial_ambient(normal) * artificial;
     return vec4f((ambient * d + cable.options.z) * d, alpha);

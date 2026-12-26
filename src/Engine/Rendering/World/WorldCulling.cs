@@ -39,8 +39,8 @@ internal sealed class WorldCullSet
     // Per entry: which of its node's instances it is; -1 for a node without instances.
     internal int[] Instance = [];
 
-    /// <summary>The room ambient of a placement inside an interior; null outside (its game's world knows them).</summary>
-    internal Func<WorldLodNode, InteriorAmbient?>? Ambient { get; set; }
+    /// <summary>The ambient scales, natural and artificial, of a placement inside an interior; null outside (its game's world knows them).</summary>
+    internal Func<WorldLodNode, Vector2?>? Ambient { get; set; }
 
     /// <summary>A placement's ambient scales, natural and artificial; whole where there's none (its game's world knows them).</summary>
     internal Func<WorldLodNode, Vector2>? AmbientScale { get; set; }
@@ -69,7 +69,7 @@ internal sealed class WorldCullSet
         // How many of its placements are mirrored: an asset with any is drawn without culling either face.
         internal int Reflected;
 
-        internal PreparedNode(WorldLodNode node, InteriorAmbient? room = null, Vector2? scale = null,
+        internal PreparedNode(WorldLodNode node, Vector2? room = null, Vector2? scale = null,
             Func<WorldLodNode, int, Matrix4x4, Matrix4x4?>? moves = null, uint? tint = null)
         {
             int capacity = node.Instances.Count == 0 ? (node.Grass is null ? 1 : 0) : node.Instances.Count;
@@ -114,7 +114,7 @@ internal sealed class WorldCullSet
         }
 
         private void Add(Matrix4x4 transform, Vector3 center, float radius, float reach2, WorldGrassAttributes? grass, uint tint, int index,
-            InteriorAmbient? room = null, Vector2? scale = null, Vector2? morph = null)
+            Vector2? room = null, Vector2? scale = null, Vector2? morph = null)
         {
             // Degenerate or non-invertible transforms were never drawn.
             if (transform == default || !Matrix4x4.Invert(transform, out Matrix4x4 inverse))
@@ -132,10 +132,9 @@ internal sealed class WorldCullSet
                 normal.M44 = attributes.AmbientOcclusion;
             }
             // An affine inverse transpose leaves M41 to M43 at zero, which the normals never read: an ordinary
-            // placement's tint palette row rides there (0 keeps the material's), and an interior one's room ambient
-            // (World/world_instances.wgsl's instance_room): its artificial ambient from above and below packed, and minus
-            // one less its natural multiplier, which no plant's marker can be; any other's ambient scales (instance_ambient_scales)
-            // as what they take away, so nought is whole. M14 to M34 (the inverse's translation, which the normals don't read
+            // placement's tint palette row rides there (0 keeps the material's), and its ambient scales
+            // (World/world_instances.wgsl's instance_ambient_scales) as what they take away, so nought is whole; with minus
+            // one in M43, which no plant's marker is, for one in an interior (instance_room). M14 to M34 (the inverse's translation, which the normals don't read
             // either) carry its level of detail fade, none until the renderer sets one.
             else
             {
@@ -148,17 +147,13 @@ internal sealed class WorldCullSet
                     normal.M42 = weights.X;
                     normal.M44 = weights.Y;
                 }
-                else if (room is { } ambient)
-                {
-                    normal.M42 = InteriorAmbient.Pack(ambient.Down);
-                    normal.M43 = -1 - Math.Max(0, ambient.Natural);
-                    normal.M44 = InteriorAmbient.Pack(ambient.Up);
-                }
-                else if (scale is { } scales)
+                else if ((room ?? scale) is { } scales)
                 {
                     normal.M42 = 1 - scales.X;
                     normal.M44 = 1 - scales.Y;
                 }
+                if (room is not null)
+                    normal.M43 = -1;
             }
             if (transform.GetDeterminant() < 0)
                 Reflected++;
@@ -230,7 +225,7 @@ internal sealed class WorldCullSet
         }
         if (missing.Count > 0)
         {
-            Func<WorldLodNode, InteriorAmbient?>? ambient = Ambient;
+            Func<WorldLodNode, Vector2?>? ambient = Ambient;
             Func<WorldLodNode, Vector2>? scale = AmbientScale;
             Func<WorldLodNode, int, Matrix4x4, Matrix4x4?>? moves = Moves;
             Func<WorldLodNode, ObjectLook?>? look = Look;

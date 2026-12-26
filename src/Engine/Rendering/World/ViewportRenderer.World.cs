@@ -584,10 +584,10 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     /// <summary>
-    /// The room ambient of a placement inside an interior, as the world's index has it; null outside. Set before the
-    /// first selection.
+    /// The ambient scales, natural and artificial, of a placement inside an interior, as the world's index has them;
+    /// null outside. Set before the first selection.
     /// </summary>
-    public Func<WorldLodNode, InteriorAmbient?>? WorldAmbient
+    public Func<WorldLodNode, Vector2?>? WorldAmbient
     {
         get => worldCull.Ambient;
         set => worldCull.Ambient = value;

@@ -151,12 +151,14 @@ public sealed class TimecyclePlaceTests
             new TimecycleBox(new Hash32("v_room").Value, new(0, 0, 0), new(10, 10, 10), 100, 20, 0, 0),
             new TimecycleBox(new Hash32("unknown").Value, new(0, 0, 0), new(10, 10, 10), 100, 20, 0, 0),
         ]);
-        Assert.Equal(3, zones.ModifierBoxes);
+        Assert.Equal(4, zones.ModifierBoxes);
         var place = new TimecyclePlace();
         // Inside the first box, at noon: the tunnel at its box's half, inside Los Santos' first URBAN box.
         zones.Evaluate(new Vector3(5, 5, 5), 12, place);
         Assert.Equal(1, place.Region);
         Assert.Equal((Modifier("tunnel"), .5f), Assert.Single(place.Modifiers));
+        // What only interiors take is kept apart, and that for under water left out.
+        Assert.Equal((Modifier("v_room"), 1f), Assert.Single(place.InteriorModifiers));
         // Five metres out of it, a quarter of the way out over its range.
         zones.Evaluate(new Vector3(15, 5, 5), 12, place);
         Assert.Equal(.375f, Assert.Single(place.Modifiers).Strength, 4);

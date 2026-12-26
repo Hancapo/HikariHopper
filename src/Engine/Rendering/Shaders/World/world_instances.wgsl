@@ -54,18 +54,19 @@ fn grass_fade_from(instance: WorldInstance, origin: vec3f) -> f32 {
     return 1.0 - smoothstep(instance.n3.x, max(instance.n3.x + 0.01, instance.n3.y), distance);
 }
 
-// An interior placement's room ambient (WorldCullSet's lanes): its artificial ambient from above and below, packed,
-// its natural ambient multiplier, and one in w; nought outside.
+// Whether a placement is in an interior (WorldCullSet's lanes): its ambient scales, natural and artificial, and one in
+// w; nought outside.
 fn instance_room(instance: WorldInstance) -> vec4f {
     if (is_grass(instance) || instance.n3.z > -0.5) {
         return vec4f(0.0);
     }
-    return vec4f(instance.n3.y, instance.n3.w, -instance.n3.z - 1.0, 1.0);
+    return vec4f(instance_ambient_scales(instance), 0.0, 1.0);
 }
 
-// An ordinary placement's ambient scales, natural and artificial, as its game sets each entity's (GameWorld): one each for a plant or in a room, whose own light they are.
+// An ordinary placement's ambient scales, natural and artificial, as its game sets each entity's (GameWorld), in an
+// interior or not: one each for a plant.
 fn instance_ambient_scales(instance: WorldInstance) -> vec2f {
-    if (is_grass(instance) || instance.n3.z < -0.5 || instance.n2.w < 0.0) {
+    if (is_grass(instance) || instance.n2.w < 0.0) {
         return vec2f(1.0);
     }
     return vec2f(1.0) - vec2f(instance.n3.y, instance.n3.w);

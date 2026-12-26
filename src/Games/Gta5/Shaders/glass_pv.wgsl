@@ -28,7 +28,7 @@ struct GlassPvOutput {
     // What the fresnel leaves, the specular intensity, the fresnel, the vertex alpha.
     @location(7) light: vec4f,
     // In a world: the interior room it's in, and its level of detail fade.
-    @location(8) room: vec4f,
+    @location(8) @interpolate(flat) room: vec4f,
     @location(9) lod_fade: vec2f,
 };
 
@@ -59,6 +59,8 @@ fn glass_pv_vertex(place: vec3f, original_normal: vec3f, uv0: vec2f, colour0: ve
         natural = colour0.r;
         artificial = bake * colour0.g;
     }
+    natural *= room_scales().x;
+    artificial *= room_scales().y;
     natural *= natural;
     artificial *= artificial;
 

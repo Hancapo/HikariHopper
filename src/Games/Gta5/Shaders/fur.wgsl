@@ -90,7 +90,7 @@ struct FurOutput {
     // Drawn into the reflection map: how far into the hemisphere being drawn the point is; behind it below zero.
     @location(10) hemisphere: f32,
     // In a world: the interior room it's in (Gta5/lighting.wgsl's use_room), and its level of detail fade.
-    @location(11) room: vec4f,
+    @location(11) @interpolate(flat) room: vec4f,
     @location(12) lod_fade: vec2f,
 };
 
@@ -215,7 +215,7 @@ fn shade_fur(input: FurOutput, front: bool, fade: f32) -> vec4f {
     let power = specular_sample.a * fur.specular.y;
 
     // The natural ambient: the vertex red is its occlusion, with no dynamic bake (the fur programs write none).
-    let ambient = clamp(1.0 - gta_occlusion().x * (1.0 - saturate(input.colour0.r)), 0.0, 2.0);
+    let ambient = clamp(1.0 - gta_occlusion().x * (1.0 - saturate(input.colour0.r * room_scales().x)), 0.0, 2.0);
     let view = normalize(scene.eye.xyz - (input.place + scene.origin.xyz));
     let shadow = sun_shadow(input.place, select(-1.0, 1.0, front) * normalize(input.normal));
     return vec4f(gta_lit(base, normal, view, intensity, power, fur.specular.x, ambient * ambient, shadow, 1.0, 0.0), 1.0);

@@ -622,6 +622,8 @@ fn map_glass(input: SurfaceOutput, diffuse: vec4f, bump: vec4f, specular_sample:
         natural = r * r;
         artificial = g * g;
     }
+    natural *= room_scales().x * room_scales().x;
+    artificial *= room_scales().y * room_scales().y;
 
     // Specular.
     var spec = saturate(material.specular.z);
