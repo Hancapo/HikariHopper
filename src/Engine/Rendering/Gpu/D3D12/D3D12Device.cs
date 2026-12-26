@@ -342,8 +342,9 @@ public sealed unsafe class Device : GpuObject
 
     // How many submits the CPU may be ahead of the GPU before a submit waits for it. Nothing else holds it back where
     // nothing presents, or a present doesn't block (a minimized window's): left to run ahead, hundreds of submits queue
-    // up with their uploads and retired memory, and Direct3D 12 removes the device.
-    private const ulong MostAhead = 8;
+    // up with their uploads and retired memory, and Direct3D 12 removes the device. Past what two frames of a window
+    // submit (a world's is some seven each): a window waits for its frames itself, where it can give up (WaitFor).
+    internal const ulong MostAhead = 24;
 
     private readonly Instance instance;
     private readonly Adapter adapter;
@@ -545,6 +546,35 @@ public sealed unsafe class Device : GpuObject
         // Removed while waiting, the device is told lost rather than the wait throw: every submit waits here (MostAhead).
         if (fence.CompletedValue < serial && fence.SetEventOnCompletion(serial, 0).Failure)
             CheckLost();
+    }
+
+    // What WaitFor's own wait is woken by, made once: Direct3D 12 may still signal it after a wait was given up. The UI
+    // thread's alone.
+    private readonly AutoResetEvent reached = new(false);
+
+    /// <summary>
+    /// Waits up to <paramref name="milliseconds"/> for the GPU to finish the submit of the given serial; whether it has.
+    /// On the UI thread only.
+    /// </summary>
+    internal bool WaitFor(ulong serial, int milliseconds)
+    {
+        if (fence.CompletedValue >= serial)
+            return true;
+        if (milliseconds <= 0)
+            return false;
+        nint handle = reached.SafeWaitHandle.DangerousGetHandle();
+        if (fence.SetEventOnCompletion(serial, handle).Failure)
+            return true;
+        // It can be woken for an earlier wait, given up: the fence says whether it's this one's.
+        long began = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (fence.CompletedValue < serial)
+        {
+            double left = milliseconds - System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
+            if (left <= 0)
+                return false;
+            HandleWait.For(handle, (int)Math.Ceiling(left));
+        }
+        return true;
     }
 
     internal void WaitIdle() => WaitFor(Volatile.Read(ref submitted));

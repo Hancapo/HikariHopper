@@ -261,7 +261,7 @@ public sealed class GpuLayerTests
             gpu.Device.WaitIdle();
             from.Destroy();
             to.Destroy();
-            Assert.InRange(mostAhead, 1UL, 8UL);
+            Assert.InRange(mostAhead, 1UL, Device.MostAhead);
         }
     }
 
@@ -469,6 +469,9 @@ public sealed class GpuLayerTests
                     });
                     for (int frame = 0; frame < 4; frame++)
                     {
+                        // Room for it is waited for first, so presenting doesn't wait; asked again, it's still there.
+                        Assert.True(surface.WaitForRoom(2000));
+                        Assert.True(surface.WaitForRoom(0));
                         SurfaceTexture current = surface.GetCurrentTexture();
                         Assert.Equal(SurfaceGetCurrentTextureStatus.SuccessOptimal, current.Status);
                         Texture texture = current.Texture!;

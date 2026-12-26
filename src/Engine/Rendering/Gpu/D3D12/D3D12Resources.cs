@@ -632,6 +632,9 @@ public sealed class Surface : GpuObject
 {
     private const uint Buffers = 3;
 
+    // The frames given to the screen and not shown yet, at most: one being shown and one to follow it.
+    private const uint Latency = 2;
+
     private readonly Instance instance;
     private readonly nint window;
     private Device? device;
@@ -639,6 +642,11 @@ public sealed class Surface : GpuObject
     private TextureLife[] buffers = [];
     private PresentMode mode;
     private SwapChainFlags flags;
+
+    // Signalled while there's room for a frame among those on their way to the screen; a wait for it takes the room, which
+    // is the next present's.
+    private nint room;
+    private bool taken;
 
     internal Surface(Instance instance, nint window)
     {
@@ -679,12 +687,15 @@ public sealed class Surface : GpuObject
             else
             {
                 Unconfigure();
-                flags = instance.Tearing ? SwapChainFlags.AllowTearing : SwapChainFlags.None;
+                flags = SwapChainFlags.FrameLatencyWaitableObject | (instance.Tearing ? SwapChainFlags.AllowTearing : SwapChainFlags.None);
                 Usage usage = Usage.RenderTargetOutput | ((configuration.Usage & TextureUsage.TextureBinding) != 0 ? Usage.ShaderInput : 0);
                 var description = new SwapChainDescription1(width, height, format, false, usage, Buffers, Scaling.Stretch, SwapEffect.FlipDiscard,
                     AlphaMode.Ignore, flags);
                 using IDXGISwapChain1 made = instance.Factory.CreateSwapChainForHwnd(on.Direct, window, description);
                 chain = made.QueryInterface<IDXGISwapChain3>();
+                chain.MaximumFrameLatency = Latency;
+                room = chain.FrameLatencyWaitableObject;
+                taken = false;
                 instance.Factory.MakeWindowAssociation(window, WindowAssociationFlags.IgnoreAltEnter);
                 device = on;
             }
@@ -710,7 +721,17 @@ public sealed class Surface : GpuObject
         chain.Dispose();
         chain = null;
         device = null;
+        if (room != 0)
+            HandleWait.Close(room);
+        room = 0;
+        taken = false;
     }
+
+    /// <summary>
+    /// Waits up to <paramref name="milliseconds"/> for the screen to have room for another frame, so presenting it doesn't
+    /// wait; whether it has. The room is kept for the next present, however often it's asked for.
+    /// </summary>
+    internal bool WaitForRoom(int milliseconds) => taken |= room == 0 || HandleWait.For(room, milliseconds);
 
     private void FreeBuffers()
     {
@@ -732,6 +753,7 @@ public sealed class Surface : GpuObject
     {
         if (chain is null)
             return false;
+        taken = false;
         bool now = mode is PresentMode.Immediate or PresentMode.Mailbox;
         PresentFlags presentFlags = mode == PresentMode.Immediate && (flags & SwapChainFlags.AllowTearing) != 0 ? PresentFlags.AllowTearing : PresentFlags.None;
         Result result = chain.Present(now ? 0u : 1u, presentFlags);

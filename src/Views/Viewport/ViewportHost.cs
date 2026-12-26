@@ -35,6 +35,7 @@ internal sealed partial class ViewportHost : NativeControlHost
 
     private ViewportRenderer? renderer;
     private DisplayPacer? pacer;
+    private readonly FrameWait wait = new();
     private nint hwnd;
     private nint mainWindow;
     private nint previousProcedure;
@@ -572,11 +573,19 @@ internal sealed partial class ViewportHost : NativeControlHost
         long start = Stopwatch.GetTimestamp();
         blankWhileDrawing = false;
         drawing = true;
-        bool drew = false;
+        bool drew = false, waits = false;
         try
         {
-            if (!stopped && renderer is not null && IsEffectivelyVisible)
+            if (stopped || renderer is null || !IsEffectivelyVisible)
+                wait.Forget();
+            else if (!renderer.WaitForRoom(wait.Next(unlocked)))
             {
+                wait.GaveUp(start);
+                waits = true;
+            }
+            else
+            {
+                start = wait.Started(start);
                 (int width, int height) = ClientSize();
                 if (width != surfaceWidth || height != surfaceHeight)
                 {
@@ -612,6 +621,17 @@ internal sealed partial class ViewportHost : NativeControlHost
         finally
         {
             drawing = false;
+        }
+        // No room for a frame: asked for again at the next tick, which comes on its own, or at once with no ticks to it.
+        if (waits)
+        {
+            chained = unlocked && !stopped;
+            if (chained)
+            {
+                Volatile.Write(ref chainedAt, Stopwatch.GetTimestamp());
+                InvalidateRect(hwnd, 0, 0);
+            }
+            return;
         }
         // The pacer's rate follows how long frames take. A frame slower than a tick asks for the next at once rather
         // than sleeping until the next; input still comes first, as WM_PAINT waits for the message queue to drain.
