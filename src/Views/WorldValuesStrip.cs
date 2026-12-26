@@ -16,9 +16,9 @@ namespace HikariHopper.Views;
 /// </summary>
 internal sealed class WorldValuesStrip : Border
 {
-    private static readonly IBrush XInk = new SolidColorBrush(Color.Parse("#E5534B"));
-    private static readonly IBrush YInk = new SolidColorBrush(Color.Parse("#7BC96F"));
-    private static readonly IBrush ZInk = new SolidColorBrush(Color.Parse("#5E8BD0"));
+    private static readonly IBrush XInk = new SolidColorBrush(Color.Parse("#E5534B")).ToImmutable();
+    private static readonly IBrush YInk = new SolidColorBrush(Color.Parse("#7BC96F")).ToImmutable();
+    private static readonly IBrush ZInk = new SolidColorBrush(Color.Parse("#5E8BD0")).ToImmutable();
 
     private readonly TextBlock text = new()
     {

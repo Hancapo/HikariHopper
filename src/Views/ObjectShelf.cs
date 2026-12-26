@@ -59,8 +59,8 @@ internal sealed class ObjectShelf : Border
     public ObjectShelf()
     {
         Background = Ui.Theme.SidebarBg;
-        CornerRadius = Ui.Theme.PanelCorner;
-        Margin = new Thickness(8);
+        // The Asset Browser tab meets the top left corner, with no seam between them.
+        CornerRadius = new CornerRadius(0, Ui.Theme.PanelRadius, Ui.Theme.PanelRadius, Ui.Theme.PanelRadius);
         ClipToBounds = true;
         Search = new FlatTextField
         {
@@ -132,7 +132,7 @@ internal sealed class ObjectShelf : Border
             ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
             ItemTemplate = new FuncDataTemplate<ObjectTileRow>((_, _) => new ObjectTileStrip(), supportsRecycling: true),
         };
-        AutomationProperties.SetName(list, "Objects");
+        AutomationProperties.SetName(list, AssetBrowserTab.Label);
         scroller = new ScrollViewer
         {
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
