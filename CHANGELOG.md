@@ -28,7 +28,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - Fixed the whole app freezing while another program, such as a game, keeps the graphics card busy. The 3D view still gets choppy then, but menus and buttons keep working. ([#558](https://github.com/Hancapo/HikariHopper/pull/558))
 - Fixed tooltips cut off or hidden by the 3D view, such as those of the world’s toolbar. Buttons that are only an icon, such as Back, Refresh and New tab, now all have one. ([#565](https://github.com/Hancapo/HikariHopper/pull/565))
-- Fixed tooltips never opening while the frame rate was unlocked and a 3D view was open.
+- Fixed tooltips never opening while the frame rate was unlocked and a 3D view was open. ([#567](https://github.com/Hancapo/HikariHopper/pull/567))
 
 ## [0.5.1] - 2026-12-25
 
