@@ -14,16 +14,19 @@ using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
-/// <summary>A line of the shelf's folders: one of the game's, one inside it, or, with none, every object.</summary>
+/// <summary>A line of the shelf's folders: the favourites, one of the game's, one inside it, or, with none, every object.</summary>
 internal sealed record ObjectFolderLine(WorldObjectFolder? Folder, WorldObjectFolder? Parent, int Count)
 {
     public string Name => Folder?.Name ?? "All objects";
 
     public bool Opens => Folder is { Folders.Count: > 0 };
+
+    /// <summary>Whether it's the user's favourites, not one of the game's.</summary>
+    public bool Favourites { get; init; }
 }
 
 /// <summary>
-/// The folders of the shelf's objects, down its left side: all of them, then each folder with those in it once it's
+/// The folders of the shelf's objects, down its left side: all of them, the user's favourites, then each folder with those in it once it's
 /// opened. A click shows a folder's objects, and opens one of folders; its chevron opens and closes it only. The arrow
 /// keys go through them.
 /// </summary>
@@ -77,11 +80,12 @@ internal sealed class ObjectFolderTree : ScrollViewer
     internal IEnumerable<ObjectFolderRow> Rows => list.GetRealizedContainers().OfType<ContentPresenter>().Select(place => place.Child).OfType<ObjectFolderRow>();
 
     /// <summary>Shows a world's folders: those open stay so, and the one picked too if this world has it.</summary>
-    public void Show(IReadOnlyList<WorldObjectFolder> folders, int count)
+    public void Show(IReadOnlyList<WorldObjectFolder> folders, int count, WorldObjectFolder favourites)
     {
         ObjectFolderLine? before = lines.FirstOrDefault(line => ReferenceEquals(line.Folder, Picked));
         lines.Clear();
         lines.Add(new ObjectFolderLine(null, null, count));
+        lines.Add(Line(favourites));
         foreach (WorldObjectFolder folder in folders)
         {
             lines.Add(new ObjectFolderLine(folder, null, folder.Objects.Count));
@@ -89,6 +93,21 @@ internal sealed class ObjectFolderTree : ScrollViewer
                 lines.AddRange(Inside(folder));
         }
         Picked = lines.FirstOrDefault(line => line.Name == before?.Name && line.Parent?.Name == before.Parent?.Name)?.Folder;
+        Refresh();
+    }
+
+    private static ObjectFolderLine Line(WorldObjectFolder favourites) => new(favourites, null, favourites.Objects.Count) { Favourites = true };
+
+    /// <summary>The favourites are others; the folder picked, if they were.</summary>
+    public void ShowFavourites(WorldObjectFolder favourites)
+    {
+        for (int i = 0; i < lines.Count; i++)
+            if (lines[i].Favourites)
+            {
+                if (ReferenceEquals(Picked, lines[i].Folder))
+                    Picked = favourites;
+                lines[i] = Line(favourites);
+            }
         Refresh();
     }
 
@@ -207,6 +226,8 @@ internal sealed class ObjectFolderRow : Border
 
     private readonly FileGlyph glyph = new() { Kind = "folder", Width = 16, Height = 16, IsHitTestVisible = false };
 
+    private readonly LucideIcon star = new() { IconName = "star", Width = 14, Height = 14, Margin = new Thickness(1, 0), Weight = 1.5, Stroke = Ui.Theme.Brass, Filled = true, IsHitTestVisible = false };
+
     private readonly TextBlock label = new()
     {
         FontFamily = Ui.Theme.UiFont,
@@ -235,8 +256,9 @@ internal sealed class ObjectFolderRow : Border
         cell = new Panel { Width = ChevronCell, Children = { chevron } };
         DockPanel.SetDock(cell, Dock.Left);
         DockPanel.SetDock(glyph, Dock.Left);
+        DockPanel.SetDock(star, Dock.Left);
         DockPanel.SetDock(count, Dock.Right);
-        Child = new DockPanel { Children = { cell, glyph, count, label } };
+        Child = new DockPanel { Children = { cell, glyph, star, count, label } };
         PointerPressed += (_, e) =>
         {
             if (Line is not { } line || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
@@ -280,6 +302,8 @@ internal sealed class ObjectFolderRow : Border
         chevron.IsVisible = line.Opens;
         chevron.IconName = tree?.IsOpen(line) == true ? "chevron-down" : "chevron-right";
         cell.Margin = new Thickness(line.Parent is null ? 0 : 16, 0, 0, 0);
+        glyph.IsVisible = !line.Favourites;
+        star.IsVisible = line.Favourites;
         label.Text = line.Name;
         label.Foreground = picked ? Ui.Theme.Text : Ui.Theme.TextRow;
         count.Text = line.Count.ToString("N0", CultureInfo.CurrentCulture);

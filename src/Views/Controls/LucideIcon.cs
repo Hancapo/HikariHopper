@@ -29,11 +29,15 @@ public class LucideIcon : Control
     public static readonly StyledProperty<double> WeightProperty =
         AvaloniaProperty.Register<LucideIcon, double>(nameof(Weight), 1.8);
 
+    /// <summary>Whether it's filled with the stroke's colour too, as a star that's on is.</summary>
+    public static readonly StyledProperty<bool> FilledProperty =
+        AvaloniaProperty.Register<LucideIcon, bool>(nameof(Filled));
+
     private static readonly Dictionary<(string Name, double Span), (Geometry, bool)[]> GeometryCache = new();
 
     static LucideIcon()
     {
-        AffectsRender<LucideIcon>(IconNameProperty, StrokeProperty, WeightProperty);
+        AffectsRender<LucideIcon>(IconNameProperty, StrokeProperty, WeightProperty, FilledProperty);
         AutomationProperties.AccessibilityViewProperty.OverrideDefaultValue<LucideIcon>(AccessibilityView.Raw);
     }
 
@@ -55,14 +59,20 @@ public class LucideIcon : Control
         set => SetValue(WeightProperty, value);
     }
 
+    public bool Filled
+    {
+        get => GetValue(FilledProperty);
+        set => SetValue(FilledProperty, value);
+    }
+
     /// <summary>The QML implicit size: 16x16.</summary>
     protected override Size MeasureOverride(Size availableSize) => new(16, 16);
 
     public override void Render(DrawingContext context) =>
-        DrawIcon(context, IconName, Stroke, Weight, Math.Min(Bounds.Width, Bounds.Height));
+        DrawIcon(context, IconName, Stroke, Weight, Math.Min(Bounds.Width, Bounds.Height), Filled);
 
     /// <summary>Strokes the named icon scaled to <paramref name="span"/> pixels from the origin.</summary>
-    internal static void DrawIcon(DrawingContext context, string name, IBrush stroke, double weight, double span)
+    internal static void DrawIcon(DrawingContext context, string name, IBrush stroke, double weight, double span, bool solid = false)
     {
         if (span <= 0 || string.IsNullOrEmpty(name) || !LucideIcons.Paths.ContainsKey(name))
             return;
@@ -72,7 +82,7 @@ public class LucideIcon : Control
             if (filled)
                 context.DrawGeometry(fill ??= Faded(stroke), null, geometry);
             else
-                context.DrawGeometry(null, pen, geometry);
+                context.DrawGeometry(solid ? stroke : null, pen, geometry);
     }
 
     // A filled part (a shadow) in the stroke's colour, faded so the strokes read over it.

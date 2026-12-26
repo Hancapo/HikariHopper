@@ -301,12 +301,12 @@ public sealed class ObjectShelfTests : ExplorerTestBase
             TestWait.Pump(50);
         }
         string[] Lines() => [.. folders.Lines.Select(line => line.Name)];
-        Assert.Equal(["All objects", "Street", "Nature"], Lines());
+        Assert.Equal(["All objects", "Favourites", "Street", "Nature"], Lines());
         Assert.Equal("204 objects", shelf.Counted);
 
         // One of folders shows all of theirs, and opens; one inside it its own, and the file they're from.
         Click("Street", 60);
-        Assert.Equal(["All objects", "Street", "Seating", "Signs", "Nature"], Lines());
+        Assert.Equal(["All objects", "Favourites", "Street", "Seating", "Signs", "Nature"], Lines());
         Assert.Equal("201 objects", shelf.Counted);
         Click("Signs", 60);
         Assert.Equal("prop_broken_sign", Assert.Single(shelf.Found).Name);
@@ -322,7 +322,7 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.None);
         Assert.Equal("Street", folders.Picked!.Name);
         window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.None);
-        Assert.Equal(["All objects", "Street", "Nature"], Lines());
+        Assert.Equal(["All objects", "Favourites", "Street", "Nature"], Lines());
         window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
         window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
         Assert.Equal("Seating", folders.Picked!.Name);
@@ -331,7 +331,7 @@ public sealed class ObjectShelfTests : ExplorerTestBase
 
         // Its chevron only opens and closes it, the folder picked inside giving way to it.
         Click("Nature", 8);
-        Assert.Equal(["All objects", "Street", "Seating", "Signs", "Nature", "Palms"], Lines());
+        Assert.Equal(["All objects", "Favourites", "Street", "Seating", "Signs", "Nature", "Palms"], Lines());
         Assert.Equal("Seating", folders.Picked!.Name);
         Click("Street", 8);
         Assert.Equal("Street", folders.Picked!.Name);
@@ -402,16 +402,77 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         window.MouseUp(At(bench), MouseButton.Right);
         TestWait.Pump(50);
         List<PartsPanel.MenuRowItem> items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
-        Assert.Equal(["Open model", "Show model in Files", "Copy name"], items.Select(item => item.Text));
+        Assert.Equal(["Open model", "Show model in Files", "Add to favourites", "Copy name"], items.Select(item => item.Text));
         Assert.All(items, item => Assert.True(item.IsEnabled));
-        items[2].Trigger();
+        items[3].Trigger();
         Assert.Equal("prop_bench_01", Clipboard.Text);
         // One whose model isn't there has no picture, and nothing to open.
         TestWait.Until(() => shelf.PictureOf(broken.Item!).None, "the picture it can't have", 20_000);
         shelf.OpenMenu(broken.Item!, new Point(10, 10));
         TestWait.Pump(50);
         items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
-        Assert.Equal([false, false, true], items.Select(item => item.IsEnabled));
+        Assert.Equal([false, false, true, true], items.Select(item => item.IsEnabled));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_star_on_a_picture_keeps_its_object_in_the_favourites_folder()
+    {
+        WorldToolSettings.Objects = true;
+        var (window, _, world) = Open(["prop_bench_01", "prop_bench_02", "prop_palm_01"], out _);
+        ObjectShelf shelf = world.Shelf;
+        bool placed = false;
+        shelf.PlaceRequested += _ => placed = true;
+        ObjectTile Tile(string name) => shelf.Tiles.Single(tile => tile.Item!.Name == name);
+        ObjectFolderLine Line() => shelf.Folders.Lines.Single(line => line.Favourites);
+        void Star(string name)
+        {
+            Point at = Tile(name).Star.TranslatePoint(new Point(14, 14), window)!.Value;
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+            TestWait.Pump(50);
+        }
+        Assert.Equal(("Favourites", 0, false), (Line().Name, Line().Count, Tile("prop_palm_01").Star.On));
+        shelf.Folders.Pick(Line());
+        Assert.StartsWith("No favourites yet", shelf.Nothing);
+        shelf.Folders.Pick(shelf.Folders.Lines[0]);
+        TestWait.Pump(50);
+
+        // In the picture's top left corner; a click there only stars it.
+        Point corner = Tile("prop_palm_01").Star.TranslatePoint(default, Tile("prop_palm_01"))!.Value;
+        Assert.True(corner.X < 10 && corner.Y < 10);
+        Ui.Motion.ReducedOverride = true;
+        Star("prop_palm_01");
+        Assert.False(Tile("prop_palm_01").Star.Popping);
+        // With animations on, it pops as it fills, and is at rest after; emptied, it only empties.
+        Ui.Motion.ReducedOverride = false;
+        try
+        {
+            Star("prop_bench_02");
+            Assert.True(Tile("prop_bench_02").Star.Popping);
+            TestWait.Until(() => !Tile("prop_bench_02").Star.Popping, "the star at rest");
+            Star("prop_bench_02");
+            Assert.Equal((false, false), (Tile("prop_bench_02").Star.On, Tile("prop_bench_02").Star.Popping));
+            Star("prop_bench_02");
+        }
+        finally
+        {
+            TestMotion.Restore();
+        }
+        Assert.Equal((false, null, 2, true, false), (placed, shelf.Picked, Line().Count, Tile("prop_palm_01").Star.On, Tile("prop_bench_01").Star.On));
+        Assert.Equal(["prop_bench_02", "prop_palm_01"], ObjectFavourites.Of("gta5").Order());
+
+        // Taken away while they're shown, it stays there to be put back, until something else is shown.
+        shelf.Folders.Pick(Line());
+        TestWait.Pump(50);
+        Assert.Equal(["prop_bench_02", "prop_palm_01"], shelf.Found.Select(item => item.Name));
+        Assert.Equal("2 objects", shelf.Counted);
+        Star("prop_bench_02");
+        Assert.Equal((2, 1, false, "Favourites"), (shelf.Found.Count, Line().Count, Tile("prop_bench_02").Star.On, shelf.Folders.Picked!.Name));
+        shelf.Folders.Pick(shelf.Folders.Lines[0]);
+        shelf.Folders.Pick(Line());
+        TestWait.Pump(50);
+        Assert.Equal("prop_palm_01", Assert.Single(shelf.Found).Name);
         window.Close();
     }
 

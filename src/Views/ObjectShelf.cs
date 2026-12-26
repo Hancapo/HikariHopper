@@ -21,7 +21,8 @@ namespace HikariHopper.Views;
 /// The shelf under the world: the pictures of every object its game's maps can place, in folders by what they're for
 /// (<see cref="ObjectFolderTree"/>) and found by name. The pictures in sight are the ones made
 /// (<see cref="ObjectPictures"/>), as they come into sight. A click picks an object to place in the world, or the arrow
-/// keys pick one from the search field or the shelf and Enter places it; a double-click opens its model.
+/// keys pick one from the search field or the shelf and Enter places it; a double-click opens its model. The star on a
+/// picture keeps its object among the favourites, a folder of their own.
 /// </summary>
 internal sealed class ObjectShelf : Border
 {
@@ -46,6 +47,9 @@ internal sealed class ObjectShelf : Border
     private ObjectPictures? pictures;
     private IReadOnlyList<WorldObject> found = [];
     private bool wanting;
+
+    // The favourites of the world's game, by name.
+    private IReadOnlySet<string> favourites = new HashSet<string>();
 
     // The letters of a map's name its button has room for.
     private const int LongestMap = 28;
@@ -222,13 +226,57 @@ internal sealed class ObjectShelf : Border
         }
     }
 
+    /// <summary>The game whose favourites it keeps, by its id; set before its world.</summary>
+    public string Game { get; set; } = "";
+
+    /// <summary>Whether an object is one of the favourites.</summary>
+    internal bool IsFavourite(WorldObject item) => favourites.Contains(item.Name);
+
+    /// <summary>Makes an object a favourite, or no longer one. One taken from the favourites while they're shown stays in sight until something else is, to be put back.</summary>
+    internal void ToggleFavourite(WorldObject item)
+    {
+        ObjectFavourites.Set(Game, item.Name, !IsFavourite(item));
+        if (IsFavourite(item))
+            Tiles.FirstOrDefault(tile => ReferenceEquals(tile.Item, item))?.Star.Pop();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        ObjectFavourites.Changed += OnFavourites;
+        if (filled)
+            OnFavourites();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        ObjectFavourites.Changed -= OnFavourites;
+    }
+
+    private void OnFavourites()
+    {
+        if (!filled)
+            return;
+        Folders.ShowFavourites(Favourites());
+        foreach (ObjectTile tile in Tiles)
+            tile.Refresh();
+    }
+
+    // Read again, as a folder; one this world hasn't isn't in it.
+    private WorldObjectFolder Favourites()
+    {
+        favourites = ObjectFavourites.Of(Game);
+        return new WorldObjectFolder("Favourites", [], favourites.Count == 0 || world is null ? [] : [.. world.Objects.Where(IsFavourite)]);
+    }
+
     // The folders, and the pictures' threads and renderer, are only made once the shelf is seen.
     private void ShowWorld()
     {
         if (IsVisible && !filled)
         {
             filled = true;
-            Folders.Show(world?.ObjectFolders ?? [], world?.Objects.Count ?? 0);
+            Folders.Show(world?.ObjectFolders ?? [], world?.Objects.Count ?? 0, Favourites());
             Find();
         }
         if (IsVisible && world is not null && pictures is null)
@@ -255,9 +303,10 @@ internal sealed class ObjectShelf : Border
         columns = 0;
         Wrap();
         string total = found.Count.ToString("N0", CultureInfo.CurrentCulture);
-        count.Text = folder is { Folders.Count: 0, Files: { Count: 1 or 2 } files } ? $"{string.Join(", ", files)} · {total}" : found.Count == 1 ? "1 object" : $"{total} objects";
+        bool starred = Folders.Lines.Any(line => line.Favourites && ReferenceEquals(line.Folder, folder));
+        count.Text = !starred && folder is { Folders.Count: 0, Files: { Count: 1 or 2 } files } ? $"{string.Join(", ", files)} · {total}" : found.Count == 1 ? "1 object" : $"{total} objects";
         none.IsVisible = found.Count == 0 && world is not null;
-        none.Text = $"No object{(folder is null ? "" : $" in {folder.Name}")} is called “{Search.Text?.Trim()}”";
+        none.Text = starred && folder!.Objects.Count == 0 ? "No favourites yet: click the star on an object’s picture to keep it here" : $"No object{(folder is null ? "" : $" in {folder.Name}")} is called “{Search.Text?.Trim()}”";
     }
 
     /// <summary>How many objects are in a row.</summary>
@@ -482,6 +531,8 @@ internal sealed class ObjectTile : Border
         IsVisible = false,
     };
 
+    private readonly ObjectStar star = new();
+
     private ObjectPicture? shown;
     private Bitmap? bitmap;
 
@@ -496,7 +547,12 @@ internal sealed class ObjectTile : Border
         BorderThickness = new Thickness(1);
         CornerRadius = Ui.Theme.ItemCorner;
         RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
-        picture.Child = missing;
+        picture.Child = new Panel { Children = { missing, star } };
+        PointerClick.Attach(star, _ =>
+        {
+            if (Item is { } item)
+                Shelf?.ToggleFavourite(item);
+        });
         Child = new StackPanel { Children = { picture, label } };
         PointerClick.Attach(this, _ => Clicked());
         PointerReleased += (_, e) =>
@@ -514,6 +570,9 @@ internal sealed class ObjectTile : Border
 
     /// <summary>Whether its picture is in; for tests.</summary>
     internal bool HasPicture => bitmap is not null;
+
+    /// <summary>Its star, which keeps it among the favourites.</summary>
+    internal ObjectStar Star => star;
 
     private ObjectShelf? Shelf => this.FindAncestorOfType<ObjectShelf>();
 
@@ -572,6 +631,7 @@ internal sealed class ObjectTile : Border
         BorderBrush = picked ? Ui.Theme.SelectionRing : Brushes.Transparent;
         (ObjectPicture? made, bool none) = Item is not null && shelf is not null ? shelf.PictureOf(Item) : default;
         missing.IsVisible = none;
+        star.On = Item is not null && shelf?.IsFavourite(Item) == true;
         Show(made);
     }
 
@@ -593,5 +653,147 @@ internal sealed class ObjectTile : Border
         fixed (byte* pixels = made.Pixels)
             return new Bitmap(Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Opaque, (nint)pixels,
                 new PixelSize(ObjectPictures.Size, ObjectPictures.Size), new Vector(96, 96), ObjectPictures.Size * 4);
+    }
+}
+
+/// <summary>
+/// The star in the corner of an object's picture: empty, or filled for a favourite; dark round its edge, to be seen on
+/// any picture. Made a favourite, it pops as it fills, a ring going out from it.
+/// </summary>
+internal sealed class ObjectStar : Panel
+{
+    private readonly LucideIcon edge = Mark(3.4, new SolidColorBrush(Color.FromArgb(0x70, 0x12, 0x13, 0x1E)).ToImmutable());
+    private readonly LucideIcon mark = Mark(1.5, Ui.Theme.Text);
+    private readonly ObjectStarRing ring = new() { IsVisible = false, IsHitTestVisible = false };
+    private bool on;
+
+    // Which pop is going on; 0 for none.
+    private int pop, pops;
+
+    /// <summary>How long the pop takes.</summary>
+    internal static readonly TimeSpan PopDuration = TimeSpan.FromMilliseconds(420);
+
+    public ObjectStar()
+    {
+        // More to click than there is to see.
+        Width = Height = 28;
+        HorizontalAlignment = HorizontalAlignment.Left;
+        VerticalAlignment = VerticalAlignment.Top;
+        Background = Brushes.Transparent;
+        Cursor = new Cursor(StandardCursorType.Hand);
+        Children.Add(ring);
+        Children.Add(edge);
+        Children.Add(mark);
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsPointerOverProperty)
+                Refresh();
+        };
+        Refresh();
+    }
+
+    /// <summary>Whether it's filled.</summary>
+    public bool On
+    {
+        get => on;
+        set
+        {
+            if (on == value)
+                return;
+            on = value;
+            Rest();
+            Refresh();
+        }
+    }
+
+    /// <summary>Whether it's popping.</summary>
+    internal bool Popping => pop != 0;
+
+    /// <summary>Pops, once it's filled.</summary>
+    public void Pop()
+    {
+        if (!on || TopLevel.GetTopLevel(this) is not { } top || Ui.Motion.Reduced)
+            return;
+        int current = pop = ++pops;
+        long started = Ui.MotionClock.Timestamp;
+        ring.IsVisible = true;
+        Draw(0);
+        top.RequestAnimationFrame(Step);
+
+        void Step(TimeSpan _)
+        {
+            if (current != pop)
+                return;
+            double progress = Ui.MotionClock.Since(started) / PopDuration;
+            if (progress >= 1)
+            {
+                Rest();
+                return;
+            }
+            Draw(progress);
+            top.RequestAnimationFrame(Step);
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        Rest();
+    }
+
+    // It grows from less than half its size to past it, and settles; the ring starts from behind it.
+    private void Draw(double progress)
+    {
+        double left = Math.Min(1, progress / .8) - 1;
+        double scale = 1 + 3.2 * left * left * left + 2.6 * left * left;
+        edge.RenderTransform = mark.RenderTransform = new ScaleTransform(scale, scale);
+        ring.Progress = progress;
+    }
+
+    private void Rest()
+    {
+        pop = 0;
+        ring.IsVisible = false;
+        edge.RenderTransform = mark.RenderTransform = null;
+    }
+
+    private static LucideIcon Mark(double weight, IBrush stroke) => new()
+    {
+        IconName = "star", Width = 14, Height = 14, Weight = weight, Stroke = stroke, IsHitTestVisible = false,
+        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    private void Refresh()
+    {
+        mark.Filled = on;
+        mark.Stroke = on ? Ui.Theme.Brass : Ui.Theme.Text;
+        mark.Opacity = on || IsPointerOver ? 1 : .7;
+        string says = on ? "Remove from favourites" : "Add to favourites";
+        ThemedToolTip.Set(this, says);
+        AutomationProperties.SetName(this, says);
+    }
+}
+
+/// <summary>The ring that goes out from a star as it's filled, thinner and fainter as it goes.</summary>
+internal sealed class ObjectStarRing : Control
+{
+    private double progress;
+
+    /// <summary>How far it has gone, of 1.</summary>
+    public double Progress
+    {
+        get => progress;
+        set
+        {
+            progress = value;
+            InvalidateVisual();
+        }
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        double left = 1 - progress, radius = 13 - 9 * left * left * left;
+        using (context.PushOpacity(left))
+            context.DrawEllipse(null, new Pen(Ui.Theme.Brass, .5 + 2.5 * left), new Rect(Bounds.Size).Center, radius, radius);
     }
 }
