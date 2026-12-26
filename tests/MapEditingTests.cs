@@ -261,6 +261,15 @@ public sealed class MapEditingTests : ExplorerTestBase
         Assert.Contains(world.Lod.Nodes[1].Id, hidden);
         Assert.False(file.Changed);
 
+        // Its low-detail models, which no list has, are known by the game's own of it.
+        Wall unlisting = new(Path.GetTempPath(), world.Lod, Bin);
+        byte[] far = world.ReadMap(Number("area_lod"))!;
+        MapContents contents = format.Read(far, unlisting.FindObject);
+        PlacedObject Far(MapContents? before) => Assert.Single(Edits().Open("area_lod", far, contents, unlisting, Number("area_lod"), "area_lod.ymap", before).Objects);
+        Assert.False(Far(null).Known);
+        Assert.True(Far(contents).Known);
+        Assert.Equal((world.Lod.Nodes[0].Asset, 500f, 60f, 2), (Far(contents).Node.Asset, Far(contents).Node.Distance, Far(contents).Node.ChildDistance, Far(contents).Node.ExpectedChildren));
+
         // The world at another level, without that map: its objects are drawn on their own.
         edits.Show(new Wall(Path.GetTempPath(), new WorldLodGraph([world.Lod.Nodes[0]]), Bench, Bin));
         Assert.True(bin.Node.Placed);
@@ -314,6 +323,42 @@ public sealed class MapEditingTests : ExplorerTestBase
             maps.Close(area);
             Assert.Equal(index.Lod.Nodes[1].Transform, renderer.WorldTransformOf(bench.Node, -1));
             maps.Close(maps.Maps[0]);
+
+            // Saved, closed and opened again from its file with the panel's +, and saved back to it.
+            string folder = Directory.CreateDirectory(Path.Combine(tab.Provider.GamePath, "..", "saved maps")).FullName, file = Path.Combine(folder, "area.ymap");
+            world.Delete(world.OpenGameMap(Number("area"))!.Objects[0]);
+            Dialogs.Folders.Enqueue(folder);
+            Task<bool> saved = tab.SaveMaps();
+            TestWait.Until(() => saved.IsCompleted, "the maps saved");
+            Assert.True(saved.Result);
+            Assert.True(File.Exists(file) && File.Exists(Path.Combine(folder, "area_lod.ymap")));
+            foreach (EditedMap open in maps.Maps.ToArray())
+                maps.Close(open);
+            Dialogs.OpenFiles.Enqueue([file]);
+            world.MapsPanel.Add.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            PartsPanel.MenuRowItem[] adds = [];
+            TestWait.Until(() => (adds = [.. world.MapsPanel.AddMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()]).Length > 0, "the menu's rows");
+            Assert.Equal(["Open a map…", "New map"], adds.Select(item => item.Text));
+            adds[0].Trigger();
+            TestWait.Until(() => maps.Maps.Count == 1, "the map opened");
+            area = maps.Maps[0];
+            Assert.Equal((file, 2, false), (area.File, area.Objects.Count, area.Changed));
+            Assert.Null(world.OpenMapFile(file));
+            Assert.StartsWith("area is open already", tab.MapsNote);
+            // Another deleted: counted by the low-detail map saved beside it, which goes on from there.
+            world.Delete(area.Objects[0]);
+            Assert.Equal(Path.Combine(folder, "area_lod.ymap"), maps.Maps[1].File);
+            saved = tab.SaveMaps();
+            TestWait.Until(() => saved.IsCompleted, "the maps saved back");
+            Assert.True(saved.Result);
+            Assert.Single(Ymap.Read(File.ReadAllBytes(file)).Entities);
+            Assert.Equal(0u, ((EntityDef)Assert.Single(Ymap.Read(File.ReadAllBytes(maps.Maps[1].File!)).Entities)).NumberOfChildren);
+            // What isn't a map says so.
+            string broken = Write(Path.Combine(folder, "broken.ymap"), "not a map");
+            Assert.Null(world.OpenMapFile(broken));
+            Assert.StartsWith("Couldn't open broken", tab.MapsNote);
+            foreach (EditedMap open in maps.Maps.ToArray())
+                maps.Close(open);
             Renderer(world.Viewport) = null;
         }
         window.Close();
@@ -331,6 +376,8 @@ public sealed class MapEditingTests : ExplorerTestBase
         public override IReadOnlyList<WorldObject> Objects => objects;
 
         public override byte[]? ReadMap(uint map) => Maps.GetValueOrDefault(map);
+
+        public override uint? FindMap(string name) => Maps.ContainsKey(Number(name)) ? Number(name) : null;
 
         public override WorldAsset LoadAsset(WorldAssetKey key)
         {

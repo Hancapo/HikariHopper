@@ -423,6 +423,9 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     /// </summary>
     public virtual byte[]? ReadMap(uint map) => null;
 
+    /// <summary>The number of its map of a name; null when it has none.</summary>
+    public virtual uint? FindMap(string name) => null;
+
     /// <summary>Those objects in folders, by what they're for or where they're from; none for a game whose objects aren't listed.</summary>
     public virtual IReadOnlyList<WorldObjectFolder> ObjectFolders => [];
 

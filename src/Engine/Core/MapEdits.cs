@@ -99,7 +99,7 @@ internal sealed class EditedMap
     /// <summary>The number the world's placements of it have (<see cref="WorldEntityId.Map"/>), for one of the game's.</summary>
     public uint? Game { get; internal init; }
 
-    /// <summary>How many of its objects were in it when it was opened, those that can't be edited included.</summary>
+    /// <summary>How many objects the world's own of it has, those that can't be edited included: a file's is shown in their place.</summary>
     internal int Entities { get; init; }
 
     /// <summary>
@@ -301,27 +301,38 @@ internal sealed class MapEdits
     /// <summary>
     /// Opens a map: one of the game's, whose objects are the placements the world has of it
     /// (<paramref name="game"/>, by its number), or a <paramref name="file"/>'s, whose objects are drawn in their place.
+    /// Its low-detail models aren't among the objects listed: <paramref name="before"/>, what the game's own of it has,
+    /// says what they are.
     /// </summary>
-    public EditedMap Open(string name, byte[] data, MapContents contents, WorldIndex index, uint? game, string? file)
+    public EditedMap Open(string name, byte[] data, MapContents contents, WorldIndex index, uint? game, string? file, MapContents? before = null)
     {
         // What the world has of a map of this name: the game's own, or what a file's stands in for.
         uint hash = game ?? 0;
         var own = new Dictionary<int, WorldLodNode>();
-        if (game is not null && file is null)
+        MapContents? here = file is null ? contents : before;
+        if (game is not null && here is not null)
             foreach (WorldLodNode node in index.Lod.Nodes)
-                if (node.Id.Map == hash && node.Id.Index < contents.Count && node.Instances.Count == 0)
+                if (node.Id.Map == hash && node.Id.Index < here.Count && node.Instances.Count == 0)
                     own[node.Id.Index] = node;
+        var unlisted = new Dictionary<uint, WorldObject>();
+        if (file is not null)
+        {
+            foreach (MapEntity entity in before?.Entities ?? [])
+                if (index.FindObject(entity.Hash) is null && own.TryGetValue(entity.Index, out WorldLodNode? node))
+                    unlisted.TryAdd(entity.Hash, Unlisted(entity.Hash, node, index.NameOf));
+            own.Clear();
+        }
         var map = new EditedMap(name)
         {
             Data = data,
             Game = game,
             File = file,
-            Entities = contents.Count,
+            Entities = Math.Max(contents.Count, here?.Count ?? 0),
             KeepsOrder = game is not null && index.Lod.Nodes.Any(node => node.Parent?.Map == hash && node.Id.Map != hash),
         };
         foreach (MapEntity entity in contents.Entities)
         {
-            WorldObject? known = index.FindObject(entity.Hash);
+            WorldObject? known = index.FindObject(entity.Hash) ?? unlisted.GetValueOrDefault(entity.Hash);
             own.TryGetValue(entity.Index, out WorldLodNode? node);
             if (node is null && file is null)
                 continue;

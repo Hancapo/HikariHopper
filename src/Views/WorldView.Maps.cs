@@ -59,6 +59,7 @@ internal sealed partial class WorldView
         };
         MapsPanel.DeleteRequested += Delete;
         MapsPanel.MenuRequested += OpenMapMenu;
+        MapsPanel.OpenRequested += () => _ = PickMapFile();
         Shelf.PlaceRequested += StartPlacing;
         Shelf.MapRequested += OpenMapChooser;
         Viewport.WheelTurned = Turn;
@@ -250,22 +251,53 @@ internal sealed partial class WorldView
     /// Opens one of the game's maps to change, or finds it open: its objects are the world's own, which nothing is
     /// different of until they're changed. Null when it can't be, which the address row says.
     /// </summary>
-    internal EditedMap? OpenGameMap(uint number)
+    internal EditedMap? OpenGameMap(uint number) =>
+        maps?.FindGame(number) ?? (streamed is null ? null : OpenMap(streamed.NameOf(number), number, file: null));
+
+    private async Task PickMapFile()
+    {
+        if (maps is not { } all || all.Edition.Game.Module.MapFormat(all.Edition) is not { } format)
+            return;
+        string folder = WorldToolSettings.MapsFolder(all.Edition.Id);
+        IReadOnlyList<string> files = await Infrastructure.AppServices.Dialogs.PickOpenFilesAsync("Open a map",
+            [new FileFilter("Maps", [$"*{format.Extension}"])], allowMultiple: true, startPath: Directory.Exists(folder) ? folder : null);
+        // The world can have gone while the files were picked.
+        foreach (string file in files)
+            if (ReferenceEquals(maps, all))
+                OpenMapFile(file);
+    }
+
+    /// <summary>
+    /// Opens a map's file, shown in the place of the game's own of its name if there's one. Null when it can't be, or one
+    /// of its name is open, which the address row says.
+    /// </summary>
+    internal EditedMap? OpenMapFile(string file)
+    {
+        if (maps is null || streamed is null)
+            return null;
+        string name = Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
+        if (maps.Maps.Any(open => open.Name == name))
+        {
+            maps.Say($"{name} is open already: close it to open its file", failed: true);
+            return null;
+        }
+        return OpenMap(name, streamed.FindMap(name), file);
+    }
+
+    private EditedMap? OpenMap(string name, uint? number, string? file)
     {
         if (maps is null || streamed is null || maps.Edition.Game.Module.MapFormat(maps.Edition) is not { } format)
             return null;
-        if (maps.FindGame(number) is { } open)
-            return open;
-        string name = streamed.NameOf(number);
         try
         {
-            byte[] data = streamed.ReadMap(number) ?? throw new FileNotFoundException("it isn't among the game's files");
-            EditedMap map = maps.Open(name, data, format.Read(data, streamed.FindObject), streamed, number, file: null);
+            byte[] data = file is not null ? File.ReadAllBytes(file) : streamed.ReadMap(number!.Value) ?? throw new FileNotFoundException("it isn't among the game's files");
+            MapContents? before = file is not null && number is { } own && streamed.ReadMap(own) is { } game ? format.Read(game, streamed.FindObject) : null;
+            EditedMap map = maps.Open(name, data, format.Read(data, streamed.FindObject), streamed, number, file, before);
             MapsPanel.Fold(map);
             WorldToolSettings.Maps = true;
             return map;
         }
-        catch (Exception error) when (error is IOException or InvalidDataException or ArgumentException or NotSupportedException or OverflowException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException or OverflowException)
         {
             Serilog.Log.Error(error, "Couldn't open the map {Map}", name);
             maps.Say($"Couldn't open {name}: {error.Message}", failed: true);
@@ -296,7 +328,9 @@ internal sealed partial class WorldView
         // The low-detail model of another map that stands in for it from afar is to count it no more.
         if (kept is null && MapEdits.ParentMap(placed) is { } parent && maps.FindGame(parent) is null)
         {
-            if (OpenGameMap(parent) is null)
+            // Of one saved before, the one saved with it, which counts fewer already.
+            string? beside = map.File is { } own && streamed is not null ? Path.Combine(Path.GetDirectoryName(own)!, streamed.NameOf(parent) + Path.GetExtension(own)) : null;
+            if ((File.Exists(beside) ? OpenMapFile(beside) : OpenGameMap(parent)) is null)
                 return;
             maps.Current = map;
         }

@@ -4,7 +4,7 @@ using HikariHopper.Infrastructure;
 namespace HikariHopper.ViewModels;
 
 /// <summary>
-/// Saves the user's maps, each to a file of its name in a folder they pick, kept for the next time: never into the
+/// Saves the user's maps, each to the file it has, or one of its name in a folder they pick, kept for the next time: never into the
 /// game's own archives, and never over a file that isn't the map's.
 /// </summary>
 internal static class MapSaving
@@ -27,20 +27,25 @@ internal static class MapSaving
         saving = true;
         try
         {
+            // One that has a file already goes back to it.
+            static string? Own(EditedMap map) => Path.GetDirectoryName(map.File) is { Length: > 0 } own && Directory.Exists(own) ? own : null;
             string folder = WorldToolSettings.MapsFolder(edits.Edition.Id);
-            if (elsewhere || !Directory.Exists(folder))
+            if (elsewhere || !Directory.Exists(folder) && maps.Any(map => Own(map) is null))
             {
                 if (await AppServices.Dialogs.PickFolderAsync("Save maps to", Directory.Exists(folder) ? folder : null) is not { Length: > 0 } picked)
                     return false;
                 folder = picked;
                 WorldToolSettings.SetMapsFolder(edits.Edition.Id, folder);
             }
+            string last = folder;
             foreach (EditedMap map in maps)
             {
-                string file = Path.Combine(folder, map.Name + extension);
+                string into = elsewhere ? folder : Own(map) ?? folder;
+                last = into;
+                string file = Path.Combine(into, map.Name + extension);
                 if (File.Exists(file) && !string.Equals(file, map.File, StringComparison.OrdinalIgnoreCase))
                 {
-                    edits.Say($"{map.Name}{extension} is already in {FolderName(folder)}: rename the map, or save it in another folder", failed: true);
+                    edits.Say($"{map.Name}{extension} is already in {FolderName(into)}: {(map.Data is null ? "rename the map" : "open that one instead")}, or save it in another folder", failed: true);
                     return false;
                 }
                 string temporary = file + ".tmp";
@@ -64,7 +69,7 @@ internal static class MapSaving
                     return false;
                 }
             }
-            edits.Say(maps.Count == 1 ? $"Saved {maps[0].Name} to {FolderName(folder)}" : $"Saved {maps.Count} maps to {FolderName(folder)}", failed: false);
+            edits.Say(maps.Count == 1 ? $"Saved {maps[0].Name} to {FolderName(last)}" : $"Saved {maps.Count} maps to {FolderName(last)}", failed: false);
             return true;
         }
         finally
