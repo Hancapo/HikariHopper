@@ -1456,12 +1456,12 @@ public partial class ModelViewer : UserControl
     private bool LevelsChoosable => visibility is { Levels.Count: > 1 };
 
     /// <summary>The level shown, with its triangles, in the footer; the well opens a list only when there is a choice.</summary>
-    private void ShowLevels()
+    private void ShowLevels(int triangles)
     {
         if (visibility is null)
             return;
         LodText.Text = PartVisibility.LevelName(visibility.Lod);
-        LodCount.Text = PartsPanel.Compact(visibility.Stats().Triangles);
+        LodCount.Text = PartsPanel.Compact(triangles);
         LodCaret.IsVisible = LevelsChoosable;
         LodWell.Cursor = LevelsChoosable ? new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) : null;
         LodWell.Focusable = LevelsChoosable;
@@ -1625,7 +1625,7 @@ public partial class ModelViewer : UserControl
         TrianglesText.Text = Count(triangles);
         VerticesText.Text = Count(vertices);
         EdgesText.Text = Count(edges);
-        ShowLevels();
+        ShowLevels(triangles);
     }
 
     /// <summary>
@@ -1996,7 +1996,7 @@ public partial class ModelViewer : UserControl
             partsTab.IsWanted = toolStrip.IsWanted = true;
             ShowStats(surfaces);
             visibility = new PartVisibility(surfaces);
-            ShowLevels();
+            ShowLevels(visibility.Stats().Triangles);
             Parts.Parts = visibility;
             ShowPartsPanel(fileTab is not null && PartsWanted, slide: false);
             ShowTextures(surfaces);

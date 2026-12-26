@@ -130,9 +130,7 @@ internal sealed class WorldStreamer : IDisposable
     private WorldSelection selected = new([], []);
     private ViewportRenderer? renderer;
 
-    // The grass batches wanted, those expanded (their descriptor and the batch's plants), and those that couldn't be.
-    private WorldLodNode[] wantedGrass = [];
-    private readonly Dictionary<WorldEntityId, (WorldLodNode Source, WorldLodNode Ready)> readyGrass = [];
+    private readonly WorldGrass grass = new();
     private readonly HashSet<WorldEntityId> failedGrass = [];
     private WorldEntityId? loadingGrass;
     private long grassRevision, selectedGrassRevision = -1;
@@ -201,7 +199,7 @@ internal sealed class WorldStreamer : IDisposable
             lock (gate)
                 return environment.Reading || planning is not null || selecting is not null || binding is not null || loading.Count > 0 || loadingGrass is not null || !prepared.IsEmpty || uploadPending
                     || wanted.Any(key => !resident.Contains(key) && !failed.Contains(key) && !deferred.Contains(key))
-                    || wantedGrass.Any(node => !readyGrass.ContainsKey(node.Id) && !failedGrass.Contains(node.Id));
+                    || grass.Next(failedGrass) is not null;
         }
     }
 
@@ -299,7 +297,7 @@ internal sealed class WorldStreamer : IDisposable
         WorldLodNode? source;
         lock (gate)
         {
-            source = wantedGrass.FirstOrDefault(node => !readyGrass.ContainsKey(node.Id) && !failedGrass.Contains(node.Id));
+            source = grass.Next(failedGrass);
             loadingGrass = source?.Id;
         }
         if (source is null)
@@ -310,11 +308,8 @@ internal sealed class WorldStreamer : IDisposable
             lock (index.Gate)
                 expanded = loader(source, stop.Token);
             lock (gate)
-                if (wantedGrass.Any(node => ReferenceEquals(node, source)))
-                {
-                    readyGrass[source.Id] = (source, expanded);
+                if (grass.Complete(source, expanded))
                     grassRevision++;
-                }
         }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or ArgumentException
             or OverflowException or IndexOutOfRangeException)
@@ -521,8 +516,9 @@ internal sealed class WorldStreamer : IDisposable
             bool pressure = false;
             bool Admit(WorldRefinement group)
             {
-                if (group.Required.Any(unavailable.Contains))
-                    return false;
+                for (int i = 0; i < group.Required.Count; i++)
+                    if (unavailable.Contains(group.Required[i]))
+                        return false;
                 bool allowed = costs.Allows(group);
                 pressure |= !allowed;
                 return allowed;
@@ -608,13 +604,8 @@ internal sealed class WorldStreamer : IDisposable
             WorldSelection display;
             lock (gate)
             {
-                wantedGrass = WorldGrass.Limit(selected.Coverage, eye, MaximumGrassInstances);
-                foreach (var pair in readyGrass.ToArray())
-                    if (!wantedGrass.Any(node => ReferenceEquals(node, pair.Value.Source)))
-                        readyGrass.Remove(pair.Key);
-                WorldLodNode[] coverage = [.. selected.Coverage.Where(node => node.Grass is null)
-                    .Concat(wantedGrass.Where(node => readyGrass.ContainsKey(node.Id)).Select(node => readyGrass[node.Id].Ready))];
-                GrassInstances = wantedGrass.Where(node => readyGrass.ContainsKey(node.Id)).Sum(node => readyGrass[node.Id].Ready.Instances.Count);
+                var coverage = grass.Update(selected.Coverage, eye, MaximumGrassInstances, out int instances);
+                GrassInstances = instances;
                 display = selected with { Visible = coverage, Coverage = coverage };
             }
             // Applied on the next frame, so this one carries the selection and the next the coverage's new storage.
@@ -632,7 +623,7 @@ internal sealed class WorldStreamer : IDisposable
             SyncResident(viewport);
             if (selectionChanged)
                 wanted = [.. selected.Requested];
-            if (changed || admissionPressure || planPressure || wantedGrass.Any(node => !readyGrass.ContainsKey(node.Id) && !failedGrass.Contains(node.Id)))
+            if (changed || admissionPressure || planPressure || grass.Next(failedGrass) is not null)
                 SignalWorker();
         }
     }
