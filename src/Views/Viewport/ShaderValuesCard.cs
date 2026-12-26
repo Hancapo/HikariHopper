@@ -64,12 +64,13 @@ internal sealed class ScrubField : Border
     /// <summary>
     /// A number of an object's, in a well of its own: after the letters of its axis, if it has one, shown as
     /// <paramref name="pattern"/> has it before its <paramref name="unit"/>, and dragged by <paramref name="step"/> a pixel.
+    /// With a <paramref name="range"/> it's a slider: its fill's end follows the pointer, and stops at either end.
     /// </summary>
-    public ScrubField(IReadOnlyList<(string Letter, IBrush Ink)> axis, string pattern, float step, string unit = "") : this()
+    public ScrubField(IReadOnlyList<(string Letter, IBrush Ink)> axis, string pattern, float step, string unit = "", (float Min, float Max)? range = null) : this()
     {
-        (this.pattern, this.step, this.unit) = (pattern, step, unit);
+        (this.pattern, this.step, this.unit, Range) = (pattern, step, unit, range);
         text.Margin = new Thickness(8, 0);
-        text.HorizontalAlignment = axis.Count > 0 ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        text.HorizontalAlignment = range is not null ? HorizontalAlignment.Center : axis.Count > 0 ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         if (axis.Count == 0)
             return;
         var letters = new TextBlock
@@ -97,6 +98,7 @@ internal sealed class ScrubField : Border
                 return;
             mixed = value;
             text.Text = value ? "–" : Shown(this.value);
+            fill.Opacity = value ? 0 : 1;
             Cursor = new Cursor(value ? StandardCursorType.Ibeam : StandardCursorType.SizeWestEast);
         }
     }
@@ -205,6 +207,11 @@ internal sealed class ScrubField : Border
         float next = pressedValue + dx * (step is { } own ? own * (fine ? .1f : 1) : Step(pressedValue, fine));
         // Rounded to what a slider shows, so a drag back lands where it started.
         next = float.Parse(Format(next), CultureInfo.InvariantCulture);
+        if (step is not null && Range is var (least, most))
+        {
+            float across = Bounds.Width > 0 ? (most - least) / (float)Bounds.Width : 1;
+            next = float.Parse(Math.Clamp(pressedValue + dx * across * (fine ? .1f : 1), least, most).ToString(pattern, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        }
         Value = next;
         Edited?.Invoke(next, continuing);
     }

@@ -403,6 +403,21 @@ public sealed class MapEditingTests : ExplorerTestBase
             Undo();
             Assert.Equal(0, bench.Transform.Translation.Y);
 
+            // The light is a slider: as far across as it's dragged, no farther than its ends, and one step to undo.
+            ScrubField natural = panel.Field(ObjectField.Natural);
+            double across = natural.Bounds.Width;
+            Assert.True(across > 100);
+            natural.BeginDrag();
+            natural.Drag((float)-across / 5, fine: false, continuing: false);
+            Assert.Equal(204, natural.Value);
+            natural.Drag((float)-across * 2, fine: false, continuing: true);
+            Assert.Equal((0f, 255), (natural.Value, bench.Values.Natural));
+            natural.StartTyping();
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Assert.Equal(0, bench.Values.Natural);
+            Undo();
+            Assert.Equal((255, 255f), (bench.Values.Natural, natural.Value));
+
             // What stands in for it from afar.
             var link = panel.GetVisualDescendants().OfType<LucideIcon>().Single(icon => icon.IconName == "hh-low-detail");
             Assert.True(link.IsVisible);
