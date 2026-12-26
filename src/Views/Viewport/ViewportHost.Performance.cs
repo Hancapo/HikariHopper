@@ -25,7 +25,7 @@ internal sealed partial class ViewportHost
     private Task? usageSampling;
     private int performanceTicks;
 
-    /// <summary>How far in from the viewport's left the debug overlay sits: past the model viewer's parts tab there.</summary>
+    /// <summary>How far in from the viewport's left the debug overlay sits, clear of the Files or Maps tab.</summary>
     public double PerformanceOverlayLeft { get; set; } = Ui.Theme.ToolStripInset;
 
     /// <summary>The debug overlay's panel, while it's shown; for tests.</summary>

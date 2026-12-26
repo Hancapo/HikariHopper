@@ -32,10 +32,6 @@ public partial class StatusBar : UserControl
         // The World side's toolbar, shown or hidden for every tab.
         ToolbarButton.Click += (_, _) => Core.WorldToolSettings.Toolbar = !Core.WorldToolSettings.Toolbar;
         Controls.ThemedToolTip.Set(ToolbarButton, "Toolbar  T");
-        MapsButton.Click += (_, _) => Core.WorldToolSettings.Maps = !Core.WorldToolSettings.Maps;
-        Controls.ThemedToolTip.Set(MapsButton, "Maps  M");
-        PropertiesButton.Click += (_, _) => Core.WorldToolSettings.Properties = !Core.WorldToolSettings.Properties;
-        Controls.ThemedToolTip.Set(PropertiesButton, "Properties  P");
         AttachedToVisualTree += (_, _) => Core.WorldToolSettings.Changed += Refresh;
         DetachedFromVisualTree += (_, _) => Core.WorldToolSettings.Changed -= Refresh;
         // GTA V's DLC level, in a menu above its button.
@@ -214,14 +210,6 @@ public partial class StatusBar : UserControl
         ToolbarWell.IsVisible = world;
         ToolbarButton.Raised = Core.WorldToolSettings.Toolbar;
         ToolbarButton.Foreground = Core.WorldToolSettings.Toolbar ? Ui.Theme.Text : Ui.Theme.TextDim;
-        bool maps = Core.WorldToolSettings.Maps;
-        MapsWell.IsVisible = world && Bridge!.Maps is not null && Bridge.WorldReady;
-        MapsButton.Raised = maps;
-        MapsText.Foreground = MapsIcon.Stroke = maps ? Ui.Theme.Text : Ui.Theme.TextDim;
-        bool properties = Core.WorldToolSettings.Properties;
-        PropertiesWell.IsVisible = MapsWell.IsVisible;
-        PropertiesButton.Raised = properties;
-        PropertiesText.Foreground = PropertiesIcon.Stroke = properties ? Ui.Theme.Text : Ui.Theme.TextDim;
         if (!world)
             timeDropdown?.Close();
         // The DLC level, for a world that has them (GTA V's), once its first index found them.

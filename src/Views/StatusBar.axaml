@@ -80,30 +80,6 @@
         <c:ChromeToolButton Name="ToolbarButton" Width="28" Height="18" Bordered="False" InWell="True" IconKind="toolbar"
                             IconSize="13" CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Toolbar" />
       </Border>
-      <!-- For a game whose maps are written: the user's maps, beside the world (M), raised while they're shown. -->
-      <Border Name="MapsWell" Height="22" Padding="2" VerticalAlignment="Center" IsVisible="False"
-              Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}">
-        <Panel>
-          <c:ChromeToolButton Name="MapsButton" Height="18" Bordered="False" InWell="True"
-                              CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Maps" />
-          <StackPanel Orientation="Horizontal" Spacing="6" Margin="9,0,10,0" IsHitTestVisible="False">
-            <c:LucideIcon Name="MapsIcon" IconName="map" Width="12" Height="12" Weight="1.6" VerticalAlignment="Center" />
-            <TextBlock Name="MapsText" Text="Maps" FontFamily="{x:Static ui:Theme.UiFont}" FontSize="{x:Static ui:Theme.FontSize}" />
-          </StackPanel>
-        </Panel>
-      </Border>
-      <!-- For a game whose maps are written: the selected object's properties, beside the world (P), raised while they're shown. -->
-      <Border Name="PropertiesWell" Height="22" Padding="2" VerticalAlignment="Center" IsVisible="False"
-              Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}">
-        <Panel>
-          <c:ChromeToolButton Name="PropertiesButton" Height="18" Bordered="False" InWell="True"
-                              CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Properties" />
-          <StackPanel Orientation="Horizontal" Spacing="6" Margin="9,0,10,0" IsHitTestVisible="False">
-            <c:LucideIcon Name="PropertiesIcon" IconName="hh-properties" Width="12" Height="12" Weight="1.6" VerticalAlignment="Center" />
-            <TextBlock Name="PropertiesText" Text="Properties" FontFamily="{x:Static ui:Theme.UiFont}" FontSize="{x:Static ui:Theme.FontSize}" />
-          </StackPanel>
-        </Panel>
-      </Border>
       <Panel Name="Count">
         <TextBlock Name="ItemCountText" Text="{Binding VisibleCount, Converter={x:Static v:ViewConverters.ItemCount}}" />
         <TextBlock Name="WorldText" IsVisible="False" Text="{Binding WorldStatus}" />

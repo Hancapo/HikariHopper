@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -940,6 +941,57 @@ public sealed class MapEditingTests : ExplorerTestBase
     }
 
     private static T Find<T>(Window window) where T : Avalonia.Visual => window.GetVisualDescendants().OfType<T>().First();
+
+    [AvaloniaFact]
+    public void The_world_panel_tabs_follow_the_viewport_and_toggle_with_clicks_and_shortcuts()
+    {
+        var (window, tab, world) = Open();
+        Window left = world.MapsOverlay.Window!, right = world.PropertiesOverlay.Window!;
+        var maps = Assert.IsType<ViewportPanelTab>(left.Content);
+        var properties = Assert.IsType<ViewportPanelTab>(right.Content);
+        void Check()
+        {
+            TestWait.Pump(50);
+            Assert.Equal(world.Viewport.PointToScreen(default), left.Position);
+            Assert.Equal(26, maps.Bounds.Width);
+            Assert.Equal(26, properties.Bounds.Width);
+            Assert.Equal(world.Viewport.PointToScreen(new Point(world.Viewport.Bounds.Width, 0)),
+                properties.PointToScreen(new Point(properties.Bounds.Width, 0)));
+            Assert.Equal(world.MapsPanel.IsVisible, maps.IsChecked);
+            Assert.Equal(world.Properties.IsVisible, properties.IsChecked);
+            Assert.Equal(world.MapsPanel.IsVisible ? "chevron-left" : "chevron-right", maps.Chevron);
+            Assert.Equal(world.Properties.IsVisible ? "chevron-right" : "chevron-left", properties.Chevron);
+        }
+        static void Click(Window overlay)
+        {
+            var at = new Point(13, 14);
+            overlay.MouseDown(at, MouseButton.Left);
+            overlay.MouseUp(at, MouseButton.Left);
+        }
+        Check();
+        Click(left);
+        Check();
+        Assert.True(world.MapsPanel.IsVisible);
+        Assert.True(world.Properties.IsVisible);
+        Click(right);
+        Check();
+        Assert.False(world.Properties.IsVisible);
+        world.Shortcut('P');
+        world.Shortcut('M');
+        Check();
+        Assert.False(world.MapsPanel.IsVisible);
+        Assert.True(world.Properties.IsVisible);
+        window.Height = window.MinHeight;
+        world.Shortcut('O');
+        Check();
+        Assert.True(maps.Bounds.Height + Ui.Theme.ViewportTabThickness <= world.Viewport.Bounds.Height);
+        Assert.True(properties.Bounds.Height <= world.Viewport.Bounds.Height);
+        tab.ShowFiles();
+        TestWait.Pump(50);
+        Assert.False(world.MapsOverlay.IsShown);
+        Assert.False(world.PropertiesOverlay.IsShown);
+        window.Close();
+    }
 
     [AvaloniaFact]
     public void An_object_picked_on_the_shelf_is_placed_undone_deleted_and_saved()

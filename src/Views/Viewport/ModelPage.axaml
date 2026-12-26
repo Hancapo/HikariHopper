@@ -24,21 +24,11 @@
       </Border>
       <c:SplitViewHandle Name="FolderHandle" Grid.Column="1" Margin="0" ShowsLineAtRest="False" IsVisible="False" />
       <Border Grid.Column="2" ClipToBounds="True" CornerRadius="{x:Static ui:Theme.PanelCorner}" Background="{x:Static ui:Theme.AppBg}">
-        <Panel>
-          <DockPanel>
-            <!-- The model's viewer, of which only its parts are here: the view stays as models go by. -->
-            <ContentControl Name="ViewerHost" DockPanel.Dock="Right" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-            <v:ViewportHost Name="View" />
-          </DockPanel>
-          <!-- Drawn over the view in a window of its own (ViewportOverlay), at its top left: shows and hides the
-               folder's files. -->
-          <Panel Name="ToolsHolder" IsVisible="False">
-            <c:RoundedClip Name="FilesTab" Radius="{x:Static ui:Theme.ControlRadius}">
-              <c:ChromeToolButton Name="FilesButton" Width="30" Height="26" Bordered="False" Segment="True" CornerRadius="0"
-                                  IconKind="parts" IconSize="14" IconThickness="1.5" Foreground="{x:Static ui:Theme.TextRow}" />
-            </c:RoundedClip>
-          </Panel>
-        </Panel>
+        <DockPanel>
+          <!-- The model's viewer, of which only its parts are here: the view stays as models go by. -->
+          <ContentControl Name="ViewerHost" DockPanel.Dock="Right" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+          <v:ViewportHost Name="View" />
+        </DockPanel>
       </Border>
     </Grid>
   </DockPanel>

@@ -21,7 +21,8 @@ public partial class ModelViewer : UserControl
 {
     private static readonly Serilog.ILogger Logger = Infrastructure.AppLog.For<ModelViewer>();
 
-    // The parts arrow and the tool strip, over the viewport.
+    // The parts tab and the tool strip, over the viewport.
+    internal ViewportPanelTab PartsTab { get; } = new(Dock.Right, "Parts", "boxes", "P");
     private readonly ViewportOverlay partsTab;
     private readonly ViewportOverlay toolStrip;
     private readonly ViewportOverlay gizmo;
@@ -46,10 +47,10 @@ public partial class ModelViewer : UserControl
         if (viewport is null)
             ViewportSlot.Children.Add(Viewport);
         ToolsHolder.Children.Clear();
-        partsTab = new ViewportOverlay(Viewport, PartsTab, top: Ui.Theme.PartsTabTop, right: 0);
+        partsTab = PartsTab.Over(Viewport);
         // Centred across the view's top.
         toolStrip = new ViewportOverlay(Viewport, ToolStrip, left: null, top: Ui.Theme.ToolStripInset);
-        gizmo = new ViewportOverlay(Viewport, Gizmo, top: Ui.Theme.GizmoInset, right: Ui.Theme.GizmoInset + Ui.Theme.PartsTabWidth);
+        gizmo = new ViewportOverlay(Viewport, Gizmo, top: Ui.Theme.GizmoInset, right: Ui.Theme.GizmoInset + PartsTab.Width);
         if (before is not null)
         {
             partsTab.Replace(before.partsTab);
@@ -132,7 +133,7 @@ public partial class ModelViewer : UserControl
         ShadowsButton.Click += (_, _) => SetShadows(!Viewport.Shadows);
         // Shadows are a graphics setting: turned in Settings, or in another viewer, this one's button follows.
         Viewport.GraphicsChanged += RefreshToggles;
-        PartsArrow.Click += (_, _) => SetPartsShown(!PartsShown);
+        PartsTab.Click += (_, _) => SetPartsShown(!PartsShown);
         PartsHandle.PointerPressed += OnHandlePressed;
         PartsHandle.PointerMoved += OnHandleMoved;
         PartsHandle.PointerReleased += (_, e) => EndResize(e.Pointer);
@@ -635,9 +636,8 @@ public partial class ModelViewer : UserControl
         PartsHandle.IsVisible = partsShown;
         PartsSide.Transitions = slide ? PartsSlide : null;
         PartsSide.Width = partsShown ? partsWidth : 0;
-        PartsArrow.IconKind = partsShown ? "forward" : "back";
+        PartsTab.IsChecked = partsShown;
         PlaceCard();
-        ThemedToolTip.Set(PartsArrow, partsShown ? "Hide the parts  (P)" : "Show the parts  (P)");
         RefreshToggles();
     }
 
@@ -724,7 +724,7 @@ public partial class ModelViewer : UserControl
         FiveFury.Drawables.DrawableMaterial? material = PickedMaterial();
         if (!cardOpen || material is null)
         {
-            shaderCard.IsWanted = false;
+            ShowShaderCard(false);
             return;
         }
         string owner = "";
@@ -746,7 +746,14 @@ public partial class ModelViewer : UserControl
         // last and jump.
         card.Measure(Size.Infinity);
         PlaceCard(force: true);
-        shaderCard.IsWanted = true;
+        ShowShaderCard(true);
+    }
+
+    private void ShowShaderCard(bool shown)
+    {
+        // The card points into a parts row. Keep the tab above it, beside the axes.
+        PartsTab.FitHeight(shown ? CardTop : double.PositiveInfinity);
+        shaderCard.IsWanted = shown;
     }
 
     private bool cardOpen;
@@ -785,7 +792,7 @@ public partial class ModelViewer : UserControl
     internal void CloseShaderValues()
     {
         cardOpen = false;
-        shaderCard.IsWanted = false;
+        ShowShaderCard(false);
     }
 
     // Escape closes the card first, then goes back to the folder and leaves the file open.
@@ -817,7 +824,7 @@ public partial class ModelViewer : UserControl
 
     /// <summary>
     /// Puts the card beside the row it shows, out of the parts panel's edge, its notch at the row's middle and the
-    /// whole of it in the view, below the parts arrow and the axes; with the panel closed, or the row scrolled away,
+    /// whole of it in the view, below the Parts tab and the axes; with the panel closed, or the row scrolled away,
     /// under the axes without a notch.
     /// </summary>
     private void PlaceCard(bool force = false)
@@ -2058,7 +2065,7 @@ public partial class ModelViewer : UserControl
     /// <summary>What the parts panel lists for a collision or a navmesh: what its colours mean. None for a drawable.</summary>
     internal MeshParts? Marks => marks;
 
-    /// <summary>The parts arrow, drawn over the viewport's top right in a window of its own.</summary>
+    /// <summary>The Parts tab, drawn over the viewport's top right in a window of its own.</summary>
     internal ViewportOverlay PartsTabOverlay => partsTab;
 
     /// <summary>The overlay row, drawn over the viewport's top, centred across it, in a window of its own.</summary>

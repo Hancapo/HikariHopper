@@ -94,18 +94,20 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         var (window, tab, world) = Open(Many, out Stocked index);
         ObjectShelf shelf = world.Shelf;
         Window overlay = world.BrowserOverlay.Window!;
-        AssetBrowserTab button = Assert.IsType<AssetBrowserTab>(overlay.Content);
+        ViewportPanelTab button = Assert.IsType<ViewportPanelTab>(overlay.Content);
         void CheckTab(bool open)
         {
             Assert.True(world.BrowserOverlay.IsShown);
+            Assert.Equal(26, button.Bounds.Height);
             Assert.Equal(open, button.IsChecked);
+            Assert.Equal(open ? "chevron-down" : "chevron-up", button.Chevron);
             Assert.Equal((open ? Ui.Theme.SidebarBg : Ui.Theme.WindowBg).Color, TestPixels.At(overlay, 0, 16));
             Assert.Equal(world.Viewport.PointToScreen(new Point(0, world.Viewport.Bounds.Height)),
                 button.PointToScreen(new Point(0, button.Bounds.Height)));
         }
         void ClickTab(double x)
         {
-            var at = new Point(x, 16);
+            var at = new Point(x, button.Bounds.Height / 2);
             overlay.MouseDown(at, MouseButton.Left);
             overlay.MouseUp(at, MouseButton.Left);
             TestWait.Pump(50);
@@ -142,7 +144,7 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         tab.ShowWorld();
         TestWait.Until(() => world.BrowserOverlay.IsShown, "the Asset Browser tab back over the world");
         Assert.True(shelf.IsVisible);
-        ClickTab(142);
+        ClickTab(button.Bounds.Width - TabStripTab.FootRadius - 13);
         Assert.False(shelf.IsVisible);
         Assert.False(WorldToolSettings.Objects);
         TestWait.Until(() => world.Viewport.Bounds.Height == whole, "the view its room back");

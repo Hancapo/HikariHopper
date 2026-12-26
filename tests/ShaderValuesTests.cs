@@ -422,6 +422,7 @@ public sealed class ShaderValuesTests
         viewer.SetPartsShown(false);
         TestWait.Pump(300);
         Assert.Equal((viewer.Viewport.Bounds.Width - viewer.Card.Width, Ui.Theme.GizmoInset + Views.AxesGizmo.Span + 6, (double?)null), viewer.CardPlace);
+        Assert.True(viewer.CardPlace.Top > viewer.PartsTab.Height);
         window.Close();
     }
 
