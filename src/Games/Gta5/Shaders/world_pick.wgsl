@@ -1,13 +1,13 @@
 // GTA V's cut-outs in the world's picking: their holes aren't them, what's behind is picked, where the alpha is under
 // their reference (hair's, at half); and its decals, picked (and outlined) where they show, as Gta5/surface.wgsl's decal
 // alpha has them: the diffuse map's, by the vertex alpha for the decal shaders, and for a night-only decal by the
-// day/night balance (the pick asset's id.y).
+// day/night balance (the pick asset's id.y); decal_dirt's, the map's channels its mask takes, by the vertex alpha.
 // Put after World/world_pick.wgsl.
 
-// Gta5/surface.wgsl's Material, as far as environment: the alpha reference is extra.x (the fourth); whether the
+// Gta5/surface.wgsl's Material, as far as its decal's kind and mask, decal (the 31st): the alpha reference is extra.x (the fourth); whether the
 // vertex alpha is a decal's, parallax_global.y (the nineteenth); whether a decal is night-only, environment.z (the 26th).
 struct GtaPickMaterial {
-    values: array<vec4f, 26>,
+    values: array<vec4f, 31>,
 };
 
 @group(1) @binding(0) var<uniform> material: GtaPickMaterial;
@@ -25,7 +25,8 @@ fn fs_world_pick_masked(input: PickOutput) -> @location(0) vec4u {
 
 // How much a decal shows, as it's drawn.
 fn gta_decal_coverage(input: PickOutput) -> f32 {
-    var alpha = textureSample(diffuse_map, surface_sampler, input.uv).a;
+    let map = textureSample(diffuse_map, surface_sampler, input.uv);
+    var alpha = select(map.a, saturate(dot(map.rgb, material.values[30].yzw)), material.values[30].x > 2.5);
     if (material.values[18].y > 0.5) {
         alpha *= input.alpha;
         if (material.values[25].z > 0.5) {

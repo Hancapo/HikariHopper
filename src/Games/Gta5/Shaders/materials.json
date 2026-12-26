@@ -43,6 +43,7 @@
     "hard_alpha_blend": ["HardAlphaBlend"],
     "emissive_multiplier": ["emissiveMultiplier"],
     "fill_colour": ["fillColor"],
+    "dirt_mask": ["DirtDecalMask", "dirtDecalMask"],
     "reflectivity": ["reflectivePower", "Reflectivity"],
     "tint_palette_selector": ["tintPaletteSelector"],
     "paint_colour": ["matDiffuseColor"],

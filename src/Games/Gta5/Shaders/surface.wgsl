@@ -85,7 +85,7 @@ struct Material {
     tree_size: vec4f,
     tree_normal: vec4f,
     // The decals the game writes only part of its G-buffer for (SurfaceMaterial.DecalKind): 1 decal_normal_only, 2
-    // distance_map, with distance_map's fillColor.
+    // distance_map, 3 decal_dirt; with distance_map's fillColor, or decal_dirt's DirtDecalMask.
     decal: vec4f,
 };
 
@@ -384,6 +384,9 @@ fn shade_surface(original: SurfaceOutput, front: bool, in_view: bool) -> vec4f {
     if (decal_kind == 1u) {
         return normal_only_decal(input, front, normal, bump.a, to_light);
     }
+    if (decal_kind == 3u) {
+        return dirt_decal(input, diffuse);
+    }
     if (decal_kind == 2u) {
         return distance_map_decal(input, front, uv_dx, uv_dy, view, to_light);
     }
@@ -426,6 +429,16 @@ fn normal_only_decal(input: SurfaceOutput, front: bool, bent: vec3f, normal_alph
     let coverage = saturate(normal_alpha * input.colour0.a);
     let ratio = decal_light(bent, shadow, to_light) / max(decal_light(own, shadow, to_light), vec3f(1e-4));
     return vec4f(mix(vec3f(1.0), clamp(ratio, vec3f(0.0), vec3f(4.0)), coverage), 1.0);
+}
+
+// decal_dirt: dirt and baked shadows. The map isn't a colour but how much there is, by the channels DirtDecalMask takes;
+// the colour is the vertices'. The game blends it into the G-buffer's stored colour, leaving the normal and the
+// ambient of what it lies on, which its lights then light. Drawn forward, it's multiplied over the frame, as if on
+// middle grey: exact for black, which most are, and near it for the dark rest.
+fn dirt_decal(input: SurfaceOutput, map: vec4f) -> vec4f {
+    let coverage = saturate(dot(map.rgb, material.decal.yzw) * input.colour0.a);
+    let kept = mix(vec3f(1.0), input.colour0.rgb * 2.0, coverage);
+    return vec4f(kept * kept, 1.0);
 }
 
 // The light a surface's normal is given by the sun and the ambient, for normal_only_decal.
