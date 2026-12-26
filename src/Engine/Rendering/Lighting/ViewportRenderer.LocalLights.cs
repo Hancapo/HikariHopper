@@ -30,6 +30,9 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>The world's lights, copied: each frame draws at most 512, nearest the camera; none removes them all.</summary>
     public void SetLocalLights(IReadOnlyList<LocalLight> lights) => localLights = [.. lights];
 
+    /// <summary>The lights given, whether in view or not; for tests.</summary>
+    internal IReadOnlyList<LocalLight> LocalLights => localLights;
+
     /// <summary>The lights drawn in the last frame.</summary>
     internal int LocalLightCount => localLightFrame.Count;
 

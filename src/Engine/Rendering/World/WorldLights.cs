@@ -544,6 +544,21 @@ internal sealed record WorldLightBinding(IReadOnlyList<LocalLight> Lights, IRead
     public IReadOnlyList<Vector3> Positions { get; private init; } = [];
 
     /// <summary>
+    /// Where the lights of what the session moved were, by the map: a game's stand-ins for them from afar (GTA V's LOD
+    /// lights) are still there, and aren't drawn while what they stand in for is in the cut.
+    /// </summary>
+    public IReadOnlyList<Vector3> MovedFrom { get; private init; } = [];
+
+    /// <summary>These lights and those of what the session moved, where it stands (<paramref name="moved"/>) and as the map has it (<paramref name="from"/>).</summary>
+    public WorldLightBinding With(WorldLightBinding moved, WorldLightBinding from) => new([.. Lights, .. moved.Lights], Diagnostics)
+    {
+        TotalLightCount = TotalLightCount + moved.TotalLightCount,
+        Coronas = [.. Coronas, .. moved.Coronas],
+        Positions = [.. Positions, .. moved.Positions],
+        MovedFrom = from.Positions,
+    };
+
+    /// <summary>
     /// Every light of the cut, off screen too. An asset without its bones yet (null) has none yet. A non-null
     /// <paramref name="hour"/> (0 to 23) leaves out lights whose hours don't include it.
     /// </summary>

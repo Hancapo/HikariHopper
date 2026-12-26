@@ -680,6 +680,8 @@ internal sealed unsafe partial class ViewportRenderer
         // Another world, or none: what the session moved goes with it.
         worldMoves.Clear();
         worldTwinMoves.Clear();
+        worldMovedAssets.Clear();
+        WorldMovesRevision++;
         worldCull.Moves = null;
         worldCull.Update([]);
         localLights = [];

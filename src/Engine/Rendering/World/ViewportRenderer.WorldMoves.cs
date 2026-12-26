@@ -19,6 +19,12 @@ internal sealed unsafe partial class ViewportRenderer
     // by itself where it stood (FitWorldShadows).
     private readonly List<(Vector3 Center, float Radius)> worldMovedSpheres = [];
 
+    // The assets placements were moved of, so the rest of the world is known at once not to have moved.
+    private readonly HashSet<uint> worldMovedAssets = [];
+
+    /// <summary>Changes each time a placement is moved, or put back.</summary>
+    internal long WorldMovesRevision { get; private set; }
+
     /// <summary>The placements moved in the session, by entity and instance (-1 for one without), and where each stands now.</summary>
     internal IReadOnlyDictionary<(WorldEntityId Id, int Instance), Matrix4x4> WorldMoves => worldMoves;
 
@@ -39,6 +45,7 @@ internal sealed unsafe partial class ViewportRenderer
         {
             nodes.Add(node);
             assets.Add(node.Asset.Hash);
+            worldMovedAssets.Add(node.Asset.Hash);
             var twin = TwinKey(node.Asset, Original(node, instance));
             if (!node.Placed)
                 twins.Add(twin);
@@ -55,6 +62,7 @@ internal sealed unsafe partial class ViewportRenderer
                     worldTwinMoves.Remove(twin);
             }
         }
+        WorldMovesRevision++;
         worldCull.Moves = worldMoves.Count > 0 || worldTwinMoves.Count > 0 ? MoveOf : null;
         PrepareAgain(nodes, assets, twins);
         for (int i = 0; i < worldPicks.Length; i++)
@@ -100,6 +108,21 @@ internal sealed unsafe partial class ViewportRenderer
     {
         Matrix4x4 original = Original(node, instance);
         return MoveOf(node, instance, original) ?? original;
+    }
+
+    /// <summary>A node standing where the session moved it, or its instances; null for one it moved nothing of.</summary>
+    internal WorldLodNode? WorldMovedNode(WorldLodNode node)
+    {
+        if (!worldMovedAssets.Contains(node.Asset.Hash))
+            return null;
+        if (node.Instances.Count == 0)
+            return MoveOf(node, -1, node.Transform) is { } at ? node with { Transform = at } : null;
+        WorldInstance[]? instances = null;
+        for (int i = 0; i < node.Instances.Count; i++)
+            if (MoveOf(node, i, node.Instances[i].Transform) is { } at)
+                (instances ??= [.. node.Instances])[i] = new WorldInstance(new(new(at.M11, at.M21, at.M31, at.M41), new(at.M12, at.M22, at.M32, at.M42), new(at.M13, at.M23, at.M33, at.M43)),
+                    node.Instances[i].Center, node.Instances[i].Radius);
+        return instances is null ? null : node with { Instances = instances };
     }
 
     // Where the session moved a placement, by its entity, or by what it places and where (a copy in another map).

@@ -767,6 +767,65 @@ public sealed class MapEditingTests : ExplorerTestBase
     }
 
     [Fact]
+    public void What_is_moved_or_carried_has_its_light_with_it_on_every_frame()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            HikariHopper.Gpu.Texture target = Target(gpu, renderer);
+            HikariHopper.Gpu.TextureView view = target.CreateView();
+            var light = new WorldLightDefinition(Vector3.UnitZ, -Vector3.UnitZ, Vector3.UnitX, Vector3.One, 5, 10, 2, 1, -1, uint.MaxValue, 0, 0, 0, default, default);
+            WorldLodNode Lamp(int index, float x) => new(new WorldEntityId(1, index), null, new WorldAssetKey(1, 2), Matrix4x4.CreateTranslation(x, 5, 0), new Vector3(x, 5, 0), 2, 1000, 0, 0)
+            {
+                ArchetypeLights = new WorldLightSet([light], []),
+            };
+            WorldLodNode lamp = Lamp(0, 0), other = Lamp(1, 3);
+            using var streamer = new WorldStreamer(new Wall(Path.GetTempPath(), new WorldLodGraph([lamp, other])));
+            void Frame()
+            {
+                streamer.Update(renderer, .1f, 13);
+                renderer.RenderTo(view);
+            }
+            void Until(params float[] lit)
+            {
+                var clock = Stopwatch.StartNew();
+                while (!Lit().SequenceEqual(lit))
+                {
+                    Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), $"Lit at {string.Join(", ", Lit())}, not {string.Join(", ", lit)}.");
+                    Frame();
+                    Thread.Sleep(1);
+                }
+            }
+            float[] Lit() => [.. renderer.LocalLights.Select(each => each.Position.X).Order()];
+            Until(0, 3);
+
+            // The first move waits for the rest of the lights to be bound without it; each after it is on the next frame.
+            renderer.MoveWorldPlacement(lamp, -1, Matrix4x4.CreateTranslation(-1, 5, 0));
+            Until(-1, 3);
+            for (int x = -2; x > -6; x--)
+            {
+                renderer.MoveWorldPlacement(lamp, -1, Matrix4x4.CreateTranslation(x, 5, 0));
+                Frame();
+                Assert.Equal([x, 3], Lit());
+            }
+            renderer.MoveWorldPlacement(lamp, -1, null);
+            Frame();
+            Assert.Equal([0, 3], Lit());
+
+            // One being placed lights too.
+            WorldLodNode carried = Lamp(2, 0) with { Placed = true };
+            renderer.MoveWorldPlacement(carried, -1, Matrix4x4.CreateTranslation(6, 5, 0));
+            streamer.SetPlaced([], carried);
+            Until(0, 3, 6);
+            renderer.MoveWorldPlacement(carried, -1, Matrix4x4.CreateTranslation(7, 5, 0));
+            Frame();
+            Assert.Equal([0, 3, 7], Lit());
+            target.Destroy();
+        }
+    }
+
+    [Fact]
     public void Several_placements_picked_are_all_outlined_and_moved_together()
     {
         GpuDevice gpu = TestGpu.Device();
