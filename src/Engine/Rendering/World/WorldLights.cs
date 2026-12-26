@@ -32,7 +32,7 @@ internal static class LocalLightFlags
 }
 
 /// <summary>
-/// A finite light without a shadow, in the world's Z-up coordinates (RedFury's LocalLight, copied): distances in the
+/// A finite light, in the world's Z-up coordinates (RedFury's LocalLight, copied): distances in the
 /// geometry's units.
 /// </summary>
 internal readonly record struct LocalLight
@@ -88,6 +88,9 @@ internal readonly record struct LocalLight
 
     /// <summary>The way up its projected texture, a unit across <see cref="Direction"/>; none without one.</summary>
     public Vector3 Tangent { get; init; }
+
+    /// <summary>How it casts shadows (GTA V's, by its flags); none by default.</summary>
+    public LocalLightShadow Shadow { get; init; }
 
     /// <summary>
     /// How much of the light the hours <paramref name="hours"/> (0 to 24, fractional) show: on or off by its hour's bit,
@@ -247,6 +250,9 @@ internal sealed class LocalLightFrame
         }
         clusters.Finish(near);
     }
+
+    /// <summary>Where a kept light's shadow is for the shader: its place in light.wgsl's local_shadows, counted from one (none at nought).</summary>
+    internal void SetShadow(int light, int place) => MemoryMarshal.Cast<byte, float>(lightData.AsSpan())[light * Floats + 22] = place;
 
     // A light as Scene/light.wgsl's LocalLight lays it out, relative to where the scene is drawn from: faded by
     // <paramref name="fade"/>, its specular by <paramref name="specular"/>, its projected texture at

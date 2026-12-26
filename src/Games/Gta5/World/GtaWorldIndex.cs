@@ -73,6 +73,9 @@ internal sealed class GtaWorldIndex : WorldIndex
         return new Vector2(MathF.Floor(scale.X), MathF.Floor(scale.Y)) / 255;
     }
 
+    /// <summary>One of an archetype flagged an object's, which the game makes an object of, as its physics can move it.</summary>
+    public override bool IsMovable(WorldLodNode node) => (node.ArchetypeFlags & (ulong)ArchetypeFlags.IsTypeObject) != 0;
+
     /// <summary>The timecycle's region boxes and the maps' modifier boxes, with the game's timecycle; none where it can't be read.</summary>
     /// <summary>The timecycle's boxes over the world, which the camera's place in it is worked out from.</summary>
     public Rendering.TimecycleZones? TimecycleZones { get; }

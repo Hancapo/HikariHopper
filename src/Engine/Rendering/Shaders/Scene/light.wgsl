@@ -61,7 +61,8 @@ struct Light {
 // its radius, its colour times its intensity and its type (1 a spot, 2 a capsule), its direction and a spot's inner
 // cosine, then its outer cosine, falloff exponent and a capsule's length; a plane it lights only the front of (its
 // normal and offset from the scene's origin; none at zero); its flags (LocalLightFlags) and how much of its specular
-// is left (its game's rules, DrawableLightRules); and its projected texture's way up and its layer of light_textures counted
+// is left (its game's rules, DrawableLightRules), and its shadow's place in local_shadows, counted from one (none at
+// nought); and its projected texture's way up and its layer of light_textures counted
 // from one (none at nought); and a 32 by 18 grid of the screen, each tile's lights as a 512-bit mask.
 struct LocalLight {
     position_radius: vec4f,
@@ -88,6 +89,24 @@ const LOCAL_LIGHT_FROM_SUN: u32 = 16u;
 // The scene behind the water, copied before water is drawn (ViewportRenderer.WaterBackground.cs): its colour and its depth.
 @group(2) @binding(7) var water_background: texture_2d<f32>;
 @group(2) @binding(8) var water_depth: texture_depth_2d;
+
+// The local lights' shadows (ViewportRenderer.LocalShadows.cs): the axes a light's maps are turned to, across, up and
+// along it, with the tangent of half a map's angle, how much of the shadow shows, and the depth the maps start at; the
+// layer of each map, its cube's faces along, right, left, up, down and behind (one map alone, along a narrow spot's
+// cone, has none after the first); then the maps' texels across, below nought for local_shadow_low's, and the
+// shadow's blur as a share of them. Depths from the light, nearer is smaller.
+struct LocalShadow {
+    right_tangent: vec4f,
+    up_strength: vec4f,
+    forward_near: vec4f,
+    layers: vec4f,
+    layers_size_blur: vec4f,
+};
+
+@group(2) @binding(23) var<storage, read> local_shadows: array<LocalShadow, 160>;
+@group(2) @binding(24) var local_shadow_high: texture_depth_2d_array;
+@group(2) @binding(25) var local_shadow_low: texture_depth_2d_array;
+
 // Set by a fragment entry point that takes the local lights: the pixel and the point being shaded, relative to the
 // scene's origin. Left off where the screen's tiles don't apply (the reflection map).
 var<private> local_lights_on: bool = false;
@@ -132,6 +151,90 @@ fn local_light_point(source: LocalLight) -> vec3f {
     let axis = source.direction_inner.xyz;
     let start = source.position_radius.xyz - axis * (extent * 0.5);
     return start + axis * (saturate(dot(local_place - start, axis) / max(extent, 1e-4)) * extent);
+}
+
+// A direction from a light in the axes of the cube's face it's in (LocalShadowView.FaceAxes), and which that is.
+fn local_shadow_face(v: vec3f) -> vec4f {
+    let a = abs(v);
+    if (a.z >= a.x && a.z >= a.y) {
+        return select(vec4f(-v.x, v.y, -v.z, 5.0), vec4f(v, 0.0), v.z >= 0.0);
+    }
+    if (a.x >= a.y) {
+        return select(vec4f(v.z, v.y, -v.x, 2.0), vec4f(-v.z, v.y, v.x, 1.0), v.x >= 0.0);
+    }
+    return select(vec4f(v.x, v.z, -v.y, 4.0), vec4f(v.x, -v.z, v.y, 3.0), v.y >= 0.0);
+}
+
+fn local_shadow_tap(uv: vec2f, layer: i32, reference: f32, high: bool) -> f32 {
+    if (high) {
+        return textureSampleCompareLevel(local_shadow_high, shadow_compare, uv, layer, reference);
+    }
+    return textureSampleCompareLevel(local_shadow_low, shadow_compare, uv, layer, reference);
+}
+
+// How much of a local light reaches a point, light_to_surface from it, past what casts into its maps; n is the point's
+// normal, cosine the light's on it. The point is moved off its surface by its texel's footprint, more where the light
+// grazes it, as the sun's shadow has it. Four taps half a texel out, or with a blur the game's nine, on a disc turned
+// for each pixel.
+fn local_shadow(source: LocalLight, light_to_surface: vec3f, n: vec3f, cosine: f32) -> f32 {
+    let place = u32(source.flags_specular.z + 0.5);
+    if (place == 0u) {
+        return 1.0;
+    }
+    let shadow = local_shadows[place - 1u];
+    let axes = mat3x3f(shadow.right_tangent.xyz, shadow.up_strength.xyz, shadow.forward_near.xyz);
+    let tangent = shadow.right_tangent.w;
+    let near = shadow.forward_near.w;
+    let far = max(source.position_radius.w, 0.1);
+    let high = shadow.layers_size_blur.z > 0.0;
+    let texel = 1.0 / abs(shadow.layers_size_blur.z);
+    let blur = shadow.layers_size_blur.w;
+    let v = light_to_surface * axes;
+    let single = shadow.layers.y < 0.0;
+    let along = select(max(abs(v.x), max(abs(v.y), abs(v.z))), v.z, single);
+    // The footprint of a texel there, or of the blur if that's wider.
+    let footprint = 2.0 * tangent * max(along, near) * max(texel, blur * 0.5);
+    let moved = v + (n * axes) * footprint * (0.75 + 1.75 * (1.0 - saturate(cosine)));
+    var at = vec4f(moved, 0.0);
+    if (!single) {
+        at = local_shadow_face(moved);
+    }
+    let depth = at.z - footprint;
+    if (depth <= near) {
+        return 1.0;
+    }
+    let face = u32(at.w);
+    var layer = shadow.layers_size_blur[face & 1u];
+    if (face < 4u) {
+        layer = shadow.layers[face];
+    }
+    // No map behind a spot, where it doesn't shine.
+    if (layer < 0.0) {
+        return 1.0;
+    }
+    let index = i32(layer + 0.5);
+    let uv = vec2f(at.x, -at.y) / (at.z * tangent) * 0.5 + 0.5;
+    let reference = far / (far - near) * (1.0 - near / depth);
+    var sum = 0.0;
+    if (blur <= texel * 0.5) {
+        for (var i = 0u; i < 4u; i++) {
+            let corner = vec2f(f32(i & 1u), f32(i >> 1u)) - 0.5;
+            sum += local_shadow_tap(uv + corner * texel, index, reference, high);
+        }
+        sum *= 0.25;
+    } else {
+        let angle = 6.2831853 * fract(52.9829189 * fract(dot(floor(local_pixel), vec2f(0.06711056, 0.00583715))));
+        var turned = vec2f(cos(angle), sin(angle)) * blur;
+        for (var ring = 0u; ring < 3u; ring++) {
+            sum += local_shadow_tap(uv + turned, index, reference, high);
+            sum += local_shadow_tap(uv + vec2f(-turned.y, turned.x) * 0.5, index, reference, high);
+            sum += local_shadow_tap(uv + vec2f(turned.y, -turned.x) * 0.25, index, reference, high);
+            // An eighth and a quarter round, and in to 0.77 of it, then 0.44.
+            turned = vec2f(-turned.x - turned.y, turned.x - turned.y) * (0.70710678 * select(0.77, 0.5714, ring == 1u));
+        }
+        sum /= 9.0;
+    }
+    return mix(1.0, sum, shadow.up_strength.w);
 }
 
 // How far the filmic curve has moved from the bright one to the dark one at this exposure.

@@ -570,6 +570,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             UpdateWorldVisibility(worldCascades, worldShadows);
             if (worldShadows)
                 DrawWorldShadows(encoder);
+            DrawLocalShadows(encoder);
         }
         RenderPassEncoder pass = encoder.BeginRenderPass(new RenderPassDescriptor
         {
@@ -881,6 +882,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         bloomUnfiltered?.Destroy();
         cornersBuffer?.Destroy();
         shadowMap?.Destroy();
+        DestroyLocalShadows();
         vertexBuffer?.Destroy();
         segmentBuffer?.Destroy();
         DisposeAntialiasing();

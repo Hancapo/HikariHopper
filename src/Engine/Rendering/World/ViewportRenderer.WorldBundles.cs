@@ -158,7 +158,11 @@ internal sealed unsafe partial class ViewportRenderer
         worldEmptyGroup = device.CreateBindGroup(new BindGroupDescriptor { Layout = worldEmptyLayout, Entries = [] });
 
         // Into the shadow: solid casters' depth alone, whatever their game. Both sides cast.
-        worldShadow = gpu.Pipeline("world-shadow", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
+        worldShadow = SolidCaster("world-shadow", CullMode.None);
+        // Into a local light's maps their backs don't, as the game has it: a lamp's housing lets out the light inside it.
+        worldLocalShadow = SolidCaster("world-local-shadow", CullMode.Back);
+
+        RenderPipeline SolidCaster(string key, CullMode cull) => gpu.Pipeline(key, () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [shadowViewLayout!, worldEmptyLayout, worldEmptyLayout, worldInstanceLayout] }),
             Vertex = new VertexState
@@ -167,7 +171,7 @@ internal sealed unsafe partial class ViewportRenderer
                 EntryPoint = "vs_world_shadow",
                 Buffers = [WorldVertex.Layout(0, 7), WorldInstanceLayout()],
             },
-            Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, CullMode = CullMode.None },
+            Primitive = new PrimitiveState { Topology = PrimitiveTopology.TriangleList, FrontFace = FrontFace.CCW, CullMode = cull },
             DepthStencil = CasterDepth(),
         }));
     }

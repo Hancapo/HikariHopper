@@ -195,6 +195,8 @@ internal sealed unsafe partial class ViewportRenderer
                     Visibility = ShaderStage.Fragment,
                     Texture = new TextureBindingLayout { SampleType = TextureSampleType.Depth, ViewDimension = TextureViewDimension.D2 },
                 },
+                // The local lights' shadows (ViewportRenderer.LocalShadows.cs), past the games' own.
+                .. LocalShadowLayoutEntries,
                 // Each game's own (GameLighting).
                 .. gameLighting.SelectMany(lighting => lighting.LayoutEntries),
             ],
@@ -577,6 +579,7 @@ internal sealed unsafe partial class ViewportRenderer
                 new BindGroupEntry { Binding = 6, Buffer = localLightTiles!, Size = World.LocalLightFrame.TileBytes },
                 new BindGroupEntry { Binding = 7, TextureView = WaterBackgroundView() },
                 new BindGroupEntry { Binding = 8, TextureView = WaterDepthView() },
+                .. LocalShadowEntries(),
                 .. gameLighting.SelectMany(lighting => lighting.GroupEntries()),
             ],
         });
