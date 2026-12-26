@@ -24,6 +24,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Added a panel for the selected object: type or drag its position, rotation, scale, view distance, light and tint, and set its flags, such as whether it casts a shadow. With several selected, what you change is set on all of them, and Ctrl+D duplicates them. ([#564](https://github.com/Hancapo/HikariHopper/pull/564), [#566](https://github.com/Hancapo/HikariHopper/pull/566), [#568](https://github.com/Hancapo/HikariHopper/pull/568))
 - Placed objects in the world and saved them as YMAPs. Click an object in the Asset Browser, then click where it goes, turning it with the wheel. Your maps are listed beside the world, and Save writes them to a folder you pick, for the edition that’s open. ([#559](https://github.com/Hancapo/HikariHopper/pull/559))
 
+### Changed
+
+- Moved Maps and Properties from the status bar to tabs on the left and right edges of the world view. The Asset Browser below the world and the Files and Parts panels in the model viewer use the same compact tabs. ([#577](https://github.com/Hancapo/HikariHopper/pull/577))
+
 ### Fixed
 
 - Fixed the whole app freezing while another program, such as a game, keeps the graphics card busy. The 3D view still gets choppy then, but menus and buttons keep working. ([#558](https://github.com/Hancapo/HikariHopper/pull/558))
