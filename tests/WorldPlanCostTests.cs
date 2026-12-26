@@ -75,6 +75,23 @@ public sealed class WorldPlanCostTests
     }
 
     [Fact]
+    public void PlanningAgainUsesTheNewFootprintsAndLeavesThePreviousCutIntact()
+    {
+        var graph = new WorldLodGraph([Node(1, null, 1, 0, 1), Node(2, 1, 2, 0)]);
+        var budget = new WorldStreamingBudget(256L * 1024 * 1024 + 100);
+        var child = new WorldAssetKey(2, 2);
+        budget.Observe(child, new WorldMemoryCost(20, [new(1, 80)]));
+        WorldStreamingBudget snapshot = budget.Snapshot();
+        var first = snapshot.Plan(graph, Vector3.Zero, _ => false);
+        budget.Observe(child, new WorldMemoryCost(20, [new(1, 81)]));
+        var second = budget.Snapshot(snapshot).Plan(graph, Vector3.Zero, _ => false);
+        Assert.Single(first.Refinements);
+        Assert.False(first.Pressure);
+        Assert.Empty(second.Refinements);
+        Assert.True(second.Pressure);
+    }
+
+    [Fact]
     public void PressureReportsOnlyBudgetRejections()
     {
         var graph = new WorldLodGraph([Node(1, null, 1, 0, 1), Node(2, 1, 2, 0), Node(3, null, 3, 0, 2), Node(4, 3, 4, 0)]);

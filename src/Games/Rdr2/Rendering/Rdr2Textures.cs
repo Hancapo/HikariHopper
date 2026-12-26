@@ -26,7 +26,7 @@ internal static class Rdr2Textures
         try
         {
             return new DictionaryTexture(texture.Name, new TextureSurface(texture.Width, texture.Height,
-                (TextureFormat)(uint)texture.Format, texture.Mips.Count, First(texture)));
+                (TextureFormat)(uint)texture.Format, texture.Mips.Count, KeptPixels.Of(First(texture))));
         }
         catch (NotSupportedException)
         {

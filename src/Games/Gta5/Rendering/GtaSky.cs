@@ -147,7 +147,7 @@ internal static class GtaSky
         float Get(string name) => Field(tc, name);
         Vector3 Colour(string name) => FieldColour(tc, name);
         Vector3 Linear(string name) => Square(Colour(name));
-        Vector3 Sky(string name) => Linear(name) * Get(name + "_inten");
+        Vector3 Sky(string name) => Linear(name) * Get(TimecycleNames.Of(name).Intensity);
 
         // Where the sun and moon are: their sprites' directions, on the dome around the camera.
         Vector3 sunSprite = DayCycle.SunDirection(hours, path), moonSprite = DayCycle.MoonDirection(hours, path);
@@ -281,7 +281,11 @@ internal static class GtaSky
     private static float Field(TimecycleSample tc, string name) =>
         Timecycle.Has(name) ? tc.Get(name) : GameDefaults.GetValueOrDefault(name);
 
-    private static Vector3 FieldColour(TimecycleSample tc, string name) => new(Field(tc, name + "_r"), Field(tc, name + "_g"), Field(tc, name + "_b"));
+    private static Vector3 FieldColour(TimecycleSample tc, string name)
+    {
+        TimecycleNames names = TimecycleNames.Of(name);
+        return new(Field(tc, names.Red), Field(tc, names.Green), Field(tc, names.Blue));
+    }
 
     /// <summary>
     /// The defaults the game's timecycle variable table gives the sky's and fog's fields, for a timecycle without them

@@ -28,6 +28,9 @@ internal sealed class WorldStreamingBudget(long limit)
     private long copiedRevision = -1;
     private WorldStreamingBudget? copiedFrom;
 
+    // The streamer runs one plan at a time on this snapshot. Keep its scratch space between plans.
+    private WorldCutCost? cut;
+
     /// <summary>
     /// The cut of the graph the budget allows from <paramref name="eye"/>, and whether it had to leave anything out.
     /// Run on a snapshot only: it reads nothing the loader changes.
@@ -37,7 +40,7 @@ internal sealed class WorldStreamingBudget(long limit)
     {
         // Each asset's cost, kept as a running total over the cut while it's refined (RedFury's per-asset Plan): pricing
         // the whole cut at every step allocated most of what the world allocated while flying.
-        return graph.Plan(eye, Cost, Target, unavailable, hour is { } h ? node => WorldTimeFilter.ActiveAt(node, h) : null);
+        return graph.Plan(eye, cut ??= new WorldCutCost(Cost), Target, unavailable, hour is { } h ? node => WorldTimeFilter.ActiveAt(node, h) : null);
     }
 
     /// <summary>

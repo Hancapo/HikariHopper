@@ -742,13 +742,19 @@ internal sealed unsafe partial class ViewportRenderer
 
     // A coverage change's fades: none for the first coverage (nothing was shown to fade from), nor for grass, which
     // fades with distance of its own.
+    // Filled again at each: a few thousand placements, up to ten times a second.
+    private readonly HashSet<WorldLodNode> fadeBefore = new(ReferenceEqualityComparer.Instance), fadeAfter = new(ReferenceEqualityComparer.Instance);
+
     private void StartWorldFades(IReadOnlyList<WorldLodNode> before, IReadOnlyList<WorldLodNode> after)
     {
         if (before.Count == 0)
             return;
         double now = lodFadeTime;
-        var was = new HashSet<WorldLodNode>(before, ReferenceEqualityComparer.Instance);
-        var kept = new HashSet<WorldLodNode>(after, ReferenceEqualityComparer.Instance);
+        HashSet<WorldLodNode> was = fadeBefore, kept = fadeAfter;
+        was.Clear();
+        kept.Clear();
+        was.UnionWith(before);
+        kept.UnionWith(after);
         foreach (WorldLodNode node in after)
             if (!was.Contains(node) && !IsGrass(node))
             {
@@ -794,7 +800,7 @@ internal sealed unsafe partial class ViewportRenderer
             return;
         double now = lodFadeTime;
         bool ended = false;
-        foreach (var (node, (start, direction)) in worldFades.ToArray())
+        foreach (var (node, (start, direction)) in worldFades)
         {
             if (now - start < LodFadeSeconds)
                 continue;

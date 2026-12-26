@@ -109,10 +109,20 @@ public static class WorldToolSettings
         AppSettings.SetStringList($"{ProjectsKey}/{edition}",
             Projects(edition).Where(other => !string.Equals(other, folder, StringComparison.OrdinalIgnoreCase)).Prepend(folder).Take(MostFolders));
 
+    // The tool as last read, and from where: tests keep their settings elsewhere.
+    private static (string Path, WorldTool Tool)? toolRead;
+
     /// <summary>The tool in hand; Select by default, and while the toolbar is hidden.</summary>
     public static WorldTool Tool
     {
-        get => AppSettings.GetInt(ToolKey, 0) is var tool && Enum.IsDefined((WorldTool)tool) ? (WorldTool)tool : WorldTool.Select;
+        get
+        {
+            // Asked for by every frame, which mustn't wait for the registry.
+            string path = AppSettings.RegistryPath;
+            if (toolRead is not { } read || read.Path != path)
+                toolRead = read = (path, AppSettings.GetInt(ToolKey, 0) is var tool && Enum.IsDefined((WorldTool)tool) ? (WorldTool)tool : WorldTool.Select);
+            return read.Tool;
+        }
         set => Set(ToolKey, (int)Tool, (int)value);
     }
 
@@ -174,6 +184,7 @@ public static class WorldToolSettings
         if (was == value)
             return;
         AppSettings.SetInt(key, value);
+        toolRead = null;
         Changed?.Invoke();
     }
 }

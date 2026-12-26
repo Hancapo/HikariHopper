@@ -97,7 +97,7 @@ internal sealed class WatchDogsShaderFiles(Func<string, byte[]?>? files, WatchDo
                 XbtFile xbt = XbtFile.Read(bytes);
                 string name = Path.GetFileNameWithoutExtension(path.Replace('\\', '/'));
                 // A profile not in the list: sRGB, as most of them are.
-                return (new Texture(name, DdsCodec.Read(xbt.Dds)), metadata.Profiles.Value.GetValueOrDefault(xbt.ProfileId, true));
+                return (HikariHopper.Textures.KeptPixels.Of(new Texture(name, DdsCodec.Read(xbt.Dds))), metadata.Profiles.Value.GetValueOrDefault(xbt.ProfileId, true));
             }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException or ArgumentException)
             {

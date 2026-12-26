@@ -20,6 +20,15 @@ internal sealed class WorldCutCost(Func<WorldAssetKey, WorldMemoryCost> cost)
     internal long Bytes { get; private set; }
     internal IEnumerable<WorldAssetKey> Assets => assets.Where(p => p.Value.Count > 0).Select(p => p.Key);
 
+    internal void Reset()
+    {
+        assets.Clear();
+        shared.Clear();
+        assetLog.Clear();
+        sharedLog.Clear();
+        Bytes = committed = 0;
+    }
+
     internal void Add(WorldAssetKey key)
     {
         ref var asset = ref CollectionsMarshal.GetValueRefOrNullRef(assets, key);

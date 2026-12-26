@@ -19,7 +19,7 @@ internal sealed partial class GtaLighting
     // The cloud hats' depth layout the far group was made for: the passes' own, made again with them.
     private BindGroupLayout? waterReflectionFarLayout;
     private Texture[] waterReflectionSpares = [];
-    private RenderPassColorAttachment[] waterReflectionAttachments = [];
+    private ColorAttachments waterReflectionAttachments = [];
     private Buffer? waterReflectionScene;
     private BindGroup? waterReflectionSceneGroup, waterReflectionFarGroup;
     private Texture? waterReflectionPlaceholder;

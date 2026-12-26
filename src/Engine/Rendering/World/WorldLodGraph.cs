@@ -229,15 +229,23 @@ internal sealed class WorldLodGraph
         Func<WorldAssetKey, bool>? unavailable = null, Func<WorldLodNode, bool>? active = null)
     {
         ArgumentNullException.ThrowIfNull(cost); ArgumentOutOfRangeException.ThrowIfNegative(budget);
-        return Plan(eye, new WorldCutCost(cost), cut => cut.Bytes <= budget, unavailable, active);
+        return Plan(eye, new WorldCutCost(cost), budget, unavailable, active);
+    }
+
+    internal WorldPlan Plan(Vector3 eye, WorldCutCost cut, long budget,
+        Func<WorldAssetKey, bool>? unavailable, Func<WorldLodNode, bool>? active)
+    {
+        cut.Reset();
+        return Plan(eye, cut, current => current.Bytes <= budget, unavailable, active);
     }
     private WorldPlan Plan(Vector3 eye, WorldCutCost cut, Func<WorldCutCost, bool> fits,
         Func<WorldAssetKey, bool>? unavailable, Func<WorldLodNode, bool>? active)
     {
         if (!float.IsFinite(eye.LengthSquared())) throw new ArgumentOutOfRangeException(nameof(eye));
-        var split = new HashSet<WorldEntityId>(); bool pressure = false; var planned = new HashSet<int>();
-        var priorities = new Dictionary<int, float>();
-        var queue = new PriorityQueue<int, (bool Low, float Distance, int Index)>();
+        Scratch scratch = Take(ref planScratch);
+        var split = new HashSet<WorldEntityId>(); bool pressure = false; var planned = scratch.Indexes;
+        var priorities = scratch.Priorities;
+        var queue = scratch.Queue;
         void Candidate(int i)
         {
             var n = nodes[i]; var children = graph.Children[i];
@@ -275,12 +283,37 @@ internal sealed class WorldLodGraph
             }
             else { cut.Rollback(); pressure = true; }
         }
-        return new(split, pressure) { Assets = Nearest(eye, planned) };
+        var plan = new WorldPlan(split, pressure) { Assets = Nearest(eye, planned, scratch.Requests) };
+        planScratch = scratch;
+        return plan;
     }
-    // Each asset of these placements once, as its nearest one asks for it.
-    private WorldAssetKey[] Nearest(Vector3 eye, IReadOnlyCollection<int> placements)
+    // What a plan and a selection work with, a few thousand entries each and ten a second while the camera moves: kept
+    // for the next. One of each runs at a time; another at once has its own.
+    private sealed class Scratch
     {
-        var assets = new Dictionary<WorldAssetKey, (bool Low, float Distance)>(placements.Count);
+        internal readonly HashSet<int> Indexes = [];
+        internal readonly Dictionary<int, float> Priorities = [];
+        internal readonly Dictionary<int, bool> Coverage = [];
+        internal readonly Dictionary<WorldAssetKey, (bool Low, float Distance)> Requests = [];
+        internal readonly PriorityQueue<int, (bool Low, float Distance, int Index)> Queue = new();
+    }
+
+    private Scratch? planScratch, selectScratch;
+
+    private static Scratch Take(ref Scratch? kept)
+    {
+        Scratch scratch = Interlocked.Exchange(ref kept, null) ?? new();
+        scratch.Indexes.Clear();
+        scratch.Priorities.Clear();
+        scratch.Coverage.Clear();
+        scratch.Requests.Clear();
+        scratch.Queue.Clear();
+        return scratch;
+    }
+
+    // Each asset of these placements once, as its nearest one asks for it.
+    private WorldAssetKey[] Nearest(Vector3 eye, HashSet<int> placements, Dictionary<WorldAssetKey, (bool Low, float Distance)> assets)
+    {
         foreach (int i in placements)
         {
             var priority = (nodes[i].StreamLowPriority, DistancePriority(eye, nodes[i]));
@@ -300,9 +333,10 @@ internal sealed class WorldLodGraph
         ArgumentOutOfRangeException.ThrowIfLessThan(maxRefinementGroups, 1);
         if (!float.IsFinite(eye.LengthSquared())) throw new ArgumentOutOfRangeException(nameof(eye));
         ArgumentNullException.ThrowIfNull(ready);
-        var selected = new List<WorldLodNode>(); var requests = new Dictionary<WorldAssetKey, (bool Low, float Distance)>(); var nextRefined = new HashSet<int>();
-        var groups = new List<WorldRefinement>(); var coverage = new Dictionary<int, bool>();
-        var priorities = new Dictionary<int, float>();
+        Scratch scratch = Take(ref selectScratch);
+        var selected = new List<WorldLodNode>(); var requests = scratch.Requests; var nextRefined = scratch.Indexes;
+        var groups = new List<WorldRefinement>(); var coverage = scratch.Coverage;
+        var priorities = scratch.Priorities;
         bool missingCoverage = false, coarsening = false;
         bool Complete(int i) => graph.Children[i].Count > 0 && graph.Children[i].Count == nodes[i].ExpectedChildren;
         bool Active(int i) => active?.Invoke(nodes[i]) ?? true;
@@ -403,7 +437,9 @@ internal sealed class WorldLodGraph
             }
         }
         var cut = selected.AsReadOnly();
-        return new(visible is null ? cut : selected.Where(n => visible(n.Center, n.Radius)).ToArray(),
+        var selection = new WorldSelection(visible is null ? cut : selected.Where(n => visible(n.Center, n.Radius)).ToArray(),
             requests.OrderBy(p => p.Value).Select(p => p.Key).ToArray()) { Coverage = cut, Refinement = preparedGroup };
+        selectScratch = scratch;
+        return selection;
     }
 }

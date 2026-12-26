@@ -566,12 +566,14 @@ internal sealed unsafe partial class ViewportRenderer
     /// The game data of the water drawn this frame that is a <typeparamref name="T"/> (GTA V's water quads), each
     /// placement's once, with its surface's material, in the order they're drawn.
     /// </summary>
+    private readonly HashSet<WorldGpuAsset> waterSeen = new(ReferenceEqualityComparer.Instance);
+
     internal void WaterDrawn<T>(List<(T Data, BindGroup Material)> into) where T : class
     {
         into.Clear();
-        var seen = new HashSet<WorldGpuAsset>(ReferenceEqualityComparer.Instance);
+        waterSeen.Clear();
         foreach (WorldBlendedDraw draw in worldWaterDraws)
-            if (draw.Asset.GameData is T data && seen.Add(draw.Asset))
+            if (draw.Asset.GameData is T data && waterSeen.Add(draw.Asset))
                 into.Add((data, draw.Mesh.Material));
     }
 

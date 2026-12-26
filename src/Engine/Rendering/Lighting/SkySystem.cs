@@ -38,7 +38,7 @@ internal readonly record struct SkySystem(
     internal static SkySystem At(float hours, bool reflection = false, TimecycleSample? timecycle = null)
     {
         TimecycleSample tc = timecycle ?? Timecycle.Sample(hours);
-        Vector3 Colour(string name) => Square(tc.Colour(name)) * tc.Get(name + "_inten");
+        Vector3 Colour(string name) => Square(tc.Colour(name)) * tc.Get(TimecycleNames.Of(name).Intensity);
         float k = reflection ? tc.Get("reflection_hdr_mult") : 1;
         return new(
             Colour("sky_azimuth_east_col"),

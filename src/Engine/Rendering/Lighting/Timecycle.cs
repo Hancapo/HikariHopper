@@ -351,7 +351,19 @@ internal readonly record struct TimecycleSample(int Index, int Next, float T)
     internal float GetOr(string name, float fallback) => Get(name, fallback);
 
     /// <summary>A colour field's red, green and blue (<c>name_r</c>, <c>_g</c>, <c>_b</c>).</summary>
-    internal Vector3 Colour(string name) => new(Get(name + "_r"), Get(name + "_g"), Get(name + "_b"));
+    internal Vector3 Colour(string name)
+    {
+        TimecycleNames names = TimecycleNames.Of(name);
+        return new(Get(names.Red), Get(names.Green), Get(names.Blue));
+    }
+}
+
+/// <summary>The names of a colour field's parts, put together once: every frame asks for a few dozen colours.</summary>
+internal sealed record TimecycleNames(string Red, string Green, string Blue, string Intensity)
+{
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, TimecycleNames> Known = new();
+
+    internal static TimecycleNames Of(string field) => Known.GetOrAdd(field, static name => new(name + "_r", name + "_g", name + "_b", name + "_inten"));
 }
 
 /// <summary>GTA's filmic tone curve (Hable's), as PS_Composite applies it: A to F shape it, W is the white point.</summary>
