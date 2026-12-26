@@ -41,8 +41,11 @@ internal sealed class WorldValuesStrip : Border
     /// <summary>What it says now, for tests.</summary>
     internal string Text => string.Concat(text.Inlines!.OfType<Run>().Select(run => run.Text));
 
-    /// <summary>Shows the selected placement's values for the tool in hand: its name and its transform.</summary>
-    public void Show(string name, Matrix4x4 transform)
+    /// <summary>
+    /// Shows the selected placement's values for the tool in hand: its name and its transform. Of
+    /// <paramref name="several"/>, where the middle of them is, whatever the tool.
+    /// </summary>
+    public void Show(string name, Matrix4x4 transform, bool several = false)
     {
         text.Inlines!.Clear();
         Add(name, Ui.Theme.Text);
@@ -53,6 +56,7 @@ internal sealed class WorldValuesStrip : Border
         WorldTool tool = WorldToolSettings.Tool;
         (string label, Vector3 value, string format) = tool switch
         {
+            _ when several => ("Middle", position, "0.00"),
             WorldTool.Rotate => ("Rotation", EulerDegrees(rotation), "0.0°"),
             WorldTool.Scale => ("Scale", scale, "0.00"),
             _ => ("Position", position, "0.00"),

@@ -13,8 +13,8 @@ internal sealed record WorldPick(WorldAssetKey Asset, WorldLodNode Node, int Ins
 }
 
 // What's under the pointer in the world (World/world_pick.wgsl and its game's): on a click, the placements the pointer's
-// ray goes by are drawn into a target of ids of that one pixel, nearest first, and it's read back; then the placement
-// picked is outlined as the model viewer outlines its parts, its shape drawn into Scene/outline.wgsl's mask. While an
+// ray goes by are drawn into a target of ids of that one pixel, nearest first, and it's read back; then the placements
+// picked are outlined as the model viewer outlines its parts, their shapes drawn into Scene/outline.wgsl's mask. While an
 // object is being placed the same pixel says where the surface under the pointer is, read back without a wait.
 internal sealed unsafe partial class ViewportRenderer
 {
@@ -29,22 +29,25 @@ internal sealed unsafe partial class ViewportRenderer
     private Texture? pickTexture, pickDepth;
     private Buffer? pickAssets, pickReadback, surfaceReadback, pickedInstance;
     private BindGroup? pickAssetGroup;
-    private int pickAssetCapacity;
+    private int pickAssetCapacity, pickedCapacity;
 
-    // The placement outlined, and its matrix's place in its asset's storage, as last found.
-    private WorldPick? worldPicked;
-    private int pickedSource = -1;
-    private long pickedRevision = -1;
+    // The placements outlined; and, for the outline, those up now with their asset, its level of detail and their
+    // matrix's place in its storage, and the places as last uploaded.
+    private WorldPick[] worldPicks = [];
+    private readonly List<(WorldGpuAsset Asset, int Level, uint Row)> pickedDraws = [];
+    private uint[] pickedRows = [];
 
     /// <summary>Outlines a placement; none outlines none.</summary>
-    public void PickWorld(WorldPick? pick)
-    {
-        worldPicked = pick;
-        pickedRevision = -1;
-    }
+    public void PickWorld(WorldPick? pick) => worldPicks = pick is null ? [] : [pick];
 
-    /// <summary>The placement outlined.</summary>
-    internal WorldPick? WorldPicked => worldPicked;
+    /// <summary>Outlines these placements, the last the one the others are picked with.</summary>
+    public void PickWorldPlacements(IEnumerable<WorldPick> picks) => worldPicks = [.. picks];
+
+    /// <summary>The placement outlined; of several, the last picked.</summary>
+    internal WorldPick? WorldPicked => worldPicks.Length > 0 ? worldPicks[^1] : null;
+
+    /// <summary>The placements outlined, in the order they were picked.</summary>
+    internal IReadOnlyList<WorldPick> WorldPicks => worldPicks;
 
     internal void CreatePickPipelines()
     {
@@ -86,7 +89,6 @@ internal sealed unsafe partial class ViewportRenderer
         }));
         pickReadback = device.CreateBuffer(new BufferDescriptor { Size = 256, Usage = BufferUsage.CopyDst | BufferUsage.MapRead });
         surfaceReadback = device.CreateBuffer(new BufferDescriptor { Size = 256, Usage = BufferUsage.CopyDst | BufferUsage.MapRead });
-        pickedInstance = device.CreateBuffer(new BufferDescriptor { Size = 4, Usage = BufferUsage.Vertex | BufferUsage.CopyDst });
     }
 
     /// <summary>The layout a family's picking pipelines draw with, its material group second.</summary>
@@ -329,53 +331,80 @@ internal sealed unsafe partial class ViewportRenderer
     // A blended surface picked whole, as its pane: glass, and the like; not water, which is the world's, not a model's.
     private static bool PickedBlended(WorldMesh mesh) => mesh.Blended && !mesh.Family.Water;
 
-    /// <summary>The picked placement's outline over the frame, once the world is drawn and tone-mapped, when it's uploaded.</summary>
+    // The placements picked that are up, those of an asset at a level of detail together, and their rows on the GPU.
+    private void FindPicked()
+    {
+        pickedDraws.Clear();
+        foreach (WorldPick pick in worldPicks)
+        {
+            if (!worldAssets.TryGetValue(pick.Asset, out WorldGpuAsset? asset) || asset.Vertices is null || asset.SourceGroup is null
+                || !asset.Slots.TryGetValue(pick.Node, out WorldSourceSlot slot))
+                continue;
+            int row = asset.Placements.FindIndex(slot.First, slot.Count, placement => placement.Instance == pick.Instance);
+            if (row < 0)
+                continue;
+            Vector3 center = pick.Instance >= 0 ? pick.Node.Instances[pick.Instance].Center : pick.Node.Center;
+            pickedDraws.Add((asset, asset.Level(Vector3.DistanceSquared(center, Camera.Eye)), (uint)row));
+        }
+        pickedDraws.Sort((a, b) => (a.Asset.Id, a.Level, a.Row).CompareTo((b.Asset.Id, b.Level, b.Row)));
+        uint[] rows = [.. pickedDraws.Select(draw => draw.Row)];
+        if (rows.Length == 0 || rows.AsSpan().SequenceEqual(pickedRows))
+            return;
+        if (pickedInstance is null || rows.Length > pickedCapacity)
+        {
+            pickedInstance?.Destroy();
+            pickedCapacity = Math.Max(16, rows.Length * 2);
+            pickedInstance = device.CreateBuffer(new BufferDescriptor { Size = (ulong)pickedCapacity * 4, Usage = BufferUsage.Vertex | BufferUsage.CopyDst });
+        }
+        queue.WriteBuffer(pickedInstance, 0, (ReadOnlySpan<uint>)rows);
+        pickedRows = rows;
+    }
+
+    /// <summary>The picked placements' outline over the frame, once the world is drawn and tone-mapped: of those uploaded.</summary>
     private void DrawWorldOutline(CommandEncoder encoder)
     {
-        if (worldPicked is not { } pick || worldMask is null || maskView is null || outlineGroup is null
-            || !worldAssets.TryGetValue(pick.Asset, out WorldGpuAsset? asset) || asset.Vertices is null || asset.SourceGroup is null)
+        if (worldPicks.Length == 0 || maskView is null || outlineGroup is null)
             return;
-        // Where its matrix is, found again when the storage was laid out again.
-        if (pickedRevision != asset.SourceRevision)
-        {
-            pickedSource = asset.Placements.FindIndex(p => ReferenceEquals(p.Node, pick.Node) && p.Instance == pick.Instance);
-            pickedRevision = asset.SourceRevision;
-            if (pickedSource >= 0)
-                queue.WriteBuffer(pickedInstance!, 0, (ReadOnlySpan<uint>)[(uint)pickedSource]);
-        }
-        if (pickedSource < 0)
+        FindPicked();
+        if (pickedDraws.Count == 0)
             return;
-        Vector3 center = pick.Instance >= 0 ? pick.Node.Instances[pick.Instance].Center : pick.Node.Center;
-        int level = asset.Level(Vector3.DistanceSquared(center, Camera.Eye));
+        // What's picked from a list can be before anything is in the view.
+        CreatePickPipelines();
         RenderPassEncoder masked = encoder.BeginRenderPass(new RenderPassDescriptor
         {
             ColorAttachments = [new RenderPassColorAttachment { View = maskView, LoadOp = LoadOp.Clear, StoreOp = StoreOp.Store, ClearValue = new Color(0, 0, 0, 0) }],
         });
-        masked.SetPipeline(worldMask);
         masked.SetBindGroup(0, sceneGroup);
-        masked.SetBindGroup(1, worldEmptyGroup!);
-        masked.SetBindGroup(2, worldEmptyGroup!);
-        masked.SetBindGroup(3, asset.SourceGroup);
-        masked.SetVertexBuffer(0, asset.Vertices.Value.Buffer, asset.Vertices.Value.Offset, asset.Vertices.Value.Size);
         masked.SetVertexBuffer(1, pickedInstance!);
-        masked.SetIndexBuffer(asset.Indices!.Value.Buffer, IndexFormat.Uint32, asset.Indices.Value.Offset, asset.Indices.Value.Size);
-        // Its shape without its decals, whose quads go past what they show; a model of decals alone, by them where they
-        // show, as they're picked (each through its game's decal test, with its material).
-        bool decalsOnly = !asset.Meshes.Any(mesh => mesh.Level == level && !mesh.Decal);
         // At the hour it is now, not the one it was picked at: a night-only decal's outline fades with it by day.
-        if (decalsOnly && pickAssets is not null)
+        if (pickAssets is not null)
             queue.WriteBuffer(pickAssets, 4, (ReadOnlySpan<uint>)[BitConverter.SingleToUInt32Bits(NightEmissives.Balance(Hours))]);
-        foreach (WorldMesh mesh in asset.Meshes)
+        for (int first = 0, next; first < pickedDraws.Count; first = next)
         {
-            if (mesh.Level != level || mesh.Decal != decalsOnly)
-                continue;
-            if (decalsOnly && mesh.Family.DecalMask is { } decalMask && pickAssetGroup is not null)
+            (WorldGpuAsset asset, int level, _) = pickedDraws[first];
+            for (next = first + 1; next < pickedDraws.Count && ReferenceEquals(pickedDraws[next].Asset, asset) && pickedDraws[next].Level == level;)
+                next++;
+            masked.SetPipeline(worldMask!);
+            masked.SetBindGroup(1, worldEmptyGroup!);
+            masked.SetBindGroup(2, worldEmptyGroup!);
+            masked.SetBindGroup(3, asset.SourceGroup!);
+            masked.SetVertexBuffer(0, asset.Vertices!.Value.Buffer, asset.Vertices.Value.Offset, asset.Vertices.Value.Size);
+            masked.SetIndexBuffer(asset.Indices!.Value.Buffer, IndexFormat.Uint32, asset.Indices.Value.Offset, asset.Indices.Value.Size);
+            // Its shape without its decals, whose quads go past what they show; a model of decals alone, by them where
+            // they show, as they're picked (each through its game's decal test, with its material).
+            bool decalsOnly = !asset.Meshes.Any(mesh => mesh.Level == level && !mesh.Decal);
+            foreach (WorldMesh mesh in asset.Meshes)
             {
-                masked.SetPipeline(decalMask);
-                masked.SetBindGroup(1, mesh.Material);
-                masked.SetBindGroup(2, pickAssetGroup, 0);
+                if (mesh.Level != level || mesh.Decal != decalsOnly)
+                    continue;
+                if (decalsOnly && mesh.Family.DecalMask is { } decalMask && pickAssetGroup is not null)
+                {
+                    masked.SetPipeline(decalMask);
+                    masked.SetBindGroup(1, mesh.Material);
+                    masked.SetBindGroup(2, pickAssetGroup, 0);
+                }
+                masked.DrawIndexed(mesh.Part.IndexCount, (uint)(next - first), mesh.Part.FirstIndex, 0, (uint)first);
             }
-            masked.DrawIndexed(mesh.Part.IndexCount, 1, mesh.Part.FirstIndex, 0, 0);
         }
         masked.End();
         RenderPassEncoder outlined = encoder.BeginRenderPass(new RenderPassDescriptor

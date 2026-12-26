@@ -30,12 +30,13 @@ internal sealed record WorldEdit(WorldLodNode Node, int Instance, Matrix4x4? Bef
 
 /// <summary>
 /// The session's edits to the world, in the order made, for undo and redo: undoing one puts its placement back where it
-/// stood before, redoing it where it stood after. A new edit forgets what was undone.
+/// stood before, redoing it where it stood after. Edits made together (to several placements) are undone together. A new
+/// edit forgets what was undone.
 /// </summary>
 internal sealed class WorldEditHistory
 {
-    private readonly List<WorldEdit> done = [];
-    private readonly List<WorldEdit> undone = [];
+    private readonly List<IReadOnlyList<WorldEdit>> done = [];
+    private readonly List<IReadOnlyList<WorldEdit>> undone = [];
 
     /// <summary>Whether there's an edit to undo.</summary>
     public bool CanUndo => done.Count > 0;
@@ -43,40 +44,45 @@ internal sealed class WorldEditHistory
     /// <summary>Whether there's an edit undone to make again.</summary>
     public bool CanRedo => undone.Count > 0;
 
-    /// <summary>Keeps an edit just made; what was undone can't be redone after it.</summary>
-    public void Add(WorldEdit edit)
+    /// <summary>Keeps edits just made together, in the order made; what was undone can't be redone after them.</summary>
+    public void Add(params IReadOnlyList<WorldEdit> edits)
     {
-        done.Add(edit);
+        if (edits.Count == 0)
+            return;
+        done.Add(edits);
         undone.Clear();
     }
 
-    /// <summary>The last edit, taken back: its placement goes where it stood before. None when there's nothing to undo.</summary>
-    public WorldEdit? Undo()
-    {
-        if (done.Count == 0)
-            return null;
-        WorldEdit edit = done[^1];
-        done.RemoveAt(done.Count - 1);
-        undone.Add(edit);
-        return edit;
-    }
+    /// <summary>
+    /// The last edits made together, to be taken back from the last to the first: each placement goes where it stood
+    /// before. None when there's nothing to undo.
+    /// </summary>
+    public IReadOnlyList<WorldEdit>? Undo() => Take(done, undone);
 
-    /// <summary>The last edit undone, made again: its placement goes where it stood after. None when there's nothing to redo.</summary>
-    public WorldEdit? Redo()
+    /// <summary>The last edits undone, to be made again: each placement goes where it stood after. None when there's nothing to redo.</summary>
+    public IReadOnlyList<WorldEdit>? Redo() => Take(undone, done);
+
+    private static IReadOnlyList<WorldEdit>? Take(List<IReadOnlyList<WorldEdit>> from, List<IReadOnlyList<WorldEdit>> to)
     {
-        if (undone.Count == 0)
+        if (from.Count == 0)
             return null;
-        WorldEdit edit = undone[^1];
-        undone.RemoveAt(undone.Count - 1);
-        done.Add(edit);
-        return edit;
+        IReadOnlyList<WorldEdit> edits = from[^1];
+        from.RemoveAt(from.Count - 1);
+        to.Add(edits);
+        return edits;
     }
 
     /// <summary>Forgets the edits to maps that aren't open any more.</summary>
     public void Keep(IReadOnlyList<EditedMap> open)
     {
-        done.RemoveAll(edit => edit.Own is var (map, _, _) && !open.Contains(map));
-        undone.RemoveAll(edit => edit.Own is var (map, _, _) && !open.Contains(map));
+        foreach (List<IReadOnlyList<WorldEdit>> steps in new[] { done, undone })
+        {
+            for (int i = 0; i < steps.Count; i++)
+                if (steps[i].Any(Closed))
+                    steps[i] = [.. steps[i].Where(edit => !Closed(edit))];
+            steps.RemoveAll(edits => edits.Count == 0);
+        }
+        bool Closed(WorldEdit edit) => edit.Own is var (map, _, _) && !open.Contains(map);
     }
 
     /// <summary>Forgets every edit, with the world they were made in.</summary>

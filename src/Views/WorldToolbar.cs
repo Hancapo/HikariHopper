@@ -25,7 +25,7 @@ internal sealed class WorldToolbar : Border
         Avalonia.Controls.Documents.TextElement.SetForeground(this, Ui.Theme.Text);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         row.Children.Add(Group(
-            Tool(WorldTool.Select, "select", "Select  1"),
+            Tool(WorldTool.Select, "select", "Select  1 · Ctrl+click for several"),
             Tool(WorldTool.Move, "move", "Move  2"),
             Tool(WorldTool.Rotate, "rotate", "Rotate  3"),
             Tool(WorldTool.Scale, "scale", "Scale  4")));

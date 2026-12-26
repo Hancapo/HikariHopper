@@ -285,10 +285,10 @@ internal sealed partial class ViewportHost : NativeControlHost
     public event Action<System.Numerics.Vector3, System.Numerics.Vector3>? Clicked;
 
     /// <summary>
-    /// A click that didn't drag, at a pixel of the view (as the renderer's frame has them), and whether it was the
-    /// right button's: the world picks there.
+    /// A click that didn't drag, at a pixel of the view (as the renderer's frame has them), whether it was the right
+    /// button's, and whether Ctrl or Shift was down: the world picks there, or adds to what's picked.
     /// </summary>
-    internal event Action<int, int, bool>? PixelClicked;
+    internal event Action<int, int, bool, bool>? PixelClicked;
 
     /// <summary>Draws only the drawable's parts marked true, one flag per part.</summary>
     internal void ShowParts(bool[] shown)
@@ -843,6 +843,9 @@ internal sealed partial class ViewportHost : NativeControlHost
     private const uint KillFocus = 0x0008;
     private const uint CancelMode = 0x001F;
 
+    // Whether Ctrl or Shift was down as a mouse message was sent.
+    private static bool Adds(nuint wParam) => ((uint)wParam & 0x000C) != 0;
+
     /// <summary>Handles a message, or returns null to leave it to the window's own procedure.</summary>
     private nint? Handle(nint window, uint message, nuint wParam, nint lParam)
     {
@@ -859,8 +862,9 @@ internal sealed partial class ViewportHost : NativeControlHost
             return null;
         switch (message)
         {
-            // A press on something of the view's own (the world's gizmo), before the camera takes it.
-            case LeftDown when HandlePressed is { } pressed && Point(lParam) is var (handleX, handleY) && pressed(handleX, handleY):
+            // A press on something of the view's own (the world's gizmo), before the camera takes it; not one that adds to
+            // what's picked, which can be behind it.
+            case LeftDown when !Adds(wParam) && HandlePressed is { } pressed && Point(lParam) is var (handleX, handleY) && pressed(handleX, handleY):
                 handleDragging = true;
                 SetFocus(window);
                 SetCapture(window);
@@ -916,13 +920,13 @@ internal sealed partial class ViewportHost : NativeControlHost
                 if (dragging && !pressMoved)
                 {
                     (int clickX, int clickY) = Point(lParam);
-                    bool right = message == RightUp;
+                    bool right = message == RightUp, adds = Adds(wParam);
                     if (!right)
                     {
                         (System.Numerics.Vector3 from, System.Numerics.Vector3 direction) = r.Camera.Ray(clickX, clickY, surfaceWidth, surfaceHeight);
                         Dispatcher.UIThread.Post(() => Clicking(() => Clicked?.Invoke(from, direction)));
                     }
-                    Dispatcher.UIThread.Post(() => Clicking(() => PixelClicked?.Invoke(clickX, clickY, right)));
+                    Dispatcher.UIThread.Post(() => Clicking(() => PixelClicked?.Invoke(clickX, clickY, right, adds)));
                 }
                 dragging = false;
                 EndLook();

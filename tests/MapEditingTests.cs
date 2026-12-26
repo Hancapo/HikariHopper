@@ -138,9 +138,12 @@ public sealed class MapEditingTests : ExplorerTestBase
             PlacedObject placed = Put(edits, map, Bench, At(0, 0, 0));
             history.Add(new WorldEdit(placed.Node, -1, null, placed.Transform) { Kind = WorldEditKind.Placed, Own = (map, placed, 0) });
         }
+        // Of what was done to objects of both together, what was to the one kept is left.
+        history.Add([.. edits.Maps.Select(map => new WorldEdit(map.Objects[0].Node, -1, null, At(1, 0, 0)) { Own = (map, map.Objects[0], -1) })]);
         edits.Close(closed);
         history.Keep(edits.Maps);
-        Assert.Same(kept, history.Undo()!.Own!.Value.Map);
+        Assert.Same(kept, Assert.Single(history.Undo()!).Own!.Value.Map);
+        Assert.Same(kept, Assert.Single(history.Undo()!).Own!.Value.Map);
         Assert.False(history.CanUndo);
     }
 
@@ -493,6 +496,95 @@ public sealed class MapEditingTests : ExplorerTestBase
         }
     }
 
+    [Fact]
+    public void Several_placements_picked_are_all_outlined_and_moved_together()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            Target(gpu, renderer).Destroy();
+            HikariHopper.Gpu.Texture target = gpu.Device.CreateTexture(new HikariHopper.Gpu.TextureDescriptor
+            {
+                Usage = HikariHopper.Gpu.TextureUsage.RenderAttachment | HikariHopper.Gpu.TextureUsage.CopySrc,
+                Dimension = HikariHopper.Gpu.TextureDimension.D2,
+                Size = new HikariHopper.Gpu.Extent3D(64, 48, 1),
+                Format = renderer.PresentFormat,
+                MipLevelCount = 1,
+                SampleCount = 1,
+            });
+            HikariHopper.Gpu.TextureView view = target.CreateView();
+            // Two of one model and one of another, side by side.
+            static Matrix4x4 Standing(float x) => Matrix4x4.CreateRotationX(MathF.PI / 2) * Matrix4x4.CreateTranslation(x, 1, .5f);
+            MapEdits edits = Edits();
+            PlacedObject[] placed = [edits.Make(Bench, Standing(-2.5f)), edits.Make(Bin, Standing(-.5f)), edits.Make(Bench, Standing(1.5f))];
+            using var streamer = new WorldStreamer(new Wall(Path.GetTempPath(), new WorldLodGraph([])));
+            streamer.SetPlaced([.. placed.Select(each => (each.Node, each.Transform))], null);
+            var clock = Stopwatch.StartNew();
+            while (renderer.WorldDrawnCount < 3 || streamer.Busy)
+            {
+                Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), "Timed out waiting for the three.");
+                streamer.Update(renderer, .1f, 13);
+                renderer.RenderTo(view);
+                Thread.Sleep(1);
+            }
+            static WorldPick Pick(PlacedObject of) => new(of.Node.Asset, of.Node, -1, of.Transform);
+            // Which of the three have the outline's blue near them.
+            string Outlined(params PlacedObject[] picks)
+            {
+                renderer.PickWorldPlacements(picks.Select(Pick));
+                renderer.RenderTo(view);
+                byte[] pixels = Read(gpu, target);
+                bool blueFirst = renderer.PresentFormat.ToString().StartsWith("BGRA", StringComparison.Ordinal);
+                var found = new bool[3];
+                for (int i = 0; i < pixels.Length; i += 4)
+                {
+                    (int red, int green, int blue) = blueFirst ? (pixels[i + 2], pixels[i + 1], pixels[i]) : (pixels[i], pixels[i + 1], pixels[i + 2]);
+                    if (Math.Abs(red - 94) + Math.Abs(green - 139) + Math.Abs(blue - 208) < 12)
+                        found[Nearest(i / 4 % 64)] = true;
+                }
+                return string.Concat(found.Select(at => at ? '1' : '0'));
+            }
+            int Nearest(int x)
+            {
+                Vector3 direction = renderer.Camera.Ray(x, 24, 64, 48).Direction;
+                float at = direction.X / direction.Y * 6;
+                return at < -1 ? 0 : at < 1 ? 1 : 2;
+            }
+            Assert.Equal("000", Outlined());
+            Assert.Equal("100", Outlined(placed[0]));
+            Assert.Equal("101", Outlined(placed[0], placed[2]));
+            Assert.Equal("111", Outlined(placed[2], placed[1], placed[0]));
+            Assert.Same(placed[0].Node, renderer.WorldPicked!.Node);
+
+            // Moved together, each is picked where it stands now.
+            renderer.MoveWorldPlacements([.. placed.Take(2).Select(each => (each.Node, -1, (Matrix4x4?)(each.Transform * Matrix4x4.CreateTranslation(0, 0, 40))))]);
+            Assert.Equal([1.5f, 40.5f, 40.5f], renderer.WorldPicks.Select(pick => pick.Position.Z - (pick.Node == placed[2].Node ? -1 : 0)).Order());
+            renderer.PickWorld(null);
+            Assert.Empty(renderer.WorldPicks);
+            target.Destroy();
+        }
+    }
+
+    // The target's pixels, a row of its 64 just what a copy's rows must be apart.
+    private static byte[] Read(GpuDevice gpu, HikariHopper.Gpu.Texture target)
+    {
+        HikariHopper.Gpu.Buffer readback = gpu.Device.CreateBuffer(new HikariHopper.Gpu.BufferDescriptor
+        {
+            Size = 256 * 48, Usage = HikariHopper.Gpu.BufferUsage.CopyDst | HikariHopper.Gpu.BufferUsage.MapRead,
+        });
+        HikariHopper.Gpu.CommandEncoder encoder = gpu.Device.CreateCommandEncoder();
+        encoder.CopyTextureToBuffer(new HikariHopper.Gpu.TexelCopyTextureInfo { Texture = target },
+            new HikariHopper.Gpu.TexelCopyBufferInfo { Buffer = readback, Layout = new HikariHopper.Gpu.TexelCopyBufferLayout { BytesPerRow = 256, RowsPerImage = 48 } },
+            new HikariHopper.Gpu.Extent3D(64, 48, 1));
+        gpu.Device.GetQueue().Submit(encoder.Finish());
+        readback.MapSync(HikariHopper.Gpu.MapMode.Read);
+        byte[] pixels = readback.GetConstMappedRange<byte[], byte>(0, 256 * 48, span => span.ToArray());
+        readback.Unmap();
+        readback.Destroy();
+        return pixels;
+    }
+
     // ---------------- In the world view ----------------
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "renderer")]
@@ -513,7 +605,9 @@ public sealed class MapEditingTests : ExplorerTestBase
         tab.ShowWorld();
         TestWait.Until(() => tab.WorldReady, "the world's index");
         TestWait.Pump((int)WorldView.SettleTime.TotalMilliseconds + 100);
-        return (window, tab, window.GetVisualDescendants().OfType<WorldView>().First());
+        WorldView view = window.GetVisualDescendants().OfType<WorldView>().First();
+        TestWait.Until(() => view.Streamer is not null, "the world shown");
+        return (window, tab, view);
     }
 
     private static T Find<T>(Window window) where T : Avalonia.Visual => window.GetVisualDescendants().OfType<T>().First();
@@ -633,6 +727,135 @@ public sealed class MapEditingTests : ExplorerTestBase
         {
             TestWait.Until(done, "the map saved again");
             return true;
+        }
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "Drawing")]
+    private static extern ref Action<ViewportRenderer, float>? Drawing(ViewportHost host);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "surfaceWidth")]
+    private static extern ref int SurfaceWidth(ViewportHost host);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "surfaceHeight")]
+    private static extern ref int SurfaceHeight(ViewportHost host);
+
+    [AvaloniaFact]
+    public void Several_objects_are_picked_in_the_panel_and_dragged_deleted_and_undone_as_one()
+    {
+        var (window, tab, world) = Open();
+        (bool toolbar, WorldTool tool, bool snap, bool local) = (WorldToolSettings.Toolbar, WorldToolSettings.Tool, WorldToolSettings.Snap, WorldToolSettings.Local);
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            Renderer(world.Viewport) = renderer;
+            MapEdits maps = tab.Maps!;
+            EditedMap park = maps.New("park"), street = maps.New("street");
+            PlacedObject[] placed = [Put(maps, park, Bench, At(-2, 0, 0)), Put(maps, park, Bin, At(0, 0, 0)), Put(maps, park, Bench, At(2, 0, 0)), Put(maps, street, Bin, At(9, 0, 0))];
+            WorldToolSettings.Maps = true;
+            TestWait.Pump(50);
+            MapsPanel panel = world.MapsPanel;
+            void Click(PlacedObject on, KeyModifiers keys = KeyModifiers.None) => panel.Click(panel.Lines.Single(line => line.Object == on), chevron: false, twice: false, keys);
+            string Picked() => string.Join(",", renderer.WorldPicks.Select(pick => Array.FindIndex(placed, each => each.Node == pick.Node)));
+            string Lit() => string.Join(",", panel.Rows.Where(row => panel.IsPicked(row.Line!)).Select(row => Array.IndexOf(placed, row.Line!.Object)));
+
+            // Ctrl adds and leaves out, Shift takes those to it, Ctrl+A a map's.
+            Click(placed[2]);
+            Click(placed[0], KeyModifiers.Control);
+            Assert.Equal(("2,0", "0,2"), (Picked(), Lit()));
+            Click(placed[2], KeyModifiers.Control);
+            Assert.Equal(("0", "0"), (Picked(), Lit()));
+            Click(placed[2]);
+            Click(placed[0], KeyModifiers.Shift);
+            Assert.Equal(("2,1,0", "0,1,2"), (Picked(), Lit()));
+            Click(placed[3], KeyModifiers.Shift);
+            Assert.Equal(("2,3", "2,3"), (Picked(), Lit()));
+            window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
+            window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
+            window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.Shift);
+            Assert.Equal(("2,1", "1,2"), (Picked(), Lit()));
+            window.KeyPressQwerty(PhysicalKey.A, RawInputModifiers.Control);
+            Assert.Equal(("0,1,2", "0,1,2"), (Picked(), Lit()));
+
+            // A drag on the gizmo, in the middle of them, moves them all, and one undo takes it back.
+            WorldToolSettings.Toolbar = true;
+            (WorldToolSettings.Tool, WorldToolSettings.Snap, WorldToolSettings.Local) = (WorldTool.Move, false, false);
+            Assert.StartsWith("3 objects   |   Middle   X 0.00", world.Strip.Text);
+            (SurfaceWidth(world.Viewport), SurfaceHeight(world.Viewport)) = (640, 480);
+            renderer.Resize(640, 480);
+            renderer.Camera.Frame(new Vector3(0, -8, 3), 20);
+            renderer.Camera.Free = true;
+            renderer.Camera.Place(new Vector3(0, -8, 3), -MathF.PI / 2, .3f);
+            ITransformGizmo gizmo = TransformGizmos.For(WorldTool.Move, Matrix4x4.Identity, false, renderer.Camera, 480)!;
+            (int x, int y) = Enumerable.Range(0, 640 * 480).Select(at => (at % 640, at / 640)).First(at => gizmo.HandleAt(renderer.Camera, 640, 480, new Vector2(at.Item1, at.Item2)) == GizmoHandle.X);
+            Assert.True(world.Viewport.HandlePressed!(x, y));
+            world.Viewport.HandleDragged!(x + 60, y);
+            Drawing(world.Viewport)!(renderer, .01f);
+            world.Viewport.HandleReleased!();
+            float[] Where() => [.. placed.Select(each => each.Transform.Translation.X)];
+            float moved = placed[1].Transform.Translation.X;
+            Assert.True(MathF.Abs(moved) > .2f);
+            foreach (var (now, before) in Where().Zip([-2 + moved, moved, 2 + moved, 9]))
+                Assert.Equal(before, now, .001f);
+            Assert.Equal(placed[2].Transform, renderer.WorldTransformOf(placed[2].Node, -1));
+            void Press(ChromeToolButton button) => button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Press(world.Toolbar.Undo);
+            Assert.Equal([-2, 0, 2, 9], Where());
+            Assert.False(world.Toolbar.Undo.IsEnabled);
+            Assert.Equal("0,1,2", Picked());
+
+            // Deleted, all of them go, and one undo has them back in their places.
+            Click(placed[3], KeyModifiers.Control);
+            window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+            Assert.Equal((0, 0, ""), (park.Objects.Count, street.Objects.Count, Picked()));
+            Press(world.Toolbar.Undo);
+            Assert.Equal(placed, park.Objects.Concat(street.Objects));
+            Assert.False(world.Toolbar.Undo.IsEnabled);
+
+            // Escape lets go of all of them; the menu of several is about them all.
+            Click(placed[0]);
+            Click(placed[3], KeyModifiers.Control);
+            world.OpenMenu(new Avalonia.Point(10, 10));
+            PartsPanel.MenuRowItem[] items = [];
+            TestWait.Until(() => (items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()]).Length > 0, "the menu's rows");
+            Assert.Equal("Copy names, Open their maps, Delete", string.Join(", ", items.Select(item => item.Text)));
+            Assert.Contains("in 2 maps", world.Menu!.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
+            items[2].Trigger();
+            Assert.Equal((2, 0), (park.Objects.Count, street.Objects.Count));
+            maps.Close(street);
+            maps.Close(park);
+            Renderer(world.Viewport) = null;
+        }
+        (WorldToolSettings.Toolbar, WorldToolSettings.Tool, WorldToolSettings.Snap, WorldToolSettings.Local) = (toolbar, tool, snap, local);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_click_with_Ctrl_or_Shift_adds_to_what_is_picked_and_goes_past_the_gizmo()
+    {
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "Handle")]
+        static extern nint? Handle(ViewportHost host, nint window, uint message, nuint key, nint data);
+
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            var host = new ViewportHost { World = true };
+            Renderer(host) = renderer;
+            (SurfaceWidth(host), SurfaceHeight(host)) = (64, 48);
+            List<bool> clicks = [];
+            int taken = 0;
+            host.PixelClicked += (_, _, _, adds) => clicks.Add(adds);
+            host.HandlePressed = (_, _) => ++taken > 0;
+            foreach (nuint keys in new nuint[] { 0x8, 0x4, 0 })
+            {
+                Handle(host, 0, 0x0201, keys | 1, 0);
+                Handle(host, 0, 0x0202, keys, 0);
+            }
+            TestWait.Pump(30);
+            Assert.Equal([true, true], clicks);
+            Assert.Equal(1, taken);
+            Renderer(host) = null;
         }
     }
 
