@@ -360,6 +360,8 @@ public abstract class ExplorerTestBase : IDisposable
 
         public Queue<IReadOnlyList<string>> OpenFiles { get; } = new();
 
+        public Queue<string?> SaveFiles { get; } = new();
+
         public List<(string Title, IReadOnlyList<FileFilter>? Filters, string? StartPath)> Requests { get; } = [];
 
         public Task<string?> PickFolderAsync(string title, string? startPath = null)
@@ -376,6 +378,10 @@ public abstract class ExplorerTestBase : IDisposable
         }
 
         public Task<string?> PickSaveFileAsync(string title, string suggestedName, IReadOnlyList<FileFilter> filters,
-            string? startPath = null) => Task.FromResult<string?>(null);
+            string? startPath = null)
+        {
+            Requests.Add((suggestedName, filters, startPath));
+            return Task.FromResult(SaveFiles.Count > 0 ? SaveFiles.Dequeue() : null);
+        }
     }
 }

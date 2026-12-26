@@ -4,50 +4,92 @@ using HikariHopper.Infrastructure;
 namespace HikariHopper.ViewModels;
 
 /// <summary>
-/// Saves the user's maps, each to the file it has, or one of its name in a folder they pick, kept for the next time: never into the
-/// game's own archives, and never over a file that isn't the map's.
+/// Saves the user's maps, each to a file of its own that they picked: never into the game's archives, and only over a
+/// file they were told of.
 /// </summary>
 internal static class MapSaving
 {
-    // One at a time: a second press while the folder is asked for, or a file written, does nothing.
+    // One at a time: a second press while the place is asked for, or a file written, does nothing.
     private static bool saving;
 
+    /// <summary>Whether a map has a file that saving it goes back to.</summary>
+    public static bool HasPlace(EditedMap map) => FolderOf(map) is not null;
+
+    /// <summary>The folder of a map's file; null for one with none, or whose folder is gone.</summary>
+    public static string? FolderOf(EditedMap map) => Path.GetDirectoryName(map.File) is { Length: > 0 } own && Directory.Exists(own) ? own : null;
+
+    /// <summary>The file a map is in <paramref name="folder"/>: called as the one it has is, or as the map.</summary>
+    public static string FileIn(MapEdits edits, EditedMap map, string folder) =>
+        Path.Combine(folder, Path.GetFileName(map.File) is { Length: > 0 } own ? own : map.Name + ExtensionOf(edits));
+
+    private static string ExtensionOf(MapEdits edits) => edits.Edition.Game.Module.MapFormat(edits.Edition)?.Extension ?? "";
+
     /// <summary>
-    /// Saves <paramref name="maps"/>, asking for the folder when there's none yet, or with <paramref name="elsewhere"/>
-    /// for another. True once they all are; false when one couldn't be, which <see cref="MapEdits.Note"/> then says, or
-    /// no folder was picked.
+    /// Saves a map to its file, or asks where for one without. True once it is; false when it couldn't be, which
+    /// <see cref="MapEdits.Note"/> then says, or nowhere was picked.
     /// </summary>
-    public static async Task<bool> Save(MapEdits edits, IReadOnlyList<EditedMap> maps, bool elsewhere = false)
+    public static Task<bool> Save(MapEdits edits, EditedMap map) => HasPlace(map) ? Save(edits, [(map, map.File!)]) : SaveAs(edits, map);
+
+    /// <summary>
+    /// Asks where to save a map, and what to call it, and saves it there. One the user made takes the name of its file;
+    /// one opened keeps the name the game knows it by.
+    /// </summary>
+    public static async Task<bool> SaveAs(MapEdits edits, EditedMap map)
+    {
+        string extension = ExtensionOf(edits);
+        if (saving || extension.Length == 0)
+            return false;
+        string? start = FolderOf(map) ?? WorldToolSettings.MapsFolders(edits.Edition.Id).FirstOrDefault();
+        saving = true;
+        string file;
+        try
+        {
+            if (await AppServices.Dialogs.PickSaveFileAsync($"Save {map.Name}", Path.GetFileName(FileIn(edits, map, "")), [new FileFilter("Map", [$"*{extension}"])], start) is not { Length: > 0 } picked)
+                return false;
+            file = SaveNames.WithExtension(picked, extension);
+            if (SaveNames.ReplacesUnpicked(picked, file))
+            {
+                edits.Say($"{Path.GetFileName(file)} is already there: pick it to replace it", failed: true);
+                return false;
+            }
+        }
+        finally
+        {
+            saving = false;
+        }
+        string name = Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
+        if (map.Data is null && name != map.Name)
+        {
+            if (edits.NameProblem(map, name) is { } problem)
+            {
+                edits.Say($"Couldn’t save it as {name}: {char.ToLowerInvariant(problem[0])}{problem[1..]}", failed: true);
+                return false;
+            }
+            edits.Rename(map, name);
+        }
+        return await Save(edits, [(map, file)]);
+    }
+
+    /// <summary>Saves maps to these files, over what's there.</summary>
+    public static async Task<bool> Save(MapEdits edits, IReadOnlyList<(EditedMap Map, string File)> maps)
     {
         if (saving || edits.Edition.Game.Module.MapFormat(edits.Edition) is not { } format)
             return false;
         if (maps.Count == 0)
             return true;
-        string extension = format.Extension;
+        foreach (var (map, file) in maps)
+        {
+            // Two maps in one file: the second would take the first's place.
+            if (edits.Maps.FirstOrDefault(other => other != map && Same(maps.FirstOrDefault(each => each.Map == other).File ?? other.File, file)) is not { } taken)
+                continue;
+            edits.Say($"Couldn’t save {map.Name}: {Path.GetFileName(file)} is where {taken.Name} is saved", failed: true);
+            return false;
+        }
         saving = true;
         try
         {
-            // One that has a file already goes back to it.
-            static string? Own(EditedMap map) => Path.GetDirectoryName(map.File) is { Length: > 0 } own && Directory.Exists(own) ? own : null;
-            string folder = WorldToolSettings.MapsFolder(edits.Edition.Id);
-            if (elsewhere || !Directory.Exists(folder) && maps.Any(map => Own(map) is null))
+            foreach (var (map, file) in maps)
             {
-                if (await AppServices.Dialogs.PickFolderAsync("Save maps to", Directory.Exists(folder) ? folder : null) is not { Length: > 0 } picked)
-                    return false;
-                folder = picked;
-                WorldToolSettings.SetMapsFolder(edits.Edition.Id, folder);
-            }
-            string last = folder;
-            foreach (EditedMap map in maps)
-            {
-                string into = elsewhere ? folder : Own(map) ?? folder;
-                last = into;
-                string file = Path.Combine(into, map.Name + extension);
-                if (File.Exists(file) && !string.Equals(file, map.File, StringComparison.OrdinalIgnoreCase))
-                {
-                    edits.Say($"{map.Name}{extension} is already in {FolderName(into)}: {(map.Data is null ? "rename the map" : "open that one instead")}, or save it in another folder", failed: true);
-                    return false;
-                }
                 string temporary = file + ".tmp";
                 try
                 {
@@ -60,6 +102,7 @@ internal static class MapSaving
                         File.Move(temporary, file, overwrite: true);
                     });
                     edits.Saved(map, file, changedSince: edits.Revision != revision);
+                    WorldToolSettings.AddMapsFolder(edits.Edition.Id, Path.GetDirectoryName(file)!);
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException
                     or InvalidOperationException or NotSupportedException)
@@ -69,7 +112,11 @@ internal static class MapSaving
                     return false;
                 }
             }
-            edits.Say(maps.Count == 1 ? $"Saved {maps[0].Name} to {FolderName(last)}" : $"Saved {maps.Count} maps to {FolderName(last)}", failed: false);
+            string[] folders = [.. maps.Select(each => Path.GetDirectoryName(each.File)!).Distinct(StringComparer.OrdinalIgnoreCase)];
+            string saved = $"Saved {(maps.Count == 1 ? maps[0].Map.Name : $"{maps.Count} maps")} to {(folders.Length == 1 ? Shorten(folders[0], 40) : $"{folders.Length} folders")}";
+            // What an object was deleted from and the map of its low-detail model only work together.
+            EditedMap? left = maps.Select(each => edits.GoesWith(each.Map)).FirstOrDefault(other => other is not null);
+            edits.Say(left is null ? saved : $"{saved}. Save {left.Name} too: they go together", failed: false);
             return true;
         }
         finally
@@ -78,5 +125,21 @@ internal static class MapSaving
         }
     }
 
-    private static string FolderName(string folder) => Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)) is { Length: > 0 } name ? name : folder;
+    private static bool Same(string? file, string other) => string.Equals(file, other, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A folder's path in <paramref name="most"/> letters, its start and end kept.</summary>
+    internal static string Shorten(string folder, int most)
+    {
+        folder = Path.TrimEndingDirectorySeparator(folder);
+        if (folder.Length <= most)
+            return folder;
+        string root = Path.GetPathRoot(folder) ?? "", end = Path.GetFileName(folder);
+        for (string? up = Path.GetDirectoryName(folder); up is not null && Path.GetFileName(up) is { Length: > 0 } name; up = Path.GetDirectoryName(up))
+        {
+            if (root.Length + 2 + name.Length + 1 + end.Length > most)
+                break;
+            end = Path.Combine(name, end);
+        }
+        return $"{root}…{Path.DirectorySeparatorChar}{end}";
+    }
 }

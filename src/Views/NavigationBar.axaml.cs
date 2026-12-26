@@ -25,11 +25,11 @@ public partial class NavigationBar : UserControl
     {
         InitializeComponent();
         BookmarkButton.Click += (_, _) => ToggleBookmark();
-        SaveMapsButton.Click += (_, _) => _ = Bridge?.SaveMaps();
+        SaveMapsButton.Click += (_, _) => _ = SaveMapsDialog.Save(this, Bridge?.Maps, direct: false);
         ThemedToolTip.Set(BackButton, "Back  Alt+Left");
         ThemedToolTip.Set(ForwardButton, "Forward  Alt+Right");
         ThemedToolTip.Set(UpButton, "Up one level  Backspace");
-        ThemedToolTip.Set(SaveMapsButton, "Save the maps changed  Ctrl+S");
+        ThemedToolTip.Set(SaveMapsButton, "Save maps  Ctrl+S");
         PointerClick.Attach(RootSegment, _ => OnRootClicked(), () => Bridge?.HasWorkspace == true);
         ViewModeSwitch.SideRequested += (_, side) => Bridge?.SetViewMode(side == 1 ? "grid" : "list");
         // Its room set before it is shown, so the first width isn't animated to.
@@ -82,7 +82,7 @@ public partial class NavigationBar : UserControl
             new WindowShortcut("Ctrl+L", () => FilesShown, BeginAddressEdit),
             new WindowShortcut("Ctrl+D", () => !EditingAddress && Bridge?.CanBookmark == true, ToggleBookmark),
             new WindowShortcut("Alt+D", () => FilesShown, BeginAddressEdit),
-            new WindowShortcut("Ctrl+S", () => Bridge is { InWorld: true, MapsUnsaved: > 0 }, () => _ = Bridge!.SaveMaps()),
+            new WindowShortcut("Ctrl+S", () => Bridge is { InWorld: true, MapsUnsaved: > 0 }, () => _ = SaveMapsDialog.Save(this, Bridge!.Maps, direct: true)),
             new WindowShortcut("Alt+Left", () => Bridge?.GoBack()),
             new WindowShortcut("Alt+Right", () => Bridge?.GoForward()),
             new WindowShortcut("Back", () => Bridge?.InWorld != true, () => Bridge?.GoUp()));

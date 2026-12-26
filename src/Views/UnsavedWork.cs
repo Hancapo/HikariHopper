@@ -72,7 +72,7 @@ internal sealed class UnsavedWork
             ExplorerViewModel? owner = owners.FirstOrDefault();
             string extension = maps.Edition.Game.Module.MapFormat(maps.Edition)?.Extension ?? "";
             foreach (EditedMap map in maps.Maps.Where(map => map.Changed))
-                files.Add(new UnsavedFile(map.Name + extension, Where("World", owner), owner, () => MapSaving.Save(maps, [map]), () =>
+                files.Add(new UnsavedFile(map.Name + extension, Where("World", owner), owner, () => MapSaving.Save(maps, map), () =>
                 {
                     BringForward(owner, null);
                     owner?.ShowWorld();

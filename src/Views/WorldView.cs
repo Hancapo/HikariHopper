@@ -95,7 +95,7 @@ internal sealed partial class WorldView : UserControl
             else if (key == 'D' && !shift)
                 Duplicate(Picks);
             else if (key == 'S' && bridge is { MapsUnsaved: > 0 })
-                _ = bridge.SaveMaps();
+                _ = SaveMapsDialog.Save(this, maps, direct: true);
         };
         Viewport.Failed += error =>
         {

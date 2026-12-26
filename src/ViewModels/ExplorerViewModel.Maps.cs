@@ -21,9 +21,6 @@ public sealed partial class ExplorerViewModel
     /// <summary>Whether <see cref="MapsNote"/> says what stopped it.</summary>
     public bool MapsFailed => maps?.Failed == true;
 
-    /// <summary>Saves the maps changed, to the folder picked for them: asked for the first time.</summary>
-    public Task<bool> SaveMaps() => maps is null ? Task.FromResult(true) : MapSaving.Save(maps, [.. maps.Maps.Where(map => map.Changed)]);
-
     private void AttachMaps()
     {
         if (maps is not null || GameCatalog.Edition(Provider.GameEditionId) is not { } edition || edition.Game.Module.MapFormat(edition) is null)
