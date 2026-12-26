@@ -30,7 +30,7 @@ internal sealed class WorldToolbar : Border
             Tool(WorldTool.Rotate, "rotate", "Rotate  3"),
             Tool(WorldTool.Scale, "scale", "Scale  4")));
         space = Button("globe", "World axes", () => WorldToolSettings.Local = !WorldToolSettings.Local);
-        snap = Button("snap", "Snap", () => WorldToolSettings.Snap = !WorldToolSettings.Snap);
+        snap = Button("snap", "Snap to steps", () => WorldToolSettings.Snap = !WorldToolSettings.Snap);
         row.Children.Add(Group(space, snap));
         Frame = Button("frame", "Frame the selection  F", () => FrameRequested?.Invoke());
         row.Children.Add(Group(Frame));
@@ -81,7 +81,7 @@ internal sealed class WorldToolbar : Border
             Set(button, WorldToolSettings.Tool == tool);
         bool local = WorldToolSettings.Local;
         space.IconKind = local ? "space-local" : "globe";
-        ThemedToolTip.Set(space, local ? "Local axes" : "World axes");
+        ThemedToolTip.Set(space, local ? "Local axes: along the object’s own. Click for the world’s" : "World axes. Click for the object’s own");
         AutomationProperties.SetName(space, local ? "Local axes" : "World axes");
         Set(space, false);
         Set(snap, WorldToolSettings.Snap);

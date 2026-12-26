@@ -313,6 +313,7 @@ internal sealed class PaintPanel : Border
             },
         };
         Avalonia.Automation.AutomationProperties.SetName(back, "Back to the slots");
+        ThemedToolTip.Set(back, "Back to the slots");
         back.PointerPressed += (_, e) =>
         {
             ShowSlots();

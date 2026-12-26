@@ -896,15 +896,14 @@ public sealed class ModelViewerTests : ExplorerTestBase
         TestWait.Settle();
         Assert.Null(Views.Controls.WindowToolTip.ShownText);
 
-        // Outside it, tooltips are drawn in the window as before.
+        // So are the rest of the app's, which can reach over a viewport too.
         var outside = new Avalonia.Controls.Button();
         Views.Controls.ThemedToolTip.Set(outside, "Elsewhere");
         window.ExplorerScreenHost.Content = outside;
         TestWait.Settle();
         Avalonia.Controls.ToolTip.SetIsOpen(outside, true);
-        Assert.True(Avalonia.Controls.ToolTip.GetIsOpen(outside));
-        Assert.Null(Views.Controls.WindowToolTip.ShownText);
-        Avalonia.Controls.ToolTip.SetIsOpen(outside, false);
+        Assert.False(Avalonia.Controls.ToolTip.GetIsOpen(outside));
+        Assert.Equal("Elsewhere", Views.Controls.WindowToolTip.ShownText);
         window.Close();
     }
 

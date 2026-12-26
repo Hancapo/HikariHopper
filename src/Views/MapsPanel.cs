@@ -52,8 +52,6 @@ internal sealed class MapsPanel : Border
         CornerRadius = Ui.Theme.PanelCorner;
         Margin = new Thickness(8);
         ClipToBounds = true;
-        // Its tooltips can reach over the 3D view, a native window.
-        WindowToolTip.SetIsEnabled(this, true);
         Filter = new FlatTextField { Height = 28, LeadingIcon = "search", PlaceholderText = "Filter" };
         AutomationProperties.SetName(Filter, "Filter the maps' objects by name");
         Add = new ChromeToolButton { Width = 28, Height = 28, Margin = new Thickness(6, 0, 0, 0), Raised = true, CornerRadius = Ui.Theme.ControlCorner };

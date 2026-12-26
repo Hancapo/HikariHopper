@@ -31,6 +31,7 @@ public partial class FolderPanel
         BookmarkScroll.IsVisible = expand;
         BookmarksChevron.Kind = expand ? "caretDown" : "chevron";
         AutomationProperties.SetName(BookmarksToggle, expand ? "Collapse bookmarks" : "Expand bookmarks");
+        ThemedToolTip.Set(BookmarksToggle, expand ? "Collapse bookmarks" : "Expand bookmarks");
     }
 
     private void BookmarkReleased(object? sender, PointerReleasedEventArgs e)
