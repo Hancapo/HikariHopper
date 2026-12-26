@@ -23,10 +23,10 @@ internal interface ITransformGizmo
 
     /// <summary>
     /// The transform a drag from <paramref name="press"/> to the pointer gives the placement, which stood at
-    /// <paramref name="pressed"/> when pressed; in the tool's steps with <paramref name="snap"/>. None where the pointer's
+    /// <paramref name="pressed"/> when pressed; snapped by <paramref name="snap"/> (metres, degrees or scale) when given. None where the pointer's
     /// ray can't say.
     /// </summary>
-    Matrix4x4? Drag(GizmoPress press, Matrix4x4 pressed, OrbitCamera camera, float width, float height, Vector2 pointer, bool snap);
+    Matrix4x4? Drag(GizmoPress press, Matrix4x4 pressed, OrbitCamera camera, float width, float height, Vector2 pointer, float? snap);
 }
 
 /// <summary>The gizmo of a tool over a placement.</summary>

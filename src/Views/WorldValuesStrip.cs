@@ -73,10 +73,11 @@ internal sealed class WorldValuesStrip : Border
         Gap();
         // Scale is always along the placement's own axes.
         Add(tool == WorldTool.Scale || WorldToolSettings.Local ? "Local" : "World", Ui.Theme.Selection);
-        if (WorldToolSettings.Snap)
+        if (WorldToolSettings.SnapStep(tool) is { } step)
         {
             Gap();
-            Add(tool switch { WorldTool.Rotate => "snap 15°", WorldTool.Scale => "snap 0.1", _ => "snap 0.5 m" }, Ui.Theme.TextDim);
+            string unit = tool switch { WorldTool.Rotate => "°", WorldTool.Move => " m", _ => "" };
+            Add("snap " + step.ToString("0.###", CultureInfo.InvariantCulture) + unit, Ui.Theme.TextDim);
         }
     }
 

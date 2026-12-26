@@ -6,7 +6,7 @@ namespace HikariHopper.Rendering;
 /// <summary>
 /// The World side's rotate gizmo, as Blender draws its own: a ring round each axis in its colour, only its half towards
 /// the camera, and a white ring round them facing the camera that turns the placement about the view. A drag on a ring
-/// turns the placement about that axis through its origin by the angle the pointer goes round it, in 15° steps with
+/// turns the placement about that axis through its origin by the angle the pointer goes round it, in steps with
 /// snap. The axes are the world's, or with <c>local</c> the placement's own; a ring seen nearly edge-on is hidden.
 /// </summary>
 internal readonly record struct RotateGizmo(Vector3 Origin, Vector3 X, Vector3 Y, Vector3 Z, float Length) : ITransformGizmo
@@ -79,15 +79,18 @@ internal readonly record struct RotateGizmo(Vector3 Origin, Vector3 X, Vector3 Y
     public GizmoPress? Press(GizmoHandle handle, OrbitCamera camera, float width, float height, Vector2 pointer) =>
         handle == GizmoHandle.None ? null : new GizmoPress(handle, Axis(handle, camera), ScreenAngle(camera, width, height, pointer));
 
-    public Matrix4x4? Drag(GizmoPress press, Matrix4x4 pressed, OrbitCamera camera, float width, float height, Vector2 pointer, bool snap)
+    public Matrix4x4? Drag(GizmoPress press, Matrix4x4 pressed, OrbitCamera camera, float width, float height, Vector2 pointer, float? snap)
     {
         // Round the centre on screen: counter-clockwise turns about an axis towards the camera the right-handed way.
         Vector3 axis = press.Point;
         float turned = ScreenAngle(camera, width, height, pointer) - press.Measure;
         turned = MathF.IEEERemainder(turned, MathF.Tau);
         float angle = Vector3.Dot(axis, Toward(Origin, camera)) >= 0 ? turned : -turned;
-        if (snap)
-            angle = MathF.Round(angle / (MathF.PI / 12)) * (MathF.PI / 12);
+        if (snap is { } degrees)
+        {
+            float step = float.DegreesToRadians(degrees);
+            angle = MathF.Round(angle / step) * step;
+        }
         return pressed * Matrix4x4.CreateTranslation(-Origin) * Matrix4x4.CreateFromAxisAngle(axis, angle) * Matrix4x4.CreateTranslation(Origin);
     }
 }

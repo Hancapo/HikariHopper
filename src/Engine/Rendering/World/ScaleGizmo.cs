@@ -8,7 +8,7 @@ namespace HikariHopper.Rendering;
 /// at its end, in the axes' colours, and a white ring at the centre facing the camera that scales it evenly. The maps
 /// keep one scale for X and Y together and one for Z, so the X and Y handles scale both together and the Z handle Z
 /// alone. A drag scales by how much further out (or in) along the handle the pointer is than where it pressed, in
-/// tenths with snap.
+/// steps with snap.
 /// </summary>
 internal readonly record struct ScaleGizmo(Vector3 Origin, Vector3 X, Vector3 Y, Vector3 Z, float Length) : ITransformGizmo
 {
@@ -88,21 +88,21 @@ internal readonly record struct ScaleGizmo(Vector3 Origin, Vector3 X, Vector3 Y,
         return measure > 2 ? new GizmoPress(handle, Origin, measure) : null;
     }
 
-    public Matrix4x4? Drag(GizmoPress press, Matrix4x4 pressed, OrbitCamera camera, float width, float height, Vector2 pointer, bool snap)
+    public Matrix4x4? Drag(GizmoPress press, Matrix4x4 pressed, OrbitCamera camera, float width, float height, Vector2 pointer, float? snap)
     {
         float factor = Math.Max(Outward(press.Handle, camera, width, height, pointer), 0) / press.Measure;
         if (!Matrix4x4.Decompose(pressed, out Vector3 scale, out Quaternion rotation, out Vector3 position))
             return null;
         float xy = scale.X, z = scale.Z;
-        if (press.Handle != GizmoHandle.Z)
-            xy *= factor;
-        if (press.Handle is GizmoHandle.Z or GizmoHandle.View)
-            z *= factor;
-        if (snap)
+        float Scaled(float value)
         {
-            xy = MathF.Round(xy * 10) / 10;
-            z = MathF.Round(z * 10) / 10;
+            float result = value * factor;
+            return snap is { } step ? MathF.Round(result / step) * step : result;
         }
+        if (press.Handle != GizmoHandle.Z)
+            xy = Scaled(xy);
+        if (press.Handle is GizmoHandle.Z or GizmoHandle.View)
+            z = Scaled(z);
         // Never down to nothing, which would leave no transform to invert.
         xy = Math.Max(xy, .01f);
         z = Math.Max(z, .01f);

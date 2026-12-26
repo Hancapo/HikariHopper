@@ -102,12 +102,42 @@ public static class WorldToolSettings
         set => Set(LocalKey, Local ? 1 : 0, value ? 1 : 0);
     }
 
-    /// <summary>Whether the tools snap to their steps (half a metre, 15°, a tenth); off by default.</summary>
+    /// <summary>Whether the tools snap to their steps; off by default.</summary>
     public static bool Snap
     {
         get => AppSettings.GetInt(SnapKey, 0) != 0;
         set => Set(SnapKey, Snap ? 1 : 0, value ? 1 : 0);
     }
+
+    // Store thousandths so the registry, the fields and the gizmos agree, even for millimetre steps.
+    internal sealed class ToolNumber(string key, int initial, int least, int most)
+    {
+        private int Read() => Math.Clamp(AppSettings.GetInt(key, initial), least, most);
+
+        public (float Min, float Max) Limits => (least / 1000f, most / 1000f);
+
+        public float Value
+        {
+            get => Read() / 1000f;
+            set
+            {
+                if (float.IsFinite(value))
+                    Set(key, Read(), (int)MathF.Round(Math.Clamp(value * 1000, least, most)));
+            }
+        }
+    }
+
+    internal static readonly ToolNumber MoveStep = new("world/moveStep", 500, 1, 1_000_000);
+    internal static readonly ToolNumber RotateStep = new("world/rotateStep", 15_000, 1, 180_000);
+    internal static readonly ToolNumber ScaleStep = new("world/scaleStep", 100, 1, 100_000);
+
+    internal static float? SnapStep(WorldTool tool) => !Snap ? null : tool switch
+    {
+        WorldTool.Move => MoveStep.Value,
+        WorldTool.Rotate => RotateStep.Value,
+        WorldTool.Scale => ScaleStep.Value,
+        _ => null,
+    };
 
     // Saved and told only when it changes.
     private static void Set(string key, int was, int value)

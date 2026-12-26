@@ -18,7 +18,7 @@ internal sealed partial class WorldView
     private static readonly Matrix4x4 Away = Matrix4x4.CreateTranslation(0, 0, -5000);
 
     // A step of the wheel's, in degrees: finer without snap.
-    private const float TurnStep = 5, SnappedTurnStep = 15;
+    private const float TurnStep = 5;
 
     // How far the pointer goes, in pixels, before the next object follows it after one is placed.
     private const int NextAfter = 6;
@@ -173,8 +173,9 @@ internal sealed partial class WorldView
     {
         if (carried is null)
             return false;
-        float step = WorldToolSettings.Snap ? SnappedTurnStep : TurnStep;
-        turn = MathF.IEEERemainder(MathF.Round(turn / step + steps) * step, 360);
+        float step = WorldToolSettings.SnapStep(WorldTool.Rotate) ?? TurnStep;
+        // Keep the unwrapped heading so arbitrary steps (e.g. 7°) stay on the same grid across a full turn.
+        turn = MathF.Round(turn / step + steps) * step;
         return true;
     }
 
@@ -203,7 +204,7 @@ internal sealed partial class WorldView
 
     private void CarryTo(Vector3? at, ViewportRenderer? renderer)
     {
-        Matrix4x4 to = at is { } stands ? Matrix4x4.CreateRotationZ(turn * MathF.PI / 180) * Matrix4x4.CreateTranslation(stands) : Away;
+        Matrix4x4 to = at is { } stands ? Matrix4x4.CreateRotationZ(float.DegreesToRadians(turn % 360)) * Matrix4x4.CreateTranslation(stands) : Away;
         if (to == carriedAt || carried is null)
             return;
         carriedAt = to;

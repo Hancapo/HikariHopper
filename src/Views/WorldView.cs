@@ -59,6 +59,7 @@ internal sealed partial class WorldView : UserControl
     private Rendering.GizmoHandle hovered, taken;
     private Rendering.ITransformGizmo? takenGizmo;
     private Rendering.GizmoPress takenPress;
+    private float? takenStep;
     private Matrix4x4 takenTransform;
     // What's dragged: each placement picked, where it stood then and the move it had.
     private (Rendering.WorldPick Pick, Matrix4x4? Move)[] takenPicks = [];
@@ -635,6 +636,7 @@ internal sealed partial class WorldView : UserControl
         taken = handle;
         takenGizmo = gizmo;
         takenPress = press;
+        takenStep = WorldToolSettings.SnapStep(WorldToolSettings.Tool);
         takenTransform = Middle;
         TakePicks(renderer);
         dragPointer = null;
@@ -701,7 +703,7 @@ internal sealed partial class WorldView : UserControl
         if (taken != Rendering.GizmoHandle.None && dragPointer is { } pointer && takenPicks.Length > 0)
         {
             dragPointer = null;
-            if (takenGizmo?.Drag(takenPress, takenTransform, renderer.Camera, width, height, new Vector2(pointer.X, pointer.Y), WorldToolSettings.Snap) is { } dragged)
+            if (takenGizmo?.Drag(takenPress, takenTransform, renderer.Camera, width, height, new Vector2(pointer.X, pointer.Y), takenStep) is { } dragged)
             {
                 DragTo(dragged, takenGizmo is Rendering.ScaleGizmo, renderer);
                 ShowValues();
