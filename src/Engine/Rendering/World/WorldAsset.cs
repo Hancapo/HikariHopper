@@ -50,6 +50,9 @@ internal sealed class WorldAsset
 
     public WorldAssetKey Key { get; }
 
+    /// <summary>Where compatible pieces can join this model, calculated by its game on load.</summary>
+    public WorldConnector[] Connectors { get; init; } = [];
+
     /// <summary>
     /// What its game keeps with it beyond its model, passed through to the renderer untouched (GTA V's water quad, its
     /// rectangle on the map for the water's fine grid near the camera); null for none.

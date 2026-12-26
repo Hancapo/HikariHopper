@@ -649,6 +649,8 @@ public sealed class MapEditingTests : ExplorerTestBase
     // A world of one large triangle facing the camera, whose index reads the same for every model.
     private sealed class Wall(string root, WorldLodGraph lod, params WorldObject[] objects) : WorldIndex(root, 1, lod)
     {
+        public WorldConnector[] Ends { get; init; } = [];
+
         public Dictionary<uint, byte[]> Maps { get; } = [];
 
         public override GameModule Module => GameCatalog.Modules[0];
@@ -662,6 +664,8 @@ public sealed class MapEditingTests : ExplorerTestBase
         public override WorldAsset LoadAsset(WorldAssetKey key)
         {
             FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
+            if (Ends.Length > 0)
+                return new WorldAsset(key, GtaScene.Build(drawable, []), [0, 0, 0, 0], WorldLightBones.Empty) { Connectors = Ends };
             return GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable]);
         }
 
@@ -1014,6 +1018,73 @@ public sealed class MapEditingTests : ExplorerTestBase
         TestWait.Pump(50);
         Assert.False(world.MapsOverlay.IsShown);
         Assert.False(world.PropertiesOverlay.IsShown);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Connector_placement_switches_ends_twists_at_the_seam_and_continues_from_the_exit()
+    {
+        WorldConnector left = new(ConnectorKind.Tube, -Vector3.UnitX, -Vector3.UnitX, Vector3.UnitZ, 2);
+        WorldConnector right = new(ConnectorKind.Tube, Vector3.UnitX, Vector3.UnitX, Vector3.UnitZ, 2);
+        var (window, tab, world) = Open(root => new Wall(root, new WorldLodGraph([]), Bench) { Ends = [left, right] });
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            ViewportHost host = world.Viewport;
+            Renderer(host) = renderer;
+            (SurfaceWidth(host), SurfaceHeight(host)) = (64, 48);
+            var target = Target(gpu, renderer);
+            var view = target.CreateView();
+            WorldToolSettings.Placement = WorldPlacementMode.Connector;
+            WorldToolSettings.KeepPlacing = true;
+            WorldToolSettings.Snap = true;
+            WorldToolSettings.RotateStep.Value = 30;
+            world.Shelf.Place(Bench);
+            void Frame()
+            {
+                Drawing(host)!(renderer, .01f);
+                renderer.RenderTo(view);
+            }
+            TestWait.Until(() => { Frame(); return renderer.IsWorldReady(Bench.Asset); }, "the first tube");
+            host.PointerMoved!(32, 24);
+            world.CarryTo(Vector3.Zero);
+            world.PlaceHere();
+            EditedMap map = Assert.Single(tab.Maps!.Maps);
+            PlacedObject first = Assert.Single(map.Objects);
+            Vector3 seam = right.Transformed(first.Transform).Center;
+            Assert.Equal(new Vector3(2, 0, 1), seam);
+            Frame();
+            world.Shortcut('R');
+            Assert.True(host.WheelTurned!(1));
+            Frame();
+            world.PlaceHere();
+            Assert.Equal(2, map.Objects.Count);
+            WorldConnector joined = right.Transformed(map.Objects[1].Transform);
+            Assert.True(Vector3.Distance(joined.Center, seam) < .001f);
+            Assert.True(Vector3.Distance(joined.Out, -Vector3.UnitX) < .001f);
+            Assert.Equal(30, float.RadiansToDegrees(MathF.Acos(joined.Up.Z)), 2);
+            Frame();
+            world.PlaceHere();
+            Assert.Equal(3, map.Objects.Count);
+            Assert.True(Vector3.Distance(right.Transformed(map.Objects[2].Transform).Center, new(4, 0, 1)) < .001f);
+            world.StopPlacing();
+            world.Toolbar.Undo.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(2, map.Objects.Count);
+            // Start a fresh placement on the open end under the pointer, with no triangle at its centre.
+            TestWait.Until(() => { Frame(); return renderer.WorldDrawnCount == 2; }, "the joined pair");
+            WorldToolSettings.KeepPlacing = false;
+            world.Shelf.Place(Bench);
+            host.PointerMoved!(32, 24);
+            Frame();
+            world.PlaceHere();
+            Assert.Equal(3, map.Objects.Count);
+            Assert.True(Vector3.Distance(left.Transformed(map.Objects[2].Transform).Center, Vector3.UnitZ) < .001f);
+            Assert.Null(world.Placing);
+            target.Destroy();
+            Renderer(host) = null;
+            tab.Maps.Close(map);
+        }
         window.Close();
     }
 

@@ -220,6 +220,13 @@ public sealed class WorldFaceTests : ExplorerTestBase
         placement.Pick(1);
         Assert.True(fields[3].IsEffectivelyEnabled);
         Assert.Equal(WorldPlacementMode.Surface, WorldToolSettings.Placement);
+        placement.Pick(2);
+        Assert.Equal(WorldPlacementMode.Connector, WorldToolSettings.Placement);
+        Assert.False(fields[3].IsEffectivelyEnabled);
+        var repeat = dropdown.GetVisualDescendants().OfType<OnOffSwitch>().Last();
+        repeat.IsOn = true;
+        Assert.True(WorldToolSettings.KeepPlacing);
+        placement.Pick(1);
         Assert.False(WorldToolSettings.Snap);
         static void Type(ScrubField field, string text)
         {
