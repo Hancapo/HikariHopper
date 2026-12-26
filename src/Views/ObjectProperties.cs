@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using HikariHopper.Core;
 using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
@@ -27,6 +28,8 @@ internal enum ObjectField
     Distance,
     Natural,
     Artificial,
+    ChildDistance,
+    Tint,
 }
 
 /// <summary>
@@ -48,12 +51,30 @@ internal sealed record ObjectSheet(string Name, string Where, IReadOnlyDictionar
 
     /// <summary>Whether it's in a map that can be changed: one that isn't is only moved to look at.</summary>
     public bool InMap { get; init; } = true;
+
+    /// <summary>The flags all of them have, and those any has: every one while they aren't known.</summary>
+    public (uint All, uint Any) Flags { get; init; } = (0, uint.MaxValue);
+
+    /// <summary>How much it matters (<see cref="MapFormat.Priorities"/>); null when it isn't known, or the same for all.</summary>
+    public int? Priority { get; init; }
+
+    /// <summary>Whether the game can leave it out: nothing takes its place from afar, or it already says so.</summary>
+    public bool CanBeOptional { get; init; }
+
+    /// <summary>Whether it takes the place of others from afar.</summary>
+    public bool HasChildren { get; init; }
+
+    /// <summary>The number its map tells it from its other objects by; of one alone.</summary>
+    public uint? Guid { get; init; }
+
+    /// <summary>What else it has, as it's called.</summary>
+    public IReadOnlyList<string> Extensions { get; init; } = [];
 }
 
 /// <summary>
 /// The selected object's properties, down the world's right side: its name and map, with going to it, another like it
-/// and deleting it; where it stands, how it's turned and scaled; how far it's seen from, and the light it takes. A
-/// number is dragged sideways or typed, Tab going to the next one. With several selected a number is shown when they
+/// and deleting it; where it stands, how it's turned and scaled; how far it's seen from, and the light it takes; and folded away, its flags and
+/// what's seldom changed. A number is dragged sideways or typed, Tab going to the next one. With several selected a number is shown when they
 /// share it, and typed, it's all of theirs.
 /// </summary>
 internal sealed class ObjectProperties : Border
@@ -73,6 +94,18 @@ internal sealed class ObjectProperties : Border
     private readonly Border parentWell;
     private readonly Control body, mapped;
     private readonly TextBlock unmapped, none;
+
+    // The sections that fold, open or not as they were last left.
+    private static readonly HashSet<string> Opened = [];
+    private readonly Fold flagsFold, advancedFold;
+
+    // The flags, as a game's maps have them: a switch for each place, a check box for each other flag.
+    private readonly StackPanel flagRows = new();
+    private readonly List<(MapFlagPlace Place, SegmentedSwitch Switch)> places = [];
+    private readonly List<(MapFlag Flag, SquareCheckBox Box)> checks = [];
+    private MapFlags known = MapFlags.None;
+    private readonly TextBlock extensionsCaption;
+    private readonly StackPanel extensions = new() { Spacing = 4 };
 
     public ObjectProperties()
     {
@@ -117,6 +150,36 @@ internal sealed class ObjectProperties : Border
             ParentRequested?.Invoke();
             e.Handled = true;
         };
+        FlagsValue = Whole("Flags value", "All its flags as one number, to copy or paste. Those that say how the map is put together (1, 8, 16 and 64) stay as they are.", number =>
+            ValuesEdited?.Invoke(values => values with { Flags = number & ~known.Kept | values.Flags & known.Kept }));
+        FlagsValue.TrailingSpace = 18;
+        ChromeToolButton copyFlags = Button("Copy", () => _ = Infrastructure.AppServices.Clipboard.SetTextAsync(FlagsValue.Text ?? ""));
+        (copyFlags.Width, copyFlags.Height) = (22, 22);
+        Panel copyMark = With(copyFlags, "copy");
+        ((LucideIcon)copyMark.Children[1]).Width = ((LucideIcon)copyMark.Children[1]).Height = 13;
+        (copyMark.HorizontalAlignment, copyMark.VerticalAlignment, copyMark.Margin) = (HorizontalAlignment.Right, VerticalAlignment.Center, new Thickness(0, 0, 2, 0));
+        flagsFold = new Fold("Flags", new StackPanel { Children = { flagRows, Row("Flags value", new Panel { Children = { FlagsValue, copyMark } }) } });
+
+        Priority = new FlatComboBox { Height = 26, FontSize = Ui.Theme.SmallFontSize, HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetName(Priority, "Priority");
+        ThemedToolTip.Set(Priority, "The game can leave an optional object out, the low ones first. Only one with no low-detail parent can be optional.");
+        Priority.Activated += (_, index) => ValuesEdited?.Invoke(values => values with { Priority = index });
+        Priority.DropDownClosed += (_, _) => Left?.Invoke();
+        Guid = Whole("GUID", "The number its map tells it from its other objects by.", number => ValuesEdited?.Invoke(values => values with { Guid = number }));
+        extensionsCaption = Caption("Extensions");
+        advancedFold = new Fold("Advanced", new StackPanel
+        {
+            Children =
+            {
+                Row("Priority", Priority),
+                Row("Children seen up to", Number(ObjectField.ChildDistance, "Children seen up to", "0.##", 1, " m", tip: "Nearer than this, the objects it takes the place of are seen instead of it.", limits: (0, 30000))),
+                Row("Tint", Number(ObjectField.Tint, "Tint", "0", .1f, tip: "Which of its model’s colours it takes, from 0: a dumpster’s green or yellow. Only some models have more than one.", limits: (0, 255))),
+                Row("GUID", Guid),
+                extensionsCaption,
+                extensions,
+            },
+        });
+        flagsFold.Margin = new Thickness(0, 16, 0, 0);
         mapped = new StackPanel
         {
             Children =
@@ -128,6 +191,8 @@ internal sealed class ObjectProperties : Border
                 Section("LIGHT"),
                 Row("Natural light", Number(ObjectField.Natural, "Natural light", "0", 1, range: (0, 255), tip: "0 to 255. At 255 the game works out the light from where it stands.")),
                 Row("Artificial light", Number(ObjectField.Artificial, "Artificial light", "0", 1, range: (0, 255), tip: "0 to 255. Used when the natural light is below 255.")),
+                flagsFold,
+                advancedFold,
             },
         };
         unmapped = Text("It isn’t in a map that can be changed: moving it is only to look, and isn’t saved.");
@@ -165,6 +230,12 @@ internal sealed class ObjectProperties : Border
 
         // Tab goes on to the next number, open to type over; Enter and Escape give the keyboard back to the world.
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        foreach (Control field in new Control[] { Priority, Guid }.Concat(fields.Values))
+            field.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == IsEnabledProperty)
+                    field.Opacity = field.IsEnabled ? 1 : .5;
+            };
         Show(null);
     }
 
@@ -173,6 +244,9 @@ internal sealed class ObjectProperties : Border
 
     /// <summary>A drag or typing ended: what it did is to be kept.</summary>
     public event Action? Ended;
+
+    /// <summary>Something else its map says of it is another: what to change in the values of each object selected.</summary>
+    public event Action<Func<ObjectValues, ObjectValues>>? ValuesEdited;
 
     /// <summary>Asks for what's selected to be gone to.</summary>
     public event Action? FrameRequested;
@@ -195,6 +269,26 @@ internal sealed class ObjectProperties : Border
 
     internal ChromeToolButton Delete { get; }
 
+    /// <summary>All the flags, as one number.</summary>
+    internal WholeNumberField FlagsValue { get; }
+
+    /// <summary>How much the object matters.</summary>
+    internal FlatComboBox Priority { get; }
+
+    internal WholeNumberField Guid { get; }
+
+    /// <summary>The switch of a place it's seen in: shown, hidden or only there.</summary>
+    internal SegmentedSwitch PlaceSwitch(string name) => places.Single(entry => entry.Place.Name == name).Switch;
+
+    /// <summary>The check box of a flag.</summary>
+    internal SquareCheckBox FlagBox(string name) => checks.Single(entry => entry.Flag.Name == name).Box;
+
+    /// <summary>How many flags are on, as the heading says it.</summary>
+    internal string FlagsCount => flagsFold.Note;
+
+    /// <summary>Opens or folds the flags or what's advanced, as a click on its heading does.</summary>
+    internal void SetOpen(string section, bool open) => (section == "Flags" ? flagsFold : advancedFold).IsOpen = open;
+
     /// <summary>What it shows now; null with nothing selected.</summary>
     internal ObjectSheet? Sheet { get; private set; }
 
@@ -206,7 +300,72 @@ internal sealed class ObjectProperties : Border
     {
         foreach (ScrubField field in fields.Values.Where(field => field.Typing).ToArray())
             field.FinishTyping(keep: true);
+        FlagsValue.Finish();
+        Guid.Finish();
     }
+
+    /// <summary>Takes the flags and priorities a game's maps have.</summary>
+    public void Use(MapFormat? format)
+    {
+        if (ReferenceEquals(known, format?.Flags ?? MapFlags.None))
+            return;
+        known = format?.Flags ?? MapFlags.None;
+        flagRows.Children.Clear();
+        places.Clear();
+        checks.Clear();
+        if (known.Places.Count > 0)
+            flagRows.Children.Add(Caption("Where it shows"));
+        foreach (MapFlagPlace place in known.Places)
+        {
+            var choice = new SegmentedSwitch
+            {
+                Height = 26, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right,
+                Sides = { Side("Shown"), Side("Hidden"), Side("Only") },
+            };
+            choice.SideRequested += (_, side) =>
+            {
+                uint on = side switch { 1 => place.Hidden, 2 => place.Only, _ => 0 };
+                SetFlags(on, (place.Hidden | place.Only) & ~on);
+            };
+            var row = new Grid { Height = 26, Margin = new Thickness(0, 6, 0, 0), Background = Brushes.Transparent };
+            TextBlock label = Line(Ui.Theme.UiFont, Ui.Theme.FontSize, Ui.Theme.TextDim);
+            label.Text = place.Name;
+            row.Children.Add(label);
+            row.Children.Add(choice);
+            ThemedToolTip.Set(row, place.Tip);
+            flagRows.Children.Add(row);
+            places.Add((place, choice));
+
+            SwitchSide Side(string text) => new() { Text = text, Width = 56, Label = $"{place.Name}: {text}", ToolTip = place.Tip };
+        }
+        foreach (MapFlagGroup group in known.Groups)
+        {
+            TextBlock about = Caption(group.Name);
+            about.Margin = new Thickness(0, 14, 0, 4);
+            flagRows.Children.Add(about);
+            foreach (MapFlag flag in group.Flags)
+            {
+                var box = new SquareCheckBox { Text = flag.Name, Height = 26, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch };
+                ThemedToolTip.Set(box, flag.Tip);
+                // One that only some of them have goes on for all.
+                box.Click += (_, _) =>
+                {
+                    bool on = (Sheet?.Flags.All & flag.Bit) == 0;
+                    box.IsChecked = on;
+                    SetFlags(on ? flag.Bit : 0, on ? 0 : flag.Bit);
+                };
+                flagRows.Children.Add(box);
+                checks.Add((flag, box));
+            }
+        }
+        // Clicked, they leave the keyboard with the world, as the panel's buttons do; reached with it, they keep it.
+        foreach (Control control in places.Select(entry => (Control)entry.Switch).Concat(checks.Select(entry => entry.Box)))
+            control.AddHandler(PointerReleasedEvent, (_, _) => Dispatcher.UIThread.Post(() => Left?.Invoke()), RoutingStrategies.Bubble, handledEventsToo: true);
+        flagsFold.IsVisible = known != MapFlags.None;
+        Priority.ItemsSource = format?.Priorities.Select(name => new FlatComboOption(name)).ToArray();
+    }
+
+    private void SetFlags(uint on, uint off) => ValuesEdited?.Invoke(values => values with { Flags = values.Flags & ~off | on });
 
     /// <summary>Shows an object, or several; none says how to pick one.</summary>
     public void Show(ObjectSheet? sheet)
@@ -237,12 +396,35 @@ internal sealed class ObjectProperties : Border
         parentIcon.IsVisible = sheet.Parent is not null;
         parentWell.Cursor = sheet.Parent is null ? null : new Cursor(StandardCursorType.Hand);
         ThemedToolTip.Set(parentWell, sheet.Parent is null ? "" : $"Select {sheet.Parent}");
+        (uint all, uint any) = sheet.Flags;
+        foreach (var (place, choice) in places)
+            choice.SelectedIndex = ((all ^ any) & (place.Hidden | place.Only)) != 0 ? -1 : (all & place.Hidden) != 0 ? 1 : (all & place.Only) != 0 ? 2 : 0;
+        foreach (var (flag, box) in checks)
+            box.IsChecked = (all & flag.Bit) != 0 ? true : (any & flag.Bit) != 0 ? null : false;
+        FlagsValue.Value = all == any ? all : null;
+        flagsFold.Note = ((all ^ any) & known.Named) != 0 ? "" : System.Numerics.BitOperations.PopCount(all & known.Named) is > 0 and var on ? $"{on} on" : "None on";
+        Priority.SelectedIndex = sheet.Priority ?? -1;
+        Priority.IsEnabled = sheet.CanBeOptional;
+        fields[ObjectField.ChildDistance].IsEnabled = sheet.HasChildren;
+        Guid.Value = sheet.Guid;
+        Guid.IsEnabled = sheet.Guid is not null;
+        extensionsCaption.IsVisible = extensions.IsVisible = sheet.Extensions.Count > 0;
+        if (!extensions.Children.Select(child => child.Tag as string).SequenceEqual(sheet.Extensions))
+        {
+            extensions.Children.Clear();
+            extensions.Children.AddRange(sheet.Extensions.Select(Extension));
+        }
         mapped.IsVisible = Copy.IsEnabled = Delete.IsEnabled = sheet.InMap;
         unmapped.IsVisible = !sheet.InMap;
     }
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
+        if (e.Key is Key.Enter or Key.Escape && (FlagsValue.IsKeyboardFocusWithin || Guid.IsKeyboardFocusWithin))
+        {
+            Dispatcher.UIThread.Post(() => Left?.Invoke());
+            return;
+        }
         ScrubField[] order = [.. fields.OrderBy(entry => entry.Key).Select(entry => entry.Value).Where(field => field.IsEffectivelyVisible && field.IsEffectivelyEnabled)];
         if (Array.FindIndex(order, field => field.Typing) is not (>= 0 and var at))
             return;
@@ -263,9 +445,10 @@ internal sealed class ObjectProperties : Border
 
     private ScrubField Axis(ObjectField field, string label, string pattern, float step, params (string Letter, IBrush Ink)[] axis) => Number(field, label, pattern, step, axis: axis);
 
-    private ScrubField Number(ObjectField field, string label, string pattern, float step, string unit = "", string tip = "", (string Letter, IBrush Ink)[]? axis = null, (float, float)? range = null)
+    private ScrubField Number(ObjectField field, string label, string pattern, float step, string unit = "", string tip = "", (string Letter, IBrush Ink)[]? axis = null, (float, float)? range = null,
+        (float, float)? limits = null)
     {
-        var box = new ScrubField(axis ?? [], pattern, step, unit, range) { Height = 26 };
+        var box = new ScrubField(axis ?? [], pattern, step, unit, range) { Height = 26, Limits = limits };
         AutomationProperties.SetName(box, label);
         if (tip.Length > 0)
             ThemedToolTip.Set(box, tip);
@@ -273,6 +456,89 @@ internal sealed class ObjectProperties : Border
         box.Ended += () => Ended?.Invoke();
         fields[field] = box;
         return box;
+    }
+
+    private static WholeNumberField Whole(string label, string tip, Action<uint> edited)
+    {
+        var field = new WholeNumberField { Height = 26, CornerRadius = Ui.Theme.InnerCorner, FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.TextRow };
+        AutomationProperties.SetName(field, label);
+        ThemedToolTip.Set(field, tip);
+        field.Edited += edited;
+        return field;
+    }
+
+    private static Border Extension(string name)
+    {
+        TextBlock text = Line(Ui.Theme.MonoFont, Ui.Theme.SmallFontSize, Ui.Theme.TextRow);
+        text.Text = name;
+        LucideIcon mark = Icon("puzzle", 13);
+        mark.Margin = new Thickness(0, 0, 8, 0);
+        return new Border
+        {
+            Tag = name, Height = 26, Padding = new Thickness(8, 0), CornerRadius = Ui.Theme.InnerCorner, Background = Ui.Theme.InsetBg,
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, text } },
+        };
+    }
+
+    // A section that folds, under a line: a click on its heading opens it, and it's left so.
+    private sealed class Fold : StackPanel
+    {
+        private readonly string name;
+        private readonly Control content;
+        private readonly LucideIcon chevron = Icon("chevron-right", 13);
+        private readonly TextBlock note = Line(Ui.Theme.MonoFont, Ui.Theme.SmallFontSize, Ui.Theme.TextDim);
+
+        public Fold(string name, Control content)
+        {
+            (this.name, this.content) = (name, content);
+            TextBlock title = Line(Ui.Theme.UiFont, Ui.Theme.FontSize, Ui.Theme.Text);
+            title.Text = name;
+            chevron.Margin = new Thickness(0, 0, 10, 0);
+            DockPanel.SetDock(chevron, Dock.Left);
+            DockPanel.SetDock(note, Dock.Right);
+            var heading = new Border
+            {
+                Height = 38,
+                BorderBrush = Ui.Theme.BorderHard,
+                BorderThickness = new Thickness(0, 1, 0, 0),
+                Background = Brushes.Transparent,
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Child = new DockPanel { Children = { chevron, note, title } },
+            };
+            AutomationProperties.SetName(heading, name);
+            heading.PointerPressed += (_, e) =>
+            {
+                if (!e.GetCurrentPoint(heading).Properties.IsLeftButtonPressed)
+                    return;
+                IsOpen = !IsOpen;
+                e.Handled = true;
+            };
+            content.Margin = new Thickness(0, -6, 0, 14);
+            Children.Add(heading);
+            Children.Add(content);
+            IsOpen = Opened.Contains(name);
+        }
+
+        public bool IsOpen
+        {
+            get => content.IsVisible;
+            set
+            {
+                content.IsVisible = value;
+                chevron.IconName = value ? "chevron-down" : "chevron-right";
+                if (value)
+                    Opened.Add(name);
+                else
+                    Opened.Remove(name);
+            }
+        }
+
+        /// <summary>What's said at the heading's right.</summary>
+        public string Note
+        {
+            get => note.Text ?? "";
+            set => note.Text = value;
+        }
     }
 
     // Fields side by side, as wide as each other.

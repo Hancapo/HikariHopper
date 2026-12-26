@@ -158,7 +158,8 @@ internal sealed class WorldStreamer : IDisposable
         // Its archives stay open until the work below is done, though another DLC level drops it meanwhile.
         held = index.Hold();
         ambient = index.AmbientOf;
-        ambientScale = node => index.AmbientScaleOf(node, ambientHours, lights is { } own && own.TryGetValue(node, out var light) ? light : null);
+        ambientScale = node => index.AmbientScaleOf(node, ambientHours, LookOf(node) is { } own ? (own.Natural, own.Artificial) : null);
+        lookOf = LookOf;
         this.index = index;
         observe = budget.Observe;
         // Half the cores, at most four, leave the UI thread and the GPU's driver theirs.
@@ -398,17 +399,21 @@ internal sealed class WorldStreamer : IDisposable
     /// time they change.
     /// </summary>
     public void SetPlaced(IReadOnlyList<ShownObject> objects, WorldLodNode? carried, IReadOnlySet<WorldEntityId>? hidden = null,
-        IReadOnlyDictionary<WorldLodNode, (byte Natural, byte Artificial)>? lights = null)
+        IReadOnlyDictionary<WorldLodNode, ObjectLook>? looks = null)
     {
-        this.lights = lights is { Count: > 0 } ? lights : null;
+        this.looks = looks is { Count: > 0 } ? looks : null;
         this.hidden = hidden is { Count: > 0 } ? hidden : null;
         placed = [.. objects.Select(entry => new Placed(entry.Node, Standing(entry.Node, entry.At) with { Distance = entry.Distance ?? entry.Node.Distance }))];
         Carried = carried;
         placedRevision++;
     }
 
-    /// <summary>Gives placements other light than the world has for them, as <see cref="SetPlaced"/> does, for the ones prepared from now.</summary>
-    public void SetLights(IReadOnlyDictionary<WorldLodNode, (byte Natural, byte Artificial)> lights) => this.lights = lights;
+    /// <summary>Gives placements another look than the world has for them, as <see cref="SetPlaced"/> does, for the ones prepared from now.</summary>
+    public void SetLooks(IReadOnlyDictionary<WorldLodNode, ObjectLook> looks) => this.looks = looks;
+
+    private ObjectLook? LookOf(WorldLodNode node) => looks is { } own && own.TryGetValue(node, out ObjectLook look) ? look : null;
+
+    private readonly Func<WorldLodNode, ObjectLook?> lookOf;
 
     /// <summary>The object being placed.</summary>
     public WorldLodNode? Carried { get; private set; }
@@ -418,8 +423,8 @@ internal sealed class WorldStreamer : IDisposable
 
     private Placed[] placed = [];
     private IReadOnlySet<WorldEntityId>? hidden;
-    // The light of placements that take another than the world has for them, as it's asked for while they're prepared.
-    private volatile IReadOnlyDictionary<WorldLodNode, (byte Natural, byte Artificial)>? lights;
+    // The look of placements that have another than the world has for them, as it's asked for while they're prepared.
+    private volatile IReadOnlyDictionary<WorldLodNode, ObjectLook>? looks;
     private long placedRevision, selectedPlacedRevision = -1;
 
     private static WorldLodNode Standing(WorldLodNode node, Matrix4x4 at) =>
@@ -647,6 +652,7 @@ internal sealed class WorldStreamer : IDisposable
         applying = null;
         viewport.WorldAmbient = ambient;
         viewport.WorldAmbientScale = ambientScale;
+        viewport.WorldLook = lookOf;
         viewport.SetWorldSelection(display);
         if (environment.LightsNear(eye) is { } nearby)
         {

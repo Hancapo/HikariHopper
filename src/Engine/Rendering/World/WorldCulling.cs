@@ -45,6 +45,9 @@ internal sealed class WorldCullSet
     /// <summary>A placement's ambient scales, natural and artificial; whole where there's none (its game's world knows them).</summary>
     internal Func<WorldLodNode, Vector2>? AmbientScale { get; set; }
 
+    /// <summary>The look of a placement that has another than its node's; none for the rest.</summary>
+    internal Func<WorldLodNode, ObjectLook?>? Look { get; set; }
+
     // The coverage's nodes with no block yet, by index, at each update.
     private readonly List<int> missing = [];
 
@@ -67,7 +70,7 @@ internal sealed class WorldCullSet
         internal int Reflected;
 
         internal PreparedNode(WorldLodNode node, InteriorAmbient? room = null, Vector2? scale = null,
-            Func<WorldLodNode, int, Matrix4x4, Matrix4x4?>? moves = null)
+            Func<WorldLodNode, int, Matrix4x4, Matrix4x4?>? moves = null, uint? tint = null)
         {
             int capacity = node.Instances.Count == 0 ? (node.Grass is null ? 1 : 0) : node.Instances.Count;
             World = new Matrix4x4[capacity];
@@ -83,7 +86,7 @@ internal sealed class WorldCullSet
                 if (node.Grass is null)
                 {
                     (Matrix4x4 transform, Vector3 center, float radius) = Moved(node.Transform, node.Center, node.Radius, node, -1, moves);
-                    Add(transform, center, radius, float.PositiveInfinity, null, node.TintValue, -1, room, scale, node.MorphWeights?[0]);
+                    Add(transform, center, radius, float.PositiveInfinity, null, tint ?? node.TintValue, -1, room, scale, node.MorphWeights?[0]);
                 }
             }
             else
@@ -219,7 +222,7 @@ internal sealed class WorldCullSet
         {
             WorldLodNode node = coverage[n];
             Nodes[n] = node;
-            Passes[n] = WorldVisibility.Resolve(node.EntityFlags, node.ArchetypeFlags);
+            Passes[n] = PassesOf(node, Look?.Invoke(node));
             if (prepared.TryGetValue(node, out PreparedNode? block) || nextPrepared.TryGetValue(node, out block))
                 nextPrepared[node] = Blocks[n] = block;
             else
@@ -230,10 +233,11 @@ internal sealed class WorldCullSet
             Func<WorldLodNode, InteriorAmbient?>? ambient = Ambient;
             Func<WorldLodNode, Vector2>? scale = AmbientScale;
             Func<WorldLodNode, int, Matrix4x4, Matrix4x4?>? moves = Moves;
+            Func<WorldLodNode, ObjectLook?>? look = Look;
             Parallel.For(0, missing.Count, i =>
             {
                 WorldLodNode node = coverage[missing[i]];
-                Blocks[missing[i]] = new PreparedNode(node, ambient?.Invoke(node), scale?.Invoke(node), moves);
+                Blocks[missing[i]] = new PreparedNode(node, ambient?.Invoke(node), scale?.Invoke(node), moves, look?.Invoke(node)?.Tint);
             });
             foreach (int n in missing)
                 nextPrepared[coverage[n]] = Blocks[n];
@@ -268,8 +272,10 @@ internal sealed class WorldCullSet
         nextPrepared.Clear();
     }
 
+    private static WorldRenderPass PassesOf(WorldLodNode node, ObjectLook? look) => WorldVisibility.Resolve(look?.Flags ?? node.EntityFlags, node.ArchetypeFlags);
+
     /// <summary>
-    /// Prepares a node again after one of its placements moved (<see cref="Moves"/> already says where): its block, and
+    /// Prepares a node again after one of its placements moved (<see cref="Moves"/> already says where) or looks otherwise: its block, and
     /// if it's covered, its entries' spheres and its own. The block, or null when it isn't covered.
     /// </summary>
     internal PreparedNode? Move(WorldLodNode node) => Array.IndexOf(Nodes, node) is var n and >= 0 ? Move(n) : null;
@@ -278,8 +284,10 @@ internal sealed class WorldCullSet
     internal PreparedNode Move(int n)
     {
         WorldLodNode node = Nodes[n];
-        var block = new PreparedNode(node, Ambient?.Invoke(node), AmbientScale?.Invoke(node), Moves);
+        ObjectLook? look = Look?.Invoke(node);
+        var block = new PreparedNode(node, Ambient?.Invoke(node), AmbientScale?.Invoke(node), Moves, look?.Tint);
         prepared[node] = Blocks[n] = block;
+        Passes[n] = PassesOf(node, look);
         // The same placements in the same order: only where they are changes.
         int first = First[n], count = Math.Min(Count[n], block.Count);
         Array.Copy(block.X, 0, X, first, count);

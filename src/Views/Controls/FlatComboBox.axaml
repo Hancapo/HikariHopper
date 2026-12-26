@@ -27,6 +27,7 @@
             <TextBlock Name="PART_DisplayNote" DockPanel.Dock="Right" Margin="8,0,10,0" Text="{TemplateBinding CurrentNote}"
                        Foreground="{x:Static ui:Theme.TextFaint}"
                        FontFamily="{TemplateBinding FontFamily}" FontSize="{x:Static ui:Theme.SmallFontSize}"
+                       IsVisible="{TemplateBinding CurrentNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                        VerticalAlignment="Center" />
             <TextBlock Name="PART_Display" Margin="10,0,0,0"
                        FontFamily="{TemplateBinding FontFamily}" FontSize="{TemplateBinding FontSize}"

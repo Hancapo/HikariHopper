@@ -31,6 +31,7 @@ internal sealed partial class WorldView
     {
         Properties.Edited += OnPropertyEdited;
         Properties.Ended += OnPropertyEnded;
+        Properties.ValuesEdited += change => Change(Picks, change);
         Properties.FrameRequested += FrameSelection;
         Properties.CopyRequested += () => Duplicate(Picks);
         Properties.DeleteRequested += () => Delete(Picks);
@@ -53,7 +54,11 @@ internal sealed partial class WorldView
         var numbers = new Dictionary<ObjectField, float>();
         var mixed = new HashSet<ObjectField>();
         string? level = null, parent = null;
-        bool inMap = false, scales = false;
+        bool inMap = false, scales = false, orphans = true, parents = true;
+        (uint all, uint any) = (uint.MaxValue, 0);
+        var priorities = new HashSet<int?>();
+        MapEntity? last = null;
+        ObjectValues? its = null;
         foreach (WorldPick pick in picks)
         {
             PlacedObject? own = maps.Find(pick.Node);
@@ -73,11 +78,20 @@ internal sealed partial class WorldView
                 Tell(ObjectField.ScaleZ, scale.Z);
             }
             Tell(ObjectField.Distance, own?.Values.Distance ?? pick.Node.Distance);
-            Tell(ObjectField.Natural, own?.Values.Natural ?? entity?.Light.Natural);
-            Tell(ObjectField.Artificial, own?.Values.Artificial ?? entity?.Light.Artificial);
+            its = own?.Values ?? entity?.Values(pick.Node.Distance);
+            Tell(ObjectField.Natural, its?.Natural);
+            Tell(ObjectField.Artificial, its?.Artificial);
+            Tell(ObjectField.ChildDistance, its?.ChildDistance);
+            Tell(ObjectField.Tint, its?.Tint);
+            all &= its?.Flags ?? 0;
+            any |= its?.Flags ?? uint.MaxValue;
+            priorities.Add(its?.Priority);
+            parents &= entity?.Children > 0;
+            last = entity;
             // One placed since has no level but the one it's saved as, on its own.
-            string its = entity?.Level ?? (own is not null ? "Orphan HD" : "");
-            level = level is null || level == its ? its : "";
+            string called = entity?.Level ?? (own is not null ? Orphan : "");
+            level = level is null || level == called ? called : "";
+            orphans &= called == Orphan || its?.Priority > 0;
         }
         // While it's dragged only its numbers change, and what it's called is looked up in the game's files.
         if (takenPicks.Length > 0 && Properties.Sheet is { } shown)
@@ -92,6 +106,8 @@ internal sealed partial class WorldView
         Properties.Show(new ObjectSheet(picks.Count > 1 ? Several : placement?.Name ?? "", where, numbers)
         {
             Level = level ?? "", Parent = parent, Scales = scales, InMap = inMap,
+            Flags = (all, any), Priority = priorities.Count == 1 ? priorities.Single() : null, CanBeOptional = orphans, HasChildren = parents,
+            Guid = picks.Count == 1 ? its?.Guid : null, Extensions = picks.Count == 1 ? last?.Extensions ?? [] : [],
         });
 
         void Tell(ObjectField field, float? value)
@@ -107,6 +123,9 @@ internal sealed partial class WorldView
             }
         }
     }
+
+    // One that nothing takes the place of from afar, as the game's modders call it.
+    private const string Orphan = "Orphan HD";
 
     // The map what's picked is in, or how many.
     private string WhereOf(IReadOnlyList<WorldPick> picks)
@@ -178,8 +197,8 @@ internal sealed partial class WorldView
         if (field >= ObjectField.Distance)
         {
             changing = (field, value);
-            if (field != ObjectField.Distance)
-                LightAs(field, value);
+            if (field is ObjectField.Natural or ObjectField.Artificial or ObjectField.Tint)
+                LookAs(field, value);
             return;
         }
         if (Viewport.Renderer is not { } renderer || taken != GizmoHandle.None)
@@ -196,20 +215,25 @@ internal sealed partial class WorldView
         DrawWhileDragged();
     }
 
-    // What's picked is lit as a slider has it, before any of it is changed in its map.
-    private void LightAs(ObjectField field, float value)
+    // What's picked is lit and coloured as a number being dragged has it, before any of it is changed in its map.
+    private void LookAs(ObjectField field, float value)
     {
-        var lights = new Dictionary<WorldLodNode, (byte Natural, byte Artificial)>(placedLights, ReferenceEqualityComparer.Instance);
+        var looks = new Dictionary<WorldLodNode, ObjectLook>(placedLooks, ReferenceEqualityComparer.Instance);
         foreach (WorldPick pick in Picks)
         {
             PlacedObject? own = maps?.Find(pick.Node);
             if (own is null && !CanOpenMap(pick))
                 continue;
-            (byte natural, byte artificial) = own is not null ? (own.Values.Natural, own.Values.Artificial) : EntityOf(pick)?.Light ?? (255, 255);
-            lights[pick.Node] = field == ObjectField.Natural ? (Byte(value), artificial) : (natural, Byte(value));
+            ObjectLook look = (own?.Values ?? EntityOf(pick)?.Values(0))?.Look ?? new ObjectLook(255, 255, pick.Node.EntityFlags, pick.Node.TintValue);
+            looks[pick.Node] = field switch
+            {
+                ObjectField.Natural => look with { Natural = Byte(value) },
+                ObjectField.Artificial => look with { Artificial = Byte(value) },
+                _ => look with { Tint = Byte(value) },
+            };
         }
-        streamer?.SetLights(lights);
-        placedLights = lights;
+        streamer?.SetLooks(looks);
+        placedLooks = looks;
         Viewport.Renderer?.RefreshWorldPlacements([.. Picks.Select(pick => pick.Node)]);
         DrawWhileDragged();
     }
@@ -237,6 +261,8 @@ internal sealed partial class WorldView
             {
                 ObjectField.Distance => values with { Distance = Math.Clamp(value, 1, 30000) },
                 ObjectField.Natural => values with { Natural = Byte(value) },
+                ObjectField.ChildDistance => values with { ChildDistance = Math.Clamp(value, 0, 30000) },
+                ObjectField.Tint => values with { Tint = Byte(value) },
                 _ => values with { Artificial = Byte(value) },
             });
         }

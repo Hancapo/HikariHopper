@@ -3,6 +3,7 @@ using CommonFury.Assets;
 using CommonFury.Hashing;
 using CommonFury.Numerics;
 using FiveFury;
+using FiveFury.Extensions;
 using FiveFury.Ymap;
 using HikariHopper.Core;
 using GtaMath = FiveFury.Numerics.GtaMath;
@@ -25,6 +26,33 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
     public override string Extension => ".ymap";
 
     public override uint NewFlags => (uint)(YmapEntityFlags.LightsCastStaticShadows | YmapEntityFlags.LightsCastDynamicShadows);
+
+    public override MapFlags Flags { get; } = new(
+        [
+            new("Shadows", (uint)YmapEntityFlags.DontRenderInShadows, (uint)YmapEntityFlags.OnlyRenderInShadows, "Hidden: it casts no shadow. Only: its shadow is seen, not the object."),
+            new("Reflections", (uint)YmapEntityFlags.DontRenderInReflections, (uint)YmapEntityFlags.OnlyRenderInReflections, "What cars, windows and other shiny things reflect. Hidden here, it’s hidden in mirrors too."),
+            new("Water", (uint)YmapEntityFlags.DontRenderInWaterReflections, (uint)YmapEntityFlags.OnlyRenderInWaterReflections, "What water reflects."),
+            new("Mirrors", (uint)YmapEntityFlags.DontRenderInMirrorReflections, (uint)YmapEntityFlags.OnlyRenderInMirrorReflections, "What mirrors show."),
+        ],
+        [
+            new("Its lights",
+            [
+                new("Cast shadows from fixed things", (uint)YmapEntityFlags.LightsCastStaticShadows, "Buildings and other things that never move cast shadows in its lights."),
+                new("Cast shadows from moving things", (uint)YmapEntityFlags.LightsCastDynamicShadows, "People, vehicles and loose objects cast shadows in its lights."),
+                new("Stay on day and night", (uint)YmapEntityFlags.LightsIgnoreDayNightSettings, "Its lights are on whatever hours they’re set to."),
+            ]),
+            new("Behaviour",
+            [
+                new("Fixed in place", (uint)YmapEntityFlags.IsFixed, "Nothing can push it or knock it over."),
+                new("No collision", (uint)YmapEntityFlags.DontInstanceCollision, "Its own collision isn’t used; the map’s collision files still are."),
+                new("No people spawn on it", (uint)YmapEntityFlags.DoesNotSpawnPeds, "Its spawn points, a bench’s seats say, aren’t used."),
+                new("Doesn’t touch water", (uint)YmapEntityFlags.DoesNotTouchWater, "Drawn as something that’s never under water."),
+                new("Loads after everything else", (uint)YmapEntityFlags.StreamLowPriority, "The rest of the map is loaded before it."),
+            ]),
+        ],
+        (uint)(YmapEntityFlags.FullMatrix | YmapEntityFlags.LodIsInParentMapData | YmapEntityFlags.LodAdoptMe | YmapEntityFlags.IsInteriorLod));
+
+    public override IReadOnlyList<string> Priorities { get; } = ["Required", "Optional high", "Optional medium", "Optional low"];
 
     public override byte[] Write(EditedMap map)
     {
@@ -79,16 +107,29 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
                     YmapLodLevel.OrphanHd => "Orphan HD",
                     _ => entity.LodLevel.ToString().ToUpperInvariant(),
                 },
+                Priority = (int)entity.PriorityLevel,
+                Guid = entity.Guid,
+                Extensions = [.. entity.Extensions.Select(NameOf)],
             });
         }
         return new MapContents(ymap.Entities.Count, entities);
+    }
+
+    // An extension by its kind, in words: a ParticleEffectExtension is a particle effect.
+    private static string NameOf(MapExtension extension)
+    {
+        string kind = extension is GenericExtension or UnsupportedExtension ? "Other" : extension.GetType().Name.Replace("Extension", "");
+        var name = new System.Text.StringBuilder();
+        foreach (char letter in kind)
+            name.Append(name.Length > 0 && char.IsUpper(letter) ? $" {char.ToLowerInvariant(letter)}" : letter);
+        return name.ToString();
     }
 
     /// <summary>
     /// The map with what the user did to it: a new one, or the one opened, read again from its file. Each object placed
     /// is an entity of its own, which no lower-detail model takes the place of from afar.
     /// </summary>
-    internal static Ymap Made(EditedMap map)
+    internal Ymap Made(EditedMap map)
     {
         bool opened = map.Data is not null;
         Ymap ymap = opened ? Ymap.Read(map.Data) : new Ymap { Name = new Hash32(map.Name) };
@@ -108,6 +149,16 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
                     entity.AmbientOcclusionMultiplier = now.Natural;
                 if (now.Artificial != was.Artificial)
                     entity.ArtificialAmbientOcclusion = now.Artificial;
+                if (now.Flags != was.Flags)
+                    entity.Flags = (YmapEntityFlags)(now.Flags & ~Flags.Kept) | entity.Flags & (YmapEntityFlags)Flags.Kept;
+                if (now.Tint != was.Tint)
+                    entity.TintValue = now.Tint;
+                if (now.Priority != was.Priority)
+                    entity.PriorityLevel = (YmapPriorityLevel)now.Priority;
+                if (now.ChildDistance != was.ChildDistance)
+                    entity.ChildLodDistance = now.ChildDistance;
+                if (now.Guid != was.Guid)
+                    entity.Guid = now.Guid;
                 if (placed.Moved)
                     Stand(entity, placed, placed.Original);
                 bounds[entity] = Around(placed);
@@ -117,13 +168,13 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
             {
                 ArchetypeName = new Hash32(placed.Item.Hash),
                 Flags = (YmapEntityFlags)placed.Values.Flags & ~NotNew,
-                Guid = placed.Guid,
+                Guid = placed.Values.Guid,
                 LodDistance = Math.Clamp(placed.Values.Distance, 1, 30000),
                 AmbientOcclusionMultiplier = placed.Values.Natural,
                 ArtificialAmbientOcclusion = placed.Values.Artificial,
                 TintValue = placed.Values.Tint,
                 LodLevel = YmapLodLevel.OrphanHd,
-                PriorityLevel = YmapPriorityLevel.Required,
+                PriorityLevel = (YmapPriorityLevel)placed.Values.Priority,
             };
             Stand(added, placed, null);
             ymap.Entities.Add(added);
