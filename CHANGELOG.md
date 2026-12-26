@@ -15,6 +15,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Opened models, collisions and navmeshes in tabs of their own, with their parts on the right and the folder’s other models a Page Down away. Going back to a world from a file leaves it as it was, moved objects included. ([#552](https://github.com/Hancapo/HikariHopper/pull/552))
 - Opened texture dictionaries in tabs of their own, with the folder’s other dictionaries a button away beside the textures. The next one you open replaces a tab in italics; edit the dictionary or double-click its tab to keep it. ([#547](https://github.com/Hancapo/HikariHopper/pull/547), [#551](https://github.com/Hancapo/HikariHopper/pull/551), [#550](https://github.com/Hancapo/HikariHopper/pull/550))
 - Opened text files in tabs of their own, so several can be open and edited at once. Ctrl+Page Down goes to the folder’s next one, and the folder’s text files are a button away beside the text. ([#554](https://github.com/Hancapo/HikariHopper/pull/554))
+- Selected several objects in the world with Ctrl+click or Shift+click, to move, turn, scale and undo them as one. In GTA V you can also pick them in the list of maps, and delete them together.
 
 #### GTA V
 
