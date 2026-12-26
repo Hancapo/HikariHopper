@@ -22,7 +22,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Fixed
 
-- Fixed the whole app freezing while another program, such as a game, keeps the graphics card busy. The 3D view still gets choppy then, but menus and buttons keep working.
+- Fixed the whole app freezing while another program, such as a game, keeps the graphics card busy. The 3D view still gets choppy then, but menus and buttons keep working. ([#558](https://github.com/Hancapo/HikariHopper/pull/558))
 
 ## [0.5.1] - 2026-12-25
 
