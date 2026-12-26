@@ -1022,6 +1022,52 @@ public sealed class MapEditingTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void Hovering_a_perpendicular_road_end_rotates_the_preview_before_the_click()
+    {
+        var west = new WorldConnector(ConnectorKind.Track, -Vector3.UnitX, -Vector3.UnitX, Vector3.UnitZ, 2);
+        var north = new WorldConnector(ConnectorKind.Track, Vector3.UnitY, Vector3.UnitY, Vector3.UnitZ, 2);
+        var (window, tab, world) = Open(root => new Wall(root, new WorldLodGraph([]), Bench) { Ends = [west, north] });
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            ViewportHost host = world.Viewport;
+            Renderer(host) = renderer;
+            (SurfaceWidth(host), SurfaceHeight(host)) = (64, 48);
+            var target = Target(gpu, renderer);
+            var view = target.CreateView();
+            WorldToolSettings.Placement = WorldPlacementMode.Connector;
+            WorldToolSettings.Snap = false;
+            WorldToolSettings.KeepPlacing = false;
+            world.Shelf.Place(Bench);
+            void Frame()
+            {
+                Drawing(host)!(renderer, .01f);
+                renderer.RenderTo(view);
+            }
+            TestWait.Until(() => { Frame(); return renderer.IsWorldReady(Bench.Asset); }, "the bend");
+            world.CarryTo(new(-1, -1, 1));
+            world.PlaceHere();
+            EditedMap map = Assert.Single(tab.Maps!.Maps);
+            WorldConnector exit = north.Transformed(Assert.Single(map.Objects).Transform);
+            Assert.Equal(Vector3.UnitZ, exit.Center);
+            TestWait.Until(() => { Frame(); return renderer.WorldDrawnCount == 1; }, "the first bend");
+            world.Shelf.Place(Bench);
+            host.PointerMoved!(32, 24);
+            Frame();
+            Matrix4x4 preview = renderer.WorldTransformOf(world.Streamer!.Carried!, -1);
+            Assert.True(west.Transformed(preview).Meets(exit));
+            Assert.True(Vector3.Distance(north.Transformed(preview).Out, -Vector3.UnitX) < .001f);
+            world.PlaceHere();
+            Assert.Equal(preview, map.Objects[1].Transform);
+            target.Destroy();
+            Renderer(host) = null;
+            tab.Maps.Close(map);
+        }
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Connector_placement_switches_ends_twists_at_the_seam_and_continues_from_the_exit()
     {
         WorldConnector left = new(ConnectorKind.Tube, -Vector3.UnitX, -Vector3.UnitX, Vector3.UnitZ, 2);
