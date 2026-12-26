@@ -14,7 +14,11 @@ public partial class App : Application
     /// <summary>The running startup sequence (its <see cref="StartupSequence.MainWindow"/> once loaded).</summary>
     public StartupSequence? Startup { get; private set; }
 
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        Views.Controls.WindowToolTip.Attach();
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {

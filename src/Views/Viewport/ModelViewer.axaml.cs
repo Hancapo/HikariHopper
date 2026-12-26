@@ -45,8 +45,6 @@ public partial class ModelViewer : UserControl
         Viewport = viewport ?? new ViewportHost();
         if (viewport is null)
             ViewportSlot.Children.Add(Viewport);
-        // Its tooltips are drawn over the viewport, which covers the app's in-window popups.
-        WindowToolTip.SetIsEnabled(this, true);
         ToolsHolder.Children.Clear();
         partsTab = new ViewportOverlay(Viewport, PartsTab, top: Ui.Theme.PartsTabTop, right: 0);
         // Centred across the view's top.
@@ -68,7 +66,6 @@ public partial class ModelViewer : UserControl
         Viewport.CameraTurned += () => Gizmo.Basis = Viewport.CameraBasis;
         Gizmo.Basis = Viewport.CameraBasis;
         card = new ShaderValuesCard(shaderEdits);
-        WindowToolTip.SetIsEnabled(card, true);
         shaderCard = new ViewportOverlay(Viewport, card, top: Ui.Theme.ToolStripInset);
         // It points at the row it shows, and follows it as the rows scroll and the card grows.
         Parts.RowsMoved += () => PlaceCard();
@@ -103,8 +100,6 @@ public partial class ModelViewer : UserControl
                     Avalonia.Input.KeyModifiers.Control | (shift ? Avalonia.Input.KeyModifiers.Shift : Avalonia.Input.KeyModifiers.None));
         };
         Viewport.PropertyChanged += OnViewportChanged;
-        WindowToolTip.SetIsEnabled(PartsTab, true);
-        WindowToolTip.SetIsEnabled(ToolStrip, true);
         documentName = file.Name;
         saveTarget = file.SaveTarget;
         drawable = ModelFile.IsDrawableName(file.Name);

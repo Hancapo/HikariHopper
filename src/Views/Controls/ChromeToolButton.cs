@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -84,10 +85,16 @@ public class ChromeToolButton : Button
     /// <summary>A disabled button's glyph or text, faded well below an enabled one's, so it doesn't read as merely idle.</summary>
     internal const double DisabledOpacity = .32;
 
+    // An icon alone says little: with no tooltip of its own, its tooltip is its name.
+    private ToolTip? nameTip;
+
     private Border? background;
     private Border? bevel;
     private ChromeIcon? icon;
     private TextBlock? label;
+
+    // Disabled, an icon's tooltip still says what it is.
+    static ChromeToolButton() => ToolTip.ShowOnDisabledProperty.OverrideDefaultValue<ChromeToolButton>(true);
 
     public string Text
     {
@@ -201,6 +208,8 @@ public class ChromeToolButton : Button
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == AutomationProperties.NameProperty || change.Property == IconKindProperty)
+            NameTip();
         if (change.Property == IsPointerOverProperty || change.Property == IsPressedProperty
             || change.Property == IsEffectivelyEnabledProperty || change.Property == ForegroundProperty
             || change.Property == BorderedProperty || change.Property == PrimaryProperty
@@ -218,6 +227,17 @@ public class ChromeToolButton : Button
         if (e.Key == Key.Enter)
             return;
         base.OnKeyDown(e);
+    }
+
+    private void NameTip()
+    {
+        if (ToolTip.GetTip(this) is { } tip && tip != nameTip)
+            return;
+        string name = IconKind.Length > 0 ? AutomationProperties.GetName(this) ?? "" : "";
+        if (nameTip is null && name.Length == 0 || WindowToolTip.TextOf(nameTip) == name)
+            return;
+        nameTip = name.Length > 0 ? ThemedToolTip.Create(name) : null;
+        ToolTip.SetTip(this, nameTip);
     }
 
     private void Refresh()

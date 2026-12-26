@@ -9,14 +9,12 @@ namespace HikariHopper.Views.Controls;
 
 /// <summary>
 /// Tooltips shown as windows of their own, borderless, unactivated and owned by the main window. The app's popups are
-/// drawn inside their window, under any native child window there (the 3D viewport); where this is set (it's inherited),
-/// a text tooltip is drawn over it instead, in the same look, when the tooltip service would open it.
+/// drawn inside their window: under any native child window there (the 3D viewport), and cut off at the edges of a small
+/// one (the tools over the viewport). Every text tooltip is drawn over them all instead, in the same look, when the
+/// tooltip service would open it.
 /// </summary>
 public static class WindowToolTip
 {
-    public static readonly AttachedProperty<bool> IsEnabledProperty =
-        AvaloniaProperty.RegisterAttached<Control, bool>("IsEnabled", typeof(WindowToolTip), false, inherits: true);
-
     // The pointer's offset to the tooltip's corner, as the in-window tooltip's, in device-independent pixels.
     private const double PointerGap = 20;
 
@@ -24,9 +22,8 @@ public static class WindowToolTip
 
     static WindowToolTip() => ToolTip.ToolTipOpeningEvent.AddClassHandler<Control>(OnOpening);
 
-    public static bool GetIsEnabled(Control control) => control.GetValue(IsEnabledProperty);
-
-    public static void SetIsEnabled(Control control, bool value) => control.SetValue(IsEnabledProperty, value);
+    /// <summary>Has the app's tooltips open this way from now on; again does nothing.</summary>
+    public static void Attach() => System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(WindowToolTip).TypeHandle);
 
     /// <summary>Whether a tooltip is shown as a window now, and what it says.</summary>
     internal static string? ShownText => (shown?.Content as Border)?.Child is TextBlock text ? text.Text : null;
@@ -43,7 +40,7 @@ public static class WindowToolTip
 
     private static void OnOpening(Control control, CancelRoutedEventArgs e)
     {
-        if (!GetIsEnabled(control) || TextOf(ToolTip.GetTip(control)) is not { Length: > 0 } text
+        if (TextOf(ToolTip.GetTip(control)) is not { Length: > 0 } text
             || TopLevel.GetTopLevel(control) is not Window owner)
             return;
         // A control in a window over the main one (the viewport's tools) has its tooltip over the main window too.
@@ -72,7 +69,8 @@ public static class WindowToolTip
             BorderThickness = new Thickness(1),
             CornerRadius = Ui.Theme.ControlCorner,
             Padding = new Thickness(8, 5),
-            MaxWidth = 360,
+            // A tab's path has more room than the rest.
+            MaxWidth = ToolTip.GetTip(control) is ToolTip { MaxWidth: var width } && double.IsFinite(width) ? width : 360,
             IsHitTestVisible = false,
             // Windows keeps a window like this at least 39 pixels high (at 100%), which stretched a one-line tooltip
             // half as tall again; held at its own size in the corner, the rest of the window is transparent.

@@ -62,8 +62,6 @@ internal sealed class ObjectShelf : Border
         CornerRadius = Ui.Theme.PanelCorner;
         Margin = new Thickness(8);
         ClipToBounds = true;
-        // Its tooltips can reach over the 3D view, a native window.
-        WindowToolTip.SetIsEnabled(this, true);
         Search = new FlatTextField
         {
             Width = SideWidth,

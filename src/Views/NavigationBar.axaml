@@ -45,9 +45,9 @@
     <Grid Margin="10,0" ColumnDefinitions="Auto,*,Auto,Auto">
       <Border Grid.Column="0" Classes="well">
         <StackPanel Orientation="Horizontal" Spacing="2">
-          <c:ChromeToolButton Classes="segment nav" IconKind="back" IsEnabled="{Binding CanGoBack}"
+          <c:ChromeToolButton Classes="segment nav" Name="BackButton" IconKind="back" IsEnabled="{Binding CanGoBack}"
                               AutomationProperties.Name="Back" Click="OnBack" />
-          <c:ChromeToolButton Classes="segment nav" IconKind="forward" IsEnabled="{Binding CanGoForward}"
+          <c:ChromeToolButton Classes="segment nav" Name="ForwardButton" IconKind="forward" IsEnabled="{Binding CanGoForward}"
                               AutomationProperties.Name="Forward" Click="OnForward" />
           <c:ChromeToolButton Name="UpButton" Classes="segment nav" IconKind="up" IconSize="15" IsEnabled="{Binding CanGoUp}"
                               AutomationProperties.Name="Up one level" Click="OnUp" />

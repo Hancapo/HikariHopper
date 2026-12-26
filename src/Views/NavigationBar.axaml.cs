@@ -26,6 +26,9 @@ public partial class NavigationBar : UserControl
         InitializeComponent();
         BookmarkButton.Click += (_, _) => ToggleBookmark();
         SaveMapsButton.Click += (_, _) => _ = Bridge?.SaveMaps();
+        ThemedToolTip.Set(BackButton, "Back  Alt+Left");
+        ThemedToolTip.Set(ForwardButton, "Forward  Alt+Right");
+        ThemedToolTip.Set(UpButton, "Up one level  Backspace");
         ThemedToolTip.Set(SaveMapsButton, "Save the maps changed  Ctrl+S");
         PointerClick.Attach(RootSegment, _ => OnRootClicked(), () => Bridge?.HasWorkspace == true);
         ViewModeSwitch.SideRequested += (_, side) => Bridge?.SetViewMode(side == 1 ? "grid" : "list");

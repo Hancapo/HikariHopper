@@ -81,8 +81,6 @@ internal sealed class ObjectProperties : Border
         CornerRadius = Ui.Theme.PanelCorner;
         Margin = new Thickness(8);
         ClipToBounds = true;
-        // Its tooltips can reach over the 3D view, a native window.
-        WindowToolTip.SetIsEnabled(this, true);
         AutomationProperties.SetName(this, "Properties");
 
         Frame = Button("Go to it  F", () => FrameRequested?.Invoke());

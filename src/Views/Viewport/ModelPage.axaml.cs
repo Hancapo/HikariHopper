@@ -32,13 +32,10 @@ public partial class ModelPage : UserControl
     {
         this.tab = tab;
         InitializeComponent();
-        // Their tooltips are drawn over the view, which covers the app's in-window ones.
-        WindowToolTip.SetIsEnabled(this, true);
         // Dialogs open over the view in a pane of their own, and it keeps drawing.
         ModalOverlay.SetKeepsDrawing(View, true);
         TabBar.DataContext = tab;
         ToolsHolder.Children.Clear();
-        WindowToolTip.SetIsEnabled(FilesTab, true);
         filesTab = new ViewportOverlay(View, FilesTab, left: Ui.Theme.ToolStripInset, top: Ui.Theme.ToolStripInset) { IsWanted = true };
         // The debug overlay past it.
         View.PerformanceOverlayLeft = Ui.Theme.ToolStripInset * 2 + FilesButton.Width;
