@@ -244,8 +244,18 @@ internal sealed class WorldLodGraph
         {
             if (depth >= 128) return false;
             if (!coverage.TryGetValue(index, out bool result))
-            { result = !Active(index) || ready(nodes[index].Asset) || Complete(index) && graph.Children[index].All(c => Covered(c, depth + 1)); coverage[index] = result; }
+            {
+                result = !Active(index) || ready(nodes[index].Asset) || Complete(index) && ChildrenCovered(index, depth);
+                coverage[index] = result;
+            }
             return result;
+        }
+        bool ChildrenCovered(int index, int depth)
+        {
+            var children = graph.Children[index];
+            for (int k = 0; k < children.Count; k++)
+                if (!Covered(children[k], depth + 1)) return false;
+            return true;
         }
         void Hold(int index, int depth)
         {
@@ -262,7 +272,7 @@ internal sealed class WorldLodGraph
             {
                 float threshold = ChildThreshold(index) * (refined.Contains(index) ? 1.1f : 1);
                 fine = desiredRefinements?.Contains(n.Id) ?? Vector3.Distance(eye, n.Center) - n.Radius < threshold;
-                if (fine && graph.Children[index].All(c => Covered(c, depth + 1)))
+                if (fine && ChildrenCovered(index, depth))
                 {
                     nextRefined.Add(index);
                     foreach (int child in graph.Children[index]) Visit(child, depth + 1);
@@ -276,7 +286,7 @@ internal sealed class WorldLodGraph
                 if (fine) groups.Add(new(n.Id, graph.Children[index].Where(Active).Select(c => nodes[c].Asset).Distinct().ToArray(), Priority(index))
                     { LowPriority = graph.Children[index].Where(Active).All(c => nodes[c].StreamLowPriority) });
             }
-            else if (complete && graph.Children[index].All(c => Covered(c, depth + 1)))
+            else if (complete && ChildrenCovered(index, depth))
             {
                 // During coarsening, keep the old coverage while the requested parent loads.
                 coarsening |= !(unavailable?.Invoke(n.Asset) ?? false);
@@ -319,7 +329,8 @@ internal sealed class WorldLodGraph
                 foreach (var key in group.Required) Request(key, group.Priority + 1, group.LowPriority);
             }
         }
-        return new(selected.Where(n => visible is null || visible(n.Center, n.Radius)).ToArray(),
-            requests.OrderBy(p => p.Value).Select(p => p.Key).ToArray()) { Coverage = selected.AsReadOnly(), Refinement = preparedGroup };
+        var cut = selected.AsReadOnly();
+        return new(visible is null ? cut : selected.Where(n => visible(n.Center, n.Radius)).ToArray(),
+            requests.OrderBy(p => p.Value).Select(p => p.Key).ToArray()) { Coverage = cut, Refinement = preparedGroup };
     }
 }

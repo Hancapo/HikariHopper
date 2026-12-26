@@ -38,6 +38,9 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Performance
 
+- Sped up switching levels of detail and counting visible triangles, vertices and edges in the model viewer.
+- Reduced memory allocations when streaming the world and updating grass as the camera moves.
+
 #### GTA V
 
 - Made moving and turning the camera in the world up to 1.4× faster with the frame rate unlocked. ([#585](https://github.com/Hancapo/HikariHopper/pull/585))

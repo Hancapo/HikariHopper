@@ -81,6 +81,7 @@ internal sealed class PartVisibility : IPartList
 {
     private readonly DrawableScene scene;
     private readonly string[] keys;
+    private readonly int?[] modelLevels;
     private readonly HashSet<string> hidden = [];
 
     public PartVisibility(DrawableScene scene)
@@ -97,6 +98,7 @@ internal sealed class PartVisibility : IPartList
             keys[i] = $"{part.Model}/{part.Group}/{ordinal}";
         }
         Levels = [.. scene.Parts.Select(part => part.Lod).Distinct().Order()];
+        modelLevels = new int?[scene.Models.Count];
         Lod = Levels.Count > 0 ? Levels[0] : 0;
     }
 
@@ -104,7 +106,25 @@ internal sealed class PartVisibility : IPartList
     public IReadOnlyList<int> Levels { get; }
 
     /// <summary>The level of detail picked.</summary>
-    public int Lod { get; set; }
+    public int Lod
+    {
+        get;
+        set
+        {
+            field = value;
+            // Resolve all drawables together. A missing level falls back to the next coarser one,
+            // or the coarsest available when every level is finer than the one picked.
+            Array.Clear(modelLevels);
+            for (int i = 0; i < scene.Parts.Count; i++)
+            {
+                var part = scene.Parts[i];
+                if (part.Model >= modelLevels.Length) continue;
+                ref int? level = ref modelLevels[part.Model];
+                if (level is not int best || (best < value ? part.Lod > best : part.Lod >= value && part.Lod < best))
+                    level = part.Lod;
+            }
+        }
+    }
 
     /// <summary>
     /// Takes over what <paramref name="before"/> shows (its level, its damaged state, the parts it hides) for the same
@@ -136,30 +156,39 @@ internal sealed class PartVisibility : IPartList
     public static string LevelName(int lod) => lod switch { 0 => "High", 1 => "Medium", 2 => "Low", _ => "Very low" };
 
     /// <summary>The level a model shows for the level picked: that one, else the closest it has, coarser first.</summary>
-    public int LevelOf(int model)
-    {
-        var own = scene.Parts.Where(part => part.Model == model).Select(part => part.Lod).Distinct().ToList();
-        if (own.Contains(Lod) || own.Count == 0)
-            return Lod;
-        return own.Where(level => level > Lod).DefaultIfEmpty(own.Max()).Min();
-    }
+    public int LevelOf(int model) => model < modelLevels.Length ? modelLevels[model] ?? Lod : Lod;
 
     /// <summary>Whether a scene part is drawn.</summary>
-    public bool Shown(int part) => scene.Parts[part].Lod == LevelOf(scene.Parts[part].Model) && Active(scene.Parts[part].Model) && !hidden.Contains(keys[part]);
+    public bool Shown(int index)
+    {
+        var part = scene.Parts[index];
+        return part.Lod == LevelOf(part.Model) && Active(part.Model) && !hidden.Contains(keys[index]);
+    }
 
     /// <summary>A flag per scene part, for the renderer.</summary>
     public bool[] Mask()
     {
-        int[] levels = [.. Enumerable.Range(0, scene.Models.Count).Select(LevelOf)];
-        return [.. scene.Parts.Select((part, i) => part.Lod == (part.Model < levels.Length ? levels[part.Model] : Lod) && Active(part.Model) && !hidden.Contains(keys[i]))];
+        var mask = new bool[scene.Parts.Count];
+        for (int i = 0; i < mask.Length; i++) mask[i] = Shown(i);
+        return mask;
     }
 
     /// <summary>What is drawn: its triangles, vertices and distinct edges.</summary>
     public (int Triangles, int Vertices, int Edges) Stats()
     {
-        bool[] mask = Mask();
-        IEnumerable<SurfacePart> shown = scene.Parts.Where((_, i) => mask[i]);
-        return (shown.Sum(part => part.TriangleCount), shown.Sum(part => part.VertexCount), shown.Sum(part => part.EdgeCount));
+        int triangles = 0, vertices = 0, edges = 0;
+        for (int i = 0; i < scene.Parts.Count; i++)
+        {
+            if (!Shown(i)) continue;
+            var part = scene.Parts[i];
+            checked
+            {
+                triangles += part.TriangleCount;
+                vertices += part.VertexCount;
+                edges += part.EdgeCount;
+            }
+        }
+        return (triangles, vertices, edges);
     }
 
     /// <summary>
@@ -168,13 +197,12 @@ internal sealed class PartVisibility : IPartList
     /// </summary>
     public int? PartAt(Vector3 origin, Vector3 direction)
     {
-        bool[] mask = Mask();
         Vector3 from = origin - scene.Origin;
         float nearest = float.PositiveInfinity;
         int? found = null;
-        for (int i = 0; i < mask.Length; i++)
+        for (int i = 0; i < scene.Parts.Count; i++)
         {
-            if (!mask[i])
+            if (!Shown(i))
                 continue;
             SurfacePart part = scene.Parts[i];
             for (uint at = part.FirstIndex; at + 2 < part.FirstIndex + part.IndexCount && at + 2 < scene.Indices.Length; at += 3)
@@ -554,9 +582,12 @@ internal sealed class PartVisibility : IPartList
     // The parts at the level shown, of the state shown or of both.
     private IEnumerable<int> AtLevel(bool everyState = false)
     {
-        int[] levels = [.. Enumerable.Range(0, scene.Models.Count).Select(LevelOf)];
-        return Enumerable.Range(0, scene.Parts.Count).Where(i => scene.Parts[i].Model < levels.Length && scene.Parts[i].Lod == levels[scene.Parts[i].Model]
-            && (everyState || Active(scene.Parts[i].Model)));
+        for (int i = 0; i < scene.Parts.Count; i++)
+        {
+            var part = scene.Parts[i];
+            if (part.Model < modelLevels.Length && part.Lod == modelLevels[part.Model] && (everyState || Active(part.Model)))
+                yield return i;
+        }
     }
 
     private static PartNode Node(string key, string name, int depth, IReadOnlyList<PartNode> children, PartKind kind) =>

@@ -18,6 +18,26 @@ public sealed class WorldStreamPriorityTests
     }
 
     [Fact]
+    public void RefinementWaitsForEveryBranchAndVisibilityDoesNotChangeCoverage()
+    {
+        var root = Node(1, 10, children: 2);
+        var left = Node(2, 5, parent: root.Id);
+        var right = Node(3, 15, parent: root.Id, children: 1);
+        var leaf = Node(4, 15, parent: right.Id);
+        var graph = new WorldLodGraph([root, left, right, leaf]);
+        var ready = new HashSet<WorldAssetKey> { root.Asset, left.Asset };
+        Assert.Equal([root], graph.Select(Vector3.Zero, ready.Contains).Visible);
+
+        ready.Add(leaf.Asset);
+        var full = graph.Select(Vector3.Zero, ready.Contains);
+        var filtered = graph.Select(Vector3.Zero, ready.Contains, (center, _) => center.X < 10);
+        Assert.Equal([left, leaf], full.Visible);
+        Assert.Equal([left], filtered.Visible);
+        Assert.Equal(full.Visible, filtered.Coverage);
+        Assert.Equal(full.Requested, filtered.Requested);
+    }
+
+    [Fact]
     public void SharedAssetUsesItsMostUrgentPlacement()
     {
         var low = Node(1, 1, 2); var normal = Node(2, 100) with { Asset = low.Asset };

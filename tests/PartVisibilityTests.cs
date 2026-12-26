@@ -101,6 +101,28 @@ public sealed class PartVisibilityTests
         Assert.Equal([false, false, true], parts.Mask());
     }
 
+    [Fact]
+    public void Each_model_falls_back_independently_and_previewing_a_level_preserves_the_selection()
+    {
+        static SurfacePart Part(int model, int lod, uint triangles) =>
+            new(0, 0, triangles * 3, 0, default, model, lod, VertexCount: 4, EdgeCount: 5);
+        var parts = new PartVisibility(new DrawableScene
+        {
+            Box = default, Origin = default, Vertices = [], Indices = [], Materials = [],
+            Models = [("body", null), ("wheel", null), ("empty", null)],
+            Parts = [Part(0, 3, 1), Part(1, 1, 2), Part(0, 0, 3), Part(1, 0, 4), Part(0, 2, 5)],
+        }) { Lod = 1 };
+
+        Assert.Equal(2, parts.LevelOf(0));
+        Assert.Equal(1, parts.LevelOf(2));
+        Assert.Equal([false, true, false, false, true], parts.Mask());
+        Assert.Equal(3, parts.TrianglesAt(3));
+        Assert.Equal(1, parts.Lod);
+        Assert.Equal((7, 8, 10), parts.Stats());
+        parts.Lod = 0;
+        Assert.Equal([false, false, true, true, false], parts.Mask());
+    }
+
     [AvaloniaFact]
     public void A_press_on_a_box_sets_the_rows_it_sweeps_over_the_same_way()
     {
