@@ -8,18 +8,18 @@ using HikariHopper.Tests.Textures;
 
 namespace HikariHopper.Tests;
 
-// GTA V's decals that write only part of the game's G-buffer: decal_normal_only and distance_map.
+// GTA V's decals that write only part of the game's G-buffer: decal_normal_only, distance_map and decal_dirt.
 public sealed class GtaDecalTests
 {
     // A flat square, facing up, at a height: a shader's material with its textures and values, its vertices white.
     private static FiveFury.Drawables.Drawable Square(float size, float height, string shader, Action<DrawableMaterialInput>? setup = null,
-        IEnumerable<FiveFury.Textures.Texture>? textures = null)
+        IEnumerable<FiveFury.Textures.Texture>? textures = null, Vector4? colour = null)
     {
         Vector3[] positions = [new(-size, -size, height), new(size, -size, height), new(size, size, height), new(-size, size, height)];
         var mesh = new DrawableMeshInput(positions, [0, 1, 2, 0, 2, 3], "surface");
         mesh.SetChannel(VertexSemantic.Normal, [.. Enumerable.Repeat(Vector4.UnitZ, 4)]);
         mesh.SetChannel(VertexSemantic.Tangent, [.. Enumerable.Repeat(new Vector4(1, 0, 0, 1), 4)]);
-        mesh.SetChannel(VertexSemantic.Color0, [.. Enumerable.Repeat(Vector4.One, 4)]);
+        mesh.SetChannel(VertexSemantic.Color0, [.. Enumerable.Repeat(colour ?? Vector4.One, 4)]);
         mesh.SetChannel(VertexSemantic.TexCoord0, [new(0, 1, 0, 0), new(1, 1, 0, 0), new(1, 0, 0, 0), new(0, 0, 0, 0)]);
         var builder = new DrawableBuilder { Name = "square" };
         foreach (FiveFury.Textures.Texture texture in textures ?? [])
@@ -52,6 +52,14 @@ public sealed class GtaDecalTests
         material.Parameters["fillColor"] = [0, 0, 1, 0];
     }, [HalfField()]);
 
+    // A baked shadow, black by its vertices: its map's left half red (all there), its right half clear of red, all of it opaque.
+    private static FiveFury.Drawables.Drawable Dirt(float size = 8, float height = .01f) => Square(size, height, "decal_dirt", material =>
+    {
+        material.Textures["DiffuseSampler"] = new FiveFury.Textures.TextureReference("mask");
+        material.Parameters["dirtDecalMask"] = [1, 0, 0, 0];
+    }, [new FiveFury.Textures.Texture("mask", 4, 4, CommonFury.Textures.TextureFormat.B8G8R8A8Unorm, 1,
+        [.. Enumerable.Range(0, 16).SelectMany(i => i % 4 < 2 ? new byte[] { 0, 0, 255, 255 } : [0, 0, 0, 255])])], new Vector4(0, 0, 0, 1));
+
     // A normal map bending the normal well away from straight out along X, its alpha whole.
     private static FiveFury.Drawables.Drawable NormalOnly(float size = 2, float height = .01f) => Square(size, height, "decal_normal_only", material =>
     {
@@ -74,6 +82,10 @@ public sealed class GtaDecalTests
         Assert.Equal(DecalKind.NormalOnly, bent.DecalKind);
         Assert.True(bent.Modulates);
         Assert.Equal(1, bent.Uniforms[120]);
+        SurfaceMaterial dirt = (SurfaceMaterial)Assert.Single(GtaScene.Build(Dirt(), []).Materials);
+        Assert.Equal(DecalKind.Dirt, dirt.DecalKind);
+        Assert.True(dirt.Modulates);
+        Assert.Equal([3f, 1, 0, 0], dirt.Uniforms[120..124]);
     }
 
     // Looking straight down from 10 m at noon at a 40 m square of ground (white, or a deep blue), with (or without) a
@@ -137,6 +149,16 @@ public sealed class GtaDecalTests
         (int, int)[] pixels = [(20, 16), (44, 16)];
         float[] bare = Frame(null, pixels), laid = Frame(DistanceMap(size: 8), pixels);
         Assert.True(laid[0] < bare[0] * .1f, $"{laid[0]} with the fill, {bare[0]} without");
+        Assert.Equal(bare[1], laid[1], 3);
+    }
+
+    [Fact]
+    public void A_dirt_decal_darkens_what_it_lies_on_where_its_mask_is_and_leaves_the_rest()
+    {
+        // Its map says how much, not what colour: where it's red the ground goes black, and where it's black stays as it was.
+        (int, int)[] pixels = [(20, 16), (44, 16)];
+        float[] bare = Frame(null, pixels), laid = Frame(Dirt(), pixels);
+        Assert.True(laid[0] < bare[0] * .05f, $"{laid[0]} under the dirt, {bare[0]} without");
         Assert.Equal(bare[1], laid[1], 3);
     }
 

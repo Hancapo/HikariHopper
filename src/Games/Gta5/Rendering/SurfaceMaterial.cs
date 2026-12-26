@@ -198,8 +198,8 @@ internal sealed class SurfaceMaterial : SceneMaterial
     /// </summary>
     public DecalKind DecalKind { get; private init; }
 
-    /// <summary>Whether it's drawn multiplied over what's beneath (the frame times its colour), not blended: decal_normal_only.</summary>
-    public override bool Modulates => DecalKind == DecalKind.NormalOnly;
+    /// <summary>Whether it's drawn multiplied over what's beneath (the frame times its colour), not blended: decal_normal_only and decal_dirt.</summary>
+    public override bool Modulates => DecalKind is DecalKind.NormalOnly or DecalKind.Dirt;
 
     public DictionaryTexture? Diffuse { get; private init; }
     public DictionaryTexture? Normal { get; private init; }
@@ -428,6 +428,7 @@ internal sealed class SurfaceMaterial : SceneMaterial
             // distance_map is a decal too, though its name doesn't say so.
             Decal = (material.RenderBucket & 7) == 2 || Pattern(shader, "render_pass") == "DECAL" || DistanceMaps.Contains(shader),
             DecalKind = shader.Equals("decal_normal_only", StringComparison.OrdinalIgnoreCase) ? DecalKind.NormalOnly
+                : shader.Equals("decal_dirt", StringComparison.OrdinalIgnoreCase) ? DecalKind.Dirt
                 : DistanceMaps.Contains(shader) ? DecalKind.DistanceMap : DecalKind.None,
             CutOutBucket = (material.RenderBucket & 7) == 3,
             MissingTextures = missing,
@@ -540,11 +541,13 @@ internal sealed class SurfaceMaterial : SceneMaterial
             MapGlass(u);
         if (result.Tree != TreeProgram.None)
             TreeUniforms(u);
-        // The decals the game writes only some of its G-buffer for: which (1 decal_normal_only, 2 distance_map), and
-        // distance_map's fillColor.
+        // The decals the game writes only some of its G-buffer for: which (1 decal_normal_only, 2 distance_map, 3
+        // decal_dirt), and distance_map's fillColor or decal_dirt's DirtDecalMask.
         u[120] = (float)result.DecalKind;
         if (result.DecalKind == DecalKind.DistanceMap)
             Fill(u[121..124], Constant("fill_colour", 0, 0, 1));
+        else if (result.DecalKind == DecalKind.Dirt)
+            Fill(u[121..124], Constant("dirt_mask", 1, 0, 0));
         return result;
 
         // The game's tree shaders, checked against Enhanced's. What PS_PropFoliageDeferred_AlphaClipNC,
@@ -850,4 +853,7 @@ internal enum DecalKind
 
     /// <summary>distance_map: fillColor and the ambient, cut out by a distance field; the normal and specular left as they are.</summary>
     DistanceMap,
+
+    /// <summary>decal_dirt: the vertex colour, by how much of the diffuse map's channels its mask takes; the normal and ambient left as they are.</summary>
+    Dirt,
 }
