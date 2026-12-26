@@ -273,7 +273,7 @@ public sealed class ObjectShelfTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void Its_search_finds_objects_the_keys_go_through_them_and_Enter_opens_the_one_picked()
+    public void Its_search_finds_objects_the_keys_go_through_them_and_Enter_places_the_one_picked()
     {
         WorldToolSettings.Objects = true;
         var (window, tab, world) = Open(Many, out _);
@@ -305,7 +305,11 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         TestWait.Pump(100);
         Assert.Contains(shelf.Tiles, tile => tile.Item == shelf.Picked);
         shelf.FocusTiles();
+        WorldObject? placed = null;
+        shelf.PlaceRequested += item => placed = item;
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Assert.Same(shelf.Picked, placed);
+        shelf.Open(shelf.Picked!);
         TestWait.Pump(50);
         TestWait.Until(() => session!.Tabs.Tabs.Count == 2, "the model's tab");
         Assert.True(session!.Tabs.Tabs[1].IsModelTab);

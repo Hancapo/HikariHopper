@@ -705,7 +705,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     };
 
     /// <summary>HikariHopper's GTA V world cache format: change it whenever what's cached changes.</summary>
-    private const string CacheVersion = "hh-gta-world-17";
+    private const string CacheVersion = "hh-gta-world-18";
 
     /// <summary>How many levels' caches are kept for a game: the ones read or made last.</summary>
     internal const int CachedLevels = 3;
@@ -955,7 +955,15 @@ internal static class GtaWorldCatalog
                 models.Add((file.NameHash.Value, extension));
             }
         return [.. archetypes.Where(entry => names.ContainsKey(entry.Key) && models.Contains((entry.Value.Asset.Hash, entry.Value.Asset.Extension)))
-            .Select(entry => new WorldObject(entry.Key, names[entry.Key], entry.Value.Asset, entry.Value.Radius, entry.Value.Source))
+            .Select(entry => new WorldObject(entry.Key, names[entry.Key], entry.Value.Asset, entry.Value.Radius, entry.Value.Source)
+            {
+                Center = entry.Value.Center,
+                Distance = entry.Value.Distance,
+                Flags = (ulong)entry.Value.Flags,
+                TimeFlags = entry.Value.TimeFlags,
+                FixedSize = entry.Value.Type == ArchetypeAssetType.Fragment,
+                Animated = entry.Value.Animated,
+            })
             .OrderBy(placeable => placeable.Name, StringComparer.Ordinal)];
     }
 
@@ -1314,6 +1322,12 @@ internal static class GtaWorldCache
                 Write(writer, placeable.Asset);
                 writer.Write(placeable.Radius);
                 writer.Write(sourceIndex[placeable.Source]);
+                Write(writer, placeable.Center);
+                writer.Write(placeable.Distance);
+                writer.Write(placeable.Flags);
+                writer.Write(placeable.TimeFlags);
+                writer.Write(placeable.FixedSize);
+                writer.Write(placeable.Animated);
             }
         }
         File.Move(temporary, path, overwrite: true);
@@ -1424,7 +1438,15 @@ internal static class GtaWorldCache
                 return null;
             var objects = new WorldObject[placeable];
             for (int i = 0; i < placeable; i++)
-                objects[i] = new WorldObject(reader.ReadUInt32(), reader.ReadString(), ReadAsset(reader), reader.ReadSingle(), sources[reader.ReadInt32()]);
+                objects[i] = new WorldObject(reader.ReadUInt32(), reader.ReadString(), ReadAsset(reader), reader.ReadSingle(), sources[reader.ReadInt32()])
+                {
+                    Center = Read(reader),
+                    Distance = reader.ReadSingle(),
+                    Flags = reader.ReadUInt64(),
+                    TimeFlags = reader.ReadUInt32(),
+                    FixedSize = reader.ReadBoolean(),
+                    Animated = reader.ReadBoolean(),
+                };
             return (maps, nodes, ambients, interiors, boxes, scales, objects);
         }
         catch (Exception error) when (error is IOException or EndOfStreamException or UnauthorizedAccessException or ArgumentException or IndexOutOfRangeException)

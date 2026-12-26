@@ -16,7 +16,7 @@ struct Rdr2PickMaterial {
 
 // A cut-out's holes aren't it: what's behind them is picked.
 @fragment
-fn fs_world_pick_masked(input: PickOutput) -> @location(0) vec2u {
+fn fs_world_pick_masked(input: PickOutput) -> @location(0) vec4u {
     var alpha = textureSample(base_texture, material_sampler, input.uv).a * material.base_colour_factor.a;
     if (((material.flags.w >> 3u) & 3u) == 2u) {
         alpha *= input.alpha;
@@ -24,7 +24,7 @@ fn fs_world_pick_masked(input: PickOutput) -> @location(0) vec2u {
     if (!rdr2_cutout_picks(alpha, material.flags.w, material.emission_alpha_layers.y)) {
         discard;
     }
-    return vec2u(pick_asset.id.x, input.source);
+    return picked(input.position, input.source);
 }
 
 // How much a decal shows, as Rdr2/material.wgsl draws it: its base colour's alpha, by its vertices' where they carry
@@ -39,11 +39,11 @@ fn rdr2_decal_coverage(input: PickOutput) -> f32 {
 
 // A decal is picked where it shows, at a quarter or more; what it lies on elsewhere.
 @fragment
-fn fs_world_pick_decal(input: PickOutput) -> @location(0) vec2u {
+fn fs_world_pick_decal(input: PickOutput) -> @location(0) vec4u {
     if (rdr2_decal_coverage(input) < 0.25) {
         discard;
     }
-    return vec2u(pick_asset.id.x, input.source);
+    return picked(input.position, input.source);
 }
 
 // A model of decals alone is outlined where they show, as they're picked.

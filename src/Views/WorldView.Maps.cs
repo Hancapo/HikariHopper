@@ -1,0 +1,368 @@
+using System.Diagnostics;
+using System.Numerics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using HikariHopper.Core;
+using HikariHopper.Rendering;
+using HikariHopper.ViewModels;
+using HikariHopper.Views.Controls;
+
+namespace HikariHopper.Views;
+
+// The user's maps in the world: their panel, placing an object of the shelf's where the pointer is, and taking one away.
+internal sealed partial class WorldView
+{
+    // Where an object being placed waits while the pointer is over no surface: far under the world.
+    private static readonly Matrix4x4 Away = Matrix4x4.CreateTranslation(0, 0, -5000);
+
+    // A step of the wheel's, in degrees: finer without snap.
+    private const float TurnStep = 5, SnappedTurnStep = 15;
+
+    // How far the pointer goes, in pixels, before the next object follows it after one is placed.
+    private const int NextAfter = 6;
+
+    // How often the surface under a still pointer is asked for again, as the world comes in or fades around it.
+    private static readonly TimeSpan SurfaceAgain = TimeSpan.FromMilliseconds(250);
+
+    private MapEdits? maps;
+    private IReadOnlyList<EditedMap> mapsOpen = [];
+    private long placedRevision = -1;
+
+    // The object being placed: where it is, how it's turned, and what its place was last asked for.
+    private PlacedObject? carried;
+    private Matrix4x4 carriedAt = Away;
+    private float turn;
+    private Vector3? surface;
+    private (int X, int Y)? placedPointer;
+    private ((int X, int Y) Pointer, OrbitCamera.State Camera, long At) asked;
+
+    /// <summary>The panel of the user's maps, beside the view (<see cref="WorldToolSettings.Maps"/>).</summary>
+    internal MapsPanel MapsPanel { get; } = new() { IsVisible = false };
+
+    /// <summary>What the mouse does while an object is being placed; for tests.</summary>
+    internal ViewportOverlay HintOverlay => hintOverlay;
+
+    private readonly ViewportOverlay hintOverlay;
+
+    /// <summary>The object being placed; none otherwise.</summary>
+    internal WorldObject? Placing => carried?.Item;
+
+    private void SetUpMaps()
+    {
+        MapsPanel.Left += Viewport.FocusViewport;
+        MapsPanel.Picked += Select;
+        MapsPanel.FrameRequested += placed =>
+        {
+            Select(placed);
+            FrameSelection();
+        };
+        MapsPanel.DeleteRequested += Delete;
+        MapsPanel.MenuRequested += OpenMapMenu;
+        Shelf.PlaceRequested += StartPlacing;
+        Shelf.MapRequested += OpenMapChooser;
+        Viewport.WheelTurned = Turn;
+        Viewport.DeletePressed += () =>
+        {
+            if (carried is null && Own() is { } own)
+                Delete(own);
+        };
+    }
+
+    // The user's maps of the world shown, or none: put in the world as they were left.
+    private void ShowMapsOf(MapEdits? now)
+    {
+        StopPlacing();
+        if (!ReferenceEquals(maps, now))
+        {
+            if (maps is not null)
+                maps.Changed -= OnMapsChanged;
+            maps = now;
+            if (maps is not null)
+                maps.Changed += OnMapsChanged;
+        }
+        MapsPanel.Maps = maps;
+        mapsOpen = [.. maps?.Maps ?? []];
+        placedRevision = -1;
+        PutPlaced();
+        OnMapsChanged();
+    }
+
+    private void OnMapsChanged()
+    {
+        Shelf.PlaceIn = maps?.Current?.Name;
+        if (maps is null)
+            return;
+        // What was done to a map closed can't be undone.
+        if (!mapsOpen.SequenceEqual(maps.Maps))
+        {
+            mapsOpen = [.. maps.Maps];
+            edits.Keep(mapsOpen);
+            if (Viewport.Renderer is { WorldPicked: { Node.Placed: true } } && Own() is null)
+                Viewport.Renderer.PickWorld(null);
+            ShowTools();
+        }
+        if (placedRevision != maps.Revision)
+            TellStreamer();
+    }
+
+    // The renderer stands each where it is now, which a new one, or a world streamed again, doesn't know.
+    private void PutPlaced()
+    {
+        if (Viewport.Renderer is not { } renderer)
+            return;
+        foreach (PlacedObject placed in maps?.Maps.SelectMany(map => map.Objects) ?? [])
+            renderer.MoveWorldPlacement(placed.Node, -1, placed.Transform);
+        if (carried is not null)
+            renderer.MoveWorldPlacement(carried.Node, -1, carriedAt);
+    }
+
+    private void TellStreamer()
+    {
+        placedRevision = maps?.Revision ?? -1;
+        streamer?.SetPlaced([.. maps?.Maps.SelectMany(map => map.Objects).Select(placed => (placed.Node, placed.Transform)) ?? []], carried?.Node);
+    }
+
+    // ---------------- Placing ----------------
+
+    /// <summary>An object of the shelf's follows the pointer over the world, placed by each click, until Escape.</summary>
+    internal void StartPlacing(WorldObject item)
+    {
+        if (maps is null || bridge is not { InWorld: true } || streamer is null)
+            return;
+        ReleaseGizmo();
+        Viewport.Renderer?.PickWorld(null);
+        hoverPointer = null;
+        placedPointer = null;
+        TakeUp(maps.Make(item, Away));
+        ShowTools();
+        Viewport.FocusViewport();
+    }
+
+    private void TakeUp(PlacedObject? placed)
+    {
+        carried = placed;
+        carriedAt = Away;
+        surface = null;
+        asked = default;
+        if (placed is not null)
+            Viewport.Renderer?.MoveWorldPlacement(placed.Node, -1, Away);
+        TellStreamer();
+    }
+
+    /// <summary>The object following the pointer is let go of.</summary>
+    internal void StopPlacing()
+    {
+        if (carried is null)
+            return;
+        TakeUp(null);
+        ShowTools();
+    }
+
+    private bool Turn(float steps)
+    {
+        if (carried is null)
+            return false;
+        float step = WorldToolSettings.Snap ? SnappedTurnStep : TurnStep;
+        turn = MathF.IEEERemainder(MathF.Round(turn / step + steps) * step, 360);
+        return true;
+    }
+
+    /// <summary>
+    /// Before each frame, while an object is being placed: it stands on the surface last found under the pointer, turned
+    /// as the wheel has it, and where that is now is asked for, with the pointer or the camera moved or a moment gone by.
+    /// </summary>
+    private void CarryAlong(ViewportRenderer renderer)
+    {
+        if (renderer.TakeWorldSurface(out Vector3? found))
+            surface = found;
+        if (carried is null || hoverPointer is not { } pointer)
+            return;
+        if (placedPointer is { } last && Math.Abs(pointer.X - last.X) + Math.Abs(pointer.Y - last.Y) < NextAfter)
+        {
+            surface = null;
+            return;
+        }
+        placedPointer = null;
+        OrbitCamera.State camera = renderer.Camera.Current;
+        if ((asked.Pointer != pointer || asked.Camera != camera || Stopwatch.GetElapsedTime(asked.At) > SurfaceAgain)
+            && renderer.AskWorldSurface(pointer.X, pointer.Y, carried.Node))
+            asked = (pointer, camera, Stopwatch.GetTimestamp());
+        CarryTo(surface, renderer);
+    }
+
+    private void CarryTo(Vector3? at, ViewportRenderer? renderer)
+    {
+        Matrix4x4 to = at is { } stands ? Matrix4x4.CreateRotationZ(turn * MathF.PI / 180) * Matrix4x4.CreateTranslation(stands) : Away;
+        if (to == carriedAt || carried is null)
+            return;
+        carriedAt = to;
+        renderer?.MoveWorldPlacement(carried.Node, -1, to);
+    }
+
+    /// <summary>
+    /// The object is placed where it is, in the map picked (a new one if there's none), and another like it follows the
+    /// pointer once it moves on.
+    /// </summary>
+    internal void PlaceHere()
+    {
+        if (carried is not { } placed || maps is null || carriedAt == Away)
+            return;
+        EditedMap map = maps.Current ?? maps.New();
+        maps.Move(placed, carriedAt);
+        maps.Add(map, placed);
+        edits.Add(new WorldEdit(placed.Node, -1, null, placed.Transform) { Kind = WorldEditKind.Placed, Own = (map, placed, map.Objects.Count - 1) });
+        placedPointer = hoverPointer;
+        TakeUp(maps.Make(placed.Item, Away));
+        ShowTools();
+    }
+
+    /// <summary>Stands the object being placed at a spot, as the surface under the pointer does; for tests.</summary>
+    internal void CarryTo(Vector3 at) => CarryTo(at, Viewport.Renderer);
+
+    // ---------------- The user's objects ----------------
+
+    // The object picked in the view, when it's one of the user's.
+    private PlacedObject? Own() => Viewport.Renderer?.WorldPicked is { } pick ? maps?.Find(pick.Node) : null;
+
+    private void Select(PlacedObject placed)
+    {
+        StopPlacing();
+        ReleaseGizmo();
+        Viewport.Renderer?.PickWorld(new WorldPick(placed.Node.Asset, placed.Node, -1, placed.Transform));
+        ShowTools();
+    }
+
+    /// <summary>Takes an object of the user's out of its map.</summary>
+    internal void Delete(PlacedObject placed)
+    {
+        if (maps?.MapOf(placed) is not { } map)
+            return;
+        ReleaseGizmo();
+        Unpick(placed);
+        int at = maps.Remove(placed);
+        edits.Add(new WorldEdit(placed.Node, -1, placed.Transform, null) { Kind = WorldEditKind.Removed, Own = (map, placed, at) });
+        ShowTools();
+    }
+
+    private void Unpick(PlacedObject placed)
+    {
+        if (Viewport.Renderer is { WorldPicked: { } pick } renderer && ReferenceEquals(pick.Node, placed.Node))
+            renderer.PickWorld(null);
+    }
+
+    // An edit taken back, or made again.
+    private void Apply(WorldEdit edit, bool back)
+    {
+        if (edit.Own is not var (map, placed, at) || maps is null)
+        {
+            Viewport.Renderer?.MoveWorldPlacement(edit.Node, edit.Instance, back ? edit.Before : edit.After);
+            ShowValues();
+            return;
+        }
+        if (edit.Kind == WorldEditKind.Moved)
+        {
+            Matrix4x4 to = (back ? edit.Before : edit.After) ?? placed.Transform;
+            Viewport.Renderer?.MoveWorldPlacement(edit.Node, -1, to);
+            maps.Move(placed, to);
+            ShowValues();
+            return;
+        }
+        if (edit.Kind == WorldEditKind.Placed == back)
+        {
+            Unpick(placed);
+            maps.Remove(placed);
+        }
+        else
+        {
+            maps.Add(map, placed, at);
+        }
+        ShowTools();
+    }
+
+    // What a placement picked is called and where it's from: a map of the user's, or the game's.
+    private WorldPlacement? Describe(WorldPick pick)
+    {
+        if (maps?.Find(pick.Node) is not { } own)
+            return bridge?.DescribePlacement(pick);
+        return new WorldPlacement(own.Item.Name, $"in {maps.MapOf(own)?.Name}", ModelOf(own.Item), null, pick.Position);
+    }
+
+    // ---------------- The maps' menus ----------------
+
+    private void OpenMapMenu(MapLine line, Point at)
+    {
+        if (maps is not { } all)
+            return;
+        EditedMap map = line.Map;
+        if (line.Object is { } placed)
+        {
+            OpenMenu(MapsPanel, at, placed.Item.Name, $"in {map.Name}", items =>
+            {
+                items.Item("focus", "Go to it", () =>
+                {
+                    Select(placed);
+                    FrameSelection();
+                });
+                items.Item("trash-2", "Delete", () => Delete(placed));
+            });
+            return;
+        }
+        OpenMenu(MapsPanel, at, map.Name, map.File ?? "Not saved yet", items =>
+        {
+            items.Item("save", "Save", () => _ = MapSaving.Save(all, [map]), map.Changed);
+            items.Item("folder", "Save in another folder…", () => _ = MapSaving.Save(all, [map], elsewhere: true), map.Changed || map.File is not null);
+            items.Item("pencil", "Rename", () => MapsPanel.Rename(map));
+            items.Separator();
+            items.Item("x", "Close", () => _ = CloseMap(all, map));
+        });
+    }
+
+    // A map with something not saved is asked about first.
+    private async Task CloseMap(MapEdits all, EditedMap map)
+    {
+        if (map.Changed && this.FindAncestorOfType<ExplorerScreen>() is { } anchor)
+        {
+            var file = new UnsavedFile($"{map.Name}.ymap", "World", bridge, () => MapSaving.Save(all, [map]), () => { });
+            var prompt = new UnsavedFilesDialog([file], "the map closes");
+            UnsavedChoice choice = await prompt.Ask(anchor);
+            if (choice == UnsavedChoice.Cancel)
+                return;
+            bool saved = choice != UnsavedChoice.Save || await file.Save();
+            prompt.Close();
+            if (!saved)
+                return;
+        }
+        all.Close(map);
+    }
+
+    private DropdownWindow? chooser;
+
+    // The maps to place in, above the shelf's button.
+    private void OpenMapChooser(Control button)
+    {
+        if (chooser is not null || maps is not { } all)
+        {
+            chooser?.Close();
+            return;
+        }
+        var rows = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 200 };
+        foreach (EditedMap map in all.Maps)
+            Row(ReferenceEquals(map, all.Current) ? "check" : "", map.Name, () => all.Current = map);
+        rows.Children.Add(new RetroMenuSeparator());
+        Row("plus", "New map", MapsPanel.NewMap);
+        chooser = DropdownWindow.OpenAbove(button, rows, 4, right: true);
+        if (chooser is not null)
+            chooser.Closed += (_, _) => chooser = null;
+        void Row(string icon, string text, Action action)
+        {
+            var row = new PartsPanel.MenuRowItem(icon, text, "");
+            row.Triggered += () =>
+            {
+                chooser?.Close();
+                action();
+            };
+            rows.Children.Add(row);
+        }
+    }
+}

@@ -272,6 +272,11 @@ public sealed class ExplorerSession : IStartupSession
                     return;
                 }
             }
+            else
+            {
+                foreach (UnsavedFile file in files)
+                    file.Discard?.Invoke();
+            }
             close();
         }
         finally

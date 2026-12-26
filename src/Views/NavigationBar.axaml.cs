@@ -25,6 +25,8 @@ public partial class NavigationBar : UserControl
     {
         InitializeComponent();
         BookmarkButton.Click += (_, _) => ToggleBookmark();
+        SaveMapsButton.Click += (_, _) => _ = Bridge?.SaveMaps();
+        ThemedToolTip.Set(SaveMapsButton, "Save the maps changed  Ctrl+S");
         PointerClick.Attach(RootSegment, _ => OnRootClicked(), () => Bridge?.HasWorkspace == true);
         ViewModeSwitch.SideRequested += (_, side) => Bridge?.SetViewMode(side == 1 ? "grid" : "list");
         // Its room set before it is shown, so the first width isn't animated to.
@@ -77,6 +79,7 @@ public partial class NavigationBar : UserControl
             new WindowShortcut("Ctrl+L", () => FilesShown, BeginAddressEdit),
             new WindowShortcut("Ctrl+D", () => !EditingAddress && Bridge?.CanBookmark == true, ToggleBookmark),
             new WindowShortcut("Alt+D", () => FilesShown, BeginAddressEdit),
+            new WindowShortcut("Ctrl+S", () => Bridge is { InWorld: true, MapsUnsaved: > 0 }, () => _ = Bridge!.SaveMaps()),
             new WindowShortcut("Alt+Left", () => Bridge?.GoBack()),
             new WindowShortcut("Alt+Right", () => Bridge?.GoForward()),
             new WindowShortcut("Back", () => Bridge?.InWorld != true, () => Bridge?.GoUp()));
@@ -127,6 +130,7 @@ public partial class NavigationBar : UserControl
     {
         bool world = Bridge?.InWorld == true;
         UpButton.IsVisible = !world;
+        RefreshMaps();
         CoordinatesBar.IsVisible = world;
         ViewModeSlot.IsVisible = !world;
         if (world)
@@ -138,6 +142,17 @@ public partial class NavigationBar : UserControl
         {
             RefreshSearchRow();
         }
+    }
+
+    private void RefreshMaps()
+    {
+        int unsaved = Bridge?.MapsUnsaved ?? 0;
+        string note = Bridge?.MapsNote ?? "";
+        MapsBox.IsVisible = Bridge?.InWorld == true && (unsaved > 0 || note.Length > 0);
+        SaveMapsButton.IsVisible = unsaved > 0;
+        MapsText.Text = note.Length > 0 ? note : unsaved == 1 ? "1 map changed" : $"{unsaved} maps changed";
+        MapsText.Foreground = Bridge?.MapsFailed == true ? Ui.Theme.Error : Ui.Theme.TextDim;
+        ThemedToolTip.Set(MapsText, Bridge?.MapsFailed == true ? note : "");
     }
 
     /// <summary>The "…" mark the leading segments fold into when the path doesn't fit.</summary>
@@ -192,6 +207,10 @@ public partial class NavigationBar : UserControl
             case nameof(ExplorerViewModel.ShownViewMode):
             case nameof(ExplorerViewModel.CanChooseViewMode):
                 RefreshViewMode();
+                break;
+            case nameof(ExplorerViewModel.MapsUnsaved):
+            case nameof(ExplorerViewModel.MapsNote):
+                RefreshMaps();
                 break;
             case nameof(ExplorerViewModel.InWorld):
                 RefreshBookmark();

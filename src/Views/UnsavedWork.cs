@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using HikariHopper.Core;
 using HikariHopper.ViewModels;
 
 namespace HikariHopper.Views;
@@ -7,11 +8,15 @@ namespace HikariHopper.Views;
 /// A file open with changes not saved: its name, where it is open ("Texture editor · tab 2"), the tab that has it,
 /// how its own editor saves it, and how that editor is brought forward to show why it couldn't.
 /// </summary>
-public sealed record UnsavedFile(string Name, string Where, ExplorerViewModel? Tab, Func<Task<bool>> Save, Action BringForward);
+public sealed record UnsavedFile(string Name, string Where, ExplorerViewModel? Tab, Func<Task<bool>> Save, Action BringForward)
+{
+    /// <summary>Lets go of it unsaved, for one that would outlive the tab; null for one that goes with it.</summary>
+    public Action? Discard { get; init; }
+}
 
 /// <summary>
 /// What the session has unsaved, everywhere or in one tab: the text viewers' edits, the 3D viewers' shader values and textures, and
-/// each tab's texture document. It knows which saves are being written, waits for them, and saves the files as their
+/// each tab's texture document; and the maps made in a game's world, which are all its tabs' and go with the last. It knows which saves are being written, waits for them, and saves the files as their
 /// own editors do.
 /// </summary>
 internal sealed class UnsavedWork
@@ -58,6 +63,23 @@ internal sealed class UnsavedWork
                 files.Add(new UnsavedFile(textures.SourceName, Where("Texture editor", each), each, textures.SaveDocument,
                     () => BringForward(each, textures == each.TextureViewer ? session.TextureEditors.GetValueOrDefault(each) : session.ModelTextureEditor(each))));
             }
+        }
+        foreach (MapEdits maps in MapEdits.All)
+        {
+            ExplorerViewModel[] owners = [.. session.Tabs.Tabs.Where(each => each.Maps == maps)];
+            if (tab is not null && (owners.Length != 1 || owners[0] != tab))
+                continue;
+            ExplorerViewModel? owner = owners.FirstOrDefault();
+            string extension = maps.Edition.Game.Module.MapFormat(maps.Edition)?.Extension ?? "";
+            foreach (EditedMap map in maps.Maps.Where(map => map.Changed))
+                files.Add(new UnsavedFile(map.Name + extension, Where("World", owner), owner, () => MapSaving.Save(maps, [map]), () =>
+                {
+                    BringForward(owner, null);
+                    owner?.ShowWorld();
+                })
+                {
+                    Discard = () => maps.Close(map),
+                });
         }
         return files;
     }

@@ -1,17 +1,36 @@
 using System.Numerics;
+using HikariHopper.Core;
 using HikariHopper.Rendering.World;
 
 namespace HikariHopper.Rendering;
 
+/// <summary>What an edit did.</summary>
+internal enum WorldEditKind
+{
+    Moved,
+
+    /// <summary>One of the user's objects was put in its map.</summary>
+    Placed,
+
+    /// <summary>One of the user's objects was taken out of its map.</summary>
+    Removed,
+}
+
 /// <summary>
 /// A placement moved in the session: which (its node and instance, -1 for none), where it stood before (null for its
-/// map's transform) and where it stands after.
+/// map's transform) and where it stands after. Or an object of the user's placed or taken away (<see cref="Kind"/>).
 /// </summary>
-internal sealed record WorldEdit(WorldLodNode Node, int Instance, Matrix4x4? Before, Matrix4x4? After);
+internal sealed record WorldEdit(WorldLodNode Node, int Instance, Matrix4x4? Before, Matrix4x4? After)
+{
+    public WorldEditKind Kind { get; init; }
+
+    /// <summary>One of the user's: the object, the map it's in, and its place in it. Null for the game's.</summary>
+    public (EditedMap Map, PlacedObject Object, int At)? Own { get; init; }
+}
 
 /// <summary>
 /// The session's edits to the world, in the order made, for undo and redo: undoing one puts its placement back where it
-/// stood before, redoing it where it stood after. A new edit forgets what was undone. Nothing is saved.
+/// stood before, redoing it where it stood after. A new edit forgets what was undone.
 /// </summary>
 internal sealed class WorldEditHistory
 {
@@ -51,6 +70,13 @@ internal sealed class WorldEditHistory
         undone.RemoveAt(undone.Count - 1);
         done.Add(edit);
         return edit;
+    }
+
+    /// <summary>Forgets the edits to maps that aren't open any more.</summary>
+    public void Keep(IReadOnlyList<EditedMap> open)
+    {
+        done.RemoveAll(edit => edit.Own is var (map, _, _) && !open.Contains(map));
+        undone.RemoveAll(edit => edit.Own is var (map, _, _) && !open.Contains(map));
     }
 
     /// <summary>Forgets every edit, with the world they were made in.</summary>

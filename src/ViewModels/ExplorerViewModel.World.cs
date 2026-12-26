@@ -169,6 +169,7 @@ public sealed partial class ExplorerViewModel
             world.IndexChanged += OnWorldIndexChanged;
         }
         world.Load();
+        AttachMaps();
         PublishWorldIndex();
     }
 
@@ -180,6 +181,7 @@ public sealed partial class ExplorerViewModel
             world.IndexChanged -= OnWorldIndexChanged;
         }
         world = null;
+        DetachMaps();
     }
 
     // Raised on the thread making the index: told on the UI thread.

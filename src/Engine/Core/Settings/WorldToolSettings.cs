@@ -20,6 +20,8 @@ public static class WorldToolSettings
     public const string ToolbarKey = "world/toolbar";
     public const string ObjectsKey = "world/objects";
     public const string ObjectsHeightKey = "world/objectsHeight";
+    public const string MapsKey = "world/maps";
+    public const string MapsFolderKey = "world/mapsFolder";
     public const string ToolKey = "world/tool";
     public const string LocalKey = "world/localSpace";
     public const string SnapKey = "world/snap";
@@ -47,6 +49,19 @@ public static class WorldToolSettings
         get => AppSettings.GetInt(ObjectsHeightKey, 328);
         set => Set(ObjectsHeightKey, ObjectsHeight, value);
     }
+
+    /// <summary>Whether the panel of the user's maps is open beside the world; off by default.</summary>
+    public static bool Maps
+    {
+        get => AppSettings.GetInt(MapsKey, 0) != 0;
+        set => Set(MapsKey, Maps ? 1 : 0, value ? 1 : 0);
+    }
+
+    /// <summary>The folder the user's maps are saved to, for an edition of a game; empty until one is picked.</summary>
+    public static string MapsFolder(string edition) => AppSettings.GetString($"{MapsFolderKey}/{edition}");
+
+    /// <summary>Keeps the folder an edition's maps are saved to.</summary>
+    public static void SetMapsFolder(string edition, string folder) => AppSettings.SetString($"{MapsFolderKey}/{edition}", folder);
 
     /// <summary>The tool in hand; Select by default, and while the toolbar is hidden.</summary>
     public static WorldTool Tool

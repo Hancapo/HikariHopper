@@ -448,6 +448,12 @@ internal sealed partial class ViewportHost : NativeControlHost
     /// <summary>The pointer moved over the view, in swap chain pixels, with no button held.</summary>
     internal Action<int, int>? PointerMoved { get; set; }
 
+    /// <summary>Asked as the wheel turns, with its steps: true takes them, rather than the camera.</summary>
+    internal Func<float, bool>? WheelTurned { get; set; }
+
+    /// <summary>Delete was pressed while the viewport had the keyboard.</summary>
+    public event Action? DeletePressed;
+
     /// <summary>The swap chain's size in pixels, which the pointer's pixels are in.</summary>
     internal (int Width, int Height) SurfaceSize => (surfaceWidth, surfaceHeight);
 
@@ -937,6 +943,8 @@ internal sealed partial class ViewportHost : NativeControlHost
                 (int overX, int overY) = Point(lParam);
                 PointerMoved?.Invoke(overX, overY);
                 return null;
+            case Wheel when WheelTurned?.Invoke((short)((wParam >> 16) & 0xffff) / 120f) == true:
+                return 0;
             case Wheel when r.Camera.Free:
                 r.Camera.Accelerate((short)((wParam >> 16) & 0xffff) / 120f);
                 float speed = r.Camera.Speed;
@@ -958,6 +966,9 @@ internal sealed partial class ViewportHost : NativeControlHost
                 return 0;
             case KeyPressed when wParam == 0x1B:
                 Dispatcher.UIThread.Post(() => EscapePressed?.Invoke());
+                return 0;
+            case KeyPressed when wParam == 0x2E:
+                Dispatcher.UIThread.Post(() => DeletePressed?.Invoke());
                 return 0;
             case KeyPressed when (uint)wParam is >= 0x41 and <= 0x5A && GetKeyState(0x11) < 0 && GetKeyState(0x12) >= 0:
                 char command = (char)wParam;

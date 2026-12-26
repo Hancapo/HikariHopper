@@ -15,11 +15,11 @@ struct GtaPickMaterial {
 @group(1) @binding(2) var diffuse_map: texture_2d<f32>;
 
 @fragment
-fn fs_world_pick_masked(input: PickOutput) -> @location(0) vec2u {
+fn fs_world_pick_masked(input: PickOutput) -> @location(0) vec4u {
     if (textureSample(diffuse_map, surface_sampler, input.uv).a < min(material.values[3].x, 128.5 / 255.0)) {
         discard;
     }
-    return vec2u(pick_asset.id.x, input.source);
+    return picked(input.position, input.source);
 }
 
 // How much a decal shows, as it's drawn.
@@ -36,11 +36,11 @@ fn gta_decal_coverage(input: PickOutput) -> f32 {
 
 // A decal is picked where it shows, at a quarter or more; what it lies on elsewhere.
 @fragment
-fn fs_world_pick_decal(input: PickOutput) -> @location(0) vec2u {
+fn fs_world_pick_decal(input: PickOutput) -> @location(0) vec4u {
     if (gta_decal_coverage(input) < 0.25) {
         discard;
     }
-    return vec2u(pick_asset.id.x, input.source);
+    return picked(input.position, input.source);
 }
 
 // A model of decals alone is outlined where they show, as they're picked.
