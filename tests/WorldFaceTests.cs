@@ -10,6 +10,7 @@ using HikariHopper.Core;
 using HikariHopper.Rendering.World;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
+using HikariHopper.Views.Controls;
 using HikariHopper.Games.Gta5;
 using HikariHopper.Games.Rdr2;
 
@@ -199,6 +200,45 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.True(navigation.SearchBox.IsVisible);
         Assert.False(navigation.CoordinatesBar.IsVisible);
         Assert.False(status.TimeWell.IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_magnet_dropdown_edits_the_gizmos_snap_steps()
+    {
+        var toolbar = new WorldToolbar();
+        var window = new Window { Content = toolbar, SizeToContent = SizeToContent.WidthAndHeight };
+        window.Show();
+        toolbar.OptionsButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        TestWait.Pump(60);
+        DropdownWindow dropdown = Assert.IsType<DropdownWindow>(toolbar.OptionsWindow);
+        Assert.True(toolbar.OptionsButton.Sunken);
+        ScrubField[] fields = dropdown.GetVisualDescendants().OfType<ScrubField>().ToArray();
+        Assert.Equal([.5f, 15, .1f], fields.Select(f => f.Value));
+        Assert.False(WorldToolSettings.Snap);
+        static void Type(ScrubField field, string text)
+        {
+            field.StartTyping();
+            field.Editor!.Text = text;
+            field.FinishTyping(true);
+        }
+        Type(fields[0], "0");
+        Assert.Equal(.001f, fields[0].Value);
+        Type(fields[0], "0,125");
+        Type(fields[1], "22.5");
+        Type(fields[2], "0.25");
+        Find<OnOffSwitch>(dropdown).IsOn = true;
+        Assert.True(toolbar.SnapButton.Sunken);
+        Assert.Equal(.125f, WorldToolSettings.SnapStep(WorldTool.Move));
+        Assert.Equal(22.5f, WorldToolSettings.SnapStep(WorldTool.Rotate));
+        Assert.Equal(.25f, WorldToolSettings.SnapStep(WorldTool.Scale));
+        var strip = new WorldValuesStrip();
+        WorldToolSettings.Tool = WorldTool.Rotate;
+        strip.Show("roof", Matrix4x4.Identity);
+        Assert.Contains("snap 22.5°", strip.Text);
+        window.Hide();
+        Assert.Null(toolbar.OptionsWindow);
+        Assert.False(toolbar.OptionsButton.Sunken);
         window.Close();
     }
 

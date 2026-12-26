@@ -19,6 +19,8 @@ internal sealed class WorldToolbar : Border
     private readonly Dictionary<WorldTool, ChromeToolButton> tools = [];
     private readonly ChromeToolButton space;
     private readonly ChromeToolButton snap;
+    private DropdownWindow? dropdown;
+    private long closedAt;
 
     public WorldToolbar()
     {
@@ -31,7 +33,10 @@ internal sealed class WorldToolbar : Border
             Tool(WorldTool.Scale, "scale", "Scale  4")));
         space = Button("globe", "World axes", () => WorldToolSettings.Local = !WorldToolSettings.Local);
         snap = Button("snap", "Snap to steps", () => WorldToolSettings.Snap = !WorldToolSettings.Snap);
-        row.Children.Add(Group(space, snap));
+        OptionsButton = Button("caretDown", "Snap options", ToggleOptions);
+        OptionsButton.Width = 20;
+        OptionsButton.IconSize = 12;
+        row.Children.Add(Group(space, snap, OptionsButton));
         Frame = Button("frame", "Frame the selection  F", () => FrameRequested?.Invoke());
         row.Children.Add(Group(Frame));
         Undo = Button("undo", "Undo  Ctrl+Z", () => UndoRequested?.Invoke());
@@ -43,7 +48,11 @@ internal sealed class WorldToolbar : Border
             WorldToolSettings.Changed += Refresh;
             Refresh();
         };
-        DetachedFromVisualTree += (_, _) => WorldToolSettings.Changed -= Refresh;
+        DetachedFromVisualTree += (_, _) =>
+        {
+            WorldToolSettings.Changed -= Refresh;
+            dropdown?.Close();
+        };
         Refresh();
     }
 
@@ -74,6 +83,42 @@ internal sealed class WorldToolbar : Border
     /// <summary>The snap switch; for tests.</summary>
     internal ChromeToolButton SnapButton => snap;
 
+    internal ChromeToolButton OptionsButton { get; }
+
+    internal DropdownWindow? OptionsWindow => dropdown;
+
+    private void ToggleOptions()
+    {
+        if (dropdown is not null)
+        {
+            dropdown.Close();
+            return;
+        }
+        // A click on the arrow may already have dismissed the window on pointer down.
+        if (Ui.MotionClock.Since(closedAt).TotalMilliseconds < 400 || TopLevel.GetTopLevel(this) is not Window overlay)
+            return;
+        var options = new WorldSnapOptions();
+        dropdown = DropdownWindow.OpenUnder(OptionsButton, options, 4);
+        if (dropdown is null)
+            return;
+        Set(OptionsButton, true);
+        overlay.PropertyChanged += OverlayChanged;
+        dropdown.Closing += (_, _) => options.FinishTyping();
+        dropdown.Closed += (_, _) =>
+        {
+            overlay.PropertyChanged -= OverlayChanged;
+            dropdown = null;
+            closedAt = Ui.MotionClock.Timestamp;
+            Set(OptionsButton, false);
+        };
+
+        void OverlayChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property == IsVisibleProperty && !overlay.IsVisible)
+                dropdown?.Close();
+        }
+    }
+
     /// <summary>Shows the tool in hand and the switches as the settings have them.</summary>
     public void Refresh()
     {
@@ -85,6 +130,7 @@ internal sealed class WorldToolbar : Border
         AutomationProperties.SetName(space, local ? "Local axes" : "World axes");
         Set(space, false);
         Set(snap, WorldToolSettings.Snap);
+        Set(OptionsButton, dropdown is not null);
         foreach (ChromeToolButton button in new[] { Frame, Undo, Redo })
             Set(button, false);
     }
@@ -96,7 +142,7 @@ internal sealed class WorldToolbar : Border
         return button;
     }
 
-    private static ChromeToolButton Button(string icon, string tip, Action click)
+    private ChromeToolButton Button(string icon, string tip, Action click)
     {
         var button = new ChromeToolButton
         {
@@ -112,7 +158,13 @@ internal sealed class WorldToolbar : Border
         ToolTip.SetShowOnDisabled(button, true);
         ThemedToolTip.Set(button, tip);
         AutomationProperties.SetName(button, tip.Split("  ")[0]);
-        button.Click += (_, _) => click();
+        button.Click += (_, _) =>
+        {
+            // The toolbar doesn't take focus, so its other buttons won't deactivate the dropdown.
+            if (button != OptionsButton)
+                dropdown?.Close();
+            click();
+        };
         button.PropertyChanged += (_, e) =>
         {
             if (e.Property == IsEnabledProperty)

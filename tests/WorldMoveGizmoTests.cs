@@ -76,6 +76,10 @@ public sealed class WorldMoveGizmoTests
         // With snap, in whole half metres.
         Vector3 snapped = gizmo.Offset(GizmoHandle.X, pressed, now, 0.5f);
         Assert.Equal(MathF.Round((2.3f - pressed.X) / .5f) * .5f, snapped.X, 4);
+        GizmoPress press = gizmo.Press(GizmoHandle.X, camera, Width, Height, onX)!.Value;
+        Vector2 target = Screen(camera, pressed + new Vector3(.32f, 0, 0));
+        Matrix4x4 quarter = gizmo.Drag(press, Matrix4x4.Identity, camera, Width, Height, target, snap: .25f)!.Value;
+        Assert.Equal(.25f, quarter.Translation.X, 4);
         // In a plane, both its axes, and nothing across it.
         Vector3 planar = gizmo.Offset(GizmoHandle.XZ, Vector3.Zero, new Vector3(1.26f, 7, -0.74f), 0.5f);
         Assert.Equal(new Vector3(1.5f, 0, -0.5f), planar);
@@ -101,18 +105,20 @@ public sealed class WorldMoveGizmoTests
             return centre + new Vector2(from.X * MathF.Cos(a) + from.Y * MathF.Sin(a), -from.X * MathF.Sin(a) + from.Y * MathF.Cos(a));
         }
         GizmoPress press = gizmo.Press(GizmoHandle.Y, camera, Width, Height, onY)!.Value;
-        Matrix4x4 turned = gizmo.Drag(press, Matrix4x4.Identity, camera, Width, Height, Round(32), snap: true)!.Value;
+        Matrix4x4 turned = gizmo.Drag(press, Matrix4x4.Identity, camera, Width, Height, Round(32), snap: 15)!.Value;
         Vector3 x = Vector3.TransformNormal(Vector3.UnitX, turned);
         Assert.Equal(0, x.Y, 4);
         Assert.Equal(30, MathF.Acos(Math.Clamp(x.X, -1, 1)) * 180 / MathF.PI, 2);
         // Counter-clockwise on screen, with Y pointing away from the camera: X turns up (towards +Z).
         Assert.True(x.Z > 0);
-        Matrix4x4 free = gizmo.Drag(press, Matrix4x4.Identity, camera, Width, Height, Round(32), snap: false)!.Value;
+        Matrix4x4 custom = gizmo.Drag(press, Matrix4x4.Identity, camera, Width, Height, Round(32), snap: 45)!.Value;
+        Assert.Equal(45, float.RadiansToDegrees(MathF.Acos(custom.M11)), 2);
+        Matrix4x4 free = gizmo.Drag(press, Matrix4x4.Identity, camera, Width, Height, Round(32), snap: null)!.Value;
         Assert.Equal(32, MathF.Acos(Math.Clamp(Vector3.TransformNormal(Vector3.UnitX, free).X, -1, 1)) * 180 / MathF.PI, 1);
         // It turns about its origin: a placement elsewhere stays where it is.
         RotateGizmo away = RotateGizmo.For(Matrix4x4.CreateTranslation(5, 0, 0), local: false, camera, Height);
         Matrix4x4 there = away.Drag(new GizmoPress(GizmoHandle.Z, Vector3.UnitZ, 0), Matrix4x4.CreateTranslation(5, 0, 0), camera, Width, Height,
-            Screen(camera, new Vector3(5, 0, 0)) + new Vector2(0, -50), snap: false)!.Value;
+            Screen(camera, new Vector3(5, 0, 0)) + new Vector2(0, -50), snap: null)!.Value;
         Assert.True(Vector3.Distance(there.Translation, new Vector3(5, 0, 0)) < 1e-4f);
     }
 
@@ -131,16 +137,19 @@ public sealed class WorldMoveGizmoTests
         static Vector3 Scale(Matrix4x4 m) { Matrix4x4.Decompose(m, out Vector3 s, out _, out _); return s; }
         // Twice as far out along X: X and Y twice, Z as it was.
         GizmoPress x = gizmo.Press(GizmoHandle.X, camera, Width, Height, onX)!.Value;
-        Vector3 wider = Scale(gizmo.Drag(x, placed, camera, Width, Height, centre + (onX - centre) * 2, snap: false)!.Value);
+        Vector3 wider = Scale(gizmo.Drag(x, placed, camera, Width, Height, centre + (onX - centre) * 2, snap: null)!.Value);
         Assert.Equal(new Vector3(3, 3, 2), new Vector3(MathF.Round(wider.X, 3), MathF.Round(wider.Y, 3), MathF.Round(wider.Z, 3)));
         // Z alone, in tenths with snap.
         GizmoPress z = gizmo.Press(GizmoHandle.Z, camera, Width, Height, onZ)!.Value;
-        Vector3 taller = Scale(gizmo.Drag(z, placed, camera, Width, Height, centre + (onZ - centre) * 1.33f, snap: true)!.Value);
+        Vector3 taller = Scale(gizmo.Drag(z, placed, camera, Width, Height, centre + (onZ - centre) * 1.33f, snap: .1f)!.Value);
         Assert.Equal(1.5f, taller.X, 4);
         Assert.Equal(2.7f, taller.Z, 4);
+        Vector3 coarse = Scale(gizmo.Drag(z, placed, camera, Width, Height, centre + (onZ - centre) * 1.33f, snap: .4f)!.Value);
+        Assert.Equal(1.5f, coarse.X, 4);
+        Assert.Equal(2.8f, coarse.Z, 4);
         // The ring: all of it, evenly.
         GizmoPress ring = gizmo.Press(GizmoHandle.View, camera, Width, Height, centre + new Vector2(10, 0))!.Value;
-        Vector3 half = Scale(gizmo.Drag(ring, placed, camera, Width, Height, centre + new Vector2(5, 0), snap: false)!.Value);
+        Vector3 half = Scale(gizmo.Drag(ring, placed, camera, Width, Height, centre + new Vector2(5, 0), snap: null)!.Value);
         Assert.Equal(new Vector3(.75f, .75f, 1), new Vector3(MathF.Round(half.X, 3), MathF.Round(half.Y, 3), MathF.Round(half.Z, 3)));
     }
 

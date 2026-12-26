@@ -212,10 +212,10 @@ internal readonly record struct MoveGizmo(Vector3 Origin, Vector3 X, Vector3 Y, 
     public GizmoPress? Press(GizmoHandle handle, OrbitCamera camera, float width, float height, Vector2 pointer) =>
         PointOn(handle, camera, width, height, pointer) is { } at ? new GizmoPress(handle, at, 0) : null;
 
-    /// <summary>The transform a drag from a press to the pointer gives: moved by where the pointer now meets the handle, in half metres with snap.</summary>
-    public Matrix4x4? Drag(GizmoPress press, Matrix4x4 pressed, OrbitCamera camera, float width, float height, Vector2 pointer, bool snap) =>
+    /// <summary>The transform a drag gives, snapped in metres when a step is given.</summary>
+    public Matrix4x4? Drag(GizmoPress press, Matrix4x4 pressed, OrbitCamera camera, float width, float height, Vector2 pointer, float? snap) =>
         PointOn(press.Handle, camera, width, height, pointer) is { } at
-            ? pressed * Matrix4x4.CreateTranslation(Offset(press.Handle, press.Point, at, snap ? 0.5f : null)) : null;
+            ? pressed * Matrix4x4.CreateTranslation(Offset(press.Handle, press.Point, at, snap)) : null;
 
     /// <summary>
     /// How far a drag from <paramref name="pressed"/> to <paramref name="now"/> (both on the handle) moves the placement:
