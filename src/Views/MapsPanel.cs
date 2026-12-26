@@ -22,7 +22,7 @@ internal sealed record MapLine(EditedMap Map, PlacedObject? Object);
 
 /// <summary>
 /// The user's maps, down the world's left side: each with its objects under it, which a click picks in the world and a
-/// double-click goes to. A map's chevron or a click opens and closes it, and F2 renames it. The + opens a map's file, or
+/// double-click goes to; Ctrl and Shift pick several, and Ctrl+A all of a map's. A map's chevron or a click opens and closes it, and F2 renames it. The + opens a map's file, or
 /// makes another map.
 /// </summary>
 internal sealed class MapsPanel : Border
@@ -36,7 +36,14 @@ internal sealed class MapsPanel : Border
     private readonly HashSet<EditedMap> closed = new(ReferenceEqualityComparer.Instance);
     private readonly StackPanel none;
     private MapEdits? maps;
-    private MapLine? picked;
+
+    // The line the keyboard is at, and the one a range picked with Shift starts from.
+    private MapLine? picked, anchor;
+
+    // The objects picked, in the order they were; and whether the panel is the one picking them.
+    private IReadOnlyList<PlacedObject> chosen = [];
+    private readonly HashSet<PlacedObject> lit = new(ReferenceEqualityComparer.Instance);
+    private bool picking;
 
     public MapsPanel()
     {
@@ -124,14 +131,17 @@ internal sealed class MapsPanel : Border
         list.KeyDown += OnKey;
     }
 
-    /// <summary>An object was picked here.</summary>
-    public event Action<PlacedObject>? Picked;
+    /// <summary>Objects were picked here, in place of what was.</summary>
+    public event Action<IReadOnlyList<PlacedObject>>? Picked;
 
-    /// <summary>Asks for an object to be gone to.</summary>
-    public event Action<PlacedObject>? FrameRequested;
+    /// <summary>An object was added to what's picked, or left out of it.</summary>
+    public event Action<PlacedObject>? Toggled;
 
-    /// <summary>Asks for an object to be taken out of its map.</summary>
-    public event Action<PlacedObject>? DeleteRequested;
+    /// <summary>Asks for what's picked to be gone to.</summary>
+    public event Action? FrameRequested;
+
+    /// <summary>Asks for objects to be taken out of their maps.</summary>
+    public event Action<IReadOnlyList<PlacedObject>>? DeleteRequested;
 
     /// <summary>Asks for a map file to be opened.</summary>
     public event Action? OpenRequested;
@@ -155,6 +165,9 @@ internal sealed class MapsPanel : Border
     internal IEnumerable<MapRow> Rows => list.GetRealizedContainers().OrderBy(list.IndexFromContainer).OfType<ContentPresenter>()
         .Select(place => place.Child).OfType<MapRow>();
 
+    /// <summary>The objects lit, in the order they were picked.</summary>
+    internal IReadOnlyList<PlacedObject> Chosen => chosen;
+
     /// <summary>The map whose name is being typed.</summary>
     internal EditedMap? Renaming { get; private set; }
 
@@ -172,29 +185,44 @@ internal sealed class MapsPanel : Border
             if (maps is not null)
                 maps.Changed += Fill;
             Renaming = null;
-            picked = null;
+            picked = anchor = null;
+            Choose([]);
             Fill();
         }
     }
 
-    /// <summary>The object lit, as it's picked in the world: its map opened and it brought into sight.</summary>
-    public void Show(PlacedObject? placed)
+    /// <summary>The objects lit, as they're picked in the world: the last one's map opened and it brought into sight.</summary>
+    public void Show(IReadOnlyList<PlacedObject> objects)
     {
-        if (ReferenceEquals(picked?.Object, placed) && (placed is not null || picked is null))
+        if (objects.SequenceEqual(chosen))
             return;
-        if (placed is null)
+        Choose(objects);
+        if (picking)
         {
-            // A map picked here stays so.
-            if (picked is { Object: not null })
-                picked = null;
             Refresh();
             return;
         }
-        if (placed?.Map is not { } map || maps?.Maps.Contains(map) != true)
+        if (objects.Count == 0)
+        {
+            // A map picked here stays so.
+            if (picked is { Object: not null })
+                picked = anchor = null;
+            Refresh();
+            return;
+        }
+        if (objects[^1] is not { Map: { } map } last || maps?.Maps.Contains(map) != true)
             return;
         if (closed.Remove(map))
             Fill();
-        Select(new MapLine(map, placed));
+        anchor = new MapLine(map, last);
+        Select(anchor);
+    }
+
+    private void Choose(IReadOnlyList<PlacedObject> objects)
+    {
+        chosen = objects;
+        lit.Clear();
+        lit.UnionWith(objects);
     }
 
     private bool Filtering => Filter.Text?.Trim() is { Length: > 0 };
@@ -234,13 +262,19 @@ internal sealed class MapsPanel : Border
         }
         if (Renaming is { } renaming && maps?.Maps.Contains(renaming) != true)
             Renaming = null;
-        if (picked is not null && !(maps?.Maps.Contains(picked.Map) == true && (picked.Object is null || picked.Map.Objects.Contains(picked.Object))))
+        if (picked is not null && !There(picked))
             picked = null;
+        if (anchor is not null && !There(anchor))
+            anchor = null;
+        if (chosen.Any(placed => placed.Map is not { } map || maps?.Maps.Contains(map) != true))
+            Choose([.. chosen.Where(placed => placed.Map is { } map && maps?.Maps.Contains(map) == true)]);
         none.IsVisible = maps is null or { Maps.Count: 0 };
         Refresh();
+
+        bool There(MapLine line) => maps?.Maps.Contains(line.Map) == true && (line.Object is null || ReferenceEquals(line.Object.Map, line.Map));
     }
 
-    internal bool IsPicked(MapLine line) => line == picked;
+    internal bool IsPicked(MapLine line) => line.Object is { } placed ? lit.Contains(placed) : line == picked;
 
     private void Select(MapLine line)
     {
@@ -254,22 +288,72 @@ internal sealed class MapsPanel : Border
     /// <summary>Picks a line: its object in the world, or its map to place in.</summary>
     internal void Pick(MapLine line)
     {
-        Select(line);
-        if (line.Object is { } placed)
-            Picked?.Invoke(placed);
-        if (maps is not null)
-            maps.Current = line.Map;
+        anchor = line;
+        PickAll(line.Object is { } placed ? [placed] : [], line);
     }
 
-    /// <summary>A click on a line, on its chevron, or its second.</summary>
-    internal void Click(MapLine line, bool chevron, bool twice)
+    // Picks objects, the keyboard at a line. With none, a map's picked, and what is in the world stays so.
+    private void PickAll(IReadOnlyList<PlacedObject> objects, MapLine at)
+    {
+        Choose(objects);
+        Select(at);
+        if (objects.Count > 0)
+            Lead(() => Picked?.Invoke(objects));
+        if (maps is not null)
+            maps.Current = at.Map;
+    }
+
+    // Has the world pick what was picked here, which it then shows without going to it.
+    private void Lead(Action pick)
+    {
+        picking = true;
+        try
+        {
+            pick();
+        }
+        finally
+        {
+            picking = false;
+        }
+    }
+
+    // The objects from where the range starts to a line, the line's last.
+    private void PickTo(MapLine line)
+    {
+        int from = anchor is null ? -1 : lines.IndexOf(anchor), to = lines.IndexOf(line);
+        if (from < 0 || to < 0)
+        {
+            Pick(line);
+            return;
+        }
+        PlacedObject[] range = [.. lines.Skip(Math.Min(from, to)).Take(Math.Abs(to - from) + 1).Select(within => within.Object).OfType<PlacedObject>()];
+        if (to < from)
+            Array.Reverse(range);
+        PickAll(range, line);
+    }
+
+    /// <summary>A click on a line, on its chevron, or its second; with Ctrl it adds or leaves out the line, with Shift those to it.</summary>
+    internal void Click(MapLine line, bool chevron, bool twice, KeyModifiers keys = KeyModifiers.None)
     {
         list.Focus();
         if (line.Object is { } placed)
         {
-            Pick(line);
-            if (twice)
-                FrameRequested?.Invoke(placed);
+            if (keys.HasFlag(KeyModifiers.Shift))
+            {
+                PickTo(line);
+            }
+            else if (keys.HasFlag(KeyModifiers.Control))
+            {
+                anchor = line;
+                Select(line);
+                Lead(() => Toggled?.Invoke(placed));
+            }
+            else
+            {
+                Pick(line);
+                if (twice)
+                    FrameRequested?.Invoke();
+            }
             return;
         }
         if (chevron)
@@ -382,19 +466,32 @@ internal sealed class MapsPanel : Border
         if (e.Source is TextBox || lines.Count == 0)
             return;
         int at = picked is null ? -1 : lines.IndexOf(picked);
+        Action<MapLine> go = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? PickTo : Pick;
         switch (e.Key)
         {
+            case Key.A when e.KeyModifiers == KeyModifiers.Control:
+                EditedMap? all = picked?.Map ?? maps?.Current;
+                // A map folded is opened, for what's picked to be seen.
+                if (all is not null && closed.Remove(all))
+                    Fill();
+                MapLine[] own = [.. lines.Where(line => line.Object is not null && line.Map == all)];
+                if (own.Length > 0)
+                {
+                    anchor = own[0];
+                    PickAll([.. own.Select(line => line.Object!)], picked is { Object: not null } here ? here : own[0]);
+                }
+                break;
             case Key.Up:
-                Pick(lines[Math.Max(0, at - 1)]);
+                go(lines[Math.Max(0, at - 1)]);
                 break;
             case Key.Down:
-                Pick(lines[Math.Min(lines.Count - 1, at + 1)]);
+                go(lines[Math.Min(lines.Count - 1, at + 1)]);
                 break;
             case Key.Home:
-                Pick(lines[0]);
+                go(lines[0]);
                 break;
             case Key.End:
-                Pick(lines[^1]);
+                go(lines[^1]);
                 break;
             case Key.Right when picked is { Object: null } && !IsOpen(picked.Map):
             case Key.Left when picked is { Object: null } && IsOpen(picked.Map):
@@ -405,11 +502,11 @@ internal sealed class MapsPanel : Border
                 break;
             case Key.Left or Key.Right:
                 break;
-            case Key.Enter when picked?.Object is { } placed:
-                FrameRequested?.Invoke(placed);
+            case Key.Enter when chosen.Count > 0:
+                FrameRequested?.Invoke();
                 break;
-            case Key.Delete when picked?.Object is { } placed:
-                DeleteRequested?.Invoke(placed);
+            case Key.Delete when chosen.Count > 0:
+                DeleteRequested?.Invoke(chosen);
                 break;
             case Key.F2 when picked is not null:
                 Rename(picked.Map);
@@ -472,7 +569,7 @@ internal sealed class MapRow : Border
         {
             if (Line is not { } line || name is not null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
                 return;
-            Maps?.Click(line, line.Object is null && e.GetPosition(cell).X < ChevronCell, e.ClickCount == 2);
+            Maps?.Click(line, line.Object is null && e.GetPosition(cell).X < ChevronCell, e.ClickCount == 2, e.KeyModifiers);
             e.Handled = true;
         };
         PointerReleased += (_, e) =>

@@ -177,6 +177,35 @@ public sealed class WorldMoveGizmoTests
     }
 
     [Fact]
+    public void Several_placements_move_turn_and_scale_round_their_middle()
+    {
+        static Matrix4x4 At(float x, float y, float degrees = 0, float scale = 1) =>
+            Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationZ(degrees * MathF.PI / 180) * Matrix4x4.CreateTranslation(x, y, 0);
+        static void Same(Matrix4x4 expected, Matrix4x4 actual)
+        {
+            foreach (Vector3 corner in new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ })
+                Assert.True(Vector3.Distance(Vector3.Transform(corner, expected), Vector3.Transform(corner, actual)) < .001f, $"{expected} isn't {actual}");
+        }
+        Matrix4x4 one = At(0, 0, scale: 3), other = At(4, 0, 90);
+        Assert.Equal(one, TransformGizmos.Middle([one]));
+        // In the middle, at no scale of its own, turned as the last.
+        Matrix4x4 middle = TransformGizmos.Middle([one, other]);
+        Same(At(2, 0, 90), middle);
+
+        Matrix4x4 moved = middle * Matrix4x4.CreateTranslation(1, 2, 0);
+        Same(At(1, 2, scale: 3), TransformGizmos.With(one, middle, moved, scales: false));
+        Same(At(5, 2, 90), TransformGizmos.With(other, middle, moved, scales: false));
+        // A quarter turn round the middle takes one below it, the other above.
+        Matrix4x4 turned = middle * Matrix4x4.CreateTranslation(-2, 0, 0) * Matrix4x4.CreateRotationZ(MathF.PI / 2) * Matrix4x4.CreateTranslation(2, 0, 0);
+        Same(At(2, -2, 90, 3), TransformGizmos.With(one, middle, turned, scales: false));
+        Same(At(2, 2, 180), TransformGizmos.With(other, middle, turned, scales: false));
+        // Twice the size, each is, and twice as far apart.
+        Matrix4x4 larger = Matrix4x4.CreateScale(2) * middle;
+        Same(At(-2, 0, scale: 6), TransformGizmos.With(one, middle, larger, scales: true));
+        Same(At(6, 0, 90, 2), TransformGizmos.With(other, middle, larger, scales: true));
+    }
+
+    [Fact]
     public void Undo_takes_a_move_back_and_redo_makes_it_again_until_a_new_move()
     {
         WorldLodNode node = new(new(1, 0), null, new(1, 2), Matrix4x4.Identity, Vector3.Zero, 1, 100, 0, 0);
@@ -187,10 +216,10 @@ public sealed class WorldMoveGizmoTests
         var second = new WorldEdit(node, -1, first.After, Matrix4x4.CreateTranslation(2, 0, 0));
         history.Add(first);
         history.Add(second);
-        Assert.Same(second, history.Undo());
+        Assert.Same(second, Assert.Single(history.Undo()!));
         Assert.True(history.CanRedo);
-        Assert.Same(second, history.Redo());
-        Assert.Same(second, history.Undo());
+        Assert.Same(second, Assert.Single(history.Redo()!));
+        Assert.Same(second, Assert.Single(history.Undo()!));
         // A new move forgets what was undone.
         history.Add(new WorldEdit(node, -1, first.After, Matrix4x4.CreateTranslation(0, 3, 0)));
         Assert.False(history.CanRedo);

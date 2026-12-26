@@ -40,4 +40,38 @@ internal static class TransformGizmos
         WorldTool.Scale => ScaleGizmo.For(transform, camera, height),
         _ => null,
     };
+
+    /// <summary>
+    /// What the gizmo stands over for several placements: the middle of where they stand, turned as the last of them is.
+    /// One's own transform for one.
+    /// </summary>
+    public static Matrix4x4 Middle(IReadOnlyList<Matrix4x4> transforms)
+    {
+        if (transforms.Count == 1)
+            return transforms[0];
+        Vector3 middle = default;
+        foreach (Matrix4x4 transform in transforms)
+            middle += transform.Translation / transforms.Count;
+        Quaternion turned = Matrix4x4.Decompose(transforms[^1], out _, out Quaternion rotation, out _) ? rotation : Quaternion.Identity;
+        return Matrix4x4.CreateFromQuaternion(turned) * Matrix4x4.CreateTranslation(middle);
+    }
+
+    /// <summary>
+    /// Where one of several placements goes with a drag that took their middle from <paramref name="from"/> to
+    /// <paramref name="to"/>: moved and turned round the middle with it, or for one that <paramref name="scales"/>,
+    /// scaled along its own axes and as much further from the middle.
+    /// </summary>
+    public static Matrix4x4 With(Matrix4x4 transform, Matrix4x4 from, Matrix4x4 to, bool scales)
+    {
+        if (!Matrix4x4.Invert(from, out Matrix4x4 back))
+            return transform;
+        Matrix4x4 change = back * to;
+        if (!scales)
+            return transform * change;
+        if (!Matrix4x4.Decompose(to, out Vector3 scale, out _, out _))
+            return transform;
+        Matrix4x4 scaled = Matrix4x4.CreateScale(scale) * transform;
+        scaled.Translation = Vector3.Transform(transform.Translation, change);
+        return scaled;
+    }
 }

@@ -184,12 +184,41 @@ internal sealed class MapEdits
             if (ReferenceEquals(current, value) || value is not null && !maps.Contains(value))
                 return;
             current = value;
-            Changed?.Invoke();
+            Tell();
         }
     }
 
     /// <summary>A map or an object in one is another than it was.</summary>
     public event Action? Changed;
+
+    private int together;
+    private bool untold;
+
+    /// <summary>Makes several changes as one: <see cref="Changed"/> is raised once, after the last.</summary>
+    public void Together(Action changes)
+    {
+        together++;
+        try
+        {
+            changes();
+        }
+        finally
+        {
+            if (--together == 0 && untold)
+            {
+                untold = false;
+                Changed?.Invoke();
+            }
+        }
+    }
+
+    private void Tell()
+    {
+        if (together > 0)
+            untold = true;
+        else
+            Changed?.Invoke();
+    }
 
     /// <summary>Goes up as an object is placed, moved or taken away, or a map closed: what the world draws of them.</summary>
     public long Revision { get; private set; }
@@ -206,7 +235,7 @@ internal sealed class MapEdits
         var made = new EditedMap(own);
         maps.Add(made);
         current = made;
-        Changed?.Invoke();
+        Tell();
         return made;
     }
 
@@ -238,7 +267,7 @@ internal sealed class MapEdits
         map.Name = name;
         map.File = null;
         map.Changed = map.Changed || map.Objects.Count > 0;
-        Changed?.Invoke();
+        Tell();
         return true;
     }
 
@@ -492,20 +521,20 @@ internal sealed class MapEdits
     {
         map.File = file;
         map.Changed = changedSince;
-        Changed?.Invoke();
+        Tell();
     }
 
     /// <summary>Says what a save did, or with <paramref name="failed"/> what stopped it.</summary>
     public void Say(string note, bool failed)
     {
         (Note, Failed) = (note, failed);
-        Changed?.Invoke();
+        Tell();
     }
 
     private void Touch()
     {
         Revision++;
         (Note, Failed) = ("", false);
-        Changed?.Invoke();
+        Tell();
     }
 }

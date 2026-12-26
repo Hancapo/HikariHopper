@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using HikariHopper.Core;
 using HikariHopper.Rendering;
+using HikariHopper.Rendering.World;
 using HikariHopper.ViewModels;
 using HikariHopper.Views.Controls;
 
@@ -52,11 +53,8 @@ internal sealed partial class WorldView
     {
         MapsPanel.Left += Viewport.FocusViewport;
         MapsPanel.Picked += Select;
-        MapsPanel.FrameRequested += placed =>
-        {
-            Select(placed);
-            FrameSelection();
-        };
+        MapsPanel.Toggled += placed => Toggle(PickOf(placed));
+        MapsPanel.FrameRequested += FrameSelection;
         MapsPanel.DeleteRequested += Delete;
         MapsPanel.MenuRequested += OpenMapMenu;
         MapsPanel.OpenRequested += () => _ = PickMapFile();
@@ -65,8 +63,8 @@ internal sealed partial class WorldView
         Viewport.WheelTurned = Turn;
         Viewport.DeletePressed += () =>
         {
-            if (carried is null && Viewport.Renderer?.WorldPicked is { } pick)
-                Delete(pick);
+            if (carried is null)
+                Delete(Picks);
         };
     }
 
@@ -104,8 +102,8 @@ internal sealed partial class WorldView
                 Viewport.Renderer?.MoveWorldPlacement(placed.Node, -1, null);
             mapsOpen = [.. maps.Maps];
             edits.Keep(mapsOpen);
-            if (Viewport.Renderer is { WorldPicked: { Node.Placed: true } } && Own() is null)
-                Viewport.Renderer.PickWorld(null);
+            if (Picks.Any(pick => pick.Node.Placed && maps.Find(pick.Node) is null))
+                Viewport.Renderer!.PickWorldPlacements(Picks.Where(pick => !pick.Node.Placed || maps.Find(pick.Node) is not null));
             ShowTools();
         }
         if (placedRevision != maps.Revision)
@@ -229,14 +227,29 @@ internal sealed partial class WorldView
 
     // ---------------- The user's objects ----------------
 
-    // The object picked in the view, when it's one of the user's.
-    private PlacedObject? Own() => Viewport.Renderer?.WorldPicked is { } pick ? maps?.Find(pick.Node) : null;
+    // What's picked in the view, the last picked last.
+    private IReadOnlyList<WorldPick> Picks => Viewport.Renderer?.WorldPicks ?? [];
 
-    private void Select(PlacedObject placed)
+    // Those of it that are the user's.
+    private PlacedObject[] Own() => maps is null ? [] : [.. Picks.Select(pick => maps.Find(pick.Node)).OfType<PlacedObject>()];
+
+    private static WorldPick PickOf(PlacedObject placed) => new(placed.Node.Asset, placed.Node, -1, placed.Transform);
+
+    private void Select(IReadOnlyList<PlacedObject> objects)
     {
         StopPlacing();
         ReleaseGizmo();
-        Viewport.Renderer?.PickWorld(new WorldPick(placed.Node.Asset, placed.Node, -1, placed.Transform));
+        Viewport.Renderer?.PickWorldPlacements(objects.Select(PickOf));
+        ShowTools();
+    }
+
+    // Adds a placement to what's picked, or leaves it out when it's picked already.
+    private void Toggle(WorldPick pick)
+    {
+        StopPlacing();
+        ReleaseGizmo();
+        WorldPick[] others = [.. Picks.Where(other => !ReferenceEquals(other.Node, pick.Node) || other.Instance != pick.Instance)];
+        Viewport.Renderer?.PickWorldPlacements(others.Length < Picks.Count ? others : others.Append(pick));
         ShowTools();
     }
 
@@ -313,71 +326,89 @@ internal sealed partial class WorldView
         return CanOpenMap(pick) && OpenGameMap(pick.Node.Id.Map) is not null ? maps!.Find(pick.Node) : null;
     }
 
-    private void Delete(WorldPick pick)
+    private void Delete(IReadOnlyList<WorldPick> picks)
     {
-        if (OwnOf(pick) is { } own)
-            Delete(own);
+        if (maps is null || picks.Count == 0)
+            return;
+        List<PlacedObject> own = [];
+        maps.Together(() => own.AddRange(picks.Select(OwnOf).OfType<PlacedObject>()));
+        Delete(own);
     }
 
     /// <summary>Takes an object out of its map, when it can be.</summary>
-    internal void Delete(PlacedObject placed)
+    internal void Delete(PlacedObject placed) => Delete([placed]);
+
+    /// <summary>Takes objects out of their maps, those that can be, to undo as one.</summary>
+    internal void Delete(IReadOnlyList<PlacedObject> objects)
     {
-        if (maps is null || placed.Map is not { } map)
+        if (maps is null || objects.Count == 0)
             return;
-        string? kept = maps.KeptBecause(placed);
+        ReleaseGizmo();
+        List<WorldEdit> gone = [];
+        List<string> kept = [];
+        maps.Together(() =>
+        {
+            foreach (PlacedObject placed in objects)
+                if (TakeOut(placed, out string? because) is { } edit)
+                    gone.Add(edit);
+                else if (because is not null)
+                    kept.Add(because);
+            if (kept.Count > 0)
+                maps.Say(kept.Count == 1 ? kept[0] : $"{kept.Count} of {objects.Count} weren't deleted. {kept[0]}", failed: true);
+        });
+        Unpick(gone.Select(edit => edit.Node));
+        edits.Add(gone);
+        ShowTools();
+    }
+
+    // Takes one out of its map: what that did, or why it can't be, if there's a reason that isn't said already.
+    private WorldEdit? TakeOut(PlacedObject placed, out string? kept)
+    {
+        kept = null;
+        if (placed.Map is not { } map)
+            return null;
+        kept = maps!.KeptBecause(placed);
         // The low-detail model of another map that stands in for it from afar is to count it no more.
         if (kept is null && MapEdits.ParentMap(placed) is { } parent && maps.FindGame(parent) is null)
         {
             // Of one saved before, the one saved with it, which counts fewer already.
             string? beside = map.File is { } own && streamed is not null ? Path.Combine(Path.GetDirectoryName(own)!, streamed.NameOf(parent) + Path.GetExtension(own)) : null;
             if ((File.Exists(beside) ? OpenMapFile(beside) : OpenGameMap(parent)) is null)
-                return;
+                return null;
             maps.Current = map;
         }
-        if (kept is not null)
-        {
-            maps.Say(kept, failed: true);
-            return;
-        }
-        ReleaseGizmo();
-        Unpick(placed);
-        int at = maps.Remove(placed);
-        edits.Add(new WorldEdit(placed.Node, -1, placed.Transform, null) { Kind = WorldEditKind.Removed, Own = (map, placed, at) });
-        ShowTools();
+        return kept is null ? new WorldEdit(placed.Node, -1, placed.Transform, null) { Kind = WorldEditKind.Removed, Own = (map, placed, maps.Remove(placed)) } : null;
     }
 
-    private void Unpick(PlacedObject placed)
+    private void Unpick(IEnumerable<WorldLodNode> nodes)
     {
-        if (Viewport.Renderer is { WorldPicked: { } pick } renderer && ReferenceEquals(pick.Node, placed.Node))
-            renderer.PickWorld(null);
+        HashSet<WorldLodNode> gone = new(nodes, ReferenceEqualityComparer.Instance);
+        if (Picks.Any(pick => gone.Contains(pick.Node)))
+            Viewport.Renderer!.PickWorldPlacements(Picks.Where(pick => !gone.Contains(pick.Node)));
     }
 
-    // An edit taken back, or made again.
-    private void Apply(WorldEdit edit, bool back)
+    // Edits made together taken back, from the last, or made again.
+    private void Apply(IReadOnlyList<WorldEdit> made, bool back)
     {
-        if (edit.Own is not var (map, placed, at) || maps is null)
+        if (back)
+            made = [.. made.Reverse()];
+        Viewport.Renderer?.MoveWorldPlacements([.. made.Where(edit => edit.Kind == WorldEditKind.Moved)
+            .Select(edit => (edit.Node, edit.Instance, (back ? edit.Before : edit.After) ?? edit.Own?.Object.Original))]);
+        Unpick(made.Where(edit => edit.Kind != WorldEditKind.Moved && edit.Kind == WorldEditKind.Placed == back).Select(edit => edit.Node));
+        maps?.Together(() =>
         {
-            Viewport.Renderer?.MoveWorldPlacement(edit.Node, edit.Instance, back ? edit.Before : edit.After);
-            ShowValues();
-            return;
-        }
-        if (edit.Kind == WorldEditKind.Moved)
-        {
-            Matrix4x4 to = (back ? edit.Before : edit.After) ?? placed.Original;
-            Viewport.Renderer?.MoveWorldPlacement(edit.Node, -1, to);
-            maps.Move(placed, to);
-            ShowValues();
-            return;
-        }
-        if (edit.Kind == WorldEditKind.Placed == back)
-        {
-            Unpick(placed);
-            maps.Remove(placed);
-        }
-        else
-        {
-            maps.Add(map, placed, at);
-        }
+            foreach (WorldEdit edit in made)
+            {
+                if (edit.Own is not var (map, placed, at))
+                    continue;
+                if (edit.Kind == WorldEditKind.Moved)
+                    maps.Move(placed, (back ? edit.Before : edit.After) ?? placed.Original);
+                else if (edit.Kind == WorldEditKind.Placed == back)
+                    maps.Remove(placed);
+                else
+                    maps.Add(map, placed, at);
+            }
+        });
         ShowTools();
     }
 
@@ -398,14 +429,16 @@ internal sealed partial class WorldView
         EditedMap map = line.Map;
         if (line.Object is { } placed)
         {
-            OpenMenu(MapsPanel, at, placed.Item.Name, $"in {map.Name}", items =>
+            IReadOnlyList<PlacedObject> objects = MapsPanel.Chosen.Count > 1 ? MapsPanel.Chosen : [placed];
+            int among = objects.Select(each => each.Map).Distinct().Count();
+            OpenMenu(MapsPanel, at, objects.Count > 1 ? $"{objects.Count:N0} objects" : placed.Item.Name, among > 1 ? $"in {among} maps" : $"in {map.Name}", items =>
             {
-                items.Item("focus", "Go to it", () =>
+                items.Item("focus", objects.Count > 1 ? "Go to them" : "Go to it", () =>
                 {
-                    Select(placed);
+                    Select(objects);
                     FrameSelection();
                 });
-                items.Item("trash-2", "Delete", () => Delete(placed));
+                items.Item("trash-2", "Delete", () => Delete(objects));
             });
             return;
         }

@@ -54,13 +54,14 @@ internal sealed partial class WorldView : UserControl
     private readonly ViewportOverlay stripOverlay;
 
     // The session's moves, for undo and redo; and the move gizmo: the handle under the pointer, the one a press took, and
-    // where it took it (the gizmo then, the point on its handle, the placement's transform and the move it had).
+    // where it took it (the gizmo then, the point on its handle, and the transform it stood over).
     private readonly Rendering.WorldEditHistory edits = new();
     private Rendering.GizmoHandle hovered, taken;
     private Rendering.ITransformGizmo? takenGizmo;
     private Rendering.GizmoPress takenPress;
     private Matrix4x4 takenTransform;
-    private Matrix4x4? takenMove;
+    // What's dragged: each placement picked, where it stood then and the move it had.
+    private (Rendering.WorldPick Pick, Matrix4x4? Move)[] takenPicks = [];
     private (int X, int Y)? hoverPointer, dragPointer;
     private bool gizmoShown;
     // The gizmo's triangles last uploaded: the same again, with the camera and the placement still, go up no more.
@@ -239,10 +240,11 @@ internal sealed partial class WorldView : UserControl
     internal DropdownWindow? Menu => menu;
 
     /// <summary>
-    /// A left click picks the placement under a pixel of the view and outlines it (nothing there outlines nothing); a
-    /// right click leaves what's picked as it is and opens its menu there, none with nothing picked.
+    /// A left click picks the placement under a pixel of the view and outlines it (nothing there outlines nothing), or
+    /// with Ctrl or Shift adds it to what's picked, or leaves it out; a right click leaves what's picked as it is and
+    /// opens its menu there, none with nothing picked.
     /// </summary>
-    private void PickAt(int x, int y, bool right)
+    private void PickAt(int x, int y, bool right, bool adds)
     {
         if (bridge is not { InWorld: true } model || Viewport.Renderer is not { } renderer)
             return;
@@ -256,16 +258,54 @@ internal sealed partial class WorldView : UserControl
         }
         if (!right)
         {
-            renderer.PickWorld(renderer.PickWorldAt(x, y));
-            ShowTools();
+            Rendering.WorldPick? under = renderer.PickWorldAt(x, y);
+            if (!adds)
+            {
+                renderer.PickWorld(under);
+                ShowTools();
+            }
+            else if (under is not null)
+            {
+                Toggle(under);
+            }
             return;
         }
-        if (renderer.WorldPicked is { } picked && Describe(picked) is { } placement)
-        {
-            double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-            OpenMenu(placement, new Point(x / scale, y / scale), picked);
-        }
+        double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        var at = new Point(x / scale, y / scale);
+        if (Picks.Count > 1)
+            OpenMenu(at);
+        else if (renderer.WorldPicked is { } picked && Describe(picked) is { } placement)
+            OpenMenu(placement, at, picked);
     }
+
+    /// <summary>The menu of several placements picked, at a point of the view.</summary>
+    internal void OpenMenu(Point at)
+    {
+        if (bridge is not { } model)
+            return;
+        Rendering.WorldPick[] picks = [.. Picks];
+        PlacedObject[] own = Own();
+        int among = own.Select(placed => placed.Map).Distinct().Count();
+        string from = own.Length < picks.Length ? "" : among == 1 ? $"in {own[0].Map?.Name}" : $"in {among} maps";
+        uint[] closed = [.. picks.Where(pick => CanOpenMap(pick) && maps!.FindGame(pick.Node.Id.Map) is null).Select(pick => pick.Node.Id.Map).Distinct()];
+        OpenMenu(this, at, Several, from, items =>
+        {
+            items.Item("copy", "Copy names", () => model.CopyWorldText(string.Join(Environment.NewLine, picks.Select(pick => Describe(pick)?.Name).OfType<string>()), "names"));
+            items.Item("map", closed.Length == 1 ? "Open their map" : "Open their maps", () => maps!.Together(() =>
+            {
+                foreach (uint map in closed)
+                    OpenGameMap(map);
+            }), closed.Length > 0);
+            if (own.Length > 0 || picks.Any(CanOpenMap))
+            {
+                items.Separator();
+                items.Item("trash-2", "Delete", () => Delete(picks));
+            }
+        });
+    }
+
+    // What several placements picked are called together.
+    private string Several => $"{Picks.Count:N0} objects";
 
     private void ClearSelection()
     {
@@ -295,10 +335,10 @@ internal sealed partial class WorldView : UserControl
             items.Item("copy", "Copy coordinates", () => model.CopyWorldText(placement.Coordinates, "coordinates"));
             if (picked is not null && CanOpenMap(picked))
                 items.Item("map", "Open its map", () => OpenGameMap(picked.Node.Id.Map), maps!.FindGame(picked.Node.Id.Map) is null);
-            if (picked is not null && (Own() is not null || CanOpenMap(picked)))
+            if (picked is not null && (Own().Length > 0 || CanOpenMap(picked)))
             {
                 items.Separator();
-                items.Item("trash-2", "Delete", () => Delete(picked));
+                items.Item("trash-2", "Delete", () => Delete([picked]));
             }
         });
     }
@@ -494,7 +534,7 @@ internal sealed partial class WorldView : UserControl
     private void ShowTools(bool slide = false)
     {
         Rendering.WorldPick? picked = Viewport.Renderer?.WorldPicked;
-        selectionName = picked is not null ? Describe(picked)?.Name : null;
+        selectionName = picked is null ? null : Picks.Count > 1 ? Several : Describe(picked)?.Name;
         if (carried is not null && bridge is not { InWorld: true })
             StopPlacing();
         MapsPanel.IsVisible = WorldToolSettings.Maps && maps is not null && bridge is { InWorld: true } && !Cover.IsVisible;
@@ -517,28 +557,31 @@ internal sealed partial class WorldView : UserControl
     {
         Rendering.WorldPick? picked = Viewport.Renderer?.WorldPicked;
         if (picked is not null && selectionName is not null)
-            Strip.Show(selectionName, picked.Transform);
+            Strip.Show(selectionName, Middle, Picks.Count > 1);
         Toolbar.Frame.IsEnabled = picked is not null;
         Toolbar.Undo.IsEnabled = edits.CanUndo;
         Toolbar.Redo.IsEnabled = edits.CanRedo;
     }
 
+    // Where the picked placement stands, or the middle of several (TransformGizmos.Middle).
+    private Matrix4x4 Middle => Rendering.TransformGizmos.Middle([.. Picks.Select(pick => pick.Transform)]);
+
     /// <summary>Whether a gizmo is over the picked placement: the toolbar shown, a tool other than Select in hand.</summary>
     private bool GizmoOn => carried is null && WorldToolSettings.Toolbar && WorldToolSettings.Tool != WorldTool.Select && bridge is { InWorld: true }
         && Viewport.Renderer?.WorldPicked is not null;
 
-    /// <summary>The tool's gizmo over the picked placement as it stands now, for the camera as it is.</summary>
+    /// <summary>The tool's gizmo over what's picked as it stands now, for the camera as it is.</summary>
     private Rendering.ITransformGizmo? Gizmo()
     {
-        if (!GizmoOn || Viewport.Renderer is not { WorldPicked: { } picked } renderer)
+        if (!GizmoOn || Viewport.Renderer is not { } renderer)
             return null;
-        return Rendering.TransformGizmos.For(WorldToolSettings.Tool, picked.Transform, WorldToolSettings.Local, renderer.Camera, Viewport.SurfaceSize.Height);
+        return Rendering.TransformGizmos.For(WorldToolSettings.Tool, Middle, WorldToolSettings.Local, renderer.Camera, Viewport.SurfaceSize.Height);
     }
 
     /// <summary>A left press on the view: a gizmo handle under it takes it, to drag the placement; else it's the camera's.</summary>
     private bool PressGizmo(int x, int y)
     {
-        if (Gizmo() is not { } gizmo || Viewport.Renderer is not { WorldPicked: { } picked } renderer)
+        if (Gizmo() is not { } gizmo || Viewport.Renderer is not { } renderer)
             return false;
         (int width, int height) = Viewport.SurfaceSize;
         Rendering.GizmoHandle handle = gizmo.HandleAt(renderer.Camera, width, height, new Vector2(x, y));
@@ -547,8 +590,8 @@ internal sealed partial class WorldView : UserControl
         taken = handle;
         takenGizmo = gizmo;
         takenPress = press;
-        takenTransform = picked.Transform;
-        takenMove = renderer.WorldMoves.TryGetValue((picked.Node.Id, picked.Instance), out Matrix4x4 moved) ? moved : null;
+        takenTransform = Middle;
+        takenPicks = [.. Picks.Select(pick => (pick, renderer.WorldMoves.TryGetValue((pick.Node.Id, pick.Instance), out Matrix4x4 moved) ? moved : (Matrix4x4?)null))];
         dragPointer = null;
         return true;
     }
@@ -559,16 +602,36 @@ internal sealed partial class WorldView : UserControl
         if (taken == Rendering.GizmoHandle.None)
             return;
         taken = Rendering.GizmoHandle.None;
-        if (Viewport.Renderer is { WorldPicked: { } picked } renderer
-            && renderer.WorldMoves.TryGetValue((picked.Node.Id, picked.Instance), out Matrix4x4 now) && now != takenTransform)
-        {
-            // One of the game's is changed in its map, opened for it.
-            PlacedObject? own = OwnOf(picked);
-            edits.Add(new Rendering.WorldEdit(picked.Node, picked.Instance, takenMove, now) { Own = own?.Map is { } map ? (map, own, -1) : null });
-            if (own is not null)
-                maps!.Move(own, now);
-        }
+        var dragged = takenPicks;
+        takenPicks = [];
+        if (Viewport.Renderer is not { } renderer)
+            return;
+        List<Rendering.WorldEdit> made = [];
+        if (maps is null)
+            Keep();
+        else
+            maps.Together(Keep);
+        edits.Add(made);
         ShowValues();
+
+        void Keep()
+        {
+            foreach (var (pick, before) in dragged)
+            {
+                if (!renderer.WorldMoves.TryGetValue((pick.Node.Id, pick.Instance), out Matrix4x4 now) || now == pick.Transform)
+                    continue;
+                // One of the game's is changed in its map, opened for it.
+                PlacedObject? own = OwnOf(pick);
+                if (own is { Item.FixedSize: true })
+                {
+                    now = own.Allowed(now);
+                    renderer.MoveWorldPlacement(pick.Node, pick.Instance, now);
+                }
+                made.Add(new Rendering.WorldEdit(pick.Node, pick.Instance, own?.Transform ?? before, now) { Own = own?.Map is { } map ? (map, own, -1) : null });
+                if (own is not null)
+                    maps!.Move(own, now);
+            }
+        }
     }
 
     /// <summary>
@@ -579,12 +642,12 @@ internal sealed partial class WorldView : UserControl
     private void DrawGizmo(Rendering.ViewportRenderer renderer)
     {
         (int width, int height) = Viewport.SurfaceSize;
-        if (taken != Rendering.GizmoHandle.None && dragPointer is { } pointer && renderer.WorldPicked is { } picked)
+        if (taken != Rendering.GizmoHandle.None && dragPointer is { } pointer && takenPicks.Length > 0)
         {
             dragPointer = null;
             if (takenGizmo?.Drag(takenPress, takenTransform, renderer.Camera, width, height, new Vector2(pointer.X, pointer.Y), WorldToolSettings.Snap) is { } dragged)
             {
-                renderer.MoveWorldPlacement(picked.Node, picked.Instance, maps?.Find(picked.Node) is { } own ? own.Allowed(dragged) : dragged);
+                DragTo(dragged, takenGizmo is Rendering.ScaleGizmo, renderer);
                 ShowValues();
             }
         }
@@ -611,39 +674,58 @@ internal sealed partial class WorldView : UserControl
         }
     }
 
-    /// <summary>Takes back the last move: its placement goes where it stood before.</summary>
+    // What's dragged goes with what the gizmo stood over: one placement to where that is, several round their middle.
+    private void DragTo(Matrix4x4 to, bool scales, Rendering.ViewportRenderer renderer) =>
+        renderer.MoveWorldPlacements([.. takenPicks.Select(taking =>
+        {
+            Rendering.WorldPick pick = taking.Pick;
+            Matrix4x4 at = takenPicks.Length == 1 ? to : Rendering.TransformGizmos.With(pick.Transform, takenTransform, to, scales);
+            return (pick.Node, pick.Instance, (Matrix4x4?)(maps?.Find(pick.Node)?.Allowed(at) ?? at));
+        })]);
+
+    /// <summary>Takes back the last change: what it moved goes where it stood before.</summary>
     private void Undo()
     {
-        if (taken == Rendering.GizmoHandle.None && edits.Undo() is { } edit)
-            Apply(edit, back: true);
+        if (taken == Rendering.GizmoHandle.None && edits.Undo() is { } made)
+            Apply(made, back: true);
     }
 
-    /// <summary>Makes the last move undone again.</summary>
+    /// <summary>Makes the last change undone again.</summary>
     private void Redo()
     {
-        if (taken == Rendering.GizmoHandle.None && edits.Redo() is { } edit)
-            Apply(edit, back: false);
+        if (taken == Rendering.GizmoHandle.None && edits.Redo() is { } made)
+            Apply(made, back: false);
     }
 
     /// <summary>
-    /// Puts the camera where it sees the picked placement whole, from the way it looks now: back along its view from the
-    /// placement's centre, far enough for its bounds to fill about half the view.
+    /// Puts the camera where it sees all that's picked, from the way it looks now: back along its view from the middle of
+    /// its bounds, far enough for them to fill about half the view.
     /// </summary>
     private void FrameSelection()
     {
-        if (Viewport.Renderer is not { WorldPicked: { } picked } renderer)
+        if (Viewport.Renderer is not { } renderer || Picks.Count == 0)
             return;
-        (Vector3 center, float radius) = picked.Instance >= 0 && picked.Node.Instances is { } instances && picked.Instance < instances.Count
-            ? (instances[picked.Instance].Center, instances[picked.Instance].Radius)
-            : (picked.Node.Center, picked.Node.Radius);
-        // Where it stands now, wherever its map has it.
-        Matrix4x4 original = picked.Instance >= 0 ? picked.Node.Instances[picked.Instance].Transform : picked.Node.Transform;
-        if (Matrix4x4.Invert(original, out Matrix4x4 back))
-            center = Vector3.Transform(Vector3.Transform(center, back), picked.Transform);
-        radius = Math.Max(radius, 0.5f);
+        (Vector3 Center, float Radius)[] spheres = [.. Picks.Select(SphereOf)];
+        Vector3 least = spheres[0].Center, most = least;
+        foreach (var (at, reach) in spheres)
+            (least, most) = (Vector3.Min(least, at - new Vector3(reach)), Vector3.Max(most, at + new Vector3(reach)));
+        Vector3 center = (least + most) / 2;
+        float radius = Math.Max(spheres.Max(sphere => Vector3.Distance(sphere.Center, center) + sphere.Radius), 0.5f);
         Rendering.OrbitCamera camera = renderer.Camera;
         float distance = radius / Rendering.OrbitCamera.TanHalf * 2;
         Viewport.Place(center - camera.Forward * distance, camera.Yaw, camera.Pitch);
+    }
+
+    // A placement's bounding sphere where it stands now, wherever its map has it.
+    private static (Vector3 Center, float Radius) SphereOf(Rendering.WorldPick picked)
+    {
+        (Vector3 center, float radius) = picked.Instance >= 0 && picked.Node.Instances is { } instances && picked.Instance < instances.Count
+            ? (instances[picked.Instance].Center, instances[picked.Instance].Radius)
+            : (picked.Node.Center, picked.Node.Radius);
+        Matrix4x4 original = picked.Instance >= 0 ? picked.Node.Instances[picked.Instance].Transform : picked.Node.Transform;
+        if (Matrix4x4.Invert(original, out Matrix4x4 back))
+            center = Vector3.Transform(Vector3.Transform(center, back), picked.Transform);
+        return (center, radius);
     }
 
     private void OnCoversChanged(object? sender, TopLevel window)

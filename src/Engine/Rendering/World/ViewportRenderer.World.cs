@@ -681,7 +681,7 @@ internal sealed unsafe partial class ViewportRenderer
         worldWaterDraws.Clear();
         worldRiverFoamDraws.Clear();
         worldShoreFoamDraws.Clear();
-        worldPicked = null;
+        worldPicks = [];
         WorldDrawnCount = 0;
         worldNodeAssetsDirty = worldSourcesDirty = worldVisibilityDirty = true;
         foreach (WorldBufferPages? pages in new[] { worldVertexPages, worldIndexPages, worldStoragePages, worldUniformPages })

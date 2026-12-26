@@ -27,29 +27,41 @@ internal sealed unsafe partial class ViewportRenderer
     /// with it any copy of it another map places at the same spot, unless it's one the user placed. Shown from the next frame: their rows in their
     /// assets' storage, their culling and shadows, and the outline when it's the one picked.
     /// </summary>
-    public void MoveWorldPlacement(WorldLodNode node, int instance, Matrix4x4? transform)
+    public void MoveWorldPlacement(WorldLodNode node, int instance, Matrix4x4? transform) => MoveWorldPlacements([(node, instance, transform)]);
+
+    /// <summary>Moves placements as <see cref="MoveWorldPlacement"/> does each, in one go through the world.</summary>
+    public void MoveWorldPlacements(IReadOnlyCollection<(WorldLodNode Node, int Instance, Matrix4x4? To)> moves)
     {
-        Matrix4x4 original = Original(node, instance);
-        var twin = TwinKey(node.Asset, original);
-        if (transform is { } moved)
+        var nodes = new HashSet<WorldLodNode>(ReferenceEqualityComparer.Instance);
+        var assets = new HashSet<uint>();
+        var twins = new HashSet<(uint Asset, uint Member, Vector3 At)>();
+        foreach (var (node, instance, to) in moves)
         {
-            worldMoves[(node.Id, instance)] = moved;
+            nodes.Add(node);
+            assets.Add(node.Asset.Hash);
+            var twin = TwinKey(node.Asset, Original(node, instance));
             if (!node.Placed)
-                worldTwinMoves[twin] = moved;
-        }
-        else
-        {
-            worldMoves.Remove((node.Id, instance));
-            if (!node.Placed)
-                worldTwinMoves.Remove(twin);
+                twins.Add(twin);
+            if (to is { } moved)
+            {
+                worldMoves[(node.Id, instance)] = moved;
+                if (!node.Placed)
+                    worldTwinMoves[twin] = moved;
+            }
+            else
+            {
+                worldMoves.Remove((node.Id, instance));
+                if (!node.Placed)
+                    worldTwinMoves.Remove(twin);
+            }
         }
         worldCull.Moves = worldMoves.Count > 0 || worldTwinMoves.Count > 0 ? MoveOf : null;
-        // The node, and the covered nodes placing the same thing at the same spot, prepared again where they are now.
+        // The nodes, and the covered nodes placing the same things at the same spots, prepared again where they are now.
         WorldCullSet set = worldCull;
         for (int n = 0; n < set.Nodes.Length; n++)
         {
             WorldLodNode covered = set.Nodes[n];
-            if (!ReferenceEquals(covered, node) && (node.Placed || covered.Placed || !(covered.Asset.Hash == node.Asset.Hash && covered.Asset.Member == node.Asset.Member && Places(covered, twin))))
+            if (!assets.Contains(covered.Asset.Hash) || !nodes.Contains(covered) && (covered.Placed || !Places(covered, twins)))
                 continue;
             worldMovedSpheres.Add((set.Center[n], set.Radius[n]));
             WorldCullSet.PreparedNode block = set.Move(n);
@@ -65,8 +77,9 @@ internal sealed unsafe partial class ViewportRenderer
             }
         }
         worldVisibilityDirty = true;
-        if (worldPicked is { } picked && picked.Node == node && picked.Instance == instance)
-            worldPicked = picked with { Transform = transform ?? original };
+        for (int i = 0; i < worldPicks.Length; i++)
+            if (nodes.Contains(worldPicks[i].Node))
+                worldPicks[i] = worldPicks[i] with { Transform = WorldTransformOf(worldPicks[i].Node, worldPicks[i].Instance) };
     }
 
     /// <summary>Where a placement stands now: where the session moved it, or its map's transform.</summary>
@@ -81,13 +94,13 @@ internal sealed unsafe partial class ViewportRenderer
         worldMoves.TryGetValue((node.Id, instance), out Matrix4x4 moved) || !node.Placed && worldTwinMoves.TryGetValue(TwinKey(node.Asset, original), out moved)
             ? moved : null;
 
-    // Whether a node places something at the spot of a twin key.
-    private static bool Places(WorldLodNode node, (uint Asset, uint Member, Vector3 At) twin)
+    // Whether a node places something at the spot of one of these twin keys.
+    private static bool Places(WorldLodNode node, HashSet<(uint Asset, uint Member, Vector3 At)> twins)
     {
         if (node.Instances.Count == 0)
-            return TwinKey(node.Asset, node.Transform) == twin;
+            return twins.Contains(TwinKey(node.Asset, node.Transform));
         for (int i = 0; i < node.Instances.Count; i++)
-            if (TwinKey(node.Asset, node.Instances[i].Transform) == twin)
+            if (twins.Contains(TwinKey(node.Asset, node.Instances[i].Transform)))
                 return true;
         return false;
     }
