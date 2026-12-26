@@ -1,99 +1,133 @@
-<p align="center"><img src="src/Assets/Branding/hikarihopper-banner.png" alt="HikariHopper" width="640"></p>
-
 <p align="center">
-  <a href="https://github.com/Hancapo/HikariHopper/releases/latest"><img src="https://img.shields.io/github/v/release/Hancapo/HikariHopper?style=for-the-badge&label=release" alt="Latest release"></a>
-  <a href="https://github.com/Hancapo/HikariHopper/releases"><img src="https://img.shields.io/github/downloads/Hancapo/HikariHopper/total?style=for-the-badge" alt="Downloads"></a>
-  <a href="#features"><img src="https://img.shields.io/badge/games-GTA%20V%20%7C%20RDR2%20%7C%20Watch%20Dogs-7C83DB?style=for-the-badge" alt="Games: GTA V, RDR2 and Watch Dogs"></a>
-  <a href="https://dotnet.microsoft.com/download/dotnet/10.0"><img src="https://img.shields.io/badge/.NET-10-512BD4?style=for-the-badge&logo=dotnet" alt=".NET 10"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Hancapo/HikariHopper?style=for-the-badge" alt="License"></a>
+  <img src="src/Assets/Branding/hikarihopper-banner.png" alt="HikariHopper" width="640">
 </p>
 
 <p align="center">
-A modding toolkit for games, for Windows.<br>
-Browse a game's folders and archives, then open, edit, extract and repack what is inside them.
+  A Windows modding toolkit for <strong>GTA V</strong>, <strong>Red Dead Redemption 2</strong> and <strong>Watch Dogs</strong>.<br>
+  Browse archives, inspect models and textures, and fly through each game's world.
 </p>
 
-<p align="center"><img src=".github/screenshots/vehicle.png" alt="A vehicle in the 3D viewer, painted as the game paints it" width="900"></p>
+<p align="center">
+  <a href="https://github.com/Hancapo/HikariHopper/releases/latest/download/HikariHopper-win-x64.zip"><img src="https://img.shields.io/badge/Download-Windows%20x64%20%C2%B7%20ZIP-7C83DB?style=for-the-badge" alt="Download the latest HikariHopper for Windows x64 (ZIP)"></a>
+</p>
 
-<table>
-  <tr>
-    <td width="50%"><img src=".github/screenshots/rdr2-world.jpg" alt="Red Dead Redemption 2's world at sunset, over a river valley"></td>
-    <td width="50%"><img src=".github/screenshots/gta-world.jpg" alt="GTA V's world over Los Santos by day"></td>
-  </tr>
-  <tr>
-    <td align="center">Fly through Red Dead Redemption 2's world</td>
-    <td align="center">Fly through GTA V's world</td>
-  </tr>
-  <tr>
-    <td width="50%"><img src=".github/screenshots/explorer.png" alt="Browsing a nested archive in the explorer"></td>
-    <td width="50%"><img src=".github/screenshots/textures.png" alt="A texture dictionary in the texture viewer"></td>
-  </tr>
-  <tr>
-    <td align="center">Browse folders and archives, nested ones too</td>
-    <td align="center">Inspect and extract textures, channel by channel</td>
-  </tr>
-</table>
+<p align="center">
+  <a href="#getting-started">Getting started</a>
+  · <a href="https://github.com/Hancapo/HikariHopper/releases">All releases</a>
+  · <a href="CHANGELOG.md">Changelog</a>
+  · <a href="#building">Build from source</a>
+</p>
+
+<p align="center">
+  <img src=".github/screenshots/vehicle.png" alt="GTA V vehicle in the 3D viewer with the game's paint colours" width="900">
+</p>
+
+## Getting started
+
+1. Extract the ZIP to a folder you can write to and run `HikariHopper.exe`. The app can update itself
+   and doesn't require a separate .NET installation.
+2. Open **Settings → Games** and select the installation folder that contains the files listed below.
+3. Open the game from the start page. Press **F6** to switch between **Files** and **World**. The 3D views use Direct3D 12.
+
+| Game | Installation folder contains | Archive support |
+| --- | --- | --- |
+| Grand Theft Auto V | `GTA5.exe` (Legacy) or `GTA5_Enhanced.exe` (Enhanced) | Read and edit RPF7 |
+| Red Dead Redemption 2 | `RDR2.exe` version **1.0.1491.50** only | Read and edit RPF8 |
+| [Watch Dogs (2014)](src/Games/WatchDogs/README.md) | `bin\Watch_Dogs.exe` and `data_win64` | FAT/DAT, **read-only** |
+
+**Before editing**, back up the RPF or work on a copy. Saving a file inside an archive can change the archive itself.
 
 ## Features
 
-- Browse a game's folders and RPF archives in tabs, with search.
-- Browse Watch Dogs FAT/DAT archives, inspect XBT textures and XBG models, and fly through Chicago with F6.
-- Fly through GTA V's and Red Dead Redemption 2's worlds, streamed around the camera and lit
-  by each game's own sky, fog and time of day.
-- Open models, vehicles, collisions and navmeshes in a 3D viewer that draws them with the
-  game's own shaders and finds their textures wherever the game keeps them.
-- Pick a vehicle's colours, a level of detail or the time of day, and save models back.
-- View texture dictionaries by channel and mip, and extract textures as DDS.
-- Read and edit text files, loose or inside RPFs.
+### Find and edit files
 
-Supported games include Grand Theft Auto V (Legacy and Enhanced), Red Dead Redemption 2 and
-[Watch Dogs (2014)](src/Games/WatchDogs/README.md). Watch Dogs support is read-only.
-Watch Dogs archives use built-in file lists to show known paths offline. Set `DOGSFURY_FILELISTS` to add your own lists.
+Browse nested archives like folders. Press **Ctrl+Shift+F** to search the whole game or **Ctrl+F** to
+search the current folder. Select a result and press **Enter** to open it or **Ctrl+Enter** to see
+the other files in its folder.
 
-Built with .NET 10 and Avalonia.
+| ![Explorer showing a folder inside a nested archive](.github/screenshots/explorer.png) | ![Texture dictionary with a selected texture and its preview](.github/screenshots/textures.png) |
+| --- | --- |
+| **Explorer** · Filter by file type or size and bookmark locations inside archives. | **Texture editor** · Inspect colour channels and mip levels, then press **Ctrl+E** to extract a DDS. |
+
+In GTA V and RDR2, you can create archives, add or replace files, and edit text files and texture
+dictionaries directly inside an RPF. Use **Save as** to keep a separate copy.
+
+For Watch Dogs, keep each `.fat` index beside its `.dat` file. Built-in file lists resolve known paths
+offline. The [Watch Dogs guide](src/Games/WatchDogs/README.md) includes example XBT textures and XBG
+models, preview limitations and instructions for adding lists with `DOGSFURY_FILELISTS`.
+
+### Inspect models and explore worlds
+
+Open a model and press **P** to show its parts. Use **1–4** to compare levels of detail or **K** to
+check collision geometry. On GTA V vehicles, try the game's paint combinations or choose a colour
+for each paint slot. You can also select a part, edit its shader parameters and save the model.
+
+| ![Daytime view over Los Santos in GTA V](.github/screenshots/gta-world.jpg) | ![Sunset over a river valley in Red Dead Redemption 2](.github/screenshots/rdr2-world.jpg) |
+| --- | --- |
+| **Grand Theft Auto V** · Los Santos | **Red Dead Redemption 2** · River valley at sunset |
+
+In **World**, fly with **WASD**, descend with **Q** and climb with **E**. Hold **Shift** to fly faster.
+The world loads around the camera as you travel. Change the time of day to see the light shift
+across the landscape or watch the street lamps come on in Chicago.
+
+For more controls, open **Help → Keyboard shortcuts**.
+
+### Edit GTA V maps (unreleased)
+
+In a [development build](#building), press **O** in **World** to open the **Asset Browser**.
+Pick an object, turn it with the mouse wheel and click to place it. Use **Surface** to align it
+with a slope or **Connector** to snap compatible stunt track pieces together.
+
+You can also move, duplicate or delete existing objects. Choose **Save** to select the maps to
+write as `.ymap` files in a folder of your choice. The original maps stay in the game archives.
 
 ## Building
 
-To support another game, see [Adding a game](ADDING_A_GAME.md) for a working example and integration tests.
+HikariHopper uses Avalonia and .NET 10. On Windows, install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+and [Rust](https://rustup.rs/) with Cargo. Cargo builds the shader compiler for the Direct3D 12 views.
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), this repository's
-CommonFury and WDFileLists submodules (`git submodule update --init`), and checkouts of FiveFury.NET,
-RedFury.NET and DogsFury beside this repository's parent folder. For other locations,
-set `FIVEFURY_ROOT`, `REDFURY_ROOT` and `DOGSFURY_ROOT` to their checkout paths. All three build on
-this repository's CommonFury, so their own submodules aren't needed. The shaders are compiled
-for Direct3D 12 as the app is built, which needs [Rust](https://rustup.rs) (`cargo`).
+Check out all three game libraries. Paths are relative to the HikariHopper repository root.
+If a checkout is elsewhere, set its environment variable to the checkout root before building.
 
-```sh
+| Library | Default path | Environment variable |
+| --- | --- | --- |
+| FiveFury.NET | `..\..\FiveFury.NET` | `FIVEFURY_ROOT` |
+| RedFury.NET | `..\..\RedFury.NET` | `REDFURY_ROOT` |
+| DogsFury | `..\..\DogsFury` | `DOGSFURY_ROOT` |
+
+From the repository root, initialise CommonFury and WDFileLists, then build and run the app.
+All three libraries share this checkout of CommonFury, so you can skip their own submodules.
+
+```powershell
+git submodule update --init
 dotnet build HikariHopper.slnx -c Release
 dotnet run --project src -c Release
 ```
 
+To add support for another title, follow [Adding a game](ADDING_A_GAME.md) for a working example and integration tests.
+
 ## Tests
 
-```sh
-dotnet test --solution HikariHopper.slnx
+```powershell
+dotnet test --solution HikariHopper.slnx -c Release
 ```
 
-Real-asset checks run when `HIKARI_TEST_LEGACY` points to a GTA V Legacy installation; they
-only read from it.
+Tests that need game files look in HikariHopper's settings, then check Steam for GTA V Legacy and
+RDR2. They skip missing games and work on copies of files they change.
+
+To override detection, set `HIKARI_TEST_LEGACY`, `HIKARI_TEST_RDR2` or `HIKARI_TEST_WATCHDOGS` to the
+corresponding installation folder. Set `HIKARI_TEST_SKIP_GAMES=1` to skip all tests that need a game.
 
 ## Releasing
 
-Releases are Native AOT builds, so users don't need .NET installed. Publishing needs the
-Visual Studio C++ build tools.
+Install the Visual Studio C++ build tools for Native AOT and pass a GTA V installation to the
+[release script](tools/release.ps1).
 
-```sh
+```powershell
 pwsh tools/release.ps1 -GameRoot "D:\Path\To\Grand Theft Auto V"
 ```
 
-The script publishes the AOT build and fails on any AOT compiler warning. It then runs
-`HikariHopper.exe --self-test` on the native binary against the game and checks that the window
-opens. [Velopack](https://velopack.io) (`vpk`, pinned in `dotnet-tools.json`) packs it into
-`artifacts\`: the zip people download, which updates itself, and the files the app's updater
-reads from the GitHub release. The script ends with the `gh release create` command that
-publishes them, with the version's changelog section and a download table as the notes.
-
-## License
-
-HikariHopper is released under the [MIT License](LICENSE). Code it adapts from other projects
-keeps its own licence, listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+The script checks compiler warnings, runs `HikariHopper.exe --self-test` and verifies that the app
+opens a window. It puts the portable ZIP and update packages in
+`artifacts\HikariHopper-<version>-win-x64-updates\` and prints the `gh release create` command.
+Keep the ZIP named `HikariHopper-win-x64.zip` so the download button always points to the latest release.
