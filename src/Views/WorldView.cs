@@ -119,7 +119,6 @@ internal sealed partial class WorldView : UserControl
         BrowserOverlay = new ViewportOverlay(Viewport, browserTab, bottom: 0);
         toolbarOverlay = new ViewportOverlay(Viewport, Toolbar, left: null, top: Ui.Theme.ToolStripInset);
         stripOverlay = new ViewportOverlay(Viewport, Strip, left: null, bottom: Ui.Theme.ToolStripInset) { BottomLeftTab = BrowserOverlay };
-        hintOverlay = new ViewportOverlay(Viewport, new PlacingHint(), left: null, bottom: Ui.Theme.ToolStripInset) { BottomLeftTab = BrowserOverlay };
         Viewport.ShortcutPressed += Shortcut;
         Pattern = new RailPattern { IsRunning = false };
         Loading = new LoadingOverlay { Background = Avalonia.Media.Brushes.Transparent, Detail = "Preparing the world" };
@@ -205,7 +204,6 @@ internal sealed partial class WorldView : UserControl
             BrowserOverlay.Hide();
             toolbarOverlay.Hide();
             stripOverlay.Hide();
-            hintOverlay.Hide();
             follow.Stop();
             top = null;
             Stream(null);
@@ -565,7 +563,6 @@ internal sealed partial class WorldView : UserControl
         browserTab.IsChecked = drawer.Shown;
         toolbarOverlay.IsWanted = shown;
         stripOverlay.IsWanted = shown && selectionName is not null;
-        hintOverlay.IsWanted = carried is not null && bridge is { InWorld: true };
     }
 
     /// <summary>Whether the world's game lists its objects.</summary>

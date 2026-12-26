@@ -11,7 +11,7 @@
        base as separate rounded panels; the gutter between them is the resize handle. -->
   <DockPanel>
     <v:NavigationBar Name="Navigation" DockPanel.Dock="Top" />
-    <v:StatusBar DockPanel.Dock="Bottom" />
+    <v:StatusBar Name="Footer" DockPanel.Dock="Bottom" />
     <!-- The tab's files, or its game's world (its World side), in the same place: the world view is made the first
          time a tab shows it. -->
     <Panel>

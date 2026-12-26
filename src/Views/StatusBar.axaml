@@ -22,6 +22,12 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Background" Value="{x:Static ui:Theme.BorderSoft}" />
     </Style>
+    <Style Selector="TextBlock.key">
+      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextRow}" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextFaint}" />
+    </Style>
   </UserControl.Styles>
   <DockPanel Margin="8,0,14,0">
     <!-- On the World side, at the end, where the model viewer's footer has it: the time of day the world is lit at, on a
@@ -33,21 +39,6 @@
                             CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Time of day" />
         <v:TimeDial Name="TimeGlyph" Compact="True" Width="13" Height="13" Margin="8,0,0,0" Focusable="False"
                     HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" />
-        <c:LucideIcon IconName="chevron-up" Width="9" Height="9" Margin="0,0,8,0" Weight="1.6"
-                      HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False"
-                      Stroke="{x:Static ui:Theme.TextDim}" />
-      </Panel>
-    </Border>
-
-    <!-- On GTA V's World side, left of the time: the DLC level the world is shown at, which opens their menu above it. -->
-    <Border Name="LevelWell" DockPanel.Dock="Right" Margin="14,0,0,0" Padding="2" VerticalAlignment="Center" IsVisible="False"
-            Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}">
-      <Panel>
-        <c:ChromeToolButton Name="LevelButton" Height="18" Padding="27,0,21,0" Bordered="False" InWell="True"
-                            CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="DLC level" />
-        <c:LucideIcon IconName="layers" Width="12" Height="12" Margin="9,0,0,0" Weight="1.6"
-                      HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"
-                      Stroke="{x:Static ui:Theme.TextDim}" />
         <c:LucideIcon IconName="chevron-up" Width="9" Height="9" Margin="0,0,8,0" Weight="1.6"
                       HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False"
                       Stroke="{x:Static ui:Theme.TextDim}" />
@@ -107,10 +98,41 @@
       <Panel Name="Count">
         <TextBlock Name="ItemCountText" Text="{Binding VisibleCount, Converter={x:Static v:ViewConverters.ItemCount}}" />
         <TextBlock Name="WorldText" IsVisible="False" Text="{Binding WorldStatus}" />
+        <StackPanel Name="PlacementHints" IsVisible="False" Orientation="Horizontal" Spacing="14">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <TextBlock Classes="key" Text="Click" />
+            <TextBlock Classes="label" Text="Place" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <TextBlock Classes="key" Text="Wheel" />
+            <TextBlock Classes="label" Text="Rotate" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <TextBlock Classes="key" Text="Esc" />
+            <TextBlock Classes="label" Text="Stop" />
+          </StackPanel>
+        </StackPanel>
         <TextBlock IsVisible="{Binding !HasWorkspace}" Text="NO GAME" />
       </Panel>
       <Border Name="StatusDivider" Classes="divider" />
     </StackPanel>
+
+    <!-- Measure the DLC level after the controls and hints so only its name shortens in a narrow window. -->
+    <Border Name="LevelWell" DockPanel.Dock="Right" Margin="14,0,0,0" Padding="2" VerticalAlignment="Center" IsVisible="False"
+            Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}">
+      <Panel>
+        <c:ChromeToolButton Name="LevelButton" Height="18" Bordered="False" InWell="True"
+                            CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="DLC level" />
+        <TextBlock Name="LevelText" Margin="27,0,21,0" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"
+                   FontFamily="{x:Static ui:Theme.UiFont}" FontSize="{x:Static ui:Theme.FontSize}" Foreground="{x:Static ui:Theme.TextRow}" />
+        <c:LucideIcon IconName="layers" Width="12" Height="12" Margin="9,0,0,0" Weight="1.6"
+                      HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"
+                      Stroke="{x:Static ui:Theme.TextDim}" />
+        <c:LucideIcon IconName="chevron-up" Width="9" Height="9" Margin="0,0,8,0" Weight="1.6"
+                      HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False"
+                      Stroke="{x:Static ui:Theme.TextDim}" />
+      </Panel>
+    </Border>
 
     <TextBlock Name="StatusText" Margin="14,0,0,0" Foreground="{x:Static ui:Theme.TextFaint}" TextTrimming="CharacterEllipsis"
                Text="{Binding Status}" />

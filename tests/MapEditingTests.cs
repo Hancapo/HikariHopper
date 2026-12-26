@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -883,6 +884,28 @@ public sealed class MapEditingTests : ExplorerTestBase
     private static T Find<T>(Window window) where T : Avalonia.Visual => window.GetVisualDescendants().OfType<T>().First();
 
     [AvaloniaFact]
+    public void Placement_hints_fit_beside_the_world_controls_and_leave_with_the_world()
+    {
+        var (window, tab, world) = Open();
+        StatusBar status = Find<StatusBar>(window);
+        world.StartPlacing(Bench);
+        window.Width = window.MinWidth;
+        // Give the test world's status bar a long DLC name, as on a full installation.
+        status.LevelWell.IsVisible = true;
+        status.LevelText.Text = "Further Adventures in Finance and Felony";
+        TestWait.Pump(80);
+        Assert.True(status.PlacementHints.IsVisible);
+        Assert.True(status.LevelText.Bounds.Width > 0);
+        Point end = new(status.PlacementHints.Bounds.Width, 0);
+        Assert.True(status.PlacementHints.PointToScreen(end).X < status.LevelWell.PointToScreen(default).X);
+        tab.ShowFiles();
+        Assert.False(status.PlacementHints.IsVisible);
+        tab.ShowWorld();
+        Assert.True(status.WorldText.IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void An_object_picked_on_the_shelf_is_placed_undone_deleted_and_saved()
     {
         var (window, tab, world) = Open();
@@ -901,9 +924,20 @@ public sealed class MapEditingTests : ExplorerTestBase
             Assert.False(address.MapsBox.IsVisible);
 
             // Nothing's placed until the pointer finds a surface; then in a map made for it.
+            StatusBar status = Find<StatusBar>(window);
+            Assert.True(status.WorldText.IsVisible);
+            Assert.False(status.PlacementHints.IsVisible);
             world.Shelf.Place(Bench);
             Assert.Same(Bench, world.Placing);
-            Assert.True(world.HintOverlay.IsWanted);
+            Assert.True(status.PlacementHints.IsVisible);
+            Assert.False(status.WorldText.IsVisible);
+            TextBlock[] hints = [.. status.PlacementHints.GetVisualDescendants().OfType<TextBlock>()];
+            Assert.Equal(["Click", "Place", "Wheel", "Rotate", "Esc", "Stop"], hints.Select(hint => hint.Text));
+            Assert.All(hints, (hint, i) =>
+            {
+                Assert.Equal(Ui.Theme.MonoFont, hint.FontFamily);
+                Assert.Equal(i % 2 == 0 ? Ui.Theme.TextRow : Ui.Theme.TextFaint, hint.Foreground);
+            });
             world.PlaceHere();
             Assert.Empty(tab.Maps!.Maps);
             world.CarryTo(new Vector3(1, 2, 3));
@@ -916,9 +950,11 @@ public sealed class MapEditingTests : ExplorerTestBase
             world.CarryTo(new Vector3(4, 5, 6));
             world.PlaceHere();
             Assert.Equal(10, 2 * MathF.Acos(map.Objects[1].Rotation.W) * 180 / MathF.PI, 1);
+            Assert.True(status.PlacementHints.IsVisible);
             world.StopPlacing();
             Assert.Null(world.Placing);
-            Assert.False(world.HintOverlay.IsWanted);
+            Assert.False(status.PlacementHints.IsVisible);
+            Assert.True(status.WorldText.IsVisible);
             Assert.False(world.Viewport.WheelTurned!(1));
             TestWait.Pump(50);
             Assert.Equal(["new_map", "prop_bench", "prop_bench"], world.MapsPanel.Lines.Select(line => line.Object?.Item.Name ?? line.Map.Name));

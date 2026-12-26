@@ -58,7 +58,11 @@ public partial class WorkspaceView : UserControl
     {
         bool world = Bridge?.InWorld == true;
         if (world && WorldHost.Content is null)
-            WorldHost.Content = new WorldView();
+        {
+            var view = new WorldView();
+            view.PlacingChanged += Footer.ShowPlacementHints;
+            WorldHost.Content = view;
+        }
         WorldHost.IsVisible = world;
         Split.IsVisible = !world;
     }
