@@ -190,6 +190,48 @@ public sealed class ObjectShelfTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void Tiles_show_whole_names_even_when_they_wrap_or_are_recycled()
+    {
+        WorldToolSettings.Objects = true;
+        const string longName = "prop_ammunation_sign_entrance_double_sided_01";
+        var (window, _, world) = Open(["prop_amb_donut", "prop_amb_handbag_01", longName, .. Many], out _);
+        ObjectShelf shelf = world.Shelf;
+        static void CheckLabel(ObjectTile tile)
+        {
+            TextBlock label = Assert.Single(tile.GetVisualDescendants().OfType<TextBlock>());
+            Assert.Equal(tile.Item!.Name, label.Text);
+            Assert.All(label.TextLayout.TextLines, line => Assert.False(line.HasCollapsed));
+            var runs = label.TextLayout.TextLines.SelectMany(line => line.TextRuns);
+            Assert.Equal(tile.Item.Name, string.Concat(runs.Select(run => run.Text.ToString())));
+            Assert.True(label.TextLayout.Height <= label.Bounds.Height);
+            Assert.True(label.TranslatePoint(new Point(0, label.Bounds.Height), tile)!.Value.Y <= tile.Bounds.Height);
+        }
+        Assert.All(shelf.Tiles, CheckLabel);
+        Assert.Equal(longName, shelf.Tiles[2].Item!.Name);
+        Assert.True(shelf.Tiles[2].Bounds.Height > ObjectShelf.MinTileHeight);
+        shelf.FocusTiles();
+        shelf.Pick(shelf.Found[0]);
+        window.KeyPressQwerty(PhysicalKey.PageDown, RawInputModifiers.None);
+        Assert.Same(shelf.Found[shelf.Columns], shelf.Picked);
+        shelf.Pick(shelf.Found[99]);
+        TestWait.Pump(50);
+        WorldObject first = shelf.Tiles[0].Item!;
+        window.Width = 1000;
+        TestWait.Pump(100);
+        Assert.Contains(first, shelf.Tiles.Select(tile => tile.Item));
+        Assert.All(shelf.Tiles, CheckLabel);
+        window.KeyPressQwerty(PhysicalKey.End, RawInputModifiers.None);
+        TestWait.Pump(100);
+        Assert.Same(shelf.Found[^1], shelf.Tiles[^1].Item);
+        Assert.All(shelf.Tiles, CheckLabel);
+        window.KeyPressQwerty(PhysicalKey.Home, RawInputModifiers.None);
+        TestWait.Pump(100);
+        Assert.Same(shelf.Found[0], shelf.Tiles[0].Item);
+        Assert.All(shelf.Tiles, CheckLabel);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Its_objects_are_in_rows_the_keys_go_up_and_down_and_its_edge_is_dragged_for_more_of_them()
     {
         WorldToolSettings.Objects = true;
@@ -394,7 +436,6 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         Assert.Equal(["prop_palm_fan", "palm_big", "prop_pot_palm", "dt1_palm_row", "plant_palm_01", "ap1_repalmed"], Names("palm"));
         Assert.Equal(["prop_palm_fan"], Names(" PALM  fan "));
         Assert.Equal(["prop_bench", "prop_palm_fan", "prop_pot_palm", "ap1_repalmed", "dt1_palm_row", "palm_big", "plant_palm_01"], Names(""));
-        Assert.Equal("palm_fan", WorldObjectSearch.Short("prop_palm_fan"));
-        Assert.Equal("dt1_palm_row", WorldObjectSearch.Short("dt1_palm_row"));
+        Assert.Equal(["prop_palm_fan"], Names("prop_palm"));
     }
 }

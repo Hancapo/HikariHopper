@@ -27,7 +27,7 @@ internal sealed class ObjectShelf : Border
 {
     internal const double TileWidth = 118;
     internal const double PictureHeight = 98;
-    internal const double TileHeight = 132;
+    internal const double MinTileHeight = 132;
 
     /// <summary>The least height it's shown at, its margins included: one row of objects.</summary>
     internal const double LeastHeight = 200;
@@ -269,14 +269,18 @@ internal sealed class ObjectShelf : Border
         int fit = Math.Max(1, (int)((scroller.Bounds.Width - list.Margin.Left - Ui.Theme.ScrollbarWidth) / TileWidth));
         if (fit == columns)
             return;
-        // What was at the top stays there.
-        int first = columns == 0 ? 0 : (int)(scroller.Offset.Y / TileHeight) * columns;
+        // Captions can take several lines. Keep the first visible object in the top row when reflowing.
+        int first = columns == 0 ? 0 : list.GetRealizedContainers()
+            .Where(row => row.Bounds.Bottom > scroller.Offset.Y).Select(list.IndexFromContainer).DefaultIfEmpty(0).Min() * columns;
         columns = fit;
         list.ItemsSource = Enumerable.Range(0, (found.Count + fit - 1) / fit).Select(row => new ObjectTileRow(found, row * fit, fit)).ToArray();
         if (first > 0)
         {
             UpdateLayout();
-            wheel.ScrollTo(first / fit * TileHeight);
+            int row = first / fit;
+            list.ScrollIntoView(row);
+            if (list.ContainerFromIndex(row) is { } container)
+                wheel.ScrollTo(container.Bounds.Top);
         }
     }
 
@@ -322,7 +326,7 @@ internal sealed class ObjectShelf : Border
     {
         Picked = item;
         if (item is not null && IndexOf(item) is >= 0 and var at)
-            wheel.EnsureVisible(at / Columns * TileHeight, (at / Columns + 1) * TileHeight);
+            list.ScrollIntoView(at / Columns);
         foreach (ObjectTile tile in Tiles)
             tile.Refresh();
     }
@@ -391,15 +395,17 @@ internal sealed class ObjectShelf : Border
 
     private void OnListKey(object? sender, KeyEventArgs e)
     {
-        int at = Picked is null ? -1 : IndexOf(Picked), page = Math.Max(1, (int)(scroller.Viewport.Height / TileHeight)) * Columns;
+        int at = Picked is null ? -1 : IndexOf(Picked);
+        int Page() => Math.Max(1, list.GetRealizedContainers().Count(row =>
+            row.Bounds.Top >= scroller.Offset.Y && row.Bounds.Bottom <= scroller.Offset.Y + scroller.Viewport.Height)) * Columns;
         int? to = e.Key switch
         {
             Key.Left => at - 1,
             Key.Right => at + 1,
             Key.Up when at >= Columns => at - Columns,
             Key.Down => at < 0 ? 0 : at + Columns,
-            Key.PageUp => at - page,
-            Key.PageDown => at + page,
+            Key.PageUp => at - Page(),
+            Key.PageDown => at + Page(),
             Key.Home => 0,
             Key.End => found.Count - 1,
             _ => null,
@@ -427,7 +433,6 @@ internal sealed class ObjectTileStrip : StackPanel
     public ObjectTileStrip()
     {
         Orientation = Orientation.Horizontal;
-        Height = ObjectShelf.TileHeight;
     }
 
     /// <summary>Those with an object: a last row can be short.</summary>
@@ -461,8 +466,9 @@ internal sealed class ObjectTile : Border
     {
         FontFamily = Ui.Theme.MonoFont,
         FontSize = Ui.Theme.SmallFontSize,
-        TextTrimming = Ui.Theme.NameTrimming,
-        Margin = new Thickness(1, 6, 1, 0),
+        TextWrapping = TextWrapping.Wrap,
+        LineHeight = 12,
+        Margin = new Thickness(1, 4, 1, 0),
     };
 
     private readonly LucideIcon missing = new()
@@ -485,8 +491,8 @@ internal sealed class ObjectTile : Border
     public ObjectTile()
     {
         Width = ObjectShelf.TileWidth;
-        Height = ObjectShelf.TileHeight;
-        Padding = new Thickness(5);
+        MinHeight = ObjectShelf.MinTileHeight;
+        Padding = new Thickness(5, 3);
         BorderThickness = new Thickness(1);
         CornerRadius = Ui.Theme.ItemCorner;
         RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
@@ -536,6 +542,7 @@ internal sealed class ObjectTile : Border
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        label.Text = Item?.Name;
         if (Item is { } item)
         {
             ThemedToolTip.Set(this, item.Name);
@@ -560,7 +567,6 @@ internal sealed class ObjectTile : Border
     {
         ObjectShelf? shelf = Shelf;
         bool picked = Item is not null && ReferenceEquals(shelf?.Picked, Item);
-        label.Text = Item is null ? "" : WorldObjectSearch.Short(Item.Name);
         label.Foreground = picked ? Ui.Theme.Text : Ui.Theme.TextRow;
         Background = picked ? Ui.Theme.SelectionWash : IsPointerOver ? Ui.Theme.HoverChrome : Brushes.Transparent;
         BorderBrush = picked ? Ui.Theme.SelectionRing : Brushes.Transparent;
