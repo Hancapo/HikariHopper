@@ -633,10 +633,7 @@ internal sealed partial class ViewportHost : NativeControlHost
         {
             chained = unlocked && !stopped;
             if (chained)
-            {
-                Volatile.Write(ref chainedAt, Stopwatch.GetTimestamp());
-                InvalidateRect(hwnd, 0, 0);
-            }
+                AskForNext();
             return;
         }
         // The pacer's rate follows how long frames take. A frame slower than a tick asks for the next at once rather
@@ -647,11 +644,23 @@ internal sealed partial class ViewportHost : NativeControlHost
             pacer?.FrameTook(took);
         chained = !stopped && (unlocked && drew || pacer is { } p && (took >= p.Period || blankWhileDrawing));
         if (chained)
-        {
-            Volatile.Write(ref chainedAt, Stopwatch.GetTimestamp());
-            InvalidateRect(hwnd, 0, 0);
-        }
+            AskForNext();
     }
+
+    // Asks for the next frame as one ends. Windows gives a window its timers only when nothing is to be painted, so
+    // frames asking for the next one after another left the app's timers (tooltips opening, among others) never
+    // running. With one due, the ask comes from another thread, after this one has gone back for its messages: the
+    // timer is next.
+    private void AskForNext()
+    {
+        Volatile.Write(ref chainedAt, Stopwatch.GetTimestamp());
+        if ((GetQueueStatus(QsTimer) >> 16 & QsTimer) != 0)
+            ThreadPool.UnsafeQueueUserWorkItem(static window => InvalidateRect(window, 0, 0), hwnd, preferLocal: false);
+        else
+            InvalidateRect(hwnd, 0, 0);
+    }
+
+    private const uint QsTimer = 0x10;
 
     /// <summary>
     /// Moves the free camera by the keys held since the last frame, while the viewport has the keyboard: the key state
@@ -1017,6 +1026,9 @@ internal sealed partial class ViewportHost : NativeControlHost
 
     [LibraryImport("user32.dll")]
     private static partial int InvalidateRect(nint hwnd, nint rect, int erase);
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetQueueStatus(uint flags);
 
     [LibraryImport("user32.dll")]
     private static partial int ValidateRect(nint hwnd, nint rect);
