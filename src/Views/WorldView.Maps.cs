@@ -41,11 +41,6 @@ internal sealed partial class WorldView
     /// <summary>The panel of the user's maps, beside the view (<see cref="WorldToolSettings.Maps"/>).</summary>
     internal MapsPanel MapsPanel { get; } = new() { IsVisible = false };
 
-    /// <summary>What the mouse does while an object is being placed; for tests.</summary>
-    internal ViewportOverlay HintOverlay => hintOverlay;
-
-    private readonly ViewportOverlay hintOverlay;
-
     /// <summary>The object being placed; none otherwise.</summary>
     internal WorldObject? Placing => carried?.Item;
 

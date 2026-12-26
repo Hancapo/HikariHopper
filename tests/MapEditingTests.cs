@@ -903,7 +903,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             // Nothing's placed until the pointer finds a surface; then in a map made for it.
             world.Shelf.Place(Bench);
             Assert.Same(Bench, world.Placing);
-            Assert.True(world.HintOverlay.IsWanted);
+            Assert.True(Find<StatusBar>(window).WorldText.IsVisible);
             world.PlaceHere();
             Assert.Empty(tab.Maps!.Maps);
             world.CarryTo(new Vector3(1, 2, 3));
@@ -918,7 +918,6 @@ public sealed class MapEditingTests : ExplorerTestBase
             Assert.Equal(10, 2 * MathF.Acos(map.Objects[1].Rotation.W) * 180 / MathF.PI, 1);
             world.StopPlacing();
             Assert.Null(world.Placing);
-            Assert.False(world.HintOverlay.IsWanted);
             Assert.False(world.Viewport.WheelTurned!(1));
             TestWait.Pump(50);
             Assert.Equal(["new_map", "prop_bench", "prop_bench"], world.MapsPanel.Lines.Select(line => line.Object?.Item.Name ?? line.Map.Name));
