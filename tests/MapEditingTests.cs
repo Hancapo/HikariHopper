@@ -1,4 +1,3 @@
-using Avalonia;
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -1001,6 +1000,47 @@ public sealed class MapEditingTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void Placing_an_object_selects_it_for_an_immediate_drag_by_default()
+    {
+        var (window, tab, world) = Open();
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            Renderer(world.Viewport) = renderer;
+            WorldToolSettings.Tool = WorldTool.Rotate;
+            world.Shelf.Place(Bench);
+            world.StopPlacing();
+            Assert.Equal(WorldTool.Rotate, WorldToolSettings.Tool);
+            world.Shelf.Place(Bench);
+            world.PlaceHere();
+            Assert.Empty(tab.Maps!.Maps);
+            Assert.False(WorldToolSettings.Toolbar);
+            Assert.Equal(WorldTool.Rotate, WorldToolSettings.Tool);
+
+            world.CarryTo(Vector3.Zero);
+            world.PlaceHere();
+            EditedMap map = Assert.Single(tab.Maps.Maps);
+            PlacedObject bench = Assert.Single(map.Objects);
+            Assert.Null(world.Placing);
+            Assert.Same(bench.Node, renderer.WorldPicked!.Node);
+            Assert.True(world.ToolbarOverlay.IsWanted);
+            Assert.True(world.Toolbar.ToolButton(WorldTool.Move).Sunken);
+            DragFromOrigin(world, renderer);
+            Assert.True(MathF.Abs(bench.Transform.Translation.X) > .2f);
+
+            world.Toolbar.Undo.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(Vector3.Zero, bench.Transform.Translation);
+            world.Toolbar.Undo.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.Empty(map.Objects);
+            Assert.Null(renderer.WorldPicked);
+            Renderer(world.Viewport) = null;
+            tab.Maps.Close(map);
+        }
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void An_object_picked_on_the_shelf_is_placed_undone_deleted_and_saved()
     {
         var (window, tab, world) = Open();
@@ -1019,13 +1059,20 @@ public sealed class MapEditingTests : ExplorerTestBase
             Assert.False(address.MapsBox.IsVisible);
 
             // Nothing's placed until the pointer finds a surface; then in a map made for it.
+            WorldToolSettings.KeepPlacing = true;
+            WorldToolSettings.Tool = WorldTool.Rotate;
             world.Shelf.Place(Bench);
             Assert.Same(Bench, world.Placing);
+            Assert.Equal(WorldTool.Rotate, WorldToolSettings.Tool);
             Assert.True(Find<StatusBar>(window).WorldText.IsVisible);
             world.PlaceHere();
             Assert.Empty(tab.Maps!.Maps);
+            Assert.Equal(WorldTool.Rotate, WorldToolSettings.Tool);
             world.CarryTo(new Vector3(1, 2, 3));
             world.PlaceHere();
+            Assert.Equal(WorldTool.Move, WorldToolSettings.Tool);
+            Assert.Same(Bench, world.Placing);
+            Assert.Null(renderer.WorldPicked);
             EditedMap map = Assert.Single(tab.Maps.Maps);
             PlacedObject bench = Assert.Single(map.Objects);
             Assert.Equal(new Vector3(1, 2, 3), bench.Transform.Translation);
@@ -1196,6 +1243,21 @@ public sealed class MapEditingTests : ExplorerTestBase
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "surfaceHeight")]
     private static extern ref int SurfaceHeight(ViewportHost host);
 
+    private static void DragFromOrigin(WorldView world, ViewportRenderer renderer)
+    {
+        (SurfaceWidth(world.Viewport), SurfaceHeight(world.Viewport)) = (640, 480);
+        renderer.Resize(640, 480);
+        renderer.Camera.Frame(new Vector3(0, -8, 3), 20);
+        renderer.Camera.Free = true;
+        renderer.Camera.Place(new Vector3(0, -8, 3), -MathF.PI / 2, .3f);
+        ITransformGizmo gizmo = TransformGizmos.For(WorldTool.Move, Matrix4x4.Identity, false, renderer.Camera, 480)!;
+        (int x, int y) = Enumerable.Range(0, 640 * 480).Select(at => (at % 640, at / 640)).First(at => gizmo.HandleAt(renderer.Camera, 640, 480, new Vector2(at.Item1, at.Item2)) == GizmoHandle.X);
+        Assert.True(world.Viewport.HandlePressed!(x, y));
+        world.Viewport.HandleDragged!(x + 60, y);
+        Drawing(world.Viewport)!(renderer, .01f);
+        world.Viewport.HandleReleased!();
+    }
+
     [AvaloniaFact]
     public void Several_objects_are_picked_in_the_panel_and_dragged_deleted_and_undone_as_one()
     {
@@ -1238,17 +1300,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             WorldToolSettings.Toolbar = true;
             (WorldToolSettings.Tool, WorldToolSettings.Snap, WorldToolSettings.Local) = (WorldTool.Move, false, false);
             Assert.StartsWith("3 objects   |   Middle   X 0.00", world.Strip.Text);
-            (SurfaceWidth(world.Viewport), SurfaceHeight(world.Viewport)) = (640, 480);
-            renderer.Resize(640, 480);
-            renderer.Camera.Frame(new Vector3(0, -8, 3), 20);
-            renderer.Camera.Free = true;
-            renderer.Camera.Place(new Vector3(0, -8, 3), -MathF.PI / 2, .3f);
-            ITransformGizmo gizmo = TransformGizmos.For(WorldTool.Move, Matrix4x4.Identity, false, renderer.Camera, 480)!;
-            (int x, int y) = Enumerable.Range(0, 640 * 480).Select(at => (at % 640, at / 640)).First(at => gizmo.HandleAt(renderer.Camera, 640, 480, new Vector2(at.Item1, at.Item2)) == GizmoHandle.X);
-            Assert.True(world.Viewport.HandlePressed!(x, y));
-            world.Viewport.HandleDragged!(x + 60, y);
-            Drawing(world.Viewport)!(renderer, .01f);
-            world.Viewport.HandleReleased!();
+            DragFromOrigin(world, renderer);
             float[] Where() => [.. placed.Select(each => each.Transform.Translation.X)];
             float moved = placed[1].Transform.Translation.X;
             Assert.True(MathF.Abs(moved) > .2f);

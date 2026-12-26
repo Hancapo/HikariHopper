@@ -12,7 +12,7 @@ namespace HikariHopper.Views;
 /// Settings, shown as a sheet over the main window, a group at a time: Games lists every installation of the
 /// games in <see cref="GameCatalog"/>, bound to the shared <see cref="Core.GamePathSettings"/>; Display has what the 3D
 /// views draw on (the graphics card), their render scale and frame rate, and Graphics how they draw
-/// (<see cref="GraphicsSettings"/>), both the same in every viewer; Startup has what
+/// (<see cref="GraphicsSettings"/>), both the same in every viewer. World controls object placement. Startup has what
 /// the app does when it starts, and the start page's recent games; Updates has the version, Check now and the
 /// check at startup; Cache rebuilds or deletes the texture and search indexes.
 /// Every change is saved as it is made.
@@ -36,6 +36,7 @@ public partial class SettingsDialog : ModalSheet
         BuildGameRows();
         BuildGraphics();
         BuildDebug();
+        KeepPlacingSwitch.Toggled += (_, _) => WorldToolSettings.KeepPlacing = KeepPlacingSwitch.IsOn;
         OpenLastGame.Toggled += (_, _) => GameSettings.OpenLastGameOnStartup = OpenLastGame.IsOn;
         CheckForUpdates.Toggled += (_, _) => Infrastructure.Updates.CheckOnStartup = CheckForUpdates.IsOn;
         ClearRecents.Click += (_, _) => tabs.ClearRecentGames();
@@ -70,7 +71,7 @@ public partial class SettingsDialog : ModalSheet
     }
 
     /// <summary>The rail's groups, top to bottom.</summary>
-    internal IReadOnlyList<SettingsGroupRow> Groups => [GamesGroup, DisplayGroup, GraphicsGroup, StartupGroup, UpdatesGroup, CacheGroup, DebugGroup];
+    internal IReadOnlyList<SettingsGroupRow> Groups => [GamesGroup, DisplayGroup, GraphicsGroup, WorldGroup, StartupGroup, UpdatesGroup, CacheGroup, DebugGroup];
 
     /// <summary>The group shown, by its label.</summary>
     internal string Group => Groups.First(group => group.Selected).Label;
@@ -83,6 +84,7 @@ public partial class SettingsDialog : ModalSheet
         GamesPage.IsVisible = group == GamesGroup;
         DisplayPage.IsVisible = group == DisplayGroup;
         GraphicsPage.IsVisible = group == GraphicsGroup;
+        WorldPage.IsVisible = group == WorldGroup;
         StartupPage.IsVisible = group == StartupGroup;
         UpdatesPage.IsVisible = group == UpdatesGroup;
         CachePage.IsVisible = group == CacheGroup;
@@ -386,6 +388,7 @@ public partial class SettingsDialog : ModalSheet
         RefreshDebug();
         RefreshAdapter();
         RefreshGameRows();
+        KeepPlacingSwitch.IsOn = WorldToolSettings.KeepPlacing;
         OpenLastGame.IsOn = GameSettings.OpenLastGameOnStartup;
         RefreshRecents();
         RefreshUpdates();

@@ -20,6 +20,7 @@ public static class WorldToolSettings
     public const string ToolbarKey = "world/toolbar";
     public const string ObjectsKey = "world/objects";
     public const string ObjectsHeightKey = "world/objectsHeight";
+    public const string KeepPlacingKey = "world/keepPlacing";
     public const string MapsKey = "world/maps";
     public const string PropertiesKey = "world/properties";
     public const string MapsFolderKey = "world/mapsFolder";
@@ -49,6 +50,13 @@ public static class WorldToolSettings
     {
         get => AppSettings.GetInt(ObjectsHeightKey, 328);
         set => Set(ObjectsHeightKey, ObjectsHeight, value);
+    }
+
+    /// <summary>Whether another copy follows the pointer after placing an object from the Asset Browser.</summary>
+    public static bool KeepPlacing
+    {
+        get => AppSettings.GetInt(KeepPlacingKey, 0) != 0;
+        set => Set(KeepPlacingKey, KeepPlacing ? 1 : 0, value ? 1 : 0);
     }
 
     /// <summary>Whether the panel of the user's maps is open beside the world; off by default.</summary>
