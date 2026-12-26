@@ -11,14 +11,16 @@ namespace HikariHopper.Games.Gta5.Rendering;
 /// What a GTA V drawable light carries beside RedFury's light values, in the order its drawables give their lights (as
 /// <see cref="DrawableLightCorona"/>): its culling plane, in its own coordinates, how far off its light and its
 /// specular fade out, in metres (none at nought), and the texture it projects, found by its key in its archetype's
-/// dictionaries (none without one, or where they haven't it).
+/// dictionaries (none without one, or where they haven't it); and its shadows' blur (0 to 255), how far off they fade
+/// out, in metres (never at nought), and how near the light they start.
 /// </summary>
 internal readonly record struct GtaLightValues(Vector4 CullingPlane, byte LightFadeDistance, byte SpecularFadeDistance,
-    DictionaryTexture? ProjectedTexture = null)
+    DictionaryTexture? ProjectedTexture = null, byte ShadowBlur = 0, byte ShadowFadeDistance = 0, float ShadowNearClip = 0)
 {
     public static GtaLightValues From(LightAttrDef light, TextureLookup? lookup = null) =>
         new(light.CullingPlane, light.LightFadeDistance, light.SpecularFadeDistance,
-            light.ProjectedTextureKey != 0 ? lookup?.FindHash(light.ProjectedTextureKey) : null);
+            light.ProjectedTextureKey != 0 ? lookup?.FindHash(light.ProjectedTextureKey) : null,
+            light.ShadowBlur, light.ShadowFadeDistance, light.ShadowNearClip);
 }
 
 /// <summary>
@@ -35,6 +37,8 @@ internal readonly record struct GtaLightValues(Vector4 CullingPlane, byte LightF
 /// <item>Fading out over the last 10 m before its light fade distance, and its specular before its specular one.</item>
 /// <item>Flashing by its flashiness (LightFlash).</item>
 /// <item>A point or spot light's projected texture across its light, turned by its tangent (a capsule projects none).</item>
+/// <item>A point or spot light's shadows of what its flags say it casts them of: what stays where it is, what can move,
+/// both, or nothing.</item>
 /// </list>
 /// </summary>
 internal static class GtaLightRules
@@ -42,6 +46,7 @@ internal static class GtaLightRules
     // The light flags (CLightSource's).
     public const uint InteriorOnly = 1u << 0, ExteriorOnly = 1u << 1, Vehicle = 1u << 3, Fx = 1u << 4, CalcFromSun = 1u << 9,
         NoSpecular = 1u << 13, BothInteriorAndExterior = 1u << 14, CoronaOnly = 1u << 15, UseCullPlane = 1u << 18,
+        CastStaticShadows = 1u << 7, CastDynamicShadows = 1u << 8, HighShadows = 1u << 20, OnlyLowShadows = 1u << 21,
         FarLodLight = 1u << 22, DontLightAlpha = 1u << 23, Cutscene = 1u << 25;
 
     /// <summary>Always on: every hour's bit.</summary>
@@ -60,6 +65,18 @@ internal static class GtaLightRules
         // The game's clamp, its low bound tested first (so a 1-degree cone can't throw).
         float clampedInner = !float.IsFinite(inner) || inner < 1 ? 1 : Math.Min(inner, clampedOuter - 1);
         return (clampedInner, clampedOuter);
+    }
+
+    // The most a light's shadows are blurred, at 255: the game's, in texels of its high maps.
+    private const float MaximumBlur = 10;
+
+    /// <summary>The shadows a light casts, by its flags: none for a capsule, or one that casts neither what's static nor what isn't.</summary>
+    public static LocalLightShadow Shadow(LocalLightType type, uint flags, in GtaLightValues values)
+    {
+        LocalShadowCasters casters = type == LocalLightType.Capsule ? LocalShadowCasters.None
+            : ((flags & CastStaticShadows) != 0 ? LocalShadowCasters.Static : 0) | ((flags & CastDynamicShadows) != 0 ? LocalShadowCasters.Dynamic : 0);
+        return casters == LocalShadowCasters.None ? default : new LocalLightShadow(casters, values.ShadowBlur / 255f * MaximumBlur, values.ShadowFadeDistance,
+            values.ShadowNearClip, (flags & HighShadows) != 0, (flags & OnlyLowShadows) != 0);
     }
 
     // The light's tangent placed, as the game turns its projected texture by (its own tangent normalised when longer
@@ -110,6 +127,7 @@ internal static class GtaLightRules
             Flashiness = definition.Flashiness,
             ProjectedTexture = light.Type == LocalLightType.Capsule ? null : values.ProjectedTexture,
             Tangent = values.ProjectedTexture is null ? default : Tangent(definition.Tangent, transform),
+            Shadow = Shadow(light.Type, flags, values),
         };
     }
 }
@@ -125,7 +143,7 @@ internal sealed class GtaDrawableLightRules(IReadOnlyList<GtaLightValues> values
 
     internal override int Count => values.Count;
 
-    internal override long Bytes => values.Count * 20L;
+    internal override long Bytes => values.Count * 32L;
 
     // Kept through the last minute before an hour it comes on at, which it fades in over (LocalLight.TimeFade).
     internal override bool OnDuring(int index, in WorldLightDefinition definition, int hour) => GtaLightRules.OnDuring(definition.TimeFlags, hour);

@@ -713,6 +713,7 @@ internal sealed unsafe partial class ViewportRenderer
         worldCull.Moves = null;
         worldCull.Update([]);
         localLights = [];
+        localShadows.Clear();
         listedAssets.Clear();
         worldBlendedDraws.Clear();
         worldWaterDraws.Clear();
@@ -1143,6 +1144,7 @@ internal sealed unsafe partial class ViewportRenderer
             // Past the coverage's nodes, a bigger coverage's assets would stay in memory through this array once let go.
             Array.Clear(worldNodeAsset, set.Nodes.Length, worldNodeAsset.Length - set.Nodes.Length);
             worldNodeAssetsDirty = false;
+            worldCastersRevision++;
         }
         var frustum = new CameraFrustum(eye, forward, Aspect);
         // The camera's frustum and each cascade are volumes of their own, culled at once. Casters are culled against

@@ -114,12 +114,13 @@ fn gta_lod_lights(albedo: vec3f, kept: f32, normal: vec3f) -> vec3f {
 }
 
 // GTA's local lights over what a deferred shader wrote, as PS_pointCM_standard and PS_spotCM_standard light it (in
-// Enhanced's programs, Legacy's alike), without their shadows, occlusion and contact shadows:
+// Enhanced's programs, Legacy's alike), without their occlusion and contact shadows:
 //   - Falloff: a = saturate(1 - d^2 / r^2), shaped by a / ((1 - k) a + k), Schlick's stand-in for a^k with k the light's
 //     falloff exponent.
 //   - A spot's cone: linear from its outer cosine to its inner one (gLightConeScale and gLightConeOffset).
 //   - A capsule (PS_capsule's): lit from the nearest point of its segment, along its direction, its middle at its
 //     position.
+//   - Its shadow, where its flags have it cast one (Scene/light.wgsl's local_shadow).
 //   - Then the directional pass's own arithmetic: the diffuse less what the surface reflects, normalised Blinn-Phong.
 fn gta_local_lights(albedo: vec3f, kept: f32, spec: f32, exponent: f32, fresnel_value: f32, normal: vec3f, view: vec3f) -> vec3f {
     return local_lights_by(albedo, kept, spec, exponent, fresnel_value, normal, view, -1.0);
@@ -192,6 +193,9 @@ fn local_lights_by(albedo: vec3f, kept: f32, spec: f32, exponent: f32, fresnel_v
             if (glass_alpha >= 0.0) {
                 n_dot_l = abs(cosine) + glass_alpha * (n_dot_l - abs(cosine));
             }
+            if (n_dot_l <= 0.0) { continue; }
+            attenuation *= local_shadow(source, -delta, normal, abs(cosine));
+            if (attenuation < 1e-6) { continue; }
             let h_dot_l = saturate(dot(half_vector, to_light));
             let n_dot_h = saturate(dot(normal, half_vector));
             // Its specular as far as its specular fade leaves it; none for a light without one.

@@ -69,7 +69,8 @@ internal sealed unsafe partial class ViewportRenderer
         float near = worldShown ? WorldShadowCascades.Near : OrbitCamera.NearPlane;
         System.Numerics.Vector3 relativeTo = worldShown ? Camera.Eye : origin;
         localLightFrame.Update(lights, Camera.Eye, Camera.Forward, near, Aspect, relativeTo, Hours, FlashMilliseconds, textureLayer);
-        if (localLightFrame.Count > 0)
+        // A world's once they have their shadows (DrawLocalShadows).
+        if (localLightFrame.Count > 0 && !worldShown)
             queue.WriteBuffer(localLightBuffer, 0, localLightFrame.LightData[..(localLightFrame.Count * LocalLightFrame.Bytes)]);
         queue.WriteBuffer(localLightTiles, 0, MemoryMarshal.AsBytes(localLightFrame.TileData));
         foreach (GameLighting lighting in gameLighting)

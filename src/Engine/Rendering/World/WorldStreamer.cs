@@ -160,6 +160,7 @@ internal sealed class WorldStreamer : IDisposable
         ambient = index.AmbientOf;
         ambientScale = node => index.AmbientScaleOf(node, ambientHours, LookOf(node) is { } own ? (own.Natural, own.Artificial) : null);
         lookOf = LookOf;
+        movable = index.IsMovable;
         this.index = index;
         observe = budget.Observe;
         // Half the cores, at most four, leave the UI thread and the GPU's driver theirs.
@@ -417,6 +418,7 @@ internal sealed class WorldStreamer : IDisposable
     private ObjectLook? LookOf(WorldLodNode node) => looks is { } own && own.TryGetValue(node, out ObjectLook look) ? look : null;
 
     private readonly Func<WorldLodNode, ObjectLook?> lookOf;
+    private readonly Func<WorldLodNode, bool> movable;
 
     /// <summary>The object being placed.</summary>
     public WorldLodNode? Carried { get; private set; }
@@ -656,6 +658,7 @@ internal sealed class WorldStreamer : IDisposable
         viewport.WorldAmbient = ambient;
         viewport.WorldAmbientScale = ambientScale;
         viewport.WorldLook = lookOf;
+        viewport.WorldMovable = movable;
         viewport.SetWorldSelection(display);
         if (environment.LightsNear(eye) is { } nearby)
         {

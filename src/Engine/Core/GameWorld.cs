@@ -467,6 +467,9 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     /// </summary>
     public virtual System.Numerics.Vector2 AmbientScaleOf(WorldLodNode node, float hours, (byte Natural, byte Artificial)? own = null) => System.Numerics.Vector2.One;
 
+    /// <summary>Whether a placement is an object that can move, not part of the map that stays where it is: some lights cast shadows of only one of them.</summary>
+    public virtual bool IsMovable(WorldLodNode node) => false;
+
     /// <summary>
     /// Where in its map a placement is, as the right-click menu says it (after the map's name), for one that isn't simply
     /// the map's entity of its number (a GTA V interior's); null for those that are.

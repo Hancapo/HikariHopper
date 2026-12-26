@@ -100,6 +100,7 @@ internal sealed unsafe partial class ViewportRenderer
                     (ReadOnlySpan<Matrix4x4>)asset.Sources.Matrices.AsSpan(slot.First * 2, count * 2));
             }
         }
+        worldCastersRevision++;
         worldVisibilityDirty = true;
     }
 

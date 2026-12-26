@@ -24,6 +24,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Added a panel for the selected object: type or drag its position, rotation, scale, view distance, light and tint, and set its flags, such as whether it casts a shadow. With several selected, what you change is set on all of them, and Ctrl+D duplicates them. ([#564](https://github.com/Hancapo/HikariHopper/pull/564), [#566](https://github.com/Hancapo/HikariHopper/pull/566), [#568](https://github.com/Hancapo/HikariHopper/pull/568))
 - Placed objects in the world and saved them as YMAPs. Click an object in the Asset Browser, then click where it goes, turning it with the wheel. Right-click a map in the list beside the world to save it where you like, or press Save to pick which ones go to a folder. ([#559](https://github.com/Hancapo/HikariHopper/pull/559), [#576](https://github.com/Hancapo/HikariHopper/pull/576))
 - The Move tool is ready to drag each object as soon as you place it. To place several copies in a row, turn on Keep placing copies in Settings → World. Press Esc or right-click to stop. ([#578](https://github.com/Hancapo/HikariHopper/pull/578))
+- Added the shadows of lamps and spotlights to the world, for the lights whose flags cast them. The Shadows setting turns them on and off with the sun’s.
 
 ### Changed
 
