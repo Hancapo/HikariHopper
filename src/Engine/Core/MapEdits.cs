@@ -11,8 +11,23 @@ internal sealed class PlacedObject
 
     public WorldObject Item { get; }
 
-    /// <summary>What the world draws it as, the same for as long as it's open.</summary>
-    public WorldLodNode Node { get; }
+    /// <summary>What the world draws it as: the game's own placement of it, for an object of one of its maps.</summary>
+    public WorldLodNode Node { get; internal set; }
+
+    /// <summary>The map it's in; null for one taken out of it, or not placed yet.</summary>
+    public EditedMap? Map { get; internal set; }
+
+    /// <summary>What its map's file has of it; null for one placed since.</summary>
+    public MapEntity? Entity { get; internal init; }
+
+    /// <summary>Where its map's file has it.</summary>
+    public Matrix4x4 Original { get; internal init; }
+
+    /// <summary>Whether it stands somewhere its map's file doesn't have it.</summary>
+    public bool Moved => Entity is not null && Transform != Original;
+
+    /// <summary>Whether the game has something to draw it with: a mod's own object is only known by its map.</summary>
+    public bool Known { get; internal init; } = true;
 
     /// <summary>Where it stands, turned and scaled as it is.</summary>
     public Matrix4x4 Transform { get; internal set; }
@@ -75,12 +90,43 @@ internal sealed class EditedMap
     /// <summary>Whether it has something its file doesn't.</summary>
     public bool Changed { get; internal set; }
 
-    /// <summary>The file it was last saved to; null before it is.</summary>
+    /// <summary>The file it was last saved to, or opened from; null for one of the game's or a new one, until it's saved.</summary>
     public string? File { get; internal set; }
+
+    /// <summary>What it was opened from, as it was then; null for a new one.</summary>
+    public byte[]? Data { get; internal init; }
+
+    /// <summary>The number the world's placements of it have (<see cref="WorldEntityId.Map"/>), for one of the game's.</summary>
+    public uint? Game { get; internal init; }
+
+    /// <summary>How many of its objects were in it when it was opened, those that can't be edited included.</summary>
+    internal int Entities { get; init; }
+
+    /// <summary>
+    /// Whether other maps know its objects by their places in it, as they do a map's of low-detail models: none can be
+    /// taken out, or they'd know the wrong ones.
+    /// </summary>
+    public bool KeepsOrder { get; internal init; }
+
+    /// <summary>The objects of its file taken out of it.</summary>
+    public IReadOnlyCollection<PlacedObject> Removed => removed;
+
+    internal readonly HashSet<PlacedObject> removed = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>For its low-detail models, by their places in it: how many of the objects they stand in for were taken away.</summary>
+    public IReadOnlyDictionary<int, int> ChildrenGone => childrenGone;
+
+    internal readonly Dictionary<int, int> childrenGone = [];
+
+    /// <summary>
+    /// Whether all a low-detail model stands in for was taken away: it's out of sight then too. The game shows one that
+    /// stands in for nothing up close as well.
+    /// </summary>
+    public bool StandsForNothing(MapEntity entity) => entity.Children > 0 && childrenGone.GetValueOrDefault(entity.Index) >= entity.Children;
 }
 
 /// <summary>
-/// The maps the user makes in a game's world: the objects placed in each, kept for as long as the app runs whichever
+/// The maps the user makes in a game's world, or opens to change: the objects in each, kept for as long as the app runs whichever
 /// tab shows the world, and what was done to them, to undo. One for each installation (<see cref="For"/>). For the UI
 /// thread; <see cref="Changed"/> tells whatever shows them.
 /// </summary>
@@ -113,6 +159,9 @@ internal sealed class MapEdits
     private int next;
 
     private EditedMap? current;
+
+    // Every open map's objects, by the placements they're drawn as.
+    private readonly Dictionary<WorldEntityId, PlacedObject> byNode = [];
 
     /// <summary>The maps of the installation of <paramref name="edition"/> at <paramref name="root"/>, the same ones each time.</summary>
     public static MapEdits For(string root, GameEditionInfo edition)
@@ -176,12 +225,15 @@ internal sealed class MapEdits
         return maps.Any(other => other != map && other.Name == name) ? "Another map has this name" : null;
     }
 
-    /// <summary>Renames a map; saved next, it's in a file of its new name. Whether it could.</summary>
+    /// <summary>
+    /// Renames a map; saved next, it's in a file of its new name. Whether it could: one opened keeps the name the game
+    /// knows it by.
+    /// </summary>
     public bool Rename(EditedMap map, string name)
     {
         if (map.Name == name)
             return true;
-        if (NameProblem(map, name) is not null)
+        if (map.Data is not null || NameProblem(map, name) is not null)
             return false;
         map.Name = name;
         map.File = null;
@@ -195,41 +247,213 @@ internal sealed class MapEdits
     {
         if (!maps.Remove(map))
             return;
+        foreach (PlacedObject placed in map.objects)
+            byNode.Remove(placed.Node.Id);
         if (ReferenceEquals(current, map))
             current = maps.LastOrDefault();
         Touch();
     }
 
     /// <summary>An object ready to be placed, in no map yet, at a transform.</summary>
-    public PlacedObject Make(WorldObject item, Matrix4x4 at)
-    {
-        var node = new WorldLodNode(new WorldEntityId(Map, next++), null, item.Asset, at, Vector3.Transform(item.Center, at), item.Radius,
-            Math.Clamp(item.Distance, 1, 30000), 0, 0)
-        {
-            ArchetypeFlags = item.Flags,
-            TimeFlags = item.TimeFlags,
-            Placed = true,
-        };
-        return new PlacedObject(item, node, at);
-    }
+    public PlacedObject Make(WorldObject item, Matrix4x4 at) => new(item, NodeOf(item, at), at);
 
     /// <summary>Puts an object in a map, last or where it was.</summary>
     public void Add(EditedMap map, PlacedObject placed, int at = int.MaxValue)
     {
         map.objects.Insert(Math.Clamp(at, 0, map.objects.Count), placed);
+        placed.Map = map;
+        byNode[placed.Node.Id] = placed;
         map.Changed = true;
+        if (map.removed.Remove(placed))
+            Counted(map, placed, -1);
         Touch();
+    }
+
+    /// <summary>
+    /// What keeps an object from being taken out of its map, as it's said; null when it can be. One another map's
+    /// low-detail model stands in for needs that map open too (<see cref="ParentMap"/>), for its count.
+    /// </summary>
+    public string? KeptBecause(PlacedObject placed)
+    {
+        if (placed.Entity is not { } entity)
+            return null;
+        if (entity.Children > 0)
+            return $"{placed.Item.Name} can't be deleted: it's what {entity.Children} other {(entity.Children == 1 ? "object looks" : "objects look")} like from afar";
+        return placed.Map?.KeepsOrder == true ? $"Nothing can be deleted from {placed.Map.Name}: other maps count on its order" : null;
+    }
+
+    /// <summary>The other map whose low-detail model stands in for an object from afar, by its name's hash; null for none.</summary>
+    public static uint? ParentMap(PlacedObject placed) => placed.Entity?.Parent is var (map, _) && map != 0 ? map : null;
+
+    // The low-detail model that stands in for an object of a map, in it or in another that's open, counts it no more; or again.
+    private void Counted(EditedMap of, PlacedObject placed, int gone)
+    {
+        if (placed.Entity?.Parent is not var (hash, index) || (hash == 0 ? of : maps.FirstOrDefault(open => open.Game == hash)) is not { } map)
+            return;
+        int now = map.childrenGone.GetValueOrDefault(index) + gone;
+        if (now > 0)
+            map.childrenGone[index] = now;
+        else
+            map.childrenGone.Remove(index);
+        map.Changed = true;
+    }
+
+    /// <summary>
+    /// Opens a map: one of the game's, whose objects are the placements the world has of it
+    /// (<paramref name="game"/>, by its number), or a <paramref name="file"/>'s, whose objects are drawn in their place.
+    /// </summary>
+    public EditedMap Open(string name, byte[] data, MapContents contents, WorldIndex index, uint? game, string? file)
+    {
+        // What the world has of a map of this name: the game's own, or what a file's stands in for.
+        uint hash = game ?? 0;
+        var own = new Dictionary<int, WorldLodNode>();
+        if (game is not null && file is null)
+            foreach (WorldLodNode node in index.Lod.Nodes)
+                if (node.Id.Map == hash && node.Id.Index < contents.Count && node.Instances.Count == 0)
+                    own[node.Id.Index] = node;
+        var map = new EditedMap(name)
+        {
+            Data = data,
+            Game = game,
+            File = file,
+            Entities = contents.Count,
+            KeepsOrder = game is not null && index.Lod.Nodes.Any(node => node.Parent?.Map == hash && node.Id.Map != hash),
+        };
+        foreach (MapEntity entity in contents.Entities)
+        {
+            WorldObject? known = index.FindObject(entity.Hash);
+            own.TryGetValue(entity.Index, out WorldLodNode? node);
+            if (node is null && file is null)
+                continue;
+            Matrix4x4 at = node?.Transform ?? entity.Transform;
+            WorldObject item = known ?? Unlisted(entity.Hash, node, index.NameOf);
+            var placed = new PlacedObject(item, node ?? NodeOf(item, at, entity), at) { Entity = entity, Original = at, Known = known is not null || node is not null, Map = map };
+            map.objects.Add(placed);
+            byNode[placed.Node.Id] = placed;
+        }
+        // What its low-detail models stood in for that's gone already.
+        foreach (PlacedObject gone in maps.SelectMany(open => open.removed))
+            if (game is not null && ParentMap(gone) == game)
+            {
+                int stood = gone.Entity!.Parent!.Value.Index;
+                map.childrenGone[stood] = map.childrenGone.GetValueOrDefault(stood) + 1;
+                map.Changed = true;
+            }
+        maps.Add(map);
+        current = map;
+        Touch();
+        return map;
+    }
+
+    // An object no list has: one of the models the game's tools made for the distance, or a mod's.
+    private static WorldObject Unlisted(uint hash, WorldLodNode? node, Func<uint, string> nameOf)
+    {
+        if (node is null || !Matrix4x4.Invert(node.Transform, out Matrix4x4 back))
+            return new WorldObject(hash, nameOf(hash), default, 1);
+        float scale = new Vector3(node.Transform.M11, node.Transform.M12, node.Transform.M13).Length();
+        return new WorldObject(hash, nameOf(hash), node.Asset, scale > 0 ? node.Radius / scale : node.Radius)
+        {
+            Center = Vector3.Transform(node.Center, back),
+            Distance = node.Distance,
+            Flags = node.ArchetypeFlags,
+            TimeFlags = node.TimeFlags,
+        };
+    }
+
+    /// <summary>
+    /// The world is another than its maps were opened in (at another DLC level, say): the objects of the game's maps
+    /// are the placements it has of them, or, of those it hasn't, drawn on their own.
+    /// </summary>
+    public void Show(WorldIndex index)
+    {
+        if (maps.All(map => map.Game is null || map.File is not null && map.objects.All(placed => placed.Node.Placed)))
+            return;
+        HashSet<WorldEntityId> wanted = [.. maps.SelectMany(map => map.objects.Concat(map.removed)).Where(placed => !placed.Node.Placed).Select(placed => placed.Node.Id)];
+        var found = new Dictionary<WorldEntityId, WorldLodNode>();
+        foreach (WorldLodNode node in index.Lod.Nodes)
+            if (wanted.Contains(node.Id))
+                found[node.Id] = node;
+        foreach (EditedMap map in maps)
+            foreach (PlacedObject placed in map.objects.Concat(map.removed))
+            {
+                if (placed.Node.Placed)
+                    continue;
+                byNode.Remove(placed.Node.Id);
+                placed.Node = found.TryGetValue(placed.Node.Id, out WorldLodNode? node) ? node : NodeOf(placed.Item, placed.Original, placed.Entity);
+                if (placed.Map is not null)
+                    byNode[placed.Node.Id] = placed;
+            }
+    }
+
+    /// <summary>
+    /// What the world draws of the user's maps on its own (<see cref="WorldStreamer.SetPlaced"/>): the objects placed,
+    /// and the game's own moved from where the world has them. And which of the world's placements it leaves out: those
+    /// moved or taken away, and those a file's map is shown in place of.
+    /// </summary>
+    public (List<(WorldLodNode Node, Matrix4x4 At)> Shown, HashSet<WorldEntityId> Hidden) Drawn()
+    {
+        var shown = new List<(WorldLodNode, Matrix4x4)>();
+        var hidden = new HashSet<WorldEntityId>();
+        foreach (EditedMap map in maps)
+        {
+            foreach (PlacedObject placed in map.objects)
+            {
+                if (placed.Entity is { } entity && map.StandsForNothing(entity))
+                {
+                    hidden.Add(placed.Node.Id);
+                    continue;
+                }
+                if (placed.Node.Placed)
+                {
+                    if (placed.Known)
+                        shown.Add((placed.Node, placed.Transform));
+                }
+                // One that stands in for others from afar comes and goes with them, as the world has it.
+                else if (placed.Moved && placed.Entity!.Children == 0)
+                {
+                    shown.Add((placed.Node, placed.Transform));
+                    hidden.Add(placed.Node.Id);
+                }
+            }
+            foreach (PlacedObject gone in map.removed)
+                hidden.Add(gone.Node.Id);
+            if (map is { Game: { } game, File: not null } && map.objects.Concat(map.removed).Any(placed => placed.Node.Placed && placed.Entity is not null))
+                for (int i = 0; i < map.Entities; i++)
+                    hidden.Add(new WorldEntityId(game, i));
+        }
+        return (shown, hidden);
+    }
+
+    private WorldLodNode NodeOf(WorldObject item, Matrix4x4 at, MapEntity? entity = null)
+    {
+        float scale = MathF.Max(new Vector3(at.M11, at.M12, at.M13).Length(), new Vector3(at.M31, at.M32, at.M33).Length());
+        return new WorldLodNode(new WorldEntityId(Map, next++), null, item.Asset, at, Vector3.Transform(item.Center, at), item.Radius * scale,
+            Math.Clamp(entity is { Distance: > 0 } own ? own.Distance : item.Distance, 1, 30000), Math.Max(entity?.ChildDistance ?? 0, 0), entity?.Children ?? 0)
+        {
+            ArchetypeFlags = item.Flags,
+            TimeFlags = item.TimeFlags,
+            EntityFlags = entity?.Flags ?? 0,
+            TintValue = entity?.Tint ?? 0,
+            Placed = true,
+        };
     }
 
     /// <summary>Takes an object out of its map; where it was in it.</summary>
     public int Remove(PlacedObject placed)
     {
-        if (MapOf(placed) is not { } map)
+        if (placed.Map is not { } map)
             return -1;
         int at = map.objects.IndexOf(placed);
         map.objects.RemoveAt(at);
+        placed.Map = null;
+        byNode.Remove(placed.Node.Id);
+        if (placed.Entity is not null)
+        {
+            map.removed.Add(placed);
+            Counted(map, placed, 1);
+        }
         // One never saved, empty again, has nothing to save.
-        map.Changed = map.objects.Count > 0 || map.File is not null;
+        map.Changed = map.objects.Count > 0 || map.File is not null || map.Data is not null;
         Touch();
         return at;
     }
@@ -240,18 +464,17 @@ internal sealed class MapEdits
         if (placed.Transform == to)
             return;
         placed.Transform = to;
-        if (MapOf(placed) is not { } map)
+        if (placed.Map is not { } map)
             return;
         map.Changed = true;
         Touch();
     }
 
-    /// <summary>The object a placement of the world is, when it's one of the user's.</summary>
-    public PlacedObject? Find(WorldLodNode node) => !node.Placed ? null
-        : maps.SelectMany(map => map.objects).FirstOrDefault(placed => ReferenceEquals(placed.Node, node));
+    /// <summary>The object a placement of the world is, when it's in a map that's open.</summary>
+    public PlacedObject? Find(WorldLodNode node) => byNode.GetValueOrDefault(node.Id);
 
-    /// <summary>The map an object is in; null for one taken away.</summary>
-    public EditedMap? MapOf(PlacedObject placed) => maps.FirstOrDefault(map => map.objects.Contains(placed));
+    /// <summary>The game's map of a number (<see cref="WorldEntityId.Map"/>), if it's open.</summary>
+    public EditedMap? FindGame(uint map) => maps.FirstOrDefault(open => open.Game == map);
 
     /// <summary>A map was written to a file, as it is now or, <paramref name="changedSince"/>, as it was.</summary>
     public void Saved(EditedMap map, string file, bool changedSince = false)

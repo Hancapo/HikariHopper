@@ -51,7 +51,7 @@ public sealed class MapEditingTests : ExplorerTestBase
         PlacedObject bench = Put(edits, first, Bench, At(1, 2, 3));
         Assert.True(first.Changed);
         Assert.Same(bench, edits.Find(bench.Node));
-        Assert.Same(first, edits.MapOf(bench));
+        Assert.Same(first, bench.Map);
         // Never saved and empty again, there's nothing to save.
         Assert.Equal(0, edits.Remove(bench));
         Assert.False(first.Changed);
@@ -93,7 +93,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             Put(edits, map, Bench, at);
         Put(edits, map, Bin, At(20, 0, 0, 60));
 
-        Ymap read = Ymap.Read(GtaMapWriter.Write(map, target));
+        Ymap read = Ymap.Read(new GtaMapFormat(target).Write(map));
         Assert.Equal(new CommonFury.Hashing.Hash32("park").Value, read.Name.Value);
         Assert.Equal(stands.Length + 1, read.Entities.Count);
         Assert.Equal("EntitiesHd", read.ContentFlags.ToString());
@@ -144,14 +144,193 @@ public sealed class MapEditingTests : ExplorerTestBase
         Assert.False(history.CanUndo);
     }
 
+    // ---------------- The game's maps ----------------
+
+    private static uint Number(string name) => new CommonFury.Hashing.Hash32(name).Value;
+
+    // Two of a game's maps: one of three objects, and the one of the low-detail model that stands in for the first two.
+    private static (byte[] Area, byte[] Lod) GameMaps(GameTarget target)
+    {
+        EntityDef Entity(WorldObject item, float x) => new()
+        {
+            ArchetypeName = new CommonFury.Hashing.Hash32(item.Hash), Position = new Vector3(x, 0, 0), LodDistance = item.Distance, LodLevel = YmapLodLevel.OrphanHd, Guid = (uint)x + 1, TintValue = 3,
+        };
+        var lod = new Ymap { Name = new CommonFury.Hashing.Hash32("area_lod") };
+        EntityDef far = Entity(Bench, 0);
+        (far.LodLevel, far.NumberOfChildren, far.LodDistance, far.ChildLodDistance) = (YmapLodLevel.Lod, 2, 500, 60);
+        lod.Entities.Add(far);
+        var area = new Ymap { Name = new CommonFury.Hashing.Hash32("area"), Parent = lod.Name };
+        foreach (float x in new[] { 0f, 10 })
+        {
+            EntityDef near = Entity(Bench, x);
+            (near.LodLevel, near.Parent, near.Flags) = (YmapLodLevel.Hd, EntityParent.InParentMap(0), YmapEntityFlags.LodIsInParentMapData);
+            area.Entities.Add(near);
+        }
+        area.Entities.Add(Entity(Bin, 20));
+        area.CarGenerators.Add(new CarGenerator { Position = new Vector3(5, 5, 0), PerpendicularLength = 2 });
+        foreach (Ymap map in new[] { area, lod })
+        {
+            map.RecalculateContentFlags();
+            map.RecalculateExtents(entity => new Aabb3(entity.Position - Vector3.One, entity.Position + Vector3.One));
+        }
+        return (area.Write(target), lod.Write(target));
+    }
+
+    // A world of those two maps.
+    private static Wall GameWorldOf(string root, GameTarget target)
+    {
+        var (area, lod) = GameMaps(target);
+        WorldLodNode Node(string map, int index, WorldObject item, float x) => new(new WorldEntityId(Number(map), index), null, item.Asset,
+            Matrix4x4.CreateTranslation(x, 0, 0), new Vector3(x, 0, 0) + item.Center, item.Radius, item.Distance, 0, 0);
+        WorldLodNode far = Node("area_lod", 0, Bench, 0) with { Distance = 500, ChildDistance = 60, ExpectedChildren = 2 };
+        return new Wall(root, new WorldLodGraph([far, Node("area", 0, Bench, 0) with { Parent = far.Id }, Node("area", 1, Bench, 10) with { Parent = far.Id }, Node("area", 2, Bin, 20)]), Bench, Bin)
+        {
+            Maps = { [Number("area")] = area, [Number("area_lod")] = lod },
+        };
+    }
+
+    [Theory]
+    [InlineData(GameTarget.Legacy)]
+    [InlineData(GameTarget.Enhanced)]
+    public void A_game_map_opened_keeps_all_but_what_was_changed(GameTarget target)
+    {
+        Wall world = GameWorldOf(Path.GetTempPath(), target);
+        var format = new GtaMapFormat(target);
+        MapEdits edits = Edits();
+        EditedMap Open(string name)
+        {
+            byte[] data = world.ReadMap(Number(name))!;
+            return edits.Open(name, data, format.Read(data, world.FindObject), world, Number(name), null);
+        }
+        EditedMap area = Open("area"), lod = Open("area_lod");
+        Assert.Equal((false, false, false, true), (area.Changed, lod.Changed, area.KeepsOrder, lod.KeepsOrder));
+        // Nothing changed, nothing's drawn differently.
+        var (shown, hidden) = edits.Drawn();
+        Assert.Empty(shown);
+        Assert.Empty(hidden);
+        PlacedObject first = area.Objects[0], second = area.Objects[1], bin = area.Objects[2];
+        Assert.Same(world.Lod.Nodes[1], first.Node);
+        Assert.Same(second, edits.Find(world.Lod.Nodes[2]));
+
+        // One moved is drawn where it stands, in its own place's stead; put back, it's the world's again.
+        edits.Move(second, At(10, 7, 0));
+        (shown, hidden) = edits.Drawn();
+        Assert.Same(second.Node, Assert.Single(shown).Node);
+        Assert.Equal([second.Node.Id], hidden);
+        edits.Move(second, second.Original);
+        Assert.Empty(edits.Drawn().Hidden);
+        edits.Move(second, At(10, 7, 0));
+
+        // One taken away is counted no more by what stands in for it from afar, whose map is changed with it.
+        Assert.Null(edits.KeptBecause(first));
+        Assert.Equal(Number("area_lod"), MapEdits.ParentMap(first));
+        int at = edits.Remove(first);
+        Assert.True(lod.Changed);
+        edits.Add(area, first, at);
+        Assert.Empty(lod.ChildrenGone);
+        edits.Remove(first);
+        // It's gone from sight with the last of them.
+        Assert.DoesNotContain(world.Lod.Nodes[0].Id, edits.Drawn().Hidden);
+        at = edits.Remove(second);
+        Assert.Contains(world.Lod.Nodes[0].Id, edits.Drawn().Hidden);
+        var under = (EntityDef)Assert.Single(Ymap.Read(format.Write(lod)).Entities);
+        Assert.Equal((0u, -1000f), (under.NumberOfChildren, under.Position.Z));
+        edits.Add(area, second, at);
+        Assert.StartsWith("prop_bench can't be deleted: it's what 2 other objects look like", edits.KeptBecause(lod.Objects[0]));
+        Put(edits, area, Bin, At(100, 0, 0, 90));
+        Assert.False(edits.Rename(area, "other"));
+
+        Ymap now = Ymap.Read(format.Write(area)), nowLod = Ymap.Read(format.Write(lod));
+        Assert.Equal([11u, 21u], now.Entities.Take(2).Cast<EntityDef>().Select(entity => entity.Guid));
+        var moved = (EntityDef)now.Entities[0];
+        Assert.Equal((new Vector3(10, 7, 0), 3u, EntityParentKind.ParentMap, 0), (moved.Position, moved.TintValue, moved.Parent.Kind, moved.Parent.Index));
+        Assert.Equal(3, now.Entities.Count);
+        Assert.Equal(new Vector3(100, 0, 0), ((EntityDef)now.Entities[2]).Position);
+        Assert.Equal((Number("area"), Number("area_lod"), 1), (now.Name.Value, now.Parent.Value, now.CarGenerators.Count));
+        // It holds what's been put in it, and what it did.
+        Assert.True(now.EntityExtents.Maximum.X >= 101 && now.EntityExtents.Minimum.X <= -1 && now.StreamingExtents.Maximum.X >= 140);
+        Assert.Equal(1u, ((EntityDef)Assert.Single(nowLod.Entities)).NumberOfChildren);
+
+        // Saved, and opened from its file: in the place of the game's own.
+        byte[] saved = format.Write(area);
+        MapEdits again = Edits();
+        EditedMap file = again.Open("area", saved, format.Read(saved, world.FindObject), world, Number("area"), "area.ymap");
+        (shown, hidden) = again.Drawn();
+        Assert.Equal(3, shown.Count);
+        Assert.All(shown, one => Assert.True(one.Node.Placed));
+        Assert.Contains(world.Lod.Nodes[1].Id, hidden);
+        Assert.False(file.Changed);
+
+        // The world at another level, without that map: its objects are drawn on their own.
+        edits.Show(new Wall(Path.GetTempPath(), new WorldLodGraph([world.Lod.Nodes[0]]), Bench, Bin));
+        Assert.True(bin.Node.Placed);
+        Assert.Same(bin, edits.Find(bin.Node));
+        Assert.Same(world.Lod.Nodes[0], lod.Objects[0].Node);
+    }
+
+    [AvaloniaFact]
+    public void One_of_the_games_objects_moved_or_deleted_opens_its_map()
+    {
+        var (window, tab, world) = Open(root => GameWorldOf(root, GameTarget.Legacy));
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            Renderer(world.Viewport) = renderer;
+            WorldIndex index = tab.WorldIndex!;
+            WorldPick Pick(int node) => new(index.Lod.Nodes[node].Asset, index.Lod.Nodes[node], -1, index.Lod.Nodes[node].Transform);
+            MapEdits maps = tab.Maps!;
+
+            // Its menu opens the map, folded.
+            renderer.PickWorld(Pick(3));
+            world.OpenMenu(new WorldPlacement("prop_bin", "area", null, null, default), new Avalonia.Point(10, 10), Pick(3));
+            PartsPanel.MenuRowItem[] items = [];
+            TestWait.Until(() => (items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()]).Length > 0, "the menu's rows");
+            Assert.Equal("Copy coordinates, Open its map, Delete", string.Join(", ", items.Skip(4).Select(item => item.Text)));
+            items.Single(item => item.Text == "Open its map").Trigger();
+            TestWait.Pump(50);
+            EditedMap area = Assert.Single(maps.Maps);
+            Assert.True(world.MapsPanel.IsVisible);
+            Assert.False(area.Changed);
+            Assert.Equal(3, area.Objects.Count);
+
+            // Deleted, the low-detail model's map is opened too, to count one fewer; objects are still placed in the first.
+            PlacedObject bench = area.Objects[0];
+            world.Delete(bench);
+            Assert.Equal(["area", "area_lod"], maps.Maps.Select(map => map.Name));
+            Assert.Equal([true, true], maps.Maps.Select(map => map.Changed));
+            Assert.Same(area, maps.Current);
+            Assert.DoesNotContain(bench, area.Objects);
+            // What stands in for others stays, and it's said why.
+            world.Delete(maps.Maps[1].Objects[0]);
+            Assert.Single(maps.Maps[1].Objects);
+            Assert.True(tab.MapsFailed);
+            world.Toolbar.Undo.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.Same(bench, area.Objects[0]);
+
+            // Closed, one moved stands where the game has it.
+            renderer.MoveWorldPlacement(bench.Node, -1, At(0, 3, 0));
+            maps.Move(bench, At(0, 3, 0));
+            maps.Close(area);
+            Assert.Equal(index.Lod.Nodes[1].Transform, renderer.WorldTransformOf(bench.Node, -1));
+            maps.Close(maps.Maps[0]);
+            Renderer(world.Viewport) = null;
+        }
+        window.Close();
+    }
+
     // ---------------- In the renderer ----------------
 
     // A world of one large triangle facing the camera, whose index reads the same for every model.
     private sealed class Wall(string root, WorldLodGraph lod, params WorldObject[] objects) : WorldIndex(root, 1, lod)
     {
+        public Dictionary<uint, byte[]> Maps { get; } = [];
+
         public override GameModule Module => GameCatalog.Modules[0];
 
         public override IReadOnlyList<WorldObject> Objects => objects;
+
+        public override byte[]? ReadMap(uint map) => Maps.GetValueOrDefault(map);
 
         public override WorldAsset LoadAsset(WorldAssetKey key)
         {
@@ -165,7 +344,7 @@ public sealed class MapEditingTests : ExplorerTestBase
 
         public override WorldEnvironment CreateEnvironment() => WorldEnvironment.None;
 
-        public override string NameOf(uint hash) => hash.ToString("X8");
+        public override string NameOf(uint hash) => new[] { "area", "area_lod" }.FirstOrDefault(name => Number(name) == hash) ?? hash.ToString("X8");
     }
 
     private static HikariHopper.Gpu.Texture Target(GpuDevice gpu, ViewportRenderer renderer)
@@ -255,6 +434,14 @@ public sealed class MapEditingTests : ExplorerTestBase
             renderer.MoveWorldPlacement(other.Node, -1, Matrix4x4.CreateTranslation(far));
             streamer.SetPlaced([(other.Node, Matrix4x4.CreateTranslation(far))], null);
             Frames(() => renderer.WorldDrawnCount == 1 && renderer.PickWorldAt(x, y)?.Node.Placed == false, "the wall alone");
+
+            // One of the world's own left out isn't drawn, nor when it's moved but where it's been moved to.
+            streamer.SetPlaced([], null, new HashSet<WorldEntityId> { node.Id });
+            Frames(() => renderer.PickWorldAt(x, y) is null, "nothing");
+            renderer.MoveWorldPlacement(node, -1, Standing(20, 8));
+            streamer.SetPlaced([(node, Standing(20, 8))], null, new HashSet<WorldEntityId> { node.Id });
+            Frames(() => renderer.PickWorldAt(x, y)?.Node == node, "the wall moved");
+            Assert.InRange(Surface(null)!.Value.Y, 7.98f, 8.02f);
             target.Destroy();
         }
     }
@@ -266,9 +453,9 @@ public sealed class MapEditingTests : ExplorerTestBase
 
     private ExplorerSession? session;
 
-    private (MainWindow Window, ExplorerViewModel Tab, WorldView World) Open()
+    private (MainWindow Window, ExplorerViewModel Tab, WorldView World) Open(Func<string, WorldIndex>? world = null)
     {
-        GameWorld.Builder = (root, _, _, _, _) => new Wall(root, new WorldLodGraph([]), Bench, Bin);
+        GameWorld.Builder = (root, _, _, _, _) => world?.Invoke(root) ?? new Wall(root, new WorldLodGraph([]), Bench, Bin);
         session = new ExplorerSession();
         var window = new MainWindow { Width = 1360, Height = 840 };
         session.Attach(window);

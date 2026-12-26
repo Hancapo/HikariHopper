@@ -391,12 +391,15 @@ internal sealed class WorldStreamer : IDisposable
     }
 
     /// <summary>
-    /// The objects the user placed, and where each stands now: drawn with the world's cut wherever they're near enough,
-    /// though the world's index has none of them. <see cref="Carried"/> is the one being placed, drawn wherever it is
-    /// and lighting nothing yet. Told whole each time they change.
+    /// The objects the user placed or moved, and where each stands now: drawn with the world's cut wherever they're near
+    /// enough, though the world's index has none of them, or has them elsewhere. <paramref name="hidden"/> are the
+    /// index's own that aren't drawn: moved, taken away, or in a map another is shown in place of.
+    /// <see cref="Carried"/> is the one being placed, drawn wherever it is and lighting nothing yet. Told whole each
+    /// time they change.
     /// </summary>
-    public void SetPlaced(IReadOnlyList<(WorldLodNode Node, Matrix4x4 At)> objects, WorldLodNode? carried)
+    public void SetPlaced(IReadOnlyList<(WorldLodNode Node, Matrix4x4 At)> objects, WorldLodNode? carried, IReadOnlySet<WorldEntityId>? hidden = null)
     {
+        this.hidden = hidden is { Count: > 0 } ? hidden : null;
         placed = [.. objects.Select(entry => new Placed(entry.Node, Standing(entry.Node, entry.At)))];
         Carried = carried;
         placedRevision++;
@@ -409,6 +412,7 @@ internal sealed class WorldStreamer : IDisposable
     private readonly record struct Placed(WorldLodNode Node, WorldLodNode Standing);
 
     private Placed[] placed = [];
+    private IReadOnlySet<WorldEntityId>? hidden;
     private long placedRevision, selectedPlacedRevision = -1;
 
     private static WorldLodNode Standing(WorldLodNode node, Matrix4x4 at) =>
@@ -416,18 +420,28 @@ internal sealed class WorldStreamer : IDisposable
 
     // The cut with the user's objects in it: those near enough to be seen are asked for before the world's own, and
     // drawn once they're up.
-    private static WorldSelection WithPlaced(WorldSelection cut, Placed[] objects, WorldLodNode? carried, Vector3 eye, Func<WorldAssetKey, bool> ready,
+    private static WorldSelection WithPlaced(WorldSelection cut, Placed[] objects, WorldLodNode? carried, IReadOnlySet<WorldEntityId>? hidden, Vector3 eye, Func<WorldAssetKey, bool> ready,
         Func<WorldLodNode, bool> active)
     {
-        if (objects.Length == 0 && carried is null)
+        if (objects.Length == 0 && carried is null && hidden is null)
             return cut;
+        if (hidden is not null)
+            cut = cut with
+            {
+                Visible = [.. cut.Visible.Where(node => !hidden.Contains(node.Id))],
+                Coverage = [.. cut.Coverage.Where(node => !hidden.Contains(node.Id))],
+            };
         var asked = new List<WorldAssetKey>();
         var shown = new List<WorldLodNode>();
         if (carried is not null)
             Take(carried);
         foreach (Placed one in objects)
-            if (Vector3.Distance(eye, one.Standing.Center) - one.Standing.Radius < one.Standing.Distance && active(one.Standing))
+        {
+            // One that stands in for others from afar gives way to them up close.
+            float distance = Vector3.Distance(eye, one.Standing.Center) - one.Standing.Radius;
+            if (distance < one.Standing.Distance && (one.Standing.ExpectedChildren == 0 || distance >= one.Standing.ChildDistance) && active(one.Standing))
                 Take(one.Node);
+        }
         return cut with
         {
             Requested = [.. asked.Concat(cut.Requested).Distinct()],
@@ -450,7 +464,7 @@ internal sealed class WorldStreamer : IDisposable
         var standing = new Dictionary<WorldLodNode, WorldLodNode>(ReferenceEqualityComparer.Instance);
         foreach (Placed one in placed)
             standing[one.Node] = one.Standing;
-        WorldLodNode[] coverage = [.. display.Coverage.Where(node => !node.Placed || standing.ContainsKey(node)).Select(node => node.Placed ? standing[node] : node)];
+        WorldLodNode[] coverage = [.. display.Coverage.Where(node => !ReferenceEquals(node, Carried)).Select(node => standing.GetValueOrDefault(node, node))];
         return display with { Visible = coverage, Coverage = coverage };
     }
 
@@ -483,6 +497,7 @@ internal sealed class WorldStreamer : IDisposable
         WorldTimeFilter filter = timeFilter;
         Placed[] own = placed;
         WorldLodNode? carried = Carried;
+        IReadOnlySet<WorldEntityId>? left = hidden;
         long ownRevision = placedRevision;
         selecting = Task.Run(() =>
         {
@@ -502,7 +517,7 @@ internal sealed class WorldStreamer : IDisposable
             filter.InView = (center, radius) => new CameraFrustum(eye, forward, aspect).IsVisible(center, radius);
             filter.BeginSelection();
             WorldSelection result = graph.Select(eye, readyKeys.Contains, null, Admit, unavailable.Contains, chosen, MaxRefinementGroups, filter.IsActive);
-            result = WithPlaced(result, own, carried, eye, readyKeys.Contains, filter.IsActive);
+            result = WithPlaced(result, own, carried, left, eye, readyKeys.Contains, filter.IsActive);
             return new Selection(result, pressure, filter.HasPendingSwitches, eye, revision, chosen, ready, failures, hour, grass, ownRevision);
         });
     }

@@ -186,7 +186,7 @@ internal sealed class MapsPanel : Border
             Refresh();
             return;
         }
-        if (maps?.MapOf(placed) is not { } map)
+        if (placed?.Map is not { } map || maps?.Maps.Contains(map) != true)
             return;
         if (closed.Remove(map))
             Fill();
@@ -285,6 +285,13 @@ internal sealed class MapsPanel : Border
         Fill();
     }
 
+    /// <summary>Shows a map with only its name, its objects a click away: one opened can have thousands.</summary>
+    internal void Fold(EditedMap map)
+    {
+        if (closed.Add(map))
+            Fill();
+    }
+
     internal void OpenMenu(MapLine line, Point at)
     {
         if (!IsPicked(line))
@@ -302,6 +309,9 @@ internal sealed class MapsPanel : Border
     /// <summary>Has a map's name typed in its row.</summary>
     internal void Rename(EditedMap map)
     {
+        // One opened keeps the name the game knows it by.
+        if (map.Data is not null)
+            return;
         Filter.Text = "";
         Renaming = map;
         Select(new MapLine(map, null));

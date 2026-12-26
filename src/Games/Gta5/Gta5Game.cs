@@ -126,8 +126,7 @@ public sealed class Gta5Game : GameModule
     internal override WorldIndex? BuildWorld(string root, ArchiveKeys keys, WorldDlcLevel level, Action<WorldProgress> report,
         CancellationToken cancellation) => keys is Rpf7Keys gta ? GtaWorldIndex.Build(root, gta, level, report, cancellation) : null;
 
-    internal override (string Extension, Func<EditedMap, byte[]> Write)? MapFormat(GameEditionInfo edition) =>
-        (".ymap", map => GtaMapWriter.Write(map, TargetOf(edition.Id)));
+    internal override MapFormat MapFormat(GameEditionInfo edition) => new GtaMapFormat(TargetOf(edition.Id));
 
     internal override void PrepareWorld(HikariHopper.Rendering.ViewportRenderer renderer) => Rendering.GtaWorldPasses.PrepareFor(renderer);
 

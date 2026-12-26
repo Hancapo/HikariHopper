@@ -19,10 +19,11 @@ internal static class MapSaving
     /// </summary>
     public static async Task<bool> Save(MapEdits edits, IReadOnlyList<EditedMap> maps, bool elsewhere = false)
     {
-        if (saving || edits.Edition.Game.Module.MapFormat(edits.Edition) is not var (extension, write))
+        if (saving || edits.Edition.Game.Module.MapFormat(edits.Edition) is not { } format)
             return false;
         if (maps.Count == 0)
             return true;
+        string extension = format.Extension;
         saving = true;
         try
         {
@@ -46,7 +47,7 @@ internal static class MapSaving
                 try
                 {
                     // Made here, as the map can change while it's written.
-                    byte[] made = write(map);
+                    byte[] made = format.Write(map);
                     long revision = edits.Revision;
                     await Task.Run(() =>
                     {

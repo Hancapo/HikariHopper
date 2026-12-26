@@ -64,8 +64,8 @@ internal sealed partial class WorldView
         Viewport.WheelTurned = Turn;
         Viewport.DeletePressed += () =>
         {
-            if (carried is null && Own() is { } own)
-                Delete(own);
+            if (carried is null && Viewport.Renderer?.WorldPicked is { } pick)
+                Delete(pick);
         };
     }
 
@@ -81,6 +81,8 @@ internal sealed partial class WorldView
             if (maps is not null)
                 maps.Changed += OnMapsChanged;
         }
+        if (maps is not null && streamed is not null)
+            maps.Show(streamed);
         MapsPanel.Maps = maps;
         mapsOpen = [.. maps?.Maps ?? []];
         placedRevision = -1;
@@ -96,6 +98,9 @@ internal sealed partial class WorldView
         // What was done to a map closed can't be undone.
         if (!mapsOpen.SequenceEqual(maps.Maps))
         {
+            // What the game has of one closed stands where it was.
+            foreach (PlacedObject placed in mapsOpen.Except(maps.Maps).SelectMany(map => map.Objects).Where(placed => placed is { Node.Placed: false, Moved: true }))
+                Viewport.Renderer?.MoveWorldPlacement(placed.Node, -1, null);
             mapsOpen = [.. maps.Maps];
             edits.Keep(mapsOpen);
             if (Viewport.Renderer is { WorldPicked: { Node.Placed: true } } && Own() is null)
@@ -111,7 +116,7 @@ internal sealed partial class WorldView
     {
         if (Viewport.Renderer is not { } renderer)
             return;
-        foreach (PlacedObject placed in maps?.Maps.SelectMany(map => map.Objects) ?? [])
+        foreach (PlacedObject placed in (maps?.Maps.SelectMany(map => map.Objects) ?? []).Where(placed => placed.Node.Placed || placed.Moved))
             renderer.MoveWorldPlacement(placed.Node, -1, placed.Transform);
         if (carried is not null)
             renderer.MoveWorldPlacement(carried.Node, -1, carriedAt);
@@ -120,7 +125,8 @@ internal sealed partial class WorldView
     private void TellStreamer()
     {
         placedRevision = maps?.Revision ?? -1;
-        streamer?.SetPlaced([.. maps?.Maps.SelectMany(map => map.Objects).Select(placed => (placed.Node, placed.Transform)) ?? []], carried?.Node);
+        var (shown, hidden) = maps?.Drawn() ?? ([], []);
+        streamer?.SetPlaced(shown, carried?.Node, hidden);
     }
 
     // ---------------- Placing ----------------
@@ -233,11 +239,72 @@ internal sealed partial class WorldView
         ShowTools();
     }
 
-    /// <summary>Takes an object of the user's out of its map.</summary>
+    // ---------------- The game's maps ----------------
+
+    // Whether a placement is an entity of one of the game's maps, which can be opened: not part of an interior, nor one
+    // of a batch, nor the game's water.
+    private bool CanOpenMap(WorldPick pick) => maps is not null && streamed is not null && pick.Instance < 0 && !pick.Node.Placed && pick.Node.Grass is null
+        && !streamed.IsInInterior(pick.Node) && streamed.PlacementDetail(pick.Node) is null;
+
+    /// <summary>
+    /// Opens one of the game's maps to change, or finds it open: its objects are the world's own, which nothing is
+    /// different of until they're changed. Null when it can't be, which the address row says.
+    /// </summary>
+    internal EditedMap? OpenGameMap(uint number)
+    {
+        if (maps is null || streamed is null || maps.Edition.Game.Module.MapFormat(maps.Edition) is not { } format)
+            return null;
+        if (maps.FindGame(number) is { } open)
+            return open;
+        string name = streamed.NameOf(number);
+        try
+        {
+            byte[] data = streamed.ReadMap(number) ?? throw new FileNotFoundException("it isn't among the game's files");
+            EditedMap map = maps.Open(name, data, format.Read(data, streamed.FindObject), streamed, number, file: null);
+            MapsPanel.Fold(map);
+            WorldToolSettings.Maps = true;
+            return map;
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or ArgumentException or NotSupportedException or OverflowException)
+        {
+            Serilog.Log.Error(error, "Couldn't open the map {Map}", name);
+            maps.Say($"Couldn't open {name}: {error.Message}", failed: true);
+            return null;
+        }
+    }
+
+    // A placement's object in its map, the game's opened for it; null for one that can't be changed.
+    private PlacedObject? OwnOf(WorldPick pick)
+    {
+        if (maps?.Find(pick.Node) is { } own)
+            return own;
+        return CanOpenMap(pick) && OpenGameMap(pick.Node.Id.Map) is not null ? maps!.Find(pick.Node) : null;
+    }
+
+    private void Delete(WorldPick pick)
+    {
+        if (OwnOf(pick) is { } own)
+            Delete(own);
+    }
+
+    /// <summary>Takes an object out of its map, when it can be.</summary>
     internal void Delete(PlacedObject placed)
     {
-        if (maps?.MapOf(placed) is not { } map)
+        if (maps is null || placed.Map is not { } map)
             return;
+        string? kept = maps.KeptBecause(placed);
+        // The low-detail model of another map that stands in for it from afar is to count it no more.
+        if (kept is null && MapEdits.ParentMap(placed) is { } parent && maps.FindGame(parent) is null)
+        {
+            if (OpenGameMap(parent) is null)
+                return;
+            maps.Current = map;
+        }
+        if (kept is not null)
+        {
+            maps.Say(kept, failed: true);
+            return;
+        }
         ReleaseGizmo();
         Unpick(placed);
         int at = maps.Remove(placed);
@@ -262,7 +329,7 @@ internal sealed partial class WorldView
         }
         if (edit.Kind == WorldEditKind.Moved)
         {
-            Matrix4x4 to = (back ? edit.Before : edit.After) ?? placed.Transform;
+            Matrix4x4 to = (back ? edit.Before : edit.After) ?? placed.Original;
             Viewport.Renderer?.MoveWorldPlacement(edit.Node, -1, to);
             maps.Move(placed, to);
             ShowValues();
@@ -283,9 +350,9 @@ internal sealed partial class WorldView
     // What a placement picked is called and where it's from: a map of the user's, or the game's.
     private WorldPlacement? Describe(WorldPick pick)
     {
-        if (maps?.Find(pick.Node) is not { } own)
+        if (!pick.Node.Placed || maps?.Find(pick.Node) is not { } own)
             return bridge?.DescribePlacement(pick);
-        return new WorldPlacement(own.Item.Name, $"in {maps.MapOf(own)?.Name}", ModelOf(own.Item), null, pick.Position);
+        return new WorldPlacement(own.Item.Name, $"in {own.Map?.Name}", ModelOf(own.Item), null, pick.Position);
     }
 
     // ---------------- The maps' menus ----------------
@@ -308,11 +375,11 @@ internal sealed partial class WorldView
             });
             return;
         }
-        OpenMenu(MapsPanel, at, map.Name, map.File ?? "Not saved yet", items =>
+        OpenMenu(MapsPanel, at, map.Name, map.File ?? (map.Game is not null ? "One of the game's" : "Not saved yet"), items =>
         {
             items.Item("save", "Save", () => _ = MapSaving.Save(all, [map]), map.Changed);
             items.Item("folder", "Save in another folder…", () => _ = MapSaving.Save(all, [map], elsewhere: true), map.Changed || map.File is not null);
-            items.Item("pencil", "Rename", () => MapsPanel.Rename(map));
+            items.Item("pencil", "Rename", () => MapsPanel.Rename(map), map.Data is null);
             items.Separator();
             items.Item("x", "Close", () => _ = CloseMap(all, map));
         });

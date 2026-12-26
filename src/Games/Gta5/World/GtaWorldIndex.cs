@@ -684,6 +684,12 @@ internal sealed class GtaWorldIndex : WorldIndex
                 ? new WorldFile(path, file.Size) : null;
     }
 
+    public override byte[]? ReadMap(uint map)
+    {
+        lock (Gate)
+            return Game.FileSystem.ResolveRegistered(new Hash32(map), GameFileType.Ymap)?.ReadStandalone();
+    }
+
     public override string NameOf(uint hash)
     {
         lock (Gate)
