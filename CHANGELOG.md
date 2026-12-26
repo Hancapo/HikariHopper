@@ -20,6 +20,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - Added a shelf of the game’s objects under the world, with a picture of each, in folders by what they’re for: signs, trees, each interior, each update. Open it with Objects in the status bar or O. ([#557](https://github.com/Hancapo/HikariHopper/pull/557))
 
+### Fixed
+
+- Fixed the whole app freezing while another program, such as a game, keeps the graphics card busy. The 3D view still gets choppy then, but menus and buttons keep working.
+
 ## [0.5.1] - 2026-12-25
 
 ### Added
