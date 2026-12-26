@@ -73,7 +73,7 @@ internal sealed partial class WorldView : UserControl
 
     public WorldView()
     {
-        Viewport = new ViewportHost { FreeCamera = true, World = true };
+        Viewport = new ViewportHost { FreeCamera = true, World = true, PerformanceOverlayLeft = mapsTab.Width + Ui.Theme.ToolStripInset };
         // Settings and the other sheets open over it in a pane of their own, so it keeps drawing under them.
         ModalOverlay.SetKeepsDrawing(Viewport, true);
         Viewport.Drawing += (renderer, seconds) =>
@@ -116,7 +116,12 @@ internal sealed partial class WorldView : UserControl
         Toolbar.RedoRequested += Redo;
         Strip = new WorldValuesStrip();
         browserTab.Click += (_, _) => Shortcut('O');
-        BrowserOverlay = new ViewportOverlay(Viewport, browserTab, bottom: 0);
+        mapsTab.Click += (_, _) => Shortcut('M');
+        propertiesTab.Click += (_, _) => Shortcut('P');
+        BrowserOverlay = browserTab.Over(Viewport);
+        MapsOverlay = mapsTab.Over(Viewport);
+        PropertiesOverlay = propertiesTab.Over(Viewport);
+        Viewport.SizeChanged += (_, _) => FitSideTabs();
         toolbarOverlay = new ViewportOverlay(Viewport, Toolbar, left: null, top: Ui.Theme.ToolStripInset);
         stripOverlay = new ViewportOverlay(Viewport, Strip, left: null, bottom: Ui.Theme.ToolStripInset) { BottomLeftTab = BrowserOverlay };
         Viewport.ShortcutPressed += Shortcut;
@@ -202,6 +207,8 @@ internal sealed partial class WorldView : UserControl
             Controls.RetroMenu.OpenMenusChanged -= OnMenusChanged;
             WorldToolSettings.Changed -= OnToolsChanged;
             BrowserOverlay.Hide();
+            MapsOverlay.Hide();
+            PropertiesOverlay.Hide();
             toolbarOverlay.Hide();
             stripOverlay.Hide();
             follow.Stop();
@@ -229,7 +236,11 @@ internal sealed partial class WorldView : UserControl
     internal ObjectShelf Shelf { get; }
 
     internal ViewportOverlay BrowserOverlay { get; }
-    private readonly AssetBrowserTab browserTab = new();
+    internal ViewportOverlay MapsOverlay { get; }
+    internal ViewportOverlay PropertiesOverlay { get; }
+    private readonly ViewportPanelTab browserTab = new(Dock.Bottom, ObjectShelf.Title, "box", "O");
+    private readonly ViewportPanelTab mapsTab = new(Dock.Left, "Maps", "map", "M");
+    private readonly ViewportPanelTab propertiesTab = new(Dock.Right, "Properties", "hh-properties", "P");
     private readonly BottomDrawer drawer;
 
     /// <summary>The loading screen, shown while the world's index is made.</summary>
@@ -552,18 +563,33 @@ internal sealed partial class WorldView : UserControl
         selectionName = picked is null ? null : Picks.Count > 1 ? Several : Describe(picked)?.Name;
         if (carried is not null && bridge is not { InWorld: true })
             StopPlacing();
-        MapsPanel.IsVisible = WorldToolSettings.Maps && maps is not null && bridge is { InWorld: true } && !Cover.IsVisible;
+        bool world = bridge is { InWorld: true, WorldReady: true } && !Cover.IsVisible;
+        MapsOverlay.IsWanted = PropertiesOverlay.IsWanted = world && maps is not null;
+        MapsPanel.IsVisible = MapsOverlay.IsWanted && WorldToolSettings.Maps;
+        mapsTab.IsChecked = MapsPanel.IsVisible;
         MapsPanel.Show(Own());
-        // The panel's own margin is the room between them.
-        Properties.IsVisible = WorldToolSettings.Properties && maps is not null && bridge is { InWorld: true } && !Cover.IsVisible;
+        Properties.IsVisible = PropertiesOverlay.IsWanted && WorldToolSettings.Properties;
+        propertiesTab.IsChecked = Properties.IsVisible;
         Shelf.Margin = new Thickness(0, 0, Properties.IsVisible ? 0 : 8, 8);
         ShowValues();
         bool shown = WorldToolSettings.Toolbar && bridge is { InWorld: true };
-        BrowserOverlay.IsWanted = bridge is { InWorld: true } && HasObjects && !Cover.IsVisible;
+        BrowserOverlay.IsWanted = world && HasObjects;
         drawer.Show(BrowserOverlay.IsWanted && WorldToolSettings.Objects, slide);
         browserTab.IsChecked = drawer.Shown;
         toolbarOverlay.IsWanted = shown;
         stripOverlay.IsWanted = shown && selectionName is not null;
+        FitSideTabs();
+    }
+
+    private void FitSideTabs()
+    {
+        double room = Viewport.Bounds.Height - Ui.Theme.ToolStripInset;
+        if (BrowserOverlay.IsWanted)
+            room -= browserTab.Height;
+        if (stripOverlay.IsWanted)
+            room -= Strip.Bounds.Height + Ui.Theme.ToolStripInset;
+        mapsTab.FitHeight(room);
+        propertiesTab.FitHeight(room);
     }
 
     /// <summary>Whether the world's game lists its objects.</summary>

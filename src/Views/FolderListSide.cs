@@ -16,10 +16,10 @@ internal sealed class FolderListSide
     private readonly ExplorerViewModel tab;
     private readonly FolderFileList list;
     private readonly SidePanelSlide slide;
-    private readonly ChromeToolButton button;
+    private readonly Button button;
 
     /// <param name="button">Shows and hides the list; raised while it shows.</param>
-    public FolderListSide(ExplorerViewModel tab, Grid split, Control frame, FolderFileList list, Control handle, ChromeToolButton button)
+    public FolderListSide(ExplorerViewModel tab, Grid split, Control frame, FolderFileList list, Control handle, Button button)
     {
         this.button = button;
         button.Click += (_, _) => tab.SetFoldersVisible(!tab.FoldersVisible);
@@ -50,7 +50,10 @@ internal sealed class FolderListSide
     {
         bool shown = tab.FoldersVisible;
         string says = shown ? "Hide the folder’s files" : "Show the folder’s files";
-        button.Sunken = shown;
+        if (button is ViewportPanelTab panelTab)
+            panelTab.IsChecked = shown;
+        else if (button is ChromeToolButton chrome)
+            chrome.Sunken = shown;
         ThemedToolTip.Set(button, says);
         Avalonia.Automation.AutomationProperties.SetName(button, says);
         slide.Show(shown, animate, animate ? null : width);

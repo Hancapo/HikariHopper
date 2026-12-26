@@ -26,6 +26,7 @@ namespace HikariHopper.Views;
 /// </summary>
 internal sealed class ObjectShelf : Border
 {
+    internal const string Title = "Asset Browser";
     internal const double TileWidth = 118;
     internal const double PictureHeight = 98;
     internal const double MinTileHeight = 132;
@@ -136,7 +137,7 @@ internal sealed class ObjectShelf : Border
             ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
             ItemTemplate = new FuncDataTemplate<ObjectTileRow>((_, _) => new ObjectTileStrip(), supportsRecycling: true),
         };
-        AutomationProperties.SetName(list, AssetBrowserTab.Label);
+        AutomationProperties.SetName(list, Title);
         scroller = new ScrollViewer
         {
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,

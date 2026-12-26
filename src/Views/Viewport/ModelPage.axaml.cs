@@ -35,11 +35,11 @@ public partial class ModelPage : UserControl
         // Dialogs open over the view in a pane of their own, and it keeps drawing.
         ModalOverlay.SetKeepsDrawing(View, true);
         TabBar.DataContext = tab;
-        ToolsHolder.Children.Clear();
-        filesTab = new ViewportOverlay(View, FilesTab, left: Ui.Theme.ToolStripInset, top: Ui.Theme.ToolStripInset) { IsWanted = true };
+        filesTab = FilesTab.Over(View);
+        filesTab.IsWanted = true;
         // The debug overlay past it.
-        View.PerformanceOverlayLeft = Ui.Theme.ToolStripInset * 2 + FilesButton.Width;
-        folderSide = new FolderListSide(tab, Sides, FolderFrame, FolderFiles, FolderHandle, FilesButton);
+        View.PerformanceOverlayLeft = FilesTab.Width + Ui.Theme.ToolStripInset;
+        folderSide = new FolderListSide(tab, Sides, FolderFrame, FolderFiles, FolderHandle, FilesTab);
         // The view's corners are the panel's: on the right too, unless the parts are there.
         ViewerHost.PropertyChanged += (_, e) =>
         {
@@ -61,6 +61,7 @@ public partial class ModelPage : UserControl
 
     /// <summary>The window over the view of the button that shows and hides the folder's files.</summary>
     internal ViewportOverlay FilesTabOverlay => filesTab;
+    internal ViewportPanelTab FilesTab { get; } = new(Dock.Left, "Files", "folder");
 
     private void RoundCorners() => View.RoundCorners(Ui.Theme.PanelRadius, left: true, right: ViewerHost.Bounds.Width < 1);
 

@@ -546,10 +546,10 @@ public sealed class ModelViewerTests : ExplorerTestBase
         Assert.False(viewer.PartsShown);
         // Closed, its edge goes, and the arrow over the viewport points the way it would open.
         Assert.False(viewer.PartsHandle.IsVisible);
-        Assert.Equal("back", viewer.PartsArrow.IconKind);
-        viewer.PartsArrow.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Assert.Equal("chevron-left", viewer.PartsTab.Chevron);
+        viewer.PartsTab.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
         Assert.True(viewer.PartsShown);
-        Assert.Equal("forward", viewer.PartsArrow.IconKind);
+        Assert.Equal("chevron-right", viewer.PartsTab.Chevron);
         // Its edge resizes it, within limits.
         double width = Views.ModelViewer.PartsWidth;
         viewer.ResizeParts(300);
@@ -705,7 +705,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         Assert.Same(window, tools.Owner);
         Assert.Same(window, tab.Owner);
         Assert.Same(tools, Avalonia.Controls.TopLevel.GetTopLevel(viewer.SkeletonButton));
-        Assert.Same(tab, Avalonia.Controls.TopLevel.GetTopLevel(viewer.PartsArrow));
+        Assert.Same(tab, Avalonia.Controls.TopLevel.GetTopLevel(viewer.PartsTab));
         Assert.False(tools.ShowActivated);
         Assert.False(tab.ShowActivated);
 
@@ -755,15 +755,16 @@ public sealed class ModelViewerTests : ExplorerTestBase
                 return new Avalonia.Rect(corner.X / scale, corner.Y / scale, control.Bounds.Width, control.Bounds.Height);
             }
             Avalonia.Rect arrow = On(viewer.PartsTab), well = On(viewer.ToolStrip);
+            Assert.Equal(26, arrow.Width);
             Assert.Equal(edge.X / scale + viewer.Viewport.Bounds.Width, arrow.Right, 0.5);
-            Assert.Equal(edge.Y / scale + Ui.Theme.PartsTabTop, arrow.Y, 0.5);
+            Assert.Equal(edge.Y / scale, arrow.Y, 0.5);
             Assert.Equal(edge.Y / scale + Ui.Theme.ToolStripInset, well.Y, 0.5);
             Assert.Equal(middle, well.Center.X, 1.0);
             // Apart: the arrow takes nothing from the row.
             Assert.True(arrow.X > well.Right);
             // The axes in the top right corner, beside the arrow.
             Avalonia.Rect axes = On(viewer.Gizmo);
-            Assert.Equal(edge.X / scale + viewer.Viewport.Bounds.Width - Ui.Theme.PartsTabWidth - Ui.Theme.GizmoInset, axes.Right, 0.5);
+            Assert.Equal(arrow.Left - Ui.Theme.GizmoInset, axes.Right, 0.5);
             Assert.Equal(edge.Y / scale + Ui.Theme.GizmoInset, axes.Y, 0.5);
         }
         Centred();
@@ -780,7 +781,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         // The pointer doesn't go through the tab or the strip to the viewport.
         Avalonia.Point Middle(Avalonia.Controls.Control control, Avalonia.Controls.Window on) =>
             Avalonia.VisualExtensions.TranslatePoint(control, new Avalonia.Point(control.Bounds.Width / 2, control.Bounds.Height / 2), on)!.Value;
-        Assert.True(viewer.PartsTabOverlay.Covers(Middle(viewer.PartsArrow, tab)));
+        Assert.True(viewer.PartsTabOverlay.Covers(Middle(viewer.PartsTab, tab)));
         Assert.True(viewer.ToolStripOverlay.Covers(Middle(viewer.SolidButton, tools)));
 
         // They hide while the viewport does, as its page hides it under a dialog, and show again after.
