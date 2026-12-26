@@ -412,6 +412,20 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     /// <summary>Every object the game's maps can place, by name; none for a game whose objects aren't listed yet.</summary>
     public virtual IReadOnlyList<WorldObject> Objects => [];
 
+    /// <summary>The object a map names by a hash; null for one that isn't listed.</summary>
+    public WorldObject? FindObject(uint hash) => (objectsByHash ??= Objects.ToDictionary(item => item.Hash)).GetValueOrDefault(hash);
+
+    private Dictionary<uint, WorldObject>? objectsByHash;
+
+    /// <summary>
+    /// The file of one of its maps, as the world has it, by the number its placements know it by
+    /// (<see cref="WorldEntityId.Map"/>); null when it has none of its own.
+    /// </summary>
+    public virtual byte[]? ReadMap(uint map) => null;
+
+    /// <summary>The number of its map of a name; null when it has none.</summary>
+    public virtual uint? FindMap(string name) => null;
+
     /// <summary>Those objects in folders, by what they're for or where they're from; none for a game whose objects aren't listed.</summary>
     public virtual IReadOnlyList<WorldObjectFolder> ObjectFolders => [];
 

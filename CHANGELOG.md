@@ -19,6 +19,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 #### GTA V
 
 - Added a shelf of the game’s objects under the world, with a picture of each, in folders by what they’re for: signs, trees, each interior, each update. Open it with Objects in the status bar or O. ([#557](https://github.com/Hancapo/HikariHopper/pull/557))
+- Opened the game’s own maps to change them: right-click something in the world, or just move or delete it. Save writes a copy of the map with the rest of it untouched, along with the map of its low-detail model when that changes too. ([#560](https://github.com/Hancapo/HikariHopper/pull/560))
 - Placed objects in the world and saved them as YMAPs: click one on the shelf, then click where it goes, turning it with the wheel. Your maps are listed beside the world, and Save writes them to a folder you pick, for the edition that’s open. ([#559](https://github.com/Hancapo/HikariHopper/pull/559))
 
 ### Fixed

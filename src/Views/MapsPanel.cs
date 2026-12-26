@@ -22,7 +22,8 @@ internal sealed record MapLine(EditedMap Map, PlacedObject? Object);
 
 /// <summary>
 /// The user's maps, down the world's left side: each with its objects under it, which a click picks in the world and a
-/// double-click goes to. A map's chevron or a click opens and closes it, and F2 renames it. The + makes another.
+/// double-click goes to. A map's chevron or a click opens and closes it, and F2 renames it. The + opens a map's file, or
+/// makes another map.
 /// </summary>
 internal sealed class MapsPanel : Border
 {
@@ -49,9 +50,9 @@ internal sealed class MapsPanel : Border
         Filter = new FlatTextField { Height = 28, LeadingIcon = "search", PlaceholderText = "Filter" };
         AutomationProperties.SetName(Filter, "Filter the maps' objects by name");
         Add = new ChromeToolButton { Width = 28, Height = 28, Margin = new Thickness(6, 0, 0, 0), Raised = true, CornerRadius = Ui.Theme.ControlCorner };
-        ThemedToolTip.Set(Add, "New map");
-        AutomationProperties.SetName(Add, "New map");
-        Add.Click += (_, _) => NewMap();
+        ThemedToolTip.Set(Add, "Open or make a map");
+        AutomationProperties.SetName(Add, "Open or make a map");
+        Add.Click += (_, _) => OpenAdd();
         var plus = new LucideIcon
         {
             IconName = "plus",
@@ -96,7 +97,7 @@ internal sealed class MapsPanel : Border
                 new TextBlock { Text = "No maps yet", FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextRow },
                 new TextBlock
                 {
-                    Text = "Pick an object below and click in the world to place it.",
+                    Text = "Pick an object below and click in the world to place it, or right-click something there to open its map.",
                     FontFamily = Ui.Theme.UiFont,
                     FontSize = Ui.Theme.FontSize,
                     Foreground = Ui.Theme.TextDim,
@@ -132,6 +133,9 @@ internal sealed class MapsPanel : Border
     /// <summary>Asks for an object to be taken out of its map.</summary>
     public event Action<PlacedObject>? DeleteRequested;
 
+    /// <summary>Asks for a map file to be opened.</summary>
+    public event Action? OpenRequested;
+
     /// <summary>Asks for a map's menu, or with an object that object's, at a point of the panel.</summary>
     public event Action<MapLine, Point>? MenuRequested;
 
@@ -141,7 +145,7 @@ internal sealed class MapsPanel : Border
     /// <summary>The filter's field.</summary>
     internal FlatTextField Filter { get; }
 
-    /// <summary>The button that makes a map.</summary>
+    /// <summary>The button whose menu opens a map or makes one.</summary>
     internal ChromeToolButton Add { get; }
 
     /// <summary>The lines shown, from the top.</summary>
@@ -186,7 +190,7 @@ internal sealed class MapsPanel : Border
             Refresh();
             return;
         }
-        if (maps?.MapOf(placed) is not { } map)
+        if (placed?.Map is not { } map || maps?.Maps.Contains(map) != true)
             return;
         if (closed.Remove(map))
             Fill();
@@ -285,11 +289,44 @@ internal sealed class MapsPanel : Border
         Fill();
     }
 
+    /// <summary>Shows a map with only its name, its objects a click away: one opened can have thousands.</summary>
+    internal void Fold(EditedMap map)
+    {
+        if (closed.Add(map))
+            Fill();
+    }
+
     internal void OpenMenu(MapLine line, Point at)
     {
         if (!IsPicked(line))
             Pick(line);
         MenuRequested?.Invoke(line, at);
+    }
+
+    /// <summary>The button's menu, while it's open.</summary>
+    internal DropdownWindow? AddMenu { get; private set; }
+
+    private void OpenAdd()
+    {
+        if (AddMenu is not null || maps is null)
+        {
+            AddMenu?.Close();
+            return;
+        }
+        var rows = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 170 };
+        foreach ((string icon, string text, Action action) in new (string, string, Action)[] { ("folder-open", "Open a map…", () => OpenRequested?.Invoke()), ("plus", "New map", NewMap) })
+        {
+            var row = new PartsPanel.MenuRowItem(icon, text, "");
+            row.Triggered += () =>
+            {
+                AddMenu?.Close();
+                action();
+            };
+            rows.Children.Add(row);
+        }
+        AddMenu = DropdownWindow.OpenUnder(Add, rows, 4);
+        if (AddMenu is not null)
+            AddMenu.Closed += (_, _) => AddMenu = null;
     }
 
     /// <summary>Makes a map, its name ready to be typed over.</summary>
@@ -302,6 +339,9 @@ internal sealed class MapsPanel : Border
     /// <summary>Has a map's name typed in its row.</summary>
     internal void Rename(EditedMap map)
     {
+        // One opened keeps the name the game knows it by.
+        if (map.Data is not null)
+            return;
         Filter.Text = "";
         Renaming = map;
         Select(new MapLine(map, null));

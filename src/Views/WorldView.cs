@@ -263,7 +263,7 @@ internal sealed partial class WorldView : UserControl
         if (renderer.WorldPicked is { } picked && Describe(picked) is { } placement)
         {
             double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-            OpenMenu(placement, new Point(x / scale, y / scale));
+            OpenMenu(placement, new Point(x / scale, y / scale), picked);
         }
     }
 
@@ -281,7 +281,7 @@ internal sealed partial class WorldView : UserControl
     /// A picked placement's menu at a point of the view (mockup 5A), over the viewport: its name and where it's from,
     /// then opening its model, its model's and map's files, and copying its name and coordinates.
     /// </summary>
-    internal void OpenMenu(WorldPlacement placement, Point at)
+    internal void OpenMenu(WorldPlacement placement, Point at, Rendering.WorldPick? picked = null)
     {
         if (bridge is not { } model)
             return;
@@ -293,10 +293,12 @@ internal sealed partial class WorldView : UserControl
             items.Separator();
             items.Item("copy", "Copy name", () => model.CopyWorldText(placement.Name, "name"));
             items.Item("copy", "Copy coordinates", () => model.CopyWorldText(placement.Coordinates, "coordinates"));
-            if (Own() is { } own)
+            if (picked is not null && CanOpenMap(picked))
+                items.Item("map", "Open its map", () => OpenGameMap(picked.Node.Id.Map), maps!.FindGame(picked.Node.Id.Map) is null);
+            if (picked is not null && (Own() is not null || CanOpenMap(picked)))
             {
                 items.Separator();
-                items.Item("trash-2", "Delete", () => Delete(own));
+                items.Item("trash-2", "Delete", () => Delete(picked));
             }
         });
     }
@@ -560,8 +562,9 @@ internal sealed partial class WorldView : UserControl
         if (Viewport.Renderer is { WorldPicked: { } picked } renderer
             && renderer.WorldMoves.TryGetValue((picked.Node.Id, picked.Instance), out Matrix4x4 now) && now != takenTransform)
         {
-            PlacedObject? own = maps?.Find(picked.Node);
-            edits.Add(new Rendering.WorldEdit(picked.Node, picked.Instance, takenMove, now) { Own = own is null || maps!.MapOf(own) is not { } map ? null : (map, own, -1) });
+            // One of the game's is changed in its map, opened for it.
+            PlacedObject? own = OwnOf(picked);
+            edits.Add(new Rendering.WorldEdit(picked.Node, picked.Instance, takenMove, now) { Own = own?.Map is { } map ? (map, own, -1) : null });
             if (own is not null)
                 maps!.Move(own, now);
         }
