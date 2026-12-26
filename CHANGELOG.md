@@ -39,8 +39,8 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### GTA V
 
-- Fixed dirt and baked shadows looking inverted, such as the black walls of Los Santos Customs. ([#591](https://github.com/Hancapo/HikariHopper/pull/591))
 - Fixed square dark patches on the ground at night in the world where there are many lamps, such as Vinewood. ([#589](https://github.com/Hancapo/HikariHopper/pull/589))
+- Fixed dirt and baked shadows looking inverted, such as the black walls of Los Santos Customs. ([#591](https://github.com/Hancapo/HikariHopper/pull/591))
 
 ### Performance
 
