@@ -80,8 +80,8 @@ internal sealed partial class WorldView : UserControl
         Viewport.Drawing += (renderer, seconds) =>
         {
             streamer?.Update(renderer, seconds, bridge?.WorldHours ?? Rendering.DayCycle.DefaultHours);
-            DrawGizmo(renderer);
             CarryAlong(renderer);
+            DrawGizmo(renderer);
         };
         Viewport.HandlePressed = PressGizmo;
         Viewport.HandleDragged = (x, y) => dragPointer = (x, y);
@@ -522,6 +522,11 @@ internal sealed partial class WorldView : UserControl
     {
         if (bridge is not { InWorld: true })
             return;
+        if (key == 'R' && pieceEnds.Length > 1)
+        {
+            entry = (entry + 1) % pieceEnds.Length;
+            return;
+        }
         if (key == 'T')
         {
             WorldToolSettings.Toolbar = !WorldToolSettings.Toolbar;
@@ -711,12 +716,17 @@ internal sealed partial class WorldView : UserControl
             }
         }
         Rendering.ITransformGizmo? gizmo = Gizmo();
-        if (gizmo is { } shown)
+        if (gizmo is not null || connectors.Shown)
         {
-            if (taken == Rendering.GizmoHandle.None && hoverPointer is { } over)
-                hovered = shown.HandleAt(renderer.Camera, width, height, new Vector2(over.X, over.Y));
             List<Rendering.ViewportVertex> solid = [], seeThrough = [];
-            shown.Triangles(solid, seeThrough, renderer.Camera, taken != Rendering.GizmoHandle.None ? taken : hovered);
+            if (gizmo is { } shown)
+            {
+                if (taken == Rendering.GizmoHandle.None && hoverPointer is { } over)
+                    hovered = shown.HandleAt(renderer.Camera, width, height, new Vector2(over.X, over.Y));
+                shown.Triangles(solid, seeThrough, renderer.Camera, taken != Rendering.GizmoHandle.None ? taken : hovered);
+            }
+            else
+                connectors.Triangles(solid, renderer.Camera, height);
             if (!gizmoShown || solid.Count + seeThrough.Count != gizmoTriangles.Length || !solid.Concat(seeThrough).SequenceEqual(gizmoTriangles))
             {
                 gizmoTriangles = [.. solid, .. seeThrough];

@@ -216,7 +216,7 @@ internal sealed class GtaWorldIndex : WorldIndex
             return quad;
         }
         (DrawableScene scene, IReadOnlyList<SceneModel> models) = ReadModel(key);
-        return GtaWorldAssets.From(key, scene, models.Select(model => model.Drawable), TextureId, trees.Contains(key));
+        return GtaWorldAssets.From(key, scene, models.Select(model => model.Drawable), TextureId, trees.Contains(key), models[0].Name);
     }
 
     public override DrawableScene LoadScene(WorldAssetKey key) => ReadModel(key).Scene;

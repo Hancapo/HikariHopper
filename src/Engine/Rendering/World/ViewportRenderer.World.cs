@@ -19,6 +19,7 @@ internal sealed unsafe partial class ViewportRenderer
     private sealed class WorldGpuAsset(WorldAsset source)
     {
         internal readonly WorldAssetKey Key = source.Key;
+        internal readonly WorldConnector[] Connectors = source.Connectors;
         internal readonly Vector3 BaseCenter = source.Scene.Box.IsEmpty ? Vector3.Zero
             : source.Scene.Box.Center with { Z = source.Scene.Box.Minimum.Z };
         internal readonly object? GameData = source.GameData;
@@ -275,6 +276,28 @@ internal sealed unsafe partial class ViewportRenderer
 
     /// <summary>Bottom centre of the model in its own space, once its geometry has streamed in.</summary>
     public Vector3? WorldBaseCenter(WorldAssetKey key) => worldAssets.GetValueOrDefault(key)?.BaseCenter;
+
+    public WorldConnector[] WorldConnectors(WorldAssetKey key) => worldAssets.GetValueOrDefault(key)?.Connectors ?? [];
+
+    /// <summary>The ends of pieces drawn in the last frame, excluding the preview itself.</summary>
+    public void GatherConnectors(WorldLodNode carried, List<WorldConnector> into)
+    {
+        into.Clear();
+        foreach (WorldGpuAsset asset in listedAssets)
+        {
+            if (asset.Connectors.Length == 0)
+                continue;
+            foreach (uint row in asset.Data.Values.AsSpan(0, asset.Data.Count))
+            {
+                var (node, instance) = asset.Placements[(int)row];
+                if (node is null || ReferenceEquals(node, carried))
+                    continue;
+                Matrix4x4 at = WorldTransformOf(node, instance);
+                foreach (WorldConnector end in asset.Connectors)
+                    into.Add(end.Transformed(at));
+            }
+        }
+    }
 
     /// <summary>Tells what each uploaded asset costs to keep, with its placements' storage.</summary>
     public void ObserveWorldMemory(Action<WorldAssetKey, WorldMemoryCost> observe)

@@ -1,6 +1,6 @@
 namespace HikariHopper.Core;
 
-internal enum WorldPlacementMode { Pivot, Surface }
+internal enum WorldPlacementMode { Pivot, Surface, Connector }
 
 /// <summary>The World side's tools: what they move a placement by.</summary>
 public enum WorldTool

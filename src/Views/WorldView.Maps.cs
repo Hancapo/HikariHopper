@@ -36,6 +36,12 @@ internal sealed partial class WorldView
     private float turn;
     private WorldSurface? surface;
     private float? surfaceOffset;
+    private bool connecting;
+    private readonly ConnectorHandles connectors = new();
+    private WorldConnector[] pieceEnds = [];
+    private int entry;
+    private float twist;
+    private (PlacedObject Piece, WorldConnector Exit)? continuing;
     private (int X, int Y)? placedPointer;
     private ((int X, int Y) Pointer, OrbitCamera.State Camera, long At) asked;
 
@@ -145,6 +151,7 @@ internal sealed partial class WorldView
         Viewport.Renderer?.PickWorld(null);
         hoverPointer = null;
         placedPointer = null;
+        entry = 0;
         TakeUp(maps.Make(item, Away));
         ShowTools();
         Viewport.FocusViewport();
@@ -155,6 +162,7 @@ internal sealed partial class WorldView
         carried = placed;
         carriedAt = Away;
         surface = null;
+        ClearConnectors();
         ReadPlacementMode();
         asked = default;
         if (placed is not null)
@@ -171,10 +179,21 @@ internal sealed partial class WorldView
         ShowTools();
     }
 
+    private void ClearConnectors()
+    {
+        connectors.Clear();
+        pieceEnds = [];
+        continuing = null;
+        twist = 0;
+    }
+
     private void ReadPlacementMode()
     {
         WorldPlacementMode mode = carried is null ? WorldPlacementMode.Pivot : WorldToolSettings.Placement;
         surfaceOffset = mode == WorldPlacementMode.Surface ? WorldToolSettings.SurfaceOffset.Value : null;
+        connecting = mode == WorldPlacementMode.Connector;
+        if (!connecting)
+            ClearConnectors();
     }
 
     private bool Turn(float steps)
@@ -183,7 +202,8 @@ internal sealed partial class WorldView
             return false;
         float step = WorldToolSettings.SnapStep(WorldTool.Rotate) ?? TurnStep;
         // Keep the unwrapped heading so arbitrary steps (e.g. 7°) stay on the same grid across a full turn.
-        turn = MathF.Round(turn / step + steps) * step;
+        ref float angle = ref (connectors.Target is null ? ref turn : ref twist);
+        angle = MathF.Round(angle / step + steps) * step;
         return true;
     }
 
@@ -195,19 +215,62 @@ internal sealed partial class WorldView
     {
         if (renderer.TakeWorldSurface(out WorldSurface? found) && asked.At != 0)
             surface = found;
-        if (carried is null || hoverPointer is not { } pointer)
+        if (carried is null)
             return;
-        if (placedPointer is { } last && Math.Abs(pointer.X - last.X) + Math.Abs(pointer.Y - last.Y) < NextAfter)
+        bool still = placedPointer is { } last && hoverPointer is { } now &&
+            Math.Abs(now.X - last.X) + Math.Abs(now.Y - last.Y) < NextAfter;
+        if (!still)
+        {
+            placedPointer = null;
+            continuing = null;
+        }
+        if (connecting && Connect(renderer, carried.Node, still))
         {
             surface = null;
+            asked = default;
             return;
         }
-        placedPointer = null;
+        if (hoverPointer is not { } pointer || still)
+        {
+            surface = null;
+            CarryTo(null, renderer);
+            return;
+        }
         OrbitCamera.State camera = renderer.Camera.Current;
         if ((asked.Pointer != pointer || asked.Camera != camera || Stopwatch.GetElapsedTime(asked.At) > SurfaceAgain)
             && renderer.AskWorldSurface(pointer.X, pointer.Y, carried.Node))
             asked = (pointer, camera, Stopwatch.GetTimestamp());
         CarryTo(surface, renderer);
+    }
+
+    private bool Connect(ViewportRenderer renderer, WorldLodNode node, bool still)
+    {
+        pieceEnds = renderer.WorldConnectors(node.Asset);
+        if (pieceEnds.Length == 0)
+        {
+            connectors.Clear();
+            // Wait for the model before deciding it has no ends and falling back to its pivot.
+            if (!renderer.IsWorldReady(node.Asset))
+            {
+                MovePreview(Away, renderer);
+                return true;
+            }
+            return false;
+        }
+        entry %= pieceEnds.Length;
+        renderer.GatherConnectors(node, connectors.Candidates);
+        var (width, height) = Viewport.SurfaceSize;
+        Vector2 pointer = hoverPointer is { } p ? new(p.X, p.Y) : new(-100, -100);
+        WorldConnector? follow = continuing is { } next && next.Piece.Map is not null
+            ? next.Exit.Transformed(next.Piece.Transform) : null;
+        connectors.Update(renderer.Camera, width, height, pointer, pieceEnds, follow);
+        if (connectors.Target is not { } target || still && follow is null)
+            return false;
+        // A transition can have a narrow end and a wide one. Only the fitting end can face this target.
+        if (!pieceEnds[entry].Fits(target))
+            entry = Array.FindIndex(pieceEnds, end => end.Fits(target));
+        MovePreview(pieceEnds[entry].Join(target, float.DegreesToRadians(twist % 360)), renderer);
+        return true;
     }
 
     private void CarryTo(WorldSurface? at, ViewportRenderer? renderer)
@@ -218,12 +281,24 @@ internal sealed partial class WorldView
         Matrix4x4 to = Away;
         if (at is { } hit)
         {
-            if (surfaceOffset is null)
+            if (pieceEnds.Length > 0)
+            {
+                // Start a route at the selected end. The model pivot can be far below the road.
+                WorldConnector end = pieceEnds[entry];
+                Vector3 anchor = end.Kind == ConnectorKind.Tube ? end.Center - end.Up * (end.Width / 2) : end.Center;
+                to = Matrix4x4.CreateTranslation(-anchor) * Matrix4x4.CreateRotationZ(heading) * Matrix4x4.CreateTranslation(hit.Position);
+            }
+            else if (surfaceOffset is null)
                 to = Matrix4x4.CreateRotationZ(heading) * Matrix4x4.CreateTranslation(hit.Position);
             else if (renderer?.WorldBaseCenter(carried.Node.Asset) is { } bottom)
                 to = hit.Place(heading, bottom, surfaceOffset.Value);
         }
-        if (to == carriedAt)
+        MovePreview(to, renderer);
+    }
+
+    private void MovePreview(Matrix4x4 to, ViewportRenderer? renderer)
+    {
+        if (carried is null || to == carriedAt)
             return;
         carriedAt = to;
         renderer?.MoveWorldPlacement(carried.Node, -1, to);
@@ -248,7 +323,12 @@ internal sealed partial class WorldView
             return;
         }
         placedPointer = hoverPointer;
+        // Continue through the straightest available exit until the pointer moves to another handle.
+        WorldConnector? exit = pieceEnds.Length < 2 ? null : pieceEnds.Where((_, i) => i != entry)
+            .MinBy(end => Vector3.Dot(end.Out, pieceEnds[entry].Out));
         TakeUp(maps.Make(placed.Item, Away));
+        if (exit is { } end)
+            continuing = (placed, end);
         ShowTools();
     }
 

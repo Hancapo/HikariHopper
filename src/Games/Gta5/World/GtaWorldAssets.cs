@@ -12,13 +12,17 @@ internal static class GtaWorldAssets
     /// says), and what its textures hold, the dictionaries' shared with other assets.
     /// </summary>
     public static WorldAsset From(WorldAssetKey key, DrawableScene scene, IEnumerable<FiveFury.Drawables.Drawable> drawables,
-        Func<DictionaryTexture, WorldTextureId?>? identify = null, bool tree = false)
+        Func<DictionaryTexture, WorldTextureId?>? identify = null, bool tree = false, string name = "")
     {
         float[] distances = [0, 0, 0, 0];
         foreach (FiveFury.Drawables.Drawable drawable in drawables)
             for (int lod = 0; lod < WorldAsset.Lods; lod++)
                 if (drawable.Lods[(CommonFury.Assets.DrawableLod)lod] is { Models.Count: > 0, Distance: > 0 and var distance })
                     distances[lod] = Math.Max(distances[lod], distance);
-        return new WorldAsset(key, scene, distances, WorldLightBones.Carrying(scene.Lights, scene.LightCoronas, scene.LightRules), identify) { Tree = tree };
+        return new WorldAsset(key, scene, distances, WorldLightBones.Carrying(scene.Lights, scene.LightCoronas, scene.LightRules), identify)
+        {
+            Tree = tree,
+            Connectors = GtaStuntConnectors.Find(name, scene),
+        };
     }
 }

@@ -154,12 +154,11 @@ internal static class GizmoShapes
     }
 
     /// <summary>A flat ring facing the camera: a band of a radius and a half width.</summary>
-    public static void ViewRing(List<ViewportVertex> output, Vector3 centre, OrbitCamera camera, float radius, float halfWidth, uint ink)
+    public static void ViewRing(List<ViewportVertex> output, Vector3 centre, OrbitCamera camera, float radius, float halfWidth, uint ink, int segments = 64)
     {
-        const int Segments = 64;
-        for (int k = 0; k < Segments; k++)
+        for (int k = 0; k < segments; k++)
         {
-            float a0 = k * MathF.Tau / Segments, a1 = (k + 1) * MathF.Tau / Segments;
+            float a0 = k * MathF.Tau / segments, a1 = (k + 1) * MathF.Tau / segments;
             Vector3 d0 = camera.Right * MathF.Cos(a0) + camera.Up * MathF.Sin(a0), d1 = camera.Right * MathF.Cos(a1) + camera.Up * MathF.Sin(a1);
             Quad(output, centre + d0 * (radius - halfWidth), centre + d1 * (radius - halfWidth), centre + d1 * (radius + halfWidth),
                 centre + d0 * (radius + halfWidth), -camera.Forward, ink);
