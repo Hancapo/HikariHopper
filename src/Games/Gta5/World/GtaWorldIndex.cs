@@ -221,6 +221,14 @@ internal sealed class GtaWorldIndex : WorldIndex
 
     public override DrawableScene LoadScene(WorldAssetKey key) => ReadModel(key).Scene;
 
+    public override ObjectModelKind? KindOf(WorldAssetKey key) => TypeOf(key.Extension) switch
+    {
+        GameFileType.Ydr => ObjectModelKind.Drawable,
+        GameFileType.Yft => ObjectModelKind.Fragment,
+        GameFileType.Ydd => ObjectModelKind.DrawableDictionary,
+        _ => null,
+    };
+
     // An archetype's drawables, and the scene they make with the textures the game binds them.
     private (DrawableScene Scene, IReadOnlyList<SceneModel> Models) ReadModel(WorldAssetKey key)
     {
@@ -259,6 +267,8 @@ internal sealed class GtaWorldIndex : WorldIndex
             throw new FileNotFoundException($"Asset {key} has no such drawable.");
         DrawableScene scene = GtaScene.Build(models, new TextureLookup([.. Chain(key.TextureDictionary).Select(Dictionary).OfType<IReadOnlyList<DictionaryTexture>>()], []),
             fragmentLights: fragment?.Lights);
+        scene.Facts = new ObjectFacts(fragment?.Lights.Count ?? models.Sum(model => model.Drawable.Lights.Count),
+            fragment?.PhysicsLods.Any(lod => lod?.CompositeBound is not null) == true || models.Any(model => model.Drawable.Bound is not null));
         // A water shader's drawables: the game's own water textures, and its fog map where the material has no fog texture.
         foreach (SurfaceMaterial material in scene.Materials)
             if (material.Water is { } own)

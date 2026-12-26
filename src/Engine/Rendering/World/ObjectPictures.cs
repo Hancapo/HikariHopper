@@ -6,8 +6,8 @@ using Buffer = HikariHopper.Gpu.Buffer;
 
 namespace HikariHopper.Rendering.World;
 
-/// <summary>An object's picture: <see cref="ObjectPictures.Size"/> pixels a side, as sRGB bytes, blue first.</summary>
-internal sealed record ObjectPicture(byte[] Pixels);
+/// <summary>An object's picture: <see cref="ObjectPictures.Size"/> pixels a side, as sRGB bytes, blue first; and what its model carries.</summary>
+internal sealed record ObjectPicture(byte[] Pixels, ObjectFacts Facts = default);
 
 /// <summary>
 /// Pictures of a game's objects (<see cref="WorldIndex.Objects"/>), drawn by the 3D view's own renderer as they're
@@ -30,11 +30,14 @@ internal sealed class ObjectPictures : IDisposable
     private const int Drawn = Size * 2;
 
     // A change to how pictures are taken has those kept made again.
-    private const string Version = "hh-object-pictures-1";
+    private const string Version = "hh-object-pictures-2";
 
     // How many are given to the GPU at once. It lets the CPU be eight submits ahead before a submit waits, the world's
     // too, and a picture takes two.
     private const int Together = 3;
+
+    // What's kept before each picture on disk: how many lights its model has, and whether it has collision.
+    private const int FactBytes = 5;
 
     private const int Readers = 3;
 
@@ -55,7 +58,8 @@ internal sealed class ObjectPictures : IDisposable
     private readonly object gate = new();
     private readonly LinkedList<WorldAssetKey> wanted = new();
     private readonly HashSet<WorldAssetKey> making = [];
-    private readonly HashSet<WorldAssetKey> failed = [];
+    // Those that can't have a picture, and what their models carry, if they were read.
+    private readonly Dictionary<WorldAssetKey, ObjectFacts?> failed = [];
     private readonly Queue<(WorldAssetKey Key, DrawableScene Scene)> models = new();
     private readonly Dictionary<WorldAssetKey, LinkedListNode<(WorldAssetKey Key, ObjectPicture Picture)>> pictures = [];
     // The most recently used first.
@@ -114,7 +118,7 @@ internal sealed class ObjectPictures : IDisposable
         {
             wanted.Clear();
             foreach (WorldAssetKey key in keys.Distinct())
-                if (!pictures.ContainsKey(key) && !failed.Contains(key) && !making.Contains(key))
+                if (!pictures.ContainsKey(key) && !failed.ContainsKey(key) && !making.Contains(key))
                     wanted.AddLast(key);
             Monitor.PulseAll(gate);
         }
@@ -137,7 +141,14 @@ internal sealed class ObjectPictures : IDisposable
     public bool HasNone(WorldAssetKey key)
     {
         lock (gate)
-            return failed.Contains(key);
+            return failed.ContainsKey(key);
+    }
+
+    /// <summary>What an object's model carries, once it's read, whether or not there's anything of it to see.</summary>
+    public ObjectFacts? FactsOf(WorldAssetKey key)
+    {
+        lock (gate)
+            return pictures.TryGetValue(key, out var node) ? node.Value.Picture.Facts : failed.GetValueOrDefault(key);
     }
 
     // The wanted pictures: taken from the disk, or their models read for the drawing thread.
@@ -217,16 +228,21 @@ internal sealed class ObjectPictures : IDisposable
                 {
                     if (drawn[i] is not { } pixels)
                     {
-                        Finish(batch[i].Key, null);
+                        Finish(batch[i].Key, null, batch[i].Scene.Facts);
                         continue;
                     }
                     using SKBitmap small = Halve(pixels);
-                    Finish(batch[i].Key, new ObjectPicture(small.Bytes));
+                    ObjectFacts facts = batch[i].Scene.Facts;
+                    Finish(batch[i].Key, new ObjectPicture(small.Bytes, facts));
                     if (store is null)
                         continue;
                     using SKImage image = SKImage.FromBitmap(small);
                     using SKData data = image.Encode(SKEncodedImageFormat.Webp, 85);
-                    store.Write(batch[i].Key, data.AsSpan());
+                    var kept = new byte[FactBytes + data.Size];
+                    BitConverter.TryWriteBytes(kept, facts.Lights);
+                    kept[4] = facts.Collision ? (byte)1 : (byte)0;
+                    data.AsSpan().CopyTo(kept.AsSpan(FactBytes));
+                    store.Write(batch[i].Key, kept);
                 }
             }
         }
@@ -236,13 +252,13 @@ internal sealed class ObjectPictures : IDisposable
         }
     }
 
-    private void Finish(WorldAssetKey key, ObjectPicture? picture)
+    private void Finish(WorldAssetKey key, ObjectPicture? picture, ObjectFacts? facts = null)
     {
         lock (gate)
         {
             making.Remove(key);
             if (picture is null)
-                failed.Add(key);
+                failed[key] = facts;
             else
             {
                 pictures[key] = recent.AddFirst((key, picture));
@@ -271,10 +287,13 @@ internal sealed class ObjectPictures : IDisposable
 
     private static ObjectPicture? Decode(byte[] kept)
     {
+        if (kept.Length <= FactBytes)
+            return null;
         using var bitmap = new SKBitmap(Info(Size));
-        using SKCodec? codec = SKCodec.Create(new MemoryStream(kept));
+        using SKCodec? codec = SKCodec.Create(new MemoryStream(kept, FactBytes, kept.Length - FactBytes));
         return codec is not null && codec.Info.Width == Size && codec.Info.Height == Size
-            && codec.GetPixels(bitmap.Info, bitmap.GetPixels()) == SKCodecResult.Success ? new ObjectPicture(bitmap.Bytes) : null;
+            && codec.GetPixels(bitmap.Info, bitmap.GetPixels()) == SKCodecResult.Success
+            ? new ObjectPicture(bitmap.Bytes, new ObjectFacts(BitConverter.ToInt32(kept), kept[4] != 0)) : null;
     }
 
     private void Stop()
