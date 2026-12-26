@@ -178,6 +178,8 @@ internal sealed partial class WorldView
         if (field >= ObjectField.Distance)
         {
             changing = (field, value);
+            if (field != ObjectField.Distance)
+                LightAs(field, value);
             return;
         }
         if (Viewport.Renderer is not { } renderer || taken != GizmoHandle.None)
@@ -191,7 +193,32 @@ internal sealed partial class WorldView
             return (taking.Pick.Node, taking.Pick.Instance, (Matrix4x4?)(maps?.Find(taking.Pick.Node)?.Allowed(to) ?? to));
         })]);
         ShowValues();
-        // The view waits for the window's messages to run out, and a drag keeps them coming: a frame at least now and then.
+        DrawWhileDragged();
+    }
+
+    // What's picked is lit as a slider has it, before any of it is changed in its map.
+    private void LightAs(ObjectField field, float value)
+    {
+        var lights = new Dictionary<WorldLodNode, (byte Natural, byte Artificial)>(placedLights, ReferenceEqualityComparer.Instance);
+        foreach (WorldPick pick in Picks)
+        {
+            PlacedObject? own = maps?.Find(pick.Node);
+            if (own is null && !CanOpenMap(pick))
+                continue;
+            (byte natural, byte artificial) = own is not null ? (own.Values.Natural, own.Values.Artificial) : EntityOf(pick)?.Light ?? (255, 255);
+            lights[pick.Node] = field == ObjectField.Natural ? (Byte(value), artificial) : (natural, Byte(value));
+        }
+        streamer?.SetLights(lights);
+        placedLights = lights;
+        Viewport.Renderer?.RefreshWorldPlacements([.. Picks.Select(pick => pick.Node)]);
+        DrawWhileDragged();
+    }
+
+    private static byte Byte(float number) => (byte)Math.Clamp(MathF.Round(number), 0, 255);
+
+    // The view waits for the window's messages to run out, and a drag keeps them coming: a frame at least now and then.
+    private void DrawWhileDragged()
+    {
         if (Stopwatch.GetElapsedTime(drawnForProperties) > DragFrame)
         {
             Viewport.DrawNow();
@@ -214,8 +241,6 @@ internal sealed partial class WorldView
             });
         }
         ShowProperties();
-
-        static byte Byte(float number) => (byte)Math.Clamp(MathF.Round(number), 0, 255);
     }
 
     // Changes what the maps of these say of them, each of the game's in its map, opened for it; to undo as one.
