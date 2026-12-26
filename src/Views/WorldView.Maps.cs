@@ -34,7 +34,8 @@ internal sealed partial class WorldView
     private PlacedObject? carried;
     private Matrix4x4 carriedAt = Away;
     private float turn;
-    private Vector3? surface;
+    private WorldSurface? surface;
+    private float? surfaceOffset;
     private (int X, int Y)? placedPointer;
     private ((int X, int Y) Pointer, OrbitCamera.State Camera, long At) asked;
 
@@ -154,6 +155,7 @@ internal sealed partial class WorldView
         carried = placed;
         carriedAt = Away;
         surface = null;
+        ReadPlacementMode();
         asked = default;
         if (placed is not null)
             Viewport.Renderer?.MoveWorldPlacement(placed.Node, -1, Away);
@@ -167,6 +169,12 @@ internal sealed partial class WorldView
             return;
         TakeUp(null);
         ShowTools();
+    }
+
+    private void ReadPlacementMode()
+    {
+        WorldPlacementMode mode = carried is null ? WorldPlacementMode.Pivot : WorldToolSettings.Placement;
+        surfaceOffset = mode == WorldPlacementMode.Surface ? WorldToolSettings.SurfaceOffset.Value : null;
     }
 
     private bool Turn(float steps)
@@ -185,7 +193,7 @@ internal sealed partial class WorldView
     /// </summary>
     private void CarryAlong(ViewportRenderer renderer)
     {
-        if (renderer.TakeWorldSurface(out Vector3? found))
+        if (renderer.TakeWorldSurface(out WorldSurface? found) && asked.At != 0)
             surface = found;
         if (carried is null || hoverPointer is not { } pointer)
             return;
@@ -202,10 +210,20 @@ internal sealed partial class WorldView
         CarryTo(surface, renderer);
     }
 
-    private void CarryTo(Vector3? at, ViewportRenderer? renderer)
+    private void CarryTo(WorldSurface? at, ViewportRenderer? renderer)
     {
-        Matrix4x4 to = at is { } stands ? Matrix4x4.CreateRotationZ(float.DegreesToRadians(turn % 360)) * Matrix4x4.CreateTranslation(stands) : Away;
-        if (to == carriedAt || carried is null)
+        if (carried is null)
+            return;
+        float heading = float.DegreesToRadians(turn % 360);
+        Matrix4x4 to = Away;
+        if (at is { } hit)
+        {
+            if (surfaceOffset is null)
+                to = Matrix4x4.CreateRotationZ(heading) * Matrix4x4.CreateTranslation(hit.Position);
+            else if (renderer?.WorldBaseCenter(carried.Node.Asset) is { } bottom)
+                to = hit.Place(heading, bottom, surfaceOffset.Value);
+        }
+        if (to == carriedAt)
             return;
         carriedAt = to;
         renderer?.MoveWorldPlacement(carried.Node, -1, to);
@@ -235,7 +253,7 @@ internal sealed partial class WorldView
     }
 
     /// <summary>Stands the object being placed at a spot, as the surface under the pointer does; for tests.</summary>
-    internal void CarryTo(Vector3 at) => CarryTo(at, Viewport.Renderer);
+    internal void CarryTo(Vector3 at) => CarryTo(new WorldSurface(at, Vector3.UnitZ), Viewport.Renderer);
 
     // ---------------- The user's objects ----------------
 

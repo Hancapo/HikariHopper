@@ -12,6 +12,28 @@ internal sealed record WorldPick(WorldAssetKey Asset, WorldLodNode Node, int Ins
     public Vector3 Position => Transform.Translation;
 }
 
+/// <summary>A hit on a visible triangle, with its normal facing the camera.</summary>
+internal readonly record struct WorldSurface(Vector3 Position, Vector3 Normal)
+{
+    // Inverse stereographic projection of the two signed coordinates in world_pick.wgsl.
+    internal static Vector3 FaceNormal(uint packed, Vector3 ray)
+    {
+        Vector2 point = new Vector2((short)packed, (short)(packed >> 16)) / short.MaxValue;
+        Vector3 normal = Vector3.Normalize(new Vector3(2 * point, 1 - point.LengthSquared()));
+        return Vector3.Dot(normal, ray) > 0 ? -normal : normal;
+    }
+
+    /// <summary>Turn about the object's own up axis, tilt it to the face, then bring its base to the hit.</summary>
+    internal Matrix4x4 Place(float heading, Vector3 baseCenter, float offset)
+    {
+        Vector3 axis = Vector3.Cross(Vector3.UnitZ, Normal);
+        float length = axis.Length();
+        Matrix4x4 tilt = Matrix4x4.CreateFromAxisAngle(length > 0 ? axis / length : Vector3.UnitX, MathF.Atan2(length, Normal.Z));
+        return Matrix4x4.CreateTranslation(-baseCenter) * Matrix4x4.CreateRotationZ(heading) * tilt
+            * Matrix4x4.CreateTranslation(Position + offset * Normal);
+    }
+}
+
 // What's under the pointer in the world (World/world_pick.wgsl and its game's): on a click, the placements the pointer's
 // ray goes by are drawn into a target of ids of that one pixel, nearest first, and it's read back; then the placements
 // picked are outlined as the model viewer outlines its parts, their shapes drawn into Scene/outline.wgsl's mask. While an
@@ -21,7 +43,7 @@ internal sealed unsafe partial class ViewportRenderer
     // Each asset's slot of picking ids, as far apart as uniform offsets must be.
     private const int PickSlot = 256;
 
-    // The asset's number, the placement's row in its asset's storage, and the surface's depth.
+    // The asset's number, the placement's row in its asset's storage, the surface's depth and its face normal.
     private const TextureFormat PickFormat = TextureFormat.RGBA32Uint;
 
     private RenderPipeline? worldMask;
@@ -177,7 +199,7 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>
     /// Whether the surface last asked for is known, and where: null where there's none, only sky. It's told once.
     /// </summary>
-    public bool TakeWorldSurface(out Vector3? at)
+    public bool TakeWorldSurface(out WorldSurface? at)
     {
         at = null;
         int state = Volatile.Read(ref surfaceState);
@@ -185,11 +207,11 @@ internal sealed unsafe partial class ViewportRenderer
             return false;
         if (state == 2)
         {
-            (uint id, float depth) = surfaceReadback!.GetConstMappedRange<(uint, float), uint>(0, 3,
-                span => (span[0], BitConverter.UInt32BitsToSingle(span[2])));
+            (uint id, float depth, uint normal) = surfaceReadback!.GetConstMappedRange<(uint, float, uint), uint>(0, 4,
+                span => (span[0], BitConverter.UInt32BitsToSingle(span[2]), span[3]));
             surfaceReadback.Unmap();
             if (id != 0 && depth > 0)
-                at = surfaceRay.Eye + surfaceRay.Along / depth;
+                at = new WorldSurface(surfaceRay.Eye + surfaceRay.Along / depth, WorldSurface.FaceNormal(normal, surfaceRay.Along));
         }
         Volatile.Write(ref surfaceState, 0);
         return true;

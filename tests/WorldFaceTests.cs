@@ -204,7 +204,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void The_magnet_dropdown_edits_the_gizmos_snap_steps()
+    public void The_magnet_dropdown_edits_steps_and_can_place_on_surfaces_with_snapping_off()
     {
         var toolbar = new WorldToolbar();
         var window = new Window { Content = toolbar, SizeToContent = SizeToContent.WidthAndHeight };
@@ -214,7 +214,12 @@ public sealed class WorldFaceTests : ExplorerTestBase
         DropdownWindow dropdown = Assert.IsType<DropdownWindow>(toolbar.OptionsWindow);
         Assert.True(toolbar.OptionsButton.Sunken);
         ScrubField[] fields = dropdown.GetVisualDescendants().OfType<ScrubField>().ToArray();
-        Assert.Equal([.5f, 15, .1f], fields.Select(f => f.Value));
+        Assert.Equal([.5f, 15, .1f, 0], fields.Select(f => f.Value));
+        Assert.False(fields[3].IsEffectivelyEnabled);
+        var placement = dropdown.GetVisualDescendants().OfType<SegmentedSwitch>().Single(s => s.Sides[0].Text == "Pivot");
+        placement.Pick(1);
+        Assert.True(fields[3].IsEffectivelyEnabled);
+        Assert.Equal(WorldPlacementMode.Surface, WorldToolSettings.Placement);
         Assert.False(WorldToolSettings.Snap);
         static void Type(ScrubField field, string text)
         {
@@ -236,7 +241,10 @@ public sealed class WorldFaceTests : ExplorerTestBase
         WorldToolSettings.Tool = WorldTool.Rotate;
         strip.Show("roof", Matrix4x4.Identity);
         Assert.Contains("snap 22.5°", strip.Text);
+        fields[3].StartTyping();
+        fields[3].Editor!.Text = "-0.03";
         window.Hide();
+        Assert.Equal(-.03f, WorldToolSettings.SurfaceOffset.Value);
         Assert.Null(toolbar.OptionsWindow);
         Assert.False(toolbar.OptionsButton.Sunken);
         window.Close();

@@ -33,7 +33,7 @@ internal sealed class WorldToolbar : Border
             Tool(WorldTool.Scale, "scale", "Scale  4")));
         space = Button("globe", "World axes", () => WorldToolSettings.Local = !WorldToolSettings.Local);
         snap = Button("snap", "Snap to steps", () => WorldToolSettings.Snap = !WorldToolSettings.Snap);
-        OptionsButton = Button("caretDown", "Snap options", ToggleOptions);
+        OptionsButton = Button("caretDown", "Snap and placement options", ToggleOptions);
         OptionsButton.Width = 20;
         OptionsButton.IconSize = 12;
         row.Children.Add(Group(space, snap, OptionsButton));
