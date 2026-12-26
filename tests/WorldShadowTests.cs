@@ -98,6 +98,45 @@ public sealed class WorldShadowTests
     }
 
     [Fact]
+    public void A_cascade_covers_its_slice_until_the_view_turns_or_moves_out_of_it()
+    {
+        Vector3 eye = new(2483, -1298, 56);
+        int kept = 0, left = 0;
+        for (int c = 0; c < WorldShadowCascades.Count; c++)
+            for (int step = 0; step < 60; step++)
+            {
+                // Turned and moved further each step from where it was cast.
+                (Vector3 forward, _, _) = Looking(.4f);
+                ShadowCascade cast = WorldShadowCascades.Compute(eye, forward, Aspect, Sun, 4096)[c];
+                Vector3 moved = new(step * .3f, step * -.2f, step * .02f);
+                (Vector3 now, Vector3 right, Vector3 up) = Looking(.4f + step * .02f);
+                ShadowCascade seen = cast.Relocate(moved);
+                bool covers = WorldShadowCascades.Covers(seen, c, now, right, up, Aspect, 4096);
+                float near = c == 0 ? 0 : WorldShadowCascades.Splits(.5f, 500)[c - 1], far = cast.Split;
+                bool all = true;
+                foreach (float distance in new[] { near, (near + far) / 2, far })
+                    foreach (float x in new[] { -1f, -.5f, 0, .5f, 1 })
+                        foreach (float y in new[] { -1f, 0, 1 })
+                        {
+                            Vector3 point = now * distance + right * (x * distance * OrbitCamera.TanHalf * Aspect) + up * (y * distance * OrbitCamera.TanHalf);
+                            Vector3 clip = Vector3.Transform(point, seen.ViewProjection);
+                            all &= MathF.Abs(clip.X) < 1 && MathF.Abs(clip.Y) < 1 && clip.Z is > 0 and < 1;
+                        }
+                // Never said to cover what it doesn't.
+                Assert.True(all || !covers, $"Cascade {c} at step {step}");
+                (kept, left) = covers ? (kept + 1, left) : (kept, left + 1);
+            }
+        Assert.True(kept > 20 && left > 20, $"{kept} kept, {left} left");
+
+        static (Vector3 Forward, Vector3 Right, Vector3 Up) Looking(float yaw)
+        {
+            var forward = Vector3.Normalize(new Vector3(MathF.Cos(yaw), MathF.Sin(yaw), -.1f));
+            Vector3 right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitZ));
+            return (forward, right, Vector3.Cross(right, forward));
+        }
+    }
+
+    [Fact]
     public void A_cascade_moved_to_a_new_camera_reads_the_same_point_of_the_world()
     {
         Vector3 first = new(2483, -1298, 56), second = new(2490.5f, -1301.25f, 57.5f), world = new(2500, -1290, 50);

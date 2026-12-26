@@ -10,11 +10,13 @@ namespace HikariHopper.Rendering;
 // caster into every cascade each frame would cost most of a moving frame: while stale, the nearest cascade is cast
 // every frame, the second every other and the far pair every fourth, in turn. A cascade waiting its turn is read with
 // the view it was cast with, moved to the camera as it is now, so it stays right; slices that turned out of it only lose
-// distant shadow for three frames at most. A cascade holding a placement moved in the session is cast in the frame it moves.
+// distant shadow for three frames at most. Drawn faster than 90 times a second, a cascade the view hasn't turned out of
+// waits by the clock too (WorldShadowCascades.GoodFor), or an unlocked frame rate would cast hundreds a second. A cascade holding a placement moved in the session is cast in the frame it moves.
 internal sealed unsafe partial class ViewportRenderer
 {
     private readonly ShadowCascade[] shadowRendered = new ShadowCascade[WorldShadowCascades.Count];
     private readonly Vector3[] shadowRenderedOrigin = new Vector3[WorldShadowCascades.Count];
+    private readonly double[] shadowRenderedAt = new double[WorldShadowCascades.Count];
     private readonly bool[] shadowStale = new bool[WorldShadowCascades.Count];
     private readonly bool[] shadowRenderNow = new bool[WorldShadowCascades.Count];
 
@@ -23,6 +25,9 @@ internal sealed unsafe partial class ViewportRenderer
     private ShadowCascade[] worldCascades = new ShadowCascade[WorldShadowCascades.Count];
     private bool shadowsValid, worldShadowDirty = true;
     private long shadowSlot;
+
+    // The frames' times added up, in seconds.
+    private double shadowClock;
     private (Vector3 Eye, Vector3 Forward, int Width, int Height, Vector3 Sun, int Resolution) worldShadowView;
     private HikariHopper.Gpu.Texture? shadowCastInto;
 
@@ -53,17 +58,21 @@ internal sealed unsafe partial class ViewportRenderer
             worldShadowDirty = false;
         }
         long slot = shadowSlot++;
+        // A frame given no time (a picture's, a test's) comes long after the one before.
+        shadowClock += FrameSeconds > 0 ? FrameSeconds : 1;
+        Vector3 right = Camera.Right, up = Camera.Up;
         Span<float> splits = stackalloc float[WorldShadowCascades.Count];
         Span<float> texels = stackalloc float[WorldShadowCascades.Count];
         Span<float> depths = stackalloc float[WorldShadowCascades.Count];
         for (int c = 0; c < WorldShadowCascades.Count; c++)
         {
-            shadowRenderNow[c] = !shadowsValid || shadowStale[c] && (WorldShadowCascades.Due(c, slot) || Moved(fitted[c], eye));
+            shadowRenderNow[c] = !shadowsValid || shadowStale[c] && (WorldShadowCascades.Due(c, slot) && !Good(c) || Moved(fitted[c], eye));
             ShadowCascade sampled;
             if (shadowRenderNow[c])
             {
                 shadowRendered[c] = fitted[c];
                 shadowRenderedOrigin[c] = eye;
+                shadowRenderedAt[c] = shadowClock;
                 shadowStale[c] = false;
                 sampled = fitted[c];
                 // Cast from the world itself: the cascade's view after the move to the camera it was fitted for.
@@ -85,6 +94,10 @@ internal sealed unsafe partial class ViewportRenderer
         shadowSplits = new Vector4(splits[0], splits[1], splits[2], splits[3]);
         shadowTexels = new Vector4(texels[0], texels[1], texels[2], texels[3]);
         shadowDepths = new Vector4(depths[0], depths[1], depths[2], depths[3]);
+
+        // Whether a cascade can miss its turn: cast lately, and all of its slice is in it still.
+        bool Good(int c) => shadowClock - shadowRenderedAt[c] < WorldShadowCascades.GoodFor(c)
+            && WorldShadowCascades.Covers(shadowRendered[c].Relocate(eye - shadowRenderedOrigin[c]), c, forward, right, up, Aspect, ShadowResolution);
     }
 
     // Whether a cascade holds a placement moved since the last frame, where it was or where it is: it's cast now, whatever
