@@ -4,7 +4,7 @@
               xmlns:c="using:HikariHopper.Views.Controls"
               xmlns:ui="using:HikariHopper.Ui"
               x:Class="HikariHopper.Views.SearchFiltersDialog"
-              Heading="FILTER SEARCH RESULTS" MinSize="462,386" MaxSize="462,386" BodyMargin="16">
+              Heading="FILTER OPTIONS" MinSize="462,386" MaxSize="462,386" BodyMargin="16">
   <v:ModalSheet.Styles>
     <Style Selector="TextBlock.label">
       <Setter Property="Foreground" Value="{x:Static ui:Theme.TextDim}" />
