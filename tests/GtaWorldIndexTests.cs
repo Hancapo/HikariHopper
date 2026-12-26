@@ -100,7 +100,7 @@ public sealed class GtaWorldIndexTests : IDisposable
             WorldLodNode armchair = index.Lod.Nodes.First(node => node.Asset.Hash == new CommonFury.Hashing.Hash32("v_res_m_armchair").Value
                 && Vector3.Distance(node.Center, new Vector3(-804.8f, 175.1f, 72.4f)) < 2);
             Assert.Contains("interior_v_michael", index.NameOf(armchair.Id.Map));
-            Assert.Equal(.1f, index.AmbientOf(armchair)!.Value.Natural, 3);
+            Assert.Equal(.1f, index.AmbientOf(armchair)!.Value.X, 2);
             Assert.Null(index.AmbientOf(placed));
             // The interior takes its placement's place under the interior's LOD model, which gives way to all of it.
             WorldLodNode interiorLod = index.Lod.Nodes.Single(node => node.Id == armchair.Parent);

@@ -336,11 +336,11 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     public long Placements { get; } = lod.Nodes.Sum(node => (long)Math.Max(1, node.Instances.Count));
 
     /// <summary>
-    /// Works out the timecycle's place at <paramref name="position"/> and <paramref name="hours"/> into
-    /// <paramref name="place"/>, from the timecycle's boxes over the world; false for a world whose timecycle doesn't
-    /// change with place.
+    /// Works out the timecycle's place for a camera, <paramref name="aspect"/> times as wide as it's high, at
+    /// <paramref name="hours"/> into <paramref name="place"/>, from the timecycle's boxes over the world and the
+    /// interiors the camera is in or sees; false for a world whose timecycle doesn't change with place.
     /// </summary>
-    internal virtual bool PlaceTimecycle(System.Numerics.Vector3 position, float hours, Rendering.TimecyclePlace place) => false;
+    internal virtual bool PlaceTimecycle(Rendering.OrbitCamera camera, float aspect, float hours, Rendering.TimecyclePlace place) => false;
 
     /// <summary>Held while the game's archives are read: by whichever streamer reads them, and for finding files.</summary>
     public object Gate { get; } = new();
@@ -458,8 +458,8 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     /// <summary>A name the game is known to use for a hash, or the hash itself as the explorer writes it.</summary>
     public abstract string NameOf(uint hash);
 
-    /// <summary>The ambient of the interior room a placement is in; null for one outside, or a game without rooms' ambients.</summary>
-    public virtual InteriorAmbient? AmbientOf(WorldLodNode node) => null;
+    /// <summary>The ambient scales, natural and artificial, of a placement inside an interior; null for one outside, or a game without them.</summary>
+    public virtual System.Numerics.Vector2? AmbientOf(WorldLodNode node) => null;
 
     /// <summary>
     /// A placement's ambient scales, natural and artificial, at <paramref name="hours"/>: whole unless the game sets

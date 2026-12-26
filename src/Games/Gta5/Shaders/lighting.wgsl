@@ -40,6 +40,16 @@ fn gta_water_window() -> vec4f {
     return light.game[GTA_LIGHT + 8u];
 }
 
+// The artificial ambient inside interiors (light_artificial_int_*), as the one outside: the rooms' the camera is in or
+// sees, by their timecycle modifiers.
+fn gta_interior_down() -> vec3f {
+    return light.game[GTA_LIGHT + 9u].rgb;
+}
+
+fn gta_interior_up() -> vec3f {
+    return light.game[GTA_LIGHT + 10u].rgb;
+}
+
 // GTA V's LOD lights in a world (ViewportRenderer.LocalLights.cs, GtaLodLightSelection): at most 6144 as LocalLights,
 // and the clusters of the view (GtaLodLightFrame: 64 by 36 tiles of the screen, 20 slices along the view) as a list of each
 // one's: its first light's place and how many, then the places.
@@ -75,10 +85,10 @@ fn use_room(room: vec4f) {
     shaded_room = room;
 }
 
-// A colour packed a byte a channel over 0 to 4 (InteriorAmbient.Pack).
-fn unpack_ambient(packed: f32) -> vec3f {
-    let bits = u32(packed + 0.5);
-    return vec3f(f32(bits & 255u), f32((bits >> 8u) & 255u), f32((bits >> 16u) & 255u)) * (4.0 / 255.0);
+// The natural and artificial ambient scales of what's being shaded in an interior, for the shaders that don't take its
+// placement's (World/world_instances.wgsl's instance_ambient_scales): one each outside interiors.
+fn room_scales() -> vec2f {
+    return select(vec2f(1.0), shaded_room.xy, shaded_room.w > 0.5);
 }
 
 // GTA V's LOD lights (its LOD-light renderer's instanced light volumes, checked against Enhanced's): as the local lights
@@ -212,13 +222,12 @@ fn local_lights_by(albedo: vec3f, kept: f32, spec: f32, exponent: f32, fresnel_v
     return radiance;
 }
 
-// PS_directional_ambient's artificial ambient for this normal, its base and its down light as the natural one's: an
-// interior room's own (its timecycle modifiers'), or the weather's outside interiors (the game tells them apart by a
-// stencil bit its interiors set).
+// PS_directional_ambient's artificial ambient for this normal, its base and its down light as the natural one's: the
+// interiors', or the one outside them (the game tells them apart by a stencil bit its interiors set).
 fn gta_artificial_ambient(n: vec3f) -> vec3f {
     let h = ambient_down_share(n);
     if (shaded_room.w > 0.5) {
-        return unpack_ambient(shaded_room.y) + unpack_ambient(shaded_room.x) * h;
+        return gta_interior_up() + gta_interior_down() * h;
     }
     return gta_artificial_up().rgb + gta_artificial_down().rgb * h;
 }

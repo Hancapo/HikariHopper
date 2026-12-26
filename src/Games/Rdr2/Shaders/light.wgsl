@@ -12,7 +12,7 @@ fn rdr2_eye() -> vec3f {
 // sky's light on its world, in its own units, written each frame on the GPU (Rdr2/sky.wgsl's cs_rdr2_sky_light): the key
 // light's illuminance, with one in w where it's given (none outside an RDR2 world with its sky); then its ambient cube
 // (+x, -x, +z, +y, -y, -z), the irradiance over pi on what faces each.
-const RDR2_LIGHT: u32 = 9u;
+const RDR2_LIGHT: u32 = 11u;
 
 fn rdr2_sky_sun() -> vec4f {
     return light.game[RDR2_LIGHT];

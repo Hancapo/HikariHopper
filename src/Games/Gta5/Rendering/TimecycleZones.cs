@@ -11,7 +11,7 @@ namespace HikariHopper.Games.Gta5.Rendering;
 /// (the game's five, the one place their values are the code's), and the modifier boxes its maps add
 /// (CMapData's timeCycleModifiers). Each box is at full strength inside it and fades
 /// out over its range around it (three times as fast upwards and downwards), within its hours; a region or a modifier
-/// takes its strongest box. Only modifiers the outdoors applies are kept: not those for under water or interiors alone.
+/// takes its strongest box. The modifiers only interiors take are kept apart, and those for under water left out.
 /// </summary>
 internal sealed class TimecycleZones
 {
@@ -53,7 +53,7 @@ internal sealed class TimecycleZones
         foreach (TimecycleBox box in boxes)
         {
             if (Array.IndexOf(Skipped, box.Name) >= 0 || !timecycle.Modifiers.TryGetValue(box.Name, out TimecycleModifier? modifier)
-                || (modifier.Flags & (TimecycleModifier.UnderwaterOnly | TimecycleModifier.InteriorOnly)) != 0
+                || (modifier.Flags & TimecycleModifier.UnderwaterOnly) != 0
                 || !(box.Min.X <= box.Max.X && box.Min.Y <= box.Max.Y && box.Min.Z <= box.Max.Z))
                 continue;
             if (!numbers.TryGetValue(modifier, out int number))
@@ -94,6 +94,7 @@ internal sealed class TimecycleZones
         }
         place.Region = region;
         place.Modifiers.Clear();
+        place.InteriorModifiers.Clear();
         foreach (Box box in modifierBoxes)
         {
             // tcBoxTree's query first: the box grown by its range against the point grown by 0.1 m.
@@ -110,13 +111,15 @@ internal sealed class TimecycleZones
         }
         foreach (int number in touched)
         {
-            place.Modifiers.Add((modifiers[number], strengths[number]));
+            ((modifiers[number].Flags & TimecycleModifier.InteriorOnly) != 0 ? place.InteriorModifiers : place.Modifiers).Add((modifiers[number], strengths[number]));
             strengths[number] = 0;
         }
         touched.Clear();
         // Applied in the game's order of its modifiers.
         if (place.Modifiers.Count > 1)
             place.Modifiers.Sort(static (a, b) => a.Modifier.Order.CompareTo(b.Modifier.Order));
+        if (place.InteriorModifiers.Count > 1)
+            place.InteriorModifiers.Sort(static (a, b) => a.Modifier.Order.CompareTo(b.Modifier.Order));
     }
 
     /// <summary>
@@ -145,6 +148,8 @@ internal sealed class TimecycleZones
                 if (strength <= 0)
                     continue;
                 TimecycleModifier modifier = modifiers[box.Modifier];
+                if ((modifier.Flags & TimecycleModifier.InteriorOnly) != 0)
+                    continue;
                 bool interpolates = (modifier.Flags & TimecycleModifier.InterpolateAmbient) != 0;
                 interpolated |= interpolates;
                 if (interpolates != (pass == 1))

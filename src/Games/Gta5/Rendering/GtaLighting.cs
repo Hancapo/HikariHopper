@@ -115,7 +115,7 @@ internal sealed partial class GtaLighting : GameLighting
     internal override void HdrResized() => CreateFogRayTargets();
 
     // Its block of the light's game vectors, as Gta5/lighting.wgsl reads it (GTA_LIGHT and the accessors after it).
-    internal override Range LightBlock => 0..9;
+    internal override Range LightBlock => 0..11;
 
     // The timecycle's occlusion multipliers, its water's light and its artificial ambient; the view the water's
     // reflection is drawn from, for it to be read by; and the waves' square and whether they're simulated this frame.
@@ -131,6 +131,8 @@ internal sealed partial class GtaLighting : GameLighting
         Matrix4x4 reflection = WaterReflectionViewProjection();
         MemoryMarshal.Write(MemoryMarshal.AsBytes(block[4..8]), in reflection);
         block[8] = new Vector4(WaveCorner(), 1, WavesSimulated ? 1 : 0);
+        block[9] = new Vector4(cycle.InteriorDown, 0);
+        block[10] = new Vector4(cycle.InteriorUp, 0);
     }
 
     internal override void BeginFrame(CommandEncoder encoder) => BeginLightTextures(encoder);

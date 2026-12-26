@@ -40,7 +40,7 @@ internal sealed partial class Rdr2Lighting : GameLighting
     /// Its block of the light's game vectors, as Rdr2/light.wgsl reads it (RDR2_LIGHT): its sky's light on its world,
     /// which the GPU writes there each frame (Rdr2WorldPasses).
     /// </summary>
-    internal static readonly Range Block = 9..16;
+    internal static readonly Range Block = 11..18;
 
     internal override Range LightBlock => Block;
 

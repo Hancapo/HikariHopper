@@ -2,6 +2,22 @@
 namespace HikariHopper.Rendering;
 
 /// <summary>
+/// An interior room the view takes its timecycle from: its modifiers, the secondary's values over the primary's (none
+/// for the outside seen through an opening), how strongly the room applies them, and how much of the view it takes.
+/// </summary>
+internal readonly record struct TimecycleRoom(TimecycleModifier? Primary, TimecycleModifier? Secondary, float Strength, float Weight)
+{
+    /// <summary>A field's values: the secondary modifier's, else the primary's.</summary>
+    public bool TryGet(string name, out (float A, float B) values)
+    {
+        values = default;
+        return Secondary?.Fields.TryGetValue(name, out values) == true || Primary?.Fields.TryGetValue(name, out values) == true;
+    }
+
+    internal bool Same(in TimecycleRoom other) => ReferenceEquals(Primary, other.Primary) && ReferenceEquals(Secondary, other.Secondary);
+}
+
+/// <summary>
 /// Where in GTA V's world the timecycle is taken, as the game works it out from the camera's position each frame:
 /// how strongly the weather's second region (URBAN) is blended over GLOBAL, and the box
 /// modifiers in force there, each with its strength, in the order the game applies them. No place, as in the model
@@ -15,24 +31,52 @@ internal sealed class TimecyclePlace
     /// <summary>The box modifiers in force, by their order among the game's modifiers, each with its strength.</summary>
     public List<(TimecycleModifier Modifier, float Strength)> Modifiers { get; } = [];
 
-    /// <summary>Whether this is GLOBAL alone: no region and no modifier.</summary>
-    public bool IsGlobal => Region <= 0 && Modifiers.Count == 0;
+    /// <summary>
+    /// The interior rooms the view takes its timecycle from, over all that, in the order they're blended: the one the
+    /// camera is in first, then those (and the outside) seen through its openings. None outside, away from one.
+    /// </summary>
+    public List<TimecycleRoom> Rooms { get; } = [];
+
+    /// <summary>The box modifiers in force that only interiors take, applied after the rooms', by how far inside the view is.</summary>
+    public List<(TimecycleModifier Modifier, float Strength)> InteriorModifiers { get; } = [];
+
+    /// <summary>Whether the camera is in a room, and whether it's one the sun doesn't light what's seen from.</summary>
+    public bool InRoom { get; set; }
+
+    public bool NoSun { get; set; }
+
+    /// <summary>Whether this is GLOBAL alone: no region, no modifier and no room.</summary>
+    public bool IsGlobal => Region <= 0 && Modifiers.Count == 0 && Rooms.Count == 0;
 
     /// <summary>Whether <paramref name="other"/> is the same place to the timecycle.</summary>
     public bool Matches(TimecyclePlace other)
     {
-        if (Region != other.Region || Modifiers.Count != other.Modifiers.Count)
+        if (Region != other.Region || Rooms.Count != other.Rooms.Count || InRoom != other.InRoom || NoSun != other.NoSun)
             return false;
-        for (int i = 0; i < Modifiers.Count; i++)
-            if (!ReferenceEquals(Modifiers[i].Modifier, other.Modifiers[i].Modifier) || Modifiers[i].Strength != other.Modifiers[i].Strength)
+        for (int i = 0; i < Rooms.Count; i++)
+            if (!Rooms[i].Same(other.Rooms[i]) || Rooms[i].Strength != other.Rooms[i].Strength || Rooms[i].Weight != other.Rooms[i].Weight)
                 return false;
-        return true;
+        return Same(Modifiers, other.Modifiers) && Same(InteriorModifiers, other.InteriorModifiers);
+
+        static bool Same(List<(TimecycleModifier Modifier, float Strength)> a, List<(TimecycleModifier Modifier, float Strength)> b)
+        {
+            if (a.Count != b.Count)
+                return false;
+            for (int i = 0; i < a.Count; i++)
+                if (!ReferenceEquals(a[i].Modifier, b[i].Modifier) || a[i].Strength != b[i].Strength)
+                    return false;
+            return true;
+        }
     }
 
-    /// <summary>The largest change in a region's or a modifier's strength from <paramref name="other"/>; one where they differ in modifiers.</summary>
+    /// <summary>
+    /// The largest change in a region's or a modifier's strength from <paramref name="other"/>; one where they differ in
+    /// modifiers, or in the rooms seen. A room's share of the view, which any turn of the camera changes, counts for an
+    /// eighth of that.
+    /// </summary>
     public float Distance(TimecyclePlace other)
     {
-        if (Modifiers.Count != other.Modifiers.Count)
+        if (Modifiers.Count != other.Modifiers.Count || Rooms.Count != other.Rooms.Count || InRoom != other.InRoom || NoSun != other.NoSun)
             return 1;
         float distance = MathF.Abs(Region - other.Region);
         for (int i = 0; i < Modifiers.Count; i++)
@@ -40,6 +84,12 @@ internal sealed class TimecyclePlace
             if (!ReferenceEquals(Modifiers[i].Modifier, other.Modifiers[i].Modifier))
                 return 1;
             distance = MathF.Max(distance, MathF.Abs(Modifiers[i].Strength - other.Modifiers[i].Strength));
+        }
+        for (int i = 0; i < Rooms.Count; i++)
+        {
+            if (!Rooms[i].Same(other.Rooms[i]))
+                return 1;
+            distance = MathF.Max(distance, MathF.Abs(Rooms[i].Weight - other.Rooms[i].Weight) / 8);
         }
         return distance;
     }
@@ -49,12 +99,26 @@ internal sealed class TimecyclePlace
         Region = other.Region;
         Modifiers.Clear();
         Modifiers.AddRange(other.Modifiers);
+        Rooms.Clear();
+        Rooms.AddRange(other.Rooms);
+        InteriorModifiers.Clear();
+        InteriorModifiers.AddRange(other.InteriorModifiers);
+        (InRoom, NoSun) = (other.InRoom, other.NoSun);
     }
 
     public void Clear()
     {
         Region = 0;
         Modifiers.Clear();
+        ClearRooms();
+    }
+
+    /// <summary>Outside, away from any interior.</summary>
+    public void ClearRooms()
+    {
+        Rooms.Clear();
+        InteriorModifiers.Clear();
+        InRoom = NoSun = false;
     }
 }
 
@@ -111,6 +175,43 @@ internal static class TimecycleModifierBlend
             default:
                 return value;
         }
+    }
+
+    /// <summary>
+    /// A field's value with the rooms the view is in and sees applied over it, as the game blends them: each room's own
+    /// value over the outside's by its strength, those together by how much of the view each takes, and that over the
+    /// outside's by <paramref name="inside"/>, how far inside the view is.
+    /// </summary>
+    internal static float ApplyRooms(string name, float value, List<TimecycleRoom> rooms, float inside)
+    {
+        Kind kind = Of(name);
+        if (kind == Kind.None)
+            return value;
+        (float A, float B) start = (value, kind == Kind.InterpolateMultiplied ? 1 : kind == Kind.Clamp ? value : 0), blended = start;
+        bool any = false;
+        foreach (TimecycleRoom room in rooms)
+        {
+            if (room.Primary is null)
+                continue;
+            (float A, float B) own = start;
+            if (room.TryGet(name, out var values))
+            {
+                own = Mix(kind, own, values, room.Strength);
+                any = true;
+            }
+            blended = Mix(kind, blended, own, room.Weight);
+        }
+        return any ? Apply(kind, value, blended.A, blended.B, inside) : value;
+    }
+
+    // One modifier's two values towards another's.
+    private static (float A, float B) Mix(Kind kind, (float A, float B) from, (float A, float B) to, float t)
+    {
+        if (kind == Kind.Max)
+            return (MathF.Max((1 - t) * from.A, t * to.A), MathF.Max((1 - t) * from.B, t * to.B));
+        if (kind == Kind.InterpolateMultiplied)
+            t *= to.B;
+        return (from.A + (to.A - from.A) * t, from.B + (to.B - from.B) * t);
     }
 
     private static Dictionary<string, Kind> Build()

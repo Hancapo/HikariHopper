@@ -34,7 +34,9 @@ internal readonly record struct TimecycleLight(
     float BakeRamp = 1,
     float CloudShadowOpacity = 0,
     float WaterSpecular = 3,
-    float WaterFoam = 1);
+    float WaterFoam = 1,
+    Vector3 InteriorDown = default,
+    Vector3 InteriorUp = default);
 
 /// <summary>
 /// The light every view is lit with, whatever game it shows: GTA V's timecycle for clear weather (EXTRASUNNY, its
@@ -182,9 +184,48 @@ internal static class Timecycle
                 foreach (var (name, (a, b)) in modifier.Fields)
                     if (resolved.TryGetValue(name, out float value))
                         resolved[name] = TimecycleModifierBlend.Apply(TimecycleModifierBlend.Of(name), value, a, b, Math.Clamp(at, 0, 1));
+        if (place is { Rooms.Count: > 0 })
+            ApplyRooms(place, resolved);
         return sample with { Frame = frame };
 
         float Between(float[] keyframes) => keyframes[index] + (keyframes[next] - keyframes[index]) * t;
+    }
+
+    // The interior rooms the view is in and sees, over the outside's timecycle (TimecycleModifierBlend.ApplyRooms), the
+    // boxes only interiors take over that, no fog in a room that has neither near fog nor a cut-off for it, and no sun
+    // in one without it.
+    private static void ApplyRooms(TimecyclePlace place, Dictionary<string, float> resolved)
+    {
+        // The first room's portal_weight scales how much every one of them counts.
+        float scale = place.Rooms[0].Primary?.TryGetValue("portal_weight", out float weight) == true ? weight : 1;
+        float inside = 0, outside = 0, seen = 0;
+        bool noFog = false;
+        List<TimecycleRoom> rooms = [.. place.Rooms.Select(room => room with { Weight = Math.Clamp(room.Weight * scale, 0, 1) })];
+        foreach (TimecycleRoom room in rooms)
+        {
+            if (room.Primary is null)
+            {
+                outside += (room.Strength - outside) * room.Weight;
+                continue;
+            }
+            inside += (room.Strength - inside) * room.Weight;
+            seen += (1 - seen) * room.Weight;
+            noFog |= Fogless(room.Primary) || room.Secondary is { } second && Fogless(second);
+        }
+        inside = Math.Clamp(inside * (1 - outside), 0, 1);
+        foreach (string name in resolved.Keys)
+            resolved[name] = TimecycleModifierBlend.ApplyRooms(name, resolved[name], rooms, inside);
+        foreach (var (modifier, at) in place.InteriorModifiers)
+            foreach (var (name, (a, b)) in modifier.Fields)
+                if (resolved.TryGetValue(name, out float value))
+                    resolved[name] = TimecycleModifierBlend.Apply(TimecycleModifierBlend.Of(name), value, a, b, Math.Clamp(at * inside, 0, 1));
+        if (noFog && resolved.TryGetValue("fog_alpha", out float alpha))
+            resolved["fog_alpha"] = alpha * (1 - Math.Clamp(seen * (1 - outside), 0, 1));
+        if (place.NoSun)
+            resolved["light_dir_mult"] = 0;
+
+        static bool Fogless(TimecycleModifier modifier) => !(modifier.TryGetValue("fog_near_col_a", out float near) && near != 0)
+            && modifier.TryGetValue("fog_cut_off", out float cut) && cut == 0;
     }
 
     /// <summary>The light at <paramref name="hours"/> after midnight; any finite value wraps to the day.</summary>
@@ -224,7 +265,9 @@ internal static class Timecycle
             tc.Get("light_ambient_bake_ramp", 1),
             tc.Get("cloud_shadow_opacity", 0),
             tc.Get("water_specular_intensity", 3),
-            tc.Get("water_foam_intensity_mult", 1));
+            tc.Get("water_foam_intensity_mult", 1),
+            Colour("light_artificial_int_down_col") * Get("light_artificial_int_down_intensity"),
+            Colour("light_artificial_int_up_col") * Get("light_artificial_int_up_intensity"));
     }
 
     /// <summary>
