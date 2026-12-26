@@ -42,6 +42,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Fixed interiors being too dark or tinted: their walls, floors and ceilings now take the light of the room and its lamps. The view’s exposure, fog and bloom follow the room you’re in, too. ([#590](https://github.com/Hancapo/HikariHopper/pull/590))
 - Fixed square dark patches on the ground at night in the world where there are many lamps, such as Vinewood. ([#589](https://github.com/Hancapo/HikariHopper/pull/589))
 - Fixed dirt and baked shadows looking inverted, such as the black walls of Los Santos Customs. ([#591](https://github.com/Hancapo/HikariHopper/pull/591))
+- Fixed nearly half of the world’s objects and lamps being there twice with the online updates, which made some rooms too bright. The world also draws up to 1.2× faster and uses less memory. ([#592](https://github.com/Hancapo/HikariHopper/pull/592))
 
 ### Performance
 
