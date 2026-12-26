@@ -208,7 +208,7 @@ public sealed class MapEditingTests : ExplorerTestBase
         EditedMap area = Open("area"), lod = Open("area_lod");
         Assert.Equal((false, false, false, true), (area.Changed, lod.Changed, area.KeepsOrder, lod.KeepsOrder));
         // Nothing changed, nothing's drawn differently.
-        var (shown, hidden) = edits.Drawn();
+        var (shown, hidden, _) = edits.Drawn();
         Assert.Empty(shown);
         Assert.Empty(hidden);
         PlacedObject first = area.Objects[0], second = area.Objects[1], bin = area.Objects[2];
@@ -217,7 +217,7 @@ public sealed class MapEditingTests : ExplorerTestBase
 
         // One moved is drawn where it stands, in its own place's stead; put back, it's the world's again.
         edits.Move(second, At(10, 7, 0));
-        (shown, hidden) = edits.Drawn();
+        (shown, hidden, _) = edits.Drawn();
         Assert.Same(second.Node, Assert.Single(shown).Node);
         Assert.Equal([second.Node.Id], hidden);
         edits.Move(second, second.Original);
@@ -258,7 +258,7 @@ public sealed class MapEditingTests : ExplorerTestBase
         byte[] saved = format.Write(area);
         MapEdits again = Edits();
         EditedMap file = again.Open("area", saved, format.Read(saved, world.FindObject), world, Number("area"), "area.ymap");
-        (shown, hidden) = again.Drawn();
+        (shown, hidden, _) = again.Drawn();
         Assert.Equal(3, shown.Count);
         Assert.All(shown, one => Assert.True(one.Node.Placed));
         Assert.Contains(world.Lod.Nodes[1].Id, hidden);
@@ -280,6 +280,165 @@ public sealed class MapEditingTests : ExplorerTestBase
         Assert.Same(world.Lod.Nodes[0], lod.Objects[0].Node);
     }
 
+    [Theory]
+    [InlineData(GameTarget.Legacy)]
+    [InlineData(GameTarget.Enhanced)]
+    public void What_a_map_says_of_an_object_is_changed_drawn_and_saved(GameTarget target)
+    {
+        Wall world = GameWorldOf(Path.GetTempPath(), target);
+        var format = new GtaMapFormat(target);
+        MapEdits edits = Edits();
+        byte[] data = world.ReadMap(Number("area"))!;
+        EditedMap area = edits.Open("area", data, format.Read(data, world.FindObject), world, Number("area"), null);
+        PlacedObject first = area.Objects[0], second = area.Objects[1], bin = area.Objects[2];
+        Assert.Equal((60f, 255, 255, 3u, "HD"), (first.Values.Distance, first.Values.Natural, first.Values.Artificial, first.Values.Tint, first.Entity!.Level));
+        Assert.Equal("Orphan HD", bin.Entity!.Level);
+
+        // Seen from farther it's drawn on its own; with other light it stays the world's, lit anew.
+        edits.Set(first, first.Values with { Distance = 90 });
+        edits.Set(second, second.Values with { Natural = 100, Artificial = 20 });
+        Assert.True(area.Changed);
+        var (shown, hidden, lights) = edits.Drawn();
+        Assert.Equal((first.Node, 90f), (Assert.Single(shown).Node, shown[0].Distance));
+        Assert.Equal([first.Node.Id], hidden);
+        Assert.Equal((second.Node, ((byte)100, (byte)20)), (Assert.Single(lights).Key, lights.Values.Single()));
+
+        // Another like one of the game's is on its own: nothing stands in for it from afar.
+        PlacedObject copy = edits.Copy(second);
+        edits.Add(area, copy);
+        Assert.Equal((second.Transform, second.Values, null), (copy.Transform, copy.Values, copy.Entity));
+        Assert.True(copy.Node.Placed);
+
+        Ymap now = Ymap.Read(format.Write(area));
+        EntityDef[] entities = [.. now.Entities.Cast<EntityDef>()];
+        Assert.Equal([90f, 60, 40, 60], entities.Select(entity => entity.LodDistance));
+        Assert.Equal([(255, 255), (100, 20), (255, 255), (100, 20)], entities.Select(entity => (entity.AmbientOcclusionMultiplier, entity.ArtificialAmbientOcclusion)));
+        Assert.Equal([EntityParentKind.ParentMap, EntityParentKind.ParentMap, EntityParentKind.None, EntityParentKind.None], entities.Select(entity => entity.Parent.Kind));
+        Assert.Equal((YmapLodLevel.OrphanHd, 3u, false), (entities[3].LodLevel, entities[3].TintValue, entities[3].Flags.HasFlag(YmapEntityFlags.LodIsInParentMapData)));
+        Assert.Equal(new Vector3(10, 0, 0), entities[3].Position);
+        Assert.NotEqual(entities[1].Guid, entities[3].Guid);
+        // What wasn't changed is as it was.
+        Assert.Equal(new Vector3(0, 0, 0), entities[0].Position);
+        Assert.True(now.StreamingExtents.Minimum.X <= -90);
+    }
+
+    [Fact]
+    public void Angles_typed_make_the_rotation_that_reads_as_them()
+    {
+        foreach (Vector3 degrees in new Vector3[] { new(0, 0, 112), new(30, 0, 0), new(0, -45, 0), new(20, 35, -160), new(-170, 80, 5) })
+            Assert.True(Vector3.Distance(degrees, WorldValuesStrip.EulerDegrees(WorldView.RotationOf(degrees))) < .05f, $"{degrees} reads as {WorldValuesStrip.EulerDegrees(WorldView.RotationOf(degrees))}");
+        // As the gizmo turns: a quarter about Z takes X to Y.
+        Assert.True(Vector3.Distance(Vector3.UnitY, Vector3.Transform(Vector3.UnitX, WorldView.RotationOf(new(0, 0, 90)))) < 1e-5f);
+    }
+
+    [AvaloniaFact]
+    public void The_properties_panel_shows_what_is_picked_and_changes_it()
+    {
+        var (window, tab, world) = Open(root => GameWorldOf(root, GameTarget.Legacy));
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            Renderer(world.Viewport) = renderer;
+            MapEdits maps = tab.Maps!;
+            WorldIndex index = tab.WorldIndex!;
+            WorldPick Pick(int node) => new(index.Lod.Nodes[node].Asset, index.Lod.Nodes[node], -1, index.Lod.Nodes[node].Transform);
+            ObjectProperties panel = world.Properties;
+            float? Number(ObjectField field) => panel.Sheet!.Numbers.TryGetValue(field, out float value) ? value : null;
+            void Type(ObjectField field, string text)
+            {
+                panel.Field(field).StartTyping();
+                panel.Field(field).Editor!.Text = text;
+                window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            }
+            void Undo() => world.Toolbar.Undo.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            // It comes with the maps' panel, until it's chosen otherwise.
+            WorldToolSettings.Maps = true;
+            Assert.True(panel.IsVisible);
+            Assert.Null(panel.Sheet);
+            world.Shortcut('P');
+            Assert.False(panel.IsVisible);
+            world.Shortcut('P');
+
+            // One of the game's: what its map says of it is read, without opening it.
+            renderer.PickWorld(Pick(2));
+            WorldToolSettings.Snap = !WorldToolSettings.Snap;
+            WorldToolSettings.Snap = !WorldToolSettings.Snap;
+            TestWait.Until(() => Number(ObjectField.Natural) is not null, "what its map has of it");
+            TestWait.Pump(50);
+            Assert.Empty(maps.Maps);
+            Assert.Equal((10f, 60f, 255f, "HD", "in area"), (Number(ObjectField.PositionX), Number(ObjectField.Distance), Number(ObjectField.Natural), panel.Sheet!.Level, panel.Sheet.Where));
+            Assert.NotNull(panel.Sheet.Parent);
+
+            // Typed, it moves, in its map, opened for it; and an undo has it back.
+            Type(ObjectField.PositionX, "12,5");
+            PlacedObject bench = maps.Maps.Single().Objects[1];
+            Assert.Equal(new Vector3(12.5f, 0, 0), bench.Transform.Translation);
+            Assert.Equal(bench.Transform, renderer.WorldTransformOf(bench.Node, -1));
+            Type(ObjectField.RotationY, "100");
+            Assert.Equal((0f, 100f, 0f), (Number(ObjectField.RotationX), Number(ObjectField.RotationY), Number(ObjectField.RotationZ)));
+            Type(ObjectField.ScaleXY, "2");
+            Assert.Equal(2, bench.Scale.XY, 3);
+            Assert.Equal(1, bench.Scale.Z, 3);
+            Type(ObjectField.Distance, "120");
+            Type(ObjectField.Natural, "300");
+            Assert.Equal((120f, 255), (bench.Values.Distance, bench.Values.Natural));
+            for (int i = 0; i < 4; i++)
+                Undo();
+            Assert.Equal((new Vector3(10, 0, 0), 60f, false), (bench.Transform.Translation, bench.Values.Distance, bench.Changed));
+            Assert.False(world.Toolbar.Undo.IsEnabled);
+            Assert.Equal(10f, Number(ObjectField.PositionX));
+
+            // Dragged, it goes along, and is one step to undo.
+            ScrubField y = panel.Field(ObjectField.PositionY);
+            y.BeginDrag();
+            y.Drag(20, fine: false, continuing: false);
+            y.Drag(60, fine: false, continuing: true);
+            Assert.Equal(3, renderer.WorldTransformOf(bench.Node, -1).Translation.Y, 3);
+            Assert.Equal(0, bench.Transform.Translation.Y);
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            y.StartTyping();
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Assert.Equal(3, bench.Transform.Translation.Y, 3);
+            Undo();
+            Assert.Equal(0, bench.Transform.Translation.Y);
+
+            // What stands in for it from afar.
+            var link = panel.GetVisualDescendants().OfType<LucideIcon>().Single(icon => icon.IconName == "hh-low-detail");
+            Assert.True(link.IsVisible);
+
+            // Of several, what they share is shown, and typed it's all of theirs; Tab goes on to the next.
+            PlacedObject bin = maps.Maps[0].Objects[2];
+            world.MapsPanel.Click(world.MapsPanel.Lines.Single(line => line.Object == bench), chevron: false, twice: false);
+            world.MapsPanel.Click(world.MapsPanel.Lines.Single(line => line.Object == bin), chevron: false, twice: false, KeyModifiers.Control);
+            Assert.Equal(("2 objects", null, 0f, null), (panel.Sheet.Name, Number(ObjectField.PositionX), Number(ObjectField.PositionY), Number(ObjectField.Distance)));
+            Assert.True(panel.Field(ObjectField.PositionX).Mixed);
+            panel.Field(ObjectField.PositionY).StartTyping();
+            panel.Field(ObjectField.PositionY).Editor!.Text = "5";
+            window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            Assert.True(panel.Field(ObjectField.PositionZ).Typing);
+            Assert.Equal([new Vector3(10, 5, 0), new Vector3(20, 5, 0)], new[] { bench, bin }.Select(each => each.Transform.Translation));
+            // What's being typed as something else is picked is what was picked's.
+            panel.Field(ObjectField.PositionZ).Editor!.Text = "1";
+            world.MapsPanel.Click(world.MapsPanel.Lines.Single(line => line.Object == bin), chevron: false, twice: false);
+            Assert.Equal([1f, 1f], new[] { bench, bin }.Select(each => each.Transform.Translation.Z));
+            Assert.Equal((1f, false), (Number(ObjectField.PositionZ), panel.Field(ObjectField.ScaleXY).IsEnabled));
+
+            // Another like it, picked, in its map.
+            panel.Copy.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(4, maps.Maps[0].Objects.Count);
+            PlacedObject copy = maps.Maps[0].Objects[3];
+            Assert.Equal((copy.Node, bin.Transform), (renderer.WorldPicked!.Node, copy.Transform));
+            Assert.Equal("Orphan HD", panel.Sheet.Level);
+            Undo();
+            Assert.Equal(3, maps.Maps[0].Objects.Count);
+            Assert.Null(panel.Sheet);
+            maps.Close(maps.Maps[0]);
+            Renderer(world.Viewport) = null;
+        }
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void One_of_the_games_objects_moved_or_deleted_opens_its_map()
     {
@@ -298,7 +457,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             world.OpenMenu(new WorldPlacement("prop_bin", "area", null, null, default), new Avalonia.Point(10, 10), Pick(3));
             PartsPanel.MenuRowItem[] items = [];
             TestWait.Until(() => (items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()]).Length > 0, "the menu's rows");
-            Assert.Equal("Copy coordinates, Open its map, Delete", string.Join(", ", items.Skip(4).Select(item => item.Text)));
+            Assert.Equal("Copy coordinates, Open its map, Duplicate, Delete", string.Join(", ", items.Skip(4).Select(item => item.Text)));
             items.Single(item => item.Text == "Open its map").Trigger();
             TestWait.Pump(50);
             EditedMap area = Assert.Single(maps.Maps);
@@ -472,7 +631,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             // Placed, it stays; a second of the same model beside it is left where it is as the first is moved.
             PlacedObject other = edits.Make(Bench, Matrix4x4.CreateTranslation(0, 0, -5000));
             renderer.MoveWorldPlacement(other.Node, -1, near);
-            streamer.SetPlaced([(carried.Node, near), (other.Node, near)], null);
+            streamer.SetPlaced([new(carried.Node, near), new(other.Node, near)], null);
             Frames(() => renderer.PickWorldAt(x, y) is not null && renderer.WorldDrawnCount == 3, "both");
             Matrix4x4 aside = Standing(4, 1);
             renderer.MoveWorldPlacement(carried.Node, -1, aside);
@@ -482,14 +641,14 @@ public sealed class MapEditingTests : ExplorerTestBase
             // Farther than it's seen from, it isn't drawn; taken away, nor is it.
             Vector3 far = new(0, 500, 0);
             renderer.MoveWorldPlacement(other.Node, -1, Matrix4x4.CreateTranslation(far));
-            streamer.SetPlaced([(other.Node, Matrix4x4.CreateTranslation(far))], null);
+            streamer.SetPlaced([new(other.Node, Matrix4x4.CreateTranslation(far))], null);
             Frames(() => renderer.WorldDrawnCount == 1 && renderer.PickWorldAt(x, y)?.Node.Placed == false, "the wall alone");
 
             // One of the world's own left out isn't drawn, nor when it's moved but where it's been moved to.
             streamer.SetPlaced([], null, new HashSet<WorldEntityId> { node.Id });
             Frames(() => renderer.PickWorldAt(x, y) is null, "nothing");
             renderer.MoveWorldPlacement(node, -1, Standing(20, 8));
-            streamer.SetPlaced([(node, Standing(20, 8))], null, new HashSet<WorldEntityId> { node.Id });
+            streamer.SetPlaced([new(node, Standing(20, 8))], null, new HashSet<WorldEntityId> { node.Id });
             Frames(() => renderer.PickWorldAt(x, y)?.Node == node, "the wall moved");
             Assert.InRange(Surface(null)!.Value.Y, 7.98f, 8.02f);
             target.Destroy();
@@ -519,7 +678,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             MapEdits edits = Edits();
             PlacedObject[] placed = [edits.Make(Bench, Standing(-2.5f)), edits.Make(Bin, Standing(-.5f)), edits.Make(Bench, Standing(1.5f))];
             using var streamer = new WorldStreamer(new Wall(Path.GetTempPath(), new WorldLodGraph([])));
-            streamer.SetPlaced([.. placed.Select(each => (each.Node, each.Transform))], null);
+            streamer.SetPlaced([.. placed.Select(each => new ShownObject(each.Node, each.Transform))], null);
             var clock = Stopwatch.StartNew();
             while (renderer.WorldDrawnCount < 3 || streamer.Busy)
             {
@@ -818,9 +977,9 @@ public sealed class MapEditingTests : ExplorerTestBase
             world.OpenMenu(new Avalonia.Point(10, 10));
             PartsPanel.MenuRowItem[] items = [];
             TestWait.Until(() => (items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()]).Length > 0, "the menu's rows");
-            Assert.Equal("Copy names, Open their maps, Delete", string.Join(", ", items.Select(item => item.Text)));
+            Assert.Equal("Copy names, Open their maps, Duplicate, Delete", string.Join(", ", items.Select(item => item.Text)));
             Assert.Contains("in 2 maps", world.Menu!.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
-            items[2].Trigger();
+            items[3].Trigger();
             Assert.Equal((2, 0), (park.Objects.Count, street.Objects.Count));
             maps.Close(street);
             maps.Close(park);

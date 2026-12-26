@@ -1,0 +1,302 @@
+using System.Diagnostics;
+using System.Numerics;
+using Avalonia.Threading;
+using HikariHopper.Core;
+using HikariHopper.Rendering;
+using HikariHopper.Rendering.World;
+using HikariHopper.ViewModels;
+
+namespace HikariHopper.Views;
+
+// The properties of what's picked, in their panel, and what's changed there.
+internal sealed partial class WorldView
+{
+    /// <summary>The panel of the selected object's properties, beside the view (<see cref="WorldToolSettings.Properties"/>).</summary>
+    internal ObjectProperties Properties { get; } = new() { IsVisible = false };
+
+    // The entities of the game's maps that aren't open, by their places, as each map is asked about: read in the background.
+    private readonly Dictionary<uint, Task<Dictionary<int, MapEntity>>> lookedUp = [];
+
+    // A rotation as it was typed, and what it is: the same one can be said in other angles.
+    private (Quaternion Rotation, Vector3 Degrees)? typedRotation;
+
+    // While a number is dragged, how far apart the frames asked for are, and when the last was drawn.
+    private static readonly TimeSpan DragFrame = TimeSpan.FromMilliseconds(8);
+    private long drawnForProperties;
+
+    // A number of a map's own changed in the panel, for when the drag or the typing ends.
+    private (ObjectField Field, float Value)? changing;
+
+    private void SetUpProperties()
+    {
+        Properties.Edited += OnPropertyEdited;
+        Properties.Ended += OnPropertyEnded;
+        Properties.FrameRequested += FrameSelection;
+        Properties.CopyRequested += () => Duplicate(Picks);
+        Properties.DeleteRequested += () => Delete(Picks);
+        Properties.ParentRequested += SelectParent;
+        Properties.Left += Viewport.FocusViewport;
+    }
+
+    // ---------------- What's shown ----------------
+
+    private void ShowProperties()
+    {
+        if (!Properties.IsVisible)
+            return;
+        IReadOnlyList<WorldPick> picks = Picks;
+        if (carried is not null || picks.Count == 0 || maps is null)
+        {
+            Properties.Show(null);
+            return;
+        }
+        var numbers = new Dictionary<ObjectField, float>();
+        var mixed = new HashSet<ObjectField>();
+        string? level = null, parent = null;
+        bool inMap = false, scales = false;
+        foreach (WorldPick pick in picks)
+        {
+            PlacedObject? own = maps.Find(pick.Node);
+            MapEntity? entity = own is not null ? own.Entity : EntityOf(pick);
+            inMap |= own is not null || CanOpenMap(pick);
+            scales |= !(own?.Item ?? streamed?.FindObject(HashOf(pick.Node, entity)))?.FixedSize ?? true;
+            if (Matrix4x4.Decompose(pick.Transform, out Vector3 scale, out Quaternion rotation, out Vector3 position))
+            {
+                Vector3 degrees = DegreesOf(rotation);
+                Tell(ObjectField.PositionX, position.X);
+                Tell(ObjectField.PositionY, position.Y);
+                Tell(ObjectField.PositionZ, position.Z);
+                Tell(ObjectField.RotationX, degrees.X);
+                Tell(ObjectField.RotationY, degrees.Y);
+                Tell(ObjectField.RotationZ, degrees.Z);
+                Tell(ObjectField.ScaleXY, scale.X);
+                Tell(ObjectField.ScaleZ, scale.Z);
+            }
+            Tell(ObjectField.Distance, own?.Values.Distance ?? pick.Node.Distance);
+            Tell(ObjectField.Natural, own?.Values.Natural ?? entity?.Light.Natural);
+            Tell(ObjectField.Artificial, own?.Values.Artificial ?? entity?.Light.Artificial);
+            // One placed since has no level but the one it's saved as, on its own.
+            string its = entity?.Level ?? (own is not null ? "Orphan HD" : "");
+            level = level is null || level == its ? its : "";
+        }
+        // While it's dragged only its numbers change, and what it's called is looked up in the game's files.
+        if (takenPicks.Length > 0 && Properties.Sheet is { } shown)
+        {
+            Properties.Show(shown with { Numbers = numbers });
+            return;
+        }
+        if (picks.Count == 1)
+            parent = ParentOf(picks[0]) is { } far ? Describe(PickOf(far))?.Name : null;
+        WorldPlacement? placement = picks.Count == 1 ? Describe(picks[0]) : null;
+        string where = WhereOf(picks);
+        Properties.Show(new ObjectSheet(picks.Count > 1 ? Several : placement?.Name ?? "", where, numbers)
+        {
+            Level = level ?? "", Parent = parent, Scales = scales, InMap = inMap,
+        });
+
+        void Tell(ObjectField field, float? value)
+        {
+            if (value is not { } number || mixed.Contains(field) || numbers.TryGetValue(field, out float other) && MathF.Abs(other - number) > 5e-4f)
+            {
+                mixed.Add(field);
+                numbers.Remove(field);
+            }
+            else
+            {
+                numbers.TryAdd(field, number);
+            }
+        }
+    }
+
+    // The map what's picked is in, or how many.
+    private string WhereOf(IReadOnlyList<WorldPick> picks)
+    {
+        string[] names = [.. picks.Select(pick => maps?.Find(pick.Node)?.Map?.Name ?? (pick.Node.Placed ? "" : streamed?.NameOf(pick.Node.Id.Map) ?? "")).Distinct()];
+        return names.Length == 1 ? $"in {names[0]}" : $"in {names.Length} maps";
+    }
+
+    private static WorldPick PickOf(WorldLodNode node) => new(node.Asset, node, -1, node.Transform);
+
+    private static uint HashOf(WorldLodNode node, MapEntity? entity) => entity?.Hash ?? node.Asset.Hash;
+
+    // How a rotation reads: as it was typed, when it's the one typed last.
+    private Vector3 DegreesOf(Quaternion rotation) => typedRotation is var (typed, degrees) && MathF.Abs(Quaternion.Dot(typed, rotation)) > .9999999f
+        ? degrees : WorldValuesStrip.EulerDegrees(rotation);
+
+    // What the file of a map that isn't open has of a placement, once it's read: the panel shows it then.
+    private MapEntity? EntityOf(WorldPick pick)
+    {
+        if (!CanOpenMap(pick) || streamed is not { } index || maps is not { } all || all.Edition.Game.Module.MapFormat(all.Edition) is not { } format)
+            return null;
+        uint map = pick.Node.Id.Map;
+        if (!lookedUp.TryGetValue(map, out Task<Dictionary<int, MapEntity>>? reading))
+        {
+            lookedUp[map] = reading = Task.Run(() => index.ReadMap(map) is { } data ? format.Read(data, index.FindObject).Entities.ToDictionary(entity => entity.Index) : []);
+            reading.ContinueWith(done =>
+            {
+                if (done.Exception is { } error)
+                    Serilog.Log.Warning(error, "Couldn't read what the map {Map} has of its objects", map);
+                Dispatcher.UIThread.Post(ShowProperties);
+            }, TaskScheduler.Default);
+        }
+        return reading.IsCompletedSuccessfully ? reading.Result.GetValueOrDefault(pick.Node.Id.Index) : null;
+    }
+
+    // What takes a placement's place from afar, as the world has it; null for nothing.
+    private WorldLodNode? ParentOf(WorldPick pick)
+    {
+        WorldEntityId? id = pick.Node.Parent;
+        if (maps?.Find(pick.Node) is { Entity.Parent: var (map, index), Map: { } own })
+        {
+            if (map == 0 && own.Objects.FirstOrDefault(placed => placed.Entity?.Index == index) is { } beside)
+                return beside.Node;
+            id = (map == 0 ? own.Game : map) is { } number ? new WorldEntityId(number, index) : null;
+        }
+        if (id is not { } far)
+            return null;
+        if (parentFound is not var (last, node) || last != far)
+            parentFound = (far, node = streamed?.Lod.Nodes.FirstOrDefault(each => each.Id == far));
+        return node;
+    }
+
+    // The one last looked for among all the world's.
+    private (WorldEntityId Id, WorldLodNode? Node)? parentFound;
+
+    private void SelectParent()
+    {
+        if (Picks is not [var pick] || ParentOf(pick) is not { } parent || Viewport.Renderer is not { } renderer)
+            return;
+        ReleaseGizmo();
+        renderer.PickWorld(new WorldPick(parent.Asset, parent, -1, renderer.WorldTransformOf(parent, -1)));
+        ShowTools();
+    }
+
+    // ---------------- What's changed ----------------
+
+    private void OnPropertyEdited(ObjectField field, float value)
+    {
+        if (field >= ObjectField.Distance)
+        {
+            changing = (field, value);
+            return;
+        }
+        if (Viewport.Renderer is not { } renderer || taken != GizmoHandle.None)
+            return;
+        // Everything picked goes there as the number is dragged; kept once it's let go of.
+        if (takenPicks.Length == 0)
+            TakePicks(renderer);
+        renderer.MoveWorldPlacements([.. takenPicks.Select(taking =>
+        {
+            Matrix4x4 to = With(taking.Pick.Transform, field, value);
+            return (taking.Pick.Node, taking.Pick.Instance, (Matrix4x4?)(maps?.Find(taking.Pick.Node)?.Allowed(to) ?? to));
+        })]);
+        ShowValues();
+        // The view waits for the window's messages to run out, and a drag keeps them coming: a frame at least now and then.
+        if (Stopwatch.GetElapsedTime(drawnForProperties) > DragFrame)
+        {
+            Viewport.DrawNow();
+            drawnForProperties = Stopwatch.GetTimestamp();
+        }
+    }
+
+    private void OnPropertyEnded()
+    {
+        if (takenPicks.Length > 0 && taken == GizmoHandle.None)
+            KeepMoves();
+        if (changing is var (field, value))
+        {
+            changing = null;
+            Change(Picks, values => field switch
+            {
+                ObjectField.Distance => values with { Distance = Math.Clamp(value, 1, 30000) },
+                ObjectField.Natural => values with { Natural = Byte(value) },
+                _ => values with { Artificial = Byte(value) },
+            });
+        }
+        ShowProperties();
+
+        static byte Byte(float number) => (byte)Math.Clamp(MathF.Round(number), 0, 255);
+    }
+
+    // Changes what the maps of these say of them, each of the game's in its map, opened for it; to undo as one.
+    private void Change(IReadOnlyList<WorldPick> picks, Func<ObjectValues, ObjectValues> change)
+    {
+        if (maps is null)
+            return;
+        List<WorldEdit> made = [];
+        maps.Together(() =>
+        {
+            foreach (WorldPick pick in picks)
+            {
+                if (OwnOf(pick) is not { Map: { } map } own || change(own.Values) is var now && now == own.Values)
+                    continue;
+                made.Add(new WorldEdit(own.Node, -1, null, null) { Kind = WorldEditKind.Changed, Own = (map, own, -1), Values = (own.Values, now) });
+                maps.Set(own, now);
+            }
+        });
+        edits.Add(made);
+        ShowTools();
+    }
+
+    /// <summary>A transform with one of its numbers another: a rotation's in degrees, about X, then Y, then Z.</summary>
+    private Matrix4x4 With(Matrix4x4 transform, ObjectField field, float value)
+    {
+        if (!Matrix4x4.Decompose(transform, out Vector3 scale, out Quaternion rotation, out Vector3 position))
+            return transform;
+        switch (field)
+        {
+            case ObjectField.PositionX or ObjectField.PositionY or ObjectField.PositionZ:
+                position[field - ObjectField.PositionX] = value;
+                // The rest as it was, to the last bit.
+                return transform with { Translation = position };
+            case ObjectField.ScaleXY:
+                scale.X = scale.Y = Math.Max(value, .01f);
+                break;
+            case ObjectField.ScaleZ:
+                scale.Z = Math.Max(value, .01f);
+                break;
+            default:
+                Vector3 degrees = DegreesOf(rotation);
+                degrees[field - ObjectField.RotationX] = value;
+                rotation = RotationOf(degrees);
+                // While it's turned by a drag it's worked out from where that began, which stays as it was typed.
+                if (takenPicks.Length == 1)
+                    typedRotation = (rotation, degrees);
+                break;
+        }
+        return Matrix4x4.CreateScale(scale) * Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(position);
+    }
+
+    /// <summary>The rotation of angles in degrees about X, Y and Z in that order (<see cref="WorldValuesStrip.EulerDegrees"/>).</summary>
+    internal static Quaternion RotationOf(Vector3 degrees)
+    {
+        Vector3 turn = degrees * (MathF.PI / 180);
+        return Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, turn.Z) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn.Y) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, turn.X));
+    }
+
+    // ---------------- Another like it ----------------
+
+    /// <summary>Puts another like each of these where it stands, in its map, and picks them, to be moved from there.</summary>
+    private void Duplicate(IReadOnlyList<WorldPick> picks)
+    {
+        if (maps is null || carried is not null || picks.Count == 0)
+            return;
+        ReleaseGizmo();
+        List<PlacedObject> copies = [];
+        List<WorldEdit> made = [];
+        maps.Together(() =>
+        {
+            foreach (PlacedObject own in picks.Select(OwnOf).OfType<PlacedObject>().ToArray())
+            {
+                EditedMap map = own.Map!;
+                PlacedObject copy = maps.Copy(own);
+                maps.Add(map, copy);
+                copies.Add(copy);
+                made.Add(new WorldEdit(copy.Node, -1, null, copy.Transform) { Kind = WorldEditKind.Placed, Own = (map, copy, map.Objects.Count - 1) });
+            }
+        });
+        edits.Add(made);
+        if (copies.Count > 0)
+            Select(copies);
+    }
+}

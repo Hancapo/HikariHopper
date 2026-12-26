@@ -12,8 +12,9 @@ namespace HikariHopper.Games.Gta5.World;
 /// <summary>GTA V's maps: YMAPs, for an edition of the game.</summary>
 internal sealed class GtaMapFormat(GameTarget target) : MapFormat
 {
-    // What a placed prop is given: its own lights cast shadows, as the game's maps give theirs.
-    private const YmapEntityFlags NewFlags = YmapEntityFlags.LightsCastStaticShadows | YmapEntityFlags.LightsCastDynamicShadows;
+    // What one placed isn't, whatever it was copied from: stood in for by a model of another map's, or tilted until
+    // it's stood so (Stand).
+    private const YmapEntityFlags NotNew = YmapEntityFlags.LodIsInParentMapData | YmapEntityFlags.FullMatrix;
 
     // How far down a low-detail model goes that's left with nothing to stand in for.
     private const float Underground = 1000;
@@ -22,6 +23,8 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
     private const float Upright = 1e-5f;
 
     public override string Extension => ".ymap";
+
+    public override uint NewFlags => (uint)(YmapEntityFlags.LightsCastStaticShadows | YmapEntityFlags.LightsCastDynamicShadows);
 
     public override byte[] Write(EditedMap map)
     {
@@ -69,6 +72,13 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
             {
                 Flags = (uint)entity.Flags,
                 Tint = entity.TintValue,
+                Light = ((byte)Math.Clamp(entity.AmbientOcclusionMultiplier, 0, 255), (byte)Math.Clamp(entity.ArtificialAmbientOcclusion, 0, 255)),
+                Level = entity.LodLevel switch
+                {
+                    YmapLodLevel.Hd => "HD",
+                    YmapLodLevel.OrphanHd => "Orphan HD",
+                    _ => entity.LodLevel.ToString().ToUpperInvariant(),
+                },
             });
         }
         return new MapContents(ymap.Entities.Count, entities);
@@ -88,19 +98,30 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
         {
             if (placed.Entity is { } own)
             {
-                if (!placed.Moved)
+                if (!placed.Changed)
                     continue;
                 var entity = (EntityDef)original[own.Index];
-                Stand(entity, placed, placed.Original);
+                (ObjectValues now, ObjectValues was) = (placed.Values, placed.OriginalValues);
+                if (now.Distance != was.Distance)
+                    entity.LodDistance = now.Distance;
+                if (now.Natural != was.Natural)
+                    entity.AmbientOcclusionMultiplier = now.Natural;
+                if (now.Artificial != was.Artificial)
+                    entity.ArtificialAmbientOcclusion = now.Artificial;
+                if (placed.Moved)
+                    Stand(entity, placed, placed.Original);
                 bounds[entity] = Around(placed);
                 continue;
             }
             var added = new EntityDef
             {
                 ArchetypeName = new Hash32(placed.Item.Hash),
-                Flags = NewFlags,
+                Flags = (YmapEntityFlags)placed.Values.Flags & ~NotNew,
                 Guid = placed.Guid,
-                LodDistance = placed.Node.Distance,
+                LodDistance = Math.Clamp(placed.Values.Distance, 1, 30000),
+                AmbientOcclusionMultiplier = placed.Values.Natural,
+                ArtificialAmbientOcclusion = placed.Values.Artificial,
+                TintValue = placed.Values.Tint,
                 LodLevel = YmapLodLevel.OrphanHd,
                 PriorityLevel = YmapPriorityLevel.Required,
             };

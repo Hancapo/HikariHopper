@@ -670,7 +670,8 @@ internal sealed partial class ViewportHost : NativeControlHost
             (lookX, lookY) = (0, 0);
         }
         float seconds = elapsed > Pause ? 0 : (float)Math.Min(elapsed, LongestFlight);
-        if (!camera.Free || GetFocus() != hwnd || seconds <= 0)
+        // With Ctrl a key is a command, not a way to go.
+        if (!camera.Free || GetFocus() != hwnd || seconds <= 0 || Held(0x11))
             return;
         static float Axis(int plus, int minus) => (Held(plus) ? 1 : 0) - (Held(minus) ? 1 : 0);
         float forward = Axis('W', 'S'), right = Axis('D', 'A'), up = Axis('E', 'Q');

@@ -58,12 +58,14 @@ internal sealed class GtaWorldIndex : WorldIndex
     /// natural one below 255; else the timecycle's at where it stands, which outdoors is no artificial ambient but what
     /// the boxes there give.
     /// </summary>
-    public override Vector2 AmbientScaleOf(WorldLodNode node, float hours)
+    public override Vector2 AmbientScaleOf(WorldLodNode node, float hours, (byte Natural, byte Artificial)? own = null)
     {
         if ((node.ArchetypeFlags & (ulong)ArchetypeFlags.UseAmbientScale) == 0 || ambients.ContainsKey(node.Id))
             return Vector2.One;
-        if (scales.TryGetValue(node.Id, out var own))
-            return new Vector2(own.Natural, own.Artificial) / 255;
+        if (own is null && scales.TryGetValue(node.Id, out var given))
+            own = given;
+        if (own is { Natural: < 255 } scaled)
+            return new Vector2(scaled.Natural, scaled.Artificial) / 255;
         Vector3 at = node.Instances.Count == 0 ? node.Transform.Translation : node.Center;
         Vector2 scale = TimecycleZones?.AmbientScale(at, hours) ?? new Vector2(1, 0);
         // Kept a byte each, as the game keeps them.

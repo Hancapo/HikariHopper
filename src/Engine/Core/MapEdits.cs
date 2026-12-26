@@ -26,6 +26,15 @@ internal sealed class PlacedObject
     /// <summary>Whether it stands somewhere its map's file doesn't have it.</summary>
     public bool Moved => Entity is not null && Transform != Original;
 
+    /// <summary>How far it's seen from, and what else its map says of it.</summary>
+    public ObjectValues Values { get; internal set; }
+
+    /// <summary>Those its map's file has.</summary>
+    public ObjectValues OriginalValues { get; internal init; }
+
+    /// <summary>Whether its map's file has it otherwise than it is.</summary>
+    public bool Changed => Moved || Entity is not null && Values != OriginalValues;
+
     /// <summary>Whether the game has something to draw it with: a mod's own object is only known by its map.</summary>
     public bool Known { get; internal init; } = true;
 
@@ -137,7 +146,13 @@ internal sealed class MapEdits
 
     private static readonly Dictionary<string, MapEdits> Shared = new(StringComparer.OrdinalIgnoreCase);
 
-    internal MapEdits(GameEditionInfo edition) => Edition = edition;
+    internal MapEdits(GameEditionInfo edition)
+    {
+        Edition = edition;
+        newFlags = edition.Game.Module.MapFormat(edition)?.NewFlags ?? 0;
+    }
+
+    private readonly uint newFlags;
 
     /// <summary>The edition of the game they're for, whose maps they're saved as.</summary>
     public GameEditionInfo Edition { get; }
@@ -284,7 +299,12 @@ internal sealed class MapEdits
     }
 
     /// <summary>An object ready to be placed, in no map yet, at a transform.</summary>
-    public PlacedObject Make(WorldObject item, Matrix4x4 at) => new(item, NodeOf(item, at), at);
+    public PlacedObject Make(WorldObject item, Matrix4x4 at) => Make(item, at, new ObjectValues(item.Distance) { Flags = newFlags });
+
+    private PlacedObject Make(WorldObject item, Matrix4x4 at, ObjectValues values) => new(item, NodeOf(item, at, values), at) { Values = values };
+
+    /// <summary>Another object like one, where it stands, in no map yet: on its own, whatever stands in for the first from afar.</summary>
+    public PlacedObject Copy(PlacedObject placed) => new(placed.Item, NodeOf(placed.Item, placed.Transform, placed.Values), placed.Transform) { Values = placed.Values, Known = placed.Known };
 
     /// <summary>Puts an object in a map, last or where it was.</summary>
     public void Add(EditedMap map, PlacedObject placed, int at = int.MaxValue)
@@ -367,7 +387,15 @@ internal sealed class MapEdits
                 continue;
             Matrix4x4 at = node?.Transform ?? entity.Transform;
             WorldObject item = known ?? Unlisted(entity.Hash, node, index.NameOf);
-            var placed = new PlacedObject(item, node ?? NodeOf(item, at, entity), at) { Entity = entity, Original = at, Known = known is not null || node is not null, Map = map };
+            var values = new ObjectValues(node?.Distance ?? (entity.Distance > 0 ? entity.Distance : item.Distance), entity.Light.Natural, entity.Light.Artificial)
+            {
+                Flags = entity.Flags,
+                Tint = entity.Tint,
+            };
+            var placed = new PlacedObject(item, node ?? NodeOf(item, at, values, entity), at)
+            {
+                Entity = entity, Original = at, Values = values, OriginalValues = values, Known = known is not null || node is not null, Map = map,
+            };
             map.objects.Add(placed);
             byNode[placed.Node.Id] = placed;
         }
@@ -419,7 +447,7 @@ internal sealed class MapEdits
                 if (placed.Node.Placed)
                     continue;
                 byNode.Remove(placed.Node.Id);
-                placed.Node = found.TryGetValue(placed.Node.Id, out WorldLodNode? node) ? node : NodeOf(placed.Item, placed.Original, placed.Entity);
+                placed.Node = found.TryGetValue(placed.Node.Id, out WorldLodNode? node) ? node : NodeOf(placed.Item, placed.Original, placed.OriginalValues, placed.Entity);
                 if (placed.Map is not null)
                     byNode[placed.Node.Id] = placed;
             }
@@ -427,17 +455,22 @@ internal sealed class MapEdits
 
     /// <summary>
     /// What the world draws of the user's maps on its own (<see cref="WorldStreamer.SetPlaced"/>): the objects placed,
-    /// and the game's own moved from where the world has them. And which of the world's placements it leaves out: those
-    /// moved or taken away, and those a file's map is shown in place of.
+    /// and the game's own moved from where the world has them, or seen from another distance. Which of the world's
+    /// placements it leaves out: those, those taken away, and those a file's map is shown in place of. And the light of
+    /// those that take another than the world has for them.
     /// </summary>
-    public (List<(WorldLodNode Node, Matrix4x4 At)> Shown, HashSet<WorldEntityId> Hidden) Drawn()
+    public (List<ShownObject> Shown, HashSet<WorldEntityId> Hidden, Dictionary<WorldLodNode, (byte Natural, byte Artificial)> Lights) Drawn()
     {
-        var shown = new List<(WorldLodNode, Matrix4x4)>();
+        var shown = new List<ShownObject>();
         var hidden = new HashSet<WorldEntityId>();
+        var lights = new Dictionary<WorldLodNode, (byte, byte)>(ReferenceEqualityComparer.Instance);
         foreach (EditedMap map in maps)
         {
             foreach (PlacedObject placed in map.objects)
             {
+                (byte Natural, byte Artificial) light = (placed.Values.Natural, placed.Values.Artificial);
+                if (light != (placed.Node.Placed ? (255, 255) : (placed.OriginalValues.Natural, placed.OriginalValues.Artificial)))
+                    lights[placed.Node] = light;
                 if (placed.Entity is { } entity && map.StandsForNothing(entity))
                 {
                     hidden.Add(placed.Node.Id);
@@ -446,12 +479,12 @@ internal sealed class MapEdits
                 if (placed.Node.Placed)
                 {
                     if (placed.Known)
-                        shown.Add((placed.Node, placed.Transform));
+                        shown.Add(new(placed.Node, placed.Transform, placed.Values.Distance));
                 }
                 // One that stands in for others from afar comes and goes with them, as the world has it.
-                else if (placed.Moved && placed.Entity!.Children == 0)
+                else if ((placed.Moved || placed.Values.Distance != placed.OriginalValues.Distance) && placed.Entity!.Children == 0)
                 {
-                    shown.Add((placed.Node, placed.Transform));
+                    shown.Add(new(placed.Node, placed.Transform, placed.Values.Distance));
                     hidden.Add(placed.Node.Id);
                 }
             }
@@ -461,19 +494,19 @@ internal sealed class MapEdits
                 for (int i = 0; i < map.Entities; i++)
                     hidden.Add(new WorldEntityId(game, i));
         }
-        return (shown, hidden);
+        return (shown, hidden, lights);
     }
 
-    private WorldLodNode NodeOf(WorldObject item, Matrix4x4 at, MapEntity? entity = null)
+    private WorldLodNode NodeOf(WorldObject item, Matrix4x4 at, ObjectValues values, MapEntity? entity = null)
     {
         float scale = MathF.Max(new Vector3(at.M11, at.M12, at.M13).Length(), new Vector3(at.M31, at.M32, at.M33).Length());
         return new WorldLodNode(new WorldEntityId(Map, next++), null, item.Asset, at, Vector3.Transform(item.Center, at), item.Radius * scale,
-            Math.Clamp(entity is { Distance: > 0 } own ? own.Distance : item.Distance, 1, 30000), Math.Max(entity?.ChildDistance ?? 0, 0), entity?.Children ?? 0)
+            Math.Clamp(values.Distance, 1, 30000), Math.Max(entity?.ChildDistance ?? 0, 0), entity?.Children ?? 0)
         {
             ArchetypeFlags = item.Flags,
             TimeFlags = item.TimeFlags,
-            EntityFlags = entity?.Flags ?? 0,
-            TintValue = entity?.Tint ?? 0,
+            EntityFlags = values.Flags,
+            TintValue = values.Tint,
             Placed = true,
         };
     }
@@ -504,6 +537,18 @@ internal sealed class MapEdits
         if (placed.Transform == to)
             return;
         placed.Transform = to;
+        if (placed.Map is not { } map)
+            return;
+        map.Changed = true;
+        Touch();
+    }
+
+    /// <summary>Changes what an object's map says of it, to save.</summary>
+    public void Set(PlacedObject placed, ObjectValues values)
+    {
+        if (placed.Values == values)
+            return;
+        placed.Values = values;
         if (placed.Map is not { } map)
             return;
         map.Changed = true;

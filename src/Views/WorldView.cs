@@ -92,6 +92,8 @@ internal sealed partial class WorldView : UserControl
                 Undo();
             else if (key == 'Y' || key == 'Z' && shift)
                 Redo();
+            else if (key == 'D' && !shift)
+                Duplicate(Picks);
             else if (key == 'S' && bridge is { MapsUnsaved: > 0 })
                 _ = bridge.SaveMaps();
         };
@@ -147,8 +149,9 @@ internal sealed partial class WorldView : UserControl
         Shelf.MenuRequested += OpenObjectMenu;
         SetUpMaps();
         DockPanel.SetDock(MapsPanel, Dock.Left);
+        DockPanel.SetDock(Properties, Dock.Right);
         DockPanel.SetDock(drawer, Dock.Bottom);
-        Content = new Panel { Children = { new DockPanel { Children = { MapsPanel, drawer, Viewport } }, Cover } };
+        Content = new Panel { Children = { new DockPanel { Children = { MapsPanel, Properties, drawer, Viewport } }, Cover } };
         Background = Ui.Theme.WindowBg;
         Viewport.Started += _ =>
         {
@@ -258,6 +261,7 @@ internal sealed partial class WorldView : UserControl
         }
         if (!right)
         {
+            ReleaseGizmo();
             Rendering.WorldPick? under = renderer.PickWorldAt(x, y);
             if (!adds)
             {
@@ -299,6 +303,7 @@ internal sealed partial class WorldView : UserControl
             if (own.Length > 0 || picks.Any(CanOpenMap))
             {
                 items.Separator();
+                items.Item("hh-duplicate", "Duplicate", () => Duplicate(picks));
                 items.Item("trash-2", "Delete", () => Delete(picks));
             }
         });
@@ -338,6 +343,7 @@ internal sealed partial class WorldView : UserControl
             if (picked is not null && (Own().Length > 0 || CanOpenMap(picked)))
             {
                 items.Separator();
+                items.Item("hh-duplicate", "Duplicate", () => Duplicate([picked]));
                 items.Item("trash-2", "Delete", () => Delete([picked]));
             }
         });
@@ -492,7 +498,7 @@ internal sealed partial class WorldView : UserControl
     private bool objects = WorldToolSettings.Objects;
 
     /// <summary>
-    /// A key pressed in the view: T shows or hides the toolbar, O the shelf of objects and M the panel of maps; with the
+    /// A key pressed in the view: T shows or hides the toolbar, O the shelf of objects, M the panel of maps and P the properties; with the
     /// toolbar shown, 1 to 4 take a tool and F frames what's selected. W, A, S, D, Q and E fly the camera, so the tools have numbers.
     /// </summary>
     internal void Shortcut(char key)
@@ -512,6 +518,11 @@ internal sealed partial class WorldView : UserControl
         if (key == 'M' && maps is not null)
         {
             WorldToolSettings.Maps = !WorldToolSettings.Maps;
+            return;
+        }
+        if (key == 'P' && maps is not null)
+        {
+            WorldToolSettings.Properties = !WorldToolSettings.Properties;
             return;
         }
         if (!WorldToolSettings.Toolbar)
@@ -540,7 +551,8 @@ internal sealed partial class WorldView : UserControl
         MapsPanel.IsVisible = WorldToolSettings.Maps && maps is not null && bridge is { InWorld: true } && !Cover.IsVisible;
         MapsPanel.Show(Own());
         // The panel's own margin is the room between them.
-        Shelf.Margin = new Thickness(MapsPanel.IsVisible ? 0 : 8, 8, 8, 8);
+        Properties.IsVisible = WorldToolSettings.Properties && maps is not null && bridge is { InWorld: true } && !Cover.IsVisible;
+        Shelf.Margin = new Thickness(MapsPanel.IsVisible ? 0 : 8, 8, Properties.IsVisible ? 0 : 8, 8);
         ShowValues();
         bool shown = WorldToolSettings.Toolbar && bridge is { InWorld: true };
         drawer.Show(bridge is { InWorld: true } && HasObjects && WorldToolSettings.Objects && !Cover.IsVisible, slide);
@@ -561,6 +573,7 @@ internal sealed partial class WorldView : UserControl
         Toolbar.Frame.IsEnabled = picked is not null;
         Toolbar.Undo.IsEnabled = edits.CanUndo;
         Toolbar.Redo.IsEnabled = edits.CanRedo;
+        ShowProperties();
     }
 
     // Where the picked placement stands, or the middle of several (TransformGizmos.Middle).
@@ -581,6 +594,7 @@ internal sealed partial class WorldView : UserControl
     /// <summary>A left press on the view: a gizmo handle under it takes it, to drag the placement; else it's the camera's.</summary>
     private bool PressGizmo(int x, int y)
     {
+        Properties.FinishTyping();
         if (Gizmo() is not { } gizmo || Viewport.Renderer is not { } renderer)
             return false;
         (int width, int height) = Viewport.SurfaceSize;
@@ -591,7 +605,7 @@ internal sealed partial class WorldView : UserControl
         takenGizmo = gizmo;
         takenPress = press;
         takenTransform = Middle;
-        takenPicks = [.. Picks.Select(pick => (pick, renderer.WorldMoves.TryGetValue((pick.Node.Id, pick.Instance), out Matrix4x4 moved) ? moved : (Matrix4x4?)null))];
+        TakePicks(renderer);
         dragPointer = null;
         return true;
     }
@@ -599,9 +613,20 @@ internal sealed partial class WorldView : UserControl
     /// <summary>The drag ends: the change it made is kept, to undo.</summary>
     private void ReleaseGizmo()
     {
+        Properties.FinishTyping();
         if (taken == Rendering.GizmoHandle.None)
             return;
         taken = Rendering.GizmoHandle.None;
+        KeepMoves();
+    }
+
+    // What's picked is about to be moved: where each stands, and the move it had.
+    private void TakePicks(Rendering.ViewportRenderer renderer) =>
+        takenPicks = [.. Picks.Select(pick => (pick, renderer.WorldMoves.TryGetValue((pick.Node.Id, pick.Instance), out Matrix4x4 moved) ? moved : (Matrix4x4?)null))];
+
+    // Where what was taken stands now is kept, to undo as one.
+    private void KeepMoves()
+    {
         var dragged = takenPicks;
         takenPicks = [];
         if (Viewport.Renderer is not { } renderer)
@@ -686,14 +711,16 @@ internal sealed partial class WorldView : UserControl
     /// <summary>Takes back the last change: what it moved goes where it stood before.</summary>
     private void Undo()
     {
-        if (taken == Rendering.GizmoHandle.None && edits.Undo() is { } made)
+        Properties.FinishTyping();
+        if (taken == Rendering.GizmoHandle.None && takenPicks.Length == 0 && edits.Undo() is { } made)
             Apply(made, back: true);
     }
 
     /// <summary>Makes the last change undone again.</summary>
     private void Redo()
     {
-        if (taken == Rendering.GizmoHandle.None && edits.Redo() is { } made)
+        Properties.FinishTyping();
+        if (taken == Rendering.GizmoHandle.None && takenPicks.Length == 0 && edits.Redo() is { } made)
             Apply(made, back: false);
     }
 
@@ -773,6 +800,7 @@ internal sealed partial class WorldView : UserControl
         // What was moved went with the world.
         edits.Clear();
         taken = Rendering.GizmoHandle.None;
+        takenPicks = [];
         // What it may keep sized by the GPU's memory budget now: a smaller GPU keeps less than the 4 GB a large one does.
         if (index is not null)
             streamer = new WorldStreamer(index, WorldStreamer.ResidenceFor(Rendering.GpuDevice.Made?.Adapter.LocalMemoryBudget() ?? 0));

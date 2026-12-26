@@ -58,6 +58,7 @@ internal sealed partial class WorldView
         MapsPanel.DeleteRequested += Delete;
         MapsPanel.MenuRequested += OpenMapMenu;
         MapsPanel.OpenRequested += () => _ = PickMapFile();
+        SetUpProperties();
         Shelf.PlaceRequested += StartPlacing;
         Shelf.MapRequested += OpenMapChooser;
         Viewport.WheelTurned = Turn;
@@ -83,6 +84,8 @@ internal sealed partial class WorldView
         if (maps is not null && streamed is not null)
             maps.Show(streamed);
         MapsPanel.Maps = maps;
+        lookedUp.Clear();
+        parentFound = null;
         mapsOpen = [.. maps?.Maps ?? []];
         placedRevision = -1;
         PutPlaced();
@@ -124,9 +127,15 @@ internal sealed partial class WorldView
     private void TellStreamer()
     {
         placedRevision = maps?.Revision ?? -1;
-        var (shown, hidden) = maps?.Drawn() ?? ([], []);
-        streamer?.SetPlaced(shown, carried?.Node, hidden);
+        var (shown, hidden, lights) = maps?.Drawn() ?? ([], [], []);
+        streamer?.SetPlaced(shown, carried?.Node, hidden, lights);
+        // Those whose light is another than it was are lit again where they stand.
+        Viewport.Renderer?.RefreshWorldPlacements([.. lights.Where(entry => !placedLights.TryGetValue(entry.Key, out var was) || was != entry.Value).Select(entry => entry.Key),
+            .. placedLights.Keys.Where(node => !lights.ContainsKey(node))]);
+        placedLights = lights;
     }
+
+    private Dictionary<WorldLodNode, (byte Natural, byte Artificial)> placedLights = new(ReferenceEqualityComparer.Instance);
 
     // ---------------- Placing ----------------
 
@@ -394,7 +403,7 @@ internal sealed partial class WorldView
             made = [.. made.Reverse()];
         Viewport.Renderer?.MoveWorldPlacements([.. made.Where(edit => edit.Kind == WorldEditKind.Moved)
             .Select(edit => (edit.Node, edit.Instance, (back ? edit.Before : edit.After) ?? edit.Own?.Object.Original))]);
-        Unpick(made.Where(edit => edit.Kind != WorldEditKind.Moved && edit.Kind == WorldEditKind.Placed == back).Select(edit => edit.Node));
+        Unpick(made.Where(edit => edit.Kind is WorldEditKind.Placed or WorldEditKind.Removed && edit.Kind == WorldEditKind.Placed == back).Select(edit => edit.Node));
         maps?.Together(() =>
         {
             foreach (WorldEdit edit in made)
@@ -403,6 +412,8 @@ internal sealed partial class WorldView
                     continue;
                 if (edit.Kind == WorldEditKind.Moved)
                     maps.Move(placed, (back ? edit.Before : edit.After) ?? placed.Original);
+                else if (edit.Values is var (before, after))
+                    maps.Set(placed, back ? before : after);
                 else if (edit.Kind == WorldEditKind.Placed == back)
                     maps.Remove(placed);
                 else
@@ -438,6 +449,7 @@ internal sealed partial class WorldView
                     Select(objects);
                     FrameSelection();
                 });
+                items.Item("hh-duplicate", "Duplicate", () => Duplicate([.. objects.Select(PickOf)]));
                 items.Item("trash-2", "Delete", () => Delete(objects));
             });
             return;

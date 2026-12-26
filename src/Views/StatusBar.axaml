@@ -92,6 +92,18 @@
           </StackPanel>
         </Panel>
       </Border>
+      <!-- For a game whose maps are written: the selected object's properties, beside the world (P), raised while they're shown. -->
+      <Border Name="PropertiesWell" Height="22" Padding="2" VerticalAlignment="Center" IsVisible="False"
+              Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}">
+        <Panel>
+          <c:ChromeToolButton Name="PropertiesButton" Height="18" Bordered="False" InWell="True"
+                              CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Properties" />
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="9,0,10,0" IsHitTestVisible="False">
+            <c:LucideIcon Name="PropertiesIcon" IconName="hh-properties" Width="12" Height="12" Weight="1.6" VerticalAlignment="Center" />
+            <TextBlock Name="PropertiesText" Text="Properties" FontFamily="{x:Static ui:Theme.UiFont}" FontSize="{x:Static ui:Theme.FontSize}" />
+          </StackPanel>
+        </Panel>
+      </Border>
       <!-- For a world whose objects are listed: what slides their shelf up from under the world (O), raised while it's open. -->
       <Border Name="ObjectsWell" Height="22" Padding="2" VerticalAlignment="Center" IsVisible="False"
               Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}">

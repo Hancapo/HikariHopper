@@ -61,6 +61,51 @@ internal sealed class ScrubField : Border
         PointerExited += (_, _) => Paint();
     }
 
+    /// <summary>
+    /// A number of an object's, in a well of its own: after the letters of its axis, if it has one, shown as
+    /// <paramref name="pattern"/> has it before its <paramref name="unit"/>, and dragged by <paramref name="step"/> a pixel.
+    /// </summary>
+    public ScrubField(IReadOnlyList<(string Letter, IBrush Ink)> axis, string pattern, float step, string unit = "") : this()
+    {
+        (this.pattern, this.step, this.unit) = (pattern, step, unit);
+        text.Margin = new Thickness(8, 0);
+        text.HorizontalAlignment = axis.Count > 0 ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        if (axis.Count == 0)
+            return;
+        var letters = new TextBlock
+        {
+            FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false,
+        };
+        foreach (var (letter, ink) in axis)
+            letters.Inlines!.Add(new Avalonia.Controls.Documents.Run(letter) { Foreground = ink });
+        Grid.SetColumnSpan(letters, 2);
+        body.Children.Add(letters);
+    }
+
+    private readonly string? pattern;
+    private readonly float? step;
+    private readonly string unit = "";
+    private bool mixed;
+
+    /// <summary>Whether what it's for has more than one number, or one that isn't known: none is shown, and one can only be typed.</summary>
+    public bool Mixed
+    {
+        get => mixed;
+        set
+        {
+            if (mixed == value)
+                return;
+            mixed = value;
+            text.Text = value ? "–" : Shown(this.value);
+            Cursor = new Cursor(value ? StandardCursorType.Ibeam : StandardCursorType.SizeWestEast);
+        }
+    }
+
+    /// <summary>Whether it's being dragged.</summary>
+    public bool Dragging => dragging;
+
+    private string Shown(float number) => pattern is null ? Segment ? Short(number) : Format(number) : number.ToString(pattern, CultureInfo.InvariantCulture) + unit;
+
     /// <summary>Whether it is a segment of a vector's joined well.</summary>
     public bool Segment { get; }
 
@@ -77,7 +122,7 @@ internal sealed class ScrubField : Border
             if (value == this.value && text.Text is not null)
                 return;
             this.value = value;
-            text.Text = Segment ? Short(value) : Format(value);
+            text.Text = mixed ? "–" : Shown(value);
             if (Segment)
                 ThemedToolTip.Set(this, Format(value));
             double at = Range is { } range && range.Max > range.Min ? Math.Clamp((value - range.Min) / (range.Max - range.Min), 0, 1) : 0;
@@ -144,7 +189,7 @@ internal sealed class ScrubField : Border
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (pressedAt is not { } from)
+        if (pressedAt is not { } from || mixed)
             return;
         double dx = e.GetPosition(this).X - from.X;
         if (!dragging && Math.Abs(dx) < 3)
@@ -157,7 +202,7 @@ internal sealed class ScrubField : Border
     /// <summary>Changes the number by a drag of <paramref name="dx"/> pixels from where it was pressed.</summary>
     internal void Drag(float dx, bool fine, bool continuing)
     {
-        float next = pressedValue + dx * Step(pressedValue, fine);
+        float next = pressedValue + dx * (step is { } own ? own * (fine ? .1f : 1) : Step(pressedValue, fine));
         // Rounded to what a slider shows, so a drag back lands where it started.
         next = float.Parse(Format(next), CultureInfo.InvariantCulture);
         Value = next;
@@ -202,7 +247,7 @@ internal sealed class ScrubField : Border
     {
         if (editor is not null)
             return;
-        shownText = Format(value);
+        shownText = mixed ? "" : Format(value);
         editor = new TextBox
         {
             Text = shownText,
@@ -215,8 +260,14 @@ internal sealed class ScrubField : Border
             MinHeight = 0,
             MinWidth = 0,
             VerticalContentAlignment = VerticalAlignment.Center,
-            HorizontalContentAlignment = HorizontalAlignment.Center,
+            HorizontalContentAlignment = step is null ? HorizontalAlignment.Center : text.HorizontalAlignment,
         };
+        // The field's own well is round it: the theme's, for a box of its own, would cover it.
+        foreach (string state in new[] { "", "PointerOver", "Focused" })
+            editor.Resources["TextControlBackground" + state] = Brushes.Transparent;
+        editor.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
+        if (step is not null)
+            editor.Padding = new Thickness(7, 1, 7, 0);
         editor.KeyDown += (_, e) =>
         {
             if (e.Key is Key.Enter or Key.Escape)
@@ -248,13 +299,14 @@ internal sealed class ScrubField : Border
         editor = null;
         string typed = (open.Text ?? "").Trim().Replace(',', '.');
         Child = body;
-        Cursor = new Cursor(StandardCursorType.SizeWestEast);
+        Cursor = new Cursor(mixed ? StandardCursorType.Ibeam : StandardCursorType.SizeWestEast);
         Paint();
         // Left as it opened, it isn't typed: the number shown is rounded, and kept it would change the value.
         if (keep && (retyped || typed != shownText)
             && float.TryParse(typed, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) && float.IsFinite(parsed)
-            && parsed != value)
+            && (mixed || parsed != value))
         {
+            Mixed = false;
             Value = parsed;
             Edited?.Invoke(parsed, false);
         }
