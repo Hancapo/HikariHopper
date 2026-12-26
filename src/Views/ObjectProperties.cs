@@ -128,8 +128,8 @@ internal sealed class ObjectProperties : Border
                 Row("Seen up to", Number(ObjectField.Distance, "Seen up to", "0.##", 1, " m")),
                 Row("Low-detail parent", parentWell),
                 Section("LIGHT"),
-                Row("Natural light", Number(ObjectField.Natural, "Natural light", "0", .5f, tip: "0 to 255. At 255 the game works out the light from where it stands.")),
-                Row("Artificial light", Number(ObjectField.Artificial, "Artificial light", "0", .5f, tip: "0 to 255. Used when the natural light is below 255.")),
+                Row("Natural light", Number(ObjectField.Natural, "Natural light", "0", 1, range: (0, 255), tip: "0 to 255. At 255 the game works out the light from where it stands.")),
+                Row("Artificial light", Number(ObjectField.Artificial, "Artificial light", "0", 1, range: (0, 255), tip: "0 to 255. Used when the natural light is below 255.")),
             },
         };
         unmapped = Text("It isn’t in a map that can be changed: moving it is only to look, and isn’t saved.");
@@ -265,9 +265,9 @@ internal sealed class ObjectProperties : Border
 
     private ScrubField Axis(ObjectField field, string label, string pattern, float step, params (string Letter, IBrush Ink)[] axis) => Number(field, label, pattern, step, axis: axis);
 
-    private ScrubField Number(ObjectField field, string label, string pattern, float step, string unit = "", string tip = "", (string Letter, IBrush Ink)[]? axis = null)
+    private ScrubField Number(ObjectField field, string label, string pattern, float step, string unit = "", string tip = "", (string Letter, IBrush Ink)[]? axis = null, (float, float)? range = null)
     {
-        var box = new ScrubField(axis ?? [], pattern, step, unit) { Height = 26 };
+        var box = new ScrubField(axis ?? [], pattern, step, unit, range) { Height = 26 };
         AutomationProperties.SetName(box, label);
         if (tip.Length > 0)
             ThemedToolTip.Set(box, tip);

@@ -407,6 +407,9 @@ internal sealed class WorldStreamer : IDisposable
         placedRevision++;
     }
 
+    /// <summary>Gives placements other light than the world has for them, as <see cref="SetPlaced"/> does, for the ones prepared from now.</summary>
+    public void SetLights(IReadOnlyDictionary<WorldLodNode, (byte Natural, byte Artificial)> lights) => this.lights = lights;
+
     /// <summary>The object being placed.</summary>
     public WorldLodNode? Carried { get; private set; }
 
