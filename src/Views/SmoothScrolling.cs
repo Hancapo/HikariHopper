@@ -41,7 +41,9 @@ public sealed class SmoothScrolling
     private SmoothScrolling(ScrollViewer viewer)
     {
         this.viewer = viewer;
-        fallback = new DispatcherTimer(TimeSpan.FromMilliseconds(8), DispatcherPriority.Render, (_, _) => Step());
+        // Not the constructor that takes the tick: it starts the timer, which then never stopped.
+        fallback = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(8) };
+        fallback.Tick += (_, _) => Step();
         viewer.AddHandler(InputElement.PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
         // A press anywhere in the view, the scrollbar included, takes over from a glide.
         viewer.AddHandler(InputElement.PointerPressedEvent, (_, _) =>
@@ -60,6 +62,9 @@ public sealed class SmoothScrolling
 
     /// <summary>Whether the view is still gliding or springing back.</summary>
     public bool Animating => running;
+
+    /// <summary>Whether its timer runs; for tests.</summary>
+    internal bool Ticking => fallback.IsEnabled;
 
     /// <summary>Where the current glide ends.</summary>
     public double Target => running ? target : viewer.Offset.Y;

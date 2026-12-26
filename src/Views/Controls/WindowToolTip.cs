@@ -18,6 +18,9 @@ public static class WindowToolTip
     // The pointer's offset to the tooltip's corner, as the in-window tooltip's, in device-independent pixels.
     private const double PointerGap = 20;
 
+    private const uint WmNcHitTest = 0x84;
+    private const int HtTransparent = -1;
+
     private static Window? shown;
 
     static WindowToolTip() => ToolTip.ToolTipOpeningEvent.AddClassHandler<Control>(OnOpening);
@@ -89,6 +92,14 @@ public static class WindowToolTip
             TransparencyLevelHint = [WindowTransparencyLevel.Transparent],
             Content = body,
         };
+        // The pointer goes through it: its window is higher than what it draws, so one above the pointer reached under
+        // it, which took the pointer off the control and closed the tooltip.
+        if (OperatingSystem.IsWindows())
+            Win32Properties.AddWndProcHookCallback(window, (nint hwnd, uint message, nint wParam, nint lParam, ref bool handled) =>
+            {
+                handled = message == WmNcHitTest;
+                return handled ? HtTransparent : 0;
+            });
         // Placed before it shows, from the size its text asks for: below and right of the pointer, above it where the
         // window or the screen ends, and kept inside both, as the in-window tooltips are.
         body.Measure(new Size(body.MaxWidth, double.PositiveInfinity));
