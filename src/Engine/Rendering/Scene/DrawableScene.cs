@@ -80,6 +80,9 @@ internal sealed class DrawableScene
     /// <summary>The game's rules on <see cref="Lights"/> (GTA V's); none for lights shown as their definitions say.</summary>
     public World.DrawableLightRules? LightRules { get; init; }
 
+    /// <summary>What the models carry, as their files have it, for an object of a game's maps.</summary>
+    public World.ObjectFacts Facts { get; set; }
+
     /// <summary>What can be drawn over the drawables: their skeletons, bounds and lights.</summary>
     public DrawableOverlays Overlays { get; init; } = DrawableOverlays.None;
 

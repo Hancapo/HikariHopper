@@ -437,6 +437,9 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     /// <exception cref="NotSupportedException">An asset this can't read, or a game whose objects aren't listed yet.</exception>
     public virtual Rendering.DrawableScene LoadScene(WorldAssetKey key) => throw new NotSupportedException($"No model of {key}.");
 
+    /// <summary>What kind of file an object's model is in; null for a game that doesn't say.</summary>
+    public virtual ObjectModelKind? KindOf(WorldAssetKey key) => null;
+
     /// <summary>What expands grass batches, for a streamer's worker; null for a game whose grass isn't drawn yet.</summary>
     public abstract Func<WorldLodNode, CancellationToken, WorldLodNode>? CreateGrass();
 

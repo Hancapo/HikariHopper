@@ -81,8 +81,11 @@ public sealed class ObjectPicturesTests : IDisposable
         {
             Reads.AddOrUpdate(key, 1, (_, count) => count + 1);
             Let.Wait(TimeSpan.FromSeconds(20));
-            return key.Hash == 0 ? throw new FileNotFoundException("no such sign")
-                : Sign(new Vector3(MathF.Cos(key.Hash), MathF.Sin(key.Hash), 0));
+            if (key.Hash == 0)
+                throw new FileNotFoundException("no such sign");
+            DrawableScene sign = Sign(new Vector3(MathF.Cos(key.Hash), MathF.Sin(key.Hash), 0));
+            sign.Facts = new ObjectFacts((int)key.Hash, key.Hash % 2 == 0);
+            return sign;
         }
 
         public override WorldAsset LoadAsset(WorldAssetKey key) => throw new NotSupportedException();
@@ -145,6 +148,7 @@ public sealed class ObjectPicturesTests : IDisposable
         pictures.Want([Key(1)]);
         Assert.Null(Make(pictures, Key(0)));
         Assert.True(pictures.HasNone(Key(0)));
+        Assert.Null(pictures.FactsOf(Key(0)));
         Assert.Equal(1, index.Reads[Key(1)]);
     }
 
@@ -155,13 +159,17 @@ public sealed class ObjectPicturesTests : IDisposable
         byte[] Take(Signs index)
         {
             using var pictures = new ObjectPictures(index, path: Kept);
-            return Make(pictures, Key(2))!.Pixels;
+            ObjectPicture picture = Make(pictures, Key(2))!;
+            // What its model carries is kept with it.
+            Assert.Equal(new ObjectFacts(2, true), picture.Facts);
+            Assert.Equal(picture.Facts, pictures.FactsOf(Key(2)));
+            return picture.Pixels;
         }
         var first = new Signs(scratch, "game");
         byte[] made = Take(first);
         Assert.Equal(1, first.Reads[Key(2)]);
         // Written just after it's given.
-        Assert.True(SpinWait.SpinUntil(() => new ObjectPictureStore(Kept, $"hh-object-pictures-1|{ObjectPictures.Size}|game").Read(Key(2)) is not null, 10_000));
+        Assert.True(SpinWait.SpinUntil(() => new ObjectPictureStore(Kept, $"hh-object-pictures-2|{ObjectPictures.Size}|game").Read(Key(2)) is not null, 10_000));
         var second = new Signs(scratch, "game");
         byte[] read = Take(second);
         Assert.Empty(second.Reads);

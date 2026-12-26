@@ -9,6 +9,7 @@ using HikariHopper.Rendering;
 using HikariHopper.Rendering.World;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
+using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Tests;
 
@@ -40,8 +41,16 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         {
             lock (Read)
                 Read.Add(key.Hash);
-            return key.Extension == 3 ? throw new FileNotFoundException() : ModelContent.Read("prop.ydr", TestDrawables.Triangle()).Surfaces!;
+            if (key.Extension == 3)
+                throw new FileNotFoundException();
+            DrawableScene scene = ModelContent.Read("prop.ydr", TestDrawables.Triangle()).Surfaces!;
+            // The palms have collision, and the signs lights too.
+            string name = Objects.First(item => item.Asset == key).Name;
+            scene.Facts = new ObjectFacts(name.Contains("sign", StringComparison.Ordinal) ? 2 : 0, !name.Contains("bench", StringComparison.Ordinal));
+            return scene;
         }
+
+        public override ObjectModelKind? KindOf(WorldAssetKey key) => key.Extension == 3 ? ObjectModelKind.Fragment : ObjectModelKind.Drawable;
 
         public override WorldAsset LoadAsset(WorldAssetKey key) => throw new FileNotFoundException();
 
@@ -412,6 +421,43 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         TestWait.Pump(50);
         items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
         Assert.Equal([false, false, true, true], items.Select(item => item.IsEnabled));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_icons_on_a_picture_say_what_its_model_is_and_carries()
+    {
+        TestGpu.Device();
+        WorldToolSettings.Objects = true;
+        var (window, _, world) = Open(["prop_bench_01", "prop_palm_01", "prop_sign_01", "prop_broken_01"], out _);
+        ObjectShelf shelf = world.Shelf;
+        ObjectTile Tile(string name) => shelf.Tiles.Single(tile => tile.Item!.Name == name);
+        // The kind at once, the rest once the model's read.
+        TestWait.Until(() => shelf.Tiles.All(tile => tile.HasPicture || shelf.PictureOf(tile.Item!).None), "the pictures", 20_000);
+        TestWait.Pump(50);
+        Assert.Equal(["Drawable"], Tile("prop_bench_01").Marks.Said);
+        Assert.Equal(["Drawable", "Embedded collision"], Tile("prop_palm_01").Marks.Said);
+        Assert.Equal(["Drawable", "Embedded collision", "2 lights"], Tile("prop_sign_01").Marks.Said);
+        Assert.Equal(["Fragment: can break or move"], Tile("prop_broken_01").Marks.Said);
+
+        // Each says so when it's pointed at.
+        WindowToolTip.Attach();
+        foreach (Control mark in Tile("prop_sign_01").Marks.Children)
+        {
+            window.MouseMove(mark.TranslatePoint(new Point(9, 9), window)!.Value);
+            string says = ((ObjectMark)mark).Says;
+            TestWait.Until(() => WindowToolTip.ShownText == says, $"the tooltip that says {says}");
+        }
+
+        // In the bottom left corner, and in no one's way: a click there is on the object.
+        ObjectTile palm = Tile("prop_palm_01");
+        Point corner = palm.Marks.TranslatePoint(new Point(0, palm.Marks.Bounds.Height), palm)!.Value;
+        Assert.InRange(corner.X, 0, 14);
+        Assert.InRange(corner.Y, ObjectShelf.PictureHeight - 10, ObjectShelf.PictureHeight + 4);
+        Point at = palm.Marks.TranslatePoint(new Point(9, 9), window)!.Value;
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Assert.Equal("prop_palm_01", shelf.Picked!.Name);
         window.Close();
     }
 

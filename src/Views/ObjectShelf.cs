@@ -343,11 +343,14 @@ internal sealed class ObjectShelf : Border
         }
     }
 
-    /// <summary>The picture of an object, if it's made, and whether it can't have one; a tile coming into sight asks.</summary>
-    internal (ObjectPicture? Picture, bool None) PictureOf(WorldObject item)
+    /// <summary>
+    /// The picture of an object, if it's made, and whether it can't have one; and what's known of its model: its kind at
+    /// once, what it carries as its picture's made. A tile coming into sight asks.
+    /// </summary>
+    internal (ObjectPicture? Picture, bool None, ObjectModelKind? Kind, ObjectFacts? Facts) PictureOf(WorldObject item)
     {
         Want();
-        return pictures is null ? default : (pictures.Find(item.Asset), pictures.HasNone(item.Asset));
+        return pictures is null ? default : (pictures.Find(item.Asset), pictures.HasNone(item.Asset), world?.KindOf(item.Asset), pictures.FactsOf(item.Asset));
     }
 
     // The pictures of the tiles in sight wanted, once the tiles coming and going now have.
@@ -542,6 +545,7 @@ internal sealed class ObjectTile : Border
     };
 
     private readonly ObjectStar star = new();
+    private readonly ObjectMarks marks = new();
 
     private ObjectPicture? shown;
     private Bitmap? bitmap;
@@ -557,7 +561,7 @@ internal sealed class ObjectTile : Border
         BorderThickness = new Thickness(1);
         CornerRadius = Ui.Theme.ItemCorner;
         RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
-        picture.Child = new Panel { Children = { missing, star } };
+        picture.Child = new Panel { Children = { missing, marks, star } };
         PointerClick.Attach(star, _ =>
         {
             if (Item is { } item)
@@ -583,6 +587,9 @@ internal sealed class ObjectTile : Border
 
     /// <summary>Its star, which keeps it among the favourites.</summary>
     internal ObjectStar Star => star;
+
+    /// <summary>The icons of what its model is and carries.</summary>
+    internal ObjectMarks Marks => marks;
 
     private ObjectShelf? Shelf => this.FindAncestorOfType<ObjectShelf>();
 
@@ -639,8 +646,9 @@ internal sealed class ObjectTile : Border
         label.Foreground = picked ? Ui.Theme.Text : Ui.Theme.TextRow;
         Background = picked ? Ui.Theme.SelectionWash : IsPointerOver ? Ui.Theme.HoverChrome : Brushes.Transparent;
         BorderBrush = picked ? Ui.Theme.SelectionRing : Brushes.Transparent;
-        (ObjectPicture? made, bool none) = Item is not null && shelf is not null ? shelf.PictureOf(Item) : default;
+        (ObjectPicture? made, bool none, ObjectModelKind? kind, ObjectFacts? facts) = Item is not null && shelf is not null ? shelf.PictureOf(Item) : default;
         missing.IsVisible = none;
+        marks.Show(kind, facts);
         star.On = Item is not null && shelf?.IsFavourite(Item) == true;
         Show(made);
     }
@@ -667,12 +675,88 @@ internal sealed class ObjectTile : Border
 }
 
 /// <summary>
+/// Small icons along the bottom of an object's picture, from its left corner: what kind of file its model is in, then
+/// whether it has its own collision, and lights; each says so when it's pointed at.
+/// </summary>
+internal sealed class ObjectMarks : StackPanel
+{
+    private readonly ObjectMark kind = new(), collision = new() { Icon = "brick-wall", Says = "Embedded collision" }, lights = new() { Icon = "lightbulb" };
+
+    public ObjectMarks()
+    {
+        Orientation = Orientation.Horizontal;
+        HorizontalAlignment = HorizontalAlignment.Left;
+        VerticalAlignment = VerticalAlignment.Bottom;
+        Margin = new Thickness(4, 0, 0, 4);
+        Children.AddRange([kind, collision, lights]);
+        Show(null, null);
+    }
+
+    /// <summary>What the icons shown say, in order; for tests.</summary>
+    internal IReadOnlyList<string> Said => [.. Children.OfType<ObjectMark>().Where(mark => mark.IsVisible).Select(mark => mark.Says)];
+
+    /// <summary>Shows what's known of a model; nothing of what isn't.</summary>
+    public void Show(ObjectModelKind? model, ObjectFacts? carries)
+    {
+        kind.IsVisible = model is not null;
+        (kind.Icon, kind.Says) = model switch
+        {
+            ObjectModelKind.Fragment => ("hh-fragment", "Fragment: can break or move"),
+            ObjectModelKind.DrawableDictionary => ("hh-dictionary", "Drawable dictionary"),
+            _ => ("box", "Drawable"),
+        };
+        collision.IsVisible = carries?.Collision == true;
+        lights.IsVisible = carries?.Lights > 0;
+        lights.Says = carries?.Lights == 1 ? "1 light" : $"{carries?.Lights} lights";
+    }
+}
+
+/// <summary>One of <see cref="ObjectMarks"/>' icons, dark round its edge as the star is.</summary>
+internal sealed class ObjectMark : Panel
+{
+    private readonly LucideIcon edge = ObjectStar.Mark(3.4, ObjectStar.Edge), mark = ObjectStar.Mark(1.4, Ui.Theme.Text);
+    private string says = "";
+
+    public ObjectMark()
+    {
+        // With what's round it, so there's enough to point at.
+        Width = Height = 19;
+        Background = Brushes.Transparent;
+        edge.Width = edge.Height = mark.Width = mark.Height = 13;
+        Children.Add(edge);
+        Children.Add(mark);
+    }
+
+    public string Icon
+    {
+        set => edge.IconName = mark.IconName = value;
+    }
+
+    /// <summary>What it says when it's pointed at.</summary>
+    public string Says
+    {
+        get => says;
+        set
+        {
+            if (says == value)
+                return;
+            says = value;
+            ThemedToolTip.Set(this, value);
+            AutomationProperties.SetName(this, value);
+        }
+    }
+}
+
+/// <summary>
 /// The star in the corner of an object's picture: empty, or filled for a favourite; dark round its edge, to be seen on
 /// any picture. Made a favourite, it pops as it fills, a ring going out from it.
 /// </summary>
 internal sealed class ObjectStar : Panel
 {
-    private readonly LucideIcon edge = Mark(3.4, new SolidColorBrush(Color.FromArgb(0x70, 0x12, 0x13, 0x1E)).ToImmutable());
+    /// <summary>What's round it, to be seen on any picture.</summary>
+    internal static readonly IBrush Edge = new SolidColorBrush(Color.FromArgb(0x70, 0x12, 0x13, 0x1E)).ToImmutable();
+
+    private readonly LucideIcon edge = Mark(3.4, Edge);
     private readonly LucideIcon mark = Mark(1.5, Ui.Theme.Text);
     private readonly ObjectStarRing ring = new() { IsVisible = false, IsHitTestVisible = false };
     private bool on;
@@ -767,7 +851,7 @@ internal sealed class ObjectStar : Panel
         edge.RenderTransform = mark.RenderTransform = null;
     }
 
-    private static LucideIcon Mark(double weight, IBrush stroke) => new()
+    internal static LucideIcon Mark(double weight, IBrush stroke) => new()
     {
         IconName = "star", Width = 14, Height = 14, Weight = weight, Stroke = stroke, IsHitTestVisible = false,
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
