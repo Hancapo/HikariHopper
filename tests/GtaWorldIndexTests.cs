@@ -30,6 +30,28 @@ public sealed class GtaWorldIndexTests : IDisposable
     }
 
     [Fact]
+    public void An_update_s_maps_replace_the_ones_they_have_again()
+    {
+        string root = TestGames.Legacy();
+        string executable = Path.Combine(root, File.Exists(Path.Combine(root, "GTA5.exe")) ? "GTA5.exe" : "GTA5_Enhanced.exe");
+        GtaWorldIndex index = GtaWorldIndex.Build(root, new Rpf7Keys(GameKeys.Load(executable)), WorldDlcLevel.All, _ => { }, CancellationToken.None);
+        try
+        {
+            if (index.Game.ReplacedMaps.Count == 0)
+                Assert.Skip("The game has no online updates installed.");
+            // Everything around the police station is there once, and what only scripts load is still there.
+            WorldLodNode[] downtown = [.. index.Lod.Nodes.Where(node => node.Instances.Count == 0 && Vector3.Distance(node.Center, new Vector3(440, -980, 30)) < 150)];
+            int doubled = downtown.GroupBy(node => (node.Asset, Vector3.Round(node.Center * 8))).Sum(same => same.Count() - 1);
+            Assert.True(downtown.Length > 1000 && doubled < downtown.Length / 100, $"{doubled} of {downtown.Length} placed twice");
+            Assert.Contains(index.Lod.Nodes, node => index.NameOf(node.Id.Map) == "farmint");
+        }
+        finally
+        {
+            index.Game.Dispose();
+        }
+    }
+
+    [Fact]
     public void The_base_game_s_maps_are_placed_around_Legion_Square_their_files_found_and_cached()
     {
         string root = TestGames.Legacy();
