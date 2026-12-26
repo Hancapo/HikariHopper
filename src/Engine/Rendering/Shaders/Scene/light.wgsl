@@ -84,7 +84,7 @@ const LOCAL_LIGHT_FROM_SUN: u32 = 16u;
 @group(2) @binding(5) var<storage, read> local_lights: array<LocalLight, 512>;
 // The clusters of the view (LocalLightFrame: 32 by 18 tiles of the screen, 24 slices along the view) as a list of each
 // one's lights: its first light's place and how many, then the places.
-@group(2) @binding(6) var<storage, read> local_light_tiles: array<u32, 158720>;
+@group(2) @binding(6) var<storage, read> local_light_tiles: array<u32, 551936>;
 
 // The scene behind the water, copied before water is drawn (ViewportRenderer.WaterBackground.cs): its colour and its depth.
 @group(2) @binding(7) var water_background: texture_2d<f32>;

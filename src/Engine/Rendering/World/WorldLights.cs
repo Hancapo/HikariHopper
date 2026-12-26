@@ -163,7 +163,7 @@ internal sealed class LocalLightFrame
 {
     // Each light 112 bytes (28 floats), as Scene/light.wgsl's LocalLight.
     internal const int Floats = 28, Bytes = Floats * 4;
-    internal const int Capacity = 512, Columns = 32, Rows = 18, Slices = 24, Clusters = Columns * Rows * Slices, IndexCapacity = 1 << 17,
+    internal const int Capacity = 512, Columns = 32, Rows = 18, Slices = 24, Clusters = Columns * Rows * Slices, IndexCapacity = 1 << 19,
         LightBytes = Capacity * Bytes, TileWords = Clusters * 2 + IndexCapacity, TileBytes = TileWords * 4;
 
     /// <summary>The first slice's far depth, and the last's (light.wgsl's local_light_cluster has both).</summary>
