@@ -461,7 +461,7 @@ internal sealed class GtaWorldIndex : WorldIndex
         lock (Gate)
         {
             foreach (Hash32 name in Game.FileSystem.EnumerateFiles(GameFileType.Ymap)
-                .Where(file => Path.GetFileName(file.VirtualPath).Contains("lodlights", StringComparison.OrdinalIgnoreCase))
+                .Where(file => Path.GetFileName(file.VirtualPath).Contains("lodlights", StringComparison.OrdinalIgnoreCase) && !Game.ReplacedMaps.Contains(file.NameHash))
                 .Select(file => file.NameHash).Distinct())
             {
                 try
@@ -754,7 +754,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     };
 
     /// <summary>HikariHopper's GTA V world cache format: change it whenever what's cached changes.</summary>
-    private const string CacheVersion = "hh-gta-world-22";
+    private const string CacheVersion = "hh-gta-world-24";
 
     /// <summary>How many levels' caches are kept for a game: the ones read or made last.</summary>
     internal const int CachedLevels = 3;
@@ -812,7 +812,7 @@ internal sealed class GtaWorldIndex : WorldIndex
             GameTimecycle? timecycle = GameTimecycle.ForGame(loaded);
             if (catalog is null)
             {
-                catalog = GtaWorldCatalog.Load(game.FileSystem, timecycle, report, cancellation);
+                catalog = GtaWorldCatalog.Load(game.FileSystem, game.ReplacedMaps, timecycle, report, cancellation);
                 // Made into a graph before it's cached, so only a good index is.
                 lod = new WorldLodGraph([.. catalog.Value.Nodes, .. water.Nodes()]);
                 try
@@ -874,7 +874,7 @@ internal static class GtaWorldCatalog
     public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, Vector2> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
         TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales, WorldObject[] Objects,
         (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) Rooms)
-        Load(GameFileSystem files, GameTimecycle? timecycle, Action<WorldProgress> report, CancellationToken cancellation)
+        Load(GameFileSystem files, IReadOnlySet<Hash32> replaced, GameTimecycle? timecycle, Action<WorldProgress> report, CancellationToken cancellation)
     {
         var ambients = new Dictionary<WorldEntityId, Vector2>();
         var scales = new Dictionary<WorldEntityId, (byte Natural, byte Artificial)>();
@@ -934,6 +934,9 @@ internal static class GtaWorldCatalog
             }
         }
         var nodes = new List<WorldLodNode>();
+        // The maps left out as an update's own replace them (the online updates' hei_, apa_ and lr_ maps, each with all
+        // its area's again). Not the ones only scripts load, such as a mission's: those the game still has.
+        var left = new HashSet<uint>();
         int read = 0;
         foreach ((GameFile file, Ymap? ymap) in Decoded(maps, data => Ymap.Read(data), cancellation))
         {
@@ -942,6 +945,11 @@ internal static class GtaWorldCatalog
                 continue;
             // By its file's name, which finds it again: two files can carry the same name inside.
             uint map = file.NameHash.Value, parentMap = ymap.Parent.Value;
+            if (replaced.Contains(file.NameHash) && (ymap.Flags & CommonFury.Assets.YmapFlags.ManualStreamOnly) == 0)
+            {
+                left.Add(map);
+                continue;
+            }
             read++;
             // Its timecycle modifier boxes, which the game adds as it loads the map (CMapData's timeCycleModifiers).
             foreach (TimeCycleModifier modifier in ymap.TimeCycleModifiers)
@@ -992,6 +1000,10 @@ internal static class GtaWorldCatalog
             for (int n = 0; n < nodes.Count; n++)
                 if (adopted.TryGetValue(nodes[n].Id, out int extra))
                     nodes[n] = nodes[n] with { ExpectedChildren = Math.Max(0, nodes[n].ExpectedChildren + extra) };
+        // What a map left out had the LOD model of is shown on its own.
+        for (int n = 0; n < nodes.Count; n++)
+            if (nodes[n].Parent is { } parent && left.Contains(parent.Map))
+                nodes[n] = nodes[n] with { Parent = null };
         if (nodes.Count == 0)
             throw new InvalidDataException("No readable world placements were found in the game's maps.");
         return (read, [.. nodes], ambients, interiorEntities, [.. boxes], scales, Placeable(files, archetypes), ([.. shapes], [.. placedRooms]));
