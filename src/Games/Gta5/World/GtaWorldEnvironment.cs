@@ -29,6 +29,8 @@ internal sealed class GtaWorldEnvironment : WorldEnvironment
     private readonly List<LocalLight> lodLights = [];
     private Vector3 lodEye = new(float.NaN);
     private float lodHours = float.NaN;
+    // Where the lights of what the session moved were, by the map.
+    private IReadOnlyList<Vector3> movedFrom = [];
     private Vector2 lodMultipliers = new(float.NaN);
 
     public GtaWorldEnvironment(GtaWorldIndex index)
@@ -65,8 +67,14 @@ internal sealed class GtaWorldEnvironment : WorldEnvironment
     public override void LightsBound(WorldLightBinding lighting)
     {
         coronaLights = lighting.Coronas;
-        coronaScene = lighting.Positions;
+        // The LOD lights of what's moved are where it was: neither their coronas nor their light, with its own shown.
+        coronaScene = [.. lighting.Positions, .. lighting.MovedFrom];
         coronasDue = true;
+        if (!movedFrom.SequenceEqual(lighting.MovedFrom))
+        {
+            movedFrom = lighting.MovedFrom;
+            lodEye = new(float.NaN);
+        }
     }
 
     // How far the camera goes, and how long passes, before the LOD lights are chosen again: they fade by distance and
@@ -89,6 +97,11 @@ internal sealed class GtaWorldEnvironment : WorldEnvironment
         float ground = data.HeightMap?.MinimumInterpolated(eye.X, eye.Y) ?? 0;
         GtaLodLightSelection.Select(lodLights, data.LodLights, data.Visuals, eye, hours, MathF.Max(0, eye.Z - ground),
             multipliers.X, multipliers.Y);
+        if (movedFrom.Count > 0)
+        {
+            var taken = GtaCoronas.SceneLightKeys(movedFrom);
+            lodLights.RemoveAll(light => GtaCoronas.IsSceneLight(taken, light.Position));
+        }
         viewport.Lighting<GtaLighting>().SetLodLights(lodLights);
     }
 

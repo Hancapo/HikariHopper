@@ -348,6 +348,8 @@ internal sealed class WorldStreamer : IDisposable
             // compiling now, while the first assets are read.
             renderer = viewport;
             nearbyLights = null;
+            bound = null;
+            movedNodes = [];
             if (index.Module is { } game)
                 viewport.PrepareWorld(game);
             selectionPending = true;
@@ -364,6 +366,7 @@ internal sealed class WorldStreamer : IDisposable
         // What the game draws around the world as soon as it's read; the cut's lights again once their coronas can be drawn.
         if (environment.Update(viewport, hours) && lightDisplay is var (display, eye, hour))
             BindLights(viewport, display, eye, hour, viewport.WorldReadyRevision);
+        FollowMoves(viewport);
         selectionTime += seconds;
         // Ten times a second, as RedFury's session has it (and at once for a new viewport); the uploads go on every frame.
         // A selection begun in the background is taken up as soon as it's done; another begins at the next tick.
@@ -395,7 +398,7 @@ internal sealed class WorldStreamer : IDisposable
     /// The objects the user placed or moved, and where each stands now: drawn with the world's cut wherever they're near
     /// enough, though the world's index has none of them, or has them elsewhere. <paramref name="hidden"/> are the
     /// index's own that aren't drawn: moved, taken away, or in a map another is shown in place of.
-    /// <see cref="Carried"/> is the one being placed, drawn wherever it is and lighting nothing yet. Told whole each
+    /// <see cref="Carried"/> is the one being placed, drawn wherever it is. Told whole each
     /// time they change.
     /// </summary>
     public void SetPlaced(IReadOnlyList<ShownObject> objects, WorldLodNode? carried, IReadOnlySet<WorldEntityId>? hidden = null,
@@ -468,15 +471,15 @@ internal sealed class WorldStreamer : IDisposable
         }
     }
 
-    // What the lights are bound for: the cut with the user's objects where they stand, but not the one being placed.
+    // What the lights are bound for: the cut with the user's objects where they stand.
     private WorldSelection Lit(WorldSelection display)
     {
-        if (placed.Length == 0 && Carried is null)
+        if (placed.Length == 0)
             return display;
         var standing = new Dictionary<WorldLodNode, WorldLodNode>(ReferenceEqualityComparer.Instance);
         foreach (Placed one in placed)
             standing[one.Node] = one.Standing;
-        WorldLodNode[] coverage = [.. display.Coverage.Where(node => !ReferenceEquals(node, Carried)).Select(node => standing.GetValueOrDefault(node, node))];
+        WorldLodNode[] coverage = [.. display.Coverage.Select(node => standing.GetValueOrDefault(node, node))];
         return display with { Visible = coverage, Coverage = coverage };
     }
 
@@ -679,6 +682,7 @@ internal sealed class WorldStreamer : IDisposable
     // uploaded asset's bones as they are when it begins, which don't change once it's uploaded. One at a time; one asked
     // for meanwhile begins once it's done, the latest only.
     private Task<(WorldLightBinding Lighting, bool Coronas)>? binding;
+    private (WorldLodNode[] Moved, int Hour) bindingMoved;
     private (WorldSelection Display, Vector3 Eye, int Hour)? bindNext;
 
     private void BindLights(ViewportRenderer viewport, WorldSelection display, Vector3 eye, int hour, long ready)
@@ -694,6 +698,15 @@ internal sealed class WorldStreamer : IDisposable
             bindNext = (display, eye, hour);
             return;
         }
+        // Those moved are left to FollowMoves, which has their lights with them on every frame they move.
+        WorldLodNode[] moved = [.. display.Coverage.Where(node => viewport.WorldMovedNode(node) is not null)];
+        if (moved.Length > 0)
+        {
+            var apart = new HashSet<WorldLodNode>(moved, ReferenceEqualityComparer.Instance);
+            display = display with { Coverage = [.. display.Coverage.Where(node => !apart.Contains(node))] };
+        }
+        bindingMoved = (moved, hour);
+        boundMovesRevision = viewport.WorldMovesRevision;
         display = Lit(display);
         var bones = new Dictionary<WorldAssetKey, WorldLightBones>();
         foreach (WorldLodNode node in display.Coverage)
@@ -713,10 +726,9 @@ internal sealed class WorldStreamer : IDisposable
             return;
         (WorldLightBinding lighting, bool withCoronas) = binding.GetAwaiter().GetResult();
         binding = null;
-        viewport.SetLocalLights(lighting.Lights);
-        if (withCoronas)
-            environment.LightsBound(lighting);
-        LightCount = lighting.Lights.Count;
+        bound = (lighting, withCoronas);
+        (movedNodes, movedHour) = bindingMoved;
+        ShowLights(viewport);
         lightsTruncated = lighting.IsTruncated;
         lock (gate)
             foreach (string message in lighting.Diagnostics)
@@ -726,6 +738,49 @@ internal sealed class WorldStreamer : IDisposable
             bindNext = null;
             BindLights(viewport, display, eye, hour, lightReady);
         }
+    }
+
+    // The lights bound in the background last, of all that hasn't moved; and what has, whose lights are bound here.
+    private (WorldLightBinding Lighting, bool Coronas)? bound;
+    private WorldLodNode[] movedNodes = [];
+    private int movedHour;
+    private long shownMovesRevision = -1, boundMovesRevision = -1;
+
+    // What's moved since the last frame has its lights with it at once: bound in the background with the rest of the
+    // world's, they trailed what's dragged. What moved for the first time is in the rest until that's bound again.
+    private void FollowMoves(ViewportRenderer viewport)
+    {
+        long revision = viewport.WorldMovesRevision;
+        if (bound is null || shownMovesRevision == revision)
+            return;
+        ShowLights(viewport);
+        if (boundMovesRevision == revision || lightDisplay is not var (display, eye, hour))
+            return;
+        boundMovesRevision = revision;
+        // The last bound, or being bound, may have left out all that has moved.
+        var apart = new HashSet<WorldLodNode>(binding is null ? movedNodes : bindingMoved.Moved, ReferenceEqualityComparer.Instance);
+        if (display.Coverage.Any(node => !apart.Contains(node) && viewport.WorldMovedNode(node) is not null))
+            BindLights(viewport, display, eye, hour, lightReady);
+    }
+
+    // The rest of the world's lights, and those of what's moved from where it stands now.
+    private void ShowLights(ViewportRenderer viewport)
+    {
+        if (bound is not var (rest, coronas))
+            return;
+        shownMovesRevision = viewport.WorldMovesRevision;
+        WorldLightBinding all = rest;
+        if (movedNodes.Length > 0)
+        {
+            WorldLightBinding Bind(WorldLodNode[] nodes) => WorldLightBinding.Resolve(new WorldSelection([], []) { Coverage = nodes }, viewport.WorldAssetLightBones,
+                viewport.Camera.Eye, hour: movedHour, interior: index.IsInInterior, coronas: coronas);
+            WorldLightBinding moved = Bind([.. movedNodes.Select(node => viewport.WorldMovedNode(node) ?? node)]);
+            all = rest.With(moved, from: Bind([.. movedNodes.Where(node => !node.Placed)]));
+        }
+        viewport.SetLocalLights(all.Lights);
+        if (coronas)
+            environment.LightsBound(all);
+        LightCount = all.Lights.Count;
     }
 
     // The asset on its way up a frame's step further (let go when it's no longer wanted); then, while the frame's upload
