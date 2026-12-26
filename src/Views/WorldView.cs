@@ -115,9 +115,11 @@ internal sealed partial class WorldView : UserControl
         Toolbar.UndoRequested += Undo;
         Toolbar.RedoRequested += Redo;
         Strip = new WorldValuesStrip();
+        browserTab.Click += (_, _) => Shortcut('O');
+        BrowserOverlay = new ViewportOverlay(Viewport, browserTab, bottom: 0);
         toolbarOverlay = new ViewportOverlay(Viewport, Toolbar, left: null, top: Ui.Theme.ToolStripInset);
-        stripOverlay = new ViewportOverlay(Viewport, Strip, left: null, bottom: Ui.Theme.ToolStripInset);
-        hintOverlay = new ViewportOverlay(Viewport, new PlacingHint(), left: null, bottom: Ui.Theme.ToolStripInset);
+        stripOverlay = new ViewportOverlay(Viewport, Strip, left: null, bottom: Ui.Theme.ToolStripInset) { BottomLeftTab = BrowserOverlay };
+        hintOverlay = new ViewportOverlay(Viewport, new PlacingHint(), left: null, bottom: Ui.Theme.ToolStripInset) { BottomLeftTab = BrowserOverlay };
         Viewport.ShortcutPressed += Shortcut;
         Pattern = new RailPattern { IsRunning = false };
         Loading = new LoadingOverlay { Background = Avalonia.Media.Brushes.Transparent, Detail = "Preparing the world" };
@@ -200,6 +202,7 @@ internal sealed partial class WorldView : UserControl
             ModalOverlay.StackChanged -= OnCoversChanged;
             Controls.RetroMenu.OpenMenusChanged -= OnMenusChanged;
             WorldToolSettings.Changed -= OnToolsChanged;
+            BrowserOverlay.Hide();
             toolbarOverlay.Hide();
             stripOverlay.Hide();
             hintOverlay.Hide();
@@ -227,6 +230,8 @@ internal sealed partial class WorldView : UserControl
     /// <summary>The shelf of the game's objects, which slides up under the view (<see cref="WorldToolSettings.Objects"/>).</summary>
     internal ObjectShelf Shelf { get; }
 
+    internal ViewportOverlay BrowserOverlay { get; }
+    private readonly AssetBrowserTab browserTab = new();
     private readonly BottomDrawer drawer;
 
     /// <summary>The loading screen, shown while the world's index is made.</summary>
@@ -498,7 +503,7 @@ internal sealed partial class WorldView : UserControl
     private bool objects = WorldToolSettings.Objects;
 
     /// <summary>
-    /// A key pressed in the view: T shows or hides the toolbar, O the shelf of objects, M the panel of maps and P the properties; with the
+    /// A key pressed in the view: T shows or hides the toolbar, O the Asset Browser, M the panel of maps and P the properties; with the
     /// toolbar shown, 1 to 4 take a tool and F frames what's selected. W, A, S, D, Q and E fly the camera, so the tools have numbers.
     /// </summary>
     internal void Shortcut(char key)
@@ -552,10 +557,12 @@ internal sealed partial class WorldView : UserControl
         MapsPanel.Show(Own());
         // The panel's own margin is the room between them.
         Properties.IsVisible = WorldToolSettings.Properties && maps is not null && bridge is { InWorld: true } && !Cover.IsVisible;
-        Shelf.Margin = new Thickness(MapsPanel.IsVisible ? 0 : 8, 8, Properties.IsVisible ? 0 : 8, 8);
+        Shelf.Margin = new Thickness(0, 0, Properties.IsVisible ? 0 : 8, 8);
         ShowValues();
         bool shown = WorldToolSettings.Toolbar && bridge is { InWorld: true };
-        drawer.Show(bridge is { InWorld: true } && HasObjects && WorldToolSettings.Objects && !Cover.IsVisible, slide);
+        BrowserOverlay.IsWanted = bridge is { InWorld: true } && HasObjects && !Cover.IsVisible;
+        drawer.Show(BrowserOverlay.IsWanted && WorldToolSettings.Objects, slide);
+        browserTab.IsChecked = drawer.Shown;
         toolbarOverlay.IsWanted = shown;
         stripOverlay.IsWanted = shown && selectionName is not null;
         hintOverlay.IsWanted = carried is not null && bridge is { InWorld: true };

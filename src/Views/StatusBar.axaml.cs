@@ -32,10 +32,6 @@ public partial class StatusBar : UserControl
         // The World side's toolbar, shown or hidden for every tab.
         ToolbarButton.Click += (_, _) => Core.WorldToolSettings.Toolbar = !Core.WorldToolSettings.Toolbar;
         Controls.ThemedToolTip.Set(ToolbarButton, "Toolbar  T");
-        // The shelf of the world's objects, opened or closed for every tab.
-        ObjectsButton.Click += (_, _) => Core.WorldToolSettings.Objects = !Core.WorldToolSettings.Objects;
-        ObjectsButton.Width = WidthOf(ObjectsButton);
-        Controls.ThemedToolTip.Set(ObjectsButton, "Objects  O");
         MapsButton.Click += (_, _) => Core.WorldToolSettings.Maps = !Core.WorldToolSettings.Maps;
         Controls.ThemedToolTip.Set(MapsButton, "Maps  M");
         PropertiesButton.Click += (_, _) => Core.WorldToolSettings.Properties = !Core.WorldToolSettings.Properties;
@@ -226,11 +222,6 @@ public partial class StatusBar : UserControl
         PropertiesWell.IsVisible = MapsWell.IsVisible;
         PropertiesButton.Raised = properties;
         PropertiesText.Foreground = PropertiesIcon.Stroke = properties ? Ui.Theme.Text : Ui.Theme.TextDim;
-        bool objects = Core.WorldToolSettings.Objects;
-        ObjectsWell.IsVisible = world && Bridge!.WorldIndex is { Objects.Count: > 0 };
-        ObjectsButton.Raised = objects;
-        ObjectsButton.Foreground = ObjectsIcon.Stroke = ObjectsChevron.Stroke = objects ? Ui.Theme.Text : Ui.Theme.TextDim;
-        ObjectsChevron.IconName = objects ? "chevron-down" : "chevron-up";
         if (!world)
             timeDropdown?.Close();
         // The DLC level, for a world that has them (GTA V's), once its first index found them.

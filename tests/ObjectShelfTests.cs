@@ -9,7 +9,6 @@ using HikariHopper.Rendering;
 using HikariHopper.Rendering.World;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Tests;
 
@@ -80,23 +79,36 @@ public sealed class ObjectShelfTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void The_shelf_opens_under_the_world_from_the_status_bar_or_O_and_makes_the_pictures_in_sight()
+    public void The_asset_browser_toggles_from_the_bottom_left_tab_or_O_and_makes_the_pictures_in_sight()
     {
         TestGpu.Device();
         var (window, tab, world) = Open(Many, out Stocked index);
         ObjectShelf shelf = world.Shelf;
-        StatusBar status = window.GetVisualDescendants().OfType<StatusBar>().First();
-        Border well = status.FindControl<Border>("ObjectsWell")!;
-        ChromeToolButton button = status.FindControl<ChromeToolButton>("ObjectsButton")!;
-        Assert.True(well.IsVisible);
-        Assert.False(button.Raised);
+        Window overlay = world.BrowserOverlay.Window!;
+        AssetBrowserTab button = Assert.IsType<AssetBrowserTab>(overlay.Content);
+        void CheckTab(bool open)
+        {
+            Assert.True(world.BrowserOverlay.IsShown);
+            Assert.Equal(open, button.IsChecked);
+            Assert.Equal((open ? Ui.Theme.SidebarBg : Ui.Theme.WindowBg).Color, TestPixels.At(overlay, 0, 16));
+            Assert.Equal(world.Viewport.PointToScreen(new Point(0, world.Viewport.Bounds.Height)),
+                button.PointToScreen(new Point(0, button.Bounds.Height)));
+        }
+        void ClickTab(double x)
+        {
+            var at = new Point(x, 16);
+            overlay.MouseDown(at, MouseButton.Left);
+            overlay.MouseUp(at, MouseButton.Left);
+            TestWait.Pump(50);
+        }
+        CheckTab(false);
         Assert.False(shelf.IsVisible);
         double whole = world.Viewport.Bounds.Height;
-        world.Shortcut('O');
-        TestWait.Pump(50);
+        ClickTab(80);
         Assert.True(WorldToolSettings.Objects);
         Assert.True(shelf.IsVisible);
-        Assert.True(button.Raised);
+        CheckTab(true);
+        Assert.Equal(shelf.PointToScreen(default), button.PointToScreen(new Point(0, button.Bounds.Height)));
         Assert.True(world.Viewport.Bounds.Height < whole - 150);
         // Ready to type into, the first props first.
         Assert.True(shelf.Search.IsKeyboardFocusWithin);
@@ -111,20 +123,35 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         window.FocusManager!.Focus(null);
         world.Shortcut('T');
         Assert.True(shelf.IsVisible);
+        CheckTab(true);
         Assert.False(shelf.Search.IsKeyboardFocusWithin);
         // Hidden on the Files side, with its button; closed by the button.
         tab.ShowFiles();
         TestWait.Pump(50);
         Assert.False(shelf.IsVisible);
-        Assert.False(well.IsVisible);
+        Assert.False(world.BrowserOverlay.IsShown);
         tab.ShowWorld();
-        TestWait.Pump(50);
+        TestWait.Until(() => world.BrowserOverlay.IsShown, "the Asset Browser tab back over the world");
         Assert.True(shelf.IsVisible);
-        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        TestWait.Pump(50);
+        ClickTab(142);
         Assert.False(shelf.IsVisible);
         Assert.False(WorldToolSettings.Objects);
         TestWait.Until(() => world.Viewport.Bounds.Height == whole, "the view its room back");
+        CheckTab(false);
+        world.Shortcut('O');
+        TestWait.Pump(50);
+        CheckTab(true);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_wide_selection_strip_clears_the_asset_browser_tab()
+    {
+        var (window, _, world) = Open(["prop_bench_01"], out _);
+        world.Strip.Width = world.Viewport.Bounds.Width - 200;
+        world.StripOverlay.IsWanted = true;
+        TestWait.Pump(50);
+        Assert.True(world.Strip.PointToScreen(new Point(0, world.Strip.Bounds.Height)).Y < world.BrowserOverlay.Window!.Position.Y);
         window.Close();
     }
 
@@ -351,7 +378,7 @@ public sealed class ObjectShelfTests : ExplorerTestBase
     {
         WorldToolSettings.Objects = true;
         var (window, _, world) = Open([], out _);
-        Assert.False(window.GetVisualDescendants().OfType<StatusBar>().First().FindControl<Border>("ObjectsWell")!.IsVisible);
+        Assert.False(world.BrowserOverlay.IsWanted);
         Assert.False(world.Shelf.IsVisible);
         world.Shortcut('O');
         Assert.True(WorldToolSettings.Objects);

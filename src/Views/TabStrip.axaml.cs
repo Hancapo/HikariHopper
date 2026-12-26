@@ -729,11 +729,7 @@ public sealed class TabStripTab : Decorator
         double h = Bounds.Height;
         if (Active || IsPointerOver)
         {
-            context.DrawGeometry(Active ? Ui.Theme.ChromeBg : Ui.Theme.TabBg, null, TabShape(w, h));
-            // The active tab's top edge catches the light, so its outline reads on any screen, however it shows dark
-            // tones.
-            if (Active)
-                context.DrawGeometry(null, BevelPen, TopEdge(w));
+            DrawTab(context, w, h, Active ? Ui.Theme.ChromeBg : Ui.Theme.TabBg, Active);
         }
         else if (divider)
         {
@@ -750,6 +746,14 @@ public sealed class TabStripTab : Decorator
     /// </summary>
     private static readonly Pen BevelPen = new(Ui.Theme.Bevel, 1);
     private static readonly Pen DropPen = new(Ui.Theme.BorderAccent, 1);
+
+    // A tab against the viewport's left edge has only the right corner and foot.
+    internal static void DrawTab(DrawingContext context, double width, double height, IBrush fill, bool bevel, bool flushLeft = false)
+    {
+        context.DrawGeometry(fill, null, TabShape(width, height, flushLeft));
+        if (bevel)
+            context.DrawGeometry(null, BevelPen, TopEdge(width, flushLeft));
+    }
 
     /// <summary>The tab's own outline without its feet: rounded on top, half a pixel in.</summary>
     internal static Geometry TopShape(double w, double h)
@@ -770,14 +774,15 @@ public sealed class TabStripTab : Decorator
     }
 
     /// <summary>The tab's top edge and rounded corners, half a pixel in so the 1px line is crisp.</summary>
-    internal static Geometry TopEdge(double w)
+    private static Geometry TopEdge(double w, bool flushLeft)
     {
         double r = FootRadius - 0.5;
         var geometry = new StreamGeometry();
         using (StreamGeometryContext path = geometry.Open())
         {
-            path.BeginFigure(new Point(0.5, r + 0.5), false);
-            path.ArcTo(new Point(r + 0.5, 0.5), new Size(r, r), 0, false, SweepDirection.Clockwise);
+            path.BeginFigure(flushLeft ? new Point(0, 0.5) : new Point(0.5, r + 0.5), false);
+            if (!flushLeft)
+                path.ArcTo(new Point(r + 0.5, 0.5), new Size(r, r), 0, false, SweepDirection.Clockwise);
             path.LineTo(new Point(w - r - 0.5, 0.5));
             path.ArcTo(new Point(w - 0.5, r + 0.5), new Size(r, r), 0, false, SweepDirection.Clockwise);
             path.EndFigure(false);
@@ -785,16 +790,21 @@ public sealed class TabStripTab : Decorator
         return geometry;
     }
 
-    internal static Geometry TabShape(double w, double h)
+    private static Geometry TabShape(double w, double h, bool flushLeft)
     {
         double r = FootRadius;
         var geometry = new StreamGeometry();
         using (StreamGeometryContext path = geometry.Open())
         {
-            path.BeginFigure(new Point(-r, h), true);
-            path.ArcTo(new Point(0, h - r), new Size(r, r), 0, false, SweepDirection.CounterClockwise);
-            path.LineTo(new Point(0, r));
-            path.ArcTo(new Point(r, 0), new Size(r, r), 0, false, SweepDirection.Clockwise);
+            path.BeginFigure(new Point(flushLeft ? 0 : -r, h), true);
+            if (flushLeft)
+                path.LineTo(default);
+            else
+            {
+                path.ArcTo(new Point(0, h - r), new Size(r, r), 0, false, SweepDirection.CounterClockwise);
+                path.LineTo(new Point(0, r));
+                path.ArcTo(new Point(r, 0), new Size(r, r), 0, false, SweepDirection.Clockwise);
+            }
             path.LineTo(new Point(w - r, 0));
             path.ArcTo(new Point(w, r), new Size(r, r), 0, false, SweepDirection.Clockwise);
             path.LineTo(new Point(w, h - r));
