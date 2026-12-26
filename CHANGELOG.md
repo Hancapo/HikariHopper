@@ -39,7 +39,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### GTA V
 
-- Fixed square dark patches on the ground at night in the world where there are many lamps, such as Vinewood.
+- Fixed square dark patches on the ground at night in the world where there are many lamps, such as Vinewood. ([#589](https://github.com/Hancapo/HikariHopper/pull/589))
 
 ### Performance
 
