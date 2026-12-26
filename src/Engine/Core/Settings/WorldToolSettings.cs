@@ -65,11 +65,20 @@ public static class WorldToolSettings
         set => Set(PropertiesKey, Properties ? 1 : 0, value ? 1 : 0);
     }
 
-    /// <summary>The folder the user's maps are saved to, for an edition of a game; empty until one is picked.</summary>
-    public static string MapsFolder(string edition) => AppSettings.GetString($"{MapsFolderKey}/{edition}");
+    // The folders kept: enough for the mods being worked on.
+    private const int MostFolders = 6;
 
-    /// <summary>Keeps the folder an edition's maps are saved to.</summary>
-    public static void SetMapsFolder(string edition, string folder) => AppSettings.SetString($"{MapsFolderKey}/{edition}", folder);
+    /// <summary>The folders the user saved maps to, for an edition of a game, the last one first; those there are.</summary>
+    public static IReadOnlyList<string> MapsFolders(string edition) => [.. AppSettings.GetStringList($"{MapsFolderKey}/{edition}").Where(Directory.Exists)];
+
+    /// <summary>A map of an edition was saved to a folder.</summary>
+    public static void AddMapsFolder(string edition, string folder)
+    {
+        if (string.Equals(AppSettings.GetStringList($"{MapsFolderKey}/{edition}").FirstOrDefault(), folder, StringComparison.OrdinalIgnoreCase))
+            return;
+        AppSettings.SetStringList($"{MapsFolderKey}/{edition}",
+            MapsFolders(edition).Where(other => !string.Equals(other, folder, StringComparison.OrdinalIgnoreCase)).Prepend(folder).Take(MostFolders));
+    }
 
     /// <summary>The tool in hand; Select by default, and while the toolbar is hidden.</summary>
     public static WorldTool Tool

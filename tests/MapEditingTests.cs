@@ -1,3 +1,4 @@
+using Avalonia;
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -600,10 +601,16 @@ public sealed class MapEditingTests : ExplorerTestBase
             // Saved, closed and opened again from its file with the panel's +, and saved back to it.
             string folder = Directory.CreateDirectory(Path.Combine(tab.Provider.GamePath, "..", "saved maps")).FullName, file = Path.Combine(folder, "area.ymap");
             world.Delete(world.OpenGameMap(Number("area"))!.Objects[0]);
-            Dialogs.Folders.Enqueue(folder);
-            Task<bool> saved = tab.SaveMaps();
-            TestWait.Until(() => saved.IsCompleted, "the maps saved");
+            // One alone says which other goes with it.
+            Dialogs.SaveFiles.Enqueue(file);
+            Task<bool> saved = MapSaving.Save(maps, maps.Maps.Single(map => map.Name == "area"));
+            TestWait.Until(() => saved.IsCompleted, "the map saved");
             Assert.True(saved.Result);
+            Assert.EndsWith("Save area_lod too: they go together", maps.Note);
+            saved = MapSaving.Save(maps, [(maps.Maps.Single(map => map.Changed), Path.Combine(folder, "area_lod.ymap"))]);
+            TestWait.Until(() => saved.IsCompleted, "the other saved");
+            Assert.True(saved.Result);
+            Assert.DoesNotContain("together", maps.Note);
             Assert.True(File.Exists(file) && File.Exists(Path.Combine(folder, "area_lod.ymap")));
             foreach (EditedMap open in maps.Maps.ToArray())
                 maps.Close(open);
@@ -621,7 +628,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             // Another deleted: counted by the low-detail map saved beside it, which goes on from there.
             world.Delete(area.Objects[0]);
             Assert.Equal(Path.Combine(folder, "area_lod.ymap"), maps.Maps[1].File);
-            saved = tab.SaveMaps();
+            saved = SaveMapsDialog.Save(world, maps, direct: true);
             TestWait.Until(() => saved.IsCompleted, "the maps saved back");
             Assert.True(saved.Result);
             Assert.Single(Ymap.Read(File.ReadAllBytes(file)).Entities);
@@ -1016,34 +1023,83 @@ public sealed class MapEditingTests : ExplorerTestBase
             Assert.Equal("legion_bench", map.Name);
             Assert.Null(world.MapsPanel.Rows.First().Field);
 
-            // Saved from the address row: to the folder asked for once.
+            // Saved from the address row, to a folder picked there: closed, nothing is.
             Assert.True(address.MapsBox.IsVisible);
             Assert.Equal("1 map changed", address.MapsText.Text);
             string folder = Directory.CreateDirectory(Path.Combine(tab.Provider.GamePath, "..", "my maps")).FullName;
-            Press(address.SaveMapsButton);
-            TestWait.Pump(20);
+            SaveMapsDialog Sheet()
+            {
+                Press(address.SaveMapsButton);
+                return Current();
+            }
+            SaveMapsDialog sheet = Sheet();
+            Assert.False(sheet.SaveButton.IsEnabled);
+            Press(sheet.CancelButton);
+            TestWait.Until(() => !sheet.IsOpen, "the sheet closed");
             Assert.True(map.Changed);
+            sheet = Sheet();
             Dialogs.Folders.Enqueue(folder);
-            Press(address.SaveMapsButton);
+            Pick(sheet, "Choose a folder…");
+            Assert.Equal(folder, sheet.FolderCombo.CurrentValue);
+            Assert.False(sheet.Replaces("legion_bench"));
+            sheet.BoxOf("legion_bench").IsChecked = false;
+            Assert.False(sheet.SaveButton.IsEnabled);
+            sheet.BoxOf("legion_bench").IsChecked = true;
+            Press(sheet.SaveButton);
             TestWait.Until(() => !map.Changed, "the map saved");
             string file = Path.Combine(folder, "legion_bench.ymap");
             Assert.Equal(file, map.File);
-            Assert.Equal("Saved legion_bench to my maps", address.MapsText.Text);
+            Assert.StartsWith("Saved legion_bench to ", address.MapsText.Text);
+            Assert.EndsWith("my maps", address.MapsText.Text);
             Assert.False(address.SaveMapsButton.IsVisible);
             Assert.Equal(2, Ymap.Read(File.ReadAllBytes(file)).Entities.Count);
             Assert.Equal([file], Directory.GetFiles(folder));
 
-            // Saved again it's written over; another map of a name that's there isn't.
+            // Ctrl+S writes it over without asking, as it has its file.
             tab.Maps.Move(bench, At(0, 0, 0));
-            Assert.True(tab.SaveMaps().Wait(0) || !map.Changed || Wait(() => !map.Changed));
-            File.WriteAllText(Path.Combine(folder, "other.ymap"), "mine");
+            window.KeyPressQwerty(PhysicalKey.S, RawInputModifiers.Control);
+            TestWait.Until(() => !map.Changed, "the map saved again");
+
+            // Another whose name is there already says it replaces it; left out, it stays as it is.
+            string theirs = Path.Combine(folder, "other.ymap");
+            File.WriteAllText(theirs, "mine");
             EditedMap other = tab.Maps.New("other");
             Put(tab.Maps, other, Bin, At(0, 0, 0));
-            Task<bool> refused = tab.SaveMaps();
-            TestWait.Until(() => refused.IsCompleted, "the save refused");
-            Assert.False(refused.Result);
-            Assert.StartsWith("other.ymap is already in my maps", address.MapsText.Text);
-            Assert.Equal("mine", File.ReadAllText(Path.Combine(folder, "other.ymap")));
+            tab.Maps.Move(bench, At(1, 0, 0));
+            window.KeyPressQwerty(PhysicalKey.S, RawInputModifiers.Control);
+            sheet = Current();
+            Assert.True(sheet.Replaces("other"));
+            Assert.False(sheet.Replaces("legion_bench"));
+            sheet.BoxOf("other").IsChecked = false;
+            Assert.False(sheet.Replaces("other"));
+            Press(sheet.SaveButton);
+            TestWait.Until(() => !map.Changed, "the one ticked saved");
+            Assert.True(other.Changed);
+            Assert.Equal("mine", File.ReadAllText(theirs));
+
+            // By itself: where it's asked for, under the name given there; not over another map's file.
+            Dialogs.SaveFiles.Enqueue(null);
+            Assert.False(Done(MapSaving.Save(tab.Maps, other)));
+            Assert.Equal(("other.ymap", folder), (Dialogs.Requests[^1].Title, Dialogs.Requests[^1].StartPath));
+            Dialogs.SaveFiles.Enqueue(file);
+            Assert.False(Done(MapSaving.SaveAs(tab.Maps, other)));
+            Assert.Equal("other", other.Name);
+            string away = Directory.CreateDirectory(Path.Combine(folder, "away")).FullName;
+            Dialogs.SaveFiles.Enqueue(Path.Combine(away, "Bins.ymap"));
+            Assert.True(Done(MapSaving.Save(tab.Maps, other)));
+            Assert.Equal(("bins", false, true), (other.Name, other.Changed, File.Exists(Path.Combine(away, "bins.ymap"))));
+            Assert.Equal([away, folder], WorldToolSettings.MapsFolders(tab.Maps.Edition.Id));
+
+            // Each goes back to its own folder until one is picked for both.
+            tab.Maps.Move(bench, At(2, 0, 0));
+            tab.Maps.Move(other.Objects[0], At(2, 0, 0));
+            sheet = Sheet();
+            Assert.Equal("Each in its own folder", sheet.FolderCombo.DisplayText);
+            Pick(sheet, MapSaving.Shorten(away, 50));
+            Assert.Equal(away, sheet.FolderCombo.CurrentValue);
+            Press(sheet.SaveButton);
+            TestWait.Until(() => !map.Changed && !other.Changed, "both saved");
+            Assert.Equal(Path.Combine(away, "legion_bench.ymap"), map.File);
             Renderer(world.Viewport) = null;
             // Nothing unsaved is left for another test's window to ask about.
             foreach (EditedMap open in tab.Maps.Maps.ToArray())
@@ -1051,10 +1107,31 @@ public sealed class MapEditingTests : ExplorerTestBase
         }
         window.Close();
 
-        static bool Wait(Func<bool> done)
+        SaveMapsDialog Current()
         {
-            TestWait.Until(done, "the map saved again");
-            return true;
+            SaveMapsDialog? found = null;
+            TestWait.Until(() => (found = window.OwnedWindows.Prepend(window).SelectMany(each => each.GetVisualDescendants()).OfType<SaveMapsDialog>().FirstOrDefault(each => each.IsOpen)) is not null, "the sheet");
+            return found!;
+        }
+
+        // Clicked, as one that's chosen already has to answer too.
+        static void Pick(SaveMapsDialog sheet, string folder)
+        {
+            FlatComboBoxItem? option = null;
+            sheet.FolderCombo.IsDropDownOpen = true;
+            TestWait.Until(() => (option = sheet.FolderCombo.GetRealizedContainers().OfType<FlatComboBoxItem>().FirstOrDefault(row => row.Label == folder)) is { Bounds.Width: > 0 },
+                "the folders");
+            var top = TopLevel.GetTopLevel(option)!;
+            Point at = option!.TranslatePoint(option.Bounds.Center - option.Bounds.Position, top)!.Value;
+            top.MouseDown(at, MouseButton.Left);
+            top.MouseUp(at, MouseButton.Left);
+            TestWait.Pump(20);
+        }
+
+        static bool Done(Task<bool> save)
+        {
+            TestWait.Until(() => save.IsCompleted, "the save");
+            return save.Result;
         }
     }
 

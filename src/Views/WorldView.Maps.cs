@@ -276,9 +276,8 @@ internal sealed partial class WorldView
     {
         if (maps is not { } all || all.Edition.Game.Module.MapFormat(all.Edition) is not { } format)
             return;
-        string folder = WorldToolSettings.MapsFolder(all.Edition.Id);
         IReadOnlyList<string> files = await Infrastructure.AppServices.Dialogs.PickOpenFilesAsync("Open a map",
-            [new FileFilter("Maps", [$"*{format.Extension}"])], allowMultiple: true, startPath: Directory.Exists(folder) ? folder : null);
+            [new FileFilter("Maps", [$"*{format.Extension}"])], allowMultiple: true, startPath: WorldToolSettings.MapsFolders(all.Edition.Id).FirstOrDefault());
         // The world can have gone while the files were picked.
         foreach (string file in files)
             if (ReferenceEquals(maps, all))
@@ -452,10 +451,10 @@ internal sealed partial class WorldView
         }
         OpenMenu(MapsPanel, at, map.Name, map.File ?? (map.Game is not null ? "One of the game's" : "Not saved yet"), items =>
         {
-            items.Item("save", "Save", () => _ = MapSaving.Save(all, [map]), map.Changed);
-            items.Item("folder", "Save in another folder…", () => _ = MapSaving.Save(all, [map], elsewhere: true), map.Changed || map.File is not null);
-            items.Item("pencil", "Rename", () => MapsPanel.Rename(map), map.Data is null);
+            items.Item("save", "Save", () => _ = MapSaving.Save(all, map), map.Changed);
+            items.Item("folder", "Save as…", () => _ = MapSaving.SaveAs(all, map));
             items.Separator();
+            items.Item("pencil", "Rename", () => MapsPanel.Rename(map), map.Data is null);
             items.Item("x", "Close", () => _ = CloseMap(all, map));
         });
     }
@@ -465,7 +464,7 @@ internal sealed partial class WorldView
     {
         if (map.Changed && this.FindAncestorOfType<ExplorerScreen>() is { } anchor)
         {
-            var file = new UnsavedFile($"{map.Name}.ymap", "World", bridge, () => MapSaving.Save(all, [map]), () => { });
+            var file = new UnsavedFile($"{map.Name}.ymap", "World", bridge, () => MapSaving.Save(all, map), () => { });
             var prompt = new UnsavedFilesDialog([file], "the map closes");
             UnsavedChoice choice = await prompt.Ask(anchor);
             if (choice == UnsavedChoice.Cancel)

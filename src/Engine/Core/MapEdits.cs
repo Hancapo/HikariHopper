@@ -561,6 +561,14 @@ internal sealed class MapEdits
     /// <summary>The game's map of a number (<see cref="WorldEntityId.Map"/>), if it's open.</summary>
     public EditedMap? FindGame(uint map) => maps.FirstOrDefault(open => open.Game == map);
 
+    /// <summary>
+    /// Another map open that has to be saved with one, and isn't yet: that of the low-detail model that stands in for an
+    /// object deleted from it, whose count changed with it, or the other way round. Null for none.
+    /// </summary>
+    public EditedMap? GoesWith(EditedMap map) => maps.FirstOrDefault(other => other != map && other.Changed && (Counts(map, other) || Counts(other, map)));
+
+    private static bool Counts(EditedMap map, EditedMap far) => far.Game is { } number && map.removed.Any(gone => ParentMap(gone) == number);
+
     /// <summary>A map was written to a file, as it is now or, <paramref name="changedSince"/>, as it was.</summary>
     public void Saved(EditedMap map, string file, bool changedSince = false)
     {

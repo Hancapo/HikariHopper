@@ -44,6 +44,10 @@ public class FlatComboBox : ComboBox
     public static readonly DirectProperty<FlatComboBox, int> HighlightedIndexProperty =
         AvaloniaProperty.RegisterDirect<FlatComboBox, int>(nameof(HighlightedIndex), o => o.HighlightedIndex);
 
+    /// <summary>The Lucide icon before what's chosen; none by default.</summary>
+    public static readonly StyledProperty<string> IconNameProperty =
+        AvaloniaProperty.Register<FlatComboBox, string>(nameof(IconName), "");
+
     private static readonly IImmutableSolidColorBrush HoverWell = new ImmutableSolidColorBrush(Ui.Theme.Lighter(Ui.Theme.InsetBg.Color, 1.35));
 
     private string displayText = "";
@@ -57,6 +61,12 @@ public class FlatComboBox : ComboBox
     private Border? popupFrame;
 
     public event EventHandler<int>? Activated;
+
+    public string IconName
+    {
+        get => GetValue(IconNameProperty);
+        set => SetValue(IconNameProperty, value);
+    }
 
     public string DisplayText
     {
