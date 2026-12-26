@@ -10,8 +10,8 @@ namespace HikariHopper.Views;
 
 /// <summary>
 /// The World side's toolbar, over the top of its view (mockup C): the tools (select, move, rotate, scale), whether the
-/// gizmo follows the world's axes or the placement's own and whether it snaps, framing what's selected, and undo and
-/// redo. Each group is a strip of segments, as the model viewer's tool strip is; the tool in hand and the switches that
+/// gizmo follows the world's axes or the placement's own and whether it snaps, framing what's selected, and undo and redo.
+/// Each group is a strip of segments, as the model viewer's tool strip is; the tool in hand and the switches that
 /// are on are pressed in. What it sets is <see cref="WorldToolSettings"/>'s.
 /// </summary>
 internal sealed class WorldToolbar : Border

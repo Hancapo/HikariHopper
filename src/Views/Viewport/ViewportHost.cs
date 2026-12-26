@@ -556,6 +556,13 @@ internal sealed partial class ViewportHost : NativeControlHost
     /// <summary>Whether a frame that asked for the next at <paramref name="chainedAt"/> has had it by <paramref name="now"/> or never will.</summary>
     internal static bool ChainLapsed(long chainedAt, long now) => Stopwatch.GetElapsedTime(chainedAt, now).TotalSeconds > ChainPatience;
 
+    /// <summary>Draws a frame at once, for a view whose size is on its way somewhere: its own wait for the window's messages to run out.</summary>
+    internal void DrawNow()
+    {
+        if (!drawing && hwnd != 0)
+            Draw();
+    }
+
     private void Draw()
     {
         // Frames are drawn on this (UI) thread; the streaming workers filling the cores held them back 30 to 100 ms at a

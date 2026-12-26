@@ -145,6 +145,11 @@ internal sealed class GtaWorldIndex : WorldIndex
 
     public override IReadOnlyList<WorldObject> Objects { get; }
 
+    private IReadOnlyList<WorldObjectFolder>? objectFolders;
+
+    // Made the first time the shelf shows them.
+    public override IReadOnlyList<WorldObjectFolder> ObjectFolders => objectFolders ??= GtaObjectFolders.Of(Objects);
+
     public override string Fingerprint { get; }
 
     protected override void Close()
@@ -700,7 +705,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     };
 
     /// <summary>HikariHopper's GTA V world cache format: change it whenever what's cached changes.</summary>
-    private const string CacheVersion = "hh-gta-world-16";
+    private const string CacheVersion = "hh-gta-world-17";
 
     /// <summary>How many levels' caches are kept for a game: the ones read or made last.</summary>
     internal const int CachedLevels = 3;
@@ -814,7 +819,7 @@ internal sealed class GtaWorldIndex : WorldIndex
 internal static class GtaWorldCatalog
 {
     private sealed record Archetype(WorldAssetKey Asset, Vector3 Center, float Radius, float Distance, ArchetypeFlags Flags, ArchetypeAssetType Type,
-        bool Animated, uint TimeFlags);
+        bool Animated, uint TimeFlags, string Source);
 
     public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, InteriorAmbient> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
         TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales, WorldObject[] Objects)
@@ -844,7 +849,7 @@ internal static class GtaWorldCatalog
             if (++done % 64 == 0 || done == total)
                 report(new WorldProgress(stage, Math.Clamp(done / (double)total, 0, 1)));
         }
-        foreach ((_, Ytyp? ytyp) in Decoded(types, data => Ytyp.Read(data), cancellation))
+        foreach ((GameFile source, Ytyp? ytyp) in Decoded(types, data => Ytyp.Read(data), cancellation))
         {
             Progress("Reading the archetypes");
             if (ytyp is null)
@@ -870,7 +875,7 @@ internal static class GtaWorldCatalog
                 // A tree by its flag, or by the special attribute the flag replaced, which the game still reads as one.
                 ArchetypeFlags flags = archetype.SpecialAttribute == ArchetypeSpecialAttribute.TreeDeprecated ? archetype.Flags | ArchetypeFlags.IsTree : archetype.Flags;
                 archetypes[name] = new Archetype(key, archetype.BoundingSphere.Center, archetype.BoundingSphere.Radius, archetype.LodDistance,
-                    flags, archetype.AssetType, archetype.ClipDictionary.Value != 0 && (archetype.Flags & ArchetypeFlags.HasAnim) != 0, hours);
+                    flags, archetype.AssetType, archetype.ClipDictionary.Value != 0 && (archetype.Flags & ArchetypeFlags.HasAnim) != 0, hours, source.VirtualPath);
             }
         }
         var nodes = new List<WorldLodNode>();
@@ -950,7 +955,7 @@ internal static class GtaWorldCatalog
                 models.Add((file.NameHash.Value, extension));
             }
         return [.. archetypes.Where(entry => names.ContainsKey(entry.Key) && models.Contains((entry.Value.Asset.Hash, entry.Value.Asset.Extension)))
-            .Select(entry => new WorldObject(entry.Key, names[entry.Key], entry.Value.Asset, entry.Value.Radius))
+            .Select(entry => new WorldObject(entry.Key, names[entry.Key], entry.Value.Asset, entry.Value.Radius, entry.Value.Source))
             .OrderBy(placeable => placeable.Name, StringComparer.Ordinal)];
     }
 
@@ -1295,6 +1300,12 @@ internal static class GtaWorldCache
                 writer.Write(scale.Natural);
                 writer.Write(scale.Artificial);
             }
+            // The files that define them, each once: thousands are from the same one.
+            string[] sources = [.. objects.Select(placeable => placeable.Source).Distinct()];
+            var sourceIndex = sources.Index().ToDictionary(entry => entry.Item, entry => entry.Index, StringComparer.Ordinal);
+            writer.Write(sources.Length);
+            foreach (string source in sources)
+                writer.Write(source);
             writer.Write(objects.Count);
             foreach (WorldObject placeable in objects)
             {
@@ -1302,6 +1313,7 @@ internal static class GtaWorldCache
                 writer.Write(placeable.Name);
                 Write(writer, placeable.Asset);
                 writer.Write(placeable.Radius);
+                writer.Write(sourceIndex[placeable.Source]);
             }
         }
         File.Move(temporary, path, overwrite: true);
@@ -1401,15 +1413,21 @@ internal static class GtaWorldCache
             var scales = new Dictionary<WorldEntityId, (byte Natural, byte Artificial)>(scaled);
             for (int i = 0; i < scaled; i++)
                 scales[new WorldEntityId(reader.ReadUInt32(), reader.ReadInt32())] = (reader.ReadByte(), reader.ReadByte());
+            int sourceCount = reader.ReadInt32();
+            if (sourceCount is < 0 or > 1_000_000)
+                return null;
+            var sources = new string[sourceCount];
+            for (int i = 0; i < sourceCount; i++)
+                sources[i] = reader.ReadString();
             int placeable = reader.ReadInt32();
             if (placeable is < 0 or > 10_000_000)
                 return null;
             var objects = new WorldObject[placeable];
             for (int i = 0; i < placeable; i++)
-                objects[i] = new WorldObject(reader.ReadUInt32(), reader.ReadString(), ReadAsset(reader), reader.ReadSingle());
+                objects[i] = new WorldObject(reader.ReadUInt32(), reader.ReadString(), ReadAsset(reader), reader.ReadSingle(), sources[reader.ReadInt32()]);
             return (maps, nodes, ambients, interiors, boxes, scales, objects);
         }
-        catch (Exception error) when (error is IOException or EndOfStreamException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception error) when (error is IOException or EndOfStreamException or UnauthorizedAccessException or ArgumentException or IndexOutOfRangeException)
         {
             return null;
         }

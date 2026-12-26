@@ -18,6 +18,8 @@ public enum WorldTool
 public static class WorldToolSettings
 {
     public const string ToolbarKey = "world/toolbar";
+    public const string ObjectsKey = "world/objects";
+    public const string ObjectsHeightKey = "world/objectsHeight";
     public const string ToolKey = "world/tool";
     public const string LocalKey = "world/localSpace";
     public const string SnapKey = "world/snap";
@@ -30,6 +32,20 @@ public static class WorldToolSettings
     {
         get => AppSettings.GetInt(ToolbarKey, 0) != 0;
         set => Set(ToolbarKey, Toolbar ? 1 : 0, value ? 1 : 0);
+    }
+
+    /// <summary>Whether the shelf of the game's objects is open under the world; off by default.</summary>
+    public static bool Objects
+    {
+        get => AppSettings.GetInt(ObjectsKey, 0) != 0;
+        set => Set(ObjectsKey, Objects ? 1 : 0, value ? 1 : 0);
+    }
+
+    /// <summary>How tall that shelf is, its margins included; two rows of objects by default.</summary>
+    public static int ObjectsHeight
+    {
+        get => AppSettings.GetInt(ObjectsHeightKey, 328);
+        set => Set(ObjectsHeightKey, ObjectsHeight, value);
     }
 
     /// <summary>The tool in hand; Select by default, and while the toolbar is hidden.</summary>

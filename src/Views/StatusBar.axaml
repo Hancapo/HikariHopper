@@ -80,6 +80,18 @@
         <c:ChromeToolButton Name="ToolbarButton" Width="28" Height="18" Bordered="False" InWell="True" IconKind="toolbar"
                             IconSize="13" CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Toolbar" />
       </Border>
+      <!-- For a world whose objects are listed: what slides their shelf up from under the world (O), raised while it's open. -->
+      <Border Name="ObjectsWell" Height="22" Padding="2" VerticalAlignment="Center" IsVisible="False"
+              Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}">
+        <Panel>
+          <c:ChromeToolButton Name="ObjectsButton" Height="18" Padding="27,0,23,0" Bordered="False" InWell="True" Text="Objects"
+                              CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Objects" />
+          <c:LucideIcon Name="ObjectsIcon" IconName="box" Width="12" Height="12" Margin="9,0,0,0" Weight="1.6"
+                        HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" />
+          <c:LucideIcon Name="ObjectsChevron" IconName="chevron-up" Width="9" Height="9" Margin="0,0,8,0" Weight="1.6"
+                        HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False" />
+        </Panel>
+      </Border>
       <Panel Name="Count">
         <TextBlock Name="ItemCountText" Text="{Binding VisibleCount, Converter={x:Static v:ViewConverters.ItemCount}}" />
         <TextBlock Name="WorldText" IsVisible="False" Text="{Binding WorldStatus}" />

@@ -412,6 +412,9 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     /// <summary>Every object the game's maps can place, by name; none for a game whose objects aren't listed yet.</summary>
     public virtual IReadOnlyList<WorldObject> Objects => [];
 
+    /// <summary>Those objects in folders, by what they're for or where they're from; none for a game whose objects aren't listed.</summary>
+    public virtual IReadOnlyList<WorldObjectFolder> ObjectFolders => [];
+
     /// <summary>What the index was made from (<see cref="GameWorld.Fingerprint(string, string)"/>), for what else is kept of it; empty for none.</summary>
     public virtual string Fingerprint => "";
 

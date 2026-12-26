@@ -127,7 +127,15 @@ internal sealed class WorldView : UserControl
                 Loading,
             },
         };
-        Content = new Panel { Children = { Viewport, Cover } };
+        Shelf = new ObjectShelf();
+        drawer = new BottomDrawer(Shelf, ObjectShelf.LeastHeight) { OpenHeight = WorldToolSettings.ObjectsHeight };
+        drawer.Moved += Viewport.DrawNow;
+        drawer.Resized += height => WorldToolSettings.ObjectsHeight = (int)height;
+        Shelf.Left += Viewport.FocusViewport;
+        Shelf.OpenRequested += OpenObject;
+        Shelf.MenuRequested += OpenObjectMenu;
+        DockPanel.SetDock(drawer, Dock.Bottom);
+        Content = new Panel { Children = { new DockPanel { Children = { drawer, Viewport } }, Cover } };
         Background = Ui.Theme.WindowBg;
         Viewport.Started += _ =>
         {
@@ -198,6 +206,11 @@ internal sealed class WorldView : UserControl
     /// <summary>The strip's window over the viewport; for tests.</summary>
     internal ViewportOverlay StripOverlay => stripOverlay;
 
+    /// <summary>The shelf of the game's objects, which slides up under the view (<see cref="WorldToolSettings.Objects"/>).</summary>
+    internal ObjectShelf Shelf { get; }
+
+    private readonly BottomDrawer drawer;
+
     /// <summary>The loading screen, shown while the world's index is made.</summary>
     internal Panel Cover { get; }
 
@@ -248,9 +261,63 @@ internal sealed class WorldView : UserControl
     /// </summary>
     internal void OpenMenu(WorldPlacement placement, Point at)
     {
-        menu?.Close();
         if (bridge is not { } model)
             return;
+        OpenMenu(this, at, placement.Name, placement.Detail, items =>
+        {
+            items.Item("box", "Open model", () => model.OpenWorldModel(placement.Model!), placement.Model is not null);
+            items.Item("folder", "Show model in Files", () => model.ShowWorldFile(placement.Model!), placement.Model is not null);
+            items.Item("map", "Show map file in Files", () => model.ShowWorldFile(placement.Map!), placement.Map is not null);
+            items.Separator();
+            items.Item("copy", "Copy name", () => model.CopyWorldText(placement.Name, "name"));
+            items.Item("copy", "Copy coordinates", () => model.CopyWorldText(placement.Coordinates, "coordinates"));
+        });
+    }
+
+    // An object of the shelf's: its model, as the game's files have it.
+    private WorldFile? ModelOf(WorldObject item) => streamed?.Locate(item.Asset.Hash, item.Asset.Extension);
+
+    private void OpenObject(WorldObject item)
+    {
+        if (ModelOf(item) is { } file)
+            bridge?.OpenWorldModel(file);
+    }
+
+    private void OpenObjectMenu(WorldObject item, Point at)
+    {
+        if (bridge is not { } model)
+            return;
+        WorldFile? file = ModelOf(item);
+        OpenMenu(Shelf, at, item.Name, string.Join(" · ", new[] { file?.Name, item.File }.Where(name => name is { Length: > 0 })), items =>
+        {
+            items.Item("box", "Open model", () => model.OpenWorldModel(file!), file is not null);
+            items.Item("folder", "Show model in Files", () => model.ShowWorldFile(file!), file is not null);
+            items.Separator();
+            items.Item("copy", "Copy name", () => model.CopyWorldText(item.Name, "name"));
+        });
+    }
+
+    // What a menu's rows are added with.
+    private sealed class MenuItems(StackPanel rows, Action close)
+    {
+        public void Separator() => rows.Children.Add(new RetroMenuSeparator());
+
+        public void Item(string icon, string text, Action action, bool enabled = true)
+        {
+            var row = new PartsPanel.MenuRowItem(icon, text, "") { IsEnabled = enabled };
+            row.Triggered += () =>
+            {
+                close();
+                action();
+            };
+            rows.Children.Add(row);
+        }
+    }
+
+    // A menu over the view at a point of a control: what it's for, its name over a line of its own, then its rows.
+    private void OpenMenu(Control over, Point at, string name, string detail, Action<MenuItems> fill)
+    {
+        menu?.Close();
         var items = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 280 };
         items.Children.Add(new StackPanel
         {
@@ -260,7 +327,7 @@ internal sealed class WorldView : UserControl
             {
                 new TextBlock
                 {
-                    Text = placement.Name,
+                    Text = name,
                     FontFamily = Ui.Theme.UiFont,
                     FontSize = Ui.Theme.FontSize,
                     FontWeight = Avalonia.Media.FontWeight.SemiBold,
@@ -268,31 +335,17 @@ internal sealed class WorldView : UserControl
                 },
                 new TextBlock
                 {
-                    Text = placement.Detail,
+                    Text = detail,
                     FontFamily = Ui.Theme.MonoFont,
                     FontSize = Ui.Theme.SmallFontSize,
                     Foreground = Ui.Theme.TextDim,
                 },
             },
         });
-        items.Children.Add(new RetroMenuSeparator());
-        void Item(string icon, string text, Action action, bool enabled = true)
-        {
-            var row = new PartsPanel.MenuRowItem(icon, text, "") { IsEnabled = enabled };
-            row.Triggered += () =>
-            {
-                menu?.Close();
-                action();
-            };
-            items.Children.Add(row);
-        }
-        Item("box", "Open model", () => model.OpenWorldModel(placement.Model!), placement.Model is not null);
-        Item("folder", "Show model in Files", () => model.ShowWorldFile(placement.Model!), placement.Model is not null);
-        Item("map", "Show map file in Files", () => model.ShowWorldFile(placement.Map!), placement.Map is not null);
-        items.Children.Add(new RetroMenuSeparator());
-        Item("copy", "Copy name", () => model.CopyWorldText(placement.Name, "name"));
-        Item("copy", "Copy coordinates", () => model.CopyWorldText(placement.Coordinates, "coordinates"));
-        menu = DropdownWindow.OpenAt(this, at, items);
+        var rows = new MenuItems(items, () => menu?.Close());
+        rows.Separator();
+        fill(rows);
+        menu = DropdownWindow.OpenAt(over, at, items);
         if (menu is not null)
             menu.Closed += (_, _) => menu = null;
     }
@@ -346,11 +399,27 @@ internal sealed class WorldView : UserControl
 
     private void OnWorldSpotRequested(object? sender, EventArgs e) => Place();
 
-    private void OnToolsChanged() => ShowTools();
+    private void OnToolsChanged()
+    {
+        bool switched = objects != WorldToolSettings.Objects;
+        objects = WorldToolSettings.Objects;
+        drawer.OpenHeight = WorldToolSettings.ObjectsHeight;
+        ShowTools(slide: switched);
+        if (!switched)
+            return;
+        // The shelf opened takes the keyboard, to type what to look for; closed, the view has it again.
+        if (drawer.Shown)
+            Shelf.FocusSearch();
+        else if (bridge is { InWorld: true })
+            Viewport.FocusViewport();
+    }
+
+    // Whether the shelf was switched on, as last seen.
+    private bool objects = WorldToolSettings.Objects;
 
     /// <summary>
-    /// A key pressed in the view: T shows or hides the toolbar; with it shown, 1 to 4 take a tool and F frames what's
-    /// selected. W, A, S, D, Q and E fly the camera, so the tools have numbers.
+    /// A key pressed in the view: T shows or hides the toolbar, and O opens or closes the shelf of objects; with the
+    /// toolbar shown, 1 to 4 take a tool and F frames what's selected. W, A, S, D, Q and E fly the camera, so the tools have numbers.
     /// </summary>
     internal void Shortcut(char key)
     {
@@ -359,6 +428,11 @@ internal sealed class WorldView : UserControl
         if (key == 'T')
         {
             WorldToolSettings.Toolbar = !WorldToolSettings.Toolbar;
+            return;
+        }
+        if (key == 'O' && HasObjects)
+        {
+            WorldToolSettings.Objects = !WorldToolSettings.Objects;
             return;
         }
         if (!WorldToolSettings.Toolbar)
@@ -375,17 +449,22 @@ internal sealed class WorldView : UserControl
     }
 
     /// <summary>
-    /// Shows the toolbar over the view while it's switched on and, with a placement picked, the strip that names it.
+    /// Shows the toolbar over the view while it's switched on and, with a placement picked, the strip that names it; and
+    /// the shelf of objects under it, sliding there with <paramref name="slide"/>.
     /// </summary>
-    private void ShowTools()
+    private void ShowTools(bool slide = false)
     {
         Rendering.WorldPick? picked = Viewport.Renderer?.WorldPicked;
         selectionName = picked is not null ? bridge?.DescribePlacement(picked)?.Name : null;
         ShowValues();
         bool shown = WorldToolSettings.Toolbar && bridge is { InWorld: true };
+        drawer.Show(bridge is { InWorld: true } && HasObjects && WorldToolSettings.Objects && !Cover.IsVisible, slide);
         toolbarOverlay.IsWanted = shown;
         stripOverlay.IsWanted = shown && selectionName is not null;
     }
+
+    /// <summary>Whether the world's game lists its objects.</summary>
+    private bool HasObjects => streamed is { Objects.Count: > 0 };
 
     // The strip's values as the picked placement now stands, and what the toolbar can do.
     private void ShowValues()
@@ -558,6 +637,7 @@ internal sealed class WorldView : UserControl
         streamer = null;
         streamed = index;
         Viewport.Renderer?.ClearWorld();
+        Shelf.World = index;
         // What was moved went with the world.
         edits.Clear();
         taken = Rendering.GizmoHandle.None;
