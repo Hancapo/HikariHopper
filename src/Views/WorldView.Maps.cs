@@ -84,6 +84,7 @@ internal sealed partial class WorldView
         if (maps is not null && streamed is not null)
             maps.Show(streamed);
         MapsPanel.Maps = maps;
+        Properties.Use(maps?.Edition.Game.Module.MapFormat(maps.Edition));
         lookedUp.Clear();
         parentFound = null;
         mapsOpen = [.. maps?.Maps ?? []];
@@ -127,15 +128,15 @@ internal sealed partial class WorldView
     private void TellStreamer()
     {
         placedRevision = maps?.Revision ?? -1;
-        var (shown, hidden, lights) = maps?.Drawn() ?? ([], [], []);
-        streamer?.SetPlaced(shown, carried?.Node, hidden, lights);
-        // Those whose light is another than it was are lit again where they stand.
-        Viewport.Renderer?.RefreshWorldPlacements([.. lights.Where(entry => !placedLights.TryGetValue(entry.Key, out var was) || was != entry.Value).Select(entry => entry.Key),
-            .. placedLights.Keys.Where(node => !lights.ContainsKey(node))]);
-        placedLights = lights;
+        var (shown, hidden, looks) = maps?.Drawn() ?? ([], [], []);
+        streamer?.SetPlaced(shown, carried?.Node, hidden, looks);
+        // Those that look otherwise than they did are drawn so where they stand.
+        Viewport.Renderer?.RefreshWorldPlacements([.. looks.Where(entry => !placedLooks.TryGetValue(entry.Key, out var was) || was != entry.Value).Select(entry => entry.Key),
+            .. placedLooks.Keys.Where(node => !looks.ContainsKey(node))]);
+        placedLooks = looks;
     }
 
-    private Dictionary<WorldLodNode, (byte Natural, byte Artificial)> placedLights = new(ReferenceEqualityComparer.Instance);
+    private Dictionary<WorldLodNode, ObjectLook> placedLooks = new(ReferenceEqualityComparer.Instance);
 
     // ---------------- Placing ----------------
 

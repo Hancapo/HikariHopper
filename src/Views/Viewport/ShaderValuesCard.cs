@@ -114,6 +114,9 @@ internal sealed class ScrubField : Border
     /// <summary>What the fill spans, for a slider; none for a segment.</summary>
     public (float Min, float Max)? Range { get; set; }
 
+    /// <summary>How far a drag can take the number, for one that isn't a slider.</summary>
+    public (float Least, float Most)? Limits { get; init; }
+
     /// <summary>The number shown.</summary>
     public float Value
     {
@@ -207,6 +210,8 @@ internal sealed class ScrubField : Border
         float next = pressedValue + dx * (step is { } own ? own * (fine ? .1f : 1) : Step(pressedValue, fine));
         // Rounded to what a slider shows, so a drag back lands where it started.
         next = float.Parse(Format(next), CultureInfo.InvariantCulture);
+        if (Limits is var (lowest, highest))
+            next = Math.Clamp(next, lowest, highest);
         if (step is not null && Range is var (least, most))
         {
             float across = Bounds.Width > 0 ? (most - least) / (float)Bounds.Width : 1;

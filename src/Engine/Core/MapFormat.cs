@@ -1,4 +1,5 @@
 using System.Numerics;
+using HikariHopper.Rendering.World;
 
 namespace HikariHopper.Core;
 
@@ -10,6 +11,12 @@ internal abstract class MapFormat
 
     /// <summary>The flags an object placed in a map is given.</summary>
     public virtual uint NewFlags => 0;
+
+    /// <summary>What an object's flags say of it.</summary>
+    public virtual MapFlags Flags => MapFlags.None;
+
+    /// <summary>How much an object matters, by the number its map has for it: what the game loads whatever happens is the first.</summary>
+    public virtual IReadOnlyList<string> Priorities => [];
 
     /// <summary>
     /// The file of a map as it now is. One opened from a file keeps everything in it but what was changed.
@@ -41,7 +48,43 @@ internal sealed record MapEntity(int Index, uint Hash, Matrix4x4 Transform, floa
 
     /// <summary>Its level of detail, as the game's modders call it.</summary>
     public string Level { get; init; } = "";
+
+    /// <summary>How much it matters (<see cref="MapFormat.Priorities"/>).</summary>
+    public int Priority { get; init; }
+
+    /// <summary>The number its map tells it from its other objects by.</summary>
+    public uint Guid { get; init; }
+
+    /// <summary>What else it has, as it's called: a ladder, a particle effect.</summary>
+    public IReadOnlyList<string> Extensions { get; init; } = [];
+
+    /// <summary>What its map says of it, seen from <paramref name="distance"/>.</summary>
+    public ObjectValues Values(float distance) => new(distance, Light.Natural, Light.Artificial)
+    {
+        Flags = Flags, Tint = Tint, Priority = Priority, ChildDistance = ChildDistance, Guid = Guid,
+    };
 }
+
+/// <summary>What the flags of a game's map objects say.</summary>
+/// <param name="Places">What the objects are seen in besides the view itself, and the flags that leave one out of it or keep it to it.</param>
+/// <param name="Groups">The other flags, under what they're about.</param>
+/// <param name="Kept">Those that say how the map is put together: they stay as they are.</param>
+internal sealed record MapFlags(IReadOnlyList<MapFlagPlace> Places, IReadOnlyList<MapFlagGroup> Groups, uint Kept)
+{
+    public static readonly MapFlags None = new([], [], 0);
+
+    /// <summary>Those with a name here.</summary>
+    public uint Named => Places.Aggregate(0u, (all, place) => all | place.Hidden | place.Only) | Groups.SelectMany(group => group.Flags).Aggregate(0u, (all, flag) => all | flag.Bit);
+}
+
+/// <summary>Something objects are seen in: shadows, or water's reflections.</summary>
+internal sealed record MapFlagPlace(string Name, uint Hidden, uint Only, string Tip);
+
+/// <summary>Flags about the same thing.</summary>
+internal sealed record MapFlagGroup(string Name, IReadOnlyList<MapFlag> Flags);
+
+/// <summary>A flag, and what it does.</summary>
+internal sealed record MapFlag(string Name, uint Bit, string Tip);
 
 /// <summary>What a map says of one of its objects besides where it stands.</summary>
 /// <param name="Distance">How far it's seen from, in metres.</param>
@@ -51,5 +94,18 @@ internal readonly record struct ObjectValues(float Distance, byte Natural = 255,
 {
     public uint Flags { get; init; }
 
+    /// <summary>The row of its model's colours it takes.</summary>
     public uint Tint { get; init; }
+
+    /// <summary>How much it matters (<see cref="MapFormat.Priorities"/>).</summary>
+    public int Priority { get; init; }
+
+    /// <summary>For one that takes the place of others from afar, how far those are seen from.</summary>
+    public float ChildDistance { get; init; }
+
+    /// <summary>The number its map tells it from its other objects by.</summary>
+    public uint Guid { get; init; }
+
+    /// <summary>What the world shows of them where the object stands.</summary>
+    public ObjectLook Look => new(Natural, Artificial, Flags, Tint);
 }

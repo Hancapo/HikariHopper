@@ -298,15 +298,15 @@ public sealed class MapEditingTests : ExplorerTestBase
         edits.Set(first, first.Values with { Distance = 90 });
         edits.Set(second, second.Values with { Natural = 100, Artificial = 20 });
         Assert.True(area.Changed);
-        var (shown, hidden, lights) = edits.Drawn();
+        var (shown, hidden, looks) = edits.Drawn();
         Assert.Equal((first.Node, 90f), (Assert.Single(shown).Node, shown[0].Distance));
         Assert.Equal([first.Node.Id], hidden);
-        Assert.Equal((second.Node, ((byte)100, (byte)20)), (Assert.Single(lights).Key, lights.Values.Single()));
+        Assert.Equal((second.Node, new ObjectLook(100, 20, second.Values.Flags, 3)), (Assert.Single(looks).Key, looks.Values.Single()));
 
         // Another like one of the game's is on its own: nothing stands in for it from afar.
         PlacedObject copy = edits.Copy(second);
         edits.Add(area, copy);
-        Assert.Equal((second.Transform, second.Values, null), (copy.Transform, copy.Values, copy.Entity));
+        Assert.Equal((second.Transform, second.Values with { Guid = copy.Values.Guid }, null), (copy.Transform, copy.Values, copy.Entity));
         Assert.True(copy.Node.Placed);
 
         Ymap now = Ymap.Read(format.Write(area));
@@ -320,6 +320,54 @@ public sealed class MapEditingTests : ExplorerTestBase
         // What wasn't changed is as it was.
         Assert.Equal(new Vector3(0, 0, 0), entities[0].Position);
         Assert.True(now.StreamingExtents.Minimum.X <= -90);
+    }
+
+    [Theory]
+    [InlineData(GameTarget.Legacy)]
+    [InlineData(GameTarget.Enhanced)]
+    public void An_objects_flags_and_the_rest_are_changed_drawn_and_saved(GameTarget target)
+    {
+        Wall world = GameWorldOf(Path.GetTempPath(), target);
+        var format = new GtaMapFormat(target);
+        MapEdits edits = Edits();
+        EditedMap Open(string name)
+        {
+            byte[] data = world.ReadMap(Number(name))!;
+            return edits.Open(name, data, format.Read(data, world.FindObject), world, Number(name), null);
+        }
+        EditedMap area = Open("area"), lod = Open("area_lod");
+        PlacedObject near = area.Objects[1], bin = area.Objects[2], far = lod.Objects[0];
+        Assert.Equal((8u, 0, 11u, 60f), (near.Values.Flags, near.Values.Priority, near.Values.Guid, far.Values.ChildDistance));
+        // No flag has two names, and none that says how a map's put together has one.
+        uint[] named = [.. format.Flags.Places.SelectMany(place => new[] { place.Hidden, place.Only }), .. format.Flags.Groups.SelectMany(group => group.Flags).Select(flag => flag.Bit)];
+        Assert.Equal(named.Length, System.Numerics.BitOperations.PopCount(format.Flags.Named));
+        Assert.Equal(0u, format.Flags.Named & format.Flags.Kept);
+
+        // Its flags and tint are drawn where it stands, as the world has it; the rest is only its map's.
+        const uint NoShadow = (uint)YmapEntityFlags.DontRenderInShadows;
+        edits.Set(near, near.Values with { Flags = NoShadow, Tint = 5 });
+        edits.Set(bin, bin.Values with { Priority = 2, Guid = 77 });
+        edits.Set(far, far.Values with { ChildDistance = 80 });
+        var (shown, _, looks) = edits.Drawn();
+        Assert.Empty(shown);
+        Assert.Equal((near.Node, new ObjectLook(255, 255, NoShadow, 5)), (Assert.Single(looks).Key, looks.Values.Single()));
+        var set = new WorldCullSet([near.Node, bin.Node]);
+        Assert.True((set.Passes[0] & WorldRenderPass.Shadows) != 0);
+        set.Look = node => looks.TryGetValue(node, out ObjectLook look) ? look : null;
+        Assert.Equal(5, set.Move(near.Node)!.Normal[0].M41);
+        Assert.Equal((false, true), ((set.Passes[0] & WorldRenderPass.Shadows) != 0, (set.Passes[1] & WorldRenderPass.Shadows) != 0));
+
+        // Another like one stands in for nothing, under a number of its own.
+        PlacedObject copy = edits.Copy(far);
+        Assert.Equal((0f, true), (copy.Values.ChildDistance, copy.Values.Guid != far.Values.Guid));
+
+        EntityDef[] saved = [.. Ymap.Read(format.Write(area)).Entities.Cast<EntityDef>()];
+        // What says its low-detail parent is in another map stays, whatever the flags are.
+        Assert.Equal((YmapEntityFlags.LodIsInParentMapData | YmapEntityFlags.DontRenderInShadows, 5u), (saved[1].Flags, saved[1].TintValue));
+        Assert.Equal(EntityParentKind.ParentMap, saved[1].Parent.Kind);
+        Assert.Equal((YmapPriorityLevel.OptionalMedium, 77u), (saved[2].PriorityLevel, saved[2].Guid));
+        Assert.Equal((YmapEntityFlags.LodIsInParentMapData, 1u, YmapPriorityLevel.Required), (saved[0].Flags, saved[0].Guid, saved[0].PriorityLevel));
+        Assert.Equal(80, ((EntityDef)Assert.Single(Ymap.Read(format.Write(lod)).Entities)).ChildLodDistance);
     }
 
     [Fact]
@@ -438,6 +486,54 @@ public sealed class MapEditingTests : ExplorerTestBase
             world.MapsPanel.Click(world.MapsPanel.Lines.Single(line => line.Object == bin), chevron: false, twice: false);
             Assert.Equal([1f, 1f], new[] { bench, bin }.Select(each => each.Transform.Translation.Z));
             Assert.Equal((1f, false), (Number(ObjectField.PositionZ), panel.Field(ObjectField.ScaleXY).IsEnabled));
+
+            // Its flags: a place it's seen in, another flag, or all as a number, each one step to undo.
+            Assert.Equal(("None on", 0u, 0), (panel.FlagsCount, panel.FlagsValue.Value, panel.Priority.SelectedIndex));
+            Assert.True(panel.Priority.IsEnabled);
+            panel.PlaceSwitch("Shadows").Pick(2);
+            Assert.Equal((uint)YmapEntityFlags.OnlyRenderInShadows, bin.Values.Flags);
+            panel.PlaceSwitch("Shadows").Pick(1);
+            Assert.Equal(((uint)YmapEntityFlags.DontRenderInShadows, 1, "1 on"), (bin.Values.Flags, panel.PlaceSwitch("Shadows").SelectedIndex, panel.FlagsCount));
+            void Click(SquareCheckBox box) => box.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Click(panel.FlagBox("Fixed in place"));
+            Assert.Equal(((uint)(YmapEntityFlags.DontRenderInShadows | YmapEntityFlags.IsFixed), "2 on"), (bin.Values.Flags, panel.FlagsCount));
+            panel.SetOpen("Flags", true);
+            TestWait.Pump(50);
+            void Put(WholeNumberField field, string text)
+            {
+                field.Focus();
+                field.Text = text;
+                window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            }
+            Put(panel.FlagsValue, "nothing");
+            Assert.Equal("4194336", panel.FlagsValue.Text);
+            // One of how the map's put together isn't taken.
+            Put(panel.FlagsValue, "0x28");
+            Assert.Equal((32u, "32"), (bin.Values.Flags, panel.FlagsValue.Text));
+            // Of several, a flag only some have is neither on nor off, and clicked it's on for all.
+            uint before = bench.Values.Flags;
+            world.MapsPanel.Click(world.MapsPanel.Lines.Single(line => line.Object == bench), chevron: false, twice: false, KeyModifiers.Control);
+            Assert.Equal((null, null, "", false), (panel.FlagBox("Fixed in place").IsChecked, panel.FlagsValue.Value, panel.FlagsCount, panel.Guid.IsEnabled));
+            Click(panel.FlagBox("Fixed in place"));
+            Assert.Equal((32u, before | 32), (bin.Values.Flags, bench.Values.Flags));
+            Undo();
+            Assert.Equal((32u, before), (bin.Values.Flags, bench.Values.Flags));
+            world.MapsPanel.Click(world.MapsPanel.Lines.Single(line => line.Object == bin), chevron: false, twice: false);
+            for (int i = 0; i < 4; i++)
+                Undo();
+            Assert.Equal(0u, bin.Values.Flags);
+
+            // What's seldom changed.
+            panel.SetOpen("Flags", false);
+            panel.SetOpen("Advanced", true);
+            TestWait.Pump(50);
+            Type(ObjectField.Tint, "300");
+            Put(panel.Guid, "123456789");
+            Assert.Equal((255u, 123456789u, false), (bin.Values.Tint, bin.Values.Guid, panel.Field(ObjectField.ChildDistance).IsEnabled));
+            Undo();
+            Undo();
+            Assert.Equal((3u, 21u, 3f), (bin.Values.Tint, bin.Values.Guid, Number(ObjectField.Tint)));
+            panel.SetOpen("Advanced", false);
 
             // Another like it, picked, in its map.
             panel.Copy.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));

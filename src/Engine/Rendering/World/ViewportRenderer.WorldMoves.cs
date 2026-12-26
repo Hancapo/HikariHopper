@@ -62,7 +62,7 @@ internal sealed unsafe partial class ViewportRenderer
                 worldPicks[i] = worldPicks[i] with { Transform = WorldTransformOf(worldPicks[i].Node, worldPicks[i].Instance) };
     }
 
-    /// <summary>Takes what's told of placements as they're prepared, their light, again (<see cref="WorldAmbientScale"/>).</summary>
+    /// <summary>Takes what's told of placements as they're prepared, their light and look, again (<see cref="WorldAmbientScale"/>, <see cref="WorldLook"/>).</summary>
     public void RefreshWorldPlacements(IReadOnlyCollection<WorldLodNode> nodes)
     {
         if (nodes.Count > 0)

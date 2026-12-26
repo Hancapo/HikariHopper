@@ -41,9 +41,6 @@ internal sealed class PlacedObject
     /// <summary>Where it stands, turned and scaled as it is.</summary>
     public Matrix4x4 Transform { get; internal set; }
 
-    /// <summary>The number a map tells it from its other objects by.</summary>
-    public uint Guid { get; } = BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(4));
-
     /// <summary>Its bounding sphere where it stands.</summary>
     public (Vector3 Center, float Radius) Sphere
     {
@@ -299,12 +296,19 @@ internal sealed class MapEdits
     }
 
     /// <summary>An object ready to be placed, in no map yet, at a transform.</summary>
-    public PlacedObject Make(WorldObject item, Matrix4x4 at) => Make(item, at, new ObjectValues(item.Distance) { Flags = newFlags });
+    public PlacedObject Make(WorldObject item, Matrix4x4 at) => Make(item, at, new ObjectValues(item.Distance) { Flags = newFlags, Guid = NewGuid() });
 
     private PlacedObject Make(WorldObject item, Matrix4x4 at, ObjectValues values) => new(item, NodeOf(item, at, values), at) { Values = values };
 
-    /// <summary>Another object like one, where it stands, in no map yet: on its own, whatever stands in for the first from afar.</summary>
-    public PlacedObject Copy(PlacedObject placed) => new(placed.Item, NodeOf(placed.Item, placed.Transform, placed.Values), placed.Transform) { Values = placed.Values, Known = placed.Known };
+    // One no other object of a map is likely to have.
+    private static uint NewGuid() => BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(4));
+
+    /// <summary>Another object like one, where it stands, in no map yet: on its own, whatever the first and others stand in for.</summary>
+    public PlacedObject Copy(PlacedObject placed)
+    {
+        ObjectValues values = placed.Values with { Guid = NewGuid(), ChildDistance = 0 };
+        return new(placed.Item, NodeOf(placed.Item, placed.Transform, values), placed.Transform) { Values = values, Known = placed.Known };
+    }
 
     /// <summary>Puts an object in a map, last or where it was.</summary>
     public void Add(EditedMap map, PlacedObject placed, int at = int.MaxValue)
@@ -387,11 +391,7 @@ internal sealed class MapEdits
                 continue;
             Matrix4x4 at = node?.Transform ?? entity.Transform;
             WorldObject item = known ?? Unlisted(entity.Hash, node, index.NameOf);
-            var values = new ObjectValues(node?.Distance ?? (entity.Distance > 0 ? entity.Distance : item.Distance), entity.Light.Natural, entity.Light.Artificial)
-            {
-                Flags = entity.Flags,
-                Tint = entity.Tint,
-            };
+            ObjectValues values = entity.Values(node?.Distance ?? (entity.Distance > 0 ? entity.Distance : item.Distance));
             var placed = new PlacedObject(item, node ?? NodeOf(item, at, values, entity), at)
             {
                 Entity = entity, Original = at, Values = values, OriginalValues = values, Known = known is not null || node is not null, Map = map,
@@ -456,21 +456,21 @@ internal sealed class MapEdits
     /// <summary>
     /// What the world draws of the user's maps on its own (<see cref="WorldStreamer.SetPlaced"/>): the objects placed,
     /// and the game's own moved from where the world has them, or seen from another distance. Which of the world's
-    /// placements it leaves out: those, those taken away, and those a file's map is shown in place of. And the light of
-    /// those that take another than the world has for them.
+    /// placements it leaves out: those, those taken away, and those a file's map is shown in place of. And the look of
+    /// those that have another than the world has for them.
     /// </summary>
-    public (List<ShownObject> Shown, HashSet<WorldEntityId> Hidden, Dictionary<WorldLodNode, (byte Natural, byte Artificial)> Lights) Drawn()
+    public (List<ShownObject> Shown, HashSet<WorldEntityId> Hidden, Dictionary<WorldLodNode, ObjectLook> Looks) Drawn()
     {
         var shown = new List<ShownObject>();
         var hidden = new HashSet<WorldEntityId>();
-        var lights = new Dictionary<WorldLodNode, (byte, byte)>(ReferenceEqualityComparer.Instance);
+        var looks = new Dictionary<WorldLodNode, ObjectLook>(ReferenceEqualityComparer.Instance);
         foreach (EditedMap map in maps)
         {
             foreach (PlacedObject placed in map.objects)
             {
-                (byte Natural, byte Artificial) light = (placed.Values.Natural, placed.Values.Artificial);
-                if (light != (placed.Node.Placed ? (255, 255) : (placed.OriginalValues.Natural, placed.OriginalValues.Artificial)))
-                    lights[placed.Node] = light;
+                ObjectLook look = placed.Values.Look;
+                if (look != (placed.Node.Placed ? new ObjectLook(255, 255, placed.Node.EntityFlags, placed.Node.TintValue) : placed.OriginalValues.Look))
+                    looks[placed.Node] = look;
                 if (placed.Entity is { } entity && map.StandsForNothing(entity))
                 {
                     hidden.Add(placed.Node.Id);
@@ -494,7 +494,7 @@ internal sealed class MapEdits
                 for (int i = 0; i < map.Entities; i++)
                     hidden.Add(new WorldEntityId(game, i));
         }
-        return (shown, hidden, lights);
+        return (shown, hidden, looks);
     }
 
     private WorldLodNode NodeOf(WorldObject item, Matrix4x4 at, ObjectValues values, MapEntity? entity = null)
