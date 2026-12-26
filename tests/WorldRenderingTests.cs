@@ -293,6 +293,58 @@ public sealed class WorldRenderingTests
         }
     }
 
+    [Theory]
+    [InlineData(60, 2, 2)]
+    [InlineData(250, .2, .7)]
+    public void Shadows_are_cast_no_more_often_a_second_the_faster_frames_are(int rate, double least, double most)
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            var renderer = new ViewportRenderer(gpu);
+            HikariHopper.Gpu.Texture target = gpu.Device.CreateTexture(new HikariHopper.Gpu.TextureDescriptor
+            {
+                Usage = HikariHopper.Gpu.TextureUsage.RenderAttachment,
+                Dimension = HikariHopper.Gpu.TextureDimension.D2,
+                Size = new HikariHopper.Gpu.Extent3D(64, 32, 1),
+                Format = renderer.PresentFormat,
+                MipLevelCount = 1,
+                SampleCount = 1,
+            });
+            HikariHopper.Gpu.TextureView view = target.CreateView();
+            renderer.Resize(64, 32);
+            renderer.WorldShown = renderer.Shadows = true;
+            renderer.SetTime(14);
+            renderer.Camera.Frame(new Vector3(0, -50, 1), 20);
+            renderer.Camera.Free = true;
+            void Frame(int i, float yaw)
+            {
+                renderer.Camera.Place(new Vector3(MathF.Sin(i * .02f), -50, 1), yaw, 0);
+                renderer.FrameSeconds = 1f / rate;
+                renderer.RenderTo(view);
+            }
+            for (int i = 0; i < 8; i++)
+                Frame(i, -1.5f);
+            // Moving a little: two a frame at 60 frames a second; at 250, only once each has had its time.
+            long before = renderer.CascadesCast;
+            for (int i = 0; i < 100; i++)
+                Frame(i, -1.5f);
+            Assert.InRange((renderer.CascadesCast - before) / 100.0, least, most);
+            // Turned right round, the nearest is cast in that very frame.
+            before = renderer.CascadesCast;
+            Frame(100, 1.6f);
+            Assert.True(renderer.CascadesCast > before);
+            // Still, each is cast a last time and then none.
+            for (int i = 0; i < rate / 10; i++)
+                Frame(100, 1.6f);
+            before = renderer.CascadesCast;
+            Frame(100, 1.6f);
+            Assert.Equal(before, renderer.CascadesCast);
+            renderer.Dispose();
+            target.Destroy();
+        }
+    }
+
     [Fact]
     public void A_moving_camera_s_frame_is_drawn_from_where_the_camera_is_now()
     {
