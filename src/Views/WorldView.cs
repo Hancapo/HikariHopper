@@ -122,7 +122,6 @@ internal sealed partial class WorldView : UserControl
         BrowserOverlay = browserTab.Over(Viewport);
         MapsOverlay = mapsTab.Over(Viewport);
         PropertiesOverlay = propertiesTab.Over(Viewport);
-        Viewport.SizeChanged += (_, _) => FitSideTabs();
         toolbarOverlay = new ViewportOverlay(Viewport, Toolbar, left: null, top: Ui.Theme.ToolStripInset);
         stripOverlay = new ViewportOverlay(Viewport, Strip, left: null, bottom: Ui.Theme.ToolStripInset) { BottomLeftTab = BrowserOverlay };
         Viewport.ShortcutPressed += Shortcut;
@@ -158,7 +157,23 @@ internal sealed partial class WorldView : UserControl
         DockPanel.SetDock(MapsPanel, Dock.Left);
         DockPanel.SetDock(Properties, Dock.Right);
         DockPanel.SetDock(drawer, Dock.Bottom);
-        Content = new Panel { Children = { new DockPanel { Children = { MapsPanel, Properties, drawer, Viewport } }, Cover } };
+        // The panels and their tabs share one outline. Keep the gutter outside, leaving the joins square.
+        var frame = new RoundedClip
+        {
+            Margin = WorkspaceView.PanelMargin,
+            Radius = Ui.Theme.PanelRadius,
+            Child = new DockPanel { Children = { MapsPanel, Properties, drawer, Viewport } },
+        };
+        Content = new Panel { Children = { frame, Cover } };
+        Viewport.SizeChanged += (_, _) =>
+        {
+            FitSideTabs();
+            // The native view draws its own exposed corners. With the drawer up, the side tabs
+            // cover the top corners and the view meets the drawer along a straight edge.
+            bool fullHeight = drawer.Bounds.Height == 0;
+            Viewport.RoundCorners(Ui.Theme.PanelRadius, left: fullHeight && !MapsPanel.IsVisible,
+                right: fullHeight && !Properties.IsVisible);
+        };
         Background = Ui.Theme.WindowBg;
         Viewport.Started += _ =>
         {
@@ -577,7 +592,7 @@ internal sealed partial class WorldView : UserControl
         MapsPanel.Show(Own());
         Properties.IsVisible = PropertiesOverlay.IsWanted && WorldToolSettings.Properties;
         propertiesTab.IsChecked = Properties.IsVisible;
-        Shelf.Margin = new Thickness(0, 0, Properties.IsVisible ? 0 : 8, 8);
+        Shelf.BorderThickness = new Thickness(MapsPanel.IsVisible ? 1 : 0, 0, Properties.IsVisible ? 1 : 0, 0);
         ShowValues();
         bool shown = WorldToolSettings.Toolbar && bridge is { InWorld: true };
         BrowserOverlay.IsWanted = world && HasObjects;

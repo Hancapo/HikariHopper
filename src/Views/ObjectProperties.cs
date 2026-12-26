@@ -111,8 +111,6 @@ internal sealed class ObjectProperties : Border
     {
         Width = PanelWidth;
         Background = Ui.Theme.SidebarBg;
-        CornerRadius = Ui.Theme.PanelCorner;
-        Margin = new Thickness(8);
         ClipToBounds = true;
         AutomationProperties.SetName(this, "Properties");
 

@@ -49,8 +49,6 @@ internal sealed class MapsPanel : Border
     {
         Width = PanelWidth;
         Background = Ui.Theme.SidebarBg;
-        CornerRadius = Ui.Theme.PanelCorner;
-        Margin = new Thickness(8);
         ClipToBounds = true;
         Filter = new FlatTextField { Height = 28, LeadingIcon = "search", PlaceholderText = "Filter" };
         AutomationProperties.SetName(Filter, "Filter the maps' objects by name");

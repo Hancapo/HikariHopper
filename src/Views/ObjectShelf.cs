@@ -64,8 +64,7 @@ internal sealed class ObjectShelf : Border
     public ObjectShelf()
     {
         Background = Ui.Theme.SidebarBg;
-        // The Asset Browser tab meets the top left corner, with no seam between them.
-        CornerRadius = new CornerRadius(0, Ui.Theme.PanelRadius, Ui.Theme.PanelRadius, Ui.Theme.PanelRadius);
+        BorderBrush = Ui.Theme.BorderHard;
         ClipToBounds = true;
         Search = new FlatTextField
         {

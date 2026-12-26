@@ -134,6 +134,8 @@ internal sealed partial class ViewportHost : NativeControlHost
     /// </summary>
     internal void RoundCorners(double radius, bool left, bool right)
     {
+        if (corners == (radius, left, right))
+            return;
         corners = (radius, left, right);
         ApplyCorners();
     }
