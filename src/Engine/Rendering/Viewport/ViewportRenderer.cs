@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -490,10 +491,48 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         });
         Render(view);
         surface.Present();
+        (frameBefore, lastFrame) = (lastFrame, device.Submitted);
         // The frame's texture and view go now, not when the collector gets to them.
         view.Dispose();
         texture.Dispose();
         return true;
+    }
+
+    // The last submits of the window's last two frames.
+    private ulong frameBefore, lastFrame;
+
+    // Since when the screen has had no room for a frame with the GPU done with them all; 0 while it isn't so.
+    private long stuck;
+
+    /// <summary>
+    /// Waits up to <paramref name="milliseconds"/> for the GPU to be done with the frame before the last one, and for the
+    /// screen to have room for the next; whether a frame can be drawn without waiting for either.
+    /// </summary>
+    internal bool WaitForRoom(int milliseconds)
+    {
+        if (surface is null)
+            return true;
+        long began = Stopwatch.GetTimestamp();
+        if (!device.WaitFor(frameBefore, milliseconds))
+            return false;
+        int left = Math.Max(0, milliseconds - (int)Stopwatch.GetElapsedTime(began).TotalMilliseconds);
+        if (surface.WaitForRoom(left))
+        {
+            stuck = 0;
+            return true;
+        }
+        // Frames done but never shown, as of a window the system stopped showing: drawn all the same after a while, or
+        // the view would never be drawn again.
+        if (!device.WaitFor(lastFrame, 0))
+            stuck = 0;
+        else if (stuck == 0)
+            stuck = began;
+        else if (Stopwatch.GetElapsedTime(stuck).TotalSeconds > .5)
+        {
+            stuck = 0;
+            return true;
+        }
+        return false;
     }
 
     /// <summary>A colour, in linear light, drawn behind a drawable in place of the sky and the ground's grid; null draws those.</summary>
