@@ -40,7 +40,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### GTA V
 
-- Made moving and turning the camera in the world up to 1.4× faster with the frame rate unlocked.
+- Made moving and turning the camera in the world up to 1.4× faster with the frame rate unlocked. ([#585](https://github.com/Hancapo/HikariHopper/pull/585))
 
 ## [0.5.1] - 2026-12-25
 
