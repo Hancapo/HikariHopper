@@ -158,7 +158,7 @@ internal sealed class WorldStreamer : IDisposable
         // Its archives stay open until the work below is done, though another DLC level drops it meanwhile.
         held = index.Hold();
         ambient = index.AmbientOf;
-        ambientScale = node => index.AmbientScaleOf(node, ambientHours);
+        ambientScale = node => index.AmbientScaleOf(node, ambientHours, lights is { } own && own.TryGetValue(node, out var light) ? light : null);
         this.index = index;
         observe = budget.Observe;
         // Half the cores, at most four, leave the UI thread and the GPU's driver theirs.
@@ -397,10 +397,12 @@ internal sealed class WorldStreamer : IDisposable
     /// <see cref="Carried"/> is the one being placed, drawn wherever it is and lighting nothing yet. Told whole each
     /// time they change.
     /// </summary>
-    public void SetPlaced(IReadOnlyList<(WorldLodNode Node, Matrix4x4 At)> objects, WorldLodNode? carried, IReadOnlySet<WorldEntityId>? hidden = null)
+    public void SetPlaced(IReadOnlyList<ShownObject> objects, WorldLodNode? carried, IReadOnlySet<WorldEntityId>? hidden = null,
+        IReadOnlyDictionary<WorldLodNode, (byte Natural, byte Artificial)>? lights = null)
     {
+        this.lights = lights is { Count: > 0 } ? lights : null;
         this.hidden = hidden is { Count: > 0 } ? hidden : null;
-        placed = [.. objects.Select(entry => new Placed(entry.Node, Standing(entry.Node, entry.At)))];
+        placed = [.. objects.Select(entry => new Placed(entry.Node, Standing(entry.Node, entry.At) with { Distance = entry.Distance ?? entry.Node.Distance }))];
         Carried = carried;
         placedRevision++;
     }
@@ -413,6 +415,8 @@ internal sealed class WorldStreamer : IDisposable
 
     private Placed[] placed = [];
     private IReadOnlySet<WorldEntityId>? hidden;
+    // The light of placements that take another than the world has for them, as it's asked for while they're prepared.
+    private volatile IReadOnlyDictionary<WorldLodNode, (byte Natural, byte Artificial)>? lights;
     private long placedRevision, selectedPlacedRevision = -1;
 
     private static WorldLodNode Standing(WorldLodNode node, Matrix4x4 at) =>

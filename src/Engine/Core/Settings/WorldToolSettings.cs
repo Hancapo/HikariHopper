@@ -21,6 +21,7 @@ public static class WorldToolSettings
     public const string ObjectsKey = "world/objects";
     public const string ObjectsHeightKey = "world/objectsHeight";
     public const string MapsKey = "world/maps";
+    public const string PropertiesKey = "world/properties";
     public const string MapsFolderKey = "world/mapsFolder";
     public const string ToolKey = "world/tool";
     public const string LocalKey = "world/localSpace";
@@ -55,6 +56,13 @@ public static class WorldToolSettings
     {
         get => AppSettings.GetInt(MapsKey, 0) != 0;
         set => Set(MapsKey, Maps ? 1 : 0, value ? 1 : 0);
+    }
+
+    /// <summary>Whether the panel of the selected object's properties is open beside the world; until it's chosen, as the maps' is.</summary>
+    public static bool Properties
+    {
+        get => AppSettings.GetInt(PropertiesKey, Maps ? 1 : 0) != 0;
+        set => Set(PropertiesKey, Properties ? 1 : 0, value ? 1 : 0);
     }
 
     /// <summary>The folder the user's maps are saved to, for an edition of a game; empty until one is picked.</summary>

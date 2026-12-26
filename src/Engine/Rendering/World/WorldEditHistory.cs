@@ -14,6 +14,9 @@ internal enum WorldEditKind
 
     /// <summary>One of the user's objects was taken out of its map.</summary>
     Removed,
+
+    /// <summary>What its map says of one of the user's objects was changed (<see cref="WorldEdit.Values"/>).</summary>
+    Changed,
 }
 
 /// <summary>
@@ -23,6 +26,9 @@ internal enum WorldEditKind
 internal sealed record WorldEdit(WorldLodNode Node, int Instance, Matrix4x4? Before, Matrix4x4? After)
 {
     public WorldEditKind Kind { get; init; }
+
+    /// <summary>What its map said of the object before, and says after, for one changed.</summary>
+    public (ObjectValues Before, ObjectValues After)? Values { get; init; }
 
     /// <summary>One of the user's: the object, the map it's in, and its place in it. Null for the game's.</summary>
     public (EditedMap Map, PlacedObject Object, int At)? Own { get; init; }

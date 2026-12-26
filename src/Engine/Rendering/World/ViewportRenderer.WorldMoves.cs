@@ -56,6 +56,22 @@ internal sealed unsafe partial class ViewportRenderer
             }
         }
         worldCull.Moves = worldMoves.Count > 0 || worldTwinMoves.Count > 0 ? MoveOf : null;
+        PrepareAgain(nodes, assets, twins);
+        for (int i = 0; i < worldPicks.Length; i++)
+            if (nodes.Contains(worldPicks[i].Node))
+                worldPicks[i] = worldPicks[i] with { Transform = WorldTransformOf(worldPicks[i].Node, worldPicks[i].Instance) };
+    }
+
+    /// <summary>Takes what's told of placements as they're prepared, their light, again (<see cref="WorldAmbientScale"/>).</summary>
+    public void RefreshWorldPlacements(IReadOnlyCollection<WorldLodNode> nodes)
+    {
+        if (nodes.Count > 0)
+            PrepareAgain(new(nodes, ReferenceEqualityComparer.Instance), [.. nodes.Select(node => node.Asset.Hash)], []);
+    }
+
+    // Prepares nodes of these assets again where they are, and the covered ones that are twins of one.
+    private void PrepareAgain(HashSet<WorldLodNode> nodes, HashSet<uint> assets, HashSet<(uint Asset, uint Member, Vector3 At)> twins)
+    {
         // The nodes, and the covered nodes placing the same things at the same spots, prepared again where they are now.
         WorldCullSet set = worldCull;
         for (int n = 0; n < set.Nodes.Length; n++)
@@ -77,9 +93,6 @@ internal sealed unsafe partial class ViewportRenderer
             }
         }
         worldVisibilityDirty = true;
-        for (int i = 0; i < worldPicks.Length; i++)
-            if (nodes.Contains(worldPicks[i].Node))
-                worldPicks[i] = worldPicks[i] with { Transform = WorldTransformOf(worldPicks[i].Node, worldPicks[i].Instance) };
     }
 
     /// <summary>Where a placement stands now: where the session moved it, or its map's transform.</summary>
