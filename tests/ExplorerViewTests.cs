@@ -1026,14 +1026,23 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.Equal("Not set", legacyRow.StatusMessage);
 
         // Each group in the rail shows its page in place of the others'.
-        Assert.Equal(["Games", "Display", "Graphics", "Startup", "Updates", "Cache", "Debug"], settings.Groups.Select(group => group.Label));
+        Assert.Equal(["Games", "Display", "Graphics", "World", "Startup", "Updates", "Cache", "Debug"], settings.Groups.Select(group => group.Label));
         Assert.Equal("Games", settings.Group);
         Assert.True(settings.GamesPage.IsVisible);
         Assert.False(settings.StartupPage.IsVisible);
+        settings.WorldGroup.Choose();
+        Pump();
+        Assert.True(settings.WorldPage.IsVisible);
+        Assert.False(settings.KeepPlacingSwitch.IsOn);
+        settings.KeepPlacingSwitch.IsOn = true;
+        Assert.True(new SettingsDialog(ui.Tabs).KeepPlacingSwitch.IsOn);
+        settings.KeepPlacingSwitch.IsOn = false;
+        Assert.False(HikariHopper.Core.WorldToolSettings.KeepPlacing);
         settings.StartupGroup.Choose();
         Pump();
         Assert.Equal("Startup", settings.Group);
         Assert.True(settings.StartupGroup.Selected);
+        Assert.False(settings.WorldPage.IsVisible);
         Assert.False(settings.GamesGroup.Selected);
         Assert.False(settings.GamesPage.IsVisible);
         Assert.True(settings.StartupPage.IsVisible);

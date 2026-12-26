@@ -135,7 +135,7 @@ internal sealed partial class WorldView
 
     // ---------------- Placing ----------------
 
-    /// <summary>An object of the shelf's follows the pointer over the world, placed by each click, until Escape.</summary>
+    /// <summary>An object from the Asset Browser follows the pointer until placed or cancelled.</summary>
     internal void StartPlacing(WorldObject item)
     {
         if (maps is null || bridge is not { InWorld: true } || streamer is null)
@@ -211,8 +211,7 @@ internal sealed partial class WorldView
     }
 
     /// <summary>
-    /// The object is placed where it is, in the map picked (a new one if there's none), and another like it follows the
-    /// pointer once it moves on.
+    /// Place the object in the current map, then select it for moving or carry another copy.
     /// </summary>
     internal void PlaceHere()
     {
@@ -222,6 +221,13 @@ internal sealed partial class WorldView
         maps.Move(placed, carriedAt);
         maps.Add(map, placed);
         edits.Add(new WorldEdit(placed.Node, -1, null, placed.Transform) { Kind = WorldEditKind.Placed, Own = (map, placed, map.Objects.Count - 1) });
+        WorldToolSettings.Tool = WorldTool.Move;
+        if (!WorldToolSettings.KeepPlacing)
+        {
+            WorldToolSettings.Toolbar = true;
+            Select([placed]);
+            return;
+        }
         placedPointer = hoverPointer;
         TakeUp(maps.Make(placed.Item, Away));
         ShowTools();

@@ -29,6 +29,7 @@
         <v:SettingsGroupRow Name="GamesGroup" Label="Games" Icon="box" Selected="True" />
         <v:SettingsGroupRow Name="DisplayGroup" Label="Display" Icon="monitor" />
         <v:SettingsGroupRow Name="GraphicsGroup" Label="Graphics" Icon="sparkles" />
+        <v:SettingsGroupRow Name="WorldGroup" Label="World" Icon="globe" />
         <v:SettingsGroupRow Name="StartupGroup" Label="Startup" Icon="zap" />
         <v:SettingsGroupRow Name="UpdatesGroup" Label="Updates" Icon="download" />
         <v:SettingsGroupRow Name="CacheGroup" Label="Cache" Icon="database" />
@@ -117,6 +118,15 @@
             </v:SettingsRow>
             <v:SettingsRow Title="Camera rotation">
               <c:OnOffSwitch Name="OverlayCameraSwitch" />
+            </v:SettingsRow>
+          </v:SettingsCard>
+        </StackPanel>
+
+        <StackPanel Name="WorldPage" IsVisible="False">
+          <TextBlock Classes="section" Text="OBJECT PLACEMENT" Margin="0,2,0,8" />
+          <v:SettingsCard>
+            <v:SettingsRow Title="Keep placing copies" Detail="When off, the Move tool is ready to drag the object you just placed. When on, click to place another copy or press Esc to stop.">
+              <c:OnOffSwitch Name="KeepPlacingSwitch" />
             </v:SettingsRow>
           </v:SettingsCard>
         </StackPanel>
