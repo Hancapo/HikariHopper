@@ -5,9 +5,8 @@ Builds a HikariHopper release: the Native AOT win-x64 build, checked on the nati
 .DESCRIPTION
 Publishes with Native AOT and fails on any AOT compiler warning (these cover FiveFury.NET too, which the build's
 analyzers don't see). Then runs the app's --self-test against a GTA V installation and starts the app until its window
-appears. Velopack (vpk, pinned in dotnet-tools.json) then packs it: artifacts\HikariHopper-<version>-win-x64.zip, the
-zip people download, which updates itself, and in artifacts\HikariHopper-<version>-win-x64-updates the files the app's
-updater reads from the GitHub release (the feed and the packages). The script ends with the command that publishes them.
+appears. Velopack (vpk, pinned in dotnet-tools.json) packs the portable HikariHopper-win-x64.zip, the update feed
+and the packages in artifacts\HikariHopper-<version>-win-x64-updates. The script ends with the command that publishes them.
 
 .EXAMPLE
 pwsh tools/release.ps1 -GameRoot "D:\Program Files (x86)\Steam\steamapps\common\Grand Theft Auto V"
@@ -123,8 +122,9 @@ try {
 }
 finally { Pop-Location }
 
-# The zip people download: Velopack's portable zip, under the release's own name.
-$zip = Join-Path $Output "$name.zip"
+# The README uses GitHub's releases/latest/download link, so only the folder carries the version.
+$zipName = 'HikariHopper-win-x64.zip'
+$zip = Join-Path $updates $zipName
 Move-Item (Join-Path $updates 'HikariHopper-win-Portable.zip') $zip -Force
 $unpacked = Join-Path $Output "$name-unpacked"
 if (Test-Path $unpacked) { Remove-Item $unpacked -Recurse -Force }
@@ -138,7 +138,7 @@ $download = @"
 
 | | File | Size |
 | --- | --- | --- |
-| **Windows, 64-bit** | [**$name.zip**]($repository/releases/download/v$version/$name.zip) | $([math]::Round((Get-Item $zip).Length / 1MB)) MB |
+| **Windows, 64-bit** | [**$zipName**]($repository/releases/download/v$version/$zipName) | $([math]::Round((Get-Item $zip).Length / 1MB)) MB |
 
 Unzip it to a folder you can write to and run ``HikariHopper.exe``.
 "@
