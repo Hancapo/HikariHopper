@@ -492,6 +492,7 @@ internal sealed partial class WorldView : UserControl
 
     private void OnToolsChanged()
     {
+        ReadPlacementMode();
         bool switched = objects != WorldToolSettings.Objects;
         objects = WorldToolSettings.Objects;
         drawer.OpenHeight = WorldToolSettings.ObjectsHeight;

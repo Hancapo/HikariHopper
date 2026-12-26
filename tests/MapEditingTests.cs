@@ -722,16 +722,18 @@ public sealed class MapEditingTests : ExplorerTestBase
             // Just off the middle, where they're all whole.
             const int x = 34, y = 20;
             Frames(() => renderer.IsWorldReady(node.Asset) && renderer.PickWorldAt(x, y) is not null, "the wall");
-            Vector3? Surface(WorldLodNode? except)
+            WorldSurface? Surface(WorldLodNode? except)
             {
                 Assert.True(renderer.AskWorldSurface(x, y, except));
                 Assert.False(renderer.AskWorldSurface(x, y, except));
-                Vector3? found = null;
+                WorldSurface? found = null;
                 Frames(() => renderer.TakeWorldSurface(out found), "the surface");
                 return found;
             }
             // The wall is flat at ten metres, fifteen from the eye.
-            Vector3 onWall = Assert.NotNull(Surface(null));
+            WorldSurface hit = Assert.NotNull(Surface(null));
+            Assert.True(Vector3.Distance(-Vector3.UnitY, hit.Normal) < .001f);
+            Vector3 onWall = hit.Position;
             Assert.InRange(onWall.Y, 9.98f, 10.02f);
             (Vector3 eye, Vector3 direction) = renderer.Camera.Ray(x, y, 64, 48);
             Assert.True(Vector3.Cross(Vector3.Normalize(onWall - eye), direction).Length() < .001f);
@@ -743,8 +745,8 @@ public sealed class MapEditingTests : ExplorerTestBase
             streamer.SetPlaced([], carried.Node);
             renderer.MoveWorldPlacement(carried.Node, -1, near);
             Frames(() => renderer.PickWorldAt(x, y)?.Node == carried.Node, "the one carried");
-            Assert.InRange(Surface(null)!.Value.Y, 1.98f, 2.02f);
-            Assert.InRange(Surface(carried.Node)!.Value.Y, 9.98f, 10.02f);
+            Assert.InRange(Surface(null)!.Value.Position.Y, 1.98f, 2.02f);
+            Assert.InRange(Surface(carried.Node)!.Value.Position.Y, 9.98f, 10.02f);
 
             // Placed, it stays; a second of the same model beside it is left where it is as the first is moved.
             PlacedObject other = edits.Make(Bench, Matrix4x4.CreateTranslation(0, 0, -5000));
@@ -768,7 +770,23 @@ public sealed class MapEditingTests : ExplorerTestBase
             renderer.MoveWorldPlacement(node, -1, Standing(20, 8));
             streamer.SetPlaced([new(node, Standing(20, 8))], null, new HashSet<WorldEntityId> { node.Id });
             Frames(() => renderer.PickWorldAt(x, y)?.Node == node, "the wall moved");
-            Assert.InRange(Surface(null)!.Value.Y, 7.98f, 8.02f);
+            Assert.InRange(Surface(null)!.Value.Position.Y, 7.98f, 8.02f);
+
+            // Tilt that triangle into a roof. The wheel turns the object around its base on the slope.
+            var centre = new Vector3(0, 8, 1);
+            Matrix4x4 roof = Standing(20, 8) * Matrix4x4.CreateRotationX(-MathF.PI / 4, centre);
+            renderer.MoveWorldPlacement(node, -1, roof);
+            streamer.SetPlaced([new(node, roof)], null, new HashSet<WorldEntityId> { node.Id });
+            streamer.Update(renderer, .1f, 13);
+            renderer.RenderTo(view);
+            WorldSurface slope = Assert.NotNull(Surface(null));
+            Vector3 normal = Vector3.Normalize(new Vector3(0, -1, 1));
+            Assert.True(Vector3.Distance(normal, slope.Normal) < .001f);
+            Assert.True(Math.Abs(Vector3.Dot(slope.Position - centre, normal)) < .002f);
+            Vector3 bottom = new(1, -.5f, -2);
+            Matrix4x4 standing = slope.Place(MathF.PI / 3, bottom, .125f);
+            Assert.True(Vector3.Distance(normal, Vector3.TransformNormal(Vector3.UnitZ, standing)) < .001f);
+            Assert.True(Vector3.Distance(slope.Position + .125f * normal, Vector3.Transform(bottom, standing)) < .001f);
             target.Destroy();
         }
     }
@@ -996,6 +1014,45 @@ public sealed class MapEditingTests : ExplorerTestBase
         TestWait.Pump(50);
         Assert.False(world.MapsOverlay.IsShown);
         Assert.False(world.PropertiesOverlay.IsShown);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Surface_placement_uses_the_streamed_base_and_the_wheel_uses_the_toolbar_angle()
+    {
+        var (window, tab, world) = Open();
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            Renderer(world.Viewport) = renderer;
+            var target = Target(gpu, renderer);
+            var view = target.CreateView();
+            world.Shelf.Place(Bench);
+            WorldToolSettings.Placement = WorldPlacementMode.Surface;
+            WorldToolSettings.SurfaceOffset.Value = .12f;
+            WorldToolSettings.Snap = true;
+            WorldToolSettings.RotateStep.Value = 22.5f;
+            Assert.True(world.Viewport.WheelTurned!(2));
+            TestWait.Until(() =>
+            {
+                world.Streamer!.Update(renderer, .1f, 13);
+                renderer.RenderTo(view);
+                return renderer.IsWorldReady(Bench.Asset);
+            }, "the carried model");
+            Vector3 point = new(4, 5, 6);
+            world.CarryTo(point);
+            world.PlaceHere();
+            EditedMap map = Assert.Single(tab.Maps!.Maps);
+            PlacedObject placed = Assert.Single(map.Objects);
+            Vector3 bottom = new(.5f, .5f, 0);
+            Vector3 contact = Vector3.Transform(bottom, placed.Transform);
+            Assert.True(Vector3.Distance(point + .12f * Vector3.UnitZ, contact) < .001f);
+            Assert.Equal(45, float.RadiansToDegrees(MathF.Atan2(placed.Transform.M12, placed.Transform.M11)), 3);
+            target.Destroy();
+            Renderer(world.Viewport) = null;
+            tab.Maps.Close(map);
+        }
         window.Close();
     }
 

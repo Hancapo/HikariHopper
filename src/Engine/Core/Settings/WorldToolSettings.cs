@@ -1,5 +1,7 @@
 namespace HikariHopper.Core;
 
+internal enum WorldPlacementMode { Pivot, Surface }
+
 /// <summary>The World side's tools: what they move a placement by.</summary>
 public enum WorldTool
 {
@@ -27,6 +29,7 @@ public static class WorldToolSettings
     public const string ToolKey = "world/tool";
     public const string LocalKey = "world/localSpace";
     public const string SnapKey = "world/snap";
+    private const string SurfaceKey = "world/surfacePlacement";
 
     /// <summary>A setting changed; the worlds show the toolbar and the tool as they now are.</summary>
     public static event Action? Changed;
@@ -109,6 +112,13 @@ public static class WorldToolSettings
         set => Set(SnapKey, Snap ? 1 : 0, value ? 1 : 0);
     }
 
+    /// <summary>How an object from the Asset Browser meets the world. The first two values preserve the original switch.</summary>
+    internal static WorldPlacementMode Placement
+    {
+        get => AppSettings.GetInt(SurfaceKey) is var mode && Enum.IsDefined((WorldPlacementMode)mode) ? (WorldPlacementMode)mode : WorldPlacementMode.Pivot;
+        set => Set(SurfaceKey, (int)Placement, (int)value);
+    }
+
     // Store thousandths so the registry, the fields and the gizmos agree, even for millimetre steps.
     internal sealed class ToolNumber(string key, int initial, int least, int most)
     {
@@ -130,6 +140,7 @@ public static class WorldToolSettings
     internal static readonly ToolNumber MoveStep = new("world/moveStep", 500, 1, 1_000_000);
     internal static readonly ToolNumber RotateStep = new("world/rotateStep", 15_000, 1, 180_000);
     internal static readonly ToolNumber ScaleStep = new("world/scaleStep", 100, 1, 100_000);
+    internal static readonly ToolNumber SurfaceOffset = new("world/surfaceOffset", 0, -1_000_000, 1_000_000);
 
     internal static float? SnapStep(WorldTool tool) => !Snap ? null : tool switch
     {

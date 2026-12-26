@@ -7,7 +7,7 @@ using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
-/// <summary>The magnet's dropdown for the gizmos' snap increments.</summary>
+/// <summary>The magnet's dropdown. Placement follows a face independently of the gizmos' steps.</summary>
 internal sealed class WorldSnapOptions : StackPanel
 {
     private readonly List<ScrubField> fields = [];
@@ -23,6 +23,29 @@ internal sealed class WorldSnapOptions : StackPanel
         Number("Move", WorldToolSettings.MoveStep, .01f, " m");
         Number("Rotate", WorldToolSettings.RotateStep, 1, "°");
         Number("Scale", WorldToolSettings.ScaleStep, .01f, "");
+        Children.Add(new Border { Height = 1, Background = Ui.Theme.BorderHard, Margin = new Thickness(0, 4) });
+
+        Children.Add(Label("Placement"));
+        var placement = new SegmentedSwitch { Height = 26, SelectedIndex = (int)WorldToolSettings.Placement };
+        placement.Sides.Add(new SwitchSide { Text = "Pivot", Label = "Pivot", Width = 110, ToolTip = "Place the pivot at the pointer and keep the object upright" });
+        placement.Sides.Add(new SwitchSide { Text = "Surface", Label = "Surface", Width = 110, ToolTip = "Rest the base on the surface and follow its slope" });
+        AutomationProperties.SetName(placement, "Placement");
+        Children.Add(placement);
+        Grid offset = Number("Offset", WorldToolSettings.SurfaceOffset, .01f, " m");
+        ThemedToolTip.Set(offset, "Distance from the surface along its normal");
+        ShowPlacement();
+        placement.SideRequested += (_, side) =>
+        {
+            placement.SelectedIndex = side;
+            WorldToolSettings.Placement = (WorldPlacementMode)side;
+            ShowPlacement();
+        };
+
+        void ShowPlacement()
+        {
+            offset.IsEnabled = placement.SelectedIndex == (int)WorldPlacementMode.Surface;
+            offset.Opacity = offset.IsEnabled ? 1 : .45;
+        }
     }
 
     private Grid Number(string label, WorldToolSettings.ToolNumber setting, float step, string unit)

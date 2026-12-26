@@ -29,8 +29,9 @@ fn vs_world_pick_fur(@location(0) position: vec3f, @location(8) source_index: u3
 @fragment
 fn fs_world_pick_fur(input: FurPickOutput) -> @location(0) vec4u {
     let far = fur_pick.values[9].y;
+    let hit = picked(input.position, input.source, input.offset);
     if (dot(input.offset, input.offset) >= far * far) {
         discard;
     }
-    return picked(input.position, input.source);
+    return hit;
 }

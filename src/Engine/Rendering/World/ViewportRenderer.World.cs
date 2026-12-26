@@ -19,6 +19,8 @@ internal sealed unsafe partial class ViewportRenderer
     private sealed class WorldGpuAsset(WorldAsset source)
     {
         internal readonly WorldAssetKey Key = source.Key;
+        internal readonly Vector3 BaseCenter = source.Scene.Box.IsEmpty ? Vector3.Zero
+            : source.Scene.Box.Center with { Z = source.Scene.Box.Minimum.Z };
         internal readonly object? GameData = source.GameData;
         internal WorldMemoryCost MemoryCost = source.MemoryCost;
         internal readonly byte LodMask = source.LodMask;
@@ -270,6 +272,9 @@ internal sealed unsafe partial class ViewportRenderer
 
     /// <summary>Whether an asset is uploaded and can be drawn.</summary>
     public bool IsWorldReady(WorldAssetKey key) => worldAssets.ContainsKey(key);
+
+    /// <summary>Bottom centre of the model in its own space, once its geometry has streamed in.</summary>
+    public Vector3? WorldBaseCenter(WorldAssetKey key) => worldAssets.GetValueOrDefault(key)?.BaseCenter;
 
     /// <summary>Tells what each uploaded asset costs to keep, with its placements' storage.</summary>
     public void ObserveWorldMemory(Action<WorldAssetKey, WorldMemoryCost> observe)
