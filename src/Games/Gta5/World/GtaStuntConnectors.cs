@@ -8,26 +8,39 @@ namespace HikariHopper.Games.Gta5.World;
 internal static class GtaStuntConnectors
 {
     private const string Stunt = "stt_prop_stunt_";
+    private const string Track = "stt_prop_track_";
 
     public static WorldConnector[] Find(string name, DrawableScene scene)
     {
-        if (!name.StartsWith(Stunt, StringComparison.OrdinalIgnoreCase))
+        bool track = name.StartsWith(Track, StringComparison.OrdinalIgnoreCase);
+        if (!track && !name.StartsWith(Stunt, StringComparison.OrdinalIgnoreCase))
             return [];
-        string piece = name[Stunt.Length..].ToLowerInvariant();
+        string prefix = track ? Track : Stunt;
+        string piece = name[prefix.Length..].ToLowerInvariant();
         bool tube = piece.StartsWith("tube_", StringComparison.Ordinal);
-        if (!tube && !piece.StartsWith("track_", StringComparison.Ordinal) && piece is not ("jump15" or "jump30" or "jump45"))
+        if (!track && !tube && !piece.StartsWith("track_", StringComparison.Ordinal) && piece is not ("jump15" or "jump30" or "jump45"))
             return [];
 
         List<WorldConnector> ends = [];
-        FindCaps(scene, ends, tube ? Profile.Tube : Profile.StuntRoad);
+        if (track)
+            FindCaps(scene, ends, Profile.ThinRoad);
+        else if (!tube)
+            FindCaps(scene, ends, Profile.StuntRoad);
+        if (tube)
+        {
+            FindCaps(scene, ends, Profile.Tube);
+            // Track tubes join a road to a round mouth. Some have the deeper stunt deck.
+            if (track && !ends.Any(end => end.Kind == ConnectorKind.Track))
+                FindCaps(scene, ends, Profile.StuntRoad);
+        }
 
-        // Exclude inner jump lips and the inner sleeve of a booster.
+        // Exclude inner jump lips, internal transition ends and the inner sleeve of a booster.
         return [.. ends.Where(e => !ends.Any(other => Vector3.Dot(other.Center - e.Center, e.Out) > .1f))
-            .OrderBy(end => tube ? end.Out.X : end.Out.Y)
+            .OrderBy(end => tube || track ? end.Out.X : end.Out.Y)
             .Select(end => end.Kind == ConnectorKind.Tube ? end : FollowRoad(scene, end))];
     }
 
-    private enum Profile { Tube, StuntRoad }
+    private enum Profile { Tube, ThinRoad, StuntRoad }
 
     private static void FindCaps(DrawableScene scene, List<WorldConnector> ends, Profile profile)
     {
@@ -47,7 +60,8 @@ internal static class GtaStuntConnectors
                 // The road has a thin vertical fascia below the driving surface. Exclude its kerb and
                 // the skirt which, on some models, reaches a hundred metres below the road.
                 float height = Math.Max(a.Z, Math.Max(b.Z, c.Z)) - Math.Min(a.Z, Math.Min(b.Z, c.Z));
-                if (profile == Profile.StuntRoad && height is not (> .45f and < .9f))
+                if (profile == Profile.ThinRoad && height is not (> .08f and < .12f) ||
+                    profile == Profile.StuntRoad && height is not (> .45f and < .9f))
                     continue;
                 Vector3 outward = Vector3.Normalize(normal with { Z = 0 });
                 // A narrow triangle's quantised vertices can give a poor normal. Allow for the error
@@ -80,8 +94,11 @@ internal static class GtaStuntConnectors
                     start = i;
                     float width = Along(face[^1]) - Along(face[0]);
                     float top = face.Max(p => p.Z), bottom = face.Min(p => p.Z);
+                    // The thin deck spans about 16.94 m between kerbs, or 14.65 m on the narrow
+                    // side of a link. Keep that width for matching, excluding the blue shoulders.
                     bool matches = profile switch
                     {
+                        Profile.ThinRoad => width is >= 14.5f and <= 17.1f && top - bottom < .13f && face.Count(p => p.Z > top - .02f) >= 5,
                         Profile.StuntRoad => width is >= 13 and <= 28 && top - bottom <= .85f && face.Count(p => p.Z > top - .08f) >= 8,
                         _ => width >= 22 && Math.Abs(width - (top - bottom)) < .1f,
                     };

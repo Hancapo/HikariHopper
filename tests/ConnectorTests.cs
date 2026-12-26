@@ -19,6 +19,7 @@ public sealed class ConnectorTests
         using var game = GameInstallation.Open(root, target, keys.Crypto,
             new GameInstallationOptions { DlcLevel = DlcLevel.All, DlcPacks = ["mpstunt"] });
         WorldConnector[] Ends(string piece, int count = 2) => ReadEnds("stt_prop_stunt_" + piece, count);
+        WorldConnector[] Track(string piece, int count = 2) => ReadEnds("stt_prop_track_" + piece, count);
         WorldConnector[] ReadEnds(string name, int count)
         {
             var file = game.FileSystem.Resolve(new CommonFury.Hashing.Hash32(name), GameFileType.Ydr).Value!;
@@ -58,6 +59,32 @@ public sealed class ConnectorTests
         var slope = Ends("track_slope30");
         Assert.True(slope[1].Center.Z - slope[0].Center.Z > 50);
         Assert.Contains(Ends("jump45"), end => end.Out.Z > .5f);
+
+        // The other Cunning Stunts road family has a thinner deck and separate blue shoulders.
+        var cross = Track("cross", 4);
+        var curve = Track("bend_l");
+        var chicane = Track("chicane_r");
+        Track("fork", 3);
+        Track("cross_bar", 4);
+        Track("bend_180d");
+        Assert.All(cross, arm => Assert.True(arm.Fits(curve[0]) && arm.Fits(chicane[1])));
+        Assert.Equal(16.94f, cross[0].Width, 2);
+        Assert.Equal(.199f, cross[0].Center.Z, 2);
+        var north = cross.MaxBy(end => end.Out.Y);
+        var joined = curve[0].Transformed(curve[0].Join(north, 0));
+        Assert.True(joined.Meets(north));
+        Assert.True(Vector3.Distance(joined.Up, north.Up) < .001f);
+        var transition = Track("tube_01");
+        Assert.True(transition[0].Fits(cross[0]));
+        Assert.True(transition[1].Fits(tube[0]));
+        var deep = Track("tube_02");
+        Assert.True(deep[0].Fits(road[0]));
+        Assert.True(deep[1].Fits(tube[0]));
+        var adapter = Track("link");
+        Assert.True(adapter[0].Fits(road[0]));
+        Assert.True(adapter[1].Fits(cross[0]));
+        Track("jump_01b", 0);
+        Track("speedup", 0);
     }
 
     [Fact]
