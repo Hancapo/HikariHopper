@@ -462,17 +462,41 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         Assert.Equal((false, null, 2, true, false), (placed, shelf.Picked, Line().Count, Tile("prop_palm_01").Star.On, Tile("prop_bench_01").Star.On));
         Assert.Equal(["prop_bench_02", "prop_palm_01"], ObjectFavourites.Of("gta5").Order());
 
-        // Taken away while they're shown, it stays there to be put back, until something else is shown.
+        // Taken away while they're shown, it goes at once.
         shelf.Folders.Pick(Line());
         TestWait.Pump(50);
         Assert.Equal(["prop_bench_02", "prop_palm_01"], shelf.Found.Select(item => item.Name));
         Assert.Equal("2 objects", shelf.Counted);
         Star("prop_bench_02");
-        Assert.Equal((2, 1, false, "Favourites"), (shelf.Found.Count, Line().Count, Tile("prop_bench_02").Star.On, shelf.Folders.Picked!.Name));
-        shelf.Folders.Pick(shelf.Folders.Lines[0]);
-        shelf.Folders.Pick(Line());
-        TestWait.Pump(50);
-        Assert.Equal("prop_palm_01", Assert.Single(shelf.Found).Name);
+        Assert.Equal((1, "Favourites", "1 object"), (Line().Count, shelf.Folders.Picked!.Name, shelf.Counted));
+        Assert.Equal("prop_palm_01", Assert.Single(shelf.Tiles).Item!.Name);
+        Star("prop_palm_01");
+        Assert.Empty(shelf.Tiles);
+        Assert.StartsWith("No favourites yet", shelf.Nothing);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void One_taken_from_the_favourites_far_down_them_leaves_the_rest_where_they_are()
+    {
+        WorldToolSettings.Objects = true;
+        AppSettings.SetStringList($"{ObjectFavourites.Key}/gta5", Many);
+        var (window, _, world) = Open(Many, out _);
+        ObjectShelf shelf = world.Shelf;
+        ScrollViewer scroller = shelf.Tiles[0].GetVisualAncestors().OfType<ScrollViewer>().First();
+        shelf.Folders.Pick(shelf.Folders.Lines.Single(line => line.Favourites));
+        shelf.Pick(shelf.Found[120]);
+        TestWait.Pump(100);
+        double at = scroller.Offset.Y;
+        Assert.True(at > 500);
+        WorldObject gone = shelf.Picked!;
+        int before = shelf.Found.Count;
+        shelf.ToggleFavourite(gone);
+        TestWait.Pump(100);
+        Assert.Equal((before - 1, null), (shelf.Found.Count, shelf.Picked));
+        Assert.DoesNotContain(gone, shelf.Found);
+        Assert.Equal(at, scroller.Offset.Y, 1);
+        Assert.Contains(shelf.Tiles, tile => ReferenceEquals(tile.Item, shelf.Found[120]));
         window.Close();
     }
 

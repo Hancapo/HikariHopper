@@ -232,7 +232,7 @@ internal sealed class ObjectShelf : Border
     /// <summary>Whether an object is one of the favourites.</summary>
     internal bool IsFavourite(WorldObject item) => favourites.Contains(item.Name);
 
-    /// <summary>Makes an object a favourite, or no longer one. One taken from the favourites while they're shown stays in sight until something else is, to be put back.</summary>
+    /// <summary>Makes an object a favourite, or no longer one.</summary>
     internal void ToggleFavourite(WorldObject item)
     {
         ObjectFavourites.Set(Game, item.Name, !IsFavourite(item));
@@ -259,9 +259,19 @@ internal sealed class ObjectShelf : Border
         if (!filled)
             return;
         Folders.ShowFavourites(Favourites());
+        // While they're the ones shown, one taken away goes at once, the rest staying where they were scrolled to.
+        if (FavouritesShown)
+        {
+            double at = scroller.Offset.Y;
+            Find();
+            UpdateLayout();
+            wheel.ScrollTo(Math.Min(at, Math.Max(0, scroller.Extent.Height - scroller.Viewport.Height)));
+        }
         foreach (ObjectTile tile in Tiles)
             tile.Refresh();
     }
+
+    private bool FavouritesShown => Folders.Lines.Any(line => line.Favourites && ReferenceEquals(line.Folder, Folders.Picked));
 
     // Read again, as a folder; one this world hasn't isn't in it.
     private WorldObjectFolder Favourites()
@@ -303,7 +313,7 @@ internal sealed class ObjectShelf : Border
         columns = 0;
         Wrap();
         string total = found.Count.ToString("N0", CultureInfo.CurrentCulture);
-        bool starred = Folders.Lines.Any(line => line.Favourites && ReferenceEquals(line.Folder, folder));
+        bool starred = FavouritesShown;
         count.Text = !starred && folder is { Folders.Count: 0, Files: { Count: 1 or 2 } files } ? $"{string.Join(", ", files)} · {total}" : found.Count == 1 ? "1 object" : $"{total} objects";
         none.IsVisible = found.Count == 0 && world is not null;
         none.Text = starred && folder!.Objects.Count == 0 ? "No favourites yet: click the star on an object’s picture to keep it here" : $"No object{(folder is null ? "" : $" in {folder.Name}")} is called “{Search.Text?.Trim()}”";
