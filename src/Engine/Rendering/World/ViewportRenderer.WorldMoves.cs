@@ -24,7 +24,7 @@ internal sealed unsafe partial class ViewportRenderer
 
     /// <summary>
     /// Moves a placement (a node, and which of its instances, -1 for none) to a transform, or with none back to its map's;
-    /// with it any copy of it another map places at the same spot. Shown from the next frame: their rows in their
+    /// with it any copy of it another map places at the same spot, unless it's one the user placed. Shown from the next frame: their rows in their
     /// assets' storage, their culling and shadows, and the outline when it's the one picked.
     /// </summary>
     public void MoveWorldPlacement(WorldLodNode node, int instance, Matrix4x4? transform)
@@ -34,12 +34,14 @@ internal sealed unsafe partial class ViewportRenderer
         if (transform is { } moved)
         {
             worldMoves[(node.Id, instance)] = moved;
-            worldTwinMoves[twin] = moved;
+            if (!node.Placed)
+                worldTwinMoves[twin] = moved;
         }
         else
         {
             worldMoves.Remove((node.Id, instance));
-            worldTwinMoves.Remove(twin);
+            if (!node.Placed)
+                worldTwinMoves.Remove(twin);
         }
         worldCull.Moves = worldMoves.Count > 0 || worldTwinMoves.Count > 0 ? MoveOf : null;
         // The node, and the covered nodes placing the same thing at the same spot, prepared again where they are now.
@@ -47,7 +49,7 @@ internal sealed unsafe partial class ViewportRenderer
         for (int n = 0; n < set.Nodes.Length; n++)
         {
             WorldLodNode covered = set.Nodes[n];
-            if (covered != node && !(covered.Asset.Hash == node.Asset.Hash && covered.Asset.Member == node.Asset.Member && Places(covered, twin)))
+            if (!ReferenceEquals(covered, node) && (node.Placed || covered.Placed || !(covered.Asset.Hash == node.Asset.Hash && covered.Asset.Member == node.Asset.Member && Places(covered, twin))))
                 continue;
             worldMovedSpheres.Add((set.Center[n], set.Radius[n]));
             WorldCullSet.PreparedNode block = set.Move(n);
@@ -76,7 +78,7 @@ internal sealed unsafe partial class ViewportRenderer
 
     // Where the session moved a placement, by its entity, or by what it places and where (a copy in another map).
     private Matrix4x4? MoveOf(WorldLodNode node, int instance, Matrix4x4 original) =>
-        worldMoves.TryGetValue((node.Id, instance), out Matrix4x4 moved) || worldTwinMoves.TryGetValue(TwinKey(node.Asset, original), out moved)
+        worldMoves.TryGetValue((node.Id, instance), out Matrix4x4 moved) || !node.Placed && worldTwinMoves.TryGetValue(TwinKey(node.Asset, original), out moved)
             ? moved : null;
 
     // Whether a node places something at the spot of a twin key.

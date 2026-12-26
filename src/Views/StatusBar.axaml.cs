@@ -36,6 +36,8 @@ public partial class StatusBar : UserControl
         ObjectsButton.Click += (_, _) => Core.WorldToolSettings.Objects = !Core.WorldToolSettings.Objects;
         ObjectsButton.Width = WidthOf(ObjectsButton);
         Controls.ThemedToolTip.Set(ObjectsButton, "Objects  O");
+        MapsButton.Click += (_, _) => Core.WorldToolSettings.Maps = !Core.WorldToolSettings.Maps;
+        Controls.ThemedToolTip.Set(MapsButton, "Maps  M");
         AttachedToVisualTree += (_, _) => Core.WorldToolSettings.Changed += Refresh;
         DetachedFromVisualTree += (_, _) => Core.WorldToolSettings.Changed -= Refresh;
         // GTA V's DLC level, in a menu above its button.
@@ -214,6 +216,10 @@ public partial class StatusBar : UserControl
         ToolbarWell.IsVisible = world;
         ToolbarButton.Raised = Core.WorldToolSettings.Toolbar;
         ToolbarButton.Foreground = Core.WorldToolSettings.Toolbar ? Ui.Theme.Text : Ui.Theme.TextDim;
+        bool maps = Core.WorldToolSettings.Maps;
+        MapsWell.IsVisible = world && Bridge!.Maps is not null && Bridge.WorldReady;
+        MapsButton.Raised = maps;
+        MapsText.Foreground = MapsIcon.Stroke = maps ? Ui.Theme.Text : Ui.Theme.TextDim;
         bool objects = Core.WorldToolSettings.Objects;
         ObjectsWell.IsVisible = world && Bridge!.WorldIndex is { Objects.Count: > 0 };
         ObjectsButton.Raised = objects;

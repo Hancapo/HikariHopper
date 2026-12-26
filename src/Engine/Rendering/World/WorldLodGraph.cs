@@ -31,6 +31,11 @@ internal sealed record WorldLodNode(WorldEntityId Id, WorldEntityId? Parent, Wor
     public IReadOnlyList<WorldInstance> Instances { get; init; } = [];
     /// <summary>Optional weights for the two local X offsets in UV2, one pair per placement including a single placement.</summary>
     public Vector2[]? MorphWeights { get; init; }
+    /// <summary>
+    /// Placed in the session, in a map of the user's: where it stands is a move of the session's (its own transform is
+    /// only where it was made), and what the game's maps have at the same spot doesn't move with it.
+    /// </summary>
+    public bool Placed { get; init; }
     /// <summary>An unexpanded grass batch must not be drawn as a regular entity.</summary>
     public WorldGrassBatch? Grass { get; init; }
 }

@@ -143,6 +143,7 @@ internal sealed class WorldStreamer : IDisposable
     private bool lightsTruncated;
     private Vector3 lightEye;
     private int? lightHour;
+    private long lightPlacedRevision = -1;
     private IReadOnlyList<LocalLight>? nearbyLights;
 
     // The camera's place in the world's timecycle, worked out each frame into the same one.
@@ -389,11 +390,75 @@ internal sealed class WorldStreamer : IDisposable
                 $"{viewport.WorldDrawnCount:N0} entities · {viewport.WorldBytes / 1048576:N0} MB streamed");
     }
 
+    /// <summary>
+    /// The objects the user placed, and where each stands now: drawn with the world's cut wherever they're near enough,
+    /// though the world's index has none of them. <see cref="Carried"/> is the one being placed, drawn wherever it is
+    /// and lighting nothing yet. Told whole each time they change.
+    /// </summary>
+    public void SetPlaced(IReadOnlyList<(WorldLodNode Node, Matrix4x4 At)> objects, WorldLodNode? carried)
+    {
+        placed = [.. objects.Select(entry => new Placed(entry.Node, Standing(entry.Node, entry.At)))];
+        Carried = carried;
+        placedRevision++;
+    }
+
+    /// <summary>The object being placed.</summary>
+    public WorldLodNode? Carried { get; private set; }
+
+    // One of the user's objects: the node the renderer knows it by, and the same standing where it does now.
+    private readonly record struct Placed(WorldLodNode Node, WorldLodNode Standing);
+
+    private Placed[] placed = [];
+    private long placedRevision, selectedPlacedRevision = -1;
+
+    private static WorldLodNode Standing(WorldLodNode node, Matrix4x4 at) =>
+        !Matrix4x4.Invert(node.Transform, out Matrix4x4 back) ? node : node with { Transform = at, Center = Vector3.Transform(Vector3.Transform(node.Center, back), at) };
+
+    // The cut with the user's objects in it: those near enough to be seen are asked for before the world's own, and
+    // drawn once they're up.
+    private static WorldSelection WithPlaced(WorldSelection cut, Placed[] objects, WorldLodNode? carried, Vector3 eye, Func<WorldAssetKey, bool> ready,
+        Func<WorldLodNode, bool> active)
+    {
+        if (objects.Length == 0 && carried is null)
+            return cut;
+        var asked = new List<WorldAssetKey>();
+        var shown = new List<WorldLodNode>();
+        if (carried is not null)
+            Take(carried);
+        foreach (Placed one in objects)
+            if (Vector3.Distance(eye, one.Standing.Center) - one.Standing.Radius < one.Standing.Distance && active(one.Standing))
+                Take(one.Node);
+        return cut with
+        {
+            Requested = [.. asked.Concat(cut.Requested).Distinct()],
+            Visible = [.. cut.Visible, .. shown],
+            Coverage = [.. cut.Coverage, .. shown],
+        };
+        void Take(WorldLodNode node)
+        {
+            asked.Add(node.Asset);
+            if (ready(node.Asset))
+                shown.Add(node);
+        }
+    }
+
+    // What the lights are bound for: the cut with the user's objects where they stand, but not the one being placed.
+    private WorldSelection Lit(WorldSelection display)
+    {
+        if (placed.Length == 0 && Carried is null)
+            return display;
+        var standing = new Dictionary<WorldLodNode, WorldLodNode>(ReferenceEqualityComparer.Instance);
+        foreach (Placed one in placed)
+            standing[one.Node] = one.Standing;
+        WorldLodNode[] coverage = [.. display.Coverage.Where(node => !node.Placed || standing.ContainsKey(node)).Select(node => node.Placed ? standing[node] : node)];
+        return display with { Visible = coverage, Coverage = coverage };
+    }
+
     // A selection of the graph's cut, made in the background (Select took up to 40 ms of a frame while the camera moved):
     // from the assets ready, the costs and what failed as they were when it began, which is what it's compared with
     // when it's taken up. One at a time, as Select keeps state of its own between selections, and so does the filter.
     private readonly record struct Selection(WorldSelection Selected, bool Pressure, bool PendingSwitches, Vector3 Eye, long Revision,
-        IReadOnlySet<WorldEntityId> Plan, long Ready, int Failures, int Hour, long GrassRevision);
+        IReadOnlySet<WorldEntityId> Plan, long Ready, int Failures, int Hour, long GrassRevision, long PlacedRevision);
 
     private Task<Selection>? selecting;
     private bool discardSelection, pendingSwitches, selectionTick;
@@ -416,6 +481,9 @@ internal sealed class WorldStreamer : IDisposable
         float aspect = viewport.Aspect;
         Vector3 forward = viewport.Camera.Forward;
         WorldTimeFilter filter = timeFilter;
+        Placed[] own = placed;
+        WorldLodNode? carried = Carried;
+        long ownRevision = placedRevision;
         selecting = Task.Run(() =>
         {
             // The whole cut near the camera stays, not only what's in view.
@@ -434,7 +502,8 @@ internal sealed class WorldStreamer : IDisposable
             filter.InView = (center, radius) => new CameraFrustum(eye, forward, aspect).IsVisible(center, radius);
             filter.BeginSelection();
             WorldSelection result = graph.Select(eye, readyKeys.Contains, null, Admit, unavailable.Contains, chosen, MaxRefinementGroups, filter.IsActive);
-            return new Selection(result, pressure, filter.HasPendingSwitches, eye, revision, chosen, ready, failures, hour, grass);
+            result = WithPlaced(result, own, carried, eye, readyKeys.Contains, filter.IsActive);
+            return new Selection(result, pressure, filter.HasPendingSwitches, eye, revision, chosen, ready, failures, hour, grass, ownRevision);
         });
     }
 
@@ -493,12 +562,13 @@ internal sealed class WorldStreamer : IDisposable
                     selectedFailures = done.Failures;
                     selectedHour = done.Hour;
                     selectedGrassRevision = done.GrassRevision;
+                    selectedPlacedRevision = done.PlacedRevision;
                     selectionChanged = true;
                 }
             }
             bool due = selectionPending || selectedPosition != eye || selectedRevision != budget.Revision
                 || !ReferenceEquals(selectedPlan, plan) || selectedFailures != failed.Count || selectedReady != ready
-                || selectedHour != hour || pendingSwitches || selectedGrassRevision != grassRevision;
+                || selectedHour != hour || pendingSwitches || selectedGrassRevision != grassRevision || selectedPlacedRevision != placedRevision;
             if (due && selecting is null && selectionTick)
                 StartSelection(viewport, graph, eye, hour, ready);
         }
@@ -570,7 +640,7 @@ internal sealed class WorldStreamer : IDisposable
         long ready = viewport.WorldReadyRevision;
         lightDisplay = (display, eye, hour);
         if (!lightCoverage.SequenceEqual(display.Coverage, ReferenceEqualityComparer.Instance) || lightReady != ready
-            || lightsTruncated && lightEye != eye || lightHour != hour)
+            || lightsTruncated && lightEye != eye || lightHour != hour || lightPlacedRevision != placedRevision)
             BindLights(viewport, display, eye, hour, ready);
     }
 
@@ -590,11 +660,13 @@ internal sealed class WorldStreamer : IDisposable
         lightHour = hour;
         lightCoverage = display.Coverage;
         lightReady = ready;
+        lightPlacedRevision = placedRevision;
         if (binding is not null)
         {
             bindNext = (display, eye, hour);
             return;
         }
+        display = Lit(display);
         var bones = new Dictionary<WorldAssetKey, WorldLightBones>();
         foreach (WorldLodNode node in display.Coverage)
             if (!bones.ContainsKey(node.Asset) && viewport.WorldAssetLightBones(node.Asset) is { } own)

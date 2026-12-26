@@ -38,9 +38,14 @@ fn vs_world_pick(@location(0) position: vec3f, @location(3) uv: vec2f, @location
     return output;
 }
 
+// What the target keeps of a pixel: the asset, the placement, and how deep its surface is.
+fn picked(position: vec4f, source: u32) -> vec4u {
+    return vec4u(pick_asset.id.x, source, bitcast<u32>(position.z), 0u);
+}
+
 @fragment
-fn fs_world_pick(input: PickOutput) -> @location(0) vec2u {
-    return vec2u(pick_asset.id.x, input.source);
+fn fs_world_pick(input: PickOutput) -> @location(0) vec4u {
+    return picked(input.position, input.source);
 }
 
 // The picked placement's shape, all of it, into the outline's mask.

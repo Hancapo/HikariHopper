@@ -12,18 +12,22 @@ internal sealed record WorldPick(WorldAssetKey Asset, WorldLodNode Node, int Ins
     public Vector3 Position => Transform.Translation;
 }
 
-// What's under the pointer in the world (World/world_pick.wgsl and its game's): on a click, every placement in view is drawn into a
-// target of ids the frame's size, nearest first, and the pixel under the pointer read back; then the placement picked is
-// outlined as the model viewer outlines its parts, its shape drawn into Scene/outline.wgsl's mask.
+// What's under the pointer in the world (World/world_pick.wgsl and its game's): on a click, the placements the pointer's
+// ray goes by are drawn into a target of ids of that one pixel, nearest first, and it's read back; then the placement
+// picked is outlined as the model viewer outlines its parts, its shape drawn into Scene/outline.wgsl's mask. While an
+// object is being placed the same pixel says where the surface under the pointer is, read back without a wait.
 internal sealed unsafe partial class ViewportRenderer
 {
     // Each asset's slot of picking ids, as far apart as uniform offsets must be.
     private const int PickSlot = 256;
 
+    // The asset's number, the placement's row in its asset's storage, and the surface's depth.
+    private const TextureFormat PickFormat = TextureFormat.RGBA32Uint;
+
     private RenderPipeline? worldMask;
     private BindGroupLayout? pickAssetLayout;
     private Texture? pickTexture, pickDepth;
-    private Buffer? pickAssets, pickReadback, pickedInstance;
+    private Buffer? pickAssets, pickReadback, surfaceReadback, pickedInstance;
     private BindGroup? pickAssetGroup;
     private int pickAssetCapacity;
 
@@ -81,6 +85,7 @@ internal sealed unsafe partial class ViewportRenderer
             Fragment = new FragmentState { Module = shader.Value, EntryPoint = "fs_world_mask", Targets = new[] { new ColorTargetState { Format = MaskFormat } } },
         }));
         pickReadback = device.CreateBuffer(new BufferDescriptor { Size = 256, Usage = BufferUsage.CopyDst | BufferUsage.MapRead });
+        surfaceReadback = device.CreateBuffer(new BufferDescriptor { Size = 256, Usage = BufferUsage.CopyDst | BufferUsage.MapRead });
         pickedInstance = device.CreateBuffer(new BufferDescriptor { Size = 4, Usage = BufferUsage.Vertex | BufferUsage.CopyDst });
     }
 
@@ -104,7 +109,7 @@ internal sealed unsafe partial class ViewportRenderer
             {
                 Module = shader.Value,
                 EntryPoint = fragment,
-                Targets = new[] { new ColorTargetState { Format = TextureFormat.RG32Uint, WriteMask = ColorWriteMask.All } },
+                Targets = new[] { new ColorTargetState { Format = PickFormat, WriteMask = ColorWriteMask.All } },
             },
             DepthStencil = new DepthStencilState
             {
@@ -133,19 +138,92 @@ internal sealed unsafe partial class ViewportRenderer
     /// </summary>
     public WorldPick? PickWorldAt(int x, int y)
     {
-        if (!worldShown || width <= 0 || height <= 0 || x < 0 || y < 0 || x >= width || y >= height || listedAssets.Count == 0)
+        if (!DrawPicked(x, y, null, surface: false))
             return null;
-        CreatePickPipelines();
-        if (pickTexture is null || pickTexture.GetWidth() != width || pickTexture.GetHeight() != height)
+        pickReadback!.MapSync(MapMode.Read);
+        uint[] picked = pickReadback.GetConstMappedRange<uint[], uint>(0, 2, span => span.ToArray());
+        pickReadback.Unmap();
+        uint id = picked[0], source = picked[1];
+        if (id == 0 || worldAssets.Values.FirstOrDefault(asset => asset.Id == id) is not { } hit || source >= hit.Placements.Count)
+            return null;
+        var (node, instance) = hit.Placements[(int)source];
+        return new WorldPick(hit.Key, node, instance, WorldTransformOf(node, instance));
+    }
+
+    // The surface under a pixel asked for: from where and which way the pixel looks, and how deep a depth of one is
+    // along it; whether its answer is on its way (1), or there (2), or couldn't be read (3).
+    private (Vector3 Eye, Vector3 Along) surfaceRay;
+    private int surfaceState;
+
+    /// <summary>
+    /// Asks where the surface under a pixel of the view is, as the last frame drew it and as if
+    /// <paramref name="except"/> weren't there; <see cref="TakeWorldSurface"/> has the answer a few frames later. False,
+    /// and nothing asked, while the last answer isn't taken.
+    /// </summary>
+    public bool AskWorldSurface(int x, int y, WorldLodNode? except)
+    {
+        if (Volatile.Read(ref surfaceState) != 0 || !DrawPicked(x, y, except, surface: true))
+            return false;
+        // Reversed Z: a depth is the near plane over how far along the view it is.
+        (Vector3 eye, Vector3 direction) = sceneCamera.Ray(x, y, width, height);
+        surfaceRay = (eye, direction * (sceneCamera.Near / Vector3.Dot(direction, sceneCamera.Forward)));
+        Volatile.Write(ref surfaceState, 1);
+        surfaceReadback!.Map(MapMode.Read, (status, _) => Volatile.Write(ref surfaceState, status == MapAsyncStatus.Success ? 2 : 3));
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the surface last asked for is known, and where: null where there's none, only sky. It's told once.
+    /// </summary>
+    public bool TakeWorldSurface(out Vector3? at)
+    {
+        at = null;
+        int state = Volatile.Read(ref surfaceState);
+        if (state < 2)
+            return false;
+        if (state == 2)
         {
-            pickTexture?.Destroy();
-            pickDepth?.Destroy();
+            (uint id, float depth) = surfaceReadback!.GetConstMappedRange<(uint, float), uint>(0, 3,
+                span => (span[0], BitConverter.UInt32BitsToSingle(span[2])));
+            surfaceReadback.Unmap();
+            if (id != 0 && depth > 0)
+                at = surfaceRay.Eye + surfaceRay.Along / depth;
+        }
+        Volatile.Write(ref surfaceState, 0);
+        return true;
+    }
+
+    // The assets with a placement whose sphere the ray through a pixel goes through, a pixel's width allowed around it.
+    private HashSet<WorldAssetKey> AssetsUnder(int x, int y)
+    {
+        (Vector3 eye, Vector3 direction) = sceneCamera.Ray(x, y, width, height);
+        float pixel = 2 * OrbitCamera.TanHalf / height;
+        var under = new HashSet<WorldAssetKey>();
+        WorldCullSet set = worldCull;
+        for (int n = 0; n < set.Nodes.Length; n++)
+        {
+            Vector3 to = set.Center[n] - eye;
+            float along = Math.Max(Vector3.Dot(to, direction), 0), reach = set.Radius[n] * 1.01f + along * pixel;
+            if ((to - direction * along).LengthSquared() <= reach * reach)
+                under.Add(set.Nodes[n].Asset);
+        }
+        return under;
+    }
+
+    // Draws what's under a pixel into the target of that one pixel, and copies it to be read back.
+    private bool DrawPicked(int x, int y, WorldLodNode? except, bool surface)
+    {
+        if (!worldShown || width <= 0 || height <= 0 || x < 0 || y < 0 || x >= width || y >= height || listedAssets.Count == 0)
+            return false;
+        CreatePickPipelines();
+        if (pickTexture is null)
+        {
             pickTexture = device.CreateTexture(new TextureDescriptor
             {
                 Usage = TextureUsage.RenderAttachment | TextureUsage.CopySrc,
                 Dimension = TextureDimension.D2,
-                Size = new Extent3D((uint)width, (uint)height, 1),
-                Format = TextureFormat.RG32Uint,
+                Size = new Extent3D(1, 1, 1),
+                Format = PickFormat,
                 MipLevelCount = 1,
                 SampleCount = 1,
             });
@@ -153,7 +231,7 @@ internal sealed unsafe partial class ViewportRenderer
             {
                 Usage = TextureUsage.RenderAttachment,
                 Dimension = TextureDimension.D2,
-                Size = new Extent3D((uint)width, (uint)height, 1),
+                Size = new Extent3D(1, 1, 1),
                 Format = DepthFormat,
                 MipLevelCount = 1,
                 SampleCount = 1,
@@ -195,16 +273,19 @@ internal sealed unsafe partial class ViewportRenderer
             },
         });
         pass.SetBindGroup(0, sceneGroup);
-        // Only the pixel asked for is needed.
-        pass.SetScissorRect((uint)x, (uint)y, 1, 1);
+        // Only the pixel asked for is needed: the view is moved so it's the target's.
+        pass.SetViewport(-x, -y, width, height, 0, 1);
+        HashSet<WorldAssetKey> under = AssetsUnder(x, y);
         // The surfaces first, then the decals, which lie on them: drawn after, they win where they're as near, and
         // only where they show.
         for (int decals = 0; decals < 2; decals++)
             for (int i = 0; i < listedAssets.Count; i++)
             {
                 WorldGpuAsset asset = listedAssets[i];
-                if (asset.Vertices is null || asset.SourceGroup is null || asset.Instances is null || asset.Data.Count == 0)
+                if (asset.Vertices is null || asset.SourceGroup is null || asset.Instances is null || asset.Data.Count == 0
+                    || !under.Contains(asset.Key))
                     continue;
+                int left = except is not null && asset.Slots.TryGetValue(except, out WorldSourceSlot own) ? own.First : -1;
                 bool bound = false;
                 foreach (WorldMesh mesh in asset.Meshes)
                 {
@@ -227,22 +308,22 @@ internal sealed unsafe partial class ViewportRenderer
                     mesh.Family.CreatePick();
                     pass.SetPipeline(mesh.Decal ? mesh.Family.DecalPick! : mesh.Mode == AlphaMode.Mask ? mesh.Family.MaskedPick! : mesh.Family.Pick!);
                     pass.SetBindGroup(1, mesh.Material);
-                    pass.DrawIndexed(mesh.Part.IndexCount, count, mesh.Part.FirstIndex, 0, (uint)asset.LodStart[mesh.Level]);
+                    // The one left out splits its level's placements in two.
+                    uint start = (uint)asset.LodStart[mesh.Level];
+                    int at = left < 0 ? -1 : Array.IndexOf(asset.Data.Values, (uint)left, (int)start, (int)count);
+                    uint before = at < 0 ? count : (uint)at - start;
+                    if (before > 0)
+                        pass.DrawIndexed(mesh.Part.IndexCount, before, mesh.Part.FirstIndex, 0, start);
+                    if (before + 1 < count)
+                        pass.DrawIndexed(mesh.Part.IndexCount, count - before - 1, mesh.Part.FirstIndex, 0, start + before + 1);
                 }
             }
         pass.End();
-        encoder.CopyTextureToBuffer(new TexelCopyTextureInfo { Texture = pickTexture, Origin = new Origin3D((uint)x, (uint)y, 0) },
-            new TexelCopyBufferInfo { Buffer = pickReadback!, Layout = new TexelCopyBufferLayout { BytesPerRow = 256, RowsPerImage = 1 } },
+        encoder.CopyTextureToBuffer(new TexelCopyTextureInfo { Texture = pickTexture },
+            new TexelCopyBufferInfo { Buffer = surface ? surfaceReadback! : pickReadback!, Layout = new TexelCopyBufferLayout { BytesPerRow = 256, RowsPerImage = 1 } },
             new Extent3D(1, 1, 1));
         queue.Submit(encoder.Finish());
-        pickReadback!.MapSync(MapMode.Read);
-        uint[] picked = pickReadback.GetConstMappedRange<uint[], uint>(0, 2, span => span.ToArray());
-        pickReadback.Unmap();
-        uint id = picked[0], source = picked[1];
-        if (id == 0 || worldAssets.Values.FirstOrDefault(asset => asset.Id == id) is not { } hit || source >= hit.Placements.Count)
-            return null;
-        var (node, instance) = hit.Placements[(int)source];
-        return new WorldPick(hit.Key, node, instance, WorldTransformOf(node, instance));
+        return true;
     }
 
     // A blended surface picked whole, as its pane: glass, and the like; not water, which is the world's, not a model's.

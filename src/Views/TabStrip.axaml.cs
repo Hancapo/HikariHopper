@@ -657,7 +657,7 @@ public sealed class TabStripTab : Decorator
     {
         if (e.PropertyName is nameof(ExplorerViewModel.TabTitle) or nameof(ExplorerViewModel.TabActive)
             or nameof(ExplorerViewModel.GameEdition) or nameof(ExplorerViewModel.HasArchive) or nameof(ExplorerViewModel.IsSearching)
-            or nameof(ExplorerViewModel.HasFolder) or nameof(ExplorerViewModel.IsTemporary) or nameof(ExplorerViewModel.FileModified)
+            or nameof(ExplorerViewModel.HasFolder) or nameof(ExplorerViewModel.IsTemporary) or nameof(ExplorerViewModel.FileModified) or nameof(ExplorerViewModel.MapsUnsaved)
             or nameof(ExplorerViewModel.FilePath))
             Refresh();
     }
@@ -690,7 +690,7 @@ public sealed class TabStripTab : Decorator
         bool temporary = Tab?.IsTemporary == true;
         title.FontWeight = active && !temporary ? FontWeight.Bold : FontWeight.Normal;
         title.FontStyle = temporary ? FontStyle.Italic : FontStyle.Normal;
-        unsaved.IsVisible = Tab?.FileModified == true && !hovered;
+        unsaved.IsVisible = Tab is { } tab && (tab.FileModified || tab.MapsUnsaved > 0) && !hovered;
         unsaved.Fill = active ? Ui.Theme.Text : Ui.Theme.TextDim;
         close.Opacity = unsaved.IsVisible ? 0 : 1;
         if (active || hovered)

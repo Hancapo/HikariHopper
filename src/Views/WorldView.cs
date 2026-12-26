@@ -27,7 +27,7 @@ namespace HikariHopper.Views;
 /// keeps drawing under them.
 /// </para>
 /// </summary>
-internal sealed class WorldView : UserControl
+internal sealed partial class WorldView : UserControl
 {
     /// <summary>How often the camera's spot is told to the tab: the coordinates and the Back and Forward stop.</summary>
     internal static TimeSpan FollowInterval { get; set; } = TimeSpan.FromMilliseconds(250);
@@ -79,6 +79,7 @@ internal sealed class WorldView : UserControl
         {
             streamer?.Update(renderer, seconds, bridge?.WorldHours ?? Rendering.DayCycle.DefaultHours);
             DrawGizmo(renderer);
+            CarryAlong(renderer);
         };
         Viewport.HandlePressed = PressGizmo;
         Viewport.HandleDragged = (x, y) => dragPointer = (x, y);
@@ -90,6 +91,8 @@ internal sealed class WorldView : UserControl
                 Undo();
             else if (key == 'Y' || key == 'Z' && shift)
                 Redo();
+            else if (key == 'S' && bridge is { MapsUnsaved: > 0 })
+                _ = bridge.SaveMaps();
         };
         Viewport.Failed += error =>
         {
@@ -97,7 +100,13 @@ internal sealed class WorldView : UserControl
             Refresh();
         };
         Viewport.PixelClicked += PickAt;
-        Viewport.EscapePressed += ClearSelection;
+        Viewport.EscapePressed += () =>
+        {
+            if (carried is not null)
+                StopPlacing();
+            else
+                ClearSelection();
+        };
         Toolbar = new WorldToolbar();
         Toolbar.FrameRequested += FrameSelection;
         Toolbar.UndoRequested += Undo;
@@ -105,6 +114,7 @@ internal sealed class WorldView : UserControl
         Strip = new WorldValuesStrip();
         toolbarOverlay = new ViewportOverlay(Viewport, Toolbar, left: null, top: Ui.Theme.ToolStripInset);
         stripOverlay = new ViewportOverlay(Viewport, Strip, left: null, bottom: Ui.Theme.ToolStripInset);
+        hintOverlay = new ViewportOverlay(Viewport, new PlacingHint(), left: null, bottom: Ui.Theme.ToolStripInset);
         Viewport.ShortcutPressed += Shortcut;
         Pattern = new RailPattern { IsRunning = false };
         Loading = new LoadingOverlay { Background = Avalonia.Media.Brushes.Transparent, Detail = "Preparing the world" };
@@ -134,8 +144,10 @@ internal sealed class WorldView : UserControl
         Shelf.Left += Viewport.FocusViewport;
         Shelf.OpenRequested += OpenObject;
         Shelf.MenuRequested += OpenObjectMenu;
+        SetUpMaps();
+        DockPanel.SetDock(MapsPanel, Dock.Left);
         DockPanel.SetDock(drawer, Dock.Bottom);
-        Content = new Panel { Children = { new DockPanel { Children = { drawer, Viewport } }, Cover } };
+        Content = new Panel { Children = { new DockPanel { Children = { MapsPanel, drawer, Viewport } }, Cover } };
         Background = Ui.Theme.WindowBg;
         Viewport.Started += _ =>
         {
@@ -145,6 +157,7 @@ internal sealed class WorldView : UserControl
                 Refresh();
             }
             Place();
+            PutPlaced();
             Viewport.SetTime(bridge?.WorldHours ?? Rendering.DayCycle.DefaultHours);
         };
         Viewport.KeyForwarded += key =>
@@ -185,6 +198,7 @@ internal sealed class WorldView : UserControl
             WorldToolSettings.Changed -= OnToolsChanged;
             toolbarOverlay.Hide();
             stripOverlay.Hide();
+            hintOverlay.Hide();
             follow.Stop();
             top = null;
             Stream(null);
@@ -232,13 +246,21 @@ internal sealed class WorldView : UserControl
     {
         if (bridge is not { InWorld: true } model || Viewport.Renderer is not { } renderer)
             return;
+        if (carried is not null)
+        {
+            if (right)
+                StopPlacing();
+            else
+                PlaceHere();
+            return;
+        }
         if (!right)
         {
             renderer.PickWorld(renderer.PickWorldAt(x, y));
             ShowTools();
             return;
         }
-        if (renderer.WorldPicked is { } picked && model.DescribePlacement(picked) is { } placement)
+        if (renderer.WorldPicked is { } picked && Describe(picked) is { } placement)
         {
             double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
             OpenMenu(placement, new Point(x / scale, y / scale));
@@ -271,6 +293,11 @@ internal sealed class WorldView : UserControl
             items.Separator();
             items.Item("copy", "Copy name", () => model.CopyWorldText(placement.Name, "name"));
             items.Item("copy", "Copy coordinates", () => model.CopyWorldText(placement.Coordinates, "coordinates"));
+            if (Own() is { } own)
+            {
+                items.Separator();
+                items.Item("trash-2", "Delete", () => Delete(own));
+            }
         });
     }
 
@@ -409,7 +436,12 @@ internal sealed class WorldView : UserControl
             return;
         // The shelf opened takes the keyboard, to type what to look for; closed, the view has it again.
         if (drawer.Shown)
+        {
+            // It brings the maps its objects are placed in: opened later, their panel would move what's being clicked.
+            if (maps is not null)
+                WorldToolSettings.Maps = true;
             Shelf.FocusSearch();
+        }
         else if (bridge is { InWorld: true })
             Viewport.FocusViewport();
     }
@@ -418,7 +450,7 @@ internal sealed class WorldView : UserControl
     private bool objects = WorldToolSettings.Objects;
 
     /// <summary>
-    /// A key pressed in the view: T shows or hides the toolbar, and O opens or closes the shelf of objects; with the
+    /// A key pressed in the view: T shows or hides the toolbar, O the shelf of objects and M the panel of maps; with the
     /// toolbar shown, 1 to 4 take a tool and F frames what's selected. W, A, S, D, Q and E fly the camera, so the tools have numbers.
     /// </summary>
     internal void Shortcut(char key)
@@ -433,6 +465,11 @@ internal sealed class WorldView : UserControl
         if (key == 'O' && HasObjects)
         {
             WorldToolSettings.Objects = !WorldToolSettings.Objects;
+            return;
+        }
+        if (key == 'M' && maps is not null)
+        {
+            WorldToolSettings.Maps = !WorldToolSettings.Maps;
             return;
         }
         if (!WorldToolSettings.Toolbar)
@@ -455,12 +492,19 @@ internal sealed class WorldView : UserControl
     private void ShowTools(bool slide = false)
     {
         Rendering.WorldPick? picked = Viewport.Renderer?.WorldPicked;
-        selectionName = picked is not null ? bridge?.DescribePlacement(picked)?.Name : null;
+        selectionName = picked is not null ? Describe(picked)?.Name : null;
+        if (carried is not null && bridge is not { InWorld: true })
+            StopPlacing();
+        MapsPanel.IsVisible = WorldToolSettings.Maps && maps is not null && bridge is { InWorld: true } && !Cover.IsVisible;
+        MapsPanel.Show(Own());
+        // The panel's own margin is the room between them.
+        Shelf.Margin = new Thickness(MapsPanel.IsVisible ? 0 : 8, 8, 8, 8);
         ShowValues();
         bool shown = WorldToolSettings.Toolbar && bridge is { InWorld: true };
         drawer.Show(bridge is { InWorld: true } && HasObjects && WorldToolSettings.Objects && !Cover.IsVisible, slide);
         toolbarOverlay.IsWanted = shown;
         stripOverlay.IsWanted = shown && selectionName is not null;
+        hintOverlay.IsWanted = carried is not null && bridge is { InWorld: true };
     }
 
     /// <summary>Whether the world's game lists its objects.</summary>
@@ -478,7 +522,7 @@ internal sealed class WorldView : UserControl
     }
 
     /// <summary>Whether a gizmo is over the picked placement: the toolbar shown, a tool other than Select in hand.</summary>
-    private bool GizmoOn => WorldToolSettings.Toolbar && WorldToolSettings.Tool != WorldTool.Select && bridge is { InWorld: true }
+    private bool GizmoOn => carried is null && WorldToolSettings.Toolbar && WorldToolSettings.Tool != WorldTool.Select && bridge is { InWorld: true }
         && Viewport.Renderer?.WorldPicked is not null;
 
     /// <summary>The tool's gizmo over the picked placement as it stands now, for the camera as it is.</summary>
@@ -515,7 +559,12 @@ internal sealed class WorldView : UserControl
         taken = Rendering.GizmoHandle.None;
         if (Viewport.Renderer is { WorldPicked: { } picked } renderer
             && renderer.WorldMoves.TryGetValue((picked.Node.Id, picked.Instance), out Matrix4x4 now) && now != takenTransform)
-            edits.Add(new Rendering.WorldEdit(picked.Node, picked.Instance, takenMove, now));
+        {
+            PlacedObject? own = maps?.Find(picked.Node);
+            edits.Add(new Rendering.WorldEdit(picked.Node, picked.Instance, takenMove, now) { Own = own is null || maps!.MapOf(own) is not { } map ? null : (map, own, -1) });
+            if (own is not null)
+                maps!.Move(own, now);
+        }
         ShowValues();
     }
 
@@ -532,7 +581,7 @@ internal sealed class WorldView : UserControl
             dragPointer = null;
             if (takenGizmo?.Drag(takenPress, takenTransform, renderer.Camera, width, height, new Vector2(pointer.X, pointer.Y), WorldToolSettings.Snap) is { } dragged)
             {
-                renderer.MoveWorldPlacement(picked.Node, picked.Instance, dragged);
+                renderer.MoveWorldPlacement(picked.Node, picked.Instance, maps?.Find(picked.Node) is { } own ? own.Allowed(dragged) : dragged);
                 ShowValues();
             }
         }
@@ -563,20 +612,14 @@ internal sealed class WorldView : UserControl
     private void Undo()
     {
         if (taken == Rendering.GizmoHandle.None && edits.Undo() is { } edit)
-            Apply(edit.Node, edit.Instance, edit.Before);
+            Apply(edit, back: true);
     }
 
     /// <summary>Makes the last move undone again.</summary>
     private void Redo()
     {
         if (taken == Rendering.GizmoHandle.None && edits.Redo() is { } edit)
-            Apply(edit.Node, edit.Instance, edit.After);
-    }
-
-    private void Apply(HikariHopper.Rendering.World.WorldLodNode node, int instance, Matrix4x4? transform)
-    {
-        Viewport.Renderer?.MoveWorldPlacement(node, instance, transform);
-        ShowValues();
+            Apply(edit, back: false);
     }
 
     /// <summary>
@@ -590,6 +633,10 @@ internal sealed class WorldView : UserControl
         (Vector3 center, float radius) = picked.Instance >= 0 && picked.Node.Instances is { } instances && picked.Instance < instances.Count
             ? (instances[picked.Instance].Center, instances[picked.Instance].Radius)
             : (picked.Node.Center, picked.Node.Radius);
+        // Where it stands now, wherever its map has it.
+        Matrix4x4 original = picked.Instance >= 0 ? picked.Node.Instances[picked.Instance].Transform : picked.Node.Transform;
+        if (Matrix4x4.Invert(original, out Matrix4x4 back))
+            center = Vector3.Transform(Vector3.Transform(center, back), picked.Transform);
         radius = Math.Max(radius, 0.5f);
         Rendering.OrbitCamera camera = renderer.Camera;
         float distance = radius / Rendering.OrbitCamera.TanHalf * 2;
@@ -644,6 +691,7 @@ internal sealed class WorldView : UserControl
         // What it may keep sized by the GPU's memory budget now: a smaller GPU keeps less than the 4 GB a large one does.
         if (index is not null)
             streamer = new WorldStreamer(index, WorldStreamer.ResidenceFor(Rendering.GpuDevice.Made?.Adapter.LocalMemoryBudget() ?? 0));
+        ShowMapsOf(index is null ? null : bridge?.Maps);
     }
 
     /// <summary>Whether something the main window draws covers the viewport now: a dialog, a menu, the loading cover.</summary>

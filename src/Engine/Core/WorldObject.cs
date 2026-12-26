@@ -1,3 +1,4 @@
+using System.Numerics;
 using HikariHopper.Rendering.World;
 
 namespace HikariHopper.Core;
@@ -15,4 +16,22 @@ internal sealed record WorldObject(uint Hash, string Name, WorldAssetKey Asset, 
 {
     /// <summary>The name of the file that defines it.</summary>
     public string File => Path.GetFileName(Source);
+
+    /// <summary>Its bounding sphere's centre, in its own space.</summary>
+    public Vector3 Center { get; init; }
+
+    /// <summary>How far away it's seen from, in metres, where a map doesn't say.</summary>
+    public float Distance { get; init; } = 100;
+
+    /// <summary>Its archetype's flags, as <see cref="WorldLodNode.ArchetypeFlags"/> has them.</summary>
+    public ulong Flags { get; init; }
+
+    /// <summary>The hours it's there, as <see cref="WorldLodNode.TimeFlags"/> has them.</summary>
+    public uint TimeFlags { get; init; } = WorldTimeFlags.AllHours;
+
+    /// <summary>Whether the game keeps it at its own size, whatever scale a map gives it (GTA V's fragments).</summary>
+    public bool FixedSize { get; init; }
+
+    /// <summary>Whether it's played an animation, which changes how a map's rotation of it is read.</summary>
+    public bool Animated { get; init; }
 }

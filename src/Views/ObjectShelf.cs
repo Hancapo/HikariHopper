@@ -20,8 +20,8 @@ namespace HikariHopper.Views;
 /// <summary>
 /// The shelf under the world: the pictures of every object its game's maps can place, in folders by what they're for
 /// (<see cref="ObjectFolderTree"/>) and found by name. The pictures in sight are the ones made
-/// (<see cref="ObjectPictures"/>), as they come into sight. A click picks an object, or the arrow keys do from the search
-/// field or the shelf; a double-click or Enter opens its model.
+/// (<see cref="ObjectPictures"/>), as they come into sight. A click picks an object to place in the world, or the arrow
+/// keys pick one from the search field or the shelf and Enter places it; a double-click opens its model.
 /// </summary>
 internal sealed class ObjectShelf : Border
 {
@@ -40,10 +40,15 @@ internal sealed class ObjectShelf : Border
     private readonly SmoothScrolling wheel;
     private readonly TextBlock count;
     private readonly TextBlock none;
+    private readonly StackPanel place;
+    private readonly ChromeToolButton placeIn;
     private WorldIndex? world;
     private ObjectPictures? pictures;
     private IReadOnlyList<WorldObject> found = [];
     private bool wanting;
+
+    // The letters of a map's name its button has room for.
+    private const int LongestMap = 28;
 
     // How many objects are in a row; 0 before they're in rows.
     private int columns;
@@ -73,11 +78,44 @@ internal sealed class ObjectShelf : Border
             FontFamily = Ui.Theme.MonoFont,
             FontSize = 11,
             Foreground = Ui.Theme.TextFaint,
-            HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 6, 0),
         };
-        var top = new Panel { Height = 44, Margin = new Thickness(8, 0), Children = { Search, count } };
+        placeIn = new ChromeToolButton
+        {
+            Height = 24,
+            Raised = true,
+            CornerRadius = Ui.Theme.ControlCorner,
+            IsVisible = false,
+        };
+        ThemedToolTip.Set(placeIn, "The map objects are placed in");
+        AutomationProperties.SetName(placeIn, "Map to place in");
+        placeIn.Click += (_, _) => MapRequested?.Invoke(placeIn);
+        var chooser = new Panel
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                placeIn,
+                new LucideIcon { IconName = "map", Width = 12, Height = 12, Margin = new Thickness(9, 0), Weight = 1.6, Stroke = Ui.Theme.TextDim,
+                    HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false },
+                new LucideIcon { IconName = "chevron-up", Width = 9, Height = 9, Margin = new Thickness(8, 0), Weight = 1.6, Stroke = Ui.Theme.TextDim,
+                    HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false },
+            },
+        };
+        place = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            IsVisible = false,
+            Children =
+            {
+                new TextBlock { Text = "Place in", FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center },
+                chooser,
+            },
+        };
+        var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Right, Children = { count, place } };
+        var top = new Panel { Height = 44, Margin = new Thickness(8, 0), Children = { Search, end } };
         DockPanel.SetDock(top, Dock.Top);
         Folders = new ObjectFolderTree { Width = SideWidth, Margin = new Thickness(8, 0, 0, 6) };
         Folders.Changed += Find;
@@ -131,6 +169,12 @@ internal sealed class ObjectShelf : Border
                 ShowWorld();
         };
     }
+
+    /// <summary>Asks for an object to be placed in the world.</summary>
+    public event Action<WorldObject>? PlaceRequested;
+
+    /// <summary>Asks which map objects are to be placed in, from the button that says it.</summary>
+    public event Action<Control>? MapRequested;
 
     /// <summary>Asks for an object's model to be opened.</summary>
     public event Action<WorldObject>? OpenRequested;
@@ -287,6 +331,23 @@ internal sealed class ObjectShelf : Border
 
     internal void Open(WorldObject item) => OpenRequested?.Invoke(item);
 
+    internal void Place(WorldObject item) => PlaceRequested?.Invoke(item);
+
+    /// <summary>The map objects are placed in, as the shelf says it; none while there's none.</summary>
+    public string? PlaceIn
+    {
+        get => place.IsVisible ? placeIn.Text : null;
+        set
+        {
+            place.IsVisible = placeIn.IsVisible = value is not null;
+            placeIn.Text = value is { Length: > LongestMap } ? $"{value[..(LongestMap - 1)]}…" : value ?? "";
+            // As wide as its name, between its icon and its chevron.
+            var text = new TextBlock { Text = placeIn.Text, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize };
+            text.Measure(Size.Infinity);
+            placeIn.Width = Math.Ceiling(text.DesiredSize.Width) + 54;
+        }
+    }
+
     internal void OpenMenu(WorldObject item, Point at)
     {
         Pick(item);
@@ -348,7 +409,7 @@ internal sealed class ObjectShelf : Border
         if (to is { } next && found.Count > 0)
             Pick(found[Math.Clamp(next, 0, found.Count - 1)]);
         else if (e.Key == Key.Enter && Picked is { } picked)
-            Open(picked);
+            Place(picked);
         else if (e.Key == Key.Up)
             Search.Focus();
         else if (e.Key == Key.Escape)
@@ -463,6 +524,8 @@ internal sealed class ObjectTile : Border
         shelf.Pick(item);
         if (twice)
             shelf.Open(item);
+        else
+            shelf.Place(item);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

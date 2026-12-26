@@ -141,6 +141,12 @@ public abstract class GameModule
         CancellationToken cancellation) => null;
 
     /// <summary>
+    /// The file of a map the user made in its world, for its <paramref name="edition"/>, and its extension with the
+    /// dot; null for a game whose maps HikariHopper doesn't write.
+    /// </summary>
+    internal virtual (string Extension, Func<EditedMap, byte[]> Write)? MapFormat(GameEditionInfo edition) => null;
+
+    /// <summary>
     /// As its world is shown, or the app warms up: what its world draws besides its families' surfaces, started
     /// compiling in the background (ViewportRenderer.PrepareWorld).
     /// </summary>

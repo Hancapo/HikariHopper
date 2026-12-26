@@ -754,6 +754,9 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
     // The view the last frame was drawn with, from the scene's origin.
     private Matrix4x4 sceneViewProjection;
 
+    // The camera the scene was last written for, which what's drawn beside a frame is drawn from.
+    private readonly OrbitCamera sceneCamera = new();
+
     /// <summary>The view the last frame was drawn with and the origin it's relative to, for tests.</summary>
     internal (Matrix4x4 ViewProjection, Vector3 Origin) SceneView => (sceneViewProjection, origin);
 
@@ -766,6 +769,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         if (worldShown)
             origin = Camera.Eye;
         sceneViewProjection = Camera.ViewProjection(aspect, origin);
+        sceneCamera.Restore(Camera.Current);
         var matrix = sceneViewProjection;
         MemoryMarshal.Write(MemoryMarshal.AsBytes(values), in matrix);
         Span<Vector4> vectors = MemoryMarshal.Cast<float, Vector4>(values[16..]);
