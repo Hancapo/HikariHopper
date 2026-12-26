@@ -200,9 +200,12 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         }
     }
 
-    [AvaloniaFact]
-    public void Tiles_show_whole_names_even_when_they_wrap_or_are_recycled()
+    [AvaloniaTheory]
+    [InlineData(320, 1)]
+    [InlineData(328, 2)]
+    public void Tiles_show_whole_names_even_when_they_wrap_or_are_recycled(int height, int wholeRows)
     {
+        WorldToolSettings.ObjectsHeight = height;
         WorldToolSettings.Objects = true;
         const string longName = "prop_ammunation_sign_entrance_double_sided_01";
         var (window, _, world) = Open(["prop_amb_donut", "prop_amb_handbag_01", longName, .. Many], out _);
@@ -223,7 +226,7 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         shelf.FocusTiles();
         shelf.Pick(shelf.Found[0]);
         window.KeyPressQwerty(PhysicalKey.PageDown, RawInputModifiers.None);
-        Assert.Same(shelf.Found[shelf.Columns], shelf.Picked);
+        Assert.Same(shelf.Found[wholeRows * shelf.Columns], shelf.Picked);
         shelf.Pick(shelf.Found[99]);
         TestWait.Pump(50);
         WorldObject first = shelf.Tiles[0].Item!;

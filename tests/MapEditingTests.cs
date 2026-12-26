@@ -974,6 +974,7 @@ public sealed class MapEditingTests : ExplorerTestBase
     public void The_world_panel_tabs_follow_the_viewport_and_toggle_with_clicks_and_shortcuts()
     {
         var (window, tab, world) = Open();
+        (window.Width, window.Height) = (1362, 841);
         Window left = world.MapsOverlay.Window!, right = world.PropertiesOverlay.Window!;
         var maps = Assert.IsType<ViewportPanelTab>(left.Content);
         var properties = Assert.IsType<ViewportPanelTab>(right.Content);
@@ -987,6 +988,10 @@ public sealed class MapEditingTests : ExplorerTestBase
                 properties.PointToScreen(new Point(properties.Bounds.Width, 0)));
             Assert.Equal(world.MapsPanel.IsVisible, maps.IsChecked);
             Assert.Equal(world.Properties.IsVisible, properties.IsChecked);
+            if (world.MapsPanel.IsVisible)
+                Assert.Equal(world.MapsPanel.PointToScreen(new Point(world.MapsPanel.Bounds.Width, 0)), left.Position);
+            if (world.Properties.IsVisible)
+                Assert.Equal(world.Properties.PointToScreen(default), properties.PointToScreen(new Point(properties.Bounds.Width, 0)));
             Assert.Equal(world.MapsPanel.IsVisible ? "chevron-left" : "chevron-right", maps.Chevron);
             Assert.Equal(world.Properties.IsVisible ? "chevron-right" : "chevron-left", properties.Chevron);
         }
@@ -1001,9 +1006,27 @@ public sealed class MapEditingTests : ExplorerTestBase
         Check();
         Assert.True(world.MapsPanel.IsVisible);
         Assert.True(world.Properties.IsVisible);
+        world.Shortcut('O');
+        Check();
+        // The outside corner is rounded, while both panels meet the tabs right up to the top edge.
+        using (var frame = window.CaptureRenderedFrame()!)
+        {
+            Point outer = world.MapsPanel.TranslatePoint(default, window)!.Value;
+            Point view = world.Viewport.TranslatePoint(default, window)!.Value;
+            Assert.Equal(Ui.Theme.WindowBg.Color, TestPixels.At(frame, (int)outer.X, (int)outer.Y));
+            Assert.Equal(Ui.Theme.SidebarBg.Color, TestPixels.At(frame, (int)view.X - 1, (int)view.Y));
+            Assert.Equal(Ui.Theme.SidebarBg.Color, TestPixels.At(frame, (int)(view.X + world.Viewport.Bounds.Width), (int)view.Y));
+        }
+        Assert.Equal(world.MapsPanel.PointToScreen(new Point(world.MapsPanel.Bounds.Width, world.MapsPanel.Bounds.Height)),
+            world.Shelf.PointToScreen(new Point(0, world.Shelf.Bounds.Height)));
+        Assert.Equal(world.Properties.PointToScreen(new Point(0, world.Properties.Bounds.Height)),
+            world.Shelf.PointToScreen(new Point(world.Shelf.Bounds.Width, world.Shelf.Bounds.Height)));
+        Assert.Equal(new Thickness(1, 0, 1, 0), world.Shelf.BorderThickness);
         Click(right);
         Check();
         Assert.False(world.Properties.IsVisible);
+        Assert.Equal(new Thickness(1, 0, 0, 0), world.Shelf.BorderThickness);
+        world.Shortcut('O');
         world.Shortcut('P');
         world.Shortcut('M');
         Check();
@@ -1018,6 +1041,36 @@ public sealed class MapEditingTests : ExplorerTestBase
         TestWait.Pump(50);
         Assert.False(world.MapsOverlay.IsShown);
         Assert.False(world.PropertiesOverlay.IsShown);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_native_world_view_rounds_only_edges_exposed_by_the_panels()
+    {
+        var (window, _, world) = Open();
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            Renderer(world.Viewport) = renderer;
+            void Check(bool left, bool right)
+            {
+                TestWait.Pump(50);
+                Assert.Equal((float)Ui.Theme.PanelRadius, renderer.Corners.Radius);
+                Assert.Equal((left, right), (renderer.Corners.Left, renderer.Corners.Right));
+            }
+            world.Shortcut('M');
+            Check(false, false);
+            world.Shortcut('P');
+            Check(false, true);
+            world.Shortcut('O');
+            Check(false, false);
+            world.Shortcut('O');
+            Check(false, true);
+            world.Shortcut('M');
+            Check(true, true);
+            Renderer(world.Viewport) = null;
+        }
         window.Close();
     }
 
