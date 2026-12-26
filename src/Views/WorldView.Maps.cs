@@ -41,9 +41,6 @@ internal sealed partial class WorldView
     /// <summary>The panel of the user's maps, beside the view (<see cref="WorldToolSettings.Maps"/>).</summary>
     internal MapsPanel MapsPanel { get; } = new() { IsVisible = false };
 
-    /// <summary>Placement started or stopped. Each further click keeps the same shortcuts.</summary>
-    internal event Action<bool>? PlacingChanged;
-
     /// <summary>The object being placed; none otherwise.</summary>
     internal WorldObject? Placing => carried?.Item;
 
@@ -154,7 +151,6 @@ internal sealed partial class WorldView
 
     private void TakeUp(PlacedObject? placed)
     {
-        bool wasPlacing = carried is not null;
         carried = placed;
         carriedAt = Away;
         surface = null;
@@ -162,8 +158,6 @@ internal sealed partial class WorldView
         if (placed is not null)
             Viewport.Renderer?.MoveWorldPlacement(placed.Node, -1, Away);
         TellStreamer();
-        if (wasPlacing != (placed is not null))
-            PlacingChanged?.Invoke(placed is not null);
     }
 
     /// <summary>The object following the pointer is let go of.</summary>

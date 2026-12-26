@@ -871,7 +871,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         StatusBar status = Find<StatusBar>(window);
         Assert.True(status.LevelWell.IsVisible);
         // None picked yet: the base game.
-        Assert.Equal("Base game", status.LevelText.Text);
+        Assert.Equal("Base game", status.LevelButton.Text);
         var first = (LevelledWorld)tab.WorldIndex!;
         TestWait.Until(() => Find<WorkspaceView>(window).World!.Streamer is not null, "the world to stream");
 
@@ -902,7 +902,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         TestWait.Pump(50);
         Assert.Null(status.LevelMenu);
         TestWait.Until(() => tab.WorldReady && tab.WorldIndex != first, "the level's index");
-        Assert.Equal("Further Adventures in Finance and Felony", status.LevelText.Text);
+        Assert.Equal("Further Adventures in Finance and Felony", status.LevelButton.Text);
         Assert.Equal([WorldDlcLevel.Base, WorldDlcLevel.Through("mpexecutive")], built);
         Assert.Equal(spot, tab.WorldSpot);
         TestWait.Until(() => first.Closed, "the last level's index to close");

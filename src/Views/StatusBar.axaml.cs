@@ -166,14 +166,6 @@ public partial class StatusBar : UserControl
 
     private ExplorerViewModel? Bridge => DataContext as ExplorerViewModel;
 
-    private bool placing;
-
-    internal void ShowPlacementHints(bool value)
-    {
-        placing = value;
-        Refresh();
-    }
-
     /// <summary>
     /// The load confirmation only repeats what the game's well already says, so it is not shown; every
     /// other message is.
@@ -217,8 +209,7 @@ public partial class StatusBar : UserControl
         FaceSwitch.IsVisible = Bridge?.HasWorld == true;
         FaceSwitch.SelectedIndex = world ? 1 : 0;
         ItemCountText.IsVisible = Bridge?.ShowsItemCount == true && !world;
-        WorldText.IsVisible = world && !placing;
-        PlacementHints.IsVisible = world && placing;
+        WorldText.IsVisible = world;
         TimeWell.IsVisible = world;
         ToolbarWell.IsVisible = world;
         ToolbarButton.Raised = Core.WorldToolSettings.Toolbar;
@@ -236,7 +227,8 @@ public partial class StatusBar : UserControl
         // The DLC level, for a world that has them (GTA V's), once its first index found them.
         bool levels = world && Bridge!.WorldLevels.Count > 0;
         LevelWell.IsVisible = levels;
-        LevelText.Text = levels ? Bridge!.WorldLevel?.Name ?? "" : "";
+        LevelButton.Text = levels ? Bridge!.WorldLevel?.Name ?? "" : "";
+        LevelButton.Width = WidthOf(LevelButton);
         if (!levels)
             levelDropdown?.Close();
         float hours = Bridge?.WorldHours ?? Rendering.DayCycle.DefaultHours;
@@ -247,6 +239,14 @@ public partial class StatusBar : UserControl
             StatusDivider.IsVisible = StatusText.IsVisible = false;
             SelectionText.Text = "";
         }
+    }
+
+    // A button's fixed size of its own: as wide as its text, between the icon and the chevron.
+    private static double WidthOf(Controls.ChromeToolButton button)
+    {
+        var text = new TextBlock { Text = button.Text, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize };
+        text.Measure(Avalonia.Size.Infinity);
+        return Math.Ceiling(text.DesiredSize.Width) + button.Padding.Left + button.Padding.Right;
     }
 
     /// <summary>"3 selected · 1.2 MB", or "" with nothing selected.</summary>
