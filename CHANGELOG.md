@@ -46,6 +46,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 ### Performance
 
+- Made worlds show all their detail 2 to 3 times sooner when you go somewhere new, and keep up better when you fly fast. ([#593](https://github.com/Hancapo/HikariHopper/pull/593))
 - Sped up switching levels of detail and counting visible triangles, vertices and edges in the model viewer. ([#587](https://github.com/Hancapo/HikariHopper/pull/587))
 - Reduced memory allocations when streaming the world and updating grass as the camera moves. ([#587](https://github.com/Hancapo/HikariHopper/pull/587))
 
