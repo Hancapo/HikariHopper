@@ -5,9 +5,9 @@ namespace HikariHopper.Rendering;
 
 /// <summary>
 /// Skeletons as solid shapes, drawn over the model: a bone is a long faceted diamond from its joint to the next, wide
-/// where it starts, so it shows which way it goes. One that ends there, as a fingertip or a car's light does, is a small
-/// gem. The bone picked is in the selection's colour, and those below it in a softer one, with lines to what it hangs
-/// from and what hangs from it.
+/// where it starts, so it shows which way it goes, and as thick as its length and the model's size call for. One that
+/// ends there, as a fingertip or a car's light does, is a small gem. The bone picked is in the selection's colour,
+/// and those below it in a softer one, with lines to what it hangs from and what hangs from it.
 /// </summary>
 internal sealed class BoneShapes
 {
@@ -29,7 +29,7 @@ internal sealed class BoneShapes
     private readonly IReadOnlyList<SceneSkeleton> skeletons;
     private readonly Vector3 origin;
     private readonly Aabb3 around;
-    private readonly float size;
+    private readonly float radius;
 
     /// <param name="box">The model: a bone's shape doesn't go to joints outside it, where files put helpers far away.</param>
     /// <param name="origin">What the shapes are drawn relative to: the scene's origin.</param>
@@ -39,16 +39,15 @@ internal sealed class BoneShapes
         if (box.IsEmpty)
             foreach (SceneBone bone in skeletons.SelectMany(each => each.Bones))
                 box = box.IsEmpty ? new Aabb3(bone.At, bone.At) : new Aabb3(Vector3.Min(box.Minimum, bone.At), Vector3.Max(box.Maximum, bone.At));
-        float radius = Math.Max(box.IsEmpty ? 0 : box.Size.Length() / 2, .1f);
-        size = Math.Min(radius, 3);
+        radius = Math.Max(box.IsEmpty ? 0 : box.Size.Length() / 2, .1f);
         around = box.IsEmpty ? box : new Aabb3(box.Minimum - new Vector3(radius * .15f), box.Maximum + new Vector3(radius * .15f));
     }
 
-    // A gem's size: less where bones are close, as in a hand, where they would hide one another.
+    // A gem's size: the model's, but less where bones are close, as in a hand, where they would hide one another.
     private float Gem(SceneSkeleton skeleton, int bone)
     {
-        float most = size * .0095f, far = skeleton.Above(bone) is >= 0 and var above ? Vector3.Distance(skeleton.Bones[above].At, skeleton.Bones[bone].At) : 0;
-        return far > Shortest ? Math.Min(most, far * .16f) : most;
+        float far = skeleton.Above(bone) is >= 0 and var above ? Vector3.Distance(skeleton.Bones[above].At, skeleton.Bones[bone].At) : 0;
+        return far > Shortest ? Math.Min(radius * .02f, far * .12f) : radius * .012f;
     }
 
     /// <summary>The bones a bone's shapes go to: those that go on, or the furthest if it ends at them all.</summary>
@@ -85,9 +84,9 @@ internal sealed class BoneShapes
                 uint colour = i == picked ? Picked : below.Contains(i) ? Below : Colour;
                 IReadOnlyList<int> reaches = Reaches(skeleton, i, i == picked);
                 foreach (int to in reaches)
-                    Diamond(shapes, at - origin, skeleton.Bones[to].At - origin, colour, i == picked ? 1.35f : 1);
+                    Diamond(shapes, at - origin, skeleton.Bones[to].At - origin, colour);
                 if (reaches.Count == 0)
-                    Octahedron(shapes, at - origin, Gem(skeleton, i) * (i == picked ? 1.8f : 1), colour);
+                    Octahedron(shapes, at - origin, Gem(skeleton, i), colour);
                 foreach (int to in skeleton.Under(i))
                     if (!reaches.Contains(to) && Inside(skeleton.Bones[to].At) && Vector3.Distance(at, skeleton.Bones[to].At) > Shortest)
                         links.Add(new ViewportSegment(at - origin, skeleton.Bones[to].At - origin, i == picked || to == picked ? Below : Link, LinkWidth));
@@ -132,7 +131,9 @@ internal sealed class BoneShapes
         return found;
     }
 
-    private float Width(float length) => Math.Clamp(length * .095f, size * .0055f, Math.Min(size, 1.2f) * .025f);
+    // From a bone's middle to its edge where it's widest: a share of its length, a prop's of ten metres too, up to one
+    // of the model's, where a long one would hide it.
+    private float Width(float length) => Math.Min(length * .1f, radius * .06f);
 
     // How near a ray passes to a line between two points, and how far along the ray that is.
     private static (float Off, float Along) Miss(Vector3 from, Vector3 direction, Vector3 a, Vector3 b)
@@ -146,13 +147,13 @@ internal sealed class BoneShapes
         return ((at - direction * along).Length(), along);
     }
 
-    private void Diamond(List<ViewportVertex> into, Vector3 from, Vector3 to, uint colour, float wide)
+    private void Diamond(List<ViewportVertex> into, Vector3 from, Vector3 to, uint colour)
     {
         Vector3 along = to - from;
-        float length = along.Length(), width = Width(length) * wide;
+        float length = along.Length(), width = Width(length);
         along /= length;
         Vector3 side = Vector3.Normalize(Vector3.Cross(along, MathF.Abs(along.Z) < .9f ? Vector3.UnitZ : Vector3.UnitX)), up = Vector3.Cross(along, side);
-        Vector3 middle = from + along * Math.Min(length * .18f, width * 1.6f);
+        Vector3 middle = from + along * (length * .12f);
         Eight(into, from, to, [middle + side * width, middle + up * width, middle - side * width, middle - up * width], colour);
     }
 

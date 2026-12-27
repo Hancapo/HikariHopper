@@ -43,6 +43,18 @@ public sealed class BoneShapesTests
         }
     }
 
+    [Theory]
+    [InlineData(.1f)]
+    [InlineData(1)]
+    [InlineData(10)]
+    public void A_bone_is_as_thick_for_its_length_whatever_the_models_size(float scale)
+    {
+        // A radar's is ten metres long, and was a needle.
+        SceneSkeleton skeleton = Skeleton((-1, Vector3.Zero), (0, new(0, 0, scale)));
+        ViewportVertex[] bone = new BoneShapes([skeleton], new Aabb3(Box.Minimum * scale, Box.Maximum * scale), Vector3.Zero).Build().Shapes[..24];
+        Assert.Equal(.1f, bone.Max(corner => new Vector2(corner.Position.X, corner.Position.Y).Length()) / scale, .001f);
+    }
+
     [Fact]
     public void The_one_picked_and_those_below_it_are_lit()
     {
