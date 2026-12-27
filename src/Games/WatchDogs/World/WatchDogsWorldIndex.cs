@@ -20,7 +20,7 @@ internal sealed class WatchDogsWorldIndex(string root, int mapCount, WorldLodGra
 {
     private const uint UnitMagic = 0x42415345, BatchMagic = 0x42544348;
 
-    private const string CacheVersion = "hh-watchdogs-world-22";
+    private const string CacheVersion = "hh-watchdogs-world-23";
 
     // Where a model without level-of-detail distances is drawn up to.
     private const float DefaultReach = 300;

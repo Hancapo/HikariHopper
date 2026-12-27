@@ -115,7 +115,7 @@ internal static partial class WatchDogsScene
             .OrderByDescending(Shared).Select(s => profiles[s.Profile]).FirstOrDefault();
         if (under is null)
             return profile;
-        float origin = profile.Origin(strip).X, sign = profile.Mirror ? -1 : 1;
+        float origin = profile.Origin(strip).X, sign = profile.Mirror != strip.Reversed ? -1 : 1;
         return profile with
         {
             Section = [.. profile.Section.Select(v => v with { Position = v.Position + new Vector2(0, under.CrownAt(origin + sign * v.Position.X)) })],

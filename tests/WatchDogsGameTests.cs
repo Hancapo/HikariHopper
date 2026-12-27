@@ -236,6 +236,27 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
     }
 
     [Fact]
+    public void An_inner_corner_s_sidewalk_and_wall_are_behind_its_curb()
+    {
+        const string path = @"worlds\windy_city\generated\roadresources\roadres_00000000de9bea88.hgfx";
+        var files = WatchDogsFiles.ForGame(TestGames.WatchDogs());
+        var road = DogsFury.Worlds.HighResolutionRoadFile.Read(files.Read(path)!);
+        var scene = WatchDogsScene.ReadDetailedRoad(path, road, files, new WatchDogsShaderFiles(files.Read));
+        var positions = scene.Vertices.Select(v => v.Position + scene.Origin).ToArray();
+        var indices = scene.Parts.SelectMany(part => Enumerable.Range((int)part.FirstIndex, (int)part.IndexCount).Select(i => part.BaseVertex + (int)scene.Indices[i])).ToArray();
+        var built = new CommonFury.Geometry.TriangleBvh(positions, indices);
+
+        // Under Wacker Drive, where the curb runs against its path: from the street, over the sidewalk, to the brick wall.
+        Assert.True(built.Raycast(new Vector3(-408, -856.7f, 63), -Vector3.UnitX, 20, out var wall));
+        Assert.InRange(-408 - wall.Distance, -416.6f, -415.8f);
+        foreach (float x in new[] { -412.5f, -414, -415.5f })
+        {
+            Assert.True(built.Raycast(new Vector3(x, -856.7f, 63), -Vector3.UnitZ, 4, out var ground));
+            Assert.InRange(63 - ground.Distance, 60.9f, 61.1f);
+        }
+    }
+
+    [Fact]
     public void An_island_s_pavement_fills_it_and_stays_off_the_street()
     {
         const string path = @"worlds\windy_city\generated\roadresources\roadres_00000000c20cc3f3.hgfx";
