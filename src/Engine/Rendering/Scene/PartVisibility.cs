@@ -222,7 +222,7 @@ internal sealed class PartVisibility : IPartList
     }
 
     // How far along a ray it meets a triangle (Moller and Trumbore's test), either side; none when it misses.
-    private static float? Hit(Vector3 origin, Vector3 direction, Vector3 a, Vector3 b, Vector3 c)
+    internal static float? Hit(Vector3 origin, Vector3 direction, Vector3 a, Vector3 b, Vector3 c)
     {
         Vector3 ab = b - a, ac = c - a;
         Vector3 p = Vector3.Cross(direction, ac);

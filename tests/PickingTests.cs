@@ -165,7 +165,7 @@ public sealed class PickingTests
             outlined = Draw();
             renderer.Pick([]);
             Assert.Equal(plain, Draw());
-            renderer.ShowBones(new BoneShapes([skeleton], scene.Box, scene.Origin).Build(new BoneShapes.Pick(0, 0)).Shapes);
+            renderer.ShowBones(new BoneShapes([skeleton], scene.Box, scene.Origin).Build(new ScenePick(0, 0)).Shapes);
             boned = Draw();
             renderer.ShowBones([]);
             Assert.Equal(plain, Draw());

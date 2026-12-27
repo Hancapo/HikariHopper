@@ -193,11 +193,15 @@ public partial class ModelViewer : UserControl
         Parts.FrameRequested += FrameParts;
         Details.TabPicked += () =>
         {
-            SkeletonWanted = Details.SkeletonShown;
+            DetailsWanted = Details.Tab;
             FollowTab();
         };
-        Details.Skeleton.PickChanged += DrawBones;
-        Details.Skeleton.FrameRequested += FrameBone;
+        foreach (TreePanel tree in new TreePanel[] { Details.Skeleton, Details.Collision })
+        {
+            tree.PickChanged += DrawOverlays;
+            tree.FrameRequested += FramePicked;
+        }
+        Details.Collision.HiddenChanged += DrawOverlays;
         Parts.TexturesRequested += () => OpenTextures();
         SkeletonButton.Click += (_, _) => SetOverlay(Overlay.Skeleton, !skeletonShown);
         SolidButton.Click += (_, _) => SetOverlay(Overlay.Solid, !solidShown);
@@ -307,67 +311,86 @@ public partial class ModelViewer : UserControl
     /// <summary>Draws the model's skeleton, collision or lights over it, or stops; one it doesn't have stays off.</summary>
     internal bool SetOverlay(Overlay overlay, bool on)
     {
-        // The collision is its triangles in their materials' colours, with their edges, drawn over the model.
-        if (overlay == Overlay.Solid)
-        {
-            if (overlays.Solid.Length == 0)
-                return false;
-            solidShown = on;
-            Viewport.ShowSolid(on ? overlays.Solid : []);
-            RefreshToggles();
-            return true;
-        }
         if (!Has(overlay))
             return false;
         if (overlay == Overlay.Skeleton)
             skeletonShown = on;
+        else if (overlay == Overlay.Solid)
+            solidShown = on;
         else
             lightsShown = on;
-        DrawBones();
+        DrawOverlays();
         RefreshToggles();
         return true;
     }
 
-    private bool Has(Overlay overlay) => overlay == Overlay.Skeleton ? overlays.Skeletons.Count > 0 : overlays.Lights.Length > 0;
+    private bool Has(Overlay overlay) => overlay switch
+    {
+        Overlay.Skeleton => overlays.Skeletons.Count > 0,
+        Overlay.Solid => overlays.Collisions.Count > 0,
+        _ => overlays.Lights.Length > 0,
+    };
 
-    // The skeleton's shapes, once they've been asked for.
+    // The skeleton's and the collision's shapes, once they've been asked for.
     private BoneShapes? bones;
+    private CollisionShapes? collision;
 
-    // Whether the skeleton's tab is what the panel shows, and whether the bones were drawn before it was.
-    private bool onSkeleton, skeletonBefore;
+    // The tab the panel shows, the parts' while it's closed, and whether what's on it was drawn before it was picked.
+    private DetailsTab tab;
+    private bool drawnBefore;
 
     /// <summary>
-    /// Draws the bones over the model, with the lines to those no shape goes to, and the lights.
+    /// Draws the bones over the model, with the lines to those no shape goes to; the collision's lines, with the shape
+    /// picked filled; and the lights.
     /// </summary>
-    private void DrawBones()
+    private void DrawOverlays()
     {
         (ViewportVertex[] shapes, ViewportSegment[] links) = skeletonShown && surfaces is { } scene
-            ? (bones ??= new BoneShapes(overlays.Skeletons, scene.Box, scene.Origin)).Build(onSkeleton ? Details.Skeleton.Picked : null) : ([], []);
+            ? (bones ??= new BoneShapes(overlays.Skeletons, scene.Box, scene.Origin)).Build(tab == DetailsTab.Skeleton ? Details.Skeleton.Picked : null) : ([], []);
+        (ViewportVertex[] filled, ViewportSegment[] edges) = solidShown && surfaces is { } model
+            ? (collision ??= new CollisionShapes(overlays.Collisions, model.Origin)).Build(Details.Collision.Hidden, tab == DetailsTab.Collision ? Details.Collision.Picked : null) : ([], []);
         Viewport.ShowBones(shapes);
-        Viewport.ShowOverlays([.. links, .. (lightsShown ? overlays.Lights : [])]);
+        Viewport.ShowSolid(filled);
+        Viewport.ShowOverlays([.. edges, .. links, .. (lightsShown ? overlays.Lights : [])]);
     }
 
-    // The skeleton's tab opened, or left: with it the bones are drawn, and what is picked of the parts is out of the way.
-    // Left, the bones are as they were before.
+    // Another tab opened: what's on it is drawn, and what is picked of the parts is out of the way of the skeleton's and
+    // the collision's. What was drawn for the one left is as it was before.
     private void FollowTab()
     {
-        bool now = partsShown && Details.SkeletonShown;
-        if (now == onSkeleton)
+        DetailsTab now = partsShown ? Details.Tab : DetailsTab.Parts;
+        if (now == tab)
             return;
-        onSkeleton = now;
-        if (now)
-            skeletonBefore = skeletonShown;
-        skeletonShown = now || skeletonBefore;
-        DrawBones();
+        Turn(tab, drawnBefore);
+        tab = now;
+        drawnBefore = now == DetailsTab.Skeleton ? skeletonShown : solidShown;
+        Turn(tab, true);
+        DrawOverlays();
         ShowPicked();
         RefreshToggles();
     }
 
-    /// <summary>Turns the camera to the bone picked and those below it.</summary>
-    internal void FrameBone()
+    private void Turn(DetailsTab of, bool on)
     {
-        if (Details.Skeleton.Picked is { } pick)
-            Viewport.Focus(overlays.Skeletons[pick.Skeleton].BoxOf(pick.Bone));
+        if (of == DetailsTab.Skeleton)
+            skeletonShown = on;
+        else if (of == DetailsTab.Collision)
+            solidShown = on;
+    }
+
+    // The tree on the tab shown; none on the parts'.
+    private TreePanel? Tree => tab switch
+    {
+        DetailsTab.Skeleton => Details.Skeleton,
+        DetailsTab.Collision => Details.Collision,
+        _ => null,
+    };
+
+    /// <summary>Turns the camera to the bone picked and those below it, or to the shape picked.</summary>
+    internal void FramePicked()
+    {
+        if (Tree is { Picked: { } pick } tree)
+            Viewport.Focus(tree.Trees[pick.Tree].BoxOf(pick.Item));
     }
 
     /// <summary>The parts panel, in the details.</summary>
@@ -383,8 +406,7 @@ public partial class ModelViewer : UserControl
             ThemedToolTip.Set(button, has ? $"{name}  ({key})" : $"No {name.ToLowerInvariant()}");
         }
         Offer(SkeletonButton, Overlay.Skeleton, "Skeleton", 'B');
-        SolidButton.IsEnabled = overlays.Solid.Length > 0;
-        ThemedToolTip.Set(SolidButton, SolidButton.IsEnabled ? "Collision  (K)" : "No collision");
+        Offer(SolidButton, Overlay.Solid, "Collision", 'K');
         Offer(LightsButton, Overlay.Lights, "Lights", 'L');
     }
 
@@ -735,13 +757,13 @@ public partial class ModelViewer : UserControl
     {
         if (visibility is null)
             return false;
-        // On the skeleton's tab a click is on its bones, while they're drawn.
-        if (onSkeleton)
+        // On the skeleton's tab a click is on its bones, and on the collision's on its shapes, while they're drawn.
+        if (Tree is { } tree)
         {
-            if (!skeletonShown)
+            if (!(tab == DetailsTab.Skeleton ? skeletonShown : solidShown))
                 return false;
-            Details.Skeleton.Pick(bones?.At(from, direction));
-            return Details.Skeleton.Picked is not null;
+            tree.Pick(tab == DetailsTab.Skeleton ? bones?.At(from, direction) : collision?.At(from, direction, Details.Collision.Hidden));
+            return tree.Picked is not null;
         }
         if (visibility.PartAt(from, direction) is int part
             && Parts.Reveal(node => node.Kind == PartKind.Geometry && node.Parts.Count == 1 && node.Parts[0] == part))
@@ -756,7 +778,7 @@ public partial class ModelViewer : UserControl
     {
         if (visibility is null)
             return;
-        Viewport.Pick(onSkeleton ? [] : Parts.Selection.SelectMany(node => node.Parts).Distinct());
+        Viewport.Pick(tab != DetailsTab.Parts ? [] : Parts.Selection.SelectMany(node => node.Parts).Distinct());
         ShowCard();
     }
 
@@ -779,7 +801,7 @@ public partial class ModelViewer : UserControl
         // A number being typed goes to the geometry it was typed for, before the card shows another.
         card.FinishTyping();
         FiveFury.Drawables.DrawableMaterial? material = PickedMaterial();
-        if (!cardOpen || material is null || onSkeleton)
+        if (!cardOpen || material is null || tab != DetailsTab.Parts)
         {
             ShowShaderCard(false);
             return;
@@ -838,7 +860,7 @@ public partial class ModelViewer : UserControl
     /// <summary>Opens the shader values card for the geometry picked; false when it has none to show.</summary>
     internal bool OpenShaderValues()
     {
-        if (onSkeleton || EditableMaterial() is null)
+        if (tab != DetailsTab.Parts || EditableMaterial() is null)
             return false;
         cardOpen = true;
         ShowCard();
@@ -855,7 +877,7 @@ public partial class ModelViewer : UserControl
     // Escape closes the card first, then goes back to the folder and leaves the file open.
     internal void Escape()
     {
-        if (cardOpen && !onSkeleton)
+        if (cardOpen && tab == DetailsTab.Parts)
             CloseShaderValues();
         else
             fileTab?.ShowFolder();
@@ -1722,7 +1744,7 @@ public partial class ModelViewer : UserControl
             case 'T':
                 return OpenTextures();
             case 'M':
-                if (cardOpen && !onSkeleton)
+                if (cardOpen && tab == DetailsTab.Parts)
                 {
                     CloseShaderValues();
                     return true;
@@ -1998,11 +2020,10 @@ public partial class ModelViewer : UserControl
         ShowParts();
         overlays = after.Overlays;
         bones = null;
-        Details.Use(overlays.Skeletons, Details.SkeletonShown);
+        collision = null;
+        Details.Use(overlays, Details.Tab);
         FollowTab();
-        DrawBones();
-        if (solidShown)
-            SetOverlay(Overlay.Solid, true);
+        DrawOverlays();
         ToolTip.SetTip(StatusText, after.Diagnostics.Count > 0 ? string.Join("\n", after.Diagnostics) : null);
         Location = Describe(after);
     }
@@ -2012,7 +2033,7 @@ public partial class ModelViewer : UserControl
     {
         try
         {
-            // An RDR2 collision's materials, read off the UI thread with the game's materials.meta.
+            // RDR2's collision materials, read off the UI thread with the game's materials.meta.
             object? materials = null;
             if (file.CollisionMaterials is { } pending)
             {
@@ -2059,11 +2080,11 @@ public partial class ModelViewer : UserControl
             Parts.Parts = visibility;
             this.surfaces = surfaces;
             overlays = surfaces.Overlays;
-            Details.Use(overlays.Skeletons, SkeletonWanted);
+            Details.Use(overlays, DetailsWanted);
             ShowPartsPanel(fileTab is not null && PartsWanted, slide: false);
             ShowTextures(surfaces);
             ShowOverlayButtons(surfaces);
-            DrawBones();
+            DrawOverlays();
             RefreshToggles();
             // What isn't shown as the game shows it, under the status line.
             ToolTip.SetTip(StatusText, surfaces.Diagnostics.Count > 0 ? string.Join("\n", surfaces.Diagnostics) : null);

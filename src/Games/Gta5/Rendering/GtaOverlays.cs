@@ -1,7 +1,7 @@
 using System.Numerics;
-using FiveFury.Bounds;
 using FiveFury.Drawables;
 using FiveFury.Extensions;
+using FiveFury.Yft;
 using HikariHopper.Rendering;
 
 namespace HikariHopper.Games.Gta5.Rendering;
@@ -14,17 +14,19 @@ internal static class GtaOverlays
 
     /// <summary>
     /// The overlays of placed drawables, their crosses sized for a scene of <paramref name="radius"/>. A fragment's
-    /// collision is its physics composite, <paramref name="fragmentBound"/>, in place of its drawables' own, and its own
-    /// lights, <paramref name="fragmentLights"/>, move with its main drawable's bones. A piece placed at another
-    /// drawable's bone (a wheel, in a group) often carries that drawable's skeleton: it is drawn once, by its owner.
+    /// collision is its physics', <paramref name="physics"/>, in place of its drawables' own, and its own lights,
+    /// <paramref name="fragmentLights"/>, move with its main drawable's bones. A piece placed at another drawable's bone (a
+    /// wheel, in a group) often carries that drawable's skeleton: it is drawn once, by its owner.
     /// </summary>
-    public static DrawableOverlays Build(IReadOnlyList<SceneModel> models, Bound? fragmentBound, Vector3 origin, float radius,
+    public static DrawableOverlays Build(IReadOnlyList<SceneModel> models, PhysicsLod? physics, Vector3 origin, float radius,
         IReadOnlyList<DrawableLight>? fragmentLights = null)
     {
         var drawn = new HashSet<Skeleton>(ReferenceEqualityComparer.Instance);
         var skeletons = new List<SceneSkeleton>();
         var lights = new ViewportMesh(origin);
-        var solid = new List<ViewportVertex>();
+        var collisions = new List<SceneCollision>();
+        if (physics is not null && models.Count > 0 && GtaCollisions.Of(models[0].Name, physics, models[0].Drawable.Skeleton, origin) is { } whole)
+            collisions.Add(whole);
         float joint = Math.Max(radius, .1f) * .012f;
         foreach (SceneModel model in models)
         {
@@ -33,13 +35,11 @@ internal static class GtaOverlays
             if (drawable.Skeleton is { } rig && bones is not null && model.Group is null && drawn.Add(rig))
                 DrawableOverlays.Add(skeletons, new SceneSkeleton(model.Name, [.. rig.Bones.Take(bones.Length).Select((bone, i) =>
                     BoneOf(bone, i, (bones[i] * model.Transform).Translation, drawable.Joints))]));
-            if (fragmentBound is null && drawable.Bound is { } bound)
-                Collision(solid, bound, model.Transform, origin);
+            if (physics is null && drawable.Bound is { } bound)
+                collisions.Add(GtaCollisions.Of(model.Name, bound, model.Transform, origin));
             foreach (DrawableLight light in drawable.Lights)
                 Light(lights, light.Attributes, BoneOf(drawable, bones, light.Attributes.BoneTag) * model.Transform, joint);
         }
-        if (fragmentBound is not null)
-            Collision(solid, fragmentBound, Matrix4x4.Identity, origin);
         if (fragmentLights is { Count: > 0 } && models.Count > 0)
         {
             SceneModel main = models[0];
@@ -47,7 +47,7 @@ internal static class GtaOverlays
             foreach (DrawableLight light in fragmentLights)
                 Light(lights, light.Attributes, BoneOf(main.Drawable, bones, light.Attributes.BoneTag) * main.Transform, joint);
         }
-        return new DrawableOverlays(lights.SegmentArray()) { Skeletons = skeletons, Solid = [.. solid] };
+        return new DrawableOverlays(lights.SegmentArray()) { Skeletons = skeletons, Collisions = [.. collisions.Where(collision => collision.Count > 0)] };
     }
 
     private static SceneBone BoneOf(Bone bone, int index, Vector3 at, DrawableJoints? joints)
@@ -85,14 +85,6 @@ internal static class GtaOverlays
     /// <summary>Where the bone tagged <paramref name="tag"/> is, which a light moves with; the drawable's origin without one.</summary>
     internal static Matrix4x4 BoneOf(Drawable drawable, Matrix4x4[]? bones, short tag) =>
         drawable.Skeleton?.FindBone((ushort)tag) is { } bone && bones is not null && bone.Index < bones.Length ? bones[bone.Index] : Matrix4x4.Identity;
-
-    /// <summary>A collision's triangles, relative to the scene's origin.</summary>
-    private static void Collision(List<ViewportVertex> solid, Bound bound, Matrix4x4 transform, Vector3 origin)
-    {
-        ViewportMesh triangles = CollisionMesh.Build(bound, transform);
-        foreach (ViewportVertex corner in triangles.Vertices)
-            solid.Add(corner with { Position = corner.Position + triangles.Origin - origin });
-    }
 
     private static void Light(ViewportMesh into, LightAttrDef light, Matrix4x4 transform, float size) =>
         DrawableOverlays.Light(into, Vector3.Transform(light.Position, transform), Vector3.TransformNormal(light.Direction, transform),

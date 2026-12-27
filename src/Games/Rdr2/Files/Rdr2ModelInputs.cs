@@ -6,15 +6,16 @@ namespace HikariHopper.Games.Rdr2.Files;
 
 /// <summary>
 /// What Red Dead Redemption 2 gives the 3D viewer for one of its models (<see cref="GameModule.ModelInputs"/>): the
-/// dictionaries RedFury looks in for its textures, and for a collision the game's materials.
+/// dictionaries RedFury looks in for its textures, and the game's collision materials.
 /// </summary>
 internal static class Rdr2ModelInputs
 {
     public static ModelGameInputs For(LoadedGame game, string modelName) => game.Keys is not Rdr2Keys keys ? ModelGameInputs.None : new()
     {
         Dictionaries = Rendering.Rdr2ModelFormat.Instance.IsDrawable(modelName) ? Dictionaries(Rdr2TextureIndex.ForGame(game.Root, keys.Crypto), modelName) : null,
-        CollisionMaterials = modelName.EndsWith(".ybn", StringComparison.OrdinalIgnoreCase)
-            ? Opaque(Rdr2CollisionMaterials.ForGame(game.Root, keys.Crypto)) : null,
+        // A navmesh is the one that collides with nothing.
+        CollisionMaterials = modelName.EndsWith(".ynv", StringComparison.OrdinalIgnoreCase)
+            ? null : Opaque(Rdr2CollisionMaterials.ForGame(game.Root, keys.Crypto)),
     };
 
     // The catalog as the viewer carries it, which only this game's model format reads.

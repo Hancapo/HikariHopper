@@ -36,7 +36,7 @@ internal sealed class Rdr2ModelFormat : RageModelFormat
             (ViewportMesh mesh, Aabb3 box) = Rdr2CollisionMesh.Navmesh(RedFury.Ynv.Ynv.Read(data));
             return new ModelContent(box, mesh);
         }
-        DrawableScene scene = Rdr2Scene.Read(name, data, inputs.Lookup());
+        DrawableScene scene = Rdr2Scene.Read(name, data, inputs.Lookup(), inputs.CollisionMaterials as RedFury.Collisions.CollisionMaterialCatalog);
         return new ModelContent(scene.Box, new ViewportMesh(scene.Origin), scene);
     }
 

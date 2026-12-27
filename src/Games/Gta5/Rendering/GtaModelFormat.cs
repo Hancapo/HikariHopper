@@ -53,7 +53,7 @@ internal sealed class GtaModelFormat : RageModelFormat
             // The file written again from what was read, in its own edition: what a save of its shader values writes.
             Func<byte[]> writer = drawable is not null ? () => drawable.Write() : drawables is not null ? () => drawables.Write() : () => fragment!.Write();
             DrawableScene scene = GtaScene.Build(models, inputs.Lookup(),
-                fragment?.PhysicsLods.FirstOrDefault(lod => lod is not null)?.CompositeBound, fragment?.Lights);
+                fragment?.PhysicsLods.FirstOrDefault(lod => lod is not null), fragment?.Lights);
             Drawable[] own = [.. models.Select(model => model.Drawable)];
             var first = new Dictionary<TextureReference, string>(ReferenceEqualityComparer.Instance);
             scene.Saving = new SceneSaving(writer, (textures, renamed) => PutEmbedded(own, textures, renamed, first),

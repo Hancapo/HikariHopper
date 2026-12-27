@@ -27,53 +27,21 @@ internal sealed record SceneBone(int Index, int Parent, string Name, int Tag, Ve
     BoneFreedom Rotates = default, BoneFreedom Slides = default, BoneFreedom Scales = default);
 
 /// <summary>A drawable's bones, and which hang from which.</summary>
-internal sealed class SceneSkeleton
+internal sealed class SceneSkeleton(string name, IReadOnlyList<SceneBone> bones) : SceneTree(name, [.. bones.Select(bone => bone.Parent)])
 {
-    private readonly int[][] children;
+    public IReadOnlyList<SceneBone> Bones { get; } = bones;
 
-    /// <param name="name">What it's the skeleton of.</param>
-    public SceneSkeleton(string name, IReadOnlyList<SceneBone> bones)
-    {
-        (Name, Bones) = (name, bones);
-        var under = new List<int>[bones.Count];
-        var roots = new List<int>();
-        for (int i = 0; i < bones.Count; i++)
-        {
-            // One whose parent isn't there, or that hangs from itself in the end, is a root: a file can say anything.
-            if (Hangs(bones, i))
-                (under[bones[i].Parent] ??= []).Add(i);
-            else
-                roots.Add(i);
-        }
-        children = [.. under.Select(each => each?.ToArray() ?? [])];
-        Roots = roots;
-    }
-
-    public string Name { get; }
-
-    public IReadOnlyList<SceneBone> Bones { get; }
-
-    /// <summary>The bones that hang from none.</summary>
-    public IReadOnlyList<int> Roots { get; }
-
-    /// <summary>The bones that hang from one.</summary>
-    public IReadOnlyList<int> Under(int bone) => children[bone];
-
-    /// <summary>The bone one hangs from; -1 for a root.</summary>
-    public int Above(int bone) => Hangs(Bones, bone) ? Bones[bone].Parent : -1;
-
-    /// <summary>Every bone below one, however far.</summary>
-    public IEnumerable<int> Below(int bone) => children[bone].SelectMany(each => Below(each).Prepend(each));
+    public override string NameOf(int bone) => Bones[bone].Name;
 
     /// <summary>
     /// Whether another has the same bones hanging the same way, as each piece of a character's clothes has. A bone is known
     /// by its tag: a character's heads name those of the face after themselves.
     /// </summary>
-    public bool Same(SceneSkeleton other) => Bones.Count == other.Bones.Count
-        && Bones.Zip(other.Bones).All(pair => pair.First.Parent == pair.Second.Parent && pair.First.Tag == pair.Second.Tag && (pair.First.Tag != 0 || pair.First.Name == pair.Second.Name));
+    public override bool Same(SceneTree other) => other is SceneSkeleton skeleton && Count == other.Count
+        && Bones.Zip(skeleton.Bones).All(pair => pair.First.Parent == pair.Second.Parent && pair.First.Tag == pair.Second.Tag && (pair.First.Tag != 0 || pair.First.Name == pair.Second.Name));
 
     /// <summary>What holds a bone and all below it, at least a hand across.</summary>
-    public Aabb3 BoxOf(int bone)
+    public override Aabb3 BoxOf(int bone)
     {
         Vector3 least = Bones[bone].At, most = least;
         foreach (int each in Below(bone))
@@ -83,14 +51,5 @@ internal sealed class SceneSkeleton
         }
         var room = new Vector3(Math.Max(.1f, (most - least).Length() * .1f));
         return new Aabb3(least - room, most + room);
-    }
-
-    private static bool Hangs(IReadOnlyList<SceneBone> bones, int bone)
-    {
-        int parent = bones[bone].Parent;
-        for (int steps = 0, at = parent; at >= 0 && at < bones.Count; at = bones[at].Parent)
-            if (at == bone || ++steps > bones.Count)
-                return false;
-        return parent >= 0 && parent < bones.Count;
     }
 }

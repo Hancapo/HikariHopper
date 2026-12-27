@@ -11,9 +11,6 @@ namespace HikariHopper.Rendering;
 /// </summary>
 internal sealed class BoneShapes
 {
-    /// <summary>A bone of one of the skeletons.</summary>
-    public readonly record struct Pick(int Skeleton, int Bone);
-
     internal static readonly uint Colour = ViewportMesh.Pack(122, 172, 240), Picked = ViewportMesh.Pack(209, 240, 170), Below = ViewportMesh.Pack(150, 184, 122);
     private static readonly uint Link = ViewportMesh.Pack(56, 68, 100);
 
@@ -67,14 +64,14 @@ internal sealed class BoneShapes
         || Vector3.Max(around.Minimum, at) == at && Vector3.Min(around.Maximum, at) == at;
 
     /// <summary>The shapes, as triangles, and the lines between the joints no shape goes between.</summary>
-    public (ViewportVertex[] Shapes, ViewportSegment[] Links) Build(Pick? pick = null)
+    public (ViewportVertex[] Shapes, ViewportSegment[] Links) Build(ScenePick? pick = null)
     {
         var shapes = new List<ViewportVertex>();
         var links = new List<ViewportSegment>();
         for (int s = 0; s < skeletons.Count; s++)
         {
             SceneSkeleton skeleton = skeletons[s];
-            int picked = pick is { } which && which.Skeleton == s && which.Bone < skeleton.Bones.Count ? which.Bone : -1;
+            int picked = pick is { } which && which.Tree == s && which.Item < skeleton.Bones.Count ? which.Item : -1;
             HashSet<int> below = picked >= 0 ? [.. skeleton.Below(picked)] : [];
             for (int i = 0; i < skeleton.Bones.Count; i++)
             {
@@ -99,10 +96,10 @@ internal sealed class BoneShapes
     /// The bone a ray from the scene meets, or passes within a few pixels of: shapes are thin from afar. The one it
     /// passes nearest to.
     /// </summary>
-    public Pick? At(Vector3 from, Vector3 direction)
+    public ScenePick? At(Vector3 from, Vector3 direction)
     {
         direction = Vector3.Normalize(direction);
-        Pick? found = null;
+        ScenePick? found = null;
         float best = 1;
         for (int s = 0; s < skeletons.Count; s++)
         {
@@ -124,7 +121,7 @@ internal sealed class BoneShapes
                     // How far off, against how far is still a click on it.
                     float share = off / Math.Max(width, along * .009f);
                     if (along > 0 && share < best)
-                        (best, found) = (share, new Pick(s, i));
+                        (best, found) = (share, new ScenePick(s, i));
                 }
             }
         }

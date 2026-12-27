@@ -10,7 +10,7 @@ namespace HikariHopper.Views;
 public partial class ModelViewer
 {
     private const string PartsKey = "models/parts";
-    private const string SkeletonKey = "models/skeleton";
+    private const string DetailsKey = "models/details";
 
     private readonly ExplorerViewModel? fileTab;
 
@@ -21,11 +21,11 @@ public partial class ModelViewer
         set => AppSettings.SetInt(PartsKey, value ? 1 : 0);
     }
 
-    // Whether they show the skeleton of a model that has one, in place of its parts.
-    private static bool SkeletonWanted
+    // What they show of a model that has it, in place of its parts.
+    private static DetailsTab DetailsWanted
     {
-        get => AppSettings.GetInt(SkeletonKey, 0) != 0;
-        set => AppSettings.SetInt(SkeletonKey, value ? 1 : 0);
+        get => AppSettings.GetInt(DetailsKey, 0) is var tab && Enum.IsDefined((DetailsTab)tab) ? (DetailsTab)tab : DetailsTab.Parts;
+        set => AppSettings.SetInt(DetailsKey, (int)value);
     }
 
     // The tab's keys, in the footer.

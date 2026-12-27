@@ -290,7 +290,7 @@ internal sealed class GtaWorldIndex : WorldIndex
         if (models.Count == 0)
             throw new FileNotFoundException($"Asset {key} has no such drawable.");
         DrawableScene scene = GtaScene.Build(models, new TextureLookup([.. Chain(key.TextureDictionary).Select(Dictionary).OfType<IReadOnlyList<DictionaryTexture>>()], []),
-            fragmentLights: fragment?.Lights);
+            fragmentLights: fragment?.Lights, viewer: false);
         scene.Facts = new ObjectFacts(fragment?.Lights.Count ?? models.Sum(model => model.Drawable.Lights.Count),
             fragment?.PhysicsLods.Any(lod => lod?.CompositeBound is not null) == true || models.Any(model => model.Drawable.Bound is not null));
         // A water shader's drawables: the game's own water textures, and its fog map where the material has no fog texture.

@@ -53,8 +53,8 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
     private Buffer? gizmoBuffer;
     private uint gizmoCount, gizmoSolidCount;
 
-    /// <summary>How much of a drawable's solid collision covers it: enough to read, the model still seen through.</summary>
-    private const double SolidOpacity = .75;
+    /// <summary>How much of a drawable the faces of its collision's picked shape cover: enough to stand out, the model still seen through.</summary>
+    private const double SolidOpacity = .4;
     private Buffer? overlayBuffer;
     private uint overlayCount;
     // The swap chain's format, and the sRGB view of it that frames are shown through; frames are drawn to a texture of
@@ -177,7 +177,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         }));
         // Meshes: nearer is greater in reversed Z. Both sides drawn, as collisions aren't wound consistently.
         Lazy<ShaderModule> meshShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "scene/mesh", Code = Module("scene/mesh") }));
-        // Over a drawable, its solid collision blends by a constant, the nearest surface only.
+        // Over a drawable, its collision's picked shape blends by a constant, the nearest surface only.
         RenderPipelineDescriptor Meshes(bool blended, string fragment = "fs_mesh") => new()
         {
             Layout = pipelineLayout,
@@ -355,7 +355,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
     /// <summary>How much of the gizmo's see-through shapes shows over what's behind them.</summary>
     public const float GizmoSeeThrough = 0.5f;
 
-    /// <summary>Draws these triangles over a drawable, its collision, relative to its origin, in place of any before; none draws none.</summary>
+    /// <summary>Draws these triangles over a drawable, its collision's picked shape, relative to its origin, in place of any before; none draws none.</summary>
     public void ShowSolid(ReadOnlySpan<ViewportVertex> triangles)
     {
         solidBuffer?.Destroy();
@@ -685,7 +685,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             DrawOutline(encoder);
             if (worldShown)
                 DrawWorldOutline(encoder);
-            // The solid collision over the model, its nearest surface only, then the lines over everything.
+            // The collision's picked shape over the model, its nearest surface only, then the lines over everything.
             if (solidBuffer is not null)
             {
                 RenderPassEncoder solid = encoder.BeginRenderPass(new RenderPassDescriptor

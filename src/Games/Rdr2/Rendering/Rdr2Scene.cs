@@ -35,8 +35,14 @@ internal static class Rdr2Scene
     /// Reads an RDR2 drawable, drawable dictionary or fragment: its textures from its drawables' own dictionaries, then
     /// <paramref name="lookup"/>'s (the dictionaries named for it, then the ones beside it).
     /// </summary>
+    /// <param name="materials">What names its collision's materials.</param>
     /// <exception cref="InvalidDataException">The file isn't one this can read.</exception>
-    public static DrawableScene Read(string name, ReadOnlySpan<byte> data, TextureLookup lookup) => Build(Models(name, data), lookup);
+    public static DrawableScene Read(string name, ReadOnlySpan<byte> data, TextureLookup lookup, RedFury.Collisions.CollisionMaterialCatalog? materials = null)
+    {
+        RedFury.Yft.Yft? fragment = name.EndsWith(".yft", StringComparison.OrdinalIgnoreCase) ? RedFury.Yft.Yft.Read(data) : null;
+        IReadOnlyList<Placed> models = fragment is null ? Models(name, data) : Fragment(fragment, Path.GetFileNameWithoutExtension(name));
+        return Build(models, lookup, origin => Rdr2Collisions.Of(models, fragment, materials, origin));
+    }
 
     // The drawables of an RDR2 drawable, drawable dictionary or fragment, placed.
     private static IReadOnlyList<Placed> Models(string name, ReadOnlySpan<byte> data)
@@ -142,16 +148,7 @@ internal static class Rdr2Scene
     {
         if (skeleton is null)
             return null;
-        RedFury.Yft.FragmentPhysicsLod? physics;
-        try
-        {
-            physics = RedFury.Yft.FragmentPhysics.Read(fragment).FirstOrDefault(lod => lod is not null);
-        }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException or ArgumentException)
-        {
-            return null;
-        }
-        if (physics is null || physics.Groups.Count == 0)
+        if (Rdr2Collisions.Physics(fragment) is not { Groups.Count: > 0 } physics)
             return null;
         var byTag = new Dictionary<ushort, string>();
         foreach (RedFury.Yft.FragmentPhysicsGroupInput group in physics.Groups)
@@ -172,8 +169,8 @@ internal static class Rdr2Scene
     private const uint GrassImposterShader = 0x6E5234A1;
 
     /// <summary>Builds one scene of placed RDR2 drawables, as GtaScene.Build does GTA V's.</summary>
-    internal static DrawableScene Build(IReadOnlyList<Placed> models, TextureLookup lookup) =>
-        Build(models, reference => reference.Name.Length > 0 ? lookup.Find(reference.Name) : null, lookup, viewer: true);
+    internal static DrawableScene Build(IReadOnlyList<Placed> models, TextureLookup lookup, Func<Vector3, IReadOnlyList<SceneCollision>>? collisions = null) =>
+        Build(models, reference => reference.Name.Length > 0 ? lookup.Find(reference.Name) : null, lookup, viewer: true, collisions);
 
     /// <summary>
     /// One of the world's assets as a scene: its textures found by <paramref name="find"/> when the drawables don't carry
@@ -182,7 +179,8 @@ internal static class Rdr2Scene
     internal static DrawableScene BuildWorld(IReadOnlyList<Placed> models, Func<RedReference, DictionaryTexture?> find) =>
         Build(models, find, TextureLookup.None, viewer: false);
 
-    private static DrawableScene Build(IReadOnlyList<Placed> models, Func<RedReference, DictionaryTexture?> find, TextureLookup lookup, bool viewer)
+    private static DrawableScene Build(IReadOnlyList<Placed> models, Func<RedReference, DictionaryTexture?> find, TextureLookup lookup, bool viewer,
+        Func<Vector3, IReadOnlyList<SceneCollision>>? collisions = null)
     {
         // Every drawable's own textures, for all of them: a fragment's extra drawables use its main drawable's materials,
         // and its textures, without a dictionary of their own.
@@ -331,7 +329,7 @@ internal static class Rdr2Scene
             Materials = materials,
             Models = [.. models.Select(m => (m.Name, (string?)null))],
             Variants = [.. models.Select(m => m.Variant)],
-            Overlays = viewer ? Overlays(models) : DrawableOverlays.None,
+            Overlays = viewer ? Overlays(models) with { Collisions = collisions?.Invoke(origin) ?? [] } : DrawableOverlays.None,
             EmbeddedTextureCount = own.SelectMany(dictionary => dictionary.Textures).Select(texture => texture.Name)
                 .Distinct(StringComparer.OrdinalIgnoreCase).Count(),
             Diagnostics = diagnostics,

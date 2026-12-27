@@ -61,7 +61,7 @@ public sealed class SkeletonPanelTests
         panel.Filter.Text = "tail";
         Assert.Empty(panel.Lines);
         // One picked on the model is shown whatever the filter.
-        panel.Pick(new BoneShapes.Pick(0, 2));
+        panel.Pick(new ScenePick(0, 2));
         Assert.Equal("", panel.Filter.Text);
         Assert.Equal("arm", panel.PickedBone!.Name);
     }
@@ -86,7 +86,7 @@ public sealed class SkeletonPanelTests
         Assert.Equal("spine", panel.PickedBone!.Name);
         panel.Click(panel.Lines[4], chevron: false, twice: false);
         Assert.Equal("Z −72° to 0°", panel.Properties.Moves[0]);
-        panel.Pick(new BoneShapes.Pick(0, 0));
+        panel.Pick(new ScenePick(0, 0));
         Assert.Equal("None", panel.Properties.ParentText);
     }
 
@@ -119,7 +119,7 @@ public sealed class SkeletonPanelTests
     {
         (SkeletonPanel panel, _) = Show(Rig());
         panel.ExpandAll(false);
-        panel.Pick(new BoneShapes.Pick(0, 4));
+        panel.Pick(new ScenePick(0, 4));
         panel.Skeletons = [Rig()];
         Assert.Equal("hip", panel.PickedBone!.Name);
         Assert.Equal(["root", "spine", "hip"], Names(panel));
@@ -139,7 +139,7 @@ public sealed class SkeletonPanelTests
         panel.Click(panel.Lines[0], chevron: false, twice: false);
         Assert.Equal(["body", "trailer", "base"], Names(panel));
         panel.HandleKey(Key.Down, KeyModifiers.None);
-        Assert.Equal(new BoneShapes.Pick(1, 0), panel.Picked);
+        Assert.Equal(new ScenePick(1, 0), panel.Picked);
     }
 
     [AvaloniaFact]
@@ -149,7 +149,7 @@ public sealed class SkeletonPanelTests
         (SkeletonPanel panel, Avalonia.Controls.Window window) = Show(chain);
         Assert.Equal(3, panel.Lines.Max(line => line.Depth));
         Assert.Equal(14, panel.Step);
-        panel.Pick(new BoneShapes.Pick(0, 39));
+        panel.Pick(new ScenePick(0, 39));
         window.CaptureRenderedFrame();
         Assert.Equal(39, panel.Lines.Max(line => line.Depth));
         Assert.Equal(6, panel.Step);
