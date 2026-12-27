@@ -291,7 +291,8 @@ internal sealed unsafe partial class ViewportRenderer
     public void SetTime(float hours)
     {
         // Evaluated first: an hour that isn't a number throws and changes nothing.
-        key = DayCycle.Evaluate(hours, Sky);
+        KeyLight moving = DayCycle.Evaluate(hours, Sky);
+        key = ShownPasses?.FixedSun is { } still ? new KeyLight(still, true) : moving;
         timecycle = TimecycleAt(hours);
         cycle = Timecycle.Evaluate(timecycle);
         toneMap = Timecycle.ToneMap;

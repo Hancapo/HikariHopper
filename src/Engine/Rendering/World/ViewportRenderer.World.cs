@@ -98,9 +98,13 @@ internal sealed unsafe partial class ViewportRenderer
         // When the cut last asked for it, on the streamer's clock: one it left behind is let go after a while.
         internal double Wanted;
 
-        internal int Level(float distance2) => WorldLodSelection.Level(LodMask, LodReach2, distance2);
+        /// <summary>The level a placement is drawn at; <paramref name="reach"/> is how far its own nearest level goes, nought for the asset's.</summary>
+        internal int Level(float distance2, float reach = 0) => WorldLodSelection.Level(LodMask, LodReach2, Scaled(distance2, reach));
 
-        internal int ShadowLevel(float distance2) => WorldLodSelection.ShadowLevel(LodMask, CasterLods, LodReach2, distance2);
+        internal int ShadowLevel(float distance2, float reach = 0) => WorldLodSelection.ShadowLevel(LodMask, CasterLods, LodReach2, Scaled(distance2, reach));
+
+        private float Scaled(float distance2, float reach) =>
+            reach > 0 && LodReach2[0] < float.MaxValue ? distance2 * LodReach2[0] / (reach * reach) : distance2;
     }
 
     // A covered node's rows in its asset's storage, the fade they were written with, and the update that last saw it.
@@ -227,6 +231,8 @@ internal sealed unsafe partial class ViewportRenderer
                 // Outside a world, GLOBAL's timecycle again.
                 SetTimecyclePlace(null);
             }
+            if (worldPasses?.FixedSun is not null)
+                SetTime(Hours);
         }
     }
 
@@ -1282,7 +1288,8 @@ internal sealed unsafe partial class ViewportRenderer
                 float x = set.X[entry] - eye.X, y = set.Y[entry] - eye.Y, z = set.Z[entry] - eye.Z;
                 float distance2 = x * x + y * y + z * z;
                 // A cascade's casters at the level the shadow takes, which isn't always the one in view.
-                asset.Buckets[cascade < 0 ? asset.Level(distance2) : asset.ShadowLevel(distance2)].Add((uint)(worldNodeRow[node] + entry - set.First[node]));
+                float reach = set.Nodes[node].LevelReach;
+                asset.Buckets[cascade < 0 ? asset.Level(distance2, reach) : asset.ShadowLevel(distance2, reach)].Add((uint)(worldNodeRow[node] + entry - set.First[node]));
             }
             foreach (WorldGpuAsset asset in gatheredAssets)
             {

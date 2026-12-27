@@ -21,8 +21,12 @@ internal sealed unsafe partial class ViewportRenderer
     {
         if (ReferenceEquals(passes, worldPasses))
             return;
+        bool still = (worldPasses?.FixedSun ?? passes?.FixedSun) is not null;
         worldPasses?.Dispose();
         worldPasses = passes;
+        // Its light comes from another way.
+        if (still)
+            SetTime(Hours);
     }
 
     internal Device Device => device;

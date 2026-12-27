@@ -65,6 +65,9 @@ public sealed record LauncherEntry(SupportedGame Game, string Edition, string Ti
 public static class GameCatalog
 {
     internal static string[] ArchiveExtensions { get; private set; } = [];
+
+    /// <summary>The archives known by their whole name (<see cref="ArchiveFormat.FileName"/>).</summary>
+    internal static string[] ArchiveFileNames { get; private set; } = [];
     private static IReadOnlyList<GameModule>? modules;
     private static IReadOnlyList<SupportedGame> games = [];
     private static IReadOnlyList<GameEditionInfo> editions = [];
@@ -81,6 +84,7 @@ public static class GameCatalog
                 || group.Select(format => format.Magic).Distinct().Count() != group.Count()))
                 throw new ArgumentException($"Ambiguous archive formats for {group.Key}", nameof(all));
         ArchiveExtensions = [.. formats.Select(group => group.Key)];
+        ArchiveFileNames = [.. all.Select(module => module.Archives.FileName).OfType<string>()];
         modules = [.. all];
         games = [.. modules.Select(module => module.Game)];
         editions = [.. games.SelectMany(game => game.Editions)];

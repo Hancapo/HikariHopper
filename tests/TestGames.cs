@@ -58,6 +58,30 @@ internal static partial class TestGames
             && IsWatchDogs(set) ? set : null;
     }
 
+    private static readonly Lazy<string?> witness = new(FindWitness);
+
+    /// <summary>The Witness' folder (<c>HIKARI_TEST_WITNESS</c>, or its folder in HikariHopper's settings), or skips the test.</summary>
+    internal static string Witness()
+    {
+        SkipWhenAsked();
+        if (witness.Value is not { } root)
+        {
+            Assert.Skip("The Witness not found: set HIKARI_TEST_WITNESS or its folder in HikariHopper's settings.");
+            throw new InvalidOperationException();
+        }
+        return root;
+    }
+
+    private static string? FindWitness()
+    {
+        static bool IsWitness(string? folder) => !string.IsNullOrEmpty(folder) && File.Exists(Path.Combine(folder, "data-pc.zip"));
+        string? named = Environment.GetEnvironmentVariable("HIKARI_TEST_WITNESS");
+        if (!string.IsNullOrEmpty(named))
+            return IsWitness(named) ? named : null;
+        return AppSettings.ReadFrom($@"Software\{AppSettings.OrganizationName}\{AppSettings.ApplicationName}", GameSettings.GameRootKey(Games.Witness.WitnessGame.Id)) is string set
+            && IsWitness(set) ? set : null;
+    }
+
     // HIKARI_TEST_SKIP_GAMES=1: the tests that read a real game are skipped.
     private static void SkipWhenAsked()
     {

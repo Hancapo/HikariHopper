@@ -573,7 +573,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
     public async Task OpenArchiveDialog()
     {
         IReadOnlyList<string> paths = await AppServices.Dialogs.PickOpenFilesAsync(
-            "Open Archive", [new FileFilter("Game archives", [.. GameCatalog.ArchiveExtensions.Select(extension => "*" + extension)])],
+            "Open Archive", [new FileFilter("Game archives", [.. GameCatalog.ArchiveExtensions.Select(extension => "*" + extension), .. GameCatalog.ArchiveFileNames])],
             startPath: Provider.GamePath);
         if (paths.Count > 0 && paths[0].Length > 0)
             OpenArchive(paths[0]);

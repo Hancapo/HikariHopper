@@ -366,7 +366,7 @@ internal sealed unsafe partial class ViewportRenderer
             if (row < 0)
                 continue;
             Vector3 center = pick.Instance >= 0 ? pick.Node.Instances[pick.Instance].Center : pick.Node.Center;
-            pickedDraws.Add((asset, asset.Level(Vector3.DistanceSquared(center, Camera.Eye)), (uint)row));
+            pickedDraws.Add((asset, asset.Level(Vector3.DistanceSquared(center, Camera.Eye), pick.Node.LevelReach), (uint)row));
         }
         pickedDraws.Sort((a, b) => (a.Asset.Id, a.Level, a.Row).CompareTo((b.Asset.Id, b.Level, b.Row)));
         uint[] rows = [.. pickedDraws.Select(draw => draw.Row)];

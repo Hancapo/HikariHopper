@@ -19,7 +19,7 @@ internal static class GameModules
         {
             if (registered)
                 return;
-            GameCatalog.Register([new Gta5Game(), new Rdr2Game(), new Games.WatchDogs.WatchDogsGame()]);
+            GameCatalog.Register([new Gta5Game(), new Rdr2Game(), new Games.WatchDogs.WatchDogsGame(), new Games.Witness.WitnessGame()]);
             registered = true;
         }
     }
