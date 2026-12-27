@@ -614,6 +614,71 @@ public sealed class WorldRenderingTests
         }
     }
 
+    [Fact]
+    public void What_is_under_the_ground_is_left_out_once_a_frame_has_shown_the_ground_and_drawn_again_as_it_comes_into_sight()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            var renderer = new ViewportRenderer(gpu);
+            HikariHopper.Gpu.Texture target = gpu.Device.CreateTexture(new HikariHopper.Gpu.TextureDescriptor
+            {
+                Usage = HikariHopper.Gpu.TextureUsage.RenderAttachment,
+                Dimension = HikariHopper.Gpu.TextureDimension.D2,
+                Size = new HikariHopper.Gpu.Extent3D(320, 160, 1),
+                Format = renderer.PresentFormat,
+                MipLevelCount = 1,
+                SampleCount = 1,
+            });
+            HikariHopper.Gpu.TextureView view = target.CreateView();
+            gpu.Device.PushErrorScope(HikariHopper.Gpu.ErrorFilter.Validation);
+            renderer.Resize(320, 160);
+            renderer.WorldShown = true;
+            renderer.SetTime(14);
+            // Looking straight down from 10 m at a 40 m square of ground, a 4 m square five metres under it.
+            renderer.Camera.Frame(new Vector3(0, 0, 10), 20);
+            renderer.Camera.Free = true;
+            renderer.Camera.Place(new Vector3(0, 0, 10), 0, MathF.PI / 2);
+            HikariHopper.Rendering.World.WorldLodNode Place(uint hash, float size, float height)
+            {
+                var key = new HikariHopper.Rendering.World.WorldAssetKey(hash, 2);
+                Assert.True(renderer.AddWorldAsset(Square(key, size, height, "default"), new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
+                while (renderer.HasPendingWorldUpload)
+                    renderer.ProcessWorldUploads();
+                return new HikariHopper.Rendering.World.WorldLodNode(new HikariHopper.Rendering.World.WorldEntityId(1, (int)hash), null, key, Matrix4x4.Identity,
+                    new Vector3(0, 0, height), size * 1.42f, 100, 0, 0);
+            }
+            HikariHopper.Rendering.World.WorldLodNode ground = Place(1, 20, 0), under = Place(2, 2, -5);
+            renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([ground, under], [ground.Asset, under.Asset]));
+            void Frames(int count)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    renderer.RenderTo(view);
+                    gpu.Device.WaitIdle();
+                }
+            }
+            // A picture's or a test's view draws all there is.
+            Frames(4);
+            Assert.Equal(2, renderer.WorldDrawnCount);
+            renderer.OcclusionCulling = true;
+            renderer.Camera.Place(new Vector3(.1f, 0, 10), 0, MathF.PI / 2);
+            Frames(1);
+            Assert.Equal(2, renderer.WorldDrawnCount);
+            // The view at rest, once its own depth is back.
+            Frames(4);
+            Assert.Equal(1, renderer.WorldDrawnCount);
+            // From under the ground, looking up: at once.
+            renderer.Camera.Place(new Vector3(0, 0, -12), 0, -MathF.PI / 2);
+            Frames(1);
+            Assert.Equal(2, renderer.WorldDrawnCount);
+            var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
+            Assert.True(type == HikariHopper.Gpu.ErrorType.NoError, message);
+            renderer.Dispose();
+            target.Destroy();
+        }
+    }
+
     // A flat square of a GTA V model, facing up, at a height, drawn by a shader in a render bucket (1, alpha, is blended).
     private static Rendering.World.WorldAsset Square(HikariHopper.Rendering.World.WorldAssetKey key, float size, float height, string shader, byte? bucket = null,
         float vertexAlpha = 1)

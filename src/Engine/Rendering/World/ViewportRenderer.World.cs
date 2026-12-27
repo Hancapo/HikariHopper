@@ -719,6 +719,7 @@ internal sealed unsafe partial class ViewportRenderer
         worldCull.Moves = null;
         worldCull.Update([]);
         worldCovered.Clear();
+        ForgetOcclusion();
         localLights = [];
         localShadows.Clear();
         listedAssets.Clear();
@@ -1115,9 +1116,10 @@ internal sealed unsafe partial class ViewportRenderer
         asset.MemoryCost = new WorldMemoryCost(asset.MemoryCost.OwnedBytes + change, asset.MemoryCost.Shared);
     }
 
+    private readonly WorldNearFirst nearFirst = new();
+
     // Which covered placements the camera and each due cascade see, by asset and level of detail: only when the view,
     // the coverage, the assets or the cascades changed.
-
     private void UpdateWorldVisibility(ShadowCascade[] cascades, bool shadows)
     {
         EndWorldFades();
@@ -1129,8 +1131,14 @@ internal sealed unsafe partial class ViewportRenderer
         for (int c = 0; c < WorldShadowCascades.Count; c++)
             if (shadows && shadowRenderNow[c] && !cascadeListsValid[c])
                 worldVisibilityDirty = true;
+        ReadOcclusionDepth();
         if (!worldVisibilityDirty && worldView == view)
-            return;
+        {
+            if (!OcclusionSettles)
+                return;
+        }
+        else
+            hidingUpdate++;
         worldView = view;
         worldVisibilityDirty = false;
         WorldCullSet set = worldCull;
@@ -1160,8 +1168,16 @@ internal sealed unsafe partial class ViewportRenderer
         int volumes = shadows ? 1 + cascades.Length : 1;
         for (int c = 0; c < WorldShadowCascades.Count; c++)
             cascadeListsValid[c] = shadows && shadowRenderNow[c];
-        Parallel.For(0, volumes, volume =>
+        // What's behind what the camera sees is worked out beside them, then taken out of the camera's.
+        bool occluding = OcclusionCulling && hidingHeld >= 0;
+        OcclusionView seen = OcclusionViewNow;
+        Parallel.For(0, occluding ? volumes + 1 : volumes, volume =>
         {
+            if (volume == volumes)
+            {
+                hiding.Project(seen);
+                return;
+            }
             List<int> output = worldVisible[volume];
             output.Clear();
             if (volume > 0 && !cascadeListsValid[volume - 1])
@@ -1186,6 +1202,10 @@ internal sealed unsafe partial class ViewportRenderer
                 }
             }
         });
+        if (occluding)
+            hiding.Cull(set, worldVisible[0]);
+        hidingCulledWith = occluding ? hidingHeld : -1;
+        nearFirst.Order(set, worldVisible[0], eye);
         // Only the assets listed last time hold ranges.
         foreach (WorldGpuAsset asset in listedAssets)
         {

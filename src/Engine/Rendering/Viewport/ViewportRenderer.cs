@@ -643,6 +643,8 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             if (worldShown)
                 hdrPass = DrawWorld(hdrPass, encoder);
             hdrPass.End();
+            if (worldShown)
+                CopyOcclusionDepth(encoder);
             // What the game draws over everything before the post-process (GTA V's coronas and lens flare).
             if (sky)
                 passes!.DrawOver(encoder);
@@ -736,6 +738,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         Present(encoder, target);
         queue.Submit(encoder.Finish());
         worldPasses?.Submitted();
+        MapOcclusionDepth();
     }
 
     /// <summary>Draws a frame offscreen, to a target in the window's format: an object's picture, or a test's.</summary>
@@ -883,6 +886,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         cornersBuffer?.Destroy();
         shadowMap?.Destroy();
         DestroyLocalShadows();
+        DestroyOcclusion();
         vertexBuffer?.Destroy();
         segmentBuffer?.Destroy();
         DisposeAntialiasing();
