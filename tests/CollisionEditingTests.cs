@@ -151,12 +151,12 @@ public sealed class CollisionEditingTests
         edits.Use([Editing(CollisionShapesTests.Car()).Read()]);
         var door = new ScenePick(0, 2);
         float At() => edits.Collisions[0].Shapes[2].Position.X;
-        Assert.True(edits.Change(door, new ShapeEdit.Position(0, 4)));
-        Assert.True(edits.Change(door, new ShapeEdit.Position(0, 5), continuing: true));
-        Assert.True(edits.Change(door, new ShapeEdit.Position(0, 6), continuing: true));
+        Assert.True(edits.Change(door, new ShapeEdit.Position(0, 4), DragStep.First));
+        Assert.True(edits.Change(door, new ShapeEdit.Position(0, 5), DragStep.Next));
+        Assert.True(edits.Change(door, new ShapeEdit.Position(0, 6), DragStep.Next));
         Assert.Single(steps);
         edits.Close();
-        Assert.True(edits.Change(door, new ShapeEdit.Position(0, 7), continuing: true));
+        Assert.True(edits.Change(door, new ShapeEdit.Position(0, 7), DragStep.Next));
         Assert.Equal((2, 7f, true), (steps.Count, At(), edits.Dirty));
         edits.MarkSaved(edits.Mark);
         Assert.False(edits.Dirty);
@@ -175,6 +175,50 @@ public sealed class CollisionEditingTests
         edits.Use([CollisionShapesTests.CarShapes()]);
         Assert.False(edits.Change(door, new ShapeEdit.Mass(3)));
         Assert.Equal(2, steps.Count);
+    }
+
+    [Fact]
+    public void A_mesh_dragged_is_only_shown_stretched_until_the_drag_ends()
+    {
+        Drawable wall = Wall();
+        Bound Mesh() => ((BoundComposite)wall.Bound!).Children[0].Bound!;
+        Bound own = Mesh();
+        var edits = new CollisionEdits((_, _) => { });
+        edits.Use([Editing(wall).Read()]);
+        var pick = new ScenePick(0, 0);
+        Assert.True(edits.Change(pick, new ShapeEdit.Size(1, 3), DragStep.First));
+        Assert.True(edits.Change(pick, new ShapeEdit.Size(1, 4), DragStep.Next));
+        SceneShape shown = edits.Collisions[0].Shapes[0];
+        Assert.Equal(4, shown.Size.Y, 3);
+        Assert.Same(own, Mesh());
+        Assert.True(edits.Dirty);
+        edits.Close();
+        Assert.NotSame(own, Mesh());
+        SceneShape made = edits.Collisions[0].Shapes[0];
+        Assert.Equal(shown.Size.Y, made.Size.Y, 3);
+        Assert.All(shown.Faces.Zip(made.Faces), pair =>
+        {
+            Assert.True(Vector3.Distance(pair.First.Position, pair.Second.Position) < 1e-3f);
+            Assert.True(Vector3.Dot(pair.First.Normal, pair.Second.Normal) > .999f);
+        });
+    }
+
+    [Fact]
+    public void Only_the_shape_changed_is_drawn_again_and_one_moved_is_as_if_it_were()
+    {
+        var origin = new Vector3(1, 2, 3);
+        PhysicsLod car = CollisionShapesTests.Car();
+        var editing = new GtaCollisionEditing("car", car, null, GameTarget.Legacy, origin);
+        SceneCollision before = editing.Read();
+        editing.Change(1, new ShapeEdit.Rotation(EulerAngles.Rotation(new Vector3(20, 30, 40))));
+        editing.Change(1, new ShapeEdit.Position(1, -7));
+        SceneCollision after = editing.Read();
+        Assert.Same(before.Shapes[0].Faces, after.Shapes[0].Faces);
+        Assert.Same(before.Shapes[3].Edges, after.Shapes[3].Edges);
+        SceneShape moved = after.Shapes[2], anew = new GtaCollisionEditing("car", car, null, GameTarget.Legacy, origin).Read().Shapes[2];
+        Assert.Equal((anew.Position, anew.Rotation, anew.Size), (moved.Position, moved.Rotation, moved.Size));
+        Assert.All(anew.Faces.Zip(moved.Faces), pair => Assert.True(Vector3.Distance(pair.First.Position, pair.Second.Position) < 1e-4f && Vector3.Dot(pair.First.Normal, pair.Second.Normal) > .9999f));
+        Assert.All(moved.Edges, line => Assert.Contains(anew.Edges, other => Vector3.Distance(line.A, other.A) + Vector3.Distance(line.B, other.B) < .01f || Vector3.Distance(line.A, other.B) + Vector3.Distance(line.B, other.A) < .01f));
     }
 
     private static void Type(ScrubField field, string value)
@@ -204,6 +248,21 @@ public sealed class CollisionEditingTests
             Assert.Equal((1f, false), (panel.PickedShape!.Size.Z, viewer.Dirty));
             Assert.Equal("1", panel.Properties.Numbers.Size[2].Text);
             Assert.True(viewer.Redo());
+            // However far the pointer goes in a frame, it's drawn once.
+            int drawn = 0;
+            viewer.CollisionEdits.Changed += () => drawn++;
+            ScrubField wide = panel.Properties.Numbers.Size[0];
+            wide.BeginDrag();
+            foreach (int far in new[] { 20, 40, 100 })
+                wide.Drag(far, fine: false, continuing: true);
+            Assert.Equal((1f, 0), (panel.PickedShape!.Size.X, drawn));
+            viewer.FlushEdits();
+            Assert.Equal((2f, 1), (panel.PickedShape!.Size.X, drawn));
+            // Undone before the next frame, what's still to draw isn't lost, nor drawn after.
+            wide.Drag(200, fine: false, continuing: true);
+            Assert.True(viewer.Undo());
+            viewer.FlushEdits();
+            Assert.Equal(new Vector3(1, 1, 3), panel.PickedShape!.Size);
             Assert.True(viewer.Command('S'));
             TestWait.Until(() => viewer.Saving.IsCompleted, "the file saved");
             Assert.True(viewer.Saving.Result);

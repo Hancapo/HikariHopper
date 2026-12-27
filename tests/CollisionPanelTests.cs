@@ -78,14 +78,18 @@ public sealed class CollisionPanelTests
         Assert.Equal("1,000 kg", panel.Properties.Said.Mass);
     }
 
-    private static (CollisionPanel Panel, List<(ScenePick Pick, ShapeEdit Edit, bool Continuing)> Asked) ShowEditable()
+    private static (CollisionPanel Panel, List<(ScenePick Pick, ShapeEdit Edit, DragStep Drag)> Asked) ShowEditable()
     {
         var panel = new CollisionPanel { Collisions = [new GtaCollisionEditing("car", CollisionShapesTests.Car(), null, FiveFury.GameTarget.Legacy, default).Read()] };
         var window = new Avalonia.Controls.Window { Width = 288, Height = 700, Content = panel };
         window.Show();
         window.CaptureRenderedFrame();
-        var asked = new List<(ScenePick, ShapeEdit, bool)>();
-        panel.EditRequested += (pick, edit, continuing) => asked.Add((pick, edit, continuing));
+        var asked = new List<(ScenePick, ShapeEdit, DragStep)>();
+        panel.EditRequested += (pick, edit, drag) =>
+        {
+            asked.Add((pick, edit, drag));
+            panel.ShowPicked();
+        };
         return (panel, asked);
     }
 
@@ -100,7 +104,7 @@ public sealed class CollisionPanelTests
         properties.KindField.Open();
         properties.KindField.List!.Pick(properties.KindField.Options[3]);
         Assert.False(properties.KindField.IsOpen);
-        Assert.Equal((new ScenePick(0, 3), new ShapeEdit.Kind(ShapeKind.Cylinder), false), asked[^1]);
+        Assert.Equal((new ScenePick(0, 3), new ShapeEdit.Kind(ShapeKind.Cylinder), DragStep.None), asked[^1]);
 
         // The materials are searched, those that start with what's typed first; its row is pointed at while its list is open.
         PickerField material = Assert.Single(properties.MaterialFields);
@@ -130,7 +134,19 @@ public sealed class CollisionPanelTests
         Assert.Equal("1", height.Text);
         height.BeginDrag();
         height.Drag(10, fine: false, continuing: true);
-        Assert.Equal((new ShapeEdit.Position(2, 1.1f), true), (asked[^1].Edit, asked[^1].Continuing));
+        Assert.Equal((new ShapeEdit.Position(2, 1.1f), DragStep.Next), (asked[^1].Edit, asked[^1].Drag));
+
+        // With the pointer, a drag has its first step, and those after.
+        asked.Clear();
+        int ended = 0;
+        panel.EditEnded += () => ended++;
+        Point from = height.TranslatePoint(new Point(30, 10), window)!.Value;
+        window.MouseDown(from, MouseButton.Left);
+        window.MouseMove(from + new Point(10, 0));
+        window.MouseMove(from + new Point(20, 0));
+        Assert.Equal([DragStep.First, DragStep.Next], asked.Select(one => one.Drag));
+        window.MouseUp(from + new Point(20, 0), MouseButton.Left);
+        Assert.Equal((1, 2), (ended, asked.Count));
 
         // A group's are its shapes': only to read.
         panel.Pick(new ScenePick(0, 1));

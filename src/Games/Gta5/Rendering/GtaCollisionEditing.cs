@@ -43,12 +43,36 @@ internal sealed class GtaCollisionEditing : CollisionEditing
 
     public override IReadOnlyList<ShapeKind> Kinds { get; } = [ShapeKind.Box, ShapeKind.Sphere, ShapeKind.Capsule, ShapeKind.Cylinder, ShapeKind.Disc];
 
+    // The shapes as they were last drawn, each where it was then, by the file's: one that hasn't changed isn't drawn again,
+    // and one that's only moved is moved.
+    private Dictionary<Bound, (Matrix4x4 At, SceneShape Shape)> drawn = [], drawing = [];
+
+    // A mesh being stretched by a drag, by how much about its middle, and the size it comes to: the file's is as it was.
+    private (Bound Mesh, Matrix4x4 By, Vector3 Size)? stretched;
+
     public override SceneCollision Read()
     {
-        SceneCollision collision = physics is not null ? GtaCollisions.Of(name, physics, skeleton, origin) ?? SceneCollision.Loose(name, [], origin)
-            : drawable!.Bound is { } bound ? GtaCollisions.Of(name, bound, placed, origin) : SceneCollision.Loose(name, [], origin);
+        drawing = [];
+        SceneCollision collision = physics is not null ? GtaCollisions.Of(name, physics, skeleton, origin, Draw) ?? SceneCollision.Loose(name, [], origin)
+            : drawable!.Bound is { } bound ? GtaCollisions.Of(name, bound, placed, origin, Draw) : SceneCollision.Loose(name, [], origin);
+        drawn = drawing;
         collision.Editing = this;
         return collision;
+    }
+
+    private SceneShape Draw(Bound bound, Matrix4x4 at)
+    {
+        if (!drawn.TryGetValue(bound, out (Matrix4x4 At, SceneShape Shape) before) && !drawing.TryGetValue(bound, out before))
+            before = (at, GtaCollisions.ShapeOf(bound, at, placed, origin));
+        drawing[bound] = before;
+        Matrix4x4 by = stretched is { } drag && drag.Mesh == bound ? drag.By : Matrix4x4.Identity;
+        if ((at, by.IsIdentity) == (before.At, true) || !Matrix4x4.Invert(before.At * placed, out Matrix4x4 back))
+            return before.Shape;
+        Matrix4x4.Decompose(at, out _, out Quaternion turned, out _);
+        return before.Shape.Moved(Matrix4x4.CreateTranslation(origin) * back * by * at * placed * Matrix4x4.CreateTranslation(-origin)) with
+        {
+            Position = at.Translation, Rotation = turned, Size = by.IsIdentity ? before.Shape.Size : stretched!.Value.Size,
+        };
     }
 
     // Where a shape is kept: a composite's child, or the whole collision (no composite). At is the composite's own place.
@@ -96,8 +120,9 @@ internal sealed class GtaCollisionEditing : CollisionEditing
         return composites;
     }
 
-    public override bool Change(int slot, ShapeEdit edit)
+    public override bool Change(int slot, ShapeEdit edit, bool rough = false)
     {
+        stretched = null;
         List<Place> places = Places();
         if (slot < 0 || slot >= places.Count)
             return false;
@@ -117,6 +142,13 @@ internal sealed class GtaCollisionEditing : CollisionEditing
                 case ShapeEdit.Size(var axis, var length):
                     Vector3 size = old.Box.Size;
                     size[axis] = Math.Max(length, Least);
+                    if (rough && old is BoundGeometry dragged)
+                    {
+                        (Vector3 by, Vector3 come) = Stretch(dragged, size);
+                        Vector3 middle = dragged.Box.Center;
+                        stretched = (dragged, Matrix4x4.CreateTranslation(-middle) * Matrix4x4.CreateScale(by) * Matrix4x4.CreateTranslation(middle), come);
+                        return true;
+                    }
                     Replace(place, old, old is BoundGeometry mesh ? Scaled(mesh, size) : Made(GtaCollisions.KindOf(old), old.Box.Center, size, axis, old));
                     return true;
                 case ShapeEdit.Mass(var mass):
@@ -193,19 +225,24 @@ internal sealed class GtaCollisionEditing : CollisionEditing
     private static BoundMaterial? Most(BoundGeometry mesh) => mesh.Polygons.GroupBy(polygon => polygon.MaterialIndex).OrderByDescending(same => same.Count())
         .Select(same => same.Key < mesh.Materials.Count ? mesh.Materials[same.Key] : null).FirstOrDefault();
 
+    // How much a mesh is stretched along each axis to be of a size, and the size it comes to: its box can be a margin wider
+    // than its corners, and a flat one has nothing to stretch that way.
+    private static (Vector3 By, Vector3 Size) Stretch(BoundGeometry mesh, Vector3 size)
+    {
+        Vector3 least = mesh.Vertices.Aggregate(Vector3.Min), across = mesh.Vertices.Aggregate(Vector3.Max) - least, by = Vector3.One;
+        for (int i = 0; i < 3; i++)
+            if (across[i] > 1e-4f)
+                by[i] = Math.Max((size[i] - Math.Max(0, mesh.Box.Size[i] - across[i])) / across[i], 1e-3f);
+        return (by, mesh.Box.Size + across * (by - Vector3.One));
+    }
+
     // A mesh stretched to a size about its middle: its corners, and all that's worked out from them, with its faces and
     // the tree over them in the order they were.
     private BoundGeometry Scaled(BoundGeometry old, Vector3 size)
     {
         var mesh = (BoundGeometry)old.Clone(target);
-        Vector3 least = old.Vertices.Aggregate(Vector3.Min), most = old.Vertices.Aggregate(Vector3.Max), middle = old.Box.Center, by = Vector3.One;
-        for (int i = 0; i < 3; i++)
-        {
-            // Its box can be a margin wider than its corners. A flat one has nothing to stretch that way.
-            float across = most[i] - least[i], round = Math.Max(0, old.Box.Size[i] - across);
-            if (across > 1e-4f)
-                by[i] = Math.Max((size[i] - round) / across, 1e-3f);
-        }
+        Vector3 middle = old.Box.Center;
+        (Vector3 by, Vector3 come) = Stretch(old, size);
         Vector3 At(Vector3 at) => middle + (at - middle) * by;
         Aabb3 Box(Aabb3 box) => new(At(box.Minimum), At(box.Maximum));
         for (int i = 0; i < mesh.Vertices.Count; i++)
@@ -235,7 +272,7 @@ internal sealed class GtaCollisionEditing : CollisionEditing
                 tree.Trees[i] = tree.Trees[i] with { Bounds = Box(tree.Trees[i].Bounds) };
             Settle(tree);
         }
-        Vector3 half = (old.Box.Size + (most - least) * (by - Vector3.One)) / 2;
+        Vector3 half = come / 2;
         mesh.Box = new Aabb3(middle - half, middle + half);
         (mesh.Centroid, mesh.CenterOfGravity, mesh.SphereRadius, mesh.Volume) = (At(mesh.Centroid), At(mesh.CenterOfGravity), half.Length(), MathF.Abs(mesh.Volume) * by.X * by.Y * by.Z);
         // How its weight is spread along each axis, from how hard it is to turn about the others.
@@ -467,6 +504,7 @@ internal sealed class GtaCollisionEditing : CollisionEditing
     public override void Restore(object state)
     {
         var was = (State)state;
+        stretched = null;
         List<BoundComposite> composites = Composites();
         // One shape on its own is the whole collision; composites stay the file's, with what's in them put back.
         if (was.Root is not BoundComposite)

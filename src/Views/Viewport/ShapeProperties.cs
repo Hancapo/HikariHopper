@@ -55,7 +55,7 @@ internal sealed class ShapeProperties : DetailProperties
             GoToBone();
             e.Handled = true;
         };
-        kind.Picked += at => Edited?.Invoke(new ShapeEdit.Kind(editing!.Kinds[at]), false);
+        kind.Picked += at => Edited?.Invoke(new ShapeEdit.Kind(editing!.Kinds[at]), DragStep.None);
         position = Three("Position", .01f, null, (axis, to) => new ShapeEdit.Position(axis, to));
         rotation = Three("Rotation", .5f, null, (axis, to) =>
         {
@@ -66,7 +66,7 @@ internal sealed class ShapeProperties : DetailProperties
             return new ShapeEdit.Rotation(turn);
         });
         size = Three("Size", .01f, (.01f, 1e5f), (axis, to) => new ShapeEdit.Size(axis, to));
-        mass.Edited += (to, continuing) => Edited?.Invoke(new ShapeEdit.Mass(to), continuing);
+        mass.Edited += (to, continuing) => Edited?.Invoke(new ShapeEdit.Mass(to), Of(mass, continuing));
         mass.Ended += () => EditEnded?.Invoke();
         TextBlock unit = Line(Ui.Theme.TextFaint, Ui.Theme.MonoFont, size: Ui.Theme.SmallFontSize);
         (unit.Text, unit.HorizontalAlignment, unit.Margin, unit.IsHitTestVisible) = ("kg", HorizontalAlignment.Right, new Thickness(0, 0, 7, 0), false);
@@ -85,8 +85,8 @@ internal sealed class ShapeProperties : DetailProperties
     /// <summary>The bone was clicked.</summary>
     public event Action? BoneRequested;
 
-    /// <summary>Asks for the shape to be changed; true while a drag goes on after its first step.</summary>
-    public event Action<ShapeEdit, bool>? Edited;
+    /// <summary>Asks for the shape to be changed.</summary>
+    public event Action<ShapeEdit, DragStep>? Edited;
 
     /// <summary>A drag ended.</summary>
     public event Action? EditEnded;
@@ -180,7 +180,7 @@ internal sealed class ShapeProperties : DetailProperties
     {
         var field = new PickerField();
         Control row = at == 0 ? Lead("layers", "Material", field).Row : Lead("", "", field).Row;
-        field.Picked += to => Edited?.Invoke(new ShapeEdit.Material(at, to), false);
+        field.Picked += to => Edited?.Invoke(new ShapeEdit.Material(at, to), DragStep.None);
         field.OpenChanged += Point;
         row.PointerEntered += (_, _) =>
         {
@@ -216,10 +216,12 @@ internal sealed class ShapeProperties : DetailProperties
             Tight = true, Height = 22, CornerRadius = Ui.Theme.ControlCorner, Limits = limits, VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetName(field, $"{name} {"XYZ"[axis]}");
-        field.Edited += (to, continuing) => Edited?.Invoke(edit(axis, limits is var (least, most) ? Math.Clamp(to, least, most) : to), continuing);
+        field.Edited += (to, continuing) => Edited?.Invoke(edit(axis, limits is var (least, most) ? Math.Clamp(to, least, most) : to), Of(field, continuing));
         field.Ended += () => EditEnded?.Invoke();
         return field;
     })];
+
+    private static DragStep Of(ScrubField field, bool continuing) => continuing ? DragStep.Next : field.Dragging ? DragStep.First : DragStep.None;
 
     private static Grid Side(ScrubField[] fields)
     {

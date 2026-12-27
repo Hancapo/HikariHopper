@@ -21,6 +21,9 @@ internal abstract record ShapeEdit
     public sealed record Mass(float To) : ShapeEdit;
 }
 
+/// <summary>Where in a drag a change comes: not in one, typed or picked from a list; its first; or one after.</summary>
+internal enum DragStep { None, First, Next }
+
 /// <summary>Changes the shapes of a collision in the file it was read from, as that game's files have them.</summary>
 internal abstract class CollisionEditing
 {
@@ -33,8 +36,11 @@ internal abstract class CollisionEditing
     /// <summary>The collision as the file has it now.</summary>
     public abstract SceneCollision Read();
 
-    /// <summary>Changes a shape, by its <see cref="SceneShape.Slot"/>; false when it can't be, and nothing changed.</summary>
-    public abstract bool Change(int slot, ShapeEdit edit);
+    /// <summary>
+    /// Changes a shape, by its <see cref="SceneShape.Slot"/>; false when it can't be, and nothing changed. In a drag
+    /// (<paramref name="rough"/>), one that takes long to make may only be shown, until it's made as the drag ends.
+    /// </summary>
+    public abstract bool Change(int slot, ShapeEdit edit, bool rough = false);
 
     /// <summary>All a change can touch, as it is now, for <see cref="Restore"/>, of this or of the same collision read again.</summary>
     public abstract object Capture();
@@ -55,6 +61,8 @@ internal sealed class CollisionEdits(Action<Func<bool>, Func<bool>> record)
         public Type Kind => kind;
         public object Before => before;
         public object After { get; set; } = after;
+        /// <summary>The change as last dragged, to be made in full once the drag ends.</summary>
+        public ShapeEdit? Rough { get; set; }
     }
 
     private readonly List<Step> done = [];
@@ -77,12 +85,25 @@ internal sealed class CollisionEdits(Action<Func<bool>, Func<bool>> record)
 
     public void MarkSaved(object? mark) => saved = (Step?)mark;
 
-    /// <summary>Ends a drag: the next change is a step of its own.</summary>
-    public void Close() => open = false;
+    /// <summary>Ends a drag: what it came to is made in the file, and the next change is a step of its own.</summary>
+    public void Close()
+    {
+        open = false;
+        if (done.LastOrDefault() is not { Rough: { } edit } last)
+            return;
+        last.Rough = null;
+        CollisionEditing editing = shown[last.Tree].Editing!;
+        editing.Restore(last.Before);
+        if (!editing.Change(last.Slot, edit))
+            editing.Restore(last.Before);
+        last.After = editing.Capture();
+        Show(last.Tree);
+    }
 
     /// <summary>The model's collisions, read; those of a model read again take the changes made so far.</summary>
     public IReadOnlyList<SceneCollision> Use(IReadOnlyList<SceneCollision> read)
     {
+        Close();
         SceneCollision[] now = [.. read];
         foreach (int tree in touched)
             if (tree < now.Length && shown[tree].Editing is { } before && now[tree].Editing is { } after)
@@ -93,31 +114,33 @@ internal sealed class CollisionEdits(Action<Func<bool>, Func<bool>> record)
         return shown = now;
     }
 
-    /// <summary>Changes a shape. While <paramref name="continuing"/>, a drag after its first step, the change takes the place of the one before.</summary>
-    public bool Change(ScenePick pick, ShapeEdit edit, bool continuing = false)
+    /// <summary>Changes a shape. In a drag, after its first step, the change takes the place of the one before.</summary>
+    public bool Change(ScenePick pick, ShapeEdit edit, DragStep drag = DragStep.None)
     {
+        if (drag != DragStep.Next)
+            Close();
         if (pick.Tree >= shown.Length || shown[pick.Tree].Editing is not { } editing)
             return false;
         int slot = shown[pick.Tree].Shapes[pick.Item].Slot;
-        Step? last = continuing && open && done.LastOrDefault() is { } one && one != saved && (one.Tree, one.Slot, one.Kind) == (pick.Tree, slot, edit.GetType()) ? one : null;
+        Step? last = open && done.LastOrDefault() is { } one && one != saved && (one.Tree, one.Slot, one.Kind) == (pick.Tree, slot, edit.GetType()) ? one : null;
         object now = editing.Capture();
         if (last is not null)
             editing.Restore(last.Before);
-        if (slot < 0 || !editing.Change(slot, edit))
+        if (slot < 0 || !editing.Change(slot, edit, rough: drag != DragStep.None))
         {
             editing.Restore(now);
             return false;
         }
         touched.Add(pick.Tree);
-        if (last is not null)
-            last.After = editing.Capture();
-        else
+        Step step = last ?? new Step(pick.Tree, slot, edit.GetType(), now, now);
+        step.After = editing.Capture();
+        step.Rough = drag == DragStep.None ? null : edit;
+        if (last is null)
         {
-            var step = new Step(pick.Tree, slot, edit.GetType(), now, editing.Capture());
             done.Add(step);
             record(() => Go(step, back: true), () => Go(step, back: false));
         }
-        open = true;
+        open = drag != DragStep.None;
         Show(pick.Tree);
         return true;
     }

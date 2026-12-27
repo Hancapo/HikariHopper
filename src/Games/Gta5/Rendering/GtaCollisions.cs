@@ -12,9 +12,10 @@ internal static class GtaCollisions
     // A vehicle's whole body as one simple shape, for when it's far or parked.
     private static readonly HashSet<string> StandIns = new(StringComparer.OrdinalIgnoreCase) { "chassis_dummy", "chassis_lowlod" };
 
-    /// <summary>A drawable's shapes, where it's placed.</summary>
-    public static SceneCollision Of(string name, Bound bound, Matrix4x4 placed, Vector3 origin)
+    /// <summary>A drawable's shapes, where it's placed; each as <paramref name="draw"/> has it where its file puts it, if it's given.</summary>
+    public static SceneCollision Of(string name, Bound bound, Matrix4x4 placed, Vector3 origin, Func<Bound, Matrix4x4, SceneShape>? draw = null)
     {
+        draw ??= (each, at) => ShapeOf(each, at, placed, origin);
         var shapes = new List<SceneShape>();
         Add(bound, Matrix4x4.Identity);
         return SceneCollision.Loose(name, shapes, origin);
@@ -22,7 +23,7 @@ internal static class GtaCollisions
         void Add(Bound each, Matrix4x4 at)
         {
             if (each is not BoundComposite composite)
-                shapes.Add(ShapeOf(each, at, placed, origin) with { Slot = shapes.Count, Alone = each == bound });
+                shapes.Add(draw(each, at) with { Slot = shapes.Count, Alone = each == bound });
             else
                 foreach (BoundChild child in composite.Children)
                     if (child.Bound is { } inner)
@@ -31,12 +32,13 @@ internal static class GtaCollisions
     }
 
     /// <summary>A fragment's shapes in its physics groups, with what each weighs; none when it has no shapes.</summary>
-    public static SceneCollision? Of(string name, PhysicsLod physics, Skeleton? skeleton, Vector3 origin)
+    public static SceneCollision? Of(string name, PhysicsLod physics, Skeleton? skeleton, Vector3 origin, Func<Bound, Matrix4x4, SceneShape>? draw = null)
     {
         if (physics.CompositeBound is not { } bound)
             return null;
         if (bound is not BoundComposite composite)
-            return Of(name, bound, Matrix4x4.Identity, origin);
+            return Of(name, bound, Matrix4x4.Identity, origin, draw);
+        draw ??= (each, at) => ShapeOf(each, at, Matrix4x4.Identity, origin);
         (int, string)? BoneOf(int tag) => skeleton?.Bones.Find(bone => bone.Tag == tag) is { } bone ? (tag, bone.Name ?? "") : null;
         var pieces = new List<(int, SceneShape)>();
         // Each child of the physics is the composite's in the same place.
@@ -46,7 +48,7 @@ internal static class GtaCollisions
             if (slot.Bound is not { } inner)
                 continue;
             PhysicsChild? child = i < physics.Children.Count ? physics.Children[i] : null;
-            SceneShape shape = ShapeOf(inner, slot.Transform?.Matrix ?? Matrix4x4.Identity, Matrix4x4.Identity, origin);
+            SceneShape shape = draw(inner, slot.Transform?.Matrix ?? Matrix4x4.Identity);
             pieces.Add((child?.OwnerGroupIndex ?? -1, shape with { Slot = pieces.Count, Mass = child?.UndamagedMass, Bone = child is null ? null : BoneOf(child.BoneId) }));
         }
         ShapeGroup[] groups = [.. physics.Groups.Select((group, g) =>
@@ -72,7 +74,8 @@ internal static class GtaCollisions
         _ => ShapeKind.Other,
     };
 
-    private static SceneShape ShapeOf(Bound bound, Matrix4x4 at, Matrix4x4 placed, Vector3 origin)
+    /// <summary>A shape where its file puts it, <paramref name="at"/>, in a drawable that's <paramref name="placed"/>.</summary>
+    public static SceneShape ShapeOf(Bound bound, Matrix4x4 at, Matrix4x4 placed, Vector3 origin)
     {
         ShapeKind kind = KindOf(bound);
         Matrix4x4.Decompose(at, out _, out Quaternion turned, out _);
