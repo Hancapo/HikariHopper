@@ -7,10 +7,10 @@ namespace HikariHopper.Rendering.World;
 /// <summary>
 /// Streams a world into a viewport around its camera (after RedFury's WorldSession). Ten times a second the LOD graph is
 /// cut where the camera is: the whole map through its lowest levels, the detail near the camera, within the memory
-/// budget. Workers read the assets the cut asks for from the game's archives (several at once where the index can, one
-/// at a time otherwise), and the first the grass batches nearest the camera; the viewport uploads the assets read, as many
-/// a frame as its upload time allows. The cut's static lights are bound to their placements when it changes. Only the UI
-/// thread touches the renderer.
+/// budget. Workers read the assets the cut asks for from the game's archives, then all the ones the plan ends with
+/// (several at once where the index can, one at a time otherwise), and the first the grass batches nearest the camera; the
+/// viewport uploads the assets read, as many a frame as its upload time allows. The cut's static lights are bound to their
+/// placements when it changes. Only the UI thread touches the renderer.
 /// </summary>
 internal sealed class WorldStreamer : IDisposable
 {
@@ -35,12 +35,18 @@ internal sealed class WorldStreamer : IDisposable
     // uploads waiting on the next cut while a city's levels came in.
     private const int MaxRefinementGroups = 32;
 
-    // Assets read ahead of the uploads, by count (those being read included) and bytes.
-    private const int PreparedLimit = 16;
-    private const long PreparedBytesLimit = 128L * 1024 * 1024;
+    // Assets read ahead of the uploads, by count for each worker (those being read included) and bytes.
+    private const int PreparedPerWorker = 8;
+    private const long PreparedBytesLimit = 256L * 1024 * 1024;
+
+    // The workers that read assets at most.
+    private const int MaximumWorkers = 16;
 
     // How long a frame uploads assets read: 2.5 ms while the camera stays, 1 ms while it moves, so the detail coming in
-    // as it flies doesn't hold its frames back (the rest goes up once it stops).
+    // as it flies doesn't hold its frames back (the rest goes up once it stops). 8 ms while it stays with this many read
+    // and waiting, as after a jump: the whole view is coming in, and it's there sooner.
+    private const int ManyPrepared = 24;
+    private static readonly long BehindUploadTicks = System.Diagnostics.Stopwatch.Frequency / 125;
     private static readonly long FrameUploadTicks = System.Diagnostics.Stopwatch.Frequency / 400, MovingUploadTicks = System.Diagnostics.Stopwatch.Frequency / 1000;
 
     /// <summary>
@@ -87,7 +93,11 @@ internal sealed class WorldStreamer : IDisposable
 
     // What the game draws around the world, read as the streaming starts.
     private readonly WorldEnvironment environment;
+    // What the cut asks for, then what the plan will: each once, in the order they're read, and how far through them the
+    // workers have looked. From the start again at every selection, for what was let go or put off meanwhile.
     private WorldAssetKey[] wanted = [];
+    private readonly HashSet<WorldAssetKey> wantedKeys = [];
+    private int wantedNext;
     private readonly HashSet<WorldAssetKey> loading = [];
 
     // What the viewport holds, copied when it changed (its WorldResidentRevision) into the one set, which the workers
@@ -102,17 +112,20 @@ internal sealed class WorldStreamer : IDisposable
     // The budget's costs as the plan in the background reads them: one copy, filled again once no plan reads it.
     private WorldStreamingBudget? planCosts;
 
-    // The ready assets the cut asks for, which an upload doesn't evict: filled again each frame that uploads.
-    private readonly HashSet<WorldAssetKey> uploadProtect = [];
+    // What the cut asks for of what's wanted, which an upload doesn't evict.
+    private readonly HashSet<WorldAssetKey> requestedKeys = [];
 
     // The seconds streamed, which say how long ago the cut last asked for an asset. A frame counts for a second at
     // most: time the streaming was stalled or paused for isn't time an asset was left behind.
     private double clock;
     private long preparedBytes;
+    private readonly int preparedLimit;
     private float selectionTime;
-    private Task<(IReadOnlySet<WorldEntityId> Cut, bool Pressure)>? planning;
+    private Task<WorldPlan>? planning;
     private bool planPressure, admissionPressure;
     private IReadOnlySet<WorldEntityId> plan = new HashSet<WorldEntityId>();
+    // The assets the plan ends with, read ahead of the selections, which get there a level at a time.
+    private IReadOnlyList<WorldAssetKey> ahead = [];
     private Vector3 plannedPosition = new(float.NaN);
     private long plannedRevision = -1;
     private int plannedFailures = -1;
@@ -161,8 +174,9 @@ internal sealed class WorldStreamer : IDisposable
         movable = index.IsMovable;
         this.index = index;
         observe = budget.Observe;
-        // Half the cores, at most four, leave the UI thread and the GPU's driver theirs.
-        int count = index.LoadsConcurrently ? Math.Clamp(Environment.ProcessorCount / 2, 1, 4) : 1;
+        // Half the cores leave the UI thread and the GPU's driver theirs.
+        int count = index.LoadsConcurrently ? Math.Clamp(Environment.ProcessorCount / 2, 1, MaximumWorkers) : 1;
+        preparedLimit = Math.Max(16, count * PreparedPerWorker);
         workAvailable = new SemaphoreSlim(0, count);
         workers = [.. Enumerable.Range(0, count).Select(n => Task.Run(() => Work(grass: n == 0)))];
         environment = index.CreateEnvironment();
@@ -239,16 +253,13 @@ internal sealed class WorldStreamer : IDisposable
         WorldAssetKey? next = null;
         lock (gate)
         {
-            // Looked for in place: as a sequence of nullable keys, each one wanted was boxed at every look, 10 MB a
-            // second of them while a city came in.
-            if (prepared.Count + loading.Count < PreparedLimit && preparedBytes < PreparedBytesLimit)
-                foreach (WorldAssetKey candidate in wanted)
-                    if (!resident.Contains(candidate) && !queued.Contains(candidate) && !failed.Contains(candidate) && !deferred.Contains(candidate)
-                        && !loading.Contains(candidate))
-                    {
+            // On from where the last look ended: from the start each time, a city's few thousand were looked through for
+            // each one read.
+            if (prepared.Count + loading.Count < preparedLimit && preparedBytes < PreparedBytesLimit)
+                while (next is null && wantedNext < wanted.Length)
+                    if (wanted[wantedNext++] is var candidate && !resident.Contains(candidate) && !queued.Contains(candidate) && !failed.Contains(candidate)
+                        && !deferred.Contains(candidate) && !loading.Contains(candidate))
                         next = candidate;
-                        break;
-                    }
             if (next is { } taken)
                 loading.Add(taken);
         }
@@ -270,7 +281,7 @@ internal sealed class WorldStreamer : IDisposable
                 budget.Observe(key, asset.MemoryCost);
                 foreach (string message in asset.Diagnostics)
                     Note($"{key}: {message}");
-                if (!wanted.Contains(key))
+                if (!wantedKeys.Contains(key))
                     return true;
                 queued.Add(key);
                 preparedBytes += asset.Bytes;
@@ -367,7 +378,8 @@ internal sealed class WorldStreamer : IDisposable
         // Ten times a second, as RedFury's session has it (and at once for a new viewport); the uploads go on every frame.
         // A selection begun in the background is taken up as soon as it's done; another begins at the next tick.
         bool tick = selectionTime >= .1f || firstSelection;
-        bool selectionDue = tick || selecting?.IsCompleted == true;
+        // So is the plan, whose selection begins at once: waiting for ticks left the reading with nothing to do.
+        bool selectionDue = tick || selecting?.IsCompleted == true || planning?.IsCompleted == true;
         firstSelection = false;
         if (selectionDue)
         {
@@ -539,7 +551,7 @@ internal sealed class WorldStreamer : IDisposable
     {
         WorldLodGraph graph = index.Lod;
         Vector3 eye = viewport.Camera.Eye;
-        bool selectionChanged;
+        bool selectionChanged, planned;
         lock (gate)
         {
             // Only when an asset's cost changed: an upload, or its placements' storage growing.
@@ -548,12 +560,16 @@ internal sealed class WorldStreamer : IDisposable
                 memoryRevision = viewport.WorldMemoryRevision;
                 viewport.ObserveWorldMemory(observe);
             }
-            if (planning?.IsCompleted == true)
+            planned = planning?.IsCompleted == true;
+            if (planned)
             {
-                (plan, planPressure) = planning.GetAwaiter().GetResult();
+                WorldPlan done = planning!.GetAwaiter().GetResult();
+                (plan, planPressure, ahead) = (done.Refinements, done.Pressure, done.Assets);
                 planning = null;
             }
-            if (planning is null && (plannedPosition != eye || plannedRevision != budget.Revision || plannedFailures != failed.Count || plannedHour != hour))
+            bool planBegun = selectionTick && planning is null
+                && (plannedPosition != eye || plannedRevision != budget.Revision || plannedFailures != failed.Count || plannedHour != hour);
+            if (planBegun)
             {
                 // No plan is running, so none reads the copy made for the last one: it's filled again.
                 WorldStreamingBudget costs = planCosts = budget.Snapshot(planCosts);
@@ -597,7 +613,8 @@ internal sealed class WorldStreamer : IDisposable
             bool due = selectionPending || selectedPosition != eye || selectedRevision != budget.Revision
                 || !ReferenceEquals(selectedPlan, plan) || selectedFailures != failed.Count || selectedReady != ready
                 || selectedHour != hour || pendingSwitches || selectedGrassRevision != grassRevision || selectedPlacedRevision != placedRevision;
-            if (due && selecting is null && selectionTick)
+            // Not beside the plan begun for the same place, which it waits for.
+            if (due && selecting is null && (planned || selectionTick && !planBegun))
                 StartSelection(viewport, graph, eye, hour, ready);
         }
         if (selectionChanged)
@@ -613,18 +630,26 @@ internal sealed class WorldStreamer : IDisposable
             // Applied on the next frame, so this one carries the selection and the next the coverage's new storage.
             applying = (display, eye, hour);
         }
-        // The cut is asked for now; what it hasn't asked for in a while is lined up to go, a few a frame.
-        viewport.KeepWorldAssets(selected.Requested, clock);
+        // What's wanted is asked for now; what hasn't been in a while is lined up to go, a few a frame.
+        lock (gate)
+            if (selectionChanged || planned)
+            {
+                requestedKeys.Clear();
+                requestedKeys.UnionWith(selected.Requested);
+                wantedKeys.Clear();
+                wantedKeys.UnionWith(requestedKeys);
+                wanted = [.. selected.Requested, .. ahead.Where(wantedKeys.Add)];
+            }
+        viewport.KeepWorldAssets(wanted, clock);
         if (double.IsFinite(ReleaseAfter))
             viewport.QueueWorldReleases(clock - ReleaseAfter);
         lock (gate)
         {
-            deferred.Update(selected.Requested, selected.Requested.Where(viewport.IsWorldReady), budget.Limit);
-            bool changed = selectionChanged || signalledRevision != viewport.WorldResidentRevision;
+            deferred.Update(wanted, wanted.Where(viewport.IsWorldReady), budget.Limit);
+            wantedNext = 0;
+            bool changed = selectionChanged || planned || signalledRevision != viewport.WorldResidentRevision;
             signalledRevision = viewport.WorldResidentRevision;
             SyncResident(viewport);
-            if (selectionChanged)
-                wanted = [.. selected.Requested];
             if (changed || admissionPressure || planPressure || grass.Next(failedGrass) is not null)
                 SignalWorker();
         }
@@ -785,9 +810,9 @@ internal sealed class WorldStreamer : IDisposable
     {
         Vector3 eye = viewport.Camera.Eye;
         cameraStill = eye == uploadEye;
-        long uploadTicks = cameraStill ? FrameUploadTicks : MovingUploadTicks;
+        long uploadTicks = !cameraStill ? MovingUploadTicks : prepared.Count >= ManyPrepared ? BehindUploadTicks : FrameUploadTicks;
         uploadEye = eye;
-        if (viewport.WorldUploadKey is { } uploading && !selected.Requested.Contains(uploading))
+        if (viewport.WorldUploadKey is { } uploading && !wantedKeys.Contains(uploading))
         {
             viewport.CancelWorldUpload();
             lock (gate)
@@ -796,27 +821,16 @@ internal sealed class WorldStreamer : IDisposable
         if (viewport.HasPendingWorldUpload && !Step(viewport, uploadTicks))
             return;
         long until = System.Diagnostics.Stopwatch.GetTimestamp() + uploadTicks;
-        bool protecting = false;
         List<WorldAsset>? taken = null;
         while (System.Diagnostics.Stopwatch.GetTimestamp() < until && prepared.TryDequeue(out WorldAsset? asset))
         {
             (taken ??= []).Add(asset);
-            if (selected.Requested.Contains(asset.Key))
+            if (wantedKeys.Contains(asset.Key))
             {
-                // The ready assets the cut asks for aren't evicted for it, nor those put up before it this frame.
-                if (!protecting)
-                {
-                    protecting = true;
-                    uploadProtect.Clear();
-                    foreach (WorldAssetKey key in selected.Requested)
-                        if (viewport.IsWorldReady(key))
-                            uploadProtect.Add(key);
-                }
                 try
                 {
-                    if (viewport.AddWorldAsset(asset, uploadProtect, budget.Limit))
-                        uploadProtect.Add(asset.Key);
-                    else
+                    // Nothing wanted is evicted for what the plan will ask for; for what the cut asks for now, the rest may go.
+                    if (!viewport.AddWorldAsset(asset, requestedKeys.Contains(asset.Key) ? requestedKeys : wantedKeys, budget.Limit))
                         lock (gate)
                             deferred.Add(asset.Key);
                 }

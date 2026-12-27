@@ -184,7 +184,9 @@ internal sealed unsafe partial class ViewportRenderer
         pendingWorld = null;
         WorldReadyRevision++;
         WorldMemoryRevision++;
-        worldNodeAssetsDirty = worldSourcesDirty = worldVisibilityDirty = true;
+        // One read ahead of the coverage isn't drawn yet: the world isn't culled again for it.
+        if (worldCovered.Contains(pending.Source.Key))
+            worldNodeAssetsDirty = worldSourcesDirty = worldVisibilityDirty = true;
     }
 
     // Its surfaces' material groups (each material's values in the uniform pages) and meshes, and its depth runs. Each

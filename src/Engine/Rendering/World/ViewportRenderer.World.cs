@@ -658,11 +658,17 @@ internal sealed unsafe partial class ViewportRenderer
         static bool IsGrass(WorldLodNode node) => node.Grass is not null || node.Instances is [{ Grass: not null }, ..];
     }
 
+    // The assets the coverage drawn places: one put up ahead of it changes nothing that's drawn.
+    private readonly HashSet<WorldAssetKey> worldCovered = [];
+
     // The coverage drawn: the selection's, and those fading out of it while their fade lasts.
     private void UpdateWorldCoverage()
     {
         worldVisibilityDirty = worldSourcesDirty = worldNodeAssetsDirty = true;
         worldCull.Update(worldFadingOut.Count == 0 ? worldSelection.Coverage : [.. worldSelection.Coverage, .. worldFadingOut.Keys]);
+        worldCovered.Clear();
+        foreach (WorldLodNode node in worldCull.Nodes)
+            worldCovered.Add(node.Asset);
     }
 
     // Those faded out go; those faded in need nothing more (their pixels are all drawn, and the clock doesn't wrap).
@@ -712,6 +718,7 @@ internal sealed unsafe partial class ViewportRenderer
         WorldMovesRevision++;
         worldCull.Moves = null;
         worldCull.Update([]);
+        worldCovered.Clear();
         localLights = [];
         localShadows.Clear();
         listedAssets.Clear();
