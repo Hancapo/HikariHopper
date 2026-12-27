@@ -68,7 +68,6 @@ internal sealed partial class ViewportHost : NativeControlHost
     private ViewportSegment[] overlays = [];
     private ViewportVertex[] solid = [];
     private ViewportVertex[] bones = [];
-    private bool faded;
     private bool free;
     private long flown;
 
@@ -268,18 +267,12 @@ internal sealed partial class ViewportHost : NativeControlHost
         renderer?.ShowSolid(triangles);
     }
 
-    /// <summary>Draws a skeleton's shapes over the drawable, in place of any before, and the drawable faded under them if asked.</summary>
-    internal void ShowBones(ViewportVertex[] triangles, bool fade)
+    /// <summary>Draws a skeleton's shapes over the drawable, in place of any before.</summary>
+    internal void ShowBones(ViewportVertex[] triangles)
     {
-        (bones, faded) = (triangles, fade);
-        if (renderer is null)
-            return;
-        renderer.ShowBones(triangles);
-        renderer.Faded = fade;
+        bones = triangles;
+        renderer?.ShowBones(triangles);
     }
-
-    /// <summary>Whether the drawable is faded under its bones.</summary>
-    internal bool Faded => faded;
 
     /// <summary>The corners of the bones' shapes drawn over the drawable, three a triangle; for tests.</summary>
     internal IReadOnlyList<ViewportVertex> Bones => bones;
@@ -540,7 +533,6 @@ internal sealed partial class ViewportHost : NativeControlHost
                 renderer.ShowOverlays(overlays);
                 renderer.ShowSolid(solid);
                 renderer.ShowBones(bones);
-                renderer.Faded = faded;
             }
             else
                 renderer.Show(shown);

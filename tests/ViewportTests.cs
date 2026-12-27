@@ -802,15 +802,14 @@ public sealed class ModelViewerTests : ExplorerTestBase
         Assert.Equal(["1", "2"], viewer.Details.Switch.Sides.Select(side => side.Note));
         Assert.False(viewer.Details.SkeletonShown);
         Assert.Empty(viewer.Viewport.Bones);
-        // B draws the bones over the model as it is.
+        // B draws the bones over the model.
         Assert.True(viewer.Shortcut('B'));
         Assert.NotEmpty(viewer.Viewport.Bones);
-        Assert.False(viewer.Viewport.Faded);
         Assert.True(viewer.Shortcut('B'));
         Assert.Empty(viewer.Viewport.Bones);
         try
         {
-            // The skeleton's tab draws them with the model faded, and what was picked of its parts is out of the way.
+            // The skeleton's tab draws them, and what was picked of its parts is out of the way.
             viewer.Parts.Reveal(node => node.Kind == PartKind.Geometry);
             Assert.NotEmpty(viewer.Viewport.Picked);
             viewer.Details.Switch.Pick(1);
@@ -818,7 +817,6 @@ public sealed class ModelViewerTests : ExplorerTestBase
             Assert.Equal(1, viewer.Details.Switch.SelectedIndex);
             Assert.True(viewer.SkeletonButton.Sunken);
             Assert.NotEmpty(viewer.Viewport.Bones);
-            Assert.True(viewer.Viewport.Faded);
             Assert.Empty(viewer.Viewport.Picked);
             // A click on a bone picks it in the tree, and it's lit; one away from them all picks none.
             Assert.True(viewer.PickAt(new System.Numerics.Vector3(.5f, 0, 5), -System.Numerics.Vector3.UnitZ));
@@ -827,16 +825,15 @@ public sealed class ModelViewerTests : ExplorerTestBase
             Assert.False(viewer.PickAt(new System.Numerics.Vector3(.5f, 3, 5), -System.Numerics.Vector3.UnitZ));
             Assert.Null(viewer.Details.Skeleton.Picked);
             Assert.DoesNotContain(viewer.Viewport.Bones, corner => corner.Colour == BoneShapes.Picked);
-            // B hides them, and the model is whole again.
+            // B hides them.
             Assert.True(viewer.Shortcut('B'));
             Assert.Empty(viewer.Viewport.Bones);
-            Assert.False(viewer.Viewport.Faded);
             Assert.True(viewer.Shortcut('B'));
             // Closing the panel leaves the model as it was before, and opening it has the bones again.
             Assert.True(viewer.Shortcut('P'));
             Assert.Empty(viewer.Viewport.Bones);
             Assert.True(viewer.Shortcut('P'));
-            Assert.True(viewer.Viewport.Faded);
+            Assert.NotEmpty(viewer.Viewport.Bones);
             // Another model opens at the skeleton too; one without it has its parts, and no other tab.
             var next = new Views.ModelViewer(new ModelFile("tri.ydr", TestDrawables.Triangle(skeleton: skeleton)));
             Settle(next);

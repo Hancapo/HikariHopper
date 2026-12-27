@@ -82,19 +82,7 @@ fn fs_tonemap(@builtin(position) frag: vec4f) -> @location(0) vec4f {
     if (all(result == vec4f(0.0))) {
         discard;
     }
-    return faded(result);
-}
-
-// A drawable let through by scene.void_colour.a, for its bones over it to stand out: as much of it as that in what the
-// eye sees, dark or bright, where the blend over the backdrop is of light. Exact over the void, and near it elsewhere.
-fn faded(result: vec4f) -> vec4f {
-    let share = scene.void_colour.a;
-    if (share >= 1.0 || result.a <= 0.0) {
-        return result;
-    }
-    let behind = scene.void_colour.rgb;
-    let shown = srgb_to_linear(mix(linear_to_srgb(behind), linear_to_srgb(saturate(result.rgb / result.a)), share));
-    return vec4f(max(shown - behind * (1.0 - share), vec3f(0.0)) * result.a, result.a * share);
+    return result;
 }
 
 // The HDR target at a point between its pixels (in its pixels, from its corner): the four pixels around it, each

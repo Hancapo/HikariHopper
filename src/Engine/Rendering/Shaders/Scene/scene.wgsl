@@ -14,7 +14,7 @@ struct Scene {
     up: vec4f,
     // Aspect ratio, tan(fov / 2), ground height, minor grid spacing.
     projection: vec4f,
-    // The backdrop's colours, linear; alpha is how strongly each line shows, and the void's how much of a drawable does.
+    // The backdrop's colours, linear; alpha is how strongly each line shows.
     zenith: vec4f,
     horizon: vec4f,
     void_colour: vec4f,

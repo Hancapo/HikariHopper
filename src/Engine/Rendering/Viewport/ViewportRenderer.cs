@@ -270,12 +270,6 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         ThrowIfFailed();
     }
 
-    /// <summary>Draws a drawable faded, for what's drawn over it (its bones) to stand out.</summary>
-    public bool Faded { get; set; }
-
-    /// <summary>How much of a faded drawable is left.</summary>
-    internal const float FadedShare = .5f;
-
     /// <summary>Draws a skeleton's shapes over a drawable, relative to its origin, in place of any before; none draws none.</summary>
     public void ShowBones(ReadOnlySpan<ViewportVertex> triangles)
     {
@@ -825,7 +819,6 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         // The ground under what is framed, its grid a power of ten about a tenth of its size.
         vectors[4] = new Vector4(aspect, OrbitCamera.TanHalf, Ground, GridSpacing(Camera.Radius));
         ViewportPalette.Linear().CopyTo(vectors[5..]);
-        vectors[7].W = Faded && !worldShown ? FadedShare : 1;
         if (worldShown)
         {
             // The world stands on its own ground: the grid goes.

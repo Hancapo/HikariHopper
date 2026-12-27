@@ -337,14 +337,13 @@ public partial class ModelViewer : UserControl
     private bool onSkeleton, skeletonBefore;
 
     /// <summary>
-    /// Draws the bones over the model, with the lines to those no shape goes to, and the lights. While the skeleton's tab
-    /// shows, the model is faded under them.
+    /// Draws the bones over the model, with the lines to those no shape goes to, and the lights.
     /// </summary>
     private void DrawBones()
     {
         (ViewportVertex[] shapes, ViewportSegment[] links) = skeletonShown && surfaces is { } scene
             ? (bones ??= new BoneShapes(overlays.Skeletons, scene.Box, scene.Origin)).Build(onSkeleton ? Details.Skeleton.Picked : null) : ([], []);
-        Viewport.ShowBones(shapes, fade: onSkeleton && skeletonShown);
+        Viewport.ShowBones(shapes);
         Viewport.ShowOverlays([.. links, .. (lightsShown ? overlays.Lights : [])]);
     }
 
@@ -2073,7 +2072,7 @@ public partial class ModelViewer : UserControl
         // Nothing of a drawable's shown in the view before it.
         Viewport.Pick([]);
         Viewport.ShowOverlays([]);
-        Viewport.ShowBones([], fade: false);
+        Viewport.ShowBones([]);
         Viewport.ShowSolid([]);
         Viewport.Show(content.Mesh);
         toolStrip.IsWanted = false;
@@ -2097,7 +2096,7 @@ public partial class ModelViewer : UserControl
     private void ShowNothing()
     {
         Viewport.Show((DrawableScene?)null);
-        Viewport.ShowBones([], fade: false);
+        Viewport.ShowBones([]);
         gizmo.IsWanted = partsTab.IsWanted = toolStrip.IsWanted = false;
         ShowPartsPanel(false, slide: false);
     }

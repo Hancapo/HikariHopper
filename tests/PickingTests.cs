@@ -101,7 +101,7 @@ public sealed class PickingTests
     }
 
     [Fact]
-    public void The_picked_geometry_is_outlined_and_bones_are_drawn_over_a_faded_model_on_the_gpu()
+    public void The_picked_geometry_is_outlined_and_bones_are_drawn_over_the_model_on_the_gpu()
     {
         GpuDevice gpu;
         try
@@ -116,7 +116,7 @@ public sealed class PickingTests
         }
         const int Size = 128;
         DrawableScene scene = FragmentViewerTests.DamagedScene();
-        byte[] plain, outlined, faded, boned;
+        byte[] plain, outlined, boned;
         // A bone across the model, two units long.
         var skeleton = new SceneSkeleton("rig", [.. new[] { 1f, 3 }.Select((x, i) => new SceneBone(i, i - 1, $"bone{i}", i, default, Quaternion.Identity, Vector3.One, new Vector3(x, .5f, .2f)))]);
         (HikariHopper.Gpu.ErrorType Type, string Message) result;
@@ -165,9 +165,6 @@ public sealed class PickingTests
             outlined = Draw();
             renderer.Pick([]);
             Assert.Equal(plain, Draw());
-            renderer.Faded = true;
-            faded = Draw();
-            renderer.Faded = false;
             renderer.ShowBones(new BoneShapes([skeleton], scene.Box, scene.Origin).Build(new BoneShapes.Pick(0, 0)).Shapes);
             boned = Draw();
             renderer.ShowBones([]);
@@ -194,17 +191,14 @@ public sealed class PickingTests
         Assert.Equal(changed, accent);
         Assert.True(changed < Size * Size / 3, $"{changed} pixels changed");
 
-        // Faded, the model is there, but less of it; the picked bone is over it, in the selection's green.
-        int dimmer = 0, green = 0;
+        // The picked bone is over the model, in the selection's green.
+        int green = 0;
         for (int at = 0; at < plain.Length; at += 4)
         {
-            if (!plain.AsSpan(at, 4).SequenceEqual(faded.AsSpan(at, 4)))
-                dimmer++;
             (int r, int g, int b) = bgra ? (boned[at + 2], boned[at + 1], boned[at]) : (boned[at], boned[at + 1], boned[at + 2]);
             if (!plain.AsSpan(at, 4).SequenceEqual(boned.AsSpan(at, 4)) && g > r && g > b + 20)
                 green++;
         }
-        Assert.InRange(dimmer, 200, Size * Size - 1000);
         Assert.InRange(green, 20, Size * Size / 4);
     }
 }
