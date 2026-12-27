@@ -54,6 +54,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - Made moving and turning the camera in the world up to 1.4× faster with the frame rate unlocked. ([#585](https://github.com/Hancapo/HikariHopper/pull/585))
 
+#### Red Dead Redemption 2
+
+- Made the world show all its detail about 5× sooner when you go somewhere new. It uses more memory while you travel. ([#594](https://github.com/Hancapo/HikariHopper/pull/594))
+
 ## [0.5.1] - 2026-12-25
 
 ### Added

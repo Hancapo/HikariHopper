@@ -27,10 +27,12 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
     /// <summary>The game's files by their virtual paths, its update's over its base's; none for an index made without them.</summary>
     public WorldGameSource? Sources { get; init; }
 
-    // The drawable dictionaries read lately, for the other members the world asks for.
-    private readonly RecentReads<TextureAssetLocation, RedFury.Ydd.Ydd> dictionaries = new(Rdr2WorldAssets.DictionaryBudget);
+    // What the assets are read through, apart from Reads, which is for one thread at a time.
+    private readonly Rdr2WorldReads assetReads = new(assets, crypto);
 
-    public override WorldAsset LoadAsset(WorldAssetKey key) => Rdr2WorldAssets.Load(key, Assets, Crypto, Reads, dictionaries);
+    public override bool LoadsConcurrently => true;
+
+    public override WorldAsset LoadAsset(WorldAssetKey key) => Rdr2WorldAssets.Load(key, assetReads);
 
     public override Func<WorldLodNode, CancellationToken, WorldLodNode>? CreateGrass()
     {
@@ -50,6 +52,7 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
 
     protected override void Close()
     {
+        assetReads.Dispose();
         lock (Gate)
             Reads.Dispose();
     }

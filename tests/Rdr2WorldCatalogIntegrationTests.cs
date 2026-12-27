@@ -120,15 +120,13 @@ public sealed class Rdr2WorldCatalogIntegrationTests(ITestOutputHelper output)
         var (location, names) = catalog.Assets(4).Take(200).Select(found => (found, Members: found.Load(crypto, entry =>
                 entry.Record.LogicalSize > 2 << 20 ? [] : RedFury.Ydd.Ydd.FromEntry(entry).Drawables.Select(member => member.NameHash).ToArray(), reads)))
             .First(found => found.Members.Length is > 1 and < 20);
-        var dictionaries = new RecentReads<TextureAssetLocation, RedFury.Ydd.Ydd>(Rdr2WorldAssets.DictionaryBudget);
-        WorldAsset Load(uint member) => Rdr2WorldAssets.Load(new WorldAssetKey(location.NameHash, 4, member), catalog, crypto, reads, dictionaries);
+        using var assets = new Rdr2WorldReads(catalog, crypto);
+        // Asked for at once, as the streamer's workers do.
+        var loaded = new WorldAsset[names.Length * 4];
+        Parallel.For(0, loaded.Length, n => loaded[n] = Rdr2WorldAssets.Load(new WorldAssetKey(location.NameHash, 4, names[n % names.Length]), assets));
 
-        WorldAsset first = Load(names[0]);
-        long read = reads.OpenedArchives + reads.CacheHits;
-        WorldAsset second = Load(names[1]);
-
-        Assert.Equal(read, reads.OpenedArchives + reads.CacheHits);
-        Assert.NotEmpty(first.Scene.Models);
-        Assert.NotEmpty(second.Scene.Models);
+        Assert.All(loaded, asset => Assert.NotEmpty(asset.Scene.Models));
+        Assert.Same(assets.Drawables(location), assets.Drawables(location));
+        Assert.Equal(1, assets.DrawablesRead);
     }
 }
