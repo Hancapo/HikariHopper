@@ -80,6 +80,7 @@ internal sealed class GameWorld
         string full = Normalized(path);
         List<GameWorld> reading = [.. Shared.Values.Where(world => world.Reads(full))];
         Task[] closing = [.. reading.Select(world => world.Drop())];
+        using QuietWait.Scope quiet = QuietWait.Here();
         if (!Task.WaitAll(closing, LetGoTimeout))
             Logger.Warning("The world still reads {Path}, which is about to change", full);
         return new Change(reading);

@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using HikariHopper.Core;
 using HikariHopper.Rendering.World;
 using HikariHopper.Gpu;
 using HikariHopper.Textures;
@@ -1160,7 +1161,7 @@ internal sealed unsafe partial class ViewportRenderer
         // What's behind what the camera sees is worked out beside them, then taken out of the camera's.
         bool occluding = OcclusionCulling && hidingHeld >= 0;
         OcclusionView seen = OcclusionViewNow;
-        Parallel.For(0, occluding ? volumes + 1 : volumes, volume =>
+        QuietWait.For(occluding ? volumes + 1 : volumes, volume =>
         {
             if (volume == volumes)
             {

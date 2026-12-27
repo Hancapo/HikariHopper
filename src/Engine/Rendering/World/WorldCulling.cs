@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using HikariHopper.Core;
 
 namespace HikariHopper.Rendering.World;
 
@@ -229,7 +230,7 @@ internal sealed class WorldCullSet
             Func<WorldLodNode, Vector2>? scale = AmbientScale;
             Func<WorldLodNode, int, Matrix4x4, Matrix4x4?>? moves = Moves;
             Func<WorldLodNode, ObjectLook?>? look = Look;
-            Parallel.For(0, missing.Count, i =>
+            QuietWait.For(missing.Count, i =>
             {
                 WorldLodNode node = coverage[missing[i]];
                 Blocks[missing[i]] = new PreparedNode(node, ambient?.Invoke(node), scale?.Invoke(node), moves, look?.Invoke(node)?.Tint);
@@ -247,7 +248,7 @@ internal sealed class WorldCullSet
         }
         // Then their entries, a run of nodes to a core.
         int runs = Math.Min(Environment.ProcessorCount * 2, Math.Max(1, entry / 16384));
-        Parallel.For(0, runs, run =>
+        QuietWait.For(runs, run =>
         {
             for (int n = (int)((long)Nodes.Length * run / runs), end = (int)((long)Nodes.Length * (run + 1) / runs); n < end; n++)
             {
