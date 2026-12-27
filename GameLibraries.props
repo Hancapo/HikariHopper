@@ -1,6 +1,6 @@
 <Project>
   <!--
-    FiveFury (GTA V), RedFury (RDR2) and DogsFury (Watch Dogs) are managed .NET libraries.
+    FiveFury (GTA V), RedFury (RDR2), DogsFury (Watch Dogs) and Witfury (The Witness) are managed .NET libraries.
     Each game module references its own library. They share the app's checkout of CommonFury (CommonFuryRoot, see
     Directory.Build.props): each is built with CommonFuryRoot set alike and CommonFury is referenced directly, so it is
     one project built once, and the libraries' own CommonFury submodules aren't built at all.
@@ -24,6 +24,9 @@
   </ItemGroup>
   <ItemGroup Condition="'$(UsesDogsFury)' == 'true'">
     <ProjectReference Include="$(DogsFuryRoot)DogsFury/DogsFury.csproj" AdditionalProperties="CommonFuryRoot=$(CommonFuryRoot);Configuration=Release" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsesWitfury)' == 'true'">
+    <ProjectReference Include="$(WitfuryRoot)Witfury/Witfury.csproj" AdditionalProperties="CommonFuryRoot=$(CommonFuryRoot);Configuration=Release" />
   </ItemGroup>
   <!-- Direct3D 12, which the 3D views draw with: Vortice's bindings, AMD's allocator for placing resources in heaps. -->
   <ItemGroup>

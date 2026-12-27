@@ -16,6 +16,11 @@ internal sealed record WorldLodNode(WorldEntityId Id, WorldEntityId? Parent, Wor
     public uint EntityFlags { get; init; }
     /// <summary>Entity tint index (CEntityDef tintValue): the tint palette row for this placement; 0 keeps the material's row.</summary>
     public uint TintValue { get; init; }
+    /// <summary>
+    /// How far this placement's most detailed drawable level goes, where its game sets that by the entity; nought for the
+    /// asset's own distances (<see cref="WorldAsset.LodReach2"/>).
+    /// </summary>
+    public float LevelReach { get; init; }
     /// <summary>Full 64-bit archetype mask, distinct from the archetype's 32-bit Flags field.</summary>
     public ulong ArchetypeFlags { get; init; }
     /// <summary>Time-archetype hours and flags (see <see cref="WorldTimeFlags"/>); untimed archetypes are active every hour.</summary>

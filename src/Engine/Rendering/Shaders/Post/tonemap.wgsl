@@ -15,6 +15,10 @@
 @group(1) @binding(2) var bloom_texture: texture_2d<f32>;
 @group(1) @binding(3) var bloom_sampler: sampler;
 
+// For a grade that adds the bloom itself: the frame's at the pixel, exposed; and where the pixel is, 0 to 1.
+var<private> grade_bloom: vec3f;
+var<private> grade_uv: vec2f;
+
 @vertex
 fn vs_tonemap(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
     let corner = vec2f(f32((index << 1u) & 2u), f32(index & 2u));
@@ -51,6 +55,8 @@ fn fs_tonemap(@builtin(position) frag: vec4f) -> @location(0) vec4f {
     let window_size = scene.viewport.xy;
     let uv = frag.xy / window_size;
     let bloom = textureSampleLevel(bloom_texture, bloom_sampler, uv, 0.0).rgb / exposure * 0.25 * light.bloom.y;
+    grade_bloom = bloom * exposure;
+    grade_uv = uv;
     // Past the drawable, its glow alone, added over the backdrop; where there is no glow either, the backdrop as is.
     let glow = saturate(filmic(bloom * exposure, p0, p1) / white);
     // The HDR target at the window's size is read pixel for pixel. At another render scale it is read across the

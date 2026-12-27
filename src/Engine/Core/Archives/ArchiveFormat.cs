@@ -8,11 +8,20 @@ namespace HikariHopper.Core;
 /// </summary>
 public sealed record ArchiveFormat(string Extension, uint? Magic, Func<string, ArchiveKeys?, ArchiveNode> Open, ArchiveWriting? Writing = null)
 {
+    /// <summary>
+    /// The name of an archive with another extension, one too common to claim every file of: The Witness' data-pc.zip.
+    /// </summary>
+    public string? FileName { get; init; }
+
     internal static bool IsArchive(string path)
     {
         ReadOnlySpan<char> extension = Path.GetExtension(path.AsSpan());
         foreach (string candidate in GameCatalog.ArchiveExtensions)
             if (extension.Equals(candidate, StringComparison.OrdinalIgnoreCase))
+                return true;
+        ReadOnlySpan<char> name = Path.GetFileName(path.AsSpan());
+        foreach (string candidate in GameCatalog.ArchiveFileNames)
+            if (name.Equals(candidate, StringComparison.OrdinalIgnoreCase))
                 return true;
         return false;
     }
@@ -25,7 +34,8 @@ public sealed record ArchiveFormat(string Extension, uint? Magic, Func<string, A
         foreach (GameModule module in GameCatalog.Modules)
         {
             ArchiveFormat format = module.Archives;
-            if (!extension.Equals(format.Extension, StringComparison.OrdinalIgnoreCase))
+            if (!extension.Equals(format.Extension, StringComparison.OrdinalIgnoreCase)
+                && !Path.GetFileName(path).Equals(format.FileName, StringComparison.OrdinalIgnoreCase))
                 continue;
             if (format.Magic is null)
                 return format;
