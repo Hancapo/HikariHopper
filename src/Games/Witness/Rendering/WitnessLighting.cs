@@ -18,8 +18,9 @@ internal sealed class WitnessLighting(ViewportRenderer renderer) : GameLighting
     // What a surface without a lightmap is lit with, as the game's default lightmap holds it.
     private static readonly Vector3 DefaultLight = new(4.51f, 6.16f, 8.54f);
 
-    // The viewer's frame is exposed for GTA V's light, which is dimmer.
-    private const float ViewerScale = 1 / 3f;
+    // A model on its own is lit as most of the island is, under trees and beside walls; and the viewer's frame is exposed
+    // for another game's light.
+    private const float ViewerShade = 1 / 3f, ViewerScale = .9f;
 
     private readonly Vector4[] values = new Vector4[FrameVectors];
     private Buffer? frame, noRecords;
@@ -44,7 +45,7 @@ internal sealed class WitnessLighting(ViewportRenderer renderer) : GameLighting
         if (shown is null)
         {
             values[3] = new(32, 32, 32, 0);
-            values[4] = new(DefaultLight, ViewerScale);
+            values[4] = new(DefaultLight * ViewerShade, ViewerScale);
         }
         else
         {
