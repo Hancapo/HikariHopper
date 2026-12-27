@@ -69,23 +69,20 @@ public sealed class CollisionShapesTests
     }
 
     [Fact]
-    public void A_mesh_says_its_faces_and_its_materials_flags()
+    public void A_mesh_says_its_faces_and_its_materials()
     {
         var mesh = new BoundGeometry();
         mesh.Vertices.AddRange([new(0, 0, 0), new(2, 0, 0), new(2, 2, 0), new(0, 2, 0), new(0, 0, 3)]);
         mesh.Materials.Add(new BoundMaterial { Type = (BoundMaterialType)1 });
-        mesh.Materials.Add(new BoundMaterial { Type = (BoundMaterialType)4, Flags = BoundMaterialFlags.SeeThrough | BoundMaterialFlags.ShootThroughFx, RoomId = 3 });
+        mesh.Materials.Add(new BoundMaterial { Type = (BoundMaterialType)4 });
         mesh.Polygons.Add(new BoundTriangle(0, 1, 2) { MaterialIndex = 1 });
         mesh.Polygons.Add(new BoundTriangle(0, 2, 3) { MaterialIndex = 1 });
         mesh.Polygons.Add(new BoundPolygonSphere { Center = 4, Radius = 1 });
         var composite = new BoundComposite();
-        composite.Children.Add(new BoundChild(mesh) { Flags = new BoundTypeIncludeFlags(BoundCompositeFlags.MapWeapon, BoundCompositeFlags.Ped | BoundCompositeFlags.VehicleNotBvh) });
+        composite.Children.Add(new BoundChild(mesh));
         SceneShape shape = Assert.Single(GtaCollisions.Of("wall", composite, Matrix4x4.Identity, Vector3.Zero).Shapes);
         Assert.Equal(("Mesh", "Mesh, 2 triangles, 1 sphere"), (shape.Name, shape.Says));
         Assert.Equal([("Tarmac", 2), (CollisionMesh.Name((BoundMaterialType)1), 1)], shape.Surfaces.Select(surface => (surface.Name, surface.Faces)));
-        Assert.Equal(["See through", "Shoot through effects", "Room 3"], shape.Surfaces[0].Marks);
-        Assert.Equal(["Map weapon"], shape.Is);
-        Assert.Equal(["Vehicle not BVH", "Ped"], shape.Meets);
         // The square's four sides, not the line across it, and the sphere's three circles.
         Assert.Equal(4 + 3 * 24, shape.Edges.Length);
     }

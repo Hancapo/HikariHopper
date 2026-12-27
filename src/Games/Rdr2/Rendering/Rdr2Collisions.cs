@@ -89,9 +89,5 @@ internal static class Rdr2Collisions
         }.Drawn(Rdr2CollisionMesh.Build(bound, at * placed, catalog, origin), origin);
     }
 
-    private static SceneSurface Surface(ushort id, int faces, CollisionMaterialCatalog? catalog)
-    {
-        (string name, uint colour) = Rdr2CollisionMesh.Material(id, catalog);
-        return new SceneSurface(name, colour, faces, []);
-    }
+    private static SceneSurface Surface(ushort id, int faces, CollisionMaterialCatalog? catalog) => new(Rdr2CollisionMesh.Material(id, catalog).Name, faces);
 }

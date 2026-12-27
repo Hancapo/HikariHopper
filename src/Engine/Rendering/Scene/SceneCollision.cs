@@ -6,8 +6,8 @@ namespace HikariHopper.Rendering;
 /// <summary>What a collision's shape is; a group is several that move as one, with none of its own.</summary>
 internal enum ShapeKind { Group, Mesh, Box, Sphere, Capsule, Cylinder, Disc, Other }
 
-/// <summary>A material some of a shape is of: its colour, how many of its faces wear it (none for a shape without), and what its flags say.</summary>
-internal sealed record SceneSurface(string Name, uint Colour, int Faces, IReadOnlyList<string> Marks);
+/// <summary>A material some of a shape is of, and how many of its faces wear it: none for a shape without.</summary>
+internal sealed record SceneSurface(string Name, int Faces);
 
 /// <summary>One of the shapes a model collides with, as its file has it, and how it's drawn.</summary>
 /// <param name="Parent">The shape or group it hangs from, by its place; -1 for none.</param>
@@ -35,11 +35,6 @@ internal sealed record SceneShape(int Parent, string Name, ShapeKind Kind)
     public (int Tag, string Name)? Bone { get; init; }
 
     public IReadOnlyList<SceneSurface> Surfaces { get; init; } = [];
-
-    /// <summary>What it counts as to what might collide with it, and what it collides with itself; none where the file doesn't say.</summary>
-    public IReadOnlyList<string> Is { get; init; } = [];
-
-    public IReadOnlyList<string> Meets { get; init; } = [];
 
     /// <summary>Its faces and its edges in its materials' colours, relative to the scene's origin.</summary>
     public ViewportVertex[] Faces { get; init; } = [];
@@ -101,8 +96,8 @@ internal sealed class SceneCollision(string name, IReadOnlyList<SceneShape> shap
             shapes.Add(new SceneShape(parent, group.Name, ShapeKind.Group)
             {
                 Says = own[g].Length == 0 ? "No shapes" : $"{own[g].Length} shapes", Mass = group.Mass, Bone = group.Bone,
-                Surfaces = [.. own[g].SelectMany(shape => shape.Surfaces).GroupBy(surface => (surface.Name, surface.Colour, Marks: string.Join('|', surface.Marks)))
-                    .Select(same => same.First() with { Faces = same.Sum(surface => surface.Faces) })],
+                Surfaces = [.. own[g].SelectMany(shape => shape.Surfaces).GroupBy(surface => surface.Name)
+                    .Select(same => new SceneSurface(same.Key, same.Sum(surface => surface.Faces)))],
             });
             shapes.AddRange(Named(own[g]).Select(shape => shape with { Parent = places[g], Piece = true }));
         }

@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Text;
 using FiveFury.Bounds;
 using FiveFury.Drawables;
 using FiveFury.Yft;
@@ -17,17 +16,17 @@ internal static class GtaCollisions
     public static SceneCollision Of(string name, Bound bound, Matrix4x4 placed, Vector3 origin)
     {
         var shapes = new List<SceneShape>();
-        Add(bound, Matrix4x4.Identity, null);
+        Add(bound, Matrix4x4.Identity);
         return SceneCollision.Loose(name, shapes, origin);
 
-        void Add(Bound each, Matrix4x4 at, BoundTypeIncludeFlags? flags)
+        void Add(Bound each, Matrix4x4 at)
         {
             if (each is not BoundComposite composite)
-                shapes.Add(ShapeOf(each, at, placed, flags, origin));
+                shapes.Add(ShapeOf(each, at, placed, origin));
             else
                 foreach (BoundChild child in composite.Children)
                     if (child.Bound is { } inner)
-                        Add(inner, (child.Transform?.Matrix ?? Matrix4x4.Identity) * at, child.Flags);
+                        Add(inner, (child.Transform?.Matrix ?? Matrix4x4.Identity) * at);
         }
     }
 
@@ -47,7 +46,7 @@ internal static class GtaCollisions
             if (slot.Bound is not { } inner)
                 continue;
             PhysicsChild? child = i < physics.Children.Count ? physics.Children[i] : null;
-            SceneShape shape = ShapeOf(inner, slot.Transform?.Matrix ?? Matrix4x4.Identity, Matrix4x4.Identity, slot.Flags, origin);
+            SceneShape shape = ShapeOf(inner, slot.Transform?.Matrix ?? Matrix4x4.Identity, Matrix4x4.Identity, origin);
             pieces.Add((child?.OwnerGroupIndex ?? -1, shape with { Mass = child?.UndamagedMass, Bone = child is null ? null : BoneOf(child.BoneId) }));
         }
         ShapeGroup[] groups = [.. physics.Groups.Select((group, g) =>
@@ -61,7 +60,7 @@ internal static class GtaCollisions
         return new SceneCollision(name, [.. all.Shapes.Select(shape => StandIns.Contains(shape.Name) ? shape with { StandIn = true } : shape)], origin);
     }
 
-    private static SceneShape ShapeOf(Bound bound, Matrix4x4 at, Matrix4x4 placed, BoundTypeIncludeFlags? flags, Vector3 origin)
+    private static SceneShape ShapeOf(Bound bound, Matrix4x4 at, Matrix4x4 placed, Vector3 origin)
     {
         ShapeKind kind = bound switch
         {
@@ -78,8 +77,7 @@ internal static class GtaCollisions
         {
             Says = bound is BoundGeometry mesh ? SceneShape.Mesh(mesh.Polygons.Select(polygon => polygon.Type.ToString())) : kind == ShapeKind.Other ? bound.Type.ToString() : kind.ToString(),
             Position = at.Translation, Rotation = turned, Size = bound.Box.Size,
-            Surfaces = bound is BoundGeometry geometry ? Surfaces(geometry) : [Surface(bound.Material, 0)],
-            Is = Named(flags?.Type ?? 0), Meets = Named(flags?.Include ?? 0),
+            Surfaces = bound is BoundGeometry geometry ? Surfaces(geometry) : [new SceneSurface(CollisionMesh.Name(bound.Material.Type), 0)],
         }.Drawn(CollisionMesh.Build(bound, at * placed, origin), origin);
     }
 
@@ -90,34 +88,7 @@ internal static class GtaCollisions
         foreach (BoundPolygon polygon in mesh.Polygons)
             if (polygon.MaterialIndex < faces.Length)
                 faces[polygon.MaterialIndex]++;
-        return [.. mesh.Materials.Select((material, i) => (material, faces: faces[i])).Where(each => each.faces > 0).GroupBy(each => each.material.Packed & 0xFF_FFFF_FFFF)
-            .Select(same => Surface(same.First().material, same.Sum(each => each.faces))).OrderByDescending(surface => surface.Faces)];
-    }
-
-    private static SceneSurface Surface(BoundMaterial material, int faces)
-    {
-        var marks = new List<string>(Named(material.Flags));
-        if (material.ProceduralId > 0)
-            marks.Add($"Procedural {material.ProceduralId}");
-        if (material.RoomId > 0)
-            marks.Add($"Room {material.RoomId}");
-        if (material.PedDensity > 0)
-            marks.Add($"Ped density {material.PedDensity}");
-        return new SceneSurface(CollisionMesh.Name(material.Type), CollisionMesh.Colour(material.Type), faces, marks);
-    }
-
-    /// <summary>The flags set, each in words: "Shoot through effects" for ShootThroughFx.</summary>
-    internal static string[] Named<T>(T flags) where T : struct, Enum
-    {
-        ulong set = Convert.ToUInt64(flags);
-        return [.. Enum.GetValues<T>().Where(flag => Convert.ToUInt64(flag) is var bit && bit != 0 && (set & bit) == bit).Select(flag => Words(flag.ToString()))];
-    }
-
-    private static string Words(string name)
-    {
-        var words = new StringBuilder();
-        foreach (char letter in name)
-            words.Append(words.Length > 0 && char.IsUpper(letter) ? $" {char.ToLowerInvariant(letter)}" : letter);
-        return string.Join(' ', words.ToString().Split(' ').Select(word => word switch { "fx" => "effects", "ai" => "AI", "bvh" => "BVH", _ => word }));
+        return [.. mesh.Materials.Select((material, i) => (material, faces: faces[i])).Where(each => each.faces > 0).GroupBy(each => each.material.Type)
+            .Select(same => new SceneSurface(CollisionMesh.Name(same.Key), same.Sum(each => each.faces))).OrderByDescending(surface => surface.Faces)];
     }
 }

@@ -12,7 +12,7 @@ namespace HikariHopper.Views;
 
 /// <summary>
 /// The properties of a shape a model collides with, to read: what it is, what it weighs, the bone it moves with (a click
-/// goes to it), where it is, the materials it's of, and what it collides with where the file says so.
+/// goes to it), where it is, and the materials it's of.
 /// </summary>
 internal sealed class ShapeProperties : DetailProperties
 {
@@ -24,7 +24,7 @@ internal sealed class ShapeProperties : DetailProperties
     private readonly TextBlock bone = Line(BoneProperties.Ink, Ui.Theme.UiFont);
     private readonly Grid massRow, boneRow;
     private readonly TextBlock[][] placement = [Values(), Values(), Values()];
-    private readonly StackPanel placed, surfaces = new(), counts = new(), meets = new();
+    private readonly StackPanel placed, surfaces = new();
 
     public ShapeProperties() : base("Shape", "Click a shape, here or on the model, to see its properties.")
     {
@@ -51,7 +51,7 @@ internal sealed class ShapeProperties : DetailProperties
                 About(Row("Size", Axes(placement[2]), 26), "The box around it before it's turned, in metres"),
             },
         };
-        Fill([said, massRow = Row("Mass", mass), boneRow = Row("Bone", bone), placed, surfaces, counts, meets]);
+        Fill([said, massRow = Row("Mass", mass), boneRow = Row("Bone", bone), placed, surfaces]);
         Show(null);
     }
 
@@ -92,12 +92,10 @@ internal sealed class ShapeProperties : DetailProperties
             surfaces.Children.Add(Section(shape.Surfaces.Count == 1 ? "MATERIAL" : "MATERIALS"));
         foreach (SceneSurface surface in shape.Surfaces)
             surfaces.Children.Add(Material(surface));
-        Flags(counts, "COUNTS AS", shape.Is);
-        Flags(meets, "COLLIDES WITH", shape.Meets);
     }
 
-    // A material: its name, how many faces wear it, and under them what its flags say.
-    private static StackPanel Material(SceneSurface surface)
+    // A material: its name, and how many faces wear it.
+    private static DockPanel Material(SceneSurface surface)
     {
         TextBlock name = Line(Ui.Theme.TextRow, Ui.Theme.UiFont), faces = Line(Ui.Theme.TextFaint, Ui.Theme.MonoFont, size: Ui.Theme.SmallFontSize);
         name.Text = surface.Name;
@@ -106,30 +104,6 @@ internal sealed class ShapeProperties : DetailProperties
         if (surface.Faces > 0)
             ThemedToolTip.Set(faces, surface.Faces == 1 ? "1 face" : $"{faces.Text} faces");
         DockPanel.SetDock(faces, Dock.Right);
-        var made = new StackPanel { Children = { new DockPanel { Height = 22, Children = { faces, name } } } };
-        if (surface.Marks.Count > 0)
-            made.Children.Add(Chips(surface.Marks, new Thickness(0, 0, 0, 4)));
-        return made;
-    }
-
-    private static void Flags(StackPanel into, string title, IReadOnlyList<string> flags)
-    {
-        into.Children.Clear();
-        if (flags.Count == 0)
-            return;
-        into.Children.Add(Section(title));
-        into.Children.Add(Chips(flags, default));
-    }
-
-    private static WrapPanel Chips(IReadOnlyList<string> said, Thickness margin)
-    {
-        var chips = new WrapPanel { Margin = margin, ItemSpacing = 4, LineSpacing = 4 };
-        foreach (string each in said)
-        {
-            TextBlock text = Line(Ui.Theme.TextRow, Ui.Theme.UiFont, size: Ui.Theme.SmallFontSize);
-            text.Text = each;
-            chips.Children.Add(new Border { Height = 18, Padding = new Thickness(6, 0), CornerRadius = Ui.Theme.InnerCorner, Background = Ui.Theme.ChromeRaised, Child = text });
-        }
-        return chips;
+        return new DockPanel { Height = 22, Children = { faces, name } };
     }
 }
