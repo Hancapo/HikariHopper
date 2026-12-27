@@ -19,7 +19,7 @@ namespace HikariHopper.Views.Controls;
 /// </summary>
 public sealed class SwitchSide
 {
-    /// <summary>A <see cref="ChromeIcon"/> kind; or set <see cref="Text"/>.</summary>
+    /// <summary>A <see cref="ChromeIcon"/> kind, before <see cref="Text"/> when it has both.</summary>
     public string Icon { get; set; } = "";
 
     public string Text { get; set; } = "";
@@ -341,7 +341,7 @@ public sealed class SegmentedSwitch : Control
                 Thickness = 1.5,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                IsVisible = side.Text.Length == 0,
+                IsVisible = side.Icon.Length > 0,
             };
             text = new TextBlock
             {
@@ -351,7 +351,9 @@ public sealed class SegmentedSwitch : Control
                 VerticalAlignment = VerticalAlignment.Center,
                 IsVisible = side.Text.Length > 0,
             };
-            var words = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { text } };
+            var words = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { icon, text } };
+            if (side.Icon.Length > 0 && side.Text.Length > 0)
+                text.Margin = new Thickness(6, 0, 0, 0);
             if (side.Note.Length > 0)
                 words.Children.Add(new TextBlock
                 {
@@ -359,7 +361,7 @@ public sealed class SegmentedSwitch : Control
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 0, 0, 0),
                 });
             // A clear background, so the side takes the pointer for its tooltip.
-            Content = new Panel { Width = side.Width, Background = Brushes.Transparent, Children = { icon, words } };
+            Content = new Panel { Width = side.Width, Background = Brushes.Transparent, Children = { words } };
         }
 
         public Panel Content { get; }

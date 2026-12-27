@@ -220,7 +220,7 @@ public partial class ModelViewer : UserControl
             ChangeCollision(pick, edit, drag);
         };
         Details.Collision.EditEnded += EndCollisionDrag;
-        Parts.TexturesRequested += () => OpenTextures();
+        SetUpTextures();
         SkeletonButton.Click += (_, _) => SetOverlay(Overlay.Skeleton, !skeletonShown);
         SolidButton.Click += (_, _) => SetOverlay(Overlay.Solid, !solidShown);
         LightsButton.Click += (_, _) => SetOverlay(Overlay.Lights, !lightsShown);
@@ -492,210 +492,18 @@ public partial class ModelViewer : UserControl
     private PartVisibility? visibility;
     // A collision's or a navmesh's marks, which the parts panel lists in place of a drawable's parts.
     private MeshParts? marks;
-    // What the drawable is read from: the file's bytes, until its embedded textures are saved into it; the textures
-    // saved for a fragment or dictionary, which can't take them back, over its own; and the game's dictionaries, once found.
+    // What the drawable is read from: the file's bytes, as opened or last saved; and the game's dictionaries, once found.
     private byte[] data = [];
-    private IReadOnlyList<DictionaryTexture>? savedTextures;
-
-    // The textures renamed in the editor since the file was read, by the names the file gives them: how the drawable read
-    // from it again finds savedTextures, which have the names they have now.
-    private Dictionary<string, string>? savedRenames;
     private IReadOnlyList<NearbyDictionary> gameDictionaries = [];
-
-    /// <summary>
-    /// Opens the drawable's embedded textures in the texture viewer, over this viewer, as they are here: each time it
-    /// saves, they go into the drawable, which is shown with them and has them to write when it is saved.
-    /// </summary>
-    internal bool OpenTextures()
-    {
-        // Nor while a save is being written, which the editor's would race.
-        if (!TexturesOpenable || saving || file.OpenTextures is not { } open)
-            return false;
-        // A .ydr's are in what it is read from; a fragment's or a dictionary's, once changed, are laid over its own.
-        bool inData = ModelFormat.Of(file.Name, data).EditsTexturesInFile(file.Name);
-        open(new EmbeddedTextures(file.Name, data, inData ? null : modelTextures, saved => TexturesSaved = ShowSaved(saved)));
-        return true;
-    }
-
-    private bool TexturesOpenable => texturesAvailable;
-
-    // The embedded textures the texture editor saved into the drawable (null while they're the file's own), and which
-    // change of them is shown, and which was last saved: the drawable has unsaved changes while those differ.
-    private IReadOnlyList<DictionaryTexture>? modelTextures;
-    private int textureRevision, savedTextureRevision;
 
     /// <summary>Whether shader values, embedded textures or collisions are changed and not saved.</summary>
     internal bool Dirty => shaderEdits.Dirty || collisionEdits.Dirty || textureRevision != savedTextureRevision;
 
-    /// <summary>Done once the drawable is shown with the textures last saved in the texture viewer.</summary>
-    internal Task TexturesSaved { get; private set; } = Task.CompletedTask;
-
-    // Counts the changes to what the drawable is read from (textures saved in the texture editor, the file saved here),
+    // Counts the changes to what the drawable is read from (its textures, the file saved here),
     // and which of them the drawable shown has. Behind, the drawable shown is older than what is saved, and written it
     // would put the old textures back, so it isn't saved until it is read again; a read begun before a change isn't
     // shown after it.
     private int generation, shownGeneration;
-
-    /// <summary>
-    /// The drawable read again with its textures as saved, shown in place of the one shown, as it was: from the file
-    /// it was saved as, for a model whose textures are edited in its file (a GTA V .ydr); otherwise its textures laid
-    /// over its own.
-    /// </summary>
-    private Task ShowSaved(SavedDocument saved)
-    {
-        if (closed || surfaces is null)
-            return Task.CompletedTask;
-        ModelFormat format = ModelFormat.Of(file.Name, data);
-        bool own = format.TakesTexturesBack;
-        TextureState? before = own ? TexturesNow : null;
-        IReadOnlyList<DictionaryTexture> textures = saved.Textures;
-        if (own && format.EditsTexturesInFile(file.Name))
-            data = saved.Data;
-        else
-        {
-            savedTextures = textures;
-            savedRenames = Renamed(savedRenames, saved.Renames);
-        }
-        // Textures that go back into the model are its own: a change to save with it, and to undo among the shader
-        // values' changes. Others are a dictionary of their own, saved elsewhere.
-        if (own)
-        {
-            modelTextures = textures;
-            textureRevision = ++textureChanges;
-            renamedSinceShown = Renamed(renamedSinceShown, saved.Renames);
-            TextureState after = TexturesNow;
-            IReadOnlyDictionary<string, string>? renamed = saved.Renames, back = Reversed(saved.Renames);
-            shaderEdits.Record(() => PutBackTextures(before!.Value, back), () => PutBackTextures(after, renamed));
-            ShowModified();
-        }
-        return ReadAgain();
-    }
-
-    // Whether a read of the drawable with its textures waits for a geometry's entry of its own to be saved or undone.
-    private bool readWaiting;
-
-    // The read that waited, once nothing holds it back.
-    private void ReadWaiting()
-    {
-        if (readWaiting && !closed && !shaderEdits.HasUnsavedSplits)
-            TexturesSaved = ReadAgain();
-    }
-
-    // The drawable's embedded textures at a change of them, and which change that is (0 the file's own): just the
-    // textures, so taking one back keeps what was done to the drawable since (a geometry's entry of its own, saved).
-    private readonly record struct TextureState(IReadOnlyList<DictionaryTexture> Textures, int Revision);
-
-    private TextureState TexturesNow =>
-        new(modelTextures ?? savedTextures ?? ModelContent.EmbeddedTextures(file.Name, data), textureRevision);
-
-    // How many changes of the textures were made: each is numbered, so one undone and another made aren't taken for the same.
-    private int textureChanges;
-
-    // The textures as they were before or after a change, undone or done again, through the renames from those to
-    // these: put into what a .ydr is read from as it is now, laid over a fragment's or a dictionary's; shown, and saved
-    // as they are then.
-    private bool PutBackTextures(TextureState state, IReadOnlyDictionary<string, string>? renamed)
-    {
-        ModelFormat format = ModelFormat.Of(file.Name, data);
-        if (format.EditsTexturesInFile(file.Name))
-        {
-            try
-            {
-                data = format.PutTextures(file.Name, data, state.Textures, renamed);
-            }
-            catch (Exception error) when (OperationErrors.IsExpected(error))
-            {
-                Logger.Warning(error, "Couldn't put the textures back into {File}", file.Name);
-                StatusText.Text = $"Couldn't put the textures back: {error.Message}";
-                return false;
-            }
-        }
-        else
-        {
-            savedTextures = state.Textures;
-            savedRenames = Renamed(savedRenames, renamed);
-        }
-        modelTextures = state.Textures;
-        textureRevision = state.Revision;
-        renamedSinceShown = Renamed(renamedSinceShown, renamed);
-        ShowModified();
-        TexturesSaved = ReadAgain();
-        return true;
-    }
-
-    // Renames the other way, from the new names to the old; of two given the same name, the last.
-    private static IReadOnlyDictionary<string, string>? Reversed(IReadOnlyDictionary<string, string>? renamed)
-    {
-        if (renamed is null)
-            return null;
-        var back = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach ((string was, string now) in renamed)
-            back[now] = was;
-        return back;
-    }
-
-    // The drawable read again from what it is read from now, with the textures laid over it, and shown as it was.
-    private async Task ReadAgain()
-    {
-        int read = ++generation;
-        // A geometry given an entry of its own isn't in the file until it's saved, so it isn't read again until then;
-        // the drawable shown has the textures as they were, and isn't saved over them. It is read once that's saved or
-        // undone (ReadWaiting).
-        readWaiting = shaderEdits.HasUnsavedSplits;
-        if (readWaiting)
-            return;
-        ModelContent? again;
-        string? failure;
-        IReadOnlyList<NearbyDictionary> game;
-        do
-        {
-            byte[] current = data;
-            IReadOnlyList<DictionaryTexture>? edited = savedTextures;
-            Dictionary<string, string>? renamed = savedRenames;
-            game = gameDictionaries;
-            (again, failure) = await Task.Run(() => Read(file, current, game, edited, renamed));
-            // Nor when one was given while it was read, or the textures were saved again meanwhile: that read shows them.
-            if (closed || read != generation)
-                return;
-            if (shaderEdits.HasUnsavedSplits)
-            {
-                readWaiting = true;
-                return;
-            }
-        }
-        // The game's dictionaries came meanwhile, and may be shown already: it is read again with them.
-        while (!ReferenceEquals(game, gameDictionaries));
-        if (again?.Surfaces is { } after)
-        {
-            ShowAgain(after);
-            ShowTextures(after);
-            ShowStats(after);
-            // A .ydr read again from what the editor saved has its materials as it left them, renames and all.
-            if (ModelFormat.Of(file.Name, data).EditsTexturesInFile(file.Name))
-                renamedSinceShown = null;
-        }
-        if (started)
-            StatusText.Text = again?.Surfaces is not null ? Location : failure ?? Location;
-    }
-
-    // The embedded textures renamed since the drawable shown was read (by the names its materials know them by): what
-    // its materials follow when the textures are put into it to be written. A .ydr read again from what the editor saved
-    // has them already; a fragment's or a dictionary's, read from the file, until it is saved.
-    private Dictionary<string, string>? renamedSinceShown;
-
-    // Renames made since, over those before: one renamed again goes from its first name to its last.
-    private static Dictionary<string, string>? Renamed(Dictionary<string, string>? before, IReadOnlyDictionary<string, string>? since)
-    {
-        if (since is null || since.Count == 0)
-            return before;
-        var renamed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach ((string first, string was) in before ?? [])
-            renamed[first] = since.GetValueOrDefault(was, was);
-        foreach ((string was, string now) in since)
-            if (!(before ?? []).ContainsValue(was) && !renamed.ContainsKey(was))
-                renamed[was] = now;
-        return renamed;
-    }
 
     /// <summary>Shows a fragment damaged, its damaged drawables in place of their intact ones, or intact; one with no damaged state stays intact.</summary>
     internal bool SetDamaged(bool damaged)
@@ -711,17 +519,6 @@ public partial class ModelViewer : UserControl
 
     /// <summary>The drawable shown, once read.</summary>
     internal DrawableScene? Surfaces => surfaces;
-
-    // Whether the drawable has embedded textures that can be opened.
-    private bool texturesAvailable;
-
-    /// <summary>The embedded textures' row at the foot of the parts panel, with how many; none when there are none or they can't be opened.</summary>
-    private void ShowTextures(DrawableScene scene)
-    {
-        int count = scene.EmbeddedTextureCount;
-        texturesAvailable = count > 0 && file.OpenTextures is not null;
-        Parts.ShowTextures(TexturesOpenable ? count : 0);
-    }
 
     /// <summary>The drawable's parts and what of them is shown, once read.</summary>
     internal PartVisibility? Visibility => visibility;
@@ -809,6 +606,8 @@ public partial class ModelViewer : UserControl
     {
         if (visibility is null)
             return false;
+        if (tab == DetailsTab.Textures)
+            return PickTextureAt(from, direction);
         // On the skeleton's tab a click is on its bones, and on the collision's on its shapes, while they're drawn.
         if (Tree is { } tree)
         {
@@ -824,13 +623,19 @@ public partial class ModelViewer : UserControl
         return false;
     }
 
-    // What is selected in the parts panel is outlined on the model: a drawable's geometries under the rows. One geometry
+    // What is selected in the parts panel is outlined on the model: a drawable's geometries under the rows; on the
+    // textures' tab, those drawn with the texture picked. One geometry
     // picked has its shader values in the card.
     private void ShowPicked()
     {
         if (visibility is null)
             return;
-        Viewport.Pick(tab != DetailsTab.Parts ? [] : Parts.Selection.SelectMany(node => node.Parts).Distinct());
+        Viewport.Pick(tab switch
+        {
+            DetailsTab.Parts => Parts.Selection.SelectMany(node => node.Parts).Distinct(),
+            DetailsTab.Textures => PartsOfTextures(),
+            _ => [],
+        });
         ShowCard();
     }
 
@@ -929,10 +734,13 @@ public partial class ModelViewer : UserControl
         ShowShaderCard(false);
     }
 
-    // Escape closes the card first, then goes back to the folder and leaves the file open.
+    // Escape goes back to the model from a texture shown large, or closes the card, first; then goes back to the folder and
+    // leaves the file open.
     internal void Escape()
     {
-        if (cardOpen && tab == DetailsTab.Parts)
+        if (TextureLarge)
+            ShowTexture(false);
+        else if (cardOpen && tab == DetailsTab.Parts)
             CloseShaderValues();
         else
             fileTab?.ShowFolder();
@@ -1271,7 +1079,7 @@ public partial class ModelViewer : UserControl
             return false;
         // Textures given to it are being read into it (not while a geometry's entry of its own is unsaved, when they
         // aren't): it is written once they show, from what was read, with the materials as the editor left them.
-        if (!TexturesSaved.IsCompleted && !shaderEdits.HasUnsavedSplits)
+        if (!TexturesShown.IsCompleted && !shaderEdits.HasUnsavedSplits)
         {
             saving = true;
             StatusText.Foreground = Ui.Theme.TextFaint;
@@ -1281,7 +1089,7 @@ public partial class ModelViewer : UserControl
 
             async Task<bool> AfterRead()
             {
-                await TexturesSaved;
+                await TexturesShown;
                 saving = false;
                 return !closed && Write(target, name, afterwards) is { } written && await written;
             }
@@ -1304,11 +1112,12 @@ public partial class ModelViewer : UserControl
         ShaderSnapshot saved = shaderEdits.Snapshot();
         object? collided = collisionEdits.Mark;
         int textures = textureRevision;
+        renamedSinceWritten = null;
         byte[] bytes;
         try
         {
             if (modelTextures is { } given)
-                writing.PutTextures?.Invoke(given, renamedSinceShown);
+                writing.PutTextures?.Invoke(given, renames);
             bytes = writing.Write();
             target.Prepare?.Invoke();
         }
@@ -1338,19 +1147,21 @@ public partial class ModelViewer : UserControl
             saving = false;
             if (failure is null)
             {
-                // Read again from what was saved, from now on: the drawable shown is what was written, and a read begun
-                // before it was isn't shown. Not when its textures were changed meanwhile: what it is read from has them.
+                // Read again from what was saved, from now on, where the textures have the names they were written with.
+                data = bytes;
+                renames = renamedSinceWritten;
                 if (textureRevision == textures)
                 {
-                    data = bytes;
-                    renamedSinceShown = null;
-                    savedRenames = null;
+                    // The drawable shown is what was written, and a read begun before it was isn't shown.
                     surfaces?.Saving?.SettleTextureNames?.Invoke();
+                    Textures.ModelSaved();
                     bool current = shownGeneration == generation;
                     generation++;
                     if (current)
                         shownGeneration = generation;
                 }
+                else
+                    TexturesShown = ReadAgain();
                 afterwards?.Invoke();
                 shaderEdits.MarkSaved(saved);
                 collisionEdits.MarkSaved(collided);
@@ -1457,7 +1268,7 @@ public partial class ModelViewer : UserControl
             new("Save", "Ctrl+S", () => Save(), () => CanSave && Dirty && !saving),
             new("Save as…", "Ctrl+Shift+S", () => _ = SaveAs(), () => surfaces?.Saving is not null && !saving),
             null,
-            new("Embedded textures…", "T", () => OpenTextures(), () => TexturesOpenable && !saving),
+            new("Embedded textures", "T", () => OpenTextures(), () => Details.Has(DetailsTab.Textures)),
             new("Extract all textures…", "", () => _ = ExtractTextures(), () => HasTextures),
         ]),
         ("Edit",
@@ -1486,6 +1297,7 @@ public partial class ModelViewer : UserControl
         levelsDropdown?.Close();
         Parts.Refresh();
         ShowParts();
+        Details.Textures.ShowUses();
     }
 
     private CarPaints? carPaints;
@@ -1774,13 +1586,16 @@ public partial class ModelViewer : UserControl
     }
 
     /// <summary>
-    /// The viewer's keys, from the viewport or the viewer: P details, 1 to 4 the level of detail, H shadows, T textures,
+    /// The viewer's keys, from the viewport or the viewer: P details, 1 to 4 the level of detail, H shadows, T its textures,
     /// X damaged, B skeleton, K collision, L lights, V orbit or fly, F frame. None is W, A, S, D, Q or E, which the free
     /// camera moves with.
     /// </summary>
     internal bool Shortcut(char key)
     {
         if (!contentShown)
+            return false;
+        // Over a texture shown large, the model's keys but these are the picture's, or nothing's.
+        if (TextureLarge && char.ToUpperInvariant(key) is not ('P' or 'T'))
             return false;
         // A collision or a navmesh has the camera's keys, and the parts panel's when it has something to list.
         if (surfaces is null && char.ToUpperInvariant(key) is not ('V' or 'F') && !(marks is not null && char.ToUpperInvariant(key) == 'P'))
@@ -1835,6 +1650,12 @@ public partial class ModelViewer : UserControl
         // Typing in a field (the parts filter) isn't a shortcut.
         if (e.Handled || e.Source is TextBox)
             return;
+        // Those of a texture shown large, wherever the focus is.
+        if (TextureLarge && (Stage.HandleKey(e.Key, e.KeyModifiers) || Details.Textures.HandleKey(e.Key, e.KeyModifiers)))
+        {
+            e.Handled = true;
+            return;
+        }
         if (e.KeyModifiers == Avalonia.Input.KeyModifiers.Control && e.Key is >= Avalonia.Input.Key.A and <= Avalonia.Input.Key.Z)
         {
             if (Command((char)('A' + (e.Key - Avalonia.Input.Key.A))))
@@ -2041,8 +1862,8 @@ public partial class ModelViewer : UserControl
                 }
                 int read = generation;
                 byte[] current = data;
-                IReadOnlyList<DictionaryTexture>? edited = savedTextures;
-                Dictionary<string, string>? renamed = savedRenames;
+                IReadOnlyList<DictionaryTexture>? edited = modelTextures;
+                Dictionary<string, string>? renamed = renames;
                 (ModelContent? again, _) = await Task.Run(() => Read(file, current, game, edited, renamed));
                 // Saved meanwhile, here or in the texture editor: what was read is older than the file now, so it is
                 // read again from what was saved.
@@ -2092,12 +1913,13 @@ public partial class ModelViewer : UserControl
         Details.Use(overlays, Details.Tab);
         FollowTab();
         DrawOverlays();
+        Details.Textures.ShowUses();
         ToolTip.SetTip(StatusText, after.Diagnostics.Count > 0 ? string.Join("\n", after.Diagnostics) : null);
         Location = Describe(after);
     }
 
     private static (ModelContent? Content, string? Failure) Read(ModelFile file, byte[] data, IReadOnlyList<NearbyDictionary> game,
-        IReadOnlyList<DictionaryTexture>? savedTextures, IReadOnlyDictionary<string, string>? renamed = null)
+        IReadOnlyList<DictionaryTexture>? textures, IReadOnlyDictionary<string, string>? renamed = null)
     {
         try
         {
@@ -2113,7 +1935,7 @@ public partial class ModelViewer : UserControl
                 {
                 }
             }
-            return (ModelContent.Read(file.Name, data, file.Dictionaries, game, savedTextures, file.GameHolding, file.Nearby, materials, renamed, file.Source), null);
+            return (ModelContent.Read(file.Name, data, file.Dictionaries, game, textures, file.GameHolding, file.Nearby, materials, renamed, file.Source), null);
         }
         catch (Exception error) when (error is InvalidDataException or EndOfStreamException or ArgumentException
             or NotSupportedException or OverflowException)
@@ -2148,9 +1970,9 @@ public partial class ModelViewer : UserControl
             Parts.Parts = visibility;
             this.surfaces = surfaces;
             overlays = surfaces.Overlays with { Collisions = collisionEdits.Use(surfaces.Overlays.Collisions) };
+            ListTextures(surfaces);
             Details.Use(overlays, DetailsWanted);
             ShowPartsPanel(fileTab is not null && PartsWanted, slide: false);
-            ShowTextures(surfaces);
             ShowOverlayButtons(surfaces);
             DrawOverlays();
             RefreshToggles();
@@ -2171,7 +1993,6 @@ public partial class ModelViewer : UserControl
         var listed = new MeshParts(content.Mesh);
         marks = listed.Any ? listed : null;
         Parts.Parts = marks;
-        Parts.ShowTextures(0);
         partsTab.IsWanted = marks is not null;
         ShowPartsPanel(fileTab is not null && PartsWanted, slide: false);
         RefreshToggles();

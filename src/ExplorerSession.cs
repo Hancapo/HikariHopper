@@ -9,7 +9,7 @@ namespace HikariHopper;
 /// The startup session (Python: the <c>ExplorerTabs</c> handed to <c>main.qml</c>): builds the
 /// <see cref="ExplorerScreen"/> into the main window, keeps the window title on the active tab and
 /// keeps one <see cref="TextureEditor"/> per tab (main.qml's <c>Instantiator</c>), shown as the page of
-/// a texture dictionary's tab, or as a modal over the window for a model's textures; and a <see cref="ModelPage"/> or a
+/// a texture dictionary's tab; and a <see cref="ModelPage"/> or a
 /// <see cref="TextPage"/> per tab that shows a model or a text.
 /// </summary>
 public sealed class ExplorerSession : IStartupSession
@@ -17,9 +17,8 @@ public sealed class ExplorerSession : IStartupSession
     private static readonly Serilog.ILogger Logger = HikariHopper.Infrastructure.AppLog.For<ExplorerSession>();
 
     private readonly Dictionary<ExplorerViewModel, TextureEditor> textureEditors = [];
-    // The tabs that show a model, and the editors their models' textures were opened in.
+    // The tabs that show a model.
     private readonly Dictionary<ExplorerViewModel, ModelPage> modelPages = [];
-    private readonly Dictionary<ExplorerViewModel, TextureEditor> modelTextureEditors = [];
     private readonly Dictionary<ExplorerViewModel, TextPage> textPages = [];
     private readonly UnsavedWork unsaved;
     private MainWindow? window;
@@ -68,10 +67,6 @@ public sealed class ExplorerSession : IStartupSession
     /// <summary>Every 3D viewer open, and the tab it is on.</summary>
     internal IEnumerable<(ModelViewer Viewer, ExplorerViewModel Tab)> ModelViewers =>
         modelPages.Where(page => page.Value.Viewer is not null).Select(page => (page.Value.Viewer!, page.Key));
-
-    /// <summary>The texture editor a tab's model has its textures opened in: the tab's own, or one over a model's own tab.</summary>
-    internal TextureEditor? ModelTextureEditor(ExplorerViewModel tab) =>
-        tab.IsFileTab ? modelTextureEditors.GetValueOrDefault(tab) : textureEditors.GetValueOrDefault(tab);
 
     /// <summary>The prompt asking about unsaved files before the app or a tab closes, while it is up.</summary>
     public UnsavedFilesDialog? UnsavedPrompt { get; private set; }
@@ -140,12 +135,9 @@ public sealed class ExplorerSession : IStartupSession
             tab.TextFileOpened -= OnTextFileOpened;
             tab.ImageFileOpened -= OnImageFileOpened;
             tab.ModelFileOpened -= OnModelFileOpened;
-            tab.ModelTexturesMade -= OnModelTexturesMade;
             tab.KindLeft -= OnKindLeft;
             OnKindLeft(tab, TabFileKind.Model);
             OnKindLeft(tab, TabFileKind.Text);
-            if (modelTextureEditors.Remove(tab, out TextureEditor? over))
-                over.Destroy();
         }
         foreach (ExplorerViewModel tab in Tabs.Tabs)
             AddTextureEditor(tab);
@@ -159,14 +151,7 @@ public sealed class ExplorerSession : IStartupSession
         tab.TextFileOpened += OnTextFileOpened;
         tab.ImageFileOpened += OnImageFileOpened;
         tab.ModelFileOpened += OnModelFileOpened;
-        tab.ModelTexturesMade += OnModelTexturesMade;
         tab.KindLeft += OnKindLeft;
-    }
-
-    private void OnModelTexturesMade(object? sender, TextureViewerViewModel textures)
-    {
-        if (sender is ExplorerViewModel tab)
-            modelTextureEditors[tab] = new TextureEditor(textures) { Anchor = window?.ExplorerScreenHost };
     }
 
     // The page of the files of a kind the tab shows no more; a dictionary's editor is there for the next.

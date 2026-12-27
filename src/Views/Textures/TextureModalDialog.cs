@@ -11,7 +11,7 @@ namespace HikariHopper.Views;
 /// <summary>
 /// A modal in-window dialog, as a QML <c>Dialog { modal: true; parent: Overlay.overlay;
 /// closePolicy: Popup.CloseOnEscape }</c>: shown centred in a <see cref="TextureDialogLayer"/>
-/// over a <c>marqueeFill</c> dimmer that swallows the pointer, holding keyboard focus (Tab cycles
+/// (or a <see cref="ModalOverlay"/>) over a <c>marqueeFill</c> dimmer that swallows the pointer, holding keyboard focus (Tab cycles
 /// inside), closed with Esc as a rejection. Closing gives focus back to what had it before.
 /// </summary>
 /// <remarks>
@@ -21,9 +21,10 @@ namespace HikariHopper.Views;
 /// The <see cref="StyledElement.DataContext"/> is the <see cref="TextureViewerViewModel"/>; subclasses
 /// override <see cref="OnViewModelChanged"/> to follow it.
 /// </remarks>
-public class TextureModalDialog : ContentControl
+public class TextureModalDialog : ContentControl, IModalContent
 {
     private TextureDialogLayer? layer;
+    private ModalOverlay? overlay;
     private IInputElement? focusBefore;
     private TextureViewerViewModel? viewModel;
 
@@ -47,7 +48,7 @@ public class TextureModalDialog : ContentControl
     public event EventHandler? Rejected;
 
     /// <summary>QML <c>visible</c>/<c>opened</c>.</summary>
-    public bool IsOpen => layer is not null;
+    public bool IsOpen => layer is not null || overlay is not null;
 
     public TextureViewerViewModel? ViewModel => viewModel;
 
@@ -57,7 +58,7 @@ public class TextureModalDialog : ContentControl
     /// <summary>Shows the dialog in <paramref name="host"/> and moves focus into it.</summary>
     public void Open(TextureDialogLayer host)
     {
-        if (layer is not null)
+        if (IsOpen)
             return;
         layer = host;
         focusBefore = TopLevel.GetTopLevel(host)?.FocusManager?.GetFocusedElement();
@@ -69,8 +70,29 @@ public class TextureModalDialog : ContentControl
         Opened?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Shows it over the window <paramref name="anchor"/> is in, as the app's other modals, a 3D view there included.</summary>
+    public void Open(Control anchor)
+    {
+        if (IsOpen || ModalOverlay.Show(anchor, this) is not { } shown)
+            return;
+        overlay = shown;
+        shown.UpdateLayout();
+        Focus();
+        OnOpened();
+        Opened?.Invoke(this, EventArgs.Empty);
+    }
+
+    void IModalContent.RequestClose() => Reject();
+
     public void Close()
     {
+        if (overlay is { } shown)
+        {
+            overlay = null;
+            shown.Close();
+            Closed?.Invoke(this, EventArgs.Empty);
+            return;
+        }
         if (layer is not { } host)
             return;
         layer = null;

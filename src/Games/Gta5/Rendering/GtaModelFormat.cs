@@ -52,17 +52,26 @@ internal sealed class GtaModelFormat : RageModelFormat
         {
             // The file written again from what was read, in its own edition: what a save of its shader values writes.
             Func<byte[]> writer = drawable is not null ? () => drawable.Write() : drawables is not null ? () => drawables.Write() : () => fragment!.Write();
+            Drawable[] own = [.. models.Select(model => model.Drawable)];
+            var first = new Dictionary<TextureReference, (string Name, bool Own)>(ReferenceEqualityComparer.Instance);
+            // Given other textures than the file's, they are its own from here on: what is drawn, listed and written.
+            if (inputs.Overrides is { } given)
+            {
+                DictionaryTexture[] changed = Changed(own, given);
+                PutEmbedded(own, given, inputs.Renamed, first);
+                // Those changed show even where the model has a high-definition texture of the name.
+                inputs = inputs with { Overrides = changed, Renamed = null };
+            }
             DrawableScene scene = GtaScene.Build(models, inputs.Lookup(),
                 fragment?.PhysicsLods.FirstOrDefault(lod => lod is not null), fragment?.Lights,
                 target: drawable?.Target ?? drawables?.Target ?? fragment!.Target);
-            Drawable[] own = [.. models.Select(model => model.Drawable)];
-            var first = new Dictionary<TextureReference, string>(ReferenceEqualityComparer.Instance);
             scene.Saving = new SceneSaving(writer, (textures, renamed) => PutEmbedded(own, textures, renamed, first),
                 // Written as they are, the names they have now are what later renames go from.
                 () =>
                 {
                     foreach (TextureReference reference in first.Keys.ToList())
-                        first[reference] = reference.Name ?? first[reference];
+                        if (reference.Name is { } name)
+                            first[reference] = first[reference] with { Name = name };
                 });
             return new ModelContent(scene.Box, new ViewportMesh(scene.Origin), scene);
         }
@@ -137,19 +146,30 @@ internal sealed class GtaModelFormat : RageModelFormat
         return (textures, target);
     }
 
+    // The textures that aren't in the drawables' own dictionaries as they are.
+    private static DictionaryTexture[] Changed(IEnumerable<Drawable> drawables, IReadOnlyList<DictionaryTexture> textures)
+    {
+        var own = new Dictionary<string, DictionaryTexture>(StringComparer.OrdinalIgnoreCase);
+        foreach (TextureDictionary dictionary in drawables.Select(drawable => drawable.TextureDictionary).OfType<TextureDictionary>())
+            foreach (DictionaryTexture texture in Gta5Textures.Of(dictionary))
+                own.TryAdd(texture.Name, texture);
+        return [.. textures.Where(texture => own.GetValueOrDefault(texture.Name)?.SamePixels(texture) != true)];
+    }
+
     /// <summary>
     /// Puts <paramref name="textures"/> into the drawables' own dictionaries, as <see cref="EmbeddedTextures"/> lists
-    /// them (each name once): one of a name a dictionary holds takes its place, one no longer among them is taken out,
+    /// them (each name once): one of a name a dictionary holds, or renamed from it, takes its place, one no longer among
+    /// them is taken out,
     /// and a new one goes into the first dictionary, made for the first drawable when none has one. The materials that
     /// referred to the dictionaries' textures refer to the ones put in, by name, or by the name it was given
-    /// (<paramref name="renamed"/>, by the name it had).
+    /// (<paramref name="renamed"/>, by the name it had); as they did, bound to one or by its name alone (Enhanced's).
     /// </summary>
     internal static void PutEmbedded(IReadOnlyList<Drawable> drawables, IReadOnlyList<DictionaryTexture> textures,
-        IReadOnlyDictionary<string, string>? renamed = null, Dictionary<TextureReference, string>? first = null)
+        IReadOnlyDictionary<string, string>? renamed = null, Dictionary<TextureReference, (string Name, bool Own)>? first = null)
     {
-        // Each reference to an embedded texture by the name it had when read (kept from the first time across calls):
-        // what the renames go from, so putting the same textures in again changes nothing more.
-        first ??= new Dictionary<TextureReference, string>(ReferenceEqualityComparer.Instance);
+        // Each reference to an embedded texture by the name it had when read, and whether it was bound to it (kept from the
+        // first time across calls): what the renames go from, so putting the same textures in again changes nothing more.
+        first ??= new Dictionary<TextureReference, (string Name, bool Own)>(ReferenceEqualityComparer.Instance);
         // As FiveFury holds them: each the very texture it was read as when unchanged.
         var named = new Dictionary<string, Texture>(StringComparer.OrdinalIgnoreCase);
         foreach (DictionaryTexture texture in textures)
@@ -164,43 +184,45 @@ internal sealed class GtaModelFormat : RageModelFormat
             {
                 if (value.Texture is not { } reference)
                     continue;
-                if (!first.TryGetValue(reference, out string? was))
+                if (!first.TryGetValue(reference, out (string Name, bool Own) was))
                 {
                     if (reference.Name is not { } name || reference.EmbeddedTexture is null && !own.Contains(name))
                         continue;
-                    first[reference] = was = name;
+                    first[reference] = was = (name, reference.EmbeddedTexture is not null);
                 }
                 // Embedded again once its texture is back; one taken out, referred to by its name, as the texture
                 // editor writes it (YdrTextureDocument).
-                string now = renamed?.GetValueOrDefault(was, was) ?? was;
-                if (named.TryGetValue(now, out Texture? put))
+                string now = renamed?.GetValueOrDefault(was.Name, was.Name) ?? was.Name;
+                if (was.Own && named.TryGetValue(now, out Texture? put))
                     reference.Bind(put);
-                else
+                else if (reference.EmbeddedTexture is not null || reference.Name != now)
                     reference.ReferTo(now);
             }
-        var placed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var placed = new HashSet<Texture>(ReferenceEqualityComparer.Instance);
+        var given = new HashSet<Texture>(named.Values, ReferenceEqualityComparer.Instance);
         foreach (TextureDictionary dictionary in dictionaries)
             for (int i = dictionary.Textures.Count - 1; i >= 0; i--)
             {
-                if (dictionary.Textures[i].Name is { } name && named.TryGetValue(name, out Texture? edited))
-                {
-                    dictionary.Textures[i] = edited;
-                    placed.Add(name);
-                }
+                Texture held = dictionary.Textures[i];
+                // One put in before is where it goes already, under the name it has now.
+                if (given.Contains(held))
+                    placed.Add(held);
+                else if (held.Name is { } name && named.TryGetValue(renamed?.GetValueOrDefault(name, name) ?? name, out Texture? edited))
+                    placed.Add(dictionary.Textures[i] = edited);
                 else
                     dictionary.Textures.RemoveAt(i);
             }
-        Texture[] added = [.. named.Where(pair => !placed.Contains(pair.Key)).Select(pair => pair.Value)];
-        if (added.Length == 0)
-            return;
-        if (dictionaries.Count == 0)
+        Texture[] added = [.. named.Values.Where(texture => !placed.Contains(texture))];
+        if (added.Length > 0 && drawables.Count > 0)
         {
-            if (drawables.Count == 0)
-                return;
-            drawables[0].TextureDictionary = new TextureDictionary();
-            dictionaries.Add(drawables[0].TextureDictionary!);
+            if (dictionaries.Count == 0)
+                dictionaries.Add(drawables[0].TextureDictionary = new TextureDictionary());
+            dictionaries[0].Textures.AddRange(added);
         }
-        dictionaries[0].Textures.AddRange(added);
+        // One left with none has no dictionary at all, as the game's own don't.
+        foreach (Drawable drawable in drawables)
+            if (drawable.TextureDictionary is { Textures.Count: 0 })
+                drawable.TextureDictionary = null;
     }
 
     /// <summary>A drawable's name as shown: without the .#dr its resource name ends in.</summary>

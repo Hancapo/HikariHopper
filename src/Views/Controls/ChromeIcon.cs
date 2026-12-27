@@ -85,6 +85,12 @@ public class ChromeIcon : Control
         ["redo"] = "redo-2",
         ["toolbar"] = "wrench",
         ["models"] = "box",
+        ["model-parts"] = "boxes",
+        ["maximize"] = "maximize-2",
+        ["replace-image"] = "image-plus",
+        ["rename"] = "pencil",
+        ["extract"] = "download",
+        ["remove"] = "trash-2",
         ["textures"] = "book-image",
     };
 

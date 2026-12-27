@@ -38,7 +38,6 @@ public sealed partial class ExplorerViewModel
     // The model or text shown, as opened or last saved as; none while the tab shows textures, whose editor knows.
     private string viewedName = "", viewedSource = "";
     private bool viewedModified;
-    private TextureViewerViewModel? modelTextures;
     private bool isTemporary;
 
     /// <summary>Whether the tab shows a file. Said as the tab is made, and never changes.</summary>
@@ -207,34 +206,6 @@ public sealed partial class ExplorerViewModel
         return request;
     }
 
-    // ---- A model's tab ----
-
-    /// <summary>
-    /// The texture editor over a model's tab, for the textures the model embeds: one of its own, as the tab's is the
-    /// page of a dictionary. A folder's tab has the one.
-    /// </summary>
-    internal TextureViewerViewModel ModelTextures
-    {
-        get
-        {
-            if (!IsFileTab)
-                return TextureViewer;
-            if (modelTextures is null)
-            {
-                modelTextures = new TextureViewerViewModel();
-                modelTextures.OpenDeclined += (_, message) => SetStatus(message);
-                ModelTexturesMade?.Invoke(this, modelTextures);
-            }
-            return modelTextures;
-        }
-    }
-
-    /// <summary>The same, when it has been needed; none otherwise.</summary>
-    internal TextureViewerViewModel? ModelTexturesOpen => IsFileTab ? modelTextures : null;
-
-    /// <summary>The editor for the model's textures is needed, over the tab.</summary>
-    internal event EventHandler<TextureViewerViewModel>? ModelTexturesMade;
-
     // ---- The file shown ----
 
     /// <summary>The tab shows no file of this kind any more: its page can go.</summary>
@@ -246,7 +217,6 @@ public sealed partial class ExplorerViewModel
     {
         TabFileKind before = shownKind;
         (shownKind, viewedName, viewedSource, viewedModified) = (kind, name, source, false);
-        modelTextures?.CloseDocument();
         if (kind != TabFileKind.Textures && TextureViewer.HasDocument)
             TextureViewer.CloseDocument();
         return before;
@@ -291,13 +261,6 @@ public sealed partial class ExplorerViewModel
             return;
         (viewedName, viewedSource) = (Path.GetFileName(path), path);
         RaiseFileShown();
-    }
-
-    // Closed with the tab.
-    private void ReleaseModel()
-    {
-        modelTextures?.CloseDocument();
-        modelTextures?.Shutdown();
     }
 
     // The list keeps its rows, and its place, while the folder's files are the same.

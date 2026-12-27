@@ -550,7 +550,7 @@ public sealed partial class TextureViewerViewModel
     /// <summary>Copies the base mip of the single selected texture to the clipboard as RGBA.</summary>
     public bool CopySelectedImage()
     {
-        if (SelectedRecord() is not { } record || SelectedCount != 1 || OperationBusy)
+        if (SelectedRecord() is not { } record || !CanCopyImage)
             return false;
         operationBusy = true;
         SetStatus($"Copying {record.Name}…");
@@ -880,7 +880,7 @@ public sealed partial class TextureViewerViewModel
         SetTextures(dictionary!.Textures);
         selectionAnchor = current;
         SetTextureSelection(selection, current);
-        RequestAllThumbnails();
+        RequestMissingThumbnails();
     }
 
     private bool ReplaceDictionaryTexture(int row, DictionaryTexture texture)

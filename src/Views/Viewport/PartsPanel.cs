@@ -19,9 +19,8 @@ namespace HikariHopper.Views;
 /// keyboard moves through them and shows, hides and frames what is selected; a right click offers the same. A filter
 /// over the rows narrows them by name. Rows come in sections: a fragment's body, its groups of drawables and its extras
 /// (toggles numbered as the game numbers them); a drawable dictionary's drawables by what they are, which can show one
-/// of each at a time. A fragment with a damaged state has a switch between it intact and damaged, and a drawable with
-/// embedded textures a row at the panel's foot that opens them. A collision or a navmesh lists what its colours mean instead: its materials, or its kinds of
-/// ground, edges, links and cover points, each row with its colour in place of the badge and how many wear it.
+/// of each at a time. A fragment with a damaged state has a switch between it intact and damaged. A
+/// collision or a navmesh lists what its colours mean instead: its materials, or its kinds of ground, edges, links and cover points, each row with its colour in place of the badge and how many wear it.
 /// </summary>
 internal sealed class PartsPanel : UserControl
 {
@@ -92,65 +91,6 @@ internal sealed class PartsPanel : UserControl
         };
         DockPanel.SetDock(tools, Dock.Top);
 
-        // The drawable's embedded textures, at the panel's foot: how many, and a press opens them.
-        var texturesIcon = new LucideIcon
-        {
-            IconName = "image", Width = 14, Height = 14, Weight = 1.6, Stroke = Ui.Theme.InkAsset,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
-        };
-        var texturesGo = new LucideIcon
-        {
-            IconName = "chevron-right", Width = 11, Height = 11, Weight = 1.8, Stroke = Ui.Theme.TextDim,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        texturesCount.FontFamily = Ui.Theme.MonoFont;
-        texturesCount.FontSize = Ui.Theme.SmallFontSize;
-        texturesCount.Foreground = Ui.Theme.TextFaint;
-        texturesCount.VerticalAlignment = VerticalAlignment.Center;
-        texturesCount.Margin = new Thickness(8, 0, 0, 0);
-        DockPanel.SetDock(texturesIcon, Dock.Left);
-        DockPanel.SetDock(texturesGo, Dock.Right);
-        var texturesHit = new Border
-        {
-            Background = Brushes.Transparent,
-            CornerRadius = Ui.Theme.ItemCorner,
-            Padding = new Thickness(8, 0, 6, 0),
-            Height = 26,
-            Cursor = new Cursor(StandardCursorType.Hand),
-            Child = new DockPanel
-            {
-                Children =
-                {
-                    texturesIcon,
-                    texturesGo,
-                    new StackPanel
-                    {
-                        Orientation = Orientation.Horizontal,
-                        Children =
-                        {
-                            new TextBlock
-                            {
-                                Text = "Embedded textures", FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize,
-                                Foreground = Ui.Theme.TextRow, VerticalAlignment = VerticalAlignment.Center,
-                            },
-                            texturesCount,
-                        },
-                    },
-                },
-            },
-        };
-        texturesHit.PointerEntered += (_, _) => texturesHit.Background = Ui.Theme.HoverBg;
-        texturesHit.PointerExited += (_, _) => texturesHit.Background = Brushes.Transparent;
-        PointerClick.Attach(texturesHit, _ => TexturesRequested?.Invoke());
-        ThemedToolTip.Set(texturesHit, "Open the embedded textures  (T)");
-        AutomationProperties.SetName(texturesHit, "Embedded textures");
-        TexturesRow.Child = texturesHit;
-        TexturesRow.Padding = new Thickness(4, 3, 4, 3);
-        TexturesRow.BorderBrush = Ui.Theme.BorderHard;
-        TexturesRow.BorderThickness = new Thickness(0, 1, 0, 0);
-        TexturesRow.IsVisible = false;
-        DockPanel.SetDock(TexturesRow, Dock.Bottom);
-
         // The rows move under what points at one of them (the shader card) as they scroll or are laid out again.
         rows.LayoutUpdated += (_, _) => RowsMoved?.Invoke();
         rows.Margin = new Thickness(0, 4, 0, 4);
@@ -175,7 +115,7 @@ internal sealed class PartsPanel : UserControl
         rows.PointerCaptureLost += (_, _) => EndSweep();
         Content = new DockPanel
         {
-            Children = { tools, TexturesRow, Scroller(rows) },
+            Children = { tools, Scroller(rows) },
         };
         GotFocus += (_, _) => RefreshLater();
         LostFocus += (_, _) => RefreshLater();
@@ -201,31 +141,6 @@ internal sealed class PartsPanel : UserControl
         if (Application.Current?.TryFindResource("QuietOverlayScrollViewer", out object? theme) == true && theme is Avalonia.Styling.ControlTheme quiet)
             scroller.Theme = quiet;
         return scroller;
-    }
-
-    private readonly TextBlock texturesCount = new();
-
-    /// <summary>The embedded textures' row at the panel's foot: there for a drawable that has some that can be opened.</summary>
-    internal Border TexturesRow { get; } = new();
-
-    /// <summary>How many embedded textures the row says there are, as shown.</summary>
-    internal string TexturesCountText => texturesCount.Text ?? "";
-
-    /// <summary>Raised when the embedded textures' row is pressed.</summary>
-    public event Action? TexturesRequested;
-
-    /// <summary>Asks for the embedded textures, as a press on their row does.</summary>
-    internal void RequestTextures()
-    {
-        if (TexturesRow.IsVisible)
-            TexturesRequested?.Invoke();
-    }
-
-    /// <summary>Shows the embedded textures' row with how many there are; none hides it.</summary>
-    public void ShowTextures(int count)
-    {
-        TexturesRow.IsVisible = count > 0;
-        texturesCount.Text = count.ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>Raised when the user shows or hides parts.</summary>

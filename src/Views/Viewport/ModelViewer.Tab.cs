@@ -35,7 +35,10 @@ public partial class ModelViewer
         {
             var hint = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
             hint.Children.Add(new TextBlock { Text = key, FontFamily = Ui.Theme.MonoFont, FontSize = 11, Foreground = Ui.Theme.TextRow });
-            hint.Children.Add(new TextBlock { Text = action, FontFamily = Ui.Theme.MonoFont, FontSize = 11, Foreground = Ui.Theme.TextFaint });
+            var says = new TextBlock { Text = action, FontFamily = Ui.Theme.MonoFont, FontSize = 11, Foreground = Ui.Theme.TextFaint };
+            hint.Children.Add(says);
+            if (key == "Esc")
+                TextureLargeChanged += () => says.Text = TextureLarge ? "Model" : action;
             Hints.Children.Add(hint);
         }
     }
@@ -63,6 +66,8 @@ public partial class ModelViewer
         timeDropdown?.Close();
         levelsDropdown?.Close();
         paintDropdown?.Close();
+        Textures.CloseDocument();
+        Textures.Shutdown();
         Viewport.PropertyChanged -= OnViewportChanged;
         partsTab.Close();
         toolStrip.Close();

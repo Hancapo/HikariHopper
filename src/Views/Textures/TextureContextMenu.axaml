@@ -6,7 +6,7 @@
              x:DataType="vm:TextureViewerViewModel">
   <!-- The texture rail's menu: the clipboard and replacing first, then editing (resize and format each
        open their two ways), then the texture's own actions, removing last. -->
-  <c:RetroMenuItem Name="CopyItem" Text="Copy image" ShortcutText="Ctrl+C" IconName="copy" IsEnabled="{Binding CanEditSingle}" />
+  <c:RetroMenuItem Name="CopyItem" Text="Copy image" ShortcutText="Ctrl+C" IconName="copy" IsEnabled="{Binding CanCopyImage}" />
   <c:RetroMenuItem Name="PasteItem" Text="Paste…" ShortcutText="Ctrl+V" IconName="clipboard" IsEnabled="{Binding CanPasteImage}" />
   <c:RetroMenuItem Name="ReplaceItem" Text="Replace from image…" IconName="image" IsEnabled="{Binding CanEditSingle}" />
   <c:RetroMenuSeparator />

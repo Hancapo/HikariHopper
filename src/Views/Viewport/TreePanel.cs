@@ -42,22 +42,19 @@ internal abstract class TreePanel : UserControl
     private readonly SmoothScrolling wheel;
     private readonly AvaloniaList<TreeLine> lines = [];
     private readonly HashSet<ScenePick> open = [];
-    private readonly Control properties;
     private readonly TextBlock none = new()
     {
         Margin = new Thickness(12, 8), FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextFaint, IsVisible = false,
     };
 
-    // How tall the properties are, as they were last left, in every tree.
-    private static double propertiesHeight = 304;
-    private double? dragged;
+    private static readonly PropertiesHeight TreesHeight = new(304);
+    private readonly PropertiesSplit split;
 
     private IReadOnlyList<SceneTree> trees = [];
 
     /// <param name="things">What it lists, in lower case: "bones".</param>
     protected TreePanel(string things, Control properties)
     {
-        this.properties = properties;
         none.Text = $"No {things} match";
         Filter = new FlatTextField { Height = 26, LeadingIcon = "search", PlaceholderText = $"Filter {things}" };
         AutomationProperties.SetName(Filter, $"Filter {things}");
@@ -69,7 +66,6 @@ internal abstract class TreePanel : UserControl
         ExpandButton.Click += (_, _) => ExpandAll(!AllExpanded);
         DockPanel.SetDock(ExpandButton, Dock.Right);
         var tools = new DockPanel { Margin = new Thickness(8, 6, 8, 6), Children = { ExpandButton, Filter } };
-        DockPanel.SetDock(tools, Dock.Top);
         list = new ItemsControl
         {
             Focusable = true,
@@ -84,48 +80,7 @@ internal abstract class TreePanel : UserControl
         var scroller = Quiet(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = list });
         wheel = SmoothScrolling.Attach(scroller);
 
-        // The line between the two, with a grip at its middle.
-        Divider = new Border
-        {
-            Height = 11,
-            Background = Brushes.Transparent,
-            Cursor = new Cursor(StandardCursorType.SizeNorthSouth),
-            Child = new Panel
-            {
-                Children =
-                {
-                    new Border { Height = 1, Background = Ui.Theme.BorderHard, VerticalAlignment = VerticalAlignment.Center },
-                    new Border
-                    {
-                        Width = 24, Height = 3, CornerRadius = new CornerRadius(1.5), Background = Ui.Theme.TextFaint,
-                        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                    },
-                },
-            },
-        };
-        Divider.PointerPressed += (_, e) =>
-        {
-            if (!e.GetCurrentPoint(Divider).Properties.IsLeftButtonPressed)
-                return;
-            dragged = e.GetPosition(this).Y + properties.Height;
-            e.Pointer.Capture(Divider);
-            e.Handled = true;
-        };
-        Divider.PointerMoved += (_, e) =>
-        {
-            if (dragged is { } foot)
-                ResizeProperties(foot - e.GetPosition(this).Y);
-        };
-        Divider.PointerReleased += (_, e) =>
-        {
-            dragged = null;
-            e.Pointer.Capture(null);
-        };
-        Divider.PointerCaptureLost += (_, _) => dragged = null;
-        DockPanel.SetDock(Divider, Dock.Bottom);
-        properties.Height = propertiesHeight;
-        DockPanel.SetDock(properties, Dock.Bottom);
-        Content = new DockPanel { Children = { tools, properties, Divider, new Panel { Children = { scroller, none } } } };
+        Content = split = new PropertiesSplit(tools, new Panel { Children = { scroller, none } }, properties, TreesHeight);
         Filter.PropertyChanged += (_, e) =>
         {
             if (e.Property == TextBox.TextProperty)
@@ -157,7 +112,7 @@ internal abstract class TreePanel : UserControl
     internal ChromeToolButton ExpandButton { get; }
 
     /// <summary>The line dragged to give the tree or the properties more room.</summary>
-    internal Border Divider { get; }
+    internal Border Divider => split.Divider;
 
     /// <summary>The lines listed, from the top.</summary>
     internal IReadOnlyList<TreeLine> Lines => lines;
@@ -454,24 +409,16 @@ internal abstract class TreePanel : UserControl
     }
 
     /// <summary>Sets how tall the properties are, as dragging the line over them does: both keep some room.</summary>
-    internal void ResizeProperties(double height)
-    {
-        propertiesHeight = Math.Max(60, height);
-        FitProperties();
-    }
-
-    private void FitProperties() => properties.Height = Bounds.Height > 0 ? Math.Clamp(propertiesHeight, 0, Math.Max(60, Bounds.Height - 150)) : propertiesHeight;
+    internal void ResizeProperties(double height) => split.Resize(height);
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
         // Shown again, it's as the other tree was left.
         if (change.Property == IsVisibleProperty && IsVisible)
-            FitProperties();
-        if (change.Property != BoundsProperty)
-            return;
-        Fit();
-        FitProperties();
+            split.Fit();
+        if (change.Property == BoundsProperty)
+            Fit();
     }
 
     // The app's quiet scroller, its bar over what it scrolls.

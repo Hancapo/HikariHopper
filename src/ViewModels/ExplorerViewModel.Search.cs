@@ -699,7 +699,6 @@ public sealed partial class ExplorerViewModel
                     () => RunReader([place], game, folder, (reader, records) => new[] { reader.ReadEntryBytes(records[0]) })[0],
                     place.InArchive ? Rendering.NearbyDictionary.KeyFor(place.RootFull, place.FromRoot) : Rendering.NearbyDictionary.KeyFor(place.LooseFull, ""));
             })],
-            OpenTextures = OpenModelTextures,
             SaveTarget = SaveTargetOf(file.Source, file.Target, name),
         }, Provider.Game, game is not null && folder is null ? hit.Path : null);
     }

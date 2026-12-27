@@ -40,7 +40,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     // Conveniences that combine both groups for compiled bindings.
     private static readonly string[] DerivedProperties =
     [
-        nameof(HasSelection), nameof(SelectionOutsideResults), nameof(CanEditSingle), nameof(CanEditSelection), nameof(CanResizeToPowerOfTwo),
+        nameof(HasSelection), nameof(SelectionOutsideResults), nameof(CanCopyImage), nameof(CanEditSingle), nameof(CanEditSelection), nameof(CanResizeToPowerOfTwo),
         nameof(CanOptimizeSelection), nameof(CanExtractSelection), nameof(CanRemove), nameof(CanRemoveDuplicates),
         nameof(CanSave), nameof(CanSaveAs), nameof(CanExtractAll), nameof(HasMipChain), nameof(HasPreview),
         nameof(ShowPreviewPlaceholder),
@@ -62,10 +62,6 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     private HashSet<string> deletedTextureOrigins = new(StringComparer.Ordinal);
     private string sourceName = "", sourcePath = "", sourceRootPath = "";
     private Action<byte[]>? sourceSaver;
-    // Told what the document wrote, each time it saves.
-    private Action<SavedDocument>? afterSave;
-    // What the save running now wrote, set on the work thread before it reports back.
-    private volatile SavedDocument? savedNow;
     private Action? sourcePrepare;
     private int selectedIndex = -1;
     private SortedSet<int> selectedRows = [];
@@ -153,7 +149,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
 
     public bool HasDocument => dictionary is not null && !loading;
 
-    public bool CanImportImages => HasDocument && !OperationBusy && pendingImageImport is null && pendingPaste is null;
+    public bool CanImportImages => HasDocument && !ReadOnly && !OperationBusy && pendingImageImport is null && pendingPaste is null;
 
     public bool CanPasteImage => CanImportImages && clipboard.HasImage;
 
@@ -279,19 +275,22 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
 
     public bool HasSelection => selectedIndex >= 0;
 
-    /// <summary>Rename, replace from image and copy image: exactly one texture and no running operation.</summary>
+    /// <summary>Copy image: exactly one texture and no running operation.</summary>
+    public bool CanCopyImage => SelectedCount == 1 && CanExtractSelection;
+
+    /// <summary>Rename and replace from image: exactly one texture that can be changed and no running operation.</summary>
     public bool CanEditSingle => SelectedCount == 1 && CanEditSelection;
 
     /// <summary>Resize, mipmaps, format and alpha repair: a current texture and no running operation.</summary>
-    public bool CanEditSelection => HasSelection && !OperationBusy && !SelectionOutsideResults;
+    public bool CanEditSelection => !ReadOnly && CanExtractSelection;
 
     public bool CanResizeToPowerOfTwo => CanEditSelection && SelectedNeedsPowerOfTwo;
 
     public bool CanOptimizeSelection => CanEditSelection && CanOptimizeCompression;
 
-    public bool CanExtractSelection => CanEditSelection;
+    public bool CanExtractSelection => HasSelection && !OperationBusy && !SelectionOutsideResults;
 
-    public bool CanRemove => CanRemoveSelection && !OperationBusy;
+    public bool CanRemove => !ReadOnly && CanRemoveSelection && !OperationBusy;
 
     public bool CanRemoveDuplicates => DuplicateTextureCount > 0 && !OperationBusy;
 
@@ -317,33 +316,14 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     }
 
     /// <summary>
-    /// Opens a YTD/YDR after resolving unsaved changes (Python <c>open_dictionary</c>). <paramref name="afterSave"/>
-    /// is told what it wrote each time it saves: a model showing its textures shows them as saved, at once.
+    /// Opens a YTD/YDR after resolving unsaved changes (Python <c>open_dictionary</c>).
     /// </summary>
     public void OpenDictionary(string name, string sourcePath, byte[] data,
-        Action<byte[]>? sourceSaver = null, Action? sourcePrepare = null, string sourceRootPath = "",
-        Action<SavedDocument>? afterSave = null, bool savesEachChange = false, Action? onLoaded = null)
+        Action<byte[]>? sourceSaver = null, Action? sourcePrepare = null, string sourceRootPath = "", Action? onLoaded = null)
     {
         byte[] copy = data.ToArray();
-        RequestDocumentChange(() =>
-        {
-            OpenDictionaryNow(name, sourcePath, copy, sourceSaver, sourcePrepare, sourceRootPath, onLoaded);
-            this.afterSave = afterSave;
-            this.savesEachChange = savesEachChange;
-            failedEachChange = -1;
-        });
+        RequestDocumentChange(() => OpenDictionaryNow(name, sourcePath, copy, sourceSaver, sourcePrepare, sourceRootPath, onLoaded));
     }
-
-    // Whether each change is saved as soon as it is made: a drawable's textures opened from the 3D viewer, whose saves
-    // go into the viewer's drawable, which is what asks to be saved. Such a document is never left with changes of its own.
-    private bool savesEachChange;
-    private bool savePosted;
-    // The change whose save into the viewer failed: not tried again until another change is made, so a save that can't
-    // be made stops at its error rather than repeat; it can be undone, discarded or saved again by hand.
-    private int failedEachChange = -1;
-
-    /// <summary>Whether each change is saved as it is made, into the 3D viewer that opened the textures.</summary>
-    public bool SavesEachChange => savesEachChange;
 
     /// <summary>Runs <paramref name="action"/> once unsaved changes are resolved (Python <c>request_document_change</c>).
     /// While saving, it runs after the save succeeds; with unsaved edits it waits for <see cref="ResolvePendingChanges"/>.</summary>
@@ -519,8 +499,8 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
 
     private void ResetDocument()
     {
-        // The document ends: whoever asked was told of each save as it was made.
-        afterSave = null;
+        modelChanged = null;
+        ReadOnly = false;
         pendingImageImport = null;
         pendingPaste = null;
         // A task still running stops at its next look, so an extract writes nothing more once the document is gone.
@@ -534,8 +514,6 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         savedTextures.Clear();
         ydrDocument = null;
         textureRenames = new(StringComparer.Ordinal);
-        renamesSaved = new(StringComparer.Ordinal);
-        renamesSaving = new(StringComparer.Ordinal);
         deletedTextureOrigins = new(StringComparer.Ordinal);
         sourceName = "";
         sourcePath = "";
@@ -559,14 +537,13 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         revision = 0;
         savedRevision = 0;
         nextRevision = 0;
-        savesEachChange = false;
         error = "";
         SortBy = TextureSort.Dictionary;
         SortDescending = false;
         Filters = default;
         TextureSearch = "";
         SetTextures([]);
-        SetStatus("No texture dictionary loaded");
+        SetStatus("No texture dictionary loaded", passing: true);
     }
 
     private void DrawableLoaded(int token, YdrTextureDocument document, Action? onLoaded)
@@ -634,7 +611,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         if (SelectedRecord() is not { } record)
             return;
         decodingStatus = $"Decoding {record.Name} · mip {mipLevel}…";
-        SetStatus(decodingStatus);
+        SetStatus(decodingStatus, passing: true);
         wantedTexture = record.Texture;
         StartImageTask(selectedIndex, record.Texture, channel, mipLevel, thumbnail: false);
     }
@@ -645,8 +622,23 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
             StartImageTask(row, TexturesModel[row].Texture, "rgba", 0, thumbnail: true);
     }
 
+    /// <summary>Whether the thumbnails are seen: until they are, none is made.</summary>
+    internal bool ThumbnailsWanted
+    {
+        get;
+        set
+        {
+            if (value == field)
+                return;
+            field = value;
+            RequestMissingThumbnails();
+        }
+    } = true;
+
     private void RequestMissingThumbnails()
     {
+        if (!ThumbnailsWanted)
+            return;
         for (int row = 0; row < TexturesModel.Count; row++)
             if (TexturesModel[row].Thumbnail is null)
                 StartImageTask(row, TexturesModel[row].Texture, "rgba", 0, thumbnail: true);
@@ -767,7 +759,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         previewTexture = RecordAt(row)?.Texture;
         previewLoading = false;
         if (announce)
-            SetStatus($"Previewing {SelectedName} · mip {mip}");
+            SetStatus($"Previewing {SelectedName} · mip {mip}", passing: true);
         EmitStateChanged();
         EmitSelectionChanged();
     }
@@ -827,11 +819,21 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
 
     private void SetTextures(IEnumerable<DictionaryTexture> textures)
     {
+        // Those of the same pixels keep their thumbnails.
+        var made = new Dictionary<CommonFury.Textures.TextureSurface, TextureItem>(ReferenceEqualityComparer.Instance);
         foreach (TextureItem item in TexturesModel)
-            TextureBitmaps.DisposeLater(item.Thumbnail);
+            if (item.Thumbnail is null || !made.TryAdd(item.Texture.Surface, item))
+                TextureBitmaps.DisposeLater(item.Thumbnail);
         TexturesModel.Clear();
         foreach (DictionaryTexture texture in textures)
-            TexturesModel.Add(ItemOf(texture));
+        {
+            TextureItem item = ItemOf(texture);
+            if (made.Remove(texture.Surface, out TextureItem? before))
+                item.SetThumbnail(before.ThumbnailUrl, before.Thumbnail);
+            TexturesModel.Add(item);
+        }
+        foreach (TextureItem item in made.Values)
+            TextureBitmaps.DisposeLater(item.Thumbnail);
         RefreshTextureResults();
         ApplyModelSelection();
     }
@@ -891,33 +893,26 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     private IEnumerable<(int Row, TextureItem Item)> SelectionRecords() =>
         selectedRows.Where(row => row < TexturesModel.Count).Select(row => (row, TexturesModel[row]));
 
-    private void SetStatus(string value)
+    // One that only passes says what is being shown, not what became of something asked for.
+    private void SetStatus(string value, bool passing = false)
     {
+        if (!passing)
+            Reported?.Invoke(value);
         if (value == status)
             return;
         status = value;
         OnPropertyChanged(nameof(Status));
     }
 
+    /// <summary>Something asked for is under way, done, or couldn't be done; it is the <see cref="Status"/> too.</summary>
+    internal event Action<string>? Reported;
+
     private void EmitStateChanged()
     {
         foreach (string name in StateProperties)
             OnPropertyChanged(name);
         EmitDerived();
-        // Moved on from the change whose save failed (another made, or undone past it), a return to it is tried again.
-        if (failedEachChange != -1 && revision != failedEachChange)
-            failedEachChange = -1;
-        // A change made, and nothing under way: saved into the 3D viewer at once, once this one is told.
-        if (savesEachChange && Modified && !OperationBusy && !savePosted && revision != failedEachChange)
-        {
-            savePosted = true;
-            Post(() =>
-            {
-                savePosted = false;
-                if (savesEachChange && Modified && !OperationBusy && revision != failedEachChange)
-                    SaveYtd();
-            });
-        }
+        GiveToModel();
     }
 
     private void EmitSelectionChanged()

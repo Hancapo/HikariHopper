@@ -69,7 +69,15 @@ public sealed record YtdSource(GameTarget Target) : TextureDictionarySource
     public static Texture ToTexture(DictionaryTexture texture)
     {
         if (!Read.TryGetValue(texture.Original, out Texture? original))
-            return Texture.FromSurface(texture.Surface, texture.Name);
+            return Made.GetValue(texture, static made => Texture.FromSurface(made.Surface, made.Name));
+        return ReferenceEquals(texture, texture.Original) ? original : Made.GetValue(texture, edited => Edited(edited, original));
+    }
+
+    // Those made for textures edited or new: the same one each time, as those read are.
+    private static readonly ConditionalWeakTable<DictionaryTexture, Texture> Made = [];
+
+    private static Texture Edited(DictionaryTexture texture, Texture original)
+    {
         Texture written = original.With(texture.Surface);
         if (written.Name != texture.Name)
         {

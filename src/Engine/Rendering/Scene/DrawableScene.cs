@@ -1,5 +1,6 @@
 using System.Numerics;
 using CommonFury.Numerics;
+using HikariHopper.Textures;
 using HikariHopper.Rendering.World;
 
 namespace HikariHopper.Rendering;
@@ -68,8 +69,29 @@ internal sealed class DrawableScene
     /// <summary>How the file the scene was read from is written again as changed; none when its game can't write it.</summary>
     public SceneSaving? Saving { get; set; }
 
-    /// <summary>The textures the drawables carry in their own dictionaries, each once.</summary>
-    public int EmbeddedTextureCount { get; init; }
+    /// <summary>The textures the drawables carry in their own dictionaries, each name once; none for a world's.</summary>
+    public TextureSet? EmbeddedTextures { get; init; }
+
+    public int EmbeddedTextureCount => EmbeddedTextures?.Textures.Length ?? 0;
+
+    /// <summary>
+    /// The textures a material names, by what each is for ("Diffuse"), whether the drawables carry them or not; none for
+    /// a game whose materials don't say.
+    /// </summary>
+    public Func<int, IEnumerable<(string Role, string Name)>>? TexturesNamed { get; init; }
+
+    /// <summary>
+    /// What a material's parameter is for, from its name: "BumpTex", "BumpSampler" and "bump_texture" are all "Bump".
+    /// </summary>
+    internal static string RoleOf(string parameter)
+    {
+        string role = parameter;
+        foreach (string ending in (string[])["Sampler", "Texture", "Tex", "Map"])
+            if (role.Length > ending.Length && role.EndsWith(ending, StringComparison.OrdinalIgnoreCase))
+                role = role[..^ending.Length];
+        role = role.Trim('_').Replace('_', ' ');
+        return role.Length == 0 ? parameter : char.ToUpperInvariant(role[0]) + role[1..];
+    }
 
     /// <summary>The lights the drawables carry (GTA V's), in their own coordinates: what lights them in the viewer.</summary>
     public IReadOnlyList<HikariHopper.Rendering.World.WorldLightDefinition> Lights { get; init; } = [];

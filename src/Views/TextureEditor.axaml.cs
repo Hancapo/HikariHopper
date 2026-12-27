@@ -23,8 +23,8 @@ public enum TextureTool
 
 /// <summary>
 /// The texture editor of one explorer tab. On a texture dictionary's own tab it is the tab's page
-/// (<see cref="InTab"/>); over a folder's, for the textures of a model open in the 3D viewer, it is a modal
-/// that fills the main window over its blurred explorer (see <see cref="ModalOverlay"/>).
+/// (<see cref="InTab"/>); over a folder's, it is a modal that fills the main window over its blurred explorer (see
+/// <see cref="ModalOverlay"/>).
 /// </summary>
 /// <remarks>
 /// <para>It shows itself over <see cref="Anchor"/> when the view model raises
@@ -41,13 +41,8 @@ public partial class TextureEditor : UserControl, IModalContent
     private readonly TextureViewerViewModel viewModel;
     private ModalOverlay? overlay;
     private bool closeApproved;
-    private TextureToolDialog? toolDialog;
+    private readonly TextureDialogs dialogs;
     private TextureUnsavedChangesDialog? unsavedDialog;
-    private TextureImportDialog? importDialog;
-    private TexturePasteDialog? pasteDialog;
-    // A long task shows the loading overlay only once it has run this long, so a quick one doesn't flash it.
-    internal static TimeSpan WorkOverlayDelay { get; set; } = TimeSpan.FromMilliseconds(400);
-    private readonly DispatcherTimer workReveal;
 
     /// <summary>For the XAML designer only: an editor over an empty view model.</summary>
     public TextureEditor() : this(new TextureViewerViewModel())
@@ -65,13 +60,9 @@ public partial class TextureEditor : UserControl, IModalContent
         SplitGrid.ColumnDefinitions[0].Width = new GridLength(Ui.Theme.TextureRailWidth);
 
         viewModel.PropertyChanged += ViewModelChanged;
-        workReveal = new DispatcherTimer { Interval = WorkOverlayDelay };
-        workReveal.Tick += (_, _) =>
-        {
-            workReveal.Stop();
-            RefreshWorkOverlay(reveal: true);
-        };
-        WorkOverlay.CancelRequested += (_, _) => viewModel.CancelWork();
+        dialogs = new TextureDialogs(viewModel, dialog => dialog.Open(DialogLayer));
+        dialogs.Changed += RefreshDropEnabled;
+        _ = new TextureWork(WorkOverlay, viewModel);
         viewModel.OpenRequested += (_, _) =>
         {
             closeApproved = false;
@@ -87,8 +78,6 @@ public partial class TextureEditor : UserControl, IModalContent
             closeApproved = true;
             Close();
         };
-        viewModel.ImageImportConfirmationRequested += (_, _) => OpenImportDialog();
-        viewModel.PasteImageRequested += (_, _) => OpenPasteDialog();
 
         MenuRow.CloseRequested += (_, _) => Close();
         CloseMark.Click += (_, _) => Close();
@@ -124,13 +113,13 @@ public partial class TextureEditor : UserControl, IModalContent
     public bool CloseApproved => closeApproved;
 
     /// <summary>The open tool dialog (QML <c>toolDialogLoader.item</c>), if any.</summary>
-    public TextureToolDialog? ToolDialog => toolDialog;
+    public TextureToolDialog? ToolDialog => dialogs.Tool;
 
     public TextureUnsavedChangesDialog? UnsavedDialog => unsavedDialog;
 
-    public TextureImportDialog? ImportDialog => importDialog;
+    public TextureImportDialog? ImportDialog => dialogs.Import;
 
-    public TexturePasteDialog? PasteDialog => pasteDialog;
+    public TexturePasteDialog? PasteDialog => dialogs.Paste;
 
     /// <summary>Whether a modal dialog or a menu is showing; window shortcuts are blocked meanwhile.</summary>
     public bool PopupOpen => DialogLayer.HasDialogs || MenuRow.MenuOpen || Rail.ContextMenuPopup.IsOpen || Rail.SortMenu is not null;
@@ -185,32 +174,7 @@ public partial class TextureEditor : UserControl, IModalContent
     }
 
     /// <summary>QML <c>openToolDialog(component)</c>: replaces any open tool dialog with a new one.</summary>
-    public TextureToolDialog OpenToolDialog(TextureTool tool)
-    {
-        if (toolDialog is { } previous)
-        {
-            previous.Closed -= ToolDialogClosed;
-            previous.Close();
-            toolDialog = null;
-        }
-        TextureToolDialog dialog = tool switch
-        {
-            TextureTool.Resize => new TextureResizeDialog(),
-            TextureTool.PowerOfTwo => new TextureResizeDialog { PowerOfTwo = true },
-            TextureTool.Mipmaps => new TextureMipmapsDialog(),
-            TextureTool.Format => new TextureFormatDialog(),
-            TextureTool.Rename => new TextureRenameDialog(),
-            TextureTool.Remove => new TextureRemoveDialog(),
-            TextureTool.Filters => new TextureFiltersDialog(),
-            _ => throw new ArgumentOutOfRangeException(nameof(tool)),
-        };
-        dialog.DataContext = viewModel;
-        dialog.Closed += ToolDialogClosed;
-        toolDialog = dialog;
-        RefreshDropEnabled();
-        dialog.Open(DialogLayer);
-        return dialog;
-    }
+    public TextureToolDialog OpenToolDialog(TextureTool tool) => dialogs.Open(tool);
 
     /// <summary>QML <c>openUnsavedDialog()</c>.</summary>
     public void OpenUnsavedDialog()
@@ -243,45 +207,6 @@ public partial class TextureEditor : UserControl, IModalContent
         overlay?.Close();
     }
 
-    private void OpenImportDialog()
-    {
-        if (importDialog is not null)
-            return;
-        var dialog = new TextureImportDialog { DataContext = viewModel };
-        dialog.Closed += (_, _) => Dispatcher.UIThread.Post(() =>
-        {
-            importDialog = null;
-            RefreshDropEnabled();
-        });
-        importDialog = dialog;
-        dialog.Open(DialogLayer);
-    }
-
-    private void OpenPasteDialog()
-    {
-        if (pasteDialog is not null)
-            return;
-        var dialog = new TexturePasteDialog { DataContext = viewModel };
-        dialog.Closed += (_, _) => Dispatcher.UIThread.Post(() =>
-        {
-            pasteDialog = null;
-            RefreshDropEnabled();
-        });
-        pasteDialog = dialog;
-        dialog.Open(DialogLayer);
-    }
-
-    private void ToolDialogClosed(object? sender, EventArgs e)
-    {
-        // QML onClosed: Qt.callLater(() => toolDialogLoader.active = false).
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (toolDialog == sender)
-                toolDialog = null;
-            RefreshDropEnabled();
-        });
-    }
-
     private void ViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(TextureViewerViewModel.SourceName) or nameof(TextureViewerViewModel.Modified)
@@ -289,43 +214,6 @@ public partial class TextureEditor : UserControl, IModalContent
             RefreshTitle();
         if (e.PropertyName == nameof(TextureViewerViewModel.CanImportImages))
             RefreshDropEnabled();
-        if (e.PropertyName == nameof(TextureViewerViewModel.Work))
-            RefreshWorkOverlay(reveal: false);
-    }
-
-    /// <summary>
-    /// Shows the running long task on the loading overlay: what it is, the item in hand, the share done and the count
-    /// when it has them, and Cancel when it can stop. It appears <see cref="WorkOverlayDelay"/> into the task
-    /// (<paramref name="reveal"/> is that moment) and goes when the task ends.
-    /// </summary>
-    private void RefreshWorkOverlay(bool reveal)
-    {
-        WorkProgress? work = viewModel.Work;
-        if (work is null)
-        {
-            workReveal.Stop();
-            WorkOverlay.IsVisible = false;
-            WorkOverlay.IsRunning = false;
-            WorkOverlay.CanCancel = false;
-            return;
-        }
-        WorkOverlay.Title = work.Title;
-        WorkOverlay.Detail = work.Current;
-        WorkOverlay.Progress = work.Fraction;
-        WorkOverlay.ProgressText = work.Count;
-        if (WorkOverlay.IsVisible)
-            return;
-        if (reveal || WorkOverlayDelay <= TimeSpan.Zero)
-        {
-            WorkOverlay.CanCancel = work.Cancellable;
-            WorkOverlay.IsVisible = true;
-            WorkOverlay.IsRunning = true;
-        }
-        else if (!workReveal.IsEnabled)
-        {
-            workReveal.Interval = WorkOverlayDelay;
-            workReveal.Start();
-        }
     }
 
     private void RefreshTitle()
@@ -339,7 +227,7 @@ public partial class TextureEditor : UserControl, IModalContent
     }
 
     private void RefreshDropEnabled() =>
-        DropArea.DropEnabled = viewModel.CanImportImages && toolDialog is null && unsavedDialog is null;
+        DropArea.DropEnabled = viewModel.CanImportImages && dialogs.Tool is null && unsavedDialog is null;
 
     private void ShortcutKeyDown(object? sender, KeyEventArgs e)
     {
@@ -352,7 +240,7 @@ public partial class TextureEditor : UserControl, IModalContent
     /// <summary>Runs the window shortcut for a key, if one matches and is enabled; true when it ran.</summary>
     internal bool RunShortcut(Key key, KeyModifiers modifiers)
     {
-        bool anyDialog = toolDialog is not null || unsavedDialog is not null || importDialog is not null || pasteDialog is not null;
+        bool anyDialog = dialogs.Any || unsavedDialog is not null;
         const KeyModifiers none = KeyModifiers.None, ctrl = KeyModifiers.Control;
         if (key == Key.F && modifiers == ctrl && !anyDialog)
         {
@@ -369,16 +257,16 @@ public partial class TextureEditor : UserControl, IModalContent
         }
         switch (key, modifiers)
         {
-            case (Key.F2, none) when viewModel.CanEditSingle && pasteDialog is null:
+            case (Key.F2, none) when viewModel.CanEditSingle && dialogs.Paste is null:
                 OpenToolDialog(TextureTool.Rename);
                 return true;
-            case (Key.Delete, none) when viewModel.CanRemove && pasteDialog is null:
+            case (Key.Delete, none) when viewModel.CanRemove && dialogs.Paste is null:
                 OpenToolDialog(TextureTool.Remove);
                 return true;
-            case (Key.C, ctrl) when viewModel.CanEditSingle && !anyDialog:
+            case (Key.C, ctrl) when viewModel.CanCopyImage && !anyDialog:
                 viewModel.CopySelectedImage();
                 return true;
-            case (Key.Z, ctrl) when viewModel.CanUndo && pasteDialog is null:
+            case (Key.Z, ctrl) when viewModel.CanUndo && dialogs.Paste is null:
                 viewModel.Undo();
                 return true;
             case (Key.V, ctrl) when viewModel.CanPasteImage && !anyDialog:
