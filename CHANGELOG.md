@@ -30,7 +30,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### The Witness
 
-- Added The Witness: open its archive to see its textures, lightmaps and models, and press F6 to fly over the whole island, lit and coloured as in the game. The puzzles on the panels aren’t shown, as the game draws them in code. ([#599](https://github.com/Hancapo/HikariHopper/pull/599))
+- Added The Witness: open its archive to see its textures, lightmaps and models, and press F6 to fly over the whole island, lit and coloured as in the game. The puzzles on the panels aren’t shown, as the game draws them in code. ([#599](https://github.com/Hancapo/HikariHopper/pull/599), [#605](https://github.com/Hancapo/HikariHopper/pull/605))
 
 ### Changed
 

@@ -114,6 +114,20 @@ public sealed class WitnessGameTests : ExplorerTestBase
     }
 
     [Fact]
+    public void Moss_is_stacked_in_layers_that_grow_where_its_vertices_say()
+    {
+        WitnessFiles files = WitnessFiles.ForGame(TestGames.Witness());
+        // Four layers by default; a hedge has eight, and half of them at its next level.
+        foreach (var (name, layers, further) in new[] { ("loc_sym_Cliff_Piece03_Moss", 4, 4), ("loc_keep_maze_I", 8, 4) })
+        {
+            MeshAsset mesh = MeshAsset.Read(files.Read(name + ".mesh")!);
+            DrawableScene scene = WitnessScene.Read(name, mesh, files.Texture);
+            foreach (SurfacePart part in scene.Parts.Where(part => ((WitnessSurface)scene.Materials[part.Material]).Material.Type == MaterialType.Hedge))
+                Assert.Contains(mesh.Surfaces, surface => surface.Lod == part.Lod && part.IndexCount == surface.IndexCount * (part.Lod == 0 ? layers : further));
+        }
+    }
+
+    [Fact]
     public void The_island_is_indexed_with_its_clusters_grass_and_lights_and_leaves_out_what_the_game_hides()
     {
         string root = TestGames.Witness();
