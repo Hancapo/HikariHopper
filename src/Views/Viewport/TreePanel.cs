@@ -213,9 +213,6 @@ internal abstract class TreePanel : UserControl
     /// <summary>One's icon, and its ink.</summary>
     internal abstract (string Icon, IBrush Ink) IconOf(TreeLine line);
 
-    /// <summary>The colours at the end of one's row, one for each material it has.</summary>
-    internal virtual IReadOnlyList<uint> ColoursOf(TreeLine line) => [];
-
     /// <summary>Whether one is drawn, for its row's eye; null for one that has none.</summary>
     internal virtual bool? ShownOf(TreeLine line) => null;
 
@@ -486,7 +483,7 @@ internal abstract class TreePanel : UserControl
     }
 }
 
-/// <summary>A row of a model's tree: its guides, its chevron, its icon and name, and at its end its materials' colours and its eye.</summary>
+/// <summary>A row of a model's tree: its guides, its chevron, its icon and name, and at its end its eye.</summary>
 internal sealed class TreeRow : Border
 {
     private const double ChevronCell = 16;
@@ -505,10 +502,6 @@ internal sealed class TreeRow : Border
         Margin = new Thickness(6, 0, 4, 0),
     };
 
-    // The most colours a row has room for.
-    private const int MostColours = 4;
-
-    private readonly StackPanel colours = new() { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 6, 0), IsHitTestVisible = false };
     private readonly LucideIcon eyeIcon = new() { Width = 13, Height = 13, Weight = 1.5, Stroke = Ui.Theme.TextDim, IsHitTestVisible = false };
     private readonly Border eye;
 
@@ -528,9 +521,8 @@ internal sealed class TreeRow : Border
             Tree?.ClickEye(line, e.KeyModifiers == KeyModifiers.Alt);
             e.Handled = true;
         };
-        DockPanel.SetDock(colours, Dock.Right);
         DockPanel.SetDock(eye, Dock.Right);
-        Child = new DockPanel { Children = { colours, eye, guides, cell, icon, label } };
+        Child = new DockPanel { Children = { eye, guides, cell, icon, label } };
         PointerPressed += (_, e) =>
         {
             if (Line is not { } line || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
@@ -549,9 +541,6 @@ internal sealed class TreeRow : Border
 
     /// <summary>Whether it's marked as the one picked.</summary>
     internal bool Marked { get; private set; }
-
-    /// <summary>The colours shown at its end; for tests.</summary>
-    internal int Colours => colours.Children.Count;
 
     /// <summary>Its eye, when it shows; for tests.</summary>
     internal string? Eye => eye.IsVisible ? eyeIcon.IconName : null;
@@ -577,15 +566,6 @@ internal sealed class TreeRow : Border
         Refresh();
     }
 
-    private IReadOnlyList<uint> swatches = [];
-
-    /// <summary>A material's colour, as a small square.</summary>
-    internal static Border Swatch(uint colour, double size) => new()
-    {
-        Width = size, Height = size, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center,
-        Background = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.FromRgb((byte)colour, (byte)(colour >> 8), (byte)(colour >> 16))),
-    };
-
     internal void Refresh()
     {
         // A row let go of may still have a line that's no longer there.
@@ -603,15 +583,7 @@ internal sealed class TreeRow : Border
         eye.IsVisible = shown is not null && (IsPointerOver || shown == false);
         eyeIcon.IconName = shown == false ? "eye-off" : "eye";
         ThemedToolTip.Set(eye, shown == false ? "Show  (Alt+click: show only this)" : "Hide  (Alt+click: show only this)");
-        icon.Opacity = label.Opacity = colours.Opacity = shown == false && !Marked ? .5 : 1;
-        IReadOnlyList<uint> worn = line.Item < 0 ? [] : tree.ColoursOf(line);
-        if (!worn.SequenceEqual(swatches))
-        {
-            swatches = worn;
-            colours.Children.Clear();
-            colours.Children.AddRange(worn.Take(MostColours).Select(colour => Swatch(colour, 8)));
-        }
-        colours.IsVisible = worn.Count > 0;
+        icon.Opacity = label.Opacity = shown == false && !Marked ? .5 : 1;
         label.Text = tree.NameOf(line);
         label.Foreground = Marked ? Ui.Theme.Text : line.Found ? Ui.Theme.TextRow : Ui.Theme.TextFaint;
         Background = Marked ? Ui.Theme.SelectionWash : IsPointerOver ? Ui.Theme.HoverBg : Brushes.Transparent;

@@ -5,8 +5,8 @@ using HikariHopper.Rendering;
 namespace HikariHopper.Views;
 
 /// <summary>
-/// What a model collides with: its shapes as a tree, each with its materials' colours and an eye that leaves it out of
-/// what's drawn, and the properties of the one picked.
+/// What a model collides with: its shapes as a tree, each with an eye that leaves it out of what's drawn, and the
+/// properties of the one picked.
 /// </summary>
 internal sealed class CollisionPanel : TreePanel
 {
@@ -83,8 +83,6 @@ internal sealed class CollisionPanel : TreePanel
         ShapeKind.Disc => "shape-disc",
         _ => "shape-mesh",
     };
-
-    internal override IReadOnlyList<uint> ColoursOf(TreeLine line) => [.. Collisions[line.Tree].Shapes[line.Item].Surfaces.Select(surface => surface.Colour).Distinct()];
 
     // A group shows while any of its shapes does.
     internal override bool? ShownOf(TreeLine line) => Drawn(line.Pick) is { Length: > 0 } drawn ? drawn.Any(each => !hidden.Contains(each)) : null;

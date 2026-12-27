@@ -20,12 +20,11 @@ public sealed class CollisionPanelTests
     private static TreeLine Line(CollisionPanel panel, string name) => panel.Lines.First(line => panel.NameOf(line) == name);
 
     [AvaloniaFact]
-    public void The_shapes_are_listed_with_their_colours_and_the_stand_in_hidden()
+    public void The_shapes_are_listed_and_the_stand_in_is_hidden()
     {
         (CollisionPanel panel, _) = Show();
         Assert.Equal(6, panel.Count);
         Assert.Equal(["chassis", "door", "Box 1", "Box 2", "window", "wheel", "chassis_dummy"], panel.Rows.Select(row => row.Text));
-        Assert.All(panel.Rows, row => Assert.Equal(1, row.Colours));
         Assert.Equal([null, null, null, null, null, null, "eye-off"], panel.Rows.Select(row => row.Eye));
         Assert.Equal([new ScenePick(0, 6)], panel.Hidden);
     }

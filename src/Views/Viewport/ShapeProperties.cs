@@ -96,21 +96,19 @@ internal sealed class ShapeProperties : DetailProperties
         Flags(meets, "COLLIDES WITH", shape.Meets);
     }
 
-    // A material: its colour, its name, how many faces wear it, and under them what its flags say.
+    // A material: its name, how many faces wear it, and under them what its flags say.
     private static StackPanel Material(SceneSurface surface)
     {
-        Border swatch = TreeRow.Swatch(surface.Colour, 10);
         TextBlock name = Line(Ui.Theme.TextRow, Ui.Theme.UiFont), faces = Line(Ui.Theme.TextFaint, Ui.Theme.MonoFont, size: Ui.Theme.SmallFontSize);
         name.Text = surface.Name;
-        name.Margin = new Thickness(8, 0, 6, 0);
+        name.Margin = new Thickness(0, 0, 6, 0);
         faces.Text = surface.Faces > 0 ? surface.Faces.ToString("N0", CultureInfo.InvariantCulture) : "";
         if (surface.Faces > 0)
             ThemedToolTip.Set(faces, surface.Faces == 1 ? "1 face" : $"{faces.Text} faces");
-        DockPanel.SetDock(swatch, Dock.Left);
         DockPanel.SetDock(faces, Dock.Right);
-        var made = new StackPanel { Children = { new DockPanel { Height = 22, Children = { swatch, faces, name } } } };
+        var made = new StackPanel { Children = { new DockPanel { Height = 22, Children = { faces, name } } } };
         if (surface.Marks.Count > 0)
-            made.Children.Add(Chips(surface.Marks, new Thickness(18, 0, 0, 4)));
+            made.Children.Add(Chips(surface.Marks, new Thickness(0, 0, 0, 4)));
         return made;
     }
 
