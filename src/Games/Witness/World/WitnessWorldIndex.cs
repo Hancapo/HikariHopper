@@ -138,7 +138,7 @@ internal sealed class WitnessWorldIndex(string root, WorldLodGraph lod, WitnessF
         var grass = new List<(WorldEntity Entity, uint Mesh)>();
         foreach (WorldEntity entity in world.Entities)
         {
-            if (entity.Type is "Cluster" or "Terrain_Guide" || entity.Type == "Slab" && entity.Text("material") is null || (entity.Flags & (Hidden | Occludes)) != 0 || IsHidden(entity, world) || MeshOf(entity, numbers) is not { } mesh)
+            if (entity.Type is "Cluster" or "Terrain_Guide" or "Note" || entity.Type == "Slab" && entity.Text("material") is null || (entity.Flags & (Hidden | Occludes)) != 0 || IsHidden(entity, world) || MeshOf(entity, numbers) is not { } mesh)
                 continue;
             if (entity.Type == "Grass_Chunk")
             {
@@ -205,6 +205,9 @@ internal sealed class WitnessWorldIndex(string root, WorldLodGraph lod, WitnessF
         {
             "Cloud" => entity.Vector4("color", Vector4.One) with { W = entity.Number("lit_t") * entity.Number("emissive_scale", 1) },
             "Lake" => new(entity.Vector3("pool_fog_color"), entity.Number("pool_fog_density")),
+            "Power_Cable" => entity.Vector4("color", Vector4.One) with { W = 0 },
+            // The puzzle on a panel is drawn by the game's code; what's behind it is the panel's own colour.
+            "Machine_Panel" => entity.Vector4("background_region_color", Vector4.One) with { W = 0 },
             // A lamp's bulb shines as its light does.
             "Light" => new(entity.Vector3("color", Vector3.One), entity.Number("on_t") * entity.Number("intensity") * entity.Number("bulb_emissive_scale", 1)),
             _ => entity.Flag("color_override") ? entity.Vector4("color", Vector4.One) : null,

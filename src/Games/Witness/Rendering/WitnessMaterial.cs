@@ -38,8 +38,8 @@ internal sealed class WitnessMaterial
         [MaterialType.Grate] = "grate",
         [MaterialType.Waterfall] = "waterfall",
         [MaterialType.Translucent] = "translucent",
-        [MaterialType.Screen] = "translucent",
-        [MaterialType.FoamDecal] = "translucent",
+        [MaterialType.FoamDecal] = "foam",
+        [MaterialType.Underwater] = "underwater",
         [MaterialType.Laser] = "translucent",
     };
 
@@ -71,7 +71,7 @@ internal sealed class WitnessMaterial
     public AlphaMode AlphaMode => Program switch
     {
         "foliage" or "vegetation" or "distant_foliage" or "hedge" or "cloud" or "grate" => AlphaMode.Mask,
-        "decal" or "translucent" or "water" or "pool" => AlphaMode.Blend,
+        "decal" or "translucent" or "water" or "pool" or "waterfall" or "underwater" or "foam" => AlphaMode.Blend,
         _ => AlphaMode.Opaque,
     };
 
@@ -85,7 +85,7 @@ internal sealed class WitnessMaterial
     // Whether it takes the colour its entity is given: a plant always does, others when they ask to.
     private static bool TakesColour(MeshMaterial source) => source.Type switch
     {
-        MaterialType.Foliage or MaterialType.Vegetation or MaterialType.Cloud or MaterialType.Pool or MaterialType.Lake => true,
+        MaterialType.Foliage or MaterialType.Vegetation or MaterialType.Cloud or MaterialType.Cable or MaterialType.Pool or MaterialType.Lake or MaterialType.PanelFace or MaterialType.GiantPanel => true,
         MaterialType.Standard or MaterialType.Blended or MaterialType.Hedge or MaterialType.Blended3 or MaterialType.Tinted or MaterialType.Decal
             or MaterialType.Puzzle or MaterialType.FoamDecal or MaterialType.Underwater => (source.Flags & EntityColour) != 0,
         _ => false,
@@ -106,12 +106,15 @@ internal sealed class WitnessMaterial
             foreach (var (slot, name) in source.Type == MaterialType.Lake ? Sea : [Sea[1]])
                 if ((textures[slot] = texture(name)) is null)
                     missing.Add(name);
+        // A waterfall falls into the island's water.
+        if (source.Type == MaterialType.Waterfall && (textures[9] = texture("water_color_map")) is null)
+            missing.Add("water_color_map");
         string program = ProgramOf.GetValueOrDefault(source.Type, "standard");
         var material = new WitnessMaterial(source.Type, program)
         {
             ColourMissing = textures[0] is null && source.Layers.Count > 0 && source.Layers[0].Texture is { Length: > 0 },
             Casts = source.Type == MaterialType.ShadowOnly || (source.Flags & CastsShadow) != 0
-                && program is not ("decal" or "translucent" or "water" or "pool" or "cloud" or "distant" or "distant_foliage")
+                && program is not ("decal" or "translucent" or "water" or "pool" or "waterfall" or "underwater" or "foam" or "cloud" or "distant" or "distant_foliage")
                 && source.Type is not (MaterialType.Blocker or MaterialType.GrassBlocker or MaterialType.Occluder or MaterialType.CollisionOnly),
         };
         textures.CopyTo(material.Textures, 0);

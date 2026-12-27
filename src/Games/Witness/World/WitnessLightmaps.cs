@@ -100,6 +100,8 @@ internal sealed class WitnessLightmaps
 
     internal Buffer? Records { get; private set; }
 
+    internal ReadOnlySpan<Vector4> Values => records;
+
     internal ulong RecordsSize => (ulong)records.Length * 16;
 
     /// <summary>Puts up another layer; true once all are, and what draws with them can.</summary>

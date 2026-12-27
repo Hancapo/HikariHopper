@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  A Windows modding toolkit for <strong>GTA V</strong>, <strong>Red Dead Redemption 2</strong> and <strong>Watch Dogs</strong>.<br>
+  A Windows modding toolkit for <strong>GTA V</strong>, <strong>Red Dead Redemption 2</strong>, <strong>Watch Dogs</strong> and <strong>The Witness</strong>.<br>
   Browse archives, inspect models and textures, and fly through each game's world.
 </p>
 
@@ -34,6 +34,7 @@
 | Grand Theft Auto V | `GTA5.exe` (Legacy) or `GTA5_Enhanced.exe` (Enhanced) | Read and edit RPF7 |
 | Red Dead Redemption 2 | `RDR2.exe` version **1.0.1491.50** only | Read and edit RPF8 |
 | [Watch Dogs (2014)](src/Games/WatchDogs/README.md) | `bin\Watch_Dogs.exe` and `data_win64` | FAT/DAT, **read-only** |
+| [The Witness (2016)](src/Games/Witness/README.md) | `witness64_d3d11.exe` and `data-pc.zip` | Packages, **read-only** |
 
 **Before editing**, back up the RPF or work on a copy. Saving a file inside an archive can change the archive itself.
 
@@ -94,6 +95,7 @@ If a checkout is elsewhere, set its environment variable to the checkout root be
 | FiveFury.NET | `..\..\FiveFury.NET` | `FIVEFURY_ROOT` |
 | RedFury.NET | `..\..\RedFury.NET` | `REDFURY_ROOT` |
 | DogsFury | `..\..\DogsFury` | `DOGSFURY_ROOT` |
+| Witfury | `..\..\Witfury` | `WITFURY_ROOT` |
 
 From the repository root, initialise CommonFury and WDFileLists, then build and run the app.
 All three libraries share this checkout of CommonFury, so you can skip their own submodules.

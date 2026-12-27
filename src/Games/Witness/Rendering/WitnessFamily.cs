@@ -12,11 +12,11 @@ internal sealed class WitnessFamily(ViewportRenderer renderer, string program) :
     private BindGroupLayout? layout;
 
     // Drawn from both sides: their quads are seen from behind too.
-    private bool BothSides => program is "foliage" or "vegetation" or "distant_foliage" or "cloud" or "water" or "pool";
+    private bool BothSides => program is "foliage" or "vegetation" or "distant_foliage" or "cloud" or "water" or "pool" or "underwater";
 
     internal override string Name => "witness-" + program;
 
-    internal override bool Water => program is "water" or "pool";
+    internal override bool Water => program is "water" or "pool" or "waterfall" or "underwater";
 
     internal override bool Claims(WitnessSurface material) => material.Material.Program == program;
 

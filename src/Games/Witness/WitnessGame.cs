@@ -11,7 +11,7 @@ namespace HikariHopper.Games.Witness;
 public sealed class WitnessGame() : GameModule(new SupportedGame(Id, "The Witness", "The Witness",
     [new(Id, "", "witness64_d3d11.exe", "gameRoots/witness", "#E9C46A")])
 {
-    Landmark = new("Entry yard", new Vector3(-206, -62, 14), 0, .1f),
+    Landmark = new("Town", new Vector3(-20, 0, 25), .7f, .2f),
 }, "M4 1 A3 3 0 1 1 4 7 A3 3 0 1 1 4 1 Z M3 6 H5 V11.5 H11.5 V5 H9 L12.5 1 L16 5 H13.5 V13.5 H3 Z")
 {
     public const string Id = "witness";
