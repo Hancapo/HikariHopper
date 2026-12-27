@@ -64,7 +64,11 @@ internal sealed record WorldRefinement(WorldEntityId Parent, IReadOnlyList<World
 
 /// <summary>Parents to refine, as desired refinements for <see cref="WorldLodGraph.Select"/>. <c>Pressure</c> is true when
 /// the budget turned at least one refinement away.</summary>
-internal sealed record WorldPlan(IReadOnlySet<WorldEntityId> Refinements, bool Pressure);
+internal sealed record WorldPlan(IReadOnlySet<WorldEntityId> Refinements, bool Pressure)
+{
+    /// <summary>The assets of the planned cut, each once: normal priority before low, nearest first.</summary>
+    public IReadOnlyList<WorldAssetKey> Assets { get; init; } = [];
+}
 
 /// <summary>Resolved inter-map LOD forest.</summary>
 /// <remarks>Selection is single-threaded and never transforms children by their LOD parent.</remarks>
@@ -173,7 +177,7 @@ internal sealed class WorldLodGraph
         Func<WorldAssetKey, bool>? unavailable, Func<WorldLodNode, bool>? active)
     {
         if (!float.IsFinite(eye.LengthSquared())) throw new ArgumentOutOfRangeException(nameof(eye));
-        var split = new HashSet<WorldEntityId>(); bool pressure = false;
+        var split = new HashSet<WorldEntityId>(); bool pressure = false; var planned = new HashSet<int>();
         var priorities = new Dictionary<int, float>();
         var queue = new PriorityQueue<int, (bool Low, float Distance, int Index)>();
         void Candidate(int i)
@@ -196,7 +200,7 @@ internal sealed class WorldLodGraph
         {
             var n = nodes[i];
             if (Active(i) && Vector3.Distance(eye, n.Center) - n.Radius <= n.Distance && !(unavailable?.Invoke(n.Asset) ?? false))
-            { cut.Add(n.Asset); Candidate(i); }
+            { cut.Add(n.Asset); planned.Add(i); Candidate(i); }
         }
         if (cells.TryGetValue((Cell(eye.X), Cell(eye.Y)), out var roots)) foreach (int i in roots) Root(i);
         foreach (int i in largeRoots) Root(i);
@@ -208,12 +212,23 @@ internal sealed class WorldLodGraph
             for (int k = 0; k < children.Count; k++) if (Active(children[k])) cut.Add(nodes[children[k]].Asset);
             if (fits(cut))
             {
-                cut.Commit(); split.Add(nodes[parent].Id);
-                for (int k = 0; k < children.Count; k++) if (Active(children[k])) Candidate(children[k]);
+                cut.Commit(); split.Add(nodes[parent].Id); planned.Remove(parent);
+                for (int k = 0; k < children.Count; k++) if (Active(children[k])) { planned.Add(children[k]); Candidate(children[k]); }
             }
             else { cut.Rollback(); pressure = true; }
         }
-        return new(split, pressure);
+        return new(split, pressure) { Assets = Nearest(eye, planned) };
+    }
+    // Each asset of these placements once, as its nearest one asks for it.
+    private WorldAssetKey[] Nearest(Vector3 eye, IReadOnlyCollection<int> placements)
+    {
+        var assets = new Dictionary<WorldAssetKey, (bool Low, float Distance)>(placements.Count);
+        foreach (int i in placements)
+        {
+            var priority = (nodes[i].StreamLowPriority, DistancePriority(eye, nodes[i]));
+            if (!assets.TryGetValue(nodes[i].Asset, out var nearest) || priority.CompareTo(nearest) < 0) assets[nodes[i].Asset] = priority;
+        }
+        return [.. assets.OrderBy(asset => asset.Value).Select(asset => asset.Key)];
     }
     /// <summary>Selects nearby coverage independent of camera orientation; a parent is replaced only when all sibling subtrees
     /// are ready. <paramref name="visible"/> filters drawing only; offscreen coverage stays requested and protected from eviction.

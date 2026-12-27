@@ -32,13 +32,12 @@ internal sealed class WorldStreamingBudget(long limit)
     /// The cut of the graph the budget allows from <paramref name="eye"/>, and whether it had to leave anything out.
     /// Run on a snapshot only: it reads nothing the loader changes.
     /// </summary>
-    internal (IReadOnlySet<WorldEntityId> Cut, bool Pressure) Plan(WorldLodGraph graph, System.Numerics.Vector3 eye, Func<WorldAssetKey, bool> unavailable,
+    internal WorldPlan Plan(WorldLodGraph graph, System.Numerics.Vector3 eye, Func<WorldAssetKey, bool> unavailable,
         int? hour = null)
     {
         // Each asset's cost, kept as a running total over the cut while it's refined (RedFury's per-asset Plan): pricing
         // the whole cut at every step allocated most of what the world allocated while flying.
-        WorldPlan plan = graph.Plan(eye, Cost, Target, unavailable, hour is { } h ? node => WorldTimeFilter.ActiveAt(node, h) : null);
-        return (plan.Refinements, plan.Pressure);
+        return graph.Plan(eye, Cost, Target, unavailable, hour is { } h ? node => WorldTimeFilter.ActiveAt(node, h) : null);
     }
 
     /// <summary>

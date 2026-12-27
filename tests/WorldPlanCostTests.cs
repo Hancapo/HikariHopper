@@ -48,6 +48,17 @@ public sealed class WorldPlanCostTests
     }
 
     [Fact]
+    public void ThePlanListsWhatItsCutDrawsNearestFirst()
+    {
+        var graph = new WorldLodGraph([Node(1, null, 1, 0, 2), Node(11, 1, 2, 40), Node(12, 1, 5, 20), Node(3, null, 3, 100, 1), Node(31, 3, 5, 100)]);
+        WorldMemoryCost Cost(WorldAssetKey key) => new(key.Hash == 5 ? 30 : 10);
+        uint[] Assets(long budget) => [.. graph.Plan(Vector3.Zero, Cost, budget).Assets.Select(asset => asset.Hash)];
+        // Both refined, asset 5 once, where it's nearest; then neither, the roots kept.
+        Assert.Equal([5, 2], Assets(100));
+        Assert.Equal([1, 3], Assets(20));
+    }
+
+    [Fact]
     public void RejectedStepRestoresASharedSizeItRaised()
     {
         // Roots 1 and 3 share identity 1 at 100 bytes; refining 1 raises it to 150 (210 in all) and is rejected.
