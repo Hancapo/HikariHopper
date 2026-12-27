@@ -513,11 +513,11 @@ public sealed class WorldRenderingTests
     }
 
     [Fact]
-    public void An_asset_s_bundles_are_freed_as_it_goes_and_none_is_recorded_for_a_pass_it_draws_nothing_in()
+    public void An_asset_is_drawn_in_the_passes_it_has_surfaces_for_and_leaves_with_its_draws()
     {
         GpuDevice gpu = TestGpu.Device();
-        if (!gpu.IndirectFirstInstance)
-            Assert.Skip("This GPU draws the world without bundles.");
+        if (!gpu.Device.GroupsByDraw)
+            Assert.Skip("This GPU draws the world one draw at a time.");
         lock (gpu.Gate)
         {
             ViewportRenderer.DirectWorldDraws = false;
@@ -539,11 +539,6 @@ public sealed class WorldRenderingTests
             renderer.Camera.Free = true;
             renderer.Camera.Place(new Vector3(0, -5, 1), -MathF.PI / 2, 0);
             gpu.Device.PushErrorScope(HikariHopper.Gpu.ErrorFilter.Validation);
-            // Whatever other renderers left to the collector is gone before counting.
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            long Bundles() => gpu.Instance.LiveObjects("render bundles");
-            long before = Bundles();
             FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
             var key = new HikariHopper.Rendering.World.WorldAssetKey(1, 2);
             Assert.True(renderer.AddWorldAsset(GtaWorldAssets.From(key, GtaScene.Build(drawable, []), [drawable]),
@@ -554,13 +549,12 @@ public sealed class WorldRenderingTests
             renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([node], [key]));
             renderer.RenderTo(view);
             renderer.RenderTo(view);
-            // Its solid surface's, and one for each cascade it casts into; none for its decals, as it has none.
-            long recorded = Bundles() - before;
-            Assert.InRange(recorded, 1, 1 + WorldShadowCount);
-            // Gone with it, there and then: left to the collector they'd each keep their commands until it ran.
+            // Its solid surface; none of its decals, as it has none.
+            Assert.Equal(1, renderer.WorldDraws.View);
+            // The materials and buffers its draws used are let go of while the GPU may still be drawing them.
             renderer.ClearWorld();
-            Assert.True(Bundles() <= before, $"{Bundles() - before} of {recorded} bundles left");
             renderer.RenderTo(view);
+            Assert.Equal((0, 0), renderer.WorldDraws);
             var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
             Assert.True(type == HikariHopper.Gpu.ErrorType.NoError, message);
             renderer.Dispose();
@@ -752,6 +746,154 @@ public sealed class WorldRenderingTests
             Assert.True(type == HikariHopper.Gpu.ErrorType.NoError, message);
             renderer.Dispose();
             target.Destroy();
+        }
+    }
+
+    [Fact]
+    public void Draws_in_a_list_are_each_with_their_own_material_as_they_are_one_by_one()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        if (!gpu.Device.GroupsByDraw)
+            Assert.Skip("This GPU draws the world one draw at a time.");
+        const uint Width = 128, Height = 64;
+        lock (gpu.Gate)
+        {
+            byte[] listed = Picture(direct: false), direct = Picture(direct: true);
+            Assert.Equal(direct, listed);
+            // Both triangles are there, each in its texture's colour.
+            PresentedColours colours = Colours(listed);
+            Assert.True(colours.Red > 50 && colours.Blue > 50, $"{colours}");
+        }
+
+        byte[] Picture(bool direct)
+        {
+            ViewportRenderer.DirectWorldDraws = direct;
+            var renderer = new ViewportRenderer(gpu);
+            HikariHopper.Gpu.Texture target = gpu.Device.CreateTexture(new HikariHopper.Gpu.TextureDescriptor
+            {
+                Usage = HikariHopper.Gpu.TextureUsage.RenderAttachment | HikariHopper.Gpu.TextureUsage.CopySrc,
+                Dimension = HikariHopper.Gpu.TextureDimension.D2,
+                Size = new HikariHopper.Gpu.Extent3D(Width, Height, 1),
+                Format = renderer.PresentFormat,
+                MipLevelCount = 1,
+                SampleCount = 1,
+            });
+            gpu.Device.PushErrorScope(HikariHopper.Gpu.ErrorFilter.Validation);
+            renderer.Resize((int)Width, (int)Height);
+            renderer.WorldShown = true;
+            renderer.SetTime(14);
+            renderer.Camera.Frame(new Vector3(0, 0, 3), 20);
+            renderer.Camera.Free = true;
+            renderer.Camera.Place(new Vector3(0, 0, 3), 0, MathF.PI / 2);
+            var nodes = new List<HikariHopper.Rendering.World.WorldLodNode>();
+            foreach (var (hash, colour, at) in new[] { (1u, (ushort)0xF800, new Vector3(-1.2f, -.5f, 0)), (2u, (ushort)0x001F, new Vector3(.2f, -.5f, 0)) })
+            {
+                var dictionary = new FiveFury.Textures.TextureDictionary();
+                byte low = (byte)colour, high = (byte)(colour >> 8);
+                dictionary.Textures.Add(new FiveFury.Textures.Texture("road_d", 4, 4, CommonFury.Textures.TextureFormat.BC1Unorm, 1, new byte[] { low, high, low, high, 0, 0, 0, 0 }));
+                FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle(diffuseName: "road_d")).Drawable;
+                var key = new HikariHopper.Rendering.World.WorldAssetKey(hash, 2);
+                Assert.True(renderer.AddWorldAsset(GtaWorldAssets.From(key, GtaScene.Build(drawable, [dictionary]), [drawable]),
+                    new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
+                while (renderer.HasPendingWorldUpload)
+                    renderer.ProcessWorldUploads();
+                nodes.Add(new HikariHopper.Rendering.World.WorldLodNode(new HikariHopper.Rendering.World.WorldEntityId(1, (int)hash), null, key,
+                    Matrix4x4.CreateTranslation(at), at, 3, 100, 0, 0));
+            }
+            renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([.. nodes], [.. nodes.Select(node => node.Asset)]));
+            renderer.RenderTo(target.CreateView());
+            Assert.Equal(2, renderer.WorldDraws.View);
+            const uint Row = Width * 4;
+            HikariHopper.Gpu.Buffer readback = gpu.Device.CreateBuffer(new HikariHopper.Gpu.BufferDescriptor
+            {
+                Size = Row * Height,
+                Usage = HikariHopper.Gpu.BufferUsage.CopyDst | HikariHopper.Gpu.BufferUsage.MapRead,
+            });
+            HikariHopper.Gpu.CommandEncoder encoder = gpu.Device.CreateCommandEncoder();
+            encoder.CopyTextureToBuffer(new HikariHopper.Gpu.TexelCopyTextureInfo { Texture = target }, new HikariHopper.Gpu.TexelCopyBufferInfo
+            {
+                Buffer = readback,
+                Layout = new HikariHopper.Gpu.TexelCopyBufferLayout { BytesPerRow = Row, RowsPerImage = Height },
+            }, new HikariHopper.Gpu.Extent3D(Width, Height, 1));
+            gpu.Queue.Submit(encoder.Finish());
+            readback.MapSync(HikariHopper.Gpu.MapMode.Read);
+            byte[] pixels = readback.GetConstMappedRange<byte[], byte>(0, (nuint)(Row * Height), bytes => bytes.ToArray());
+            readback.Unmap();
+            readback.Destroy();
+            var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
+            Assert.True(type == HikariHopper.Gpu.ErrorType.NoError, message);
+            renderer.Dispose();
+            target.Destroy();
+            ViewportRenderer.DirectWorldDraws = false;
+            return pixels;
+        }
+
+        PresentedColours Colours(byte[] pixels)
+        {
+            int red = 0, blue = 0;
+            for (int i = 0; i < pixels.Length; i += 4)
+            {
+                // Its first and third channels, whichever is red.
+                red += pixels[i] > pixels[i + 2] + 60 ? 1 : 0;
+                blue += pixels[i + 2] > pixels[i] + 60 ? 1 : 0;
+            }
+            return new PresentedColours(red, blue);
+        }
+    }
+
+    private readonly record struct PresentedColours(int Red, int Blue);
+
+    [Fact]
+    public void What_a_list_of_draws_uses_outlives_the_lists_recorded_before_it_was_let_go_of()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        if (!gpu.Device.GroupsByDraw)
+            Assert.Skip("This GPU draws the world one draw at a time.");
+        lock (gpu.Gate)
+        {
+            HikariHopper.Gpu.Device device = gpu.Device;
+            var renderer = new ViewportRenderer(gpu);
+            MaterialFamily family = renderer.Families.First();
+            family.CreateWorld();
+            HikariHopper.Gpu.Buffer storage = device.CreateBuffer(new HikariHopper.Gpu.BufferDescriptor { Size = 256, Usage = HikariHopper.Gpu.BufferUsage.Storage | HikariHopper.Gpu.BufferUsage.Indirect });
+            HikariHopper.Gpu.BindGroupLayout layout = device.CreateBindGroupLayout(new HikariHopper.Gpu.BindGroupLayoutDescriptor
+            {
+                Entries = [new HikariHopper.Gpu.BindGroupLayoutEntry
+                {
+                    Binding = 0,
+                    Visibility = HikariHopper.Gpu.ShaderStage.Vertex,
+                    Buffer = new HikariHopper.Gpu.BufferBindingLayout { Type = HikariHopper.Gpu.BufferBindingType.ReadOnlyStorage },
+                }],
+            });
+            HikariHopper.Gpu.BindGroup Group() => device.CreateBindGroup(new HikariHopper.Gpu.BindGroupDescriptor
+            {
+                Layout = layout,
+                Entries = [new HikariHopper.Gpu.BindGroupEntry { Binding = 0, Buffer = storage }],
+            });
+            HikariHopper.Gpu.BindGroup placements = Group(), material = Group();
+            var range = new HikariHopper.Gpu.BufferRange(storage, 0, 256);
+            _ = new HikariHopper.Gpu.DrawCommand(material, placements, range, 4, range, 4, range);
+            HikariHopper.Gpu.CommandEncoder encoder = device.CreateCommandEncoder();
+            HikariHopper.Gpu.RenderPassEncoder pass = encoder.BeginRenderPass(new HikariHopper.Gpu.RenderPassDescriptor { ColorAttachments = [] });
+            pass.SetPipeline(family.Solid!);
+            pass.DrawList(storage, 0, 1);
+            pass.End();
+            device.Poll(wait: true);
+            device.WaitForFrees();
+            int taken = device.Heaps.RangesTaken;
+            // The list may draw with it, though it was never told so.
+            material.Dispose();
+            device.Poll(wait: true);
+            device.WaitForFrees();
+            Assert.Equal(taken, device.Heaps.RangesTaken);
+            // The list gone, unsubmitted, nothing can.
+            encoder.Finish().Dispose();
+            device.Poll(wait: true);
+            device.WaitForFrees();
+            Assert.Equal(taken - 1, device.Heaps.RangesTaken);
+            placements.Dispose();
+            storage.Destroy();
+            renderer.Dispose();
         }
     }
 

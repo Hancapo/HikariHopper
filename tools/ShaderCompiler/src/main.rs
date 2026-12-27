@@ -13,6 +13,12 @@
 //!   space 0), each group's indices read from a buffer at `t1000` in its space, its sampler at binding `b` at index `b`;
 //! - Naga's special constants (first vertex and instance, workgroup counts) are root constants at `b0`, space 0.
 //!
+//! A module of the world's (one that reads its placements, a storage buffer at `@group(3) @binding(0)`) is compiled a second
+//! time for draws that each say where their material is, so one command draws many of them (Direct3D 12's ExecuteIndirect
+//! can't change a descriptor table): what's in its `@group(1)` is read from the whole descriptor heap, from the
+//! position given in a root constant (`b1`, space 0) on, the sampler index list first and binding `b` at `1 + b`
+//! (`from_heap`). The placements stay at `t0`, space 4, now a root descriptor.
+//!
 //! A vertex entry point is compiled once on its own and once with each fragment entry point of its module, as Naga
 //! leaves out what the vertex stage gives that the fragment stage doesn't read.
 //!
@@ -29,7 +35,21 @@ use naga::back::hlsl;
 use naga::valid::{Capabilities, ValidationFlags, Validator};
 
 const SAMPLER_INDEX_REGISTER: u32 = 1000;
-const PACK_VERSION: u32 = 1;
+const PACK_VERSION: u32 = 2;
+
+/// The heap's views by what they're read as, each kind the whole heap in a space of its own (PipelineLayout in D3D12Pipelines.cs).
+const HEAP_KINDS: [(&str, u32); 7] = [
+    ("Texture2D<float4>", 100),
+    ("Texture2D<float>", 101),
+    ("TextureCube<float4>", 102),
+    ("Texture3D<float4>", 103),
+    ("Texture2DArray<float4>", 104),
+    ("StructuredBuffer<uint>", 105),
+    ("ByteAddressBuffer", 106),
+];
+
+/// The spaces its uniform buffers are read in: one for each of the module's.
+const HEAP_UNIFORMS: std::ops::Range<u32> = 110..114;
 
 struct Module {
     name: String,
@@ -42,6 +62,7 @@ struct Job {
     stage: naga::ShaderStage,
     entry: String,
     fragment: Option<String>,
+    heap: bool,
 }
 
 struct Compiled {
@@ -49,6 +70,7 @@ struct Compiled {
     stage: naga::ShaderStage,
     entry: String,
     fragment: Option<String>,
+    heap: bool,
     dxil: Vec<u8>,
 }
 
@@ -98,11 +120,15 @@ fn run(manifest: &str, resources: &str, dxc: &Path, cache: &Path, pack: &Path) -
             .map_err(|error| format!("module {}: {}", module.name, error.emit_to_string(&module.code)))?;
         let fragments: Vec<String> =
             ir.entry_points.iter().filter(|entry| entry.stage == naga::ShaderStage::Fragment).map(|entry| entry.name.clone()).collect();
-        for entry in &ir.entry_points {
-            jobs.push(Job { module: index, stage: entry.stage, entry: entry.name.clone(), fragment: None });
-            if entry.stage == naga::ShaderStage::Vertex {
-                for fragment in &fragments {
-                    jobs.push(Job { module: index, stage: entry.stage, entry: entry.name.clone(), fragment: Some(fragment.clone()) });
+        let world = ir.global_variables.iter().any(|(_, global)| {
+            matches!(global.space, naga::AddressSpace::Storage { .. }) && global.binding == Some(naga::ResourceBinding { group: 3, binding: 0 })
+        });
+        for heap in if world { &[false, true][..] } else { &[false][..] } {
+            for entry in ir.entry_points.iter().filter(|entry| !heap || entry.stage != naga::ShaderStage::Compute) {
+                let mut add = |fragment| jobs.push(Job { module: index, stage: entry.stage, entry: entry.name.clone(), fragment, heap: *heap });
+                add(None);
+                if entry.stage == naga::ShaderStage::Vertex {
+                    fragments.iter().for_each(|fragment| add(Some(fragment.clone())));
                 }
             }
         }
@@ -155,16 +181,19 @@ fn run(manifest: &str, resources: &str, dxc: &Path, cache: &Path, pack: &Path) -
     }
     let dxil = dxil.into_inner().unwrap();
 
-    // A vertex entry point with a fragment one goes in only where it differs from the vertex entry point alone.
-    let alone: HashMap<(usize, &str), u64> = jobs
+    // A build goes in only where it differs from the one the app takes in its place (ShaderModule.Find): a vertex entry
+    // point with a fragment one from the vertex entry point alone, and one that reads its material from the heap from
+    // the plain one, with the same fragment entry point or none.
+    let keys: HashMap<(usize, &str, Option<&str>, bool), u64> = jobs
         .iter()
         .zip(&translated)
-        .filter(|(job, _)| job.fragment.is_none())
-        .map(|(job, hlsl)| ((job.module, job.entry.as_str()), hlsl.key))
+        .map(|(job, hlsl)| ((job.module, job.entry.as_str(), job.fragment.as_deref(), job.heap), hlsl.key))
         .collect();
     let mut compiled = Vec::new();
     for (job, hlsl) in jobs.iter().zip(&translated) {
-        if job.fragment.is_some() && alone.get(&(job.module, job.entry.as_str())) == Some(&hlsl.key) {
+        let like = |fragment, heap| keys.get(&(job.module, job.entry.as_str(), fragment, heap)) == Some(&hlsl.key);
+        let stands_in = if job.heap { like(job.fragment.as_deref(), false) } else { job.fragment.is_some() && like(None, false) };
+        if stands_in {
             continue;
         }
         compiled.push(Compiled {
@@ -172,6 +201,7 @@ fn run(manifest: &str, resources: &str, dxc: &Path, cache: &Path, pack: &Path) -
             stage: job.stage,
             entry: job.entry.clone(),
             fragment: job.fragment.clone(),
+            heap: job.heap,
             dxil: dxil[&hlsl.key].clone(),
         });
     }
@@ -188,7 +218,7 @@ fn run(manifest: &str, resources: &str, dxc: &Path, cache: &Path, pack: &Path) -
 }
 
 fn describe(modules: &[Module], job: &Job, error: &str) -> String {
-    let with = job.fragment.as_ref().map_or(String::new(), |fragment| format!(" (with {fragment})"));
+    let with = job.fragment.as_ref().map_or(String::new(), |fragment| format!(" (with {fragment})")) + if job.heap { " (from the heap)" } else { "" };
     format!("module {}, {}{with}: {error}", modules[job.module].name, job.entry)
 }
 
@@ -213,6 +243,9 @@ fn translate(ir: &naga::Module, info: &naga::valid::ModuleInfo, job: &Job) -> Re
     let reflection = hlsl::Writer::new(&mut source, &options, &pipeline)
         .write(&ir, &info, fragment.as_ref())
         .map_err(|error| format!("HLSL: {error}"))?;
+    if job.heap {
+        source = from_heap(&source)?;
+    }
     let entry = reflection
         .entry_point_names
         .into_iter()
@@ -231,6 +264,67 @@ fn translate(ir: &naga::Module, info: &naga::valid::ModuleInfo, job: &Job) -> Re
     );
     let key = fnv1a(format!("{target}\0{entry}\0{source}").as_bytes());
     Ok(Hlsl { key, source, entry, target })
+}
+
+/// Naga's HLSL with what's in group 1 (space 2) read from the descriptor heap instead of the group's own registers.
+fn from_heap(source: &str) -> Result<String, String> {
+    let mut names: HashMap<&str, String> = HashMap::new();
+    let mut kinds = BTreeSet::new();
+    let mut uniforms = HEAP_UNIFORMS;
+    let mut out = String::from("struct DrawMaterial { uint first; };\nConstantBuffer<DrawMaterial> draw_material : register(b1, space0);\n");
+    let mut members = false;
+    for line in source.lines() {
+        // Every binding is declared before what uses it.
+        if let Some((declaration, tail)) = line.split_once(", space2)") {
+            let bad = || format!("group 1 has something the heap isn't read as: {line}");
+            let (left, register) = declaration.split_once(" : register(").ok_or_else(bad)?;
+            let slot: u32 = register.get(1..).and_then(|number| number.parse().ok()).ok_or_else(bad)?;
+            let at = if slot == SAMPLER_INDEX_REGISTER { 0 } else { slot + 1 };
+            let (kind, name, space, class) = if let Some(name) = left.strip_prefix("cbuffer ") {
+                // `cbuffer name : register(...) { Type name; }`: an array of buffers of its type.
+                let kind = tail.trim().strip_prefix("{ ").and_then(|tail| tail.strip_suffix(&format!(" {name}; }}"))).ok_or_else(bad)?;
+                let space = uniforms.next().ok_or("group 1 has more uniform buffers than the heap has spaces for")?;
+                (format!("ConstantBuffer<{kind}>"), name, space, 'b')
+            } else {
+                let (kind, name) = left.rsplit_once(' ').ok_or_else(bad)?;
+                let (_, space) = HEAP_KINDS.iter().find(|(known, _)| *known == kind).ok_or_else(bad)?;
+                (kind.to_string(), name, *space, 't')
+            };
+            if kinds.insert(space) {
+                out.push_str(&format!("{kind} heap_{space}[] : register({class}0, space{space});\n"));
+            }
+            names.insert(name, format!("heap_{space}[draw_material.first + {at}u]"));
+            continue;
+        }
+        // A type's members may have the names of bindings; Naga gives nothing else one.
+        members |= line.starts_with("struct ");
+        if members {
+            out.push_str(line);
+        } else {
+            rename(line, &names, &mut out);
+        }
+        members &= !line.starts_with('}');
+        out.push('\n');
+    }
+    // Nothing in the group: the same as the plain build.
+    Ok(if names.is_empty() { source.to_string() } else { out })
+}
+
+/// The line with each identifier that names a binding replaced, but for the members of what's before a `.`.
+fn rename(line: &str, names: &HashMap<&str, String>, out: &mut String) {
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let mut left = line;
+    let mut member = false;
+    while let Some(first) = left.chars().next() {
+        let end = left.find(|c| word(c) != word(first)).unwrap_or(left.len());
+        let (token, next) = left.split_at(end);
+        match names.get(token) {
+            Some(name) if !member => out.push_str(name),
+            _ => out.push_str(token),
+        }
+        member = token.ends_with('.');
+        left = next;
+    }
 }
 
 fn compile(hlsl: &Hlsl, dxc: &Path, cache: &Path) -> Result<Vec<u8>, String> {
@@ -310,7 +404,7 @@ fn options(ir: &naga::Module) -> hlsl::Options {
 }
 
 /// The pack: `HHDX`, its version and module count, then each module's WGSL hash, name and compiled entry points (their
-/// stage, name, the fragment entry point a vertex one was compiled with, if any, and DXIL). Little-endian throughout.
+/// stage, whether they read their material from the heap, name, the fragment entry point a vertex one was compiled with, if any, and DXIL). Little-endian throughout.
 fn write_pack(path: &Path, modules: &[Module], compiled: &[Compiled]) -> Result<(), String> {
     let mut out = Vec::new();
     out.extend_from_slice(b"HHDX");
@@ -327,6 +421,7 @@ fn write_pack(path: &Path, modules: &[Module], compiled: &[Compiled]) -> Result<
                 naga::ShaderStage::Fragment => 1,
                 _ => 2,
             });
+            out.push(u8::from(entry.heap));
             text(&mut out, &entry.entry);
             text(&mut out, entry.fragment.as_deref().unwrap_or(""));
             out.extend_from_slice(&(entry.dxil.len() as u32).to_le_bytes());

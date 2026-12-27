@@ -6,8 +6,8 @@ namespace HikariHopper.Games.Gta5.Rendering;
 
 // GTA V's lights' projected textures (GtaLightValues.ProjectedTexture), as Gta5/lighting.wgsl reads them: the frame's few
 // in the layers of one array of a size, each drawn into its layer from the game's texture the first frame a light
-// wants it (Gta5/light_texture.wgsl), and kept there until another wants its layer. The lights' bind group stays the same
-// (a world's bundles hold it), whatever the layers hold.
+// wants it (Gta5/light_texture.wgsl), and kept there until another wants its layer. The lights' bind group stays the same,
+// whatever the layers hold.
 internal sealed partial class GtaLighting
 {
     /// <summary>How many projected textures a frame can have, and each layer's size.</summary>

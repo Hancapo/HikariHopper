@@ -59,8 +59,8 @@ internal sealed class WorldStreamer : IDisposable
     private static readonly long ReleaseTicks = System.Diagnostics.Stopwatch.Frequency / 4000;
 
     // What a frame moves out of the buffer pages the assets let go left half empty, once the camera is still, nothing
-    // is coming in and nothing is left to let go (what's about to go isn't worth moving): two assets' bundles are
-    // recorded again in a frame (RecordsPerFrame), no more.
+    // is coming in and nothing is left to let go (what's about to go isn't worth moving): two assets are
+    // moved in a frame, no more.
     private const long CompactBytes = 1024 * 1024;
     private const int CompactAssets = 2;
 

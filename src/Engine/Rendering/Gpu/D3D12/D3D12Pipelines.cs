@@ -190,21 +190,24 @@ public sealed class BindGroupLayout : GpuObject
         Entries = [.. (descriptor.Entries ?? []).OrderBy(entry => entry.Binding)];
         Kinds = [.. Entries.Select(Kind)];
         var slots = new List<(uint Binding, uint Offset, uint Count, BindingKind Kind)>();
-        uint offset = 0;
+        // The sampler index list's view first, then each binding at its number (past what arrays before it take), whatever
+        // else the group holds: shaders that read a group from the heap know where from the bindings alone (PipelineLayout).
+        uint end = 0, arrays = 0;
         for (int i = 0; i < Entries.Length; i++)
         {
             BindingKind kind = Kinds[i];
             if (kind is BindingKind.DynamicUniform or BindingKind.Sampler)
                 continue;
             uint count = Math.Max(1, Entries[i].BindingArraySize);
+            uint offset = 1 + Entries[i].Binding + arrays;
             slots.Add((Entries[i].Binding, offset, count, kind));
-            offset += count;
+            arrays += count - 1;
+            end = offset + count;
         }
         Slots = [.. slots];
         uint[] samplers = [.. Entries.Where((_, i) => Kinds[i] == BindingKind.Sampler).Select(entry => entry.Binding)];
         SamplerSlots = samplers.Length == 0 ? 0 : samplers.Max() + 1;
-        // The sampler index list's view last.
-        Size = offset + (SamplerSlots > 0 ? 1u : 0u);
+        Size = Math.Max(end, SamplerSlots > 0 ? 1u : 0u);
         DynamicUniforms = [.. Entries.Where((_, i) => Kinds[i] == BindingKind.DynamicUniform).Select(entry => entry.Binding)];
     }
 
@@ -367,7 +370,7 @@ public sealed class BindGroup : GpuObject
                 ViewDimension = ShaderResourceViewDimension.Buffer,
                 Shader4ComponentMapping = D3D12Views.DefaultMapping,
                 Buffer = new BufferShaderResourceView { FirstElement = first, NumElements = layout.SamplerSlots, StructureByteStride = 4 },
-            }, heaps.View(First + layout.Size - 1));
+            }, heaps.View(First));
         }
         Dynamic = new (BufferLife, ulong, ulong)[layout.DynamicUniforms.Length];
         for (int i = 0; i < Dynamic.Length; i++)
@@ -380,6 +383,8 @@ public sealed class BindGroup : GpuObject
         }
         Buffers = [.. buffers];
         Textures = [.. textures];
+        if (layout.Kinds is [BindingKind.ReadOnlyStorage])
+            Storage = Buffers[0].Buffer.Resource.GPUVirtualAddress + entries[layout.Entries[0].Binding].Offset;
     }
 
     internal BindGroupLayout Layout { get; }
@@ -388,6 +393,35 @@ public sealed class BindGroup : GpuObject
     internal uint First { get; }
 
     internal BindGroupLife? Life => life;
+
+    /// <summary>Where its buffer is on the GPU, for a group of one read-only storage buffer alone (0 for others).</summary>
+    internal ulong Storage { get; }
+
+    /// <summary>
+    /// Whether all it binds rests where its shaders read it, needing nothing before a list of draws that use it; if not,
+    /// each pass that draws one is given it first (RenderPassEncoder.Use).
+    /// </summary>
+    public bool Rests
+    {
+        get
+        {
+            foreach ((TextureView view, ResourceStates state) in Textures)
+                if ((view.Texture.Life.Rest & state) != state)
+                    return false;
+            return true;
+        }
+    }
+
+    /// <summary>What it binds is used by lists of draws, which don't say so: kept as long as one could (Device.DrawLists).</summary>
+    internal void UsedByDraws()
+    {
+        if (life is not null)
+            life.ByDraws = true;
+        foreach ((BufferLife buffer, _, _) in Buffers)
+            buffer.ByDraws = true;
+        foreach ((TextureView view, _) in Textures)
+            view.Texture.Life.ByDraws = true;
+    }
 
     /// <summary>The buffers and textures its shaders use, and the states they use them in.</summary>
     internal (BufferLife Buffer, ResourceStates State, bool Write)[] Buffers { get; }
@@ -412,6 +446,9 @@ public sealed class PipelineLayout : GpuObject
     {
         this.device = device;
         Groups = descriptor.BindGroupLayouts ?? [];
+        ByDraw = descriptor.GroupsByDraw;
+        if (ByDraw && (!device.GroupsByDraw || Groups.Length != 4))
+            throw new GpuException("A layout with groups given by each draw has four, on a GPU that has them.");
         var parameters = new List<RootParameter1>
         {
             // Naga's special constants.
@@ -425,6 +462,11 @@ public sealed class PipelineLayout : GpuObject
             BindGroupLayout layout = Groups[group];
             uint space = (uint)group + 1;
             Tables[group] = -1;
+            if (ByDraw && group is DrawMaterial or DrawInstances)
+            {
+                DynamicRoots[group] = [];
+                continue;
+            }
             if (layout.Size > 0)
             {
                 var ranges = new List<DescriptorRange1>();
@@ -437,7 +479,7 @@ public sealed class PipelineLayout : GpuObject
                     }, count, binding, space, offset, DescriptorRangeFlags.DescriptorsVolatile | DescriptorRangeFlags.DataVolatile));
                 if (layout.SamplerSlots > 0)
                 {
-                    ranges.Add(new DescriptorRange1(DescriptorRangeType.ShaderResourceView, 1, ShaderHeaps.SamplerIndexRegister, space, layout.Size - 1,
+                    ranges.Add(new DescriptorRange1(DescriptorRangeType.ShaderResourceView, 1, ShaderHeaps.SamplerIndexRegister, space, 0,
                         DescriptorRangeFlags.DescriptorsVolatile | DescriptorRangeFlags.DataVolatile));
                     sampled = true;
                 }
@@ -453,7 +495,7 @@ public sealed class PipelineLayout : GpuObject
             }
         }
         SamplerTable = -1;
-        if (sampled)
+        if (sampled || ByDraw)
         {
             // The whole sampler heap, twice: as samplers and as comparison samplers.
             SamplerTable = parameters.Count;
@@ -461,6 +503,27 @@ public sealed class PipelineLayout : GpuObject
                 new DescriptorRange1(DescriptorRangeType.Sampler, ShaderHeaps.SamplerCount, 0, 0, 0, DescriptorRangeFlags.DescriptorsVolatile),
                 new DescriptorRange1(DescriptorRangeType.Sampler, ShaderHeaps.SamplerCount, ShaderHeaps.SamplerCount, 0, 0, DescriptorRangeFlags.DescriptorsVolatile)),
                 ShaderVisibility.All));
+        }
+        Material = Instances = Heap = -1;
+        if (ByDraw)
+        {
+            // The draw's placements and where its material starts in the heap, in the order a command has them, as Direct3D 12
+            // wants; and the whole heap, as each kind of view the shader compiler has it read as (HEAP_KINDS and
+            // HEAP_UNIFORMS in tools/ShaderCompiler).
+            Instances = parameters.Count;
+            parameters.Add(new RootParameter1(RootParameterType.ShaderResourceView, new RootDescriptor1(0, DrawInstances + 1, RootDescriptorFlags.DataVolatile),
+                ShaderVisibility.Vertex));
+            Material = parameters.Count;
+            parameters.Add(new RootParameter1(new RootConstants(1, 0, 1), ShaderVisibility.All));
+            var kinds = new List<DescriptorRange1>();
+            for (uint space = 100; space < 107; space++)
+                kinds.Add(new DescriptorRange1(DescriptorRangeType.ShaderResourceView, uint.MaxValue, 0, space, 0,
+                    DescriptorRangeFlags.DescriptorsVolatile | DescriptorRangeFlags.DataVolatile));
+            for (uint space = 110; space < 114; space++)
+                kinds.Add(new DescriptorRange1(DescriptorRangeType.ConstantBufferView, uint.MaxValue, 0, space, 0,
+                    DescriptorRangeFlags.DescriptorsVolatile | DescriptorRangeFlags.DataVolatile));
+            Heap = parameters.Count;
+            parameters.Add(new RootParameter1(new RootDescriptorTable1([.. kinds]), ShaderVisibility.All));
         }
         Native = device.Native.CreateRootSignature(new RootSignatureDescription1(RootSignatureFlags.AllowInputAssemblerInputLayout, [.. parameters]));
         if (descriptor.Label is { } label)
@@ -487,7 +550,47 @@ public sealed class PipelineLayout : GpuObject
     /// <summary>The special constants' root parameter.</summary>
     internal static int Constants => 0;
 
-    private protected override void Release() => device.Retire(Life);
+    /// <summary>The groups a draw gives with it in a layout made so (<see cref="ByDraw"/>): its material, and its placements.</summary>
+    internal const int DrawMaterial = 1, DrawInstances = 3;
+
+    /// <summary>
+    /// Whether each draw says where its material and its placements are (PipelineLayoutDescriptor.GroupsByDraw): one call
+    /// draws a list of them (RenderPassEncoder.DrawList).
+    /// </summary>
+    internal bool ByDraw { get; }
+
+    /// <summary>For such a layout, the root parameters of where the material starts in the heap, of the placements, and of the heap.</summary>
+    internal int Material { get; }
+
+    internal int Instances { get; }
+
+    internal int Heap { get; }
+
+    /// <summary>How the GPU reads a list of <see cref="DrawCommand"/>s drawn with this layout.</summary>
+    internal ID3D12CommandSignature Commands => (commands ??= new ComLife(MakeCommands())).Item as ID3D12CommandSignature
+        ?? throw new GpuException("The layout has been let go of.");
+
+    private ComLife? commands;
+
+    private ID3D12CommandSignature MakeCommands() => device.Native.CreateCommandSignature<ID3D12CommandSignature>(new CommandSignatureDescription((int)DrawCommand.Bytes,
+    [
+        new IndirectArgumentDescription { Type = IndirectArgumentType.ShaderResourceView, ShaderResourceView = new() { RootParameterIndex = (uint)Instances } },
+        new IndirectArgumentDescription { Type = IndirectArgumentType.VertexBufferView, VertexBuffer = new() { Slot = 0 } },
+        new IndirectArgumentDescription { Type = IndirectArgumentType.VertexBufferView, VertexBuffer = new() { Slot = 1 } },
+        new IndirectArgumentDescription { Type = IndirectArgumentType.IndexBufferView },
+        new IndirectArgumentDescription { Type = IndirectArgumentType.Constant, Constant = new() { RootParameterIndex = (uint)Material, Num32BitValuesToSet = 1 } },
+        new IndirectArgumentDescription { Type = IndirectArgumentType.DrawIndexed },
+    ]), Native);
+
+    /// <summary>The command signature, for command lists to hold; null until a list of draws is drawn with the layout.</summary>
+    internal ComLife? CommandsLife => commands;
+
+    private protected override void Release()
+    {
+        device.Retire(Life);
+        if (commands is not null)
+            device.Retire(commands);
+    }
 }
 
 /// <summary>The shaders compiled when the app was built (tools/ShaderCompiler), found by a hash of their WGSL.</summary>
@@ -499,8 +602,11 @@ internal static class ShaderPack
     {
         internal string Name { get; } = name;
 
-        /// <summary>Each entry point's DXIL: by its name and, for a vertex one, the fragment one it was compiled with ("" alone).</summary>
-        internal Dictionary<(string Entry, string Fragment), byte[]> Entries { get; } = [];
+        /// <summary>
+        /// Each entry point's DXIL: by its name, for a vertex one the fragment one it was compiled with ("" alone), and
+        /// whether it reads its material from the heap (PipelineLayout.ByDraw).
+        /// </summary>
+        internal Dictionary<(string Entry, string Fragment, bool Heap), byte[]> Entries { get; } = [];
 
         /// <summary>Each entry point's stage: 0 vertex, 1 fragment, 2 compute.</summary>
         internal Dictionary<string, byte> Stages { get; } = [];
@@ -538,7 +644,7 @@ internal static class ShaderPack
     private static void Read(Stream stream, Dictionary<ulong, PackedModule> modules)
     {
         using var reader = new BinaryReader(stream, Encoding.UTF8);
-        if (reader.ReadUInt32() != 0x58444848 || reader.ReadUInt32() != 1)
+        if (reader.ReadUInt32() != 0x58444848 || reader.ReadUInt32() != 2)
             throw new GpuException("The app's compiled shaders are of another version.");
         uint count = reader.ReadUInt32();
         for (uint i = 0; i < count; i++)
@@ -549,9 +655,10 @@ internal static class ShaderPack
             for (uint e = 0; e < entries; e++)
             {
                 byte stage = reader.ReadByte();
+                bool heap = reader.ReadByte() != 0;
                 string entry = Text(reader), fragment = Text(reader);
                 module.Stages[entry] = stage;
-                module.Entries[(entry, fragment)] = reader.ReadBytes(reader.ReadInt32());
+                module.Entries[(entry, fragment, heap)] = reader.ReadBytes(reader.ReadInt32());
             }
             modules[hash] = module;
         }
@@ -574,8 +681,11 @@ public sealed class ShaderModule : GpuObject
 
     internal ShaderPack.PackedModule? Packed { get; }
 
-    /// <summary>An entry point's DXIL: for a vertex one, the build made with the given fragment entry point if there is one.</summary>
-    internal byte[]? Find(byte stage, string? entry, string? fragment = null)
+    /// <summary>
+    /// An entry point's DXIL: for a vertex one, the build made with the given fragment entry point if there is one; with
+    /// <paramref name="heap"/>, the one that reads its material from the heap, if it reads one.
+    /// </summary>
+    internal byte[]? Find(byte stage, string? entry, string? fragment = null, bool heap = false)
     {
         if (Packed is null)
             return null;
@@ -587,8 +697,10 @@ public sealed class ShaderModule : GpuObject
                 return null;
             entry = ofStage[0];
         }
-        return fragment is not null && Packed.Entries.TryGetValue((entry, fragment), out byte[]? paired) ? paired
-            : Packed.Entries.GetValueOrDefault((entry, ""));
+        // As the shader compiler leaves out what's the same: the heap's build for the plain one, the paired for the one alone.
+        return heap && Packed.Entries.TryGetValue((entry, fragment ?? "", true), out byte[]? code)
+            || Packed.Entries.TryGetValue((entry, fragment ?? "", false), out code)
+            || Packed.Entries.TryGetValue((entry, "", false), out code) ? code : null;
     }
 
     private protected override void Release()
@@ -712,8 +824,8 @@ public sealed class RenderPipeline : GpuObject
         FragmentState? fragment = descriptor.Fragment;
         // The vertex stage as compiled with its fragment stage, when both are of one module.
         string? pairedWith = fragment is { } paired && paired.Module == vertex.Module ? paired.EntryPoint : null;
-        byte[]? vertexCode = vertex.Module.Find(0, vertex.EntryPoint, pairedWith);
-        byte[]? fragmentCode = fragment is { } f ? f.Module.Find(1, f.EntryPoint) : null;
+        byte[]? vertexCode = vertex.Module.Find(0, vertex.EntryPoint, pairedWith, Layout.ByDraw);
+        byte[]? fragmentCode = fragment is { } f ? f.Module.Find(1, f.EntryPoint, heap: Layout.ByDraw) : null;
         string label = descriptor.Label ?? $"{vertex.Module.Label} {vertex.EntryPoint}";
         if (vertexCode is null || (fragment is not null && fragmentCode is null))
         {

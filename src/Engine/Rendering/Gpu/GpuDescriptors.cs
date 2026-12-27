@@ -151,6 +151,14 @@ public struct PipelineLayoutDescriptor
     public string? Label;
     public BindGroupLayout[] BindGroupLayouts;
     public uint ImmediateSize;
+
+    /// <summary>
+    /// Groups 1 (a material) and 3 (one read-only storage buffer, a mesh's placements) are given with each draw, not only
+    /// between them: a list of <see cref="DrawCommand"/>s draws with many (RenderPassEncoder.DrawList). They can be set as
+    /// any group too. Only where the GPU has it (Device.GroupsByDraw), and for modules compiled for it, those with a
+    /// storage buffer at group 3's binding 0.
+    /// </summary>
+    public bool GroupsByDraw;
 }
 
 public struct ShaderModuleWGSLDescriptor
@@ -343,20 +351,6 @@ public struct RenderPassDescriptor
 public struct ComputePassDescriptor
 {
     public string? Label;
-}
-
-public struct RenderBundleEncoderDescriptor
-{
-    public RenderBundleEncoderDescriptor()
-    {
-    }
-
-    public string? Label;
-    public TextureFormat[] ColorFormats = [];
-    public TextureFormat DepthStencilFormat;
-    public uint SampleCount = 1;
-    public bool DepthReadOnly;
-    public bool StencilReadOnly;
 }
 
 public struct TexelCopyBufferLayout

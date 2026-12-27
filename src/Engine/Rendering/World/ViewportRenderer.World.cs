@@ -12,7 +12,7 @@ namespace HikariHopper.Rendering;
 // per placement in view with its material family's pipelines. The covered placements' matrices stay on the GPU per asset; when the view
 // changes, the camera's and the due shadow cascades' culls only write the indexes of the placements each sees, grouped
 // by the drawable level of detail each is at. The streamer (WorldStreamer) says what's covered and hands over the assets
-// it read; this keeps them within the budget. Drawing is in ViewportRenderer.WorldBundles.cs, the sun's shadow in
+// it read; this keeps them within the budget. Drawing is in ViewportRenderer.WorldDraws.cs, the sun's shadow in
 // ViewportRenderer.WorldShadows.cs.
 internal sealed unsafe partial class ViewportRenderer
 {
@@ -86,18 +86,10 @@ internal sealed unsafe partial class ViewportRenderer
         internal readonly WorldInstanceIndices[] Buckets = [new(), new(), new(), new()];
         internal bool Listed, Gathered;
 
-        // The levels any placement in view or casting is at, this update.
-        internal byte NeededLods;
-
-        // Its render bundles (the solid surfaces, the decals, then each cascade's casters), the levels each holds, and how
-        // many updates in a row they've held levels no longer used.
-        internal readonly RenderBundle?[] Bundles = new RenderBundle?[WorldBundleCount];
-        internal readonly int[] BundleDraws = new int[WorldBundleCount];
-        internal readonly byte[] BundleLods = new byte[WorldBundleCount];
-        internal int SurplusUpdates;
-
-        // Its first slot in the shared indirect arguments, once it has them.
-        internal int IndirectFirst = -1;
+        // Its draws of the solid surfaces, the decals and the casters, written when it's first listed and when what they
+        // draw with changes; and whether any material of them doesn't rest where shaders read it (BindGroup.Rests).
+        internal WorldDraw[][]? Draws;
+        internal bool Restless;
 
         // When the coverage last held it: the oldest go first when room is needed.
         internal long Used;
@@ -119,7 +111,7 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     // A surface of an asset: its part (with indexes into the asset's vertices as they are), and how it's drawn.
-    // Night-only: a _geomnightonly shader's, gone by day (SceneMaterial.NightOnly), which the shadow's bundles leave
+    // Night-only: a _geomnightonly shader's, gone by day (SceneMaterial.NightOnly), which the shadow's draws leave
     // out, day and night. Culls its back: a tree's foliage or stand-in, and glass, blended with its back culled as the
     // game draws it (a building's inside has glass of its own).
     private readonly record struct WorldMesh(SurfacePart Part, BindGroup Material, WorldSlice Uniforms, AlphaMode Mode, bool DoubleSided, bool Decal,
@@ -485,7 +477,7 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>
     /// Empties the emptiest page of the vertices', the indexes' and the placements' into the free room of their others,
     /// <paramref name="bytes"/> and <paramref name="assets"/> a call at most, so the page goes back to the system: the
-    /// GPU copies each range, the asset reads it where it is now, and its bundles are recorded again. Called while
+    /// GPU copies each range, the asset reads it where it is now, and its draws are written again. Called while
     /// nothing else is going on (the camera still, nothing uploading, nothing left to let go); how many bytes it moved.
     /// </summary>
     public long CompactWorldBuffers(long bytes, int assets)
@@ -516,8 +508,8 @@ internal sealed unsafe partial class ViewportRenderer
                 if (!any)
                     continue;
                 movedAssets++;
-                // Its placements are read where they are now, and its bundles bind its ranges as they were.
-                ReleaseAssetBundles(asset);
+                // Its placements are read where they are now, and its draws read its ranges as they were.
+                ForgetWorldDraws(asset);
                 if (kind == 2 && asset.SourceInstances is { } sources)
                 {
                     asset.SourceGroup?.Dispose();
@@ -743,7 +735,7 @@ internal sealed unsafe partial class ViewportRenderer
             : [];
 
     // The world's material groups made again with another surface sampler (a change of anisotropy), each once, and the
-    // bundles that bind them recorded again; what's on its way up makes its groups once it's up, with the new one.
+    // draws that bind them written again; what's on its way up makes its groups once it's up, with the new one.
     private void ResampleWorldGroups(Sampler from, Sampler to)
     {
         var made = new Dictionary<BindGroup, BindGroup>(ReferenceEqualityComparer.Instance);
@@ -761,7 +753,7 @@ internal sealed unsafe partial class ViewportRenderer
                 changed = true;
             }
             if (changed)
-                ReleaseAssetBundles(asset);
+                ForgetWorldDraws(asset);
         }
         foreach (var (group, resampled) in made)
             if (!ReferenceEquals(group, resampled))
@@ -784,15 +776,12 @@ internal sealed unsafe partial class ViewportRenderer
             listedAssets.Remove(asset);
         }
         ReleaseWorldMemory(asset.MemoryCost);
-        ReleaseAssetBundles(asset);
         // Its groups' descriptors go back with it: left to the finalizers, which wait for a collection, a long flight
         // used up every one the GPU has.
         asset.SourceGroup?.Dispose();
         asset.SourceGroup = null;
         foreach (WorldMesh mesh in asset.Meshes)
             mesh.Material.Dispose();
-        if (asset.IndirectFirst >= 0)
-            worldArgumentAllocator.Free(asset.IndirectFirst, ArgumentSlots(asset));
         // Its ranges of the pages go back now.
         FreeSlice(VertexPages, asset.Vertices);
         FreeSlice(IndexPages, asset.Indices);
@@ -966,7 +955,7 @@ internal sealed unsafe partial class ViewportRenderer
             if (replaced)
             {
                 int capacity = Math.Max(16, count);
-                ReleaseAssetBundles(asset);
+                ForgetWorldDraws(asset);
                 FreeSlice(StoragePages, asset.SourceInstances);
                 FreeSlice(VertexPages, asset.Instances);
                 SetInstanceCharge(asset, capacity, asset.ShadowCapacity);
@@ -1008,7 +997,7 @@ internal sealed unsafe partial class ViewportRenderer
             if (asset.Reflected != reflected)
             {
                 asset.Reflected = reflected;
-                ReleaseAssetBundles(asset);
+                ForgetWorldDraws(asset);
             }
             asset.FadeChanged = false;
             asset.SourceRevision = ++worldSourceBuilds;
@@ -1211,7 +1200,6 @@ internal sealed unsafe partial class ViewportRenderer
         {
             asset.Data.Begin();
             asset.ShadowData.Begin();
-            asset.NeededLods = 0;
             asset.Listed = false;
             Array.Clear(asset.LodStart);
             Array.Clear(asset.LodCount);
@@ -1230,7 +1218,6 @@ internal sealed unsafe partial class ViewportRenderer
         worldShoreFoamDraws.Clear();
         foreach (WorldGpuAsset asset in listedAssets)
         {
-            TrackBundleLods(asset);
             if ((asset.Data.Changed || asset.Rewrite) && asset.Data.Count > 0)
             {
                 queue.WriteBuffer(asset.Instances!.Value.Buffer, asset.Instances.Value.Offset, (ReadOnlySpan<uint>)asset.Data.Values.AsSpan(0, asset.Data.Count));
@@ -1240,11 +1227,11 @@ internal sealed unsafe partial class ViewportRenderer
             if (asset.ShadowData.Count > asset.ShadowCapacity)
             {
                 // Each cascade lists a covered placement once at most: room for the whole coverage in every cascade
-                // keeps turning the camera from growing (and recording again) many assets at once.
+                // keeps turning the camera from growing many assets at once.
                 FreeSlice(VertexPages, asset.ShadowInstances);
                 SetInstanceCharge(asset, asset.Capacity, Math.Max(16, Math.Max(asset.ShadowData.Count, asset.Capacity * WorldShadowCascades.Count)));
                 asset.ShadowInstances = VertexPages.Allocate((ulong)asset.ShadowCapacity * 4);
-                ReleaseAssetBundles(asset);
+                asset.Draws = null;
                 asset.ShadowData.Unwritten();
                 asset.RewriteShadow = true;
             }
@@ -1270,7 +1257,7 @@ internal sealed unsafe partial class ViewportRenderer
         worldRiverFoamDraws.Sort(static (a, b) => b.Distance.CompareTo(a.Distance));
         worldShoreFoamDraws.Sort(static (a, b) => b.Distance.CompareTo(a.Distance));
         WorldDrawnCount = drawn;
-        UpdateWorldArguments();
+        ListWorldDraws();
 
         // Buckets a volume's entries by level of detail and puts them after each touched asset's camera list (cascade
         // -1) or shadow list.
@@ -1315,8 +1302,6 @@ internal sealed unsafe partial class ViewportRenderer
                 WorldInstanceIndices bucket = asset.Buckets[level];
                 start[offset + level] = destination.Count;
                 count[offset + level] = bucket.Count;
-                if (bucket.Count != 0)
-                    asset.NeededLods |= (byte)(1 << level);
                 for (int i = 0; i < bucket.Count; i++)
                     destination.Add(bucket.Values[i]);
                 bucket.Begin();

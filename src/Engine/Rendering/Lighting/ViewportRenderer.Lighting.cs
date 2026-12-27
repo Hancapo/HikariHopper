@@ -169,7 +169,7 @@ internal sealed unsafe partial class ViewportRenderer
                 },
                 new BindGroupLayoutEntry { Binding = 4, Visibility = ShaderStage.Fragment, Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering } },
                 // The local lights and their screen tiles (ViewportRenderer.LocalLights.cs): they keep their size, so
-                // the world's bundles keep reading them.
+                // the group stays the same.
                 new BindGroupLayoutEntry
                 {
                     Binding = 5,

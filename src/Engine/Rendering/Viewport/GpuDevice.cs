@@ -38,12 +38,6 @@ internal sealed class GpuDevice
     /// <summary>Whether block-compressed (BC) textures can be sampled; game textures are drawn white without it.</summary>
     internal bool CompressedTextures { get; }
 
-    /// <summary>
-    /// Whether indirect draws can start past the first instance: the world's render bundles then read each frame's
-    /// counts from one buffer instead of being recorded again (RedFury's indirect path).
-    /// </summary>
-    internal bool IndirectFirstInstance { get; }
-
     private GpuDevice()
     {
         // Direct3D 12 alone; Direct3D 12's removal data kept when HIKARI_D3D12_DRED=1, for a lost device to say what the GPU
@@ -56,8 +50,7 @@ internal sealed class GpuDevice
             PowerPreference = PowerPreference.HighPerformance,
         }) ?? throw new NotSupportedException("No Direct3D 12 GPU is available.");
         CompressedTextures = Adapter.HasFeature(FeatureName.TextureCompressionBC);
-        IndirectFirstInstance = Adapter.HasFeature(FeatureName.IndirectFirstInstance);
-        Device = RequestDevice(Adapter, CompressedTextures, IndirectFirstInstance, Report);
+        Device = RequestDevice(Adapter, CompressedTextures, Report);
         Queue = Device.GetQueue();
     }
 
@@ -235,15 +228,14 @@ internal sealed class GpuDevice
             Report($"{LostPrefix} ({why})");
     }
 
-    private static Device RequestDevice(Adapter adapter, bool compressedTextures, bool indirectFirstInstance, Action<string> failed)
+    private static Device RequestDevice(Adapter adapter, bool compressedTextures, Action<string> failed)
     {
         // What the adapter allows, asked for whole: Red Dead Redemption 2's material reads more textures at once than
         // WebGPU's defaults let a shader (its material family's Supported says whether it gets them).
         return adapter.RequestDeviceSync(new DeviceDescriptor
         {
             AdapterLimits = true,
-            RequiredFeatures = [.. compressedTextures ? [FeatureName.TextureCompressionBC] : Array.Empty<FeatureName>(),
-                .. indirectFirstInstance ? [FeatureName.IndirectFirstInstance] : Array.Empty<FeatureName>()],
+            RequiredFeatures = [.. compressedTextures ? [FeatureName.TextureCompressionBC] : Array.Empty<FeatureName>()],
             UncapturedErrorCallback = (type, message) => failed($"WebGPU {type}: {message}"),
             // Its reason with it: Direct3D 12's removal reason, and with HIKARI_D3D12_DRED=1 what the GPU was doing. A device
             // let go of, or destroyed, isn't lost.

@@ -383,61 +383,6 @@ public sealed class WorldMemoryTests
         }
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct HeapSummaryInfo
-    {
-        public uint Size;
-        public nuint Allocated, Committed, Reserved, MaxReserve;
-    }
-
-    [DllImport("kernel32")]
-    private static extern uint GetProcessHeaps(uint count, nint[] heaps);
-
-    [DllImport("kernel32")]
-    private static extern int HeapSummary(nint heap, uint flags, ref HeapSummaryInfo summary);
-
-    // What's allocated in the process's own heaps, where the GPU layer keeps what isn't the GPU's.
-    private static long HeapBytes()
-    {
-        var heaps = new nint[256];
-        uint count = GetProcessHeaps((uint)heaps.Length, heaps);
-        long allocated = 0;
-        for (int i = 0; i < Math.Min(count, heaps.Length); i++)
-        {
-            var summary = new HeapSummaryInfo { Size = (uint)Marshal.SizeOf<HeapSummaryInfo>() };
-            if (HeapSummary(heaps[i], 0, ref summary) != 0)
-                allocated += (long)summary.Allocated;
-        }
-        return allocated;
-    }
-
-    [Fact]
-    public void A_bundle_let_go_leaves_none_of_its_memory_behind()
-    {
-        GpuDevice gpu = TestGpu.Device();
-        lock (gpu.Gate)
-        {
-            HikariHopper.Gpu.Buffer buffer = gpu.Device.CreateBuffer(new HikariHopper.Gpu.BufferDescriptor { Size = 4096, Usage = HikariHopper.Gpu.BufferUsage.Vertex });
-            // Each bundle keeps 16 KB for its commands: these would leave 128 MB behind were they never freed.
-            const int Count = 8000;
-            long before = HeapBytes();
-            for (int i = 0; i < Count; i++)
-            {
-                HikariHopper.Gpu.RenderBundleEncoder encoder = gpu.Device.CreateRenderBundleEncoder(new HikariHopper.Gpu.RenderBundleEncoderDescriptor
-                {
-                    ColorFormats = [HikariHopper.Gpu.TextureFormat.RGBA8Unorm],
-                    DepthStencilFormat = HikariHopper.Gpu.TextureFormat.Depth32Float,
-                    SampleCount = 1,
-                });
-                encoder.SetVertexBuffer(0, buffer, 0, 4096);
-                encoder.Finish().Dispose();
-            }
-            long left = HeapBytes() - before;
-            Assert.True(left < 32L * 1024 * 1024, $"{left:N0} bytes left by {Count} bundles");
-            buffer.Destroy();
-        }
-    }
-
     // What's destroyed goes once the GPU is done with the commands before it.
     private static void Submit(GpuDevice gpu)
     {
