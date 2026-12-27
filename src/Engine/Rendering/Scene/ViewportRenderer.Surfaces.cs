@@ -222,7 +222,7 @@ internal sealed unsafe partial class ViewportRenderer
         int[] attributes) =>
         gpu.Pipeline($"{key}/{viewFormat}", () =>
         {
-            ShaderModule shader = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = module, Code = Module(module) });
+            ShaderModule shader = device.CreateShaderModule(module);
             return device.CreateRenderPipelineSync(new RenderPipelineDescriptor
             {
                 Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [shadowViewLayout!, material] }),

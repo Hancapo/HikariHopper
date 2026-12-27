@@ -1,7 +1,7 @@
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// NeonSign's constants and textures for neonsign.wgsl (meta\mesh_neonsign.fx), whose header lists the layout.
+/// NeonSign's constants and textures for neonsign.hlsl (meta\mesh_neonsign.fx), whose header lists the layout.
 /// Its variation from the descriptor's interface: AnimType 0 SCROLLING, 1 FLASHING, 2 ALTERNATING, 3 ALTERNATING_THEN_FULL;
 /// BACK_AND_FORTH from BackAndForth (scrolling and alternating only) and FADE from Fade (scrolling and flashing only), as
 /// the meta.xml's options and the UI's hide_if have them; AnimMaskChannel 3 MASK_FROM_ALPHA_CHANNEL, 0 to 2 the mask's

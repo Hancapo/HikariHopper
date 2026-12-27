@@ -9,13 +9,13 @@ namespace HikariHopper.Games.Rdr2.Rendering.Families;
 
 /// <summary>
 /// A kind of surface Red Dead Redemption 2's models and world are drawn with: RedFury's material (Rdr2Material,
-/// Rdr2/surface.wgsl's values and slots), drawn from both sides where it says, blended as a decal, its cut-outs perhaps
+/// Rdr2/surface.hlsl's values and slots), drawn from both sides where it says, blended as a decal, its cut-outs perhaps
 /// leaving their sub-sampled alpha. Its families share its surfaces' layout and group (Rdr2SurfaceFamily).
 /// </summary>
 internal abstract class Rdr2Family(ViewportRenderer renderer) : MaterialFamily<Rdr2SurfaceMaterial>(renderer)
 {
     /// <summary>
-    /// The textures RDR2's material reads in its fragment stage: its 24 slots, and Scene/light.wgsl's shadow and reflection
+    /// The textures RDR2's material reads in its fragment stage: its 24 slots, and Scene/light.hlsl's shadow and reflection
     /// maps. A GPU that can't bind as many draws its models' materials with GTA V's plain surface instead.
     /// </summary>
     internal const uint TextureSlots = Rdr2Material.Slots + 2;
@@ -41,7 +41,7 @@ internal abstract class Rdr2Family(ViewportRenderer renderer) : MaterialFamily<R
 }
 
 /// <summary>
-/// RDR2's surfaces (Rdr2/surface.wgsl over Rdr2/material.wgsl in the model viewer, Rdr2/world.wgsl in its world): what
+/// RDR2's surfaces (Rdr2/surface.hlsl over Rdr2/material.hlsl in the model viewer, Rdr2/world.hlsl in its world): what
 /// isn't its water. Its viewer pipelines are made the first time one of its materials is shown, so GTA V's drawables
 /// don't wait for its shader.
 /// </summary>
@@ -104,7 +104,7 @@ internal sealed partial class Rdr2SurfaceFamily(ViewportRenderer renderer) : Rdr
     internal override RenderPipeline ViewerBlended(SceneMaterial material, bool modulates, bool culled, bool reflected) => reflected ? ViewBlendedReflected! : ViewBlended!;
 
     // Its layout, its viewer pipelines, and its cut-outs' shadow: their depth where RedFury's simple alpha test keeps
-    // them (Rdr2/shadow.wgsl).
+    // them (Rdr2/shadow.hlsl).
     protected override void AssignViewer()
     {
         var entries = new List<BindGroupLayoutEntry>
@@ -176,7 +176,7 @@ internal sealed partial class Rdr2SurfaceFamily(ViewportRenderer renderer) : Rdr
     }
 }
 
-/// <summary>RDR2's water (Rdr2/water.wgsl): only ever blended, over the copy of the scene behind it, and never picked.</summary>
+/// <summary>RDR2's water (Rdr2/water.hlsl): only ever blended, over the copy of the scene behind it, and never picked.</summary>
 internal sealed class Rdr2WaterFamily(ViewportRenderer renderer) : Rdr2Family(renderer)
 {
     internal override string Name => "rdr2-water-world";

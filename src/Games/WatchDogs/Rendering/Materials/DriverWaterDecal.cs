@@ -1,7 +1,7 @@
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// DriverWaterDecal's constants and textures for driverwaterdecal.wgsl (meta\mesh_driverwaterdecal.fx), whose
+/// DriverWaterDecal's constants and textures for driverwaterdecal.hlsl (meta\mesh_driverwaterdecal.fx), whose
 /// header lists the layout. Its variation from the descriptor's interface: UseBaseSurfaceNormal keeps the normal beneath
 /// (PRESERVE_NORMAL), otherwise NormalTexture1 is its normal map (NORMALMAP) or, without one, the vertex normal is
 /// blended in; a mask when SpecularTexture1 is set (SPECULARMAP). Every one is a blended decal (GBUFFER_BLENDED).

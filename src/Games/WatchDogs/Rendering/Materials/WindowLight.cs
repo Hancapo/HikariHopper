@@ -1,7 +1,7 @@
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// WindowLight's constants and textures for windowlight.wgsl (meta\mesh_windowlight.fx), whose header lists the
+/// WindowLight's constants and textures for windowlight.hlsl (meta\mesh_windowlight.fx), whose header lists the
 /// layout. Its variation from the descriptor's interface: MASK_TEXTURE when MaskTexture1 is set, CEILINGS when
 /// CeilingTexture is, ATTENUATION when NormalAttenuationPower is above nought, VERTEX_COLOR from UseVertexColor,
 /// ELECTRIC_MATERIAL from NeedsElectricPower (shown on). Its technique always adds it (One, One), whatever BlendingType says.

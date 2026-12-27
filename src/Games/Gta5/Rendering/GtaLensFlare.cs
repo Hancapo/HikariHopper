@@ -163,7 +163,7 @@ internal readonly record struct GtaLensFlareView(Matrix4x4 ViewProjection, Vecto
 /// sun's pixels the sky shows, the exposure's scale, intensity and turn (Render), the
 /// fade out when the sun leaves the screen and the snap back when it returns, and
 /// the elements laid out as it draws them: each a sprite the shader draws as is
-/// (Gta5/lens_flare.wgsl's FlareSprite, <see cref="SpriteVectors"/> vectors each).
+/// (Gta5/lens_flare.hlsl's FlareSprite, <see cref="SpriteVectors"/> vectors each).
 /// </summary>
 internal sealed class GtaLensFlareState(GtaLensFlare flare)
 {

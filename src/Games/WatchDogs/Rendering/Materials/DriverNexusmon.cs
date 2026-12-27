@@ -1,7 +1,7 @@
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// DriverNexusmon's constants and textures for drivernexusmon.wgsl (meta\mesh_drivernexusmon.fx), whose header
+/// DriverNexusmon's constants and textures for drivernexusmon.hlsl (meta\mesh_drivernexusmon.fx), whose header
 /// lists the layout. Its variation from the descriptor's interface: a gloss and specular mask map when SpecularTexture is
 /// set (SPECULARMAP), ShadingMode 1 the Gooch shading (GOOCHSHADING; 0 is Phong), with MidToneColorEnabled its mid tone
 /// (GOOCHSHADING_ADDMIDTONECOLOR), RimLightEnabled the rim light (RIMLIGHTING). Forward, opaque, drawn from the front: the

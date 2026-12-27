@@ -1,7 +1,7 @@
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// DriverEye's constants and textures for drivereye.wgsl (meta\mesh_drivereye.fx), whose header lists the
+/// DriverEye's constants and textures for drivereye.hlsl (meta\mesh_drivereye.fx), whose header lists the
 /// layout. Its variation from the descriptor's interface: a normal map when NormalTexture1 is set (NORMALMAP),
 /// PerPixelGlossiness for PER_PIXEL_GLOSSINESS, ReflectionType 0 ("World Static") for REFLECTION_STATIC and 2 ("Matcap")
 /// for MATCAP when ReflectionTexture is found (1, "World Dynamic", the paraboloid), ReflectionTextureHDR for

@@ -25,7 +25,7 @@ internal abstract class GameLighting : IDisposable
     }
 
     /// <summary>
-    /// Its block of the light buffer's game vectors (Scene/light.wgsl's light.game), where its shaders read it; none by
+    /// Its block of the light buffer's game vectors (Scene/light.hlsl's light.game), where its shaders read it; none by
     /// default. The games' blocks don't overlap (checked as the renderer is made).
     /// </summary>
     internal virtual Range LightBlock => 0..0;
@@ -55,15 +55,15 @@ internal abstract class GameLighting : IDisposable
     internal virtual Func<DictionaryTexture, int>? TextureLayer => null;
 
     /// <summary>
-    /// The tone map module it grades its world's frame with (Post/tonemap.wgsl and the file with its grade); null to
-    /// leave it to the engine's (Post/grade_none.wgsl). Drawn with while <see cref="PostShown"/>, with its own
+    /// The tone map module it grades its world's frame with (Post/tonemap.hlsl and the file with its grade); null to
+    /// leave it to the engine's (Post/grade_none.hlsl). Drawn with while <see cref="PostShown"/>, with its own
     /// entries.
     /// </summary>
     internal virtual string? ToneMapModule => null;
 
     /// <summary>
-    /// The exposure module it meters its world's frame with (Post/exposure.wgsl and the file with its meter); null to
-    /// leave it to the engine's (Post/meter_none.wgsl). Measured with while <see cref="PostShown"/>, with its own
+    /// The exposure module it meters its world's frame with (Post/exposure.hlsl and the file with its meter); null to
+    /// leave it to the engine's (Post/meter_none.hlsl). Measured with while <see cref="PostShown"/>, with its own
     /// entries.
     /// </summary>
     internal virtual string? ExposureModule => null;

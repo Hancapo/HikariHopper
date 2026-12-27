@@ -9,12 +9,12 @@ using HikariHopper.Games.Gta5.Rendering.Families;
 
 namespace HikariHopper.Games.Gta5.Rendering;
 
-// GTA V's water waves (Gta5/water_waves.wgsl), simulated every frame on the GPU as the game simulates them: a field of
+// GTA V's water waves (Gta5/water_waves.hlsl), simulated every frame on the GPU as the game simulates them: a field of
 // heights and velocities, 256 by 256 cells of two metres, over the 512 metres around the camera, its corner following the
 // camera two metres at a time. Two of each field, one read while the other is written; the heights the water reads
 // (light group, binding 15) copied out of them each frame. Within that square, the open water's quads (water.xml's) are
 // drawn as the game draws them there: a grid of two-metre cells over each, clipped to it (a triangle's rows to its diagonal), its corners raised by the
-// heights, pushed sideways by their slope and lit by it (Gta5/water.wgsl's vs_gta_water_grid); the quads' flat
+// heights, pushed sideways by their slope and lit by it (Gta5/water.hlsl's vs_gta_water_grid); the quads' flat
 // surfaces leave that square to them.
 internal sealed partial class GtaLighting
 {
@@ -217,7 +217,7 @@ internal sealed partial class GtaLighting
                 },
             ],
         });
-        ShaderModule module = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/water-waves", Code = ViewportRenderer.Module("gta5/water-waves") });
+        ShaderModule module = device.CreateShaderModule("gta5/water-waves");
         PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [waveLayout] });
         RenderPipeline Pass(string vertex, string fragment) => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
@@ -244,7 +244,7 @@ internal sealed partial class GtaLighting
                 Field(1), Field(2),
             ],
         });
-        ShaderModule wetModule = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/water-wet", Code = ViewportRenderer.Module("gta5/water-wet") });
+        ShaderModule wetModule = device.CreateShaderModule("gta5/water-wet");
         PipelineLayout wetPipelineLayout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [wetLayout] });
         RenderPipeline Wet(string fragment, params TextureFormat[] formats) => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
@@ -502,7 +502,7 @@ internal sealed partial class GtaLighting
             Layout = waterPatchLayout,
             Entries = [new BindGroupEntry { Binding = 1, Buffer = waterPatches }],
         });
-        ShaderModule module = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "world/gta-water", Code = ViewportRenderer.Module("world/gta-water") });
+        ShaderModule module = device.CreateShaderModule("world/gta-water");
         waterGridPipeline = device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [renderer.SceneLayout, renderer.Family<GtaWaterFamily>().Layout, renderer.LightLayout!, waterPatchLayout] }),

@@ -3,7 +3,7 @@ using DogsFury.Materials;
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// DriverVegetation's constants and textures for drivervegetation.wgsl (meta\mesh_drivervegetation.fx), whose
+/// DriverVegetation's constants and textures for drivervegetation.hlsl (meta\mesh_drivervegetation.fx), whose
 /// header lists the layout. Its variation from the descriptor's interface: a diffuse map when DiffuseTexture1 is set
 /// (DIFFUSE_MAP_BASE), a normal map when NormalTexture1 is (NORMALMAP). The program clips by the diffuse's alpha whatever
 /// AlphaTestEnabled says, and its technique draws it from both sides.

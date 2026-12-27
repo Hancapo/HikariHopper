@@ -62,7 +62,7 @@ internal readonly record struct LocalShadowView(Vector3 Position, Vector3 Direct
         return (right, Vector3.Cross(right, forward), forward);
     }
 
-    /// <summary>The axes of one of its maps, as Scene/light.wgsl's local_shadow_face has them.</summary>
+    /// <summary>The axes of one of its maps, as Scene/light.hlsl's local_shadow_face has them.</summary>
     internal (Vector3 Right, Vector3 Up, Vector3 Forward) FaceAxes(int face)
     {
         var (x, y, z) = Axes();
@@ -119,7 +119,7 @@ internal sealed class LocalShadowMaps(int highLayers = LocalShadowMaps.HighLayer
     /// <summary>How many of each there are: 72 MB together.</summary>
     internal const int HighLayers = 32, LowLayers = 160;
 
-    /// <summary>The most lights with shadows in a frame (Scene/light.wgsl's local_shadows).</summary>
+    /// <summary>The most lights with shadows in a frame (Scene/light.hlsl's local_shadows).</summary>
     internal const int Capacity = 160;
 
     /// <summary>How long a light's shadow takes to come in, or go, while the light is seen, in seconds.</summary>

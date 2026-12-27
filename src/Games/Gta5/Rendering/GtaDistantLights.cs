@@ -6,7 +6,7 @@ using FiveFury.Ymap;
 namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
-/// GTA V's distant LOD lights (lodlights.rpf's distlodlights_* maps), as Gta5/distant_lights.wgsl draws them: each light
+/// GTA V's distant LOD lights (lodlights.rpf's distlodlights_* maps), as Gta5/distant_lights.hlsl draws them: each light
 /// of the medium and large maps (the small ones the game leaves out, as noise), its colour and packed intensity, and
 /// whether it is one of its map's street lights (the first of each map's). Laid out by map, with each map's streaming
 /// box: the game draws a map's lights only while the camera is inside it, which is where the lights end far off.
@@ -15,7 +15,7 @@ internal sealed class GtaDistantLights
 {
     public static GtaDistantLights Empty { get; } = new([], []);
 
-    /// <summary>A light as the GPU reads it (Gta5/distant_lights.wgsl's DistantLight).</summary>
+    /// <summary>A light as the GPU reads it (Gta5/distant_lights.hlsl's DistantLight).</summary>
     [StructLayout(LayoutKind.Sequential)]
     internal readonly record struct Light(Vector3 Position, uint Rgbi, uint Kind, uint Spare0 = 0, uint Spare1 = 0, uint Spare2 = 0)
     {

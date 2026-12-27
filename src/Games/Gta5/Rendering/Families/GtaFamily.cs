@@ -8,7 +8,7 @@ using HikariHopper.Games.Gta5.Rendering;
 namespace HikariHopper.Games.Gta5.Rendering.Families;
 
 /// <summary>
-/// A kind of surface GTA V's world is drawn with: its materials are GTA V's (none of RDR2's), their values Gta5/surface.wgsl's
+/// A kind of surface GTA V's world is drawn with: its materials are GTA V's (none of RDR2's), their values Gta5/surface.hlsl's
 /// (SurfaceMaterial.Uniforms), drawn as the material says: blended as a decal, its cut-outs culling their backs as the
 /// game's trees and glass do, night-only by day, a modulating decal multiplying what's under it.
 /// </summary>
@@ -68,7 +68,7 @@ internal abstract partial class GtaFamily(ViewportRenderer renderer) : MaterialF
         Renderer.ViewerSurfacePipeline(name, shader, Layout, cull, blend, reflected, modulate, subSampled);
 }
 
-/// <summary>GTA V's surfaces (Gta5/world.wgsl): what no other of its families draws.</summary>
+/// <summary>GTA V's surfaces (Gta5/world.hlsl): what no other of its families draws.</summary>
 internal sealed partial class GtaSurfaceFamily(ViewportRenderer renderer) : GtaFamily(renderer)
 {
     internal override string Name => "gta-world";
@@ -97,8 +97,8 @@ internal sealed partial class GtaSurfaceFamily(ViewportRenderer renderer) : GtaF
     // and GTA V's water.
     internal override bool ViewerFallback => true;
 
-    // Gta5/surface.wgsl: solid leaving its sub-sampled alpha; its cut-outs cast through their material
-    // (Gta5/shadow_masked.wgsl), a tree's caster reading its billboard's size and alignment, or its card's centre, besides.
+    // Gta5/surface.hlsl: solid leaving its sub-sampled alpha; its cut-outs cast through their material
+    // (Gta5/shadow_masked.hlsl), a tree's caster reading its billboard's size and alignment, or its card's centre, besides.
     protected override void AssignViewer()
     {
         // Its sub-sampled alpha's combine, made with the renderer too (GtaSurfaceFamily.SubSampleAlpha.cs).
@@ -119,7 +119,7 @@ internal sealed partial class GtaSurfaceFamily(ViewportRenderer renderer) : GtaF
     }
 }
 
-/// <summary>GTA V's terrain (Gta5/world_terrain.wgsl): solid ground, as the model viewer draws it, never cut out.</summary>
+/// <summary>GTA V's terrain (Gta5/world_terrain.hlsl): solid ground, as the model viewer draws it, never cut out.</summary>
 internal sealed partial class GtaTerrainFamily(ViewportRenderer renderer) : GtaFamily(renderer)
 {
     internal override string Name => "gta-terrain-world";
@@ -140,7 +140,7 @@ internal sealed partial class GtaTerrainFamily(ViewportRenderer renderer) : GtaF
 
     internal override bool Occludable => true;
 
-    // Gta5/terrain.wgsl: solid ground, its backs culled, leaving its sub-sampled alpha.
+    // Gta5/terrain.hlsl: solid ground, its backs culled, leaving its sub-sampled alpha.
     protected override void AssignViewer()
     {
         Lazy<ShaderModule> shader = Renderer.LazyModule("gta5/terrain");
@@ -149,7 +149,7 @@ internal sealed partial class GtaTerrainFamily(ViewportRenderer renderer) : GtaF
     }
 }
 
-/// <summary>GTA V's cables (Gta5/world_cable.wgsl): only ever blended, and they cast nothing.</summary>
+/// <summary>GTA V's cables (Gta5/world_cable.hlsl): only ever blended, and they cast nothing.</summary>
 internal sealed partial class GtaCableFamily(ViewportRenderer renderer) : GtaFamily(renderer)
 {
     internal override string Name => "gta-cable-world";
@@ -166,7 +166,7 @@ internal sealed partial class GtaCableFamily(ViewportRenderer renderer) : GtaFam
 
     protected override void AssignWorld(WorldPipelineMaker pipeline) => AssignBlendedOnly(pipeline);
 
-    // Gta5/cable.wgsl: blended, and left out of the reflection map, as their width is the camera's.
+    // Gta5/cable.hlsl: blended, and left out of the reflection map, as their width is the camera's.
     internal override bool BlendsReflected => false;
 
     protected override void AssignViewer() =>
@@ -174,7 +174,7 @@ internal sealed partial class GtaCableFamily(ViewportRenderer renderer) : GtaFam
             ViewPipeline("cable", Renderer.LazyModule("gta5/cable"), CullMode.None, blend: true);
 }
 
-/// <summary>GTA V's vertex-lit map glass (Gta5/world_glass_pv.wgsl): only ever blended, with its back culled, and casts nothing.</summary>
+/// <summary>GTA V's vertex-lit map glass (Gta5/world_glass_pv.hlsl): only ever blended, with its back culled, and casts nothing.</summary>
 internal sealed class GtaGlassPvFamily(ViewportRenderer renderer) : GtaFamily(renderer)
 {
     internal override string Name => "gta-glass-pv-world";
@@ -195,7 +195,7 @@ internal sealed class GtaGlassPvFamily(ViewportRenderer renderer) : GtaFamily(re
         BlendedCulled = pipeline(CullMode.Back, blend: true);
     }
 
-    // Gta5/glass_pv.wgsl: blended with its back culled, as the other glass, and left out of the reflection map; what of
+    // Gta5/glass_pv.hlsl: blended with its back culled, as the other glass, and left out of the reflection map; what of
     // it isn't blended is drawn as GTA V's other surfaces.
     internal override bool BlendsReflected => false;
 
@@ -211,16 +211,16 @@ internal sealed class GtaGlassPvFamily(ViewportRenderer renderer) : GtaFamily(re
 }
 
 /// <summary>
-/// GTA V's fur grass (Gta5/world_fur.wgsl): a copy of each surface per shell, each with its own copy of the material's
+/// GTA V's fur grass (Gta5/world_fur.hlsl): a copy of each surface per shell, each with its own copy of the material's
 /// values saying which shell it is (the model viewer draws the shells as instances, which here are the placements),
 /// solid, seen from both sides, each shell cut out by its own pixels; the first shell alone casts, without its material.
 /// </summary>
 internal sealed partial class GtaFurFamily(ViewportRenderer renderer) : GtaFamily(renderer)
 {
-    /// <summary>The fur grass's shells, drawn as instances of one draw (Gta5/fur.wgsl's SHELLS).</summary>
+    /// <summary>The fur grass's shells, drawn as instances of one draw (Gta5/fur.hlsl's SHELLS).</summary>
     internal const uint Shells = 8;
 
-    // Where in a fur material's values the shell a world's copy draws is (Gta5/fur.wgsl's fade.z).
+    // Where in a fur material's values the shell a world's copy draws is (Gta5/fur.hlsl's fade.z).
     private const int ShellValue = 38;
 
     internal override string Name => "gta-fur-world";
@@ -256,7 +256,7 @@ internal sealed partial class GtaFurFamily(ViewportRenderer renderer) : GtaFamil
 
     protected override (string Vertex, string Fragment) PickEntries => ("vs_world_pick_fur", "fs_world_pick_fur");
 
-    // In the model viewer (Gta5/fur.wgsl): its values as they are, its shells instances of one draw, solid and seen
+    // In the model viewer (Gta5/fur.hlsl): its values as they are, its shells instances of one draw, solid and seen
     // from both sides as the other cut-out surfaces.
     internal override ReadOnlySpan<byte> ViewerUniforms(SurfaceMaterial material) => MemoryMarshal.AsBytes(material.Uniforms.AsSpan());
 

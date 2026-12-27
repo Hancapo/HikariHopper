@@ -6,7 +6,7 @@ namespace HikariHopper.Gpu;
 
 // What a pass binds and draws with. One starts with nothing bound, as WebGPU's do. Root arguments go in just before the
 // draw or dispatch that needs them: a bind group's table and dynamic buffers once it's set (and again if the root
-// signature changes under it), vertex buffers once their pipeline's strides are known, and Naga's special constants when
+// signature changes under it), vertex buffers once their pipeline's strides are known, and the draw and dispatch constants when
 // they change. A bind group's buffers and textures are moved into the states its shaders read them in as it's set; a
 // compute pass also waits for each dispatch's writes before the next dispatch, as WebGPU's dispatches do.
 internal sealed unsafe partial class Recorder

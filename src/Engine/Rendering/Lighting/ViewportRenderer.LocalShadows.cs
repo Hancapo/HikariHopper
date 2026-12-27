@@ -8,11 +8,11 @@ namespace HikariHopper.Rendering;
 
 // The shadows of a world's local lights (LocalLightShadows.cs), of those whose game has them cast any (GTA V's, by their
 // flags): each a map or a cube's faces of depths from the light, in the layers of two shared arrays, read by
-// Scene/light.wgsl's local_shadow. A light's maps are drawn once and kept until what's in its reach changes, so a
+// Scene/light.hlsl's local_shadow. A light's maps are drawn once and kept until what's in its reach changes, so a
 // still world costs nothing; a frame draws only so many, the largest lights in the view first.
 internal sealed unsafe partial class ViewportRenderer
 {
-    // A light's row of light.wgsl's local_shadows: 5 vectors.
+    // A light's row of light.hlsl's local_shadows: 5 vectors.
     private const int LocalShadowFloats = 20, LocalShadowRowBytes = LocalShadowFloats * 4;
 
     // Each map's view apart, as a uniform buffer's offsets have to be.
@@ -181,7 +181,7 @@ internal sealed unsafe partial class ViewportRenderer
             queue.WriteBuffer(localLightBuffer!, 0, localLightFrame.LightData[..(lights.Length * LocalLightFrame.Bytes)]);
     }
 
-    // A light's row, as Scene/light.wgsl's LocalShadow lays it out.
+    // A light's row, as Scene/light.hlsl's LocalShadow lays it out.
     private void WriteLocalShadow(in LocalLight light, LocalShadowMaps.Map map, Span<float> row)
     {
         var (right, up, forward) = map.View.Axes();

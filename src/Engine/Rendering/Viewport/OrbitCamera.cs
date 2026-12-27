@@ -5,7 +5,7 @@ namespace HikariHopper.Rendering;
 /// <summary>
 /// A Z-up camera that orbits a centre and zooms towards it (after RedFury's), or flies freely: then it turns about
 /// its eye and moves, and its centre is the point a fixed distance ahead, which it orbits again once back. System.Numerics matrices are row-vector
-/// and upload as-is: WGSL reads them column-major, so <c>matrix * vector</c> there is <c>vector * matrix</c> here.
+/// and upload as-is: HLSL uses row-major matrices and <c>mul(vector, matrix)</c>.
 /// </summary>
 internal sealed class OrbitCamera
 {

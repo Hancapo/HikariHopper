@@ -4,7 +4,7 @@ using HikariHopper.Gpu;
 namespace HikariHopper.Rendering;
 
 // The scene behind the water (first written for RedFury's world prototype): its colour and depth, copied once the
-// world's solid surfaces and decals are drawn, which a game's water then refracts and reflects (through Scene/light.wgsl's
+// world's solid surfaces and decals are drawn, which a game's water then refracts and reflects (through Scene/light.hlsl's
 // bindings 7 and 8); a game's sub-sampled alpha combine may read the colour copy too. And the clock the frame's moving effects run on (the water's, the sky's, the lights').
 internal sealed unsafe partial class ViewportRenderer
 {

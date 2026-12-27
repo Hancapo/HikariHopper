@@ -267,7 +267,7 @@ internal sealed unsafe partial class ViewportRenderer
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [shadowViewLayout!, worldEmptyLayout, worldEmptyLayout, worldInstanceLayout], GroupsByDraw = worldLists }),
             Vertex = new VertexState
             {
-                Module = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "world/shadow", Code = Module("world/shadow") }),
+                Module = device.CreateShaderModule("world/shadow"),
                 EntryPoint = "vs_world_shadow",
                 Buffers = [WorldVertex.Layout(0, 7), WorldInstanceLayout()],
             },
@@ -293,7 +293,7 @@ internal sealed unsafe partial class ViewportRenderer
 
     /// <summary>A shader module, made when it's first asked for.</summary>
     internal Lazy<ShaderModule> LazyModule(string module) =>
-        new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = module, Code = Module(module) }));
+        new(() => device.CreateShaderModule(module));
 
     /// <summary>
     /// One of a family's world pipelines (MaterialFamily.CreateWorld): its surfaces drawn culled or not, blended or not,
@@ -347,7 +347,7 @@ internal sealed unsafe partial class ViewportRenderer
         bool prepare) =>
         Compile(WorldKey($"{family.Name}-shadow-masked"), () =>
         {
-            ShaderModule shader = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = module, Code = Module(module) });
+            ShaderModule shader = device.CreateShaderModule(module);
             return new RenderPipelineDescriptor
             {
                 Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [shadowViewLayout!, material, worldEmptyLayout!, worldInstanceLayout!], GroupsByDraw = worldLists }),

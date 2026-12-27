@@ -6,7 +6,7 @@ namespace HikariHopper.Games.Gta5.Rendering;
 /// <summary>
 /// GTA V's traffic distant lights (its CDistantLights2): the headlights and tail-lights of the traffic it shows far off
 /// along its roads at night, from common:/data/levels/gta5/distantlights_hd.dat's road groups, laid out again each frame
-/// from the time and the camera as the game lays them out, and drawn by Gta5/distant_lights.wgsl as the distant LOD lights
+/// from the time and the camera as the game lays them out, and drawn by Gta5/distant_lights.hlsl as the distant LOD lights
 /// are. Nothing nearer than the cars' level of detail distance (500 m), where the game has real traffic.
 /// </summary>
 internal sealed class GtaTrafficLights

@@ -1,7 +1,7 @@
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// Dots' constants for dots.wgsl (meta\mesh_dots.fx), whose header lists the layout. The material has no
+/// Dots' constants for dots.hlsl (meta\mesh_dots.fx), whose header lists the layout. The material has no
 /// parameters and one variation for the viewer (the others are instancing, alpha to coverage and the shadow pass); it is
 /// added over the scene. Its inputs are the engine's: they stand in as the dot shading on everywhere.
 /// </summary>

@@ -100,7 +100,7 @@ internal sealed class WatchDogsLighting(ViewportRenderer renderer) : GameLightin
         renderer.Queue.WriteBuffer(buffer, 0, values);
     }
 
-    // The light probes' atlases and where they are (probes.wgsl), past the other games' bindings.
+    // The light probes' atlases and where they are (probes.hlsl), past the other games' bindings.
     internal override IEnumerable<BindGroupLayoutEntry> LayoutEntries { get; } =
     [
         .. Enumerable.Range(19, 3).Select(binding => new BindGroupLayoutEntry
@@ -140,7 +140,7 @@ internal sealed class WatchDogsLighting(ViewportRenderer renderer) : GameLightin
     /// <summary>Whether light probes round the camera are still being read.</summary>
     internal bool ReadingProbes => probes?.Busy == true;
 
-    // Its world is exposed and tone-mapped as its own post-process does it (exposure.wgsl, tonemap.wgsl).
+    // Its world is exposed and tone-mapped as its own post-process does it (exposure.hlsl, tonemap.hlsl).
     internal override string ToneMapModule => "watchdogs/tonemap";
     internal override string ExposureModule => "watchdogs/exposure";
     internal override bool PostShown => renderer.ShownPasses is WatchDogsSky;

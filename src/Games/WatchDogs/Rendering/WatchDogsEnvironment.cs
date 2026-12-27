@@ -134,7 +134,7 @@ internal sealed class WatchDogsEnvironment
         return bloom is null ? (2, 0) : (Curve(bloom, "curveLuminanceThreshold", t), Curve(bloom, "curveIntensity", t));
     }
 
-    /// <summary>atmosphere.wgsl's fog, sky and clouds: its vectors from fog_density to the end of sky_opposite.</summary>
+    /// <summary>atmosphere.hlsl's fog, sky and clouds: its vectors from fog_density to the end of sky_opposite.</summary>
     internal const int AtmosphereVectors = 12 + 2 * SkySteps;
     private const int SkySteps = 16;
 

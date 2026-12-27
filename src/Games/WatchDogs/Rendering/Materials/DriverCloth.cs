@@ -1,7 +1,7 @@
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// DriverCloth's constants and textures for drivercloth.wgsl (meta\mesh_drivercloth.fx), whose header lists
+/// DriverCloth's constants and textures for drivercloth.hlsl (meta\mesh_drivercloth.fx), whose header lists
 /// the layout. Its variation from the descriptor's interface: a normal map when NormalTexture1 is set (NORMALMAP), its
 /// detail map when NormalTexture2 also is (NORMALMAP2), a second diffuse when DiffuseTexture2 is (DIFFUSE2), blended by
 /// DiffuseTexture2BlendingType (0 overlay, 1 multiply: MULTIPLY_DIFFUSETEXTURES), HasNeutralMiddleColor for

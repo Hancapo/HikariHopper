@@ -1,7 +1,7 @@
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// DriverWire's constants and textures for driverwire.wgsl (meta\mesh_driverwire.fx), whose header lists the
+/// DriverWire's constants and textures for driverwire.hlsl (meta\mesh_driverwire.fx), whose header lists the
 /// layout. It has one variation for the viewer (AMBIENT, SUN, SAMPLE_SHADOW: the sun and the sky; the rest are
 /// instancing, the extra lights and the depth and shadow passes). Its vertex stage builds the wire from the stored
 /// template, so the viewer's shadow, which draws the template as stored, leaves it out; it's blended by how much of a

@@ -1,32 +1,32 @@
 # GTA V's shader modules, as the shared ones are listed (src/Engine/Rendering/Shaders/modules.txt): each its name, then
-# the .wgsl files it's made of, the shared ones' and this game's; compiled to DXIL as this project is built.
+# the .hlsl files it's made of, the shared ones' and this game's; compiled to DXIL as this project is built.
 
-gta5/shadow-masked = Gta5/trees.wgsl Scene/shadow.wgsl Gta5/shadow_masked.wgsl
+gta5/shadow-masked = Gta5/trees.hlsl Scene/shadow.hlsl Gta5/shadow_masked.hlsl
 
-gta5/surface = Scene/scene.wgsl Scene/light.wgsl Gta5/lighting.wgsl Gta5/trees.wgsl Gta5/surface.wgsl
-gta5/terrain = Scene/scene.wgsl Scene/light.wgsl Gta5/lighting.wgsl Gta5/terrain.wgsl
-gta5/fur = Scene/scene.wgsl Scene/light.wgsl Gta5/lighting.wgsl Gta5/fur.wgsl
-gta5/cable = Scene/scene.wgsl Scene/light.wgsl Gta5/lighting.wgsl Gta5/cable.wgsl
-gta5/glass-pv = Scene/scene.wgsl Scene/light.wgsl Gta5/lighting.wgsl Gta5/trees.wgsl Gta5/surface.wgsl Gta5/glass_pv.wgsl
-gta5/distant-lights = Scene/scene.wgsl Scene/sky_system.wgsl Gta5/fog.wgsl Gta5/sky.wgsl Gta5/distant_lights.wgsl
-gta5/sky = Scene/scene.wgsl Scene/sky_system.wgsl Gta5/fog.wgsl Gta5/sky.wgsl
-gta5/cloud-hats = Scene/scene.wgsl Scene/sky_system.wgsl Gta5/fog.wgsl Gta5/sky.wgsl Gta5/cloud_hats.wgsl
-gta5/coronas = Scene/scene.wgsl Scene/sky_system.wgsl Gta5/fog.wgsl Gta5/sky.wgsl Gta5/coronas.wgsl
-gta5/lens-flare = Scene/scene.wgsl Scene/sky_system.wgsl Gta5/fog.wgsl Gta5/sky.wgsl Gta5/lens_flare.wgsl
-gta5/light-texture = Gta5/light_texture.wgsl
-gta5/subsample-alpha = Gta5/subsample_alpha.wgsl
-gta5/water-ripples = Gta5/water_ripples.wgsl
-gta5/water-ripple-mip = Gta5/water_ripple_mip.wgsl
-gta5/water-waves = Gta5/water_waves.wgsl
-gta5/water-wet = Gta5/water_wet.wgsl
-gta5/world-fog = Scene/scene.wgsl Scene/light.wgsl Gta5/fog.wgsl Gta5/world_fog.wgsl Gta5/world_fog_pass.wgsl
+gta5/surface = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/trees.hlsl Gta5/surface.hlsl
+gta5/terrain = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/terrain.hlsl
+gta5/fur = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/fur.hlsl
+gta5/cable = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/cable.hlsl
+gta5/glass-pv = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/trees.hlsl Gta5/surface.hlsl Gta5/glass_pv.hlsl
+gta5/distant-lights = Scene/scene.hlsl Scene/sky_system.hlsl Gta5/fog.hlsl Gta5/sky.hlsl Gta5/distant_lights.hlsl
+gta5/sky = Scene/scene.hlsl Scene/sky_system.hlsl Gta5/fog.hlsl Gta5/sky.hlsl
+gta5/cloud-hats = Scene/scene.hlsl Scene/sky_system.hlsl Gta5/fog.hlsl Gta5/sky.hlsl Gta5/cloud_hats.hlsl
+gta5/coronas = Scene/scene.hlsl Scene/sky_system.hlsl Gta5/fog.hlsl Gta5/sky.hlsl Gta5/coronas.hlsl
+gta5/lens-flare = Scene/scene.hlsl Scene/sky_system.hlsl Gta5/fog.hlsl Gta5/sky.hlsl Gta5/lens_flare.hlsl
+gta5/light-texture = Gta5/light_texture.hlsl
+gta5/subsample-alpha = Gta5/subsample_alpha.hlsl
+gta5/water-ripples = Gta5/water_ripples.hlsl
+gta5/water-ripple-mip = Gta5/water_ripple_mip.hlsl
+gta5/water-waves = Gta5/water_waves.hlsl
+gta5/water-wet = Gta5/water_wet.hlsl
+gta5/world-fog = Scene/scene.hlsl Scene/light.hlsl Gta5/fog.hlsl Gta5/world_fog.hlsl Gta5/world_fog_pass.hlsl
 
-world/gta = Scene/scene.wgsl Scene/light.wgsl Gta5/lighting.wgsl Gta5/trees.wgsl Gta5/surface.wgsl World/world_instances.wgsl Gta5/fog.wgsl Gta5/world_fog.wgsl Gta5/world.wgsl
-world/gta-terrain = Scene/scene.wgsl Scene/light.wgsl Gta5/lighting.wgsl Gta5/terrain.wgsl World/world_instances.wgsl Gta5/fog.wgsl Gta5/world_fog.wgsl Gta5/world_terrain.wgsl
-world/gta-cable = Scene/scene.wgsl Scene/light.wgsl Gta5/lighting.wgsl Gta5/cable.wgsl World/world_instances.wgsl Gta5/fog.wgsl Gta5/world_fog.wgsl Gta5/world_cable.wgsl
-world/gta-fur = Scene/scene.wgsl Scene/light.wgsl Gta5/lighting.wgsl Gta5/fur.wgsl World/world_instances.wgsl Gta5/world_fur.wgsl
-world/gta-glass-pv = Scene/scene.wgsl Scene/light.wgsl Gta5/lighting.wgsl Gta5/trees.wgsl Gta5/surface.wgsl Gta5/glass_pv.wgsl World/world_instances.wgsl Gta5/fog.wgsl Gta5/world_fog.wgsl Gta5/world_glass_pv.wgsl
-world/gta-water = Scene/scene.wgsl Scene/light.wgsl Gta5/lighting.wgsl World/water_common.wgsl World/world_instances.wgsl Gta5/fog.wgsl Gta5/world_fog.wgsl Gta5/water.wgsl
-world/gta-shadow-masked = World/world_instances.wgsl World/world_shadow.wgsl Gta5/trees.wgsl Gta5/world_shadow.wgsl
-world/gta-pick = Scene/scene.wgsl World/world_instances.wgsl World/world_pick.wgsl Gta5/world_pick.wgsl
-world/gta-pick-fur = Scene/scene.wgsl World/world_instances.wgsl World/world_pick.wgsl Gta5/world_pick_fur.wgsl
+world/gta = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/trees.hlsl Gta5/surface.hlsl World/world_instances.hlsl Gta5/fog.hlsl Gta5/world_fog.hlsl Gta5/world.hlsl
+world/gta-terrain = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/terrain.hlsl World/world_instances.hlsl Gta5/fog.hlsl Gta5/world_fog.hlsl Gta5/world_terrain.hlsl
+world/gta-cable = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/cable.hlsl World/world_instances.hlsl Gta5/fog.hlsl Gta5/world_fog.hlsl Gta5/world_cable.hlsl
+world/gta-fur = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/fur.hlsl World/world_instances.hlsl Gta5/world_fur.hlsl
+world/gta-glass-pv = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/trees.hlsl Gta5/surface.hlsl Gta5/glass_pv.hlsl World/world_instances.hlsl Gta5/fog.hlsl Gta5/world_fog.hlsl Gta5/world_glass_pv.hlsl
+world/gta-water = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl World/water_common.hlsl World/world_instances.hlsl Gta5/fog.hlsl Gta5/world_fog.hlsl Gta5/water.hlsl
+world/gta-shadow-masked = World/world_instances.hlsl World/world_shadow.hlsl Gta5/trees.hlsl Gta5/world_shadow.hlsl
+world/gta-pick = Scene/scene.hlsl World/world_instances.hlsl World/world_pick.hlsl Gta5/world_pick.hlsl
+world/gta-pick-fur = Scene/scene.hlsl World/world_instances.hlsl World/world_pick.hlsl Gta5/world_pick_fur.hlsl

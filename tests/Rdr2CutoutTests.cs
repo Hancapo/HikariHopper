@@ -4,8 +4,8 @@ using HikariHopper.Rendering;
 namespace HikariHopper.Tests;
 
 /// <summary>
-/// Red Dead Redemption 2's cut-outs drawn with the game's sub-sampled alpha (Rdr2/cutout.wgsl), put together by its
-/// single-pass blend (Rdr2/subsample_alpha.wgsl).
+/// Red Dead Redemption 2's cut-outs drawn with the game's sub-sampled alpha (Rdr2/cutout.hlsl), put together by its
+/// single-pass blend (Rdr2/subsample_alpha.hlsl).
 /// </summary>
 public sealed partial class Rdr2CutoutTests
 {
@@ -16,13 +16,13 @@ public sealed partial class Rdr2CutoutTests
             20_000_000, ["hd_0.rpf"])
         ?? throw new InvalidOperationException("hd_0.rpf holds no tree with cut-out leaves");
 
-    [GeneratedRegex(@"const (RDR2_\w+): u32 = (\d+)u;")]
+    [GeneratedRegex(@"const uint (RDR2_\w+) = (\d+)u;")]
     private static partial Regex Flag();
 
     [Fact]
     public void The_shaders_read_the_flags_the_material_sets()
     {
-        Dictionary<string, uint> flags = Flag().Matches(ViewportRenderer.Read("Rdr2/cutout.wgsl"))
+        Dictionary<string, uint> flags = Flag().Matches(TestShaders.Read("Rdr2/cutout.hlsl"))
             .ToDictionary(m => m.Groups[1].Value, m => uint.Parse(m.Groups[2].Value));
         Assert.Equal(Rdr2Material.SubSampledFlag, flags["RDR2_SUB_SAMPLED"]);
         Assert.Equal(Rdr2Material.TreeCutoutFlag, flags["RDR2_TREE_CUTOUT"]);

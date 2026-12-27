@@ -17,7 +17,7 @@ namespace HikariHopper.Games.Rdr2.Rendering;
 /// Red Dead Redemption 2's drawables (.ydr, .ydd, .yft), read through RedFury, made into the viewer's scene as GTA V's
 /// are (after RedFury's ViewerDocument): every level of detail, each model placed by its transform and the bone it's
 /// bound to, skinned ones in their authored pose, a part per geometry. Its materials are RedFury's, drawn with
-/// Rdr2/surface.wgsl (<see cref="Rdr2SurfaceMaterial.From"/>).
+/// Rdr2/surface.hlsl (<see cref="Rdr2SurfaceMaterial.From"/>).
 /// </summary>
 internal static class Rdr2Scene
 {
@@ -415,7 +415,7 @@ internal static class Rdr2Scene
         : $"model {index + 1}";
 
     /// <summary>
-    /// A geometry's vertices as Rdr2/surface.wgsl reads them, placed and relative to the scene's origin, as RedFury's
+    /// A geometry's vertices as Rdr2/surface.hlsl reads them, placed and relative to the scene's origin, as RedFury's
     /// MeshPreparation makes them: a missing normal is the faces' around it, a missing tangent runs along X, missing
     /// second and third UV sets are the first. The first colour is the one its material's program reads (COLOR1 for the
     /// terrain programs that take it, white when missing), the second's red the tint palette's coordinate (its blue, or

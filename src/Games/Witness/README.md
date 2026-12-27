@@ -34,9 +34,9 @@ vignette, all read from the installed game. The sun never moves in The Witness, 
 | `Files` | `data-pc.zip` and its packages as folders, and every file by name |
 | `Rendering` | A mesh as a scene, its materials, one shader program per kind of surface, and the frame's values |
 | `World` | The island's index, its lightmaps packed into atlases, its light probes, sky and exposure |
-| `Shaders` | `common.wgsl` has the lighting every surface shares; each other file is one kind of surface |
+| `Shaders` | `common.hlsl` has the lighting every surface shares; each other file is one kind of surface |
 
 Each object has a lightmap of its own, so a placement carries the number of its record (`WorldLodNode.TintValue`)
-instead of the material binding a texture. The records and the two atlases are bound with the light (`frame.wgsl`).
+instead of the material binding a texture. The records and the two atlases are bound with the light (`frame.hlsl`).
 
 The tests that read the real game look for it in `HIKARI_TEST_WITNESS`, or in the app's settings.

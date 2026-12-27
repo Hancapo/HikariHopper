@@ -8,7 +8,7 @@ using HikariHopper.Rendering.World;
 namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
-/// GTA V's own in a renderer's light group (Gta5/lighting.wgsl, Gta5/world_fog.wgsl): the fog over its world and its fog
+/// GTA V's own in a renderer's light group (Gta5/lighting.hlsl, Gta5/world_fog.hlsl): the fog over its world and its fog
 /// rays (GtaLighting.WorldFog.cs), what its water reflects, its ripples and its waves (.WaterReflection.cs,
 /// .WaterRipples.cs, .WaterWaves.cs), its lights' projected textures (.LightTextures.cs) and its LOD lights (.LodLights.cs); and in the light buffer, the
 /// view the water's reflection is drawn from and the waves' square. Made with the renderer, as its light group is.
@@ -36,7 +36,7 @@ internal sealed partial class GtaLighting : GameLighting
 
     internal override IEnumerable<BindGroupLayoutEntry> LayoutEntries { get; } =
     [
-        // GTA V's fog over its world and its fog rays' map (Gta5/world_fog.wgsl, GtaLighting.WorldFog.cs).
+        // GTA V's fog over its world and its fog rays' map (Gta5/world_fog.hlsl, GtaLighting.WorldFog.cs).
         new BindGroupLayoutEntry
         {
             Binding = 9,
@@ -114,7 +114,7 @@ internal sealed partial class GtaLighting : GameLighting
 
     internal override void HdrResized() => CreateFogRayTargets();
 
-    // Its block of the light's game vectors, as Gta5/lighting.wgsl reads it (GTA_LIGHT and the accessors after it).
+    // Its block of the light's game vectors, as Gta5/lighting.hlsl reads it (GTA_LIGHT and the accessors after it).
     internal override Range LightBlock => 0..11;
 
     // The timecycle's occlusion multipliers, its water's light and its artificial ambient; the view the water's

@@ -1,7 +1,7 @@
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// RealTreeDriverTrunk's constants and textures for realtreedrivertrunk.wgsl (meta\realtree_drivertrunk.fx),
+/// RealTreeDriverTrunk's constants and textures for realtreedrivertrunk.hlsl (meta\realtree_drivertrunk.fx),
 /// whose header lists the layout. Its variation from the descriptor's interface: a normal map when NormalTexture1 is set
 /// (NORMALMAP), a gloss and specular occlusion map when SpecularTexture1 is (SPECULARMAP), a second diffuse blended in by
 /// the vertex colour's green when DiffuseTexture2 is (DIFFUSEMAP2). Opaque, drawn from the front.

@@ -1,7 +1,7 @@
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// Character's (the skin's) constants and textures for character.wgsl (meta\mesh_character.fx), whose header
+/// Character's (the skin's) constants and textures for character.hlsl (meta\mesh_character.fx), whose header
 /// lists the layout. Its variation from the descriptor's interface: a normal map when NormalTexture1 is set (NORMALMAP,
 /// always with NORMALINTENSITY), its detail map when NormalTexture2 also is (NORMALMAP2), a mask when SpecularTexture1 is
 /// (SPECULARMAP), a second diffuse when DiffuseTexture2 is (DIFFUSE2), blended by DiffuseTexture2BlendingType (0 overlay,

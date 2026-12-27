@@ -6,8 +6,8 @@ using Buffer = HikariHopper.Gpu.Buffer;
 
 namespace HikariHopper.Tests;
 
-// The combine's pixels (Rdr2/subsample_alpha.wgsl) from fixed surfaces: drawn into an HDR target and its depth as the HDR
-// pass draws them, the cut-outs kept and marked by Rdr2/cutout.wgsl's own checkerboard and coverage, then put together
+// The combine's pixels (Rdr2/subsample_alpha.hlsl) from fixed surfaces: drawn into an HDR target and its depth as the HDR
+// pass draws them, the cut-outs kept and marked by Rdr2/cutout.hlsl's own checkerboard and coverage, then put together
 // as ViewportRenderer.CombineSubSampledAlpha does (a copy of the target read, the target loaded and drawn over).
 public sealed partial class Rdr2CutoutTests
 {
@@ -55,11 +55,7 @@ public sealed partial class Rdr2CutoutTests
                     },
                 ],
             });
-            ShaderModule probe = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
-            {
-                Label = "test/rdr2-cutout-probe",
-                Code = TestShaders.Module("test/rdr2-cutout-probe"),
-            });
+            ShaderModule probe = device.CreateShaderModule("test/rdr2-cutout-probe");
             RenderPipeline probePipeline = device.CreateRenderPipelineSync(new RenderPipelineDescriptor
             {
                 Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [probeLayout] }),
@@ -133,7 +129,7 @@ public sealed partial class Rdr2CutoutTests
                     },
                 ],
             });
-            ShaderModule combine = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "rdr2/subsample-alpha", Code = ViewportRenderer.Module("rdr2/subsample-alpha") });
+            ShaderModule combine = device.CreateShaderModule("rdr2/subsample-alpha");
             RenderPipeline combinePipeline = device.CreateRenderPipelineSync(new RenderPipelineDescriptor
             {
                 Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [combineLayout] }),
@@ -192,7 +188,7 @@ public sealed partial class Rdr2CutoutTests
     // What the HDR target stores of a colour.
     private static Vector3 Stored(Vector3 colour) => new((float)(Half)colour.X, (float)(Half)colour.Y, (float)(Half)colour.Z);
 
-    // The game's blend of a cut-out over what's behind it, by its coverage (Rdr2/subsample_alpha.wgsl's): over a solid
+    // The game's blend of a cut-out over what's behind it, by its coverage (Rdr2/subsample_alpha.hlsl's): over a solid
     // surface, the colours over their luminance mixed straight and the luminance's logarithm.
     private static Vector4 OverSolid(Vector3 behind, Vector3 front, float coverage)
     {

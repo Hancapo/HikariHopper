@@ -4,9 +4,9 @@ using HikariHopper.Rendering;
 namespace HikariHopper.Games.Gta5.Rendering.Families;
 
 // GTA V's sub-sampled alpha, its PC default without MSAA: its cut-outs are drawn on half of a checkerboard where their
-// alpha isn't whole (Gta5/surface.wgsl's sub_sample), and leave that alpha beside the HDR target, as the game leaves it in
+// alpha isn't whole (Gta5/surface.hlsl's sub_sample), and leave that alpha beside the HDR target, as the game leaves it in
 // its G-buffer's first target; once the frame's surfaces, coronas and lens flare are drawn, its combine
-// (Gta5/subsample_alpha.wgsl) blends each such pixel with its neighbour by it, before the post-process, as the game's does.
+// (Gta5/subsample_alpha.hlsl) blends each such pixel with its neighbour by it, before the post-process, as the game's does.
 // Every pipeline of the HDR passes has that second target (ViewportRenderer.HdrTargets.cs); only the solid surfaces'
 // shaders write it.
 internal sealed partial class GtaSurfaceFamily
@@ -47,7 +47,7 @@ internal sealed partial class GtaSurfaceFamily
         });
         return subSampledCombine = Renderer.GpuDevice.Pipeline("subsample-alpha", () =>
         {
-            ShaderModule shader = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/subsample-alpha", Code = ViewportRenderer.Module("gta5/subsample-alpha") });
+            ShaderModule shader = device.CreateShaderModule("gta5/subsample-alpha");
             return device.CreateRenderPipelineSync(new RenderPipelineDescriptor
             {
                 Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [layout] }),

@@ -7,7 +7,7 @@ using HikariHopper.Rendering;
 
 namespace HikariHopper.Games.Gta5.Rendering;
 
-// GTA V's lens flare over its world (Gta5/lens_flare.wgsl), drawn as the game draws it each frame, after the world and
+// GTA V's lens flare over its world (Gta5/lens_flare.hlsl), drawn as the game draws it each frame, after the world and
 // before the post-process: the sun's visibility counted over a disc where the sky shows, and the flare's elements
 // added to the HDR frame, faded by the visibility counted a frame or two before. Only with a world's sky
 // (ShowWorldSky) and once its flare is given (ShowWorldLensFlare).
@@ -122,10 +122,7 @@ internal sealed partial class GtaWorldPasses
                 },
             ],
         });
-        Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
-        {
-            Label = "gta5/lens-flare", Code = ViewportRenderer.Module("gta5/lens-flare"),
-        }));
+        Lazy<ShaderModule> shader = new(() => device.CreateShaderModule("gta5/lens-flare"));
         RenderPipelineDescriptor Describe(BindGroupLayout layout, string vertex, string fragment, BlendState? blend, ColorWriteMask mask) => new()
         {
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [renderer.SceneLayout, layout] }),
@@ -328,7 +325,7 @@ internal sealed partial class GtaWorldPasses
         }
         pass.End();
 
-        // The count and the exposure the tone map last took (Post/exposure.wgsl's), to be read back once they're done.
+        // The count and the exposure the tone map last took (Post/exposure.hlsl's), to be read back once they're done.
         int slot = Array.IndexOf(flareReadbackStates, FlareReadback.Free);
         if (slot >= 0)
         {

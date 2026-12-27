@@ -1,7 +1,7 @@
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// DriverGlass's constants and textures for driverglass.wgsl (meta\mesh_driverglass.fx), whose header lists the
+/// DriverGlass's constants and textures for driverglass.hlsl (meta\mesh_driverglass.fx), whose header lists the
 /// layout. It is drawn forward and blended. Its variation from the descriptor's interface: the diffuse when
 /// DiffuseTexture1 is set (DIFFUSETEXTURE), its green as the opacity with "Use diffuse color as alpha"
 /// (USE_DIFFUSE_AS_ALPHA), a mask when SpecularTexture1 is (SPECULARMAP), a normal map when NormalTexture1 is (NORMALMAP);

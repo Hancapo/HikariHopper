@@ -3,7 +3,7 @@ using DogsFury.Materials;
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// VehicleLightHalo's constants and textures for vehiclelighthalo.wgsl (meta\mesh_vehiclelighthalo.fx), whose
+/// VehicleLightHalo's constants and textures for vehiclelighthalo.hlsl (meta\mesh_vehiclelighthalo.fx), whose
 /// header lists the layout. Its blending from the descriptor's BlendingType combo box: 0 opaque, 1 alpha, 2 additive,
 /// 3 screen and 5 multiply add drawn additive (the viewer has no such blends), 4 pre-multiplied alpha, 6 ZMask (depth
 /// only: no colour). The vehicle's lights are taken as on: USE_INTENSITIES (the engine's choice, with its run-time

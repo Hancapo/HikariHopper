@@ -89,7 +89,7 @@ internal abstract class WorldPasses : IDisposable
 
 
     /// <summary>
-    /// The exposure's settings for the frame (Post/exposure.wgsl's settings past the first), with the viewer's tweak;
+    /// The exposure's settings for the frame (Post/exposure.hlsl's settings past the first), with the viewer's tweak;
     /// false to leave them to the timecycle's.
     /// </summary>
     internal virtual bool WriteExposure(Span<Vector4> values, float tweak) => false;
@@ -98,7 +98,7 @@ internal abstract class WorldPasses : IDisposable
     internal virtual ToneMapVisuals? ToneMap => null;
 
     /// <summary>
-    /// The bloom's threshold, intensity and one over the range it fades in over (light.wgsl's bloom); null for the
+    /// The bloom's threshold, intensity and one over the range it fades in over (light.hlsl's bloom); null for the
     /// timecycle's.
     /// </summary>
     internal virtual Vector4? Bloom => null;
@@ -107,7 +107,7 @@ internal abstract class WorldPasses : IDisposable
     internal virtual bool HasReflections => false;
 
     /// <summary>
-    /// Its sky and ground over the whole of the reflection map (Scene/reflection_map.wgsl's dual paraboloid), whose mips are
+    /// Its sky and ground over the whole of the reflection map (Scene/reflection_map.hlsl's dual paraboloid), whose mips are
     /// drawn from it.
     /// </summary>
     internal virtual void DrawReflections(RenderPassEncoder pass)

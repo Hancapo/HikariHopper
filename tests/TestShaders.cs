@@ -2,28 +2,28 @@ using HikariHopper.Rendering;
 
 namespace HikariHopper.Tests;
 
-/// <summary>The tests' own shader modules, listed in tests/Shaders/modules.txt as the app lists its own.</summary>
 internal static class TestShaders
 {
-    private static readonly Lazy<Dictionary<string, string[]>> Listed = new(() =>
+    // Check the names in the manifests independently of the compiled packs.
+    internal static IEnumerable<string> ModuleNames()
     {
-        var modules = new Dictionary<string, string[]>();
-        foreach (string line in Read("modules.txt").Split('\n'))
+        foreach (var assembly in ViewportRenderer.ShaderAssemblies)
         {
-            string entry = line.Trim();
-            if (entry.Length == 0 || entry[0] == '#')
+            string prefix = assembly == typeof(TestShaders).Assembly ? "HikariHopper.Tests" : "HikariHopper";
+            using Stream? stream = assembly.GetManifestResourceStream(prefix + ".Shaders.modules.txt");
+            if (stream is null)
                 continue;
-            int equals = entry.IndexOf('=');
-            modules[entry[..equals].Trim()] = entry[(equals + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+            using var reader = new StreamReader(stream);
+            while (reader.ReadLine() is { } line)
+            {
+                string entry = line.Trim();
+                if (entry.Length > 0 && !entry.StartsWith('#'))
+                    yield return entry.Split('=', 2)[0].Trim();
+            }
         }
-        return modules;
-    });
+    }
 
-    /// <summary>A test module's source: its files joined with a newline between each, as the app joins its own.</summary>
-    internal static string Module(string name) => string.Join("\n", Listed.Value[name]
-        .Select(file => file.StartsWith("Test/", StringComparison.Ordinal) ? Read(file["Test/".Length..]) : ViewportRenderer.Read(file)));
-
-    /// <summary>One of the tests' shader files (tests/Shaders), by its file name.</summary>
     internal static string Read(string name)
     {
         using Stream stream = typeof(TestShaders).Assembly.GetManifestResourceStream("HikariHopper.Tests.Shaders." + name)

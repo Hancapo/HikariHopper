@@ -57,7 +57,7 @@ internal sealed class WorldCullSet
     private Dictionary<WorldLodNode, PreparedNode> nextPrepared = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
-    /// A node's placements, prepared once: each one's world matrix and its inverse transpose (as World/world_instances.wgsl reads
+    /// A node's placements, prepared once: each one's world matrix and its inverse transpose (as World/world_instances.hlsl reads
     /// them), its sphere, its squared reach and which instance it is, a field to an array.
     /// </summary>
     internal sealed class PreparedNode
@@ -134,7 +134,7 @@ internal sealed class WorldCullSet
             }
             // An affine inverse transpose leaves M41 to M43 at zero, which the normals never read: an ordinary
             // placement's tint palette row rides there (0 keeps the material's), and its ambient scales
-            // (World/world_instances.wgsl's instance_ambient_scales) as what they take away, so nought is whole; with minus
+            // (World/world_instances.hlsl's instance_ambient_scales) as what they take away, so nought is whole; with minus
             // one in M43, which no plant's marker is, for one in an interior (instance_room). M14 to M34 (the inverse's translation, which the normals don't read
             // either) carry its level of detail fade, none until the renderer sets one.
             else

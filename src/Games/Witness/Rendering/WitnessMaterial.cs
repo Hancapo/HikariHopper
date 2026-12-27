@@ -6,10 +6,10 @@ using Witfury.Models;
 
 namespace HikariHopper.Games.Witness;
 
-/// <summary>A mesh's material made ready for its shader (&lt;program&gt;.wgsl after common.wgsl): its values and its textures.</summary>
+/// <summary>A mesh's material made ready for its shader (&lt;program&gt;.hlsl after common.hlsl): its values and its textures.</summary>
 internal sealed class WitnessMaterial
 {
-    /// <summary>The bytes of common.wgsl's WitnessParams.</summary>
+    /// <summary>The bytes of common.hlsl's WitnessParams.</summary>
     internal const int UniformBytes = 9 * 16;
 
     /// <summary>The texture slots: each of its four layers' colour, normal and blend maps.</summary>

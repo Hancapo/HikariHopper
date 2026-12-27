@@ -3,7 +3,7 @@ using DogsFury.Materials;
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// DriverCarGeneric's constants and textures for drivercargeneric.wgsl (meta\mesh_drivercargeneric.fx), whose
+/// DriverCarGeneric's constants and textures for drivercargeneric.hlsl (meta\mesh_drivercargeneric.fx), whose
 /// header lists the layout. Its variation from the descriptor's interface: a normal map when NormalTexture1 is set
 /// (NORMALMAP with NORMALINTENSITY, as the meta.xml pairs them), a mask when SpecularTexture1 is (SPECULARMAP),
 /// DiffuseTexture2 blended by the mask (the UI: it needs one) or, with ReflectionType 3, a matcap (MATCAP), an alpha

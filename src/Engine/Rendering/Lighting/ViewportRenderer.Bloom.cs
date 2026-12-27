@@ -3,7 +3,7 @@ using Texture = HikariHopper.Gpu.Texture;
 
 namespace HikariHopper.Rendering;
 
-// GTA V Enhanced's bloom (Post/bloom.wgsl), so what glows (emissive shaders, lights) spills light around it as in the game:
+// GTA V Enhanced's bloom (Post/bloom.hlsl), so what glows (emissive shaders, lights) spills light around it as in the game:
 // after the frame is measured, its bright parts to a half-sized target (the game's Bloom Buffer Unfiltered), filtered
 // into the first of a chain of levels (Bloom Buffer, half the window, to 1/256), down the chain and back up it, for the
 // tone map to add the first to the drawables.
@@ -56,7 +56,7 @@ internal sealed unsafe partial class ViewportRenderer
                 },
             ],
         });
-        Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "post/bloom", Code = Module("post/bloom") }));
+        Lazy<ShaderModule> shader = new(() => device.CreateShaderModule("post/bloom"));
         PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [sceneLayout, bloomLayout, lightLayout!] });
         // The upsample blends halfway (its alpha, UpsampleWeight) into the level it's drawn to; the others replace it.
         BlendState upsampleBlend = new()

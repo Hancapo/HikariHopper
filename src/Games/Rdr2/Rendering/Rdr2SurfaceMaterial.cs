@@ -6,7 +6,7 @@ using HikariHopper.Rendering;
 namespace HikariHopper.Games.Rdr2.Rendering;
 
 /// <summary>
-/// A Red Dead Redemption 2 material: RedFury's material (<see cref="Rdr2Material"/>), drawn with Rdr2/surface.wgsl, and, on
+/// A Red Dead Redemption 2 material: RedFury's material (<see cref="Rdr2Material"/>), drawn with Rdr2/surface.hlsl, and, on
 /// a GPU that can't bind its textures, with a plain textured program over its colour and bumps (<see cref="Plain"/>).
 /// Textures it names that aren't found are in its MissingTextures.
 /// </summary>
@@ -14,7 +14,7 @@ internal sealed class Rdr2SurfaceMaterial : SceneMaterial
 {
     private Rdr2SurfaceMaterial(Rdr2Material material) => Material = material;
 
-    /// <summary>Its values and textures, as Rdr2/surface.wgsl reads them.</summary>
+    /// <summary>Its values and textures, as Rdr2/surface.hlsl reads them.</summary>
     public Rdr2Material Material { get; }
 
     public static Rdr2SurfaceMaterial From(RedMaterial material, Func<RedReference, DictionaryTexture?> resolve)

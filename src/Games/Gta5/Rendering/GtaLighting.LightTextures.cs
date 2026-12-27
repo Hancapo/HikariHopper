@@ -4,9 +4,9 @@ using HikariHopper.Rendering;
 
 namespace HikariHopper.Games.Gta5.Rendering;
 
-// GTA V's lights' projected textures (GtaLightValues.ProjectedTexture), as Gta5/lighting.wgsl reads them: the frame's few
+// GTA V's lights' projected textures (GtaLightValues.ProjectedTexture), as Gta5/lighting.hlsl reads them: the frame's few
 // in the layers of one array of a size, each drawn into its layer from the game's texture the first frame a light
-// wants it (Gta5/light_texture.wgsl), and kept there until another wants its layer. The lights' bind group stays the same,
+// wants it (Gta5/light_texture.hlsl), and kept there until another wants its layer. The lights' bind group stays the same,
 // whatever the layers hold.
 internal sealed partial class GtaLighting
 {
@@ -165,7 +165,7 @@ internal sealed partial class GtaLighting
         PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [lightTextureSourceLayout] });
         lightTexturePipeline = gpu.Pipeline("gta5/light-texture", () =>
         {
-            ShaderModule shader = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/light-texture", Code = ViewportRenderer.Module("gta5/light-texture") });
+            ShaderModule shader = device.CreateShaderModule("gta5/light-texture");
             return device.CreateRenderPipelineSync(new RenderPipelineDescriptor
             {
                 Layout = layout,

@@ -5,10 +5,10 @@ using Buffer = HikariHopper.Gpu.Buffer;
 
 namespace HikariHopper.Rendering;
 
-// The exposure, as GTA V's post-process works it out (Post/exposure.wgsl): a world's frame measured as it is, the viewer's
+// The exposure, as GTA V's post-process works it out (Post/exposure.hlsl): a world's frame measured as it is, the viewer's
 // fixed view of the world at the hour shown; the target from the mean, and the exposure eased towards it over the
 // frames, as PS_CalculateExposure does. Laid out over the frame's size: per 16 by 16 tile, then their sum and the
-// exposure, which stays on the GPU from frame to frame. The engine's meter is Post/meter_none.wgsl; a game that meters
+// exposure, which stays on the GPU from frame to frame. The engine's meter is Post/meter_none.hlsl; a game that meters
 // its world's frame its own way has its own module (GameLighting.ExposureModule), with its own entries in its own group,
 // measured with while its world is shown.
 internal sealed unsafe partial class ViewportRenderer
@@ -98,7 +98,7 @@ internal sealed unsafe partial class ViewportRenderer
                 .. owner?.ExposureLayoutEntries ?? [],
             ],
         });
-        Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = module, Code = Module(module) }));
+        Lazy<ShaderModule> shader = new(() => device.CreateShaderModule(module));
         PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [sceneLayout, exposureLayout] });
         string prefix = owner is null ? "" : module + "/";
         ComputePipeline luminance = gpu.Compute($"{prefix}luminance/{viewFormat}", () => device.CreateComputePipelineSync(new ComputePipelineDescriptor
@@ -191,7 +191,7 @@ internal sealed unsafe partial class ViewportRenderer
         return sum / frameTimeCount;
     }
 
-    // What Post/exposure.wgsl works the exposure out with this frame: a world's frame measured as it is and eased towards, the
+    // What Post/exposure.hlsl works the exposure out with this frame: a world's frame measured as it is and eased towards, the
     // viewer's reference taken at once; the curve and the tweak (the timecycle's, the viewer's, and the push towards the
     // sun the lens flare sees), the range, and how fast it eases.
     private void WriteExposureSettings()

@@ -5,7 +5,7 @@ using HikariHopper.Games.Gta5.Rendering;
 
 namespace HikariHopper.Games.Gta5.Rendering.Families;
 
-// GTA V's material groups, as its shaders read them (Gta5/surface.wgsl, terrain.wgsl, fur.wgsl, cable.wgsl): each
+// GTA V's material groups, as its shaders read them (Gta5/surface.hlsl, terrain.hlsl, fur.hlsl, cable.hlsl): each
 // family's layout, made when first asked for, and its group, reading the material's values from the buffer given.
 
 internal sealed partial class GtaSurfaceFamily
@@ -62,7 +62,7 @@ internal sealed partial class GtaSurfaceFamily
 
 internal sealed partial class GtaTerrainFamily
 {
-    /// <summary>The bytes of Gta5/terrain.wgsl's Terrain uniform, the start of the material's.</summary>
+    /// <summary>The bytes of Gta5/terrain.hlsl's Terrain uniform, the start of the material's.</summary>
     private const int TerrainUniformBytes = 112;
 
     private BindGroupLayout? layout;
@@ -109,7 +109,7 @@ internal sealed partial class GtaTerrainFamily
 
 internal sealed partial class GtaFurFamily
 {
-    /// <summary>The bytes of Gta5/fur.wgsl's Fur uniform, the start of the material's.</summary>
+    /// <summary>The bytes of Gta5/fur.hlsl's Fur uniform, the start of the material's.</summary>
     private const int FurUniformBytes = 160;
 
     private BindGroupLayout? layout;
@@ -154,7 +154,7 @@ internal sealed partial class GtaFurFamily
 
 internal sealed partial class GtaCableFamily
 {
-    /// <summary>The bytes of Gta5/cable.wgsl's Cable uniform, the start of the material's.</summary>
+    /// <summary>The bytes of Gta5/cable.hlsl's Cable uniform, the start of the material's.</summary>
     private const int CableUniformBytes = 64;
 
     private BindGroupLayout? layout;

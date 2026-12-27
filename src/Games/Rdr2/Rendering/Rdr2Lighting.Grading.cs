@@ -4,13 +4,13 @@ using Buffer = HikariHopper.Gpu.Buffer;
 
 namespace HikariHopper.Games.Rdr2.Rendering;
 
-// Red Dead Redemption 2's colour grading: before the exposure, the gradient filter down the screen (Rdr2/grade.wgsl's
+// Red Dead Redemption 2's colour grading: before the exposure, the gradient filter down the screen (Rdr2/grade.hlsl's
 // rdr2_gradient); after the tone map (rdr2_display), in the display's sRGB, the scotopic shift towards the timecycle's
 // night colour where the scene is dark, then its levels table and its weather's (Rdr2Grading.cs), each baked as the game
 // bakes it when its values change. Drawn with only while an RDR2 world's sky is shown (rdr2/tonemap).
 internal sealed partial class Rdr2Lighting
 {
-    // The grading's constants (Rdr2/grade.wgsl's Rdr2Grade): the scotopic colour and its intensity; the scotopic
+    // The grading's constants (Rdr2/grade.hlsl's Rdr2Grade): the scotopic colour and its intensity; the scotopic
     // weight's scale and bias; the gradient filter's top, middle, bottom and extra (Rdr2Gradient).
     internal const int Rdr2GradeBytes = 96;
 

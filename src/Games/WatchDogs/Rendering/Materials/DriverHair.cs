@@ -1,7 +1,7 @@
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// DriverHair's constants and textures for driverhair.wgsl (meta\mesh_driverhair.fx), whose header lists the
+/// DriverHair's constants and textures for driverhair.hlsl (meta\mesh_driverhair.fx), whose header lists the
 /// layout. Its variation from the descriptor's interface: a normal map when NormalTexture1 is set (NORMALMAP), a mask when
 /// SpecularTexture1 is (SPECULARMAP), an alpha map when AlphaTexture1 is and the material is alpha tested (ALPHAMAP),
 /// AlphaTestEnabled for ALPHA_TEST when there is a mask or an alpha map to test (the descriptor's warning; the program

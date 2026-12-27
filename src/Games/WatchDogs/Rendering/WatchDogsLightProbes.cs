@@ -9,8 +9,8 @@ using Texture = HikariHopper.Gpu.Texture;
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// The world's light probes round the camera (probes.wgsl): a window of the fine volumes, 128 m each, within a window of
-/// the coarse ones, 256 m each, read in the background as the camera moves and relit on the GPU (probes_relight.wgsl) as
+/// The world's light probes round the camera (probes.hlsl): a window of the fine volumes, 128 m each, within a window of
+/// the coarse ones, 256 m each, read in the background as the camera moves and relit on the GPU (probes_relight.hlsl) as
 /// they arrive and when the hour changes. Interiors' own volumes aren't read.
 /// </summary>
 internal sealed class WatchDogsLightProbes : IDisposable
@@ -116,7 +116,7 @@ internal sealed class WatchDogsLightProbes : IDisposable
 
     /// <summary>
     /// Moves the windows to the camera, takes in what was read and relights what needs it; <paramref name="light"/> as the
-    /// hour has it, into <paramref name="shown"/>, probes.wgsl's WdProbes.
+    /// hour has it, into <paramref name="shown"/>, probes.hlsl's WdProbes.
     /// </summary>
     internal void Update(CommandEncoder encoder, Vector3 eye, in WatchDogsProbeLight light, Buffer shown)
     {

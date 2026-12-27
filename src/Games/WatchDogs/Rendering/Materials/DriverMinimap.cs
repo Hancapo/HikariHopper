@@ -1,7 +1,7 @@
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// DriverMinimap's constants and textures for driverminimap.wgsl (meta\mesh_driverminimap.fx), whose header
+/// DriverMinimap's constants and textures for driverminimap.hlsl (meta\mesh_driverminimap.fx), whose header
 /// lists the layout. Its variation from the descriptor's interface: DiffuseTexture0 set (USE_DIFFUSETEXTURE0, the world
 /// mode's pattern, on screen or by the map's UVs with UseUVs), DiffuseTexture1 set (USE_DIFFUSETEXTURE1, the grid mode's
 /// pattern). Drawn opaque. The minimap modifier's values are the engine's; they stand in as the plain world map.

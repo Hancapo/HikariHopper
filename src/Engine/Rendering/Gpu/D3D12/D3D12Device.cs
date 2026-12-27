@@ -719,7 +719,7 @@ public sealed unsafe class Device : GpuObject
 
     public PipelineLayout CreatePipelineLayout(in PipelineLayoutDescriptor descriptor) => new(this, descriptor);
 
-    public ShaderModule CreateShaderModuleWGSL(in ShaderModuleWGSLDescriptor descriptor) => new(this, descriptor);
+    public ShaderModule CreateShaderModule(string name) => new(this, name);
 
     public RenderPipeline CreateRenderPipelineSync(in RenderPipelineDescriptor descriptor) => new(this, descriptor);
 

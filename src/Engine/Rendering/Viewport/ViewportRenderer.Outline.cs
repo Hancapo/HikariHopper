@@ -2,7 +2,7 @@ using HikariHopper.Gpu;
 
 namespace HikariHopper.Rendering;
 
-// The outline round the geometries picked in the viewer (Scene/outline.wgsl): their shape drawn into a mask the frame's size,
+// The outline round the geometries picked in the viewer (Scene/outline.hlsl): their shape drawn into a mask the frame's size,
 // all of it, then a pass over the frame that draws the outline just outside the mask, leaving the inside as drawn.
 internal sealed unsafe partial class ViewportRenderer
 {
@@ -43,7 +43,7 @@ internal sealed unsafe partial class ViewportRenderer
                 },
             ],
         });
-        Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "scene/outline", Code = Module("scene/outline") }));
+        Lazy<ShaderModule> shader = new(() => device.CreateShaderModule("scene/outline"));
         maskPipeline = gpu.Pipeline($"outline-mask/{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [sceneLayout] }),

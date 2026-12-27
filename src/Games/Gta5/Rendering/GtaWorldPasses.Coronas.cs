@@ -7,7 +7,7 @@ using HikariHopper.Rendering;
 
 namespace HikariHopper.Games.Gta5.Rendering;
 
-// GTA V's coronas over its world (Gta5/coronas.wgsl), drawn as the game draws them after the world:
+// GTA V's coronas over its world (Gta5/coronas.hlsl), drawn as the game draws them after the world:
 // added into the HDR target in a pass of their own, reading the scene's depth, before the bloom and the tone map. Only
 // with a GTA V sky shown, once the world has given its coronas' textures (ShowWorldCoronas) and the lights to draw
 // them on (SetWorldCoronas).
@@ -162,10 +162,7 @@ internal sealed partial class GtaWorldPasses
                 },
             ],
         });
-        Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
-        {
-            Label = "gta5/coronas", Code = ViewportRenderer.Module("gta5/coronas"),
-        }));
+        Lazy<ShaderModule> shader = new(() => device.CreateShaderModule("gta5/coronas"));
         PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [renderer.SceneLayout, coronaLayout] });
         // Added (BS_Add), over whatever's there; the HDR target's alpha, the sky's cover, is left as it is.
         var add = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.One };

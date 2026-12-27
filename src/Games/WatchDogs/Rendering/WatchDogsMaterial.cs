@@ -9,8 +9,8 @@ using HikariHopper.Rendering;
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// A Watch Dogs material made ready for its type's ported shader: common.wgsl followed by
-/// &lt;type&gt;.wgsl. Its constants are the ones the game's meta\mesh_&lt;type&gt;.fx reads, filled by the
+/// A Watch Dogs material made ready for its type's ported shader: common.hlsl followed by
+/// &lt;type&gt;.hlsl. Its constants are the ones the game's meta\mesh_&lt;type&gt;.fx reads, filled by the
 /// type's mapping (Rendering/WatchDogs/*.cs) from the material file's values, which the game's toolchain stores as the
 /// shader takes them (SpecularPower's z is its x over 8192 in every shipped DriverGeneric), and, for one the file lacks,
 /// from its descriptor's default with the descriptor's op_ transform; and its textures, each read sRGB or linear by its
@@ -22,7 +22,7 @@ namespace HikariHopper.Games.WatchDogs;
 /// </remarks>
 internal sealed class WatchDogsMaterial
 {
-    /// <summary>The bytes of common.wgsl's WdParams: 32 vec4f.</summary>
+    /// <summary>The bytes of common.hlsl's WdParams: 32 vec4f.</summary>
     public const int UniformBytes = 32 * 16;
 
     /// <summary>The texture slots, bound at slot + 2. Terrain needs three atlases and four diffuse/normal pairs.</summary>
@@ -31,7 +31,7 @@ internal sealed class WatchDogsMaterial
 
     internal WatchDogsMaterial(string type) => Type = type;
 
-    /// <summary>The material's descriptor name, which picks its shader (&lt;type&gt;.wgsl).</summary>
+    /// <summary>The material's descriptor name, which picks its shader (&lt;type&gt;.hlsl).</summary>
     public string Type { get; }
 
     public byte[] Uniforms { get; } = new byte[UniformBytes];
@@ -57,7 +57,7 @@ internal sealed class WatchDogsMaterial
 
     /// <summary>
     /// How far its vertices are pulled towards the camera: a distance, plus a share of their distance from it (in
-    /// common.wgsl's vertex stage). Nought for most; WindowLight's against z-fighting with its building.
+    /// common.hlsl's vertex stage). Nought for most; WindowLight's against z-fighting with its building.
     /// </summary>
     public (float Distance, float PerDistance) CameraPull { get; internal set; }
 
@@ -207,7 +207,7 @@ internal sealed class WatchDogsMaterialReader
         return on ? 1 : 0;
     }
 
-    // The framework's vector, v[31]: whether the material is blended, which keeps its alpha (common.wgsl's
+    // The framework's vector, v[31]: whether the material is blended, which keeps its alpha (common.hlsl's
     // wd_output), its pull towards the camera (its vertex stage), and whether it is added (wd_output).
     internal void Finish()
     {

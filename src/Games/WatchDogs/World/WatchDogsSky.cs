@@ -19,7 +19,7 @@ internal sealed record WatchDogsSkyTextures(DictionaryTexture? Moon, DictionaryT
 }
 
 /// <summary>
-/// Watch Dogs' world passes: its sky dome, clouds, sun and moon (sky.wgsl), which its world also reflects and fogs towards;
+/// Watch Dogs' world passes: its sky dome, clouds, sun and moon (sky.hlsl), which its world also reflects and fogs towards;
 /// its water; its lamps' halos; and what its frame is exposed and tone-mapped with.
 /// </summary>
 internal sealed class WatchDogsSky : WorldPasses

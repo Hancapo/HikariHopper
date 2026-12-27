@@ -161,12 +161,6 @@ public struct PipelineLayoutDescriptor
     public bool GroupsByDraw;
 }
 
-public struct ShaderModuleWGSLDescriptor
-{
-    public string? Label;
-    public string Code;
-}
-
 public struct ConstantEntry
 {
     public string Key;

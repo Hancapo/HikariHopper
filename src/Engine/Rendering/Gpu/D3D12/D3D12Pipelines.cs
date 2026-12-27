@@ -13,15 +13,15 @@ using DxgiFormat = Vortice.DXGI.Format;
 
 namespace HikariHopper.Gpu;
 
-// How WebGPU's bindings are laid out on Direct3D 12, matching what tools/ShaderCompiler compiles the shaders for:
+// Direct3D 12 binding layout shared with Shaders/Bindings.hlsli:
 //
 // - a bind group is one range of descriptors in a shader-visible heap, a descriptor table: its bindings in order, the
-//   binding at @group(g) @binding(b) at register b of space g + 1, and, if it has samplers, the buffer of their sampler
+//   binding b of group g at register b of space g + 1, and, if it has samplers, the buffer of their sampler
 //   heap indices last (register t1000), the sampler at binding b at index b;
 // - samplers are made once each into one shader-visible sampler heap that every pipeline sees whole (s0 up, and s2048
 //   up for comparison samplers);
 // - uniform buffers with a dynamic offset are root descriptors, set at the offset when the group is;
-// - Naga's special constants (first vertex and instance, workgroup counts) are three root constants at b0, space 0.
+// - the draw and dispatch constants (first vertex and instance, workgroup counts) are three root constants at b0, space 0.
 
 /// <summary>The shader-visible heaps bind groups' descriptors live in, and the samplers made into them once each.</summary>
 internal sealed unsafe class ShaderHeaps
@@ -451,7 +451,7 @@ public sealed class PipelineLayout : GpuObject
             throw new GpuException("A layout with groups given by each draw has four, on a GPU that has them.");
         var parameters = new List<RootParameter1>
         {
-            // Naga's special constants.
+            // DrawArguments in Bindings.hlsli.
             new(new RootConstants(0, 0, 3), ShaderVisibility.All),
         };
         Tables = new int[Groups.Length];
@@ -508,18 +508,17 @@ public sealed class PipelineLayout : GpuObject
         if (ByDraw)
         {
             // The draw's placements and where its material starts in the heap, in the order a command has them, as Direct3D 12
-            // wants; and the whole heap, as each kind of view the shader compiler has it read as (HEAP_KINDS and
-            // HEAP_UNIFORMS in tools/ShaderCompiler).
+            // wants; and the whole heap, as each type of view declared by the indirect shaders.
             Instances = parameters.Count;
             parameters.Add(new RootParameter1(RootParameterType.ShaderResourceView, new RootDescriptor1(0, DrawInstances + 1, RootDescriptorFlags.DataVolatile),
                 ShaderVisibility.Vertex));
             Material = parameters.Count;
             parameters.Add(new RootParameter1(new RootConstants(1, 0, 1), ShaderVisibility.All));
             var kinds = new List<DescriptorRange1>();
-            for (uint space = 100; space < 107; space++)
+            foreach (uint space in new uint[] { 100, 102, 105 })
                 kinds.Add(new DescriptorRange1(DescriptorRangeType.ShaderResourceView, uint.MaxValue, 0, space, 0,
                     DescriptorRangeFlags.DescriptorsVolatile | DescriptorRangeFlags.DataVolatile));
-            for (uint space = 110; space < 114; space++)
+            for (uint space = 110; space <= 111; space++)
                 kinds.Add(new DescriptorRange1(DescriptorRangeType.ConstantBufferView, uint.MaxValue, 0, space, 0,
                     DescriptorRangeFlags.DescriptorsVolatile | DescriptorRangeFlags.DataVolatile));
             Heap = parameters.Count;
@@ -593,39 +592,21 @@ public sealed class PipelineLayout : GpuObject
     }
 }
 
-/// <summary>The shaders compiled when the app was built (tools/ShaderCompiler), found by a hash of their WGSL.</summary>
+/// <summary>DXIL compiled by tools/ShaderCompiler and embedded in each project by ShaderPack.targets.</summary>
 internal static class ShaderPack
 {
-    private static readonly Lazy<Dictionary<ulong, PackedModule>> Modules = new(Load);
+    private static readonly Lazy<Dictionary<string, PackedModule>> Modules = new(Load);
 
-    internal sealed class PackedModule(string name)
+    internal sealed class PackedModule
     {
-        internal string Name { get; } = name;
-
-        /// <summary>
-        /// Each entry point's DXIL: by its name, for a vertex one the fragment one it was compiled with ("" alone), and
-        /// whether it reads its material from the heap (PipelineLayout.ByDraw).
-        /// </summary>
-        internal Dictionary<(string Entry, string Fragment, bool Heap), byte[]> Entries { get; } = [];
-
-        /// <summary>Each entry point's stage: 0 vertex, 1 fragment, 2 compute.</summary>
-        internal Dictionary<string, byte> Stages { get; } = [];
+        internal Dictionary<(string Entry, bool Heap), byte[]> Entries { get; } = [];
     }
 
-    internal static PackedModule? Find(string code)
-    {
-        ulong hash = 0xcbf2_9ce4_8422_2325;
-        foreach (byte value in Encoding.UTF8.GetBytes(code))
-        {
-            hash ^= value;
-            hash *= 0x0100_0000_01b3;
-        }
-        return Modules.Value.GetValueOrDefault(hash);
-    }
+    internal static PackedModule? Find(string name) => Modules.Value.GetValueOrDefault(name);
 
-    private static Dictionary<ulong, PackedModule> Load()
+    private static Dictionary<string, PackedModule> Load()
     {
-        var modules = new Dictionary<ulong, PackedModule>();
+        var modules = new Dictionary<string, PackedModule>();
         // The engine's, each game's and the tests' own (ViewportRenderer.ShaderAssemblies), and those of any other assembly loaded.
         foreach (System.Reflection.Assembly assembly in HikariHopper.Rendering.ViewportRenderer.ShaderAssemblies.Concat(AppDomain.CurrentDomain.GetAssemblies()).Distinct())
         {
@@ -641,66 +622,61 @@ internal static class ShaderPack
         return modules;
     }
 
-    private static void Read(Stream stream, Dictionary<ulong, PackedModule> modules)
+    private static void Read(Stream stream, Dictionary<string, PackedModule> modules)
     {
         using var reader = new BinaryReader(stream, Encoding.UTF8);
-        if (reader.ReadUInt32() != 0x58444848 || reader.ReadUInt32() != 2)
-            throw new GpuException("The app's compiled shaders are of another version.");
-        uint count = reader.ReadUInt32();
-        for (uint i = 0; i < count; i++)
+        if (reader.ReadUInt32() != 0x58444848 || reader.ReadInt32() != 3)
+            throw new GpuException("Unsupported shader pack version.");
+        int count = reader.ReadInt32();
+        for (int i = 0; i < count; i++)
         {
-            ulong hash = reader.ReadUInt64();
-            var module = new PackedModule(Text(reader));
-            uint entries = reader.ReadUInt32();
-            for (uint e = 0; e < entries; e++)
+            string name = reader.ReadString();
+            var module = new PackedModule();
+            int entries = reader.ReadInt32();
+            for (int e = 0; e < entries; e++)
             {
-                byte stage = reader.ReadByte();
-                bool heap = reader.ReadByte() != 0;
-                string entry = Text(reader), fragment = Text(reader);
-                module.Stages[entry] = stage;
-                module.Entries[(entry, fragment, heap)] = reader.ReadBytes(reader.ReadInt32());
+                string entry = reader.ReadString();
+                bool heap = reader.ReadBoolean();
+                module.Entries.Add((entry, heap), reader.ReadBytes(reader.ReadInt32()));
             }
-            modules[hash] = module;
+            modules.Add(name, module);
         }
-
-        static string Text(BinaryReader reader) => Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadUInt16()));
     }
 }
 
 public sealed class ShaderModule : GpuObject
 {
-    internal ShaderModule(Device device, in ShaderModuleWGSLDescriptor descriptor)
+    private readonly ShaderPack.PackedModule? packed;
+
+    internal ShaderModule(Device device, string name)
     {
-        Label = descriptor.Label ?? "a shader module";
-        Packed = ShaderPack.Find(descriptor.Code ?? "");
-        if (Packed is null)
-            device.Error(ErrorType.Validation, $"{Label} wasn't compiled when the app was built: Direct3D 12 draws only with the modules in the engine's and the games' modules lists.");
+        Label = name;
+        packed = ShaderPack.Find(name);
+        if (packed is null)
+            device.Error(ErrorType.Validation, $"No compiled shader module named {name}. Check the shader manifest.");
     }
 
     internal string Label { get; }
 
-    internal ShaderPack.PackedModule? Packed { get; }
-
-    /// <summary>
-    /// An entry point's DXIL: for a vertex one, the build made with the given fragment entry point if there is one; with
-    /// <paramref name="heap"/>, the one that reads its material from the heap, if it reads one.
-    /// </summary>
-    internal byte[]? Find(byte stage, string? entry, string? fragment = null, bool heap = false)
+    internal byte[]? Find(string prefix, string? entry, bool heap = false)
     {
-        if (Packed is null)
+        if (packed is null)
             return null;
         if (entry is null)
         {
-            // WebGPU's default: the module's one entry point of the stage.
-            string[] ofStage = [.. Packed.Stages.Where(pair => pair.Value == stage).Select(pair => pair.Key)];
-            if (ofStage.Length != 1)
-                return null;
-            entry = ofStage[0];
+            // An omitted entry point is valid only for a module with one shader of this stage.
+            foreach (var key in packed.Entries.Keys)
+            {
+                if (key.Heap || !key.Entry.StartsWith(prefix, StringComparison.Ordinal))
+                    continue;
+                if (entry is not null)
+                    return null;
+                entry = key.Entry;
+            }
         }
-        // As the shader compiler leaves out what's the same: the heap's build for the plain one, the paired for the one alone.
-        return heap && Packed.Entries.TryGetValue((entry, fragment ?? "", true), out byte[]? code)
-            || Packed.Entries.TryGetValue((entry, fragment ?? "", false), out code)
-            || Packed.Entries.TryGetValue((entry, "", false), out code) ? code : null;
+        if (entry is null || !entry.StartsWith(prefix, StringComparison.Ordinal))
+            return null;
+        return packed.Entries.GetValueOrDefault((entry, heap));
     }
 
     private protected override void Release()
@@ -822,10 +798,8 @@ public sealed class RenderPipeline : GpuObject
         Layout = descriptor.Layout ?? throw new GpuException("A render pipeline needs a layout.");
         VertexState vertex = descriptor.Vertex;
         FragmentState? fragment = descriptor.Fragment;
-        // The vertex stage as compiled with its fragment stage, when both are of one module.
-        string? pairedWith = fragment is { } paired && paired.Module == vertex.Module ? paired.EntryPoint : null;
-        byte[]? vertexCode = vertex.Module.Find(0, vertex.EntryPoint, pairedWith, Layout.ByDraw);
-        byte[]? fragmentCode = fragment is { } f ? f.Module.Find(1, f.EntryPoint, heap: Layout.ByDraw) : null;
+        byte[]? vertexCode = vertex.Module.Find("vs_", vertex.EntryPoint, Layout.ByDraw);
+        byte[]? fragmentCode = fragment is { } f ? f.Module.Find("fs_", f.EntryPoint, heap: Layout.ByDraw) : null;
         string label = descriptor.Label ?? $"{vertex.Module.Label} {vertex.EntryPoint}";
         if (vertexCode is null || (fragment is not null && fragmentCode is null))
         {
@@ -966,7 +940,7 @@ public sealed class ComputePipeline : GpuObject
         Layout = descriptor.Layout ?? throw new GpuException("A compute pipeline needs a layout.");
         ComputeState compute = descriptor.Compute;
         string label = descriptor.Label ?? $"{compute.Module.Label} {compute.EntryPoint}";
-        byte[]? code = compute.Module.Find(2, compute.EntryPoint);
+        byte[]? code = compute.Module.Find("cs_", compute.EntryPoint);
         if (code is null)
         {
             device.Error(ErrorType.Validation, $"The pipeline {label} has no compiled shader for {compute.EntryPoint}.");

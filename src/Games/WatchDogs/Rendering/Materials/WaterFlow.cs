@@ -3,7 +3,7 @@ using DogsFury.Materials;
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// WaterFlow's constants and textures for waterflow.wgsl (meta\mesh_waterflow.fx), whose header lists the
+/// WaterFlow's constants and textures for waterflow.hlsl (meta\mesh_waterflow.fx), whose header lists the
 /// layout. Its variation from the descriptor's interface: an overlay when OverlayTexture is set (OVERLAY), masked when
 /// MaskTexture is too (MASK); ReflectionTextureSource 0 ("World static") or a reflection texture override a static
 /// reflection (REFLECTION_STATIC), 1 ("World dynamic") a dynamic one. It always blends by its alpha.
