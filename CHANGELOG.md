@@ -14,6 +14,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - Opened models, collisions and navmeshes in tabs of their own, with their parts on the right and the folder’s other models a Page Down away. Going back to a world from a file leaves it as it was, moved objects included. ([#552](https://github.com/Hancapo/HikariHopper/pull/552))
 - Added a model’s skeleton beside its parts, in a panel now called Details: its bones as a tree, drawn as solid shapes over the model, where a click picks one. Under the tree are the bone’s tag, parent, position, rotation, scale and how far it can turn. ([#600](https://github.com/Hancapo/HikariHopper/pull/600))
+- Added a model’s collision to the Details panel too: its shapes as a tree with their mass, size, materials and bone, drawn as lines over the model, where a click fills one. An eye beside each hides it, and RDR2’s models show their collision for the first time. ([#601](https://github.com/Hancapo/HikariHopper/pull/601))
 - Opened texture dictionaries in tabs of their own, with the folder’s other dictionaries a button away beside the textures. The next one you open replaces a tab in italics; edit the dictionary or double-click its tab to keep it. ([#547](https://github.com/Hancapo/HikariHopper/pull/547), [#551](https://github.com/Hancapo/HikariHopper/pull/551), [#550](https://github.com/Hancapo/HikariHopper/pull/550))
 - Opened text files in tabs of their own, so several can be open and edited at once. Ctrl+Page Down goes to the folder’s next one, and the folder’s text files are a button away beside the text. ([#554](https://github.com/Hancapo/HikariHopper/pull/554))
 - Selected several objects in the world with Ctrl+click or Shift+click, to move, turn, scale and undo them as one. In GTA V you can also pick them in the list of maps, and delete them together. ([#561](https://github.com/Hancapo/HikariHopper/pull/561))
@@ -46,6 +47,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 #### GTA V
 
 - Fixed interiors being too dark or tinted: their walls, floors and ceilings now take the light of the room and its lamps. The view’s exposure, fog and bloom follow the room you’re in, too. ([#590](https://github.com/Hancapo/HikariHopper/pull/590))
+- Fixed the wheels of vehicles and the cylinders of props missing from collisions. ([#601](https://github.com/Hancapo/HikariHopper/pull/601))
 - Fixed square dark patches on the ground at night in the world where there are many lamps, such as Vinewood. ([#589](https://github.com/Hancapo/HikariHopper/pull/589))
 - Fixed dirt and baked shadows looking inverted, such as the black walls of Los Santos Customs. ([#591](https://github.com/Hancapo/HikariHopper/pull/591))
 - Fixed nearly half of the world’s objects and lamps being there twice with the online updates, which made some rooms too bright. The world also draws up to 1.2× faster and uses less memory. ([#592](https://github.com/Hancapo/HikariHopper/pull/592))

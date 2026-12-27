@@ -58,7 +58,7 @@ public sealed class BoneShapesTests
     [Fact]
     public void The_one_picked_and_those_below_it_are_lit()
     {
-        ViewportVertex[] triangles = new BoneShapes([Rig], Box, Vector3.Zero).Build(new BoneShapes.Pick(0, 2)).Shapes;
+        ViewportVertex[] triangles = new BoneShapes([Rig], Box, Vector3.Zero).Build(new ScenePick(0, 2)).Shapes;
         Assert.Contains(triangles, corner => corner.Colour == BoneShapes.Picked);
         Assert.Equal(2 * 24, triangles.Count(corner => corner.Colour == BoneShapes.Below));
         Assert.Equal(2 * 24, triangles.Count(corner => corner.Colour == BoneShapes.Colour));
@@ -87,9 +87,9 @@ public sealed class BoneShapesTests
     public void A_ray_finds_the_bone_it_passes_nearest()
     {
         var shapes = new BoneShapes([Rig], Box, Vector3.Zero);
-        Assert.Equal(new BoneShapes.Pick(0, 1), shapes.At(new Vector3(.01f, -5, 1.5f), Vector3.UnitY));
-        Assert.Equal(new BoneShapes.Pick(0, 2), shapes.At(new Vector3(.5f, -5, 2), Vector3.UnitY));
-        Assert.Equal(new BoneShapes.Pick(0, 4), shapes.At(new Vector3(-.5f, -5, 2), Vector3.UnitY));
+        Assert.Equal(new ScenePick(0, 1), shapes.At(new Vector3(.01f, -5, 1.5f), Vector3.UnitY));
+        Assert.Equal(new ScenePick(0, 2), shapes.At(new Vector3(.5f, -5, 2), Vector3.UnitY));
+        Assert.Equal(new ScenePick(0, 4), shapes.At(new Vector3(-.5f, -5, 2), Vector3.UnitY));
         Assert.Null(shapes.At(new Vector3(.5f, -5, 1), Vector3.UnitY));
         // Behind it.
         Assert.Null(shapes.At(new Vector3(0, -5, 1), -Vector3.UnitY));

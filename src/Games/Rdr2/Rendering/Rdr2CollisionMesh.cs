@@ -22,8 +22,20 @@ internal sealed class Rdr2CollisionMesh
     private readonly Dictionary<ushort, (string Name, uint Colour)> materials = [];
     private Matrix4x4 transform;
     private uint colour;
+    // Drawn as lines (CollisionLines): a round shape has the few that show its form, in place of its faces' edges.
+    private readonly bool lined;
+    private bool round;
 
-    private Rdr2CollisionMesh(ViewportMesh mesh, CollisionMaterialCatalog? catalog) => (this.mesh, this.catalog) = (mesh, catalog);
+    private Rdr2CollisionMesh(ViewportMesh mesh, CollisionMaterialCatalog? catalog, bool lined = false) =>
+        (this.mesh, this.catalog, this.lined) = (mesh, catalog, lined);
+
+    /// <summary>A bound's triangles where <paramref name="transform"/> puts it, relative to <paramref name="origin"/>, for its lines.</summary>
+    public static ViewportMesh Build(Bound bound, Matrix4x4 transform, CollisionMaterialCatalog? catalog, Vector3 origin)
+    {
+        var builder = new Rdr2CollisionMesh(new ViewportMesh(origin), catalog, lined: true);
+        builder.Add(new BoundInstance(bound, transform));
+        return builder.mesh;
+    }
 
     /// <summary>A collision's triangles, relative to the middle of its box; materials named from <paramref name="catalog"/>.</summary>
     public static ViewportMesh Build(RedFury.Ybn.Ybn ybn, CollisionMaterialCatalog? catalog)
@@ -131,16 +143,18 @@ internal sealed class Rdr2CollisionMesh
     private void Select(ushort id)
     {
         if (!materials.TryGetValue(id, out var known))
-        {
-            CollisionMaterialDefinition? definition = catalog?.Find(id);
-            string name = definition?.Name.ToLowerInvariant().Replace('_', ' ') ?? (id == 0 ? "material 0" : $"material 0x{id:X4}");
-            name = char.ToUpperInvariant(name[0]) + name[1..];
-            Vector4 rgb = Colour(id, definition) * 255;
-            uint packed = ViewportMesh.Pack((byte)rgb.X, (byte)rgb.Y, (byte)rgb.Z);
-            materials[id] = known = (name, packed);
-        }
+            materials[id] = known = Material(id, catalog);
         mesh.Mark(mesh.Explain(known.Name, known.Colour, PartHeadings.Materials));
         colour = known.Colour;
+    }
+
+    /// <summary>A material's name as the viewer shows it, and its colour.</summary>
+    internal static (string Name, uint Colour) Material(ushort id, CollisionMaterialCatalog? catalog)
+    {
+        CollisionMaterialDefinition? definition = catalog?.Find(id);
+        string name = definition?.Name.ToLowerInvariant().Replace('_', ' ') ?? (id == 0 ? "material 0" : $"material 0x{id:X4}");
+        Vector4 rgb = Colour(id, definition) * 255;
+        return (char.ToUpperInvariant(name[0]) + name[1..], ViewportMesh.Pack((byte)rgb.X, (byte)rgb.Y, (byte)rgb.Z));
     }
 
     /// <summary>RedFury's colour for a material: its filter group's hue, its own lightness; a stable hue for one unlisted.</summary>
@@ -179,7 +193,7 @@ internal sealed class Rdr2CollisionMesh
     private Vector3 At(Vector3 position) => Vector3.Transform(position, transform);
 
     // Flat triangles and quads, each face its own, with their edges.
-    private void Triangle(Vector3 a, Vector3 b, Vector3 c) => mesh.Triangle(At(a), At(b), At(c), colour);
+    private void Triangle(Vector3 a, Vector3 b, Vector3 c) => mesh.Triangle(At(a), At(b), At(c), colour, edges: !(lined && round));
 
     private void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
     {
@@ -203,6 +217,9 @@ internal sealed class Rdr2CollisionMesh
     // A hemisphere at each end joined by the body; equal ends make a sphere.
     private void Capsule(Vector3 a, Vector3 b, float radius)
     {
+        if (lined)
+            CollisionLines.Capsule(mesh, At(a), At(b), radius, colour);
+        round = true;
         Vector3 axis = b - a, up = axis.LengthSquared() > 1e-12f ? Vector3.Normalize(axis) : Vector3.UnitZ;
         Basis(up, out Vector3 u, out Vector3 v);
         const int rings = 2 * HemisphereRings + 2;
@@ -218,6 +235,7 @@ internal sealed class Rdr2CollisionMesh
             }
         }
         Strip(points, rings);
+        round = false;
     }
 
     private void Cylinder(Vector3 a, Vector3 b, float radius)
@@ -228,6 +246,9 @@ internal sealed class Rdr2CollisionMesh
             mesh.Skip("degenerate cylinder");
             return;
         }
+        if (lined)
+            CollisionLines.Cylinder(mesh, At(a), At(b), radius, colour);
+        round = true;
         Vector3 up = Vector3.Normalize(axis);
         Basis(up, out Vector3 u, out Vector3 v);
         Vector3 Rim(Vector3 center, int s)
@@ -245,6 +266,7 @@ internal sealed class Rdr2CollisionMesh
         foreach (Vector3 center in new[] { a, b })
             for (int s = 0; s < Segments; s++)
                 Triangle(center, Rim(center, s), Rim(center, (s + 1) % Segments));
+        round = false;
     }
 
     private void Plane(Vector3 position, Vector3 normal)

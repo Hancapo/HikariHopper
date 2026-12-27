@@ -34,11 +34,12 @@ internal static class GtaScene
     /// <summary>
     /// Builds one scene of placed drawables, finding textures in the drawables' own dictionaries and then through
     /// <paramref name="lookup"/>. A drawable placed more than once (a wheel at each of its bones) shares its materials,
-    /// as does one using another's (a fragment's wheel, its main drawable's). A fragment's bounds are its physics
-    /// composite, <paramref name="fragmentBound"/>, and its lights its own, <paramref name="fragmentLights"/>.
+    /// as does one using another's (a fragment's wheel, its main drawable's). A fragment's collision is its physics',
+    /// <paramref name="physics"/>, and its lights its own, <paramref name="fragmentLights"/>. The world's don't have what
+    /// the model viewer alone draws over them.
     /// </summary>
-    public static DrawableScene Build(IReadOnlyList<SceneModel> models, TextureLookup lookup, FiveFury.Bounds.Bound? fragmentBound = null,
-        IReadOnlyList<DrawableLight>? fragmentLights = null)
+    public static DrawableScene Build(IReadOnlyList<SceneModel> models, TextureLookup lookup, FiveFury.Yft.PhysicsLod? physics = null,
+        IReadOnlyList<DrawableLight>? fragmentLights = null, bool viewer = true)
     {
         var own = new Dictionary<string, DictionaryTexture>(StringComparer.OrdinalIgnoreCase);
         foreach (TextureDictionary dictionary in models.Select(m => m.Drawable.TextureDictionary).OfType<TextureDictionary>())
@@ -188,14 +189,14 @@ internal static class GtaScene
             Models = [.. models.Select(m => (m.Name, m.Group))],
             Variants = [.. models.Select(m => m.Variant)],
             EmbeddedTextureCount = own.Count,
-            Overlays = GtaOverlays.Build(models, fragmentBound, origin, box.IsEmpty ? 1 : box.Size.Length() / 2, fragmentLights),
+            Overlays = viewer ? GtaOverlays.Build(models, physics, origin, box.IsEmpty ? 1 : box.Size.Length() / 2, fragmentLights) : DrawableOverlays.None,
             Lights = DrawableLights.Of(models, fragmentLights),
             LightCoronas = DrawableLights.CoronasOf(models, fragmentLights),
             LightRules = DrawableLights.RulesOf(models, fragmentLights, lookup),
             Materials = materials,
             Diagnostics = diagnostics,
         };
-        made.Editing = new GtaSceneEditing(made, sources, sourceLists, geometries, () => Build(models, lookup, fragmentBound, fragmentLights),
+        made.Editing = new GtaSceneEditing(made, sources, sourceLists, geometries, () => Build(models, lookup, physics, fragmentLights, viewer),
             (material, paint) => SurfaceMaterial.From(material, Resolve, paint));
         return made;
     }

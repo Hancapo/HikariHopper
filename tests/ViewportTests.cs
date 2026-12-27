@@ -45,19 +45,19 @@ public sealed class ViewportTests
     [Fact]
     public void TheLegendCountsOnlyShapesThatAreDrawn()
     {
-        // A disc isn't drawn: its material isn't in the legend, whose counts stay those of what shows.
+        // A plane isn't drawn: its material isn't in the legend, whose counts stay those of what shows.
         var composite = new BoundComposite();
         var box = new BoundBox(new Aabb3(Vector3.Zero, Vector3.One));
         box.Material.Type = (BoundMaterialType)4;
-        var disc = new BoundDisc(new Vector3(3, 0, 0), 1);
-        disc.Material.Type = (BoundMaterialType)1;
+        var plane = new BoundPlane();
+        plane.Material.Type = (BoundMaterialType)1;
         composite.Children.Add(new BoundChild(box));
-        composite.Children.Add(new BoundChild(disc));
+        composite.Children.Add(new BoundChild(plane));
 
         ViewportMesh mesh = CollisionMesh.Build(new Ybn(composite));
 
         Assert.Equal(12, mesh.TriangleCount);
-        Assert.Equal(1, mesh.Skipped["Disc"]);
+        Assert.Equal(1, mesh.Skipped["Plane"]);
         Assert.Equal([new LegendEntry("Tarmac", ViewportMesh.Pack(129, 118, 154), 1)], mesh.Legend);
     }
 
@@ -778,7 +778,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", ydr));
         Settle(viewer);
         Assert.False(viewer.SkeletonButton.IsEnabled);
-        // C, which drew its edges, does nothing now: the collision is drawn solid, with its edges, with K.
+        // C, which drew its edges, does nothing now: the collision is drawn with K.
         Assert.False(viewer.Shortcut('C'));
         Assert.True(viewer.SolidButton.IsEnabled);
         Assert.False(viewer.OverlayShown(Views.ModelViewer.Overlay.Solid));
@@ -798,9 +798,9 @@ public sealed class ModelViewerTests : ExplorerTestBase
         var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", TestDrawables.Triangle(skeleton: skeleton)));
         Settle(viewer);
         viewer.SetPartsShown(true);
-        Assert.Equal(["Parts", "Skeleton"], viewer.Details.Switch.Sides.Select(side => side.Text));
-        Assert.Equal(["1", "2"], viewer.Details.Switch.Sides.Select(side => side.Note));
-        Assert.False(viewer.Details.SkeletonShown);
+        Assert.Equal(["Parts", "Skeleton", "Collision"], viewer.Details.Switch.Sides.Select(side => side.Text));
+        Assert.Equal(["1", "2", ""], viewer.Details.Switch.Sides.Select(side => side.Note));
+        Assert.Equal(Views.DetailsTab.Parts, viewer.Details.Tab);
         Assert.Empty(viewer.Viewport.Bones);
         // B draws the bones over the model.
         Assert.True(viewer.Shortcut('B'));
@@ -813,7 +813,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
             viewer.Parts.Reveal(node => node.Kind == PartKind.Geometry);
             Assert.NotEmpty(viewer.Viewport.Picked);
             viewer.Details.Switch.Pick(1);
-            Assert.True(viewer.Details.SkeletonShown);
+            Assert.Equal(Views.DetailsTab.Skeleton, viewer.Details.Tab);
             Assert.Equal(1, viewer.Details.Switch.SelectedIndex);
             Assert.True(viewer.SkeletonButton.Sunken);
             Assert.NotEmpty(viewer.Viewport.Bones);
@@ -837,21 +837,65 @@ public sealed class ModelViewerTests : ExplorerTestBase
             // Another model opens at the skeleton too; one without it has its parts, and no other tab.
             var next = new Views.ModelViewer(new ModelFile("tri.ydr", TestDrawables.Triangle(skeleton: skeleton)));
             Settle(next);
-            Assert.True(next.Details.SkeletonShown);
+            Assert.Equal(Views.DetailsTab.Skeleton, next.Details.Tab);
             var plain = new Views.ModelViewer(new ModelFile("tri.ydr", TestDrawables.Triangle()));
             Settle(plain);
-            Assert.False(plain.Details.SkeletonShown);
+            Assert.Equal(Views.DetailsTab.Parts, plain.Details.Tab);
             plain.Details.Switch.Pick(1);
-            Assert.False(plain.Details.SkeletonShown);
+            Assert.Equal(Views.DetailsTab.Parts, plain.Details.Tab);
             Assert.Equal(0, plain.Details.Switch.SelectedIndex);
         }
         finally
         {
             viewer.Details.Switch.Pick(0);
         }
-        Assert.False(viewer.Details.SkeletonShown);
+        Assert.Equal(Views.DetailsTab.Parts, viewer.Details.Tab);
         Assert.Empty(viewer.Viewport.Bones);
         Assert.NotEmpty(viewer.Viewport.Picked);
+    }
+
+    [AvaloniaFact]
+    public void The_details_show_what_a_drawable_collides_with_over_it()
+    {
+        var skeleton = new FiveFury.Drawables.Skeleton();
+        skeleton.Bones.Add(new FiveFury.Drawables.Bone { Name = "root", Tag = 0, Index = 0 });
+        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", TestDrawables.Triangle(bound: true, skeleton: skeleton)));
+        Settle(viewer);
+        viewer.SetPartsShown(true);
+        Assert.Equal(["1", "1", "1"], viewer.Details.Switch.Sides.Select(side => side.Note));
+        Assert.Empty(viewer.Viewport.Overlays);
+        try
+        {
+            viewer.Details.Switch.Pick(2);
+            Assert.Equal(Views.DetailsTab.Collision, viewer.Details.Tab);
+            Assert.True(viewer.SolidButton.Sunken);
+            // The box's edges, and none of it filled till it's picked, as a click on it does.
+            Assert.Equal(12, viewer.Viewport.Overlays.Count);
+            Assert.Empty(viewer.Viewport.Solid);
+            Assert.True(viewer.PickAt(new System.Numerics.Vector3(.8f, .8f, 5), -System.Numerics.Vector3.UnitZ));
+            Assert.Equal("Box", viewer.Details.Collision.PickedShape!.Name);
+            Assert.Equal(36, viewer.Viewport.Solid.Count);
+            Assert.False(viewer.PickAt(new System.Numerics.Vector3(3, 3, 5), -System.Numerics.Vector3.UnitZ));
+            Assert.Empty(viewer.Viewport.Solid);
+            // Hidden, it isn't drawn, and a click goes past it.
+            viewer.Details.Collision.ClickEye(viewer.Details.Collision.Lines[0], alone: false);
+            Assert.Empty(viewer.Viewport.Overlays);
+            Assert.False(viewer.PickAt(new System.Numerics.Vector3(.8f, .8f, 5), -System.Numerics.Vector3.UnitZ));
+            viewer.Details.Collision.ClickEye(viewer.Details.Collision.Lines[0], alone: false);
+            // From one tab to another, what was drawn for the first goes.
+            viewer.Details.Switch.Pick(1);
+            Assert.Empty(viewer.Viewport.Overlays);
+            Assert.NotEmpty(viewer.Viewport.Bones);
+            Assert.False(viewer.SolidButton.Sunken);
+        }
+        finally
+        {
+            viewer.Details.Switch.Pick(0);
+        }
+        Assert.Empty(viewer.Viewport.Bones);
+        // K draws it over the parts.
+        Assert.True(viewer.Shortcut('K'));
+        Assert.Equal(12, viewer.Viewport.Overlays.Count);
     }
 
     [AvaloniaFact]

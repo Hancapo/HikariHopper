@@ -4,9 +4,9 @@ namespace HikariHopper.Rendering;
 
 /// <summary>
 /// What the 3D viewer can draw over a model, through it: its skeletons (<see cref="Skeletons"/>, drawn as
-/// <see cref="BoneShapes"/>); its collision (<see cref="Solid"/>); and its lights, a cross where each shines from in its
-/// colour, with how far it reaches (a sphere's three circles for a point light, a cone for a spot). Segments are relative
-/// to the scene's origin. Each game finds them in its own models.
+/// <see cref="BoneShapes"/>); what it collides with (<see cref="Collisions"/>, drawn as <see cref="CollisionShapes"/>); and
+/// its lights, a cross where each shines from in its colour, with how far it reaches (a sphere's three circles for a point
+/// light, a cone for a spot). Segments are relative to the scene's origin. Each game finds them in its own models.
 /// </summary>
 internal sealed record DrawableOverlays(ViewportSegment[] Lights)
 {
@@ -27,8 +27,8 @@ internal sealed record DrawableOverlays(ViewportSegment[] Lights)
             skeletons[like] = skeleton;
     }
 
-    /// <summary>The collision as the collision viewer draws it: its triangles in their materials' colours, with their edges.</summary>
-    public ViewportVertex[] Solid { get; init; } = [];
+    /// <summary>What a fragment collides with, or each drawable that has a collision.</summary>
+    public IReadOnlyList<SceneCollision> Collisions { get; init; } = [];
 
     internal const float Width = 1.5f;
     private const int CircleSegments = 32;

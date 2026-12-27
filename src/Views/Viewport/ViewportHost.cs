@@ -260,12 +260,17 @@ internal sealed partial class ViewportHost : NativeControlHost
             SetFocus(hwnd);
     }
 
-    /// <summary>Draws these triangles over the drawable, its collision, in place of any before.</summary>
+    /// <summary>Draws these triangles over the drawable, its collision's picked shape, in place of any before.</summary>
     internal void ShowSolid(ViewportVertex[] triangles)
     {
         solid = triangles;
         renderer?.ShowSolid(triangles);
     }
+
+    /// <summary>The corners of the collision's picked shape, three a triangle, and the lines drawn over the drawable; for tests.</summary>
+    internal IReadOnlyList<ViewportVertex> Solid => solid;
+
+    internal IReadOnlyList<ViewportSegment> Overlays => overlays;
 
     /// <summary>Draws a skeleton's shapes over the drawable, in place of any before.</summary>
     internal void ShowBones(ViewportVertex[] triangles)

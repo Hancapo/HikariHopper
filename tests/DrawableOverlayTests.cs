@@ -33,8 +33,8 @@ public sealed class DrawableOverlayTests
 
     private static readonly Vector3 Origin = new(0, 0, 1);
 
-    private static DrawableOverlays Build(Bound? fragmentBound = null) =>
-        GtaOverlays.Build([new SceneModel("rig", Rig(), Matrix4x4.CreateTranslation(5, 0, 0))], fragmentBound, Origin, 2);
+    private static DrawableOverlays Build(FiveFury.Yft.PhysicsLod? physics = null) =>
+        GtaOverlays.Build([new SceneModel("rig", Rig(), Matrix4x4.CreateTranslation(5, 0, 0))], physics, Origin, 2);
 
     [Fact]
     public void A_skeleton_has_its_bones_as_the_file_has_them_and_where_the_drawable_is_placed()
@@ -84,10 +84,13 @@ public sealed class DrawableOverlayTests
     }
 
     [Fact]
-    public void A_collision_is_its_triangles_where_the_drawable_is_placed()
+    public void A_collision_is_its_shapes_where_the_drawable_is_placed()
     {
-        // A box: twelve triangles.
-        ViewportVertex[] solid = Build().Solid;
+        SceneShape shape = Assert.Single(Assert.Single(Build().Collisions).Shapes);
+        Assert.Equal(("Box", ShapeKind.Box, new Vector3(2)), (shape.Name, shape.Kind, shape.Size));
+        // Twelve triangles, and as many edges: those across its faces aren't drawn.
+        Assert.Equal(12, shape.Edges.Length);
+        ViewportVertex[] solid = shape.Faces;
         Assert.Equal(12 * 3, solid.Length);
         Assert.All(solid, corner =>
         {
@@ -97,9 +100,9 @@ public sealed class DrawableOverlayTests
     }
 
     [Fact]
-    public void A_fragments_physics_bounds_are_drawn_in_place_of_its_drawables()
+    public void A_fragments_physics_are_drawn_in_place_of_its_drawables_bounds()
     {
-        ViewportVertex[] solid = Build(new BoundBox(new Aabb3(new Vector3(-.5f), new Vector3(.5f)))).Solid;
+        ViewportVertex[] solid = Assert.Single(Assert.Single(Build(new FiveFury.Yft.PhysicsLod { CompositeBound = new BoundBox(new Aabb3(new Vector3(-.5f), new Vector3(.5f))) }).Collisions).Shapes).Faces;
         Assert.Equal(12 * 3, solid.Length);
         // The fragment's composite is where the fragment is, not moved with a drawable.
         Assert.All(solid, corner => Assert.InRange(corner.Position.X + Origin.X, -.5f - 1e-4f, .5f + 1e-4f));
@@ -149,7 +152,7 @@ public sealed class DrawableOverlayTests
     {
         DrawableOverlays overlays = GtaOverlays.Build([new SceneModel("plain", new Drawable(), Matrix4x4.Identity)], null, Vector3.Zero, 1);
         Assert.Empty(overlays.Skeletons);
-        Assert.Empty(overlays.Solid);
+        Assert.Empty(overlays.Collisions);
         Assert.Empty(overlays.Lights);
     }
 }

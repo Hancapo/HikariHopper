@@ -21,8 +21,11 @@ internal sealed class CollisionMesh
     private uint colour;
     // The current material's legend name; null when it has none.
     private string? material;
+    // Drawn as lines (CollisionLines): a round shape has the few that show its form, in place of its faces' edges.
+    private readonly bool lined;
+    private bool round;
 
-    private CollisionMesh(ViewportMesh mesh) => this.mesh = mesh;
+    private CollisionMesh(ViewportMesh mesh, bool lined = false) => (this.mesh, this.lined) = (mesh, lined);
 
     /// <summary>The collision's triangles, relative to the middle of its box.</summary>
     public static ViewportMesh Build(Ybn ybn)
@@ -32,10 +35,10 @@ internal sealed class CollisionMesh
         return builder.mesh;
     }
 
-    /// <summary>A bound's triangles where <paramref name="transform"/> puts it, at their own positions (an origin of zero).</summary>
-    public static ViewportMesh Build(Bound bound, Matrix4x4 transform)
+    /// <summary>A bound's triangles where <paramref name="transform"/> puts it, relative to <paramref name="origin"/>, for its lines.</summary>
+    public static ViewportMesh Build(Bound bound, Matrix4x4 transform, Vector3 origin)
     {
-        var builder = new CollisionMesh(new ViewportMesh(Vector3.Zero));
+        var builder = new CollisionMesh(new ViewportMesh(origin), lined: true);
         builder.Add(bound, transform);
         return builder.mesh;
     }
@@ -101,6 +104,16 @@ internal sealed class CollisionMesh
                 Vector3 half = Vector3.UnitY * Math.Max(capsule.SphereRadius - capsule.Margin, 0);
                 Capsule(center - half, center + half, capsule.Radius);
                 break;
+            // Along local Y too, as wide as its box.
+            case BoundCylinder cylinder:
+                Vector3 end = Vector3.UnitY * (cylinder.Height / 2);
+                Cylinder(center - end, center + end, cylinder.Radius);
+                break;
+            // A wheel: flat across local X, as thick as its margin on either side.
+            case BoundDisc disc when disc.Margin > 0:
+                Vector3 side = Vector3.UnitX * disc.Margin;
+                Cylinder(center - side, center + side, disc.SphereRadius);
+                break;
             default:
                 mesh.Skip(bound.Type.ToString());
                 break;
@@ -156,7 +169,7 @@ internal sealed class CollisionMesh
     }
 
     private void Triangle(Vector3 a, Vector3 b, Vector3 c) =>
-        mesh.Triangle(Vector3.Transform(a, transform), Vector3.Transform(b, transform), Vector3.Transform(c, transform), colour);
+        mesh.Triangle(Vector3.Transform(a, transform), Vector3.Transform(b, transform), Vector3.Transform(c, transform), colour, edges: !(lined && round));
 
     private void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
     {
@@ -182,6 +195,9 @@ internal sealed class CollisionMesh
     // A hemisphere at each end joined by a cylinder; equal ends make a sphere.
     private void Capsule(Vector3 a, Vector3 b, float radius)
     {
+        if (lined)
+            CollisionLines.Capsule(mesh, Vector3.Transform(a, transform), Vector3.Transform(b, transform), radius, colour);
+        round = true;
         Vector3 axis = b - a, up = axis.LengthSquared() > 1e-12f ? Vector3.Normalize(axis) : Vector3.UnitZ;
         Basis(up, out Vector3 u, out Vector3 v);
         const int rings = 2 * HemisphereRings + 2;
@@ -197,6 +213,7 @@ internal sealed class CollisionMesh
             }
         }
         Strip(points, rings);
+        round = false;
     }
 
     private void Cylinder(Vector3 a, Vector3 b, float radius)
@@ -207,6 +224,9 @@ internal sealed class CollisionMesh
             mesh.Skip("cylinder with no length");
             return;
         }
+        if (lined)
+            CollisionLines.Cylinder(mesh, Vector3.Transform(a, transform), Vector3.Transform(b, transform), radius, colour);
+        round = true;
         Vector3 up = Vector3.Normalize(axis);
         Basis(up, out Vector3 u, out Vector3 v);
         Vector3 Rim(Vector3 center, int s)
@@ -226,6 +246,7 @@ internal sealed class CollisionMesh
             Triangle(a, Rim(a, s), Rim(a, (s + 1) % Segments));
             Triangle(b, Rim(b, (s + 1) % Segments), Rim(b, s));
         }
+        round = false;
     }
 
     private void Strip(Vector3[,] points, int rings)
