@@ -101,7 +101,7 @@ public sealed class PickingTests
     }
 
     [Fact]
-    public void The_picked_geometry_is_outlined_in_the_accent_on_the_gpu()
+    public void The_picked_geometry_is_outlined_and_bones_are_drawn_over_the_model_on_the_gpu()
     {
         GpuDevice gpu;
         try
@@ -116,7 +116,9 @@ public sealed class PickingTests
         }
         const int Size = 128;
         DrawableScene scene = FragmentViewerTests.DamagedScene();
-        byte[] plain, outlined;
+        byte[] plain, outlined, boned;
+        // A bone across the model, two units long.
+        var skeleton = new SceneSkeleton("rig", [.. new[] { 1f, 3 }.Select((x, i) => new SceneBone(i, i - 1, $"bone{i}", i, default, Quaternion.Identity, Vector3.One, new Vector3(x, .5f, .2f)))]);
         (HikariHopper.Gpu.ErrorType Type, string Message) result;
         bool bgra;
         lock (gpu.Gate)
@@ -163,6 +165,10 @@ public sealed class PickingTests
             outlined = Draw();
             renderer.Pick([]);
             Assert.Equal(plain, Draw());
+            renderer.ShowBones(new BoneShapes([skeleton], scene.Box, scene.Origin).Build(new BoneShapes.Pick(0, 0)).Shapes);
+            boned = Draw();
+            renderer.ShowBones([]);
+            Assert.Equal(plain, Draw());
             target.Destroy();
             renderer.Dispose();
             result = gpu.Device.PopErrorScopeSync(10_000_000_000);
@@ -184,5 +190,15 @@ public sealed class PickingTests
         Assert.True(accent > 20, $"{accent} accent pixels of {changed} changed");
         Assert.Equal(changed, accent);
         Assert.True(changed < Size * Size / 3, $"{changed} pixels changed");
+
+        // The picked bone is over the model, in the selection's green.
+        int green = 0;
+        for (int at = 0; at < plain.Length; at += 4)
+        {
+            (int r, int g, int b) = bgra ? (boned[at + 2], boned[at + 1], boned[at]) : (boned[at], boned[at + 1], boned[at + 2]);
+            if (!plain.AsSpan(at, 4).SequenceEqual(boned.AsSpan(at, 4)) && g > r && g > b + 20)
+                green++;
+        }
+        Assert.InRange(green, 20, Size * Size / 4);
     }
 }

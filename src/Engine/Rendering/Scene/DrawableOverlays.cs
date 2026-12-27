@@ -3,38 +3,35 @@ using System.Numerics;
 namespace HikariHopper.Rendering;
 
 /// <summary>
-/// What the 3D viewer can draw over a model, through it: its skeleton, each bone to its parent with a small cross at
-/// each joint; its collision (<see cref="Solid"/>); and its lights, a cross where each shines from in its colour, with
-/// how far it reaches (a sphere's three circles for a point light, a cone for a spot). Segments are relative to the
-/// scene's origin. Each game finds them in its own models.
+/// What the 3D viewer can draw over a model, through it: its skeletons (<see cref="Skeletons"/>, drawn as
+/// <see cref="BoneShapes"/>); its collision (<see cref="Solid"/>); and its lights, a cross where each shines from in its
+/// colour, with how far it reaches (a sphere's three circles for a point light, a cone for a spot). Segments are relative
+/// to the scene's origin. Each game finds them in its own models.
 /// </summary>
-internal sealed record DrawableOverlays(ViewportSegment[] Skeleton, ViewportSegment[] Lights)
+internal sealed record DrawableOverlays(ViewportSegment[] Lights)
 {
-    public static readonly DrawableOverlays None = new([], []);
+    public static readonly DrawableOverlays None = new([]);
+
+    /// <summary>The drawables' skeletons, each once: pieces that share one, or have the same bones, give one.</summary>
+    public IReadOnlyList<SceneSkeleton> Skeletons { get; init; } = [];
+
+    /// <summary>Adds a skeleton, or with one like it there already keeps the first by name: of a character's heads, the one shown first.</summary>
+    internal static void Add(List<SceneSkeleton> skeletons, SceneSkeleton skeleton)
+    {
+        if (skeleton.Bones.Count == 0)
+            return;
+        int like = skeletons.FindIndex(skeleton.Same);
+        if (like < 0)
+            skeletons.Add(skeleton);
+        else if (string.CompareOrdinal(skeleton.Name, skeletons[like].Name) < 0)
+            skeletons[like] = skeleton;
+    }
 
     /// <summary>The collision as the collision viewer draws it: its triangles in their materials' colours, with their edges.</summary>
     public ViewportVertex[] Solid { get; init; } = [];
 
-    internal static readonly uint BoneColour = ViewportMesh.Pack(150, 200, 255);
     internal const float Width = 1.5f;
     private const int CircleSegments = 32;
-
-    /// <summary>
-    /// A skeleton given as its joints, each with its parent's, if it has one: a cross at each, a line to its parent,
-    /// sized for a scene of <paramref name="radius"/>.
-    /// </summary>
-    public static DrawableOverlays Bones(IEnumerable<(Vector3 Joint, Vector3? Parent)> bones, Vector3 origin, float radius)
-    {
-        var skeleton = new ViewportMesh(origin);
-        float joint = Math.Max(radius, .1f) * .012f;
-        foreach (var (at, parent) in bones)
-        {
-            Cross(skeleton, at, joint, BoneColour);
-            if (parent is { } to)
-                skeleton.Line(to, at, BoneColour, Width);
-        }
-        return new(skeleton.SegmentArray(), []);
-    }
 
     /// <summary>
     /// A light: a cross where it shines from, in its colour, with how far it reaches: a sphere's three circles, or for a

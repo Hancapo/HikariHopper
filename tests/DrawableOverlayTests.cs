@@ -37,14 +37,50 @@ public sealed class DrawableOverlayTests
         GtaOverlays.Build([new SceneModel("rig", Rig(), Matrix4x4.CreateTranslation(5, 0, 0))], fragmentBound, Origin, 2);
 
     [Fact]
-    public void A_skeleton_draws_each_bone_to_its_parent_with_a_cross_at_each_joint()
+    public void A_skeleton_has_its_bones_as_the_file_has_them_and_where_the_drawable_is_placed()
     {
-        ViewportSegment[] skeleton = Build().Skeleton;
-        // Two joints of three lines each, and the one bone between them, where the drawable is placed.
-        Assert.Equal(7, skeleton.Length);
-        Assert.All(skeleton, segment => Assert.Equal(DrawableOverlays.BoneColour, segment.Colour));
-        Assert.Equal(new Vector3(5, 0, 0) - Origin, skeleton[6].A);
-        Assert.Equal(new Vector3(5, 0, 2) - Origin, skeleton[6].B);
+        SceneSkeleton skeleton = Assert.Single(Build().Skeletons);
+        Assert.Equal(["root", "arm"], skeleton.Bones.Select(bone => bone.Name));
+        Assert.Equal((10, 1, 0), (skeleton.Bones[1].Tag, skeleton.Bones[1].Index, skeleton.Bones[1].Parent));
+        Assert.Equal(new Vector3(0, 0, 2), skeleton.Bones[1].Position);
+        Assert.Equal(new Vector3(5, 0, 2), skeleton.Bones[1].At);
+        Assert.Equal([0], skeleton.Roots);
+        Assert.Equal([1], skeleton.Under(0));
+    }
+
+    [Fact]
+    public void A_bones_flags_say_what_it_can_do_and_its_joint_how_far()
+    {
+        Drawable rig = Rig();
+        rig.Skeleton!.Bones[1].Flags = BoneFlags.RotateZ | BoneFlags.RotateX | BoneFlags.LimitRotation | BoneFlags.TranslateY | BoneFlags.LimitTranslation;
+        var limit = new JointRotationLimit { BoneId = 10, UseEulerAngles = 1 };
+        (limit.ControlPoints[0], limit.ControlPoints[1]) = (Angles(-10, 0, -72), Angles(20, 0, 0));
+        rig.Joints = new DrawableJoints();
+        rig.Joints.RotationLimits.Add(limit);
+        SceneBone arm = Assert.Single(GtaOverlays.Build([new SceneModel("rig", rig, Matrix4x4.Identity)], null, Origin, 2).Skeletons).Bones[1];
+        Assert.Equal((BoneAxes.X | BoneAxes.Z, true), (arm.Rotates.Axes, arm.Rotates.Limited));
+        Assert.True(Vector3.Distance(new Vector3(-10, 0, -72), arm.Rotates.Least!.Value) < .001f);
+        Assert.True(Vector3.Distance(new Vector3(20, 0, 0), arm.Rotates.Most!.Value) < .001f);
+        // Limited, but the file doesn't say by how much.
+        Assert.Equal(new BoneFreedom(BoneAxes.Y, true), arm.Slides);
+        Assert.Equal(default, arm.Scales);
+
+        static JointControlPoint Angles(float x, float y, float z) => new() { MaxSwing = x * MathF.PI / 180, MinTwist = y * MathF.PI / 180, MaxTwist = z * MathF.PI / 180 };
+    }
+
+    [Fact]
+    public void Pieces_with_the_same_bones_have_one_skeleton()
+    {
+        // As a character's head and torso, each with a skeleton of its own.
+        // The other head calls its bones another way, with the same tags: the first head's names are kept.
+        Drawable other = Rig();
+        other.Skeleton!.Bones[1].Name = "arm_001";
+        DrawableOverlays overlays = GtaOverlays.Build([new SceneModel("head_001", other, Matrix4x4.Identity), new SceneModel("head_000", Rig(), Matrix4x4.Identity)], null, Vector3.Zero, 2);
+        Assert.Equal(("head_000", "arm"), (Assert.Single(overlays.Skeletons).Name, overlays.Skeletons[0].Bones[1].Name));
+        // Another's bones aren't.
+        Drawable tail = Rig();
+        tail.Skeleton!.Bones[1].Tag = 11;
+        Assert.Equal(2, GtaOverlays.Build([new SceneModel("a", Rig(), Matrix4x4.Identity), new SceneModel("b", tail, Matrix4x4.Identity)], null, Vector3.Zero, 2).Skeletons.Count);
     }
 
     [Fact]
@@ -92,7 +128,7 @@ public sealed class DrawableOverlayTests
         DrawableOverlays overlays = GtaOverlays.Build(
             [new SceneModel("car", owner, Matrix4x4.Identity), new SceneModel("wheel_lf", wheel, Matrix4x4.CreateTranslation(1, 1, 0), "Wheels")],
             null, Vector3.Zero, 2);
-        Assert.Equal(7, overlays.Skeleton.Length);
+        Assert.Equal("car", Assert.Single(overlays.Skeletons).Name);
     }
 
     [Fact]
@@ -112,7 +148,7 @@ public sealed class DrawableOverlayTests
     public void A_drawable_without_them_has_no_overlays()
     {
         DrawableOverlays overlays = GtaOverlays.Build([new SceneModel("plain", new Drawable(), Matrix4x4.Identity)], null, Vector3.Zero, 1);
-        Assert.Empty(overlays.Skeleton);
+        Assert.Empty(overlays.Skeletons);
         Assert.Empty(overlays.Solid);
         Assert.Empty(overlays.Lights);
     }

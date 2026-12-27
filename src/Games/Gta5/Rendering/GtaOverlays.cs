@@ -22,7 +22,7 @@ internal static class GtaOverlays
         IReadOnlyList<DrawableLight>? fragmentLights = null)
     {
         var drawn = new HashSet<Skeleton>(ReferenceEqualityComparer.Instance);
-        var skeleton = new ViewportMesh(origin);
+        var skeletons = new List<SceneSkeleton>();
         var lights = new ViewportMesh(origin);
         var solid = new List<ViewportVertex>();
         float joint = Math.Max(radius, .1f) * .012f;
@@ -31,14 +31,8 @@ internal static class GtaOverlays
             Drawable drawable = model.Drawable;
             Matrix4x4[]? bones = drawable.Skeleton?.DeriveAbsoluteTransforms();
             if (drawable.Skeleton is { } rig && bones is not null && model.Group is null && drawn.Add(rig))
-                for (int i = 0; i < rig.Bones.Count && i < bones.Length; i++)
-                {
-                    Vector3 at = (bones[i] * model.Transform).Translation;
-                    DrawableOverlays.Cross(skeleton, at, joint, DrawableOverlays.BoneColour);
-                    int parent = rig.Bones[i].ParentIndex;
-                    if (parent >= 0 && parent < bones.Length)
-                        skeleton.Line((bones[parent] * model.Transform).Translation, at, DrawableOverlays.BoneColour, DrawableOverlays.Width);
-                }
+                DrawableOverlays.Add(skeletons, new SceneSkeleton(model.Name, [.. rig.Bones.Take(bones.Length).Select((bone, i) =>
+                    BoneOf(bone, i, (bones[i] * model.Transform).Translation, drawable.Joints))]));
             if (fragmentBound is null && drawable.Bound is { } bound)
                 Collision(solid, bound, model.Transform, origin);
             foreach (DrawableLight light in drawable.Lights)
@@ -53,7 +47,39 @@ internal static class GtaOverlays
             foreach (DrawableLight light in fragmentLights)
                 Light(lights, light.Attributes, BoneOf(main.Drawable, bones, light.Attributes.BoneTag) * main.Transform, joint);
         }
-        return new DrawableOverlays(skeleton.SegmentArray(), lights.SegmentArray()) { Solid = [.. solid] };
+        return new DrawableOverlays(lights.SegmentArray()) { Skeletons = skeletons, Solid = [.. solid] };
+    }
+
+    private static SceneBone BoneOf(Bone bone, int index, Vector3 at, DrawableJoints? joints)
+    {
+        // The flags' channels, three bits each for X, Y and Z with whether they're limited in the fourth.
+        BoneFreedom Free(int first, (Vector3 Least, Vector3 Most)? limits)
+        {
+            int bits = (int)bone.Flags >> first;
+            bool limited = (bits & 8) != 0;
+            return new BoneFreedom((BoneAxes)(bits & 7), limited, limited ? limits?.Least : null, limited ? limits?.Most : null);
+        }
+        (Vector3, Vector3)? Of(List<JointVectorLimit>? all) => all?.Find(limit => limit.BoneId == bone.Tag) is { } limit ? (limit.Minimum, limit.Maximum) : null;
+        return new SceneBone(index, bone.ParentIndex, bone.Name is { Length: > 0 } name ? name : $"bone_{index}", bone.Tag,
+            bone.Translation, bone.Rotation, bone.Scale, at,
+            Free(0, joints?.RotationLimits.Find(limit => limit.BoneId == bone.Tag) is { } turn ? Angles(turn) : null),
+            Free(4, Of(joints?.TranslationLimits)), Free(8, Of(joints?.ScaleLimits)));
+    }
+
+    /// <summary>
+    /// How far a joint turns about each axis, in degrees; none for one limited another way. Limits given as angles have
+    /// the least about X, Y and Z in the first control point's three numbers, and the most in the second's.
+    /// </summary>
+    internal static (Vector3 Least, Vector3 Most)? Angles(JointRotationLimit limit)
+    {
+        const float Degrees = 180 / MathF.PI;
+        static Vector3 Of(JointControlPoint point) => new(point.MaxSwing, point.MinTwist, point.MaxTwist);
+        if (limit.UseEulerAngles != 0)
+            return (Of(limit.ControlPoints[0]) * Degrees, Of(limit.ControlPoints[1]) * Degrees);
+        if (limit.DegreesOfFreedom != JointDegreesOfFreedom.One)
+            return null;
+        Vector3 a = limit.TwistAxis * limit.TwistLimitMinimum * Degrees, b = limit.TwistAxis * limit.TwistLimitMaximum * Degrees;
+        return (Vector3.Min(a, b), Vector3.Max(a, b));
     }
 
     /// <summary>Where the bone tagged <paramref name="tag"/> is, which a light moves with; the drawable's origin without one.</summary>

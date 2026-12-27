@@ -85,6 +85,9 @@ internal sealed class ObjectProperties : Border
     private static readonly IBrush YInk = new SolidColorBrush(Color.Parse("#7BC96F"));
     private static readonly IBrush ZInk = new SolidColorBrush(Color.Parse("#5E8BD0"));
 
+    /// <summary>The colours of the letters X, Y and Z before a value.</summary>
+    internal static IReadOnlyList<IBrush> AxisInks { get; } = [XInk, YInk, ZInk];
+
     private readonly Dictionary<ObjectField, ScrubField> fields = [];
     private readonly TextBlock name = Line(Ui.Theme.MonoFont, Ui.Theme.FontSize, Ui.Theme.Text, FontWeight.Bold);
     private readonly TextBlock where = Line(Ui.Theme.MonoFont, Ui.Theme.SmallFontSize, Ui.Theme.TextDim);

@@ -67,6 +67,7 @@ internal sealed partial class ViewportHost : NativeControlHost
     private bool[]? partsShown;
     private ViewportSegment[] overlays = [];
     private ViewportVertex[] solid = [];
+    private ViewportVertex[] bones = [];
     private bool free;
     private long flown;
 
@@ -266,6 +267,16 @@ internal sealed partial class ViewportHost : NativeControlHost
         renderer?.ShowSolid(triangles);
     }
 
+    /// <summary>Draws a skeleton's shapes over the drawable, in place of any before.</summary>
+    internal void ShowBones(ViewportVertex[] triangles)
+    {
+        bones = triangles;
+        renderer?.ShowBones(triangles);
+    }
+
+    /// <summary>The corners of the bones' shapes drawn over the drawable, three a triangle; for tests.</summary>
+    internal IReadOnlyList<ViewportVertex> Bones => bones;
+
     /// <summary>Draws these lines over the drawable (its skeleton, bounds or lights), in place of any before.</summary>
     internal void ShowOverlays(ViewportSegment[] segments)
     {
@@ -403,6 +414,7 @@ internal sealed partial class ViewportHost : NativeControlHost
         picked = [];
         overlays = [];
         solid = [];
+        bones = [];
         shown = null;
         renderer?.Show(drawable);
     }
@@ -520,6 +532,7 @@ internal sealed partial class ViewportHost : NativeControlHost
                 renderer.Pick(picked);
                 renderer.ShowOverlays(overlays);
                 renderer.ShowSolid(solid);
+                renderer.ShowBones(bones);
             }
             else
                 renderer.Show(shown);

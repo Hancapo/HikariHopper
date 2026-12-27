@@ -29,7 +29,6 @@ internal sealed class PartsPanel : UserControl
     private const double Indent = 14;
 
     private readonly StackPanel rows = new();
-    private readonly TextBlock counts = new();
     private readonly HashSet<string> expanded = [];
     private readonly HashSet<string> swept = [];
     private readonly HashSet<string> selected = [];
@@ -49,32 +48,6 @@ internal sealed class PartsPanel : UserControl
     {
         Background = Ui.Theme.AppBg;
         Focusable = true;
-        var title = new TextBlock
-        {
-            Text = "PARTS",
-            FontFamily = Ui.Theme.MonoFont,
-            FontSize = Ui.Theme.SmallFontSize,
-            FontWeight = FontWeight.Bold,
-            LetterSpacing = 1.4,
-            Foreground = Ui.Theme.TextDim,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        counts.FontFamily = Ui.Theme.MonoFont;
-        counts.FontSize = Ui.Theme.SmallFontSize;
-        counts.Foreground = Ui.Theme.TextFaint;
-        counts.VerticalAlignment = VerticalAlignment.Center;
-        counts.HorizontalAlignment = HorizontalAlignment.Right;
-        var header = new Border
-        {
-            Height = Ui.Theme.ListHeaderHeight,
-            Background = Ui.Theme.ListHeaderBg,
-            BorderBrush = Ui.Theme.BorderHard,
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(10, 0, 10, 0),
-            Child = new Panel { Children = { title, counts } },
-        };
-        DockPanel.SetDock(header, Dock.Top);
-
         Filter.PlaceholderText = "Filter parts";
         Filter.LeadingIcon = "search";
         Filter.Height = 26;
@@ -114,9 +87,7 @@ internal sealed class PartsPanel : UserControl
         DockPanel.SetDock(buttons, Dock.Right);
         var tools = new Border
         {
-            Padding = new Thickness(8, 6, 8, 6),
-            BorderBrush = Ui.Theme.BorderHard,
-            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(8, 6, 8, 2),
             Child = new StackPanel { Children = { new DockPanel { Children = { buttons, Filter } }, ModeRow } },
         };
         DockPanel.SetDock(tools, Dock.Top);
@@ -204,7 +175,7 @@ internal sealed class PartsPanel : UserControl
         rows.PointerCaptureLost += (_, _) => EndSweep();
         Content = new DockPanel
         {
-            Children = { header, tools, TexturesRow, Scroller(rows) },
+            Children = { tools, TexturesRow, Scroller(rows) },
         };
         GotFocus += (_, _) => RefreshLater();
         LostFocus += (_, _) => RefreshLater();
@@ -484,8 +455,20 @@ internal sealed class PartsPanel : UserControl
     /// <summary>The rows shown, in order, for tests: each a node and whether it is open.</summary>
     internal IReadOnlyList<(PartNode Node, bool Open)> Rows { get; private set; } = [];
 
-    /// <summary>The header's count: geometries shown of those at this level.</summary>
-    internal string CountText => counts.Text ?? "";
+    /// <summary>Geometries shown of those at this level.</summary>
+    internal string CountText { get; private set; } = "";
+
+    /// <summary>The count as the switch over the panel has it: how many there are, and how many of them show while some don't.</summary>
+    internal string CountNote { get; private set; } = "";
+
+    /// <summary>How many there are, or show, is another.</summary>
+    internal event Action? CountsChanged;
+
+    private void Count(int shown, int total)
+    {
+        (CountText, CountNote) = total == 0 ? ("", "") : ($"{shown} / {total}", shown == total ? $"{total}" : $"{shown}/{total}");
+        CountsChanged?.Invoke();
+    }
 
     /// <summary>The rows selected, in the order they're listed.</summary>
     internal IReadOnlyList<PartNode> Selection => [.. Rows.Select(row => row.Node).Where(node => selected.Contains(node.Key))];
@@ -748,7 +731,7 @@ internal sealed class PartsPanel : UserControl
                     rows.Children.RemoveRange(before, rows.Children.Count - before);
             }
             (int shown, int total) = parts.Counts();
-            counts.Text = $"{shown} / {total}";
+            Count(shown, total);
             if (listed.Count == 0 && filter.Length > 0)
                 rows.Children.Add(new TextBlock
                 {
@@ -761,7 +744,7 @@ internal sealed class PartsPanel : UserControl
         }
         else
         {
-            counts.Text = "";
+            Count(0, 0);
         }
         Rows = listed;
         selected.IntersectWith(listed.Select(row => row.Item1.Key));

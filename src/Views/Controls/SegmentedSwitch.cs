@@ -24,6 +24,12 @@ public sealed class SwitchSide
 
     public string Text { get; set; } = "";
 
+    /// <summary>What it says faintly after its word: how many it has.</summary>
+    public string Note { get; set; } = "";
+
+    /// <summary>Whether it can be asked for; one that can't is faint.</summary>
+    public bool IsEnabled { get; set; } = true;
+
     /// <summary>Its name for screen readers, and what its tooltip says when <see cref="ToolTip"/> is empty.</summary>
     public string Label { get; set; } = "";
 
@@ -143,8 +149,13 @@ public sealed class SegmentedSwitch : Control
     /// <summary>Asks for the next side, wrapping round, as Space does.</summary>
     public void Advance()
     {
-        if (Sides.Count > 0)
-            SideRequested?.Invoke(this, SelectedIndex < 0 ? 0 : (SelectedIndex + 1) % Sides.Count);
+        for (int step = 1; step <= Sides.Count; step++)
+            if ((SelectedIndex < 0 ? step - 1 : (SelectedIndex + step) % Sides.Count) is var next && Sides[next].IsEnabled)
+            {
+                if (next != SelectedIndex)
+                    SideRequested?.Invoke(this, next);
+                return;
+            }
     }
 
     /// <summary>Applies changes made to the sides themselves (their ink, words or widths).</summary>
@@ -240,7 +251,7 @@ public sealed class SegmentedSwitch : Control
     /// <summary>Asks for <paramref name="index"/>, unless it is already in use.</summary>
     private void Request(int index)
     {
-        if (index >= 0 && index < Sides.Count && index != SelectedIndex)
+        if (index >= 0 && index < Sides.Count && index != SelectedIndex && Sides[index].IsEnabled)
             SideRequested?.Invoke(this, index);
     }
 
@@ -309,7 +320,7 @@ public sealed class SegmentedSwitch : Control
     {
         bool enabled = IsEffectivelyEnabled;
         for (int index = 0; index < views.Count; index++)
-            views[index].Paint(!enabled ? null : index == SelectedIndex || index == hovered, enabled);
+            views[index].Paint(!enabled || !Sides[index].IsEnabled ? null : index == SelectedIndex || index == hovered, enabled);
     }
 
     /// <summary>One side as drawn: a glyph or a word, centred in its width.</summary>
@@ -337,12 +348,18 @@ public sealed class SegmentedSwitch : Control
                 Text = side.Text,
                 FontFamily = Ui.Theme.UiFont,
                 FontSize = Ui.Theme.FontSize,
-                HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 IsVisible = side.Text.Length > 0,
             };
+            var words = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { text } };
+            if (side.Note.Length > 0)
+                words.Children.Add(new TextBlock
+                {
+                    Text = side.Note, FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.TextFaint,
+                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 0, 0, 0),
+                });
             // A clear background, so the side takes the pointer for its tooltip.
-            Content = new Panel { Width = side.Width, Background = Brushes.Transparent, Children = { icon, text } };
+            Content = new Panel { Width = side.Width, Background = Brushes.Transparent, Children = { icon, words } };
         }
 
         public Panel Content { get; }

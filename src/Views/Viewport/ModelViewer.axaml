@@ -149,17 +149,15 @@
         </DockPanel>
       </Panel>
 
-      <!-- The parts panel, right of the viewport: it slides open and closed, its content clipped as it does. For a
-           collision or a navmesh it lists what the colours mean: the materials, or the ground and what is drawn on it. -->
+      <!-- The details, right of the viewport: the model's parts or its skeleton. They slide open and closed, their content
+           clipped as they do. For a collision or a navmesh the parts are what the colours mean: the materials, or the
+           ground and what is drawn on it. -->
       <Border Name="PartsSide" DockPanel.Dock="Right" Width="0" ClipToBounds="True">
-        <v:PartsPanel Name="Parts" HorizontalAlignment="Left" />
+        <v:DetailsPanel Name="Details" HorizontalAlignment="Left" />
       </Border>
-      <!-- Its edge, while it's open: dragged, it resizes the panel. The panel's header runs on across it, to the
-           edge's line, so the header is as wide as the panel's body, which is the edge's colour. -->
+      <!-- Its edge, while it's open: dragged, it resizes the panel. -->
       <Panel Name="PartsHandle" DockPanel.Dock="Right" Width="{x:Static ui:Theme.PartsEdgeWidth}" IsVisible="False"
              Background="{x:Static ui:Theme.AppBg}" Cursor="SizeWestEast">
-        <Border Name="PartsHandleHeader" VerticalAlignment="Top" Height="{x:Static ui:Theme.ListHeaderHeight}"
-                Background="{x:Static ui:Theme.ListHeaderBg}" BorderBrush="{x:Static ui:Theme.BorderHard}" BorderThickness="0,0,0,1" />
         <Border Width="1" HorizontalAlignment="Left" Background="{x:Static ui:Theme.BorderHard}" />
       </Panel>
 

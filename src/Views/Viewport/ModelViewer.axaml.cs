@@ -22,7 +22,7 @@ public partial class ModelViewer : UserControl
     private static readonly Serilog.ILogger Logger = Infrastructure.AppLog.For<ModelViewer>();
 
     // The parts tab and the tool strip, over the viewport.
-    internal ViewportPanelTab PartsTab { get; } = new(Dock.Right, "Parts", "boxes", "P");
+    internal ViewportPanelTab PartsTab { get; } = new(Dock.Right, "Details", "boxes", "P");
     private readonly ViewportOverlay partsTab;
     private readonly ViewportOverlay toolStrip;
     private readonly ViewportOverlay gizmo;
@@ -138,7 +138,7 @@ public partial class ModelViewer : UserControl
         PartsHandle.PointerMoved += OnHandleMoved;
         PartsHandle.PointerReleased += (_, e) => EndResize(e.Pointer);
         PartsHandle.PointerCaptureLost += (_, _) => EndResize(null);
-        Parts.Width = partsWidth;
+        Details.Width = partsWidth;
         LodWell.PointerPressed += (_, e) =>
         {
             if (e.GetCurrentPoint(LodWell).Properties.IsLeftButtonPressed)
@@ -191,6 +191,13 @@ public partial class ModelViewer : UserControl
         Parts.SelectionChanged += ShowPicked;
         Viewport.Clicked += (from, direction) => PickAt(from, direction);
         Parts.FrameRequested += FrameParts;
+        Details.TabPicked += () =>
+        {
+            SkeletonWanted = Details.SkeletonShown;
+            FollowTab();
+        };
+        Details.Skeleton.PickChanged += DrawBones;
+        Details.Skeleton.FrameRequested += FrameBone;
         Parts.TexturesRequested += () => OpenTextures();
         SkeletonButton.Click += (_, _) => SetOverlay(Overlay.Skeleton, !skeletonShown);
         SolidButton.Click += (_, _) => SetOverlay(Overlay.Solid, !solidShown);
@@ -310,27 +317,68 @@ public partial class ModelViewer : UserControl
             RefreshToggles();
             return true;
         }
-        ViewportSegment[] segments = Segments(overlay);
-        if (segments.Length == 0)
+        if (!Has(overlay))
             return false;
         if (overlay == Overlay.Skeleton)
             skeletonShown = on;
         else
             lightsShown = on;
-        Viewport.ShowOverlays([.. (skeletonShown ? overlays.Skeleton : []), .. (lightsShown ? overlays.Lights : [])]);
+        DrawBones();
         RefreshToggles();
         return true;
     }
 
-    private ViewportSegment[] Segments(Overlay overlay) => overlay == Overlay.Skeleton ? overlays.Skeleton : overlays.Lights;
+    private bool Has(Overlay overlay) => overlay == Overlay.Skeleton ? overlays.Skeletons.Count > 0 : overlays.Lights.Length > 0;
+
+    // The skeleton's shapes, once they've been asked for.
+    private BoneShapes? bones;
+
+    // Whether the skeleton's tab is what the panel shows, and whether the bones were drawn before it was.
+    private bool onSkeleton, skeletonBefore;
+
+    /// <summary>
+    /// Draws the bones over the model, with the lines to those no shape goes to, and the lights.
+    /// </summary>
+    private void DrawBones()
+    {
+        (ViewportVertex[] shapes, ViewportSegment[] links) = skeletonShown && surfaces is { } scene
+            ? (bones ??= new BoneShapes(overlays.Skeletons, scene.Box, scene.Origin)).Build(onSkeleton ? Details.Skeleton.Picked : null) : ([], []);
+        Viewport.ShowBones(shapes);
+        Viewport.ShowOverlays([.. links, .. (lightsShown ? overlays.Lights : [])]);
+    }
+
+    // The skeleton's tab opened, or left: with it the bones are drawn, and what is picked of the parts is out of the way.
+    // Left, the bones are as they were before.
+    private void FollowTab()
+    {
+        bool now = partsShown && Details.SkeletonShown;
+        if (now == onSkeleton)
+            return;
+        onSkeleton = now;
+        if (now)
+            skeletonBefore = skeletonShown;
+        skeletonShown = now || skeletonBefore;
+        DrawBones();
+        ShowPicked();
+        RefreshToggles();
+    }
+
+    /// <summary>Turns the camera to the bone picked and those below it.</summary>
+    internal void FrameBone()
+    {
+        if (Details.Skeleton.Picked is { } pick)
+            Viewport.Focus(overlays.Skeletons[pick.Skeleton].BoxOf(pick.Bone));
+    }
+
+    /// <summary>The parts panel, in the details.</summary>
+    internal PartsPanel Parts => Details.Parts;
 
     /// <summary>The overlays the model has, each button off when it has none.</summary>
     private void ShowOverlayButtons(DrawableScene scene)
     {
-        overlays = scene.Overlays;
         void Offer(ChromeToolButton button, Overlay overlay, string name, char key)
         {
-            bool has = Segments(overlay).Length > 0;
+            bool has = Has(overlay);
             button.IsEnabled = has;
             ThemedToolTip.Set(button, has ? $"{name}  ({key})" : $"No {name.ToLowerInvariant()}");
         }
@@ -605,7 +653,7 @@ public partial class ModelViewer : UserControl
     internal PartVisibility? Visibility => visibility;
 
     // How wide the parts panel is, kept for the next viewer; and how far it can be dragged.
-    private static double partsWidth = 236;
+    private static double partsWidth = 264;
     private const double MinPartsWidth = 160, MaxPartsWidth = 520;
     private readonly Avalonia.Animation.Transitions PartsSlide =
     [
@@ -637,6 +685,7 @@ public partial class ModelViewer : UserControl
         PartsSide.Transitions = slide ? PartsSlide : null;
         PartsSide.Width = partsShown ? partsWidth : 0;
         PartsTab.IsChecked = partsShown;
+        FollowTab();
         PlaceCard();
         RefreshToggles();
     }
@@ -645,7 +694,7 @@ public partial class ModelViewer : UserControl
     internal void ResizeParts(double width)
     {
         partsWidth = Math.Clamp(width, MinPartsWidth, MaxPartsWidth);
-        Parts.Width = partsWidth;
+        Details.Width = partsWidth;
         if (partsShown)
             PartsSide.Width = partsWidth;
     }
@@ -686,6 +735,14 @@ public partial class ModelViewer : UserControl
     {
         if (visibility is null)
             return false;
+        // On the skeleton's tab a click is on its bones, while they're drawn.
+        if (onSkeleton)
+        {
+            if (!skeletonShown)
+                return false;
+            Details.Skeleton.Pick(bones?.At(from, direction));
+            return Details.Skeleton.Picked is not null;
+        }
         if (visibility.PartAt(from, direction) is int part
             && Parts.Reveal(node => node.Kind == PartKind.Geometry && node.Parts.Count == 1 && node.Parts[0] == part))
             return true;
@@ -699,7 +756,7 @@ public partial class ModelViewer : UserControl
     {
         if (visibility is null)
             return;
-        Viewport.Pick(Parts.Selection.SelectMany(node => node.Parts).Distinct());
+        Viewport.Pick(onSkeleton ? [] : Parts.Selection.SelectMany(node => node.Parts).Distinct());
         ShowCard();
     }
 
@@ -722,7 +779,7 @@ public partial class ModelViewer : UserControl
         // A number being typed goes to the geometry it was typed for, before the card shows another.
         card.FinishTyping();
         FiveFury.Drawables.DrawableMaterial? material = PickedMaterial();
-        if (!cardOpen || material is null)
+        if (!cardOpen || material is null || onSkeleton)
         {
             ShowShaderCard(false);
             return;
@@ -781,7 +838,7 @@ public partial class ModelViewer : UserControl
     /// <summary>Opens the shader values card for the geometry picked; false when it has none to show.</summary>
     internal bool OpenShaderValues()
     {
-        if (EditableMaterial() is null)
+        if (onSkeleton || EditableMaterial() is null)
             return false;
         cardOpen = true;
         ShowCard();
@@ -798,7 +855,7 @@ public partial class ModelViewer : UserControl
     // Escape closes the card first, then goes back to the folder and leaves the file open.
     internal void Escape()
     {
-        if (cardOpen)
+        if (cardOpen && !onSkeleton)
             CloseShaderValues();
         else
             fileTab?.ShowFolder();
@@ -824,7 +881,7 @@ public partial class ModelViewer : UserControl
 
     /// <summary>
     /// Puts the card beside the row it shows, out of the parts panel's edge, its notch at the row's middle and the
-    /// whole of it in the view, below the Parts tab and the axes; with the panel closed, or the row scrolled away,
+    /// whole of it in the view, below the Details tab and the axes; with the panel closed, or the row scrolled away,
     /// under the axes without a notch.
     /// </summary>
     private void PlaceCard(bool force = false)
@@ -1629,7 +1686,7 @@ public partial class ModelViewer : UserControl
     }
 
     /// <summary>
-    /// The viewer's keys, from the viewport or the viewer: P parts, 1 to 4 the level of detail, H shadows, T textures,
+    /// The viewer's keys, from the viewport or the viewer: P details, 1 to 4 the level of detail, H shadows, T textures,
     /// X damaged, B skeleton, K collision, L lights, V orbit or fly, F frame. None is W, A, S, D, Q or E, which the free
     /// camera moves with.
     /// </summary>
@@ -1665,7 +1722,7 @@ public partial class ModelViewer : UserControl
             case 'T':
                 return OpenTextures();
             case 'M':
-                if (cardOpen)
+                if (cardOpen && !onSkeleton)
                 {
                     CloseShaderValues();
                     return true;
@@ -1940,8 +1997,10 @@ public partial class ModelViewer : UserControl
         Parts.Replace(visibility);
         ShowParts();
         overlays = after.Overlays;
-        if (skeletonShown || lightsShown)
-            SetOverlay(skeletonShown ? Overlay.Skeleton : Overlay.Lights, true);
+        bones = null;
+        Details.Use(overlays.Skeletons, Details.SkeletonShown);
+        FollowTab();
+        DrawBones();
         if (solidShown)
             SetOverlay(Overlay.Solid, true);
         ToolTip.SetTip(StatusText, after.Diagnostics.Count > 0 ? string.Join("\n", after.Diagnostics) : null);
@@ -1998,10 +2057,13 @@ public partial class ModelViewer : UserControl
             visibility = new PartVisibility(surfaces);
             ShowLevels(visibility.Stats().Triangles);
             Parts.Parts = visibility;
+            this.surfaces = surfaces;
+            overlays = surfaces.Overlays;
+            Details.Use(overlays.Skeletons, SkeletonWanted);
             ShowPartsPanel(fileTab is not null && PartsWanted, slide: false);
             ShowTextures(surfaces);
             ShowOverlayButtons(surfaces);
-            this.surfaces = surfaces;
+            DrawBones();
             RefreshToggles();
             // What isn't shown as the game shows it, under the status line.
             ToolTip.SetTip(StatusText, surfaces.Diagnostics.Count > 0 ? string.Join("\n", surfaces.Diagnostics) : null);
@@ -2010,6 +2072,7 @@ public partial class ModelViewer : UserControl
         // Nothing of a drawable's shown in the view before it.
         Viewport.Pick([]);
         Viewport.ShowOverlays([]);
+        Viewport.ShowBones([]);
         Viewport.ShowSolid([]);
         Viewport.Show(content.Mesh);
         toolStrip.IsWanted = false;
@@ -2033,6 +2096,7 @@ public partial class ModelViewer : UserControl
     private void ShowNothing()
     {
         Viewport.Show((DrawableScene?)null);
+        Viewport.ShowBones([]);
         gizmo.IsWanted = partsTab.IsWanted = toolStrip.IsWanted = false;
         ShowPartsPanel(false, slide: false);
     }
@@ -2065,7 +2129,7 @@ public partial class ModelViewer : UserControl
     /// <summary>What the parts panel lists for a collision or a navmesh: what its colours mean. None for a drawable.</summary>
     internal MeshParts? Marks => marks;
 
-    /// <summary>The Parts tab, drawn over the viewport's top right in a window of its own.</summary>
+    /// <summary>The Details tab, drawn over the viewport's top right in a window of its own.</summary>
     internal ViewportOverlay PartsTabOverlay => partsTab;
 
     /// <summary>The overlay row, drawn over the viewport's top, centred across it, in a window of its own.</summary>
