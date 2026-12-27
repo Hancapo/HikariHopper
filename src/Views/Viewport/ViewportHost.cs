@@ -510,6 +510,7 @@ internal sealed partial class ViewportHost : NativeControlHost
             ApplyGraphics();
             renderer.Camera.Free = free;
             renderer.WorldShown = world;
+            renderer.OcclusionCulling = true;
             ApplyCorners();
             if (surfaces is not null)
             {

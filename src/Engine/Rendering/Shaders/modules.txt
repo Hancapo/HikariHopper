@@ -21,3 +21,4 @@ post/present = Post/present.wgsl
 
 world/shadow = World/world_instances.wgsl World/world_shadow.wgsl
 world/pick = Scene/scene.wgsl World/world_instances.wgsl World/world_pick.wgsl
+world/depth-tiles = World/world_depth_tiles.wgsl
