@@ -27,20 +27,27 @@ internal static class WitnessScene
         Aabb3 box = mesh.Bounds;
         Vector3 origin = box.IsEmpty ? Vector3.Zero : box.Center;
         int best = surfaces.Length > 0 ? surfaces.Min(surface => surface.Lod) : 0;
-        var built = new SceneGeometry(surfaces.Sum(surface => surface.VertexCount), surfaces.Sum(surface => surface.IndexCount / 3 * 3));
+        int Layers(MeshSurface surface) => materials[surface.Material].Material.Layers(surface.Lod - best);
+        var built = new SceneGeometry(surfaces.Sum(surface => surface.VertexCount * Layers(surface)), surfaces.Sum(surface => surface.IndexCount / 3 * 3 * Layers(surface)));
         var parts = new List<SurfacePart>();
         foreach (MeshSurface surface in surfaces)
         {
-            int baseVertex = built.VertexCount, first = built.IndexCount, count = surface.IndexCount / 3 * 3;
-            Add(built, surface, origin);
+            int baseVertex = built.VertexCount, first = built.IndexCount, triangles = surface.IndexCount / 3 * 3, layers = Layers(surface);
             var indices = new uint[surface.IndexCount];
             surface.ReadIndices(indices);
-            indices.AsSpan(0, count).CopyTo(built.AddIndices(count));
+            for (int layer = 0; layer < layers; layer++)
+            {
+                Add(built, surface, origin, layers == 1 ? null : layer / (layers - 1f));
+                Span<uint> added = built.AddIndices(triangles);
+                for (int i = 0; i < triangles; i++)
+                    added[i] = indices[i] + (uint)(layer * surface.VertexCount);
+            }
+            int count = triangles * layers;
             WitnessMaterial material = materials[surface.Material].Material;
             ScenePasses passes = (material.Drawn ? ScenePasses.Main : 0) | (material.Casts ? ScenePasses.Shadow : 0);
             if (passes == 0)
                 continue;
-            (int used, Vector3 middle) = built.Used(first, count, baseVertex, surface.VertexCount);
+            (int used, Vector3 middle) = built.Used(first, count, baseVertex, surface.VertexCount * layers);
             parts.Add(new SurfacePart(surface.Material, (uint)first, (uint)count, baseVertex, middle, 0, surface.Lod - best, "", surface.Lod == best, used,
                 DrawableScene.CountEdges(built.Indices(first, count)), passes));
         }
@@ -63,7 +70,11 @@ internal static class WitnessScene
         };
     }
 
-    private static void Add(SceneGeometry built, MeshSurface surface, Vector3 origin)
+    // How far a hedge's first layer stands off its mesh, and its last off that, in metres.
+    private const float LayersFrom = .015f, LayersReach = .03f;
+
+    // With the layer of a hedge that's added, 0 for the first to 1 for the last: the game's hedge vertex shader.
+    private static void Add(SceneGeometry built, MeshSurface surface, Vector3 origin, float? layer)
     {
         int count = surface.VertexCount;
         Vector4[]? Read(MeshAttribute attribute)
@@ -82,9 +93,17 @@ internal static class WitnessScene
             Vector4 tangent = new(1, 0, 0, 1);
             if (tangents is not null)
                 tangent = new Vector4(Normalized(new(tangents[v].X, tangents[v].Y, tangents[v].Z), Vector3.UnitX), tangents[v].W < 0 ? -1 : 1);
-            built.Add(new SurfaceVertex(new Vector3(position.X, position.Y, position.Z) - origin, normal, tangent,
+            Vector3 place = new(position.X, position.Y, position.Z);
+            uint colour = colours is null ? uint.MaxValue : SurfaceVertex.Pack(colours[v]);
+            if (layer is { } height)
+            {
+                place += normal * (LayersFrom + LayersReach * height);
+                float grown = colours is null ? 1 : colours[v].X;
+                colour = SurfaceVertex.Pack(new Vector4(grown, height, 0, (1 + grown - height) / 2));
+            }
+            built.Add(new SurfaceVertex(place - origin, normal, tangent,
                 uv is null ? Vector2.Zero : new(uv[v].X, uv[v].Y), lightmap is null ? Vector2.Zero : new(lightmap[v].X, lightmap[v].Y),
-                colours is null ? uint.MaxValue : SurfaceVertex.Pack(colours[v]), colours1 is null ? uint.MaxValue : SurfaceVertex.Pack(colours1[v])));
+                colour, colours1 is null ? uint.MaxValue : SurfaceVertex.Pack(colours1[v])));
         }
     }
 

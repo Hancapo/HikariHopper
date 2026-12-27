@@ -57,7 +57,12 @@ internal sealed class WitnessFamily(ViewportRenderer renderer, string program) :
     protected override string PickModule => "world/pick";
 
     protected override (string Module, string Vertex, int[] Attributes)? MaskedCaster =>
-        program is "foliage" or "vegetation" ? ("witness/shadow-masked", "vs_world_shadow_masked", [0, 3, 5]) : null;
+        program switch
+        {
+            "foliage" or "vegetation" => ("witness/shadow-masked", "vs_world_shadow_masked", [0, 3, 5]),
+            "hedge" => ("witness/shadow-hedge", "vs_world_shadow_masked", [0, 3, 5]),
+            _ => null,
+        };
 
     internal override RenderPipeline ViewerSolid(WitnessSurface material, AlphaMode mode, bool culled, bool reflected) =>
         Pipeline(BothSides ? CullMode.None : CullMode.Back, false);

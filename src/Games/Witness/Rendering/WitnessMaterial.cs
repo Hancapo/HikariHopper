@@ -79,6 +79,20 @@ internal sealed class WitnessMaterial
     public bool Drawn => Type is not (MaterialType.Blocker or MaterialType.ShadowOnly or MaterialType.GrassBlocker or MaterialType.Occluder
         or MaterialType.CollisionOnly);
 
+    /// <summary>
+    /// How many layers it's drawn as, one over another: more than one for a hedge or moss. The game thins a hedge out with
+    /// the distance; here its next level of detail has half of them.
+    /// </summary>
+    public int Layers(int lod)
+    {
+        if (Type != MaterialType.Hedge)
+            return 1;
+        int count = layers == 0 ? 4 : layers < 0 && lod > 0 ? -layers / 2 : Math.Abs(layers);
+        return Math.Clamp(count, 2, 16);
+    }
+
+    private int layers;
+
     /// <summary>Whether it's drawn into the sun's shadow.</summary>
     public bool Casts { get; private init; }
 
@@ -113,6 +127,7 @@ internal sealed class WitnessMaterial
         var material = new WitnessMaterial(source.Type, program)
         {
             ColourMissing = textures[0] is null && source.Layers.Count > 0 && source.Layers[0].Texture is { Length: > 0 },
+            layers = Math.Clamp(source.Order, -16, 16),
             Casts = source.Type == MaterialType.ShadowOnly || (source.Flags & CastsShadow) != 0
                 && program is not ("decal" or "translucent" or "water" or "pool" or "waterfall" or "underwater" or "foam" or "cloud" or "distant" or "distant_foliage")
                 && source.Type is not (MaterialType.Blocker or MaterialType.GrassBlocker or MaterialType.Occluder or MaterialType.CollisionOnly),

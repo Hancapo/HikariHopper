@@ -18,6 +18,7 @@ witness/grate = Scene/scene.wgsl Scene/light.wgsl World/world_instances.wgsl Wit
 witness/foliage = Scene/scene.wgsl Scene/light.wgsl World/world_instances.wgsl Witness/frame.wgsl Witness/common.wgsl Witness/plant.wgsl Witness/foliage.wgsl
 witness/vegetation = Scene/scene.wgsl Scene/light.wgsl World/world_instances.wgsl Witness/frame.wgsl Witness/common.wgsl Witness/plant.wgsl Witness/vegetation.wgsl
 witness/shadow-masked = World/world_instances.wgsl World/world_shadow.wgsl Witness/shadow_masked.wgsl
+witness/shadow-hedge = World/world_instances.wgsl World/world_shadow.wgsl Witness/shadow_hedge.wgsl
 witness/sky = Scene/scene.wgsl Scene/light.wgsl Witness/frame.wgsl Witness/sky.wgsl
 witness/exposure = Scene/scene.wgsl Scene/sky_system.wgsl Post/exposure.wgsl Witness/exposure.wgsl
 witness/tonemap = Scene/scene.wgsl Scene/light.wgsl Post/tonemap.wgsl Witness/tonemap.wgsl
