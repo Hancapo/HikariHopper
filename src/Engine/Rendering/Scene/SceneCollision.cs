@@ -36,6 +36,15 @@ internal sealed record SceneShape(int Parent, string Name, ShapeKind Kind)
 
     public IReadOnlyList<SceneSurface> Surfaces { get; init; } = [];
 
+    /// <summary>Which it is of its file's shapes, for <see cref="CollisionEditing"/>; -1 for a group.</summary>
+    public int Slot { get; init; } = -1;
+
+    /// <summary>Whether the file has it on its own, with nowhere to say where it is.</summary>
+    public bool Alone { get; init; }
+
+    /// <summary>Which of <see cref="Surfaces"/> each of its triangles wears; empty when they're all of one.</summary>
+    public int[] Worn { get; init; } = [];
+
     /// <summary>Its faces and its edges in its materials' colours, relative to the scene's origin.</summary>
     public ViewportVertex[] Faces { get; init; } = [];
 
@@ -52,8 +61,12 @@ internal sealed record SceneShape(int Parent, string Name, ShapeKind Kind)
     public SceneShape Drawn(ViewportMesh mesh, Vector3 origin)
     {
         Vector3 move = mesh.Origin - origin;
+        var places = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (int i = 0; i < Surfaces.Count; i++)
+            places.TryAdd(Surfaces[i].Name, i);
         return this with
         {
+            Worn = Surfaces.Count < 2 ? [] : [.. Enumerable.Range(0, mesh.TriangleCount).Select(face => mesh.MarkOf(face) is { } name && places.TryGetValue(name, out int at) ? at : -1)],
             Faces = [.. mesh.Vertices.Select(corner => corner with { Position = corner.Position + move })],
             Edges = [.. CollisionLines.Of(mesh).Select(line => line with { A = line.A + move, B = line.B + move })],
         };
@@ -68,6 +81,9 @@ internal sealed record ShapeGroup(string Name, int Parent, float? Mass, (int Tag
 internal sealed class SceneCollision(string name, IReadOnlyList<SceneShape> shapes, Vector3 origin) : SceneTree(name, [.. shapes.Select(shape => shape.Parent)])
 {
     public IReadOnlyList<SceneShape> Shapes { get; } = shapes;
+
+    /// <summary>What changes it in its file; none for one that can only be looked at.</summary>
+    public CollisionEditing? Editing { get; set; }
 
     /// <summary>Shapes that hang from nothing, as a drawable's do, named for what they are.</summary>
     public static SceneCollision Loose(string name, IReadOnlyList<SceneShape> shapes, Vector3 origin) => new(name, Named(shapes), origin);
@@ -120,8 +136,9 @@ internal sealed class SceneCollision(string name, IReadOnlyList<SceneShape> shap
 
     public override string NameOf(int item) => Shapes[item].Name;
 
-    public override bool Same(SceneTree other) => other is SceneCollision collision && Count == other.Count
-        && Shapes.Zip(collision.Shapes).All(pair => (pair.First.Parent, pair.First.Name, pair.First.Kind) == (pair.Second.Parent, pair.Second.Name, pair.Second.Kind));
+    // Whatever shapes they are now: one made into another kind is still the same one.
+    public override bool Same(SceneTree other) => other is SceneCollision collision && (Name, Count) == (other.Name, other.Count)
+        && Shapes.Zip(collision.Shapes).All(pair => (pair.First.Parent, pair.First.Slot) == (pair.Second.Parent, pair.Second.Slot));
 
     /// <summary>What's drawn for one: itself, or for a group its shapes.</summary>
     public IEnumerable<int> Drawn(int item) => Shapes[item].Kind == ShapeKind.Group ? Under(item).Where(each => Shapes[each].Piece) : [item];

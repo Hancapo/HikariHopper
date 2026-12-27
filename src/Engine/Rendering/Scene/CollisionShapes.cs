@@ -4,14 +4,14 @@ namespace HikariHopper.Rendering;
 
 /// <summary>
 /// A model's collisions as they're drawn over it: lines in their materials' colours, with the one picked in the
-/// selection's colour, its faces filled.
+/// selection's colour, its faces filled, or only those of one material.
 /// </summary>
 internal sealed class CollisionShapes(IReadOnlyList<SceneCollision> collisions, Vector3 origin)
 {
     private const float PickedWidth = 2;
 
-    /// <summary>The lines of all but those <paramref name="hidden"/>, and the picked one's faces. One picked shows though it's hidden.</summary>
-    public (ViewportVertex[] Faces, ViewportSegment[] Lines) Build(IReadOnlySet<ScenePick> hidden, ScenePick? pick = null)
+    /// <summary>The lines of all but those <paramref name="hidden"/>, and the picked one's faces, those that wear <paramref name="material"/> if it's given. One picked shows though it's hidden.</summary>
+    public (ViewportVertex[] Faces, ViewportSegment[] Lines) Build(IReadOnlySet<ScenePick> hidden, ScenePick? pick = null, string? material = null)
     {
         HashSet<int> picked = pick is { } one && one.Tree < collisions.Count ? [.. collisions[one.Tree].Drawn(one.Item)] : [];
         var lines = new List<ViewportSegment>();
@@ -23,8 +23,16 @@ internal sealed class CollisionShapes(IReadOnlyList<SceneCollision> collisions, 
                 else if (!hidden.Contains(new ScenePick(c, i)))
                     lines.AddRange(collisions[c].Shapes[i].Edges);
         // The fill has no edges of its own: the lines are over it.
-        return ([.. picked.Order().SelectMany(i => collisions[pick!.Value.Tree].Shapes[i].Faces).Select(corner => corner with { Colour = BoneShapes.Picked & 0x00FFFFFF })],
+        return ([.. picked.Order().SelectMany(i => FacesOf(collisions[pick!.Value.Tree].Shapes[i], material)).Select(corner => corner with { Colour = BoneShapes.Picked & 0x00FFFFFF })],
             [.. lines, .. lit]);
+    }
+
+    private static IEnumerable<ViewportVertex> FacesOf(SceneShape shape, string? material)
+    {
+        if (material is null)
+            return shape.Faces;
+        int at = shape.Surfaces.ToList().FindIndex(surface => surface.Name == material);
+        return at < 0 ? [] : shape.Worn.Length == 0 ? shape.Faces : shape.Faces.Where((_, corner) => shape.Worn[corner / 3] == at);
     }
 
     /// <summary>The shape a ray from the scene meets first, of those that show.</summary>

@@ -73,7 +73,7 @@ internal sealed class ScrubField : Border
         text.HorizontalAlignment = range is not null ? HorizontalAlignment.Center : axis.Count > 0 ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         if (axis.Count == 0)
             return;
-        var letters = new TextBlock
+        letters = new TextBlock
         {
             FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false,
         };
@@ -83,8 +83,34 @@ internal sealed class ScrubField : Border
         body.Children.Add(letters);
     }
 
+    private readonly TextBlock? letters;
     private readonly string? pattern;
     private readonly float? step;
+    private readonly bool tight;
+
+    /// <summary>Whether it's one of three in a narrow row: nearer its well's sides, and a long number shown with fewer decimals.</summary>
+    public bool Tight
+    {
+        get => tight;
+        init
+        {
+            tight = value;
+            text.Margin = new Thickness(value ? 5 : 8, 0);
+            letters?.Margin = text.Margin;
+        }
+    }
+
+    // As many characters as there's room for.
+    private const int TightRoom = 6;
+
+    private static string Fitted(string shown, float number)
+    {
+        int point = shown.IndexOf('.');
+        if (shown.Length > TightRoom && point >= 0)
+            shown = number.ToString("0." + new string('#', Math.Max(0, TightRoom - point - 1)), CultureInfo.InvariantCulture);
+        return shown.All(each => each is '-' or '0' or '.') ? "0" : shown;
+    }
+
     private readonly string unit = "";
     private bool mixed;
 
@@ -106,7 +132,8 @@ internal sealed class ScrubField : Border
     /// <summary>Whether it's being dragged.</summary>
     public bool Dragging => dragging;
 
-    private string Shown(float number) => pattern is null ? Segment ? Short(number) : Format(number) : number.ToString(pattern, CultureInfo.InvariantCulture) + unit;
+    private string Shown(float number) => pattern is null ? Segment ? Short(number) : Format(number)
+        : tight ? Fitted(number.ToString(pattern, CultureInfo.InvariantCulture), number) : number.ToString(pattern, CultureInfo.InvariantCulture) + unit;
 
     /// <summary>Whether it is a segment of a vector's joined well.</summary>
     public bool Segment { get; }
@@ -279,7 +306,7 @@ internal sealed class ScrubField : Border
             editor.Resources["TextControlBackground" + state] = Brushes.Transparent;
         editor.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         if (step is not null)
-            editor.Padding = new Thickness(7, 1, 7, 0);
+            editor.Padding = new Thickness(tight ? 4 : 7, 1, tight ? 4 : 7, 0);
         editor.KeyDown += (_, e) =>
         {
             if (e.Key is Key.Enter or Key.Escape)
@@ -325,6 +352,9 @@ internal sealed class ScrubField : Border
         Ended?.Invoke();
         TypingEnded?.Invoke();
     }
+
+    /// <summary>The number as shown, for tests.</summary>
+    internal string Text => text.Text ?? "";
 
     /// <summary>The open field's text box, for tests.</summary>
     internal TextBox? Editor => editor;

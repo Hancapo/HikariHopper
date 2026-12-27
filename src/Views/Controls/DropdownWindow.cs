@@ -128,7 +128,7 @@ internal sealed class DropdownWindow : Window
 
     /// <summary>
     /// Opens <paramref name="body"/> under <paramref name="anchor"/>, its right edge on the anchor's, <paramref name="gap"/>
-    /// below it; none when the anchor isn't in a window.
+    /// below it, or above it where the screen ends sooner; none when the anchor isn't in a window.
     /// </summary>
     public static DropdownWindow? OpenUnder(Control anchor, Control body, double gap)
     {
@@ -140,9 +140,11 @@ internal sealed class DropdownWindow : Window
         Thickness margin = Ui.Theme.MenuShadowMargin;
         body.Measure(Size.Infinity);
         double scale = owner.RenderScaling;
-        double width = body.DesiredSize.Width + margin.Left + margin.Right;
-        dropdown.Position = new PixelPoint((int)Math.Round(corner.X - (width - margin.Right) * scale),
-            (int)Math.Round(corner.Y + (gap - margin.Top) * scale));
+        double width = body.DesiredSize.Width + margin.Left + margin.Right, tall = body.DesiredSize.Height;
+        double top = corner.Y + gap * scale, above = corner.Y - (anchor.Bounds.Height + gap + tall) * scale;
+        if (owner.Screens.ScreenFromPoint(corner)?.WorkingArea is { } screen && top + tall * scale > screen.Bottom && above >= screen.Y)
+            top = above;
+        dropdown.Position = new PixelPoint((int)Math.Round(corner.X - (width - margin.Right) * scale), (int)Math.Round(top - margin.Top * scale));
         dropdown.ShowOver(owner);
         return dropdown;
     }

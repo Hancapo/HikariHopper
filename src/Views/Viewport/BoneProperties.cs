@@ -89,7 +89,7 @@ internal sealed class BoneProperties : DetailProperties
         parent.Foreground = above >= 0 ? Ink : Ui.Theme.TextFaint;
         parent.Cursor = above >= 0 ? new Cursor(StandardCursorType.Hand) : null;
         Put(placement[0], bone.Position, "0.###");
-        Put(placement[1], WorldValuesStrip.EulerDegrees(bone.Rotation), "0.#");
+        Put(placement[1], EulerAngles.Of(bone.Rotation), "0.#");
         Put(placement[2], bone.Scale, "0.###");
         freedoms[0].Show(bone.Rotates);
         freedoms[1].Show(bone.Slides);

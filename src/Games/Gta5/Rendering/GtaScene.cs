@@ -36,10 +36,10 @@ internal static class GtaScene
     /// <paramref name="lookup"/>. A drawable placed more than once (a wheel at each of its bones) shares its materials,
     /// as does one using another's (a fragment's wheel, its main drawable's). A fragment's collision is its physics',
     /// <paramref name="physics"/>, and its lights its own, <paramref name="fragmentLights"/>. The world's don't have what
-    /// the model viewer alone draws over them.
+    /// the model viewer alone draws over them. Those of a file of a known edition, <paramref name="target"/>, can be changed.
     /// </summary>
     public static DrawableScene Build(IReadOnlyList<SceneModel> models, TextureLookup lookup, FiveFury.Yft.PhysicsLod? physics = null,
-        IReadOnlyList<DrawableLight>? fragmentLights = null, bool viewer = true)
+        IReadOnlyList<DrawableLight>? fragmentLights = null, bool viewer = true, FiveFury.GameTarget? target = null)
     {
         var own = new Dictionary<string, DictionaryTexture>(StringComparer.OrdinalIgnoreCase);
         foreach (TextureDictionary dictionary in models.Select(m => m.Drawable.TextureDictionary).OfType<TextureDictionary>())
@@ -189,14 +189,14 @@ internal static class GtaScene
             Models = [.. models.Select(m => (m.Name, m.Group))],
             Variants = [.. models.Select(m => m.Variant)],
             EmbeddedTextureCount = own.Count,
-            Overlays = viewer ? GtaOverlays.Build(models, physics, origin, box.IsEmpty ? 1 : box.Size.Length() / 2, fragmentLights) : DrawableOverlays.None,
+            Overlays = viewer ? GtaOverlays.Build(models, physics, origin, box.IsEmpty ? 1 : box.Size.Length() / 2, fragmentLights, target) : DrawableOverlays.None,
             Lights = DrawableLights.Of(models, fragmentLights),
             LightCoronas = DrawableLights.CoronasOf(models, fragmentLights),
             LightRules = DrawableLights.RulesOf(models, fragmentLights, lookup),
             Materials = materials,
             Diagnostics = diagnostics,
         };
-        made.Editing = new GtaSceneEditing(made, sources, sourceLists, geometries, () => Build(models, lookup, physics, fragmentLights, viewer),
+        made.Editing = new GtaSceneEditing(made, sources, sourceLists, geometries, () => Build(models, lookup, physics, fragmentLights, viewer, target),
             (material, paint) => SurfaceMaterial.From(material, Resolve, paint));
         return made;
     }

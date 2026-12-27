@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
+using HikariHopper.Rendering;
 using HikariHopper.Core;
 
 namespace HikariHopper.Views;
@@ -57,7 +58,7 @@ internal sealed class WorldValuesStrip : Border
         (string label, Vector3 value, string format) = tool switch
         {
             _ when several => ("Middle", position, "0.00"),
-            WorldTool.Rotate => ("Rotation", EulerDegrees(rotation), "0.0°"),
+            WorldTool.Rotate => ("Rotation", EulerAngles.Of(rotation), "0.0°"),
             WorldTool.Scale => ("Scale", scale, "0.00"),
             _ => ("Position", position, "0.00"),
         };
@@ -84,23 +85,4 @@ internal sealed class WorldValuesStrip : Border
     private void Add(string value, IBrush ink) => text.Inlines!.Add(new Run(value) { Foreground = ink });
 
     private void Gap() => text.Inlines!.Add(new Run("   "));
-
-    /// <summary>
-    /// A rotation as angles in degrees about X, Y and Z, applied in that order (as the game's entity rotations read):
-    /// the heading about Z, then the pitch and roll.
-    /// </summary>
-    internal static Vector3 EulerDegrees(Quaternion q)
-    {
-        // Row-vector rotation: X first, then Y, then Z.
-        double sinX = 2 * (q.W * q.X + q.Y * q.Z), cosX = 1 - 2 * (q.X * q.X + q.Y * q.Y);
-        double sinY = Math.Clamp(2 * (q.W * q.Y - q.Z * q.X), -1, 1);
-        double sinZ = 2 * (q.W * q.Z + q.X * q.Y), cosZ = 1 - 2 * (q.Y * q.Y + q.Z * q.Z);
-        // A hair off nought reads as nought, not -0.0°.
-        static float Degrees(double radians)
-        {
-            float degrees = (float)(radians * 180 / Math.PI);
-            return Math.Abs(degrees) < 0.05f ? 0 : degrees;
-        }
-        return new Vector3(Degrees(Math.Atan2(sinX, cosX)), Degrees(Math.Asin(sinY)), Degrees(Math.Atan2(sinZ, cosZ)));
-    }
 }

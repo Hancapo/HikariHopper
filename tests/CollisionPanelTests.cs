@@ -1,8 +1,10 @@
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia;
 using HikariHopper.Rendering;
 using HikariHopper.Views;
+using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Tests;
 
@@ -74,6 +76,79 @@ public sealed class CollisionPanelTests
         Assert.Empty(panel.Properties.Placement);
         panel.Pick(new ScenePick(0, 0));
         Assert.Equal("1,000 kg", panel.Properties.Said.Mass);
+    }
+
+    private static (CollisionPanel Panel, List<(ScenePick Pick, ShapeEdit Edit, bool Continuing)> Asked) ShowEditable()
+    {
+        var panel = new CollisionPanel { Collisions = [new GtaCollisionEditing("car", CollisionShapesTests.Car(), null, FiveFury.GameTarget.Legacy, default).Read()] };
+        var window = new Avalonia.Controls.Window { Width = 288, Height = 700, Content = panel };
+        window.Show();
+        window.CaptureRenderedFrame();
+        var asked = new List<(ScenePick, ShapeEdit, bool)>();
+        panel.EditRequested += (pick, edit, continuing) => asked.Add((pick, edit, continuing));
+        return (panel, asked);
+    }
+
+    [AvaloniaFact]
+    public void A_shapes_properties_ask_for_it_to_be_changed()
+    {
+        var (panel, asked) = ShowEditable();
+        panel.Pick(new ScenePick(0, 3));
+        panel.UpdateLayout();
+        ShapeProperties properties = panel.Properties;
+        Assert.Equal(["Box", "Sphere", "Capsule", "Cylinder", "Disc"], properties.KindField.Options.Select(option => option.Text));
+        properties.KindField.Open();
+        properties.KindField.List!.Pick(properties.KindField.Options[3]);
+        Assert.False(properties.KindField.IsOpen);
+        Assert.Equal((new ScenePick(0, 3), new ShapeEdit.Kind(ShapeKind.Cylinder), false), asked[^1]);
+
+        // The materials are searched, those that start with what's typed first; its row is pointed at while its list is open.
+        PickerField material = Assert.Single(properties.MaterialFields);
+        Assert.Null(panel.Pointed);
+        material.Open();
+        Assert.Equal("Tarmac", panel.Pointed);
+        material.List!.Search!.Text = "glass";
+        Assert.StartsWith("Glass", material.List.Shown[0].Text);
+        PickerOption glass = material.List.Shown[0];
+        material.List.Pick(glass);
+        Assert.Equal(new ShapeEdit.Material(0, material.Options.ToList().IndexOf(glass)), asked[^1].Edit);
+        Assert.Null(panel.Pointed);
+
+        // With the pointer on its row too.
+        var window = (Avalonia.Controls.Window)Avalonia.Controls.TopLevel.GetTopLevel(panel)!;
+        window.MouseMove(material.TranslatePoint(new Avalonia.Point(-40, 10), window)!.Value);
+        Assert.Equal("Tarmac", panel.Pointed);
+        window.MouseMove(new Avalonia.Point(5, 5));
+        Assert.Null(panel.Pointed);
+
+        // A number typed and one dragged. Nothing changed it here, so it's as it was.
+        ScrubField height = properties.Numbers.Position[2];
+        height.StartTyping();
+        height.Editor!.Text = "2.5";
+        height.FinishTyping(keep: true);
+        Assert.Equal(new ShapeEdit.Position(2, 2.5f), asked[^1].Edit);
+        Assert.Equal("1", height.Text);
+        height.BeginDrag();
+        height.Drag(10, fine: false, continuing: true);
+        Assert.Equal((new ShapeEdit.Position(2, 1.1f), true), (asked[^1].Edit, asked[^1].Continuing));
+
+        // A group's are its shapes': only to read.
+        panel.Pick(new ScenePick(0, 1));
+        Assert.Empty(properties.KindField.Options);
+        properties.KindField.Open();
+        Assert.False(properties.KindField.IsOpen);
+        Assert.False(properties.Numbers.Mass.IsHitTestVisible);
+    }
+
+    [AvaloniaFact]
+    public void Long_numbers_are_shown_with_fewer_decimals()
+    {
+        var field = new ScrubField([], "0.###", .01f) { Tight = true };
+        foreach (var (number, shown) in new[] { (-.9314f, "-0.931"), (-12.4051f, "-12.41"), (1234.567f, "1234.6"), (-.0001f, "0"), (123456.7f, "123457") })
+        {
+            field.Value = number;
+            Assert.Equal(shown, field.Text);
+        }
     }
 
     [AvaloniaFact]

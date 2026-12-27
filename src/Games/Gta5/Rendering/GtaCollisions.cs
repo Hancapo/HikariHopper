@@ -22,7 +22,7 @@ internal static class GtaCollisions
         void Add(Bound each, Matrix4x4 at)
         {
             if (each is not BoundComposite composite)
-                shapes.Add(ShapeOf(each, at, placed, origin));
+                shapes.Add(ShapeOf(each, at, placed, origin) with { Slot = shapes.Count, Alone = each == bound });
             else
                 foreach (BoundChild child in composite.Children)
                     if (child.Bound is { } inner)
@@ -47,7 +47,7 @@ internal static class GtaCollisions
                 continue;
             PhysicsChild? child = i < physics.Children.Count ? physics.Children[i] : null;
             SceneShape shape = ShapeOf(inner, slot.Transform?.Matrix ?? Matrix4x4.Identity, Matrix4x4.Identity, origin);
-            pieces.Add((child?.OwnerGroupIndex ?? -1, shape with { Mass = child?.UndamagedMass, Bone = child is null ? null : BoneOf(child.BoneId) }));
+            pieces.Add((child?.OwnerGroupIndex ?? -1, shape with { Slot = pieces.Count, Mass = child?.UndamagedMass, Bone = child is null ? null : BoneOf(child.BoneId) }));
         }
         ShapeGroup[] groups = [.. physics.Groups.Select((group, g) =>
         {
@@ -60,35 +60,38 @@ internal static class GtaCollisions
         return new SceneCollision(name, [.. all.Shapes.Select(shape => StandIns.Contains(shape.Name) ? shape with { StandIn = true } : shape)], origin);
     }
 
+    /// <summary>What a shape is.</summary>
+    public static ShapeKind KindOf(Bound bound) => bound switch
+    {
+        BoundGeometry => ShapeKind.Mesh,
+        BoundBox => ShapeKind.Box,
+        BoundSphere => ShapeKind.Sphere,
+        BoundCapsule => ShapeKind.Capsule,
+        BoundCylinder => ShapeKind.Cylinder,
+        BoundDisc => ShapeKind.Disc,
+        _ => ShapeKind.Other,
+    };
+
     private static SceneShape ShapeOf(Bound bound, Matrix4x4 at, Matrix4x4 placed, Vector3 origin)
     {
-        ShapeKind kind = bound switch
-        {
-            BoundGeometry => ShapeKind.Mesh,
-            BoundBox => ShapeKind.Box,
-            BoundSphere => ShapeKind.Sphere,
-            BoundCapsule => ShapeKind.Capsule,
-            BoundCylinder => ShapeKind.Cylinder,
-            BoundDisc => ShapeKind.Disc,
-            _ => ShapeKind.Other,
-        };
+        ShapeKind kind = KindOf(bound);
         Matrix4x4.Decompose(at, out _, out Quaternion turned, out _);
         return new SceneShape(-1, "", kind)
         {
             Says = bound is BoundGeometry mesh ? SceneShape.Mesh(mesh.Polygons.Select(polygon => polygon.Type.ToString())) : kind == ShapeKind.Other ? bound.Type.ToString() : kind.ToString(),
             Position = at.Translation, Rotation = turned, Size = bound.Box.Size,
-            Surfaces = bound is BoundGeometry geometry ? Surfaces(geometry) : [new SceneSurface(CollisionMesh.Name(bound.Material.Type), 0)],
+            Surfaces = bound is BoundGeometry geometry ? [.. Surfaces(geometry).Select(surface => new SceneSurface(CollisionMesh.Name(surface.Type), surface.Faces))] : [new SceneSurface(CollisionMesh.Name(bound.Material.Type), 0)],
         }.Drawn(CollisionMesh.Build(bound, at * placed, origin), origin);
     }
 
-    // Its materials, those that are alike once, the one most faces wear first.
-    private static SceneSurface[] Surfaces(BoundGeometry mesh)
+    /// <summary>A mesh's materials and how many faces wear each, those that are alike once, the one most faces wear first.</summary>
+    public static (BoundMaterialType Type, int Faces)[] Surfaces(BoundGeometry mesh)
     {
         var faces = new int[mesh.Materials.Count];
         foreach (BoundPolygon polygon in mesh.Polygons)
             if (polygon.MaterialIndex < faces.Length)
                 faces[polygon.MaterialIndex]++;
         return [.. mesh.Materials.Select((material, i) => (material, faces: faces[i])).Where(each => each.faces > 0).GroupBy(each => each.material.Type)
-            .Select(same => new SceneSurface(CollisionMesh.Name(same.Key), same.Sum(each => each.faces))).OrderByDescending(surface => surface.Faces)];
+            .Select(same => (same.Key, Faces: same.Sum(each => each.faces))).OrderByDescending(surface => surface.Faces)];
     }
 }
