@@ -5,7 +5,7 @@ using Buffer = HikariHopper.Gpu.Buffer;
 namespace HikariHopper.Rendering;
 
 // Screen-space ambient occlusion over a world's solid surfaces, both games', as RedFury's viewer works it out
-// (Post/ambient_occlusion.wgsl): its ground-truth occlusion from the depth and the normals the surfaces leave, its denoise,
+// (Post/ambient_occlusion.hlsl): its ground-truth occlusion from the depth and the normals the surfaces leave, its denoise,
 // then the ambient it takes taken back out of the HDR target, before the decals, the fog and the blended surfaces.
 // The surfaces write what it needs in the same pass as their colour (HdrTargets' last two targets), so the world's
 // drawn once.
@@ -57,10 +57,7 @@ internal sealed unsafe partial class ViewportRenderer
                 },
             ],
         });
-        Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
-        {
-            Label = "post/ambient-occlusion", Code = Module("post/ambient-occlusion"),
-        }));
+        Lazy<ShaderModule> shader = new(() => device.CreateShaderModule("post/ambient-occlusion"));
         PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [sceneLayout, occlusionLayout] });
         RenderPipeline Pass(string entry, ColorTargetState target) => gpu.Pipeline($"ambient-occlusion/{entry}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {

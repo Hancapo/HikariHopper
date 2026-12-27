@@ -1,24 +1,21 @@
-# The shared shader modules the renderer makes: each its name, then the .wgsl files it's made of, as the app's resources
-# name them, joined with a newline between each (WGSL has no includes). ViewportRenderer.Module makes a module's source
-# from the modules lists of this project and of each game's (src/Games/<Game>/Shaders/modules.txt); a Direct3D 12 build
-# compiles every module of a project's list when that project is built (tools/ShaderCompiler), so a module has to be
-# listed to be drawn with.
+# Module name = HLSL files in declaration order, after Bindings.hlsli.
+# The build compiles every vs_, fs_ and cs_ entry point to DXIL.
 
-scene/backdrop = Scene/scene.wgsl Scene/backdrop.wgsl
-scene/mesh = Scene/scene.wgsl Scene/mesh.wgsl
-scene/lines = Scene/scene.wgsl Scene/lines.wgsl
-scene/outline = Scene/scene.wgsl Scene/outline.wgsl
-scene/reflection-map = Scene/sky_system.wgsl Scene/reflection_map.wgsl
-scene/shadow = Scene/shadow.wgsl
-scene/ground-shadow = Scene/scene.wgsl Scene/light.wgsl Scene/ground_shadow.wgsl
+scene/backdrop = Scene/scene.hlsl Scene/backdrop.hlsl
+scene/mesh = Scene/scene.hlsl Scene/mesh.hlsl
+scene/lines = Scene/scene.hlsl Scene/lines.hlsl
+scene/outline = Scene/scene.hlsl Scene/outline.hlsl
+scene/reflection-map = Scene/sky_system.hlsl Scene/reflection_map.hlsl
+scene/shadow = Scene/shadow.hlsl
+scene/ground-shadow = Scene/scene.hlsl Scene/light.hlsl Scene/ground_shadow.hlsl
 
-post/ambient-occlusion = Scene/scene.wgsl Post/ambient_occlusion.wgsl
-post/bloom = Scene/scene.wgsl Scene/light.wgsl Post/bloom.wgsl
-post/exposure = Scene/scene.wgsl Scene/sky_system.wgsl Post/exposure.wgsl Post/meter_none.wgsl
-post/tonemap = Scene/scene.wgsl Scene/light.wgsl Post/tonemap.wgsl Post/grade_none.wgsl
-post/cmaa2 = Post/cmaa2.wgsl
-post/present = Post/present.wgsl
+post/ambient-occlusion = Scene/scene.hlsl Post/ambient_occlusion.hlsl
+post/bloom = Scene/scene.hlsl Scene/light.hlsl Post/bloom.hlsl
+post/exposure = Scene/scene.hlsl Scene/sky_system.hlsl Post/exposure.hlsl Post/meter_none.hlsl
+post/tonemap = Scene/scene.hlsl Scene/light.hlsl Post/tonemap.hlsl Post/grade_none.hlsl
+post/cmaa2 = Post/cmaa2.hlsl
+post/present = Post/present.hlsl
 
-world/shadow = World/world_instances.wgsl World/world_shadow.wgsl
-world/pick = Scene/scene.wgsl World/world_instances.wgsl World/world_pick.wgsl
-world/depth-tiles = World/world_depth_tiles.wgsl
+world/shadow = World/world_instances.hlsl World/world_shadow.hlsl
+world/pick = Scene/scene.hlsl World/world_instances.hlsl World/world_pick.hlsl
+world/depth-tiles = World/world_depth_tiles.hlsl

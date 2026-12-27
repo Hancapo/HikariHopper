@@ -15,7 +15,7 @@ internal sealed unsafe partial class ViewportRenderer
 {
     internal const TextureFormat HdrFormat = TextureFormat.RGBA16Float;
     // A cascade's view: its matrix, then (for the world's grass) the camera it was fitted for.
-    // Scene/light.wgsl's Light: the renderer's own vectors, then the games' (GameLighting.LightBlock), a block each.
+    // Scene/light.hlsl's Light: the renderer's own vectors, then the games' (GameLighting.LightBlock), a block each.
     internal const int LightVectors = 35, GameLightVectors = 18, LightBytes = (LightVectors + GameLightVectors) * 16;
 
     /// <summary>Where a game's block of the light buffer (GameLighting.LightBlock) starts, in bytes.</summary>
@@ -227,7 +227,7 @@ internal sealed unsafe partial class ViewportRenderer
                 Entries = [new BindGroupEntry { Binding = 0, Buffer = shadowViewBuffers[i], Size = ShadowViewBytes }],
             });
         }
-        Lazy<ShaderModule> shadowShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "scene/shadow", Code = Module("scene/shadow") }));
+        Lazy<ShaderModule> shadowShader = new(() => device.CreateShaderModule("scene/shadow"));
         shadowPipeline = gpu.Pipeline($"shadow/{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [shadowViewLayout] }),
@@ -252,7 +252,7 @@ internal sealed unsafe partial class ViewportRenderer
         // The drawable's shadow on the backdrop's ground, multiplied over it. Group 1 is unused.
         BindGroupLayout none = device.CreateBindGroupLayout(new BindGroupLayoutDescriptor { Entries = [] });
         noGroup = device.CreateBindGroup(new BindGroupDescriptor { Layout = none, Entries = [] });
-        Lazy<ShaderModule> groundShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "scene/ground-shadow", Code = Module("scene/ground-shadow") }));
+        Lazy<ShaderModule> groundShader = new(() => device.CreateShaderModule("scene/ground-shadow"));
         groundShadowPipeline = gpu.Pipeline($"ground-shadow/{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [sceneLayout, none, lightLayout] }),

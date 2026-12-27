@@ -8,7 +8,7 @@ using HikariHopper.Games.Gta5.Rendering;
 namespace HikariHopper.Games.Gta5.Rendering.Families;
 
 /// <summary>
-/// GTA V's water (Gta5/water.wgsl), its own material group's: only ever blended, over the copy of the scene behind it
+/// GTA V's water (Gta5/water.hlsl), its own material group's: only ever blended, over the copy of the scene behind it
 /// (ViewportRenderer.WaterBackground.cs), never a decal, and never picked; its foams over the water or on the ground
 /// drawn after it.
 /// </summary>

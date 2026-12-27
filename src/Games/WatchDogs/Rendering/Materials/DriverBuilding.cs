@@ -3,7 +3,7 @@ using DogsFury.Materials;
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// DriverBuilding's constants and textures for driverbuilding.wgsl (meta\mesh_driverbuilding.fx), whose header
+/// DriverBuilding's constants and textures for driverbuilding.hlsl (meta\mesh_driverbuilding.fx), whose header
 /// lists the layout. Its variation from the descriptor's interface: a normal map when NormalTexture1 is set (NORMALMAP,
 /// with NORMALINTENSITY, and RELIEF_MAPPING when UseReliefMapping), a mask when SpecularTexture1 is (SPECULARMAP),
 /// ColorizeDiffuse1Mode 0 colorizing by the diffuse's alpha and 1 by the mask's green, ReflectionType 3 a matcap, the

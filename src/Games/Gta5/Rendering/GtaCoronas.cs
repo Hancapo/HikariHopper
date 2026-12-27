@@ -395,7 +395,7 @@ internal sealed record GtaCoronaData(DictionaryTexture? Corona, DictionaryTextur
     GtaDistantLights? Distant = null, DictionaryTexture? DistantLight = null, DictionaryTexture? WaterNoise = null, GtaTrafficLights? Traffic = null);
 
 /// <summary>
-/// One corona as the GPU draws it (Gta5/coronas.wgsl's Corona): where it is and what the game registers it from, a
+/// One corona as the GPU draws it (Gta5/coronas.hlsl's Corona): where it is and what the game registers it from, a
 /// map light's or a LOD light's; the rest the vertex shader works out each frame from the camera, as the game does.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
@@ -433,7 +433,7 @@ internal struct GtaCoronaInstance
 /// GTA V's coronas, registered from the world's static lights: each map light the cut has (as the
 /// game registers them) and the LOD lights round the camera at night, those whose map light isn't in
 /// the cut. What depends on the camera, the game works out each frame (on the CPU, then in the im effect's
-/// VS_corona); here Gta5/coronas.wgsl does, from the constants <see cref="Write"/> sets.
+/// VS_corona); here Gta5/coronas.hlsl does, from the constants <see cref="Write"/> sets.
 /// </summary>
 internal static class GtaCoronas
 {
@@ -604,11 +604,11 @@ internal static class GtaCoronas
         }
     }
 
-    /// <summary>The frame's constants' size: Gta5/coronas.wgsl's CoronaFrame.</summary>
+    /// <summary>The frame's constants' size: Gta5/coronas.hlsl's CoronaFrame.</summary>
     public const int Bytes = 18 * 16;
 
     /// <summary>
-    /// The frame's constants (Gta5/coronas.wgsl's CoronaFrame), as the game and its
+    /// The frame's constants (Gta5/coronas.hlsl's CoronaFrame), as the game and its
     /// registrations take them from the timecycle at <paramref name="hours"/> and from visualsettings.dat.
     /// </summary>
     /// <param name="seconds">How long the coronas have turned for.</param>

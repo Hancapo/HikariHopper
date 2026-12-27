@@ -3,7 +3,7 @@ using System.Numerics;
 namespace HikariHopper.Rendering.World;
 
 /// <summary>
-/// An asset's placements as World/world_instances.wgsl reads them, each its world matrix (from the asset's own vertices) and its
+/// An asset's placements as World/world_instances.hlsl reads them, each its world matrix (from the asset's own vertices) and its
 /// inverse transpose, a row each (first written for RedFury's world prototype). The renderer keeps each covered node's rows
 /// where they are, and writes to the GPU only the rows it set.
 /// </summary>

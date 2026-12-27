@@ -606,7 +606,7 @@ internal sealed unsafe partial class ViewportRenderer
         set => worldCull.Look = value;
     }
 
-    // GTA's level of detail fades (Scene/light.wgsl's lod_fade_keeps): the placements that came into the coverage fade in, and
+    // GTA's level of detail fades (Scene/light.hlsl's lod_fade_keeps): the placements that came into the coverage fade in, and
     // those that left it stay drawn for the fade, fading out, in the same moment, so a model and the ones replacing it
     // share their pixels as one gives way to the other. When each began on the light's clock, and which way; those
     // fading out, when they began; and how long a fade is, as the shaders have it.
@@ -614,7 +614,7 @@ internal sealed unsafe partial class ViewportRenderer
     private readonly Dictionary<WorldLodNode, double> worldFadingOut = new(ReferenceEqualityComparer.Instance);
     internal const double LodFadeSeconds = .4;
 
-    // The fades' clock, in seconds since the renderer was made (Scene/light.wgsl's clock.y): it doesn't wrap, so a fade done
+    // The fades' clock, in seconds since the renderer was made (Scene/light.hlsl's clock.y): it doesn't wrap, so a fade done
     // stays done, and a float of it keeps to a hundredth of a second for days.
     private readonly System.Diagnostics.Stopwatch lodFadeClock = System.Diagnostics.Stopwatch.StartNew();
 

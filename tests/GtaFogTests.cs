@@ -79,7 +79,7 @@ public sealed class GtaFogTests
         Assert.All(values[5..], value => Assert.Equal(Vector4.Zero, value));
     }
 
-    // The fog along each ray (Gta5/fog.wgsl's gta_fog, with its haze) for these constants, worked out on the GPU.
+    // The fog along each ray (Gta5/fog.hlsl's gta_fog, with its haze) for these constants, worked out on the GPU.
     private static Vector4[] Fog(ReadOnlySpan<Vector4> constants, Vector3[] rays)
     {
         GpuDevice gpu = TestGpu.Device();
@@ -87,11 +87,7 @@ public sealed class GtaFogTests
         {
             HikariHopper.Gpu.Device device = gpu.Device;
             device.PushErrorScope(HikariHopper.Gpu.ErrorFilter.Validation);
-            HikariHopper.Gpu.ShaderModule shader = device.CreateShaderModuleWGSL(new HikariHopper.Gpu.ShaderModuleWGSLDescriptor
-            {
-                Label = "test/gta-fog-rays",
-                Code = TestShaders.Module("test/gta-fog-rays"),
-            });
+            HikariHopper.Gpu.ShaderModule shader = device.CreateShaderModule("test/gta-fog-rays");
             HikariHopper.Gpu.BindGroupLayout layout = device.CreateBindGroupLayout(new HikariHopper.Gpu.BindGroupLayoutDescriptor
             {
                 Entries =

@@ -7,7 +7,7 @@ using Texture = HikariHopper.Gpu.Texture;
 namespace HikariHopper.Games.Witness;
 
 /// <summary>
-/// The Witness' part of the lighting: the frame's values (Witness/frame.wgsl), the island's lightmaps, its colour map and
+/// The Witness' part of the lighting: the frame's values (Witness/frame.hlsl), the island's lightmaps, its colour map and
 /// the light probe near the camera, and the table its world is graded with. The sun stands still, so its hour doesn't
 /// matter.
 /// </summary>

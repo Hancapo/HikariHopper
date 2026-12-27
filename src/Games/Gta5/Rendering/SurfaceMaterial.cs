@@ -19,26 +19,26 @@ internal enum EnvironmentKind
 }
 
 /// <summary>
-/// A GTA V material made ready for Gta5/surface.wgsl, or Gta5/terrain.wgsl for the terrain shaders, Gta5/fur.wgsl for the fur grass
-/// and Gta5/cable.wgsl for the cables: its textures and the constants its shader reads, from either edition.
+/// A GTA V material made ready for Gta5/surface.hlsl, or Gta5/terrain.hlsl for the terrain shaders, Gta5/fur.hlsl for the fur grass
+/// and Gta5/cable.hlsl for the cables: its textures and the constants its shader reads, from either edition.
 /// Which parameter fills which role is in Gta5/materials.json, by Legacy name; Enhanced materials reach those names through
 /// FiveFury's shader catalogue, and a value a material leaves out is its shader's default from the same catalogue.
 /// </summary>
 internal sealed class SurfaceMaterial : SceneMaterial
 {
     /// <summary>
-    /// The bytes of Gta5/surface.wgsl's Material uniform; Gta5/terrain.wgsl's Terrain uniform is its first 112, Gta5/fur.wgsl's Fur its
-    /// first 144 and Gta5/cable.wgsl's Cable its first 64.
+    /// The bytes of Gta5/surface.hlsl's Material uniform; Gta5/terrain.hlsl's Terrain uniform is its first 112, Gta5/fur.hlsl's Fur its
+    /// first 144 and Gta5/cable.hlsl's Cable its first 64.
     /// </summary>
     public const int UniformBytes = 496;
 
-    /// <summary>The Material uniform, as floats: see Gta5/surface.wgsl; for terrain, the Terrain uniform of Gta5/terrain.wgsl.</summary>
+    /// <summary>The Material uniform, as floats: see Gta5/surface.hlsl; for terrain, the Terrain uniform of Gta5/terrain.hlsl.</summary>
     public float[] Uniforms { get; } = new float[UniformBytes / sizeof(float)];
 
     /// <summary>The shader's name, or its hash when the catalogues don't know it.</summary>
 
     /// <summary>
-    /// Whether the shader is one of the families Gta5/surface.wgsl or Gta5/terrain.wgsl rebuilds; others are drawn as the closest
+    /// Whether the shader is one of the families Gta5/surface.hlsl or Gta5/terrain.hlsl rebuilds; others are drawn as the closest
     /// they do.
     /// </summary>
     public bool Rebuilt { get; private init; }
@@ -53,7 +53,7 @@ internal sealed class SurfaceMaterial : SceneMaterial
     public bool Glass { get; private init; }
 
     /// <summary>
-    /// Whether it is a terrain shader, drawn with Gta5/terrain.wgsl: those the shader rebuilds, and the rest of the terrain
+    /// Whether it is a terrain shader, drawn with Gta5/terrain.hlsl: those the shader rebuilds, and the rest of the terrain
     /// shaders (the tint textures' tt, ttn and uber, which no map drawable uses) without what sets them apart.
     /// </summary>
     public bool Terrain { get; private init; }
@@ -65,13 +65,13 @@ internal sealed class SurfaceMaterial : SceneMaterial
     public bool Ped { get; private init; }
 
     /// <summary>
-    /// Whether it is a fur grass shader (grass_fur, grass_fur_mask, grass_fur_tnt), drawn with Gta5/fur.wgsl: the mesh again
+    /// Whether it is a fur grass shader (grass_fur, grass_fur_mask, grass_fur_tnt), drawn with Gta5/fur.hlsl: the mesh again
     /// for each of its shells, each cut out where its fur is too short.
     /// </summary>
     public bool Fur { get; private init; }
 
     /// <summary>
-    /// Whether it is the cable shader, drawn with Gta5/cable.wgsl: a ribbon of no width that the vertex shader widens to face
+    /// Whether it is the cable shader, drawn with Gta5/cable.hlsl: a ribbon of no width that the vertex shader widens to face
     /// the camera, blended over what is behind it.
     /// </summary>
     public bool Cable { get; private init; }
@@ -104,18 +104,18 @@ internal sealed class SurfaceMaterial : SceneMaterial
 
     /// <summary>
     /// The map's glass (glass, glass_env, glass_breakable and the rest), forward and blended with its back culled, lit as it
-    /// is drawn (Gta5/surface.wgsl's map_glass).
+    /// is drawn (Gta5/surface.hlsl's map_glass).
     /// </summary>
     public bool MapGlass { get; private init; }
 
-    /// <summary>The map's vertex-lit glass (glass_pv, glass_pv_env), drawn by Gta5/glass_pv.wgsl.</summary>
+    /// <summary>The map's vertex-lit glass (glass_pv, glass_pv_env), drawn by Gta5/glass_pv.hlsl.</summary>
     public bool VertexLitGlass => MapGlass && Pattern(Shader, "glass_program") is "pv" or "pv_env";
 
     /// <summary>grass_fur_mask's colour over the diffuse map (DiffuseHfTex), on the third UV set.</summary>
     public DictionaryTexture? DiffuseHf { get; private init; }
 
     /// <summary>
-    /// The textures its group binds, as Gta5/surface.wgsl, Gta5/terrain.wgsl or Gta5/fur.wgsl read them (cables read none):
+    /// The textures its group binds, as Gta5/surface.hlsl, Gta5/terrain.hlsl or Gta5/fur.hlsl read them (cables read none):
     /// what the world puts up before it draws the material.
     /// </summary>
     internal override IEnumerable<DictionaryTexture?> BoundTextures() => Water is { } water ? water.Textures : Terrain
@@ -124,7 +124,7 @@ internal sealed class SurfaceMaterial : SceneMaterial
         : [Diffuse, Normal, Specular, TintPalette, Dirt, DiffuseRamp, DiffuseLayer, Detail, Height, HairNoise, DiffuseMask, Environment];
 
     /// <summary>
-    /// GTA V's water, as Gta5/water.wgsl shades it: a water shader's own (water_river, water_shallow, water_fountain...,
+    /// GTA V's water, as Gta5/water.hlsl shades it: a water shader's own (water_river, water_shallow, water_fountain...,
     /// not the foams), and the ocean's; the world fills in the textures the game binds itself (GtaWorldIndex).
     /// </summary>
     internal GtaWater? Water { get; set; }
@@ -134,7 +134,7 @@ internal sealed class SurfaceMaterial : SceneMaterial
         || !Shader.StartsWith("water", StringComparison.OrdinalIgnoreCase) && !Shader.Equals("decal_spec_only", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Another game's material as Gta5/surface.wgsl's plain textured program draws it where a GPU can't draw it its own way
+    /// Another game's material as Gta5/surface.hlsl's plain textured program draws it where a GPU can't draw it its own way
     /// (SceneMaterial.Plain): PS_DeferredTextured over its colour and bump, with a dull, even specular.
     /// </summary>
     internal static SurfaceMaterial PlainOf(SceneMaterial material)
@@ -588,8 +588,8 @@ internal sealed class SurfaceMaterial : SceneMaterial
             Fill(v[116..119], Constant("tree_lod2_normal", 0, 0, 1));
         }
 
-        // The map's glass (Gta5/surface.wgsl's map_glass): which program (4 the megashader's forward glass, 5
-        // glass_breakable's, whole, 6 and 7 glass_pv's and glass_pv_env's vertex-lit one, Gta5/glass_pv.wgsl), whether it has the glass lighting and the alpha's fresnel adjust (glass_env and the
+        // The map's glass (Gta5/surface.hlsl's map_glass): which program (4 the megashader's forward glass, 5
+        // glass_breakable's, whole, 6 and 7 glass_pv's and glass_pv_env's vertex-lit one, Gta5/glass_pv.hlsl), whether it has the glass lighting and the alpha's fresnel adjust (glass_env and the
         // breakable glass), whether it is glass_displacement (lit white, by the vertex alpha); and its reflection: the
         // sphere map as the _reflect shaders read it, the reflection map (3, the dynamic reflection), or none.
         void MapGlass(Span<float> v)
@@ -688,7 +688,7 @@ internal sealed class SurfaceMaterial : SceneMaterial
             v[25] = 1;
         }
 
-        // Gta5/fur.wgsl's Fur uniform, PS_FurDeferredTextured's constants: the specular, furLayerParams, furUvScales, which of
+        // Gta5/fur.hlsl's Fur uniform, PS_FurDeferredTextured's constants: the specular, furLayerParams, furUvScales, which of
         // the three shaders, the tint palette's row, each shell's clip and shade (furAlphaClip03/47, furShadow03/47), and
         // furAlphaDistance (with the shell a world's copy draws, nought here).
         void FurUniforms(Span<float> v)
@@ -709,7 +709,7 @@ internal sealed class SurfaceMaterial : SceneMaterial
             Fill(v[36..38], Constant("fur_alpha_distance", 15, 30));
         }
 
-        // Gta5/cable.wgsl's Cable uniform: shader_radiusScale, shader_fadeExponent, shader_cableEmissive and the game's alpha
+        // Gta5/cable.hlsl's Cable uniform: shader_radiusScale, shader_fadeExponent, shader_cableEmissive and the game's alpha
         // test of 0.1 (it sets it on each draw, over the material's), then the two colours and the ambient scales.
         void CableUniforms(Span<float> v)
         {
@@ -830,7 +830,7 @@ internal sealed class SurfaceMaterial : SceneMaterial
     }
 }
 
-/// <summary>The game's tree shaders' programs, as Gta5/surface.wgsl's Material.tree.x holds them.</summary>
+/// <summary>The game's tree shaders' programs, as Gta5/surface.hlsl's Material.tree.x holds them.</summary>
 internal enum TreeProgram
 {
     None,

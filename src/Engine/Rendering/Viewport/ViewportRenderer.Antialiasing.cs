@@ -3,15 +3,15 @@ using Buffer = HikariHopper.Gpu.Buffer;
 
 namespace HikariHopper.Rendering;
 
-// Conservative morphological anti-aliasing (CMAA2, Post/cmaa2.wgsl) over the finished frame. The frame is drawn to a texture
+// Conservative morphological anti-aliasing (CMAA2, Post/cmaa2.hlsl) over the finished frame. The frame is drawn to a texture
 // of its own; CMAA2 finds its edges and writes the pixels it blends to an overlay; and the frame goes to the window with
-// the overlay over it (Post/present.wgsl).
+// the overlay over it (Post/present.hlsl).
 internal sealed unsafe partial class ViewportRenderer
 {
     /// <summary>
     /// The frame's format: every pass draws to it in linear light, at half-float precision, so what is blended over
     /// what (the glow over the sky, the outline's wash) isn't rounded to 8 bits in between; the frame is dithered once,
-    /// as it goes to the window (Post/present.wgsl).
+    /// as it goes to the window (Post/present.hlsl).
     /// </summary>
     internal const TextureFormat FrameFormat = TextureFormat.RGBA16Float;
 
@@ -109,7 +109,7 @@ internal sealed unsafe partial class ViewportRenderer
             ],
         });
 
-        Lazy<ShaderModule> cmaa = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "post/cmaa2", Code = Module("post/cmaa2") }));
+        Lazy<ShaderModule> cmaa = new(() => device.CreateShaderModule("post/cmaa2"));
         ComputePipeline Compute(string entry, BindGroupLayout layout) => gpu.Compute($"cmaa2/{entry}", () => device.CreateComputePipelineSync(new ComputePipelineDescriptor
         {
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [layout] }),
@@ -123,7 +123,7 @@ internal sealed unsafe partial class ViewportRenderer
 
         presentPipeline = gpu.Pipeline($"present/{presentFormat}", () =>
         {
-            ShaderModule shader = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "post/present", Code = Module("post/present") });
+            ShaderModule shader = device.CreateShaderModule("post/present");
             return device.CreateRenderPipelineSync(new RenderPipelineDescriptor
             {
                 Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [presentLayout] }),

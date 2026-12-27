@@ -91,7 +91,7 @@ internal sealed record GtaSkyVisuals(float EdgeDetailScale, float OverallDetailS
 }
 
 /// <summary>
-/// The constants GTA V draws its sky with (Gta5/sky.wgsl's GtaSky), as the game works them out each frame from the
+/// The constants GTA V draws its sky with (Gta5/sky.hlsl's GtaSky), as the game works them out each frame from the
 /// timecycle: its sky and noise settings, their colours as the game sends them
 /// (squared, times their intensities), where the sun and moon
 /// are on the dome, which of its passes it draws, and the fog it
@@ -100,13 +100,13 @@ internal sealed record GtaSkyVisuals(float EdgeDetailScale, float OverallDetailS
 /// </summary>
 internal static class GtaSky
 {
-    /// <summary>The constants' size: Gta5/sky.wgsl's GtaSky.</summary>
+    /// <summary>The constants' size: Gta5/sky.hlsl's GtaSky.</summary>
     public const int Bytes = 39 * 16;
 
-    /// <summary>Where the fog's constants (Gta5/fog.wgsl's GtaFog) are among the sky's, in vectors, and how many.</summary>
+    /// <summary>Where the fog's constants (Gta5/fog.hlsl's GtaFog) are among the sky's, in vectors, and how many.</summary>
     public const int FogStart = 29, FogVectors = 9;
 
-    /// <summary>The fog's constants' size: Gta5/fog.wgsl's GtaFog.</summary>
+    /// <summary>The fog's constants' size: Gta5/fog.hlsl's GtaFog.</summary>
     public const int FogBytes = FogVectors * 16;
 
     // The dome's scale (DOME_RADIUS) and the discs' (the sun's by its disc size multiplier, the moon's by 250).

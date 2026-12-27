@@ -10,9 +10,9 @@
     <ProjectReference Include="../../Engine/HikariHopper.Engine.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Its shaders, read by folder and name ("Witness/...") beside the engine's. -->
+    <!-- Shader manifest and renderer data. ShaderPack.targets embeds the compiled shaders. -->
     <EmbeddedResource Include="Shaders/modules.txt" LogicalName="HikariHopper.Shaders.modules.txt" />
-    <EmbeddedResource Include="Shaders/*" Exclude="Shaders/modules.txt" LogicalName="HikariHopper.Shaders.Witness/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Shaders/*.json" LogicalName="HikariHopper.Shaders.Witness/%(Filename)%(Extension)" />
   </ItemGroup>
   <!-- Witfury, The Witness library, with the CommonFury it builds on and Direct3D 12. -->
   <PropertyGroup>
@@ -28,10 +28,10 @@
     <ShaderPackResource>HikariHopper.Witness.Shaders.dxil.pack</ShaderPackResource>
   </PropertyGroup>
   <ItemGroup>
-    <ShaderFile Include="../../Engine/Rendering/Shaders/Scene/*.wgsl" ShaderName="Scene/%(Filename)%(Extension)" />
-    <ShaderFile Include="../../Engine/Rendering/Shaders/Post/*.wgsl" ShaderName="Post/%(Filename)%(Extension)" />
-    <ShaderFile Include="../../Engine/Rendering/Shaders/World/*.wgsl" ShaderName="World/%(Filename)%(Extension)" />
-    <ShaderFile Include="Shaders/*.wgsl" ShaderName="Witness/%(Filename)%(Extension)" />
+    <ShaderFile Include="../../Engine/Rendering/Shaders/Scene/*.hlsl" ShaderName="Scene/%(Filename)%(Extension)" />
+    <ShaderFile Include="../../Engine/Rendering/Shaders/Post/*.hlsl" ShaderName="Post/%(Filename)%(Extension)" />
+    <ShaderFile Include="../../Engine/Rendering/Shaders/World/*.hlsl" ShaderName="World/%(Filename)%(Extension)" />
+    <ShaderFile Include="Shaders/*.hlsl" ShaderName="Witness/%(Filename)%(Extension)" />
   </ItemGroup>
   <Import Project="../../../ShaderPack.targets" />
   <ItemGroup>

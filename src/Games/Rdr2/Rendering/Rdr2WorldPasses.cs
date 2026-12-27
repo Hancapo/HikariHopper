@@ -8,12 +8,12 @@ using HikariHopper.Rendering;
 namespace HikariHopper.Games.Rdr2.Rendering;
 
 /// <summary>
-/// Red Dead Redemption 2's sky behind its world (Rdr2/sky_tables.wgsl, Rdr2/sky.wgsl): the game's precomputed
+/// Red Dead Redemption 2's sky behind its world (Rdr2/sky_tables.hlsl, Rdr2/sky.hlsl): the game's precomputed
 /// atmosphere, its tables built on the GPU as its sky system builds them (the transmittance, the single scattering, then
 /// each later order gathered, marched and added in) whenever the air they're made for changes, then the game's dome drawn
 /// from them first in the world's HDR pass, with the sun's and the moon's scattering, the stars, the air glow and the
 /// discs, after which the sky covers the frame; and its aerial perspective and height fog over the world
-/// (Rdr2/aerial.wgsl), once its solid surfaces and water are drawn. The world is exposed and tone-mapped as the game does,
+/// (Rdr2/aerial.hlsl), once its solid surfaces and water are drawn. The world is exposed and tone-mapped as the game does,
 /// in its own units.
 /// </summary>
 internal sealed class Rdr2WorldPasses : WorldPasses
@@ -276,10 +276,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
         }, new BindGroupLayoutEntry { Binding = 2, Visibility = Compute, Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Comparison } });
         nothing = device.CreateBindGroup(new BindGroupDescriptor { Layout = nothingLayout, Entries = [] });
 
-        Lazy<ShaderModule> tableModule = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
-        {
-            Label = "rdr2/sky-tables", Code = ViewportRenderer.Module("rdr2/sky-tables"),
-        }));
+        Lazy<ShaderModule> tableModule = new(() => device.CreateShaderModule("rdr2/sky-tables"));
         ComputePipeline Pass(string entry, BindGroupLayout layout) => gpu.Compute($"rdr2-sky/{entry}", () => device.CreateComputePipelineSync(new ComputePipelineDescriptor
         {
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [layout] }),
@@ -290,19 +287,13 @@ internal sealed class Rdr2WorldPasses : WorldPasses
         gatherPipeline = Pass("cs_gather_light", gatherLayout);
         orderPipeline = Pass("cs_scattering_order", orderLayout);
         accumulatePipeline = Pass("cs_accumulate", accumulateLayout);
-        Lazy<ShaderModule> domeModule = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
-        {
-            Label = "rdr2/sky", Code = ViewportRenderer.Module("rdr2/sky"),
-        }));
+        Lazy<ShaderModule> domeModule = new(() => device.CreateShaderModule("rdr2/sky"));
         skyLightPipeline = gpu.Compute("rdr2-sky/light", () => device.CreateComputePipelineSync(new ComputePipelineDescriptor
         {
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [nothingLayout, domeLayout] }),
             Compute = new ComputeState { Module = domeModule.Value, EntryPoint = "cs_rdr2_sky_light" },
         }));
-        Lazy<ShaderModule> aerialModule = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
-        {
-            Label = "rdr2/aerial", Code = ViewportRenderer.Module("rdr2/aerial"),
-        }));
+        Lazy<ShaderModule> aerialModule = new(() => device.CreateShaderModule("rdr2/aerial"));
         aerialPipeline = gpu.Compute("rdr2-sky/aerial", () => device.CreateComputePipelineSync(new ComputePipelineDescriptor
         {
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor
@@ -586,7 +577,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
     internal Buffer SkyLight => light;
 
     // The game's exposure: its curves, its range and its adaptation, metered by its histogram over the spot meter
-    // (Rdr2/meter.wgsl's cs_rdr2_histogram).
+    // (Rdr2/meter.hlsl's cs_rdr2_histogram).
     internal override bool WriteExposure(Span<Vector4> settings, float tweak)
     {
         Rdr2Exposure exposure = Exposure;

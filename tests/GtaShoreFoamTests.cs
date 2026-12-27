@@ -4,19 +4,19 @@ using HikariHopper.Rendering;
 namespace HikariHopper.Tests;
 
 /// <summary>
-/// GTA V's shore foam (water_terrainfoam, Gta5/water.wgsl) reads the waves' foam, as the game gives the shore its foam
+/// GTA V's shore foam (water_terrainfoam, Gta5/water.hlsl) reads the waves' foam, as the game gives the shore its foam
 /// render target as its wet texture: where the waves crest and the foam fades after them, not wherever the water has
 /// waves. Its foam texture is one band, clamped along the shore as the game's sampler clamps it.
 /// </summary>
 public sealed partial class GtaShoreFoamTests
 {
-    [GeneratedRegex(@"fn water_terrain_foam\(.*?\n}\n", RegexOptions.Singleline)]
+    [GeneratedRegex(@"float4 water_terrain_foam\(.*?\n}\n", RegexOptions.Singleline)]
     private static partial Regex TerrainFoam();
 
-    [GeneratedRegex(@"textureSample\w*\((\w+), (\w+),")]
+    [GeneratedRegex(@"(\w+)\.Sample\w*\((\w+),")]
     private static partial Regex Sampled();
 
-    private static string Water() => ViewportRenderer.Read("Gta5/water.wgsl").ReplaceLineEndings("\n");
+    private static string Water() => TestShaders.Read("Gta5/water.hlsl").ReplaceLineEndings("\n");
 
     [Fact]
     public void The_shore_foam_is_gated_by_the_foam_the_water_reads()
@@ -34,7 +34,7 @@ public sealed partial class GtaShoreFoamTests
         string foam = TerrainFoam().Match(water).Value;
         // As the game's FoamSampler (AddressU WRAP, AddressV CLAMP): the band not repeated up the beach.
         Assert.Equal("shore_foam_sampler", Sampled().Matches(foam).Single(m => m.Groups[1].Value == "foam_map").Groups[2].Value);
-        Assert.Contains("@group(1) @binding(8) var shore_foam_sampler: sampler;", water);
+        Assert.Contains("shore_foam_sampler = samplers[samplerIndices1[8]];", water);
     }
 
     [Theory]
@@ -52,7 +52,7 @@ public sealed partial class GtaShoreFoamTests
     [Fact]
     public void The_waves_give_the_scene_their_heights_and_their_foam_and_nothing_else()
     {
-        string light = ViewportRenderer.Read("Gta5/lighting.wgsl");
-        Assert.Equal(["water_wave_heights", "water_wave_foam"], Regex.Matches(light, @"var (water_wave_\w+):").Select(m => m.Groups[1].Value));
+        string light = TestShaders.Read("Gta5/lighting.hlsl");
+        Assert.Equal(["water_wave_heights", "water_wave_foam"], Regex.Matches(light, @"Texture2D<\w+> (water_wave_\w+) :").Select(m => m.Groups[1].Value));
     }
 }

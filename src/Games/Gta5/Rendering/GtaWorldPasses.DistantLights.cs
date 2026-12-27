@@ -7,7 +7,7 @@ using HikariHopper.Rendering;
 
 namespace HikariHopper.Games.Gta5.Rendering;
 
-// GTA V's distant LOD lights over its world (Gta5/distant_lights.wgsl), drawn as the game draws them: after the world's
+// GTA V's distant LOD lights over its world (Gta5/distant_lights.hlsl), drawn as the game draws them: after the world's
 // blended surfaces and before the coronas, added into the HDR target, tested against the scene's depth. Only with a
 // GTA V sky shown, once the world has given them with its coronas (ShowWorldCoronas); only the lights of the maps the
 // game has streamed in where the camera is, and only between the hours they fade in and out over. And the traffic's distant
@@ -32,7 +32,7 @@ internal sealed partial class GtaWorldPasses
     private BindGroup? trafficGroup;
     private readonly Vector4[] trafficValues = new Vector4[DistantFrameBytes / 16];
 
-    // Gta5/distant_lights.wgsl's DistantFrame.
+    // Gta5/distant_lights.hlsl's DistantFrame.
     private const int DistantFrameBytes = 7 * 16;
 
     /// <summary>The distant LOD lights drawn in the last frame; for tests.</summary>
@@ -151,11 +151,7 @@ internal sealed partial class GtaWorldPasses
                 Filtering(6),
             ],
         });
-        Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
-        {
-            Label = "gta5/distant-lights",
-            Code = ViewportRenderer.Module("gta5/distant-lights"),
-        }));
+        Lazy<ShaderModule> shader = new(() => device.CreateShaderModule("gta5/distant-lights"));
         PipelineLayout layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [renderer.SceneLayout, distantLayout] });
         // Added (ONE + ONE), over whatever's there; the HDR target's alpha, the sky's cover, is left as it is.
         var add = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.One };
@@ -198,7 +194,7 @@ internal sealed partial class GtaWorldPasses
     }
 
     /// <summary>
-    /// The distant lights' frame (Gta5/distant_lights.wgsl's DistantFrame), from visualsettings.dat's distantlights.*
+    /// The distant lights' frame (Gta5/distant_lights.hlsl's DistantFrame), from visualsettings.dat's distantlights.*
     /// settings and the timecycle, for a camera at <paramref name="eye"/> at <paramref name="hours"/>.
     /// </summary>
     internal static void WriteDistantFrame(Span<Vector4> values, GtaCoronaVisuals visuals, float hours, Vector3 eye, Vector3 right, Vector3 up,

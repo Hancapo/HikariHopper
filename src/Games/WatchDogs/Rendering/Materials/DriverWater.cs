@@ -1,7 +1,7 @@
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// DriverWater's constants and textures for driverwater.wgsl (meta\mesh_driverwater.fx), whose header lists
+/// DriverWater's constants and textures for driverwater.hlsl (meta\mesh_driverwater.fx), whose header lists
 /// the layout. Its colour pass has one variation for the viewer (SUN, AMBIENT, SAMPLE_SHADOW: the sun and the sky; the
 /// rest are weather, instancing and spline lofts) and always blends, adding its colour over what it keeps of the scene.
 /// </summary>

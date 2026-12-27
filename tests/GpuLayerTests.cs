@@ -342,10 +342,10 @@ public sealed class GpuLayerTests
         GpuDevice gpu = TestGpu.Device();
         lock (gpu.Gate)
         {
-            foreach (string name in ViewportRenderer.ModuleNames)
+            foreach (string name in TestShaders.ModuleNames())
             {
                 gpu.Device.PushErrorScope(ErrorFilter.Validation);
-                gpu.Device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = name, Code = ViewportRenderer.Module(name) }).Dispose();
+                gpu.Device.CreateShaderModule(name).Dispose();
                 Assert.True(gpu.Device.PopErrorScopeSync() == NoError, name);
             }
         }
@@ -422,7 +422,7 @@ public sealed class GpuLayerTests
                     new BindGroupLayoutEntry { Binding = 2, Visibility = ShaderStage.Fragment, Buffer = new BufferBindingLayout { Type = BufferBindingType.Uniform } },
                 ],
             });
-            ShaderModule present = gpu.Device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "post/present", Code = ViewportRenderer.Module("post/present") });
+            ShaderModule present = gpu.Device.CreateShaderModule("post/present");
             RenderPipeline pipeline = gpu.Device.CreateRenderPipelineSync(new RenderPipelineDescriptor
             {
                 Layout = gpu.Device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [presentLayout] }),

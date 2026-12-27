@@ -4,7 +4,7 @@ using HikariHopper.Textures;
 namespace HikariHopper.Games.Gta5.Rendering;
 
 /// <summary>
-/// GTA V's water as Gta5/water.wgsl shades it, a port of water.fxc's PS_WaterSinglePass: the textures the game binds
+/// GTA V's water as Gta5/water.hlsl shades it, a port of water.fxc's PS_WaterSinglePass: the textures the game binds
 /// (graphics.ytd's waterfog, waterbump, waterbump2, waternoise and waterfoam; a river's own fog texture, read on its UVs)
 /// and the values it tunes it with. The ocean's come from watertune.xml (its ripples' scale, specular falloff, foam
 /// scale and how much sunlight comes back out of it) and the weather (its ripples' bumpiness by the wind, and its static
@@ -12,7 +12,7 @@ namespace HikariHopper.Games.Gta5.Rendering;
 /// </summary>
 internal sealed record GtaWater
 {
-    /// <summary>The bytes of Gta5/water.wgsl's Water uniform.</summary>
+    /// <summary>The bytes of Gta5/water.hlsl's Water uniform.</summary>
     public const int UniformBytes = 96;
 
     /// <summary>The fountains' and pools' colour where their material has none (water_fountain's FogColor default).</summary>
@@ -109,7 +109,7 @@ internal sealed record GtaWater
     /// <summary>The textures it binds, for putting them up first.</summary>
     public IEnumerable<DictionaryTexture?> Textures => [Fog, Bump, WaveBump, Noise, Foam, Flow];
 
-    /// <summary>Gta5/water.wgsl's Water uniform.</summary>
+    /// <summary>Gta5/water.hlsl's Water uniform.</summary>
     public float[] Uniforms() =>
     [
         FogMin.X, FogMin.Y, FogMax.X, FogMax.Y,
@@ -133,7 +133,7 @@ internal sealed record GtaWater
     };
 }
 
-/// <summary>Which of GTA V's water shaders a water is drawn as, as Gta5/water.wgsl tells them apart.</summary>
+/// <summary>Which of GTA V's water shaders a water is drawn as, as Gta5/water.hlsl tells them apart.</summary>
 internal enum GtaWaterKind
 {
     /// <summary>water.xml's ocean, lakes and pools (water.fx).</summary>

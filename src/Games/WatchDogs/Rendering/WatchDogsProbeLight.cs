@@ -6,7 +6,7 @@ namespace HikariHopper.Games.WatchDogs;
 /// What the light probes are lit with at an hour, as the engine works it out: the sky dome's light in spherical harmonics
 /// (constant, y, z, x), the sun's or the moon's, and the multipliers of the lighting preset.
 /// </summary>
-/// <param name="Relight">probes_relight.wgsl's WdRelight.</param>
+/// <param name="Relight">probes_relight.hlsl's WdRelight.</param>
 /// <param name="Elsewhere">The probe for where there are none, along a probe's four directions.</param>
 internal readonly record struct WatchDogsProbeLight(Vector4[] Relight, Vector3[] Elsewhere)
 {

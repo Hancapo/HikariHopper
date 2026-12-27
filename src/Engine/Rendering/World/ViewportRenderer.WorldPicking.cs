@@ -15,7 +15,7 @@ internal sealed record WorldPick(WorldAssetKey Asset, WorldLodNode Node, int Ins
 /// <summary>A hit on a visible triangle, with its normal facing the camera.</summary>
 internal readonly record struct WorldSurface(Vector3 Position, Vector3 Normal)
 {
-    // Inverse stereographic projection of the two signed coordinates in world_pick.wgsl.
+    // Inverse stereographic projection of the two signed coordinates in world_pick.hlsl.
     internal static Vector3 FaceNormal(uint packed, Vector3 ray)
     {
         Vector2 point = new Vector2((short)packed, (short)(packed >> 16)) / short.MaxValue;
@@ -34,9 +34,9 @@ internal readonly record struct WorldSurface(Vector3 Position, Vector3 Normal)
     }
 }
 
-// What's under the pointer in the world (World/world_pick.wgsl and its game's): on a click, the placements the pointer's
+// What's under the pointer in the world (World/world_pick.hlsl and its game's): on a click, the placements the pointer's
 // ray goes by are drawn into a target of ids of that one pixel, nearest first, and it's read back; then the placements
-// picked are outlined as the model viewer outlines its parts, their shapes drawn into Scene/outline.wgsl's mask. While an
+// picked are outlined as the model viewer outlines its parts, their shapes drawn into Scene/outline.hlsl's mask. While an
 // object is being placed the same pixel says where the surface under the pointer is, read back without a wait.
 internal sealed unsafe partial class ViewportRenderer
 {
@@ -89,10 +89,7 @@ internal sealed unsafe partial class ViewportRenderer
             ],
         });
         // The outline's mask needs no material.
-        Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
-        {
-            Label = "world/pick", Code = Module("world/pick"),
-        }));
+        Lazy<ShaderModule> shader = new(() => device.CreateShaderModule("world/pick"));
         var instance = WorldInstanceLayout();
         worldMask = gpu.Pipeline($"world-mask/{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {

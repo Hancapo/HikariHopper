@@ -3,7 +3,7 @@ using DogsFury.Materials;
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// Unlit's constants and textures for unlit.wgsl (meta\mesh_unlit.fx), whose header lists the layout. Its
+/// Unlit's constants and textures for unlit.hlsl (meta\mesh_unlit.fx), whose header lists the layout. Its
 /// variation from the descriptor's interface: DIFFUSE_MAP_BASE, or VIDEO_MAP_BASE when VideoTexture1 is set; VERTEX_COLOR
 /// from UseVertexColor; ATTENUATION when NormalAttenuationPower is above nought; ALPHA_TEST from AlphaTestEnabled;
 /// AFFECTED_BY_EXPOSURE from AffectedByExposure; the lights' defines from NeedsElectricPower and IsAffectedByTimeOfDay (both

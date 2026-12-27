@@ -334,7 +334,7 @@ internal sealed class WitnessWorldIndex(string root, WorldLodGraph lod, WitnessF
         return pixels;
     }
 
-    // Three bytes in one number (Witness/common.wgsl's witness_unpack).
+    // Three bytes in one number (Witness/common.hlsl's witness_unpack).
     private static float Pack(Vector3 value)
     {
         Vector3 bytes = Vector3.Clamp(value, Vector3.Zero, Vector3.One) * 255 + new Vector3(.5f);

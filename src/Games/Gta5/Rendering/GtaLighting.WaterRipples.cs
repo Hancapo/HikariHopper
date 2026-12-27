@@ -5,7 +5,7 @@ using HikariHopper.Rendering;
 
 namespace HikariHopper.Games.Gta5.Rendering;
 
-// GTA V's water ripples, simulated every frame on the GPU as the game simulates them (Gta5/water_ripples.wgsl): two
+// GTA V's water ripples, simulated every frame on the GPU as the game simulates them (Gta5/water_ripples.hlsl): two
 // 256 by 256 fields of height and velocity, one read while the other is written, and the bump all its water reads
 // (light group, binding 14), with its mips, made from the field as it's stepped on. They start level and still, and
 // are stepped on by the renderer's clock, its step times the weather's RippleSpeed, with a new random push each frame.
@@ -131,7 +131,7 @@ internal sealed partial class GtaLighting
                 },
             ],
         });
-        ShaderModule ripples = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/water-ripples", Code = ViewportRenderer.Module("gta5/water-ripples") });
+        ShaderModule ripples = device.CreateShaderModule("gta5/water-ripples");
         waterRipplePipeline = device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [waterRippleLayout] }),
@@ -148,7 +148,7 @@ internal sealed partial class GtaLighting
                 },
             },
         });
-        ShaderModule mip = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "gta5/water-ripple-mip", Code = ViewportRenderer.Module("gta5/water-ripple-mip") });
+        ShaderModule mip = device.CreateShaderModule("gta5/water-ripple-mip");
         waterRippleMipPipeline = device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [waterRippleMipLayout] }),

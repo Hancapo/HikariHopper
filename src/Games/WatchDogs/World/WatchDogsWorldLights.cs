@@ -10,7 +10,7 @@ internal sealed class WatchDogsWorldLights
 {
     // A cell and its neighbours cover the draw distance even at a cell boundary.
     private const int CellSize = 128;
-    internal const uint CitySwitch = 32; // WatchDogs/common.wgsl
+    internal const uint CitySwitch = 32; // WatchDogs/common.hlsl
     internal const string HaloTexture = @"graphics\_textures\lights\lens_flare_02_d.xbt";
     private static readonly uint HaloHash = FileHash.Compute(HaloTexture);
     private readonly Dictionary<(int X, int Y), List<LocalLight>> cells = [];

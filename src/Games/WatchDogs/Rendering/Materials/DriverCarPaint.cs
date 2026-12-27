@@ -1,7 +1,7 @@
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// DriverCarPaint's constants and textures for drivercarpaint.wgsl (meta\mesh_drivercarpaint.fx), whose header
+/// DriverCarPaint's constants and textures for drivercarpaint.hlsl (meta\mesh_drivercarpaint.fx), whose header
 /// lists the layout. Its variation from the descriptor's interface: the wear mask when SpecularTexture1 is set
 /// (SPECULARMAP, with the bump of its defects), the decal when DecalTexture is (DECALMAP), and the alpha test when
 /// AlphaTestEnabled is on and the damage texture holding its cut-out is found (ALPHA_TEST). The paint has no colour

@@ -2,7 +2,7 @@ namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
 /// The Watch Dogs material types with a ported shader: each descriptor name, and the mapping that fills a
-/// material of it for its &lt;type&gt;.wgsl.
+/// material of it for its &lt;type&gt;.hlsl.
 /// </summary>
 internal static class WatchDogsMaterialTypes
 {

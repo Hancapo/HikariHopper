@@ -10,9 +10,9 @@
     <ProjectReference Include="../../Engine/HikariHopper.Engine.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Its shaders, read by folder and name ("WatchDogs/...") beside the engine's. -->
+    <!-- Shader manifest and renderer data. ShaderPack.targets embeds the compiled shaders. -->
     <EmbeddedResource Include="Shaders/modules.txt" LogicalName="HikariHopper.Shaders.modules.txt" />
-    <EmbeddedResource Include="Shaders/*" Exclude="Shaders/modules.txt" LogicalName="HikariHopper.Shaders.WatchDogs/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Shaders/*.json" LogicalName="HikariHopper.Shaders.WatchDogs/%(Filename)%(Extension)" />
   </ItemGroup>
   <!-- DogsFury, the Watch Dogs library, with the CommonFury it builds on and Direct3D 12. -->
   <PropertyGroup>
@@ -43,10 +43,10 @@
     <ShaderPackResource>HikariHopper.WatchDogs.Shaders.dxil.pack</ShaderPackResource>
   </PropertyGroup>
   <ItemGroup>
-    <ShaderFile Include="../../Engine/Rendering/Shaders/Scene/*.wgsl" ShaderName="Scene/%(Filename)%(Extension)" />
-    <ShaderFile Include="../../Engine/Rendering/Shaders/Post/*.wgsl" ShaderName="Post/%(Filename)%(Extension)" />
-    <ShaderFile Include="../../Engine/Rendering/Shaders/World/*.wgsl" ShaderName="World/%(Filename)%(Extension)" />
-    <ShaderFile Include="Shaders/*.wgsl" ShaderName="WatchDogs/%(Filename)%(Extension)" />
+    <ShaderFile Include="../../Engine/Rendering/Shaders/Scene/*.hlsl" ShaderName="Scene/%(Filename)%(Extension)" />
+    <ShaderFile Include="../../Engine/Rendering/Shaders/Post/*.hlsl" ShaderName="Post/%(Filename)%(Extension)" />
+    <ShaderFile Include="../../Engine/Rendering/Shaders/World/*.hlsl" ShaderName="World/%(Filename)%(Extension)" />
+    <ShaderFile Include="Shaders/*.hlsl" ShaderName="WatchDogs/%(Filename)%(Extension)" />
   </ItemGroup>
   <Import Project="../../../ShaderPack.targets" />
   <ItemGroup>

@@ -3,7 +3,7 @@ using DogsFury.Materials;
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// RealTreeDriverLeaf's constants and textures for realtreedriverleaf.wgsl (meta\realtree_driverleaf.fx), whose
+/// RealTreeDriverLeaf's constants and textures for realtreedriverleaf.hlsl (meta\realtree_driverleaf.fx), whose
 /// header lists the layout. Its variation from the descriptor's interface: a mask when MaskTexture is set (MASK_TEXTURE),
 /// the per-leaf diversity when HasPerLeafDiversity is (PER_LEAF_DIVERSITY); the program always alpha-tests (it defines
 /// ALPHA_TEST itself) and its technique draws it from both sides. RandomLeafAlbedo (RANDOM_LEAF_ALBEDO) changes nothing on

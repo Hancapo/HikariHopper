@@ -7,13 +7,13 @@ namespace HikariHopper.Games.Rdr2.Rendering;
 
 /// <summary>
 /// Red Dead Redemption 2's own in a renderer's post-process: its colour grading in the tone map
-/// (Rdr2Lighting.Grading.cs, Rdr2/grade.wgsl), and its exposure's meter, a histogram over the timecycle's spot meter and
-/// the sky's light's cube (Rdr2/meter.wgsl's cs_rdr2_histogram and cs_rdr2_exposure, Rdr2Exposure.cs). Made with the
+/// (Rdr2Lighting.Grading.cs, Rdr2/grade.hlsl), and its exposure's meter, a histogram over the timecycle's spot meter and
+/// the sky's light's cube (Rdr2/meter.hlsl's cs_rdr2_histogram and cs_rdr2_exposure, Rdr2Exposure.cs). Made with the
 /// renderer; used while an RDR2 world's sky is shown.
 /// </summary>
 internal sealed partial class Rdr2Lighting : GameLighting
 {
-    // Its meter (Rdr2/meter.wgsl's Rdr2Meter): its histogram's 256 bins, then its least, most and mean, and its pixels.
+    // Its meter (Rdr2/meter.hlsl's Rdr2Meter): its histogram's 256 bins, then its least, most and mean, and its pixels.
     private const int MeterBytes = 256 * 4 + 16;
 
     private readonly ViewportRenderer renderer;
@@ -37,7 +37,7 @@ internal sealed partial class Rdr2Lighting : GameLighting
     }
 
     /// <summary>
-    /// Its block of the light's game vectors, as Rdr2/light.wgsl reads it (RDR2_LIGHT): its sky's light on its world,
+    /// Its block of the light's game vectors, as Rdr2/light.hlsl reads it (RDR2_LIGHT): its sky's light on its world,
     /// which the GPU writes there each frame (Rdr2WorldPasses).
     /// </summary>
     internal static readonly Range Block = 11..18;

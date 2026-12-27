@@ -1,34 +1,29 @@
 <Project>
-  <!-- Direct3D 12 draws with shaders compiled as a project is built: every module its ShaderManifest lists, joined from its
-       ShaderFile items (each named by its ShaderName metadata, as its modules name it), through tools/ShaderCompiler
-       (Naga to HLSL, DXC to DXIL; it needs Rust's cargo), embedded as one pack named ShaderPackResource. The app finds
-       a module's code in any loaded assembly's pack. -->
   <PropertyGroup>
     <ShaderCompilerRoot>$(MSBuildThisFileDirectory)tools/ShaderCompiler/</ShaderCompilerRoot>
-    <ShaderCompiler>$(ShaderCompilerRoot)target/release/shader-compiler.exe</ShaderCompiler>
+    <ShaderCompiler>$(ShaderCompilerRoot)bin/$(Configuration)/net10.0/ShaderCompiler.dll</ShaderCompiler>
+    <ShaderBindings>$(MSBuildThisFileDirectory)src/Engine/Rendering/Shaders/Bindings.hlsli</ShaderBindings>
   </PropertyGroup>
   <ItemGroup>
-    <ShaderCompilerSource Include="$(ShaderCompilerRoot)src/**/*.rs" />
+    <ProjectReference Include="$(ShaderCompilerRoot)ShaderCompiler.csproj" ReferenceOutputAssembly="false" Private="false"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishReadyToRun;PublishTrimmed" />
   </ItemGroup>
-  <Target Name="BuildShaderCompiler"
-          Inputs="$(ShaderCompilerRoot)Cargo.toml;$(ShaderCompilerRoot)Cargo.lock;@(ShaderCompilerSource)" Outputs="$(ShaderCompiler)">
-    <Exec Command="cargo build --release --quiet --manifest-path &quot;$(ShaderCompilerRoot)Cargo.toml&quot;" />
-    <Touch Files="$(ShaderCompiler)" />
-  </Target>
-  <Target Name="ShaderPackPath">
+  <Target Name="ShaderPackPath" BeforeTargets="AssignTargetPaths">
     <PropertyGroup>
       <ShaderPack>$(ProjectDir)$(IntermediateOutputPath)shaders.dxil.pack</ShaderPack>
+      <Dxc>$(PkgMicrosoft_Direct3D_DXC)/build/native/bin/x64/dxc.exe</Dxc>
     </PropertyGroup>
+    <ItemGroup>
+      <EmbeddedResource Include="$(ShaderPack)" LogicalName="$(ShaderPackResource)" Visible="false" />
+    </ItemGroup>
   </Target>
-  <Target Name="CompileShaders" BeforeTargets="BeforeBuild" DependsOnTargets="BuildShaderCompiler;ShaderPackPath"
-          Inputs="@(ShaderFile);$(ShaderManifest);$(ShaderCompiler)" Outputs="$(ShaderPack)">
+  <Target Name="CompileShaders" BeforeTargets="PrepareResourceNames" DependsOnTargets="ResolveProjectReferences;ShaderPackPath"
+          Inputs="@(ShaderFile);$(ShaderBindings);$(ShaderManifest);$(ShaderCompiler);$(Dxc);$(MSBuildThisFileFullPath);$(MSBuildProjectFullPath)"
+          Outputs="$(ShaderPack)">
     <ItemGroup>
       <ShaderLine Include="@(ShaderFile->'%(ShaderName)=%(FullPath)')" />
     </ItemGroup>
     <WriteLinesToFile File="$(IntermediateOutputPath)shader-files.txt" Lines="@(ShaderLine)" Overwrite="true" />
-    <Exec Command="&quot;$(ShaderCompiler)&quot; &quot;$(ShaderManifest)&quot; &quot;$(IntermediateOutputPath)shader-files.txt&quot; &quot;$(PkgMicrosoft_Direct3D_DXC)/build/native/bin/x64/dxc.exe&quot; &quot;$(IntermediateOutputPath)shader-cache&quot; &quot;$(ShaderPack)&quot;" />
-    <ItemGroup>
-      <EmbeddedResource Include="$(ShaderPack)" LogicalName="$(ShaderPackResource)" Visible="false" />
-    </ItemGroup>
+    <Exec Command="dotnet &quot;$(ShaderCompiler)&quot; &quot;$(ShaderManifest)&quot; &quot;$(IntermediateOutputPath)shader-files.txt&quot; &quot;$(ShaderBindings)&quot; &quot;$(Dxc)&quot; &quot;$(IntermediateOutputPath)shader-cache&quot; &quot;$(ShaderPack)&quot;" />
   </Target>
 </Project>

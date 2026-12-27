@@ -464,7 +464,7 @@ internal static partial class WatchDogsScene
         if (vertices.Tangents is { } tangents)
         {
             Vector3 t = Normalized(tangents[v], Vector3.UnitX);
-            // The binormal's side of the tangent and normal: surface.wgsl rebuilds it as cross(T, N) · W.
+            // The binormal's side of the tangent and normal: surface.hlsl rebuilds it as cross(T, N) · W.
             float w = vertices.Binormals is { } binormals && Vector3.Dot(Vector3.Cross(t, normal), binormals[v]) < 0 ? -1 : 1;
             tangent = new Vector4(t, w);
         }

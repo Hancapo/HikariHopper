@@ -17,8 +17,9 @@
     <Using Include="Avalonia.Headless.XUnit" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The rendering tests' own shaders, read with their file name. -->
-    <EmbeddedResource Include="Shaders/*.wgsl" LogicalName="HikariHopper.Tests.Shaders.%(Filename)%(Extension)" />
+    <!-- Source assertions for the renderer, kept out of the shipped assemblies. -->
+    <EmbeddedResource Include="../src/Games/Gta5/Shaders/water.hlsl;../src/Games/Gta5/Shaders/lighting.hlsl" LogicalName="HikariHopper.Tests.Shaders.Gta5/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../src/Games/Rdr2/Shaders/cutout.hlsl" LogicalName="HikariHopper.Tests.Shaders.Rdr2/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Shaders/modules.txt" LogicalName="HikariHopper.Tests.Shaders.modules.txt" />
   </ItemGroup>
   <ItemGroup>
@@ -37,12 +38,12 @@
     <ShaderPackResource>HikariHopper.Tests.Shaders.dxil.pack</ShaderPackResource>
   </PropertyGroup>
   <ItemGroup>
-    <ShaderFile Include="../src/Engine/Rendering/Shaders/Scene/*.wgsl" ShaderName="Scene/%(Filename)%(Extension)" />
-    <ShaderFile Include="../src/Engine/Rendering/Shaders/Post/*.wgsl" ShaderName="Post/%(Filename)%(Extension)" />
-    <ShaderFile Include="../src/Engine/Rendering/Shaders/World/*.wgsl" ShaderName="World/%(Filename)%(Extension)" />
-    <ShaderFile Include="../src/Games/Gta5/Shaders/*.wgsl" ShaderName="Gta5/%(Filename)%(Extension)" />
-    <ShaderFile Include="../src/Games/Rdr2/Shaders/*.wgsl" ShaderName="Rdr2/%(Filename)%(Extension)" />
-    <ShaderFile Include="Shaders/*.wgsl" ShaderName="Test/%(Filename)%(Extension)" />
+    <ShaderFile Include="../src/Engine/Rendering/Shaders/Scene/*.hlsl" ShaderName="Scene/%(Filename)%(Extension)" />
+    <ShaderFile Include="../src/Engine/Rendering/Shaders/Post/*.hlsl" ShaderName="Post/%(Filename)%(Extension)" />
+    <ShaderFile Include="../src/Engine/Rendering/Shaders/World/*.hlsl" ShaderName="World/%(Filename)%(Extension)" />
+    <ShaderFile Include="../src/Games/Gta5/Shaders/*.hlsl" ShaderName="Gta5/%(Filename)%(Extension)" />
+    <ShaderFile Include="../src/Games/Rdr2/Shaders/*.hlsl" ShaderName="Rdr2/%(Filename)%(Extension)" />
+    <ShaderFile Include="Shaders/*.hlsl" ShaderName="Test/%(Filename)%(Extension)" />
   </ItemGroup>
   <Import Project="../ShaderPack.targets" />
 </Project>

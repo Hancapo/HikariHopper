@@ -161,12 +161,12 @@ internal readonly record struct LocalLight
 /// </summary>
 internal sealed class LocalLightFrame
 {
-    // Each light 112 bytes (28 floats), as Scene/light.wgsl's LocalLight.
+    // Each light 112 bytes (28 floats), as Scene/light.hlsl's LocalLight.
     internal const int Floats = 28, Bytes = Floats * 4;
     internal const int Capacity = 512, Columns = 32, Rows = 18, Slices = 24, Clusters = Columns * Rows * Slices, IndexCapacity = 1 << 19,
         LightBytes = Capacity * Bytes, TileWords = Clusters * 2 + IndexCapacity, TileBytes = TileWords * 4;
 
-    /// <summary>The first slice's far depth, and the last's (light.wgsl's local_light_cluster has both).</summary>
+    /// <summary>The first slice's far depth, and the last's (light.hlsl's local_light_cluster has both).</summary>
     internal const float FirstSlice = 1, LastSlice = 2000;
 
     private readonly byte[] lightData = new byte[LightBytes];
@@ -182,7 +182,7 @@ internal sealed class LocalLightFrame
 
     internal ReadOnlySpan<byte> LightData => lightData;
 
-    /// <summary>Each cluster's start and count in the first words, then the lights' places (light.wgsl's local_light_tiles).</summary>
+    /// <summary>Each cluster's start and count in the first words, then the lights' places (light.hlsl's local_light_tiles).</summary>
     internal ReadOnlySpan<uint> TileData => clusters.TileData;
 
     /// <summary>The lights of a cluster (by slice, row and column), as the shader walks them.</summary>
@@ -251,10 +251,10 @@ internal sealed class LocalLightFrame
         clusters.Finish(near);
     }
 
-    /// <summary>Where a kept light's shadow is for the shader: its place in light.wgsl's local_shadows, counted from one (none at nought).</summary>
+    /// <summary>Where a kept light's shadow is for the shader: its place in light.hlsl's local_shadows, counted from one (none at nought).</summary>
     internal void SetShadow(int light, int place) => MemoryMarshal.Cast<byte, float>(lightData.AsSpan())[light * Floats + 22] = place;
 
-    // A light as Scene/light.wgsl's LocalLight lays it out, relative to where the scene is drawn from: faded by
+    // A light as Scene/light.hlsl's LocalLight lays it out, relative to where the scene is drawn from: faded by
     // <paramref name="fade"/>, its specular by <paramref name="specular"/>, its projected texture at
     // <paramref name="textureLayer"/> of the light textures (none below nought).
     internal static void Write(in LocalLight light, Vector3 relativeTo, Span<float> target, float fade = 1, float specular = 1, int textureLayer = -1)

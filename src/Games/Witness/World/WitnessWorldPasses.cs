@@ -39,7 +39,7 @@ internal sealed record WitnessSettings(VariablesFile All, VariablesFile Sky, Var
 }
 
 /// <summary>
-/// The Witness' world passes: its sky (Witness/sky.wgsl), which its world also fogs towards; the light probe near the
+/// The Witness' world passes: its sky (Witness/sky.hlsl), which its world also fogs towards; the light probe near the
 /// camera; and what its frame is exposed and tone-mapped with. Its sun never moves.
 /// </summary>
 internal sealed class WitnessWorldPasses : WorldPasses
@@ -128,7 +128,7 @@ internal sealed class WitnessWorldPasses : WorldPasses
             renderer.CreateLightGroups();
     }
 
-    /// <summary>Its part of the frame's values (Witness/frame.wgsl's WitnessFrame).</summary>
+    /// <summary>Its part of the frame's values (Witness/frame.hlsl's WitnessFrame).</summary>
     internal void WriteFrame(Span<Vector4> values)
     {
         values[0] = new(settings.SkyLight("fog_color", new(.45f, .62f, .72f)), settings.InSky("fog_start", 64));
@@ -176,7 +176,7 @@ internal sealed class WitnessWorldPasses : WorldPasses
     }
 
     // The whole frame, blurred: the bright pass divides by the curve's white and the tone map takes a quarter, so this
-    // leaves the frame's own light, which the grade curves and weighs as the game's bloom is (Witness/tonemap.wgsl).
+    // leaves the frame's own light, which the grade curves and weighs as the game's bloom is (Witness/tonemap.hlsl).
     internal override Vector4? Bloom => new Vector4(0, 4 * White, 1e6f, 0);
 
     public override void Dispose()

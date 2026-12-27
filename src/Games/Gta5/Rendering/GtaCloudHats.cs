@@ -186,7 +186,7 @@ internal sealed class CloudHatAnimation
 internal sealed record GtaCloudHats(CloudHatDefinition Hat, GtaCloudHatLayer[] Layers, CloudSettings Settings, Vector3 CamPositionScaler,
     float AltitudeScrollScaler, float HatSpeed, float WindMin, float WindMax)
 {
-    /// <summary>The constants a geometry is drawn with: Gta5/cloud_hats.wgsl's CloudHatLayer.</summary>
+    /// <summary>The constants a geometry is drawn with: Gta5/cloud_hats.hlsl's CloudHatLayer.</summary>
     public const int Bytes = 32 * 16;
 
     /// <summary>How many geometries the layers have between them.</summary>

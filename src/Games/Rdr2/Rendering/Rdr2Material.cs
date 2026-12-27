@@ -9,16 +9,16 @@ using HikariHopper.Rendering;
 namespace HikariHopper.Games.Rdr2.Rendering;
 
 /// <summary>
-/// A Red Dead Redemption 2 material made ready for Rdr2/surface.wgsl: RedFury's RenderMaterial, copied as it is. Which parameter
+/// A Red Dead Redemption 2 material made ready for Rdr2/surface.hlsl: RedFury's RenderMaterial, copied as it is. Which parameter
 /// fills which of its 24 texture slots and which of its uniforms, and what a shader's name implies (alpha mode, decal,
 /// vertex colour mode, terrain blend, water), come from RedFury's Gta5/materials.json (Rdr2/materials.json here).
 /// </summary>
 internal sealed class Rdr2Material
 {
-    /// <summary>The bytes of Rdr2/surface.wgsl's MaterialUniforms.</summary>
+    /// <summary>The bytes of Rdr2/surface.hlsl's MaterialUniforms.</summary>
     public const int UniformBytes = 560;
 
-    /// <summary>The texture slots, as Rdr2/surface.wgsl binds them (slot + 2).</summary>
+    /// <summary>The texture slots, as Rdr2/surface.hlsl binds them (slot + 2).</summary>
     public const int Slots = 24;
 
     /// <summary>The slots holding colours, read through sRGB views as RedFury reads them.</summary>
@@ -42,15 +42,15 @@ internal sealed class Rdr2Material
     public bool WaterVertexFlow { get; private set; }
 
     /// <summary>
-    /// A cut-out drawn with sub-sampled alpha (Rdr2/cutout.wgsl), as the game draws its cut-outs on PC without MSAA:
+    /// A cut-out drawn with sub-sampled alpha (Rdr2/cutout.hlsl), as the game draws its cut-outs on PC without MSAA:
     /// all but grass, whose programs have their own alpha test.
     /// </summary>
     public bool SubSampled => (MemoryMarshal.Cast<byte, uint>(Uniforms.AsSpan())[19] & SubSampledFlag) != 0;
 
-    // Rdr2/cutout.wgsl's RDR2_SUB_SAMPLED and RDR2_TREE_CUTOUT, in flags.w.
+    // Rdr2/cutout.hlsl's RDR2_SUB_SAMPLED and RDR2_TREE_CUTOUT, in flags.w.
     internal const uint SubSampledFlag = 256, TreeCutoutFlag = 512;
 
-    /// <summary>The alpha mode Rdr2/surface.wgsl reads: 0 opaque, 1 cut out, 2 blended.</summary>
+    /// <summary>The alpha mode Rdr2/surface.hlsl reads: 0 opaque, 1 cut out, 2 blended.</summary>
     public int AlphaMode => (int)(Floats[11] + .5f);
 
     /// <summary>Whether the colour slot's sRGB view is read for <paramref name="slot"/> (terrain tint not for water).</summary>

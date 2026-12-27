@@ -6,7 +6,7 @@ using HikariHopper.Rendering;
 
 namespace HikariHopper.Games.Gta5.Rendering;
 
-// GTA V's sky behind its world (Gta5/sky.wgsl), drawn as the game draws it each frame: the cloud noise into its map,
+// GTA V's sky behind its world (Gta5/sky.hlsl), drawn as the game draws it each frame: the cloud noise into its map,
 // then, first in the world's HDR pass, the game's sky dome, the moon and the sun's disc, after which the sky covers the
 // frame and the world is drawn over it. Only once a world has given its sky (ShowWorldSky); until then, and for a world
 // with none, the backdrop shows behind it as before.
@@ -92,10 +92,7 @@ internal sealed partial class GtaWorldPasses
         if (skyDome is not null)
             return;
         CreateSkyLayouts();
-        Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
-        {
-            Label = "gta5/sky", Code = ViewportRenderer.Module("gta5/sky"),
-        }));
+        Lazy<ShaderModule> shader = new(() => device.CreateShaderModule("gta5/sky"));
         PipelineLayout skyPipelineLayout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [renderer.SceneLayout, gtaSkyLayout!] });
         // At the far plane, behind whatever the world draws over it.
         DepthStencilState Far() => new() { Format = ViewportRenderer.DepthFormat, DepthWriteEnabled = OptionalBool.False, DepthCompare = CompareFunction.Always };

@@ -4,9 +4,9 @@ using HikariHopper.Games.Rdr2.Rendering;
 
 namespace HikariHopper.Games.Rdr2.Rendering.Families;
 
-// Red Dead Redemption 2's sub-sampled alpha (Rdr2/cutout.wgsl): its cut-outs drop half the pixels they partly cover and
+// Red Dead Redemption 2's sub-sampled alpha (Rdr2/cutout.hlsl): its cut-outs drop half the pixels they partly cover and
 // mark the others with their coverage; once the solid surfaces are drawn, before what's blended over them, the HDR pass
-// ends while a copy of the target is blended back into it by its depth (Rdr2/subsample_alpha.wgsl), as the game's
+// ends while a copy of the target is blended back into it by its depth (Rdr2/subsample_alpha.hlsl), as the game's
 // PS_SubSampleAlphaSinglePass does, and goes on. The copy goes to the water's copy of the scene, which is made after.
 internal sealed partial class Rdr2SurfaceFamily
 {
@@ -40,7 +40,7 @@ internal sealed partial class Rdr2SurfaceFamily
         });
         return subSampleAlphaPipeline = Renderer.GpuDevice.Pipeline("rdr2-subsample-alpha", () =>
         {
-            ShaderModule module = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "rdr2/subsample-alpha", Code = ViewportRenderer.Module("rdr2/subsample-alpha") });
+            ShaderModule module = device.CreateShaderModule("rdr2/subsample-alpha");
             return device.CreateRenderPipelineSync(new RenderPipelineDescriptor
             {
                 Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [layout] }),

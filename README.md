@@ -84,8 +84,8 @@ write as `.ymap` files in a folder of your choice. The original maps stay in the
 
 ## Building
 
-HikariHopper uses Avalonia and .NET 10. On Windows, install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-and [Rust](https://rustup.rs/) with Cargo. Cargo builds the shader compiler for the Direct3D 12 views.
+HikariHopper uses Avalonia and .NET 10. On Windows, install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+The build uses the DirectX Shader Compiler (DXC) from NuGet to compile the HLSL shaders.
 
 Check out all three game libraries. Paths are relative to the HikariHopper repository root.
 If a checkout is elsewhere, set its environment variable to the checkout root before building.

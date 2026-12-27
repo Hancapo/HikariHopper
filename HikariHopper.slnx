@@ -6,4 +6,5 @@
   <Project Path="src/Games/WatchDogs/HikariHopper.WatchDogs.csproj" />
   <Project Path="src/Games/Witness/HikariHopper.Witness.csproj" />
   <Project Path="tests/HikariHopper.Tests.csproj" />
+  <Project Path="tools/ShaderCompiler/ShaderCompiler.csproj" />
 </Solution>

@@ -1,7 +1,7 @@
 namespace HikariHopper.Games.WatchDogs;
 
 /// <summary>
-/// AloneBarrier's constants and textures for alonebarrier.wgsl (meta\mesh_alonebarrier.fx), whose header lists
+/// AloneBarrier's constants and textures for alonebarrier.hlsl (meta\mesh_alonebarrier.fx), whose header lists
 /// the layout. Its variation from the descriptor's interface: a normal attenuation power other than nought dims it at
 /// grazing angles (ATTENUATION). Its provider-only FadeDist and ZCol are stored; without them they are made from nearFade
 /// and farFade, ZMin and ZMax as the shader reads them (the near and far ends and one over their difference). It always

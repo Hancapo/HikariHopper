@@ -9,17 +9,17 @@ namespace HikariHopper.Games.Rdr2.Rendering;
 /// <summary>
 /// Red Dead Redemption 2's sky as its files set it: the weather's timecycle (its GLOBAL region's sky_scattering_* fields,
 /// at the keyframes) and visualsettings.dat's sky.* settings. Works out, for an hour, what the game's sky update puts in
-/// its frame's constants for the sky tables (Rdr2/sky_tables.wgsl) and the dome (Rdr2/sky.wgsl): the wavelengths'
+/// its frame's constants for the sky tables (Rdr2/sky_tables.hlsl) and the dome (Rdr2/sky.hlsl): the wavelengths'
 /// Rayleigh scattering, the aerosols' extinction, the ozone's absorption, the scale heights, and the sun's light; and by
 /// night the moon's light, its disc, the stars (their layers, how they turn and twinkle) and the air glow; and what the
 /// game lights its world with from them (the key light's tint) and exposes and tone-maps it with.
 /// </summary>
 internal sealed class Rdr2Sky
 {
-    /// <summary>The tables' constants: Rdr2/atmosphere.wgsl's Rdr2Atmosphere then the orders (Rdr2Tables).</summary>
+    /// <summary>The tables' constants: Rdr2/atmosphere.hlsl's Rdr2Atmosphere then the orders (Rdr2Tables).</summary>
     public const int TableVectors = 9, TableBytes = TableVectors * 16;
 
-    /// <summary>The dome's: the tables' then the night's (Rdr2/sky.wgsl's Rdr2Dome).</summary>
+    /// <summary>The dome's: the tables' then the night's (Rdr2/sky.hlsl's Rdr2Dome).</summary>
     public const int Vectors = TableVectors + 26, Bytes = Vectors * 16;
 
     /// <summary>
@@ -285,7 +285,7 @@ internal sealed class Rdr2Sky
     }
 
     /// <summary>
-    /// How the game grades its frame at an hour (Rdr2Grading.cs, Rdr2/grade.wgsl): the timecycle's colour correction (its
+    /// How the game grades its frame at an hour (Rdr2Grading.cs, Rdr2/grade.hlsl): the timecycle's colour correction (its
     /// cut-off at least 0.0001, as the game takes it), shift and desaturation for the levels table; the weather tables'
     /// weights for the climate (at postfx_weather_color_correction); the scotopic colour with its blue shift's intensity,
     /// and the scotopic weight's scale and bias.
@@ -334,7 +334,7 @@ internal sealed class Rdr2Sky
         return (new Vector4(x - width, y - height, x + width, y + height) + Vector4.One) * .5f;
     }
 
-    // The night's constants (Rdr2/sky.wgsl's Rdr2Night), as the game's sky update fills its dome's: the passes it draws,
+    // The night's constants (Rdr2/sky.hlsl's Rdr2Night), as the game's sky update fills its dome's: the passes it draws,
     // the moon, the stars and the air glow.
     private void WriteNight(Span<Vector4> values, TimecycleSample at, float hours, Vector3 sun, Vector3 moon, float moonIntensity,
         double seconds)

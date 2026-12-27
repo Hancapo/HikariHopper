@@ -6,7 +6,7 @@ using HikariHopper.Rendering;
 
 namespace HikariHopper.Games.Gta5.Rendering;
 
-// GTA V's cloud hats (Gta5/cloud_hats.wgsl) over its sky, as the game draws them each frame: after
+// GTA V's cloud hats (Gta5/cloud_hats.hlsl) over its sky, as the game draws them each frame: after
 // the world's solid surfaces and its water, before its other blended surfaces, as the game draws them just after its
 // sky, which comes after its water and before its alpha. Depth-tested against the world and not written; the soft
 // ones read the scene's depth, which is the water's copy of it (or one made for them when no water is in view). Only
@@ -100,10 +100,7 @@ internal sealed partial class GtaWorldPasses
         CreateCloudHatLayouts();
         RenderPipelineDescriptor Describe(bool mirrored)
         {
-            ShaderModule shader = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
-            {
-                Label = "gta5/cloud-hats", Code = ViewportRenderer.Module("gta5/cloud-hats"),
-            });
+            ShaderModule shader = device.CreateShaderModule("gta5/cloud-hats");
             return new RenderPipelineDescriptor
             {
                 Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor

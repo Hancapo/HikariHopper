@@ -7,7 +7,7 @@ using HikariHopper.Rendering;
 
 namespace HikariHopper.Games.Gta5.Rendering;
 
-// What GTA V's water reflects (Gta5/water.wgsl): its sky and clouds, as the game's water reflection draws them first.
+// What GTA V's water reflects (Gta5/water.hlsl): its sky and clouds, as the game's water reflection draws them first.
 // The camera is mirrored in the water's plane (the water level, where the sky's dome is centred), and the sky (its dome
 // with its clouds, the moon and the sun) and the cloud hats are drawn from it into a target twice the reflection
 // setting's width and half as tall, as the game's is half as tall as it's wide. The water reads it where its reflected

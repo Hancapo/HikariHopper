@@ -101,7 +101,7 @@ internal sealed unsafe partial class ViewportRenderer
                 Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [hidingLayout] }),
                 Compute = new ComputeState
                 {
-                    Module = device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "world/depth-tiles", Code = Module("world/depth-tiles") }),
+                    Module = device.CreateShaderModule("world/depth-tiles"),
                     EntryPoint = "cs_depth_tiles",
                 },
             }));

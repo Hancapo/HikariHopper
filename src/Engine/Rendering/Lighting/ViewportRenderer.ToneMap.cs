@@ -2,8 +2,8 @@ using HikariHopper.Gpu;
 
 namespace HikariHopper.Rendering;
 
-// The tone map (Post/tonemap.wgsl), blended premultiplied over the backdrop; it reads the HDR target filtered at a render
-// scale other than one. The engine's grades nothing (Post/grade_none.wgsl); a game that grades its own way has its own
+// The tone map (Post/tonemap.hlsl), blended premultiplied over the backdrop; it reads the HDR target filtered at a render
+// scale other than one. The engine's grades nothing (Post/grade_none.hlsl); a game that grades its own way has its own
 // module (GameLighting.ToneMapModule), with its own entries in its own group, drawn while its world is shown.
 internal sealed partial class ViewportRenderer
 {
@@ -52,7 +52,7 @@ internal sealed partial class ViewportRenderer
                 .. owner?.ToneMapLayoutEntries ?? [],
             ],
         });
-        Lazy<ShaderModule> shader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = module, Code = Module(module) }));
+        Lazy<ShaderModule> shader = new(() => device.CreateShaderModule(module));
         RenderPipeline pipeline = gpu.Pipeline(owner is null ? $"tonemap/{viewFormat}" : $"{module}/{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [sceneLayout, layout, lightLayout] }),

@@ -8,7 +8,7 @@ namespace HikariHopper.Rendering;
 
 // The local lights (first written for RedFury's world prototype): in a world, the cut's static lights the streamer
 // binds; in the viewer, the model's own, at the viewer's hour. Each frame the 512 nearest the camera that reach the
-// screen go to the GPU with the screen tiles each touches, which each game's material lighting walks (Scene/light.wgsl's
+// screen go to the GPU with the screen tiles each touches, which each game's material lighting walks (Scene/light.hlsl's
 // local_light_list).
 internal sealed unsafe partial class ViewportRenderer
 {

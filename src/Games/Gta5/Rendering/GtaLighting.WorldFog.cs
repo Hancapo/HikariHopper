@@ -5,14 +5,14 @@ using HikariHopper.Rendering;
 
 namespace HikariHopper.Games.Gta5.Rendering;
 
-// GTA V's fog over its world (Gta5/world_fog_pass.wgsl), as the game fogs it: once the world's solid surfaces and decals
+// GTA V's fog over its world (Gta5/world_fog_pass.hlsl), as the game fogs it: once the world's solid surfaces and decals
 // are drawn, its fog rays at half the frame's size (with the sun's shadow), blurred across and down, then a pass over
 // the frame blends the fog along each pixel's ray over it; then the water and the blended surfaces are drawn, each
 // fogging itself. The fog's constants are the sky's (GtaSky.Fog) and the timecycle's fog rays (GtaSky.FogRays), given
-// to the world's shaders through the light groups (bindings 9 and 10, Gta5/world_fog.wgsl); with no world's sky, none.
+// to the world's shaders through the light groups (bindings 9 and 10, Gta5/world_fog.hlsl); with no world's sky, none.
 internal sealed partial class GtaLighting
 {
-    /// <summary>The world's fog's constants: Gta5/world_fog.wgsl's WorldFog.</summary>
+    /// <summary>The world's fog's constants: Gta5/world_fog.hlsl's WorldFog.</summary>
     private const int WorldFogBytes = GtaSky.FogBytes + 16;
 
     // The fog rays' map: how much of each ray the sun reaches, and its depth.
@@ -132,10 +132,7 @@ internal sealed partial class GtaLighting
                 new BindGroupLayoutEntry { Binding = 1, Visibility = ShaderStage.Fragment, Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering } },
             ],
         });
-        Lazy<ShaderModule> module = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor
-        {
-            Label = "gta5/world-fog", Code = ViewportRenderer.Module("gta5/world-fog"),
-        }));
+        Lazy<ShaderModule> module = new(() => device.CreateShaderModule("gta5/world-fog"));
         PipelineLayout lit = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [renderer.SceneLayout, worldFogLayout, renderer.LightLayout!] });
         PipelineLayout blur = device.CreatePipelineLayout(new PipelineLayoutDescriptor { BindGroupLayouts = [renderer.SceneLayout, fogRayBlurLayout] });
         RenderPipelineDescriptor Describe(PipelineLayout layout, string fragment, TextureFormat format, BlendState? blend, ColorWriteMask mask,
