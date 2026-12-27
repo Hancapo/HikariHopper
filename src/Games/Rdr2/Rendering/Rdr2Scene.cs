@@ -331,7 +331,7 @@ internal static class Rdr2Scene
             Materials = materials,
             Models = [.. models.Select(m => (m.Name, (string?)null))],
             Variants = [.. models.Select(m => m.Variant)],
-            Overlays = viewer ? Overlays(models, origin, box.IsEmpty ? 1 : box.Size.Length() / 2) : DrawableOverlays.None,
+            Overlays = viewer ? Overlays(models) : DrawableOverlays.None,
             EmbeddedTextureCount = own.SelectMany(dictionary => dictionary.Textures).Select(texture => texture.Name)
                 .Distinct(StringComparer.OrdinalIgnoreCase).Count(),
             Diagnostics = diagnostics,
@@ -486,23 +486,31 @@ internal static class Rdr2Scene
         return sums;
     }
 
-    // Each drawable's skeleton, once, each bone to its parent.
-    private static DrawableOverlays Overlays(IReadOnlyList<Placed> models, Vector3 origin, float radius)
+    // Each drawable's skeleton, once.
+    private static DrawableOverlays Overlays(IReadOnlyList<Placed> models)
     {
         var drawn = new HashSet<RedFury.Drawables.Skeleton>(ReferenceEqualityComparer.Instance);
-        var bones = new List<(Vector3 Joint, Vector3? Parent)>();
+        var skeletons = new List<SceneSkeleton>();
         foreach (Placed model in models)
         {
             if (model.Drawable.Skeleton is not { HasBindPose: true } skeleton || !drawn.Add(skeleton))
                 continue;
             Vector3[] points = skeleton.BonePositions();
-            for (int i = 0; i < points.Length; i++)
-            {
-                int parent = i < skeleton.ParentIndices.Count ? skeleton.ParentIndices[i] : -1;
-                bones.Add((Vector3.Transform(points[i], model.Transform),
-                    parent >= 0 && parent < points.Length ? Vector3.Transform(points[parent], model.Transform) : null));
-            }
+            DrawableOverlays.Add(skeletons, new SceneSkeleton(model.Name, [.. points.Select((point, i) =>
+                BoneOf(i < skeleton.Bones.Count ? skeleton.Bones[i] : null, i, i < skeleton.ParentIndices.Count ? skeleton.ParentIndices[i] : -1,
+                    Vector3.Transform(point, model.Transform)))]));
         }
-        return DrawableOverlays.Bones(bones, origin, radius);
+        return new DrawableOverlays([]) { Skeletons = skeletons };
+    }
+
+    private static SceneBone BoneOf(RedFury.Drawables.Bone? bone, int index, int parent, Vector3 at)
+    {
+        if (bone is null)
+            return new SceneBone(index, parent, $"bone_{index}", 0, Vector3.Zero, Quaternion.Identity, Vector3.One, at);
+        int flags = (int)bone.ChannelFlags;
+        // Any of scale's bits lets all of it change.
+        return new SceneBone(index, parent, bone.Name is { Length: > 0 } name ? name : $"bone_{index}", bone.Tag, bone.Translation, bone.Rotation, bone.Scale, at,
+            new BoneFreedom((BoneAxes)(flags & 7), (flags & 8) != 0), new BoneFreedom((BoneAxes)(flags >> 4 & 7), (flags & 0x80) != 0),
+            new BoneFreedom((flags & 0x700) != 0 ? BoneAxes.All : BoneAxes.None));
     }
 }

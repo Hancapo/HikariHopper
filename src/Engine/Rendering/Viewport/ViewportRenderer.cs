@@ -45,6 +45,9 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
     private RenderPipeline overlayLines = null!;
     private RenderPipeline overlayMeshes = null!;
     private RenderPipeline gizmoMeshes = null!;
+    private RenderPipeline boneMeshes = null!;
+    private Buffer? boneBuffer;
+    private uint boneCount;
     private Buffer? solidBuffer;
     private uint solidCount;
     private Buffer? gizmoBuffer;
@@ -221,6 +224,8 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         overlayMeshes = gpu.Pipeline($"overlay-meshes/{viewFormat}", () => device.CreateRenderPipelineSync(Meshes(blended: true)));
         // The world's gizmo: the same triangles in flat colours, blended by a constant (its see-through squares).
         gizmoMeshes = gpu.Pipeline($"gizmo-meshes/{viewFormat}", () => device.CreateRenderPipelineSync(Meshes(blended: true, "fs_flat")));
+        // A model's bones: flat faces, lit, with light edges.
+        boneMeshes = gpu.Pipeline($"bone-meshes/{viewFormat}", () => device.CreateRenderPipelineSync(Meshes(blended: false, "fs_bone")));
         // Lines over the meshes: tested against them, writing no depth. Each segment is one instance of six corners.
         Lazy<ShaderModule> lineShader = new(() => device.CreateShaderModuleWGSL(new ShaderModuleWGSLDescriptor { Label = "scene/lines", Code = Module("scene/lines") }));
         RenderPipelineDescriptor Lines(bool depth) => new()
@@ -263,6 +268,24 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         CreateOutline();
         Resize(width, height);
         ThrowIfFailed();
+    }
+
+    /// <summary>Draws a drawable faded, for what's drawn over it (its bones) to stand out.</summary>
+    public bool Faded { get; set; }
+
+    /// <summary>How much of a faded drawable is left.</summary>
+    internal const float FadedShare = .5f;
+
+    /// <summary>Draws a skeleton's shapes over a drawable, relative to its origin, in place of any before; none draws none.</summary>
+    public void ShowBones(ReadOnlySpan<ViewportVertex> triangles)
+    {
+        boneBuffer?.Destroy();
+        boneBuffer = null;
+        boneCount = 0;
+        if (triangles.Length == 0)
+            return;
+        boneBuffer = Upload(triangles, ViewportVertex.Size);
+        boneCount = (uint)triangles.Length;
     }
 
     public OrbitCamera Camera { get; } = new();
@@ -730,6 +753,26 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
                 lined.Draw(6, overlayCount);
                 lined.End();
             }
+            // The bones over the lines between them: their own depth, so they hide one another and the model none.
+            if (boneBuffer is not null)
+            {
+                RenderPassEncoder bones = encoder.BeginRenderPass(new RenderPassDescriptor
+                {
+                    ColorAttachments = [new RenderPassColorAttachment { View = frameView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
+                    DepthStencilAttachment = new RenderPassDepthStencilAttachment
+                    {
+                        View = depthView,
+                        DepthLoadOp = LoadOp.Clear,
+                        DepthStoreOp = StoreOp.Discard,
+                        DepthClearValue = 0,
+                    },
+                });
+                bones.SetBindGroup(0, sceneGroup);
+                bones.SetPipeline(boneMeshes);
+                bones.SetVertexBuffer(0, boneBuffer);
+                bones.Draw(boneCount);
+                bones.End();
+            }
         }
         // Anti-aliased, then to the window.
         Antialias(encoder);
@@ -782,6 +825,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         // The ground under what is framed, its grid a power of ten about a tenth of its size.
         vectors[4] = new Vector4(aspect, OrbitCamera.TanHalf, Ground, GridSpacing(Camera.Radius));
         ViewportPalette.Linear().CopyTo(vectors[5..]);
+        vectors[7].W = Faded && !worldShown ? FadedShare : 1;
         if (worldShown)
         {
             // The world stands on its own ground: the grid goes.

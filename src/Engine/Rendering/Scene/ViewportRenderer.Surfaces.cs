@@ -373,6 +373,7 @@ internal sealed unsafe partial class ViewportRenderer
         surfaceVertices = surfaceIndices = null;
         ShowOverlays([]);
         ShowSolid([]);
+        ShowBones([]);
         shadowRadius = 0;
         surfaceParts = [];
         partsShown = [];

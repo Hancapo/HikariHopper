@@ -554,7 +554,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         double width = Views.ModelViewer.PartsWidth;
         viewer.ResizeParts(300);
         Assert.Equal(300, Views.ModelViewer.PartsWidth);
-        Assert.Equal(300, viewer.Parts.Width);
+        Assert.Equal(300, viewer.Details.Width);
         viewer.ResizeParts(5000);
         Assert.Equal(520, Views.ModelViewer.PartsWidth);
         viewer.ResizeParts(width);
@@ -647,41 +647,6 @@ public sealed class ModelViewerTests : ExplorerTestBase
         tellOther!(new SavedDocument([Textures.TextureTestKit.Read(edited)], []));
         Wait(other.TexturesSaved);
         Assert.Same(Textures.TextureTestKit.Read(edited), other.Surfaces!.Materials.Single().Gta().Diffuse);
-    }
-
-    [AvaloniaFact]
-    public void The_parts_panels_header_runs_across_its_edge()
-    {
-        var mesh = new FiveFury.Drawables.DrawableMeshInput([new(0, 0, 0), new(1, 0, 0), new(0, 1, 0)], [0, 1, 2], "surface");
-        var builder = new FiveFury.Drawables.DrawableBuilder { Name = "tri" };
-        builder.Materials.Add(new FiveFury.Drawables.DrawableMaterialInput { Name = "surface", Shader = "default" });
-        var model = new FiveFury.Drawables.DrawableModelInput();
-        model.Meshes.Add(mesh);
-        builder.Models.Add(model);
-        byte[] ydr = new FiveFury.Ydr.Ydr(builder.Build(FiveFury.GameTarget.Legacy), FiveFury.GameTarget.Legacy).Write();
-        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", ydr));
-        var window = new Avalonia.Controls.Window { Width = 900, Height = 600, Content = viewer };
-        window.Show();
-        Settle(viewer);
-        viewer.SetPartsShown(true);
-        TestWait.Pump(400);
-        Assert.True(viewer.PartsHandle.IsVisible);
-
-        Avalonia.Media.Color At(double x, double y)
-        {
-            Avalonia.Point point = Avalonia.VisualExtensions.TranslatePoint(viewer.PartsHandle, new Avalonia.Point(x, y), window)!.Value;
-            using var frame = window.CaptureRenderedFrame()!;
-            using var buffer = frame.Lock();
-            var bytes = new byte[4];
-            System.Runtime.InteropServices.Marshal.Copy(buffer.Address + (int)point.Y * buffer.RowBytes + (int)point.X * 4, bytes, 0, 4);
-            return buffer.Format == Avalonia.Platform.PixelFormat.Rgba8888
-                ? Avalonia.Media.Color.FromArgb(bytes[3], bytes[0], bytes[1], bytes[2])
-                : Avalonia.Media.Color.FromArgb(bytes[3], bytes[2], bytes[1], bytes[0]);
-        }
-        // The panel's header goes on across its edge, up to the edge's line; below it, the edge is the body's colour.
-        Assert.Equal(Ui.Theme.ListHeaderBg.Color, At(1, Ui.Theme.ListHeaderHeight / 2));
-        Assert.Equal(Ui.Theme.AppBg.Color, At(1, Ui.Theme.ListHeaderHeight + 20));
-        window.Close();
     }
 
     [AvaloniaFact]
@@ -822,6 +787,74 @@ public sealed class ModelViewerTests : ExplorerTestBase
         Assert.True(viewer.SolidButton.Sunken);
         Assert.True(viewer.Shortcut('k'));
         Assert.False(viewer.SolidButton.Sunken);
+    }
+
+    [AvaloniaFact]
+    public void The_details_show_a_drawables_skeleton_with_its_bones_over_it()
+    {
+        var skeleton = new FiveFury.Drawables.Skeleton();
+        skeleton.Bones.Add(new FiveFury.Drawables.Bone { Name = "root", Tag = 0, Index = 0 });
+        skeleton.Bones.Add(new FiveFury.Drawables.Bone { Name = "arm", Tag = 10, Index = 1, ParentIndex = 0, Translation = new System.Numerics.Vector3(1, 0, 0) });
+        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", TestDrawables.Triangle(skeleton: skeleton)));
+        Settle(viewer);
+        viewer.SetPartsShown(true);
+        Assert.Equal(["Parts", "Skeleton"], viewer.Details.Switch.Sides.Select(side => side.Text));
+        Assert.Equal(["1", "2"], viewer.Details.Switch.Sides.Select(side => side.Note));
+        Assert.False(viewer.Details.SkeletonShown);
+        Assert.Empty(viewer.Viewport.Bones);
+        // B draws the bones over the model as it is.
+        Assert.True(viewer.Shortcut('B'));
+        Assert.NotEmpty(viewer.Viewport.Bones);
+        Assert.False(viewer.Viewport.Faded);
+        Assert.True(viewer.Shortcut('B'));
+        Assert.Empty(viewer.Viewport.Bones);
+        try
+        {
+            // The skeleton's tab draws them with the model faded, and what was picked of its parts is out of the way.
+            viewer.Parts.Reveal(node => node.Kind == PartKind.Geometry);
+            Assert.NotEmpty(viewer.Viewport.Picked);
+            viewer.Details.Switch.Pick(1);
+            Assert.True(viewer.Details.SkeletonShown);
+            Assert.Equal(1, viewer.Details.Switch.SelectedIndex);
+            Assert.True(viewer.SkeletonButton.Sunken);
+            Assert.NotEmpty(viewer.Viewport.Bones);
+            Assert.True(viewer.Viewport.Faded);
+            Assert.Empty(viewer.Viewport.Picked);
+            // A click on a bone picks it in the tree, and it's lit; one away from them all picks none.
+            Assert.True(viewer.PickAt(new System.Numerics.Vector3(.5f, 0, 5), -System.Numerics.Vector3.UnitZ));
+            Assert.Equal("root", viewer.Details.Skeleton.PickedBone!.Name);
+            Assert.Contains(viewer.Viewport.Bones, corner => corner.Colour == BoneShapes.Picked);
+            Assert.False(viewer.PickAt(new System.Numerics.Vector3(.5f, 3, 5), -System.Numerics.Vector3.UnitZ));
+            Assert.Null(viewer.Details.Skeleton.Picked);
+            Assert.DoesNotContain(viewer.Viewport.Bones, corner => corner.Colour == BoneShapes.Picked);
+            // B hides them, and the model is whole again.
+            Assert.True(viewer.Shortcut('B'));
+            Assert.Empty(viewer.Viewport.Bones);
+            Assert.False(viewer.Viewport.Faded);
+            Assert.True(viewer.Shortcut('B'));
+            // Closing the panel leaves the model as it was before, and opening it has the bones again.
+            Assert.True(viewer.Shortcut('P'));
+            Assert.Empty(viewer.Viewport.Bones);
+            Assert.True(viewer.Shortcut('P'));
+            Assert.True(viewer.Viewport.Faded);
+            // Another model opens at the skeleton too; one without it has its parts, and no other tab.
+            var next = new Views.ModelViewer(new ModelFile("tri.ydr", TestDrawables.Triangle(skeleton: skeleton)));
+            Settle(next);
+            Assert.True(next.Details.SkeletonShown);
+            var plain = new Views.ModelViewer(new ModelFile("tri.ydr", TestDrawables.Triangle()));
+            Settle(plain);
+            Assert.False(plain.Details.SkeletonShown);
+            plain.Details.Switch.Pick(1);
+            Assert.False(plain.Details.SkeletonShown);
+            Assert.Equal(0, plain.Details.Switch.SelectedIndex);
+        }
+        finally
+        {
+            viewer.Details.Switch.Pick(0);
+        }
+        Assert.False(viewer.Details.SkeletonShown);
+        Assert.Empty(viewer.Viewport.Bones);
+        Assert.NotEmpty(viewer.Viewport.Picked);
     }
 
     [AvaloniaFact]

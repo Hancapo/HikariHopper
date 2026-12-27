@@ -53,6 +53,18 @@ fn fs_mesh(input: MeshOutput, @builtin(front_facing) front: bool) -> @location(0
     return vec4f(colour, 1.0);
 }
 
+// A model's bones: flat faces lit so their facets read, none of them dark, with their edges a little lighter.
+@fragment
+fn fs_bone(input: MeshOutput) -> @location(0) vec4f {
+    let sun = max(dot(input.normal, normalize(SUN)), 0.0);
+    let head = max(dot(input.normal, -scene.forward.xyz), 0.0);
+    var colour = input.colour * (0.3 + 0.45 * sun + 0.3 * head);
+    let width = fwidth(input.barycentric);
+    let inside = smoothstep(vec3f(0.0), width * 1.1, input.barycentric);
+    let edge = 1.0 - min(min(inside.x, inside.y), inside.z);
+    return vec4f(mix(colour, input.colour, edge * 0.55), 1.0);
+}
+
 // The world's gizmo: its shapes in flat colours, unlit, as Blender draws its gizmos.
 @fragment
 fn fs_flat(input: MeshOutput) -> @location(0) vec4f {
