@@ -140,7 +140,7 @@ internal sealed partial class WorldView
 
     // How a rotation reads: as it was typed, when it's the one typed last.
     private Vector3 DegreesOf(Quaternion rotation) => typedRotation is var (typed, degrees) && MathF.Abs(Quaternion.Dot(typed, rotation)) > .9999999f
-        ? degrees : WorldValuesStrip.EulerDegrees(rotation);
+        ? degrees : EulerAngles.Of(rotation);
 
     // What the file of a map that isn't open has of a placement, once it's read: the panel shows it then.
     private MapEntity? EntityOf(WorldPick pick)
@@ -309,20 +309,13 @@ internal sealed partial class WorldView
             default:
                 Vector3 degrees = DegreesOf(rotation);
                 degrees[field - ObjectField.RotationX] = value;
-                rotation = RotationOf(degrees);
+                rotation = EulerAngles.Rotation(degrees);
                 // While it's turned by a drag it's worked out from where that began, which stays as it was typed.
                 if (takenPicks.Length == 1)
                     typedRotation = (rotation, degrees);
                 break;
         }
         return Matrix4x4.CreateScale(scale) * Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(position);
-    }
-
-    /// <summary>The rotation of angles in degrees about X, Y and Z in that order (<see cref="WorldValuesStrip.EulerDegrees"/>).</summary>
-    internal static Quaternion RotationOf(Vector3 degrees)
-    {
-        Vector3 turn = degrees * (MathF.PI / 180);
-        return Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, turn.Z) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn.Y) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, turn.X));
     }
 
     // ---------------- Another like it ----------------

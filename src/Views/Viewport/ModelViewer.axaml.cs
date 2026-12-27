@@ -29,6 +29,8 @@ public partial class ModelViewer : UserControl
     // The picked geometry's shader values, at the view's top left, and what has been changed in them.
     private readonly ViewportOverlay shaderCard;
     private readonly ShaderEdits shaderEdits = new();
+    // The changes made to what the model collides with, steps of the same list.
+    private readonly CollisionEdits collisionEdits;
     private readonly ShaderValuesCard card;
 
     /// <summary>An empty viewer, for the XAML loader and previews.</summary>
@@ -202,6 +204,11 @@ public partial class ModelViewer : UserControl
             tree.FrameRequested += FramePicked;
         }
         Details.Collision.HiddenChanged += DrawOverlays;
+        Details.Collision.PointedChanged += DrawOverlays;
+        collisionEdits = new CollisionEdits(shaderEdits.Record);
+        collisionEdits.Changed += ShowCollisions;
+        Details.Collision.EditRequested += (pick, edit, continuing) => collisionEdits.Change(pick, edit, continuing);
+        Details.Collision.EditEnded += collisionEdits.Close;
         Parts.TexturesRequested += () => OpenTextures();
         SkeletonButton.Click += (_, _) => SetOverlay(Overlay.Skeleton, !skeletonShown);
         SolidButton.Click += (_, _) => SetOverlay(Overlay.Solid, !solidShown);
@@ -348,10 +355,20 @@ public partial class ModelViewer : UserControl
         (ViewportVertex[] shapes, ViewportSegment[] links) = skeletonShown && surfaces is { } scene
             ? (bones ??= new BoneShapes(overlays.Skeletons, scene.Box, scene.Origin)).Build(tab == DetailsTab.Skeleton ? Details.Skeleton.Picked : null) : ([], []);
         (ViewportVertex[] filled, ViewportSegment[] edges) = solidShown && surfaces is { } model
-            ? (collision ??= new CollisionShapes(overlays.Collisions, model.Origin)).Build(Details.Collision.Hidden, tab == DetailsTab.Collision ? Details.Collision.Picked : null) : ([], []);
+            ? (collision ??= new CollisionShapes(overlays.Collisions, model.Origin)).Build(Details.Collision.Hidden, tab == DetailsTab.Collision ? Details.Collision.Picked : null, Details.Collision.Pointed) : ([], []);
         Viewport.ShowBones(shapes);
         Viewport.ShowSolid(filled);
         Viewport.ShowOverlays([.. edges, .. links, .. (lightsShown ? overlays.Lights : [])]);
+    }
+
+    // A shape changed, here or by an undo: the collisions are drawn and listed as they are now.
+    private void ShowCollisions()
+    {
+        overlays = overlays with { Collisions = [.. collisionEdits.Collisions] };
+        collision = null;
+        Details.Collision.Collisions = overlays.Collisions;
+        DrawOverlays();
+        ShowModified();
     }
 
     // Another tab opened: what's on it is drawn, and what is picked of the parts is out of the way of the skeleton's and
@@ -472,8 +489,8 @@ public partial class ModelViewer : UserControl
     private IReadOnlyList<DictionaryTexture>? modelTextures;
     private int textureRevision, savedTextureRevision;
 
-    /// <summary>Whether shader values or embedded textures are changed and not saved.</summary>
-    internal bool Dirty => shaderEdits.Dirty || textureRevision != savedTextureRevision;
+    /// <summary>Whether shader values, embedded textures or collisions are changed and not saved.</summary>
+    internal bool Dirty => shaderEdits.Dirty || collisionEdits.Dirty || textureRevision != savedTextureRevision;
 
     /// <summary>Done once the drawable is shown with the textures last saved in the texture viewer.</summary>
     internal Task TexturesSaved { get; private set; } = Task.CompletedTask;
@@ -675,7 +692,7 @@ public partial class ModelViewer : UserControl
     internal PartVisibility? Visibility => visibility;
 
     // How wide the parts panel is, kept for the next viewer; and how far it can be dragged.
-    private static double partsWidth = 264;
+    private static double partsWidth = 288;
     private const double MinPartsWidth = 160, MaxPartsWidth = 520;
     private readonly Avalonia.Animation.Transitions PartsSlide =
     [
@@ -1046,7 +1063,7 @@ public partial class ModelViewer : UserControl
         return false;
     }
 
-    /// <summary>Takes the last change to the shader values or the embedded textures back, and draws it at once.</summary>
+    /// <summary>Takes the last change to the shader values, the embedded textures or the collisions back, and draws it at once.</summary>
     internal bool Undo()
     {
         bool undone = shaderEdits.Undo();
@@ -1076,7 +1093,7 @@ public partial class ModelViewer : UserControl
     /// <summary>Whether the file can be saved where it lives: it was opened from one, and can be written again.</summary>
     internal bool CanSave => saveTarget is not null && surfaces?.Saving is not null;
 
-    /// <summary>Whether shader values or embedded textures are changed and not saved, in a file that can be saved: what closing asks about.</summary>
+    /// <summary>Whether shader values, embedded textures or collisions are changed and not saved, in a file that can be saved: what closing asks about.</summary>
     internal bool HasUnsavedChanges => Dirty && CanSave;
 
     /// <summary>The file's name as shown: as opened, or as it was last saved as.</summary>
@@ -1238,6 +1255,7 @@ public partial class ModelViewer : UserControl
         // change. The textures are put into the drawable shown, which isn't drawn with them while a geometry has an
         // entry of its own not saved, with the materials' references following their renames.
         ShaderSnapshot saved = shaderEdits.Snapshot();
+        object? collided = collisionEdits.Mark;
         int textures = textureRevision;
         byte[] bytes;
         try
@@ -1288,6 +1306,7 @@ public partial class ModelViewer : UserControl
                 }
                 afterwards?.Invoke();
                 shaderEdits.MarkSaved(saved);
+                collisionEdits.MarkSaved(collided);
                 savedTextureRevision = textures;
                 ShowModified();
                 ReadWaiting();
@@ -2018,7 +2037,8 @@ public partial class ModelViewer : UserControl
             visibility.KeepFrom(before);
         Parts.Replace(visibility);
         ShowParts();
-        overlays = after.Overlays;
+        // And so do the changes to what it collides with.
+        overlays = after.Overlays with { Collisions = collisionEdits.Use(after.Overlays.Collisions) };
         bones = null;
         collision = null;
         Details.Use(overlays, Details.Tab);
@@ -2079,7 +2099,7 @@ public partial class ModelViewer : UserControl
             ShowLevels(visibility.Stats().Triangles);
             Parts.Parts = visibility;
             this.surfaces = surfaces;
-            overlays = surfaces.Overlays;
+            overlays = surfaces.Overlays with { Collisions = collisionEdits.Use(surfaces.Overlays.Collisions) };
             Details.Use(overlays, DetailsWanted);
             ShowPartsPanel(fileTab is not null && PartsWanted, slide: false);
             ShowTextures(surfaces);

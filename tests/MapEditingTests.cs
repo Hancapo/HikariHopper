@@ -375,9 +375,9 @@ public sealed class MapEditingTests : ExplorerTestBase
     public void Angles_typed_make_the_rotation_that_reads_as_them()
     {
         foreach (Vector3 degrees in new Vector3[] { new(0, 0, 112), new(30, 0, 0), new(0, -45, 0), new(20, 35, -160), new(-170, 80, 5) })
-            Assert.True(Vector3.Distance(degrees, WorldValuesStrip.EulerDegrees(WorldView.RotationOf(degrees))) < .05f, $"{degrees} reads as {WorldValuesStrip.EulerDegrees(WorldView.RotationOf(degrees))}");
+            Assert.True(Vector3.Distance(degrees, EulerAngles.Of(EulerAngles.Rotation(degrees))) < .05f, $"{degrees} reads as {EulerAngles.Of(EulerAngles.Rotation(degrees))}");
         // As the gizmo turns: a quarter about Z takes X to Y.
-        Assert.True(Vector3.Distance(Vector3.UnitY, Vector3.Transform(Vector3.UnitX, WorldView.RotationOf(new(0, 0, 90)))) < 1e-5f);
+        Assert.True(Vector3.Distance(Vector3.UnitY, Vector3.Transform(Vector3.UnitX, EulerAngles.Rotation(new(0, 0, 90)))) < 1e-5f);
     }
 
     [AvaloniaFact]

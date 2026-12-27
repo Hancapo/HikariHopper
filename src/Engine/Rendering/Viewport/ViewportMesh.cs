@@ -102,6 +102,9 @@ internal sealed class ViewportMesh(Vector3 origin)
     public ViewportSegment[] SegmentArray() =>
         hidden.Count == 0 ? [.. segments] : [.. segments.Where((_, index) => !hidden.Contains(segmentMarks[index]))];
 
+    /// <summary>The name of the mark a triangle wears; none for one without.</summary>
+    public string? MarkOf(int triangle) => triangleMarks[triangle] is >= 0 and var mark ? marks[mark].Name : null;
+
     /// <summary>Whether a mark's triangles and lines are drawn.</summary>
     public bool Shown(int mark) => !hidden.Contains(mark);
 

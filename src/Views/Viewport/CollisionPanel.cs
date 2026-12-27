@@ -25,16 +25,38 @@ internal sealed class CollisionPanel : TreePanel
             if (PickedShape?.Bone is { } bone)
                 BoneRequested?.Invoke(bone.Tag);
         };
+        properties.Edited += (edit, continuing) =>
+        {
+            if (Picked is not { } pick)
+                return;
+            EditRequested?.Invoke(pick, edit, continuing);
+            // As it is now: a change that couldn't be made leaves it as it was.
+            ShowProperties(Collisions[pick.Tree], pick.Item);
+        };
+        properties.EditEnded += () => EditEnded?.Invoke();
+        properties.PointedChanged += () => PointedChanged?.Invoke();
     }
 
     /// <summary>The bone the picked shape moves with was clicked: its tag.</summary>
     public event Action<int>? BoneRequested;
+
+    /// <summary>Asks for a shape to be changed; true while a drag goes on after its first step.</summary>
+    public event Action<ScenePick, ShapeEdit, bool>? EditRequested;
+
+    /// <summary>A drag ended.</summary>
+    public event Action? EditEnded;
+
+    /// <summary>Another of the picked shape's materials is pointed at, or none.</summary>
+    public event Action? PointedChanged;
 
     /// <summary>A shape was hidden or shown.</summary>
     public event Action? HiddenChanged;
 
     /// <summary>The picked shape's properties.</summary>
     internal ShapeProperties Properties { get; }
+
+    /// <summary>The picked shape's material pointed at, to show what wears it.</summary>
+    public string? Pointed => Properties.Pointed;
 
     /// <summary>The collisions listed.</summary>
     public IReadOnlyList<SceneCollision> Collisions
@@ -69,7 +91,7 @@ internal sealed class CollisionPanel : TreePanel
     protected override bool Matches(SceneTree tree, int item, string filter) => tree.NameOf(item).Contains(filter, StringComparison.OrdinalIgnoreCase)
         || ((SceneCollision)tree).Shapes[item] is { Kind: not ShapeKind.Group } shape && shape.Surfaces.Any(surface => surface.Name.Contains(filter, StringComparison.OrdinalIgnoreCase));
 
-    protected override void ShowProperties(SceneTree? tree, int item) => Properties.Show(tree is SceneCollision collision ? collision.Shapes[item] : null);
+    protected override void ShowProperties(SceneTree? tree, int item) => Properties.Show((tree as SceneCollision)?.Shapes[item], (tree as SceneCollision)?.Editing);
 
     internal override (string Icon, IBrush Ink) IconOf(TreeLine line) => (IconOf(Collisions[line.Tree].Shapes[line.Item].Kind), ShapeProperties.Ink);
 
