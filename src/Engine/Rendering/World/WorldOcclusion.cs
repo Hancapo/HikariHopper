@@ -1,4 +1,5 @@
 using System.Numerics;
+using HikariHopper.Core;
 
 namespace HikariHopper.Rendering.World;
 
@@ -187,10 +188,7 @@ internal sealed class WorldOcclusion
             }
         }
         int runs = (count + Run - 1) / Run;
-        if (runs == 1)
-            Test(0);
-        else
-            Parallel.For(0, runs, Test);
+        QuietWait.For(runs, Test);
         int kept = 0;
         for (int i = 0; i < count; i++)
             if (!hidden[i])

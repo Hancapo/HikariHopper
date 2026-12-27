@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text;
+using HikariHopper.Core;
 using HikariHopper.Gpu;
 
 namespace HikariHopper.Rendering;
@@ -150,6 +151,7 @@ internal sealed class GpuDevice
         RenderPipeline made;
         try
         {
+            using QuietWait.Scope quiet = QuietWait.Here();
             made = compiling.GetAwaiter().GetResult();
         }
         catch (Exception error) when (error is GpuException or InvalidOperationException)
