@@ -72,12 +72,20 @@ internal abstract class D3D12Life
 
     internal bool Released;
 
+    /// <summary>
+    /// Whether lists of draws use it without saying so (DrawCommand): let go of, it's kept until the GPU is done with
+    /// every one drawn before that.
+    /// </summary>
+    internal bool ByDraws;
+
     private protected abstract void Free();
 }
 
 /// <summary>A COM object kept until the GPU is done with it.</summary>
 internal sealed class ComLife(IDisposable item) : D3D12Life
 {
+    internal IDisposable Item => item;
+
     private protected override void Free() => item.Dispose();
 }
 
@@ -152,7 +160,7 @@ public sealed class Instance : GpuObject
     private protected override void Release() => Factory.Dispose();
 
     /// <summary>
-    /// How many objects of a kind made from this instance are alive ("render bundles", "buffers", "textures"...): those
+    /// How many objects of a kind made from this instance are alive ("buffers", "textures"...): those
     /// let go of and still used by the GPU included until it's done with them.
     /// </summary>
     public int LiveObjects(string type) => live.TryGetValue(type, out int count) ? count : 0;
@@ -369,7 +377,7 @@ public sealed unsafe class Device : GpuObject
 
     // What the GPU is done with, freed on a thread of its own: giving memory back to the system can take tens of
     // milliseconds (a 64 MB page the world let go of took 40 ms of a frame), which mustn't be a frame's. Everything it
-    // frees takes its own locks; nothing waits for it while holding Sync, which a bundle's free takes.
+    // frees takes its own locks; nothing waits for it while holding Sync.
     private readonly BlockingCollection<D3D12Life> frees = new();
     private readonly object freesIdle = new();
     private int freesPending;
@@ -467,9 +475,7 @@ public sealed unsafe class Device : GpuObject
             FreeRetired(fence.CompletedValue);
         WaitForFrees();
         frees.CompleteAdding();
-        lock (Sync)
-            while (spareArenas.TryPop(out BundleArena? spare))
-                spare.FreeNow();
+        DrawLists.FreeNow();
     }
 
     public Queue Queue { get; }
@@ -611,20 +617,46 @@ public sealed unsafe class Device : GpuObject
         lock (Sync)
         {
             life.Released = true;
+            Settle(life);
             // What no list holds and the GPU is done with (or never used) goes now; the rest once it's done.
-            if (Volatile.Read(ref life.Recording) == 0 && life.LastUse <= fence.CompletedValue)
+            if (!life.ByDraws && Volatile.Read(ref life.Recording) == 0 && life.LastUse <= fence.CompletedValue)
                 FreeLater(life);
             else
                 retired.Add(life);
         }
     }
 
+    /// <summary>
+    /// Held by every command list that draws a list of draws, in place of what the draws use (DrawCommand): the last submit
+    /// that used it is the last that could have used any of that.
+    /// </summary>
+    internal DrawListsLife DrawLists { get; } = new();
+
+    // Something lists of draws used, let go of: none recorded from here on uses it, so once none is being recorded, the
+    // last one submitted is the last that could.
+    private void Settle(D3D12Life life)
+    {
+        if (!life.ByDraws || Volatile.Read(ref DrawLists.Recording) != 0)
+            return;
+        life.LastUse = Math.Max(life.LastUse, DrawLists.LastUse);
+        life.ByDraws = false;
+    }
+
+    /// <summary>
+    /// Whether the GPU can read materials from anywhere in the descriptor heap, so a pipeline can take them with each draw
+    /// (PipelineLayoutDescriptor.GroupsByDraw).
+    /// </summary>
+    public bool GroupsByDraw => groupsByDraw ??= Native.Options.ResourceBindingTier >= ResourceBindingTier.Tier3;
+
+    private bool? groupsByDraw;
+
     private void FreeRetired(ulong completed)
     {
         for (int i = retired.Count - 1; i >= 0; i--)
         {
             D3D12Life life = retired[i];
-            if (Volatile.Read(ref life.Recording) != 0 || life.LastUse > completed)
+            Settle(life);
+            if (life.ByDraws || Volatile.Read(ref life.Recording) != 0 || life.LastUse > completed)
                 continue;
             retired[i] = retired[^1];
             retired.RemoveAt(retired.Count - 1);
@@ -715,100 +747,6 @@ public sealed unsafe class Device : GpuObject
     {
         lock (Sync)
             recorders.Push(recorder);
-    }
-
-    public RenderBundleEncoder CreateRenderBundleEncoder(in RenderBundleEncoderDescriptor descriptor) => new(new BundleRecorder(this), instance);
-
-    private BundleArena? bundleArena;
-    private bool bundleOpen;
-
-    // Arenas whose bundles are all freed, reset for the bundles recorded next. Releasing one gives back what 128 bundles
-    // were recorded into, which takes the driver 35-50 ms, and recording a bundle meanwhile waits for it: the world's
-    // bundles, recorded again as it streams, would let go of and make arenas all the time. Only those over the spares
-    // kept are released.
-    private readonly Stack<BundleArena> spareArenas = new();
-    private const int SpareArenas = 32;
-
-    /// <summary>
-    /// A bundle's command list, from the arena bundles are recorded from now: a new arena once it's full, or while the
-    /// last bundle from it is still being recorded (an allocator records one list at a time).
-    /// </summary>
-    internal (BundleArena Arena, ID3D12GraphicsCommandList List) OpenBundle()
-    {
-        BundleArena? done = null;
-        try
-        {
-            lock (Sync)
-            {
-                if (bundleArena is null || bundleOpen || bundleArena.Recorded >= BundleArena.Bundles)
-                {
-                    if (bundleArena is { } old)
-                    {
-                        old.Recorded = BundleArena.Bundles;
-                        if (old.Alive == 0 && !bundleOpen)
-                            done = old;
-                    }
-                    bundleArena = spareArenas.TryPop(out BundleArena? spare) ? spare
-                        : new BundleArena(Native.CreateCommandAllocator(CommandListType.Bundle));
-                }
-                BundleArena arena = bundleArena;
-                arena.Recorded++;
-                arena.Alive++;
-                bundleOpen = true;
-                return (arena, Native.CreateCommandList<ID3D12GraphicsCommandList>(CommandListType.Bundle, arena.Allocator, null));
-            }
-        }
-        finally
-        {
-            if (done is not null)
-                SpareArena(done);
-        }
-    }
-
-    /// <summary>A bundle recorded: its arena records the next one.</summary>
-    internal void BundleClosed(BundleArena arena)
-    {
-        lock (Sync)
-            if (arena == bundleArena)
-                bundleOpen = false;
-    }
-
-    /// <summary>A bundle freed (the GPU done with it): its arena is reset once it's full and none of its bundles is left.</summary>
-    internal void BundleFreed(BundleArena arena)
-    {
-        bool last;
-        lock (Sync)
-            last = --arena.Alive == 0 && arena.Recorded >= BundleArena.Bundles && arena != bundleArena;
-        if (last)
-            SpareArena(arena);
-    }
-
-    // An arena none of whose bundles is left, reset (not under Sync: nothing else holds it) and kept for the next bundles;
-    // released on the frees' thread when enough are kept.
-    private void SpareArena(BundleArena arena)
-    {
-        if (Reset(arena))
-            lock (Sync)
-                if (spareArenas.Count < SpareArenas)
-                {
-                    arena.Recorded = arena.Alive = 0;
-                    spareArenas.Push(arena);
-                    return;
-                }
-        FreeLater(arena);
-
-        static bool Reset(BundleArena arena)
-        {
-            try
-            {
-                arena.Allocator.Reset();
-                return true;
-            }
-            catch (SharpGen.Runtime.SharpGenException)
-            {
-                return false;
-            }
-        }
     }
 
     public void PushErrorScope(ErrorFilter filter)

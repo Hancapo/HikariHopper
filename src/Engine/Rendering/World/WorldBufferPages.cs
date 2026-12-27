@@ -23,7 +23,7 @@ internal sealed class WorldBufferPages(Device device, BufferUsage usage, ulong p
     internal const ulong DefaultPageBytes = 8 * 1024 * 1024;
     internal const ulong Alignment = 256;
 
-    private sealed class Page(Buffer buffer, ulong size, bool own)
+    internal sealed class Page(Buffer buffer, ulong size, bool own)
     {
         internal readonly Buffer Buffer = buffer;
         internal readonly ulong Size = size;
@@ -47,6 +47,9 @@ internal sealed class WorldBufferPages(Device device, BufferUsage usage, ulong p
 
     /// <summary>What the ranges given out hold.</summary>
     internal ulong UsedBytes { get; private set; }
+
+    /// <summary>The pages' buffers.</summary>
+    internal Dictionary<Buffer, Page>.KeyCollection All => byBuffer.Keys;
 
     /// <summary>How many buffers the pages are.</summary>
     internal int Buffers => byBuffer.Count;

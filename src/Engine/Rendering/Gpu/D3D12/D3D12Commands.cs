@@ -15,7 +15,7 @@ namespace HikariHopper.Gpu;
 /// for it (a UAV barrier, or a full one for copies).
 /// </para>
 /// </summary>
-internal sealed partial class Recorder : DrawRecorder
+internal sealed partial class Recorder
 {
     private const ResourceStates Writes = ResourceStates.RenderTarget | ResourceStates.UnorderedAccess | ResourceStates.DepthWrite
         | ResourceStates.CopyDest | ResourceStates.ResolveDest | ResourceStates.StreamOut;
@@ -41,13 +41,13 @@ internal sealed partial class Recorder : DrawRecorder
     private bool closed;
     private bool labelled;
 
-    // The last copies, clears, passes and bundle runs recorded, for when Direct3D 12 refuses the list: their numbers and what they
+    // The last copies, clears, passes and lists of draws recorded, for when Direct3D 12 refuses the list: their numbers and what they
     // touched, put into words only then, so recording one costs no allocation.
     private const int Crumbs = 64;
     private readonly Breadcrumb[] crumbs = new Breadcrumb[Crumbs];
     private int crumbCount;
 
-    private enum CrumbKind : byte { CopyBuffer, ZeroBuffer, ClearTarget, CopyTexels, CopyTexture, BeginPass, RunBundles }
+    private enum CrumbKind : byte { CopyBuffer, ZeroBuffer, ClearTarget, CopyTexels, CopyTexture, BeginPass, DrawList }
 
     // Up to eight numbers (two 32-bit ones to a slot where they fit) and two things, by kind (Describe).
     private struct Breadcrumb
@@ -107,8 +107,8 @@ internal sealed partial class Recorder : DrawRecorder
                 return $"copy {w}×{h}×{d} texels from mip {fromMip} of a {from.Width}×{from.Height} {from.Format} texture at ({fx}, {fy}, {fz}) "
                     + $"to mip {toMip} of a {to.Width}×{to.Height} {to.Format} one at ({tx}, {ty}, {crumb.F})";
             }
-            case CrumbKind.RunBundles:
-                return $"run {crumb.A} bundles";
+            case CrumbKind.DrawList:
+                return $"draw a list of {crumb.A}";
             default:
             {
                 (uint width, uint height) = Split(crumb.A);
@@ -360,7 +360,7 @@ internal sealed partial class Recorder : DrawRecorder
         catch (SharpGen.Runtime.SharpGenException error)
         {
             // Refused, the list can't run: what it held is let go as if it had, and the device stops (Device.Refuse).
-            Refused = $"Direct3D 12 refused a list of {crumbCount} copies, clears, passes and bundle runs (0x{error.ResultCode.Code:X8}: {error.Message.Trim()}). Recorded last:{Recent()}";
+            Refused = $"Direct3D 12 refused a list of {crumbCount} copies, clears, passes and lists of draws (0x{error.ResultCode.Code:X8}: {error.Message.Trim()}). Recorded last:{Recent()}";
         }
     }
 
@@ -741,9 +741,22 @@ public readonly struct RenderPassEncoder
     public void DrawIndexed(uint indexCount, uint instanceCount = 1, uint firstIndex = 0, int baseVertex = 0, uint firstInstance = 0) =>
         recorder.DrawIndexed(indexCount, instanceCount, firstIndex, baseVertex, firstInstance);
 
-    public void DrawIndexedIndirect(Buffer indirect, ulong offset) => recorder.DrawIndexedIndirect(indirect.Life, offset);
+    /// <summary>
+    /// Draws <paramref name="count"/> <see cref="DrawCommand"/>s, one after another, with the pipeline set and its groups 0
+    /// and 2: the rest comes with each command, and what was set of it before is gone after.
+    /// </summary>
+    public void DrawList(Buffer commands, ulong offset, uint count) => recorder.DrawList(commands.Life, offset, count);
 
-    public void ExecuteBundles(ReadOnlySpan<RenderBundle> bundles) => recorder.ExecuteBundles(bundles);
+    /// <summary>A buffer the lists of draws after this read their vertices, indexes or placements from.</summary>
+    public void Use(Buffer buffer, BufferUsage usage) => recorder.Use(buffer.Life, usage switch
+    {
+        BufferUsage.Vertex => ResourceStates.VertexAndConstantBuffer,
+        BufferUsage.Index => ResourceStates.IndexBuffer,
+        _ => ResourceStates.NonPixelShaderResource | ResourceStates.PixelShaderResource,
+    });
+
+    /// <summary>A group the lists of draws after this use, whose textures don't rest where shaders read them (BindGroup.Rests).</summary>
+    public void Use(BindGroup group) => recorder.Use(group);
 
     public void End()
     {

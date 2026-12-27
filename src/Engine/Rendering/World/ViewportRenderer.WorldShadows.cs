@@ -136,7 +136,7 @@ internal sealed unsafe partial class ViewportRenderer
                     DepthClearValue = 1,
                 },
             });
-            DrawWorldPass(pass, ShadowBundle + c);
+            DrawWorldPass(pass, ShadowPass + c);
             pass.End();
             CascadesCast++;
         }

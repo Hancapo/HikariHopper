@@ -121,7 +121,7 @@ internal sealed unsafe partial class ViewportRenderer
 
     /// <summary>
     /// One of a family's pipelines into the id target (MaterialFamily.CreatePick). A decal's pushed towards the eye as
-    /// the view's are (WorldBundles), so one it draws over its surface is picked over it.
+    /// the view's are (WorldSurfacePipeline), so one it draws over its surface is picked over it.
     /// </summary>
     internal RenderPipeline WorldPickPipeline(MaterialFamily family, PipelineLayout layout, Lazy<ShaderModule> shader, string vertexEntry, string fragment,
         bool decal) => gpu.Pipeline($"world-{family.Name}-{fragment}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor

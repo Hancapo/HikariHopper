@@ -1,17 +1,15 @@
+using System.Runtime.InteropServices;
 using Vortice.Direct3D12;
 using DxgiFormat = Vortice.DXGI.Format;
 
 namespace HikariHopper.Gpu;
 
-/// <summary>
-/// What a pass or a render bundle binds and draws with. Either starts with nothing bound, as WebGPU's do. Root arguments
-/// go in just before the draw or dispatch that needs them: a bind group's table and dynamic buffers once it's set (and
-/// again if the root signature changes under it), vertex buffers once their pipeline's strides are known, and Naga's
-/// special constants when they change. A bind group's buffers and textures are used in the states its shaders read them
-/// in as it's set (a pass moves them there; a bundle lists them for the pass that runs it); a compute pass also waits
-/// for each dispatch's writes before the next dispatch, as WebGPU's dispatches do.
-/// </summary>
-internal abstract unsafe class DrawRecorder
+// What a pass binds and draws with. One starts with nothing bound, as WebGPU's do. Root arguments go in just before the
+// draw or dispatch that needs them: a bind group's table and dynamic buffers once it's set (and again if the root
+// signature changes under it), vertex buffers once their pipeline's strides are known, and Naga's special constants when
+// they change. A bind group's buffers and textures are moved into the states its shaders read them in as it's set; a
+// compute pass also waits for each dispatch's writes before the next dispatch, as WebGPU's dispatches do.
+internal sealed unsafe partial class Recorder
 {
     private const int MaxGroups = 8;
     private const int MaxVertexBuffers = 16;
@@ -20,28 +18,11 @@ internal abstract unsafe class DrawRecorder
     private readonly uint[][] offsets = new uint[MaxGroups][];
     private readonly bool[] groupsDirty = new bool[MaxGroups];
     private readonly (BufferLife? Buffer, ulong Offset, ulong Size)[] vertexBuffers = new (BufferLife?, ulong, ulong)[MaxVertexBuffers];
-    /// <summary>The command list drawn into: a pass's, or a bundle's.</summary>
-    private protected abstract ID3D12GraphicsCommandList Commands { get; }
-
-    private protected abstract Device Owner { get; }
-
-    /// <summary>A buffer the next commands use in the given state.</summary>
-    private protected abstract void UseBuffer(BufferLife buffer, ResourceStates state, bool write = false);
-
-    /// <summary>A texture view the next commands use in the given state.</summary>
-    private protected abstract void UseTexture(TextureView view, ResourceStates state);
-
-    /// <summary>Something the GPU uses until the commands are done with it.</summary>
-    private protected abstract void Hold(D3D12Life life);
-
-    /// <summary>The barriers the next command waits for.</summary>
-    private protected abstract void Barriers();
-
     private RenderPipeline? renderPipeline;
     private ComputePipeline? computePipeline;
     private ID3D12RootSignature? rootSignature;
     private bool vertexBuffersDirty;
-    private protected bool heapsSet;
+    private bool heapsSet;
     private bool compute;
     private (int A, int B, int C)? constants;
 
@@ -59,35 +40,37 @@ internal abstract unsafe class DrawRecorder
         compute = computing;
     }
 
-    private protected void SetHeaps()
+    private void SetHeaps()
     {
         if (heapsSet)
             return;
-        ShaderHeaps heaps = Owner.Heaps;
-        Hold(heaps.Indices);
-        Commands.SetDescriptorHeaps(heaps.Both);
+        ShaderHeaps heaps = device.Heaps;
+        Touch(heaps.Indices);
+        List.SetDescriptorHeaps(heaps.Both);
         heapsSet = true;
     }
 
     private void SetRoot(PipelineLayout layout)
     {
-        Hold(layout.Life);
+        Touch(layout.Life);
         if (rootSignature == layout.Native)
             return;
         rootSignature = layout.Native;
         if (compute)
-            Commands.SetComputeRootSignature(layout.Native);
+            List.SetComputeRootSignature(layout.Native);
         else
-            Commands.SetGraphicsRootSignature(layout.Native);
+            List.SetGraphicsRootSignature(layout.Native);
         // A new root signature forgets every root argument.
         Array.Fill(groupsDirty, true);
         constants = null;
+        if (layout.ByDraw)
+            List.SetGraphicsRootDescriptorTable((uint)layout.Heap, device.Heaps.ViewOnGpu(0));
         if (layout.SamplerTable >= 0)
         {
             if (compute)
-                Commands.SetComputeRootDescriptorTable((uint)layout.SamplerTable, Owner.Heaps.SamplersOnGpu);
+                List.SetComputeRootDescriptorTable((uint)layout.SamplerTable, device.Heaps.SamplersOnGpu);
             else
-                Commands.SetGraphicsRootDescriptorTable((uint)layout.SamplerTable, Owner.Heaps.SamplersOnGpu);
+                List.SetGraphicsRootDescriptorTable((uint)layout.SamplerTable, device.Heaps.SamplersOnGpu);
         }
     }
 
@@ -97,10 +80,10 @@ internal abstract unsafe class DrawRecorder
         if (pipeline.State is null || pipeline.Life is null)
             return;
         SetHeaps();
-        Hold(pipeline.Life);
-        Commands.SetPipelineState(pipeline.State);
+        Touch(pipeline.Life);
+        List.SetPipelineState(pipeline.State);
         SetRoot(pipeline.Layout);
-        Commands.IASetPrimitiveTopology(pipeline.Topology);
+        List.IASetPrimitiveTopology(pipeline.Topology);
         vertexBuffersDirty = true;
     }
 
@@ -110,8 +93,8 @@ internal abstract unsafe class DrawRecorder
         if (pipeline.State is null || pipeline.Life is null)
             return;
         SetHeaps();
-        Hold(pipeline.Life);
-        Commands.SetPipelineState(pipeline.State);
+        Touch(pipeline.Life);
+        List.SetPipelineState(pipeline.State);
         SetRoot(pipeline.Layout);
     }
 
@@ -123,25 +106,25 @@ internal abstract unsafe class DrawRecorder
         if (group is null)
             return;
         if (group.Life is not null)
-            Hold(group.Life);
+            Touch(group.Life);
         // Into the states its shaders read and write them in; a render pass's, before its draws.
         foreach ((BufferLife buffer, ResourceStates state, bool write) in group.Buffers)
-            UseBuffer(buffer, state, write);
+            Use(buffer, state, write);
         foreach ((TextureView view, ResourceStates state) in group.Textures)
-            UseTexture(view, state);
+            Use(view, state);
     }
 
     internal void SetVertexBuffer(uint slot, BufferLife buffer, ulong offset, ulong size)
     {
-        UseBuffer(buffer, ResourceStates.VertexAndConstantBuffer);
+        Use(buffer, ResourceStates.VertexAndConstantBuffer);
         vertexBuffers[slot] = (buffer, offset, size);
         vertexBuffersDirty = true;
     }
 
     internal void SetIndexBuffer(BufferLife buffer, IndexFormat format, ulong offset, ulong size)
     {
-        UseBuffer(buffer, ResourceStates.IndexBuffer);
-        Commands.IASetIndexBuffer(new IndexBufferView(buffer.Resource.GPUVirtualAddress + offset, (uint)size,
+        Use(buffer, ResourceStates.IndexBuffer);
+        List.IASetIndexBuffer(new IndexBufferView(buffer.Resource.GPUVirtualAddress + offset, (uint)size,
             format == IndexFormat.Uint32 ? DxgiFormat.R32_UInt : DxgiFormat.R16_UInt));
     }
 
@@ -150,19 +133,23 @@ internal abstract unsafe class DrawRecorder
     {
         if (layout is null)
             return false;
-        Barriers();
+        Flush();
         for (int index = 0; index < layout.Groups.Length; index++)
         {
             if (!groupsDirty[index] || groups[index] is not { } group)
                 continue;
             groupsDirty[index] = false;
+            if (layout.ByDraw && index == PipelineLayout.DrawMaterial)
+                List.SetGraphicsRoot32BitConstant((uint)layout.Material, group.First, 0);
+            else if (layout.ByDraw && index == PipelineLayout.DrawInstances)
+                List.SetGraphicsRootShaderResourceView((uint)layout.Instances, group.Storage);
             if (layout.Tables[index] is >= 0 and int table)
             {
-                GpuDescriptorHandle start = Owner.Heaps.ViewOnGpu(group.First);
+                GpuDescriptorHandle start = device.Heaps.ViewOnGpu(group.First);
                 if (compute)
-                    Commands.SetComputeRootDescriptorTable((uint)table, start);
+                    List.SetComputeRootDescriptorTable((uint)table, start);
                 else
-                    Commands.SetGraphicsRootDescriptorTable((uint)table, start);
+                    List.SetGraphicsRootDescriptorTable((uint)table, start);
             }
             int[] roots = layout.DynamicRoots[index];
             uint[] dynamic = offsets[index];
@@ -171,9 +158,9 @@ internal abstract unsafe class DrawRecorder
                 (BufferLife buffer, ulong offset, _) = group.Dynamic[i];
                 ulong address = buffer.Resource.GPUVirtualAddress + offset + (i < dynamic.Length ? dynamic[i] : 0);
                 if (compute)
-                    Commands.SetComputeRootConstantBufferView((uint)roots[i], address);
+                    List.SetComputeRootConstantBufferView((uint)roots[i], address);
                 else
-                    Commands.SetGraphicsRootConstantBufferView((uint)roots[i], address);
+                    List.SetGraphicsRootConstantBufferView((uint)roots[i], address);
             }
         }
         if (constants != (first, second, third))
@@ -181,9 +168,9 @@ internal abstract unsafe class DrawRecorder
             constants = (first, second, third);
             int* values = stackalloc int[3] { first, second, third };
             if (compute)
-                Commands.SetComputeRoot32BitConstants((uint)PipelineLayout.Constants, 3, values, 0);
+                List.SetComputeRoot32BitConstants((uint)PipelineLayout.Constants, 3, values, 0);
             else
-                Commands.SetGraphicsRoot32BitConstants((uint)PipelineLayout.Constants, 3, values, 0);
+                List.SetGraphicsRoot32BitConstants((uint)PipelineLayout.Constants, 3, values, 0);
         }
         return true;
     }
@@ -198,7 +185,7 @@ internal abstract unsafe class DrawRecorder
             uint[] strides = pipeline.Strides;
             for (int slot = 0; slot < strides.Length; slot++)
                 if (vertexBuffers[slot] is { Buffer: { } buffer } bound)
-                    Commands.IASetVertexBuffers((uint)slot, new VertexBufferView(buffer.Resource.GPUVirtualAddress + bound.Offset, (uint)bound.Size, strides[slot]));
+                    List.IASetVertexBuffers((uint)slot, new VertexBufferView(buffer.Resource.GPUVirtualAddress + bound.Offset, (uint)bound.Size, strides[slot]));
         }
         return true;
     }
@@ -206,24 +193,45 @@ internal abstract unsafe class DrawRecorder
     internal void Draw(uint vertexCount, uint instanceCount, uint firstVertex, uint firstInstance)
     {
         if (PrepareDraw((int)firstVertex, firstInstance))
-            Commands.DrawInstanced(vertexCount, instanceCount, firstVertex, firstInstance);
+            List.DrawInstanced(vertexCount, instanceCount, firstVertex, firstInstance);
     }
 
     internal void DrawIndexed(uint indexCount, uint instanceCount, uint firstIndex, int baseVertex, uint firstInstance)
     {
         if (PrepareDraw(baseVertex, firstInstance))
-            Commands.DrawIndexedInstanced(indexCount, instanceCount, firstIndex, baseVertex, firstInstance);
+            List.DrawIndexedInstanced(indexCount, instanceCount, firstIndex, baseVertex, firstInstance);
     }
 
     /// <summary>
-    /// A draw whose arguments the GPU reads from the buffer. Its shaders see its first vertex and instance as zero: the
-    /// pipelines drawn this way take their instances from vertex buffers, which Direct3D 12 offsets itself.
+    /// The commands in the buffer drawn one after another with the pipeline set, each with its own material, placements,
+    /// vertices and indexes: those bound before are gone after. What they use isn't tracked here (DrawCommand).
     /// </summary>
-    internal void DrawIndexedIndirect(BufferLife arguments, ulong offset)
+    internal void DrawList(BufferLife commands, ulong offset, uint count)
     {
-        UseBuffer(arguments, ResourceStates.IndirectArgument);
-        if (PrepareDraw(0, 0))
-            Commands.ExecuteIndirect(Owner.Signatures.DrawIndexed, 1, arguments.Resource, offset, null, 0);
+        Crumb(CrumbKind.DrawList).A = count;
+        Use(commands, ResourceStates.IndirectArgument);
+        if (count == 0 || renderPipeline is not { State: not null, Layout: { ByDraw: true } layout } || !PrepareDraw(0, 0))
+            return;
+        ID3D12CommandSignature signature = layout.Commands;
+        Touch(layout.CommandsLife!);
+        Touch(device.DrawLists);
+        List.ExecuteIndirect(signature, count, commands.Resource, offset, null, 0);
+        groupsDirty[PipelineLayout.DrawMaterial] = groupsDirty[PipelineLayout.DrawInstances] = vertexBuffersDirty = true;
+    }
+
+    private void Use(TextureView view, ResourceStates state)
+    {
+        TextureLife texture = view.Texture.Life;
+        bool volume = texture.Dimension == TextureDimension.D3;
+        uint mips = state == ResourceStates.UnorderedAccess ? 1 : view.Mips;
+        Use(texture, view.BaseMip, mips, volume ? 0 : view.BaseLayer, volume ? 1 : view.Layers, view.Aspect, state);
+    }
+
+    /// <summary>What the group binds moved into the states its shaders read it in, for a list of draws that use it.</summary>
+    internal void Use(BindGroup group)
+    {
+        foreach ((TextureView view, ResourceStates state) in group.Textures)
+            Use(view, state);
     }
 
     // Compute.
@@ -235,9 +243,9 @@ internal abstract unsafe class DrawRecorder
             if (groups[index] is { } group)
             {
                 foreach ((BufferLife buffer, ResourceStates state, bool write) in group.Buffers)
-                    UseBuffer(buffer, state, write);
+                    Use(buffer, state, write);
                 foreach ((TextureView view, ResourceStates state) in group.Textures)
-                    UseTexture(view, state);
+                    Use(view, state);
             }
     }
 
@@ -245,25 +253,78 @@ internal abstract unsafe class DrawRecorder
     {
         PrepareDispatch();
         if (computePipeline is { State: not null } pipeline && Prepare(pipeline.Layout, (int)x, (int)y, (int)z))
-            Commands.Dispatch(x, y, z);
+            List.Dispatch(x, y, z);
     }
 
     /// <summary>A dispatch whose workgroup counts the GPU reads from the buffer (its shaders see them as zero).</summary>
     internal void DispatchIndirect(BufferLife arguments, ulong offset)
     {
         PrepareDispatch();
-        UseBuffer(arguments, ResourceStates.IndirectArgument);
+        Use(arguments, ResourceStates.IndirectArgument);
         if (computePipeline is { State: not null } pipeline && Prepare(pipeline.Layout, 0, 0, 0))
-            Commands.ExecuteIndirect(Owner.Signatures.Dispatch, 1, arguments.Resource, offset, null, 0);
+            List.ExecuteIndirect(device.Signatures.Dispatch, 1, arguments.Resource, offset, null, 0);
     }
 }
 
-/// <summary>How the GPU reads WebGPU's indirect arguments: an indexed draw's five values, a dispatch's three.</summary>
+/// <summary>How the GPU reads a dispatch's three workgroup counts.</summary>
 internal sealed class CommandSignatures(ID3D12Device device)
 {
-    internal ID3D12CommandSignature DrawIndexed { get; } = device.CreateCommandSignature<ID3D12CommandSignature>(
-        new CommandSignatureDescription(20, [new IndirectArgumentDescription { Type = IndirectArgumentType.DrawIndexed }]), null);
-
     internal ID3D12CommandSignature Dispatch { get; } = device.CreateCommandSignature<ID3D12CommandSignature>(
         new CommandSignatureDescription(12, [new IndirectArgumentDescription { Type = IndirectArgumentType.Dispatch }]), null);
+}
+
+/// <summary>
+/// One draw of a list a pass draws with one call (RenderPassEncoder.DrawList): its vertices and indexes, and in the groups a
+/// pipeline takes with each draw (PipelineLayoutDescriptor.GroupsByDraw), its placements' buffer and where its material is
+/// in the descriptor heap. Direct3D 12 reads it as it's laid out.
+/// <para>
+/// Lists of thousands are drawn each frame, so a pass doesn't look at what each draw uses. What a command's material binds
+/// is kept until no list drawn could still use it once let go of (Device.DrawLists), and its textures have to rest where
+/// shaders read them, or be given to the pass (BindGroup.Rests, RenderPassEncoder.Use). The buffers of its vertices,
+/// indexes and placements are given to the pass.
+/// </para>
+/// </summary>
+[StructLayout(LayoutKind.Sequential, Pack = 4)]
+public struct DrawCommand
+{
+    internal const uint Bytes = 80;
+
+    private ulong placements;
+    private ulong vertices;
+    private uint verticesSize, verticesStride;
+    private ulong instances;
+    private uint instancesSize, instancesStride;
+    private ulong indexes;
+    private uint indexesSize, indexesFormat;
+    private uint material;
+
+    public uint IndexCount, InstanceCount, FirstIndex;
+    public int BaseVertex;
+    public uint FirstInstance;
+
+    /// <summary>A draw of none yet: its counts are set after.</summary>
+    public DrawCommand(BindGroup? material, BindGroup placements, in BufferRange vertices, uint verticesStride, in BufferRange instances, uint instancesStride,
+        in BufferRange indexes)
+    {
+        this.placements = placements.Storage;
+        (this.vertices, verticesSize, this.verticesStride) = (vertices.Address, (uint)vertices.Size, verticesStride);
+        (this.instances, instancesSize, this.instancesStride) = (instances.Address, (uint)instances.Size, instancesStride);
+        (this.indexes, indexesSize, indexesFormat) = (indexes.Address, (uint)indexes.Size, (uint)DxgiFormat.R32_UInt);
+        this.material = material?.First ?? 0;
+        material?.UsedByDraws();
+    }
+}
+
+/// <summary>A range of a buffer.</summary>
+public readonly record struct BufferRange(Buffer Buffer, ulong Offset, ulong Size)
+{
+    internal ulong Address => Buffer.Life.Resource.GPUVirtualAddress + Offset;
+}
+
+/// <summary>What stands for every list of draws in the command lists that draw one, and is freed with nothing.</summary>
+internal sealed class DrawListsLife : D3D12Life
+{
+    private protected override void Free()
+    {
+    }
 }
