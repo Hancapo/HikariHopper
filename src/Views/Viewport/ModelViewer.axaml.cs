@@ -207,8 +207,19 @@ public partial class ModelViewer : UserControl
         Details.Collision.PointedChanged += DrawOverlays;
         collisionEdits = new CollisionEdits(shaderEdits.Record);
         collisionEdits.Changed += ShowCollisions;
-        Details.Collision.EditRequested += (pick, edit, continuing) => collisionEdits.Change(pick, edit, continuing);
-        Details.Collision.EditEnded += collisionEdits.Close;
+        Details.Collision.EditRequested += (pick, edit, drag) =>
+        {
+            // As the shader values', once a frame, however often the pointer moves.
+            if (drag == DragStep.Next)
+            {
+                draggedCollision = (pick, edit);
+                AskFrame();
+                return;
+            }
+            FlushCollision();
+            ChangeCollision(pick, edit, drag);
+        };
+        Details.Collision.EditEnded += EndCollisionDrag;
         Parts.TexturesRequested += () => OpenTextures();
         SkeletonButton.Click += (_, _) => SetOverlay(Overlay.Skeleton, !skeletonShown);
         SolidButton.Click += (_, _) => SetOverlay(Overlay.Solid, !solidShown);
@@ -359,6 +370,30 @@ public partial class ModelViewer : UserControl
         Viewport.ShowBones(shapes);
         Viewport.ShowSolid(filled);
         Viewport.ShowOverlays([.. edges, .. links, .. (lightsShown ? overlays.Lights : [])]);
+    }
+
+    // The last change a drag asked for, not made yet.
+    private (ScenePick Pick, ShapeEdit Edit)? draggedCollision;
+
+    private void ChangeCollision(ScenePick pick, ShapeEdit edit, DragStep drag)
+    {
+        if (!collisionEdits.Change(pick, edit, drag))
+            Details.Collision.ShowPicked();
+    }
+
+    private void FlushCollision()
+    {
+        if (draggedCollision is not var (pick, edit))
+            return;
+        draggedCollision = null;
+        ChangeCollision(pick, edit, DragStep.Next);
+    }
+
+    // What was dragged is as the drag left it, in the file's shapes too.
+    private void EndCollisionDrag()
+    {
+        FlushCollision();
+        collisionEdits.Close();
     }
 
     // A shape changed, here or by an undo: the collisions are drawn and listed as they are now.
@@ -805,6 +840,9 @@ public partial class ModelViewer : UserControl
     /// <summary>The shader values card's window over the viewport.</summary>
     internal ViewportOverlay CardOverlay => shaderCard;
 
+    /// <summary>What has been changed in what the drawable collides with.</summary>
+    internal CollisionEdits CollisionEdits => collisionEdits;
+
     /// <summary>What has been changed in the drawable's shader values.</summary>
     internal ShaderEdits ShaderEdits => shaderEdits;
 
@@ -1008,6 +1046,11 @@ public partial class ModelViewer : UserControl
     {
         // A drag changes values at the pointer's rate: they are drawn, and the title marked, once a frame.
         edited.Add(material);
+        AskFrame();
+    }
+
+    private void AskFrame()
+    {
         if (frameAsked)
             return;
         frameAsked = true;
@@ -1032,6 +1075,7 @@ public partial class ModelViewer : UserControl
                 if (edited.Contains(editing.Sources[i]) && editing.Remake(i))
                     Viewport.UpdateMaterial(i);
         edited.Clear();
+        FlushCollision();
         ShowModified();
     }
 
@@ -1066,6 +1110,7 @@ public partial class ModelViewer : UserControl
     /// <summary>Takes the last change to the shader values, the embedded textures or the collisions back, and draws it at once.</summary>
     internal bool Undo()
     {
+        EndCollisionDrag();
         bool undone = shaderEdits.Undo();
         FlushEdits();
         return undone;
@@ -1074,6 +1119,7 @@ public partial class ModelViewer : UserControl
     /// <summary>Does the last change undone again, and draws it at once.</summary>
     internal bool Redo()
     {
+        EndCollisionDrag();
         bool redone = shaderEdits.Redo();
         FlushEdits();
         return redone;
@@ -1254,6 +1300,7 @@ public partial class ModelViewer : UserControl
         // What is written is what the values and textures are now; a change made while it is put in place stays a
         // change. The textures are put into the drawable shown, which isn't drawn with them while a geometry has an
         // entry of its own not saved, with the materials' references following their renames.
+        EndCollisionDrag();
         ShaderSnapshot saved = shaderEdits.Snapshot();
         object? collided = collisionEdits.Mark;
         int textures = textureRevision;
@@ -2019,6 +2066,7 @@ public partial class ModelViewer : UserControl
     /// <summary>The same drawable read again (with more of its textures), shown in place of the one shown, as it was.</summary>
     private void ShowAgain(DrawableScene after, bool carry = true)
     {
+        EndCollisionDrag();
         PartVisibility? before = visibility;
         // Read again, it has what is saved: those that read it again show it only when nothing was saved since.
         if (carry)

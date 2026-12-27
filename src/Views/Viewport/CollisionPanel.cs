@@ -25,13 +25,10 @@ internal sealed class CollisionPanel : TreePanel
             if (PickedShape?.Bone is { } bone)
                 BoneRequested?.Invoke(bone.Tag);
         };
-        properties.Edited += (edit, continuing) =>
+        properties.Edited += (edit, drag) =>
         {
-            if (Picked is not { } pick)
-                return;
-            EditRequested?.Invoke(pick, edit, continuing);
-            // As it is now: a change that couldn't be made leaves it as it was.
-            ShowProperties(Collisions[pick.Tree], pick.Item);
+            if (Picked is { } pick)
+                EditRequested?.Invoke(pick, edit, drag);
         };
         properties.EditEnded += () => EditEnded?.Invoke();
         properties.PointedChanged += () => PointedChanged?.Invoke();
@@ -40,8 +37,8 @@ internal sealed class CollisionPanel : TreePanel
     /// <summary>The bone the picked shape moves with was clicked: its tag.</summary>
     public event Action<int>? BoneRequested;
 
-    /// <summary>Asks for a shape to be changed; true while a drag goes on after its first step.</summary>
-    public event Action<ScenePick, ShapeEdit, bool>? EditRequested;
+    /// <summary>Asks for a shape to be changed. One that can't be is shown again as it is (<see cref="ShowPicked"/>).</summary>
+    public event Action<ScenePick, ShapeEdit, DragStep>? EditRequested;
 
     /// <summary>A drag ended.</summary>
     public event Action? EditEnded;
@@ -76,6 +73,13 @@ internal sealed class CollisionPanel : TreePanel
     internal int Count => Collisions.Sum(collision => collision.Shapes.Count(shape => shape.Kind != ShapeKind.Group));
 
     internal SceneShape? PickedShape => Picked is { } pick ? Collisions[pick.Tree].Shapes[pick.Item] : null;
+
+    /// <summary>Shows the picked shape's properties again, as they are.</summary>
+    public void ShowPicked()
+    {
+        if (Picked is { } pick)
+            ShowProperties(Collisions[pick.Tree], pick.Item);
+    }
 
     // A model's shapes that stand in for the others, over them all, are left out until they're asked for.
     protected override void Changed()

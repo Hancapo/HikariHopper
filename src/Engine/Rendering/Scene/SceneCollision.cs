@@ -57,6 +57,18 @@ internal sealed record SceneShape(int Parent, string Name, ShapeKind Kind)
         return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{count:N0} {word}{(count == 1 ? "" : word.EndsWith('x') ? "es" : "s")}");
     }).Prepend("Mesh"));
 
+    /// <summary>It moved, turned or stretched by <paramref name="by"/>, relative to the scene's origin, without it being drawn again from its file.</summary>
+    public SceneShape Moved(Matrix4x4 by)
+    {
+        Matrix4x4.Invert(by, out Matrix4x4 back);
+        Matrix4x4 facing = Matrix4x4.Transpose(back);
+        return this with
+        {
+            Faces = Array.ConvertAll(Faces, corner => corner with { Position = Vector3.Transform(corner.Position, by), Normal = Vector3.Normalize(Vector3.TransformNormal(corner.Normal, facing)) }),
+            Edges = Array.ConvertAll(Edges, line => line with { A = Vector3.Transform(line.A, by), B = Vector3.Transform(line.B, by) }),
+        };
+    }
+
     /// <summary>It as <paramref name="mesh"/> draws it, in a scene drawn from <paramref name="origin"/>.</summary>
     public SceneShape Drawn(ViewportMesh mesh, Vector3 origin)
     {

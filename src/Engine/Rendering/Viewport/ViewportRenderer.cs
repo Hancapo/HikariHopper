@@ -273,12 +273,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
     /// <summary>Draws a skeleton's shapes over a drawable, relative to its origin, in place of any before; none draws none.</summary>
     public void ShowBones(ReadOnlySpan<ViewportVertex> triangles)
     {
-        boneBuffer?.Destroy();
-        boneBuffer = null;
-        boneCount = 0;
-        if (triangles.Length == 0)
-            return;
-        boneBuffer = Upload(triangles, ViewportVertex.Size);
+        Refill(ref boneBuffer, triangles, ViewportVertex.Size);
         boneCount = (uint)triangles.Length;
     }
 
@@ -358,25 +353,28 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
     /// <summary>Draws these triangles over a drawable, its collision's picked shape, relative to its origin, in place of any before; none draws none.</summary>
     public void ShowSolid(ReadOnlySpan<ViewportVertex> triangles)
     {
-        solidBuffer?.Destroy();
-        solidBuffer = null;
-        solidCount = 0;
-        if (triangles.Length == 0)
-            return;
-        solidBuffer = Upload(triangles, ViewportVertex.Size);
+        Refill(ref solidBuffer, triangles, ViewportVertex.Size);
         solidCount = (uint)triangles.Length;
     }
 
     /// <summary>Draws these lines over a drawable, relative to its origin, in place of any before; none draws none.</summary>
     public void ShowOverlays(ReadOnlySpan<ViewportSegment> segments)
     {
-        overlayBuffer?.Destroy();
-        overlayBuffer = null;
-        overlayCount = 0;
-        if (segments.Length == 0)
-            return;
-        overlayBuffer = Upload(segments, ViewportSegment.Size);
+        Refill(ref overlayBuffer, segments, ViewportSegment.Size);
         overlayCount = (uint)segments.Length;
+    }
+
+    // Puts these in a buffer in place of what it had: the same one while they fit, as what's dragged is shown again each
+    // frame, and making a buffer takes far longer than filling it. None lets it go.
+    private void Refill<T>(ref Buffer? buffer, ReadOnlySpan<T> items, int size) where T : unmanaged
+    {
+        if (items.Length > 0 && buffer is not null && buffer.GetSize() >= (ulong)items.Length * (ulong)size)
+        {
+            queue.WriteBuffer(buffer, 0, items);
+            return;
+        }
+        buffer?.Destroy();
+        buffer = items.Length == 0 ? null : Upload(items, size);
     }
 
     internal Buffer Upload<T>(ReadOnlySpan<T> items, int size, BufferUsage usage = BufferUsage.Vertex) where T : unmanaged
