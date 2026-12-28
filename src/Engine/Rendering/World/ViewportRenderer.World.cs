@@ -23,6 +23,11 @@ internal sealed unsafe partial class ViewportRenderer
         internal readonly WorldConnector[] Connectors = source.Connectors;
         internal readonly Vector3 BaseCenter = source.Scene.Box.IsEmpty ? Vector3.Zero
             : source.Scene.Box.Center with { Z = source.Scene.Box.Minimum.Z };
+        // Its box's corners, in its own space: none of an empty one.
+        internal readonly Vector3[] Corners = source.Scene.Box.IsEmpty ? [] : [.. Enumerable.Range(0, 8).Select(i => new Vector3(
+            (i & 1) == 0 ? source.Scene.Box.Minimum.X : source.Scene.Box.Maximum.X,
+            (i & 2) == 0 ? source.Scene.Box.Minimum.Y : source.Scene.Box.Maximum.Y,
+            (i & 4) == 0 ? source.Scene.Box.Minimum.Z : source.Scene.Box.Maximum.Z))];
         internal readonly object? GameData = source.GameData;
         internal WorldMemoryCost MemoryCost = source.MemoryCost;
         internal readonly byte LodMask = source.LodMask;
@@ -272,6 +277,21 @@ internal sealed unsafe partial class ViewportRenderer
 
     /// <summary>Bottom centre of the model in its own space, once its geometry has streamed in.</summary>
     public Vector3? WorldBaseCenter(WorldAssetKey key) => worldAssets.GetValueOrDefault(key)?.BaseCenter;
+
+    /// <summary>
+    /// How far a model standing somewhere reaches from a point, along a surface with this normal: the same however it's
+    /// turned there. None of it until its geometry has streamed in.
+    /// </summary>
+    public float WorldReach(WorldAssetKey key, Matrix4x4 at, Vector3 from, Vector3 normal)
+    {
+        float reach = 0;
+        foreach (Vector3 corner in worldAssets.GetValueOrDefault(key)?.Corners ?? [])
+        {
+            Vector3 to = Vector3.Transform(corner, at) - from;
+            reach = Math.Max(reach, (to - normal * Vector3.Dot(to, normal)).Length());
+        }
+        return reach;
+    }
 
     public WorldConnector[] WorldConnectors(WorldAssetKey key) => worldAssets.GetValueOrDefault(key)?.Connectors ?? [];
 

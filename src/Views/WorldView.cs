@@ -93,6 +93,7 @@ internal sealed partial class WorldView : UserControl
             streamer?.Update(renderer, seconds, bridge?.WorldHours ?? Rendering.DayCycle.DefaultHours);
             CarryAlong(renderer);
             DrawGizmo(renderer);
+            DrawDial(renderer, seconds);
         };
         Viewport.HandlePressed = PressGizmo;
         Viewport.HandleDragged = (x, y) => dragPointer = (x, y);
