@@ -11,8 +11,9 @@ namespace HikariHopper.Games.Rdr2.Rendering;
 internal sealed partial class Rdr2Lighting
 {
     // The grading's constants (Rdr2/grade.hlsl's Rdr2Grade): the scotopic colour and its intensity; the scotopic
-    // weight's scale and bias; the gradient filter's top, middle, bottom and extra (Rdr2Gradient).
-    internal const int Rdr2GradeBytes = 96;
+    // weight's scale and bias; the gradient filter's top, middle, bottom and extra (Rdr2Gradient); a pixel's own exposure's
+    // curve, then its amount, tweak, and least and most luminance, then its least and most stops.
+    internal const int Rdr2GradeBytes = 144;
 
     private Buffer? rdr2GradeBuffer;
     private HikariHopper.Gpu.Texture? rdr2LevelsTable, rdr2WeatherTable;
@@ -74,7 +75,10 @@ internal sealed partial class Rdr2Lighting
             rdr2WeatherBaked = (tables, grade.WeatherWeights);
         }
         Rdr2Gradient gradient = grade.Gradient;
+        Rdr2Exposure exposure = passes.Exposure;
         queue.WriteBuffer(rdr2GradeBuffer!, 0, (ReadOnlySpan<Vector4>)[grade.Scotopic,
-            new Vector4(grade.ScotopicWeight, 0, 0), gradient.Top, gradient.Middle, gradient.Bottom, new Vector4(gradient.Extra, 0, 0)]);
+            new Vector4(grade.ScotopicWeight, 0, 0), gradient.Top, gradient.Middle, gradient.Bottom, new Vector4(gradient.Extra, 0, 0),
+            exposure.LocalCurve, new Vector4(exposure.LocalAmount, exposure.Tweak + renderer.Exposure, exposure.AbsoluteMin, exposure.AbsoluteMax),
+            new Vector4(exposure.Min, exposure.Max, 0, 0)]);
     }
 }

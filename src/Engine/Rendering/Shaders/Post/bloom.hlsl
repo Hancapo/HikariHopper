@@ -5,6 +5,8 @@
 //   each blended halfway into the level above
 // The tone map adds the first level, the bloom, to the drawables before its filmic curve. The source is the HDR
 // target for the bright pass, then what the pass before drew: one level each, so its size is the level's.
+// A game may bloom its whole frame instead (WorldPasses.BloomWeights, RDR2's): no bright pass, the HDR target filtered straight
+// into the first level, and each level blended by its weight.
 // Scene comes from Scene/scene.hlsl, the light from Scene/light.hlsl.
 
 Texture2D<float4> bloom_source : register(t0, space2);
@@ -123,6 +125,15 @@ float3 downsample(float2 uv, bool karis)
 float4 fs_bloom_downsample_karis(BloomVarying inputData) : SV_Target0
 {
     return float4(downsample(inputData.uv, true), 0.0);
+}
+
+// The whole frame into the first level: the same filter, on the scene's own light. What isn't a number is dropped, so one
+// pixel can't spread over the frame.
+float4 fs_bloom_whole(BloomVarying inputData) : SV_Target0
+{
+    float3 colour = downsample(inputData.uv, true);
+    bool3 finite = (colour == colour) & (abs(colour) < (float3)3.0e38);
+    return float4(select(finite, min(colour, (float3)65000.0), (float3)0.0), 0.0);
 }
 
 // PS_DownSampleBloomFilter: the steps after it.

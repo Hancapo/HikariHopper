@@ -103,6 +103,12 @@ internal abstract class WorldPasses : IDisposable
     /// </summary>
     internal virtual Vector4? Bloom => null;
 
+    /// <summary>
+    /// The weight of each level of a bloom of the whole frame, from half the window down, unexposed; null for the
+    /// engine's, of the frame's bright parts.
+    /// </summary>
+    internal virtual float[]? BloomWeights => null;
+
     /// <summary>Whether it draws what the world reflects (<see cref="DrawReflections"/>) rather than leave it to GTA's sky.</summary>
     internal virtual bool HasReflections => false;
 

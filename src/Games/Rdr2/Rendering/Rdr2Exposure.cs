@@ -52,8 +52,35 @@ internal sealed record Rdr2Exposure(System.Numerics.Vector4 Curve, System.Numeri
     /// <summary>The least luminance metered (visualsettings.dat's Exposure.AbsoluteMinThreshod).</summary>
     public float AbsoluteMin { get; init; } = 1e-6f;
 
+    /// <summary>
+    /// The curve a pixel is exposed by for the light around it, as <paramref name="Curve"/>
+    /// (Exposure.curve.perPixel's), and how far it goes from the frame's exposure to that one (the timecycle's
+    /// postfx_exposure_perpixel_amount).
+    /// </summary>
+    public System.Numerics.Vector4 LocalCurve { get; init; } = new(-1.15f, 6.9f, 0, 0);
+
+    /// <inheritdoc cref="LocalCurve"/>
+    public float LocalAmount { get; init; }
+
+    /// <summary>The most luminance a pixel is exposed for (visualsettings.dat's Exposure.AbsoluteMaxThreshod).</summary>
+    public float AbsoluteMax { get; init; } = 1e5f;
+
+    /// <summary>How much of the frame its bloom replaces (the timecycle's postfx_intensity_bloom).</summary>
+    public float Bloom { get; init; }
+
     /// <summary>How much of the cube's luminance the exposure takes (the timecycle's postfx_exposure_cubemap_amount).</summary>
     public float CubemapAmount { get; init; }
+
+    /// <summary>
+    /// The stops for a pixel with this luminance around it in a frame at these (PS_Composite's per-pixel exposure, as
+    /// Rdr2/grade.hlsl's rdr2_local_stops works it out).
+    /// </summary>
+    public float LocalFor(float around, float stops)
+    {
+        float l = Math.Clamp(around, AbsoluteMin, AbsoluteMax);
+        float local = LocalCurve.X * MathF.Log(MathF.Max(l + LocalCurve.Z, 1e-30f)) + LocalCurve.Y - 10 + LocalCurve.W * l;
+        return stops + (Math.Clamp(local + Tweak, Min, Max) - stops) * Math.Clamp(LocalAmount, 0, 1);
+    }
 
     /// <summary>The stops for a scene metered at this luminance, with this luminance round the camera, before the adaptation.</summary>
     public float TargetFor(float luminance, float cube)

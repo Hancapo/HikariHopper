@@ -1,4 +1,6 @@
 float3 grade_filter(float y);
+float4 grade_glow(float3 level, float exposure);
+float grade_stops(float2 uv, float stops);
 float3 grade(float3 mapped, float3 hdr);
 
 // Drawables' HDR colour to the display, as GTA V's post-process does it: the exposure Post/exposure.hlsl works out
@@ -10,7 +12,9 @@ float3 grade(float3 mapped, float3 hdr);
 // this is blended over what is already drawn (the backdrop) where there is a drawable; past its edges, its glow is
 // added over the backdrop.
 // A game may grade the frame its own way (GameLighting.ToneMapModule): the module ends with the file that says how, its
-// grade_filter before the exposure and its grade after the tone map; the engine's, Post/grade_none.hlsl, grades nothing.
+// grade_filter before the exposure and its grade after the tone map; the engine's, Post/grade_none.hlsl, grades nothing. It
+// also says how the bloom goes over the frame (grade_glow: the light to add, and how much of the frame is kept under it)
+// and how a pixel is exposed (grade_stops, from the frame's stops).
 // Scene and the colour helpers come from Scene/scene.hlsl, the light from Scene/light.hlsl.
 
 Texture2D<float4> hdr_texture : register(t0, space2);
@@ -48,8 +52,8 @@ float3 filmic(float3 x, float4 p0, float4 p1)
     return (x * (p0.x * x + p0.z * p0.y) + p0.w * p1.x) / (x * (p0.x * x + p0.y) + p0.w * p1.y) - p1.x / p1.y;
 }
 
-float4 composite_between(float2 place, float3 bloom, float3 glow, float exposure, float4 p0, float4 p1, float white, float3 gradient);
-float4 composite(float4 stored, float3 bloom, float3 glow, float exposure, float4 p0, float4 p1, float white, float3 gradient);
+float4 composite_between(float2 place, float4 bloom, float3 glow, float exposure, float4 p0, float4 p1, float white, float3 gradient);
+float4 composite(float4 stored, float4 bloom, float3 glow, float exposure, float4 p0, float4 p1, float white, float3 gradient);
 
 float4 fs_tonemap(float4 frag : SV_Position) : SV_Target0
 {
@@ -60,15 +64,15 @@ float4 fs_tonemap(float4 frag : SV_Position) : SV_Target0
     float4 p1 = lerp(light.filmic_bright1, light.filmic_dark1, t);
     float white = filmic((float3)p1.z, p0, p1).x;
     float exposure = exp2(stops);
-    // PS_Composite: the bloom, which the bright pass exposed, back to the scene's light, a quarter of it times the
-    // timecycle's intensity.
     float2 window_size = scene.viewport.xy;
     float2 uv = frag.xy / window_size;
-    float3 bloom = bloom_texture.SampleLevel(bloom_sampler, uv, 0.0).rgb / exposure * 0.25 * light.bloom.y;
-    grade_bloom = bloom * exposure;
+    float4 bloom = grade_glow(bloom_texture.SampleLevel(bloom_sampler, uv, 0.0).rgb, exposure);
+    grade_bloom = bloom.rgb * exposure;
+    // The filmic curve is the frame's; how bright the pixel is, its game's say.
+    exposure = exp2(grade_stops(uv, stops));
     grade_uv = uv;
     // Past the drawable, its glow alone, added over the backdrop; where there is no glow either, the backdrop as is.
-    float3 glow = saturate(filmic(bloom * exposure, p0, p1) / white);
+    float3 glow = saturate(filmic(bloom.rgb * exposure, p0, p1) / white);
     // The HDR target at the window's size is read pixel for pixel. At another render scale it is read across the
     // pixel and each read tone-mapped before they are averaged, so highlights don't blow up as they shrink: two by two
     // reads when it is larger (supersampled; at twice the size, each of its pixels once), one bilinear read when smaller.
@@ -97,7 +101,7 @@ float4 fs_tonemap(float4 frag : SV_Position) : SV_Target0
 
 // The HDR target at a point between its pixels (in its pixels, from its corner): the four pixels around it, each
 // tone-mapped, blended by how near the point is to each, as a bilinear read would blend them.
-float4 composite_between(float2 place, float3 bloom, float3 glow, float exposure, float4 p0, float4 p1, float white, float3 gradient)
+float4 composite_between(float2 place, float4 bloom, float3 glow, float exposure, float4 p0, float4 p1, float white, float3 gradient)
 {
     int2 last = (int2)(dimensions(hdr_texture)) - 1;
     float2 centred = place - 0.5;
@@ -118,7 +122,7 @@ float4 composite_between(float2 place, float3 bloom, float3 glow, float exposure
 
 // One read of the HDR target, tone-mapped and premultiplied by its coverage over the backdrop, with the glow over the
 // part of it the drawable doesn't cover. The grade's filter multiplies the colour before its exposure.
-float4 composite(float4 stored, float3 bloom, float3 glow, float exposure, float4 p0, float4 p1, float white, float3 gradient)
+float4 composite(float4 stored, float4 bloom, float3 glow, float exposure, float4 p0, float4 p1, float white, float3 gradient)
 {
     float coverage = stored.a;
     if (coverage <= 0.0) {
@@ -126,7 +130,7 @@ float4 composite(float4 stored, float3 bloom, float3 glow, float exposure, float
     }
     float3 hdr = max(stored.rgb / coverage, (float3)0.0);
     // PS_Composite keeps the scene and its bloom to half-float range, then exposes it.
-    float3 exposed = min(hdr + bloom, (float3)65504.0) * gradient * exposure;
+    float3 exposed = min(hdr * bloom.a + bloom.rgb, (float3)65504.0) * gradient * exposure;
     float3 mapped = saturate(filmic(exposed, p0, p1) / white);
     return float4(grade(mapped, hdr) * coverage + to_target(game_gamma(glow)) * (1.0 - coverage), coverage);
 }

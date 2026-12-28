@@ -665,7 +665,8 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             foreach (MaterialFamily family in Families)
                 family.CombineAfterOver(encoder, drawable);
             MeasureFrame(encoder);
-            if (Bloom)
+            // A game's bloom of its whole frame is what it exposes by too, so it's drawn without the bloom shown.
+            if (Bloom || ShownPasses?.BloomWeights is not null)
                 DrawBloom(encoder);
             RenderPassEncoder mapped = encoder.BeginRenderPass(new RenderPassDescriptor
             {

@@ -599,4 +599,9 @@ internal sealed class Rdr2WorldPasses : WorldPasses
 
     // Tone-mapped with its own filmic curves, from its own visualsettings.dat.
     internal override ToneMapVisuals ToneMap => Exposure.ToneMap;
+
+    // Its bloom, a blur of the whole frame: its levels' weights, and how much of the frame it replaces.
+    internal override float[] BloomWeights => Sky.BloomWeights;
+
+    internal override Vector4? Bloom => new Vector4(0, Exposure.Bloom, 0, 0);
 }

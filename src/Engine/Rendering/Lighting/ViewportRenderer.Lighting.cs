@@ -397,7 +397,7 @@ internal sealed unsafe partial class ViewportRenderer
                 [
                     new BindGroupEntry { Binding = 0, TextureView = hdrView },
                     new BindGroupEntry { Binding = 1, Buffer = measured!, Size = MeasuredBytes },
-                    new BindGroupEntry { Binding = 2, TextureView = bloomViews[0] },
+                    new BindGroupEntry { Binding = 2, TextureView = bloomView! },
                     new BindGroupEntry { Binding = 3, Sampler = bloomSampler! },
                     // Its game's own (GameLighting).
                     .. pass.Owner?.ToneMapGroupEntries() ?? [],
