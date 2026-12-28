@@ -354,6 +354,19 @@ public sealed class FileTabTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public async Task AnArchiveOpenedFromAFilesTabTakesATabOnceItIsPicked()
+    {
+        Activate(Open(), "a.ytd");
+        // Cancelled, nothing is left behind.
+        await Tabs.OpenArchiveDialog();
+        Assert.Equal("Home >a.ytd~", Strip());
+        Dialogs.OpenFiles.Enqueue([Path.Combine(Work, "cars.rpf")]);
+        await Tabs.OpenArchiveDialog();
+        Assert.Equal(3, Tabs.Tabs.Count);
+        Assert.Equal("cars.rpf", Active.ArchiveName);
+    }
+
+    [AvaloniaFact]
     public void TheMenusHoldTheFilesOwnCommands()
     {
         Activate(Open(), "a.ytd");

@@ -65,7 +65,7 @@ public partial class MenuRow : UserControl
             new WindowShortcut("Ctrl+T", () => Tabs?.NewTab()),
             new WindowShortcut("Ctrl+Shift+T", () => Tabs?.CanReopenClosedTab == true, () => Tabs?.ReopenClosedTab()),
             new WindowShortcut("Ctrl+O", () => Tabs is { } tabs && ConfiguredGameAvailable(tabs), () => Tabs?.TabToOpenIn().OpenConfiguredGame("")),
-            new WindowShortcut("Ctrl+Shift+O", () => _ = Tabs?.TabToOpenIn().OpenArchiveDialog()),
+            new WindowShortcut("Ctrl+Shift+O", () => _ = Tabs?.OpenArchiveDialog()),
             new WindowShortcut("Ctrl+Shift+D", () => Tabs is { } tabs && CanOpenFolder(tabs), OpenFolder),
             new WindowShortcut("Ctrl+W", () => Tabs?.CloseActiveTab()),
             // The files' shortcuts, not while the tab shows its world or a file: the files aren't shown.
@@ -289,7 +289,7 @@ public partial class MenuRow : UserControl
 
     private void OnNewTab(object? sender, RoutedEventArgs e) => Tabs?.NewTab();
 
-    private void OnOpenArchive(object? sender, RoutedEventArgs e) => _ = Tabs?.TabToOpenIn().OpenArchiveDialog();
+    private void OnOpenArchive(object? sender, RoutedEventArgs e) => _ = Tabs?.OpenArchiveDialog();
 
     private void OnOpenFolder(object? sender, RoutedEventArgs e) => OpenFolder();
 
