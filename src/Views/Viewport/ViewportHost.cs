@@ -276,6 +276,13 @@ internal sealed partial class ViewportHost : NativeControlHost
             SetFocus(hwnd);
     }
 
+    /// <summary>Gives the viewport the keyboard if that window, over it, has it.</summary>
+    internal void TakeKeyboardFrom(nint window)
+    {
+        if (GetFocus() == window)
+            FocusViewport();
+    }
+
     /// <summary>Draws these triangles over the drawable, its collision's picked shape, in place of any before.</summary>
     internal void ShowSolid(ViewportVertex[] triangles)
     {
