@@ -83,7 +83,6 @@ public sealed class FileTabTests : ExplorerTestBase
         Assert.Equal("Home >a.ytd~", Strip());
         Assert.Equal("paint_a", Active.TextureViewer.SelectedName);
         Assert.False(ModalOverlay.IsOpen(window));
-        Assert.True(Editor.InTab);
 
         Tabs.ActivateTab(0);
         Activate(folder, "b.ytd");

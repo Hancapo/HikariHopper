@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -22,37 +21,34 @@ public enum TextureTool
 }
 
 /// <summary>
-/// The texture editor of one explorer tab. On a texture dictionary's own tab it is the tab's page
-/// (<see cref="InTab"/>); over a folder's, it is a modal that fills the main window over its blurred explorer (see
-/// <see cref="ModalOverlay"/>).
+/// The page of a texture dictionary's own tab: the tab's toolbar on top, with the preview's tools; the folder's other
+/// dictionaries on the left, when asked for; the textures and the one picked; and the status bar. Its File and Edit
+/// menus are the window's.
 /// </summary>
 /// <remarks>
-/// <para>It shows itself over <see cref="Anchor"/> when the view model raises
-/// <see cref="TextureViewerViewModel.OpenRequested"/>. Closing it (the close mark, Esc, Ctrl+W,
-/// File › Close) asks the view model via <see cref="TextureViewerViewModel.RequestClose"/>, which may
-/// show the unsaved-changes dialog; <see cref="TextureViewerViewModel.CloseRequested"/> then hides
-/// it. Its tab closing removes it for good (<see cref="Destroy"/>).</para>
-/// <para>Ctrl+F focuses texture search. The field keeps its own editing keys and printable characters.
-/// Editor shortcuts are blocked while a dialog or menu is open. The main
-/// window's own shortcuts are blocked while it is up, as under any modal.</para>
+/// Ctrl+F focuses texture search. The field keeps its own editing keys and printable characters. The page's keys work
+/// wherever the focus is, as a folder's do, but not while a dialog or a menu is open.
 /// </remarks>
-public partial class TextureEditor : UserControl, IModalContent
+public partial class TextureEditor : UserControl
 {
     private readonly TextureViewerViewModel viewModel;
-    private ModalOverlay? overlay;
-    private bool closeApproved;
+    private readonly ExplorerViewModel tab;
+    private readonly FolderListSide folderSide;
+    private TopLevel? window;
     private readonly TextureDialogs dialogs;
     private TextureUnsavedChangesDialog? unsavedDialog;
 
     /// <summary>For the XAML designer only: an editor over an empty view model.</summary>
-    public TextureEditor() : this(new TextureViewerViewModel())
+    public TextureEditor() : this(new ExplorerViewModel())
     {
     }
 
-    public TextureEditor(TextureViewerViewModel viewModel, ExplorerViewModel? fileTab = null)
+    /// <param name="tab">The tab it is the page of.</param>
+    /// <param name="textures">What it edits, unless it's the tab's own.</param>
+    public TextureEditor(ExplorerViewModel tab, TextureViewerViewModel? textures = null)
     {
-        this.viewModel = viewModel;
-        this.fileTab = fileTab;
+        this.tab = tab;
+        viewModel = textures ?? tab.TextureViewer;
         InitializeComponent();
         // Its shortcuts tunnel down to the focused element, so focus lives inside the editor.
         Focusable = true;
@@ -63,24 +59,7 @@ public partial class TextureEditor : UserControl, IModalContent
         dialogs = new TextureDialogs(viewModel, dialog => dialog.Open(DialogLayer));
         dialogs.Changed += RefreshDropEnabled;
         _ = new TextureWork(WorkOverlay, viewModel);
-        viewModel.OpenRequested += (_, _) =>
-        {
-            closeApproved = false;
-            Present();
-        };
-        viewModel.UnsavedChangesRequested += (_, _) =>
-        {
-            Present();
-            OpenUnsavedDialog();
-        };
-        viewModel.CloseRequested += (_, _) =>
-        {
-            closeApproved = true;
-            Close();
-        };
-
-        MenuRow.CloseRequested += (_, _) => Close();
-        CloseMark.Click += (_, _) => Close();
+        viewModel.UnsavedChangesRequested += (_, _) => OpenUnsavedDialog();
         Rail.ResizeRequested += (_, _) => OpenToolDialog(TextureTool.Resize);
         Rail.PowerOfTwoRequested += (_, _) => OpenToolDialog(TextureTool.PowerOfTwo);
         Rail.MipmapsRequested += (_, _) => OpenToolDialog(TextureTool.Mipmaps);
@@ -88,29 +67,22 @@ public partial class TextureEditor : UserControl, IModalContent
         Rail.RenameRequested += (_, _) => OpenToolDialog(TextureTool.Rename);
         Rail.RemoveRequested += (_, _) => OpenToolDialog(TextureTool.Remove);
         Rail.FiltersRequested += (_, _) => OpenToolDialog(TextureTool.Filters);
-        if (fileTab is not null)
-            ShowInTab(fileTab);
-        else
-            AddHandler(KeyDownEvent, ShortcutKeyDown, RoutingStrategies.Tunnel);
-        RefreshTitle();
+        TabBar.DataContext = tab;
+        TexturePreviewToolbar tools = Preview.DetachToolbar();
+        tools.DataContext = viewModel;
+        TabBar.ToolsHost.Content = tools;
+        StatusBar.Tab = tab;
+        Sides.Margin = WorkspaceView.PanelMargin;
+        folderSide = new FolderListSide(tab, Sides, FolderFrame, FolderFiles, FolderHandle, Rail.FolderButton);
         RefreshDropEnabled();
     }
 
     public TextureViewerViewModel ViewModel => viewModel;
 
-    /// <summary>What the editor shows over: a control in the main window. The main window's content when null.</summary>
-    public Control? Anchor { get; set; }
+    /// <summary>The list of the folder's dictionaries, while it is shown.</summary>
+    internal FolderFileList? FolderList => folderSide.List;
 
-    /// <summary>The document it shows and whether it has unsaved changes: "name *". Its kind is the icon beside it.</summary>
-    public string Title { get; private set; } = "";
-
-    /// <summary>Whether the editor is showing.</summary>
-    public bool IsOpen => InTab || overlay?.IsShown == true;
-
-    private bool destroying;
-
-    /// <summary>QML <c>closeApproved</c>: the next close hides the editor instead of asking the view model.</summary>
-    public bool CloseApproved => closeApproved;
+    internal FileTabBar Toolbar => TabBar;
 
     /// <summary>The open tool dialog (QML <c>toolDialogLoader.item</c>), if any.</summary>
     public TextureToolDialog? ToolDialog => dialogs.Tool;
@@ -121,56 +93,58 @@ public partial class TextureEditor : UserControl, IModalContent
 
     public TexturePasteDialog? PasteDialog => dialogs.Paste;
 
-    /// <summary>Whether a modal dialog or a menu is showing; window shortcuts are blocked meanwhile.</summary>
-    public bool PopupOpen => DialogLayer.HasDialogs || MenuRow.MenuOpen || Rail.ContextMenuPopup.IsOpen || Rail.SortMenu is not null;
+    /// <summary>Whether a modal dialog or a menu is showing; the shortcuts are blocked meanwhile.</summary>
+    public bool PopupOpen => DialogLayer.HasDialogs || Rail.ContextMenuPopup.IsOpen || Rail.SortMenu is not null;
 
-    /// <summary>QML <c>present()</c>: shows the editor over the main window, or leaves it up if it is.</summary>
-    public void Present()
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (IsOpen)
-            return;
-        Control? anchor = Anchor
-            ?? ((Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow)?.ExplorerScreenHost;
-        if (anchor is null)
-            return;
-        overlay = ModalOverlay.Show(anchor, this);
-        if (overlay is not null)
-            overlay.Closed += (_, _) => overlay = null;
-        Dispatcher.UIThread.Post(() => Focus(), DispatcherPriority.Loaded);
+        base.OnAttachedToVisualTree(e);
+        folderSide.Enter();
+        window = TopLevel.GetTopLevel(this);
+        window?.AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (window is not null)
+                Focus();
+        }, DispatcherPriority.Loaded);
     }
 
-    /// <summary>
-    /// Asks to close: hides the editor once the view model has approved (no unsaved changes, or they
-    /// were saved or discarded), and otherwise asks the view model, which may ask the user first.
-    /// </summary>
-    public void Close()
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (closeApproved || destroying)
-            overlay?.Close();
-        else if (IsOpen)
-            Dispatcher.UIThread.Post(viewModel.RequestClose);
+        base.OnDetachedFromVisualTree(e);
+        folderSide.Leave();
+        window?.RemoveHandler(KeyDownEvent, OnWindowKeyDown);
+        window = null;
     }
 
-    /// <summary>
-    /// Escape peels back one layer at a time: an open menu or context menu closes first, a dialog
-    /// handles its own Escape, and an active search clears before the editor itself closes.
-    /// </summary>
-    void IModalContent.RequestClose()
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || window is null || ModalOverlay.IsOpen(window))
+            return;
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
+        {
+            // A dialog takes its own.
+            if (DialogLayer.HasDialogs)
+                return;
+            if (!Controls.RetroMenu.CloseLastOpen(window))
+                Escape();
+            e.Handled = true;
+            return;
+        }
+        if (!PopupOpen && RunShortcut(e.Key, e.KeyModifiers))
+            e.Handled = true;
+    }
+
+    // Peels back one layer at a time: an open menu closes first, an active search clears, and then it goes back to the
+    // folder and leaves the file open.
+    private void Escape()
     {
         if (Rail.ContextMenuPopup.IsOpen)
             Rail.ContextMenuPopup.Close();
         else if (Rail.SortMenu is { } sort)
             sort.Close();
-        else if (MenuRow.MenuOpen)
-            MenuRow.CloseMenus();
-        else if (!DialogLayer.HasDialogs && !Rail.ClearSearch())
-        {
-            // From its own tab, Escape goes back to the folder and leaves the file open.
-            if (fileTab is not null)
-                fileTab.ShowFolder();
-            else
-                Close();
-        }
+        else if (!Rail.ClearSearch())
+            tab.ShowFolder();
     }
 
     /// <summary>QML <c>openToolDialog(component)</c>: replaces any open tool dialog with a new one.</summary>
@@ -200,40 +174,14 @@ public partial class TextureEditor : UserControl, IModalContent
         dialog.Open(DialogLayer);
     }
 
-    /// <summary>Removes the editor for good when its tab is removed (QML's Instantiator destroying the delegate).</summary>
-    public void Destroy()
-    {
-        destroying = true;
-        overlay?.Close();
-    }
-
     private void ViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(TextureViewerViewModel.SourceName) or nameof(TextureViewerViewModel.Modified)
-            or nameof(TextureViewerViewModel.Saving))
-            RefreshTitle();
         if (e.PropertyName == nameof(TextureViewerViewModel.CanImportImages))
             RefreshDropEnabled();
     }
 
-    private void RefreshTitle()
-    {
-        Title = viewModel.SourceName.Length == 0
-            ? ""
-            : $"{viewModel.SourceName}{(viewModel.Modified && !viewModel.Saving ? " *" : "")}";
-        TitleText.Text = Title;
-    }
-
     private void RefreshDropEnabled() =>
         DropArea.DropEnabled = viewModel.CanImportImages && dialogs.Tool is null && unsavedDialog is null;
-
-    private void ShortcutKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Handled || PopupOpen)
-            return;
-        if (RunShortcut(e.Key, e.KeyModifiers))
-            e.Handled = true;
-    }
 
     /// <summary>Runs the window shortcut for a key, if one matches and is enabled; true when it ran.</summary>
     internal bool RunShortcut(Key key, KeyModifiers modifiers)
@@ -282,20 +230,17 @@ public partial class TextureEditor : UserControl, IModalContent
             case (Key.E, ctrl) when viewModel.CanExtractSelection:
                 _ = viewModel.ExtractSelected();
                 return true;
-            case (Key.W, ctrl) when !InTab:
-                Close();
+            case (Key.PageDown, none) when !anyDialog:
+                tab.StepFolderFile(1);
                 return true;
-            case (Key.PageDown, none) when fileTab is not null && !anyDialog:
-                fileTab.StepFolderFile(1);
+            case (Key.PageUp, none) when !anyDialog:
+                tab.StepFolderFile(-1);
                 return true;
-            case (Key.PageUp, none) when fileTab is not null && !anyDialog:
-                fileTab.StepFolderFile(-1);
+            case (Key.Left, KeyModifiers.Alt):
+                tab.GoBack();
                 return true;
-            case (Key.Left, KeyModifiers.Alt) when fileTab is not null:
-                fileTab.GoBack();
-                return true;
-            case (Key.Back, none) when fileTab is not null:
-                fileTab.GoUp();
+            case (Key.Back, none):
+                tab.GoUp();
                 return true;
             case (Key.F, none):
                 Preview.FitTexture();

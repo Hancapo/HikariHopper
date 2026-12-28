@@ -18,7 +18,7 @@ namespace HikariHopper.Tests;
 public sealed class TextureWindowTests
 {
     // The search and preview toolbars line up below the 30px title bar and 26px menu.
-    private const double RailTop = 94, RowHeight = 62, ViewportLeft = 341, ViewportTop = RailTop;
+    private const double RailTop = 92, RowHeight = 62, ViewportLeft = 349, ViewportTop = 54;
 
     private static TextureWindowHarness Opened(params Texture[] textures)
     {
@@ -33,61 +33,13 @@ public sealed class TextureWindowTests
     private static Point Row(int index) => new(150, RailTop + index * RowHeight + 20);
 
     [AvaloniaFact]
-    public void TheEditorFillsItsWindowAsAModalAndNamesItsDocument()
-    {
-        TextureWindowHarness harness = Opened();
-        TextureEditor editor = harness.Window;
-        Assert.True(editor.IsOpen);
-        // A modal over the blurred window, everything but a 24px margin.
-        Assert.Same(harness.Host, TopLevel.GetTopLevel(editor));
-        Assert.Equal(new Size(TextureWindowHarness.EditorWidth, TextureWindowHarness.EditorHeight), editor.Bounds.Size);
-        Assert.Equal(ModalOverlay.BlurRadius, Assert.IsAssignableFrom<IBlurEffect>(harness.Backdrop.Effect).Radius, 1);
-        // Its header names the document and its state, beside the icon the explorer gives the file.
-        Assert.Equal("test.ytd", editor.Title);
-        Assert.Equal(editor.Title, editor.TitleText.Text);
-        Assert.Equal(("book-image", "asset"), editor.TitleGlyph.Resolved);
-        Assert.True(harness.ViewModel.RenameSelected("renamed"));
-        harness.Settle();
-        Assert.Equal("test.ytd *", editor.Title);
-    }
-
-    [AvaloniaFact]
-    public void TheCloseMarkAndEscapeCloseTheEditorThroughTheViewModel()
-    {
-        TextureWindowHarness harness = Opened();
-        harness.Window.CloseMark.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        harness.Settle();
-        Assert.False(harness.Window.IsOpen);
-        Assert.False(harness.ViewModel.HasDocument);
-
-        // Esc asks too, so a modified document still gets its question.
-        harness.Open("again.ytd", TextureTestKit.Bytes(TextureSet.Gta5([TextureTestKit.Red("again")], GameTarget.Legacy)));
-        Assert.True(harness.ViewModel.RenameSelected("renamed"));
-        harness.Key(Key.Escape);
-        harness.Settle();
-        Assert.True(harness.Window.IsOpen);
-        Assert.True(Assert.IsType<TextureUnsavedChangesDialog>(harness.Window.UnsavedDialog).IsOpen);
-    }
-
-    [AvaloniaFact]
-    public void ClosingAnUnmodifiedDocumentHidesTheWindow()
-    {
-        TextureWindowHarness harness = Opened();
-        harness.Key(Key.W, RawInputModifiers.Control);
-        harness.Settle();
-        Assert.False(harness.Window.IsOpen);
-        Assert.True(harness.Window.CloseApproved);
-        Assert.False(harness.ViewModel.HasDocument);
-    }
-
-    [AvaloniaFact]
-    public void ClosingAModifiedDocumentAsksAndCancelKeepsIt()
+    public void OpeningAnotherOverChangesAsksAndCancelKeepsThem()
     {
         TextureWindowHarness harness = Opened();
         Assert.True(harness.ViewModel.RenameSelected("renamed"));
         harness.Settle();
-        harness.Window.Close();
-        harness.Settle();
+        byte[] other = TextureTestKit.Bytes(TextureSet.Gta5([TextureTestKit.Red("other")], GameTarget.Legacy));
+        harness.Open("other.ytd", other);
         TextureUnsavedChangesDialog dialog = Assert.IsType<TextureUnsavedChangesDialog>(harness.Window.UnsavedDialog);
         Assert.True(dialog.IsOpen);
         Assert.Equal(470, dialog.Bounds.Width);
@@ -96,21 +48,13 @@ public sealed class TextureWindowTests
         harness.Key(Key.Escape);
         harness.Settle();
         Assert.False(dialog.IsOpen);
-        Assert.True(harness.Window.IsOpen);
+        Assert.Equal("test.ytd", harness.ViewModel.SourceName);
         Assert.Null(harness.ViewModel.PendingChange);
-    }
 
-    [AvaloniaFact]
-    public void DontSaveDiscardsAndHides()
-    {
-        TextureWindowHarness harness = Opened();
-        Assert.True(harness.ViewModel.RenameSelected("renamed"));
-        harness.Window.Close();
-        harness.Settle();
+        harness.Open("other.ytd", other);
         harness.Window.UnsavedDialog!.FindControl<ChromeToolButton>("DiscardButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         harness.Settle();
-        Assert.False(harness.Window.IsOpen);
-        Assert.False(harness.ViewModel.HasDocument);
+        Assert.Equal("other.ytd", harness.ViewModel.SourceName);
     }
 
     [AvaloniaFact]
@@ -397,7 +341,6 @@ public sealed class TextureWindowTests
         harness.Click(reset.X + 12, reset.Y + 9);
         Assert.False(status.SortStatus.IsVisible);
         Assert.Equal(original, model.VisibleTextures.Select(t => t.Name));
-        Assert.True(harness.Window.IsOpen);
     }
 
     [AvaloniaFact]
@@ -430,11 +373,8 @@ public sealed class TextureWindowTests
         Assert.False(harness.Window.OutsideResults.IsVisible);
         int selected = model.SelectedIndex;
         harness.Key(Key.Escape);
-        Assert.True(harness.Window.IsOpen);
         Assert.Equal(3, rail.SelectionList.ItemCount);
         Assert.Equal(selected, model.SelectedIndex);
-        harness.Key(Key.Escape);
-        Assert.False(harness.Window.IsOpen);
     }
 
     [AvaloniaFact]
@@ -639,13 +579,13 @@ public sealed class TextureWindowTests
     {
         TextureWindowHarness harness = Opened(Solid("wide", 256, 64));
         TextureViewport viewport = harness.Viewport;
-        Assert.Equal(new Size(909, 588), viewport.Bounds.Size);
-        double expected = Math.Min((909 - 48) / 256.0, (588 - 48) / 64.0);
+        Assert.Equal(new Size(893, 620), viewport.Bounds.Size);
+        double expected = Math.Min((893 - 48) / 256.0, (620 - 48) / 64.0);
         Assert.True(viewport.FitMode);
         Assert.Equal(expected, viewport.DisplayScale, 9);
         Assert.Equal($"{Math.Floor(expected * 100 + 0.5)}%", viewport.ZoomPercent);
         Rect frame = viewport.ImageFrameRect;
-        Assert.Equal((909 - 256 * expected) / 2, frame.X, 9);
+        Assert.Equal((893 - 256 * expected) / 2, frame.X, 9);
     }
 
     [AvaloniaFact]
@@ -1009,12 +949,12 @@ public sealed class TextureWindowTests
         TextureWindowHarness harness = Opened(Solid("wide", 256, 64));
         // The keyboard on something the dialog outlives (a menu's item, a row its work rebuilds): gone when it closes.
         var gone = new Avalonia.Controls.Button { Focusable = true };
-        harness.Backdrop.Children.Add(gone);
+        ((Panel)harness.Window.DialogLayer).Children.Add(gone);
         harness.Settle();
         gone.Focus();
         var dialog = (TextureResizeDialog)harness.Window.OpenToolDialog(TextureTool.Resize);
         harness.Settle();
-        harness.Backdrop.Children.Remove(gone);
+        ((Panel)harness.Window.DialogLayer).Children.Remove(gone);
         dialog.WidthField.Text = "128";
         dialog.Apply();
         harness.WaitIdle();
@@ -1542,25 +1482,16 @@ public sealed class TextureWindowTests
     }
 
     [AvaloniaFact]
-    public void TheFileMenuAndCtrlIImportImages()
+    public void CtrlIImportsImages()
     {
         using var folder = new TempFolder();
         TextureWindowHarness harness = Opened();
         var dialogs = (FakeDialogs)harness.ViewModel.Dialogs;
-        RetroMenuItem import = harness.Window.MenuRow.FileMenu.Items.OfType<RetroMenuItem>().Single(item => item.Text == "Import images…");
-        Assert.Equal("Ctrl+I", import.ShortcutText);
-        Assert.True(import.IsEnabled);
-        dialogs.OpenFiles.Add(TextureTestKit.ImageFile(folder.File("from_menu.png")));
-        import.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
-        harness.Settle();
-        Assert.Contains("from_menu", harness.ViewModel.Dictionary!.Names);
-
-        dialogs.OpenFiles.Clear();
         dialogs.OpenFiles.Add(TextureTestKit.ImageFile(folder.File("from_keys.png")));
         harness.Key(Key.I, RawInputModifiers.Control);
         harness.Settle();
         Assert.Contains("from_keys", harness.ViewModel.Dictionary!.Names);
-        Assert.Equal(["Import images", "Import images"], dialogs.Titles);
+        Assert.Equal(["Import images"], dialogs.Titles);
     }
 
     [AvaloniaFact]
@@ -1686,60 +1617,9 @@ public sealed class TextureWindowTests
     }
 
     [AvaloniaFact]
-    public void AMenusTitleClosesItAndTheKeysMoveThroughTheMenus()
+    public void TheTextureMenuIsAsWideAndTallAsItsItems()
     {
         TextureWindowHarness harness = Opened();
-        var row = harness.Window.MenuRow;
-        int opened = 0;
-        row.FileMenu.Opened += (_, _) => opened++;
-        // A click on the open menu's title closes it, rather than closing and opening it again.
-        harness.Click(22, 42);
-        Assert.True(row.FileMenu.IsOpen);
-        harness.Click(22, 42);
-        Assert.False(row.FileMenu.IsOpen);
-        Assert.Equal(1, opened);
-        // Opened with the pointer, Down lights its first item that can be used, Right opens Edit beside it, and Left
-        // goes round from File to Edit too; Escape closes it.
-        harness.Click(22, 42);
-        harness.Key(Key.Down);
-        harness.Settle();
-        Assert.Single(row.FileMenu.Items.OfType<RetroMenuItem>(), item => item.Highlighted);
-        harness.Key(Key.Right);
-        harness.Settle();
-        Assert.True(row.EditMenu.IsOpen);
-        Assert.False(row.FileMenu.IsOpen);
-        harness.Key(Key.Right);
-        harness.Settle();
-        Assert.True(row.FileMenu.IsOpen);
-        harness.Key(Key.Left);
-        harness.Settle();
-        Assert.True(row.EditMenu.IsOpen);
-        harness.Key(Key.Escape);
-        harness.Settle();
-        Assert.False(row.MenuOpen);
-    }
-
-    [AvaloniaFact]
-    public void MenusOpenUnderTheirTitlesAndStayInsideTheWindow()
-    {
-        TextureWindowHarness harness = Opened();
-        harness.Click(22, 42);
-        Assert.True(harness.Window.MenuRow.FileMenu.IsOpen);
-        Assert.True(harness.Window.MenuRow.FileButton.MenuOpen);
-        // Pointing at the other title opens its menu instead, and back again.
-        MenuBarButton edit = harness.Window.MenuRow.EditButton;
-        harness.MouseMove(edit.TranslatePoint(new Point(edit.Bounds.Width / 2, edit.Bounds.Height / 2), harness.Window)!.Value);
-        harness.Settle();
-        Assert.True(harness.Window.MenuRow.EditMenu.IsOpen);
-        Assert.False(harness.Window.MenuRow.FileMenu.IsOpen);
-        Assert.True(edit.MenuOpen);
-        Assert.False(harness.Window.MenuRow.FileButton.MenuOpen);
-        MenuBarButton file = harness.Window.MenuRow.FileButton;
-        harness.MouseMove(file.TranslatePoint(new Point(file.Bounds.Width / 2, file.Bounds.Height / 2), harness.Window)!.Value);
-        harness.Settle();
-        Assert.True(harness.Window.MenuRow.FileMenu.IsOpen);
-        Assert.False(harness.Window.MenuRow.EditMenu.IsOpen);
-        harness.Window.MenuRow.CloseMenus();
         Size size = RetroMenuPlacement.MenuSize(harness.Window.Rail.ContextMenuPopup);
         Assert.Equal(new Size(Ui.Theme.MenuWidth, 8 + 9 * Ui.Theme.MenuItemHeight + 2 * Ui.Theme.MenuSeparatorHeight), size);
     }

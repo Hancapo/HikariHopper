@@ -193,15 +193,12 @@ public sealed class ClosePromptTests : ExplorerTestBase
         Pump(300);
 
         Assert.False(explorer.Closed);
-        // What saved is saved; what didn't is still there, its tab showing, its editor on top saying why.
+        // What saved is saved; what didn't is still there, its tab showing, saying why.
         Assert.False(text.IsModified);
         Assert.True(second.TextureViewer.Modified);
         Assert.Equal(["paint"], SavedNames(ytd));
         Assert.Same(second, explorer.Session.Tabs.ActiveBridge);
         Assert.Equal("Could not save vehicles.ytd: the disk is full", second.TextureViewer.Status);
-        TextureEditor editor = explorer.Session.TextureEditors[second];
-        Assert.True(editor.IsOpen);
-        Assert.True(Assert.IsType<ModalOverlay>(editor.Parent).IsTopmost);
 
         // Asked again, it can still be let go.
         explorer.Window.Close();

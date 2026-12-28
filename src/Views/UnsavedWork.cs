@@ -114,8 +114,6 @@ internal sealed class UnsavedWork
     {
         if (owner is not null && session.Tabs.Tabs.IndexOf(owner) is var index and >= 0)
             session.Tabs.ActivateTab(index);
-        if (editor is TextureEditor { IsOpen: false } textures)
-            textures.Present();
         if (editor is not null)
             ModalOverlay.BringToFront(editor);
     }
