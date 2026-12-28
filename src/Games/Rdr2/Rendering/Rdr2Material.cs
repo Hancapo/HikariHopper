@@ -50,6 +50,9 @@ internal sealed class Rdr2Material
     // Rdr2/cutout.hlsl's RDR2_SUB_SAMPLED and RDR2_TREE_CUTOUT, in flags.w.
     internal const uint SubSampledFlag = 256, TreeCutoutFlag = 512;
 
+    // Rdr2/material.hlsl's: a tree's material, whose leaves let light through, and a far tree's (trees_lod).
+    internal const uint TreeFlag = 1024, FarTreeFlag = 2048;
+
     /// <summary>The alpha mode Rdr2/surface.hlsl reads: 0 opaque, 1 cut out, 2 blended.</summary>
     public int AlphaMode => (int)(Floats[11] + .5f);
 
@@ -185,6 +188,11 @@ internal sealed class Rdr2Material
         // Cut-outs but grass (grass_batch, grass_imposter_slod) with sub-sampled alpha; the trees' with their own ramp.
         if (f[11] == 1 && !m.Decal && !material.ShaderName.StartsWith("grass", StringComparison.OrdinalIgnoreCase))
             u[19] |= SubSampledFlag | (material.ShaderName.StartsWith("trees", StringComparison.OrdinalIgnoreCase) ? TreeCutoutFlag : 0);
+        // Trees let light through their leaves and keep their occlusion elsewhere; the far ones (trees_lod) don't.
+        if (material.ShaderName.StartsWith("trees_lod", StringComparison.OrdinalIgnoreCase))
+            u[19] |= FarTreeFlag;
+        else if (material.ShaderName.StartsWith("trees", StringComparison.OrdinalIgnoreCase))
+            u[19] |= TreeFlag;
         int count = 1;
         uint normals = 0, materials = 0;
         for (int layer = 0; layer < 4; layer++)

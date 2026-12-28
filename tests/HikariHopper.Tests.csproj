@@ -19,7 +19,7 @@
   <ItemGroup>
     <!-- Source assertions for the renderer, kept out of the shipped assemblies. -->
     <EmbeddedResource Include="../src/Games/Gta5/Shaders/water.hlsl;../src/Games/Gta5/Shaders/lighting.hlsl" LogicalName="HikariHopper.Tests.Shaders.Gta5/%(Filename)%(Extension)" />
-    <EmbeddedResource Include="../src/Games/Rdr2/Shaders/cutout.hlsl" LogicalName="HikariHopper.Tests.Shaders.Rdr2/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../src/Games/Rdr2/Shaders/cutout.hlsl;../src/Games/Rdr2/Shaders/material.hlsl" LogicalName="HikariHopper.Tests.Shaders.Rdr2/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Shaders/modules.txt" LogicalName="HikariHopper.Tests.Shaders.modules.txt" />
   </ItemGroup>
   <ItemGroup>

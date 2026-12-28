@@ -772,6 +772,22 @@ bool alpha_tested_out(MaterialVertexOutput input)
     return material_albedo(input, (float3)1.0).albedo.a < material.emission_alpha_layers.y;
 }
 
+// The material's bits in flags.w that say it's a tree's, and a far tree's (Rdr2Material.cs).
+static const uint RDR2_TREE = 1024u;
+static const uint RDR2_FAR_TREE = 2048u;
+
+// The light a leaf lets through from behind, as the game's deferred lighting has it (tiled_lighting's
+// CS_TiledLighting_directional_p2): spread forward by Henyey and Greenstein's phase, tighter the more it lets through, and
+// the rest evenly, both more from the side the light's on; by how the light meets its normal, and the view the light.
+float leaf_translucency(float translucency, float normal_to_light, float along)
+{
+    float behind = saturate(-normal_to_light);
+    float through = lerp(behind, 1.0, translucency);
+    float g = 0.1 + 0.85 * translucency;
+    float phase = (1.0 - g * g) / (4.0 * PI) * pow(1.0 + g * g - 2.0 * g * along, -1.5);
+    return translucency * through * (phase * (1.0 + lerp(behind, 1.0, translucency)) + (1.0 - phase) / PI);
+}
+
 // Whether what's shaded goes to the main view, where cut-outs are sub-sampled: set by the view's entry points.
 static bool sub_sampled_view = false;
 
@@ -829,6 +845,24 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
             surface_roughness = packed_material.g;
             surface_ao *= packed_material.b;
         }
+    }
+    // Trees: their material map holds how little light a leaf lets through where others hold how metallic they are, and
+    // their occlusion is their vertices' alpha; without a map (trees_normal) all of it comes through a matt leaf. The far
+    // ones (trees_lod) have none, and half their vertices' red.
+    bool leaves = (material.flags.w & RDR2_TREE) != 0u;
+    bool far_tree = (material.flags.w & RDR2_FAR_TREE) != 0u;
+    float translucency = 0.0;
+    if (leaves) {
+        translucency = (material_map_mask != 0u ? 1.0 - packed_material.r : 1.0);
+        surface_roughness = (material_map_mask != 0u ? packed_material.g : 1.0);
+        surface_ao = material.surface.z * (material_map_mask != 0u ? packed_material.b : 1.0) * input.colour.a;
+        surface_metallic = 0.0;
+        specular_texture_intensity = 1.0;
+    } else if (far_tree) {
+        surface_roughness = 1.0;
+        surface_ao = material.surface.z * 0.5 * input.colour.r;
+        surface_metallic = 0.0;
+        specular_texture_intensity = 1.0;
     }
     float terrain_wetness = 0.0;
     float wetness_response = 0.0;
@@ -1018,7 +1052,7 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     float3 lit = (float3)0.0;
     if (rdr2_ambient_mapped()) {
         // The game's: the ambient map's, by the material's occlusion and its vertices' together, squared.
-        if (!retail_terrain && material.grass_settings.w < 0.5) {
+        if (!retail_terrain && !leaves && !far_tree && material.grass_settings.w < 0.5) {
             ambient_visibility *= input.colour.r;
         }
         ambient_visibility *= ambient_visibility;
@@ -1047,6 +1081,9 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
         * rdr2_sun()
         * ndotl
         * sun_visibility;
+    if (translucency > 0.0) {
+        lit += diffuse_colour * leaf_translucency(translucency, dot(n, l), -dot(v, l)) / PI * rdr2_sun() * sun_visibility;
+    }
     lit += local_irradiance(input.position.xy, input.relative_position, n, v, base_colour,
         f0, roughness, metallic, specular_scale, edge_strength);
     if (material.flags.z != 0u) {

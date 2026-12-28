@@ -40,6 +40,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 #### Red Dead Redemption 2
 
 - Lit the shade of the world as the game does: the sky’s light by how open each place is to it, and the colour the ground around sends back. Walls out of the sun aren’t blue any more, and corners, alleys and porches are darker than open ground. ([#616](https://github.com/Hancapo/HikariHopper/pull/616))
+- Lit leaves as the game does: the sun shows through them from behind, more or less by the tree, and their shine and occlusion are read from the right maps. Trees aren’t nearly black against the light any more. ([#617](https://github.com/Hancapo/HikariHopper/pull/617))
 
 ### Fixed
 
