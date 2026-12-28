@@ -27,7 +27,7 @@ public class Rdr2AmbientMapTests
     private static byte[] Repeated(byte[] texel, int count) => [.. Enumerable.Repeat(texel, count).SelectMany(bytes => bytes)];
 
     // Flat, open ground, red: its bent normals up with the whole sky open, 100 m up, nothing near.
-    private static Rdr2AmbientFiles Ground(ushort albedo, List<string>? asked = null)
+    internal static Rdr2AmbientFiles Ground(ushort albedo, List<string>? asked = null)
     {
         const int Tile = 256 * 256;
         byte[] height = BitConverter.GetBytes((Half)(157f / 786)), open = Flat(0b10000_100000_11111, Tile), colour = Flat(albedo, Tile);
@@ -149,7 +149,7 @@ public class Rdr2AmbientMapTests
                 }
                 // Reflected: the blue sky straight up, in the middle, and the red ground straight down, at the corners.
                 Texture reflection = ambient.Views[5].Texture;
-                Vector4 above = Texel(gpu, reflection, 64, 64, 0), below = Texel(gpu, reflection, 0, 0, 0);
+                Vector4 above = Texel(gpu, reflection, Rdr2AmbientMap.ReflectionTexels / 2, Rdr2AmbientMap.ReflectionTexels / 2, 0), below = Texel(gpu, reflection, 0, 0, 0);
                 Assert.True(above.Z > above.X && above.X > 0, $"{above}");
                 Assert.True(below.X > 0 && below.X > 4 * below.Z, $"{below}");
                 renderer.SetTime(15);

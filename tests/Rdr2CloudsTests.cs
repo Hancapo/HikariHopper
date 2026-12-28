@@ -112,6 +112,57 @@ public class Rdr2CloudsTests
     }
 
     [Fact]
+    public void What_is_shiny_reflects_the_clouds_and_the_ground_is_lit_by_them_again_as_they_move()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            var renderer = new ViewportRenderer(gpu);
+            HikariHopper.Gpu.Texture target = gpu.Device.CreateTexture(new TextureDescriptor
+            {
+                Usage = TextureUsage.RenderAttachment,
+                Size = new Extent3D(64, 32, 1),
+                Format = renderer.PresentFormat,
+            });
+            renderer.Resize(64, 32);
+            renderer.WorldShown = true;
+            renderer.Camera.Free = true;
+            renderer.Camera.Place(new Vector3(0, 0, 110), 0, 0);
+            renderer.SetTime(12);
+            gpu.Device.PushErrorScope(ErrorFilter.Validation);
+            (Vector4 Above, Vector4 Light) Shown(float density)
+            {
+                var passes = new Rdr2WorldPasses(renderer, Sky(Overcast(), ("local_atmosphere_cloud_density", density), ("local_atmosphere_cloud_height", 200),
+                    ("local_atmosphere_cloud_height_top", 1500), ("local_atmosphere_cloud_cirrus_density_y", 0)), Rdr2AmbientMapTests.Ground(0xF800));
+                renderer.ShowWorldPasses(passes);
+                for (int i = 0; i < 1000 && passes.Ambient!.Busy; i++)
+                {
+                    renderer.RenderTo(target.CreateView());
+                    Thread.Sleep(5);
+                }
+                // Nothing changes but the clouds, which come round in under a hundred frames.
+                int builds = passes.Ambient!.Builds;
+                for (int i = 0; i < 200; i++)
+                    renderer.RenderTo(target.CreateView());
+                Assert.InRange(passes.Ambient.Builds, builds + 2, builds + 5);
+                const uint Middle = Rdr2AmbientMap.ReflectionTexels / 2;
+                return (Rdr2AmbientMapTests.Texel(gpu, passes.Ambient.Views[5].Texture, Middle, Middle, 0),
+                    Rdr2AmbientMapTests.Texel(gpu, passes.Ambient.Views[1].Texture, 64, 64, 0));
+            }
+            var covered = Shown(1);
+            var clear = Shown(0);
+            var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
+            Assert.True(type == ErrorType.NoError, message);
+            // Clouds are less blue than the sky.
+            Assert.True(clear.Above.X > 0 && covered.Above.X > 0, $"{covered} {clear}");
+            Assert.True(covered.Above.Z / covered.Above.X < clear.Above.Z / clear.Above.X * .9f, $"{covered} {clear}");
+            Assert.NotEqual(covered.Light, clear.Light);
+            renderer.Dispose();
+            target.Destroy();
+        }
+    }
+
+    [Fact]
     public void The_games_clouds_are_read_from_its_files()
     {
         var sources = RedFury.World.WorldGameSource.ForGame(TestGames.Rdr2(), Rdr2Keys.Bundled.Crypto);

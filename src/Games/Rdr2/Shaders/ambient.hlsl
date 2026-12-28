@@ -70,6 +70,7 @@ bool rdr2_volume_held(Rdr2AmbientMaps maps, float2 place)
 // The sky as it's reflected: every way round on a square (an octahedron unfolded, its upper half in the middle), with how
 // rough a surface is up its mips.
 static const float RDR2_REFLECTION_MIPS = 5.0;
+static const float RDR2_REFLECTION_TEXELS = 256.0;
 
 float2 rdr2_reflection_uv(float3 way)
 {
