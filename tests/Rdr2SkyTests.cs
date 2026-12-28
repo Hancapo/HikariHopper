@@ -150,7 +150,7 @@ public sealed class Rdr2SkyTests
         Rdr2Sky sky = Sky(("local_atmosphere_fog_density", [.0005f]), ("local_atmosphere_fog_height", [100]), ("local_atmosphere_fog_falloff", [500]),
             ("local_atmosphere_anisotropy_high_density", [.9f]), ("local_atmosphere_sky_col_r", [.5f]), ("local_atmosphere_sky_intensity", [2]),
             ("local_atmosphere_fill_ambient_light_color_b", [.2f]), ("local_atmosphere_fill_ambient_light_intensity", [1]),
-            ("local_atmosphere_fog_shadow_amount", [.3f]));
+            ("local_atmosphere_fog_shadow_amount", [.3f]), ("fog_shadow_falloff", [200]), ("fog_shadow_base_height", [50]));
         var values = new Vector4[Rdr2Sky.Vectors];
         sky.Write(values, 12, Vector3.UnitZ, -Vector3.UnitZ, Vector3.Zero, 0);
         // Its density, the height it's thickest below, one over its falloff, its anisotropy.
@@ -158,8 +158,10 @@ public sealed class Rdr2SkyTests
         // The sky's ambient through it by its colour and intensity; its fill over a thousand, as the air glow's.
         Assert.Equal(new Vector3(1, 2, 2), new Vector3(values[Rdr2Sky.Fog + 2].X, values[Rdr2Sky.Fog + 2].Y, values[Rdr2Sky.Fog + 2].Z));
         Assert.Equal(.2f / 1000, values[Rdr2Sky.Fog + 3].Z, 7);
-        // How much the sun's shadow in it is lifted.
+        // How much it shades itself, one over how far up, and from what height.
         Assert.Equal(.3f, values[Rdr2Sky.Fog + 1].W, 6);
+        Assert.Equal(1 / 200f, values[Rdr2Sky.Fog + 2].W, 6);
+        Assert.Equal(50, values[Rdr2Sky.Fog + 3].W);
     }
 
     [Fact]

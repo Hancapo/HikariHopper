@@ -11,9 +11,8 @@
 //     cell's ray in 64 slices out to the far clip, finer near the camera; at each, the fog's density, its timecycle
 //     density times (1 - saturate((height - its height) / its falloff))^3, lighting it with the key light through
 //     Henyey-Greenstein's phase by its anisotropy, less where the sun's shadow falls (the sunbeams between the shadows of
-//     hills and trees), the shadow lifted by the timecycle's fog shadow amount as the game's shadow volume eases it
-//     back towards the light (CS_GatherShadowVolume), and the sky's ambient (its ambient cube's mean) by their
-//     tints, plus its fill ambient; each slice's light added as (S - S T) / density times the transmittance before it.
+//     hills and trees), and the sky's ambient (its ambient cube's mean) by their tints, plus its fill ambient, or what
+//     the ambient map has near the ground; less of all of it lower down, by the timecycle's fog shadow amount; each slice's light added as (S - S T) / density times the transmittance before it.
 //     The shadow is the world's (Scene/light.hlsl's cascades), at each slice's middle.
 //   - The fog past the far clip, as the game's far fog (CS_GatherFarDistance) marches it on where its volume ends: out
 //     to the surface, or to the game's reach of 15 km (the sky's too), its transmittance taken to none once it's under
@@ -116,6 +115,28 @@ float rdr2_fog_phase(float cosine, float g)
     return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * cosine, 1.5) * RDR2_INVERSE_4PI;
 }
 
+// The ambient light on the fog at a place: near the ground and the camera, what the ambient map has arriving from all round, by
+// how open the place is, so that what's covered stays clear of the sky's haze; from 5 m over the ground, over the next 20,
+// the sky's own.
+float3 rdr2_fog_ambient(float3 place, float distance, float3 sky)
+{
+    if (!rdr2_ambient_mapped()) {
+        return sky;
+    }
+    float over = 0.0;
+    if (rdr2_volume_held(ambient_maps, place.xy)) {
+        float ground = volume_base.SampleLevel(ambient_wrap, (place.xy - ambient_maps.world.xy) / RDR2_ATLAS_METRES, 0.0).r;
+        over = saturate((place.z - ground - 5.0) * 0.05);
+    }
+    over = max(over, saturate((distance - 60.0) / 60.0));
+    if (over >= 1.0) {
+        return sky;
+    }
+    float3 round = ambient_near.SampleLevel(ambient_clamp, float3((place.xy - ambient_maps.near.xy) * ambient_maps.near.z, 0.0), 0.0).rgb
+        * (0.886228 * ambient_maps.world.w * RDR2_AMBIENT_SCALE / 3.14159265);
+    return lerp(round * dome.night.fog[2].rgb * rdr2_air_openness(place, dome.night.camera.xyz), sky, over);
+}
+
 [numthreads(8, 8, 1)]
 void cs_rdr2_fog(uint3 id : SV_DispatchThreadID)
 {
@@ -140,8 +161,6 @@ void cs_rdr2_fog(uint3 id : SV_DispatchThreadID)
     // Where the slices are relative to the scene's origin, for the sun's shadow.
     float3 eye = night.relative_camera.xyz;
     float along = dot(view, night.rays[0].xyz);
-    // The sun's shadow in the fog, lifted by the timecycle's amount; none from the moon.
-    float shadowed = (night.key_light.w > 0.5 ? 1.0 - fog[1].w : 0.0);
     float transmittance = 1.0;
     float3 inscattered = (float3)0.0;
     float behind = 0.0;
@@ -150,8 +169,11 @@ void cs_rdr2_fog(uint3 id : SV_DispatchThreadID)
         float middle = (behind + ahead) * 0.5;
         float density = rdr2_fog_density(night.camera.z + view.z * middle);
         float through = exp(-density * (ahead - behind));
-        float sunlit = 1.0 - shadowed * (1.0 - rdr2_fog_sun_shadow(eye + view * middle, middle * along));
-        float3 lit = key * sunlit + ambient_lit;
+        float sunlit = rdr2_fog_sun_shadow(eye + view * middle, middle * along);
+        float3 lit = key * sunlit + rdr2_fog_ambient(night.camera.xyz + view * middle, middle, ambient_lit);
+        // The fog shades itself, the lower the more.
+        float shade = 1.0 - sqrt(saturate(1.0 - (night.camera.z + view.z * middle - fog[3].w) * fog[2].w)) * fog[1].w;
+        lit *= shade * shade;
         // (S - S T) / density, S the light scattered in a metre: density times what lights it.
         inscattered += lit * (1.0 - through) * transmittance;
         transmittance *= through;
@@ -291,6 +313,8 @@ Rdr2AerialVarying vs_rdr2_aerial(uint index : SV_VertexID)
 // the far clip (the last for the sky). And in the fog's grid, and the fog past it.
 struct Rdr2AerialCell {
     float3 aerial;
+    // How much of the first slice's air a nearer surface has: it holds what's in front of its middle, 156 m off.
+    float near;
     float3 fog;
     float drawn;
     // How much of the far haze there is, and the light it takes in.
@@ -312,6 +336,7 @@ Rdr2AerialCell rdr2_aerial_cells(Rdr2AerialVarying input)
     Rdr2AerialCell cell = (Rdr2AerialCell)0;
     float size = float(RDR2_AERIAL_SIZE);
     cell.aerial = float3((float2(input.ndc.x * 0.5 + 0.5, 0.5 - input.ndc.y * 0.5) * (size - 1.0) + 0.5) / size, saturate(distance / far));
+    cell.near = saturate(distance / far * size * 2.0);
     float2 grid = (float2)RDR2_FOG_GRID.xy;
     // Each slice holds what's in front of its far end.
     float slices = float(RDR2_FOG_GRID.z);
@@ -343,7 +368,7 @@ Rdr2AerialCell rdr2_aerial_cells(Rdr2AerialVarying input)
 float4 fs_rdr2_aerial_transmittance(Rdr2AerialVarying input) : SV_Target0
 {
     Rdr2AerialCell cell = rdr2_aerial_cells(input);
-    float3 air = aerial_transmittance.SampleLevel(dome_sampler, cell.aerial, 0.0).rgb;
+    float3 air = lerp((float3)1.0, aerial_transmittance.SampleLevel(dome_sampler, cell.aerial, 0.0).rgb, cell.near);
     float3 fog = fog_transmittance.SampleLevel(dome_sampler, cell.fog, 0.0).rgb;
     return float4(fog * cell.far_transmittance * lerp((float3)1.0, air * (1.0 - cell.haze), cell.drawn), 1.0);
 }
@@ -353,10 +378,10 @@ float4 fs_rdr2_aerial_transmittance(Rdr2AerialVarying input) : SV_Target0
 float4 fs_rdr2_aerial_inscatter(Rdr2AerialVarying input) : SV_Target0
 {
     Rdr2AerialCell cell = rdr2_aerial_cells(input);
-    float3 air = aerial_inscatter.SampleLevel(dome_sampler, cell.aerial, 0.0).rgb;
+    float3 air = aerial_inscatter.SampleLevel(dome_sampler, cell.aerial, 0.0).rgb * cell.near;
     float3 fog = fog_inscatter.SampleLevel(dome_sampler, cell.fog, 0.0).rgb;
     float3 through = fog_transmittance.SampleLevel(dome_sampler, cell.fog, 0.0).rgb;
-    float3 clear = aerial_transmittance.SampleLevel(dome_sampler, cell.aerial, 0.0).rgb;
+    float3 clear = lerp((float3)1.0, aerial_transmittance.SampleLevel(dome_sampler, cell.aerial, 0.0).rgb, cell.near);
     float3 far = cell.far_inscatter * through * lerp((float3)1.0, clear, cell.drawn);
     return float4(min(fog + far + (air * through + cell.haze_light * cell.haze * clear) * cell.drawn, (float3)RDR2_HALF_MAX), 1.0);
 }

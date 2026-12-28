@@ -283,12 +283,14 @@ internal sealed class Rdr2WorldPasses : WorldPasses
             });
         nothingLayout = Layout();
         // The world's light and its shadow, for the fog's sunbeams.
-        fogLightLayout = Layout(Constants(0, Compute, ViewportRenderer.LightBytes), new BindGroupLayoutEntry
+        fogLightLayout = Layout([Constants(0, Compute, ViewportRenderer.LightBytes), new BindGroupLayoutEntry
         {
             Binding = 1,
             Visibility = Compute,
             Texture = new TextureBindingLayout { SampleType = TextureSampleType.Depth, ViewDimension = TextureViewDimension.D2Array },
-        }, new BindGroupLayoutEntry { Binding = 2, Visibility = Compute, Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Comparison } });
+        }, new BindGroupLayoutEntry { Binding = 2, Visibility = Compute, Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Comparison } },
+            // And what the ground sends it, with how open each place is.
+            .. Rdr2Lighting.AmbientLayout(Compute)]);
         nothing = device.CreateBindGroup(new BindGroupDescriptor { Layout = nothingLayout, Entries = [] });
 
         Lazy<ShaderModule> tableModule = new(() => device.CreateShaderModule("rdr2/sky-tables"));
@@ -540,6 +542,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
                     new BindGroupEntry { Binding = 0, Buffer = renderer.LightBuffer!, Size = ViewportRenderer.LightBytes },
                     new BindGroupEntry { Binding = 1, TextureView = shadowView },
                     new BindGroupEntry { Binding = 2, Sampler = renderer.ShadowCompare! },
+                    .. renderer.Lighting<Rdr2Lighting>().AmbientEntries(Ambient, Clouds),
                 ],
             });
         }
