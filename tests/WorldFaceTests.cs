@@ -292,7 +292,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.False(world.Toolbar.Place.IsEnabled);
         Assert.False(world.StripOverlay.IsWanted);
         Assert.False(world.Toolbar.Frame.IsEnabled);
-        Assert.False(world.Toolbar.Undo.IsEnabled);
+        Assert.False(world.CanUndo);
 
         // 1 to 4 take a tool, which the toolbar shows pressed in; T hides it, and the keys are the camera's again.
         world.Shortcut('3');

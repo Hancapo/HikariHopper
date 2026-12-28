@@ -21,6 +21,7 @@ public partial class ExplorerScreen : UserControl
     public ExplorerScreen()
     {
         InitializeComponent();
+        Menu.WorldShown = () => (PageHost.Content as WorkspaceView)?.World;
         Menu.SearchRequested += (_, _) => Bridge?.RequestSearchFocus();
         // Gone: placed again for the next load, and the strip it kept, if any, let go.
         LoadingView.PropertyChanged += (_, e) =>

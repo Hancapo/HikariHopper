@@ -11,8 +11,8 @@ namespace HikariHopper.Views;
 /// <summary>
 /// The World side's toolbar. Down the left of its view, <see cref="Tools"/>: select, move, rotate and scale, and
 /// under them the button that has what's selected follow the pointer. Over its top,
-/// this: whether the gizmo follows the world's axes or the placement's own and whether it snaps, framing what's selected,
-/// and undo and redo.
+/// this: whether the gizmo follows the world's axes or the placement's own and whether it snaps, and framing what's
+/// selected.
 /// Each group is a strip of segments, as the model viewer's tool strip is; the tool in hand and the switches that
 /// are on are pressed in. What it sets is <see cref="WorldToolSettings"/>'s.
 /// </summary>
@@ -45,9 +45,6 @@ internal sealed class WorldToolbar : Border
         row.Children.Add(Group(Orientation.Horizontal, space, snap, OptionsButton));
         Frame = Button("frame", "Frame the selection", () => FrameRequested?.Invoke());
         row.Children.Add(Group(Orientation.Horizontal, Frame));
-        Undo = Button("undo", "Undo", () => UndoRequested?.Invoke());
-        Redo = Button("redo", "Redo", () => RedoRequested?.Invoke());
-        row.Children.Add(Group(Orientation.Horizontal, Undo, Redo));
         Child = row;
         AttachedToVisualTree += (_, _) =>
         {
@@ -68,12 +65,6 @@ internal sealed class WorldToolbar : Border
     /// <summary>Asks for what's selected to be framed.</summary>
     public event Action? FrameRequested;
 
-    /// <summary>Asks for the last change to be undone.</summary>
-    public event Action? UndoRequested;
-
-    /// <summary>Asks for the last change undone to be made again.</summary>
-    public event Action? RedoRequested;
-
     /// <summary>The tools, a column of its own for the view's left: not in this row, but shown and set with it.</summary>
     public Control Tools { get; }
 
@@ -85,12 +76,6 @@ internal sealed class WorldToolbar : Border
 
     /// <summary>The button that frames what's selected; enabled while something is.</summary>
     public ChromeToolButton Frame { get; }
-
-    /// <summary>The undo button; enabled while there's a change to undo.</summary>
-    public ChromeToolButton Undo { get; }
-
-    /// <summary>The redo button; enabled while there's a change undone to make again.</summary>
-    public ChromeToolButton Redo { get; }
 
     /// <summary>A tool's button; for tests.</summary>
     internal ChromeToolButton ToolButton(WorldTool tool) => tools[tool];
@@ -146,8 +131,7 @@ internal sealed class WorldToolbar : Border
         Set(space, false);
         Set(snap, WorldToolSettings.Snap);
         Set(OptionsButton, dropdown is not null);
-        foreach (ChromeToolButton button in new[] { Frame, Undo, Redo })
-            Set(button, false);
+        Set(Frame, false);
     }
 
     private ChromeToolButton Tool(WorldTool tool, string icon, string tip)
