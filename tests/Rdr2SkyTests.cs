@@ -43,7 +43,7 @@ public sealed class Rdr2SkyTests
     {
         var files = new Dictionary<string, byte[]>
         {
-            [Rdr2Sky.Weather] = [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(Weather(fields))],
+            [Rdr2Sky.WeatherPath(Rdr2Sky.Weather)] = [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(Weather(fields))],
             [Rdr2Sky.VisualSettingsPath] = Encoding.UTF8.GetBytes(Visuals),
         };
         return Rdr2Sky.Read(files.GetValueOrDefault) ?? throw new InvalidOperationException("no sky");
@@ -111,7 +111,7 @@ public sealed class Rdr2SkyTests
     {
         var files = new Dictionary<string, byte[]>
         {
-            [Rdr2Sky.Weather] = Encoding.UTF8.GetBytes(Weather()),
+            [Rdr2Sky.WeatherPath(Rdr2Sky.Weather)] = Encoding.UTF8.GetBytes(Weather()),
             [Rdr2Sky.VisualSettingsPath] = Encoding.UTF8.GetBytes(Visuals),
         };
         Rdr2Sky? sky = Rdr2Sky.Read(files.GetValueOrDefault, () => throw new InvalidOperationException("a broken dome"));

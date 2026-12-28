@@ -47,7 +47,8 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
     // Its sky, as its files set it; none for an index made without them.
     public override HikariHopper.Rendering.World.WorldEnvironment CreateEnvironment() => new Rdr2WorldEnvironment(() =>
         Sources is { } sources
-            ? Rendering.Rdr2Sky.Read(sources.Read, () => Rendering.Rdr2SkyDome.Read(sources, Crypto), () => Rendering.Rdr2Grading.Read(sources, Crypto))
+            ? Rendering.Rdr2Sky.Read(sources.Read, () => Rendering.Rdr2SkyDome.Read(sources, Crypto), () => Rendering.Rdr2Grading.Read(sources, Crypto),
+                () => Rendering.Rdr2Clouds.Read(sources, Crypto, Rendering.Rdr2Sky.Weather))
             : null, new Rendering.Rdr2AmbientFiles(assetReads.TextureData));
 
     protected override void Close()
