@@ -131,10 +131,16 @@ float3 pixel_before(float2 uv, float away)
     return float3(clip.x / clip.w * 0.5 + 0.5, 0.5 - clip.y / clip.w * 0.5, clip.w);
 }
 
+// How many pixels a pixel moved since the last frame.
+float moved_by(float2 uv, float2 before)
+{
+    return length((before - uv) * temporal.size.xy);
+}
+
 // How much a pixel counts as moving: all of it from a pixel a frame.
 float motion(float2 uv, float2 before)
 {
-    return saturate(length((before - uv) * temporal.size.xy));
+    return saturate(moved_by(uv, before));
 }
 
 // The new history: the colour, and how far away it is.
@@ -193,7 +199,17 @@ float4 fs_temporal(float4 position : SV_Position) : SV_Target0
     // Every frame it moves, the history is read between its pixels again, and softens: less of it's kept then. The game
     // keeps it all, a second of it far away, and smears.
     // While it doesn't, nothing's lost by keeping more: the game's time would leave the leaves' edges shimmering.
-    float moves = motion(uv, before);
+    // What the history holds may be something nearer that has gone by: the sky behind it stands still while the camera
+    // passes, and would keep it as a trail. What was there moved, so the pixel did.
+    float then_away = history_frame.SampleLevel(temporal_sampler, before, 0.0).a;
+    // As far as the history's distances go: the sky is farther.
+    float now_away = min(nearest, 65000.0);
+    bool another = abs(1.0 - now_away / max(then_away, 1.0e-6)) > temporal.limits.x;
+    float travelled = moved_by(uv, before);
+    if (another && then_away < now_away) {
+        travelled = max(travelled, moved_by(uv, pixel_before(uv, then_away).xy));
+    }
+    float moves = saturate(travelled);
     kept = min(kept, lerp(1.0, temporal.weights[2].w, moves));
     if (!water) {
         kept = max(kept, temporal.still.x * saturate(1.0 - moves * 4.0));
@@ -213,8 +229,7 @@ float4 fs_temporal(float4 position : SV_Position) : SV_Target0
 
     // Of something else, seen through leaves as often as uncovered: half of it, which is within this frame's pixels by now.
     // The game drops it all and blurs the pixel. From past the frame's edge, or none at all, nothing.
-    float then_away = history_frame.SampleLevel(temporal_sampler, before, 0.0).a;
-    bool moved = !edge && length((before - uv) * temporal.size.xy) >= 2.0 && abs(1.0 - nearest / max(then_away, 1.0e-6)) > temporal.limits.x;
+    bool moved = !edge && travelled >= 2.0 && another;
     bool outside = any(before < (float2)0.0) || any(before > (float2)1.0) || clip.z <= 0.0;
     kept = (outside || temporal.limits.z < 0.5 || just_moved(uv, here) ? 0.0 : moved ? min(kept, 0.5) : kept);
     float3 result = max(from_ycocg(lerp(now, clipped, kept)), (float3)0.0);
