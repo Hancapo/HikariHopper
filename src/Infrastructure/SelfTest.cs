@@ -2,7 +2,7 @@ using CommonFury.Textures;
 using FiveFury.Rpf;
 using HikariHopper.Core;
 using HikariHopper.Textures;
-using HikariHopper.Games.Gta5.Textures;
+using HikariHopper.Rendering;
 
 namespace HikariHopper.Infrastructure;
 
@@ -58,8 +58,8 @@ public static class SelfTest
                             ytd = data;
                     }
                     else if (ydr is null && resource.Name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase)
-                        && YdrTextureDocument.Read(resource.Read()) is { Dictionary.Textures.Length: > 0 } document)
-                        ydr = document.Original;
+                        && resource.Read() is { } model && ModelContent.EmbeddedTextures(resource.Name, model).Count > 0)
+                        ydr = model;
                 }
                 if (ytd is not null && ydr is not null)
                     return;
@@ -80,13 +80,14 @@ public static class SelfTest
         });
         Check("drawable texture edit", () =>
         {
-            YdrTextureDocument document = YdrTextureDocument.Read(ydr ?? throw new InvalidOperationException("No YDR was found"));
-            DictionaryTexture texture = document.Dictionary.Textures[0];
+            const string Name = "model.ydr";
+            IReadOnlyList<DictionaryTexture> textures = ModelContent.EmbeddedTextures(Name, ydr ?? throw new InvalidOperationException("No YDR was found"));
+            DictionaryTexture texture = textures[0];
             byte[] pixels = texture.Data.ToArray();
             pixels[0] ^= 0xFF;
             DictionaryTexture edited = texture.With(new TextureSurface(texture.Width, texture.Height, texture.Format, texture.MipCount, pixels, texture.Shape));
-            byte[] saved = document.Serialize(TextureSet.Gta5([edited, .. document.Dictionary.Textures.Skip(1)], document.Target), new Dictionary<string, string>());
-            if (!YdrTextureDocument.Read(saved).Dictionary.Textures.Single(item => item.Name == texture.Name).Data.SequenceEqual(pixels))
+            byte[] saved = ModelContent.Read(Name, ydr, overrides: [edited, .. textures.Skip(1)]).Surfaces!.Saving!.Write();
+            if (!ModelContent.EmbeddedTextures(Name, saved).Single(item => item.Name == texture.Name).Data.SequenceEqual(pixels))
                 throw new InvalidDataException("The edited texture did not read back");
         });
         Check("drag source", () =>

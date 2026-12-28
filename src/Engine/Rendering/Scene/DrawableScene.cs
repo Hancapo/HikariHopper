@@ -72,8 +72,6 @@ internal sealed class DrawableScene
     /// <summary>The textures the drawables carry in their own dictionaries, each name once; none for a world's.</summary>
     public TextureSet? EmbeddedTextures { get; init; }
 
-    public int EmbeddedTextureCount => EmbeddedTextures?.Textures.Length ?? 0;
-
     /// <summary>
     /// The textures a material names, by what each is for ("Diffuse"), whether the drawables carry them or not; none for
     /// a game whose materials don't say.

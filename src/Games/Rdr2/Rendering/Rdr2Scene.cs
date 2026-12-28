@@ -59,15 +59,9 @@ internal static class Rdr2Scene
 
     /// <summary>
     /// The textures an RDR2 drawable, drawable dictionary or fragment carries in its drawables' own dictionaries, each
-    /// name once, as a standalone RDR2 texture dictionary: each texture as the game stores it. What its viewer's textures
-    /// button opens, to look at and save elsewhere, as they can't be written back into it yet.
+    /// name once, as the viewers draw them (what Extract writes as DDS); those they don't draw left out.
     /// </summary>
     /// <exception cref="InvalidDataException">The file isn't one this can read.</exception>
-    /// <exception cref="NotSupportedException">A texture RedFury can't write back as it is (a CPU-side texture, say).</exception>
-    public static byte[] EmbeddedDictionary(string name, ReadOnlySpan<byte> data) =>
-        RedYtd.Create(Embedded(name, data).Select(RedFury.Textures.TextureImage.FromTexture)).Write();
-
-    /// <summary>The same textures, as the viewers draw them (what Extract writes as DDS); those they don't draw left out.</summary>
     public static IReadOnlyList<DictionaryTexture> EmbeddedTextures(string name, ReadOnlySpan<byte> data) =>
         [.. Embedded(name, data).Select(Rdr2Textures.Of).OfType<DictionaryTexture>()];
 

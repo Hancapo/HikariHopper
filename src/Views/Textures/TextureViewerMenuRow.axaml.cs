@@ -89,7 +89,7 @@ public partial class TextureViewerMenuRow : UserControl
 
     private void ViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(TextureViewerViewModel.UndoLabel) or nameof(TextureViewerViewModel.IsDrawable))
+        if (e.PropertyName is nameof(TextureViewerViewModel.UndoLabel))
             RefreshLabels();
     }
 
@@ -98,10 +98,9 @@ public partial class TextureViewerMenuRow : UserControl
         if (undoItem is null)
             return;
         string undoLabel = viewModel?.UndoLabel ?? "";
-        bool drawable = viewModel?.IsDrawable ?? false;
         undoItem.Text = undoLabel.Length == 0 ? "Undo" : $"Undo {char.ToLowerInvariant(undoLabel[0])}{undoLabel[1..]}";
-        saveItem.Text = drawable ? "Save YDR" : "Save YTD";
-        saveAsItem.Text = drawable ? "Save YDR as…" : "Save YTD as…";
+        saveItem.Text = "Save YTD";
+        saveAsItem.Text = "Save YTD as…";
     }
 
     private void OpenPopup(RetroMenu menu, MenuBarButton button)

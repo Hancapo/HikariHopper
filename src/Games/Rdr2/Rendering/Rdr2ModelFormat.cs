@@ -44,6 +44,4 @@ internal sealed class Rdr2ModelFormat : RageModelFormat
         Rdr2Scene.EmbeddedTextures(name, data);
 
     /// <remarks>Always the model's own, as the game stores them: what RedFury writes back exactly.</remarks>
-    public override byte[] EmbeddedDictionary(string name, ReadOnlySpan<byte> data, IReadOnlyList<DictionaryTexture>? given) =>
-        Rdr2Scene.EmbeddedDictionary(name, data);
 }

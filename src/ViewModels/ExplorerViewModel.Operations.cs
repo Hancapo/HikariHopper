@@ -619,7 +619,7 @@ public sealed partial class ExplorerViewModel
         {
             // Only a file's contents changed: the game's texture tables still hold, and are kept for next time.
             _ = GameTextures.Rewritten(result.RootPath);
-            SetStatus($"Saved {(TextureViewer.IsDrawable ? "YDR" : "YTD")} inside RPF");
+            SetStatus("Saved YTD inside RPF");
         }
     }
 

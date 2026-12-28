@@ -31,36 +31,15 @@ internal abstract class ModelFormat
     /// <exception cref="InvalidDataException">The file isn't one it reads.</exception>
     public abstract ModelContent Read(string name, ReadOnlySpan<byte> data, ModelReadInputs inputs);
 
-    /// <summary>The textures a model carries in its own dictionaries, each name once: what its viewer's textures button shows.</summary>
+    /// <summary>The textures a model carries in its own dictionaries, each name once.</summary>
     /// <exception cref="InvalidDataException">The file isn't a model it reads.</exception>
     public abstract IReadOnlyList<DictionaryTexture> EmbeddedTextures(string name, ReadOnlySpan<byte> data);
 
     /// <summary>
-    /// Whether textures edited from a model go back into it, saved with it; otherwise they are a dictionary of their
-    /// own, saved elsewhere, and laid over the model's in the viewer.
+    /// Whether textures changed in the viewer go back into the model, saved with it; otherwise they are only to look at
+    /// and extract.
     /// </summary>
     public abstract bool TakesTexturesBack { get; }
-
-    /// <summary>
-    /// Whether the texture editor opens the model's file itself for its textures, so that a save of them is the model
-    /// written again (<see cref="PutTextures"/>), rather than a dictionary made of them.
-    /// </summary>
-    public virtual bool EditsTexturesInFile(string name) => false;
-
-    /// <summary>
-    /// The model written again with <paramref name="textures"/> as its own, for one whose textures are edited in its
-    /// file (<see cref="EditsTexturesInFile"/>); <paramref name="renamed"/> are those renamed, by the name they had.
-    /// </summary>
-    public virtual byte[] PutTextures(string name, byte[] data, IReadOnlyList<DictionaryTexture> textures,
-        IReadOnlyDictionary<string, string>? renamed) => throw new NotSupportedException($"{name}'s textures aren't edited in its file");
-
-    /// <summary>
-    /// A standalone texture dictionary of the game's holding the model's own textures, or <paramref name="given"/>:
-    /// what the texture editor opens them as.
-    /// </summary>
-    /// <exception cref="InvalidDataException">The file isn't a model it reads.</exception>
-    /// <exception cref="NotSupportedException">A texture can't be written as the game stores it.</exception>
-    public abstract byte[] EmbeddedDictionary(string name, ReadOnlySpan<byte> data, IReadOnlyList<DictionaryTexture>? given);
 
     /// <summary>The format of the game whose resources start as <paramref name="data"/> does.</summary>
     /// <exception cref="InvalidDataException">No game's models start so.</exception>
@@ -103,11 +82,11 @@ internal sealed record ModelReadInputs
     /// <summary>The game's collision materials, naming a collision's: its library's catalog, which its model format reads.</summary>
     public object? CollisionMaterials { get; init; }
 
-    /// <summary>The textures renamed in the texture editor since the model was read, by the name they had.</summary>
+    /// <summary>The textures renamed in the viewer since the model was read, by the name they had.</summary>
     public IReadOnlyDictionary<string, string>? Renamed { get; init; }
 
     /// <summary>The model's texture lookup: <see cref="Dictionaries"/> as each game reads them, then the searches.</summary>
-    public TextureLookup Lookup() => new(Parsed(), Nearby, Overrides, Elsewhere, Beside) { Renamed = Renamed };
+    public TextureLookup Lookup() => new(Parsed(), Nearby, Overrides, Elsewhere, Beside);
 
     // The dictionaries named for a model, as the viewer reads them; those that can't be read left out.
     private List<IReadOnlyList<DictionaryTexture>> Parsed()

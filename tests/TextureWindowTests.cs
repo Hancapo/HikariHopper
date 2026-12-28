@@ -49,9 +49,6 @@ public sealed class TextureWindowTests
         Assert.True(harness.ViewModel.RenameSelected("renamed"));
         harness.Settle();
         Assert.Equal("test.ytd *", editor.Title);
-        harness.ViewModel.SetSourceForTesting("model.ydr", "");
-        Assert.Equal("model.ydr *", editor.Title);
-        Assert.Equal(("box", "asset"), editor.TitleGlyph.Resolved);
     }
 
     [AvaloniaFact]

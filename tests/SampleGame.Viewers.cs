@@ -21,8 +21,6 @@ internal sealed partial class SampleGame
             data.SequenceEqual("SHAP"u8) ? new(Aabb3.Empty, new ViewportMesh(Vector3.Zero)) : throw new InvalidDataException();
         public override bool TakesTexturesBack => false;
         public override IReadOnlyList<DictionaryTexture> EmbeddedTextures(string name, ReadOnlySpan<byte> data) => [];
-        public override byte[] EmbeddedDictionary(string name, ReadOnlySpan<byte> data, IReadOnlyList<DictionaryTexture>? given) =>
-            throw new NotSupportedException();
     }
 
     private sealed class Swatches : TextureDictionaryFormat

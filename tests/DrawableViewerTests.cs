@@ -273,11 +273,11 @@ public sealed class DrawableViewerTests
             material.Textures["SpecSampler"] = new TextureReference("shared_s");
         });
         // Two embedded; the third is only named, found elsewhere.
-        Assert.Equal(2, ModelContent.Read("sign.ydr", ydr).Surfaces!.EmbeddedTextureCount);
+        Assert.Equal(2, ModelContent.Read("sign.ydr", ydr).Surfaces!.EmbeddedTextures!.Textures.Length);
         IReadOnlyList<HikariHopper.Textures.DictionaryTexture> textures = ModelContent.EmbeddedTextures("sign.ydr", ydr);
         Assert.Equal(["sign_d", "sign_n"], textures.Select(t => t.Name).Order());
-        // The dictionary the texture editor opens them as is in the drawable's own edition.
-        Assert.Equal(YtdSource.Enhanced, YtdFormat.Instance.Read(GtaModelFormat.Instance.EmbeddedDictionary("sign.ydr", ydr, null)).Source);
+        // In the drawable's own edition.
+        Assert.Equal(YtdSource.Enhanced, ModelContent.Read("sign.ydr", ydr).Surfaces!.EmbeddedTextures!.Source);
         Assert.Throws<InvalidDataException>(() => ModelContent.EmbeddedTextures("sign.ybn", ydr));
     }
 

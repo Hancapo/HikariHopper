@@ -308,30 +308,12 @@ public sealed partial class TextureViewerViewModel
         if (!ReplaceDictionaryTexture(selectedIndex, renamed))
             return false;
         PushUndo("Rename texture", TextureUndoKind.Replace, selectedIndex, [record.Texture]);
-        if (ydrDocument is not null)
-        {
-            IReadOnlySet<string> deletedBefore = undoStack[^1].DeletedOrigins;
-            foreach (DictionaryTexture original in ydrDocument.Dictionary.Textures)
-            {
-                string originalName = original.Name;
-                if (deletedBefore.Contains(originalName) || textureRenames.GetValueOrDefault(originalName, originalName) != record.Name)
-                    continue;
-                deletedTextureOrigins.Remove(originalName);
-                if (normalized == originalName)
-                    textureRenames.Remove(originalName);
-                else
-                    textureRenames[originalName] = normalized;
-            }
-        }
+        // The renames by the name each had first, for a model's materials to follow.
+        string original = textureRenames.FirstOrDefault(pair => pair.Value == record.Name).Key ?? record.Name ?? "";
+        if (normalized == original)
+            textureRenames.Remove(original);
         else
-        {
-            // A dictionary's renames by the name each had first, for whoever opened it to follow (a 3D viewer's materials).
-            string original = textureRenames.FirstOrDefault(pair => pair.Value == record.Name).Key ?? record.Name ?? "";
-            if (normalized == original)
-                textureRenames.Remove(original);
-            else
-                textureRenames[original] = normalized;
-        }
+            textureRenames[original] = normalized;
         // A new name, the same pixels: the row keeps its thumbnail.
         ReplaceModelTexture(selectedIndex, renamed, samePixels: true);
         SetStatus($"Renamed {record.Name} to {normalized}");
@@ -406,7 +388,7 @@ public sealed partial class TextureViewerViewModel
             // Undo restores an imported state verbatim, including duplicate names. Serialization still validates the
             // document before writing it.
             dictionary = dictionary.WithTextures(action.Textures);
-            RestoreYdrBookkeeping(action);
+            textureRenames = new(action.Renames, StringComparer.Ordinal);
             revision = action.PreviousRevision;
             RebuildTextureView(action.Selection, action.Row);
             SetStatus($"Undid {action.Label.ToLowerInvariant()}");
@@ -429,7 +411,7 @@ public sealed partial class TextureViewerViewModel
             // Restore the removed object without revalidating unrelated source problems.
             dictionary = dictionary.WithTextures(textures);
         }
-        RestoreYdrBookkeeping(action);
+        textureRenames = new(action.Renames, StringComparer.Ordinal);
 
         generation++;
         pool.Clear();
@@ -913,17 +895,7 @@ public sealed partial class TextureViewerViewModel
     private void PushUndo(string label, TextureUndoKind kind, int row, IReadOnlyList<DictionaryTexture> textures)
     {
         undoStack.Add(new TextureUndoAction(label, kind, row, [.. textures], revision, [.. selectedRows],
-            [.. textureRenames], new HashSet<string>(deletedTextureOrigins, StringComparer.Ordinal)));
-        if (ydrDocument is not null)
-        {
-            var currentNames = new HashSet<string>(dictionary!.Textures.Select(texture => texture.Name), StringComparer.Ordinal);
-            foreach (DictionaryTexture original in ydrDocument.Dictionary.Textures)
-            {
-                string name = original.Name;
-                if (!currentNames.Contains(textureRenames.GetValueOrDefault(name, name)))
-                    deletedTextureOrigins.Add(name);
-            }
-        }
+            [.. textureRenames]));
         nextRevision++;
         revision = nextRevision;
         long retained = undoStack.Sum(action => action.DataSize);
@@ -932,12 +904,6 @@ public sealed partial class TextureViewerViewModel
             retained -= undoStack[0].DataSize;
             undoStack.RemoveAt(0);
         }
-    }
-
-    private void RestoreYdrBookkeeping(TextureUndoAction action)
-    {
-        textureRenames = new Dictionary<string, string>(action.Renames, StringComparer.Ordinal);
-        deletedTextureOrigins = new HashSet<string>(action.DeletedOrigins, StringComparer.Ordinal);
     }
 
     private bool ValidDimensions(int width, int height)

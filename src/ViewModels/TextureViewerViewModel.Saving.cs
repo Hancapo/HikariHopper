@@ -29,15 +29,14 @@ public sealed partial class TextureViewerViewModel
     {
         if (dictionary is null || OperationBusy)
             return false;
-        Func<TextureSet, byte[]> serialize = Serializer();
         TextureSet snapshot = dictionary;
         if (sourceSaver is { } saver)
-            return StartSave(sourceName, () => saver(serialize(snapshot)), prepare: sourcePrepare, rootPath: sourceRootPath);
+            return StartSave(sourceName, () => saver(YtdSaving.Serialize(snapshot)), prepare: sourcePrepare, rootPath: sourceRootPath);
         if (!CanSaveSource)
             return false;
         string destination = sourcePath;
         Action<string, byte[]> write = WriteFile;
-        return StartSave(Path.GetFileName(destination), () => write(destination, serialize(snapshot)));
+        return StartSave(Path.GetFileName(destination), () => write(destination, YtdSaving.Serialize(snapshot)));
     }
 
     /// <summary>Asks for a destination and saves a loose copy there, which then becomes the document's source.</summary>
@@ -45,11 +44,10 @@ public sealed partial class TextureViewerViewModel
     {
         if (dictionary is null || OperationBusy)
             return false;
-        bool drawable = IsDrawable;
-        string extension = drawable ? Path.GetExtension(sourceName) : dictionary.Source.Format.Extension;
+        string extension = dictionary.Source.Format.Extension;
         string suggested = sourceName.Length > 0 ? sourceName : "textures" + extension;
-        string? path = await Dialogs.PickSaveFileAsync(drawable ? "Save drawable" : "Save texture dictionary",
-            suggested, [new FileFilter(drawable ? "Drawable" : "Texture Dictionary", ["*" + extension])]);
+        string? path = await Dialogs.PickSaveFileAsync("Save texture dictionary",
+            suggested, [new FileFilter("Texture Dictionary", ["*" + extension])]);
         if (string.IsNullOrEmpty(path) || dictionary is null)
             return false;
         // Another extension is kept, with the file's added after it.
@@ -59,10 +57,9 @@ public sealed partial class TextureViewerViewModel
             SetStatus($"Could not save {Path.GetFileName(destination)}: a file of that name is already there. Pick it in Save as to replace it");
             return false;
         }
-        Func<TextureSet, byte[]> serialize = Serializer();
         TextureSet snapshot = dictionary;
         Action<string, byte[]> write = WriteFile;
-        return StartSave(Path.GetFileName(destination), () => write(destination, serialize(snapshot)),
+        return StartSave(Path.GetFileName(destination), () => write(destination, YtdSaving.Serialize(snapshot)),
             sourceUpdate: (destination, Path.GetFileName(destination)));
     }
 
@@ -203,15 +200,6 @@ public sealed partial class TextureViewerViewModel
             : cancelled ? $"Extract cancelled: {kept}"
             : $"Extracted {total} textures");
         EmitStateChanged();
-    }
-
-    private Func<TextureSet, byte[]> Serializer()
-    {
-        if (ydrDocument is not { } document)
-            return YtdSaving.Serialize;
-        var renames = new Dictionary<string, string>(textureRenames, StringComparer.Ordinal);
-        var deleted = new HashSet<string>(deletedTextureOrigins, StringComparer.Ordinal);
-        return snapshot => document.Serialize(snapshot, renames, deleted);
     }
 
     /// <summary>Python <c>_start_save</c>: runs <paramref name="saveAction"/> in the background after
