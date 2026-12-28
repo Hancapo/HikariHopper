@@ -48,6 +48,8 @@ struct MaterialUniforms {
     float4 water_detail;
     float4 water_opacity_override;
     float4 grass_settings;
+    // The heights a decal's are stretched from (nought) to (one), and how much its tint keeps to the second material map.
+    float4 decal_height_range;
 };
 
 #ifdef HH_INDIRECT
@@ -788,12 +790,9 @@ MaterialAlbedo material_albedo(MaterialVertexOutput input, float3 palette_tint)
             * lerp(0.35, 1.0, clamp(input.grass_colour_ao.a, 0.0, 1.0)), sampled_colour.a);
     }
     float3 vertex_tint = (float3)1.0;
-    float vertex_coverage = 1.0;
     float dirt_mask = 0.0;
     if (vertex_colour_mode == 1u) {
         vertex_tint = input.colour.rgb;
-    } else if (vertex_colour_mode == 2u) {
-        vertex_coverage = input.colour.a;
     } else if (vertex_colour_mode == 3u && has_dirt) {
         // Retail dirt programs sample DiffuseTex2 with UV1 and weight it by its alpha, vertex alpha and dirtFactor.
         float4 dirt = sample_rage(dirt_texture, material_sampler, input.uv1);
@@ -809,7 +808,7 @@ MaterialAlbedo material_albedo(MaterialVertexOutput input, float3 palette_tint)
     }
     float4 albedo = float4(
         sampled_colour.rgb * material.base_colour_factor.rgb * vertex_tint,
-        sampled_colour.a * material.base_colour_factor.a * vertex_coverage
+        rdr2_vertex_alpha(sampled_colour.a * material.base_colour_factor.a, input.colour.a, material.flags.w)
     );
     return MakeMaterialAlbedo(weights, sampled_colour, dirt_mask, albedo);
 }
@@ -847,6 +846,11 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     float3 palette_tint = (float3)1.0;
     if (has_tint_palette) {
         palette_tint = sample_tint_palette(input);
+        if (material.decal_height_range.z > 0.0) {
+            // Only what the second material map's alpha marks is tinted (translucencyAsTintMask).
+            float marked = sample_rage(material_b0_texture, material_sampler, input.uv).a;
+            palette_tint = lerp((float3)1.0, palette_tint, 1.0 - (1.0 - marked) * material.decal_height_range.z);
+        }
     }
     MaterialAlbedo surface = material_albedo(input, palette_tint);
     float4 weights = surface.weights;
@@ -859,6 +863,7 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     if (material.decal_height_settings.x != 0.0) {
         float2 uv = select_texcoord(input, material.decal_height_settings.z);
         float height = dot(sample_rage(terrain_height_texture, material_sampler, uv), material.decal_height_filter);
+        height = saturate(lerp(material.decal_height_range.x, material.decal_height_range.y, height));
         final_alpha = decal_hbb_coverage(height, input.colour.a, material.decal_height_settings.y,
             material.decal_height_settings.w != 0.0) * material.decal_opacity.x;
     }
