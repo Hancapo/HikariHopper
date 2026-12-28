@@ -9,8 +9,9 @@ using HikariHopper.Views.Controls;
 namespace HikariHopper.Views;
 
 /// <summary>
-/// The World side's toolbar, over the top of its view (mockup C): the tools (select, move, rotate, scale), whether the
-/// gizmo follows the world's axes or the placement's own and whether it snaps, framing what's selected, and undo and redo.
+/// The World side's toolbar. Down the left of its view, <see cref="Tools"/>: select, move, rotate and scale. Over its top,
+/// this: whether the gizmo follows the world's axes or the placement's own and whether it snaps, framing what's selected,
+/// and undo and redo.
 /// Each group is a strip of segments, as the model viewer's tool strip is; the tool in hand and the switches that
 /// are on are pressed in. What it sets is <see cref="WorldToolSettings"/>'s.
 /// </summary>
@@ -26,22 +27,23 @@ internal sealed class WorldToolbar : Border
     {
         Avalonia.Controls.Documents.TextElement.SetForeground(this, Ui.Theme.Text);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        row.Children.Add(Group(
+        Tools = Group(Orientation.Vertical,
             Tool(WorldTool.Select, "select", "Select  1 · Ctrl+click for several"),
             Tool(WorldTool.Move, "move", "Move  2"),
             Tool(WorldTool.Rotate, "rotate", "Rotate  3"),
-            Tool(WorldTool.Scale, "scale", "Scale  4")));
+            Tool(WorldTool.Scale, "scale", "Scale  4"));
+        Avalonia.Controls.Documents.TextElement.SetForeground(Tools, Ui.Theme.Text);
         space = Button("globe", "World axes", () => WorldToolSettings.Local = !WorldToolSettings.Local);
         snap = Button("snap", "Snap to steps", () => WorldToolSettings.Snap = !WorldToolSettings.Snap);
         OptionsButton = Button("caretDown", "Snap and placement options", ToggleOptions);
         OptionsButton.Width = 20;
         OptionsButton.IconSize = 12;
-        row.Children.Add(Group(space, snap, OptionsButton));
+        row.Children.Add(Group(Orientation.Horizontal, space, snap, OptionsButton));
         Frame = Button("frame", "Frame the selection  F", () => FrameRequested?.Invoke());
-        row.Children.Add(Group(Frame));
+        row.Children.Add(Group(Orientation.Horizontal, Frame));
         Undo = Button("undo", "Undo  Ctrl+Z", () => UndoRequested?.Invoke());
         Redo = Button("redo", "Redo  Ctrl+Y", () => RedoRequested?.Invoke());
-        row.Children.Add(Group(Undo, Redo));
+        row.Children.Add(Group(Orientation.Horizontal, Undo, Redo));
         Child = row;
         AttachedToVisualTree += (_, _) =>
         {
@@ -64,6 +66,9 @@ internal sealed class WorldToolbar : Border
 
     /// <summary>Asks for the last change undone to be made again.</summary>
     public event Action? RedoRequested;
+
+    /// <summary>The tools, a column of its own for the view's left: not in this row, but shown and set with it.</summary>
+    public Control Tools { get; }
 
     /// <summary>The button that frames what's selected; enabled while something is.</summary>
     public ChromeToolButton Frame { get; }
@@ -135,6 +140,8 @@ internal sealed class WorldToolbar : Border
     private ChromeToolButton Tool(WorldTool tool, string icon, string tip)
     {
         ChromeToolButton button = Button(icon, tip, () => WorldToolSettings.Tool = tool);
+        // As tall as it's wide, in a column.
+        button.Height = button.Width;
         tools[tool] = button;
         return button;
     }
@@ -180,9 +187,9 @@ internal sealed class WorldToolbar : Border
             button.ClearValue(TemplatedControl.ForegroundProperty);
     }
 
-    private static Control Group(params ChromeToolButton[] buttons)
+    private static Control Group(Orientation orientation, params ChromeToolButton[] buttons)
     {
-        var strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 1, Background = Ui.Theme.BorderHard };
+        var strip = new StackPanel { Orientation = orientation, Spacing = 1, Background = Ui.Theme.BorderHard };
         foreach (ChromeToolButton button in buttons)
             strip.Children.Add(button);
         return new RoundedClip { Radius = Ui.Theme.ControlRadius, Child = strip };
