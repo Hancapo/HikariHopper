@@ -784,6 +784,9 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         Render(target);
     }
 
+    /// <summary>The size the world's drawn at, before it's scaled to the window.</summary>
+    internal (int Width, int Height) HdrSize => (hdrWidth, hdrHeight);
+
     /// <summary>The view's width over its height.</summary>
     internal float Aspect => (float)width / Math.Max(height, 1);
 

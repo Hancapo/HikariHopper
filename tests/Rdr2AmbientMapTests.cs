@@ -11,7 +11,7 @@ namespace HikariHopper.Tests;
 /// <summary>The light an RDR2 world takes from around it: the tiles it's read from, and the maps built from them.</summary>
 public class Rdr2AmbientMapTests
 {
-    private static Rdr2Sky Sky(string fields = "") => Rdr2Sky.Read(path => path == Rdr2Sky.Weather
+    private static Rdr2Sky Sky(string fields = "") => Rdr2Sky.Read(path => path == Rdr2Sky.WeatherPath(Rdr2Sky.Weather)
         ? Encoding.UTF8.GetBytes($"<timecycle_keyframe_data version=\"1\"><cycle name=\"W\" regions=\"1\"><region name=\"GLOBAL\">{fields}</region></cycle></timecycle_keyframe_data>")
         : null)!;
 
@@ -172,7 +172,7 @@ public class Rdr2AmbientMapTests
         }
     }
 
-    private static Vector4 Texel(GpuDevice gpu, Texture texture, uint x, uint y, uint layer)
+    internal static Vector4 Texel(GpuDevice gpu, Texture texture, uint x, uint y, uint layer)
     {
         Buffer readback = gpu.Device.CreateBuffer(new BufferDescriptor { Size = 256, Usage = BufferUsage.CopyDst | BufferUsage.MapRead });
         CommandEncoder encoder = gpu.Device.CreateCommandEncoder();

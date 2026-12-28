@@ -56,9 +56,16 @@ internal sealed class Rdr2Sky
     public const int Orders = 4;
 
     /// <summary>The weather the viewer shows RDR2's world in, as GTA V's is its sunny one.</summary>
-    internal const string Weather = "common:/data/timecycle/w_highpressure.xml";
+    internal const string Weather = "SUNNY";
+
+    /// <summary>A weather's timecycle, by its name in weather.xml.</summary>
+    internal static string WeatherPath(string weather) => $"common:/data/timecycle/w_{weather.ToLowerInvariant()}.xml";
 
     internal const string VisualSettingsPath = "common:/data/visualsettings.dat";
+
+    // The clouds' weather map's span, what their two noises repeat over, how far they're marched and in how long steps at
+    // most, in metres: the game's own code's and its best quality's.
+    private const float CloudMap = 32000, LargeNoise = 4000, DetailNoise = 500, CloudReach = 15000, CloudStep = 200;
 
     // The Rayleigh scattering a metre at a wavelength in nanometres, over its fourth power and the molecule density.
     private const double RayleighConstant = 1169939.4332487835;
@@ -127,6 +134,9 @@ internal sealed class Rdr2Sky
     /// <summary>The game's weather colour tables, from its files; none without them (the frame isn't graded by weather).</summary>
     public Rdr2Grading? Grading { get; init; }
 
+    /// <summary>What its clouds are drawn from, from the game's files; none without them (the sky's clear).</summary>
+    public Rdr2Clouds? Clouds { get; init; }
+
     /// <summary>
     /// The climate the weather's colour tables are blended for: the viewer simulates none, so the middle of the game's
     /// base bands (WeatherColorCorrection.Humidity's and .Temperature's BaseMin to BaseMax) stands in, the temperate,
@@ -146,13 +156,14 @@ internal sealed class Rdr2Sky
     /// The sky from the game's files, through <paramref name="read"/> (a virtual path's bytes, or null), on the dome
     /// <paramref name="dome"/> reads; null without its weather, and no dome where that can't be read.
     /// </summary>
-    public static Rdr2Sky? Read(Func<string, byte[]?> read, Func<Rdr2SkyDome?>? dome = null, Func<Rdr2Grading?>? grading = null)
+    public static Rdr2Sky? Read(Func<string, byte[]?> read, Func<Rdr2SkyDome?>? dome = null, Func<Rdr2Grading?>? grading = null,
+        Func<Rdr2Clouds?>? clouds = null, string name = Weather)
     {
         IReadOnlyDictionary<string, float[]> weather;
         VisualSettings visuals;
         try
         {
-            if (read(Weather) is not { } xml)
+            if (read(WeatherPath(name)) is not { } xml)
                 return null;
             byte[]? settings = read(VisualSettingsPath);
             weather = TimecycleXml.ParseWeather(Text(xml));
@@ -181,7 +192,16 @@ internal sealed class Rdr2Sky
         catch (Exception error) when (error is not OutOfMemoryException)
         {
         }
-        return new Rdr2Sky(weather, visuals) { Dome = shape, Grading = tables };
+        Rdr2Clouds? drawn = null;
+        try
+        {
+            drawn = clouds?.Invoke();
+        }
+        // And the clouds: without their files the sky's clear.
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+        }
+        return new Rdr2Sky(weather, visuals) { Dome = shape, Grading = tables, Clouds = drawn };
     }
 
     private static string Text(byte[] bytes) => Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF');
@@ -257,6 +277,54 @@ internal sealed class Rdr2Sky
         float start = Field("far_haze_start", at);
         values[FarHaze] = new(start, 1 / (MathF.Max(Field("far_clip", at), start * 2) - start), Field("far_haze_power", at),
             Field("far_haze_ambient_intensity", at) / Math.Max(Field("fog_isotropic_phase", at), 1e-3f));
+    }
+
+    /// <summary>
+    /// The clouds' constants (Rdr2/clouds.hlsl's Rdr2Clouds) but the camera's and the frame's, as the game fills its
+    /// ScatteringData: the timecycle's local_atmosphere_cloud_* at <paramref name="hours"/>, drifted by
+    /// <paramref name="seconds"/> of the weather's wind.
+    /// </summary>
+    internal void WriteClouds(Span<Vector4> values, float hours, double seconds)
+    {
+        TimecycleSample at = Timecycle.Sample(hours);
+        float Cloud(string name, float fallback) => Field("local_atmosphere_cloud_" + name, at, fallback);
+        float Air(string name, float fallback) => Field("local_atmosphere_" + name, at, fallback);
+        Vector2 wind = Clouds?.Wind ?? default;
+        // The noises repeat over their own size, and the drifts are kept within what they all repeat in.
+        Vector3 Drift(Vector3 speed, double over) => new((float)(-speed.X * seconds % over), (float)(-speed.Y * seconds % over), (float)(-speed.Z * seconds % over));
+        Vector2 MapDrift(float scale, Vector2 way) => new((float)(wind.X * way.X * scale * seconds / CloudMap % 1), (float)(wind.Y * way.Y * scale * seconds / CloudMap % 1));
+        float bottom = Cloud("height", 500), top = MathF.Max(Cloud("height_top", 2500), bottom + 1);
+        values[0] = new(bottom, top, 1 / (top - bottom), Cloud("cirrus_height", 8000));
+        values[1] = new(1 / CloudMap, 1 / LargeNoise, 1 / DetailNoise, 1 / Math.Max(visuals.Get("misc.fog.displacement_map_scale", 2000), 1));
+        values[2] = new(Drift(new Vector3(wind, Air("large_scale_wind_vertical_speed", 1)) * Air("large_scale_wind_velocity_scale", 1), LargeNoise), CloudReach);
+        values[3] = new(Drift(new Vector3(wind, Cloud("detail_wind_vertical_speed", 1)) * Cloud("detail_wind_velocity_scale", 1), 4 * DetailNoise), 0);
+        values[4] = new(MapDrift(Cloud("wind_velocity_scale_0", 1), new(-1, 1)), MapDrift(Cloud("wind_velocity_scale_1", 1), new(1, -1)).X,
+            MapDrift(Cloud("wind_velocity_scale_1", 1), new(1, -1)).Y);
+        values[5] = new(Cloud("horizontal_shape_0_y", .4f), Cloud("horizontal_shape_0_z", .6f), Cloud("map_erosion_0_x", -1), Cloud("map_erosion_0_y", -.5f));
+        values[6] = new(Cloud("horizontal_shape_1_y", .4f), Cloud("horizontal_shape_1_z", .6f), Cloud("map_erosion_0_x", -1), Cloud("map_erosion_0_y", -.5f));
+        for (int layer = 0; layer < 2; layer++)
+            values[7 + layer] = new(Cloud($"horizontal_shape_octave_{layer}_x", 1), Cloud($"horizontal_shape_octave_{layer}_y", 1),
+                Cloud($"horizontal_shape_octave_{layer}_z", 1), Cloud("density", 1));
+        values[9] = new(Cloud("type_smooth_0_x", .4f), Cloud("type_smooth_0_y", .8f), Cloud("type_smooth_x", .4f), Cloud("type_smooth_y", .8f));
+        float least = Cloud("large_noise_low_y", .2f), most = Cloud("large_noise_low_z", .8f);
+        values[10] = new(least, Cloud("large_noise_high_y", .2f) - least, most, Cloud("large_noise_high_z", .8f) - most);
+        float detail = Cloud("detail_noise_low_x", 1), swirl = Cloud("detail_noise_low_y", .4f);
+        values[11] = new(detail, Cloud("detail_noise_high_x", 1) - detail, swirl, Cloud("detail_noise_high_y", .4f) - swirl);
+        values[12] = new(Air("ambient_absorption", .02f), Air("direct_light_absorption", .02f), Air("powder_exponent", 500), Air("direct_light_absorption_dist", 25));
+        values[13] = new(Air("direct_light_absorption_zenith_bias", 0), CloudStep, 0, 0);
+        values[14] = new(MathF.Min(Air("anisotropy_high_density", .5f), .99f), Air("anisotropy_low_mult", 1), Air("backscatter_intensity", .3f),
+            1 / MathF.Max(Air("density_backscatter_ratio", .02f), .0001f));
+        values[15] = new(Air("secondary_phase_density_mult", .33f), 1 - Air("ambient_absorption_local", .5f),
+            1 / (MathF.PI * MathF.Max(Field("fog_isotropic_phase", at), .001f)), Air("sky_transmittance_scale", 1));
+        values[16] = new(Colour("local_atmosphere_direct_light_color", at, 1) * Air("direct_light_intensity", 1), MathF.Max(Air("sky_transmittance_curve", 1), .0001f));
+        // The middle of the atlas's column.
+        values[17] = new(Colour("local_atmosphere_fill_ambient_light_color", at, 0) * Air("fill_ambient_light_intensity", 0),
+            (MathF.Floor(Math.Clamp(Clouds?.Type ?? 0, 0, .999f) * 128) + .5f) / 128);
+        float cirrusScale = visuals.Get("misc.fog.cirrus_scale", 1) * 2e-5f;
+        values[18] = new(Cloud("cirrus_density_x", 0), Cloud("cirrus_density_y", 1), Math.Clamp(Air("anisotropy_cirrus", .8f), -.99f, .99f), Air("phase_min_cirrus", .05f));
+        values[19] = new(cirrusScale, (float)(-wind.X * cirrusScale * seconds % 1), (float)(-wind.Y * cirrusScale * seconds % 1), 0);
+        values[20] = new(Cloud("cirrostratus_density", 0), Cloud("cirrostratus_falloff", 4), 0, 0);
+        values[Rdr2CloudPasses.Frame + 6] = new(Cloud("shadow_darkening", 1.5f), 1 - Cloud("shadow_alpha", 1), 0, 0);
     }
 
     /// <summary>What the ambient map takes of the timecycle at an hour, as the game fills its AmbientMapDataBuffer.</summary>

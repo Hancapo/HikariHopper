@@ -82,6 +82,9 @@ internal sealed class Rdr2WorldPasses : WorldPasses
     /// <summary>The light its world takes from around it; none without the game's maps of its ground.</summary>
     internal Rdr2AmbientMap? Ambient { get; }
 
+    /// <summary>The clouds over its world; none without the files they're drawn from.</summary>
+    internal Rdr2CloudPasses? Clouds { get; }
+
     /// <summary>The sky shown.</summary>
     internal Rdr2Sky Sky { get; }
 
@@ -193,6 +196,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
             View(3, total), new BindGroupEntry { Binding = 4, Sampler = wrap }, View(5, stars), View(6, airGlow), View(7, moon),
             new BindGroupEntry { Binding = 8, Buffer = light, Size = SkyLightBytes }, View(9, sumViews[GatheredSum]));
         domes = [Dome(totalViews[0]), Dome(totalViews[1])];
+        Clouds = sky.Clouds is null ? null : new Rdr2CloudPasses(renderer, sky.Clouds, nothingLayout, nothing, domeLayout, aerialViews[0], aerialViews[1]);
         Ambient = ground is null ? null : new Rdr2AmbientMap(renderer, ground, nothingLayout, domeLayout);
     }
 
@@ -390,6 +394,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
             return;
         disposed = true;
         Ambient?.Dispose();
+        Clouds?.Dispose();
         foreach (HikariHopper.Gpu.Texture texture in (ReadOnlySpan<HikariHopper.Gpu.Texture>)[transmittance, delta, gathered, .. totals, .. textures,
             .. gatheredSums, .. aerial])
             texture.Destroy();
@@ -407,8 +412,8 @@ internal sealed class Rdr2WorldPasses : WorldPasses
     {
         OrbitCamera camera = renderer.Camera;
         float hours = renderer.Hours;
-        Sky.Write(values, hours, DayCycle.SunDirection(hours, renderer.Sky), DayCycle.MoonDirection(hours, renderer.Sky), renderer.Key.Sun, camera.Eye,
-            renderer.SceneTime.TotalSeconds);
+        Vector3 sun = DayCycle.SunDirection(hours, renderer.Sky), moon = DayCycle.MoonDirection(hours, renderer.Sky);
+        Sky.Write(values, hours, sun, moon, renderer.Key.Sun, camera.Eye, renderer.SceneTime.TotalSeconds);
         // The camera's rays, for the aerial perspective.
         values[Rdr2Sky.CameraRays] = new Vector4(camera.Forward, Sky.AerialFarClip);
         values[Rdr2Sky.CameraRays + 1] = new Vector4(camera.Right * (renderer.Aspect * OrbitCamera.TanHalf), 0);
@@ -449,6 +454,8 @@ internal sealed class Rdr2WorldPasses : WorldPasses
         pass.DispatchWorkgroups((FogSize.Width + 7) / 8, (FogSize.Height + 7) / 8, 1);
         pass.End();
         Ambient?.Update(encoder, Sky.AmbientAt(hours), values, nothing, domes[total]);
+        Clouds?.Prepare(encoder, clouds => Sky.WriteClouds(clouds, hours, renderer.SceneTime.TotalSeconds), domes[total], hours,
+            renderer.Key.Sun ? sun : moon);
         encoder.CopyBufferToBuffer(light, 0, renderer.LightBuffer!, (ulong)ViewportRenderer.GameLightOffset(Rdr2Lighting.Block), SkyLightBytes);
         return true;
     }
@@ -561,6 +568,8 @@ internal sealed class Rdr2WorldPasses : WorldPasses
                 ],
             });
         }
+        // The clouds first: what's before them hazes them too.
+        Clouds?.Draw(pass, domes[total]);
         pass.SetBindGroup(0, renderer.SceneGroup);
         pass.SetBindGroup(1, aerialApply);
         pass.SetPipeline(aerialTransmittancePipeline);

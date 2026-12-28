@@ -60,6 +60,7 @@ internal sealed partial class Rdr2Lighting : GameLighting
 
     // The ambient maps the light groups were made with; and what stands in for them, nought until there are any.
     private Rdr2AmbientMap? ambient;
+    private Rdr2CloudPasses? clouds;
     private readonly Buffer noAmbient;
     private readonly HikariHopper.Gpu.Texture noMaps, noBase, noVolume;
     private readonly TextureView[] noViews;
@@ -88,6 +89,19 @@ internal sealed partial class Rdr2Lighting : GameLighting
             Visibility = ShaderStage.Fragment,
             Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = dimension },
         }),
+        // The clouds' shadow: where its map is, and the map.
+        new BindGroupLayoutEntry
+        {
+            Binding = 41,
+            Visibility = ShaderStage.Fragment,
+            Buffer = new BufferBindingLayout { Type = BufferBindingType.Uniform, MinBindingSize = Rdr2CloudPasses.ShadowBytes },
+        },
+        new BindGroupLayoutEntry
+        {
+            Binding = 42,
+            Visibility = ShaderStage.Fragment,
+            Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = TextureViewDimension.D2 },
+        },
     ];
 
     internal override IEnumerable<BindGroupEntry> GroupEntries() =>
@@ -96,15 +110,17 @@ internal sealed partial class Rdr2Lighting : GameLighting
         new BindGroupEntry { Binding = 33, Sampler = ambient?.Wrap ?? noSampler },
         new BindGroupEntry { Binding = 34, Sampler = ambient?.Clamp ?? noSampler },
         .. (ambient?.Views ?? noViews).Select((view, i) => new BindGroupEntry { Binding = (uint)i + 35, TextureView = view }),
+        new BindGroupEntry { Binding = 41, Buffer = clouds?.ShadowPlace ?? noAmbient, Size = Rdr2CloudPasses.ShadowBytes },
+        new BindGroupEntry { Binding = 42, TextureView = clouds?.Shadow ?? noViews[2] },
     ];
 
-    // Another world's maps, or none any more: the light groups take them in.
+    // Another world's maps and clouds, or none any more: the light groups take them in.
     internal override void BeginFrame(CommandEncoder encoder)
     {
-        Rdr2AmbientMap? now = (renderer.ShownPasses as Rdr2WorldPasses)?.Ambient;
-        if (ReferenceEquals(now, ambient))
+        var shown = renderer.ShownPasses as Rdr2WorldPasses;
+        if (ReferenceEquals(shown?.Ambient, ambient) && ReferenceEquals(shown?.Clouds, clouds))
             return;
-        ambient = now;
+        (ambient, clouds) = (shown?.Ambient, shown?.Clouds);
         renderer.CreateLightGroups();
     }
 

@@ -1053,7 +1053,8 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     // The viewer has no screen-space mask: every surface reads the cascades (Scene/light.hlsl's sun_shadow), on the side of
     // its geometric normal being drawn. A world's screen-space occlusion is taken out after (Post/ambient_occlusion.hlsl).
     float screen_occlusion = 1.0;
-    float sun_visibility = sun_shadow(input.world_position, (front_facing ? normalize(input.normal) : -normalize(input.normal)));
+    float sun_visibility = sun_shadow(input.world_position, (front_facing ? normalize(input.normal) : -normalize(input.normal)))
+        * rdr2_cloud_light(input.world_position);
     // Baked and screen-space occlusion describe the same missing light; combine with min, not product.
     float ambient_visibility = min(ao, screen_occlusion);
     float3 diffuse_colour = base_colour * (1.0 - metallic);

@@ -16,6 +16,25 @@ Texture3D<float4> volume_ends : register(t39, space3);
 
 Texture2D<float4> sky_reflection : register(t40, space3);
 
+// The clouds' shadow over the ground (Rdr2/clouds.hlsl): how much of the key light they take, and where its map is: its
+// corner at sea level and one over its span, then how far towards the light a metre up goes.
+struct Rdr2CloudShadow {
+    float4 map;
+    float4 way;
+};
+
+ConstantBuffer<Rdr2CloudShadow> cloud_shadow : register(b41, space3);
+Texture2D<float4> cloud_shadow_map : register(t42, space3);
+
+// How much of the key light the clouds let through to a place.
+float rdr2_cloud_light(float3 world_position)
+{
+    float3 place = world_position + scene.origin.xyz;
+    float2 uv = (place.xy - cloud_shadow.way.xy * place.z - cloud_shadow.map.xy) * cloud_shadow.map.z;
+    // Nothing's taken past the map's edge, nor without one.
+    return 1.0 - cloud_shadow_map.SampleLevel(ambient_clamp, uv, 0.0).r;
+}
+
 // Whether the world has its ambient maps.
 bool rdr2_ambient_mapped()
 {

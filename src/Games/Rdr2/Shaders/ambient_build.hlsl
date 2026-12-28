@@ -11,7 +11,7 @@
 //   - What a surface reflects (the game's reflection probe, filtered by its prefilter_env_map): the sky alone, over the
 //     ground's light, by how rough the surface is. The game draws the world round the camera into its probe too.
 // The light map takes in the ambient the ambient's worked out from: each is built twice over. The clouds, the lamps the
-// game adds to its light map, and its cloud shadows are left out: the viewer's sky is clear.
+// game adds to its light map, and its cloud shadows are left out: it's built only when the light changes.
 // Put after Rdr2/sky.hlsl and Rdr2/ambient.hlsl.
 
 ConstantBuffer<Rdr2AmbientMaps> ambient_maps : register(b0, space3);

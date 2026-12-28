@@ -118,7 +118,7 @@ float4 shade_water(MaterialVertexOutput input, bool front_facing)
     float3 reflected_direction = reflect(-v, n);
     float3 sky = rdr2_sky(reflected_direction, 0.0);
     float3 reflection = water_scene_reflection(input.world_position, geometric, reflected_direction, sky);
-    float shadow = sun_shadow(input.world_position, geometric);
+    float shadow = sun_shadow(input.world_position, geometric) * rdr2_cloud_light(input.world_position);
     // Unresolved ripples widen the sun glint with distance instead of aliasing into sparkles.
     float roughness = clamp(0.1 + length(fwidth(world)) * 0.015, 0.1, 0.35);
     float3 specular = distribution_ggx(n, h, roughness) * visibility_smith_schlick(ndotv, ndotl, roughness)
