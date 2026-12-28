@@ -34,7 +34,4 @@ internal sealed class WatchDogsModelFormat : ModelFormat
     public override bool TakesTexturesBack => false;
 
     public override IReadOnlyList<DictionaryTexture> EmbeddedTextures(string name, ReadOnlySpan<byte> data) => [];
-
-    public override byte[] EmbeddedDictionary(string name, ReadOnlySpan<byte> data, IReadOnlyList<DictionaryTexture>? given) =>
-        throw new NotSupportedException("XBG materials reference external textures");
 }

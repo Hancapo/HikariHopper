@@ -6,11 +6,10 @@ using CommonFury.Textures;
 using HikariHopper.Core;
 using HikariHopper.Infrastructure;
 using HikariHopper.Textures;
-using HikariHopper.Games.Gta5.Textures;
 
 namespace HikariHopper.ViewModels;
 
-/// <summary>Port of <c>texture_viewer.py::TextureViewerBridge</c>: the YTD/YDR texture editor of one explorer tab.</summary>
+/// <summary>Port of <c>texture_viewer.py::TextureViewerBridge</c>: the texture editor of one explorer tab.</summary>
 /// <remarks>Background work runs on a two-thread priority queue; results return to the UI thread and are discarded when
 /// the generation counter changed meanwhile. All state is touched on the UI thread only.</remarks>
 public sealed partial class TextureViewerViewModel : ObservableObject, ITexturePreviewSource
@@ -23,7 +22,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     // Python stateChanged / selectionChanged notify signals.
     private static readonly string[] StateProperties =
     [
-        nameof(SourceName), nameof(IsDrawable), nameof(SourcePath), nameof(TextureCount), nameof(HasDocument),
+        nameof(SourceName), nameof(SourcePath), nameof(TextureCount), nameof(HasDocument),
         nameof(CanImportImages), nameof(CanPasteImage), nameof(PastePending), nameof(PasteCanReplace), nameof(PasteTargetName),
         nameof(ImportConfirmationPending), nameof(ImportConflictCount), nameof(ImportFileCount), nameof(Loading),
         nameof(PreviewLoading), nameof(OperationBusy), nameof(Saving), nameof(Modified), nameof(CanUndo), nameof(UndoLabel),
@@ -57,9 +56,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     private TextureSet? dictionary;
     // The original survives renames and edits, even when names repeat or rows move.
     private readonly Dictionary<DictionaryTexture, DictionaryTexture> savedTextures = [];
-    private YdrTextureDocument? ydrDocument;
     private Dictionary<string, string> textureRenames = new(StringComparer.Ordinal);
-    private HashSet<string> deletedTextureOrigins = new(StringComparer.Ordinal);
     private string sourceName = "", sourcePath = "", sourceRootPath = "";
     private Action<byte[]>? sourceSaver;
     private Action? sourcePrepare;
@@ -107,14 +104,8 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
             new TextureFormatOption(Formatting.FormatTextureFormat(name, includeExact: true), name))];
     }
 
-    /// <summary>
-    /// Raised when a document starts loading, so the window can be shown. A YDR is read first: it is only
-    /// worth showing when it embeds textures.
-    /// </summary>
+    /// <summary>Raised when a document starts loading, so the window can be shown.</summary>
     public event EventHandler? OpenRequested;
-
-    /// <summary>A YDR was not opened because it embeds no textures; the argument says so, for the explorer.</summary>
-    public event EventHandler<string>? OpenDeclined;
 
     /// <summary>Raised after a save into the source finishes (Qt <c>sourceWriteFinished(str, bool)</c>), only for saves
     /// that were given a source root path.</summary>
@@ -139,9 +130,6 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     public ObservableCollection<TextureItem> TexturesModel { get; } = [];
 
     public string SourceName => sourceName;
-
-    /// <summary>True when the open document is a YDR rather than a YTD.</summary>
-    public bool IsDrawable => Rendering.ModelFormat.ForName(sourceName)?.EditsTexturesInFile(sourceName) == true;
 
     public string SourcePath => sourcePath;
 
@@ -316,7 +304,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     }
 
     /// <summary>
-    /// Opens a YTD/YDR after resolving unsaved changes (Python <c>open_dictionary</c>).
+    /// Opens a texture dictionary after resolving unsaved changes (Python <c>open_dictionary</c>).
     /// </summary>
     public void OpenDictionary(string name, string sourcePath, byte[] data,
         Action<byte[]>? sourceSaver = null, Action? sourcePrepare = null, string sourceRootPath = "", Action? onLoaded = null)
@@ -419,8 +407,6 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
 
     internal TextureSet? Dictionary => dictionary;
 
-    internal YdrTextureDocument? YdrDocument => ydrDocument;
-
     internal IReadOnlyList<TextureUndoAction> UndoStack => undoStack;
 
     internal IReadOnlySet<int> SelectedRows => selectedRows;
@@ -469,25 +455,15 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         SetStatus("Reading texture dictionary…");
         EmitStateChanged();
         EmitSelectionChanged();
-        bool drawable = IsDrawable;
-        if (!drawable)
-            OpenRequested?.Invoke(this, EventArgs.Empty);
+        OpenRequested?.Invoke(this, EventArgs.Empty);
 
         int token = generation;
         pool.Start(() =>
         {
             try
             {
-                if (drawable)
-                {
-                    YdrTextureDocument document = YdrTextureDocument.Read(data);
-                    Post(() => DrawableLoaded(token, document, onLoaded));
-                }
-                else
-                {
-                    TextureSet loaded = YtdSaving.Read(data);
-                    Post(() => DictionaryLoaded(token, loaded, onLoaded));
-                }
+                TextureSet loaded = YtdSaving.Read(data);
+                Post(() => DictionaryLoaded(token, loaded, onLoaded));
             }
             catch (Exception exception)
             {
@@ -512,9 +488,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         session = Guid.NewGuid().ToString("N");
         dictionary = null;
         savedTextures.Clear();
-        ydrDocument = null;
         textureRenames = new(StringComparer.Ordinal);
-        deletedTextureOrigins = new(StringComparer.Ordinal);
         sourceName = "";
         sourcePath = "";
         sourceSaver = null;
@@ -544,23 +518,6 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         TextureSearch = "";
         SetTextures([]);
         SetStatus("No texture dictionary loaded", passing: true);
-    }
-
-    private void DrawableLoaded(int token, YdrTextureDocument document, Action? onLoaded)
-    {
-        if (token != generation)
-            return;
-        // A drawable with no textures of its own has nothing to edit here: don't open it at all.
-        if (document.Dictionary.Textures.IsEmpty)
-        {
-            string name = sourceName;
-            ResetDocument();
-            OpenDeclined?.Invoke(this, $"{name} has no embedded textures");
-            return;
-        }
-        ydrDocument = document;
-        OpenRequested?.Invoke(this, EventArgs.Empty);
-        DictionaryLoaded(token, document.Dictionary, onLoaded);
     }
 
     /// <summary>Python <c>_dictionary_loaded</c>; tests call it with the current <see cref="Generation"/>.</summary>
@@ -600,9 +557,6 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         previewLoading = false;
         error = message;
         SetStatus($"Could not read texture dictionary: {message}");
-        // A YDR that couldn't be read is shown now, so the error is seen.
-        if (IsDrawable)
-            OpenRequested?.Invoke(this, EventArgs.Empty);
         EmitStateChanged();
     }
 

@@ -126,16 +126,6 @@ public sealed class ViewerTexturesTests
     }
 
     [Fact]
-    public void A_texture_the_editor_renamed_takes_the_place_of_the_one_the_file_still_names()
-    {
-        Texture renamed = Diffuse(8, "tri_x");
-        var lookup = new TextureLookup([], [], [Textures.TextureTestKit.Read(renamed)]) { Renamed = new Dictionary<string, string> { ["tri_d"] = "tri_x" } };
-        Assert.Same(Textures.TextureTestKit.Read(renamed), lookup.Override("tri_d"));
-        Assert.Same(Textures.TextureTestKit.Read(renamed), lookup.Override("tri_x"));
-        Assert.Null(lookup.Override("tri_n"));
-    }
-
-    [Fact]
     public void Textures_put_into_drawables_take_the_place_of_theirs_by_name_drop_the_rest_and_add_the_new_to_the_first()
     {
         FiveFury.Drawables.Drawable first = FiveFury.Ydr.Ydr.Read(Triangle(4)).Drawable;

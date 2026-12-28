@@ -28,7 +28,7 @@ public enum TextureUndoKind
 }
 
 /// <summary>One undo step. <c>Textures</c> holds the single texture of Replace/Insert, or the whole previous list for a
-/// Snapshot. YDR rename and deletion bookkeeping is restored with it.</summary>
+/// Snapshot. The renames made until then are restored with it.</summary>
 public sealed record TextureUndoAction(
     string Label,
     TextureUndoKind Kind,
@@ -36,8 +36,7 @@ public sealed record TextureUndoAction(
     IReadOnlyList<DictionaryTexture> Textures,
     int PreviousRevision,
     IReadOnlyList<int> Selection,
-    IReadOnlyList<KeyValuePair<string, string>> Renames,
-    IReadOnlySet<string> DeletedOrigins)
+    IReadOnlyList<KeyValuePair<string, string>> Renames)
 {
     /// <summary>Encoded bytes this entry retains, used for the undo memory budget.</summary>
     public long DataSize => Textures.Sum(texture => (long)texture.Data.Length);

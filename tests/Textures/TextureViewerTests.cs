@@ -763,6 +763,49 @@ public sealed class TextureViewerTests
         Assert.True(replaced.Surface.Data.Span.SequenceEqual(painted.Data.Span));
     }
 
+    [AvaloniaFact]
+    public void ANameAFileCantHoldIsRefused()
+    {
+        TextureViewerViewModel viewer = Loaded(Dictionary("paint", "trim"));
+        // A NUL cannot be represented in resource C strings: nothing changes.
+        Assert.False(viewer.RenameSelected("broken\0name"));
+        Assert.False(viewer.Modified);
+        Assert.Equal("paint", viewer.TexturesModel[0].Name);
+    }
+
+    [AvaloniaFact]
+    public void SingleRemoveKeepsCompactUndoHistory()
+    {
+        TextureSet dictionary = Dictionary("paint", "trim");
+        TextureViewerViewModel viewer = Loaded(dictionary);
+        viewer.UndoDataLimit = dictionary.Textures.Sum(texture => (long)texture.Data.Length);
+        Assert.True(viewer.RemoveSelected());
+        Assert.True(viewer.RenameSelected("renamed"));
+        Assert.True(viewer.Undo());
+        Assert.True(viewer.Undo(), "Removal retained unchanged texture data and exhausted the undo budget");
+        Assert.Equal(dictionary.Textures, viewer.Dictionary!.Textures);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void RemoveDeletesTheSelectionAndUndoRestoresIt(bool allSelected, bool duplicateNeighbor)
+    {
+        TextureSet dictionary = duplicateNeighbor ? Dictionary("paint", "trim", "trim") : Dictionary("paint", "trim");
+        TextureViewerViewModel viewer = Loaded(dictionary);
+        if (allSelected)
+            viewer.SelectAllTextures();
+        int expected = viewer.TextureCount - viewer.SelectedCount;
+        Assert.True(viewer.CanRemove);
+        Assert.True(viewer.RemoveSelected());
+        Assert.Equal(expected, viewer.TextureCount);
+        Assert.True(viewer.Modified);
+        Assert.True(viewer.Undo());
+        Assert.Equal(dictionary.Textures, viewer.Dictionary!.Textures);
+        Assert.False(viewer.Modified);
+    }
+
     internal static byte[] FirstPixel(Bitmap bitmap)
     {
         nint buffer = System.Runtime.InteropServices.Marshal.AllocHGlobal(4);

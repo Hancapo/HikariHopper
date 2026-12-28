@@ -33,8 +33,6 @@ internal sealed class GtaModelFormat : RageModelFormat
 
     public override bool TakesTexturesBack => true;
 
-    public override bool EditsTexturesInFile(string name) => name.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase);
-
     public override ModelContent Read(string name, ReadOnlySpan<byte> data, ModelReadInputs inputs)
     {
         string extension = Path.GetExtension(name).ToLowerInvariant();
@@ -100,20 +98,6 @@ internal sealed class GtaModelFormat : RageModelFormat
     }
 
     public override IReadOnlyList<DictionaryTexture> EmbeddedTextures(string name, ReadOnlySpan<byte> data) => Embedded(name, data).Textures;
-
-    public override byte[] EmbeddedDictionary(string name, ReadOnlySpan<byte> data, IReadOnlyList<DictionaryTexture>? given)
-    {
-        (IReadOnlyList<DictionaryTexture> textures, GameTarget target) = Embedded(name, data);
-        return new Ytd(YtdSource.Dictionary(given ?? textures), target).Write();
-    }
-
-    public override byte[] PutTextures(string name, byte[] data, IReadOnlyList<DictionaryTexture> textures,
-        IReadOnlyDictionary<string, string>? renamed)
-    {
-        Ydr ydr = Ydr.Read(data);
-        PutEmbedded([ydr.Drawable], textures, renamed);
-        return ydr.Write();
-    }
 
     // A model's own textures, each name once, and its edition.
     private static (IReadOnlyList<DictionaryTexture> Textures, GameTarget Target) Embedded(string name, ReadOnlySpan<byte> data)
@@ -190,8 +174,7 @@ internal sealed class GtaModelFormat : RageModelFormat
                         continue;
                     first[reference] = was = (name, reference.EmbeddedTexture is not null);
                 }
-                // Embedded again once its texture is back; one taken out, referred to by its name, as the texture
-                // editor writes it (YdrTextureDocument).
+                // Embedded again once its texture is back; one taken out, referred to by its name.
                 string now = renamed?.GetValueOrDefault(was.Name, was.Name) ?? was.Name;
                 if (was.Own && named.TryGetValue(now, out Texture? put))
                     reference.Bind(put);

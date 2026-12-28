@@ -22,7 +22,4 @@ internal sealed class WitnessModelFormat : ModelFormat
     public override bool TakesTexturesBack => false;
 
     public override IReadOnlyList<DictionaryTexture> EmbeddedTextures(string name, ReadOnlySpan<byte> data) => [];
-
-    public override byte[] EmbeddedDictionary(string name, ReadOnlySpan<byte> data, IReadOnlyList<DictionaryTexture>? given) =>
-        throw new NotSupportedException("Mesh materials reference external textures");
 }

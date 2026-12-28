@@ -97,14 +97,8 @@ internal sealed class TextureLookup
             this.overrides.TryAdd(texture.Name, texture);
     }
 
-    /// <summary>
-    /// The textures renamed in the texture editor since the model was read, by the names it gives them: an override is
-    /// found by the name it has now.
-    /// </summary>
-    public IReadOnlyDictionary<string, string>? Renamed { get; init; }
-
     /// <summary>The texture taking the place of this name's, even a model's own, if there is one.</summary>
-    public DictionaryTexture? Override(string name) => overrides.GetValueOrDefault(Renamed?.GetValueOrDefault(name, name) ?? name);
+    public DictionaryTexture? Override(string name) => overrides.GetValueOrDefault(name);
 
     /// <summary>
     /// The texture of this name in the model's own high-definition dictionaries, which takes the place of the model's

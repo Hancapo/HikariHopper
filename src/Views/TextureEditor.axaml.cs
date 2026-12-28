@@ -210,7 +210,7 @@ public partial class TextureEditor : UserControl, IModalContent
     private void ViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(TextureViewerViewModel.SourceName) or nameof(TextureViewerViewModel.Modified)
-            or nameof(TextureViewerViewModel.Saving) or nameof(TextureViewerViewModel.IsDrawable))
+            or nameof(TextureViewerViewModel.Saving))
             RefreshTitle();
         if (e.PropertyName == nameof(TextureViewerViewModel.CanImportImages))
             RefreshDropEnabled();
@@ -222,8 +222,6 @@ public partial class TextureEditor : UserControl, IModalContent
             ? ""
             : $"{viewModel.SourceName}{(viewModel.Modified && !viewModel.Saving ? " *" : "")}";
         TitleText.Text = Title;
-        // The icon the explorer gives the file: a texture dictionary, or the drawable whose textures these are.
-        TitleGlyph.FileKind = viewModel.IsDrawable ? "Drawable" : "Texture Dictionary";
     }
 
     private void RefreshDropEnabled() =>
