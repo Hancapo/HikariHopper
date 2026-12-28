@@ -64,7 +64,7 @@ public sealed class ViewerMenuTests
         Views.ModelViewer viewer = Open(Textured(), new SaveTarget(_ => { }));
         Views.Controls.ViewerMenuRow menus = viewer.Menus;
         Assert.Equal(["File", "Edit"], menus.Titles);
-        Assert.Equal(["Save", "Save as…", "-", "Embedded textures", "Extract all textures…"],
+        Assert.Equal(["Save", "Save as…", "-", "Extract all textures…"],
             menus.ItemsOf("File").Select(item => item.Text));
         Assert.Equal(["Undo", "Redo", "-", "Reset the picked shader's values", "Reset every shader value"],
             menus.ItemsOf("Edit").Select(item => item.Text));

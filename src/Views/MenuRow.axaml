@@ -49,7 +49,6 @@
       <c:RetroMenuItem Tag="Viewer:File" Text="Save" IconName="download" ShortcutText="Ctrl+S" IsVisible="{Binding ActiveBridge.HasViewer}" Triggered="OnViewerItem" />
       <c:RetroMenuItem Tag="Viewer:File" Text="Save as…" ShortcutText="Ctrl+Shift+S" IsVisible="{Binding ActiveBridge.HasViewer}" Triggered="OnViewerItem" />
       <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsModelTab}" />
-      <c:RetroMenuItem Tag="Viewer:File" Text="Embedded textures…" IconName="book-image" ShortcutText="T" IsVisible="{Binding ActiveBridge.IsModelTab}" Triggered="OnViewerItem" />
       <c:RetroMenuItem Tag="Viewer:File" Text="Extract all textures…" IconName="folder-output" IsVisible="{Binding ActiveBridge.IsModelTab}" Triggered="OnViewerItem" />
       <c:RetroMenuItem Text="Close archive or folder" IconName="folder-x" IsVisible="{Binding !ActiveBridge.IsFileTab}"
                        IsEnabled="{Binding ActiveBridge.CanCloseArchiveOrFolder}" Triggered="OnCloseArchive" />

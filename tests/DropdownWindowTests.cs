@@ -27,4 +27,21 @@ public sealed class DropdownWindowTests
         Assert.False(owned.IsFocused);
         window.Close();
     }
+
+    [AvaloniaFact]
+    public void A_dialog_asked_for_in_a_menu_belongs_to_the_window_under_it()
+    {
+        var anchor = new Button { Content = "File" };
+        var window = new Window { Width = 400, Height = 300, Content = anchor };
+        window.Show();
+        var item = new Button { Content = "Open" };
+        DropdownWindow menu = DropdownWindow.OpenAt(anchor, new Point(5, 5), item)!;
+        TestWait.Pump(20);
+        DropdownWindow submenu = DropdownWindow.OpenAt(item, new Point(5, 5), new Button { Content = "Folder…" })!;
+        Assert.Same(window, DropdownWindow.Lasting(submenu));
+        Assert.Same(window, DropdownWindow.Lasting(menu));
+        Assert.Same(window, DropdownWindow.Lasting(window));
+        Assert.Null(DropdownWindow.Lasting(null));
+        window.Close();
+    }
 }

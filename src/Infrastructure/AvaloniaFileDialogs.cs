@@ -2,6 +2,7 @@ using HikariHopper.Core;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
+using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Infrastructure;
 
@@ -62,7 +63,7 @@ public sealed class AvaloniaFileDialogs : IFileDialogs
     private static IStorageProvider Storage()
     {
         var lifetime = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
-        Window? window = lifetime?.Windows.FirstOrDefault(window => window.IsActive) ?? lifetime?.MainWindow
+        Window window = DropdownWindow.Lasting(lifetime?.Windows.FirstOrDefault(window => window.IsActive)) ?? lifetime?.MainWindow
             ?? throw new InvalidOperationException("No window is available for a file dialog.");
         return window.StorageProvider;
     }

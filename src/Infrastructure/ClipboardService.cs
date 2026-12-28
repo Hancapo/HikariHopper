@@ -175,7 +175,7 @@ public sealed class AvaloniaClipboardService : IClipboardService
     private static Window? Window()
     {
         var lifetime = Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
-        return lifetime?.Windows.FirstOrDefault(window => window.IsActive) ?? lifetime?.MainWindow;
+        return Views.Controls.DropdownWindow.Lasting(lifetime?.Windows.FirstOrDefault(window => window.IsActive)) ?? lifetime?.MainWindow;
     }
 
     private static IClipboard? Clipboard() => Window()?.Clipboard;
