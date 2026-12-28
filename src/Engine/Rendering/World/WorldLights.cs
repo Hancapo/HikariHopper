@@ -29,7 +29,22 @@ internal static class LocalLightFlags
 
     /// <summary>Its colour times the directional light's (the sun's or the moon's).</summary>
     public const uint FromSun = 16;
+
+    /// <summary>It fades by the inverse square of the distance (RDR2's).</summary>
+    public const uint InverseSquare = 32;
+
+    /// <summary>The sky's light it takes (<see cref="LocalLightShape.Sky"/>) is times its own, rather than in its place.</summary>
+    public const uint TimesSky = 64;
 }
+
+/// <summary>How a light fades and goes round a surface where its game says more than a reach and an exponent (RDR2's).</summary>
+/// <param name="Bias">What's added to the square of the distance it fades by.</param>
+/// <param name="InnerScale">The light near it, by the square of the distance: times this,</param>
+/// <param name="InnerOffset">and plus this, from nought to one.</param>
+/// <param name="FacingScale">How a surface takes it, by the cosine it faces it at: times this,</param>
+/// <param name="FacingOffset">and plus this.</param>
+/// <param name="Sky">How much of the sky's light it takes, and how much of its strength and its colour that gives.</param>
+internal readonly record struct LocalLightShape(float Bias, float InnerScale, float InnerOffset, float FacingScale, float FacingOffset, Vector3 Sky);
 
 /// <summary>
 /// A finite light, in the world's Z-up coordinates (RedFury's LocalLight, copied): distances in the
@@ -59,7 +74,7 @@ internal readonly record struct LocalLight
     /// <summary>The cosine of its outer half-angle, where the cone reaches nothing.</summary>
     public float OuterCos { get; }
 
-    /// <summary>The exponent max(1 - distance / radius, 0) is raised to.</summary>
+    /// <summary>The exponent max(1 - distance / radius, 0) is raised to, or as its game's shader has it.</summary>
     public float FalloffExponent { get; }
 
     /// <summary>A capsule's length along its direction; nought for the others.</summary>
@@ -67,6 +82,9 @@ internal readonly record struct LocalLight
 
     /// <summary>How it's drawn beyond its shape (<see cref="LocalLightFlags"/>); none by default.</summary>
     public uint Flags { get; init; }
+
+    /// <summary>How it fades and goes round a surface beyond that; none by default.</summary>
+    public LocalLightShape Shape { get; init; }
 
     /// <summary>The hours it's on, a bit each (GTA V's, <see cref="TimeFade"/>); every hour by default.</summary>
     public uint TimeFlags { get; init; } = (1u << 24) - 1;
@@ -161,8 +179,8 @@ internal readonly record struct LocalLight
 /// </summary>
 internal sealed class LocalLightFrame
 {
-    // Each light 112 bytes (28 floats), as Scene/light.hlsl's LocalLight.
-    internal const int Floats = 28, Bytes = Floats * 4;
+    // Each light 144 bytes (36 floats), as Scene/light.hlsl's LocalLight.
+    internal const int Floats = 36, Bytes = Floats * 4;
     internal const int Capacity = 512, Columns = 32, Rows = 18, Slices = 24, Clusters = Columns * Rows * Slices, IndexCapacity = 1 << 19,
         LightBytes = Capacity * Bytes, TileWords = Clusters * 2 + IndexCapacity, TileBytes = TileWords * 4;
 
@@ -284,6 +302,9 @@ internal sealed class LocalLightFrame
             light.Tangent.CopyTo(target[24..]);
             target[27] = textureLayer + 1;
         }
+        LocalLightShape shape = light.Shape;
+        new Vector4(shape.Bias, shape.InnerScale, shape.InnerOffset, shape.FacingScale).CopyTo(target[28..]);
+        new Vector4(shape.FacingOffset, shape.Sky.X, shape.Sky.Y, shape.Sky.Z).CopyTo(target[32..]);
     }
 
     internal static bool Project(in LocalLight light, Vector3 eye, Vector3 forward, Vector3 right, Vector3 up, float near, float aspect,
@@ -619,6 +640,7 @@ internal sealed record WorldLightBinding(IReadOnlyList<LocalLight> Lights, IRead
 
         void BindDefinition(WorldLightDefinition definition, DrawableLightCorona? corona = null, DrawableLightRules? rules = null, int index = 0)
         {
+            rules ??= definition.Rules;
             // An override replaces the whole definition, its hours included. A light with the game's rules is on by them
             // (GTA V's kept through the last minute before an hour it comes on at, which it fades in over).
             if (hour is { } h && !(rules is null ? ActiveAt(definition, h) : rules.OnDuring(index, definition, h)))

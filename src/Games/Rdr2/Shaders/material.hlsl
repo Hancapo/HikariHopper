@@ -232,43 +232,90 @@ float diffuse_burley(float ndotv, float ndotl, float ldoth, float roughness)
     return light * view * energy_factor / PI;
 }
 
-// Unshadowed local direct light (RedFury's, copied): Scene/light.hlsl's local lights, for a model in the viewer and the
-// world alike. The CPU's conservative clusters of the view bound the light loop; exact radial and cone rejection happens here,
-// blended surfaces included.
+// How much of a local light is left at a distance from it, given squared, as the game fades it: by its exponent as Schlick's
+// quick power has it, or by the inverse square of the distance, both gone at its reach.
+float local_falloff(LocalLight light, float square)
+{
+    float reach = light.position_radius.w * light.position_radius.w, faded;
+    if ((uint(light.flags_specular.x) & LOCAL_LIGHT_INVERSE_SQUARE) != 0u) {
+        float share = square / reach;
+        faded = max(1.0 - share * share, 0.0);
+        faded = faded * faded / max(square + light.shape.x, 0.0001);
+    } else {
+        faded = saturate(1.0 - (square + light.shape.x) / reach);
+        faded /= max(lerp(light.outer_falloff.y + 0.0001, 1.0, faded), 0.01);
+    }
+    // None right by it, where it says so.
+    faded *= saturate(square * light.shape.y + light.shape.z);
+    return faded;
+}
+
+// A local light's colour by its strength. The light of a window takes the sky's from behind it, times its own or in its
+// place, its colour kept as bright as its own.
+float3 local_light_colour(LocalLight light)
+{
+    float3 colour = light.colour_type.rgb;
+    float taken = light.facing_sky.y;
+    if (taken <= 0.0 || !rdr2_sky_lit()) {
+        return colour;
+    }
+    bool spot = light.colour_type.w > 0.5 && light.colour_type.w < 1.5;
+    float3 sky = (spot ? rdr2_ambient_cube(-light.direction_inner.xyz)
+        : (rdr2_sky_ambient(0u) + rdr2_sky_ambient(1u) + rdr2_sky_ambient(2u) + rdr2_sky_ambient(3u) + rdr2_sky_ambient(4u) + rdr2_sky_ambient(5u)) / 6.0);
+    if (rdr2_ambient_mapped()) {
+        sky *= ambient_maps.world.w;
+    }
+    float strength = max(max(colour.r, max(colour.g, colour.b)), 0.0001), of_sky = length(sky);
+    float3 own = colour / strength, mixed = sky / max(of_sky, 0.0001);
+    float mixed_strength = taken * of_sky;
+    if ((uint(light.flags_specular.x) & LOCAL_LIGHT_TIMES_SKY) != 0u) {
+        mixed *= own;
+        mixed_strength = strength * lerp(1.0, of_sky, saturate(taken));
+    }
+    mixed /= max(max(mixed.r, max(mixed.g, mixed.b)), 0.0001);
+    return lerp(own, mixed, light.facing_sky.w) * lerp(strength, mixed_strength, light.facing_sky.z);
+}
+
+// Unshadowed local direct light: Scene/light.hlsl's local lights, in the world. The CPU's conservative clusters of the view
+// bound the light loop; exact radial and cone rejection happens here, blended surfaces included.
 float3 local_irradiance(float2 pixel, float3 position, float3 n, float3 v, float3 base_colour, float3 f0, float roughness, float metallic, float specular_scale, float edge_strength)
 {
     uint2 list = local_light_list();
     float ndotv = max(dot(n, v), 0.0001);
+    // What doesn't light this side of the walls.
+    uint elsewhere = (shaded_room.w > 0.5 ? LOCAL_LIGHT_EXTERIOR_ONLY : LOCAL_LIGHT_INTERIOR_ONLY);
     float3 radiance = (float3)0.0;
     for (uint i = 0u; i < list.y; i++) {
-        {
-            LocalLight light = local_lights.Load<LocalLight>((local_light_tiles.Load<uint>((list.x + i) * 4)) * sizeof(LocalLight));
-            float3 delta = local_light_point(light) - position;
-            float distance = length(delta);
-            if (distance >= light.position_radius.w) { continue; }
-            float3 l = delta / max(distance, 0.0001);
-            float ndotl = max(dot(n, l), 0.0);
-            if (ndotl <= 0.0) { continue; }
-            float attenuation = pow(max(1.0 - distance / light.position_radius.w, 0.0), light.outer_falloff.y);
-            if (light.colour_type.w > 0.5 && light.colour_type.w < 1.5) {
-                float cosine = dot(-l, light.direction_inner.xyz);
-                float inner = light.direction_inner.w;
-                float outer = light.outer_falloff.x;
-                if (cosine < outer) { continue; }
-                if (inner > outer) {
-                    float cone = clamp((cosine - outer) / (inner - outer), 0.0, 1.0);
-                    attenuation *= cone * cone * (3.0 - 2.0 * cone);
-                }
-            }
-            float3 half_sum = v + l;
-            float3 h = half_sum / max(length(half_sum), 0.0001);
-            float3 fresnel = lerp(f0, fresnel_schlick(max(dot(h, v), 0.0), f0), edge_strength);
-            float3 specular = distribution_ggx(n, h, roughness)
-                * visibility_smith_schlick(ndotv, ndotl, roughness) * fresnel * specular_scale;
-            float3 diffuse = (1.0 - metallic) * base_colour
-                * diffuse_burley(ndotv, ndotl, max(dot(l, h), 0.0), roughness);
-            radiance += (diffuse + specular) * light.colour_type.rgb * ndotl * attenuation;
+        LocalLight light = local_lights.Load<LocalLight>((local_light_tiles.Load<uint>((list.x + i) * 4)) * sizeof(LocalLight));
+        uint flags = uint(light.flags_specular.x);
+        float3 delta = local_light_point(light) - position;
+        float square = dot(delta, delta);
+        if ((flags & elsewhere) != 0u || square >= light.position_radius.w * light.position_radius.w
+            || dot(light.cull_plane, float4(position, 1.0)) < 0.0) {
+            continue;
         }
+        float3 l = delta / max(sqrt(square), 0.0001);
+        float facing = dot(n, l), taken = saturate(facing * light.shape.w + light.facing_sky.x), ndotl = max(facing, 0.0);
+        if (taken <= 0.0 && ndotl <= 0.0) {
+            continue;
+        }
+        float attenuation = local_falloff(light, square);
+        if (light.colour_type.w > 0.5 && light.colour_type.w < 1.5) {
+            float cone = saturate((dot(-l, light.direction_inner.xyz) - light.outer_falloff.x) / max(light.direction_inner.w - light.outer_falloff.x, 0.000001));
+            attenuation *= cone * cone;
+        }
+        if (attenuation <= 0.0) {
+            continue;
+        }
+        float3 half_sum = v + l;
+        float3 h = half_sum / max(length(half_sum), 0.0001);
+        float3 fresnel = lerp(f0, fresnel_schlick(max(dot(h, v), 0.0), f0), edge_strength);
+        float highlight = ((flags & LOCAL_LIGHT_NO_SPECULAR) != 0u ? 0.0 : light.flags_specular.y * ndotl);
+        float3 specular = distribution_ggx(n, h, roughness)
+            * visibility_smith_schlick(ndotv, max(ndotl, 0.0001), roughness) * fresnel * specular_scale;
+        float3 diffuse = (1.0 - metallic) * base_colour
+            * diffuse_burley(ndotv, ndotl, max(dot(l, h), 0.0), roughness);
+        radiance += (diffuse * taken + specular * highlight) * local_light_colour(light) * attenuation;
     }
     return radiance;
 }
