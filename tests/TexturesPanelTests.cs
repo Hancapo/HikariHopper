@@ -183,6 +183,10 @@ public sealed class TexturesPanelTests : IDisposable
         Assert.False(viewer.Shortcut('X'));
         viewer.Escape();
         Assert.False(viewer.TextureLarge);
+        // Its own mark closes it too.
+        viewer.ShowTexture(true);
+        viewer.Stage.CloseButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.False(viewer.TextureLarge);
 
         // Gone, there is nothing left to show large.
         viewer.ShowTexture(true);

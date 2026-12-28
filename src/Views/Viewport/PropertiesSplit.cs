@@ -77,28 +77,17 @@ internal sealed class PropertiesSplit : DockPanel
         set => Divider.IsVisible = properties.IsVisible = value;
     }
 
-    /// <summary>How much less the properties take than they are left at, while part of them isn't shown.</summary>
-    public double Less
-    {
-        get;
-        set
-        {
-            field = value;
-            Fit();
-        }
-    }
-
     /// <summary>Sets how tall the properties are, as dragging the line does: both keep some room.</summary>
     internal void Resize(double to)
     {
-        height.Value = Math.Max(60, to) + Less;
+        height.Value = Math.Max(60, to);
         Fit();
     }
 
     /// <summary>As the last list that shares the height left it.</summary>
     internal void Fit()
     {
-        double wanted = Math.Max(60, height.Value - Less);
+        double wanted = Math.Max(60, height.Value);
         properties.Height = Bounds.Height > 0 ? Math.Clamp(wanted, 0, Math.Max(60, Bounds.Height - 150)) : wanted;
     }
 
