@@ -140,10 +140,10 @@ internal sealed class DropdownWindow : Window
     }
 
     /// <summary>
-    /// Opens <paramref name="body"/> under <paramref name="anchor"/>, its right edge on the anchor's, <paramref name="gap"/>
-    /// below it, or above it where the screen ends sooner; none when the anchor isn't in a window.
+    /// Opens <paramref name="body"/> under <paramref name="anchor"/>, its right edge on the anchor's, or its left edge with
+    /// <paramref name="left"/>, <paramref name="gap"/> below it, or above it where the screen ends sooner; none when the anchor isn't in a window.
     /// </summary>
-    public static DropdownWindow? OpenUnder(Control anchor, Control body, double gap)
+    public static DropdownWindow? OpenUnder(Control anchor, Control body, double gap, bool left = false)
     {
         if (TopLevel.GetTopLevel(anchor) is not Window owner)
             return null;
@@ -157,7 +157,8 @@ internal sealed class DropdownWindow : Window
         double top = corner.Y + gap * scale, above = corner.Y - (anchor.Bounds.Height + gap + tall) * scale;
         if (owner.Screens.ScreenFromPoint(corner)?.WorkingArea is { } screen && top + tall * scale > screen.Bottom && above >= screen.Y)
             top = above;
-        dropdown.Position = new PixelPoint((int)Math.Round(corner.X - (width - margin.Right) * scale), (int)Math.Round(top - margin.Top * scale));
+        double x = left ? corner.X - (anchor.Bounds.Width + margin.Left) * scale : corner.X - (width - margin.Right) * scale;
+        dropdown.Position = new PixelPoint((int)Math.Round(x), (int)Math.Round(top - margin.Top * scale));
         dropdown.ShowOver(owner);
         return dropdown;
     }

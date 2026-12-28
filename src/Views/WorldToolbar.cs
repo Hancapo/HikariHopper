@@ -11,7 +11,8 @@ namespace HikariHopper.Views;
 /// <summary>
 /// The World side's toolbar. Down the left of its view, <see cref="Tools"/>: select, move, rotate and scale, and
 /// under them the button that has what's selected follow the pointer. Over its top,
-/// this: whether the gizmo follows the world's axes or the placement's own and whether it snaps. At its top right,
+/// this: whether the gizmo follows the world's axes or the placement's own, and whether it snaps, each with an arrow
+/// for the rest of it. At its top right,
 /// <see cref="Camera"/>: the free camera and how the camera moves.
 /// Each group is a strip of segments, as the model viewer's tool strip is; the tool in hand and the switches that
 /// are on are pressed in. What it sets is <see cref="WorldToolSettings"/>'s.
@@ -22,6 +23,7 @@ internal sealed class WorldToolbar : Border
     private readonly ChromeToolButton space;
     private readonly ChromeToolButton snap;
     private readonly ChromeToolButton free;
+    private readonly Dropdown spaceOptions;
     private readonly Dropdown snapOptions;
     private readonly Dropdown cameraOptions;
     private WorldCameraOptions? camera;
@@ -41,10 +43,13 @@ internal sealed class WorldToolbar : Border
         Tools = new StackPanel { Spacing = 6, Children = { held, Group(Orientation.Vertical, Place) } };
         Avalonia.Controls.Documents.TextElement.SetForeground(Tools, Ui.Theme.Text);
         space = Button("globe", "World axes", () => WorldToolSettings.Local = !WorldToolSettings.Local);
+        SpaceOptionsButton = Button("caretDown", "Orientation", () => spaceOptions!.Toggle());
+        spaceOptions = new Dropdown(SpaceOptionsButton, Spaces, under: space);
+        row.Children.Add(Group(Orientation.Horizontal, space, SpaceOptionsButton));
         snap = Button("snap", "Snap to steps", () => WorldToolSettings.Snap = !WorldToolSettings.Snap);
         OptionsButton = Button("caretDown", "Snap and placement options", () => snapOptions!.Toggle());
         snapOptions = new Dropdown(OptionsButton, () => new WorldSnapOptions());
-        row.Children.Add(Group(Orientation.Horizontal, space, snap, OptionsButton));
+        row.Children.Add(Group(Orientation.Horizontal, snap, OptionsButton));
         free = Button("camera", "Free camera", () => WorldToolSettings.FreeCamera = !WorldToolSettings.FreeCamera);
         free.IconSize = 16;
         CameraOptionsButton = Button("caretDown", "Camera options", () => cameraOptions!.Toggle());
@@ -98,6 +103,13 @@ internal sealed class WorldToolbar : Border
     /// <summary>A tool's button; for tests.</summary>
     internal ChromeToolButton ToolButton(WorldTool tool) => tools[tool];
 
+    /// <summary>The switch between the world's axes and the object's own; for tests.</summary>
+    internal ChromeToolButton SpaceButton => space;
+
+    internal ChromeToolButton SpaceOptionsButton { get; }
+
+    internal DropdownWindow? SpaceOptionsWindow => spaceOptions.Window;
+
     /// <summary>The snap switch; for tests.</summary>
     internal ChromeToolButton SnapButton => snap;
 
@@ -112,8 +124,29 @@ internal sealed class WorldToolbar : Border
 
     internal DropdownWindow? CameraOptionsWindow => cameraOptions.Window;
 
+    // The axes to choose from.
+    private ChoiceFrame Spaces()
+    {
+        var rows = new StackPanel { Width = 104 };
+        foreach (bool local in new[] { false, true })
+        {
+            var row = new ChoiceRow(local ? "Local" : "World", WorldToolSettings.Local == local, icon: ChromeIcon.Names[SpaceIcon(local)]);
+            row.Triggered += () =>
+            {
+                spaceOptions.Window?.Close();
+                WorldToolSettings.Local = local;
+            };
+            rows.Children.Add(row);
+        }
+        return new ChoiceFrame(rows);
+    }
+
+    private static string SpaceIcon(bool local) => local ? "space-local" : "globe";
+
     private void CloseDropdowns(ChromeToolButton? but = null)
     {
+        if (but != SpaceOptionsButton)
+            spaceOptions.Window?.Close();
         if (but != OptionsButton)
             snapOptions.Window?.Close();
         if (but != CameraOptionsButton)
@@ -124,12 +157,14 @@ internal sealed class WorldToolbar : Border
     private sealed class Dropdown
     {
         private readonly ChromeToolButton button;
-        private readonly Func<WorldOptions> make;
+        private readonly Func<Control> make;
+        private readonly Control? under;
         private long closedAt;
 
-        public Dropdown(ChromeToolButton button, Func<WorldOptions> make)
+        // Its right edge on the arrow's, or its left one on what it's given to be under.
+        public Dropdown(ChromeToolButton button, Func<Control> make, Control? under = null)
         {
-            (this.button, this.make) = (button, make);
+            (this.button, this.make, this.under) = (button, make, under);
             button.Width = 20;
             button.IconSize = 12;
         }
@@ -146,13 +181,13 @@ internal sealed class WorldToolbar : Border
             // A click on the arrow may already have dismissed the window on pointer down.
             if (Ui.MotionClock.Since(closedAt).TotalMilliseconds < 400 || TopLevel.GetTopLevel(button) is not Window overlay)
                 return;
-            WorldOptions options = make();
-            Window = DropdownWindow.OpenUnder(button, options, 4);
+            Control options = make();
+            Window = DropdownWindow.OpenUnder(under ?? button, options, options is ChoiceFrame ? 3 : 4, left: under is not null);
             if (Window is null)
                 return;
             Set(button, true);
             overlay.PropertyChanged += OverlayChanged;
-            Window.Closing += (_, _) => options.FinishTyping();
+            Window.Closing += (_, _) => (options as WorldOptions)?.FinishTyping();
             Window.Closed += (_, _) =>
             {
                 overlay.PropertyChanged -= OverlayChanged;
@@ -175,10 +210,11 @@ internal sealed class WorldToolbar : Border
         foreach (var (tool, button) in tools)
             Set(button, WorldToolSettings.Tool == tool);
         bool local = WorldToolSettings.Local;
-        space.IconKind = local ? "space-local" : "globe";
+        space.IconKind = SpaceIcon(local);
         ThemedToolTip.Set(space, local ? "Local axes: along the object’s own. Click for the world’s" : "World axes. Click for the object’s own");
         AutomationProperties.SetName(space, local ? "Local axes" : "World axes");
         Set(space, false);
+        Set(SpaceOptionsButton, SpaceOptionsWindow is not null);
         Set(snap, WorldToolSettings.Snap);
         Set(OptionsButton, OptionsWindow is not null);
         Set(free, WorldToolSettings.FreeCamera);
