@@ -48,6 +48,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 #### GTA V
 
 - Fixed interiors being too dark or tinted: their walls, floors and ceilings now take the light of the room and its lamps. The view’s exposure, fog and bloom follow the room you’re in, too. ([#590](https://github.com/Hancapo/HikariHopper/pull/590))
+- Fixed a crash in the shader parameters when clicking a value while typing in another.
 - Fixed most .yft files failing to save: nearly every vehicle, tuning part and prop from GTA V’s updates did. ([#603](https://github.com/Hancapo/HikariHopper/pull/603))
 - Fixed the wheels of vehicles and the cylinders of props missing from collisions. ([#601](https://github.com/Hancapo/HikariHopper/pull/601))
 - Fixed square dark patches on the ground at night in the world where there are many lamps, such as Vinewood. ([#589](https://github.com/Hancapo/HikariHopper/pull/589))
