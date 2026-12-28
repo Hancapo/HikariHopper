@@ -18,6 +18,9 @@ internal sealed class ViewportOverlay
 {
     private const int WmNcHitTest = 0x0084;
     private const nint HtTransparent = -1;
+    private const int WmSetFocus = 0x0007;
+    private const int WmLeftDown = 0x0201;
+    private const int WmLeftUp = 0x0202;
     private const uint WsExNoActivate = 0x08000000;
     private const uint WsExToolWindow = 0x00000080;
 
@@ -140,6 +143,12 @@ internal sealed class ViewportOverlay
     /// <summary>A tab at the foot of the view to clear when this strip won't fit beside it.</summary>
     public ViewportOverlay? BottomLeftTab { get; init; }
 
+    /// <summary>
+    /// Whether nothing in it is typed in: a click on it gives its window the keyboard, activated or not, and it goes
+    /// straight back to the 3D view, whose keys would do nothing until it was clicked.
+    /// </summary>
+    public bool LeavesKeyboard { get; set; }
+
     /// <summary>Whether it should show, while the viewport does.</summary>
     public bool IsWanted
     {
@@ -239,8 +248,19 @@ internal sealed class ViewportOverlay
             Win32Properties.AddWindowStylesCallback(created, (style, exStyle) => (style, exStyle | WsExNoActivate | WsExToolWindow));
             // Where nothing of it is, the pointer goes through to the viewport, which is the window under it on this
             // thread.
+            bool pressed = false;
             Win32Properties.AddWndProcHookCallback(created, (nint hwnd, uint message, nint wParam, nint lParam, ref bool handled) =>
             {
+                if (message is WmLeftDown or WmLeftUp)
+                    pressed = message == WmLeftDown;
+                // Once the click is done, as a button let go of without the keyboard isn't clicked; and only if this still
+                // has it, not something the click opened.
+                if (message is WmSetFocus or WmLeftUp && ((ViewportOverlay)created.Tag!) is { LeavesKeyboard: true, viewport: ViewportHost view })
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    {
+                        if (!pressed)
+                            view.TakeKeyboardFrom(hwnd);
+                    }, Avalonia.Threading.DispatcherPriority.Input);
                 if (message != WmNcHitTest)
                     return 0;
                 var screen = new PixelPoint((short)(lParam.ToInt64() & 0xFFFF), (short)((lParam.ToInt64() >> 16) & 0xFFFF));

@@ -147,6 +147,8 @@ internal sealed partial class WorldView : UserControl
         crosshair = new ViewportOverlay(Viewport, Crosshair(), left: null);
         Viewport.LookHeldChanged += () => Dispatcher.UIThread.Post(() => crosshair.IsWanted = Viewport.LookHeld);
         stripOverlay = new ViewportOverlay(Viewport, Strip, left: null, bottom: Ui.Theme.ToolStripInset) { BottomLeftTab = BrowserOverlay };
+        foreach (ViewportOverlay buttons in new[] { toolbarOverlay, toolsOverlay, cameraOverlay, BrowserOverlay, MapsOverlay, PropertiesOverlay })
+            buttons.LeavesKeyboard = true;
         Viewport.ShortcutPressed += Shortcut;
         Pattern = new RailPattern { IsRunning = false };
         Loading = new LoadingOverlay { Background = Avalonia.Media.Brushes.Transparent, Detail = "Preparing the world" };
