@@ -422,6 +422,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
         OrbitCamera camera = renderer.Camera;
         float hours = renderer.Hours;
         Vector3 sun = DayCycle.SunDirection(hours, renderer.Sky), moon = DayCycle.MoonDirection(hours, renderer.Sky);
+        Sky.Enter(camera.Eye, Ambient?.Boxes.Indoors(camera.Eye) ?? 0);
         Sky.Write(values, hours, sun, moon, camera.Eye, renderer.SceneTime.TotalSeconds);
         // The camera's rays, for the aerial perspective.
         values[Rdr2Sky.CameraRays] = new Vector4(camera.Forward, Sky.AerialFarClip);
@@ -610,7 +611,9 @@ internal sealed class Rdr2WorldPasses : WorldPasses
         settings[2] = new Vector4(exposure.Min, exposure.Max, 0, 0);
         settings[3] = new Vector4(exposure.StepMult, exposure.MaxStep, exposure.MinStep, exposure.Threshold);
         settings[4] = exposure.BlendCurve;
-        settings[5] = new Vector4(exposure.BlendWeight, exposure.Tweak + tweak, exposure.CubemapAmount, 0);
+        settings[5] = new Vector4(exposure.BlendWeight, exposure.Tweak + tweak,
+            // What the game's probe round the camera shows in a room is the room, as the frame does; the viewer's is the sky.
+            exposure.CubemapAmount * (1 - (Ambient?.Boxes.Indoors(renderer.Camera.Eye) ?? 0)), 0);
         settings[6] = exposure.SpotMeter;
         settings[7] = new Vector4(exposure.Lowlights, exposure.Highlights, exposure.AbsoluteMin, 0);
         return true;

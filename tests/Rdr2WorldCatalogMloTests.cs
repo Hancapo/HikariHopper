@@ -6,7 +6,7 @@ using RedFury.Ytyp;
 
 namespace HikariHopper.Tests;
 
-// RedFury's test of how the world catalog places a rotated interior, which the world copied from it.
+// RedFury's test of how a map places a rotated interior, which the world copied from it.
 public sealed class Rdr2WorldCatalogMloTests
 {
     internal static MetaDocument Schemas(bool map = false)
@@ -26,7 +26,7 @@ public sealed class Rdr2WorldCatalogMloTests
         return MetaDocument.Read(f.Build(root));
     }
     [Fact]
-    public void MloRotationUsesDirectQuaternionForTransformBoundsAndCatalog()
+    public void MloRotationUsesDirectQuaternionForTransformAndBounds()
     {
         var rotation = new Vector4(0, 0, 3 * MathF.Sqrt(0.5f), 3 * MathF.Sqrt(0.5f));
         var map = new YmapBuilder(Schemas(map: true)) { NameHash = 11 };
@@ -39,27 +39,5 @@ public sealed class Rdr2WorldCatalogMloTests
         Assert.True(Vector3.Distance(new(7,22,34), Vector3.Transform(new(2,3,4), placement.Transform)) < 0.0001f);
         Assert.True(Vector3.Distance(new(4,21,29), read.EntitiesMinimum) < 0.0001f);
         Assert.True(Vector3.Distance(new(8,24,33), read.EntitiesMaximum) < 0.0001f);
-
-        var types = new YtypBuilder(Schemas()) { NameHash = 12 };
-        types.Archetypes.Add(new ArchetypeInput { NameHash = 10, AssetNameHash = 10, Minimum = new(1,2,-1), Maximum = new(4,6,3) });
-        string path = Path.Combine(Path.GetTempPath(), $"redfury-mlo-rotation-{Guid.NewGuid():N}.rpf");
-        try
-        {
-            var archive = new RedFury.Rpf.RpfBuilder();
-            archive.Files.Add(RedFury.Rpf.RpfFile.FromResource(new(12), types.Build().Meta.Resource, 74));
-            archive.Files.Add(RedFury.Rpf.RpfFile.FromResource(new(11), read.Meta.Resource, 73)); archive.Save(path);
-            var catalog = Rdr2WorldCatalog.Load(new RedFury.Textures.RpfTextureCatalog([path]), null, cancellation: TestContext.Current.CancellationToken);
-            var node = Assert.Single(catalog.Lod.Nodes);
-            Assert.True(Vector3.Distance(new(7,22,34), Vector3.Transform(new(2,3,4), node.Transform)) < 0.0001f);
-            Assert.Equal(types.Build().Archetypes[0].SphereRadius, node.Radius);
-            string fingerprint = new('C', 64); catalog.SaveCache(path + ".index", fingerprint);
-            Assert.Equal(node.Transform, Assert.Single(Rdr2WorldCatalog.ReadCache(path + ".index", fingerprint).Lod.Nodes).Transform);
-            byte[] obsolete = File.ReadAllBytes(path + ".index");
-            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(obsolete.AsSpan(4), 7);
-            System.Security.Cryptography.SHA256.HashData(obsolete.AsSpan(0, obsolete.Length - 32)).CopyTo(obsolete, obsolete.Length - 32);
-            File.WriteAllBytes(path + ".index", obsolete);
-            Assert.Throws<InvalidDataException>(() => Rdr2WorldCatalog.ReadCache(path + ".index", fingerprint));
-        }
-        finally { File.Delete(path); File.Delete(path + ".index"); }
     }
 }

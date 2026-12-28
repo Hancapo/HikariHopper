@@ -120,6 +120,8 @@ struct MaterialVertexOutput {
     float hemisphere : LOC11;
     // Its placement's level of detail fade in a world (Scene/light.hlsl's lod_fade_keeps): none in the viewer.
     nointerpolation float2 lod_fade : LOC12;
+    // One for a placement in an interior in a world (Scene/light.hlsl's shaded_room).
+    nointerpolation float room : LOC13;
 };
 
 MaterialVertexOutput material_vertex_geometry(MaterialVertexInput input)
@@ -1119,8 +1121,11 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
             ambient_visibility *= input.colour.r;
         }
         ambient_visibility *= ambient_visibility;
-        float open = rdr2_place_openness(input.world_position + scene.origin.xyz, n);
+        float open = rdr2_place_openness(input.world_position + scene.origin.xyz, n, shaded_room.w > 0.5);
         ambient = rdr2_ambient_light(input.world_position, n, open) * ambient_visibility;
+        if (shaded_room.w > 0.5) {
+            ambient += rdr2_room_ambient(n);
+        }
         open *= ambient_visibility;
         sun = rdr2_open_sun(open);
         open_reflection = rdr2_open_reflection(open, length(input.world_position - rdr2_eye()));
@@ -1137,6 +1142,12 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     // cosine-convolved harmonics along the reflection (Karis-style roughness blend) instead of
     // mirroring the bright Mie halo around the sun onto rough ground.
     float3 prefiltered = rdr2_sky(reflected, roughness);
+    if (rdr2_ambient_mapped() && shaded_room.w > 0.5) {
+        // An interior reflects itself, not the sky: what light there is at the place from the way that's reflected.
+        prefiltered = rdr2_ambient_light(input.world_position, reflected, rdr2_place_openness(input.world_position + scene.origin.xyz, reflected, true))
+            + rdr2_room_ambient(reflected);
+        open_reflection = ambient_visibility;
+    }
     if (!rdr2_ambient_mapped()) {
         prefiltered = lerp(prefiltered, sky_irradiance(reflected), smoothstep(0.05, 0.55, roughness));
     }

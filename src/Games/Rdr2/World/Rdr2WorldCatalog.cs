@@ -20,9 +20,46 @@ internal sealed partial class Rdr2WorldCatalog
     public IReadOnlyList<string> Diagnostics { get; }
     /// <summary>Excludes manually streamed maps.</summary>
     public int MapCount { get; }
-    private Rdr2WorldCatalog(WorldLodNode[] nodes, Vector3 start, int maps, List<string> diagnostics)
-    { Lod = new(nodes); StartPosition = start; MapCount = maps; diagnostics.AddRange(Lod.Diagnostics); Diagnostics = diagnostics.AsReadOnly(); }
+    /// <summary>What's in the interiors: where each placement is among its interior's objects.</summary>
+    public IReadOnlyDictionary<WorldEntityId, int> Interiors { get; }
+    /// <summary>The interiors placed, with their rooms.</summary>
+    public IReadOnlyList<Rdr2PlacedInterior> Rooms { get; }
+    private Rdr2WorldCatalog(WorldLodNode[] nodes, Dictionary<WorldEntityId, int> interiors, Rdr2PlacedInterior[] rooms, Vector3 start, int maps, List<string> diagnostics)
+    { Lod = new(nodes); Interiors = interiors; Rooms = rooms; StartPosition = start; MapCount = maps; diagnostics.AddRange(Lod.Diagnostics); Diagnostics = diagnostics.AsReadOnly(); }
     private sealed record Archetype(WorldAssetKey Asset, Vector3 Center, float Radius, float Distance, ulong Flags, WorldLightSet Lights, uint TimeFlags);
+    // An object of a map or an interior, as they place it.
+    private readonly record struct PlacedObject(uint Archetype, Vector3 Position, Vector4 Rotation, float ScaleXY, float ScaleZ, float Distance, uint Flags, uint Tint, WorldLightSet Lights)
+    {
+        public PlacedObject(WorldReader reader, MetaObject v) : this(v.ReadUInt32(0xA023A02C), v.ReadVector3(0x01166164), v.ReadVector4(0x77DD4010),
+            v.ReadSingle(0x9CA32637), v.ReadSingle(0x10FB7C42), v.ReadSingle(0xBF74DFA7), v.ReadUInt32(0x67D26872), v.ReadUInt32(0x3C852527), ReadLights(reader, v)) { }
+        /// <summary>Its node, which has a parent and children only as the caller gives it; null where it can't be placed.</summary>
+        public WorldLodNode? Node(WorldEntityId id, WorldEntityId? parent, Archetype type, Matrix4x4 within)
+        {
+            var transform = WorldPlacement.ComposeTransform(Position, Rotation, ScaleXY, ScaleZ) * within;
+            var center = Vector3.Transform(type.Center, transform); float radius = type.Radius * Math.Max(Math.Abs(ScaleXY), Math.Abs(ScaleZ));
+            float distance = Distance <= 0 ? type.Distance : Distance;
+            if (!float.IsFinite(distance) || distance <= 0 || !float.IsFinite(center.LengthSquared()) || !float.IsFinite(radius) || radius < 0) return null;
+            return new(id, parent, type.Asset, transform, center, radius, Math.Min(distance, 30000), 0, 0)
+            { EntityFlags = Flags, TintValue = Tint, ArchetypeFlags = type.Flags, TimeFlags = type.TimeFlags, ArchetypeLights = type.Lights, EntityLights = Lights };
+        }
+    }
+    /// <summary>An interior's rooms but the first, which is the outside: each round its objects and its openings.</summary>
+    private static Rdr2Room[] ReadRooms(WorldReader reader, MetaObject interior, PlacedObject[] objects)
+    {
+        var portals = reader.Structures(interior, 0x89F7E992, 0x995072CA);
+        var rooms = new List<Rdr2Room>();
+        foreach (var (room, number) in reader.Structures(interior, 0xCD20D7A8, 0x0B1811F1).Select((room, number) => (room, (uint)number)).Skip(1))
+        {
+            Vector3[] points = [.. reader.Meta.ReadUInt32Array(reader.Array(room, 0x8E05312C)).Where(at => at < objects.Length).Select(at => objects[at].Position),
+                .. portals.Where(portal => portal.ReadUInt32(0xF470D2FD) == number || portal.ReadUInt32(0x9B649621) == number)
+                    .SelectMany(portal => reader.Meta.ReadVector3Array(reader.Array(portal, 0x4F42AEB3)))];
+            if (points.Length > 0)
+                rooms.Add(new(points.Aggregate(Vector3.Min), points.Aggregate(Vector3.Max), room.ReadUInt32(0xA261E0A9), room.ReadUInt32(0xC208509C)));
+        }
+        return [.. rooms];
+    }
+    private static readonly uint NoPlant = RedFury.Hashing.Jenkins.Hash("dummy_gfx_test");
+
     private static WorldLightSet ReadLights(WorldReader reader, MetaObject owner)
     {
         List<WorldLightDefinition>? primary = null, secondary = null;
@@ -48,6 +85,11 @@ internal sealed partial class Rdr2WorldCatalog
         IReadOnlyList<string> sourceDiagnostics, Rdr2Crypto? crypto, Action<string>? progress = null, CancellationToken cancellation = default,
         Action<Rdr2WorldCatalog>? publish = null, Action? interleave = null)
     {
+        // The interiors' archetypes: the objects in each, without the sets of them that only the game's scripts turn on.
+        var interiorObjects = new Dictionary<uint, (PlacedObject[] Objects, Rdr2Room[] Rooms)>();
+        // What each map has in interiors, and how many more children that gives the models they're the detail of.
+        var inside = new Dictionary<uint, Dictionary<WorldEntityId, int>>(); var adopted = new Dictionary<uint, Dictionary<WorldEntityId, int>>();
+        var rooms = new Dictionary<uint, List<Rdr2PlacedInterior>>();
         var archetypes = new Dictionary<uint, Archetype>(); var diagnostics = new List<string>(sourceDiagnostics);
         using var files = new MapFiles(crypto, cancellation);
         var loadedTypes = new HashSet<TextureAssetLocation>();
@@ -75,11 +117,18 @@ internal sealed partial class Rdr2WorldCatalog
                     {
                         uint name = v.ReadUInt32(0xE6E17F14), hash = v.ReadUInt32(0x9A77C7C5), kind = v.ReadUInt32(0x069004B2);
                         byte ext = kind switch { 1 => 3, 2 => 2, 3 => 4, _ => 0 };
-                        if (ext == 0) continue;
+                        bool interior = v.Schema.NameHash == 0x10506455;
+                        if (ext == 0 && !interior) continue;
                         uint dictionary = v.ReadUInt32(0xFC1FB6FB);
                         if (archetypeRanks.TryGetValue(name, out int rank) && rank > typeRanks[location]) continue;
                         if (uses.TryGetValue(name, out var dependents)) pending.UnionWith(dependents);
                         archetypeRanks[name] = typeRanks[location];
+                        if (interior)
+                        {
+                            PlacedObject[] held = [.. reader.Objects(v, 0xCCAB9307).Select(value => new PlacedObject(reader, value))];
+                            interiorObjects[name] = (held, ReadRooms(reader, v, held));
+                            continue;
+                        }
                         archetypes[name] = new(new(ext == 4 && dictionary != 0 ? dictionary : hash, ext, ext == 4 ? hash : 0, v.ReadUInt32(0x75D215A1)),
                             v.ReadVector3(0xD61872FF), v.ReadSingle(0x82E8C5DE), v.ReadSingle(0xBF74DFA7), v.ReadUInt64(0xC067A638), ReadLights(reader, v),
                             v.Schema.NameHash == 0x76B0C56C ? v.ReadUInt32(0x8609D52C) : RedFury.Ytyp.TimeArchetype.AllHours);
@@ -117,33 +166,30 @@ internal sealed partial class Rdr2WorldCatalog
                         props = propBatches.Length;
                         grassBatches = reader.Structures(instances, 0x0F3773DD, 0x7C475B5D, optional: true); grass = grassBatches.Length;
                     }
+                    var placedInteriors = new List<(uint Archetype, Matrix4x4 Transform, float Distance, WorldEntityId? Parent)>();
                     foreach (var v in reader.Objects(root, 0xCCAB9307))
                     {
                         int entityIndex = index++;
                         uint archetypeHash = v.ReadUInt32(0xA023A02C);
                         if (!uses.TryGetValue(archetypeHash, out var dependents)) uses.Add(archetypeHash, dependents = []);
                         dependents.Add(name);
-                        bool interior = v.Schema.NameHash == 0x09CC28BE;
-                        if (interior) interiors++;
+                        if (v.Schema.NameHash == 0x09CC28BE)
+                        {
+                            placedInteriors.Add((archetypeHash, WorldPlacement.ComposeMloTransform(v.ReadVector3(0x01166164), v.ReadVector4(0x77DD4010)),
+                                v.ReadSingle(0xBF74DFA7), WorldLodGraph.ParentReference(name, parent, v.ReadInt32(0xD89231BD), v.ReadUInt32(0x67D26872))));
+                            continue;
+                        }
                         if (!archetypes.TryGetValue(archetypeHash, out var type)) { unsupported++; pending.Add(name); continue; }
-                        var pos = v.ReadVector3(0x01166164); var rot = v.ReadVector4(0x77DD4010);
-                        float xy = v.ReadSingle(0x9CA32637), z = v.ReadSingle(0x10FB7C42);
-                        var transform = interior
-                            ? WorldPlacement.ComposeMloTransform(pos, rot)
-                            : WorldPlacement.ComposeTransform(pos, rot, xy, z);
-                        var center = Vector3.Transform(type.Center, transform); float radius = type.Radius * (interior ? 1 : Math.Max(Math.Abs(xy), Math.Abs(z)));
-                        float distance = v.ReadSingle(0xBF74DFA7); if (distance <= 0) distance = type.Distance;
-                        if (!float.IsFinite(distance) || distance <= 0 || !float.IsFinite(center.LengthSquared()) || !float.IsFinite(radius) || radius < 0) { unsupported++; continue; }
-                        int pi = v.ReadInt32(0xD89231BD); uint flags = v.ReadUInt32(0x67D26872);
-                        WorldEntityId? parentId = WorldLodGraph.ParentReference(name, parent, pi, flags);
+                        var value = new PlacedObject(reader, v);
+                        WorldEntityId? parentId = WorldLodGraph.ParentReference(name, parent, v.ReadInt32(0xD89231BD), value.Flags);
+                        if (value.Node(new(name, entityIndex), parentId, type, Matrix4x4.Identity) is not { } node) { unsupported++; continue; }
                         float childDistance = v.ReadSingle(0xCA974BCD);
                         if (!float.IsFinite(childDistance)) childDistance = 0;
-                        nodes.Add(new(new(name, entityIndex), parentId, type.Asset, transform, center, radius, Math.Min(distance, 30000), childDistance,
-                            checked((int)v.ReadUInt32(0xA687AC89))) { EntityFlags = flags, TintValue = v.ReadUInt32(0x3C852527), ArchetypeFlags = type.Flags, TimeFlags = type.TimeFlags,
-                                ArchetypeLights = type.Lights, EntityLights = ReadLights(reader, v) });
+                        nodes.Add(node with { ChildDistance = childDistance, ExpectedChildren = checked((int)v.ReadUInt32(0xA687AC89)) });
+                        var pos = value.Position; float radius = node.Radius;
                         // Prefer a populated HD placement near the origin, never a whole-world SLOD center.
                         if (v.ReadUInt32(0x6C8F1715) == 0 && pos.Z > 0 && pos.Z < 1000 && radius > 2 && radius < 300 && pos.LengthSquared() < best)
-                        { best = pos.LengthSquared(); start = center + new Vector3(-radius - 30, 0, radius + 25); }
+                        { best = pos.LengthSquared(); start = node.Center + new Vector3(-radius - 30, 0, radius + 25); }
                     }
                     int propInstances = 0;
                     foreach (var batch in propBatches)
@@ -181,7 +227,9 @@ internal sealed partial class Rdr2WorldCatalog
                         if (!uses.TryGetValue(hash, out var dependents)) uses.Add(hash, dependents = []);
                         dependents.Add(name);
                         int count = batch.ReadArray(0x1C080BB9).Count;
-                        if (count == 0) continue;
+                        // Nor batches of what stands in for no plant, tens of thousands at a time: nothing of it's drawn, and they'd take
+                        // the place of those that are.
+                        if (count == 0 || hash == NoPlant) continue;
                         if (!archetypes.TryGetValue(hash, out var type)) { unsupported++; pending.Add(name); continue; }
                         var bounds = new RedFury.Ymap.InstanceBounds(reader, meta.ReadEmbedded(batch, 0x6ECEBA6E));
                         var range = batch.ReadVector3(0xA0664EE6);
@@ -198,6 +246,29 @@ internal sealed partial class Rdr2WorldCatalog
                             (min + max) * .5f, (max - min).Length() * .5f + padding, distance, 0, 0)
                         { Grass = new(g, count, type.Center, type.Radius), EntityFlags = batch.ReadUInt32(0x67D26872), ArchetypeFlags = type.Flags, TimeFlags = type.TimeFlags, ArchetypeLights = type.Lights });
                     }
+                    // The interiors, each as the objects in it, which are the detail of the model it's the detail of, and seen as far as it is.
+                    var held = new Dictionary<WorldEntityId, int>(); var extra = new Dictionary<WorldEntityId, int>(); var placedRooms = new List<Rdr2PlacedInterior>();
+                    foreach (var (archetype, transform, reach, parentId) in placedInteriors)
+                    {
+                        if (!interiorObjects.TryGetValue(archetype, out var interior) || !VectorMath.IsFinite(transform)) { unsupported++; pending.Add(name); continue; }
+                        interiors++;
+                        var objects = interior.Objects;
+                        placedRooms.Add(new(transform, interior.Rooms));
+                        int before = nodes.Count;
+                        for (int i = 0; i < objects.Length; i++)
+                        {
+                            var id = new WorldEntityId(name, index++);
+                            if (!uses.TryGetValue(objects[i].Archetype, out var dependents)) uses.Add(objects[i].Archetype, dependents = []);
+                            dependents.Add(name);
+                            if (!archetypes.TryGetValue(objects[i].Archetype, out var type)) { unsupported++; pending.Add(name); continue; }
+                            if (objects[i].Node(id, parentId, type, transform) is not { } node) { unsupported++; continue; }
+                            nodes.Add(reach > 0 ? node with { Distance = Math.Min(node.Distance, reach) } : node);
+                            held.Add(id, i);
+                        }
+                        // It was one child of that model; now they all are.
+                        if (parentId is { } of) extra[of] = extra.GetValueOrDefault(of) + nodes.Count - before - 1;
+                    }
+                    inside[name] = held; adopted[name] = extra; rooms[name] = placedRooms;
                     mapNodes[name] = nodes.ToArray(); incomplete[name] = unsupported;
                     omitted[name] = (props, grass, interiors, reader.Array(root, 0xAEFF8D15, true).Count, propInstances);
                 }
@@ -208,7 +279,10 @@ internal sealed partial class Rdr2WorldCatalog
         Rdr2WorldCatalog Snapshot()
         {
             var nodes = mapNodes.Values.SelectMany(n => n).ToArray();
-            return new(nodes, best == float.MaxValue ? nodes[0].Center + new Vector3(0, 0, nodes[0].Radius + 50) : start,
+            var more = adopted.Values.SelectMany(map => map).GroupBy(pair => pair.Key, pair => pair.Value).ToDictionary(group => group.Key, group => group.Sum());
+            for (int i = 0; more.Count > 0 && i < nodes.Length; i++)
+                if (more.TryGetValue(nodes[i].Id, out int extra)) nodes[i] = nodes[i] with { ExpectedChildren = Math.Max(0, nodes[i].ExpectedChildren + extra) };
+            return new(nodes, inside.Values.SelectMany(map => map).ToDictionary(pair => pair.Key, pair => pair.Value), [.. rooms.Values.SelectMany(map => map)], best == float.MaxValue ? nodes[0].Center + new Vector3(0, 0, nodes[0].Radius + 50) : start,
                 mapNodes.Count, new List<string>(diagnostics));
         }
         int discovered = 0, typeIndex = 0; long lastPublish = Environment.TickCount64;
@@ -240,7 +314,8 @@ internal sealed partial class Rdr2WorldCatalog
         diagnostics.Add($"Static map policy: {mapNodes.Count} maps; {excluded} manual maps and {guarmaHorizon.Count} Guarma horizon maps excluded; {incomplete.Values.Sum()} placements lack supported archetypes/bounds.");
         diagnostics.Add($"Instanced props: {omitted.Values.Sum(v => v.PropInstances)} placements from {omitted.Values.Sum(v => v.Props)} batches; shared render assets, independent spatial requests.");
         diagnostics.Add($"Grass: {mapNodes.Values.SelectMany(n => n).Count(n => n.Grass is not null)} deferred batches; near-field streaming, no global instance expansion.");
-        diagnostics.Add($"Coverage not expanded: {omitted.Values.Sum(v => v.Interiors)} interior placements, {omitted.Values.Sum(v => v.Containers)} container-LOD records.");
+        diagnostics.Add($"Interiors: {inside.Values.Sum(v => v.Count)} objects in {omitted.Values.Sum(v => v.Interiors)} placed; without the sets of objects scripts turn on.");
+        diagnostics.Add($"Coverage not expanded: {omitted.Values.Sum(v => v.Containers)} container-LOD records.");
         return Snapshot();
     }
 

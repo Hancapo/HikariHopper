@@ -26,6 +26,9 @@ struct Rdr2AmbientMaps {
     // How a reflection goes by how open the place is, near the camera: times and plus; from how far off it goes by it as it
     // is, and one over how much farther till it does.
     float4 reflected;
+    // The light its lamps are taken to fill an interior with: on what faces up, and on every side.
+    float4 room_down;
+    float4 room_up;
     // The tiles held of the heights, albedo and bent normals, by their place in the atlas (4 by 4): the tile's number, or -1.
     int4 tiles[4];
     // The ambient volumes' (8 by 8).

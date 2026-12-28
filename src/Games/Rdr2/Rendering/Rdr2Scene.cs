@@ -256,8 +256,9 @@ internal static class Rdr2Scene
             diagnostics.Add($"Water drawn with the generic material, until the viewer copies the scene behind it: {shader}");
         if (skinned)
             diagnostics.Add("Skinned parts are shown in their authored pose.");
+        // One with nothing to draw is still there: what only casts shadows, or holds the lights of a room's windows.
         if (omitted != 0 && placed.Count == 0)
-            throw new NotSupportedException("No geometry is drawn in the main view: every model's render mask leaves it out.");
+            diagnostics.Add("Nothing of it is drawn in the main view.");
         diagnostics.AddRange(lookup.Diagnostics);
 
         // Each geometry's vertices, decoded once: the box needs the primary levels' before anything is placed.
