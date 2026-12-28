@@ -46,7 +46,10 @@ internal sealed unsafe partial class ViewportRenderer
             nodes.Add(node);
             assets.Add(node.Asset.Hash);
             worldMovedAssets.Add(node.Asset.Hash);
-            var twin = TwinKey(node.Asset, Original(node, instance));
+            Matrix4x4 original = Original(node, instance);
+            MarkMoved(node, original, MoveOf(node, instance, original) ?? original);
+            MarkMoved(node, original, to ?? original);
+            var twin = TwinKey(node.Asset, original);
             if (!node.Placed)
                 twins.Add(twin);
             if (to is { } moved)

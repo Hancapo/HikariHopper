@@ -185,6 +185,8 @@ internal sealed class Rdr2WaterFamily(ViewportRenderer renderer) : Rdr2Family(re
 
     internal override bool Water => true;
 
+    internal override bool MarksMoving => true;
+
     // The model viewer draws its water as RDR2's other surfaces.
     internal override bool ClaimsInViewer(Rdr2SurfaceMaterial material) => false;
 

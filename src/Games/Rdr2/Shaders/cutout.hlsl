@@ -1,11 +1,14 @@
 // Red Dead Redemption 2's cut-outs, as the game draws them on PC without MSAA: with sub-sampled alpha, its
 // _SubSampleAlpha pixel programs (standard's PS_DeferredTextured_SubSampleAlphaClip, the trees'
-// PS_PropFoliageDeferredSubSampleAlpha), in the form they take with the game's TAA off, which HikariHopper doesn't have:
+// PS_PropFoliageDeferredSubSampleAlpha), in the form they take with the game's TAA off (the model viewer's, or without anti-aliasing):
 //   - on half the pixels, a checkerboard, a pixel the surface only partly covers is dropped; on the other half it is kept,
 //     and marks the frame with its coverage, which Rdr2/subsample_alpha.hlsl's pass (the game's PS_SubSampleAlphaSinglePass)
 //     then blends with the pixel to its right, behind it, by that coverage;
 //   - the standard programs' coverage is the alpha, and a pixel is dropped on both halves at or under a 255th; the trees'
 //     ramps from nought at an alpha of 0.1 to whole at 0.75, their pixels dropped on both halves at or under 0.1.
+// With it on (a world's, ViewportRenderer.TemporalAntialiasing.cs), the same programs drop a pixel where its coverage is under a
+// threshold that changes each frame (rdr2_dither_drops), so over the frames the TAA blends it's drawn as often as it's
+// covered: soft edges, and leaves seen through one another, at the frame's whole resolution.
 // Grass keeps its own alpha test, as the game's grass_batch programs do (they have no sub-sampled alpha), and so do
 // what's drawn into the reflection map, as the game's ReflectionGBufferAlphaClip programs. The cascades cut a surface
 // out where twice its alpha (the trees') or its alpha (the others') is under 90/255, as the game's
@@ -49,6 +52,18 @@ bool rdr2_sub_sample_drops(float2 pixel, float alpha, uint flags)
 float rdr2_sub_sample_mark(float coverage)
 {
     return (coverage < 1.0 ? 2.0 + coverage : 1.0);
+}
+
+// Whether a surface covering this much of a pixel is left out of it this frame, anti-aliased over time: the game's nine
+// thresholds, 0.1 to 0.9, over every 3x3 pixels, each pixel's the next one's each frame. Moved by the texture's u, a tenth
+// of it at a time, so cards behind one another don't leave out the same pixels.
+bool rdr2_dither_drops(float2 pixel, float u, float coverage, uint frame)
+{
+    int2 cell = (int2)floor(pixel + trunc(u * 10.0));
+    cell = ((cell % 3) + 3) % 3;
+    uint step = ((uint)(cell.x + cell.y * 3) + frame) % 9u;
+    float threshold = (step == 0u ? 0.9 : float((0x18476352u >> (step * 4u - 4u)) & 15u) * 0.1);
+    return coverage < threshold;
 }
 
 // Whether a cut-out casts into the cascades where its alpha is this.

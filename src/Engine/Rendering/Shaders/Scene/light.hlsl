@@ -282,7 +282,8 @@ bool lod_fade_keeps(float2 pixel, float2 fade)
     float t = saturate((light.clock.y - fade.x) / LOD_FADE_SECONDS);
     float bayer[16] = { 0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0 };
     uint2 cell = (uint2)(max(pixel, (float2)0.0)) % (uint2)4u;
-    float threshold = (bayer[cell.y * 4u + cell.x] + 0.5) / 16.0;
+    // Another part of the pixels each frame, for the temporal anti-aliasing to blend.
+    float threshold = frac((bayer[cell.y * 4u + cell.x] + 0.5) / 16.0 + scene.eye.w * 0.618034);
     return ((fade.y > 0.0) ? (threshold < t) : (threshold >= t));
 }
 

@@ -124,7 +124,7 @@ internal sealed unsafe partial class ViewportRenderer
             ColorAttachments = [new RenderPassColorAttachment { View = maskView, LoadOp = LoadOp.Clear, StoreOp = StoreOp.Store, ClearValue = new Color(0, 0, 0, 0) }],
         });
         masked.SetPipeline(maskPipeline!);
-        masked.SetBindGroup(0, sceneGroup);
+        masked.SetBindGroup(0, SteadyScene);
         masked.SetVertexBuffer(0, surfaceVertices);
         masked.SetIndexBuffer(surfaceIndices, IndexFormat.Uint32);
         for (int i = 0; i < surfaceParts.Length; i++)
@@ -136,7 +136,7 @@ internal sealed unsafe partial class ViewportRenderer
             ColorAttachments = [new RenderPassColorAttachment { View = frameView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
         });
         outlined.SetPipeline(outlinePipeline!);
-        outlined.SetBindGroup(0, sceneGroup);
+        outlined.SetBindGroup(0, SteadyScene);
         outlined.SetBindGroup(1, outlineGroup);
         outlined.Draw(3);
         outlined.End();

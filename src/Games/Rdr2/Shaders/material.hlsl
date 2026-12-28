@@ -86,7 +86,8 @@ static const SamplerState clamp_sampler = samplers[samplerIndices1[26]];
 // No image or UV conversion is required at this boundary.
 float4 sample_rage(Texture2D<float4> image, SamplerState filtering, float2 uv)
 {
-    return image.Sample(filtering, uv);
+    // Anti-aliased over time, a texture is read a little finer than a pixel: the frames blended bring its detail out.
+    return image.SampleBias(filtering, uv, scene.eye.w > 0.0 ? -0.5 : 0.0);
 }
 
 static const float PI = 3.14159265359;
@@ -961,10 +962,17 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     float sub_sample_mark = 1.0;
     if (alpha_mode == 1u) {
         if (sub_sampled_view && rdr2_sub_sampled(material.flags.w)) {
-            if (rdr2_sub_sample_drops(input.position.xy, albedo.a, material.flags.w)) {
-                discard;
+            float coverage = rdr2_cutout_coverage(albedo.a, material.flags.w);
+            if (scene.eye.w > 0.0) {
+                if (rdr2_dither_drops(input.position.xy, input.uv.x, coverage, (uint)scene.eye.w)) {
+                    discard;
+                }
+            } else {
+                if (rdr2_sub_sample_drops(input.position.xy, albedo.a, material.flags.w)) {
+                    discard;
+                }
+                sub_sample_mark = rdr2_sub_sample_mark(coverage);
             }
-            sub_sample_mark = rdr2_sub_sample_mark(rdr2_cutout_coverage(albedo.a, material.flags.w));
         } else if (albedo.a < material.emission_alpha_layers.y) {
             discard;
         }

@@ -6,7 +6,8 @@
 struct Scene {
     // From origin-relative positions to clip space.
     float4x4 view_projection;
-    // The camera, in world space.
+    // The camera, in world space; and the frame's number for what changes over the frames for the temporal anti-aliasing
+    // to blend, from 1, 0 without it.
     float4 eye;
     float4 forward;
     float4 right;

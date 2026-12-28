@@ -69,7 +69,7 @@
         <StackPanel Name="GraphicsPage" IsVisible="False">
           <TextBlock Classes="section" Text="IMAGE" Margin="0,2,0,8" />
           <v:SettingsCard>
-            <v:SettingsRow Title="Anti-aliasing (CMAA 2)">
+            <v:SettingsRow Title="Anti-aliasing">
               <c:OnOffSwitch Name="AntialiasingSwitch" />
             </v:SettingsRow>
             <v:SettingsRow Title="Bloom">

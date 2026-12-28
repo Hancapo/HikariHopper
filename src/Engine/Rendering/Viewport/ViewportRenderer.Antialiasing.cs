@@ -247,7 +247,10 @@ internal sealed unsafe partial class ViewportRenderer
         });
     }
 
-    /// <summary>Whether the frame is anti-aliased (CMAA2); without, it goes to the window as drawn.</summary>
+    /// <summary>
+    /// Whether the frame is anti-aliased (CMAA2, or over time where the world's game is:
+    /// ViewportRenderer.TemporalAntialiasing.cs); without, it goes to the window as drawn.
+    /// </summary>
     public bool Antialiasing { get; set; } = true;
 
     /// <summary>CMAA2 over the frame just drawn: its blended pixels to the overlay, cleared first.</summary>
@@ -258,7 +261,7 @@ internal sealed unsafe partial class ViewportRenderer
             ColorAttachments = [new RenderPassColorAttachment { View = blendedView!, LoadOp = LoadOp.Clear, StoreOp = StoreOp.Store, ClearValue = new Color(0, 0, 0, 0) }],
         });
         clear.End();
-        if (!Antialiasing)
+        if (!Antialiasing || temporalShown)
             return;
         ComputePassEncoder pass = encoder.BeginComputePass();
         pass.SetPipeline(cmaaEdgesPipeline!);

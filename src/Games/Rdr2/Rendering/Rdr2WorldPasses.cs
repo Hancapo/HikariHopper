@@ -603,5 +603,8 @@ internal sealed class Rdr2WorldPasses : WorldPasses
     // Its bloom, a blur of the whole frame: its levels' weights, and how much of the frame it replaces.
     internal override float[] BloomWeights => Sky.BloomWeights;
 
+    // Anti-aliased over time, as the game is.
+    internal override TemporalAntialiasing Temporal => Sky.Temporal;
+
     internal override Vector4? Bloom => new Vector4(0, Exposure.Bloom, 0, 0);
 }

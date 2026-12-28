@@ -1,7 +1,7 @@
 namespace HikariHopper.Core;
 
 /// <summary>
-/// How the 3D views draw, one set for every viewer: anti-aliasing (CMAA 2), bloom, the size the drawables are drawn at,
+/// How the 3D views draw, one set for every viewer: anti-aliasing, bloom, the size the drawables are drawn at,
 /// whether the frame rate is the display's or unlocked, the sun's shadows and their resolution, the reflections'
 /// resolution, and how sharply textures are filtered at a slant. Saved as they change; <see cref="Changed"/> tells
 /// the open viewers, which draw with them at once.
@@ -36,7 +36,7 @@ public static class GraphicsSettings
     /// <summary>A setting changed; the viewers draw with it from their next frame.</summary>
     public static event Action? Changed;
 
-    /// <summary>Whether CMAA 2 smooths the frame's edges; on by default.</summary>
+    /// <summary>Whether the frame's edges are smoothed, by CMAA 2, or over the frames in a world whose game does (RDR2's); on by default.</summary>
     public static bool Antialiasing
     {
         get => AppSettings.GetInt(AntialiasingKey, 1) != 0;

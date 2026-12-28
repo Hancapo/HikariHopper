@@ -15,9 +15,10 @@ public sealed partial class Rdr2CutoutTests
     private const TextureFormat Hdr = TextureFormat.RGBA16Float;
     private const TextureFormat Depth = TextureFormat.Depth32Float;
 
-    // A rectangle of one colour at one depth, solid or a standard (not a tree's) sub-sampled cut-out of this coverage.
+    // A rectangle of one colour at one depth, solid or a standard (not a tree's) sub-sampled cut-out of this coverage,
+    // anti-aliased over time where it has a frame's number.
     private readonly record struct Surface(Vector3 Colour, float Depth, float Coverage = 1, bool Cutout = false,
-        int X0 = 0, int Y0 = 0, int X1 = CombineSize, int Y1 = CombineSize);
+        int X0 = 0, int Y0 = 0, int X1 = CombineSize, int Y1 = CombineSize, int Frame = 0);
 
     // The target's pixels once the surfaces are drawn, in order, over the backdrop, and put together, with the GPU error,
     // if any.
@@ -95,11 +96,11 @@ public sealed partial class Rdr2CutoutTests
             {
                 Buffer uniforms = device.CreateBuffer(new BufferDescriptor { Size = 48, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
                 buffers.Add(uniforms);
-                float[] floats = [surface.Colour.X, surface.Colour.Y, surface.Colour.Z, 1, surface.X0, surface.Y0, surface.X1, surface.Y1,
+                float[] floats = [surface.Colour.X, surface.Colour.Y, surface.Colour.Z, surface.Frame, surface.X0, surface.Y0, surface.X1, surface.Y1,
                     surface.Depth, surface.Coverage, 0, 0];
                 uint[] words = MemoryMarshal.Cast<float, uint>(floats).ToArray();
                 words[10] = Rdr2Material.SubSampledFlag;
-                words[11] = surface.Cutout ? 1u : 0u;
+                words[11] = !surface.Cutout ? 0u : surface.Frame > 0 ? 2u : 1u;
                 gpu.Queue.WriteBuffer(uniforms, 0, (ReadOnlySpan<uint>)words);
                 pass.SetBindGroup(0, device.CreateBindGroup(new BindGroupDescriptor
                 {
@@ -212,6 +213,29 @@ public sealed partial class Rdr2CutoutTests
                 Assert.True(MathF.Max(MathF.Max(off.X, off.Y), MathF.Max(off.Z, off.W)) <= Tolerance,
                     $"pixel ({x}, {y}) is {actual}, not {wanted}");
             }
+    }
+
+    [Theory]
+    [InlineData(.05f, 0)]
+    [InlineData(.35f, 3)]
+    [InlineData(.55f, 5)]
+    [InlineData(1f, 9)]
+    public void Over_nine_frames_a_cut_out_is_drawn_on_every_pixel_as_often_as_it_covers_it(float coverage, int drawn)
+    {
+        var counts = new int[CombineSize * CombineSize];
+        for (int frame = 1; frame <= 9; frame++)
+        {
+            Vector4[] pixels = Combine(new Vector4(0, 0, 0, 1), [new Surface(Vector3.One, .5f, coverage, Cutout: true, Frame: frame)], out string? error);
+            Assert.Null(error);
+            for (int i = 0; i < pixels.Length; i++)
+                counts[i] += pixels[i].X > .5f ? 1 : 0;
+            // Spread evenly in each frame too: as many of every three pixels by three.
+            int block = 0;
+            for (int i = 0; i < 9; i++)
+                block += pixels[(9 + i / 3) * CombineSize + 9 + i % 3].X > .5f ? 1 : 0;
+            Assert.Equal(drawn, block);
+        }
+        Assert.All(counts, count => Assert.Equal(drawn, count));
     }
 
     [Fact]

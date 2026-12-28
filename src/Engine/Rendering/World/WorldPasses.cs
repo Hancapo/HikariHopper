@@ -109,6 +109,12 @@ internal abstract class WorldPasses : IDisposable
     /// </summary>
     internal virtual float[]? BloomWeights => null;
 
+    /// <summary>
+    /// How its frames are anti-aliased over time, in CMAA2's place, its cut-outs then dithered over the frames; null for
+    /// CMAA2.
+    /// </summary>
+    internal virtual TemporalAntialiasing? Temporal => null;
+
     /// <summary>Whether it draws what the world reflects (<see cref="DrawReflections"/>) rather than leave it to GTA's sky.</summary>
     internal virtual bool HasReflections => false;
 
