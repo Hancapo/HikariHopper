@@ -35,9 +35,10 @@ public static class LucideIcons
         // arrows (fly), a cube casting its shadow (shadows), a triangle split in two (mesh counts).
         ["hh-orbit"] = ["M12 8 15.4 9.9v4L12 15.8 8.6 13.9v-4Z", "M8.6 9.9 12 11.8 15.4 9.9M12 11.8v4", "M21.5 12A9.5 9.5 0 1 1 18.72 5.28", "M18.46 2.29 18.72 5.28 15.73 5.02"],
         ["hh-fly"] = ["M7 12s2-3.4 5-3.4 5 3.4 5 3.4-2 3.4-5 3.4S7 12 7 12Z", "M10.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0", "M10.2 4.3 12 2.5 13.8 4.3M10.2 19.7 12 21.5 13.8 19.7M4.3 10.2 2.5 12 4.3 13.8M19.7 10.2 21.5 12 19.7 13.8"],
-        // An object and what's written of it; an object in front of another like it; up to what stands in for one.
+        // An object and what's written of it; an object in front of another like it; one and the pointer it follows; up to what stands in for one.
         ["hh-properties"] = ["M3.5 3.5h7v7h-7Z", "M15 5h6M15 9h6", "M3.5 15.5H21M3.5 20H21"],
         ["hh-duplicate"] = ["M9 8.4 15.6 11.6v6.8L9 21.6 2.4 18.4v-6.8Z", "M2.4 11.6 9 14.8 15.6 11.6M9 14.8v6.8", "M9 4.6 14.8 1.8l6.8 3.3v7.4l-2.4 1.2"],
+        ["hh-place"] = ["M12.4 14.2 9 16 2.5 12.6V6L9 2.6 15.5 6v4.2", "M2.5 6 9 9.4 15.5 6M9 9.4V16", "M13.2 13.2 21.8 16.3 17.9 17.9 16.3 21.8Z"],
         ["hh-low-detail"] = ["M4 3.5h16", "M12 21V8.5", "M6.5 14 12 8.5 17.5 14"],
         ["hh-shadows"] = ["M8 4 13 6.6v5.6L8 14.8 3 12.2V6.6Z", "M3 6.6 8 9.2 13 6.6M8 9.2v5.6", "fill:M8 14.8 13 12.2 22 16.5 17 19.2Z"],
         // A cube with a corner broken off (a fragment); a cube on others under it (a drawable of a dictionary).

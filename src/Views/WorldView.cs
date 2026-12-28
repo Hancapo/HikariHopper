@@ -109,13 +109,20 @@ internal sealed partial class WorldView : UserControl
         Viewport.PixelClicked += PickAt;
         Viewport.EscapePressed += () =>
         {
-            if (carried is not null)
+            if (Carrying)
                 StopPlacing();
             else
                 ClearSelection();
         };
         Toolbar = new WorldToolbar();
         Toolbar.FrameRequested += FrameSelection;
+        Toolbar.MoveRequested += () =>
+        {
+            if (Moving)
+                StopPlacing();
+            else
+                StartMoving();
+        };
         Toolbar.UndoRequested += Undo;
         Toolbar.RedoRequested += Redo;
         Strip = new WorldValuesStrip();
@@ -289,7 +296,7 @@ internal sealed partial class WorldView : UserControl
     {
         if (bridge is not { InWorld: true } model || Viewport.Renderer is not { } renderer)
             return;
-        if (carried is not null)
+        if (Carrying)
         {
             if (right)
                 StopPlacing();
@@ -341,11 +348,14 @@ internal sealed partial class WorldView : UserControl
             if (own.Length > 0 || picks.Any(CanOpenMap))
             {
                 items.Separator();
+                items.Item("hh-place", MoveByPointer, StartMoving, key: "G G");
                 items.Item("hh-duplicate", "Duplicate", () => Duplicate(picks));
                 items.Item("trash-2", "Delete", () => Delete(picks));
             }
         });
     }
+
+    private const string MoveByPointer = "Move with the pointer";
 
     // What several placements picked are called together.
     private string Several => $"{Picks.Count:N0} objects";
@@ -381,6 +391,7 @@ internal sealed partial class WorldView : UserControl
             if (picked is not null && (Own().Length > 0 || CanOpenMap(picked)))
             {
                 items.Separator();
+                items.Item("hh-place", MoveByPointer, StartMoving, key: "G G");
                 items.Item("hh-duplicate", "Duplicate", () => Duplicate([picked]));
                 items.Item("trash-2", "Delete", () => Delete([picked]));
             }
@@ -416,9 +427,9 @@ internal sealed partial class WorldView : UserControl
     {
         public void Separator() => rows.Children.Add(new RetroMenuSeparator());
 
-        public void Item(string icon, string text, Action action, bool enabled = true)
+        public void Item(string icon, string text, Action action, bool enabled = true, string key = "")
         {
-            var row = new PartsPanel.MenuRowItem(icon, text, "") { IsEnabled = enabled };
+            var row = new PartsPanel.MenuRowItem(icon, text, key) { IsEnabled = enabled };
             row.Triggered += () =>
             {
                 close();
@@ -577,8 +588,11 @@ internal sealed partial class WorldView : UserControl
             case >= '1' and <= '4':
                 WorldToolSettings.Tool = (WorldTool)(key - '1');
                 break;
-            // Blender's keys; while an object is being placed, the letters fly the camera.
-            case 'W' or 'G' or 'R' or 'S' when carried is null:
+            // Blender's keys; while something follows the pointer, the letters fly the camera.
+            case 'G' when !Carrying && WorldToolSettings.Tool == WorldTool.Move && Picks.Count > 0:
+                StartMoving();
+                break;
+            case 'W' or 'G' or 'R' or 'S' when !Carrying:
                 WorldToolSettings.Tool = key switch { 'G' => WorldTool.Move, 'R' => WorldTool.Rotate, 'S' => WorldTool.Scale, _ => WorldTool.Select };
                 break;
             case 'F':
@@ -595,7 +609,7 @@ internal sealed partial class WorldView : UserControl
     {
         Rendering.WorldPick? picked = Viewport.Renderer?.WorldPicked;
         selectionName = picked is null ? null : Picks.Count > 1 ? Several : Describe(picked)?.Name;
-        if (carried is not null && bridge is not { InWorld: true })
+        if (Carrying && bridge is not { InWorld: true })
             StopPlacing();
         bool world = bridge is { InWorld: true, WorldReady: true } && !Cover.IsVisible;
         MapsOverlay.IsWanted = PropertiesOverlay.IsWanted = world && maps is not null;
@@ -611,7 +625,7 @@ internal sealed partial class WorldView : UserControl
         drawer.Show(BrowserOverlay.IsWanted && WorldToolSettings.Objects, slide);
         browserTab.IsChecked = drawer.Shown;
         toolbarOverlay.IsWanted = toolsOverlay.IsWanted = shown;
-        Viewport.ToolKeys = shown && carried is null;
+        Viewport.ToolKeys = shown && !Carrying;
         stripOverlay.IsWanted = shown && selectionName is not null;
         FitSideTabs();
     }
@@ -639,7 +653,8 @@ internal sealed partial class WorldView : UserControl
         Rendering.WorldPick? picked = Viewport.Renderer?.WorldPicked;
         if (picked is not null && selectionName is not null)
             Strip.Show(selectionName, Middle, Picks.Count > 1);
-        Toolbar.Frame.IsEnabled = picked is not null;
+        Toolbar.Frame.IsEnabled = Toolbar.Place.IsEnabled = picked is not null;
+        Toolbar.ShowMoving(Moving);
         Toolbar.Undo.IsEnabled = edits.CanUndo;
         Toolbar.Redo.IsEnabled = edits.CanRedo;
         ShowProperties();
@@ -649,7 +664,7 @@ internal sealed partial class WorldView : UserControl
     private Matrix4x4 Middle => Rendering.TransformGizmos.Middle([.. Picks.Select(pick => pick.Transform)]);
 
     /// <summary>Whether a gizmo is over the picked placement: the toolbar shown, a tool other than Select in hand.</summary>
-    private bool GizmoOn => carried is null && WorldToolSettings.Toolbar && WorldToolSettings.Tool != WorldTool.Select && bridge is { InWorld: true }
+    private bool GizmoOn => !Carrying && WorldToolSettings.Toolbar && WorldToolSettings.Tool != WorldTool.Select && bridge is { InWorld: true }
         && Viewport.Renderer?.WorldPicked is not null;
 
     /// <summary>The tool's gizmo over what's picked as it stands now, for the camera as it is.</summary>
@@ -691,14 +706,21 @@ internal sealed partial class WorldView : UserControl
     }
 
     // What's picked is about to be moved: where each stands, and the move it had.
-    private void TakePicks(Rendering.ViewportRenderer renderer) =>
-        takenPicks = [.. Picks.Select(pick => (pick, renderer.WorldMoves.TryGetValue((pick.Node.Id, pick.Instance), out Matrix4x4 moved) ? moved : (Matrix4x4?)null))];
+    private void TakePicks(Rendering.ViewportRenderer renderer) => takenPicks = PicksToMove(renderer);
+
+    private (Rendering.WorldPick Pick, Matrix4x4? Move)[] PicksToMove(Rendering.ViewportRenderer renderer) =>
+        [.. Picks.Select(pick => (pick, renderer.WorldMoves.TryGetValue((pick.Node.Id, pick.Instance), out Matrix4x4 moved) ? moved : (Matrix4x4?)null))];
 
     // Where what was taken stands now is kept, to undo as one.
     private void KeepMoves()
     {
         var dragged = takenPicks;
         takenPicks = [];
+        KeepMoves(dragged);
+    }
+
+    private void KeepMoves((Rendering.WorldPick Pick, Matrix4x4? Move)[] dragged)
+    {
         if (Viewport.Renderer is not { } renderer)
             return;
         List<Rendering.WorldEdit> made = [];
@@ -787,6 +809,12 @@ internal sealed partial class WorldView : UserControl
     private void Undo()
     {
         Properties.FinishTyping();
+        // Not put down yet, it only goes back.
+        if (Moving)
+        {
+            StopMoving();
+            return;
+        }
         if (taken == Rendering.GizmoHandle.None && takenPicks.Length == 0 && edits.Undo() is { } made)
             Apply(made, back: true);
     }
@@ -795,6 +823,12 @@ internal sealed partial class WorldView : UserControl
     private void Redo()
     {
         Properties.FinishTyping();
+        // Not put down yet, it only goes back.
+        if (Moving)
+        {
+            StopMoving();
+            return;
+        }
         if (taken == Rendering.GizmoHandle.None && takenPicks.Length == 0 && edits.Redo() is { } made)
             Apply(made, back: false);
     }
@@ -877,6 +911,7 @@ internal sealed partial class WorldView : UserControl
         edits.Clear();
         taken = Rendering.GizmoHandle.None;
         takenPicks = [];
+        grabbed = [];
         // What it may keep sized by the GPU's memory budget now: a smaller GPU keeps less than the 4 GB a large one does.
         if (index is not null)
             streamer = new WorldStreamer(index, WorldStreamer.ResidenceFor(Rendering.GpuDevice.Made?.Adapter.LocalMemoryBudget() ?? 0));

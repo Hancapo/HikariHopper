@@ -185,6 +185,7 @@ internal sealed partial class WorldView
     {
         if (Picks is not [var pick] || ParentOf(pick) is not { } parent || Viewport.Renderer is not { } renderer)
             return;
+        StopMoving();
         ReleaseGizmo();
         renderer.PickWorld(new WorldPick(parent.Asset, parent, -1, renderer.WorldTransformOf(parent, -1)));
         ShowTools();
@@ -203,6 +204,7 @@ internal sealed partial class WorldView
         }
         if (Viewport.Renderer is not { } renderer || taken != GizmoHandle.None)
             return;
+        StopMoving();
         // Everything picked goes there as the number is dragged; kept once it's let go of.
         if (takenPicks.Length == 0)
             TakePicks(renderer);
@@ -323,7 +325,7 @@ internal sealed partial class WorldView
     /// <summary>Puts another like each of these where it stands, in its map, and picks them, to be moved from there.</summary>
     private void Duplicate(IReadOnlyList<WorldPick> picks)
     {
-        if (maps is null || carried is not null || picks.Count == 0)
+        if (maps is null || Carrying || picks.Count == 0)
             return;
         ReleaseGizmo();
         List<PlacedObject> copies = [];

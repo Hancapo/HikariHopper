@@ -569,7 +569,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             world.OpenMenu(new WorldPlacement("prop_bin", "area", null, null, default), new Avalonia.Point(10, 10), Pick(3));
             PartsPanel.MenuRowItem[] items = [];
             TestWait.Until(() => (items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()]).Length > 0, "the menu's rows");
-            Assert.Equal("Copy coordinates, Open its map, Duplicate, Delete", string.Join(", ", items.Skip(4).Select(item => item.Text)));
+            Assert.Equal("Copy coordinates, Open its map, Move with the pointer, Duplicate, Delete", string.Join(", ", items.Skip(4).Select(item => item.Text)));
             items.Single(item => item.Text == "Open its map").Trigger();
             TestWait.Pump(50);
             EditedMap area = Assert.Single(maps.Maps);
@@ -726,16 +726,17 @@ public sealed class MapEditingTests : ExplorerTestBase
             // Just off the middle, where they're all whole.
             const int x = 34, y = 20;
             Frames(() => renderer.IsWorldReady(node.Asset) && renderer.PickWorldAt(x, y) is not null, "the wall");
-            WorldSurface? Surface(WorldLodNode? except)
+            WorldSurface? Surface(params WorldLodNode[] except)
             {
-                Assert.True(renderer.AskWorldSurface(x, y, except));
-                Assert.False(renderer.AskWorldSurface(x, y, except));
+                (WorldLodNode, int)[] left = [.. except.Select(node => (node, -1))];
+                Assert.True(renderer.AskWorldSurface(x, y, left));
+                Assert.False(renderer.AskWorldSurface(x, y, left));
                 WorldSurface? found = null;
                 Frames(() => renderer.TakeWorldSurface(out found), "the surface");
                 return found;
             }
             // The wall is flat at ten metres, fifteen from the eye.
-            WorldSurface hit = Assert.NotNull(Surface(null));
+            WorldSurface hit = Assert.NotNull(Surface());
             Assert.True(Vector3.Distance(-Vector3.UnitY, hit.Normal) < .001f);
             Vector3 onWall = hit.Position;
             Assert.InRange(onWall.Y, 9.98f, 10.02f);
@@ -749,7 +750,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             streamer.SetPlaced([], carried.Node);
             renderer.MoveWorldPlacement(carried.Node, -1, near);
             Frames(() => renderer.PickWorldAt(x, y)?.Node == carried.Node, "the one carried");
-            Assert.InRange(Surface(null)!.Value.Position.Y, 1.98f, 2.02f);
+            Assert.InRange(Surface()!.Value.Position.Y, 1.98f, 2.02f);
             Assert.InRange(Surface(carried.Node)!.Value.Position.Y, 9.98f, 10.02f);
 
             // Placed, it stays; a second of the same model beside it is left where it is as the first is moved.
@@ -757,6 +758,10 @@ public sealed class MapEditingTests : ExplorerTestBase
             renderer.MoveWorldPlacement(other.Node, -1, near);
             streamer.SetPlaced([new(carried.Node, near), new(other.Node, near)], null);
             Frames(() => renderer.PickWorldAt(x, y) is not null && renderer.WorldDrawnCount == 3, "both");
+            // Either left out, the other is found; both, the wall behind them.
+            Assert.InRange(Surface(carried.Node)!.Value.Position.Y, 1.98f, 2.02f);
+            Assert.InRange(Surface(other.Node)!.Value.Position.Y, 1.98f, 2.02f);
+            Assert.InRange(Surface(carried.Node, other.Node)!.Value.Position.Y, 9.98f, 10.02f);
             Matrix4x4 aside = Standing(4, 1);
             renderer.MoveWorldPlacement(carried.Node, -1, aside);
             Assert.Equal(near, renderer.WorldTransformOf(other.Node, -1));
@@ -774,7 +779,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             renderer.MoveWorldPlacement(node, -1, Standing(20, 8));
             streamer.SetPlaced([new(node, Standing(20, 8))], null, new HashSet<WorldEntityId> { node.Id });
             Frames(() => renderer.PickWorldAt(x, y)?.Node == node, "the wall moved");
-            Assert.InRange(Surface(null)!.Value.Position.Y, 7.98f, 8.02f);
+            Assert.InRange(Surface()!.Value.Position.Y, 7.98f, 8.02f);
 
             // Tilt that triangle into a roof. The wheel turns the object around its base on the slope.
             var centre = new Vector3(0, 8, 1);
@@ -783,7 +788,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             streamer.SetPlaced([new(node, roof)], null, new HashSet<WorldEntityId> { node.Id });
             streamer.Update(renderer, .1f, 13);
             renderer.RenderTo(view);
-            WorldSurface slope = Assert.NotNull(Surface(null));
+            WorldSurface slope = Assert.NotNull(Surface());
             Vector3 normal = Vector3.Normalize(new Vector3(0, -1, 1));
             Assert.True(Vector3.Distance(normal, slope.Normal) < .001f);
             Assert.True(Math.Abs(Vector3.Dot(slope.Position - centre, normal)) < .002f);
@@ -1268,6 +1273,96 @@ public sealed class MapEditingTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void What_is_selected_follows_the_pointer_and_is_put_down_or_goes_back()
+    {
+        (bool toolbar, WorldTool tool, WorldPlacementMode placement) = (WorldToolSettings.Toolbar, WorldToolSettings.Tool, WorldToolSettings.Placement);
+        var (window, tab, world) = Open();
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            Renderer(world.Viewport) = renderer;
+            WorldToolSettings.KeepPlacing = false;
+            WorldToolSettings.Placement = WorldPlacementMode.Pivot;
+            void Put(Vector3 at)
+            {
+                world.Shelf.Place(Bench);
+                world.CarryTo(at);
+                world.PlaceHere();
+            }
+            Put(new Vector3(1, 2, 3));
+            Put(new Vector3(5, 2, 3));
+            PlacedObject[] benches = [.. Assert.Single(tab.Maps!.Maps).Objects];
+            Vector3[] Stand() => [.. benches.Select(bench => bench.Transform.Translation)];
+
+            // G takes the Move tool, and again what's selected: turned by the wheel, it goes where the pointer is.
+            WorldToolSettings.Tool = WorldTool.Select;
+            world.Shortcut('G');
+            Assert.Equal(WorldTool.Move, WorldToolSettings.Tool);
+            Assert.False(world.Moving);
+            world.Shortcut('G');
+            Assert.True(world.Moving);
+            // The letters fly the camera meanwhile, and take no tool.
+            Assert.False(world.Viewport.ToolKeys);
+            world.Shortcut('S');
+            Assert.Equal(WorldTool.Move, WorldToolSettings.Tool);
+            Assert.True(world.Viewport.WheelTurned!(2));
+            world.CarryTo(new Vector3(9, 9, 1));
+            Assert.Equal(new Vector3(9, 9, 1), renderer.WorldTransformOf(benches[1].Node, -1).Translation);
+            Assert.Equal([new(1, 2, 3), new(5, 2, 3)], Stand());
+
+            // Escape puts it back, as it stood.
+            world.StopPlacing();
+            Assert.False(world.Moving);
+            Assert.True(world.Viewport.ToolKeys);
+            Assert.Equal(benches[1].Transform, renderer.WorldTransformOf(benches[1].Node, -1));
+
+            // So does its button, which is lit meanwhile, a second time.
+            void Press() => world.Toolbar.Place.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Press();
+            Assert.True(world.Moving && world.Toolbar.Place.Sunken);
+            world.CarryTo(new Vector3(9, 9, 1));
+            Press();
+            Assert.False(world.Moving || world.Toolbar.Place.Sunken);
+            Assert.Equal(benches[1].Transform, renderer.WorldTransformOf(benches[1].Node, -1));
+
+            // Put down, it's one move to undo.
+            Press();
+            world.Viewport.WheelTurned!(2);
+            world.CarryTo(new Vector3(9, 9, 1));
+            world.PlaceHere();
+            Assert.False(world.Moving || world.Toolbar.Place.Sunken);
+            Assert.True(world.Toolbar.Place.IsEnabled);
+            Assert.Equal([new(1, 2, 3), new(9, 9, 1)], Stand());
+            Assert.Equal(10, 2 * MathF.Acos(benches[1].Rotation.W) * 180 / MathF.PI, 1);
+            void Undo() => world.Toolbar.Undo.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Undo();
+            Assert.Equal([new(1, 2, 3), new(5, 2, 3)], Stand());
+
+            // Several go by their middle, as far apart as they were.
+            world.MapsPanel.Click(world.MapsPanel.Lines[1], chevron: false, twice: false);
+            renderer.PickWorldPlacements(benches.Select(bench => new WorldPick(bench.Node.Asset, bench.Node, -1, bench.Transform)));
+            world.StartMoving();
+            world.CarryTo(new Vector3(20, 2, 0));
+            world.PlaceHere();
+            Assert.Equal([new(18, 2, 0), new(22, 2, 0)], Stand());
+
+            // Undo while they follow the pointer only puts them back.
+            world.StartMoving();
+            world.CarryTo(new Vector3(50, 50, 0));
+            Undo();
+            Assert.False(world.Moving);
+            Assert.Equal([new(18, 2, 0), new(22, 2, 0)], Stand());
+            Undo();
+            Assert.Equal([new(1, 2, 3), new(5, 2, 3)], Stand());
+            Renderer(world.Viewport) = null;
+            tab.Maps.Close(tab.Maps.Maps[0]);
+        }
+        (WorldToolSettings.Toolbar, WorldToolSettings.Tool, WorldToolSettings.Placement) = (toolbar, tool, placement);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void An_object_picked_on_the_shelf_is_placed_undone_deleted_and_saved()
     {
         var (window, tab, world) = Open();
@@ -1554,9 +1649,9 @@ public sealed class MapEditingTests : ExplorerTestBase
             world.OpenMenu(new Avalonia.Point(10, 10));
             PartsPanel.MenuRowItem[] items = [];
             TestWait.Until(() => (items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()]).Length > 0, "the menu's rows");
-            Assert.Equal("Copy names, Open their maps, Duplicate, Delete", string.Join(", ", items.Select(item => item.Text)));
+            Assert.Equal("Copy names, Open their maps, Move with the pointer, Duplicate, Delete", string.Join(", ", items.Select(item => item.Text)));
             Assert.Contains("in 2 maps", world.Menu!.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
-            items[3].Trigger();
+            items[4].Trigger();
             Assert.Equal((2, 0), (park.Objects.Count, street.Objects.Count));
             maps.Close(street);
             maps.Close(park);

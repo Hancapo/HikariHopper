@@ -32,9 +32,9 @@ public sealed class ToolTipTests
         tools.Show();
         window.Show();
         TestWait.Settle();
-        Assert.StartsWith("Move", Hover(toolbar.ToolButton(WorldTool.Move)));
+        Assert.Equal("Move", Hover(toolbar.ToolButton(WorldTool.Move)));
         toolbar.Undo.IsEnabled = false;
-        Assert.StartsWith("Undo", Hover(toolbar.Undo));
+        Assert.Equal("Undo", Hover(toolbar.Undo));
         Assert.StartsWith("Go to it", Hover(panel.Frame));
         Assert.StartsWith("Duplicate", Hover(panel.Copy));
         Assert.StartsWith("Delete", Hover(panel.Delete));

@@ -288,7 +288,8 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.Equal(corner.X + Ui.Theme.ToolStripInset, column.X);
         Assert.Equal(corner.Y + (world.Viewport.Bounds.Height - world.Toolbar.Tools.Bounds.Height) / 2, column.Y, 1.0);
         Assert.True(world.Toolbar.Tools.Bounds.Height > world.Toolbar.Tools.Bounds.Width);
-        // Nothing picked: no strip, nothing to frame, nothing to undo.
+        // Nothing picked: no strip, nothing to frame or move, nothing to undo.
+        Assert.False(world.Toolbar.Place.IsEnabled);
         Assert.False(world.StripOverlay.IsWanted);
         Assert.False(world.Toolbar.Frame.IsEnabled);
         Assert.False(world.Toolbar.Undo.IsEnabled);
