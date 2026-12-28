@@ -94,9 +94,6 @@ public partial class EntryTable : UserControl, IEntryItemsView
     /// <summary>The LOCATION column of search results; nothing otherwise.</summary>
     public double LocationWidth => ShowsLocation ? Math.Max(120, FreeWidth - NameWidth) : 0;
 
-    /// <summary>The width of the rows and their columns, which span the panel.</summary>
-    public double DataBlockWidth => RowWidth;
-
     /// <summary>The ListView's width: the whole panel, with the scrollbar floating over the trailing lane.</summary>
     internal double ListWidth => Math.Max(0, ListArea.Bounds.Width);
 

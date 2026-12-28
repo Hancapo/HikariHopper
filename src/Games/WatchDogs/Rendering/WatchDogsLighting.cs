@@ -137,9 +137,6 @@ internal sealed class WatchDogsLighting(ViewportRenderer renderer) : GameLightin
         SampleCount = 1,
     })).CreateView();
 
-    /// <summary>Whether light probes round the camera are still being read.</summary>
-    internal bool ReadingProbes => probes?.Busy == true;
-
     // Its world is exposed and tone-mapped as its own post-process does it (exposure.hlsl, tonemap.hlsl).
     internal override string ToneMapModule => "watchdogs/tonemap";
     internal override string ExposureModule => "watchdogs/exposure";

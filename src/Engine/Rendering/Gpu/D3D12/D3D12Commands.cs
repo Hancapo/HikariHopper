@@ -689,9 +689,6 @@ public readonly struct CommandEncoder
     public void CopyBufferToBuffer(Buffer source, ulong sourceOffset, Buffer destination, ulong destinationOffset, ulong size) =>
         recorder.CopyBuffer(source.Life, sourceOffset, destination.Life, destinationOffset, size);
 
-    public void CopyBufferToTexture(in TexelCopyBufferInfo source, in TexelCopyTextureInfo destination, in Extent3D size) =>
-        recorder.CopyBufferTexture(source, destination, size, toTexture: true);
-
     public void CopyTextureToBuffer(in TexelCopyTextureInfo source, in TexelCopyBufferInfo destination, in Extent3D size) =>
         recorder.CopyBufferTexture(destination, source, size, toTexture: false);
 
@@ -729,9 +726,6 @@ public readonly struct RenderPassEncoder
 
     public void SetViewport(float x, float y, float width, float height, float minDepth, float maxDepth) =>
         recorder.List.RSSetViewport(x, y, width, height, minDepth, maxDepth);
-
-    public void SetScissorRect(uint x, uint y, uint width, uint height) =>
-        recorder.List.RSSetScissorRect(new Vortice.RawRect((int)x, (int)y, (int)(x + width), (int)(y + height)));
 
     public void SetBlendConstant(in Color color) => recorder.List.OMSetBlendFactor(new Color4((float)color.R, (float)color.G, (float)color.B, (float)color.A));
 

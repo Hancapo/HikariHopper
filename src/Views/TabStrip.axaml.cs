@@ -606,9 +606,6 @@ public sealed class TabStripTab : Decorator
     /// <summary>True for the active tab, which merges into the toolbar.</summary>
     public bool Active => Tab?.TabActive == true;
 
-    /// <summary>The 1px rule drawn on the left edge, between two inactive tabs.</summary>
-    public bool DividerVisible => divider;
-
     /// <summary>Lit while a folder is held over it: dropped, it opens beside it with its game.</summary>
     public bool DropTarget
     {

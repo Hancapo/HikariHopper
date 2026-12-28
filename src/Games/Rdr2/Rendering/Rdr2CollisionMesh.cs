@@ -139,7 +139,7 @@ internal sealed class Rdr2CollisionMesh
     }
 
     // What is drawn next wears the material's mark, named and coloured as RedFury does, and counts as one more of its
-    // shapes in the legend.
+    // shapes in the parts panel.
     private void Select(ushort id)
     {
         if (!materials.TryGetValue(id, out var known))

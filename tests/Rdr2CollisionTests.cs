@@ -20,9 +20,9 @@ public sealed class Rdr2CollisionTests
         Assert.False(content.Box.IsEmpty);
         Assert.True(content.Mesh.TriangleCount > 0);
         // Each material in the parts panel, its shapes counted, named from materials.meta.
-        Assert.NotEmpty(content.Mesh.Legend);
-        Assert.All(content.Mesh.Legend, entry => Assert.True(entry.Count > 0));
-        Assert.Contains(content.Mesh.Legend, entry => !entry.Name.StartsWith("Material ", StringComparison.Ordinal));
+        Assert.NotEmpty(content.Mesh.Marks);
+        Assert.All(content.Mesh.Marks, entry => Assert.True(entry.Count > 0));
+        Assert.Contains(content.Mesh.Marks, entry => !entry.Name.StartsWith("Material ", StringComparison.Ordinal));
         Assert.All(content.Mesh.Marks, mark => Assert.Equal(PartHeadings.Materials, mark.Section));
     }
 
@@ -36,6 +36,6 @@ public sealed class Rdr2CollisionTests
         Assert.True(content.Mesh.TriangleCount > 0);
         // Around its own middle, out in the world.
         Assert.Equal(content.Box.Center, content.Mesh.Origin);
-        Assert.Equal("Navigable ground", Assert.Single(content.Mesh.Legend).Name);
+        Assert.Equal("Navigable ground", Assert.Single(content.Mesh.Marks).Name);
     }
 }

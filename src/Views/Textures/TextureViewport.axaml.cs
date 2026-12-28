@@ -92,8 +92,6 @@ public partial class TextureViewport : UserControl
         set => SetValue(FilteredPreviewProperty, value);
     }
 
-    public double ManualScale => manualScale;
-
     public double PanX => panX;
 
     public double PanY => panY;

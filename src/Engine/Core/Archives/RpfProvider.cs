@@ -22,7 +22,6 @@ public sealed class RpfProvider
     private ArchiveNode? archive;
     private string archivePath = "";
     private string archiveGamePath = "";
-    private bool archiveIsNested;
     private bool inArchive;
     private LoadedGame? game;
     private string gameEdition = "";
@@ -109,8 +108,6 @@ public sealed class RpfProvider
     /// </summary>
     public string ArchiveGamePath => archiveGamePath;
 
-    public bool ArchiveIsNested => archiveIsNested;
-
     /// <summary>Full path of the current nested archive from the root archive; empty at the root.</summary>
     public string ArchivePrefix => archive?.Prefix ?? "";
 
@@ -181,7 +178,6 @@ public sealed class RpfProvider
         archive = opened;
         archivePath = resolved;
         archiveGamePath = RelativeGamePath(resolved);
-        archiveIsNested = false;
         inArchive = true;
         return Info;
     }
@@ -250,7 +246,6 @@ public sealed class RpfProvider
         ArchiveNode root = RootArchive() ?? throw new ArgumentException("No archive is open");
         archive = root;
         archivePath = root.SourcePath ?? root.Name;
-        archiveIsNested = false;
         inArchive = true;
         return Info;
     }
@@ -769,7 +764,6 @@ public sealed class RpfProvider
         root.Close();
         archive = reloaded;
         archivePath = reloaded.SourcePath ?? reloaded.Name;
-        archiveIsNested = reloaded.Parent is not null;
         inArchive = wasInArchive;
         return true;
     }
@@ -796,7 +790,6 @@ public sealed class RpfProvider
         { throw new ArgumentException($"Could not decode {entry.Name} as a nested archive"); }
         archive = nested;
         archivePath = entry.Path;
-        archiveIsNested = true;
         inArchive = true;
         return Info;
     }
@@ -834,7 +827,6 @@ public sealed class RpfProvider
             throw new ArgumentException("The selected entry does not belong to the open RPF");
         archive = node;
         archivePath = node.SourcePath ?? node.Name;
-        archiveIsNested = node.Parent is not null;
         inArchive = true;
         return Info;
     }
@@ -1029,7 +1021,6 @@ public sealed class RpfProvider
         archive = null;
         archivePath = "";
         archiveGamePath = "";
-        archiveIsNested = false;
     }
 
     private string RelativeGamePath(string path)

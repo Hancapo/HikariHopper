@@ -42,9 +42,6 @@ public class QuietScrollBar : ScrollBar
         set => SetValue(AccessibleNameProperty, value);
     }
 
-    /// <summary>Qt <c>pressed</c>: a press anywhere on the bar until release.</summary>
-    public bool IsBarPressed => pressed;
-
     /// <summary>Qt <c>size</c>: the visible fraction of the content (1 when it all fits).</summary>
     public double VisibleSize
     {

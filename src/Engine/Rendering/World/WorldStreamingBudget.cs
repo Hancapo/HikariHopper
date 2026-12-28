@@ -168,8 +168,6 @@ internal sealed class WorldDeferredRequests
     private readonly HashSet<WorldAssetKey> deferred = [];
     private long previousBudget;
 
-    internal bool HasPending => deferred.Count != 0;
-
     internal bool Contains(WorldAssetKey key) => deferred.Contains(key);
 
     internal void Add(WorldAssetKey key) => deferred.Add(key);

@@ -526,17 +526,3 @@ public enum StencilOperation
     IncrementWrap = 0x00000007,
     DecrementWrap = 0x00000008,
 }
-
-public enum QueueWorkDoneStatus
-{
-    Success = 0x00000001,
-    CallbackCancelled = 0x00000002,
-    Error = 0x00000003,
-}
-
-public enum BufferMapState
-{
-    Unmapped = 0x00000001,
-    Pending = 0x00000002,
-    Mapped = 0x00000003,
-}

@@ -470,8 +470,6 @@ public sealed partial class ExplorerTabsViewModel : ObservableObject
         bridge.TextureViewer.RequestDocumentChange(Close);
     }
 
-    public void OpenRecentGame(string path) => ActiveBridge.OpenGameAsync(path);
-
     /// <summary>Forgets the recent games the launcher lists.</summary>
     public void ClearRecentGames()
     {

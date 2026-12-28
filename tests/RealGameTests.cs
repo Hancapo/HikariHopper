@@ -29,7 +29,6 @@ public sealed class RealGameTests
         }
         Assert.NotNull(nested);
         provider.OpenNested(nested);
-        Assert.True(provider.ArchiveIsNested);
         Assert.Equal(nested.Path, provider.ArchivePrefix);
         Assert.NotEmpty(provider.Entries());
 

@@ -19,7 +19,7 @@ internal sealed class CollisionMesh
     private readonly ViewportMesh mesh;
     private Matrix4x4 transform;
     private uint colour;
-    // The current material's legend name; null when it has none.
+    // The current material's name in the parts panel; null when it has none.
     private string? material;
     // Drawn as lines (CollisionLines): a round shape has the few that show its form, in place of its faces' edges.
     private readonly bool lined;
@@ -49,7 +49,7 @@ internal sealed class CollisionMesh
             ? ViewportMesh.Pack(rgb.R, rgb.G, rgb.B)
             : Fallback;
 
-    /// <summary>The material's name as the legend shows it: "Tarmac painted" for TARMAC_PAINTED.</summary>
+    /// <summary>The material's name as the parts panel shows it: "Tarmac painted" for TARMAC_PAINTED.</summary>
     internal static string Name(BoundMaterialType type)
     {
         string name = BoundMaterialLibrary.Default.Entries.TryGetValue(type, out BoundMaterialInfo info) ? info.Name : $"Material {(byte)type}";
@@ -65,7 +65,7 @@ internal sealed class CollisionMesh
         mesh.Mark(material, colour, PartHeadings.Materials);
     }
 
-    /// <summary>Counts the material for the legend if the shape just added drew anything: skipped ones don't count.</summary>
+    /// <summary>Counts the material for the parts panel if the shape just added drew anything: skipped ones don't count.</summary>
     private void Counted(int trianglesBefore)
     {
         if (material is not null && mesh.TriangleCount > trianglesBefore)

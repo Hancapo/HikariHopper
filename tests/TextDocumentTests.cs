@@ -70,13 +70,16 @@ public sealed class TextDocumentTests
         Assert.Equal("XML", document.FormatName);
         Assert.Equal(document.Text.Length, document.Size);
         // What is copied is the file's own text: shown columns map back to the tabs they came from.
-        Assert.Equal("\t<b>\tx</b>", document.RawSlice(1, 0, document.Lines[1].Length));
-        Assert.Equal("\t<b>", document.RawSlice(1, 2, 7));
-        Assert.Equal("<a>", document.RawSlice(0, 0, 3));
+        Assert.Equal("\t<b>\tx</b>", Copied(document, 1, 0, document.Lines[1].Length));
+        Assert.Equal("\t<b>", Copied(document, 1, 2, 7));
+        Assert.Equal("<a>", Copied(document, 0, 0, 3));
         // A tab that expands to a single space is kept too.
         TextDocument single = Load("a.txt", "abc\tx");
         Assert.Equal("abc x", single.Lines[0]);
-        Assert.Equal("abc\tx", single.RawSlice(0, 0, 5));
+        Assert.Equal("abc\tx", Copied(single, 0, 0, 5));
+
+        static string Copied(TextDocument from, int line, int start, int end) =>
+            from.RawLine(line)[from.ToRaw(line, start)..from.ToRaw(line, end, roundUp: true)];
     }
 
     [Fact]

@@ -87,9 +87,6 @@ internal sealed partial class GtaLighting
     /// <summary>The waves' heights, for tests; null before the light groups are made.</summary>
     internal Texture? WaveHeights => waveHeightOut;
 
-    /// <summary>The field's corner on the map, its square's south-west; what the light uniform gives the water.</summary>
-    internal Vector2 WaveBase => waveBase;
-
     /// <summary>The foam over the waves' square for the water and the shore's foam to read; made with the waves' fields.</summary>
     private TextureView WaveFoamView()
     {

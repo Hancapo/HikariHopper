@@ -191,7 +191,4 @@ public class TextureModalDialog : ContentControl, IModalContent
     }
 
     private void ViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e) => OnViewModelChanged(e.PropertyName);
-
-    /// <summary>Runs <paramref name="action"/> after the current event, like QML <c>Qt.callLater</c>.</summary>
-    protected static void CallLater(Action action) => Dispatcher.UIThread.Post(action);
 }

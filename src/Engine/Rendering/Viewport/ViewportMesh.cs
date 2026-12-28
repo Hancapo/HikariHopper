@@ -20,9 +20,6 @@ internal readonly record struct ViewportSegment(Vector3 A, Vector3 B, uint Colou
     public const int Size = 32;
 }
 
-/// <summary>A colour the viewer explains, what it means, and how many things wear it.</summary>
-internal sealed record LegendEntry(string Name, uint Colour, int Count);
-
 /// <summary>
 /// What a mesh's triangles and lines are marked as, by colour: a collision's material, a navmesh's kind of ground.
 /// The parts panel lists the marks, under their sections, and shows or hides what wears each.
@@ -63,10 +60,6 @@ internal sealed class ViewportMesh(Vector3 origin)
 
     /// <summary>Shapes that couldn't be drawn, by kind, and how many.</summary>
     public Dictionary<string, int> Skipped { get; } = [];
-
-    /// <summary>The colours in use and what they mean, in the order first used.</summary>
-    public IReadOnlyList<LegendEntry> Legend =>
-        [.. marks.Select((mark, index) => new LegendEntry(mark.Name, mark.Colour, counts[index])).Where(entry => entry.Count > 0)];
 
     /// <summary>The marks that have something drawn, in the order first used.</summary>
     public IReadOnlyList<MeshMark> Marks
@@ -196,7 +189,7 @@ internal sealed class ViewportMesh(Vector3 origin)
     }
 
     /// <summary>
-    /// Counts one more thing in this colour for the legend, and gives its mark; <paramref name="section"/> is the
+    /// Counts one more thing in this colour for the parts panel, and gives its mark; <paramref name="section"/> is the
     /// heading the parts panel lists it under, the first one given for a name and colour.
     /// </summary>
     public int Explain(string name, uint colour, string section = "")

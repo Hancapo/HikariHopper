@@ -859,7 +859,7 @@ internal sealed class PartsPanel : UserControl
         grid.Children.Add(eye);
 
         (string letter, IImmutableSolidColorBrush badgeInk, string kind) = Badge(node.Kind);
-        // A mark wears the colour it is drawn in: the row is the legend's entry.
+        // A mark wears the colour it is drawn in, so its row explains the colour.
         Control badge = node.Colour is { } colour ? new Border
         {
             Width = 10,

@@ -114,15 +114,6 @@ public static class TextureOperations
         return texture.With(TextureCodec.Encode(texture.Decode(), options));
     }
 
-    /// <summary>Port of <c>_resize_to_power_of_two</c>; textures already at the rounded size are returned unchanged.</summary>
-    public static DictionaryTexture ResizeToPowerOfTwo(DictionaryTexture texture, string mode, ImageFilter filter, int minMipSize, bool generateMipmaps)
-    {
-        (int width, int height) = TextureDimensions.PowerOfTwoDimensions(texture.Width, texture.Height, mode);
-        if (width == texture.Width && height == texture.Height)
-            return texture;
-        return Resize(texture, width, height, filter, TextureDimensions.MipStopSize(width, height, minMipSize), generateMipmaps);
-    }
-
     /// <summary>Port of <c>_replace_texture_from_image</c>: a DDS keeps its encoded chain when it already matches, whether
     /// or not it says it's sRGB; other images are resampled to the texture's size and encoded in its format, once, at
     /// quality 0.7.</summary>

@@ -205,49 +205,6 @@ public sealed partial class TextureViewerViewModel
     public int EstimatedMipCount(int width, int height, int minMipSize) =>
         TextureDimensions.MipCountForDimensions(width, height, minMipSize);
 
-    /// <summary><c>"8 × 4"</c>, or <c>"—"</c> for invalid dimensions.</summary>
-    public string EstimatedSmallestMipDimensions(int width, int height, int minMipSize)
-    {
-        var dimensions = TextureDimensions.MipDimensionsForMinimum(width, height, minMipSize);
-        if (dimensions.Count == 0)
-            return "—";
-        (int mipWidth, int mipHeight) = dimensions[^1];
-        return $"{mipWidth} × {mipHeight}";
-    }
-
-    /// <summary>True when every selected texture rounds within <see cref="MaximumDimension"/>.</summary>
-    public bool ValidPowerOfTwoSelection(string mode)
-    {
-        try
-        {
-            return selectedRows.Count > 0 && SelectionRecords().All(record =>
-            {
-                (int width, int height) = TextureDimensions.PowerOfTwoDimensions(record.Item.Texture.Width, record.Item.Texture.Height, mode);
-                return Math.Max(width, height) <= MaximumDimension;
-            });
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
-    }
-
-    /// <summary>The current texture rounded with <paramref name="mode"/>, or null without one or for an invalid mode.</summary>
-    public TextureSize? PowerOfTwoSize(string mode)
-    {
-        if (SelectedRecord() is null)
-            return null;
-        try
-        {
-            (int width, int height) = TextureDimensions.PowerOfTwoDimensions(SelectedWidth, SelectedHeight, mode);
-            return new TextureSize(width, height);
-        }
-        catch (ArgumentException)
-        {
-            return null;
-        }
-    }
-
     private void SetTextureSelection(IEnumerable<int> rows, int current)
     {
         selectedRows = [.. rows];

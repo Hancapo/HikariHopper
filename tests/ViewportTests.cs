@@ -38,14 +38,14 @@ public sealed class ViewportTests
             Assert.Equal(ViewportMesh.Pack(129, 118, 154), vertex.Colour);
         });
         Assert.Empty(content.Mesh.Skipped);
-        // The legend names the material, with how many shapes wear it.
-        Assert.Equal([new LegendEntry("Tarmac", ViewportMesh.Pack(129, 118, 154), 1)], content.Mesh.Legend);
+        // The mark names the material, with how many shapes wear it.
+        Assert.Equal([("Tarmac", ViewportMesh.Pack(129, 118, 154), 1)], content.Mesh.Marks.Select(mark => (mark.Name, mark.Colour, mark.Count)));
     }
 
     [Fact]
-    public void TheLegendCountsOnlyShapesThatAreDrawn()
+    public void TheMarksCountOnlyShapesThatAreDrawn()
     {
-        // A plane isn't drawn: its material isn't in the legend, whose counts stay those of what shows.
+        // A plane isn't drawn: its material isn't in the marks, whose counts stay those of what shows.
         var composite = new BoundComposite();
         var box = new BoundBox(new Aabb3(Vector3.Zero, Vector3.One));
         box.Material.Type = (BoundMaterialType)4;
@@ -58,7 +58,7 @@ public sealed class ViewportTests
 
         Assert.Equal(12, mesh.TriangleCount);
         Assert.Equal(1, mesh.Skipped["Plane"]);
-        Assert.Equal([new LegendEntry("Tarmac", ViewportMesh.Pack(129, 118, 154), 1)], mesh.Legend);
+        Assert.Equal([("Tarmac", ViewportMesh.Pack(129, 118, 154), 1)], mesh.Marks.Select(mark => (mark.Name, mark.Colour, mark.Count)));
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class ViewportTests
 
         ViewportMesh mesh = NavmeshMesh.Build(navmesh, new Vector3(1025, 2035, 30));
 
-        string[] names = [.. mesh.Legend.Select(entry => entry.Name)];
+        string[] names = [.. mesh.Marks.Select(entry => entry.Name)];
         Assert.Contains("Water", names);
         Assert.Contains("Low climb", names);
         // The parts panel lists them under what they are: the ground, and the edges drawn on it.
@@ -113,7 +113,7 @@ public sealed class ViewportTests
         Assert.All(mesh.Vertices, vertex => Assert.Equal(0u, vertex.Colour >> 24));
         // Every polygon edge has its outline; the climb also gets a band in its colour, lying on the polygon.
         Assert.Equal(navmesh.Polygons.Sum(p => p.IndexCount), mesh.Segments.Count);
-        uint climb = mesh.Legend.Single(entry => entry.Name == "Low climb").Colour & 0xFFFFFF;
+        uint climb = mesh.Marks.Single(entry => entry.Name == "Low climb").Colour & 0xFFFFFF;
         ViewportVertex[] band = [.. mesh.Vertices.Where(vertex => (vertex.Colour & 0xFFFFFF) == climb)];
         Assert.Equal(6, band.Length);
         Assert.All(band, vertex => Assert.Equal(30.02f, vertex.Position.Z + mesh.Origin.Z, 0.001));
@@ -155,7 +155,7 @@ public sealed class ViewportTests
         ViewportMesh mesh = NavmeshMesh.Build(navmesh, foot);
 
         // One entry for the pair, solid shapes (not lines) in its colour, and dark pucks at its ends.
-        LegendEntry ladder = Assert.Single(mesh.Legend, entry => entry.Name == "Ladder");
+        MeshMark ladder = Assert.Single(mesh.Marks, entry => entry.Name == "Ladder");
         Assert.Equal(1, ladder.Count);
         Assert.Equal(withoutLadder.Segments.Count, mesh.Segments.Count);
         ViewportVertex[] shapes = [.. mesh.Vertices.Skip(withoutLadder.Vertices.Count)];
@@ -177,7 +177,7 @@ public sealed class ViewportTests
         // Facing north (+Y): low cover, half a ped high.
         NavmeshMesh.AddCoverPoint(mesh, foot, 0, YnvPointType.LowWall, disabled: false);
 
-        LegendEntry entry = Assert.Single(mesh.Legend);
+        MeshMark entry = Assert.Single(mesh.Marks);
         Assert.Equal("Cover point, low", entry.Name);
         Vector3[] panel = [.. mesh.Vertices.Where(v => (v.Colour & 0xFFFFFF) == (entry.Colour & 0xFFFFFF)).Select(v => v.Position + mesh.Origin)];
         Vector3[] puck = [.. mesh.Vertices.Where(v => (v.Colour & 0xFFFFFF) == (ViewportMesh.Pack(ThemeColours.ChromeBg) & 0xFFFFFF)).Select(v => v.Position + mesh.Origin)];
@@ -190,7 +190,7 @@ public sealed class ViewportTests
         // A wall's panel is as high as a ped; one turned a quarter to the west is on the ped's west side.
         var wall = new ViewportMesh(foot);
         NavmeshMesh.AddCoverPoint(wall, foot, MathF.PI / 2, YnvPointType.WallToNeither, disabled: false);
-        LegendEntry wallEntry = Assert.Single(wall.Legend);
+        MeshMark wallEntry = Assert.Single(wall.Marks);
         Assert.Equal("Cover point, wall", wallEntry.Name);
         Vector3[] wallPanel = [.. wall.Vertices.Where(v => (v.Colour & 0xFFFFFF) == (wallEntry.Colour & 0xFFFFFF)).Select(v => v.Position + wall.Origin)];
         Assert.Equal(1.1f, wallPanel.Max(point => point.Z) - wallPanel.Min(point => point.Z), 0.001);

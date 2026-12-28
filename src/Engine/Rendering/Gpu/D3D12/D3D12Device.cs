@@ -93,7 +93,6 @@ public sealed class Instance : GpuObject
 {
     private static int pixLoaded;
     private readonly ConcurrentDictionary<string, int> live = new();
-    private readonly List<Device> devices = [];
 
     private Instance(IDXGIFactory6 factory, bool debug)
     {
@@ -166,28 +165,6 @@ public sealed class Instance : GpuObject
     public int LiveObjects(string type) => live.TryGetValue(type, out int count) ? count : 0;
 
     internal void Count(string type, int change) => live.AddOrUpdate(type, change, (_, count) => count + change);
-
-    /// <summary>Runs the callbacks of what has completed: buffer maps.</summary>
-    public void ProcessEvents()
-    {
-        Device[] now;
-        lock (devices)
-            now = [.. devices];
-        foreach (Device device in now)
-            device.Poll();
-    }
-
-    internal void Add(Device device)
-    {
-        lock (devices)
-            devices.Add(device);
-    }
-
-    internal void Remove(Device device)
-    {
-        lock (devices)
-            devices.Remove(device);
-    }
 
     public Adapter? RequestAdapterSync(RequestAdapterOptions options)
     {
@@ -418,7 +395,6 @@ public sealed unsafe class Device : GpuObject
         Zeros = CreateUpload(1 << 20, "zeros", out byte* zeros);
         NativeMemory.Clear(zeros, 1 << 20);
         Queue = new Queue(this);
-        instance.Add(this);
     }
 
     internal ID3D12Device Native { get; }
@@ -465,7 +441,6 @@ public sealed unsafe class Device : GpuObject
 
     private protected override void Release()
     {
-        instance.Remove(this);
         liveMessages?.Dispose();
         // Lost to a refused list, the GPU still runs what was submitted before it: that's waited out like any device's.
         if (Removed)

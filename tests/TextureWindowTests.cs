@@ -493,7 +493,7 @@ public sealed class TextureWindowTests
         harness.Settle();
 
         // An edit that replaces the texture in that row is a different texture: it reloads, back at the first mip.
-        Assert.True(harness.ViewModel.ResizeSelected(64, 64, "point", 4, true));
+        Assert.True(harness.ViewModel.ResizeSelection(new HikariHopper.Textures.ResizePlan(HikariHopper.Textures.ResizeUnit.Pixels, 32, 32), "point", 4, true));
         harness.Settle();
         Assert.NotSame(shown, harness.ViewModel.PreviewImage);
         Assert.NotNull(harness.ViewModel.PreviewImage);
@@ -1140,7 +1140,7 @@ public sealed class TextureWindowTests
         Assert.Equal((128, 64), (harness.ViewModel.SelectedWidth, harness.ViewModel.SelectedHeight));
 
         // Left at its size, a texture has no result to warn about, however odd it is; a size typed for it has.
-        Assert.True(harness.ViewModel.ResizeSelected(100, 60, "mitchell", 4, true));
+        Assert.True(harness.ViewModel.ResizeSelection(new HikariHopper.Textures.ResizePlan(HikariHopper.Textures.ResizeUnit.Pixels, 100, 60), "mitchell", 4, true));
         clock.Restart();
         while (harness.ViewModel.OperationBusy && clock.ElapsedMilliseconds < 10_000)
             harness.Settle();
