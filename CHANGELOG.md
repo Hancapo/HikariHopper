@@ -41,7 +41,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - Moved a model’s embedded textures into the Details panel, beside the model instead of over it. Picking one shows where the model uses it, a double-click opens it large, and in GTA V each change shows on the model at once and is undone and saved with it. ([#607](https://github.com/Hancapo/HikariHopper/pull/607), [#609](https://github.com/Hancapo/HikariHopper/pull/609))
 - Moved Maps and Properties from the status bar to tabs on the left and right edges of the world view. The Asset Browser below the world and the Files and Details panels in the model viewer use the same compact tabs. ([#577](https://github.com/Hancapo/HikariHopper/pull/577))
-- Moved the Select, Move, Rotate and Scale tools to a column on the left of the world view, apart from the snapping, undo and other buttons at the top. ([#635](https://github.com/Hancapo/HikariHopper/pull/635))
+- Moved the Select, Move, Rotate and Scale tools to a column on the left of the world view, apart from snapping and framing at the top, and moved undo and redo to the Edit menu. ([#635](https://github.com/Hancapo/HikariHopper/pull/635), [#640](https://github.com/Hancapo/HikariHopper/pull/640))
 - Gave the world’s tools Blender’s keys: G moves, R rotates, S scales, and W goes back to selecting. While the tools are shown, W A S D, Q and E fly the camera only as you hold a mouse button; hide the tools with T to fly as before. ([#636](https://github.com/Hancapo/HikariHopper/pull/636))
 - Took the keyboard shortcuts out of the tooltips, which now just say what each button does. They’re all in Help → Keyboard shortcuts. ([#639](https://github.com/Hancapo/HikariHopper/pull/639))
 
