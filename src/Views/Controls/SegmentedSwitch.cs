@@ -6,6 +6,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -19,7 +20,7 @@ namespace HikariHopper.Views.Controls;
 /// </summary>
 public sealed class SwitchSide
 {
-    /// <summary>A <see cref="ChromeIcon"/> kind; or set <see cref="Text"/>.</summary>
+    /// <summary>A <see cref="ChromeIcon"/> kind, before <see cref="Text"/> when it has both.</summary>
     public string Icon { get; set; } = "";
 
     public string Text { get; set; } = "";
@@ -27,7 +28,7 @@ public sealed class SwitchSide
     /// <summary>What it says faintly after its word: how many it has.</summary>
     public string Note { get; set; } = "";
 
-    /// <summary>Whether it can be asked for; one that can't is faint.</summary>
+    /// <summary>Whether it can be asked for; one that can't is faint, its glyph struck through, and shows no hand.</summary>
     public bool IsEnabled { get; set; } = true;
 
     /// <summary>Its name for screen readers, and what its tooltip says when <see cref="ToolTip"/> is empty.</summary>
@@ -329,6 +330,10 @@ public sealed class SegmentedSwitch : Control
         private readonly SwitchSide side;
         private readonly ChromeIcon icon;
         private readonly TextBlock text;
+        private readonly Line? strike;
+
+        // How much is left of a side that can't be asked for.
+        private const double OffOpacity = 0.5;
 
         public SideView(SwitchSide side)
         {
@@ -341,7 +346,7 @@ public sealed class SegmentedSwitch : Control
                 Thickness = 1.5,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                IsVisible = side.Text.Length == 0,
+                IsVisible = side.Icon.Length > 0,
             };
             text = new TextBlock
             {
@@ -351,7 +356,21 @@ public sealed class SegmentedSwitch : Control
                 VerticalAlignment = VerticalAlignment.Center,
                 IsVisible = side.Text.Length > 0,
             };
-            var words = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { text } };
+            var glyph = new Panel { VerticalAlignment = VerticalAlignment.Center, Children = { icon } };
+            if (!side.IsEnabled && icon.IsVisible)
+            {
+                // A line across it, clear of the glyph by a rim of the well's colour.
+                Line Across(IBrush stroke, double thickness) => new()
+                {
+                    StartPoint = new Point(0.5, 0.5), EndPoint = new Point(side.IconSize - 0.5, side.IconSize - 0.5),
+                    Stroke = stroke, StrokeThickness = thickness, StrokeLineCap = PenLineCap.Round,
+                };
+                glyph.Children.Add(Across(Ui.Theme.InsetBg, 4.5));
+                glyph.Children.Add(strike = Across(Ui.Theme.TextFaint, 1.5));
+            }
+            var words = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { glyph, text } };
+            if (side.Icon.Length > 0 && side.Text.Length > 0)
+                text.Margin = new Thickness(6, 0, 0, 0);
             if (side.Note.Length > 0)
                 words.Children.Add(new TextBlock
                 {
@@ -359,7 +378,12 @@ public sealed class SegmentedSwitch : Control
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 0, 0, 0),
                 });
             // A clear background, so the side takes the pointer for its tooltip.
-            Content = new Panel { Width = side.Width, Background = Brushes.Transparent, Children = { icon, words } };
+            Content = new Panel { Width = side.Width, Background = Brushes.Transparent, Children = { words } };
+            if (!side.IsEnabled)
+            {
+                words.Opacity = OffOpacity;
+                Content.Cursor = Cursor.Default;
+            }
         }
 
         public Panel Content { get; }
@@ -374,6 +398,7 @@ public sealed class SegmentedSwitch : Control
                 : side.DimInk ?? Ui.Theme.TextDim;
             icon.Stroke = CurrentInk;
             text.Foreground = CurrentInk;
+            strike?.Stroke = CurrentInk;
         }
     }
 }

@@ -81,6 +81,16 @@ public partial class ModelPage : UserControl
         };
         ViewerHost.Content = Viewer;
         FooterHost.Content = Viewer.DetachFooter();
+        StageHost.Content = Viewer.Stage;
+        Viewer.TextureLargeChanged += ShowStage;
+        ShowStage();
+    }
+
+    // The texture shown large takes the view's place at once, and gives it back.
+    private void ShowStage()
+    {
+        StageHost.IsVisible = Viewer?.TextureLarge == true;
+        RefreshView(settled: true);
     }
 
     /// <summary>Closes the model for good, with its tab or as the tab shows something else.</summary>
@@ -134,11 +144,13 @@ public partial class ModelPage : UserControl
     private void OnMenusChanged(object? sender, EventArgs e) => RefreshView();
 
     // The view is a native window, which covers what the main window draws: it hides under it, and is back once it's gone.
-    private void RefreshView()
+    private void RefreshView(bool settled = false)
     {
         int request = ++shownRequest;
-        if (Covered)
+        if (Covered || StageHost.IsVisible)
             View.IsVisible = false;
+        else if (settled)
+            View.IsVisible = true;
         else if (!View.IsVisible)
             DispatcherTimer.RunOnce(() =>
             {

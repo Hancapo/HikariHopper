@@ -402,8 +402,6 @@ public sealed class SearchModeTests : ExplorerTestBase
         Assert.Equal(Bytes("named"), Assert.Single(opened.Dictionaries));
         Assert.Equal(["a_shared.ytd", "b_shared.ytd"], opened.Nearby.Select(dictionary => dictionary.Name));
         Assert.Equal(Bytes("b"), await Task.Run(() => opened.Nearby[1].Read()));
-        // Its embedded textures open from the viewer too.
-        Assert.NotNull(opened.OpenTextures);
     }
 
     [AvaloniaFact]

@@ -322,28 +322,6 @@ public sealed class PartsPanelVariantTests
     }
 
     [AvaloniaFact]
-    public void A_drawables_embedded_textures_are_a_row_at_the_panels_foot()
-    {
-        var panel = new Views.PartsPanel { Parts = new PartVisibility(PartVisibilityTests.Scene()) };
-        // None until the model has them.
-        Assert.False(panel.TexturesRow.IsVisible);
-
-        // Embedded textures are a row at the foot, with how many, which asks for them when pressed.
-        int opened = 0;
-        panel.TexturesRequested += () => opened++;
-        panel.RequestTextures();
-        Assert.Equal(0, opened);
-        panel.ShowTextures(12);
-        Assert.True(panel.TexturesRow.IsVisible);
-        Assert.Equal("12", panel.TexturesCountText);
-        Assert.Contains(panel.TexturesRow.GetLogicalDescendants().OfType<TextBlock>(), text => text.Text == "Embedded textures");
-        panel.RequestTextures();
-        Assert.Equal(1, opened);
-        panel.ShowTextures(0);
-        Assert.False(panel.TexturesRow.IsVisible);
-    }
-
-    [AvaloniaFact]
     public void A_collisions_materials_are_rows_with_their_colour_to_show_hide_and_find()
     {
         // Two boxes of tarmac and one of another material, apart from each other.

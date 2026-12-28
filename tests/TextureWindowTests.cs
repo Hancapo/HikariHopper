@@ -1801,8 +1801,8 @@ public sealed class TextureWindowTests
         string[] files = [TextureTestKit.ImageFile(folder.File("alpha.png")), TextureTestKit.ImageFile(folder.File("beta.png")),
             TextureTestKit.ImageFile(folder.File("gamma.png"))];
         TextureWindowHarness harness = Opened();
-        TimeSpan delay = TextureEditor.WorkOverlayDelay;
-        TextureEditor.WorkOverlayDelay = TimeSpan.Zero;
+        TimeSpan delay = TextureWork.Delay;
+        TextureWork.Delay = TimeSpan.Zero;
         // Each file waits to be let through, one at a time, so the import can be seen part way.
         harness.ViewModel.ImportWorkers = 1;
         using var gate = new SemaphoreSlim(0);
@@ -1842,7 +1842,7 @@ public sealed class TextureWindowTests
         }
         finally
         {
-            TextureEditor.WorkOverlayDelay = delay;
+            TextureWork.Delay = delay;
         }
     }
 
@@ -1885,8 +1885,8 @@ public sealed class TextureWindowTests
     public void ATransformShowsItsProgressAndCancelChangesNothing()
     {
         TextureWindowHarness harness = Opened();
-        TimeSpan delay = TextureEditor.WorkOverlayDelay;
-        TextureEditor.WorkOverlayDelay = TimeSpan.Zero;
+        TimeSpan delay = TextureWork.Delay;
+        TextureWork.Delay = TimeSpan.Zero;
         using var gate = new SemaphoreSlim(0);
         try
         {
@@ -1917,7 +1917,7 @@ public sealed class TextureWindowTests
         }
         finally
         {
-            TextureEditor.WorkOverlayDelay = delay;
+            TextureWork.Delay = delay;
         }
     }
 
@@ -1926,8 +1926,8 @@ public sealed class TextureWindowTests
     {
         using var folder = new TempFolder();
         TextureWindowHarness harness = Opened();
-        TimeSpan delay = TextureEditor.WorkOverlayDelay;
-        TextureEditor.WorkOverlayDelay = TimeSpan.Zero;
+        TimeSpan delay = TextureWork.Delay;
+        TextureWork.Delay = TimeSpan.Zero;
         using var gate = new SemaphoreSlim(0);
         var written = new List<string>();
         harness.ViewModel.Dialogs = new FakeDialogs { Folder = folder.Path };
@@ -1956,7 +1956,7 @@ public sealed class TextureWindowTests
         }
         finally
         {
-            TextureEditor.WorkOverlayDelay = delay;
+            TextureWork.Delay = delay;
         }
     }
 
@@ -2080,8 +2080,8 @@ public sealed class TextureWindowTests
     {
         using var folder = new TempFolder();
         TextureWindowHarness harness = Opened();
-        TimeSpan delay = TextureEditor.WorkOverlayDelay;
-        TextureEditor.WorkOverlayDelay = TimeSpan.Zero;
+        TimeSpan delay = TextureWork.Delay;
+        TextureWork.Delay = TimeSpan.Zero;
         using var gate = new SemaphoreSlim(0);
         harness.ViewModel.Dialogs = new FakeDialogs { SaveFile = folder.File("copy.ytd") };
         harness.ViewModel.WriteFile = (path, data) =>
@@ -2106,7 +2106,7 @@ public sealed class TextureWindowTests
         }
         finally
         {
-            TextureEditor.WorkOverlayDelay = delay;
+            TextureWork.Delay = delay;
         }
     }
 

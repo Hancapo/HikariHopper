@@ -443,20 +443,15 @@ public sealed class ModelViewerTests : ExplorerTestBase
     {
         byte[] ydr = TestDrawables.Triangle();
 
-        int opened = 0;
-        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", ydr) { OpenTextures = _ => opened++ });
+        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", ydr));
         Settle(viewer);
-        // No embedded textures: the parts panel has no row for them, and T does nothing.
-        Assert.False(viewer.Parts.TexturesRow.IsVisible);
-        Assert.False(viewer.Shortcut('T'));
-        // Of the model, the footer has its level of detail and the counts' button; its state and textures are in the
+        // Of the model, the footer has its level of detail and the counts' button; its state is in the
         // parts panel. One level: shown as it is, with its triangles, and no list to open.
         Assert.Equal([viewer.StatsButton], viewer.ModelTools.GetLogicalDescendants().OfType<Views.Controls.ChromeToolButton>());
         Assert.Equal(("High", "1"), (viewer.LodText.Text, viewer.LodCount.Text));
         Assert.False(viewer.LodCaret.IsVisible);
         viewer.ToggleLevels();
         Assert.False(viewer.LevelsOpen);
-        Assert.Equal(0, opened);
         // The game's afternoon to start with, on the time button, its small dial, and the dial in its dropdown.
         Assert.Equal("14:30", viewer.TimeButton.Text);
         Assert.False(viewer.TimeOpen);
@@ -582,31 +577,6 @@ public sealed class ModelViewerTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void The_textures_button_opens_a_drawables_embedded_textures()
-    {
-        byte[] ydr = TestDrawables.Triangle(diffuse: new FiveFury.Textures.Texture("tri_d", 4, 4, CommonFury.Textures.TextureFormat.BC1Unorm, 1, new byte[8]));
-
-        int opened = 0;
-        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", ydr) { OpenTextures = _ => opened++ });
-        Settle(viewer);
-        // The parts panel's foot has their row, with how many; T, or a press on it, opens them.
-        Assert.True(viewer.Parts.TexturesRow.IsVisible);
-        Assert.Equal("1", viewer.Parts.TexturesCountText);
-        Assert.Contains(viewer.Parts.TexturesRow.GetLogicalDescendants().OfType<Avalonia.Controls.TextBlock>(), text => text.Text == "Embedded textures");
-        Assert.True(viewer.Shortcut('T'));
-        Assert.True(viewer.OpenTextures());
-        viewer.Parts.RequestTextures();
-        Assert.Equal(3, opened);
-
-        // A file that can't open its textures has no row.
-        var lone = new Views.ModelViewer(new ModelFile("tri.ydr", ydr));
-        Settle(lone);
-        Assert.False(lone.Parts.TexturesRow.IsVisible);
-        lone.Parts.RequestTextures();
-        Assert.False(lone.OpenTextures());
-    }
-
-    [AvaloniaFact]
     public void Textures_saved_in_the_editor_show_on_the_model_as_soon_as_it_saves()
     {
         byte[] Triangle(int size)
@@ -622,30 +592,26 @@ public sealed class ModelViewerTests : ExplorerTestBase
         }
 
         // A .ydr: read again from the file as saved, its texture now 8 across.
-        Action<SavedDocument>? tell = null;
-        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", Triangle(4)) { OpenTextures = textures => tell = textures.Saved });
+        var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", Triangle(4)));
         Settle(viewer);
         viewer.Viewport.SetTime(20);
         Assert.Equal(4, viewer.Surfaces!.Materials.Single().Gta().Diffuse!.Width);
-        Assert.True(viewer.OpenTextures());
         byte[] saved = Triangle(8);
-        tell!(new SavedDocument([.. Rendering.ModelContent.EmbeddedTextures("tri.ydr", saved)], saved));
-        Wait(viewer.TexturesSaved);
+        viewer.TakeTextures([.. Rendering.ModelContent.EmbeddedTextures("tri.ydr", saved)]);
+        Wait(viewer.TexturesShown);
         Assert.Equal(8, viewer.Surfaces!.Materials.Single().Gta().Diffuse!.Width);
         // As it was: the time of day stays.
         Assert.Equal(20, viewer.Viewport.Hours);
 
         // A drawable dictionary or fragment can't take them back: they're shown over its own.
-        Action<SavedDocument>? tellOther = null;
         var dictionary = new FiveFury.Ydd.Ydd(FiveFury.GameTarget.Legacy);
         dictionary.Drawables.Add(new FiveFury.Ydd.YddEntry(new CommonFury.Hashing.Hash32("tri"), FiveFury.Ydr.Ydr.Read(Triangle(4)).Drawable));
         byte[] ydd = dictionary.Write();
-        var other = new Views.ModelViewer(new ModelFile("tri.ydd", ydd) { OpenTextures = textures => tellOther = textures.Saved });
+        var other = new Views.ModelViewer(new ModelFile("tri.ydd", ydd));
         Settle(other);
-        Assert.True(other.OpenTextures());
         var edited = new FiveFury.Textures.Texture("tri_d", 16, 16, CommonFury.Textures.TextureFormat.BC1Unorm, 1, new byte[128]);
-        tellOther!(new SavedDocument([Textures.TextureTestKit.Read(edited)], []));
-        Wait(other.TexturesSaved);
+        other.TakeTextures([Textures.TextureTestKit.Read(edited)]);
+        Wait(other.TexturesShown);
         Assert.Same(Textures.TextureTestKit.Read(edited), other.Surfaces!.Materials.Single().Gta().Diffuse);
     }
 
@@ -798,8 +764,8 @@ public sealed class ModelViewerTests : ExplorerTestBase
         var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", TestDrawables.Triangle(skeleton: skeleton)));
         Settle(viewer);
         viewer.SetPartsShown(true);
-        Assert.Equal(["Parts", "Skeleton", "Collision"], viewer.Details.Switch.Sides.Select(side => side.Text));
-        Assert.Equal(["1", "2", ""], viewer.Details.Switch.Sides.Select(side => side.Note));
+        Assert.Equal(["Parts", "Skeleton", "Collision", "Textures"], viewer.Details.Switch.Sides.Select(side => side.Label));
+        Assert.Equal(["1", "2", "", ""], viewer.Details.Switch.Sides.Select(side => side.Note));
         Assert.Equal(Views.DetailsTab.Parts, viewer.Details.Tab);
         Assert.Empty(viewer.Viewport.Bones);
         // B draws the bones over the model.
@@ -862,7 +828,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", TestDrawables.Triangle(bound: true, skeleton: skeleton)));
         Settle(viewer);
         viewer.SetPartsShown(true);
-        Assert.Equal(["1", "1", "1"], viewer.Details.Switch.Sides.Select(side => side.Note));
+        Assert.Equal(["1", "1", "1", ""], viewer.Details.Switch.Sides.Select(side => side.Note));
         Assert.Empty(viewer.Viewport.Overlays);
         try
         {

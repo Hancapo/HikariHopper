@@ -27,7 +27,11 @@
         <DockPanel>
           <!-- The model's viewer, of which only its parts are here: the view stays as models go by. -->
           <ContentControl Name="ViewerHost" DockPanel.Dock="Right" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
-          <v:ViewportHost Name="View" />
+          <Panel>
+            <v:ViewportHost Name="View" />
+            <!-- One of the model's textures shown large, in the view's place. -->
+            <ContentControl Name="StageHost" IsVisible="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+          </Panel>
         </DockPanel>
       </Border>
     </Grid>

@@ -31,15 +31,13 @@ public sealed partial class TextureViewerViewModel
             return false;
         Func<TextureSet, byte[]> serialize = Serializer();
         TextureSet snapshot = dictionary;
-        (IReadOnlyDictionary<string, string> renamed, Dictionary<string, string> renamesNow) = RenamedSinceSaved();
-        renamesSaving = renamesNow;
         if (sourceSaver is { } saver)
-            return StartSave(sourceName, () => saver(Serialized(snapshot, serialize, renamed)), prepare: sourcePrepare, rootPath: sourceRootPath);
+            return StartSave(sourceName, () => saver(serialize(snapshot)), prepare: sourcePrepare, rootPath: sourceRootPath);
         if (!CanSaveSource)
             return false;
         string destination = sourcePath;
         Action<string, byte[]> write = WriteFile;
-        return StartSave(Path.GetFileName(destination), () => write(destination, Serialized(snapshot, serialize)));
+        return StartSave(Path.GetFileName(destination), () => write(destination, serialize(snapshot)));
     }
 
     /// <summary>Asks for a destination and saves a loose copy there, which then becomes the document's source.</summary>
@@ -64,34 +62,8 @@ public sealed partial class TextureViewerViewModel
         Func<TextureSet, byte[]> serialize = Serializer();
         TextureSet snapshot = dictionary;
         Action<string, byte[]> write = WriteFile;
-        return StartSave(Path.GetFileName(destination), () => write(destination, Serialized(snapshot, serialize)),
+        return StartSave(Path.GetFileName(destination), () => write(destination, serialize(snapshot)),
             sourceUpdate: (destination, Path.GetFileName(destination)));
-    }
-
-    /// <summary>The document's file as a save writes it, kept as what it saved once the write succeeds.</summary>
-    private byte[] Serialized(TextureSet snapshot, Func<TextureSet, byte[]> serialize, IReadOnlyDictionary<string, string>? renamed = null)
-    {
-        savedNow = null;
-        byte[] data = serialize(snapshot);
-        savedNow = new SavedDocument(snapshot.Textures, data, renamed);
-        return data;
-    }
-
-    // A drawable's renames as of the last save (by original name), and as a save under way takes them.
-    private Dictionary<string, string> renamesSaved = new(StringComparer.Ordinal), renamesSaving = new(StringComparer.Ordinal);
-
-    // The textures renamed since the last save, by their names then; and the renames as they are now, to keep once saved.
-    private (IReadOnlyDictionary<string, string> Renamed, Dictionary<string, string> Now) RenamedSinceSaved()
-    {
-        var now = new Dictionary<string, string>(textureRenames, StringComparer.Ordinal);
-        var renamed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string original in now.Keys.Union(renamesSaved.Keys))
-        {
-            string before = renamesSaved.GetValueOrDefault(original, original), after = now.GetValueOrDefault(original, original);
-            if (before != after)
-                renamed[before] = after;
-        }
-        return (renamed, now);
     }
 
     /// <summary>Extracts the selection: one texture to a chosen DDS file, several to DDS files in a chosen folder.</summary>
@@ -299,10 +271,6 @@ public sealed partial class TextureViewerViewModel
             sourceSaver = null;
             sourcePrepare = null;
             sourceRootPath = "";
-            // Saved as a file of its own, the document is that file's: its changes are no longer the 3D viewer's, and
-            // wait for a save as any file's do rather than overwrite it as they are made.
-            savesEachChange = false;
-            afterSave = null;
         }
         savedRevision = revision;
         RememberSavedTextures(dictionary!);
@@ -310,16 +278,8 @@ public sealed partial class TextureViewerViewModel
             item.Modified = false;
         if (Filters.ModifiedOnly)
             RefreshFilteredSelection();
-        renamesSaved = renamesSaving;
-        SavedDocument? saved = savedNow;
-        savedNow = null;
-        // Saved into the 3D viewer as each change is made, the change's own status stays.
-        if (!savesEachChange)
-            SetStatus($"Saved {label}");
+        SetStatus($"Saved {label}");
         EmitStateChanged();
-        // Whoever opened it is told what it wrote now, while it stays open: a model shows its textures as saved.
-        if (saved is not null)
-            afterSave?.Invoke(saved);
         SaveFinished?.Invoke(this, true);
         if (changeAfterSave)
             CompleteDocumentChange();
@@ -334,8 +294,6 @@ public sealed partial class TextureViewerViewModel
         saving = false;
         EndWork();
         SetStatus($"Could not save {label}: {message}");
-        if (savesEachChange)
-            failedEachChange = revision;
         EmitStateChanged();
         SaveFinished?.Invoke(this, false);
         _ = ResolvePendingChanges("cancel");

@@ -5,6 +5,7 @@ using CommonFury.Vertices;
 using FiveFury.Drawables;
 using FiveFury.Textures;
 using HikariHopper.Textures;
+using HikariHopper.Games.Gta5.Textures;
 using HikariHopper.Rendering;
 
 namespace HikariHopper.Games.Gta5.Rendering;
@@ -188,7 +189,9 @@ internal static class GtaScene
             Parts = parts,
             Models = [.. models.Select(m => (m.Name, m.Group))],
             Variants = [.. models.Select(m => m.Variant)],
-            EmbeddedTextureCount = own.Count,
+            EmbeddedTextures = viewer ? TextureSet.Gta5(own.Values, target ?? FiveFury.GameTarget.Legacy) : null,
+            TexturesNamed = index => sources[index].GetParameters().Where(value => value.Texture is not null)
+                .Select(value => (DrawableScene.RoleOf(value.Name), value.Texture!.Name ?? value.Texture.EmbeddedTexture?.Name ?? "")),
             Overlays = viewer ? GtaOverlays.Build(models, physics, origin, box.IsEmpty ? 1 : box.Size.Length() / 2, fragmentLights, target) : DrawableOverlays.None,
             Lights = DrawableLights.Of(models, fragmentLights),
             LightCoronas = DrawableLights.CoronasOf(models, fragmentLights),

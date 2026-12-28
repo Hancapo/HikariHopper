@@ -531,7 +531,6 @@ public sealed partial class ExplorerViewModel
         {
             Source = new(Provider.Game, entry.ArchiveItem?.Node.Root.SourcePath),
             Dictionaries = DictionariesBeside(entry),
-            OpenTextures = OpenModelTextures,
             Nearby = NearbyDictionaries(entry),
             SaveTarget = SaveTargetOf(entry),
         }, Provider.Game, GamePathOf(entry)));
@@ -573,40 +572,6 @@ public sealed partial class ExplorerViewModel
             : string.Join('/', new[] { Provider.ArchiveGamePath, Provider.ArchivePrefix, local }.Where(part => part.Length > 0));
     }
 
-
-    /// <summary>
-    /// A drawable's embedded textures from the 3D viewer, in the texture viewer, as the viewer has them: the model's
-    /// file itself when its game edits them there (a GTA V .ydr), otherwise a dictionary of their own. Where they go
-    /// back into the model, their saves go into the viewer's drawable, not the file, which the viewer writes with its
-    /// shader values when it is saved; where they can't yet (Red Dead Redemption 2's), the dictionary is saved
-    /// elsewhere (Save as).
-    /// </summary>
-    internal void OpenModelTextures(EmbeddedTextures textures)
-    {
-        string name = textures.Name;
-        byte[] data = textures.Data;
-        string title = name;
-        bool intoModel;
-        try
-        {
-            Rendering.ModelFormat format = Rendering.ModelFormat.Of(name, data);
-            intoModel = format.TakesTexturesBack;
-            if (!intoModel || !format.EditsTexturesInFile(name) || textures.Textures is not null)
-            {
-                data = format.EmbeddedDictionary(name, data, intoModel ? textures.Textures : null);
-                title = $"{name} textures";
-            }
-        }
-        catch (Exception error) when (OperationErrors.IsExpected(error))
-        {
-            SetStatus($"Could not open the textures of {name}: {error.Message}");
-            return;
-        }
-        ModelTextures.OpenDictionary(title, "", data, sourceSaver: intoModel ? _ => { } : null, afterSave: textures.Saved,
-            savesEachChange: intoModel);
-        if (!IsFileTab)
-            SetStatus($"Opening the textures of {name}");
-    }
 
     /// <summary>
     /// The texture dictionaries in the same folder that usually hold a drawable's textures when it doesn't embed them

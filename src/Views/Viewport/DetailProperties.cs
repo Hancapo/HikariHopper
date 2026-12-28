@@ -15,7 +15,7 @@ namespace HikariHopper.Views;
 /// </summary>
 internal abstract class DetailProperties : UserControl
 {
-    private const double LabelWidth = 56;
+    private const double LabelWidth = 56, LeadWidth = 76, LeadHeight = 30;
 
     protected LucideIcon Icon { get; } = new() { Width = 14, Height = 14, Weight = 1.6, Stroke = Ui.Theme.Selection, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
     private readonly TextBlock name = Line(Ui.Theme.Text, Ui.Theme.UiFont, FontWeight.Bold);
@@ -119,6 +119,20 @@ internal abstract class DetailProperties : UserControl
         grid.Children.Add(about);
         grid.Children.Add(value);
         return grid;
+    }
+
+    // A row: its icon and what it's called, dim, and its value.
+    protected static (Control Row, LucideIcon Icon) Lead(string icon, string label, Control value)
+    {
+        var mark = new LucideIcon { Width = 14, Height = 14, Weight = 1.5, IconName = icon, Stroke = Ui.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
+        TextBlock about = Line(Ui.Theme.TextDim, Ui.Theme.UiFont);
+        about.Text = label;
+        DockPanel.SetDock(mark, Dock.Left);
+        var grid = new Grid { ColumnDefinitions = [new ColumnDefinition(LeadWidth, GridUnitType.Pixel), new ColumnDefinition(1, GridUnitType.Star)], Height = LeadHeight, Background = Brushes.Transparent };
+        Grid.SetColumn(value, 1);
+        grid.Children.Add(new DockPanel { Children = { mark, about } });
+        grid.Children.Add(value);
+        return (grid, mark);
     }
 
     protected static TextBlock Section(string text)

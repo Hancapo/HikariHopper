@@ -203,6 +203,7 @@ internal static class Rdr2Scene
         var diagnostics = new List<string>();
         int omitted = 0;
         var materials = new List<Rdr2SurfaceMaterial>();
+        var sources = new List<RedFury.Drawables.Material>();
         var firstMaterial = new Dictionary<IReadOnlyList<RedFury.Drawables.Material>, int>(ReferenceEqualityComparer.Instance);
         var placed = new List<(RedGeometry Geometry, Matrix4x4 Transform, int Material, int Model, int Lod, string Group, bool Primary, RedModel Source)>();
         bool skinned = false;
@@ -215,6 +216,7 @@ internal static class Rdr2Scene
                 first = materials.Count;
                 firstMaterial.Add(drawable.Materials, first);
                 materials.AddRange(drawable.Materials.Select(material => Rdr2SurfaceMaterial.From(material, Resolve)));
+                sources.AddRange(drawable.Materials);
             }
             int best = drawable.PrimaryLod is { } primary ? (int)primary : -1;
             for (int lod = 0; lod < 4; lod++)
@@ -330,8 +332,10 @@ internal static class Rdr2Scene
             Models = [.. models.Select(m => (m.Name, (string?)null))],
             Variants = [.. models.Select(m => m.Variant)],
             Overlays = viewer ? Overlays(models) with { Collisions = collisions?.Invoke(origin) ?? [] } : DrawableOverlays.None,
-            EmbeddedTextureCount = own.SelectMany(dictionary => dictionary.Textures).Select(texture => texture.Name)
-                .Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+            EmbeddedTextures = viewer ? new TextureSet(own.SelectMany(dictionary => dictionary.Textures).DistinctBy(texture => texture.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(Rdr2Textures.Of).OfType<DictionaryTexture>(), Textures.Rdr2TextureSource.Instance) : null,
+            TexturesNamed = index => sources[index].Parameters.Where(value => value.Texture is not null)
+                .Select(value => (DrawableScene.RoleOf(value.Name), value.Texture!.Name)),
             Diagnostics = diagnostics,
         };
     }

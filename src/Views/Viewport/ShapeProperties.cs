@@ -22,8 +22,6 @@ internal sealed class ShapeProperties : DetailProperties
     /// <summary>The colour of a shape's icon.</summary>
     internal static readonly IImmutableSolidColorBrush Ink = new ImmutableSolidColorBrush(Color.FromRgb(224, 164, 88));
 
-    private const double LabelWidth = 76, RowHeight = 30;
-
     private readonly LucideIcon kindIcon;
     private readonly PickerField kind = new();
     private readonly StackPanel materials = new();
@@ -232,19 +230,5 @@ internal sealed class ShapeProperties : DetailProperties
             grid.Children.Add(fields[i]);
         }
         return grid;
-    }
-
-    // A row: its icon and what it's called, dim, and its value.
-    private static (Control Row, LucideIcon Icon) Lead(string icon, string label, Control value)
-    {
-        var mark = new LucideIcon { Width = 14, Height = 14, Weight = 1.5, IconName = icon, Stroke = Ui.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
-        TextBlock about = Line(Ui.Theme.TextDim, Ui.Theme.UiFont);
-        about.Text = label;
-        DockPanel.SetDock(mark, Dock.Left);
-        var grid = new Grid { ColumnDefinitions = [new ColumnDefinition(LabelWidth, GridUnitType.Pixel), new ColumnDefinition(1, GridUnitType.Star)], Height = RowHeight, Background = Brushes.Transparent };
-        Grid.SetColumn(value, 1);
-        grid.Children.Add(new DockPanel { Children = { mark, about } });
-        grid.Children.Add(value);
-        return (grid, mark);
     }
 }
