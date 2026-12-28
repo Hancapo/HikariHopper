@@ -39,6 +39,42 @@ public sealed class Rdr2MaterialTests
         });
     }
 
+    [Theory]
+    [InlineData("standard_2lyr", "TWO")]
+    [InlineData("standard_2lyr_pxm_ground", "TWO")]
+    [InlineData("standard_2lyr_procedural", "TWO")]
+    [InlineData("prop_2lyr_procedural_batch", "TWO")]
+    [InlineData("standard_vehicle_2lyr", "TWO")]
+    [InlineData("terrain_lod_2lyr", null)]
+    [InlineData("terrain_uber_2lyr_pxm_hbb", null)]
+    [InlineData("standard", null)]
+    public void Two_layers_are_the_2lyr_shaders_and_not_the_terrains(string shader, string? layers) =>
+        Assert.Equal(layers, Rdr2Material.Trait(shader, "layers"));
+
+    [Fact]
+    public void Two_layers_blend_by_their_vertices_second_colour_and_the_control_map()
+    {
+        (string name, byte[] data) = Rdr2ModelTests.Find(".ydr", (_, data) => RedFury.Ydr.Ydr.Read(data).Drawable is { } drawable
+            && drawable.Lods.Values.SelectMany(models => models).SelectMany(model => model.Geometries).Any(geometry =>
+                drawable.Materials[geometry.MaterialIndex] is { ShaderName: "standard_2lyr" } layered && layered.Parameter("controlTextureTex")?.Texture is not null
+                && geometry.Vertices.Decode(RedFury.Drawables.VertexSemantic.Colour1) is { } painted && painted.Any(colour => colour.X > .5f)))
+            ?? throw new InvalidOperationException("None of the archives searched holds a two-layer model painted with its second");
+        var drawable = RedFury.Ydr.Ydr.Read(data).Drawable;
+        // Any texture will do: what's read is where the material keeps its constants.
+        var some = new HikariHopper.Textures.DictionaryTexture("some", new CommonFury.Textures.TextureSurface(4, 4, CommonFury.Textures.TextureFormat.BC1Unorm, 1, new byte[8]));
+        RedFury.Drawables.Material source = drawable.Materials.First(m => m.ShaderName == "standard_2lyr" && m.Parameter("controlTextureTex")?.Texture is not null);
+        Rdr2Material material = Rdr2Material.From(source, _ => some);
+        Assert.True(material.TwoLayers);
+        float[] f = MemoryMarshal.Cast<byte, float>(material.Uniforms.AsSpan()).ToArray();
+        Assert.Equal(source.Parameter("controlFilter")!.FloatValues()![..4], f[144..148]);
+        Assert.Equal(source.Parameter("blendSoftness")!.FloatValues()![0], f[148]);
+        Assert.Equal(source.Parameter("lyr1UVScale")!.FloatValues()![..2], f[62..64]);
+        // One without its control map blends by the paint alone.
+        Rdr2Material painted = Rdr2Material.From(source, reference => reference == source.Parameter("controlTextureTex")!.Texture ? null : some);
+        Assert.True(painted.TwoLayers);
+        Assert.Equal([0f, 0f, 0f, 0f], MemoryMarshal.Cast<byte, float>(painted.Uniforms.AsSpan())[144..148].ToArray());
+    }
+
     [Fact]
     public void Its_vertices_carry_the_colour_and_tint_coordinate_RedFurys_program_reads()
     {
