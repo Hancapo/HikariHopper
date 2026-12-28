@@ -470,4 +470,83 @@ public sealed class Rdr2SkyTests
             target.Destroy();
         }
     }
+
+    [Fact]
+    public void Each_level_of_the_bloom_holds_the_weighted_mean_of_itself_and_those_below_it()
+    {
+        float[] weights = Sky().BloomWeights;
+        Assert.Equal(7, weights.Length);
+        // Levels of one light each, blended up the chain as they're drawn: the first ends with the weights' mean of them.
+        float[] lights = [1, 2, 4, 8, 16, 32, 64];
+        float held = lights[^1];
+        for (int level = lights.Length - 2; level >= 0; level--)
+            held = float.Lerp(lights[level], held, ViewportRenderer.BloomShareBelow(weights, level));
+        Assert.Equal(weights.Zip(lights, (w, l) => w * l).Sum() / weights.Sum(), held, 4);
+        Assert.Equal(0, ViewportRenderer.BloomShareBelow([0, 0], 0));
+    }
+
+    [Fact]
+    public void A_pixel_is_exposed_partly_for_the_light_around_it()
+    {
+        float[] amount = [.25f];
+        Rdr2Exposure exposure = Sky(("postfx_exposure_perpixel_amount", amount)).Exposure(12) with { Tweak = 0, Min = -11, Max = 32 };
+        float Wanted(float l) => -1.15f * MathF.Log(l) + 6.9f - 10;
+        Assert.Equal(.25f, exposure.LocalAmount, 3);
+        // A quarter of the way to its curve's: brighter in shade, darker in light, in the exposure's range.
+        Assert.Equal(-4 + (Wanted(.5f) + 4) * .25f, exposure.LocalFor(.5f, -4), 3);
+        Assert.True(exposure.LocalFor(1, -5) > exposure.LocalFor(100, -5));
+        Assert.Equal(-4 + (-11 + 4) * .25f, exposure.LocalFor(1e9f, -4), 3);
+        Assert.Equal(-4, (exposure with { LocalAmount = 0 }).LocalFor(.5f, -4));
+    }
+
+    [Fact]
+    public void The_frame_is_exposed_by_the_light_around_each_pixel_with_the_bloom_shown_or_not()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            const int Width = 128, Height = 64;
+            // The green of the frame's brightest column, by the sun, and of its darkest, across the same height.
+            (int Bright, int Dark) Shown(float local, float bloom, bool on)
+            {
+                var renderer = new ViewportRenderer(gpu) { Bloom = on };
+                HikariHopper.Gpu.Texture target = gpu.Device.CreateTexture(new HikariHopper.Gpu.TextureDescriptor
+                {
+                    Usage = HikariHopper.Gpu.TextureUsage.RenderAttachment | HikariHopper.Gpu.TextureUsage.CopySrc,
+                    Dimension = HikariHopper.Gpu.TextureDimension.D2,
+                    Size = new HikariHopper.Gpu.Extent3D(Width, Height, 1),
+                    Format = renderer.PresentFormat,
+                    MipLevelCount = 1,
+                    SampleCount = 1,
+                });
+                renderer.Resize(Width, Height);
+                renderer.WorldShown = true;
+                renderer.Camera.Frame(new Vector3(0, 0, 100), 20);
+                renderer.Camera.Free = true;
+                // Towards a low sun, so one side of the sky is far brighter than the other.
+                Vector3 sun = DayCycle.SunDirection(17);
+                renderer.Camera.Place(new Vector3(0, 0, 100), MathF.Atan2(-sun.Y, -sun.X) + .5f, -.3f);
+                renderer.SetTime(17);
+                renderer.ShowWorldPasses(new Rdr2WorldPasses(renderer,
+                    Sky(("postfx_exposure_perpixel_amount", [local]), ("postfx_intensity_bloom", [bloom]),
+                        ("postfx_exposure_min", [-20]), ("postfx_exposure_max", [32]))));
+                gpu.Device.PushErrorScope(HikariHopper.Gpu.ErrorFilter.Validation);
+                for (int i = 0; i < 3; i++)
+                    renderer.RenderTo(target.CreateView());
+                var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
+                Assert.True(type == HikariHopper.Gpu.ErrorType.NoError, message);
+                int[] greens = [.. Enumerable.Range(0, Width / 8).Select(i => (int)(GtaSkyTests.Pixel(gpu, target, i * 8 + 4, 12) >> 8 & 0xFF))];
+                renderer.Dispose();
+                target.Destroy();
+                return (greens.Max(), greens.Min());
+            }
+            var flat = Shown(0, 0, true);
+            var local = Shown(.5f, 0, true);
+            Assert.True(flat.Bright - flat.Dark > 10, $"{flat}");
+            Assert.True(local.Bright - local.Dark < flat.Bright - flat.Dark, $"{flat} {local}");
+            // The setting hides the bloom's light, not the exposure that's worked out from it.
+            Assert.Equal(local, Shown(.5f, .9f, false));
+            Assert.NotEqual(local, Shown(.5f, .9f, true));
+        }
+    }
 }

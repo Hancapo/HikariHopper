@@ -297,8 +297,22 @@ internal sealed class Rdr2Sky
             Highlights = MathF.Min(.99f - Field("postfx_exposure_lowlights_percent", at), Field("postfx_exposure_highlights_percent", at)),
             AbsoluteMin = visuals.Get("Exposure.AbsoluteMinThreshod", 1e-6f),
             CubemapAmount = Field("postfx_exposure_cubemap_amount", at),
+            LocalCurve = Curve(".perPixel"),
+            LocalAmount = Field("postfx_exposure_perpixel_amount", at),
+            AbsoluteMax = visuals.Get("Exposure.AbsoluteMaxThreshod", 1e5f),
+            Bloom = Field("postfx_intensity_bloom", at),
         };
     }
+
+    /// <summary>
+    /// The weights of the game's bloom's levels, from half the window to 1/128 of it (visualsettings.dat's
+    /// bloom.airy.weight2 to weight128).
+    /// </summary>
+    public float[] BloomWeights => bloomWeights ??= [visuals.Get("bloom.airy.weight2", .712f), visuals.Get("bloom.airy.weight4", .705f),
+        visuals.Get("bloom.airy.weight8", .678f), visuals.Get("bloom.airy.weight16", .652f), visuals.Get("bloom.airy.weight32", .59f),
+        visuals.Get("bloom.airy.weight64", .484f), visuals.Get("bloom.airy.weight128", .319f)];
+
+    private float[]? bloomWeights;
 
     /// <summary>
     /// How the game grades its frame at an hour (Rdr2Grading.cs, Rdr2/grade.hlsl): the timecycle's colour correction (its

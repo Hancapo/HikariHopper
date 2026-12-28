@@ -6,7 +6,7 @@ namespace HikariHopper.Rendering;
 // GTA V Enhanced's bloom (Post/bloom.hlsl), so what glows (emissive shaders, lights) spills light around it as in the game:
 // after the frame is measured, its bright parts to a half-sized target (the game's Bloom Buffer Unfiltered), filtered
 // into the first of a chain of levels (Bloom Buffer, half the window, to 1/256), down the chain and back up it, for the
-// tone map to add the first to the drawables.
+// tone map to add the first to the drawables. A game may bloom its whole frame instead (WorldPasses.BloomWeights).
 internal sealed unsafe partial class ViewportRenderer
 {
     /// <summary>The most levels the bloom's chain has, from half the window to 1/256 of it: the game's eight.</summary>
@@ -14,9 +14,10 @@ internal sealed unsafe partial class ViewportRenderer
 
     private BindGroupLayout? bloomLayout;
     private Sampler? bloomSampler;
-    private RenderPipeline? bloomBrightPipeline, bloomKarisPipeline, bloomDownsamplePipeline, bloomUpsamplePipeline;
+    private RenderPipeline? bloomBrightPipeline, bloomKarisPipeline, bloomDownsamplePipeline, bloomUpsamplePipeline, bloomWholePipeline, bloomWeighedPipeline;
     private Texture? bloom, bloomUnfiltered;
-    private TextureView? bloomUnfilteredView;
+    // The chain's first, for the bright pass; the whole chain, for the tone map.
+    private TextureView? bloomUnfilteredView, bloomView;
     private TextureView[] bloomViews = [];
     // What each pass reads: the HDR target for the bright pass, its result for the first level, then each level for
     // the pass after it.
@@ -34,7 +35,7 @@ internal sealed unsafe partial class ViewportRenderer
             MinFilter = FilterMode.Linear,
             MipmapFilter = MipmapFilterMode.Nearest,
             LodMinClamp = 0,
-            LodMaxClamp = 1,
+            LodMaxClamp = BloomLevels,
             MaxAnisotropy = 1,
         })!;
         bloomLayout = device.CreateBindGroupLayout(new BindGroupLayoutDescriptor
@@ -64,7 +65,12 @@ internal sealed unsafe partial class ViewportRenderer
             Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.SrcAlpha, DstFactor = BlendFactor.OneMinusSrcAlpha },
             Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Zero, DstFactor = BlendFactor.One },
         };
-        RenderPipeline Pipeline(string entry, BlendState? blend) => gpu.Pipeline($"bloom/{entry}/{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
+        // Blended by the level's weight, given as it's drawn.
+        BlendState weighedBlend = upsampleBlend with
+        {
+            Color = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.Constant, DstFactor = BlendFactor.OneMinusConstant },
+        };
+        RenderPipeline Pipeline(string entry, BlendState? blend, string name = "") => gpu.Pipeline($"bloom/{entry}{name}/{viewFormat}", () => device.CreateRenderPipelineSync(new RenderPipelineDescriptor
         {
             Layout = layout,
             Vertex = new VertexState { Module = shader.Value, EntryPoint = "vs_bloom" },
@@ -84,6 +90,8 @@ internal sealed unsafe partial class ViewportRenderer
         bloomKarisPipeline = Pipeline("fs_bloom_downsample_karis", null);
         bloomDownsamplePipeline = Pipeline("fs_bloom_downsample", null);
         bloomUpsamplePipeline = Pipeline("fs_bloom_upsample", upsampleBlend);
+        bloomWholePipeline = Pipeline("fs_bloom_whole", null);
+        bloomWeighedPipeline = Pipeline("fs_bloom_upsample", weighedBlend, "/weighed");
     }
 
     /// <summary>How many levels the bloom's chain has for a window this size: the game's eight, fewer for a small one.</summary>
@@ -111,6 +119,7 @@ internal sealed unsafe partial class ViewportRenderer
         bloomUnfiltered = Half(1);
         bloomUnfilteredView = bloomUnfiltered.CreateView();
         bloom = Half(levels);
+        bloomView = bloom.CreateView();
         bloomViews = new TextureView[levels];
         for (int level = 0; level < levels; level++)
             bloomViews[level] = bloom.CreateView(new TextureViewDescriptor
@@ -137,10 +146,23 @@ internal sealed unsafe partial class ViewportRenderer
         bloomGroups = [.. bloomViews.Select(Reading)];
     }
 
+    /// <summary>
+    /// How much of a level's light comes from the levels below it, with these weights for the levels: each level then
+    /// holds the weighted mean of itself and those below, and the first the whole chain's.
+    /// </summary>
+    internal static float BloomShareBelow(ReadOnlySpan<float> weights, int level)
+    {
+        float below = 0;
+        foreach (float weight in weights[(level + 1)..])
+            below += weight;
+        float all = weights[level] + below;
+        return all > 0 ? below / all : 0;
+    }
+
     /// <summary>The bloom of the frame just drawn and measured, for the tone map that follows: its first level.</summary>
     private void DrawBloom(CommandEncoder encoder)
     {
-        void Pass(RenderPipeline pipeline, BindGroup source, TextureView target, bool blend)
+        void Pass(RenderPipeline pipeline, BindGroup source, TextureView target, bool blend, float weight = 1)
         {
             RenderPassEncoder pass = encoder.BeginRenderPass(new RenderPassDescriptor
             {
@@ -156,11 +178,25 @@ internal sealed unsafe partial class ViewportRenderer
                 ],
             });
             pass.SetPipeline(pipeline);
+            if (blend)
+                pass.SetBlendConstant(new Color(weight, weight, weight, weight));
             pass.SetBindGroup(0, sceneGroup);
             pass.SetBindGroup(1, source);
             pass.SetBindGroup(2, lightGroup!);
             pass.Draw(3);
             pass.End();
+        }
+
+        // The whole frame's: filtered into the first level, down as many levels as have weights, and back up them.
+        if (ShownPasses?.BloomWeights is { } weights)
+        {
+            int levels = Math.Min(weights.Length, bloomViews.Length);
+            Pass(bloomWholePipeline!, bloomBrightGroup!, bloomViews[0], false);
+            for (int level = 1; level < levels; level++)
+                Pass(bloomDownsamplePipeline!, bloomGroups[level - 1], bloomViews[level], false);
+            for (int level = levels - 2; level >= 0; level--)
+                Pass(bloomWeighedPipeline!, bloomGroups[level + 1], bloomViews[level], true, BloomShareBelow(weights.AsSpan(0, levels), level));
+            return;
         }
 
         // The bright pass; filtered into the first level, the same size, weighted against fireflies; down the chain;
