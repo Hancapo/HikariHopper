@@ -1441,7 +1441,7 @@ public partial class ModelViewer : UserControl
         }
         if (!LevelsChoosable || Ui.MotionClock.Since(levelsClosedAt).TotalMilliseconds < 400)
             return;
-        var rows = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 196 };
+        var rows = new StackPanel { MinWidth = 196 };
         var listed = new List<LevelRow>();
         for (int lod = 0; lod < 4; lod++)
         {
@@ -1453,7 +1453,7 @@ public partial class ModelViewer : UserControl
             listed.Add(row);
         }
         LevelRows = listed;
-        levelsDropdown = DropdownWindow.OpenAbove(LodWell, rows, 4);
+        levelsDropdown = DropdownWindow.OpenAbove(LodWell, new Views.Controls.ChoiceFrame(rows), 3);
         if (levelsDropdown is null)
             return;
         // From the keyboard: the level shown marked to start with, Up and Down to another, Enter or Space to pick it.
@@ -1506,25 +1506,27 @@ public partial class ModelViewer : UserControl
     internal sealed class LevelRow : Border
     {
         private readonly TextBlock name;
+        private readonly bool current;
         private bool highlighted;
 
         public LevelRow(int lod, string triangles, bool available, bool current)
         {
             Lod = lod;
             Available = available;
-            Height = Ui.Theme.MenuItemHeight;
-            CornerRadius = Ui.Theme.InnerCorner;
-            Background = Avalonia.Media.Brushes.Transparent;
-            Opacity = available ? 1 : Views.Controls.ChromeToolButton.DisabledOpacity;
+            this.current = current;
+            Height = Views.Controls.ChoiceRow.RowHeight;
+            BorderThickness = Views.Controls.ChoiceRow.Seam;
+            BorderBrush = Ui.Theme.BorderHard;
             if (available)
                 Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
-            var key = new TextBlock { Text = (lod + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), Width = 22, Margin = new Thickness(9, 0, 0, 0), FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.TextFaint, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
-            var count = new TextBlock { Text = triangles, Margin = new Thickness(18, 0, 10, 0), FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.TextDim, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+            var key = new TextBlock { Text = (lod + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), Width = 22, Margin = new Thickness(9, 0, 0, 0), FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Foreground = current ? Ui.Theme.Text : Ui.Theme.TextFaint, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+            var count = new TextBlock { Text = triangles, Margin = new Thickness(18, 0, 10, 0), FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Foreground = current ? Ui.Theme.Text : Ui.Theme.TextDim, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
             name = new TextBlock { Text = PartVisibility.LevelName(lod), FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = current ? Ui.Theme.Text : Ui.Theme.TextRow, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
             DockPanel.SetDock(key, Dock.Left);
             DockPanel.SetDock(count, Dock.Right);
-            Child = new DockPanel { Children = { key, count, name } };
+            Child = new DockPanel { Opacity = available ? 1 : Views.Controls.ChromeToolButton.DisabledOpacity, Children = { key, count, name } };
             Triangles = triangles;
+            Paint();
             PointerEntered += (_, _) => Paint();
             PointerExited += (_, _) => Paint();
             PointerReleased += (_, e) =>
@@ -1550,7 +1552,7 @@ public partial class ModelViewer : UserControl
         }
 
         private void Paint() =>
-            Background = highlighted || (Available && IsPointerOver) ? Ui.Theme.HoverChrome : Avalonia.Media.Brushes.Transparent;
+            Background = Views.Controls.ChoiceRow.Fill(current, highlighted || Available && IsPointerOver);
 
         /// <summary>Its triangles as listed, or "none".</summary>
         public string Triangles { get; }

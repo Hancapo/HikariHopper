@@ -933,19 +933,12 @@ internal sealed class ShaderValuesCard : Border
     private void OpenSlots(Border well, ShaderValue value)
     {
         slots?.Close();
-        var list = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 150 };
-        void Item(string text, string? detail, Action pick)
+        var list = new StackPanel();
+        void Item(string text, string detail, bool chosen, Action pick)
         {
-            var name = new TextBlock { Text = text, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextRow, VerticalAlignment = VerticalAlignment.Center };
-            var right = new TextBlock { Text = detail ?? "", FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.TextFaint, VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(right, Dock.Right);
-            var row = new Border { Height = Ui.Theme.MenuItemHeight, Padding = new Thickness(9, 0), CornerRadius = Ui.Theme.InnerCorner, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Child = new DockPanel { Children = { right, name } } };
-            row.PointerEntered += (_, _) => row.Background = Ui.Theme.HoverChrome;
-            row.PointerExited += (_, _) => row.Background = Brushes.Transparent;
-            row.PointerReleased += (_, e) =>
+            var row = new ChoiceRow(text, chosen, detail);
+            row.Triggered += () =>
             {
-                if (e.InitialPressMouseButton != MouseButton.Left)
-                    return;
                 slots?.Close();
                 pick();
             };
@@ -954,10 +947,10 @@ internal sealed class ShaderValuesCard : Border
         for (int i = 0; i < PaintSlots.Length; i++)
         {
             int at = i + 1;
-            Item(PaintSlots[i], $"slot {at}", () => PickSlot(value, at));
+            Item(PaintSlots[i], $"slot {at}", well.Tag is int now && now == at, () => PickSlot(value, at));
         }
-        Item("Own colour", null, () => PickSlot(value, null));
-        slots = DropdownWindow.OpenUnder(well, list, 3);
+        Item("Own colour", "", false, () => PickSlot(value, null));
+        slots = DropdownWindow.OpenUnder(well, new ChoiceFrame(list) { Width = Math.Max(150, well.Bounds.Width) }, 3);
         if (slots is not null)
             slots.Closed += (_, _) => slots = null;
     }

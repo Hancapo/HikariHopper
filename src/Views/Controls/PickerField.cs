@@ -102,8 +102,8 @@ internal sealed class PickerField : Border
     {
         if (Options.Count == 0 || dropdown is not null)
             return;
-        var list = new PickerList(Options, Text, Bounds.Width);
-        dropdown = DropdownWindow.OpenUnder(this, list, 3);
+        var list = new PickerList(Options, Text);
+        dropdown = DropdownWindow.OpenUnder(this, new ChoiceFrame(list) { Width = Bounds.Width }, 3);
         if (dropdown is not { } window)
             return;
         List = list;
@@ -148,7 +148,7 @@ internal sealed class PickerField : Border
 /// <summary>The list a <see cref="PickerField"/> opens, with a field to search it when it's long.</summary>
 internal sealed class PickerList : UserControl
 {
-    private const double RowHeight = 24;
+    private const double RowHeight = ChoiceRow.RowHeight;
 
     // More than this many are searched, and scrolled through a window of them.
     private const int Few = 12;
@@ -164,11 +164,11 @@ internal sealed class PickerList : UserControl
     private PickerOption[] shown;
     private PickerOption? at;
 
-    public PickerList(IReadOnlyList<PickerOption> options, string chosen, double width)
+    public PickerList(IReadOnlyList<PickerOption> options, string chosen)
     {
         (this.options, this.chosen, shown) = (options, chosen, [.. options]);
         at = options.FirstOrDefault(option => option.Text == chosen);
-        Width = width;
+        Background = Ui.Theme.ChromeRaised;
         Focusable = true;
         FocusAdorner = null;
         list = new ItemsControl
@@ -178,13 +178,14 @@ internal sealed class PickerList : UserControl
         };
         var scroller = TreePanel.Quiet(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = list });
         wheel = SmoothScrolling.Attach(scroller);
-        var body = new DockPanel { Margin = new Thickness(4) };
+        var body = new DockPanel();
         if (options.Count > Few)
         {
-            Search = new FlatTextField { Height = 26, LeadingIcon = "search", PlaceholderText = "Search", Margin = new Thickness(0, 0, 0, 4) };
+            Search = new FlatTextField { Height = 26, LeadingIcon = "search", PlaceholderText = "Search" };
             AutomationProperties.SetName(Search, "Search");
-            DockPanel.SetDock(Search, Dock.Top);
-            body.Children.Add(Search);
+            var top = new Border { Padding = new Thickness(4), BorderBrush = Ui.Theme.BorderHard, BorderThickness = ChoiceRow.Seam, Child = Search };
+            DockPanel.SetDock(top, Dock.Top);
+            body.Children.Add(top);
             // As tall with few found, so it stays put.
             scroller.Height = Few * RowHeight;
             Search.PropertyChanged += (_, e) =>
@@ -274,8 +275,8 @@ internal sealed class PickerList : UserControl
             this.owner = owner;
             Height = RowHeight;
             Padding = new Thickness(7, 0);
-            BorderThickness = new Thickness(1);
-            CornerRadius = Ui.Theme.ItemCorner;
+            BorderThickness = ChoiceRow.Seam;
+            BorderBrush = Ui.Theme.BorderHard;
             DockPanel.SetDock(icon, Dock.Left);
             Child = new DockPanel { Children = { icon, text } };
             PointerMoved += (_, _) =>
@@ -305,11 +306,10 @@ internal sealed class PickerList : UserControl
             bool chosen = option.Text == owner.chosen, pointed = ReferenceEquals(owner.at, option);
             icon.IsVisible = option.Icon is not null;
             icon.IconName = option.Icon ?? "";
-            icon.Stroke = chosen ? Ui.Theme.Selection : ShapeProperties.Ink;
+            icon.Stroke = chosen ? Ui.Theme.Text : ShapeProperties.Ink;
             text.Text = option.Text;
             text.Foreground = chosen || pointed ? Ui.Theme.Text : Ui.Theme.TextRow;
-            Background = chosen ? Ui.Theme.SelectionWash : pointed ? Ui.Theme.HoverBg : Brushes.Transparent;
-            BorderBrush = chosen ? Ui.Theme.SelectionRing : Brushes.Transparent;
+            Background = ChoiceRow.Fill(chosen, pointed);
             AutomationProperties.SetName(this, option.Text);
         }
     }

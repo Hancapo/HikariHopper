@@ -2,15 +2,15 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:c="using:HikariHopper.Views.Controls"
                     xmlns:ui="using:HikariHopper.Ui">
-  <!-- Port of FlatComboBox.qml. The popup sits directly under the well, as wide as it, at most
-       280px tall with 4px padding, framed like RetroMenu (a hard border on rounded corners). -->
+  <!-- The popup sits just under the well, as wide as it, at most ten rows tall: its rows edge to edge with a seam
+       between them, as ChoiceFrame has them. -->
   <ControlTheme x:Key="{x:Type c:FlatComboBox}" TargetType="c:FlatComboBox">
     <Setter Property="Height" Value="28" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="FocusAdorner" Value="{x:Null}" />
     <Setter Property="FontFamily" Value="{x:Static ui:Theme.MonoFont}" />
     <Setter Property="FontSize" Value="{x:Static ui:Theme.FontSize}" />
-    <Setter Property="MaxDropDownHeight" Value="280" />
+    <Setter Property="MaxDropDownHeight" Value="271" />
     <Setter Property="ItemsPanel">
       <ItemsPanelTemplate>
         <StackPanel />
@@ -39,17 +39,18 @@
           <Popup Name="PART_Popup"
                  IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
                  Placement="BottomEdgeAlignedLeft"
+                 VerticalOffset="3"
                  IsLightDismissEnabled="True"
                  InheritsTransform="True">
             <Border Name="PART_PopupFrame" MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                    Background="{x:Static ui:Theme.ChromeRaised}" CornerRadius="{x:Static ui:Theme.TabCorner}"
-                    BorderBrush="{x:Static ui:Theme.BorderHard}" BorderThickness="1">
-              <Border Padding="3">
+                    Background="{x:Static ui:Theme.BorderHard}" CornerRadius="{x:Static ui:Theme.ControlCorner}"
+                    Padding="1,1,1,0">
+              <c:RoundedClip Radius="{x:Static ui:Theme.InnerRadius}">
                 <ScrollViewer Theme="{StaticResource BareScrollViewer}" VerticalScrollBarVisibility="Hidden"
                               HorizontalScrollBarVisibility="Disabled">
                   <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
                 </ScrollViewer>
-              </Border>
+              </c:RoundedClip>
             </Border>
           </Popup>
         </Panel>
@@ -58,19 +59,19 @@
   </ControlTheme>
 
   <ControlTheme x:Key="{x:Type c:FlatComboBoxItem}" TargetType="c:FlatComboBoxItem">
-    <Setter Property="Height" Value="24" />
-    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="Height" Value="{x:Static c:ChoiceRow.RowHeight}" />
+    <Setter Property="Padding" Value="9,0" />
     <Setter Property="FocusAdorner" Value="{x:Null}" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Name="PART_Background" CornerRadius="{x:Static ui:Theme.InnerCorner}">
+        <Border Name="PART_Background" BorderBrush="{x:Static ui:Theme.BorderHard}" BorderThickness="{x:Static c:ChoiceRow.Seam}">
           <DockPanel Margin="{TemplateBinding Padding}">
             <TextBlock Name="PART_Note" DockPanel.Dock="Right" Margin="8,0,0,0" Text="{TemplateBinding Note}"
                        Foreground="{x:Static ui:Theme.TextDim}"
                        FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.SmallFontSize}"
                        VerticalAlignment="Center" />
             <TextBlock Name="PART_Label" Text="{TemplateBinding Label}"
-                       FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.FontSize}"
+                       FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{TemplateBinding FontSize}"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </DockPanel>
         </Border>

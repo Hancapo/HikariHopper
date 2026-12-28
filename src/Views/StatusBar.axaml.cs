@@ -51,7 +51,7 @@ public partial class StatusBar : UserControl
 
     /// <summary>
     /// Opens the DLC levels' menu above their button (mockup A), or closes it: the base game, then each update in the
-    /// order they came out (the latest is all DLC), the level shown ticked and scrolled to, each update by its name with its pack's folder beside it.
+    /// order they came out (the latest is all DLC), the level shown lit and scrolled to, each update by its name with its pack's folder beside it.
     /// Picking one shows the world at it.
     /// </summary>
     internal void ToggleLevels()
@@ -64,11 +64,11 @@ public partial class StatusBar : UserControl
         if (Ui.MotionClock.Since(levelClosedAt).TotalMilliseconds < 400 || Bridge is not { } model || model.WorldLevels.Count == 0)
             return;
         var rows = new StackPanel();
-        PartsPanel.MenuRowItem? current = null;
+        Controls.ChoiceRow? current = null;
         foreach (Core.WorldLevel level in model.WorldLevels)
         {
             bool shown = level == model.WorldLevel;
-            var row = new PartsPanel.MenuRowItem(shown ? "check" : "", level.Name, level.Folder);
+            var row = new Controls.ChoiceRow(level.Name, shown, level.Folder);
             row.Triggered += () =>
             {
                 levelDropdown?.Close();
@@ -78,33 +78,25 @@ public partial class StatusBar : UserControl
             if (shown)
                 current = row;
         }
-        var body = new StackPanel
+        var body = new ScrollViewer
         {
-            Margin = Ui.Theme.MenuInset,
-            MinWidth = 300,
-            Children =
-            {
-                new Controls.RetroMenuSection { Text = "DLC LEVEL" },
-                new ScrollViewer
-                {
-                    // The app's own scrollbar, in its gutter beside the rows.
-                    Theme = Avalonia.Application.Current?.FindResource("QuietScrollViewer") as Avalonia.Styling.ControlTheme,
-                    // A size of its own, its rows' and the gutter's: the menu is placed above the button by the size it
-                    // measures before it's shown, and a scroll viewer not yet shown measures none of its rows.
-                    Width = MeasuredWidth(rows) + Ui.Theme.ScrollbarWidth,
-                    Height = Math.Min(model.WorldLevels.Count, LevelRows) * Ui.Theme.MenuItemHeight,
-                    Content = rows,
-                },
-            },
+            // The app's own scrollbar, in its gutter beside the rows.
+            Theme = Avalonia.Application.Current?.FindResource("QuietScrollViewer") as Avalonia.Styling.ControlTheme,
+            Background = Ui.Theme.ChromeRaised,
+            // A size of its own, its rows' and the gutter's: the list is placed above the button by the size it
+            // measures before it's shown, and a scroll viewer not yet shown measures none of its rows.
+            Width = Math.Max(300, MeasuredWidth(rows) + Ui.Theme.ScrollbarWidth),
+            Height = Math.Min(model.WorldLevels.Count, LevelRows) * Controls.ChoiceRow.RowHeight,
+            Content = rows,
         };
-        levelDropdown = Controls.DropdownWindow.OpenAbove(LevelWell, body, 4, right: true);
+        levelDropdown = Controls.DropdownWindow.OpenAbove(LevelWell, new Controls.ChoiceFrame(body), 3, right: true);
         if (levelDropdown is null)
             return;
         LevelButton.Sunken = true;
         // The level shown in the middle of the rows, once they're laid out.
         if (current is not null)
             Avalonia.Threading.Dispatcher.UIThread.Post(() => current.BringIntoView(
-                new Avalonia.Rect(0, -(LevelRows / 2) * Ui.Theme.MenuItemHeight, current.Bounds.Width, LevelRows * Ui.Theme.MenuItemHeight)),
+                new Avalonia.Rect(0, -(LevelRows / 2) * Controls.ChoiceRow.RowHeight, current.Bounds.Width, LevelRows * Controls.ChoiceRow.RowHeight)),
                 Avalonia.Threading.DispatcherPriority.Loaded);
         levelDropdown.Closed += (_, _) =>
         {

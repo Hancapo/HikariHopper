@@ -14,7 +14,7 @@ internal sealed class DropdownWindow : Window
 {
     private readonly Control body;
 
-    /// <param name="frame">Whether it draws a menu's frame round <paramref name="body"/>; a menu draws its own.</param>
+    /// <param name="frame">Whether it draws a menu's frame round <paramref name="body"/>, unless that has a list's (<see cref="ChoiceFrame"/>); a menu draws its own.</param>
     private DropdownWindow(Control body, bool frame = true)
     {
         this.body = body;
@@ -27,7 +27,9 @@ internal sealed class DropdownWindow : Window
         Background = Brushes.Transparent;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
         // The frame and its shadow, with room for the shadow around it, as a menu's.
-        Content = frame
+        Content = frame && body is ChoiceFrame
+            ? new Panel { Margin = Ui.Theme.MenuShadowMargin, Children = { body } }
+            : frame
             ? new Panel { Margin = Ui.Theme.MenuShadowMargin, Children = { new RetroMenuFrame { ConnectionWidth = 0 }, body } }
             : new Panel { Children = { body } };
         Deactivated += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (IsVisible) Close(); });
