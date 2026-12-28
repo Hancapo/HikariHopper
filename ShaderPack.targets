@@ -10,7 +10,7 @@
   </ItemGroup>
   <Target Name="ShaderPackPath" BeforeTargets="AssignTargetPaths">
     <PropertyGroup>
-      <ShaderPack>$(ProjectDir)$(IntermediateOutputPath)shaders.dxil.pack</ShaderPack>
+      <ShaderPack>$([System.IO.Path]::Combine($(ProjectDir), $(IntermediateOutputPath)))shaders.dxil.pack</ShaderPack>
       <Dxc>$(PkgMicrosoft_Direct3D_DXC)/build/native/bin/x64/dxc.exe</Dxc>
     </PropertyGroup>
     <ItemGroup>

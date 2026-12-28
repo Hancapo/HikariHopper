@@ -62,4 +62,6 @@
     <!-- tools/release.ps1 sets HikariHopperRelease=true; every other build (debug runs, local publishes) is a dev build. -->
     <AssemblyMetadata Include="HikariHopperRelease" Value="$(HikariHopperRelease)" />
   </ItemGroup>
+  <!-- Games kept in a repository of their own, if the build names one. -->
+  <Import Project="../PrivateGames.props" />
 </Project>
