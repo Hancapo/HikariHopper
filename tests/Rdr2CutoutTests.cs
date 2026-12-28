@@ -22,12 +22,14 @@ public sealed partial class Rdr2CutoutTests
     [Fact]
     public void The_shaders_read_the_flags_the_material_sets()
     {
-        Dictionary<string, uint> flags = Flag().Matches(TestShaders.Read("Rdr2/cutout.hlsl"))
+        Dictionary<string, uint> flags = Flag().Matches(TestShaders.Read("Rdr2/cutout.hlsl") + TestShaders.Read("Rdr2/material.hlsl"))
             .ToDictionary(m => m.Groups[1].Value, m => uint.Parse(m.Groups[2].Value));
         Assert.Equal(Rdr2Material.SubSampledFlag, flags["RDR2_SUB_SAMPLED"]);
         Assert.Equal(Rdr2Material.TreeCutoutFlag, flags["RDR2_TREE_CUTOUT"]);
+        Assert.Equal(Rdr2Material.TreeFlag, flags["RDR2_TREE"]);
+        Assert.Equal(Rdr2Material.FarTreeFlag, flags["RDR2_FAR_TREE"]);
         // Clear of the flags the material already packs into the same word (bits 0 to 7).
-        Assert.Equal(0u, (Rdr2Material.SubSampledFlag | Rdr2Material.TreeCutoutFlag) & 0xFF);
+        Assert.Equal(0u, (Rdr2Material.SubSampledFlag | Rdr2Material.TreeCutoutFlag | Rdr2Material.TreeFlag | Rdr2Material.FarTreeFlag) & 0xFF);
     }
 
     [Fact]
@@ -44,6 +46,9 @@ public sealed partial class Rdr2CutoutTests
             Assert.True(leaf.Rdr2().SubSampled);
             Assert.Equal(Rdr2Material.SubSampledFlag | Rdr2Material.TreeCutoutFlag,
                 Flags(leaf) & (Rdr2Material.SubSampledFlag | Rdr2Material.TreeCutoutFlag));
+            // Light comes through them, but not through a far tree's.
+            Assert.Equal(leaf.Shader.StartsWith("trees_lod", StringComparison.OrdinalIgnoreCase) ? Rdr2Material.FarTreeFlag : Rdr2Material.TreeFlag,
+                Flags(leaf) & (Rdr2Material.TreeFlag | Rdr2Material.FarTreeFlag));
         });
         Assert.All(scene.Materials.Where(m => m is Rdr2SurfaceMaterial { Material.AlphaMode: not 1 }), solid => Assert.False(solid.Rdr2().SubSampled));
     }
