@@ -52,7 +52,8 @@ struct Rdr2Night {
     // The air glow's colour by its intensity, then the sky's base colour by its intensity.
     float4 air_glow;
     float4 sky_base;
-    // The camera, in the world.
+    // The camera, in the world; then how much the glow right at the key light counts in the light round it, as one of the
+    // ways that's from.
     float4 camera;
     // The timecycle's tint of the key light (light_dir_col), then whether the sun is the key light (else the moon).
     float4 key_light;
@@ -73,6 +74,9 @@ struct Rdr2Night {
     // The key light's intensity out of the air; how strongly the sky round it lights the world from its way, and the fog;
     // the cosine of half the cone round it that light's from.
     float4 key_power;
+    // How much of the colour the air gives the key light is taken, and of how it dims it: on the world, then in the fog and
+    // the clouds.
+    float4 key_air;
 };
 
 struct Rdr2Dome {
@@ -170,6 +174,14 @@ float2 rdr2_phases(float nu)
 {
     float4 phase = dome.atmosphere.phase;
     return float2(0.75 * (1.0 + nu * nu), phase.x * (1.0 + nu * nu) / pow(phase.y * nu + phase.z, 1.5) * phase.w);
+}
+
+// What the air lets through of the key light, over pi, with so much of its colour and of its dimming taken.
+float3 rdr2_key_air(float3 transmittance, float2 taken)
+{
+    float3 air = transmittance / 3.14159265;
+    float strength = length(air);
+    return lerp(1.0, strength, taken.y) * lerp((float3)1.0, air / max(strength, 0.0001), taken.x);
 }
 
 // The stars along a turned way, as ps_sky_normal_stars draws them, before they're faded and hidden.
@@ -299,6 +311,16 @@ groupshared float3 faces[64][6];
 // Its light where it's round the key light, and one.
 groupshared float4 around[64];
 
+// Which of the ways count in that light, a bit each, and which it's divided among: the game adds up a few of them, most
+// high in the sky, over a few more.
+static const uint2 RDR2_ROUND_WAYS = uint2(0x00010117u, 0x00000001u);
+static const uint2 RDR2_ROUND_SHARES = uint2(0x0003033Fu, 0x00000003u);
+
+float rdr2_way_counts(uint2 ways, uint index)
+{
+    return float((ways[index >> 5] >> (index & 31u)) & 1u);
+}
+
 // Van der Corput's radical inverse in base two, as the game turns its sample's index round the sky.
 float rdr2_radical_inverse(uint index)
 {
@@ -327,7 +349,8 @@ void cs_rdr2_sky_light(uint index : SV_GroupIndex)
     share[2] += weights.z * radiance;
     faces[index] = share;
     float3 toward = (night.key_light.w > 0.5 ? at.sun.xyz : night.moon.xyz);
-    around[index] = (dot(way, toward) > night.key_power.w ? float4(radiance, 1.0) : (float4)0.0);
+    around[index] = (dot(way, toward) > night.key_power.w
+        ? float4(radiance * rdr2_way_counts(RDR2_ROUND_WAYS, index), rdr2_way_counts(RDR2_ROUND_SHARES, index)) : (float4)0.0);
     GroupMemoryBarrierWithGroupSync();
     if (index != 0u) {
         return;
@@ -343,12 +366,19 @@ void cs_rdr2_sky_light(uint index : SV_GroupIndex)
         }
         glow += around[i];
     }
+    float centre = night.camera.w;
+    if (centre > 0.0) {
+        glow += float4(rdr2_sky_radiance(float3(toward.xy, abs(toward.z)), height), 1.0) * centre;
+    }
     glow.rgb /= max(glow.w, 1.0);
     // The key light through the air from the camera, over pi; on the world by the timecycle's tint and twice its
     // multiplier, as the game has it, and through the fog by the sky's own colour of it.
     bool sun = night.key_light.w > 0.5;
     float power = night.key_way.w;
-    float3 through = ((sun ? night.flags.x : night.flags.y) > 0.5 ? rdr2_view_transmittance(toward, height) / 3.14159265 : (float3)0.0);
+    bool drawn = (sun ? night.flags.x : night.flags.y) > 0.5;
+    float3 air = rdr2_view_transmittance(toward, height);
+    float3 through = (drawn ? rdr2_key_air(air, night.key_air.xy) : (float3)0.0);
+    float3 through_fog = (drawn ? rdr2_key_air(air, night.key_air.zw) : (float3)0.0);
     float3 illuminance = night.key_power.x * through * night.key_light.rgb * (power * power);
     float3 round_it = glow.rgb * (night.key_power.y * power);
     // The ground under it, a mid-grey: what it sends back up from the key light and the sky.
@@ -359,6 +389,6 @@ void cs_rdr2_sky_light(uint index : SV_GroupIndex)
     }
     sky_light.Store<float4>(6 * 16, float4(ground, 0.0));
     sky_light.Store<float4>(7 * 16, float4(round_it, power));
-    sky_light.Store<float4>(8 * 16, float4((sun ? at.sun_sun.rgb : night.moon_sun.rgb) * through, 0.0));
+    sky_light.Store<float4>(8 * 16, float4((sun ? at.sun_sun.rgb : night.moon_sun.rgb) * through_fog, 0.0));
     sky_light.Store<float4>(9 * 16, float4(glow.rgb * night.key_power.z, 0.0));
 }

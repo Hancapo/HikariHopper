@@ -175,8 +175,8 @@ float3 rdr2_cloud_key(float height)
     if (!drawn || toward.z < dip) {
         return (float3)0.0;
     }
-    return (sun ? dome.atmosphere.sun_sun.rgb : night.moon_sun.rgb) * rdr2_view_transmittance(toward, abs(dome.atmosphere.heights.w - height))
-        * clouds.light.rgb / 3.14159265;
+    return (sun ? dome.atmosphere.sun_sun.rgb : night.moon_sun.rgb)
+        * rdr2_key_air(rdr2_view_transmittance(toward, abs(dome.atmosphere.heights.w - height)), night.key_air.zw) * clouds.light.rgb;
 }
 
 float3 rdr2_cloud_ambient()

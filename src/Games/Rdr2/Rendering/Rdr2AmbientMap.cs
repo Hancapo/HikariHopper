@@ -279,7 +279,7 @@ internal sealed class Rdr2AmbientMap : IDisposable
     private static bool SameSky(ReadOnlySpan<Vector4> a, ReadOnlySpan<Vector4> b) =>
         a[..(Rdr2Sky.TableVectors + 4)].SequenceEqual(b[..(Rdr2Sky.TableVectors + 4)])
         && a.Slice(Rdr2Sky.TableVectors + 13, 2).SequenceEqual(b.Slice(Rdr2Sky.TableVectors + 13, 2))
-        && a[Rdr2Sky.TableVectors + 16] == b[Rdr2Sky.TableVectors + 16] && a.Slice(Rdr2Sky.KeyWay, 2).SequenceEqual(b.Slice(Rdr2Sky.KeyWay, 2));
+        && a[Rdr2Sky.TableVectors + 16] == b[Rdr2Sky.TableVectors + 16] && a.Slice(Rdr2Sky.KeyWay, 3).SequenceEqual(b.Slice(Rdr2Sky.KeyWay, 3));
 
     // Takes in the tiles that were read, and reads the nearest that are missing.
     private void Read(Vector3 eye)

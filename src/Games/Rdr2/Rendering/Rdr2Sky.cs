@@ -20,7 +20,7 @@ internal sealed class Rdr2Sky
     public const int TableVectors = 9, TableBytes = TableVectors * 16;
 
     /// <summary>The dome's: the tables' then the night's (Rdr2/sky.hlsl's Rdr2Dome).</summary>
-    public const int Vectors = TableVectors + 28, Bytes = Vectors * 16;
+    public const int Vectors = TableVectors + 29, Bytes = Vectors * 16;
 
     /// <summary>
     /// Where the camera's rays are among the dome's constants, which the renderer writes: its forward way with the
@@ -38,8 +38,8 @@ internal sealed class Rdr2Sky
     public const int FarHaze = TableVectors + 25;
 
     /// <summary>
-    /// Where the key light's way and strength are among the dome's (Rdr2/sky.hlsl's key_way and key_power): after the far
-    /// haze.
+    /// Where the key light's way and strength are among the dome's (Rdr2/sky.hlsl's key_way, key_power and
+    /// key_air): after the far haze.
     /// </summary>
     public const int KeyWay = TableVectors + 26;
 
@@ -290,15 +290,19 @@ internal sealed class Rdr2Sky
             Field("sky_scattering_curved_transmittance_density_multiplier_power", at, 1), 1, 1);
         values[8] = new(Field("sky_scattering_multiple_scattering_intensity", at) * visuals.Get("sky.MultipleScattering", 1), 0, 0, 0);
         WriteNight(values[TableVectors..], at, hours, sun, moon, moonIntensity, seconds);
-        // The camera, and what the world's lit by: its tint, the way towards it, its multiplier by its fade; its intensity
-        // out of the air, and how strongly the light round it is scattered on, over how wide a cone, and in the fog.
+        // The camera, with how much the glow right at the key light counts in the light round it; and what the world's lit
+        // by: its tint, the way towards it, its multiplier by its fade; its intensity out of the air, and how strongly the
+        // light round it is scattered on, over how wide a cone, and in the fog; and how much of what the air does to it is
+        // taken, on the world and in the fog.
         var (key, fade) = KeyFrom(sun, moon);
-        values[TableVectors + 15] = new(eye, 0);
+        values[TableVectors + 15] = new(eye, Field("direct_light_scattering_center_sample_weight", at));
         values[TableVectors + 16] = new(Colour("light_dir_col", at), key.Sun ? 1 : 0);
         values[KeyWay] = new(key.Direction, Field("light_dir_mult", at) * fade);
         values[KeyWay + 1] = new(key.Sun ? sunIntensity : moonIntensity, Field("direct_light_scattering_strength", at),
             Field("local_atmosphere_dir_light_scattering_strength", at),
             MathF.Cos(Math.Clamp(Field("direct_light_scattering_cone_angle", at), 0, 360) * MathF.PI / 360));
+        values[KeyWay + 2] = new(Field("light_dir_transmittance_col_mult", at, 1), Field("light_dir_transmittance_intensity_mult", at, 1),
+            Field("local_atmosphere_dir_transmittance_col_mult", at, 1), Field("local_atmosphere_dir_transmittance_intensity_mult", at, 1));
         // The height fog, as the local atmosphere's: its density, the height it's thickest below and one over the
         // height it thins out over; its anisotropy; the tints of the key light and of the sky's ambient through it, and
         // its fill ambient, over a thousand as the air glow's colours are taken.
