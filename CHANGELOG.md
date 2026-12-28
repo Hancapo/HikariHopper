@@ -19,6 +19,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Opened text files in tabs of their own, so several can be open and edited at once. Ctrl+Page Down goes to the folder’s next one, and the folder’s text files are a button away beside the text. ([#554](https://github.com/Hancapo/HikariHopper/pull/554))
 - Selected several objects in the world with Ctrl+click or Shift+click, to move, turn, scale and undo them as one. In GTA V you can also pick them in the list of maps, and delete them together. ([#561](https://github.com/Hancapo/HikariHopper/pull/561))
 - Moved things already in the world the way new ones are placed: they follow the pointer over whatever is under it, the wheel turns them, and a click puts them down. Select something and press the button under the tools, or G twice. ([#638](https://github.com/Hancapo/HikariHopper/pull/638))
+- Added a free camera to the world: W A S D, Q and E fly without holding a mouse button, and the tools still work. Turn it on at the top right of the view or with V; the arrow beside it sets the speed, and can have the mouse look around without a button too. ([#643](https://github.com/Hancapo/HikariHopper/pull/643))
 
 #### GTA V
 
@@ -41,7 +42,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 - Moved a model’s embedded textures into the Details panel, beside the model instead of over it. Picking one shows where the model uses it, a double-click opens it large, and in GTA V each change shows on the model at once and is undone and saved with it. ([#607](https://github.com/Hancapo/HikariHopper/pull/607), [#609](https://github.com/Hancapo/HikariHopper/pull/609))
 - Moved Maps and Properties from the status bar to tabs on the left and right edges of the world view. The Asset Browser below the world and the Files and Details panels in the model viewer use the same compact tabs. ([#577](https://github.com/Hancapo/HikariHopper/pull/577))
-- Moved the Select, Move, Rotate and Scale tools to a column on the left of the world view, apart from snapping and framing at the top, and moved undo and redo to the Edit menu, which no longer lists the files’ commands there. ([#635](https://github.com/Hancapo/HikariHopper/pull/635), [#640](https://github.com/Hancapo/HikariHopper/pull/640))
+- Moved the Select, Move, Rotate and Scale tools to a column on the left of the world view, apart from snapping at the top, and moved undo and redo to the Edit menu, which no longer lists the files’ commands there. ([#635](https://github.com/Hancapo/HikariHopper/pull/635), [#640](https://github.com/Hancapo/HikariHopper/pull/640))
 - Gave the world’s tools Blender’s keys: G moves, R rotates, S scales, and W goes back to selecting. While the tools are shown, W A S D, Q and E fly the camera only as you hold a mouse button; hide the tools with T to fly as before. ([#636](https://github.com/Hancapo/HikariHopper/pull/636))
 - Took the keyboard shortcuts out of the tooltips, which now just say what each button does. They’re all in Help → Keyboard shortcuts. ([#639](https://github.com/Hancapo/HikariHopper/pull/639))
 

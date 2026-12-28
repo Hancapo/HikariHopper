@@ -27,14 +27,14 @@ public sealed class ToolTipTests
         var toolbar = new WorldToolbar();
         var panel = new ObjectProperties();
         panel.Show(new ObjectSheet("bench", "in area", new Dictionary<ObjectField, float>()) { InMap = true });
-        var tools = new Window { SizeToContent = SizeToContent.WidthAndHeight, Content = new StackPanel { Children = { toolbar.Tools, toolbar } } };
+        var tools = new Window { SizeToContent = SizeToContent.WidthAndHeight, Content = new StackPanel { Children = { toolbar.Tools, toolbar, toolbar.Camera } } };
         var window = new Window { Width = 400, Height = 600, Content = panel };
         tools.Show();
         window.Show();
         TestWait.Settle();
         Assert.Equal("Move", Hover(toolbar.ToolButton(WorldTool.Move)));
-        toolbar.Frame.IsEnabled = false;
-        Assert.Equal("Frame the selection", Hover(toolbar.Frame));
+        toolbar.Place.IsEnabled = false;
+        Assert.Equal("Move with the pointer", Hover(toolbar.Place));
         Assert.StartsWith("Go to it", Hover(panel.Frame));
         Assert.StartsWith("Duplicate", Hover(panel.Copy));
         Assert.StartsWith("Delete", Hover(panel.Delete));

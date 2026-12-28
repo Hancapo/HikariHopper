@@ -258,6 +258,55 @@ public sealed class WorldFaceTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void The_camera_dropdown_sets_how_the_mouse_looks_and_the_speed()
+    {
+        var toolbar = new WorldToolbar();
+        var window = new Window { Content = toolbar.Camera, SizeToContent = SizeToContent.WidthAndHeight };
+        var other = new Window { Content = toolbar, SizeToContent = SizeToContent.WidthAndHeight };
+        other.Show();
+        window.Show();
+        float told = 0;
+        toolbar.SpeedEdited += value => told = value;
+        void Open()
+        {
+            toolbar.CameraOptionsButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            TestWait.Pump(60);
+        }
+        Open();
+        DropdownWindow dropdown = Assert.IsType<DropdownWindow>(toolbar.CameraOptionsWindow);
+        Assert.True(toolbar.CameraOptionsButton.Sunken);
+        ScrubField speed = Find<ScrubField>(dropdown);
+        Assert.Equal("30 m/s", speed.Text);
+        // How the mouse looks is the free camera's.
+        Assert.False(Find<SegmentedSwitch>(dropdown).IsEffectivelyEnabled);
+        // Each part of the slider multiplies: a third of it is ten times.
+        speed.BeginDrag();
+        speed.Drag((float)speed.Bounds.Width / 3, fine: false, continuing: false);
+        Assert.Equal(300, told, 1f);
+        speed.BeginDrag();
+        speed.Drag(-1000, fine: false, continuing: false);
+        Assert.Equal(1, told);
+        toolbar.ShowSpeed(52);
+        Assert.Equal("52 m/s", speed.Text);
+        // Another of the toolbar's buttons closes it; it opens as things now are.
+        toolbar.FreeButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        TestWait.Pump(500);
+        Assert.Null(toolbar.CameraOptionsWindow);
+        Assert.True(WorldToolSettings.FreeCamera);
+        Open();
+        var look = Find<SegmentedSwitch>(toolbar.CameraOptionsWindow!);
+        Assert.True(look.IsEffectivelyEnabled);
+        Assert.Equal("52 m/s", Find<ScrubField>(toolbar.CameraOptionsWindow!).Text);
+        look.Pick(1);
+        Assert.True(WorldToolSettings.LookAlways);
+        look.Pick(0);
+        Assert.False(WorldToolSettings.LookAlways);
+        WorldToolSettings.FreeCamera = false;
+        window.Close();
+        other.Close();
+    }
+
+    [AvaloniaFact]
     public void The_toolbar_shows_over_the_world_from_the_status_bar_or_T()
     {
         var (window, session) = OpenWindow();
@@ -288,10 +337,9 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.Equal(corner.X + Ui.Theme.ToolStripInset, column.X);
         Assert.Equal(corner.Y + (world.Viewport.Bounds.Height - world.Toolbar.Tools.Bounds.Height) / 2, column.Y, 1.0);
         Assert.True(world.Toolbar.Tools.Bounds.Height > world.Toolbar.Tools.Bounds.Width);
-        // Nothing picked: no strip, nothing to frame or move, nothing to undo.
+        // Nothing picked: no strip, nothing to move, nothing to undo.
         Assert.False(world.Toolbar.Place.IsEnabled);
         Assert.False(world.StripOverlay.IsWanted);
-        Assert.False(world.Toolbar.Frame.IsEnabled);
         Assert.False(world.CanUndo);
 
         // 1 to 4 take a tool, which the toolbar shows pressed in; T hides it, and the keys are the camera's again.
@@ -309,8 +357,34 @@ public sealed class WorldFaceTests : ExplorerTestBase
             Assert.Equal(tool, WorldToolSettings.Tool);
         }
         Assert.True(world.Viewport.ToolKeys);
+        // The camera's buttons are at the top right. Free, by its button or V, the letters fly it with the tools shown, so
+        // the tools they'd take are left as they are; the others still take theirs.
+        PixelPoint right = world.CameraOverlay.Window!.Position;
+        Assert.True(world.CameraOverlay.IsShown);
+        Assert.Equal(corner.Y + Ui.Theme.ToolStripInset, right.Y);
+        Assert.True(right.X > corner.X + world.Viewport.Bounds.Width / 2 + 100);
+        Assert.False(world.Toolbar.FreeButton.Sunken);
+        world.Toolbar.FreeButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.True(WorldToolSettings.FreeCamera);
+        Assert.True(world.Toolbar.FreeButton.Sunken);
+        Assert.False(world.Viewport.ToolKeys);
+        Assert.False(world.Viewport.LookAlways);
+        world.Shortcut('S');
+        world.Shortcut('W');
+        Assert.Equal(WorldTool.Rotate, WorldToolSettings.Tool);
+        world.Shortcut('G');
+        Assert.Equal(WorldTool.Move, WorldToolSettings.Tool);
+        world.Shortcut('R');
+        WorldToolSettings.LookAlways = true;
+        Assert.True(world.Viewport.LookAlways);
+        world.Shortcut('V');
+        Assert.False(WorldToolSettings.FreeCamera);
+        Assert.False(world.Viewport.LookAlways);
+        Assert.True(world.Viewport.ToolKeys);
+        WorldToolSettings.LookAlways = false;
         world.Shortcut('T');
         TestWait.Pump(50);
+        Assert.False(world.CameraOverlay.IsWanted);
         Assert.False(world.Viewport.ToolKeys);
         Assert.False(WorldToolSettings.Toolbar);
         Assert.False(world.ToolbarOverlay.IsWanted);
@@ -352,7 +426,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
             Handle(world.Viewport, 0, 0x0100, 0x1B, 0);
             TestWait.Pump(30);
             Assert.Null(renderer.WorldPicked);
-            Assert.False(world.Toolbar.Frame.IsEnabled);
+            Assert.False(world.Toolbar.Place.IsEnabled);
             Assert.Equal(moved, renderer.WorldMoves[(node.Id, -1)]);
             Assert.True(tab.InWorld);
         }
@@ -397,7 +471,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
             TestWait.Until(() => tab.WorldReady && tab.WorldIndex != shown, "the level's index");
             Assert.Null(renderer.WorldPicked);
             Assert.False(world.StripOverlay.IsWanted);
-            Assert.False(world.Toolbar.Frame.IsEnabled);
+            Assert.False(world.Toolbar.Place.IsEnabled);
             Renderer(world.Viewport) = null;
         }
         window.Close();

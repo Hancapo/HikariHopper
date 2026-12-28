@@ -26,7 +26,7 @@ internal sealed class ViewportOverlay
     // Where it goes: this far in from the viewport's left edge, or from its right, or centred across it; and this far
     // down from its top, or centred on its height.
     private double? left;
-    private readonly double? right;
+    private double? right;
     private double? top;
     private readonly double? bottom;
     private Window? window;
@@ -113,6 +113,15 @@ internal sealed class ViewportOverlay
             return;
         left = fromLeft;
         top = fromTop;
+        Place();
+    }
+
+    /// <summary>Moves it to this far in from the viewport's right, for one set from there, as what's beside it shows and hides.</summary>
+    public void MoveFromRight(double fromRight)
+    {
+        if (right == fromRight)
+            return;
+        right = fromRight;
         Place();
     }
 

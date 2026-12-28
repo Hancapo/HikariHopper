@@ -141,6 +141,13 @@ internal sealed class ScrubField : Border
     /// <summary>What the fill spans, for a slider; none for a segment.</summary>
     public (float Min, float Max)? Range { get; set; }
 
+    /// <summary>Whether a slider's every step multiplies the number rather than adding to it, for one from very small to very large.</summary>
+    public bool Logarithmic { get; init; }
+
+    // Where a number is along the slider, 0 to 1, and the number there.
+    private static double Along((float Min, float Max) range, float value, bool logarithmic) =>
+        logarithmic ? Math.Log(Math.Max(value, range.Min) / range.Min) / Math.Log(range.Max / range.Min) : (value - range.Min) / (range.Max - range.Min);
+
     /// <summary>How far a drag can take the number, for one that isn't a slider.</summary>
     public (float Least, float Most)? Limits { get; init; }
 
@@ -157,7 +164,7 @@ internal sealed class ScrubField : Border
             text.Text = mixed ? "–" : Shown(value);
             if (Segment)
                 ThemedToolTip.Set(this, Format(value));
-            double at = Range is { } range && range.Max > range.Min ? Math.Clamp((value - range.Min) / (range.Max - range.Min), 0, 1) : 0;
+            double at = Range is { } range && range.Max > range.Min ? Math.Clamp(Along(range, value, Logarithmic), 0, 1) : 0;
             body.ColumnDefinitions[0].Width = new GridLength(at, GridUnitType.Star);
             body.ColumnDefinitions[1].Width = new GridLength(1 - at, GridUnitType.Star);
             fill.IsVisible = at > 0;
@@ -241,8 +248,9 @@ internal sealed class ScrubField : Border
             next = Math.Clamp(next, lowest, highest);
         if (step is not null && Range is var (least, most))
         {
-            float across = Bounds.Width > 0 ? (most - least) / (float)Bounds.Width : 1;
-            next = float.Parse(Math.Clamp(pressedValue + dx * across * (fine ? .1f : 1), least, most).ToString(pattern, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+            float across = (Bounds.Width > 0 ? dx / (float)Bounds.Width : 0) * (fine ? .1f : 1);
+            float moved = Logarithmic ? Math.Clamp(pressedValue, least, most) * MathF.Pow(most / least, across) : pressedValue + (most - least) * across;
+            next = float.Parse(Math.Clamp(moved, least, most).ToString(pattern, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
         }
         Value = next;
         Edited?.Invoke(next, continuing);

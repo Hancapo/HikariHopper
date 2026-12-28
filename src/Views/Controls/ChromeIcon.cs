@@ -81,6 +81,7 @@ public class ChromeIcon : Control
         ["scale"] = "scale-3d",
         ["space-local"] = "box",
         ["place"] = "hh-place",
+        ["camera"] = "video",
         ["snap"] = "magnet",
         ["undo"] = "undo-2",
         ["redo"] = "redo-2",
