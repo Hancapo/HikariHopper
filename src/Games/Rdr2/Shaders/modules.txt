@@ -1,18 +1,18 @@
 # Red Dead Redemption 2's shader modules, as the shared ones are listed (src/Engine/Rendering/Shaders/modules.txt): each its name, then
 # the .hlsl files it's made of, the shared ones' and this game's; compiled to DXIL as this project is built.
 
-rdr2/surface = Scene/scene.hlsl Scene/light.hlsl Rdr2/light.hlsl Rdr2/ambient.hlsl Rdr2/ambient_light.hlsl Rdr2/terrain_blending.hlsl Rdr2/cutout.hlsl Rdr2/material.hlsl Rdr2/vertex.hlsl Rdr2/surface.hlsl
+rdr2/surface = Scene/scene.hlsl Scene/light.hlsl Rdr2/light.hlsl Rdr2/ambient.hlsl Rdr2/ambient_light.hlsl Rdr2/ambient_boxes.hlsl Rdr2/terrain_blending.hlsl Rdr2/cutout.hlsl Rdr2/material.hlsl Rdr2/parallax.hlsl Rdr2/vertex.hlsl Rdr2/surface.hlsl
 rdr2/shadow = Rdr2/cutout.hlsl Rdr2/shadow.hlsl
 rdr2/sky-tables = Rdr2/atmosphere.hlsl Rdr2/sky_tables.hlsl
 rdr2/sky = Scene/scene.hlsl Rdr2/atmosphere.hlsl Rdr2/sky.hlsl
-rdr2/aerial = Scene/scene.hlsl Scene/light.hlsl Rdr2/atmosphere.hlsl Rdr2/sky.hlsl Rdr2/aerial.hlsl
-rdr2/clouds = Scene/scene.hlsl Rdr2/atmosphere.hlsl Rdr2/sky.hlsl Rdr2/clouds.hlsl
+rdr2/aerial = Scene/scene.hlsl Scene/light.hlsl Rdr2/light.hlsl Rdr2/ambient.hlsl Rdr2/ambient_light.hlsl Rdr2/ambient_boxes.hlsl Rdr2/atmosphere.hlsl Rdr2/sky.hlsl Rdr2/aerial.hlsl
+rdr2/clouds = Scene/scene.hlsl Rdr2/atmosphere.hlsl Rdr2/sky.hlsl Rdr2/ambient.hlsl Rdr2/clouds.hlsl
 rdr2/ambient-build = Scene/scene.hlsl Rdr2/atmosphere.hlsl Rdr2/sky.hlsl Rdr2/ambient.hlsl Rdr2/ambient_build.hlsl
 rdr2/subsample-alpha = Rdr2/subsample_alpha.hlsl
 rdr2/tonemap = Scene/scene.hlsl Scene/light.hlsl Post/tonemap.hlsl Rdr2/grade.hlsl
 rdr2/exposure = Scene/scene.hlsl Scene/sky_system.hlsl Post/exposure.hlsl Rdr2/meter.hlsl
 
-world/rdr2 = Scene/scene.hlsl Scene/light.hlsl Rdr2/light.hlsl Rdr2/ambient.hlsl Rdr2/ambient_light.hlsl Rdr2/terrain_blending.hlsl Rdr2/cutout.hlsl Rdr2/material.hlsl Rdr2/vertex.hlsl World/world_instances.hlsl Rdr2/world.hlsl
-world/rdr2-water = Scene/scene.hlsl Scene/light.hlsl Rdr2/light.hlsl Rdr2/ambient.hlsl Rdr2/ambient_light.hlsl Rdr2/terrain_blending.hlsl Rdr2/cutout.hlsl Rdr2/material.hlsl Rdr2/vertex.hlsl World/world_instances.hlsl Rdr2/world.hlsl World/water_common.hlsl Rdr2/water.hlsl
+world/rdr2 = Scene/scene.hlsl Scene/light.hlsl Rdr2/light.hlsl Rdr2/ambient.hlsl Rdr2/ambient_light.hlsl Rdr2/ambient_boxes.hlsl Rdr2/terrain_blending.hlsl Rdr2/cutout.hlsl Rdr2/material.hlsl Rdr2/parallax.hlsl Rdr2/vertex.hlsl World/world_instances.hlsl Rdr2/world.hlsl
+world/rdr2-water = Scene/scene.hlsl Scene/light.hlsl Rdr2/light.hlsl Rdr2/ambient.hlsl Rdr2/ambient_light.hlsl Rdr2/ambient_boxes.hlsl Rdr2/terrain_blending.hlsl Rdr2/cutout.hlsl Rdr2/material.hlsl Rdr2/parallax.hlsl Rdr2/vertex.hlsl World/world_instances.hlsl Rdr2/world.hlsl World/water_common.hlsl Rdr2/water.hlsl
 world/rdr2-shadow-masked = World/world_instances.hlsl World/world_shadow.hlsl Rdr2/cutout.hlsl Rdr2/world_shadow.hlsl
 world/rdr2-pick = Scene/scene.hlsl World/world_instances.hlsl World/world_pick.hlsl Rdr2/cutout.hlsl Rdr2/world_pick.hlsl

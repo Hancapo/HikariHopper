@@ -47,7 +47,7 @@ struct Light {
     // fades' (lod_fade_keeps); then the frame's near plane (depth is near over distance).
     float4 clock;
     // Each game's own, a block each where its GameLighting.LightBlock puts it, read by its shaders by name.
-    float4 game[18];
+    float4 game[19];
 };
 
 ConstantBuffer<Light> light : register(b0, space3);
@@ -72,6 +72,11 @@ struct LocalLight {
     float4 cull_plane;
     float4 flags_specular;
     float4 tangent_texture;
+    // How it fades and goes round a surface, where its game says (LocalLightShape): what's added to the square of the
+    // distance, the light near it (times, plus) and how a surface takes it (times); then its plus, and how much of the sky's
+    // light it takes, of its strength and of its colour.
+    float4 shape;
+    float4 facing_sky;
 };
 
 // LocalLightFlags.
@@ -80,6 +85,8 @@ static const uint LOCAL_LIGHT_EXTERIOR_ONLY = 2u;
 static const uint LOCAL_LIGHT_NO_SPECULAR = 4u;
 static const uint LOCAL_LIGHT_NO_ALPHA = 8u;
 static const uint LOCAL_LIGHT_FROM_SUN = 16u;
+static const uint LOCAL_LIGHT_INVERSE_SQUARE = 32u;
+static const uint LOCAL_LIGHT_TIMES_SKY = 64u;
 
 ByteAddressBuffer local_lights : register(t5, space3);
 // The clusters of the view (LocalLightFrame: 32 by 18 tiles of the screen, 24 slices along the view) as a list of each

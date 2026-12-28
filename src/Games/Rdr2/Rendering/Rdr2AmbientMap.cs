@@ -12,7 +12,9 @@ namespace HikariHopper.Games.Rdr2.Rendering;
 /// <param name="Falloff">How the sky's light fades with the distance: from, to, and the least of it.</param>
 /// <param name="Bounce">How much light bounces, and how wide the cone it's gathered in is.</param>
 /// <param name="Indirect">How much of all of it is taken.</param>
-internal readonly record struct Rdr2AmbientValues(Vector4 Sky, Vector4 Falloff, Vector4 Bounce, float Indirect);
+/// <param name="RoomDown">The light its lamps are taken to fill an interior with, on what faces up.</param>
+/// <param name="RoomUp">And on every side.</param>
+internal readonly record struct Rdr2AmbientValues(Vector4 Sky, Vector4 Falloff, Vector4 Bounce, float Indirect, Vector4 Direct, Vector4 Reflected, Vector4 RoomDown, Vector4 RoomUp);
 
 /// <summary>
 /// The light Red Dead Redemption 2's world takes from around it (Rdr2/ambient_build.hlsl): the sky by how open each place
@@ -24,12 +26,17 @@ internal readonly record struct Rdr2AmbientValues(Vector4 Sky, Vector4 Falloff, 
 internal sealed class Rdr2AmbientMap : IDisposable
 {
     /// <summary>The constants' size: Rdr2/ambient.hlsl's Rdr2AmbientMaps.</summary>
-    internal const int Bytes = 27 * 16;
+    internal const int Bytes = 31 * 16;
+
+    // How many of them are the hour's and the camera's; then come the tiles held, and the volumes.
+    private const int Hour = 11;
 
     private const int Tile = Rdr2AmbientFiles.TileTexels, Column = Rdr2AmbientFiles.VolumeTexels, Reach = Rdr2AmbientFiles.ReachTexels;
     // The atlases' tiles a side, and how many of them are held to each side of the camera's: all but one row and column.
     private const int TilesAcross = 4, VolumesAcross = 8, TileReach = 1, VolumeReach = 3;
-    private const int SkyTexels = 64, MapTexels = 128, NearLightTexels = 256, LightMips = 5, ReflectionTexels = 128, ReflectionMips = 5;
+    private const int SkyTexels = 64, MapTexels = 128, NearLightTexels = 256, LightMips = 5, ReflectionMips = 5;
+    /// <summary>The texels a side of the sky's reflection and of the clouds all round: Rdr2/ambient.hlsl's RDR2_REFLECTION_TEXELS.</summary>
+    internal const int ReflectionTexels = 256;
     private const uint Layers = 7;
     private const float West = -7680, South = -8192, North = 4096, World = 12288;
     // The maps round the camera move this far at a time: the light map's widest texel, so that what it holds doesn't swim.
@@ -43,7 +50,7 @@ internal sealed class Rdr2AmbientMap : IDisposable
     private readonly Texture bent, albedo, height, worldBent, worldAlbedo, worldHeight, reach, volumeBase, volumeSides, volumeEnds;
     private readonly BindGroup inputs;
     private readonly List<(ComputePipeline Pipeline, BindGroup Group, uint Texels)> passes = [];
-    private readonly Vector4[] values = new Vector4[Bytes / 16], built = new Vector4[7];
+    private readonly Vector4[] values = new Vector4[Bytes / 16], built = new Vector4[Hour];
     private readonly Vector4[] lit = new Vector4[Rdr2Sky.Vectors];
     private readonly HashSet<(bool Volume, int Tile)> absent = [];
     private readonly int[] tiles = [.. Enumerable.Repeat(-1, TilesAcross * TilesAcross)], volumes = [.. Enumerable.Repeat(-1, VolumesAcross * VolumesAcross)];
@@ -55,12 +62,18 @@ internal sealed class Rdr2AmbientMap : IDisposable
     internal int Builds { get; private set; }
 
     /// <summary>Whether tiles round the camera are still to be read.</summary>
-    internal bool Busy => world is not null || reading is not null;
+    internal bool Busy => world is not null || reading is not null || Boxes.Busy;
 
     /// <summary>What the surfaces read, by Rdr2/ambient_light.hlsl's bindings: the maps, the volumes and the sky's reflection.</summary>
     internal TextureView[] Views { get; }
 
+    /// <summary>Where the clouds all round are to be drawn (Rdr2CloudPasses), over the ways of the reflection; none till they are.</summary>
+    internal TextureView CloudsRound { get; }
+
     internal Buffer Constants { get; }
+
+    /// <summary>The ambient boxes round the camera, which the surfaces read with the volumes.</summary>
+    internal Rdr2AmbientBoxes Boxes { get; }
 
     internal Sampler Wrap { get; }
 
@@ -70,6 +83,7 @@ internal sealed class Rdr2AmbientMap : IDisposable
     {
         this.renderer = renderer;
         this.files = files;
+        Boxes = new Rdr2AmbientBoxes(renderer, files.Boxes, files.Zone);
         Device device = renderer.Device;
         Texture Made(TextureFormat format, uint width, uint high, uint layers = 1, uint mips = 1, bool written = false, TextureDimension dimension = TextureDimension.D2)
         {
@@ -102,6 +116,7 @@ internal sealed class Rdr2AmbientMap : IDisposable
         Texture nearLight = Made(TextureFormat.RGBA16Float, NearLightTexels, NearLightTexels, mips: LightMips, written: true);
         Texture worldLight = Made(TextureFormat.RGBA16Float, MapTexels, MapTexels, mips: LightMips, written: true);
         Texture reflection = Made(TextureFormat.RGBA16Float, ReflectionTexels, ReflectionTexels, mips: ReflectionMips, written: true);
+        Texture clouds = Made(TextureFormat.RGBA16Float, ReflectionTexels, ReflectionTexels, mips: ReflectionMips, written: true);
         Views = [near, whole, volumeBase.CreateView(), volumeSides.CreateView(), volumeEnds.CreateView(), reflection.CreateView()];
         Constants = device.CreateBuffer(new BufferDescriptor { Size = Bytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
         Sampler Filtering(AddressMode mode) => device.CreateSampler(new SamplerDescriptor
@@ -153,10 +168,11 @@ internal sealed class Rdr2AmbientMap : IDisposable
 
         // What each pass reads (harmonics, a light map) and writes: the bindings in Rdr2/ambient_build.hlsl's last group.
         const TextureViewDimension Array = TextureViewDimension.D2Array;
-        BindGroupLayout traced = Layout(Written(2, Array)), blurred = Layout(Read(0, Array), Written(2, Array)),
+        BindGroupLayout traced = Layout(Written(2, Array), Read(4)), blurred = Layout(Read(0, Array), Written(2, Array)),
             lightMap = Layout(Read(0, Array), Written(3, TextureViewDimension.D2)),
             nearMap = Layout(Read(0, Array), Read(1), Written(3, TextureViewDimension.D2)),
-            mip = Layout(Read(1), Written(3, TextureViewDimension.D2)), ambient = Layout(Read(0, Array), Read(1), Written(2, Array));
+            mip = Layout(Read(1), Written(3, TextureViewDimension.D2)),
+            reflected = Layout(Read(1), Written(3, TextureViewDimension.D2), Read(4)), ambient = Layout(Read(0, Array), Read(1), Written(2, Array));
         Lazy<ShaderModule> module = new(() => device.CreateShaderModule("rdr2/ambient-build"));
         void Pass(string entry, uint texels, BindGroupLayout layout, params (uint Binding, TextureView View)[] entries)
         {
@@ -176,12 +192,16 @@ internal sealed class Rdr2AmbientMap : IDisposable
         TextureView[] nearLevels = [.. Enumerable.Range(0, LightMips).Select(level => Level(nearLight, level))];
         TextureView[] worldLevels = [.. Enumerable.Range(0, LightMips).Select(level => Level(worldLight, level))];
         TextureView nearLit = nearLight.CreateView(), worldLit = worldLight.CreateView();
+        TextureView[] cloudLevels = [.. Enumerable.Range(0, ReflectionMips).Select(level => Level(clouds, level))];
+        TextureView cloudy = clouds.CreateView();
+        CloudsRound = cloudLevels[0];
         void Mips(TextureView[] levels, uint texels)
         {
-            for (int level = 1; level < LightMips; level++)
+            for (int level = 1; level < levels.Length; level++)
                 Pass("cs_rdr2_light_mip", texels >> level, mip, (1, levels[level - 1]), (3, levels[level]));
         }
-        Pass("cs_rdr2_ambient_sky", SkyTexels, traced, (2, skyTraced));
+        Mips(cloudLevels, ReflectionTexels);
+        Pass("cs_rdr2_ambient_sky", SkyTexels, traced, (2, skyTraced), (4, cloudy));
         Pass("cs_rdr2_ambient_sky_blur", SkyTexels, blurred, (0, skyTraced), (2, sky));
         // Each light map takes in the ambient made from it: twice over.
         foreach (string light in (ReadOnlySpan<string>)["cs_rdr2_light_world_first", "cs_rdr2_light_world"])
@@ -198,7 +218,7 @@ internal sealed class Rdr2AmbientMap : IDisposable
         }
         // What's reflected takes the ground's light from the light map just built.
         for (int level = 0; level < ReflectionMips; level++)
-            Pass($"cs_rdr2_reflection_{level}", (uint)ReflectionTexels >> level, mip, (1, nearLit), (3, Level(reflection, level)));
+            Pass($"cs_rdr2_reflection_{level}", (uint)ReflectionTexels >> level, reflected, (1, nearLit), (3, Level(reflection, level)), (4, cloudy));
         world = Task.Run(() => Quietly(files.ReadWorld));
     }
 
@@ -218,9 +238,9 @@ internal sealed class Rdr2AmbientMap : IDisposable
     /// <summary>
     /// Takes in what's been read, moves on with the camera, and builds the maps again where what they're made from has
     /// changed: <paramref name="hour"/>, the sky's constants <paramref name="dome"/> (bound as
-    /// <paramref name="domeGroup"/>) or the ground held. After the sky's light on the world is worked out.
+    /// <paramref name="domeGroup"/>), the clouds all round (<paramref name="clouded"/>) or the ground held. After the sky's light on the world is worked out.
     /// </summary>
-    internal void Update(CommandEncoder encoder, in Rdr2AmbientValues hour, ReadOnlySpan<Vector4> dome, BindGroup nothing, BindGroup domeGroup)
+    internal void Update(CommandEncoder encoder, in Rdr2AmbientValues hour, ReadOnlySpan<Vector4> dome, BindGroup nothing, BindGroup domeGroup, bool clouded = false)
     {
         if (world is { IsCompleted: true })
         {
@@ -238,6 +258,7 @@ internal sealed class Rdr2AmbientMap : IDisposable
             return;
         Vector3 eye = renderer.Camera.Eye;
         Read(eye);
+        Boxes.Update(eye);
         var middle = new Vector2(MathF.Round(eye.X / Step), MathF.Round(eye.Y / Step)) * Step;
         values[0] = new(middle.X - 128, middle.Y - 128, 1 / 256f, 1);
         values[1] = new(middle.X - 256, middle.Y - 256, 1 / 512f, 0);
@@ -247,13 +268,17 @@ internal sealed class Rdr2AmbientMap : IDisposable
         values[4] = hour.Sky;
         values[5] = hour.Falloff;
         values[6] = hour.Bounce;
-        if (!stale && values.AsSpan(0, 7).SequenceEqual(built) && SameSky(dome, lit))
+        values[7] = hour.Direct;
+        values[8] = hour.Reflected;
+        values[9] = hour.RoomDown;
+        values[10] = hour.RoomUp;
+        if (!stale && !clouded && values.AsSpan(0, Hour).SequenceEqual(built) && SameSky(dome, lit))
             return;
         stale = false;
-        values.AsSpan(0, 7).CopyTo(built);
+        values.AsSpan(0, Hour).CopyTo(built);
         dome.CopyTo(lit);
-        MemoryMarshal.Cast<int, Vector4>(tiles).CopyTo(values.AsSpan(7));
-        MemoryMarshal.Cast<int, Vector4>(volumes).CopyTo(values.AsSpan(11));
+        MemoryMarshal.Cast<int, Vector4>(tiles).CopyTo(values.AsSpan(Hour));
+        MemoryMarshal.Cast<int, Vector4>(volumes).CopyTo(values.AsSpan(Hour + 4));
         renderer.Queue.WriteBuffer(Constants, 0, (ReadOnlySpan<Vector4>)values);
         Builds++;
         ComputePassEncoder pass = encoder.BeginComputePass();
@@ -277,7 +302,7 @@ internal sealed class Rdr2AmbientMap : IDisposable
     private static bool SameSky(ReadOnlySpan<Vector4> a, ReadOnlySpan<Vector4> b) =>
         a[..(Rdr2Sky.TableVectors + 4)].SequenceEqual(b[..(Rdr2Sky.TableVectors + 4)])
         && a.Slice(Rdr2Sky.TableVectors + 13, 2).SequenceEqual(b.Slice(Rdr2Sky.TableVectors + 13, 2))
-        && a[Rdr2Sky.TableVectors + 16] == b[Rdr2Sky.TableVectors + 16];
+        && a[Rdr2Sky.TableVectors + 16] == b[Rdr2Sky.TableVectors + 16] && a.Slice(Rdr2Sky.KeyWay, 3).SequenceEqual(b.Slice(Rdr2Sky.KeyWay, 3));
 
     // Takes in the tiles that were read, and reads the nearest that are missing.
     private void Read(Vector3 eye)
@@ -357,5 +382,6 @@ internal sealed class Rdr2AmbientMap : IDisposable
         foreach (Texture texture in owned)
             texture.Destroy();
         Constants.Destroy();
+        Boxes.Dispose();
     }
 }

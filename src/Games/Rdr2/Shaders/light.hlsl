@@ -12,7 +12,8 @@ float3 rdr2_eye()
 // RDR2's block of the light's game vectors (Scene/light.hlsl's light.game, Rdr2Lighting.LightBlock), from its start: its
 // sky's light on its world, in its own units, written each frame on the GPU (Rdr2/sky.hlsl's cs_rdr2_sky_light): the key
 // light's illuminance, with one in w where it's given (none outside an RDR2 world with its sky); then its ambient cube
-// (+x, -x, +z, +y, -y, -z), the irradiance over pi on what faces each.
+// (+x, -x, +z, +y, -y, -z), the irradiance over pi on what faces each; then the light of the sky round the key light, which
+// is taken to come from its way too.
 static const uint RDR2_LIGHT = 11u;
 
 float4 rdr2_sky_sun()
@@ -25,16 +26,22 @@ float3 rdr2_sky_ambient(uint face)
     return light.game[RDR2_LIGHT + 1u + face].rgb;
 }
 
+float4 rdr2_sky_round()
+{
+    return light.game[RDR2_LIGHT + 7u];
+}
+
 // Whether the world is lit by RDR2's own sky, in its own units (Rdr2WorldPasses.cs).
 bool rdr2_sky_lit()
 {
     return rdr2_sky_sun().w > 0.5;
 }
 
-// The key light's illuminance, as RedFury's sun_colour_intensity.xyz * w: RDR2's sky's, or the viewer's.
+// The key light's illuminance, as RedFury's sun_colour_intensity.xyz * w: RDR2's sky's with the light round it, or the
+// viewer's.
 float3 rdr2_sun()
 {
-    return (rdr2_sky_lit() ? rdr2_sky_sun().rgb : light.sun_colour.rgb * 3.14159265359);
+    return (rdr2_sky_lit() ? rdr2_sky_sun().rgb + rdr2_sky_round().rgb : light.sun_colour.rgb * 3.14159265359);
 }
 
 // RDR2's sky's ambient cube for a unit normal, as the game reads its ambient cube: each axis's face it faces, by the

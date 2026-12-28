@@ -30,6 +30,19 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
     // What the assets are read through, apart from Reads, which is for one thread at a time.
     private readonly Rdr2WorldReads assetReads = new(assets, crypto);
 
+    /// <summary>What's in the interiors: where each placement is among its interior's objects.</summary>
+    public IReadOnlyDictionary<WorldEntityId, int> Interiors { get; init; } = new Dictionary<WorldEntityId, int>();
+
+    /// <summary>The interiors placed, with their rooms.</summary>
+    public IReadOnlyList<Rdr2PlacedInterior> Rooms { get; init; } = [];
+
+    public override bool IsInInterior(WorldLodNode node) => Interiors.ContainsKey(node.Id);
+
+    // Marks them for the shader (World/world_instances.hlsl's instance_room): their light is an interior's.
+    public override System.Numerics.Vector2? AmbientOf(WorldLodNode node) => IsInInterior(node) ? System.Numerics.Vector2.One : null;
+
+    public override string? PlacementDetail(WorldLodNode node) => Interiors.TryGetValue(node.Id, out int at) ? $"interior entity {at}" : null;
+
     public override bool LoadsConcurrently => true;
 
     public override WorldAsset LoadAsset(WorldAssetKey key) => Rdr2WorldAssets.Load(key, assetReads);
@@ -48,8 +61,9 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
     public override HikariHopper.Rendering.World.WorldEnvironment CreateEnvironment() => new Rdr2WorldEnvironment(() =>
         Sources is { } sources
             ? Rendering.Rdr2Sky.Read(sources.Read, () => Rendering.Rdr2SkyDome.Read(sources, Crypto), () => Rendering.Rdr2Grading.Read(sources, Crypto),
-                () => Rendering.Rdr2Clouds.Read(sources, Crypto, Rendering.Rdr2Sky.Weather))
-            : null, new Rendering.Rdr2AmbientFiles(assetReads.TextureData));
+                () => Rendering.Rdr2Clouds.Read(sources, Crypto, Rendering.Rdr2Sky.Weather),
+                () => new Rdr2Interiors(Rooms, Rdr2Interiors.ReadModifiers(sources.Read)))
+            : null, new Rendering.Rdr2AmbientFiles(assetReads.TextureData) { Boxes = assetReads.AmbientBoxes, Zone = assetReads.AmbientCells });
 
     protected override void Close()
     {
@@ -123,6 +137,6 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
         }
         scanning.GetAwaiter().GetResult();
         report(new WorldProgress("Ready", 1));
-        return new Rdr2WorldIndex(root, catalog.MapCount, catalog.Lod, assets, reads, crypto) { Sources = sources };
+        return new Rdr2WorldIndex(root, catalog.MapCount, catalog.Lod, assets, reads, crypto) { Sources = sources, Interiors = catalog.Interiors, Rooms = catalog.Rooms };
     }
 }

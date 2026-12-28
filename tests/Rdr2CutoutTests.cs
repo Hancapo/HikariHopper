@@ -28,9 +28,38 @@ public sealed partial class Rdr2CutoutTests
         Assert.Equal(Rdr2Material.TreeCutoutFlag, flags["RDR2_TREE_CUTOUT"]);
         Assert.Equal(Rdr2Material.TreeFlag, flags["RDR2_TREE"]);
         Assert.Equal(Rdr2Material.FarTreeFlag, flags["RDR2_FAR_TREE"]);
+        Assert.Equal(Rdr2Material.VertexCutoutFlag, flags["RDR2_VERTEX_CUTOUT"]);
+        Assert.Equal(Rdr2Material.TwoLayersFlag, flags["RDR2_TWO_LAYERS"]);
+        Assert.Equal(Rdr2Material.ParallaxFlag, flags["RDR2_PARALLAX"]);
         // Clear of the flags the material already packs into the same word (bits 0 to 7).
-        Assert.Equal(0u, (Rdr2Material.SubSampledFlag | Rdr2Material.TreeCutoutFlag | Rdr2Material.TreeFlag | Rdr2Material.FarTreeFlag) & 0xFF);
+        Assert.Equal(0u, (Rdr2Material.SubSampledFlag | Rdr2Material.TreeCutoutFlag | Rdr2Material.TreeFlag | Rdr2Material.FarTreeFlag | Rdr2Material.VertexCutoutFlag
+            | Rdr2Material.TwoLayersFlag | Rdr2Material.ParallaxFlag) & 0xFF);
     }
+
+    [Theory]
+    [InlineData("standard_decal")]
+    [InlineData("standard_decal_blend")]
+    [InlineData("standard_decal_blend_ground")]
+    [InlineData("standard_decal_ground")]
+    [InlineData("standard_decal_tnt")]
+    [InlineData("standard_pxm_decal")]
+    [InlineData("standard_pxm_decal_ground")]
+    [InlineData("standard_vehicle_decal")]
+    [InlineData("trunk_nodpm_decal_blend")]
+    public void A_decal_fades_by_its_vertices_as_its_program_does(string shader)
+    {
+        Assert.Equal("DECAL", Rdr2Material.Trait(shader, "render_pass"));
+        Assert.Equal("BLEND", Rdr2Material.Trait(shader, "alpha_mode"));
+        Assert.Equal("ALPHA", Rdr2Material.Trait(shader, "vertex_colour_mode"));
+    }
+
+    [Theory]
+    [InlineData("terrain_decal", "HEIGHT_VERTEX")]
+    [InlineData("standard_decal_hbb", "HEIGHT_VERTEX")]
+    [InlineData("standard_cutout_hbb", "VERTEX_CUTOUT")]
+    [InlineData("standard_pxm_decal_ground", null)]
+    public void What_blends_by_its_heights_or_is_cut_out_by_its_vertices_is_told_so(string shader, string? coverage) =>
+        Assert.Equal(coverage, Rdr2Material.Trait(shader, "coverage"));
 
     [Fact]
     public void A_trees_cut_out_leaves_are_sub_sampled_with_the_trees_ramp_and_its_solid_bark_is_not()

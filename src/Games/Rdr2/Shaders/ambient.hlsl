@@ -20,6 +20,15 @@ struct Rdr2AmbientMaps {
     float4 sky_falloff;
     // How much light bounces, and how wide the cone it's gathered in is.
     float4 bounce;
+    // How much of the key light, and of the light of the sky round it, goes by how open a place is; how much rougher its
+    // highlight is than the surface.
+    float4 direct;
+    // How a reflection goes by how open the place is, near the camera: times and plus; from how far off it goes by it as it
+    // is, and one over how much farther till it does.
+    float4 reflected;
+    // The light its lamps are taken to fill an interior with: on what faces up, and on every side.
+    float4 room_down;
+    float4 room_up;
     // The tiles held of the heights, albedo and bent normals, by their place in the atlas (4 by 4): the tile's number, or -1.
     int4 tiles[4];
     // The ambient volumes' (8 by 8).
@@ -61,6 +70,7 @@ bool rdr2_volume_held(Rdr2AmbientMaps maps, float2 place)
 // The sky as it's reflected: every way round on a square (an octahedron unfolded, its upper half in the middle), with how
 // rough a surface is up its mips.
 static const float RDR2_REFLECTION_MIPS = 5.0;
+static const float RDR2_REFLECTION_TEXELS = 256.0;
 
 float2 rdr2_reflection_uv(float3 way)
 {

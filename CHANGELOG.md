@@ -28,6 +28,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - The Move tool is ready to drag each object as soon as you place it. To place several copies in a row, turn on Keep placing copies in Settings → World. Press Esc or right-click to stop. ([#578](https://github.com/Hancapo/HikariHopper/pull/578))
 - Added the shadows of lamps and spotlights to the world, for the lights whose flags cast them. The Shadows setting turns them on and off with the sun’s. ([#586](https://github.com/Hancapo/HikariHopper/pull/586))
 
+#### Red Dead Redemption 2
+
+- Furnished the world’s buildings: saloons, stores, hotels and homes have everything that’s in them, lit as rooms by their own lamps and what comes in through the windows. ([#628](https://github.com/Hancapo/HikariHopper/pull/628))
+
 #### The Witness
 
 - Added The Witness: open its archive to see its textures, lightmaps and models, and press F6 to fly over the whole island, lit and coloured as in the game. The puzzles on the panels aren’t shown, as the game draws them in code. ([#599](https://github.com/Hancapo/HikariHopper/pull/599), [#605](https://github.com/Hancapo/HikariHopper/pull/605))
@@ -40,11 +44,17 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 #### Red Dead Redemption 2
 
 - Added the game’s own clouds to the world’s sky, lit by the sun and moon at every hour, with their shadows moving over the land. The world is shown in the game’s sunny weather now, as the clear one it had before has none. ([#621](https://github.com/Hancapo/HikariHopper/pull/621))
+- Painted walls, roads and pavements in the world with both of their materials, as the game does: plaster worn down to the brick, wheel tracks in the mud, and dirt over the stones. ([#633](https://github.com/Hancapo/HikariHopper/pull/633))
+- Gave cobbles, slabs, brick and mud in the world their real depth, from the same height maps the game uses, with the shade each stone casts on the next. ([#634](https://github.com/Hancapo/HikariHopper/pull/634))
+- Balanced the sun and the sky over the world as the game does, and lit it by the glow of the sky round the sun too. A clear day doesn’t burn out the ground any more, its shade has more colour, and the sun still lights the land for a while after it sets. ([#622](https://github.com/Hancapo/HikariHopper/pull/622))
 - Lit the shade of the world as the game does: the sky’s light by how open each place is to it, and the colour the ground around sends back. Walls out of the sun aren’t blue any more, and corners, alleys and porches are darker than open ground. ([#616](https://github.com/Hancapo/HikariHopper/pull/616))
+- Lit the world by its lamps as the game does, by how each one fades and which side of the walls it’s on. Streets, porches and stations are bright at night, where most lamps barely lit the ground before. ([#627](https://github.com/Hancapo/HikariHopper/pull/627))
+- Lit rooms, porches and the streets between houses in the world by the game’s own finer map of how open each place is. Interiors aren’t lit like the street outside any more. ([#623](https://github.com/Hancapo/HikariHopper/pull/623))
 - Lit leaves as the game does: the sun shows through them from behind, more or less by the tree, and their shine and occlusion are read from the right maps. Trees aren’t nearly black against the light any more. ([#617](https://github.com/Hancapo/HikariHopper/pull/617))
 - Made water, metal and polished wood reflect the sky as it is, down to the glow round the sun, rather than one colour a side. Shaded corners no longer shine with a sky they can’t see. ([#618](https://github.com/Hancapo/HikariHopper/pull/618))
+- Reflected the clouds in lakes, metal and polished wood, and counted their light in the shade, which is less blue on a cloudy day. ([#629](https://github.com/Hancapo/HikariHopper/pull/629))
 - Exposed each part of the world for the light around it, and gave it the game’s own soft bloom. Shade is easier to see into on a bright day, and the moon is a disc again instead of a white glare. ([#619](https://github.com/Hancapo/HikariHopper/pull/619))
-- Smoothed the world over several frames, as the game does but without its blur: leaves, fences and wires have clean edges instead of dots, and hold still while you look at them. Turn it off with Anti-aliasing in Settings → Graphics. ([#620](https://github.com/Hancapo/HikariHopper/pull/620))
+- Smoothed the world over several frames, as the game does but without its blur: leaves, fences and wires have clean edges instead of dots, and hold still while you look at them. Turn it off with Anti-aliasing in Settings → Graphics. ([#620](https://github.com/Hancapo/HikariHopper/pull/620), [#630](https://github.com/Hancapo/HikariHopper/pull/630))
 
 ### Fixed
 
@@ -67,6 +77,9 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### Red Dead Redemption 2
 
+- Fixed the blue haze over everything dark near the camera in the world, such as the inside of rooms and barns. ([#624](https://github.com/Hancapo/HikariHopper/pull/624))
+- Fixed white wheel tracks on the world’s roads, and red and dark rings on porches and in the sky. ([#625](https://github.com/Hancapo/HikariHopper/pull/625))
+- Fixed patches of gravel and dirt ending in hard, straight edges on the world’s roads, and too much litter on them. ([#632](https://github.com/Hancapo/HikariHopper/pull/632))
 - Fixed the magenta and black checkerboard some things were drawn with in the world, such as the logos on barrels. ([#631](https://github.com/Hancapo/HikariHopper/pull/631))
 
 #### Watch Dogs

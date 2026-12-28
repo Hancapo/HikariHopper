@@ -20,9 +20,12 @@ internal sealed class Rdr2WorldPasses : WorldPasses
 {
     /// <summary>
     /// The size of the sky's light on the world (Rdr2Lighting.Block), which the exposure reads its cube from: the key
-    /// light's illuminance and the ambient cube's six faces.
+    /// light's illuminance, the ambient cube's six faces, and the light round the key light.
     /// </summary>
-    internal const int SkyLightBytes = 7 * 16;
+    internal const int SkyLightBytes = 8 * 16;
+
+    // With what else is worked out with it: the light the fog and the clouds take.
+    private const int SkyLightAllBytes = 10 * 16;
 
     private const TextureFormat TableFormat = TextureFormat.RGBA16Float;
 
@@ -89,6 +92,10 @@ internal sealed class Rdr2WorldPasses : WorldPasses
     internal Rdr2Sky Sky { get; }
 
     internal override bool HasSky => true;
+
+    /// <summary>The sun until it's well under the horizon, then the moon, as the game lights its world.</summary>
+    internal override KeyLight? KeyAt(float hours, SkyPath? path) =>
+        Sky.KeyFrom(DayCycle.SunDirection(hours, path), DayCycle.MoonDirection(hours, path)).Light;
 
     /// <summary>The least time between two builds of the sky's tables while the hour keeps moving (longer in tests).</summary>
     internal TimeSpan TablesInterval { get; set; } = TimeSpan.FromSeconds(.25);
@@ -191,27 +198,28 @@ internal sealed class Rdr2WorldPasses : WorldPasses
         vertices = renderer.Upload((ReadOnlySpan<float>)shape.Vertices, sizeof(float));
         indices = renderer.Upload((ReadOnlySpan<uint>)shape.Indices, sizeof(uint), BufferUsage.Index);
         indexCount = (uint)shape.Indices.Length;
-        light = device.CreateBuffer(new BufferDescriptor { Size = SkyLightBytes, Usage = BufferUsage.Storage | BufferUsage.CopySrc });
+        light = device.CreateBuffer(new BufferDescriptor { Size = SkyLightAllBytes, Usage = BufferUsage.Storage | BufferUsage.CopySrc });
         BindGroup Dome(TextureView total) => Group(domeLayout, Uniform(dome, Rdr2Sky.Bytes), Sampling(), View(2, transmittanceView),
             View(3, total), new BindGroupEntry { Binding = 4, Sampler = wrap }, View(5, stars), View(6, airGlow), View(7, moon),
-            new BindGroupEntry { Binding = 8, Buffer = light, Size = SkyLightBytes }, View(9, sumViews[GatheredSum]));
+            new BindGroupEntry { Binding = 8, Buffer = light, Size = SkyLightAllBytes }, View(9, sumViews[GatheredSum]));
         domes = [Dome(totalViews[0]), Dome(totalViews[1])];
-        Clouds = sky.Clouds is null ? null : new Rdr2CloudPasses(renderer, sky.Clouds, nothingLayout, nothing, domeLayout, aerialViews[0], aerialViews[1]);
         Ambient = ground is null ? null : new Rdr2AmbientMap(renderer, ground, nothingLayout, domeLayout);
+        Clouds = sky.Clouds is null ? null
+            : new Rdr2CloudPasses(renderer, sky.Clouds, nothingLayout, nothing, domeLayout, aerialViews[0], aerialViews[1], Ambient?.CloudsRound);
     }
 
     /// <summary>
-    /// The sky's light on the world as last worked out (the key light's illuminance, then the ambient cube's faces), read
+    /// The sky's light on the world as last worked out (the key (the key light's illuminance, the ambient cube's faces, then the light round it, what the fog takes of the key light and of that), read
     /// back, for tests.
     /// </summary>
     internal Vector4[] ReadSkyLight()
     {
-        Buffer readback = device.CreateBuffer(new BufferDescriptor { Size = SkyLightBytes, Usage = BufferUsage.CopyDst | BufferUsage.MapRead });
+        Buffer readback = device.CreateBuffer(new BufferDescriptor { Size = SkyLightAllBytes, Usage = BufferUsage.CopyDst | BufferUsage.MapRead });
         CommandEncoder encoder = device.CreateCommandEncoder();
-        encoder.CopyBufferToBuffer(light, 0, readback, 0, SkyLightBytes);
+        encoder.CopyBufferToBuffer(light, 0, readback, 0, SkyLightAllBytes);
         queue.Submit(encoder.Finish());
         readback.MapSync(MapMode.Read);
-        Vector4[] read = readback.GetConstMappedRange<Vector4[], Vector4>(0, 7, span => span.ToArray());
+        Vector4[] read = readback.GetConstMappedRange<Vector4[], Vector4>(0, SkyLightAllBytes / 16, span => span.ToArray());
         readback.Unmap();
         readback.Destroy();
         return read;
@@ -256,7 +264,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
             {
                 Binding = 8,
                 Visibility = ShaderStage.Compute,
-                Buffer = new BufferBindingLayout { Type = BufferBindingType.Storage, MinBindingSize = SkyLightBytes },
+                Buffer = new BufferBindingLayout { Type = BufferBindingType.Storage, MinBindingSize = SkyLightAllBytes },
             }, Table(9, TextureViewDimension.D3, Fragment));
         aerialOutLayout = Layout(Output(0, TextureViewDimension.D3), Output(1, TextureViewDimension.D3), Output(2, TextureViewDimension.D3),
             Output(3, TextureViewDimension.D3));
@@ -272,16 +280,18 @@ internal sealed class Rdr2WorldPasses : WorldPasses
             {
                 Binding = 8,
                 Visibility = ShaderStage.Fragment,
-                Buffer = new BufferBindingLayout { Type = BufferBindingType.Storage, MinBindingSize = SkyLightBytes },
+                Buffer = new BufferBindingLayout { Type = BufferBindingType.Storage, MinBindingSize = SkyLightAllBytes },
             });
         nothingLayout = Layout();
         // The world's light and its shadow, for the fog's sunbeams.
-        fogLightLayout = Layout(Constants(0, Compute, ViewportRenderer.LightBytes), new BindGroupLayoutEntry
+        fogLightLayout = Layout([Constants(0, Compute, ViewportRenderer.LightBytes), new BindGroupLayoutEntry
         {
             Binding = 1,
             Visibility = Compute,
             Texture = new TextureBindingLayout { SampleType = TextureSampleType.Depth, ViewDimension = TextureViewDimension.D2Array },
-        }, new BindGroupLayoutEntry { Binding = 2, Visibility = Compute, Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Comparison } });
+        }, new BindGroupLayoutEntry { Binding = 2, Visibility = Compute, Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Comparison } },
+            // And what the ground sends it, with how open each place is.
+            .. Rdr2Lighting.AmbientLayout(Compute)]);
         nothing = device.CreateBindGroup(new BindGroupDescriptor { Layout = nothingLayout, Entries = [] });
 
         Lazy<ShaderModule> tableModule = new(() => device.CreateShaderModule("rdr2/sky-tables"));
@@ -413,7 +423,8 @@ internal sealed class Rdr2WorldPasses : WorldPasses
         OrbitCamera camera = renderer.Camera;
         float hours = renderer.Hours;
         Vector3 sun = DayCycle.SunDirection(hours, renderer.Sky), moon = DayCycle.MoonDirection(hours, renderer.Sky);
-        Sky.Write(values, hours, sun, moon, renderer.Key.Sun, camera.Eye, renderer.SceneTime.TotalSeconds);
+        Sky.Enter(camera.Eye, Ambient?.Boxes.Indoors(camera.Eye) ?? 0);
+        Sky.Write(values, hours, sun, moon, camera.Eye, renderer.SceneTime.TotalSeconds);
         // The camera's rays, for the aerial perspective.
         values[Rdr2Sky.CameraRays] = new Vector4(camera.Forward, Sky.AerialFarClip);
         values[Rdr2Sky.CameraRays + 1] = new Vector4(camera.Right * (renderer.Aspect * OrbitCamera.TanHalf), 0);
@@ -453,9 +464,9 @@ internal sealed class Rdr2WorldPasses : WorldPasses
         pass.SetBindGroup(2, FogLight());
         pass.DispatchWorkgroups((FogSize.Width + 7) / 8, (FogSize.Height + 7) / 8, 1);
         pass.End();
-        Ambient?.Update(encoder, Sky.AmbientAt(hours), values, nothing, domes[total]);
+        Ambient?.Update(encoder, Sky.AmbientAt(hours), values, nothing, domes[total], Clouds?.Turned ?? false);
         Clouds?.Prepare(encoder, clouds => Sky.WriteClouds(clouds, hours, renderer.SceneTime.TotalSeconds), domes[total], hours,
-            renderer.Key.Sun ? sun : moon);
+            renderer.Key.Direction);
         encoder.CopyBufferToBuffer(light, 0, renderer.LightBuffer!, (ulong)ViewportRenderer.GameLightOffset(Rdr2Lighting.Block), SkyLightBytes);
         return true;
     }
@@ -533,6 +544,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
                     new BindGroupEntry { Binding = 0, Buffer = renderer.LightBuffer!, Size = ViewportRenderer.LightBytes },
                     new BindGroupEntry { Binding = 1, TextureView = shadowView },
                     new BindGroupEntry { Binding = 2, Sampler = renderer.ShadowCompare! },
+                    .. renderer.Lighting<Rdr2Lighting>().AmbientEntries(Ambient, Clouds),
                 ],
             });
         }
@@ -564,7 +576,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
                     new BindGroupEntry { Binding = 12, TextureView = aerialViews[1] },
                     new BindGroupEntry { Binding = 13, TextureView = aerialViews[2] },
                     new BindGroupEntry { Binding = 14, TextureView = aerialViews[3] },
-                    new BindGroupEntry { Binding = 8, Buffer = light, Size = SkyLightBytes },
+                    new BindGroupEntry { Binding = 8, Buffer = light, Size = SkyLightAllBytes },
                 ],
             });
         }
@@ -600,7 +612,9 @@ internal sealed class Rdr2WorldPasses : WorldPasses
         settings[2] = new Vector4(exposure.Min, exposure.Max, 0, 0);
         settings[3] = new Vector4(exposure.StepMult, exposure.MaxStep, exposure.MinStep, exposure.Threshold);
         settings[4] = exposure.BlendCurve;
-        settings[5] = new Vector4(exposure.BlendWeight, exposure.Tweak + tweak, exposure.CubemapAmount, 0);
+        settings[5] = new Vector4(exposure.BlendWeight, exposure.Tweak + tweak,
+            // What the game's probe round the camera shows in a room is the room, as the frame does; the viewer's is the sky.
+            exposure.CubemapAmount * (1 - (Ambient?.Boxes.Indoors(renderer.Camera.Eye) ?? 0)), 0);
         settings[6] = exposure.SpotMeter;
         settings[7] = new Vector4(exposure.Lowlights, exposure.Highlights, exposure.AbsoluteMin, 0);
         return true;

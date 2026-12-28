@@ -94,8 +94,26 @@ float rdr2_volume_openness(float3 place, float3 n)
     return lerp(held, open, saturate((length(place.xy - ambient_maps.middle.xy) - 640.0) / 100.0));
 }
 
-// The irradiance over pi on a surface at a place (relative to the scene's origin) facing a way.
-float3 rdr2_ambient_light(float3 world_position, float3 n)
+// The light coming from the key light's way: its own, and that of the sky round it, each less where a place isn't open.
+float3 rdr2_open_sun(float open)
+{
+    return rdr2_sky_sun().rgb * lerp(1.0, open, ambient_maps.direct.x) + rdr2_sky_round().rgb * lerp(1.0, open, ambient_maps.direct.y);
+}
+
+// How much of a reflection a place's openness leaves: near the camera, more than that.
+float rdr2_open_reflection(float open, float away)
+{
+    return lerp(saturate(open * ambient_maps.reflected.x + ambient_maps.reflected.y), open, saturate((away - ambient_maps.reflected.z) * ambient_maps.reflected.w));
+}
+
+// What an interior's lamps are taken to fill it with, on a surface facing a way.
+float3 rdr2_room_ambient(float3 n)
+{
+    return ambient_maps.room_down.rgb * saturate(n.z) + ambient_maps.room_up.rgb;
+}
+
+// The irradiance over pi on a surface at a place (relative to the scene's origin) facing a way, as open as it is that way.
+float3 rdr2_ambient_light(float3 world_position, float3 n, float open)
 {
     float3 place = world_position + scene.origin.xyz;
     float2 uv = (place.xy - ambient_maps.near.xy) * ambient_maps.near.z;
@@ -109,5 +127,5 @@ float3 rdr2_ambient_light(float3 world_position, float3 n)
         light += rdr2_irradiance(rdr2_read_light(ambient_world, ambient_clamp,
             (place.xy - ambient_maps.world.xy) * ambient_maps.world.z), n) * edge;
     }
-    return light * (ambient_maps.world.w * rdr2_volume_openness(place, n) * RDR2_AMBIENT_SCALE / 3.14159265);
+    return light * (ambient_maps.world.w * open * RDR2_AMBIENT_SCALE / 3.14159265);
 }

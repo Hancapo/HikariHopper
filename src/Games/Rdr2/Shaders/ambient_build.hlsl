@@ -8,10 +8,10 @@
 //     round the camera and over the world; then its mips.
 //   - The ambient (CS_AmbientMapCascade0, CS_AmbientMapCascade1): the sky by how open the place is, and what bounces in from
 //     the light map: from below, and from eight ways round, each as far off as the nearest thing that way.
-//   - What a surface reflects (the game's reflection probe, filtered by its prefilter_env_map): the sky alone, over the
+//   - What a surface reflects (the game's reflection probe, filtered by its prefilter_env_map): the sky and its clouds, over the
 //     ground's light, by how rough the surface is. The game draws the world round the camera into its probe too.
-// The light map takes in the ambient the ambient's worked out from: each is built twice over. The clouds, the lamps the
-// game adds to its light map, and its cloud shadows are left out: it's built only when the light changes.
+// The light map takes in the ambient the ambient's worked out from: each is built twice over. The lamps the
+// game adds to its light map and its clouds' shadows are left out. It's built when the light changes, and as the clouds move.
 // Put after Rdr2/sky.hlsl and Rdr2/ambient.hlsl.
 
 ConstantBuffer<Rdr2AmbientMaps> ambient_maps : register(b0, space3);
@@ -28,6 +28,8 @@ Texture2D<float4> tile_reach : register(t9, space3);
 
 Texture2DArray<float4> light_in : register(t0, space4);
 Texture2D<float4> map_in : register(t1, space4);
+// The clouds all round (Rdr2/clouds.hlsl's cs_rdr2_clouds_round), and how much of the sky they cover.
+Texture2D<float4> clouds_round : register(t4, space4);
 RWTexture2DArray<float4> light_out : register(u2, space4);
 RWTexture2D<float4> map_out : register(u3, space4);
 
@@ -64,17 +66,24 @@ float4 ground_open(float3 bent)
     return float4(normalize(float3(across, 1.0 - length(across))), bent.z);
 }
 
+// The sky's light from a way at or over the horizon, with its clouds, as fine as a mip of theirs.
+float3 clouded_sky(float3 way, float height, float mip)
+{
+    float4 clouds = clouds_round.SampleLevel(ambient_clamp, rdr2_reflection_uv(way), mip);
+    return rdr2_sky_radiance(way, height) * (1.0 - saturate(clouds.a)) + clouds.rgb * RDR2_AMBIENT_SCALE;
+}
+
 // The light from a way as a reflection meets it: the sky, without its sun and moon, and below the horizon the ground
 // round the camera, as the light map has it on the whole.
-float3 reflected_light(float3 way, float height, float3 ground)
+float3 reflected_light(float3 way, float height, float3 ground, float mip)
 {
-    float3 sky = rdr2_sky_radiance(normalize(float3(way.xy, max(way.z, 0.0))), height);
+    float3 sky = clouded_sky(normalize(float3(way.xy, max(way.z, 0.0))), height, mip);
     return lerp(ground, sky, smoothstep(-0.05, 0.05, way.z));
 }
 
 void sky_reflection(uint2 id, uint level)
 {
-    float size = float(128u >> level);
+    float size = float(uint(RDR2_REFLECTION_TEXELS) >> level);
     float3 n = rdr2_reflection_way((float2(id) + 0.5) / size);
     float height = abs(dome.atmosphere.heights.w - ambient_maps.middle.z);
     // The light map holds a third of what the ground sends back.
@@ -96,7 +105,7 @@ void sky_reflection(uint2 id, uint level)
         float3 way = reflect(-n, h);
         float facing = dot(way, n);
         if (facing > 0.0) {
-            sum += reflected_light(way, height, ground) * facing;
+            sum += reflected_light(way, height, ground, float(level)) * facing;
             weight += facing;
         }
     }
@@ -120,7 +129,7 @@ void cs_rdr2_reflection_4(uint3 id : SV_DispatchThreadID) { sky_reflection(id.xy
 
 float3 key_way()
 {
-    return (dome.night.key_light.w > 0.5 ? dome.atmosphere.sun.xyz : dome.night.moon.xyz);
+    return dome.night.key_way.xyz;
 }
 
 [numthreads(8, 8, 1)]
@@ -143,7 +152,7 @@ void cs_rdr2_ambient_sky(uint3 id : SV_DispatchThreadID)
         if (dot(open.xyz, way) < 1.0 - open.w) {
             continue;
         }
-        float3 colour = rdr2_sky_radiance(way, height) * saturate(up / ambient_maps.sky.w) * ambient_maps.sky.rgb;
+        float3 colour = clouded_sky(way, height, 4.0) * saturate(up / ambient_maps.sky.w) * ambient_maps.sky.rgb;
         rdr2_add_light(light, way, colour * (fade * 6.2831853 / 16.0 / RDR2_AMBIENT_SCALE));
     }
     for (uint layer = 0u; layer < RDR2_HARMONIC_LAYERS; layer++) {
@@ -176,7 +185,9 @@ float3 ground_light(float2 place, bool held, float step, float3 albedo, float3 b
     float3 key = key_way();
     float lit = saturate((dot(key, ground_open(bent).xyz) - 0.3) * 5.0);
     lit = lit * lit * (3.0 - 2.0 * lit);
-    float3 direct = asfloat(sky_light.Load3(0)) * (saturate(dot(n, key)) * lit / (3.14159265 * RDR2_AMBIENT_SCALE));
+    // The key light by its multiplier once, and the light round it by the tint, as the game has them here.
+    float4 round_it = sky_light.Load<float4>(7 * 16);
+    float3 direct = (asfloat(sky_light.Load3(0)) / max(round_it.w, 0.0001) + round_it.rgb * dome.night.key_light.rgb) * (saturate(dot(n, key)) * lit / (3.14159265 * RDR2_AMBIENT_SCALE));
     return albedo * (0.3 * direct + 0.095493 * ambient_maps.world.w * rdr2_irradiance(ambient, n));
 }
 

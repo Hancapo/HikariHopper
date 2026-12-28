@@ -24,9 +24,7 @@ uint4 fs_world_pick_masked(PickOutput input) : SV_Target0
 {
     uint4 hit = picked(input.position, input.source, input.offset);
     float alpha = base_texture.Sample(material_sampler, input.uv).a * material.base_colour_factor.a;
-    if (((material.flags.w >> 3u) & 3u) == 2u) {
-        alpha *= input.alpha;
-    }
+    alpha = rdr2_vertex_alpha(alpha, input.alpha, material.flags.w);
     if (!rdr2_cutout_picks(alpha, material.flags.w, material.emission_alpha_layers.y)) {
         discard;
     }
@@ -38,9 +36,7 @@ uint4 fs_world_pick_masked(PickOutput input) : SV_Target0
 float rdr2_decal_coverage(PickOutput input)
 {
     float alpha = base_texture.Sample(material_sampler, input.uv).a * material.base_colour_factor.a;
-    if (((material.flags.w >> 3u) & 3u) == 2u) {
-        alpha *= input.alpha;
-    }
+    alpha = rdr2_vertex_alpha(alpha, input.alpha, material.flags.w);
     return alpha * material.decal_opacity.x;
 }
 

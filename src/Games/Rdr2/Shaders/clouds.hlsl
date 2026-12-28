@@ -14,7 +14,7 @@
 // way is marched, a different part of a step on each frame, and blended over the frames, found where the camera last saw
 // them. It's marched before the world is drawn, so as if nothing were in front, and laid over the sky and whatever stands
 // farther than the clouds (fs_rdr2_clouds).
-// Put after Scene/scene.hlsl, Rdr2/atmosphere.hlsl and Rdr2/sky.hlsl.
+// Put after Scene/scene.hlsl, Rdr2/atmosphere.hlsl, Rdr2/sky.hlsl and Rdr2/ambient.hlsl.
 
 struct Rdr2Clouds {
     // The heights the clouds are between, one over the span, the cirrus's height.
@@ -63,7 +63,7 @@ struct Rdr2Clouds {
     float4 shadow;
     // The shadow's map: the corner of the ground it's of, at sea level, and its texels in metres.
     float4 shadow_map;
-    // How far towards the light a metre up goes, and how long that is.
+    // How far towards the light a metre up goes, and how long that is; the first row the clouds all round are marched from.
     float4 shadow_way;
 };
 
@@ -175,8 +175,8 @@ float3 rdr2_cloud_key(float height)
     if (!drawn || toward.z < dip) {
         return (float3)0.0;
     }
-    return (sun ? dome.atmosphere.sun_sun.rgb : night.moon_sun.rgb) * rdr2_view_transmittance(toward, abs(dome.atmosphere.heights.w - height))
-        * night.key_light.rgb * clouds.light.rgb / 3.14159265;
+    return (sun ? dome.atmosphere.sun_sun.rgb : night.moon_sun.rgb)
+        * rdr2_key_air(rdr2_view_transmittance(toward, abs(dome.atmosphere.heights.w - height)), night.key_air.zw) * clouds.light.rgb;
 }
 
 float3 rdr2_cloud_ambient()
@@ -248,16 +248,16 @@ float4 rdr2_clouds_before(float2 uv)
     return float4(max(sum.rgb, (float3)0.0), saturate(sum.a));
 }
 
-[numthreads(8, 8, 1)]
-void cs_rdr2_clouds(uint3 id : SV_DispatchThreadID)
+// What a ray from the camera meets of the clouds: their light, how much is seen through them, and how far away they are.
+struct Rdr2CloudRay {
+    float3 colour;
+    float through;
+    float away;
+};
+
+Rdr2CloudRay rdr2_cloud_march(float3 view, float dither)
 {
-    if (any(id.xy >= (uint2)clouds.size.xy)) {
-        return;
-    }
     Rdr2Night night = dome.night;
-    float2 uv = ((float2)id.xy + 0.5) * clouds.size.zw;
-    float2 ndc = float2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
-    float3 view = normalize(night.rays[0].xyz + night.rays[1].xyz * ndc.x + night.rays[2].xyz * ndc.y);
     float reach = clouds.large_drift.w;
     // Where the ray is in the clouds' shell.
     float2 foot = rdr2_cloud_shell(view, clouds.layer.x);
@@ -281,7 +281,6 @@ void cs_rdr2_clouds(uint3 id : SV_DispatchThreadID)
     near = max(near, 0.0);
     far = min(far, reach);
 
-    float dither = frac(cloud_dither.Load(int3((int2)id.xy & 63, 0)).r + clouds.stratus.z);
     float3 toward = (night.key_light.w > 0.5 ? dome.atmosphere.sun.xyz : night.moon.xyz);
     float cosine = dot(view, toward);
     float lobe = rdr2_cloud_phase(cosine, clouds.phase.x);
@@ -290,8 +289,8 @@ void cs_rdr2_clouds(uint3 id : SV_DispatchThreadID)
     float3 light_step = normalize(lerp(float3(0.0, 0.0, 1.0), toward, clouds.step_way.x)) * clouds.absorption.w;
 
     float through = 1.0;
-    // The ambient's light and the key light's.
-    float2 light = (float2)0.0;
+    // The ambient's light, the key light's, and that of the sky round it.
+    float3 light = (float3)0.0;
     float away = max(near, 1.0);
     if (far > near) {
         float longest = clouds.step_way.y * (1.0 - 0.5 * saturate((abs(view.z) - 0.5) * 2.0));
@@ -338,7 +337,7 @@ void cs_rdr2_clouds(uint3 id : SV_DispatchThreadID)
                 float ambient = exp(-(sum - cover * clouds.lit.y) * clouds.absorption.x);
                 float phase = max(lobe, saturate(cover * clouds.phase.w) * clouds.phase.z) + wide * lerp(clouds.lit.x, 1.0, cover);
                 float passed = exp(-step * cover);
-                light += float2(ambient, key * phase) * (1.0 - passed) * through;
+                light += float3(ambient, key * phase, key) * (1.0 - passed) * through;
                 through *= passed;
             }
             // Where the clouds are, by how much is seen of each part.
@@ -361,19 +360,20 @@ void cs_rdr2_clouds(uint3 id : SV_DispatchThreadID)
     }
     through = saturate((through - RDR2_CLOUD_CUTOFF) / (1.0 - RDR2_CLOUD_CUTOFF));
     float3 ambient_light = rdr2_cloud_ambient() * clouds.lit.z;
-    float3 colour = light.x * ambient_light * (1.0 + 0.5 * view.z) * 0.666667 + light.y * rdr2_cloud_key(clouds.layer.y);
+    float3 colour = light.x * ambient_light * (1.0 + 0.5 * view.z) * 0.666667 + light.y * rdr2_cloud_key(clouds.layer.y)
+        + light.z * sky_light.Load<float4>(9 * 16).rgb * clouds.light.rgb;
+    Rdr2CloudRay ray = { colour, through, away };
+    return ray;
+}
 
-    // The air before them, at their distance.
-    float covered = 1.0 - through;
-    if (covered > 0.0) {
-        float cells = 32.0;
-        float3 cell = float3((uv * (cells - 1.0) + 0.5) / cells, saturate(away / night.rays[0].w));
-        float thick = pow(saturate(covered * clouds.lit.w), clouds.light.w);
-        colour = colour * lerp((float3)1.0, cloud_air.SampleLevel(dome_sampler, cell, 0.0).rgb, thick)
-            + covered * cloud_haze.SampleLevel(dome_sampler, cell, 0.0).rgb;
-    }
-
-    // Behind them, the cirrus and the cirrostratus: on the sky alone, so apart; down to the horizon, below level from up high.
+// What's behind them, the cirrus and the cirrostratus: on the sky alone; down to the horizon, below level from up high.
+float4 rdr2_cloud_high(float3 view)
+{
+    Rdr2Night night = dome.night;
+    float3 toward = (night.key_light.w > 0.5 ? dome.atmosphere.sun.xyz : night.moon.xyz);
+    float cosine = dot(view, toward);
+    float eye_height = night.camera.z;
+    float3 ambient_light = rdr2_cloud_ambient() * clouds.lit.z;
     float4 high_layer = float4(0.0, 0.0, 0.0, 1.0);
     if ((view.z > 0.0 || rdr2_cloud_shell(view, 0.0).y < 0.0) && eye_height < clouds.layer.w) {
         float narrow = clouds.cirrus.z;
@@ -391,7 +391,35 @@ void cs_rdr2_clouds(uint3 id : SV_DispatchThreadID)
         high_layer.rgb = cirrus * (lit * high_key + ambient_light) + (1.0 - cirrus) * stratus * (max(cirrus_phase, 0.1) * high_key + ambient_light);
         high_layer.a = (1.0 - cirrus) * (1.0 - stratus);
     }
-    clouds_high_out[id.xy] = min(high_layer, (float4)65000.0);
+    return high_layer;
+}
+
+[numthreads(8, 8, 1)]
+void cs_rdr2_clouds(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= (uint2)clouds.size.xy)) {
+        return;
+    }
+    Rdr2Night night = dome.night;
+    float2 uv = ((float2)id.xy + 0.5) * clouds.size.zw;
+    float2 ndc = float2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+    float3 view = normalize(night.rays[0].xyz + night.rays[1].xyz * ndc.x + night.rays[2].xyz * ndc.y);
+    float dither = frac(cloud_dither.Load(int3((int2)id.xy & 63, 0)).r + clouds.stratus.z);
+    Rdr2CloudRay ray = rdr2_cloud_march(view, dither);
+    float3 colour = ray.colour;
+    float through = ray.through, away = ray.away;
+
+    // The air before them, at their distance.
+    float covered = 1.0 - through;
+    if (covered > 0.0) {
+        float cells = 32.0;
+        float3 cell = float3((uv * (cells - 1.0) + 0.5) / cells, saturate(away / night.rays[0].w));
+        float thick = pow(saturate(covered * clouds.lit.w), clouds.light.w);
+        colour = colour * lerp((float3)1.0, cloud_air.SampleLevel(dome_sampler, cell, 0.0).rgb, thick)
+            + covered * cloud_haze.SampleLevel(dome_sampler, cell, 0.0).rgb;
+    }
+
+    clouds_high_out[id.xy] = min(rdr2_cloud_high(view), (float4)65000.0);
 
     // Over the frames before, where the camera last saw what's here.
     float4 result = float4(min(colour, (float3)65000.0), through);
@@ -407,6 +435,30 @@ void cs_rdr2_clouds(uint3 id : SV_DispatchThreadID)
     bool4 finite = (result == result) & (abs(result) < (float4)3.0e38);
     clouds_out[id.xy] = select(finite, result, float4(0.0, 0.0, 0.0, 1.0));
     clouds_away_out[id.xy] = float4(min(away, 65000.0), 0.0, 0.0, 1.0);
+}
+
+// The clouds all round, as the ambient map takes them in and what's shiny reflects them: over the ways of the reflection's map
+// (Rdr2/ambient.hlsl), some rows a frame, with the cirrus behind them; how much of the sky they cover, not how much is seen.
+[numthreads(8, 8, 1)]
+void cs_rdr2_clouds_round(uint3 id : SV_DispatchThreadID)
+{
+    uint2 at = id.xy + uint2(0u, uint(clouds.shadow_way.w));
+    float3 view = rdr2_reflection_way((float2(at) + 0.5) / RDR2_REFLECTION_TEXELS);
+    if (view.z < -0.02) {
+        clouds_out[at] = (float4)0.0;
+        return;
+    }
+    Rdr2CloudRay ray = rdr2_cloud_march(view, 0.5);
+    // Hazed by as much of the air's light that way as is before them: the grid the frame's are hazed by is the camera's view.
+    float height = abs(dome.atmosphere.heights.w - dome.night.camera.z);
+    float3 beyond = clamp(rdr2_view_transmittance(float3(view.xy, max(view.z, 0.0)), height), (float3)0.0001, (float3)0.9999);
+    float3 before = pow(beyond, (float3)(1.0 - exp(-ray.away * max(view.z, 0.05) / 8000.0)));
+    float3 air = rdr2_sky_radiance(normalize(float3(view.xy, max(view.z, 0.0))), height) * (1.0 - before) / (1.0 - beyond);
+    float3 colour = ray.colour * before + (1.0 - ray.through) * air;
+    float4 high = rdr2_cloud_high(view);
+    float4 result = float4((colour + ray.through * high.rgb) / RDR2_AMBIENT_SCALE, 1.0 - ray.through * high.a);
+    bool4 finite = (result == result) & (abs(result) < (float4)65000.0);
+    clouds_out[at] = select(finite, result, (float4)0.0);
 }
 
 Texture2D<float> clouds_depth : register(t9, space3);

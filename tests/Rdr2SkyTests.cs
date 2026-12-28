@@ -58,7 +58,7 @@ public sealed class Rdr2SkyTests
             ("sky_scattering_mie_intensity", [.75f]), ("sky_scattering_sun_intensity_multiplier", [.5f]), ("sky_scattering_moon_intensity_multiplier", [.2f]),
             ("sky_scattering_sky_col_r", [.5f]), ("sky_scattering_sun_col_b", [.25f]), ("sky_scattering_multiple_scattering_intensity", [.8f]));
         var values = new Vector4[Rdr2Sky.Vectors];
-        sky.Write(values, 12, Vector3.UnitZ, -Vector3.UnitZ, true, Vector3.Zero, 0);
+        sky.Write(values, 12, Vector3.UnitZ, -Vector3.UnitZ, Vector3.Zero, 0);
         // The Rayleigh scattering a metre over the wavelength's fourth power and the molecules; the aerosols' extinction.
         Assert.Equal(1169939.4332487835 / (Math.Pow(680, 4) * 1.5), values[1].X, 1e-12);
         Assert.Equal(1169939.4332487835 / (Math.Pow(440, 4) * 1.5), values[1].Z, 1e-12);
@@ -87,9 +87,9 @@ public sealed class Rdr2SkyTests
         Rdr2Sky sky = Sky(("sky_scattering_sun_intensity_multiplier", [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]),
             ("sky_scattering_aerosol_density_scale", [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2]));
         Vector4[] noon = new Vector4[Rdr2Sky.Vectors], night = new Vector4[Rdr2Sky.Vectors], late = new Vector4[Rdr2Sky.Vectors];
-        sky.Write(noon, 14, Vector3.UnitZ, -Vector3.UnitZ, true, Vector3.Zero, 0);
-        sky.Write(night, 2, -Vector3.UnitZ, Vector3.UnitZ, true, Vector3.Zero, 0);
-        sky.Write(late, 23, -Vector3.UnitZ, Vector3.UnitZ, true, Vector3.Zero, 0);
+        sky.Write(noon, 14, Vector3.UnitZ, -Vector3.UnitZ, Vector3.Zero, 0);
+        sky.Write(night, 2, -Vector3.UnitZ, Vector3.UnitZ, Vector3.Zero, 0);
+        sky.Write(late, 23, -Vector3.UnitZ, Vector3.UnitZ, Vector3.Zero, 0);
         Assert.Equal(100000, noon[3].X);
         Assert.Equal(0, night[3].X);
         Assert.True(Rdr2Sky.SameTables(noon, night));
@@ -150,16 +150,18 @@ public sealed class Rdr2SkyTests
         Rdr2Sky sky = Sky(("local_atmosphere_fog_density", [.0005f]), ("local_atmosphere_fog_height", [100]), ("local_atmosphere_fog_falloff", [500]),
             ("local_atmosphere_anisotropy_high_density", [.9f]), ("local_atmosphere_sky_col_r", [.5f]), ("local_atmosphere_sky_intensity", [2]),
             ("local_atmosphere_fill_ambient_light_color_b", [.2f]), ("local_atmosphere_fill_ambient_light_intensity", [1]),
-            ("local_atmosphere_fog_shadow_amount", [.3f]));
+            ("local_atmosphere_fog_shadow_amount", [.3f]), ("fog_shadow_falloff", [200]), ("fog_shadow_base_height", [50]));
         var values = new Vector4[Rdr2Sky.Vectors];
-        sky.Write(values, 12, Vector3.UnitZ, -Vector3.UnitZ, true, Vector3.Zero, 0);
+        sky.Write(values, 12, Vector3.UnitZ, -Vector3.UnitZ, Vector3.Zero, 0);
         // Its density, the height it's thickest below, one over its falloff, its anisotropy.
         Assert.Equal(new Vector4(.0005f, 100, 1 / 500f, .9f), values[Rdr2Sky.Fog]);
         // The sky's ambient through it by its colour and intensity; its fill over a thousand, as the air glow's.
         Assert.Equal(new Vector3(1, 2, 2), new Vector3(values[Rdr2Sky.Fog + 2].X, values[Rdr2Sky.Fog + 2].Y, values[Rdr2Sky.Fog + 2].Z));
         Assert.Equal(.2f / 1000, values[Rdr2Sky.Fog + 3].Z, 7);
-        // How much the sun's shadow in it is lifted.
+        // How much it shades itself, one over how far up, and from what height.
         Assert.Equal(.3f, values[Rdr2Sky.Fog + 1].W, 6);
+        Assert.Equal(1 / 200f, values[Rdr2Sky.Fog + 2].W, 6);
+        Assert.Equal(50, values[Rdr2Sky.Fog + 3].W);
     }
 
     [Fact]
@@ -274,12 +276,12 @@ public sealed class Rdr2SkyTests
         Rdr2Sky sky = Sky(("far_haze_start", [100]), ("far_haze_power", [3]), ("far_haze_ambient_intensity", [1]), ("fog_isotropic_phase", [4]),
             ("far_clip", [10000]));
         var values = new Vector4[Rdr2Sky.Vectors];
-        sky.Write(values, 12, Vector3.UnitZ, -Vector3.UnitZ, true, Vector3.Zero, 0);
+        sky.Write(values, 12, Vector3.UnitZ, -Vector3.UnitZ, Vector3.Zero, 0);
         // Where it starts, one over the far clip less that, its power, its ambient over the isotropic phase's divisor.
         Assert.Equal(new Vector4(100, 1 / 9900f, 3, .25f), values[Rdr2Sky.FarHaze]);
         // At least as far again as it starts; the game's defaults where the weather hasn't it.
         Rdr2Sky near = Sky(("far_haze_start", [1000]), ("far_clip", [1500]));
-        near.Write(values, 12, Vector3.UnitZ, -Vector3.UnitZ, true, Vector3.Zero, 0);
+        near.Write(values, 12, Vector3.UnitZ, -Vector3.UnitZ, Vector3.Zero, 0);
         Assert.Equal(new Vector4(1000, 1 / 1000f, 1, .5f / 4), values[Rdr2Sky.FarHaze]);
     }
 
@@ -306,7 +308,7 @@ public sealed class Rdr2SkyTests
             ("sky_stars_dense_intensity_mult", [2]), ("sky_air_glow_intensity", [.25f]), ("sky_air_glow_base_intensity", [.5f]));
         var values = new Vector4[Rdr2Sky.Vectors];
         Vector3 moon = Vector3.Normalize(new Vector3(1, 0, 1));
-        sky.Write(values, 2, -Vector3.UnitZ, moon, true, Vector3.Zero, 0);
+        sky.Write(values, 2, -Vector3.UnitZ, moon, Vector3.Zero, 0);
         Span<Vector4> night = values.AsSpan(Rdr2Sky.TableVectors);
         // No sun under the horizon nor with its multiplier off; the moon and the stars on.
         Assert.Equal(new Vector4(0, 1, 1, Rdr2Sky.DomeRadius), night[0]);
@@ -326,7 +328,7 @@ public sealed class Rdr2SkyTests
         Assert.Equal(new Vector3(.549f, .627f, 1) * 2 * 3, new Vector3(night[6].X, night[6].Y, night[6].Z));
         // The moon under the horizon and the stars off: neither is drawn.
         Rdr2Sky dark = Sky(("sky_stars_iten", [0]));
-        dark.Write(values, 2, -Vector3.UnitZ, -Vector3.UnitZ, true, Vector3.Zero, 0);
+        dark.Write(values, 2, -Vector3.UnitZ, -Vector3.UnitZ, Vector3.Zero, 0);
         Assert.Equal(Vector3.Zero, new Vector3(values[Rdr2Sky.TableVectors].Y, values[Rdr2Sky.TableVectors].Z, 0));
     }
 
@@ -432,6 +434,8 @@ public sealed class Rdr2SkyTests
             Assert.InRange(Luminance(noon[0]), 1e3f, 1e8f);
             Assert.True(noon[3].Z > noon[3].X, $"{noon[3]}");
             Assert.True(noon[6].X > 0 && noon[6].X < noon[0].X, $"{noon[6]}");
+            // The light of the sky round the sun comes from its way too: the sky's blue, and far less than the sun's.
+            Assert.True(noon[7].Z > noon[7].X && Luminance(noon[7]) > 0 && Luminance(noon[7]) < Luminance(noon[0]), $"{noon[7]}");
             // Metered by the middle of its histogram, and by the sky's ambient cube round the camera.
             var (mean, _, aimed, cube) = renderer.MeasuredExposure();
             Assert.True(mean > 0 && cube > 0, $"{mean} {cube}");
@@ -469,6 +473,32 @@ public sealed class Rdr2SkyTests
             renderer.Dispose();
             target.Destroy();
         }
+    }
+
+    [Fact]
+    public void The_sun_lights_the_world_until_it_is_well_under_the_horizon_then_the_moon_fades_in()
+    {
+        Rdr2Sky sky = Sky();
+        static Vector3 From(float zenith) => new(MathF.Sin(zenith * MathF.PI / 180), 0, MathF.Cos(zenith * MathF.PI / 180));
+        Vector3 moon = From(40);
+        // High up, from where it is; low or set, no lower than the game holds it, and fading out over the ten degrees past
+        // the horizon.
+        var (light, fade) = sky.KeyFrom(From(30), moon);
+        Assert.True(light.Sun);
+        Assert.Equal(1, fade);
+        Assert.Equal(From(30).Z, light.Direction.Z, 5);
+        (light, fade) = sky.KeyFrom(From(95), moon);
+        Assert.True(light.Sun);
+        Assert.Equal(.5f, fade, 3);
+        Assert.Equal(.33f / MathF.Sqrt(.33f * .33f + From(95).X * From(95).X), light.Direction.Z, 4);
+        Assert.Equal(1, light.Direction.Length(), 4);
+        // Then the moon, all of it once the sun's as far down again; none once it has set too.
+        (light, fade) = sky.KeyFrom(From(105), moon);
+        Assert.False(light.Sun);
+        Assert.Equal(.5f, fade, 3);
+        Assert.Equal(moon.Z, light.Direction.Z, 5);
+        Assert.Equal(1, sky.KeyFrom(From(120), moon).Fade, 3);
+        Assert.Equal(0, sky.KeyFrom(From(120), From(101)).Fade, 3);
     }
 
     [Fact]

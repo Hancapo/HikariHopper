@@ -35,7 +35,7 @@ internal abstract class Rdr2Family(ViewportRenderer renderer) : MaterialFamily<R
 
     internal override WorldMeshStyle Style(Rdr2SurfaceMaterial material, bool tree) =>
         new(Water ? AlphaMode.Blend : material.Decal ? AlphaMode.Blend : material.AlphaMode, DoubleSided: material.Material.DoubleSided,
-            Decal: material.Decal && !Water, SubSampled: material.Material.SubSampled);
+            Decal: material.Decal && !Water, Modulates: material.Modulates, SubSampled: material.Material.SubSampled);
 
     internal override bool Supported => Surface.DeviceBindsSlots;
 }
@@ -101,7 +101,7 @@ internal sealed partial class Rdr2SurfaceFamily(ViewportRenderer renderer) : Rdr
     internal override RenderPipeline ViewerSolid(Rdr2SurfaceMaterial material, AlphaMode mode, bool culled, bool reflected) =>
         reflected ? ViewReflected! : mode == AlphaMode.Mask || material.Material.DoubleSided ? ViewDoubleSided! : ViewSolid!;
 
-    internal override RenderPipeline ViewerBlended(SceneMaterial material, bool modulates, bool culled, bool reflected) => reflected ? ViewBlendedReflected! : ViewBlended!;
+    internal override RenderPipeline ViewerBlended(SceneMaterial material, bool modulates, bool culled, bool reflected) => reflected ? ViewBlendedReflected! : modulates ? ViewModulated! : ViewBlended!;
 
     // Its layout, its viewer pipelines, and its cut-outs' shadow: their depth where RedFury's simple alpha test keeps
     // them (Rdr2/shadow.hlsl).
@@ -128,10 +128,12 @@ internal sealed partial class Rdr2SurfaceFamily(ViewportRenderer renderer) : Rdr
         entries.Add(new BindGroupLayoutEntry { Binding = 26, Visibility = ShaderStage.Fragment, Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering } });
         BindGroupLayout material = layout = Renderer.Device.CreateBindGroupLayout(new BindGroupLayoutDescriptor { Entries = [.. entries] });
         Lazy<ShaderModule> shader = Renderer.LazyModule("rdr2/surface");
-        RenderPipeline Make(CullMode cull, bool blend, bool reflected) => Renderer.ViewerSurfacePipeline("rdr2", shader, material, cull, blend, reflected);
+        RenderPipeline Make(CullMode cull, bool blend, bool reflected, bool modulate = false) =>
+            Renderer.ViewerSurfacePipeline("rdr2", shader, material, cull, blend, reflected, modulate);
         ViewSolid = Make(CullMode.Back, blend: false, reflected: false);
         ViewDoubleSided = Make(CullMode.None, blend: false, reflected: false);
-        ViewBlended = ViewBlendedCulled = ViewModulated = Make(CullMode.None, blend: true, reflected: false);
+        ViewBlended = ViewBlendedCulled = Make(CullMode.None, blend: true, reflected: false);
+        ViewModulated = Make(CullMode.None, blend: true, reflected: false, modulate: true);
         ViewReflected = ViewDoubleSidedReflected = Make(CullMode.None, blend: false, reflected: true);
         ViewBlendedReflected = Make(CullMode.None, blend: true, reflected: true);
         ViewMaskedShadow = Renderer.ViewerMaskedShadowPipeline("rdr2-shadow-masked", "rdr2/shadow", "vs_rdr2_shadow", "fs_rdr2_shadow", material, [0, 3, 5]);

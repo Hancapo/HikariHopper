@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using CommonFury.IO;
 using CommonFury;
+using HikariHopper.Games.Rdr2.Rendering;
 using HikariHopper.Rendering.World;
 using RedFury.Binary;
 using RedFury.World;
@@ -13,14 +14,14 @@ namespace HikariHopper.Games.Rdr2.World;
 internal sealed partial class Rdr2WorldCatalog
 {
     private const int MaxCachedLights = 2_000_000;
-    private const int CachedLightSize = 114;
+    private const int CachedLightSize = 168;
     /// <summary>Saves atomically; <paramref name="fingerprint"/> is a SHA-256 identity of the index inputs. No meshes, textures or keys are written.</summary>
     public void SaveCache(string path, string fingerprint)
     {
         byte[] identity = Convert.FromHexString(fingerprint);
         if (identity.Length != 32) throw new ArgumentException("Expected SHA-256 fingerprint.", nameof(fingerprint));
         using var memory = new MemoryStream(); using var writer = new BinaryWriter(memory, Encoding.UTF8, true);
-        writer.Write("RFWM"u8); writer.Write(10); writer.Write(identity); writer.Write(MapCount);
+        writer.Write("RFWM"u8); writer.Write(12); writer.Write(identity); writer.Write(MapCount);
         writer.Write(StartPosition.X); writer.Write(StartPosition.Y); writer.Write(StartPosition.Z); writer.Write(Lod.Nodes.Count);
         var sets = new List<WorldLightSet>();
         var setIndices = new Dictionary<WorldLightSet, int>(ReferenceEqualityComparer.Instance);
@@ -48,6 +49,9 @@ internal sealed partial class Rdr2WorldCatalog
                 writer.Write(light.ConeInnerAngle); writer.Write(light.ConeOuterAngle); Vector(light.Extents); Vector(light.ExtensionOffset);
                 writer.Write(light.LightHash); writer.Write(light.Flashiness); writer.Write(light.GroupId);
                 writer.Write(light.Value66657D69); writer.Write(light.ValueCED22A4C);
+                Rdr2LightValues own = ((Rdr2LightRules)light.Rules!).Values;
+                writer.Write(own.ExtraFlags); writer.Write(own.Bias); writer.Write(own.InnerHard); writer.Write(own.InnerSoft); writer.Write(own.Wrap); writer.Write(own.Spread);
+                writer.Write(own.FadeDistance); writer.Write(own.SpecularFadeDistance); Row(own.Plane); Vector(own.Sky);
             }
         }
         foreach (var set in sets) { Lights(set.Primary); Lights(set.Secondary); }
@@ -82,6 +86,16 @@ internal sealed partial class Rdr2WorldCatalog
                 }
             }
         }
+        writer.Write(Interiors.Count);
+        foreach (var (id, place) in Interiors) { writer.Write(id.Map); writer.Write(id.Index); writer.Write(place); }
+        writer.Write(Rooms.Count);
+        foreach (var (transform, rooms) in Rooms)
+        {
+            Row(new(transform.M11, transform.M12, transform.M13, transform.M14)); Row(new(transform.M21, transform.M22, transform.M23, transform.M24));
+            Row(new(transform.M31, transform.M32, transform.M33, transform.M34)); Row(new(transform.M41, transform.M42, transform.M43, transform.M44));
+            writer.Write(rooms.Length);
+            foreach (var room in rooms) { Vector(room.Least); Vector(room.Most); writer.Write(room.Timecycle); writer.Write(room.Secondary); }
+        }
         // Graph diagnostics are derived again on read; retain the source-level ones only.
         var messages = Diagnostics.Take(Math.Max(0, Diagnostics.Count - Lod.Diagnostics.Count)).ToArray();
         writer.Write(messages.Length);
@@ -97,7 +111,7 @@ internal sealed partial class Rdr2WorldCatalog
         if (bytes.Length < 92 || !SHA256.HashData(bytes.AsSpan(0, bytes.Length - 32)).AsSpan().SequenceEqual(bytes.AsSpan(bytes.Length - 32)))
             throw new InvalidDataException("World index checksum mismatch.");
         var r = new SpanReader(bytes.AsSpan(0, bytes.Length - 32));
-        if (!r.Read(4).SequenceEqual("RFWM"u8) || r.UInt32() != 10 || !r.Read(32).SequenceEqual(Convert.FromHexString(fingerprint)))
+        if (!r.Read(4).SequenceEqual("RFWM"u8) || r.UInt32() != 12 || !r.Read(32).SequenceEqual(Convert.FromHexString(fingerprint)))
             throw new InvalidDataException("World index version or input fingerprint mismatch.");
         int maps = checked((int)r.UInt32()); var start = r.Vector3(); int count = checked((int)r.UInt32());
         if (count > r.Remaining / 150 || !float.IsFinite(start.LengthSquared())) throw new InvalidDataException("Invalid world index bounds.");
@@ -136,10 +150,24 @@ internal sealed partial class Rdr2WorldCatalog
                 nodes[i] = nodes[i] with { Instances = Array.AsReadOnly(instances) };
             }
         }
+        int insideCount = checked((int)r.UInt32()); if (insideCount > r.Remaining / 12) throw new InvalidDataException("Invalid world interior count.");
+        var interiors = new Dictionary<WorldEntityId, int>(insideCount);
+        for (int i = 0; i < insideCount; i++) interiors[new(r.UInt32(), checked((int)r.UInt32()))] = checked((int)r.UInt32());
+        int placedCount = checked((int)r.UInt32()); if (placedCount > r.Remaining / 68) throw new InvalidDataException("Invalid world interior count.");
+        var placedRooms = new Rdr2PlacedInterior[placedCount];
+        for (int i = 0; i < placedCount; i++)
+        {
+            var transform = new Matrix4x4(r.Single(), r.Single(), r.Single(), r.Single(), r.Single(), r.Single(), r.Single(), r.Single(),
+                r.Single(), r.Single(), r.Single(), r.Single(), r.Single(), r.Single(), r.Single(), r.Single());
+            int roomCount = checked((int)r.UInt32()); if (roomCount > r.Remaining / 32) throw new InvalidDataException("Invalid world room count.");
+            var rooms = new Rdr2Room[roomCount];
+            for (int j = 0; j < roomCount; j++) rooms[j] = new(r.Vector3(), r.Vector3(), r.UInt32(), r.UInt32());
+            placedRooms[i] = new(transform, rooms);
+        }
         int diagnostics = checked((int)r.UInt32()); if (diagnostics > 100000) throw new InvalidDataException("Excessive world diagnostics.");
         var messages = new List<string>(); for (int i = 0; i < diagnostics; i++) messages.Add(r.Utf8(checked((int)r.UInt32())));
         if (r.Remaining != 0) throw new InvalidDataException("World index has unexpected trailing data.");
-        return new(nodes, start, maps, messages);
+        return new(nodes, interiors, placedRooms, start, maps, messages);
     }
 
     private static WorldLightDefinition[] ReadCachedLights(ref SpanReader reader, ref int remaining)
@@ -151,7 +179,11 @@ internal sealed partial class Rdr2WorldCatalog
         for (int i = 0; i < lights.Length; i++)
             lights[i] = new(reader.Vector3(), reader.Vector3(), reader.Vector3(), reader.Vector3(),
                 reader.Single(), reader.Single(), reader.Single(), reader.UInt8(), unchecked((short)reader.UInt16()), reader.UInt32(), reader.UInt32(),
-                reader.Single(), reader.Single(), reader.Vector3(), reader.Vector3(), reader.UInt8(), reader.UInt8(), reader.UInt8(), reader.UInt32(), reader.UInt32());
+                reader.Single(), reader.Single(), reader.Vector3(), reader.Vector3(), reader.UInt8(), reader.UInt8(), reader.UInt8(), reader.UInt32(), reader.UInt32())
+            {
+                Rules = new Rdr2LightRules(new(reader.UInt32(), reader.Single(), reader.Single(), reader.Single(), reader.Single(), reader.Single(),
+                    reader.UInt8(), reader.UInt8(), new(reader.Single(), reader.Single(), reader.Single(), reader.Single()), reader.Vector3())),
+            };
         return lights;
     }
 

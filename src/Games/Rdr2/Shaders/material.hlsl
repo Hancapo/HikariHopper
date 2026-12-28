@@ -48,6 +48,21 @@ struct MaterialUniforms {
     float4 water_detail;
     float4 water_opacity_override;
     float4 grass_settings;
+    // The heights a decal's are stretched from (nought) to (one), and how much its tint keeps to the second material map.
+    float4 decal_height_range;
+    // Two layers (RDR2_TWO_LAYERS): what of the control map's channels blends them.
+    float4 layer_control;
+    // How soft the blend is, whether the control map is the other way round, its UV set, and how much rougher dirt is.
+    float4 layer_blend;
+    // Which way the second layer lies on the first's bumps (a direction in the world), and past how much of it; none without.
+    float4 layer_procedural;
+    // Parallax (RDR2_PARALLAX): how far apart the first layer's heights are, how much of it over the surface, how dark what
+    // stands towards the sun makes what's behind, and whether the terrain's layers' heights are read together.
+    float4 parallax;
+    // The second layer's, as the first two.
+    float4 parallax_second;
+    // Which channel of their map the heights are.
+    float4 parallax_channel;
 };
 
 #ifdef HH_INDIRECT
@@ -101,6 +116,7 @@ struct MaterialVertexInput {
     float2 uv2 : LOC5;
     float4 colour : LOC6;
     float tint_palette_coordinate : LOC7;
+    float3 layers : LOC8;
 };
 
 struct MaterialVertexOutput {
@@ -120,6 +136,11 @@ struct MaterialVertexOutput {
     float hemisphere : LOC11;
     // Its placement's level of detail fade in a world (Scene/light.hlsl's lod_fade_keeps): none in the viewer.
     nointerpolation float2 lod_fade : LOC12;
+    // One for a placement in an interior in a world (Scene/light.hlsl's shaded_room).
+    nointerpolation float room : LOC13;
+    // Two layers' second vertex colour: how much of the second there is, how much of the first's bumps show through it, and
+    // how little parallax; for one layer's or the terrain's parallax, how flat a view it stops growing at (y), and how little (z).
+    float3 layers : LOC14;
 };
 
 MaterialVertexOutput material_vertex_geometry(MaterialVertexInput input)
@@ -140,6 +161,7 @@ MaterialVertexOutput material_vertex_geometry(MaterialVertexInput input)
     output.uv1 = input.uv1;
     output.uv2 = input.uv2;
     output.colour = input.colour;
+    output.layers = input.layers;
     output.tangent = tangent;
     // Retail vertex programs build the binormal as cross(tangent, normal) * w; the opposite order
     // inverts the normal map's green channel and lights bumps from the wrong side along V.
@@ -232,43 +254,90 @@ float diffuse_burley(float ndotv, float ndotl, float ldoth, float roughness)
     return light * view * energy_factor / PI;
 }
 
-// Unshadowed local direct light (RedFury's, copied): Scene/light.hlsl's local lights, for a model in the viewer and the
-// world alike. The CPU's conservative clusters of the view bound the light loop; exact radial and cone rejection happens here,
-// blended surfaces included.
+// How much of a local light is left at a distance from it, given squared, as the game fades it: by its exponent as Schlick's
+// quick power has it, or by the inverse square of the distance, both gone at its reach.
+float local_falloff(LocalLight light, float square)
+{
+    float reach = light.position_radius.w * light.position_radius.w, faded;
+    if ((uint(light.flags_specular.x) & LOCAL_LIGHT_INVERSE_SQUARE) != 0u) {
+        float share = square / reach;
+        faded = max(1.0 - share * share, 0.0);
+        faded = faded * faded / max(square + light.shape.x, 0.0001);
+    } else {
+        faded = saturate(1.0 - (square + light.shape.x) / reach);
+        faded /= max(lerp(light.outer_falloff.y + 0.0001, 1.0, faded), 0.01);
+    }
+    // None right by it, where it says so.
+    faded *= saturate(square * light.shape.y + light.shape.z);
+    return faded;
+}
+
+// A local light's colour by its strength. The light of a window takes the sky's from behind it, times its own or in its
+// place, its colour kept as bright as its own.
+float3 local_light_colour(LocalLight light)
+{
+    float3 colour = light.colour_type.rgb;
+    float taken = light.facing_sky.y;
+    if (taken <= 0.0 || !rdr2_sky_lit()) {
+        return colour;
+    }
+    bool spot = light.colour_type.w > 0.5 && light.colour_type.w < 1.5;
+    float3 sky = (spot ? rdr2_ambient_cube(-light.direction_inner.xyz)
+        : (rdr2_sky_ambient(0u) + rdr2_sky_ambient(1u) + rdr2_sky_ambient(2u) + rdr2_sky_ambient(3u) + rdr2_sky_ambient(4u) + rdr2_sky_ambient(5u)) / 6.0);
+    if (rdr2_ambient_mapped()) {
+        sky *= ambient_maps.world.w;
+    }
+    float strength = max(max(colour.r, max(colour.g, colour.b)), 0.0001), of_sky = length(sky);
+    float3 own = colour / strength, mixed = sky / max(of_sky, 0.0001);
+    float mixed_strength = taken * of_sky;
+    if ((uint(light.flags_specular.x) & LOCAL_LIGHT_TIMES_SKY) != 0u) {
+        mixed *= own;
+        mixed_strength = strength * lerp(1.0, of_sky, saturate(taken));
+    }
+    mixed /= max(max(mixed.r, max(mixed.g, mixed.b)), 0.0001);
+    return lerp(own, mixed, light.facing_sky.w) * lerp(strength, mixed_strength, light.facing_sky.z);
+}
+
+// Unshadowed local direct light: Scene/light.hlsl's local lights, in the world. The CPU's conservative clusters of the view
+// bound the light loop; exact radial and cone rejection happens here, blended surfaces included.
 float3 local_irradiance(float2 pixel, float3 position, float3 n, float3 v, float3 base_colour, float3 f0, float roughness, float metallic, float specular_scale, float edge_strength)
 {
     uint2 list = local_light_list();
     float ndotv = max(dot(n, v), 0.0001);
+    // What doesn't light this side of the walls.
+    uint elsewhere = (shaded_room.w > 0.5 ? LOCAL_LIGHT_EXTERIOR_ONLY : LOCAL_LIGHT_INTERIOR_ONLY);
     float3 radiance = (float3)0.0;
     for (uint i = 0u; i < list.y; i++) {
-        {
-            LocalLight light = local_lights.Load<LocalLight>((local_light_tiles.Load<uint>((list.x + i) * 4)) * sizeof(LocalLight));
-            float3 delta = local_light_point(light) - position;
-            float distance = length(delta);
-            if (distance >= light.position_radius.w) { continue; }
-            float3 l = delta / max(distance, 0.0001);
-            float ndotl = max(dot(n, l), 0.0);
-            if (ndotl <= 0.0) { continue; }
-            float attenuation = pow(max(1.0 - distance / light.position_radius.w, 0.0), light.outer_falloff.y);
-            if (light.colour_type.w > 0.5 && light.colour_type.w < 1.5) {
-                float cosine = dot(-l, light.direction_inner.xyz);
-                float inner = light.direction_inner.w;
-                float outer = light.outer_falloff.x;
-                if (cosine < outer) { continue; }
-                if (inner > outer) {
-                    float cone = clamp((cosine - outer) / (inner - outer), 0.0, 1.0);
-                    attenuation *= cone * cone * (3.0 - 2.0 * cone);
-                }
-            }
-            float3 half_sum = v + l;
-            float3 h = half_sum / max(length(half_sum), 0.0001);
-            float3 fresnel = lerp(f0, fresnel_schlick(max(dot(h, v), 0.0), f0), edge_strength);
-            float3 specular = distribution_ggx(n, h, roughness)
-                * visibility_smith_schlick(ndotv, ndotl, roughness) * fresnel * specular_scale;
-            float3 diffuse = (1.0 - metallic) * base_colour
-                * diffuse_burley(ndotv, ndotl, max(dot(l, h), 0.0), roughness);
-            radiance += (diffuse + specular) * light.colour_type.rgb * ndotl * attenuation;
+        LocalLight light = local_lights.Load<LocalLight>((local_light_tiles.Load<uint>((list.x + i) * 4)) * sizeof(LocalLight));
+        uint flags = uint(light.flags_specular.x);
+        float3 delta = local_light_point(light) - position;
+        float square = dot(delta, delta);
+        if ((flags & elsewhere) != 0u || square >= light.position_radius.w * light.position_radius.w
+            || dot(light.cull_plane, float4(position, 1.0)) < 0.0) {
+            continue;
         }
+        float3 l = delta / max(sqrt(square), 0.0001);
+        float facing = dot(n, l), taken = saturate(facing * light.shape.w + light.facing_sky.x), ndotl = max(facing, 0.0);
+        if (taken <= 0.0 && ndotl <= 0.0) {
+            continue;
+        }
+        float attenuation = local_falloff(light, square);
+        if (light.colour_type.w > 0.5 && light.colour_type.w < 1.5) {
+            float cone = saturate((dot(-l, light.direction_inner.xyz) - light.outer_falloff.x) / max(light.direction_inner.w - light.outer_falloff.x, 0.000001));
+            attenuation *= cone * cone;
+        }
+        if (attenuation <= 0.0) {
+            continue;
+        }
+        float3 half_sum = v + l;
+        float3 h = half_sum / max(length(half_sum), 0.0001);
+        float3 fresnel = lerp(f0, fresnel_schlick(max(dot(h, v), 0.0), f0), edge_strength);
+        float highlight = ((flags & LOCAL_LIGHT_NO_SPECULAR) != 0u ? 0.0 : light.flags_specular.y * ndotl);
+        float3 specular = distribution_ggx(n, h, roughness)
+            * visibility_smith_schlick(ndotv, max(ndotl, 0.0001), roughness) * fresnel * specular_scale;
+        float3 diffuse = (1.0 - metallic) * base_colour
+            * diffuse_burley(ndotv, ndotl, max(dot(l, h), 0.0), roughness);
+        radiance += (diffuse * taken + specular * highlight) * local_light_colour(light) * attenuation;
     }
     return radiance;
 }
@@ -284,6 +353,22 @@ bool native_terrain_blend()
 // frame, no bumpiness), SpecularTexture.G is smoothness, .R scales f0 and metalness is zero.
 bool lod_terrain_encoding()
 { return (terrain_flags() & 16384u) != 0u; }
+
+// The material's bit in flags.w that says it's one of the _2lyr shaders (Rdr2Material.cs).
+static const uint RDR2_TWO_LAYERS = 8192u;
+
+bool two_layers()
+{ return (material.flags.w & RDR2_TWO_LAYERS) != 0u; }
+
+// And that it has heights to march (Rdr2/parallax.hlsl).
+static const uint RDR2_PARALLAX = 16384u;
+
+// Where the view meets the heights, from the UVs, for the first layer (and all of the terrain's) and the second of two;
+// and how much of the sun the heights towards it let through. Found once a pixel, before the maps are read.
+static float2 parallax_offset = (float2)0.0;
+static float2 parallax_offset_second = (float2)0.0;
+static float parallax_sun = 1.0;
+void find_parallax(MaterialVertexOutput input, float4 weights);
 
 float2 select_texcoord(MaterialVertexOutput input, float selector)
 {
@@ -305,8 +390,12 @@ float2 terrain_lookup_uv(MaterialVertexOutput input)
 
 float2 layer_uv(MaterialVertexOutput input, uint index)
 {
+    if (two_layers()) {
+        return (index == 0u ? select_texcoord(input, material.terrain_uv_sets.y) + parallax_offset
+            : select_texcoord(input, material.terrain_uv_sets.z) * material.terrain_layer_uv_scale_01.zw + parallax_offset_second);
+    }
     if ((terrain_flags() & 1u) == 0u) {
-        return input.uv;
+        return input.uv + parallax_offset;
     }
     float selector = material.terrain_uv_sets.y;
     float2 scale = material.terrain_layer_uv_scale_01.xy;
@@ -329,7 +418,7 @@ float2 layer_uv(MaterialVertexOutput input, uint index)
         uv = uv * material.terrain_uv_scale_bias.xy
             + material.terrain_uv_scale_bias.zw;
     }
-    return uv * scale;
+    return uv * scale + parallax_offset;
 }
 
 float terrain_material_height(MaterialVertexOutput input, uint index)
@@ -363,10 +452,43 @@ float4 terrain_material_a(MaterialVertexOutput input, uint index)
     return sample_rage(material0_texture, material_sampler, uv);
 }
 
+float3 decoded_normal(float3 value, float normal_scale, uint layer);
+
+// How much of the second of two layers there is, as standard_2lyr's programs have it (PS_TexturedDeferred): the vertices'
+// second colour's red, up to twice as much where the control map says, kept to a softness; or, for the procedural ones,
+// by which way the first layer's bumps face. Then by its own texture's alpha.
+float second_layer(MaterialVertexOutput input)
+{
+    float painted = input.layers.x;
+    float control = dot(sample_rage(control_texture, material_sampler, select_texcoord(input, material.layer_blend.z)), material.layer_control);
+    if (material.layer_blend.y != 0.0) {
+        control = 1.0 - control;
+    }
+    float amount = 0.0;
+    if (any(material.layer_procedural.xyz != (float3)0.0)) {
+        float3 bumps = decoded_normal(sample_rage(normal_texture, material_sampler, layer_uv(input, 0u)).xyz, material.layer_normal_scale.x, 0u);
+        float facing = dot(material.layer_procedural.xyz, normalize(mul(bumps, float3x3(input.tangent, input.bitangent, input.normal))));
+        float threshold = material.layer_procedural.w, softness = 2.0 * material.layer_blend.x + 0.001;
+        float whole = smoothstep(threshold, max(min(threshold + softness, 1.0), threshold + 0.0001), facing);
+        float from = lerp(1.0, threshold, painted);
+        float some = smoothstep(from, max(min(from + softness, 1.0), from + 0.0001), facing) * control;
+        amount = lerp(some, whole, pow(max(painted, 0.0), 25.0));
+    } else {
+        amount = saturate(painted * control + painted);
+        float hardness = 1.0 / max(material.layer_blend.x * material.layer_blend.x, 0.00001);
+        amount = saturate(amount / max(lerp(hardness, 1.0, amount), 0.01));
+    }
+    return amount * sample_rage(layer1_texture, material_sampler, layer_uv(input, 1u)).a;
+}
+
 float4 layer_weights(MaterialVertexOutput input)
 {
     uint layer_count = uint(material.emission_alpha_layers.z + 0.5);
     uint has_control = material.flags.w & 1u;
+    if (two_layers()) {
+        float second = second_layer(input);
+        return float4(1.0 - second, second, 0.0, 0.0);
+    }
     if (layer_count <= 1u) {
         return float4(1.0, 0.0, 0.0, 0.0);
     }
@@ -499,16 +621,24 @@ float4 sample_colour(MaterialVertexOutput input, float4 weights, float3 palette_
         return sum;
     }
     uint layer_count = uint(material.emission_alpha_layers.z + 0.5);
+    float4 tint_strength = material.layer_tint_strength;
+    if (material.decal_height_range.z > 0.0) {
+        // Only what the second material map's alpha marks is tinted (translucencyAsTintMask).
+        tint_strength.x *= 1.0 - (1.0 - sample_rage(material_b0_texture, material_sampler, layer_uv(input, 0u)).a) * material.decal_height_range.z;
+        if (layer_count > 1u) {
+            tint_strength.y *= 1.0 - (1.0 - sample_rage(material_b1_texture, material_sampler, layer_uv(input, 1u)).a) * material.decal_height_range.z;
+        }
+    }
     float4 colour = tinted_colour(
         sample_rage(base_texture, material_sampler, layer_uv(input, 0u)),
         palette_tint,
-        material.layer_tint_strength.x
+        tint_strength.x
     ) * weights.x;
     if (layer_count > 1u) {
         colour += tinted_colour(
             sample_rage(layer1_texture, material_sampler, layer_uv(input, 1u)),
             palette_tint,
-            material.layer_tint_strength.y
+            tint_strength.y
         ) * weights.y;
     }
     if (layer_count > 2u) {
@@ -615,6 +745,10 @@ float3 sample_normal(MaterialVertexOutput input, float4 weights)
     if (normal_mask == 0u) {
         return normalize(input.normal);
     }
+    if (two_layers()) {
+        weights.y *= 1.0 - input.layers.y;
+        weights.x = 1.0 - weights.y;
+    }
     float3 value = float3(0.0, 0.0, 1.0);
     if ((normal_mask & 1u) != 0u) {
         value = decoded_normal(
@@ -679,10 +813,10 @@ float3 sample_normal(MaterialVertexOutput input, float4 weights)
     return normalize(mul(normalize(blended), tangent_frame));
 }
 
-float3 decal_irradiance(float3 n)
+// The irradiance over pi on a decal, as much of the sun as reaches it.
+float3 decal_irradiance(float3 n, float sunlit)
 {
-    return sky_irradiance(n) + rdr2_sun()
-        * max(dot(n, light.sun_direction.xyz), 0.0);
+    return sky_irradiance(n) + rdr2_sun() * (max(dot(n, light.sun_direction.xyz), 0.0) * sunlit / 3.14159265);
 }
 
 // Entity tint palette row of the placement being drawn; 0 keeps the material's row (set by vs_world).
@@ -727,9 +861,8 @@ MaterialAlbedo MakeMaterialAlbedo(float4 weights, float4 sampled_colour, float d
 
 // Layer blend, tint, vertex colour and dirt. The caller supplies the palette tint so alpha-only
 // passes (prepass, shadow casters) never reference scene uniforms they do not bind.
-MaterialAlbedo material_albedo(MaterialVertexOutput input, float3 palette_tint)
+MaterialAlbedo material_albedo(MaterialVertexOutput input, float4 weights, float3 palette_tint)
 {
-    float4 weights = layer_weights(input);
     uint vertex_colour_mode = (material.flags.w >> 3u) & 3u;
     bool has_dirt = (material.flags.w & 32u) != 0u;
     float4 sampled_colour = sample_colour(input, weights, palette_tint);
@@ -739,12 +872,9 @@ MaterialAlbedo material_albedo(MaterialVertexOutput input, float3 palette_tint)
             * lerp(0.35, 1.0, clamp(input.grass_colour_ao.a, 0.0, 1.0)), sampled_colour.a);
     }
     float3 vertex_tint = (float3)1.0;
-    float vertex_coverage = 1.0;
     float dirt_mask = 0.0;
     if (vertex_colour_mode == 1u) {
         vertex_tint = input.colour.rgb;
-    } else if (vertex_colour_mode == 2u) {
-        vertex_coverage = input.colour.a;
     } else if (vertex_colour_mode == 3u && has_dirt) {
         // Retail dirt programs sample DiffuseTex2 with UV1 and weight it by its alpha, vertex alpha and dirtFactor.
         float4 dirt = sample_rage(dirt_texture, material_sampler, input.uv1);
@@ -760,7 +890,7 @@ MaterialAlbedo material_albedo(MaterialVertexOutput input, float3 palette_tint)
     }
     float4 albedo = float4(
         sampled_colour.rgb * material.base_colour_factor.rgb * vertex_tint,
-        sampled_colour.a * material.base_colour_factor.a * vertex_coverage
+        rdr2_vertex_alpha(sampled_colour.a * material.base_colour_factor.a, input.colour.a, material.flags.w)
     );
     return MakeMaterialAlbedo(weights, sampled_colour, dirt_mask, albedo);
 }
@@ -770,7 +900,7 @@ bool alpha_tested_out(MaterialVertexOutput input)
     if (uint(material.emission_alpha_layers.w + 0.5) != 1u) {
         return false;
     }
-    return material_albedo(input, (float3)1.0).albedo.a < material.emission_alpha_layers.y;
+    return material_albedo(input, layer_weights(input), (float3)1.0).albedo.a < material.emission_alpha_layers.y;
 }
 
 // The material's bits in flags.w that say it's a tree's, and a far tree's (Rdr2Material.cs).
@@ -799,7 +929,10 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     if (has_tint_palette) {
         palette_tint = sample_tint_palette(input);
     }
-    MaterialAlbedo surface = material_albedo(input, palette_tint);
+    float4 found = layer_weights(input);
+    find_parallax(input, found);
+    // The second of two layers goes by its own alpha, which is read where the view meets it too.
+    MaterialAlbedo surface = material_albedo(input, (two_layers() ? layer_weights(input) : found), palette_tint);
     float4 weights = surface.weights;
     float4 sampled_colour = surface.sampled_colour;
     float dirt_mask = surface.dirt_mask;
@@ -810,6 +943,7 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     if (material.decal_height_settings.x != 0.0) {
         float2 uv = select_texcoord(input, material.decal_height_settings.z);
         float height = dot(sample_rage(terrain_height_texture, material_sampler, uv), material.decal_height_filter);
+        height = saturate(lerp(material.decal_height_range.x, material.decal_height_range.y, height));
         final_alpha = decal_hbb_coverage(height, input.colour.a, material.decal_height_settings.y,
             material.decal_height_settings.w != 0.0) * material.decal_opacity.x;
     }
@@ -904,7 +1038,7 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
         surface_roughness = 1.0 - lerp(smoothness, wet_smoothness, terrain_wetness);
     }
     surface_roughness = clamp(
-        surface_roughness + material.pbr_tweaks.x,
+        surface_roughness + material.pbr_tweaks.x + dirt_mask * material.layer_blend.w,
         0.08,
         1.0
     );
@@ -991,8 +1125,9 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
         if (!front_facing) {
             receiver_normal = -receiver_normal;
         }
-        float3 receiver = max(decal_irradiance(receiver_normal), (float3)0.05);
-        float3 bumped = decal_irradiance(n);
+        float sunlit = sun_shadow(input.world_position, receiver_normal);
+        float3 receiver = max(decal_irradiance(receiver_normal, sunlit), (float3)0.0001);
+        float3 bumped = decal_irradiance(n, sunlit);
         float coverage = clamp(
             albedo.a * material.decal_opacity.y,
             0.0,
@@ -1037,10 +1172,12 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     float3 fresnel = (retail_terrain ? fresnel_edge : lerp(f0, fresnel_edge, fresnel_strength));
     // The sun is a disk, not a point: widen the lobe by its angular radius and renormalize (Karis 2013),
     // so mirror-like wet surfaces show a sun-sized highlight instead of a sub-pixel spike.
-    float alpha = roughness * roughness;
+    // RDR2's timecycle roughens its highlight at some hours.
+    float sun_roughness = (rdr2_ambient_mapped() ? lerp(roughness, 1.0, ambient_maps.direct.z) : roughness);
+    float alpha = sun_roughness * sun_roughness;
     float sun_alpha = clamp(alpha + 0.004756 * 0.5, 0.0, 1.0);
     float distribution = distribution_ggx(n, h, sqrt(sun_alpha)) * (alpha / sun_alpha) * (alpha / sun_alpha);
-    float visibility = visibility_smith_schlick(ndotv, ndotl, roughness);
+    float visibility = visibility_smith_schlick(ndotv, ndotl, sun_roughness);
     float specular_scale = material.pbr_specular.x * specular_texture_intensity;
     float2 brdf_scale_bias = environment_brdf(ndotv, roughness);
     float3 specular = distribution * visibility * fresnel * specular_scale;
@@ -1048,25 +1185,35 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
 
     float ao = surface_ao;
     if ((material.flags.y & 1u) != 0u) {
-        ao *= sample_rage(occlusion_texture, material_sampler, input.uv).r;
+        ao *= sample_rage(occlusion_texture, material_sampler, (two_layers() ? input.uv2 : input.uv)).r;
     }
     // The viewer has no screen-space mask: every surface reads the cascades (Scene/light.hlsl's sun_shadow), on the side of
     // its geometric normal being drawn. A world's screen-space occlusion is taken out after (Post/ambient_occlusion.hlsl).
     float screen_occlusion = 1.0;
     float sun_visibility = sun_shadow(input.world_position, (front_facing ? normalize(input.normal) : -normalize(input.normal)))
-        * rdr2_cloud_light(input.world_position);
+        * rdr2_cloud_light(input.world_position) * parallax_sun;
     // Baked and screen-space occlusion describe the same missing light; combine with min, not product.
     float ambient_visibility = min(ao, screen_occlusion);
     float3 diffuse_colour = base_colour * (1.0 - metallic);
     float3 lit = (float3)0.0;
     float3 ambient = (float3)0.0;
+    // What comes from the sun's way, and how much of what's reflected is kept, by how open the place is.
+    float3 sun = rdr2_sun();
+    float open_reflection = 1.0;
     if (rdr2_ambient_mapped()) {
         // The game's: the ambient map's, by the material's occlusion and its vertices' together, squared.
         if (!retail_terrain && !leaves && !far_tree && material.grass_settings.w < 0.5) {
             ambient_visibility *= input.colour.r;
         }
         ambient_visibility *= ambient_visibility;
-        ambient = rdr2_ambient_light(input.world_position, n) * ambient_visibility;
+        float open = rdr2_place_openness(input.world_position + scene.origin.xyz, n, shaded_room.w > 0.5);
+        ambient = rdr2_ambient_light(input.world_position, n, open) * ambient_visibility;
+        if (shaded_room.w > 0.5) {
+            ambient += rdr2_room_ambient(n);
+        }
+        open *= ambient_visibility;
+        sun = rdr2_open_sun(open);
+        open_reflection = rdr2_open_reflection(open, length(input.world_position - rdr2_eye()));
         lit = diffuse_colour * ambient;
         occludable(lit, 1.0, n, diffuse_colour);
     } else {
@@ -1080,6 +1227,12 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     // cosine-convolved harmonics along the reflection (Karis-style roughness blend) instead of
     // mirroring the bright Mie halo around the sun onto rough ground.
     float3 prefiltered = rdr2_sky(reflected, roughness);
+    if (rdr2_ambient_mapped() && shaded_room.w > 0.5) {
+        // An interior reflects itself, not the sky: what light there is at the place from the way that's reflected.
+        prefiltered = rdr2_ambient_light(input.world_position, reflected, rdr2_place_openness(input.world_position + scene.origin.xyz, reflected, true))
+            + rdr2_room_ambient(reflected);
+        open_reflection = ambient_visibility;
+    }
     if (!rdr2_ambient_mapped()) {
         prefiltered = lerp(prefiltered, sky_irradiance(reflected), smoothstep(0.05, 0.55, roughness));
     }
@@ -1090,17 +1243,17 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     // The split-sum bias is the Fresnel edge term; authored fresnel strength attenuates it as it does for the sun.
     float edge_strength = (retail_terrain ? 1.0 : fresnel_strength);
     float3 reflection = environment * (f0 * brdf_scale_bias.x + brdf_scale_bias.y * edge_strength * fresnel_f90(f0))
-        * specular_occlusion(ndotv, ambient_visibility, roughness) * clamp(specular_scale, 0.0, 1.0);
+        * (rdr2_ambient_mapped() ? open_reflection : specular_occlusion(ndotv, ambient_visibility, roughness)) * clamp(specular_scale, 0.0, 1.0);
     if (rdr2_ambient_mapped()) {
         reflection *= ambient_maps.world.w * rdr2_reflection_kept(reflection, ambient, ndotv, roughness);
     }
     lit += reflection;
     lit += (diffuse + specular)
-        * rdr2_sun()
+        * sun
         * ndotl
         * sun_visibility;
     if (translucency > 0.0) {
-        lit += diffuse_colour * leaf_translucency(translucency, dot(n, l), -dot(v, l)) / PI * rdr2_sun() * sun_visibility;
+        lit += diffuse_colour * leaf_translucency(translucency, dot(n, l), -dot(v, l)) / PI * sun * sun_visibility;
     }
     lit += local_irradiance(input.position.xy, input.relative_position, n, v, base_colour,
         f0, roughness, metallic, specular_scale, edge_strength);

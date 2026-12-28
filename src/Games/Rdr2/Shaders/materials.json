@@ -7,10 +7,12 @@
       "water_foam_scale": ["RiverFoamTextureScale"],
       "water_opacity_override": ["FogAndOpacityOverride"],
       "dirt_blend": [
-        "DirtBlend"
+        "DirtBlend",
+        "bUseHardLight"
       ],
       "dirt_factor": [
-        "dirtFactor"
+        "dirtFactor",
+        "dirtIntensity"
       ],
       "emissive_multiplier": [
         "emissiveMultiplier",
@@ -126,6 +128,21 @@
         "blendSoftness"
       ],
       "decal_height_filter": ["heightFilter"],
+      "decal_height_min": ["heightBlendMin"],
+      "decal_height_max": ["heightBlendMax"],
+      "tint_mask": ["translucencyAsTintMask"],
+      "parallax_scale": ["lyr0HeightScale", "heightScale"],
+      "parallax_bias": ["lyr0HeightBias", "heightBias"],
+      "parallax_scale1": ["lyr1HeightScale"],
+      "parallax_bias1": ["lyr1HeightBias"],
+      "parallax_self_shadow": ["parallaxSelfShadowAmount"],
+      "layer_control": ["controlFilter"],
+      "layer_control_inverted": ["invControl"],
+      "layer_control_uv_set": ["controlUVSet"],
+      "layer_procedural": ["bUseProceduralBlend"],
+      "layer_procedural_direction": ["proceduralDir"],
+      "layer_procedural_threshold": ["proceduralThreshold"],
+      "dirt_roughness": ["dirtRoughness"],
       "decal_height_uv_set": ["heightUVSet"],
       "decal_fake_cutout": ["useFakeCutout"],
       "terrain_bumpiness": [
@@ -386,16 +403,29 @@
   },
   "patterns": [
     {
+      "contains": "standard_tnt_pxm",
+      "parallax_channel": "GREEN"
+    },
+    {
+      "contains": "normal_",
+      "parallax_channel": "RED"
+    },
+    {
+      "contains": "_pxm",
+      "parallax": true
+    },
+    {
+      "contains": "_spx",
+      "parallax": true
+    },
+    {
+      "contains": "terrain_uber_4lyr_mud",
+      "parallax": true,
+      "parallax_layers": "ALL"
+    },
+    {
       "contains": "standard",
       "tint_colour_set": 0
-    },
-    {
-      "contains": "standard_decal",
-      "vertex_colour_mode": "NONE"
-    },
-    {
-      "contains": "standard_vehicle_decal",
-      "vertex_colour_mode": "NONE"
     },
     {
       "alpha_mode": "BLEND",
@@ -406,6 +436,26 @@
       "depth_write": false,
       "render_pass": "DECAL",
       "vertex_colour_mode": "ALPHA"
+    },
+    {
+      "contains": "standard_2lyr",
+      "layers": "TWO",
+      "vertex_colour_mode": "DIRT"
+    },
+    {
+      "contains": "_2lyr_procedural",
+      "layers": "TWO",
+      "vertex_colour_mode": "DIRT"
+    },
+    {
+      "contains": "standard_vehicle_2lyr",
+      "layers": "TWO",
+      "vertex_colour_mode": "DIRT"
+    },
+    {
+      "contains": "standard_weapon_2lyr",
+      "layers": "TWO",
+      "vertex_colour_mode": "DIRT"
     },
     {
       "contains": "dirt",
@@ -449,6 +499,7 @@
     },
     {
       "alpha_mode": "MASK",
+      "coverage": "VERTEX_CUTOUT",
       "suffix": "_cutout_hbb"
     }
   ],
@@ -474,7 +525,7 @@
     "terrain_uber_4lyr": { "terrain_blend": "LINEAR_VERTEX" },
     "terrain_uber_4lyr_dpm": { "terrain_blend": "LINEAR_VERTEX" },
     "terrain_uber_4lyr_mud": { "terrain_blend": "LINEAR_VERTEX" },
-    "terrain_uber_4lyr_pxm": { "terrain_blend": "LINEAR_VERTEX" },
+    "terrain_uber_4lyr_pxm": { "terrain_blend": "LINEAR_VERTEX", "parallax_layers": "ALL" },
     "terrain_uber_4lyr_pxm_dm_1222": { "terrain_blend": "LINEAR_VERTEX", "terrain_uv_layout": "1222" },
     "terrain_uber_4lyr_pxm_dm_2222": { "terrain_blend": "LINEAR_VERTEX", "terrain_uv_layout": "2222" },
     "terrain_uber_4lyr_snow": { "terrain_blend": "LINEAR_VERTEX" },
@@ -628,7 +679,10 @@
       "hash": 3936144954
     },
     "terrain_decal": {
+      "parallax": true,
+      "coverage": "HEIGHT_VERTEX",
       "hash": 1781984010,
+      "textures": { "height": ["SpecularTex"] },
       "tint_colour_set": 0
     },
     "terrain_lod_2lyr": {
