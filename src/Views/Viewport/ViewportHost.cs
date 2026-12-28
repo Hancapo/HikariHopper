@@ -472,8 +472,8 @@ internal sealed partial class ViewportHost : NativeControlHost
     public event Action<char>? ShortcutPressed;
 
     /// <summary>
-    /// Whether the letters that fly the camera are shortcuts too: they fly while a button is held to look round, and else
-    /// are told as the others are, once let go of, so one pressed just before the button flies.
+    /// Whether W and S, which fly the camera, are shortcuts too: tapped, one is told as the others are, once let go of;
+    /// held, or pressed on the move, it flies.
     /// </summary>
     public bool ToolKeys { get; set; }
 
@@ -555,8 +555,32 @@ internal sealed partial class ViewportHost : NativeControlHost
         }
     }
 
-    // A letter that flies, down with no button held, while they are shortcuts; none otherwise.
+    // W or S just pressed, while they are shortcuts, that may be a tap: when, how long it waits to fly, and where the eye
+    // was, to go back there if it is one, unless another key was flying it. None otherwise.
     private char tapped;
+    private long tappedAt;
+    private TimeSpan tappedWait;
+    private System.Numerics.Vector3? tappedFrom;
+
+    // When the keys last moved the camera.
+    private long flewAt;
+
+    /// <summary>How soon a letter is let go of for it to be a tap.</summary>
+    internal static readonly TimeSpan Tap = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>How long a letter that may be a tap is down before it flies, from a standstill: the shorter, the less it's felt.</summary>
+    internal static readonly TimeSpan TapWait = TimeSpan.FromMilliseconds(150);
+
+    // How long after the camera last moved it's still on the move: a letter pressed then flies at once.
+    private static readonly TimeSpan OnTheMove = TimeSpan.FromMilliseconds(350);
+
+    private bool JustFlew => flewAt != 0 && Ui.MotionClock.Since(flewAt) < OnTheMove;
+
+    /// <summary>Whether a letter that's down isn't flying yet, as it may be a tap.</summary>
+    internal bool Waits(char key) => tapped == key && Ui.MotionClock.Since(tappedAt) < tappedWait;
+
+    // Whether another letter that flies is down.
+    private static bool WithAnother(char key) => "WASDQE".Any(other => other != key && Held(other));
 
     private static bool Flies(nuint key) => (char)key is 'W' or 'A' or 'S' or 'D' or 'Q' or 'E';
 
@@ -816,12 +840,16 @@ internal sealed partial class ViewportHost : NativeControlHost
         }
         float seconds = elapsed > Pause ? 0 : (float)Math.Min(elapsed, LongestFlight);
         // With Ctrl a key is a command, not a way to go.
-        if (!camera.Free || GetFocus() != hwnd || seconds <= 0 || Held(0x11) || ToolKeys && !looking)
+        if (!camera.Free || GetFocus() != hwnd || seconds <= 0 || Held(0x11))
             return;
-        static float Axis(int plus, int minus) => (Held(plus) ? 1 : 0) - (Held(minus) ? 1 : 0);
+        float Axis(char plus, char minus) => (Flies(plus) ? 1 : 0) - (Flies(minus) ? 1 : 0);
+        bool Flies(char key) => Held(key) && !Waits(key);
         float forward = Axis('W', 'S'), right = Axis('D', 'A'), up = Axis('E', 'Q');
         if (forward != 0 || right != 0 || up != 0)
+        {
             camera.Fly(forward, right, up, seconds, Held(0x10) ? 4 : 1);
+            flewAt = Ui.MotionClock.Timestamp;
+        }
     }
 
     private static bool Held(int key) => GetKeyState(key) < 0;
@@ -1177,13 +1205,24 @@ internal sealed partial class ViewportHost : NativeControlHost
                 if (((long)lParam & 1 << 30) != 0)
                     return 0;
                 if (ToolKeys && Flies(wParam))
-                    tapped = looking ? '\0' : key;
+                {
+                    // Looking round or hurrying, it can only be to fly. On the move it flies at once, and may still be a tap.
+                    bool another = WithAnother(key);
+                    tapped = key is 'W' or 'S' && !looking && !Held(0x10) ? key : '\0';
+                    (tappedAt, tappedWait, tappedFrom) = (Ui.MotionClock.Timestamp, JustFlew || another ? default : TapWait, another ? null : r.Camera.Eye);
+                }
                 else
                     Dispatcher.UIThread.Post(() => ShortcutPressed?.Invoke(key));
                 return 0;
             case KeyReleased when tapped != 0 && wParam == tapped:
                 char tap = tapped;
                 tapped = '\0';
+                // With another still down it was a touch of the way it flies; one let go of meanwhile was the end of a flight.
+                if (Ui.MotionClock.Since(tappedAt) >= Tap || WithAnother(tap))
+                    return 0;
+                // What it flew meanwhile wasn't meant.
+                if (r.Camera.Free && tappedFrom is { } start && r.Camera.Eye != start)
+                    r.Camera.Place(start, r.Camera.Yaw, r.Camera.Pitch);
                 Dispatcher.UIThread.Post(() => ShortcutPressed?.Invoke(tap));
                 return 0;
         }

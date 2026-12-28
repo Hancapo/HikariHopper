@@ -522,7 +522,7 @@ public sealed class ControlMetricsTests
         Assert.Contains(("Ctrl+E", "Extract as DDS"), In("TEXTURE EDITOR"));
         Assert.Contains(("Alt+Z", "Word wrap"), In("TEXT VIEWER"));
         Assert.Contains(("1", "Actual size"), In("IMAGE VIEWER"));
-        Assert.Contains(("W · G · R · S", "Select, move, rotate or scale"), In("WORLD"));
+        Assert.Contains(("W · G · R · S", "Select, move, rotate or scale (tap)"), In("WORLD"));
 
         // Three columns where there is room, fewer in a narrower sheet, each starting where a part of the app does.
         Assert.Equal(3, ShortcutColumns.ColumnsFor(1000));
