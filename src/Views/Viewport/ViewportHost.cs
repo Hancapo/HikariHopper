@@ -448,6 +448,17 @@ internal sealed partial class ViewportHost : NativeControlHost
     /// <summary>A letter or digit was pressed while the viewport had the keyboard, without Ctrl or Alt: a shortcut.</summary>
     public event Action<char>? ShortcutPressed;
 
+    /// <summary>
+    /// Whether the letters that fly the camera are shortcuts too: they fly while a button is held to look round, and else
+    /// are told as the others are, once let go of, so one pressed just before the button flies.
+    /// </summary>
+    public bool ToolKeys { get; set; }
+
+    // A letter that flies, down with no button held, while they are shortcuts; none otherwise.
+    private char tapped;
+
+    private static bool Flies(nuint key) => (char)key is 'W' or 'A' or 'S' or 'D' or 'Q' or 'E';
+
     // A press the view's own handle took (HandlePressed), dragged until the button goes up or the capture is lost.
     private bool handleDragging;
 
@@ -701,7 +712,7 @@ internal sealed partial class ViewportHost : NativeControlHost
         }
         float seconds = elapsed > Pause ? 0 : (float)Math.Min(elapsed, LongestFlight);
         // With Ctrl a key is a command, not a way to go.
-        if (!camera.Free || GetFocus() != hwnd || seconds <= 0 || Held(0x11))
+        if (!camera.Free || GetFocus() != hwnd || seconds <= 0 || Held(0x11) || ToolKeys && !looking)
             return;
         static float Axis(int plus, int minus) => (Held(plus) ? 1 : 0) - (Held(minus) ? 1 : 0);
         float forward = Axis('W', 'S'), right = Axis('D', 'A'), up = Axis('E', 'Q');
@@ -715,6 +726,7 @@ internal sealed partial class ViewportHost : NativeControlHost
     private void BeginLook(nint window)
     {
         (looking, lookX, lookY, lookTravel, rawLook) = (true, 0, 0, 0, false);
+        tapped = '\0';
         GetCursorPos(out pressedAt);
         // Foreground only; the mouse's usual messages still come.
         var device = new RawDevice { Page = 1, Usage = 2, Target = window };
@@ -867,6 +879,7 @@ internal sealed partial class ViewportHost : NativeControlHost
     private const uint RightUp = 0x0205;
     private const uint Wheel = 0x020A;
     private const uint KeyPressed = 0x0100;
+    private const uint KeyReleased = 0x0101;
     private const uint SystemKeyPressed = 0x0104;
     private const uint CaptureChanged = 0x0215;
     private const uint RawInput = 0x00FF;
@@ -966,6 +979,7 @@ internal sealed partial class ViewportHost : NativeControlHost
             case CaptureChanged:
             case KillFocus:
             case CancelMode:
+                tapped = '\0';
                 dragging = false;
                 EndLook();
                 if (handleDragging)
@@ -1012,7 +1026,18 @@ internal sealed partial class ViewportHost : NativeControlHost
                 return 0;
             case KeyPressed when (uint)wParam is >= 0x30 and <= 0x39 or >= 0x41 and <= 0x5A && GetKeyState(0x11) >= 0 && GetKeyState(0x12) >= 0:
                 char key = (char)wParam;
-                Dispatcher.UIThread.Post(() => ShortcutPressed?.Invoke(key));
+                // One held down repeats; it's a shortcut once.
+                if (((long)lParam & 1 << 30) != 0)
+                    return 0;
+                if (ToolKeys && Flies(wParam))
+                    tapped = looking ? '\0' : key;
+                else
+                    Dispatcher.UIThread.Post(() => ShortcutPressed?.Invoke(key));
+                return 0;
+            case KeyReleased when tapped != 0 && wParam == tapped:
+                char tap = tapped;
+                tapped = '\0';
+                Dispatcher.UIThread.Post(() => ShortcutPressed?.Invoke(tap));
                 return 0;
         }
         return null;

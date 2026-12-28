@@ -28,10 +28,10 @@ internal sealed class WorldToolbar : Border
         Avalonia.Controls.Documents.TextElement.SetForeground(this, Ui.Theme.Text);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         Tools = Group(Orientation.Vertical,
-            Tool(WorldTool.Select, "select", "Select  1 · Ctrl+click for several"),
-            Tool(WorldTool.Move, "move", "Move  2"),
-            Tool(WorldTool.Rotate, "rotate", "Rotate  3"),
-            Tool(WorldTool.Scale, "scale", "Scale  4"));
+            Tool(WorldTool.Select, "select", "Select  W · Ctrl+click for several"),
+            Tool(WorldTool.Move, "move", "Move  G"),
+            Tool(WorldTool.Rotate, "rotate", "Rotate  R"),
+            Tool(WorldTool.Scale, "scale", "Scale  S"));
         Avalonia.Controls.Documents.TextElement.SetForeground(Tools, Ui.Theme.Text);
         space = Button("globe", "World axes", () => WorldToolSettings.Local = !WorldToolSettings.Local);
         snap = Button("snap", "Snap to steps", () => WorldToolSettings.Snap = !WorldToolSettings.Snap);

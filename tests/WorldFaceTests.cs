@@ -301,8 +301,16 @@ public sealed class WorldFaceTests : ExplorerTestBase
         world.Toolbar.SnapButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
         Assert.True(WorldToolSettings.Snap);
         Assert.True(world.Toolbar.SnapButton.Sunken);
+        // Blender's keys do too, and the letters that fly are the tools' while they're shown.
+        foreach (var (key, tool) in new[] { ('G', WorldTool.Move), ('S', WorldTool.Scale), ('W', WorldTool.Select), ('R', WorldTool.Rotate) })
+        {
+            world.Shortcut(key);
+            Assert.Equal(tool, WorldToolSettings.Tool);
+        }
+        Assert.True(world.Viewport.ToolKeys);
         world.Shortcut('T');
         TestWait.Pump(50);
+        Assert.False(world.Viewport.ToolKeys);
         Assert.False(WorldToolSettings.Toolbar);
         Assert.False(world.ToolbarOverlay.IsWanted);
         Assert.False(status.ToolbarButton.Raised);
