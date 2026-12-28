@@ -35,6 +35,27 @@ public sealed class GpuLayerTests
         }
     }
 
+    // Formats few of a game's textures have; one the layer doesn't know is drawn as a missing texture's checkerboard.
+    [Theory]
+    [InlineData(CommonFury.Textures.TextureFormat.A8Unorm, 16)]
+    [InlineData(CommonFury.Textures.TextureFormat.R8Unorm, 16)]
+    [InlineData(CommonFury.Textures.TextureFormat.BC4Unorm, 8)]
+    [InlineData(CommonFury.Textures.TextureFormat.BC6HUf16, 16)]
+    public void A_games_texture_goes_on_the_GPU_in_its_format(CommonFury.Textures.TextureFormat format, int bytes)
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            gpu.Device.PushErrorScope(ErrorFilter.Validation);
+            var renderer = new ViewportRenderer(gpu);
+            var texture = new HikariHopper.Textures.DictionaryTexture("logo", new CommonFury.Textures.TextureSurface(4, 4, format, 1, new byte[bytes]));
+            Assert.NotNull(renderer.View(texture));
+            Assert.NotNull(renderer.SrgbView(texture));
+            renderer.Dispose();
+            Assert.Equal(NoError, gpu.Device.PopErrorScopeSync());
+        }
+    }
+
     [Fact]
     public void Written_buffers_copy_and_read_back_and_new_ones_are_zero()
     {

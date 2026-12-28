@@ -12,6 +12,7 @@ internal static class D3D12Formats
     internal static DxgiFormat View(TextureFormat format) => format switch
     {
         TextureFormat.R8Unorm => DxgiFormat.R8_UNorm,
+        TextureFormat.A8Unorm => DxgiFormat.A8_UNorm,
         TextureFormat.R8Snorm => DxgiFormat.R8_SNorm,
         TextureFormat.R8Uint => DxgiFormat.R8_UInt,
         TextureFormat.R8Sint => DxgiFormat.R8_SInt,
@@ -128,7 +129,7 @@ internal static class D3D12Formats
         TextureFormat.BC2RGBAUnorm or TextureFormat.BC2RGBAUnormSrgb or TextureFormat.BC3RGBAUnorm or TextureFormat.BC3RGBAUnormSrgb
             or TextureFormat.BC5RGUnorm or TextureFormat.BC5RGSnorm or TextureFormat.BC6HRGBUfloat or TextureFormat.BC6HRGBFloat
             or TextureFormat.BC7RGBAUnorm or TextureFormat.BC7RGBAUnormSrgb => (4, 16),
-        TextureFormat.R8Unorm or TextureFormat.R8Snorm or TextureFormat.R8Uint or TextureFormat.R8Sint or TextureFormat.Stencil8 => (1, 1),
+        TextureFormat.R8Unorm or TextureFormat.R8Snorm or TextureFormat.R8Uint or TextureFormat.R8Sint or TextureFormat.Stencil8 or TextureFormat.A8Unorm => (1, 1),
         TextureFormat.R16Unorm or TextureFormat.R16Snorm or TextureFormat.R16Uint or TextureFormat.R16Sint or TextureFormat.R16Float
             or TextureFormat.RG8Unorm or TextureFormat.RG8Snorm or TextureFormat.RG8Uint or TextureFormat.RG8Sint or TextureFormat.Depth16Unorm => (1, 2),
         TextureFormat.RG32Float or TextureFormat.RG32Uint or TextureFormat.RG32Sint or TextureFormat.RGBA16Unorm or TextureFormat.RGBA16Snorm

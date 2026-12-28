@@ -80,6 +80,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Fixed the blue haze over everything dark near the camera in the world, such as the inside of rooms and barns. ([#624](https://github.com/Hancapo/HikariHopper/pull/624))
 - Fixed white wheel tracks on the world’s roads, and red and dark rings on porches and in the sky. ([#625](https://github.com/Hancapo/HikariHopper/pull/625))
 - Fixed patches of gravel and dirt ending in hard, straight edges on the world’s roads, and too much litter on them. ([#632](https://github.com/Hancapo/HikariHopper/pull/632))
+- Fixed the magenta and black checkerboard some things were drawn with in the world, such as the logos on barrels. ([#631](https://github.com/Hancapo/HikariHopper/pull/631))
 
 #### Watch Dogs
 
