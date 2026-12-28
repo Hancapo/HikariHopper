@@ -17,6 +17,8 @@ param(
     [string]$Output = (Join-Path $PSScriptRoot '..\artifacts')
 )
 $ErrorActionPreference = 'Stop'
+# A release has this repository's games only, never those a private one adds (PrivateGames.props).
+if ($env:HIKARI_PRIVATE_GAMES -or $env:PrivateGamesRoot) { throw 'HIKARI_PRIVATE_GAMES is set: a release must not include private games' }
 
 $project = Join-Path $PSScriptRoot '..\src\HikariHopper.csproj'
 $version = ([xml](Get-Content $project)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1

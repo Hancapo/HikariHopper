@@ -46,4 +46,6 @@
     <ShaderFile Include="Shaders/*.hlsl" ShaderName="Test/%(Filename)%(Extension)" />
   </ItemGroup>
   <Import Project="../ShaderPack.targets" />
+  <!-- Games kept in a repository of their own, if the build names one. -->
+  <Import Project="../PrivateGames.props" />
 </Project>

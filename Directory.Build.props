@@ -17,8 +17,17 @@
     <!-- CommonFury.NET checkout shared by the game libraries. -->
     <CommonFuryRoot Condition="'$(CommonFuryRoot)' == '' and '$(COMMONFURY_ROOT)' != ''">$([MSBuild]::EnsureTrailingSlash('$(COMMONFURY_ROOT)'))</CommonFuryRoot>
     <CommonFuryRoot Condition="'$(CommonFuryRoot)' == ''">$(MSBuildThisFileDirectory)external/CommonFury/</CommonFuryRoot>
+    <!-- Games kept in a repository of their own (PrivateGames.props): that repository's folder, or nothing. -->
+    <PrivateGamesRoot Condition="'$(PrivateGamesRoot)' == '' and '$(HIKARI_PRIVATE_GAMES)' != ''">$([MSBuild]::EnsureTrailingSlash('$(HIKARI_PRIVATE_GAMES)'))</PrivateGamesRoot>
     <!-- Restore the game libraries as they're built, with CommonFuryRoot set (see GameLibraries.props): otherwise a library
          that has CommonFury only through another is restored against that one's own submodule. -->
     <RestoreUseStaticGraphEvaluation>true</RestoreUseStaticGraphEvaluation>
+  </PropertyGroup>
+  <!-- Built with them, this repository's projects build into theirs: nothing of those games is left in this one, and going
+       from one build to the other rebuilds neither. ShaderCompiler, which knows no games, stays where ShaderPack.targets looks. -->
+  <PropertyGroup Condition="'$(PrivateGamesRoot)' != '' and '$(MSBuildProjectName)' != 'ShaderCompiler'">
+    <BaseOutputPath>$(PrivateGamesRoot)artifacts/bin/$(MSBuildProjectName)/</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(PrivateGamesRoot)artifacts/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
   </PropertyGroup>
 </Project>

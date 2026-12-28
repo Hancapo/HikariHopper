@@ -10,7 +10,7 @@ namespace HikariHopper;
 /// shared code (GameCatalog) as the app starts. Another game is one more module here.
 /// </summary>
 [SupportedOSPlatform("windows")]
-internal static class GameModules
+internal static partial class GameModules
 {
     /// <summary>Registers every game's module, in the order the start page lists them; once, however often it's called.</summary>
     public static void Register()
@@ -19,10 +19,15 @@ internal static class GameModules
         {
             if (registered)
                 return;
-            GameCatalog.Register([new Gta5Game(), new Rdr2Game(), new Games.WatchDogs.WatchDogsGame(), new Games.Witness.WitnessGame()]);
+            List<GameModule> games = [new Gta5Game(), new Rdr2Game(), new Games.WatchDogs.WatchDogsGame(), new Games.Witness.WitnessGame()];
+            AddPrivateGames(games);
+            GameCatalog.Register([.. games]);
             registered = true;
         }
     }
+
+    /// <summary>Adds the games kept in a repository of their own, when the build includes one (PrivateGames.props).</summary>
+    static partial void AddPrivateGames(List<GameModule> games);
 
     private static readonly Lock Gate = new();
     private static bool registered;

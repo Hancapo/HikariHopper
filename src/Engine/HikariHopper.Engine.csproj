@@ -45,4 +45,6 @@
     <InternalsVisibleTo Include="HikariHopper.Witness" />
     <InternalsVisibleTo Include="HikariHopper.Tests" />
   </ItemGroup>
+  <!-- Games kept in a repository of their own, if the build names one. -->
+  <Import Project="../../PrivateGames.props" />
 </Project>

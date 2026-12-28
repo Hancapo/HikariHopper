@@ -53,6 +53,32 @@ Keep the installation rules and adapters in the game project. Keep binary parsin
 
 **Rendering and world.** Start with one decoded asset. Supply material families and lighting where needed. Follow [RDR2's project](src/Games/Rdr2/HikariHopper.Rdr2.csproj) for shader resources, manifest and compilation. Only set `SupportedGame.Landmark` when `BuildWorld` can return a working [WorldIndex](src/Engine/Core/GameWorld.cs). Return null for another game's keys. Test cancellation, cache invalidation, streaming and reopening before enabling the world.
 
+## Keep a game in its own repository
+
+A game can live outside this repository and still compile into the app. Its repository holds only the game, so there is no fork to merge.
+
+```text
+PrivateGames.cs                          names the modules
+Directory.Build.props                    imports this repository's
+Games/Demo/HikariHopper.Demo.csproj      one project per game, named as its assembly
+tests/                                   optional, built into the test project
+```
+
+Set `HIKARI_PRIVATE_GAMES` to that folder and build as usual. The projects are found by their place, get the engine's internals, and everything builds into the folder's `artifacts`. `PrivateGames.cs` is the only registration:
+
+```csharp
+using HikariHopper.Core;
+
+namespace HikariHopper;
+
+internal static partial class GameModules
+{
+    static partial void AddPrivateGames(List<GameModule> games) => games.Add(new Games.Demo.DemoGame());
+}
+```
+
+Give each game's project `<InternalsVisibleTo Include="HikariHopper" />` and `HikariHopper.Tests` as the games here do. Such a build is a dev build and never updates itself. `tools/release.ps1` refuses to run while the variable is set.
+
 ## Verify the integration
 
 Run the full suite from the test project so the game libraries use their Release configuration.

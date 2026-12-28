@@ -1,0 +1,30 @@
+<Project>
+  <!--
+    Games kept in a repository of their own, compiled in from outside this one (ADDING_A_GAME.md, "Keep a game in its own
+    repository"). HIKARI_PRIVATE_GAMES names that repository's folder; without it there are none, and this does nothing.
+    In that folder:
+      PrivateGames.cs                        the partial GameModules.AddPrivateGames that names their modules
+      Games/<Game>/HikariHopper.<Game>.csproj  each game's project, found by its place
+      tests/**/*.cs                          their tests, built into this repository's test project
+  -->
+  <ItemGroup Condition="'$(PrivateGamesRoot)' != ''">
+    <PrivateGame Include="$(PrivateGamesRoot)Games/*/HikariHopper.*.csproj" />
+  </ItemGroup>
+  <!-- The engine opens its internals to each game's assembly, named as its project is. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'HikariHopper.Engine'">
+    <InternalsVisibleTo Include="@(PrivateGame->'%(Filename)')" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'HikariHopper' or '$(MSBuildProjectName)' == 'HikariHopper.Tests'">
+    <ProjectReference Include="@(PrivateGame)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PrivateGamesRoot)' != '' and '$(MSBuildProjectName)' == 'HikariHopper'">
+    <Compile Include="$(PrivateGamesRoot)PrivateGames.cs" Link="PrivateGames.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PrivateGamesRoot)' != '' and '$(MSBuildProjectName)' == 'HikariHopper.Tests'">
+    <Compile Include="$(PrivateGamesRoot)tests/**/*.cs" LinkBase="PrivateGames" />
+  </ItemGroup>
+  <Target Name="CheckPrivateGames" BeforeTargets="ResolveProjectReferences;CoreCompile"
+          Condition="'$(PrivateGamesRoot)' != '' and !Exists('$(PrivateGamesRoot)PrivateGames.cs')">
+    <Error Text="HIKARI_PRIVATE_GAMES is set, but $(PrivateGamesRoot) has no PrivateGames.cs." />
+  </Target>
+</Project>
