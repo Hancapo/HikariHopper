@@ -49,7 +49,7 @@ internal sealed class TexturesPanel : UserControl
             Width = 26, Height = 26, Bordered = false, InWell = true, CornerRadius = Ui.Theme.InnerCorner, IconKind = "plus", IconSize = 14,
             IconThickness = 1.5, Focusable = false, Margin = new Thickness(6, 0, 0, 0),
         };
-        ThemedToolTip.Set(AddButton, "Add textures from images  (Ctrl+I)");
+        ThemedToolTip.Set(AddButton, "Add textures from images");
         AutomationProperties.SetName(AddButton, "Add textures");
         AddButton.Click += (_, _) => _ = textures.ImportImagesFromFiles();
         DockPanel.SetDock(AddButton, Dock.Right);

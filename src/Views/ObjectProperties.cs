@@ -117,9 +117,9 @@ internal sealed class ObjectProperties : Border
         ClipToBounds = true;
         AutomationProperties.SetName(this, "Properties");
 
-        Frame = Button("Go to it  F", () => FrameRequested?.Invoke());
-        Copy = Button("Duplicate  Ctrl+D", () => CopyRequested?.Invoke());
-        Delete = Button("Delete  Del", () => DeleteRequested?.Invoke());
+        Frame = Button("Go to it", () => FrameRequested?.Invoke());
+        Copy = Button("Duplicate", () => CopyRequested?.Invoke());
+        Delete = Button("Delete", () => DeleteRequested?.Invoke());
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center,
@@ -618,7 +618,7 @@ internal sealed class ObjectProperties : Border
     {
         var button = new ChromeToolButton { Width = 28, Height = 28, Bordered = false, CornerRadius = Ui.Theme.ControlCorner };
         ThemedToolTip.Set(button, tip);
-        AutomationProperties.SetName(button, tip.Split("  ")[0]);
+        AutomationProperties.SetName(button, tip);
         button.Click += (_, _) => click();
         return button;
     }

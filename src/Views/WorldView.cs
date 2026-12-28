@@ -269,9 +269,9 @@ internal sealed partial class WorldView : UserControl
     internal ViewportOverlay BrowserOverlay { get; }
     internal ViewportOverlay MapsOverlay { get; }
     internal ViewportOverlay PropertiesOverlay { get; }
-    private readonly ViewportPanelTab browserTab = new(Dock.Bottom, ObjectShelf.Title, "box", "O");
-    private readonly ViewportPanelTab mapsTab = new(Dock.Left, "Maps", "map", "M");
-    private readonly ViewportPanelTab propertiesTab = new(Dock.Right, "Properties", "hh-properties", "P");
+    private readonly ViewportPanelTab browserTab = new(Dock.Bottom, ObjectShelf.Title, "box");
+    private readonly ViewportPanelTab mapsTab = new(Dock.Left, "Maps", "map");
+    private readonly ViewportPanelTab propertiesTab = new(Dock.Right, "Properties", "hh-properties");
     private readonly BottomDrawer drawer;
 
     /// <summary>The loading screen, shown while the world's index is made.</summary>

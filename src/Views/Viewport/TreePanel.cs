@@ -529,7 +529,7 @@ internal sealed class TreeRow : Border
         bool? shown = line.Item < 0 ? null : tree.ShownOf(line);
         eye.IsVisible = shown is not null && (IsPointerOver || shown == false);
         eyeIcon.IconName = shown == false ? "eye-off" : "eye";
-        ThemedToolTip.Set(eye, shown == false ? "Show  (Alt+click: show only this)" : "Hide  (Alt+click: show only this)");
+        ThemedToolTip.Set(eye, shown == false ? "Show" : "Hide");
         icon.Opacity = label.Opacity = shown == false && !Marked ? .5 : 1;
         label.Text = tree.NameOf(line);
         label.Foreground = Marked ? Ui.Theme.Text : line.Found ? Ui.Theme.TextRow : Ui.Theme.TextFaint;

@@ -20,7 +20,7 @@ public partial class FileTabBar : UserControl
         InitializeComponent();
         BackButton.Click += (_, _) => tab?.GoBack();
         UpButton.Click += (_, _) => tab?.GoUp();
-        ThemedToolTip.Set(BackButton, "Back to the folder · Esc");
+        ThemedToolTip.Set(BackButton, "Back to the folder");
         ThemedToolTip.Set(UpButton, "Open the folder · Backspace");
         PointerClick.Attach(RootSegment, _ => tab?.ShowFolder(tab.FolderAddress(0)));
     }

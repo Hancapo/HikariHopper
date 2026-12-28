@@ -44,11 +44,11 @@ internal sealed class TextureProperties : DetailProperties
         };
         AutomationProperties.SetName(picture, "Open large");
         PointerClick.Attach(picture, _ => LargeRequested?.Invoke());
-        LargeButton = Button("maximize", "Open large  (Enter)", () => LargeRequested?.Invoke());
+        LargeButton = Button("maximize", "Open large", () => LargeRequested?.Invoke());
         ReplaceButton = Button("replace-image", "Replace from image…", () => _ = textures.ReplaceSelectedFromImage());
-        RenameButton = Button("rename", "Rename…  (F2)", () => ToolRequested?.Invoke(TextureTool.Rename));
-        ExtractButton = Button("extract", "Extract DDS…  (Ctrl+E)", () => _ = textures.ExtractSelected());
-        RemoveButton = Button("remove", "Remove  (Del)", () => ToolRequested?.Invoke(TextureTool.Remove));
+        RenameButton = Button("rename", "Rename…", () => ToolRequested?.Invoke(TextureTool.Rename));
+        ExtractButton = Button("extract", "Extract DDS…", () => _ = textures.ExtractSelected());
+        RemoveButton = Button("remove", "Remove", () => ToolRequested?.Invoke(TextureTool.Remove));
         actions = new Border
         {
             Height = 32, Padding = new Thickness(2), Margin = new Thickness(0, 6, 0, 0), CornerRadius = Ui.Theme.ControlCorner, Background = Ui.Theme.InsetBg,
@@ -185,7 +185,7 @@ internal sealed class TextureProperties : DetailProperties
             HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
         };
         ThemedToolTip.Set(button, says);
-        AutomationProperties.SetName(button, says.Split("  ")[0]);
+        AutomationProperties.SetName(button, says);
         button.Click += (_, _) => does();
         return button;
     }

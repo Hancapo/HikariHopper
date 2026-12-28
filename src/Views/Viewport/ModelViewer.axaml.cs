@@ -22,7 +22,7 @@ public partial class ModelViewer : UserControl
     private static readonly Serilog.ILogger Logger = Infrastructure.AppLog.For<ModelViewer>();
 
     // The parts tab and the tool strip, over the viewport.
-    internal ViewportPanelTab PartsTab { get; } = new(Dock.Right, "Details", "boxes", "P");
+    internal ViewportPanelTab PartsTab { get; } = new(Dock.Right, "Details", "boxes");
     private readonly ViewportOverlay partsTab;
     private readonly ViewportOverlay toolStrip;
     private readonly ViewportOverlay gizmo;
@@ -178,12 +178,12 @@ public partial class ModelViewer : UserControl
             }
         };
         StatsButton.Click += (_, _) => SetStatsShown(!statsShown);
-        CameraSwitch.Sides.Add(new SwitchSide { Icon = "orbit", Label = "Orbit", ToolTip = "Orbit  (V)" });
+        CameraSwitch.Sides.Add(new SwitchSide { Icon = "orbit", Label = "Orbit", ToolTip = "Orbit" });
         CameraSwitch.Sides.Add(new SwitchSide
         {
             Icon = "fly",
             Label = "Fly",
-            ToolTip = "Fly  (V)\nW A S D to move, Q and E down and up, Shift faster\nDrag to look, wheel for speed",
+            ToolTip = "Fly\nDrag to look, wheel for speed",
         });
         CameraSwitch.RefreshSides();
         CameraSwitch.SideRequested += (_, index) => SetFreeCamera(index == 1);
@@ -226,9 +226,9 @@ public partial class ModelViewer : UserControl
         LightsButton.Click += (_, _) => SetOverlay(Overlay.Lights, !lightsShown);
         Viewport.SpeedChanged += ShowSpeed;
         ThemedToolTip.Set(SpeedStat, "How fast the camera flies");
-        ThemedToolTip.Set(ShadowsButton, "Shadows  (H)");
+        ThemedToolTip.Set(ShadowsButton, "Shadows");
         ThemedToolTip.Set(StatsButton, "Triangles, vertices and edges drawn");
-        ThemedToolTip.Set(LodWell, "Level of detail  (1 to 4)");
+        ThemedToolTip.Set(LodWell, "Level of detail");
         PaintLevelWell();
         SpeedStat.IsVisible = Viewport.FreeCamera;
         ShowSpeed(Viewport.FreeSpeed);
@@ -451,15 +451,15 @@ public partial class ModelViewer : UserControl
     /// <summary>The overlays the model has, each button off when it has none.</summary>
     private void ShowOverlayButtons(DrawableScene scene)
     {
-        void Offer(ChromeToolButton button, Overlay overlay, string name, char key)
+        void Offer(ChromeToolButton button, Overlay overlay, string name)
         {
             bool has = Has(overlay);
             button.IsEnabled = has;
-            ThemedToolTip.Set(button, has ? $"{name}  ({key})" : $"No {name.ToLowerInvariant()}");
+            ThemedToolTip.Set(button, has ? name : $"No {name.ToLowerInvariant()}");
         }
-        Offer(SkeletonButton, Overlay.Skeleton, "Skeleton", 'B');
-        Offer(SolidButton, Overlay.Solid, "Collision", 'K');
-        Offer(LightsButton, Overlay.Lights, "Lights", 'L');
+        Offer(SkeletonButton, Overlay.Skeleton, "Skeleton");
+        Offer(SolidButton, Overlay.Solid, "Collision");
+        Offer(LightsButton, Overlay.Lights, "Lights");
     }
 
     /// <summary>

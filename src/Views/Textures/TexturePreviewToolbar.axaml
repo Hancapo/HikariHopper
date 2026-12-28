@@ -55,8 +55,8 @@
           <c:SwitchSide Icon="pixels" Label="Pixels" />
         </c:SegmentedSwitch>
         <c:SegmentedSwitch Name="FitSwitch">
-          <c:SwitchSide Text="Fit" Width="38" Label="Fit the texture" ToolTip="Fit to the view  (F)" />
-          <c:SwitchSide Text="1:1" Width="34" Label="Actual size" ToolTip="Actual size  (1)" />
+          <c:SwitchSide Text="Fit" Width="38" Label="Fit the texture" ToolTip="Fit to the view" />
+          <c:SwitchSide Text="1:1" Width="34" Label="Actual size" ToolTip="Actual size" />
         </c:SegmentedSwitch>
         <Border Classes="well">
           <StackPanel>

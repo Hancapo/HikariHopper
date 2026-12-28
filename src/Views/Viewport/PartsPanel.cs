@@ -834,7 +834,7 @@ internal sealed class PartsPanel : UserControl
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         var eye = new Border { Background = Brushes.Transparent, Child = eyeIcon, Cursor = new Cursor(StandardCursorType.Hand) };
-        ThemedToolTip.Set(eye, state == true ? "Hide  (Alt+click: show only this)" : "Show  (Alt+click: show only this)");
+        ThemedToolTip.Set(eye, state == true ? "Hide" : "Show");
         // Handled before the row: the eye sets what it's on, and any rows the press then sweeps over.
         eye.AddHandler(PointerPressedEvent, (_, e) =>
         {
