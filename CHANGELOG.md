@@ -44,7 +44,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Lit leaves as the game does: the sun shows through them from behind, more or less by the tree, and their shine and occlusion are read from the right maps. Trees aren’t nearly black against the light any more. ([#617](https://github.com/Hancapo/HikariHopper/pull/617))
 - Made water, metal and polished wood reflect the sky as it is, down to the glow round the sun, rather than one colour a side. Shaded corners no longer shine with a sky they can’t see. ([#618](https://github.com/Hancapo/HikariHopper/pull/618))
 - Exposed each part of the world for the light around it, and gave it the game’s own soft bloom. Shade is easier to see into on a bright day, and the moon is a disc again instead of a white glare. ([#619](https://github.com/Hancapo/HikariHopper/pull/619))
-- Smoothed the world over several frames, as the game does but without its blur: leaves, fences and wires have clean edges instead of dots, and hold still while you look at them. Turn it off with Anti-aliasing in Settings → Graphics. ([#620](https://github.com/Hancapo/HikariHopper/pull/620))
+- Smoothed the world over several frames, as the game does but without its blur: leaves, fences and wires have clean edges instead of dots, and hold still while you look at them. Turn it off with Anti-aliasing in Settings → Graphics. ([#620](https://github.com/Hancapo/HikariHopper/pull/620), [#630](https://github.com/Hancapo/HikariHopper/pull/630))
 
 ### Fixed
 
