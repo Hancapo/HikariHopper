@@ -1050,13 +1050,15 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     float ambient_visibility = min(ao, screen_occlusion);
     float3 diffuse_colour = base_colour * (1.0 - metallic);
     float3 lit = (float3)0.0;
+    float3 ambient = (float3)0.0;
     if (rdr2_ambient_mapped()) {
         // The game's: the ambient map's, by the material's occlusion and its vertices' together, squared.
         if (!retail_terrain && !leaves && !far_tree && material.grass_settings.w < 0.5) {
             ambient_visibility *= input.colour.r;
         }
         ambient_visibility *= ambient_visibility;
-        lit = diffuse_colour * rdr2_ambient_light(input.world_position, n) * ambient_visibility;
+        ambient = rdr2_ambient_light(input.world_position, n) * ambient_visibility;
+        lit = diffuse_colour * ambient;
         occludable(lit, 1.0, n, diffuse_colour);
     } else {
         float3 irradiance = sky_irradiance(n);
@@ -1068,15 +1070,22 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     // The sky-view LUT is unfiltered; rough lobes average most of the sky, so fade towards the
     // cosine-convolved harmonics along the reflection (Karis-style roughness blend) instead of
     // mirroring the bright Mie halo around the sun onto rough ground.
-    float3 prefiltered = lerp(rdr2_sky(reflected, roughness), sky_irradiance(reflected), smoothstep(0.05, 0.55, roughness));
+    float3 prefiltered = rdr2_sky(reflected, roughness);
+    if (!rdr2_ambient_mapped()) {
+        prefiltered = lerp(prefiltered, sky_irradiance(reflected), smoothstep(0.05, 0.55, roughness));
+    }
     // Horizon occlusion: normal-mapped reflections cannot see sky below the geometric surface.
     float3 geometric = (front_facing ? normalize(input.normal) : -normalize(input.normal));
     float horizon = clamp(1.0 + 1.3 * dot(reflected, geometric), 0.0, 1.0);
     float3 environment = prefiltered * horizon * horizon;
     // The split-sum bias is the Fresnel edge term; authored fresnel strength attenuates it as it does for the sun.
     float edge_strength = (retail_terrain ? 1.0 : fresnel_strength);
-    lit += environment * (f0 * brdf_scale_bias.x + brdf_scale_bias.y * edge_strength * fresnel_f90(f0))
+    float3 reflection = environment * (f0 * brdf_scale_bias.x + brdf_scale_bias.y * edge_strength * fresnel_f90(f0))
         * specular_occlusion(ndotv, ambient_visibility, roughness) * clamp(specular_scale, 0.0, 1.0);
+    if (rdr2_ambient_mapped()) {
+        reflection *= ambient_maps.world.w * rdr2_reflection_kept(reflection, ambient, ndotv, roughness);
+    }
+    lit += reflection;
     lit += (diffuse + specular)
         * rdr2_sun()
         * ndotl

@@ -29,7 +29,7 @@ internal sealed class Rdr2AmbientMap : IDisposable
     private const int Tile = Rdr2AmbientFiles.TileTexels, Column = Rdr2AmbientFiles.VolumeTexels, Reach = Rdr2AmbientFiles.ReachTexels;
     // The atlases' tiles a side, and how many of them are held to each side of the camera's: all but one row and column.
     private const int TilesAcross = 4, VolumesAcross = 8, TileReach = 1, VolumeReach = 3;
-    private const int SkyTexels = 64, MapTexels = 128, NearLightTexels = 256, LightMips = 5;
+    private const int SkyTexels = 64, MapTexels = 128, NearLightTexels = 256, LightMips = 5, ReflectionTexels = 128, ReflectionMips = 5;
     private const uint Layers = 7;
     private const float West = -7680, South = -8192, North = 4096, World = 12288;
     // The maps round the camera move this far at a time: the light map's widest texel, so that what it holds doesn't swim.
@@ -57,7 +57,7 @@ internal sealed class Rdr2AmbientMap : IDisposable
     /// <summary>Whether tiles round the camera are still to be read.</summary>
     internal bool Busy => world is not null || reading is not null;
 
-    /// <summary>What the surfaces read, by Rdr2/ambient_light.hlsl's bindings: the maps and the volumes.</summary>
+    /// <summary>What the surfaces read, by Rdr2/ambient_light.hlsl's bindings: the maps, the volumes and the sky's reflection.</summary>
     internal TextureView[] Views { get; }
 
     internal Buffer Constants { get; }
@@ -101,7 +101,8 @@ internal sealed class Rdr2AmbientMap : IDisposable
         TextureView skyTraced = Map(SkyTexels), sky = Map(SkyTexels), near = Map(MapTexels), whole = Map(MapTexels);
         Texture nearLight = Made(TextureFormat.RGBA16Float, NearLightTexels, NearLightTexels, mips: LightMips, written: true);
         Texture worldLight = Made(TextureFormat.RGBA16Float, MapTexels, MapTexels, mips: LightMips, written: true);
-        Views = [near, whole, volumeBase.CreateView(), volumeSides.CreateView(), volumeEnds.CreateView()];
+        Texture reflection = Made(TextureFormat.RGBA16Float, ReflectionTexels, ReflectionTexels, mips: ReflectionMips, written: true);
+        Views = [near, whole, volumeBase.CreateView(), volumeSides.CreateView(), volumeEnds.CreateView(), reflection.CreateView()];
         Constants = device.CreateBuffer(new BufferDescriptor { Size = Bytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
         Sampler Filtering(AddressMode mode) => device.CreateSampler(new SamplerDescriptor
         {
@@ -195,6 +196,9 @@ internal sealed class Rdr2AmbientMap : IDisposable
             Mips(nearLevels, NearLightTexels);
             Pass("cs_rdr2_ambient_near", MapTexels, ambient, (0, sky), (1, nearLit), (2, near));
         }
+        // What's reflected takes the ground's light from the light map just built.
+        for (int level = 0; level < ReflectionMips; level++)
+            Pass($"cs_rdr2_reflection_{level}", (uint)ReflectionTexels >> level, mip, (1, nearLit), (3, Level(reflection, level)));
         world = Task.Run(() => Quietly(files.ReadWorld));
     }
 

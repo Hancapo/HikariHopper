@@ -8,6 +8,8 @@
 //     round the camera and over the world; then its mips.
 //   - The ambient (CS_AmbientMapCascade0, CS_AmbientMapCascade1): the sky by how open the place is, and what bounces in from
 //     the light map: from below, and from eight ways round, each as far off as the nearest thing that way.
+//   - What a surface reflects (the game's reflection probe, filtered by its prefilter_env_map): the sky alone, over the
+//     ground's light, by how rough the surface is. The game draws the world round the camera into its probe too.
 // The light map takes in the ambient the ambient's worked out from: each is built twice over. The clouds, the lamps the
 // game adds to its light map, and its cloud shadows are left out: the viewer's sky is clear.
 // Put after Rdr2/sky.hlsl and Rdr2/ambient.hlsl.
@@ -61,6 +63,60 @@ float4 ground_open(float3 bent)
     float2 across = bent.xy * 2.0 - 1.0;
     return float4(normalize(float3(across, 1.0 - length(across))), bent.z);
 }
+
+// The light from a way as a reflection meets it: the sky, without its sun and moon, and below the horizon the ground
+// round the camera, as the light map has it on the whole.
+float3 reflected_light(float3 way, float height, float3 ground)
+{
+    float3 sky = rdr2_sky_radiance(normalize(float3(way.xy, max(way.z, 0.0))), height);
+    return lerp(ground, sky, smoothstep(-0.05, 0.05, way.z));
+}
+
+void sky_reflection(uint2 id, uint level)
+{
+    float size = float(128u >> level);
+    float3 n = rdr2_reflection_way((float2(id) + 0.5) / size);
+    float height = abs(dome.atmosphere.heights.w - ambient_maps.middle.z);
+    // The light map holds a third of what the ground sends back.
+    float3 ground = map_in.SampleLevel(ambient_clamp, (float2)0.5, 4.0).rgb * (RDR2_AMBIENT_SCALE / 0.3);
+    float roughness = float(level) / (RDR2_REFLECTION_MIPS - 1.0);
+    float alpha = roughness * roughness;
+    float3 side = normalize(abs(n.z) < 0.99 ? cross(n, float3(0.0, 0.0, 1.0)) : cross(n, float3(1.0, 0.0, 0.0)));
+    float3 other = cross(n, side);
+    float3 sum = (float3)0.0;
+    float weight = 0.0;
+    uint count = (level == 0u ? 1u : 64u);
+    for (uint i = 0u; i < count; i++) {
+        // Ways round GGX's half vectors, for a surface seen straight on.
+        float across = (float(i) + (level == 0u ? 0.0 : 0.5)) / float(count);
+        float bearing = rdr2_radical_inverse(i) * 6.2831853;
+        float up = sqrt((1.0 - across) / (1.0 + (alpha * alpha - 1.0) * across));
+        float out_there = sqrt(max(1.0 - up * up, 0.0));
+        float3 h = side * (out_there * cos(bearing)) + other * (out_there * sin(bearing)) + n * up;
+        float3 way = reflect(-n, h);
+        float facing = dot(way, n);
+        if (facing > 0.0) {
+            sum += reflected_light(way, height, ground) * facing;
+            weight += facing;
+        }
+    }
+    map_out[id] = float4(sum / (weight * RDR2_AMBIENT_SCALE), 1.0);
+}
+
+[numthreads(8, 8, 1)]
+void cs_rdr2_reflection_0(uint3 id : SV_DispatchThreadID) { sky_reflection(id.xy, 0u); }
+
+[numthreads(8, 8, 1)]
+void cs_rdr2_reflection_1(uint3 id : SV_DispatchThreadID) { sky_reflection(id.xy, 1u); }
+
+[numthreads(8, 8, 1)]
+void cs_rdr2_reflection_2(uint3 id : SV_DispatchThreadID) { sky_reflection(id.xy, 2u); }
+
+[numthreads(8, 8, 1)]
+void cs_rdr2_reflection_3(uint3 id : SV_DispatchThreadID) { sky_reflection(id.xy, 3u); }
+
+[numthreads(8, 8, 1)]
+void cs_rdr2_reflection_4(uint3 id : SV_DispatchThreadID) { sky_reflection(id.xy, 4u); }
 
 float3 key_way()
 {
