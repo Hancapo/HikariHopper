@@ -73,6 +73,10 @@ public partial class MenuRow : UserControl
             new WindowShortcut("Ctrl+V", () => Bridge?.FilesShown == true, () => _ = Bridge?.Paste()),
             new WindowShortcut("Ctrl+Shift+C", () => Bridge is { HasSelection: true, InWorld: false }, () => Bridge?.CopySelectedPath()),
             new WindowShortcut("Ctrl+Shift+E", () => Bridge?.CanShowInExplorer == true, () => Bridge?.ShowInExplorer()),
+            // The world's changes, from its panels as from its view.
+            new WindowShortcut("Ctrl+Z", () => World?.CanUndo == true, () => World?.Undo()),
+            new WindowShortcut("Ctrl+Y", () => World?.CanRedo == true, () => World?.Redo()),
+            new WindowShortcut("Ctrl+Shift+Z", () => World?.CanRedo == true, () => World?.Redo()),
             // A game with a world: its tab's other side.
             new WindowShortcut("F6", () => Bridge?.HasWorld == true, () => Bridge?.ToggleFace()));
     }
@@ -207,6 +211,8 @@ public partial class MenuRow : UserControl
         menus[EditButton].Items.OfType<RetroMenuItem>().First(item => item.Tag is "UndoTextures").Text =
             undo.Length == 0 ? "Undo" : $"Undo {char.ToLowerInvariant(undo[0])}{undo[1..]}";
         RefreshViewerItems();
+        foreach (RetroMenuItem item in menus[EditButton].Items.OfType<RetroMenuItem>().Where(item => item.Tag is "UndoWorld" or "RedoWorld"))
+            item.IsEnabled = item.Tag is "UndoWorld" ? World?.CanUndo == true : World?.CanRedo == true;
         RetroMenu menu = menus[button];
         // Over a world or a model, a window of its own, as the viewers' menus are: the 3D view is a native window, which
         // would cover a menu drawn in the main window, so it would have to hide while the menu is open.
@@ -314,6 +320,17 @@ public partial class MenuRow : UserControl
     private void OnPasteImage(object? sender, RoutedEventArgs e) => _ = Textures?.RequestPasteImage();
 
     private void OnRemoveDuplicates(object? sender, RoutedEventArgs e) => Textures?.RemoveDuplicatesByName();
+
+    // ---- The world's own commands, while the tab shows it ----
+
+    /// <summary>The view of the active tab's world; set by the screen, which has it.</summary>
+    internal Func<WorldView?>? WorldShown { get; set; }
+
+    private WorldView? World => Bridge?.InWorld == true ? WorldShown?.Invoke() : null;
+
+    private void OnUndoWorld(object? sender, RoutedEventArgs e) => World?.Undo();
+
+    private void OnRedoWorld(object? sender, RoutedEventArgs e) => World?.Redo();
 
     // ---- A model's or a text's own commands, on its tab ----
 

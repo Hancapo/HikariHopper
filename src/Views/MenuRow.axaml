@@ -69,6 +69,10 @@
       <c:RetroMenuItem Text="Remove duplicates by name" IconName="copy-x" IsVisible="{Binding ActiveBridge.IsTextureTab}"
                        IsEnabled="{Binding ActiveBridge.TextureViewer.CanRemoveDuplicates}" Triggered="OnRemoveDuplicates" />
       <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsTextureTab}" />
+      <!-- While the tab shows its world, the changes made there. -->
+      <c:RetroMenuItem Tag="UndoWorld" Text="Undo" IconName="undo-2" ShortcutText="Ctrl+Z" IsVisible="{Binding ActiveBridge.InWorld}" Triggered="OnUndoWorld" />
+      <c:RetroMenuItem Tag="RedoWorld" Text="Redo" IconName="redo-2" ShortcutText="Ctrl+Y" IsVisible="{Binding ActiveBridge.InWorld}" Triggered="OnRedoWorld" />
+      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.InWorld}" />
       <!-- On a model's or a text's tab, its changes. -->
       <c:RetroMenuItem Tag="Viewer:Edit" Text="Undo" IconName="undo-2" ShortcutText="Ctrl+Z" IsVisible="{Binding ActiveBridge.HasViewer}" Triggered="OnViewerItem" />
       <c:RetroMenuItem Tag="Viewer:Edit" Text="Redo" IconName="redo-2" ShortcutText="Ctrl+Y" IsVisible="{Binding ActiveBridge.HasViewer}" Triggered="OnViewerItem" />

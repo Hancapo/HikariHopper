@@ -400,7 +400,7 @@ public sealed class MapEditingTests : ExplorerTestBase
                 panel.Field(field).Editor!.Text = text;
                 window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             }
-            void Undo() => world.Toolbar.Undo.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            void Undo() => world.Undo();
             // It comes with the maps' panel, until it's chosen otherwise.
             WorldToolSettings.Maps = true;
             Assert.True(panel.IsVisible);
@@ -435,7 +435,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             for (int i = 0; i < 4; i++)
                 Undo();
             Assert.Equal((new Vector3(10, 0, 0), 60f, false), (bench.Transform.Translation, bench.Values.Distance, bench.Changed));
-            Assert.False(world.Toolbar.Undo.IsEnabled);
+            Assert.False(world.CanUndo);
             Assert.Equal(10f, Number(ObjectField.PositionX));
 
             // Dragged, it goes along, and is one step to undo.
@@ -588,7 +588,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             world.Delete(maps.Maps[1].Objects[0]);
             Assert.Single(maps.Maps[1].Objects);
             Assert.True(tab.MapsFailed);
-            world.Toolbar.Undo.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            world.Undo();
             Assert.Same(bench, area.Objects[0]);
 
             // Closed, one moved stands where the game has it.
@@ -1173,7 +1173,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             Assert.Equal(3, map.Objects.Count);
             Assert.True(Vector3.Distance(right.Transformed(map.Objects[2].Transform).Center, new(4, 0, 1)) < .001f);
             world.StopPlacing();
-            world.Toolbar.Undo.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            world.Undo();
             Assert.Equal(2, map.Objects.Count);
             // Start a fresh placement on the open end under the pointer, with no triangle at its centre.
             TestWait.Until(() => { Frame(); return renderer.WorldDrawnCount == 2; }, "the joined pair");
@@ -1261,9 +1261,9 @@ public sealed class MapEditingTests : ExplorerTestBase
             DragFromOrigin(world, renderer);
             Assert.True(MathF.Abs(bench.Transform.Translation.X) > .2f);
 
-            world.Toolbar.Undo.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            world.Undo();
             Assert.Equal(Vector3.Zero, bench.Transform.Translation);
-            world.Toolbar.Undo.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            world.Undo();
             Assert.Empty(map.Objects);
             Assert.Null(renderer.WorldPicked);
             Renderer(world.Viewport) = null;
@@ -1335,7 +1335,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             Assert.True(world.Toolbar.Place.IsEnabled);
             Assert.Equal([new(1, 2, 3), new(9, 9, 1)], Stand());
             Assert.Equal(10, 2 * MathF.Acos(benches[1].Rotation.W) * 180 / MathF.PI, 1);
-            void Undo() => world.Toolbar.Undo.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            void Undo() => world.Undo();
             Undo();
             Assert.Equal([new(1, 2, 3), new(5, 2, 3)], Stand());
 
@@ -1419,15 +1419,32 @@ public sealed class MapEditingTests : ExplorerTestBase
             Assert.Null(renderer.WorldPicked);
             Assert.DoesNotContain(bench, map.Objects);
             void Press(ChromeToolButton button) => button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            Press(world.Toolbar.Undo);
+            world.Undo();
             Assert.Same(bench, map.Objects[0]);
-            Press(world.Toolbar.Undo);
-            Press(world.Toolbar.Undo);
+            // From the Edit menu, or by its keys with the keyboard in a panel.
+            MenuRow menus = Find<MenuRow>(window);
+            string Edit(string? choose = null)
+            {
+                menus.Toggle(menus.EditButton);
+                TestWait.Pump(50);
+                RetroMenuItem[] items = [.. menus.MenuFor(menus.EditButton).Items.OfType<RetroMenuItem>().Where(item => item.IsVisible && item.Text is "Undo" or "Redo")];
+                string can = string.Join(", ", items.Where(item => item.IsVisible).Select(item => $"{item.Text} {item.IsEnabled}"));
+                if (choose is not null)
+                    items.First(item => item.IsVisible && item.Text == choose).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+                else
+                    menus.Toggle(menus.EditButton);
+                TestWait.Pump(50);
+                return can;
+            }
+            Assert.Equal("Undo True, Redo True", Edit("Undo"));
+            Assert.Single(map.Objects);
+            window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
             Assert.Empty(map.Objects);
-            Assert.False(world.Toolbar.Undo.IsEnabled);
+            Assert.False(world.CanUndo);
+            Assert.Equal("Undo False, Redo True", Edit());
             Assert.False(address.MapsBox.IsVisible);
-            Press(world.Toolbar.Redo);
-            Press(world.Toolbar.Redo);
+            world.Redo();
+            world.Redo();
             Assert.Equal(2, map.Objects.Count);
 
             // Renamed in its row.
@@ -1630,18 +1647,18 @@ public sealed class MapEditingTests : ExplorerTestBase
                 Assert.Equal(before, now, .001f);
             Assert.Equal(placed[2].Transform, renderer.WorldTransformOf(placed[2].Node, -1));
             void Press(ChromeToolButton button) => button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            Press(world.Toolbar.Undo);
+            world.Undo();
             Assert.Equal([-2, 0, 2, 9], Where());
-            Assert.False(world.Toolbar.Undo.IsEnabled);
+            Assert.False(world.CanUndo);
             Assert.Equal("0,1,2", Picked());
 
             // Deleted, all of them go, and one undo has them back in their places.
             Click(placed[3], KeyModifiers.Control);
             window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
             Assert.Equal((0, 0, ""), (park.Objects.Count, street.Objects.Count, Picked()));
-            Press(world.Toolbar.Undo);
+            world.Undo();
             Assert.Equal(placed, park.Objects.Concat(street.Objects));
-            Assert.False(world.Toolbar.Undo.IsEnabled);
+            Assert.False(world.CanUndo);
 
             // Escape lets go of all of them; the menu of several is about them all.
             Click(placed[0]);

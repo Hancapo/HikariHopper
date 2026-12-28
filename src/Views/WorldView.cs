@@ -123,8 +123,6 @@ internal sealed partial class WorldView : UserControl
             else
                 StartMoving();
         };
-        Toolbar.UndoRequested += Undo;
-        Toolbar.RedoRequested += Redo;
         Strip = new WorldValuesStrip();
         browserTab.Click += (_, _) => Shortcut('O');
         mapsTab.Click += (_, _) => Shortcut('M');
@@ -655,8 +653,6 @@ internal sealed partial class WorldView : UserControl
             Strip.Show(selectionName, Middle, Picks.Count > 1);
         Toolbar.Frame.IsEnabled = Toolbar.Place.IsEnabled = picked is not null;
         Toolbar.ShowMoving(Moving);
-        Toolbar.Undo.IsEnabled = edits.CanUndo;
-        Toolbar.Redo.IsEnabled = edits.CanRedo;
         ShowProperties();
     }
 
@@ -805,8 +801,14 @@ internal sealed partial class WorldView : UserControl
             return (pick.Node, pick.Instance, (Matrix4x4?)(maps?.Find(pick.Node)?.Allowed(at) ?? at));
         })]);
 
+    /// <summary>Whether there's a change to take back, or something following the pointer to send back.</summary>
+    internal bool CanUndo => Moving || edits.CanUndo;
+
+    /// <summary>Whether there's a change undone to make again.</summary>
+    internal bool CanRedo => !Moving && edits.CanRedo;
+
     /// <summary>Takes back the last change: what it moved goes where it stood before.</summary>
-    private void Undo()
+    internal void Undo()
     {
         Properties.FinishTyping();
         // Not put down yet, it only goes back.
@@ -820,7 +822,7 @@ internal sealed partial class WorldView : UserControl
     }
 
     /// <summary>Makes the last change undone again.</summary>
-    private void Redo()
+    internal void Redo()
     {
         Properties.FinishTyping();
         // Not put down yet, it only goes back.

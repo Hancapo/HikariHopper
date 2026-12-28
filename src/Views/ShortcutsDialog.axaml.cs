@@ -104,6 +104,7 @@ public partial class ShortcutsDialog : ModalSheet
             new("G G", "Move the selection by pointer"),
             new("Ctrl+click", "Select several"),
             new("F", "Frame the selection"),
+            new("Ctrl+Z · Ctrl+Y", "Undo or redo"),
             new("T", "Show or hide the tools"),
             new("O · M · P", "Asset Browser, maps, properties"),
             new("W A S D · Q E", "Fly with the tools hidden"),
