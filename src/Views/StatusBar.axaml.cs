@@ -12,8 +12,8 @@ public partial class StatusBar : UserControl
     public StatusBar()
     {
         InitializeComponent();
-        FaceSwitch.Sides.Add(new Controls.SwitchSide { Icon = "folder", Width = 28, IconSize = 13, Label = "Files", ToolTip = "Files  F6" });
-        FaceSwitch.Sides.Add(new Controls.SwitchSide { Icon = "globe", Width = 28, IconSize = 13, Label = "World", ToolTip = "World  F6" });
+        FaceSwitch.Sides.Add(new Controls.SwitchSide { Icon = "folder", Width = 28, IconSize = 13, Label = "Files", ToolTip = "Files" });
+        FaceSwitch.Sides.Add(new Controls.SwitchSide { Icon = "globe", Width = 28, IconSize = 13, Label = "World", ToolTip = "World" });
         FaceSwitch.RefreshSides();
         FaceSwitch.SideRequested += (_, index) =>
         {
@@ -31,7 +31,7 @@ public partial class StatusBar : UserControl
         Avalonia.Automation.AutomationProperties.SetName(Dial, "Time of day");
         // The World side's toolbar, shown or hidden for every tab.
         ToolbarButton.Click += (_, _) => Core.WorldToolSettings.Toolbar = !Core.WorldToolSettings.Toolbar;
-        Controls.ThemedToolTip.Set(ToolbarButton, "Toolbar  T");
+        Controls.ThemedToolTip.Set(ToolbarButton, "Toolbar");
         AttachedToVisualTree += (_, _) => Core.WorldToolSettings.Changed += Refresh;
         DetachedFromVisualTree += (_, _) => Core.WorldToolSettings.Changed -= Refresh;
         // GTA V's DLC level, in a menu above its button.

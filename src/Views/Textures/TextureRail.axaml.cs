@@ -49,7 +49,7 @@ public partial class TextureRail : UserControl
         FiltersButton.Click += (_, _) => FiltersRequested?.Invoke(this, EventArgs.Empty);
         ThemedToolTip.Set(FiltersButton, "Filter by format, resolution, alpha, mipmaps or changes");
         SortButton.Click += (_, _) => OpenSortMenu();
-        ThemedToolTip.Set(ClearButton, "Clear search (Esc)");
+        ThemedToolTip.Set(ClearButton, "Clear search");
         ThemedToolTip.Set(SortButton, "Sort textures");
         contextMenu.ResizeRequested += (_, _) => ResizeRequested?.Invoke(this, EventArgs.Empty);
         contextMenu.PowerOfTwoRequested += (_, _) => PowerOfTwoRequested?.Invoke(this, EventArgs.Empty);

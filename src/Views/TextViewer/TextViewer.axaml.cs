@@ -96,13 +96,13 @@ public partial class TextViewer : UserControl, IModalContent
         AddHandler(KeyDownEvent, OnShortcut, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(PointerWheelChangedEvent, OnWheel, Avalonia.Interactivity.RoutingStrategies.Tunnel);
 
-        ThemedToolTip.Set(WrapButton, "Wrap long lines  (Alt+Z)");
-        ThemedToolTip.Set(ZoomOutButton, "Smaller text  (Ctrl+−)");
-        ThemedToolTip.Set(ZoomInButton, "Larger text  (Ctrl++)");
-        ThemedToolTip.Set(ZoomButton, "Actual size  (Ctrl+0)");
-        ThemedToolTip.Set(CopyButton, "Copy the selection, or the whole file  (Ctrl+C)");
-        ThemedToolTip.Set(PreviousButton, "Previous match  (Shift+F3)");
-        ThemedToolTip.Set(NextButton, "Next match  (F3)");
+        ThemedToolTip.Set(WrapButton, "Wrap long lines");
+        ThemedToolTip.Set(ZoomOutButton, "Smaller text");
+        ThemedToolTip.Set(ZoomInButton, "Larger text");
+        ThemedToolTip.Set(ZoomButton, "Actual size");
+        ThemedToolTip.Set(CopyButton, "Copy the selection, or the whole file");
+        ThemedToolTip.Set(PreviousButton, "Previous match");
+        ThemedToolTip.Set(NextButton, "Next match");
 
         EncodingText.Text = document.Encoding;
         FormatText.Text = document.FormatName;

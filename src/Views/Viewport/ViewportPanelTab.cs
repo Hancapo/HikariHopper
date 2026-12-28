@@ -23,7 +23,7 @@ internal sealed class ViewportPanelTab : ToggleButton
 
     static ViewportPanelTab() => AffectsRender<ViewportPanelTab>(IsCheckedProperty, IsPointerOverProperty, IsPressedProperty);
 
-    public ViewportPanelTab(Dock edge, string title, string icon, string? shortcut = null)
+    public ViewportPanelTab(Dock edge, string title, string icon)
     {
         this.edge = edge;
         this.title = title;
@@ -32,7 +32,7 @@ internal sealed class ViewportPanelTab : ToggleButton
         Width = edge == Dock.Bottom ? length : Thickness;
         Height = edge == Dock.Bottom ? Thickness : length;
         AutomationProperties.SetName(this, title);
-        ThemedToolTip.Set(this, shortcut is null ? title : $"{title}  {shortcut}");
+        ThemedToolTip.Set(this, title);
     }
 
     public ViewportOverlay Over(ViewportHost viewport) => edge switch

@@ -26,10 +26,10 @@ public partial class NavigationBar : UserControl
         InitializeComponent();
         BookmarkButton.Click += (_, _) => ToggleBookmark();
         SaveMapsButton.Click += (_, _) => _ = SaveMapsDialog.Save(this, Bridge?.Maps, direct: false);
-        ThemedToolTip.Set(BackButton, "Back  Alt+Left");
-        ThemedToolTip.Set(ForwardButton, "Forward  Alt+Right");
-        ThemedToolTip.Set(UpButton, "Up one level  Backspace");
-        ThemedToolTip.Set(SaveMapsButton, "Save maps  Ctrl+S");
+        ThemedToolTip.Set(BackButton, "Back");
+        ThemedToolTip.Set(ForwardButton, "Forward");
+        ThemedToolTip.Set(UpButton, "Up one level");
+        ThemedToolTip.Set(SaveMapsButton, "Save maps");
         PointerClick.Attach(RootSegment, _ => OnRootClicked(), () => Bridge?.HasWorkspace == true);
         ViewModeSwitch.SideRequested += (_, side) => Bridge?.SetViewMode(side == 1 ? "grid" : "list");
         // Its room set before it is shown, so the first width isn't animated to.
@@ -64,7 +64,7 @@ public partial class NavigationBar : UserControl
         ThemedToolTip.Set(WildcardToggle, "Wildcards: * for any run of characters, ? for one; on by itself with either");
         ThemedToolTip.Set(RegexToggle, "Regular expression");
         ThemedToolTip.Set(SubfoldersToggle, "Include subfolders: everything under this folder, inside RPFs too");
-        ThemedToolTip.Set(EndSearchButton, "Leave search · Esc");
+        ThemedToolTip.Set(EndSearchButton, "Leave search");
         ThemedToolTip.Set(SearchFiltersButton, "Filter search results by file type and size");
         // The query and the folder's box keep clear of what sits at their ends, however wide the scope's name.
         SearchTools.SizeChanged += (_, _) => FitTrailingSpace();
@@ -252,7 +252,7 @@ public partial class NavigationBar : UserControl
         BookmarkButton.Foreground = saved ? Ui.Theme.Brass : Ui.Theme.TextDim;
         string action = saved ? "Remove bookmark" : "Bookmark this location";
         AutomationProperties.SetName(BookmarkButton, action);
-        ThemedToolTip.Set(BookmarkButton, action + "  (Ctrl+D)");
+        ThemedToolTip.Set(BookmarkButton, action);
     }
 
     private void RefreshSegments()
@@ -493,9 +493,9 @@ public partial class NavigationBar : UserControl
     /// <summary>Each scope's icon, one word, and what it covers, which its menu item says as a tooltip.</summary>
     private static readonly (ViewModels.SearchScope Scope, string Icon, string Name, string Covers)[] Scopes =
     [
-        (ViewModels.SearchScope.Folder, "folder", "Folder", "This folder; its subfolders too with the toggle in the box · Ctrl+F"),
+        (ViewModels.SearchScope.Folder, "folder", "Folder", "This folder; its subfolders too with the toggle in the box"),
         (ViewModels.SearchScope.Archive, "package", "This RPF", "The RPF you're in, nested ones included"),
-        (ViewModels.SearchScope.Everywhere, "house", "Whole game", "Everything in the game · Ctrl+Shift+F"),
+        (ViewModels.SearchScope.Everywhere, "house", "Whole game", "Everything in the game"),
     ];
 
     private ViewModels.SearchScope ShownScope => Bridge is { IsSearching: true } model ? model.SearchScopeValue : ViewModels.SearchScope.Folder;

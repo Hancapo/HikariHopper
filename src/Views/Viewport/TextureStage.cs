@@ -23,7 +23,7 @@ internal sealed class TextureStage : UserControl
         Background = Ui.Theme.AppBg;
         DataContext = textures;
         CloseButton.Click += (_, _) => CloseRequested?.Invoke();
-        ThemedToolTip.Set(CloseButton, "Close  (Esc)");
+        ThemedToolTip.Set(CloseButton, "Close");
         AutomationProperties.SetName(CloseButton, "Close");
         TexturePreviewToolbar tools = preview.DetachToolbar();
         tools.Margin = new Thickness(0, 0, 8, 0);
