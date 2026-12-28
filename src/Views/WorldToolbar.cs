@@ -12,7 +12,7 @@ namespace HikariHopper.Views;
 /// The World side's toolbar. Down the left of its view, <see cref="Tools"/>: select, move, rotate and scale, and
 /// under them the button that has what's selected follow the pointer. Over its top,
 /// this: whether the gizmo follows the world's axes or the placement's own and whether it snaps. At its top right,
-/// <see cref="Camera"/>: the free camera, framing what's selected and how the camera moves.
+/// <see cref="Camera"/>: the free camera and how the camera moves.
 /// Each group is a strip of segments, as the model viewer's tool strip is; the tool in hand and the switches that
 /// are on are pressed in. What it sets is <see cref="WorldToolSettings"/>'s.
 /// </summary>
@@ -45,7 +45,6 @@ internal sealed class WorldToolbar : Border
         OptionsButton = Button("caretDown", "Snap and placement options", () => snapOptions!.Toggle());
         snapOptions = new Dropdown(OptionsButton, () => new WorldSnapOptions());
         row.Children.Add(Group(Orientation.Horizontal, space, snap, OptionsButton));
-        Frame = Button("frame", "Frame the selection", () => FrameRequested?.Invoke());
         free = Button("camera", "Free camera", () => WorldToolSettings.FreeCamera = !WorldToolSettings.FreeCamera);
         free.IconSize = 16;
         CameraOptionsButton = Button("caretDown", "Camera options", () => cameraOptions!.Toggle());
@@ -55,7 +54,7 @@ internal sealed class WorldToolbar : Border
             camera.SpeedEdited += value => SpeedEdited?.Invoke(value);
             return camera;
         });
-        Camera = Group(Orientation.Horizontal, free, Frame, CameraOptionsButton);
+        Camera = Group(Orientation.Horizontal, free, CameraOptionsButton);
         Avalonia.Controls.Documents.TextElement.SetForeground(Camera, Ui.Theme.Text);
         Child = row;
         AttachedToVisualTree += (_, _) =>
@@ -73,9 +72,6 @@ internal sealed class WorldToolbar : Border
 
     /// <summary>Asks for what's selected to follow the pointer, or to go back while it does.</summary>
     public event Action? MoveRequested;
-
-    /// <summary>Asks for what's selected to be framed.</summary>
-    public event Action? FrameRequested;
 
     /// <summary>The camera's speed was dragged or typed, in metres a second.</summary>
     public event Action<float>? SpeedEdited;
@@ -98,9 +94,6 @@ internal sealed class WorldToolbar : Border
 
     /// <summary>Lights that button, or not.</summary>
     public void ShowMoving(bool moving) => Set(Place, moving);
-
-    /// <summary>The button that frames what's selected; enabled while something is.</summary>
-    public ChromeToolButton Frame { get; }
 
     /// <summary>A tool's button; for tests.</summary>
     internal ChromeToolButton ToolButton(WorldTool tool) => tools[tool];
@@ -190,7 +183,6 @@ internal sealed class WorldToolbar : Border
         Set(OptionsButton, OptionsWindow is not null);
         Set(free, WorldToolSettings.FreeCamera);
         Set(CameraOptionsButton, CameraOptionsWindow is not null);
-        Set(Frame, false);
     }
 
     private ChromeToolButton Tool(WorldTool tool, string icon, string tip)

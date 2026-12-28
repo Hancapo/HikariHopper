@@ -1414,7 +1414,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             // Picked in the panel, it's picked in the world, and Delete takes it away; undo and redo go through all of it.
             world.MapsPanel.Click(world.MapsPanel.Lines[1], chevron: false, twice: false);
             Assert.Same(bench.Node, renderer.WorldPicked!.Node);
-            Assert.True(world.Toolbar.Frame.IsEnabled);
+            Assert.True(world.Toolbar.Place.IsEnabled);
             window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
             Assert.Null(renderer.WorldPicked);
             Assert.DoesNotContain(bench, map.Objects);

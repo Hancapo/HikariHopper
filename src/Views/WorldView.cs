@@ -121,7 +121,6 @@ internal sealed partial class WorldView : UserControl
                 ClearSelection();
         };
         Toolbar = new WorldToolbar();
-        Toolbar.FrameRequested += FrameSelection;
         Toolbar.MoveRequested += () =>
         {
             if (Moving)
@@ -711,7 +710,7 @@ internal sealed partial class WorldView : UserControl
         Rendering.WorldPick? picked = Viewport.Renderer?.WorldPicked;
         if (picked is not null && selectionName is not null)
             Strip.Show(selectionName, Middle, Picks.Count > 1);
-        Toolbar.Frame.IsEnabled = Toolbar.Place.IsEnabled = picked is not null;
+        Toolbar.Place.IsEnabled = picked is not null;
         Toolbar.ShowMoving(Moving);
         ShowProperties();
     }
