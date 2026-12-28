@@ -23,15 +23,11 @@ internal sealed class TextureProperties : DetailProperties
 {
     private const double PictureHeight = 158;
 
-    /// <summary>What the picture takes of the properties.</summary>
-    internal const double PictureRoom = PictureHeight + 6;
-
     // As many uses as are listed; the rest are counted.
     private const int MostUses = 4;
 
     private readonly TextureViewerViewModel textures;
     private readonly Image image = new() { Stretch = Stretch.Uniform };
-    private readonly Border picture;
     private readonly TextBlock size = Line(Ui.Theme.TextRow, Ui.Theme.MonoFont), bytes = Note();
     private readonly TextBlock format = Line(Ui.Theme.TextRow, Ui.Theme.MonoFont), mips = Note();
     private readonly StackPanel uses = new();
@@ -41,7 +37,7 @@ internal sealed class TextureProperties : DetailProperties
     {
         this.textures = textures;
         Icon.IconName = "image";
-        picture = new Border
+        var picture = new Border
         {
             Height = PictureHeight, Margin = new Thickness(0, 2, 0, 4), CornerRadius = Ui.Theme.ControlCorner, ClipToBounds = true, Cursor = new Cursor(StandardCursorType.Hand),
             Child = new Panel { Children = { new TextureCheckerboard { CellSize = 10 }, image } },
@@ -95,14 +91,10 @@ internal sealed class TextureProperties : DetailProperties
     /// <summary>What uses it, as listed.</summary>
     internal IReadOnlyList<TextureUse> Uses { get; private set; } = [];
 
-    /// <summary>Whether its picture shows here: not while it's shown large.</summary>
-    public bool PictureShown
+    /// <summary>Whether it's shown large. Its picture stays here, so nothing moves as that opens and closes.</summary>
+    public bool Large
     {
-        set
-        {
-            picture.IsVisible = value;
-            LargeButton.Sunken = !value;
-        }
+        set => LargeButton.Sunken = value;
     }
 
     /// <summary>Lists what uses it on the model.</summary>

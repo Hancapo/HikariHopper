@@ -155,16 +155,10 @@ internal sealed class TexturesPanel : UserControl
     /// <summary>What on the model uses a texture, by its name.</summary>
     public Func<string, IReadOnlyList<TextureUse>>? UsesOf { get; set; }
 
-    /// <summary>The one picked is shown large: its picture here gives its room to the list.</summary>
+    /// <summary>Whether the one picked is shown large.</summary>
     public bool Large
     {
-        get;
-        set
-        {
-            field = value;
-            Properties.PictureShown = !value;
-            split.Less = value ? TextureProperties.PictureRoom : 0;
-        }
+        set => Properties.Large = value;
     }
 
     /// <summary>What uses the one picked is said again: the model is drawn with others now.</summary>

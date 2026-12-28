@@ -30,7 +30,7 @@ public partial class ModelViewer
     private void SetUpTextures()
     {
         Stage = new TextureStage(Textures);
-        Stage.ModelRequested += () => ShowTexture(false);
+        Stage.CloseRequested += () => ShowTexture(false);
         TexturesPanel panel = Details.Textures;
         panel.UsesOf = UsesOf;
         panel.PickChanged += () =>
