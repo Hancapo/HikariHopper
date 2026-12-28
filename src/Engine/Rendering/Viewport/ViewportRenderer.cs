@@ -664,6 +664,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             // Then the families' sub-sampled cut-outs are blended with what is behind them (GTA V's).
             foreach (MaterialFamily family in Families)
                 family.CombineAfterOver(encoder, drawable);
+            BlendTemporal(encoder);
             MeasureFrame(encoder);
             // A game's bloom of its whole frame is what it exposes by too, so it's drawn without the bloom shown.
             if (Bloom || ShownPasses?.BloomWeights is not null)
@@ -698,7 +699,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
                         DepthClearValue = 0,
                     },
                 });
-                solid.SetBindGroup(0, sceneGroup);
+                solid.SetBindGroup(0, SteadyScene);
                 solid.SetPipeline(overlayMeshes);
                 solid.SetBlendConstant(new Color(SolidOpacity, SolidOpacity, SolidOpacity, SolidOpacity));
                 solid.SetVertexBuffer(0, solidBuffer);
@@ -719,7 +720,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
                         DepthClearValue = 0,
                     },
                 });
-                gizmo.SetBindGroup(0, sceneGroup);
+                gizmo.SetBindGroup(0, SteadyScene);
                 gizmo.SetPipeline(gizmoMeshes);
                 gizmo.SetVertexBuffer(0, gizmoBuffer);
                 if (gizmoSolidCount > 0)
@@ -740,7 +741,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
                 {
                     ColorAttachments = [new RenderPassColorAttachment { View = frameView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
                 });
-                lined.SetBindGroup(0, sceneGroup);
+                lined.SetBindGroup(0, SteadyScene);
                 lined.SetPipeline(overlayLines);
                 lined.SetVertexBuffer(0, overlayBuffer);
                 lined.Draw(6, overlayCount);
@@ -760,7 +761,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
                         DepthClearValue = 0,
                     },
                 });
-                bones.SetBindGroup(0, sceneGroup);
+                bones.SetBindGroup(0, SteadyScene);
                 bones.SetPipeline(boneMeshes);
                 bones.SetVertexBuffer(0, boneBuffer);
                 bones.Draw(boneCount);
@@ -808,8 +809,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             origin = Camera.Eye;
         sceneViewProjection = Camera.ViewProjection(aspect, origin);
         sceneCamera.Restore(Camera.Current);
-        var matrix = sceneViewProjection;
-        MemoryMarshal.Write(MemoryMarshal.AsBytes(values), in matrix);
+        MemoryMarshal.Write(MemoryMarshal.AsBytes(values), in sceneViewProjection);
         Span<Vector4> vectors = MemoryMarshal.Cast<float, Vector4>(values[16..]);
         vectors[0] = new Vector4(Camera.Eye, 0);
         vectors[1] = new Vector4(Camera.Forward, 0);
@@ -827,6 +827,9 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         vectors[12] = new Vector4(origin, 0);
         // The window's size, then the HDR target's, which the drawables are drawn at.
         vectors[13] = new Vector4(width, height, hdrWidth, hdrHeight);
+        // Moved a part of a pixel for the temporal anti-aliasing, where the world has it.
+        Matrix4x4 drawn = MoveForTemporal(sceneViewProjection, values);
+        MemoryMarshal.Write(MemoryMarshal.AsBytes(values), in drawn);
         queue.WriteBuffer(sceneBuffer, 0, (ReadOnlySpan<float>)values);
     }
 

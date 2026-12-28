@@ -75,6 +75,12 @@ internal abstract class MaterialFamily(ViewportRenderer renderer)
     /// <summary>Whether its solid surfaces leave their sub-sampled alpha.</summary>
     internal virtual bool LeavesSubSampled => false;
 
+    /// <summary>
+    /// Whether what's blended of it moves by itself (water), which its fragment then says in the second target, for the
+    /// temporal anti-aliasing.
+    /// </summary>
+    internal virtual bool MarksMoving => false;
+
     /// <summary>Whether its solid surfaces leave what the ambient occlusion takes out.</summary>
     internal virtual bool Occludable => false;
 

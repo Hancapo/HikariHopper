@@ -8,6 +8,7 @@ namespace HikariHopper.Games.Rdr2.Rendering.Families;
 // mark the others with their coverage; once the solid surfaces are drawn, before what's blended over them, the HDR pass
 // ends while a copy of the target is blended back into it by its depth (Rdr2/subsample_alpha.hlsl), as the game's
 // PS_SubSampleAlphaSinglePass does, and goes on. The copy goes to the water's copy of the scene, which is made after.
+// Anti-aliased over time, they're dithered over the frames instead, and there is nothing to put together.
 internal sealed partial class Rdr2SurfaceFamily
 {
     private BindGroupLayout? subSampleAlphaLayout;
@@ -57,7 +58,7 @@ internal sealed partial class Rdr2SurfaceFamily
 
     // Whether the world's assets in view, or the model's parts in view, hold an RDR2 cut-out drawn sub-sampled.
     internal override bool CombinesInPass(bool world) => world
-        ? Renderer.WorldSubSampled()
+        ? !Renderer.TemporalShown && Renderer.WorldSubSampled()
         : Renderer.ViewerCutOut(this, shownOnly: true, static material => material is Rdr2SurfaceMaterial { Material.SubSampled: true });
 
     internal override RenderPassEncoder CombineInPass(RenderPassEncoder pass, CommandEncoder encoder)

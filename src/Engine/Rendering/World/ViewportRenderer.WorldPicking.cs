@@ -293,7 +293,7 @@ internal sealed unsafe partial class ViewportRenderer
                 DepthClearValue = 0,
             },
         });
-        pass.SetBindGroup(0, sceneGroup);
+        pass.SetBindGroup(0, SteadyScene);
         // Only the pixel asked for is needed: the view is moved so it's the target's.
         pass.SetViewport(-x, -y, width, height, 0, 1);
         HashSet<WorldAssetKey> under = AssetsUnder(x, y);
@@ -393,7 +393,7 @@ internal sealed unsafe partial class ViewportRenderer
         {
             ColorAttachments = [new RenderPassColorAttachment { View = maskView, LoadOp = LoadOp.Clear, StoreOp = StoreOp.Store, ClearValue = new Color(0, 0, 0, 0) }],
         });
-        masked.SetBindGroup(0, sceneGroup);
+        masked.SetBindGroup(0, SteadyScene);
         masked.SetVertexBuffer(1, pickedInstance!);
         // At the hour it is now, not the one it was picked at: a night-only decal's outline fades with it by day.
         if (pickAssets is not null)
@@ -431,7 +431,7 @@ internal sealed unsafe partial class ViewportRenderer
             ColorAttachments = [new RenderPassColorAttachment { View = frameView!, LoadOp = LoadOp.Load, StoreOp = StoreOp.Store }],
         });
         outlined.SetPipeline(outlinePipeline!);
-        outlined.SetBindGroup(0, sceneGroup);
+        outlined.SetBindGroup(0, SteadyScene);
         outlined.SetBindGroup(1, outlineGroup);
         outlined.Draw(3);
         outlined.End();

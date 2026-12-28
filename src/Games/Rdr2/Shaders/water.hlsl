@@ -141,7 +141,14 @@ float4 shade_water(MaterialVertexOutput input, bool front_facing)
     return float4(max(background * retained + water_light, (float3)0.0), coverage);
 }
 
-float4 fs_rdr2_world_water(MaterialVertexOutput input, bool front : SV_IsFrontFace) : SV_Target0
+// The water, and that it moves (Post/temporal_aa.hlsl).
+struct Rdr2WaterTargets {
+    float4 colour : SV_Target0;
+    float moving : SV_Target1;
+};
+
+Rdr2WaterTargets fs_rdr2_world_water(MaterialVertexOutput input, bool front : SV_IsFrontFace)
 {
-    return shade_water(input, front);
+    Rdr2WaterTargets targets = { shade_water(input, front), 1.0 };
+    return targets;
 }

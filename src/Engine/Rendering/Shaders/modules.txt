@@ -14,6 +14,7 @@ post/bloom = Scene/scene.hlsl Scene/light.hlsl Post/bloom.hlsl
 post/exposure = Scene/scene.hlsl Scene/sky_system.hlsl Post/exposure.hlsl Post/meter_none.hlsl
 post/tonemap = Scene/scene.hlsl Scene/light.hlsl Post/tonemap.hlsl Post/grade_none.hlsl
 post/cmaa2 = Post/cmaa2.hlsl
+post/temporal-aa = Scene/scene.hlsl Post/temporal_aa.hlsl
 post/present = Post/present.hlsl
 
 world/shadow = World/world_instances.hlsl World/world_shadow.hlsl

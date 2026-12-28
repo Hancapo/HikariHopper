@@ -549,4 +549,81 @@ public sealed class Rdr2SkyTests
             Assert.NotEqual(local, Shown(.5f, .9f, true));
         }
     }
+
+    [Fact]
+    public void The_frames_are_drawn_all_over_the_pixel_and_weighed_by_how_near_its_middle_they_are()
+    {
+        Vector2[] offsets = [.. Enumerable.Range(0, ViewportRenderer.TemporalSteps).Select(ViewportRenderer.TemporalOffset)];
+        Assert.Equal(offsets.Length, offsets.Distinct().Count());
+        Assert.All(offsets, offset => Assert.True(MathF.Abs(offset.X) <= .5f && MathF.Abs(offset.Y) <= .5f, $"{offset}"));
+        // As often to one side as to the other, or the image would move.
+        Assert.InRange(offsets.Average(offset => offset.X), -.05f, .05f);
+        Assert.InRange(offsets.Average(offset => offset.Y), -.05f, .05f);
+        Assert.Equal([0, 0, 0, 0, 1, 0, 0, 0, 0], ViewportRenderer.TemporalWeights(Vector2.Zero));
+        // Drawn towards the bottom right, the middle pixel's sample is there, and the one before it nearer than the one after.
+        float[] moved = ViewportRenderer.TemporalWeights(new Vector2(.4f, 0));
+        Assert.Equal(1, moved.Sum(), 5);
+        Assert.True(moved[4] > moved[5] && moved[5] > moved[3], string.Join(' ', moved));
+    }
+
+    [Fact]
+    public void A_worlds_frames_blend_over_time_and_come_to_rest_with_the_camera()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            const int Width = 64, Height = 32;
+            var renderer = new ViewportRenderer(gpu);
+            HikariHopper.Gpu.Texture target = gpu.Device.CreateTexture(new HikariHopper.Gpu.TextureDescriptor
+            {
+                Usage = HikariHopper.Gpu.TextureUsage.RenderAttachment | HikariHopper.Gpu.TextureUsage.CopySrc,
+                Dimension = HikariHopper.Gpu.TextureDimension.D2,
+                Size = new HikariHopper.Gpu.Extent3D(Width, Height, 1),
+                Format = renderer.PresentFormat,
+                MipLevelCount = 1,
+                SampleCount = 1,
+            });
+            renderer.Resize(Width, Height);
+            renderer.WorldShown = true;
+            renderer.Camera.Frame(new Vector3(0, 0, 100), 20);
+            renderer.Camera.Free = true;
+            renderer.SetTime(12);
+            uint Sky()
+            {
+                renderer.RenderTo(target.CreateView());
+                return GtaSkyTests.Pixel(gpu, target, Width / 2, 2);
+            }
+            // Another game's world, or a model: as it was.
+            Sky();
+            Assert.False(renderer.TemporalShown);
+            Assert.Equal(0, renderer.TemporalFrames);
+            renderer.ShowWorldPasses(new Rdr2WorldPasses(renderer, Rdr2SkyTests.Sky(("postfx_exposure_min", [-20]), ("postfx_exposure_max", [32]))));
+            gpu.Device.PushErrorScope(HikariHopper.Gpu.ErrorFilter.Validation);
+            uint before = 0;
+            for (int i = 0; i < 20; i++)
+                before = Sky();
+            Assert.True(renderer.TemporalShown);
+            Assert.Equal(20, renderer.TemporalFrames);
+            Assert.Equal(before, Sky());
+            // Turned, cut to somewhere else and resized: the history's found again, or let go of.
+            renderer.Camera.Place(new Vector3(0, 0, 100), .3f, -.2f);
+            Sky();
+            renderer.Camera.Place(new Vector3(5000, 0, 300), .3f, -.2f);
+            Sky();
+            renderer.Resize(Width, Height / 2);
+            renderer.Resize(Width, Height);
+            Sky();
+            // Without anti-aliasing, the sky's the same but for the last step of the display's.
+            uint blended = Sky();
+            renderer.Antialiasing = false;
+            uint plain = Sky();
+            Assert.False(renderer.TemporalShown);
+            for (int shift = 0; shift < 24; shift += 8)
+                Assert.InRange((int)(plain >> shift & 0xFF) - (int)(blended >> shift & 0xFF), -3, 3);
+            var (type, message) = gpu.Device.PopErrorScopeSync(5_000_000_000);
+            Assert.True(type == HikariHopper.Gpu.ErrorType.NoError, message);
+            renderer.Dispose();
+            target.Destroy();
+        }
+    }
 }

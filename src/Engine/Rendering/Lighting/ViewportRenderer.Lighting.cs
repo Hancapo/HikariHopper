@@ -387,6 +387,7 @@ internal sealed unsafe partial class ViewportRenderer
             lighting.HdrResized();
         CreateWaterTargets();
         CreateSubSampledTargets();
+        DropTemporalTargets();
         CreateAmbientOcclusionTargets();
         CreateBloomChain();
         foreach (ToneMapPass pass in toneMapPasses)

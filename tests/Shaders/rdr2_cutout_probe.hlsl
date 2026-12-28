@@ -3,13 +3,14 @@
 // fs_main does it, by Rdr2/cutout.hlsl's own functions (put before this).
 
 struct Probe {
+    // Its colour, and the frame's number for a cut-out anti-aliased over time.
     float4 colour;
     // The pixels it covers: x0, y0, x1, y1, the far ones excluded.
     float4 rect;
     float depth;
     float alpha;
     uint flags;
-    // 0 a solid surface, 1 a sub-sampled cut-out.
+    // 0 a solid surface, 1 a sub-sampled cut-out, 2 one anti-aliased over time.
     uint cutout;
 };
 
@@ -28,6 +29,12 @@ float4 fs_probe(float4 position : SV_Position) : SV_Target0
         discard;
     }
     if (probe.cutout == 0u) {
+        return float4(probe.colour.rgb, 1.0);
+    }
+    if (probe.cutout == 2u) {
+        if (rdr2_dither_drops(position.xy, 0.0, probe.alpha, (uint)probe.colour.a)) {
+            discard;
+        }
         return float4(probe.colour.rgb, 1.0);
     }
     if (rdr2_sub_sample_drops(position.xy, probe.alpha, probe.flags)) {

@@ -315,6 +315,19 @@ internal sealed class Rdr2Sky
     private float[]? bloomWeights;
 
     /// <summary>
+    /// How the game blends its frames over time (visualsettings.dat's temporalaa.*). How much they're sharpened is the
+    /// viewer's own: the game's image is soft.
+    /// </summary>
+    public TemporalAntialiasing Temporal => temporal ??= new(visuals.Get("temporalaa.convergenceTime", .15f), visuals.Get("temporalaa.convergenceTimeFar", 1),
+        visuals.Get("temporalaa.convergenceTimeDepthMin", 0), visuals.Get("temporalaa.convergenceTimeDepthMax", 250),
+        visuals.Get("temporalaa.waterConvergenceTime", .05f), visuals.Get("temporalaa.waterConvergenceTimeFar", .35f),
+        visuals.Get("temporalaa.waterBlendDepthMin", 3), visuals.Get("temporalaa.waterBlendDepthMax", 150),
+        visuals.Get("temporalaa.varianceGammaMax", 1.25f), visuals.Get("temporalaa.varianceGammaResponsive", .9f),
+        visuals.Get("temporalaa.varianceAntiFlickerLumMin", .3f), visuals.Get("temporalaa.varianceAntiFlickerLumMax", .4f));
+
+    private TemporalAntialiasing? temporal;
+
+    /// <summary>
     /// How the game grades its frame at an hour (Rdr2Grading.cs, Rdr2/grade.hlsl): the timecycle's colour correction (its
     /// cut-off at least 0.0001, as the game takes it), shift and desaturation for the levels table; the weather tables'
     /// weights for the climate (at postfx_weather_color_correction); the scotopic colour with its blue shift's intensity,

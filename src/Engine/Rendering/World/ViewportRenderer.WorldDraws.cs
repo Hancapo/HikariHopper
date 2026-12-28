@@ -328,7 +328,7 @@ internal sealed unsafe partial class ViewportRenderer
                         Alpha = new BlendComponent { Operation = BlendOperation.Add, SrcFactor = BlendFactor.One, DstFactor = BlendFactor.OneMinusSrcAlpha },
                     } : null,
                     WriteMask = ColorWriteMask.All,
-                }, subSampled: !blend && family.LeavesSubSampled,
+                }, subSampled: blend ? !decal && family.MarksMoving : family.LeavesSubSampled,
                     // The solid surfaces leave what the ambient occlusion takes out; water and the blended don't.
                     occludable: !blend && family.Occludable),
             },
