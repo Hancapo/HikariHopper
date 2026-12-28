@@ -13,7 +13,7 @@ internal abstract class SceneMaterial
     /// The bytes the largest of any game's materials' values take (RDR2's), which a world's asset is charged for each of
     /// its materials before they're up.
     /// </summary>
-    internal const int LargestUniformBytes = 560;
+    internal const int LargestUniformBytes = 576;
 
     /// <summary>Its shader's name.</summary>
     public string Shader { get; protected init; } = "";

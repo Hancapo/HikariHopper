@@ -18,6 +18,19 @@
 static const uint RDR2_SUB_SAMPLED = 256u;
 static const uint RDR2_TREE_CUTOUT = 512u;
 
+// And the ground's litter (standard_cutout_hbb), cut out by its texture's alpha and its vertices' together.
+static const uint RDR2_VERTEX_CUTOUT = 4096u;
+
+// A surface's alpha, from its texture's and its vertices' where its program reads them. The litter shows where the two add
+// up to one, as its programs have it, so it thins out to its best covered bits; its edge is as wide here as a texture's.
+float rdr2_vertex_alpha(float alpha, float vertex_alpha, uint flags)
+{
+    if ((flags & RDR2_VERTEX_CUTOUT) != 0u) {
+        return (alpha > 0.0 ? saturate((alpha + vertex_alpha - 1.0) * 4.0 + 0.5) : 0.0);
+    }
+    return (((flags >> 3u) & 3u) == 2u ? alpha * vertex_alpha : alpha);
+}
+
 bool rdr2_sub_sampled(uint flags)
 {
     return (flags & RDR2_SUB_SAMPLED) != 0u;

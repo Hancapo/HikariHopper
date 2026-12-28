@@ -40,9 +40,7 @@ MaskedOutput vs_rdr2_shadow(float3 position : LOC0, float2 uv : LOC3, float4 col
 void fs_rdr2_shadow(MaskedOutput input)
 {
     float alpha = base_texture.Sample(material_sampler, input.uv).a * material.base_colour_factor.a;
-    if (((material.flags.w >> 3u) & 3u) == 2u) {
-        alpha *= input.alpha;
-    }
+    alpha = rdr2_vertex_alpha(alpha, input.alpha, material.flags.w);
     if (!rdr2_cutout_casts(alpha, material.flags.w, material.emission_alpha_layers.y)) {
         discard;
     }

@@ -16,7 +16,7 @@ namespace HikariHopper.Games.Rdr2.Rendering;
 internal sealed class Rdr2Material
 {
     /// <summary>The bytes of Rdr2/surface.hlsl's MaterialUniforms.</summary>
-    public const int UniformBytes = 560;
+    public const int UniformBytes = 576;
 
     /// <summary>The texture slots, as Rdr2/surface.hlsl binds them (slot + 2).</summary>
     public const int Slots = 24;
@@ -57,6 +57,9 @@ internal sealed class Rdr2Material
     // Rdr2/material.hlsl's: a tree's material, whose leaves let light through, and a far tree's (trees_lod).
     internal const uint TreeFlag = 1024, FarTreeFlag = 2048;
 
+    // Rdr2/cutout.hlsl's RDR2_VERTEX_CUTOUT: the ground's litter, cut out by its texture's alpha and its vertices' together.
+    internal const uint VertexCutoutFlag = 4096;
+
     /// <summary>The alpha mode Rdr2/surface.hlsl reads: 0 opaque, 1 cut out, 2 blended.</summary>
     public int AlphaMode => (int)(Floats[11] + .5f);
 
@@ -80,8 +83,25 @@ internal sealed class Rdr2Material
         foreach (int offset in new[] { 28, 32, 44, 60, 64, 68, 72, 80, 100, 104 })
             for (int i = 0; i < 4; i++)
                 f[offset + i] = 1;
-        f[56] = f[57] = 1; f[110] = 1;
+        f[56] = f[57] = 1; f[110] = 1; f[141] = 1;
         return m;
+    }
+
+    // A shader's own entry in Rdr2/materials.json; undefined without one.
+    private static JsonElement Entry(string shader) => Mapping.RootElement.GetProperty("shaders").EnumerateObject()
+        .FirstOrDefault(s => string.Equals(s.Name, shader, StringComparison.OrdinalIgnoreCase)).Value;
+
+    /// <summary>What Rdr2/materials.json says of a shader under <paramref name="trait"/>: its own entry, or the first pattern its name fits.</summary>
+    internal static string? Trait(string shader, string trait)
+    {
+        if (Entry(shader) is { ValueKind: JsonValueKind.Object } entry && entry.TryGetProperty(trait, out JsonElement own))
+            return own.ToString();
+        foreach (JsonElement pattern in Mapping.RootElement.GetProperty("patterns").EnumerateArray())
+            if ((pattern.TryGetProperty("contains", out JsonElement contains) && shader.Contains(contains.GetString()!, StringComparison.OrdinalIgnoreCase)
+                || pattern.TryGetProperty("suffix", out JsonElement suffix) && shader.EndsWith(suffix.GetString()!, StringComparison.OrdinalIgnoreCase))
+                && pattern.TryGetProperty(trait, out JsonElement found))
+                return found.ToString();
+        return null;
     }
 
     /// <summary>A material made ready to draw, its textures found with <paramref name="resolve"/>: RenderMaterial.From.</summary>
@@ -90,8 +110,7 @@ internal sealed class Rdr2Material
         Rdr2Material m = Plain(Vector4.One);
         m.DoubleSided = false;
         JsonElement root = Mapping.RootElement;
-        JsonElement shader = root.GetProperty("shaders").EnumerateObject()
-            .FirstOrDefault(s => string.Equals(s.Name, material.ShaderName, StringComparison.OrdinalIgnoreCase)).Value;
+        JsonElement shader = Entry(material.ShaderName);
         IEnumerable<string> Candidates(string group, string role)
         {
             JsonElement names;
@@ -118,17 +137,7 @@ internal sealed class Rdr2Material
             return fallback;
         }
         float Scalar(string role, float fallback) => Values(role, fallback)[0];
-        string State(string name, string fallback)
-        {
-            if (shader.ValueKind == JsonValueKind.Object && shader.TryGetProperty(name, out JsonElement explicitValue))
-                return explicitValue.ToString();
-            foreach (JsonElement pattern in root.GetProperty("patterns").EnumerateArray())
-                if ((pattern.TryGetProperty("contains", out JsonElement contains) && material.ShaderName.Contains(contains.GetString()!, StringComparison.OrdinalIgnoreCase)
-                    || pattern.TryGetProperty("suffix", out JsonElement suffix) && material.ShaderName.EndsWith(suffix.GetString()!, StringComparison.OrdinalIgnoreCase))
-                    && pattern.TryGetProperty(name, out JsonElement found))
-                    return found.ToString();
-            return fallback;
-        }
+        string State(string name, string fallback) => Trait(material.ShaderName, name) ?? fallback;
 
         string alpha = (material.RenderBucket & 127) switch { 1 => "BLEND", 3 => "MASK", _ => State("alpha_mode", "OPAQUE") };
         m.Blend = alpha == "BLEND";
@@ -157,7 +166,8 @@ internal sealed class Rdr2Material
             f[136] = tint is { Length: > 0 } && float.IsFinite(tint[0]) ? Math.Clamp(tint[0], 0, 1) : 0;
             f[139] = 1;
         }
-        bool heightDecal = State("coverage", "") == "HEIGHT_VERTEX";
+        string coverage = State("coverage", "");
+        bool heightDecal = coverage == "HEIGHT_VERTEX";
         for (int i = 0; i < 4; i++)
         {
             f[12 + i] = Math.Clamp(Scalar($"decal_gbuffer{i}_opacity", 1), 0, 1);
@@ -169,7 +179,7 @@ internal sealed class Rdr2Material
             float[] filter = Values("decal_height_filter", 0, 0, 1, 0);
             for (int i = 0; i < Math.Min(4, filter.Length); i++)
                 f[112 + i] = filter[i];
-            f[116] = 1; f[117] = Scalar("terrain_blend_softness", 1);
+            f[116] = 1; f[117] = Scalar("terrain_blend_softness", 1); f[140] = Scalar("decal_height_min", 0); f[141] = Scalar("decal_height_max", 1);
             f[118] = TerrainUvIndex(Scalar("decal_height_uv_set", 1)); f[119] = Scalar("decal_fake_cutout", 0);
         }
         f[24] = Math.Max(0, Scalar("specular_intensity", 1)); f[25] = power; f[26] = Scalar("fresnel", 1);
@@ -193,6 +203,8 @@ internal sealed class Rdr2Material
         // Cut-outs but grass (grass_batch, grass_imposter_slod) with sub-sampled alpha; the trees' with their own ramp.
         if (f[11] == 1 && !m.Decal && !material.ShaderName.StartsWith("grass", StringComparison.OrdinalIgnoreCase))
             u[19] |= SubSampledFlag | (material.ShaderName.StartsWith("trees", StringComparison.OrdinalIgnoreCase) ? TreeCutoutFlag : 0);
+        if (coverage == "VERTEX_CUTOUT")
+            u[19] |= VertexCutoutFlag;
         // Trees let light through their leaves and keep their occlusion elsewhere; the far ones (trees_lod) don't.
         if (material.ShaderName.StartsWith("trees_lod", StringComparison.OrdinalIgnoreCase))
             u[19] |= FarTreeFlag;
@@ -220,7 +232,11 @@ internal sealed class Rdr2Material
         for (int layer = 0; layer < NormalSlots.Length; layer++)
             if (m.Textures[NormalSlots[layer]]?.Format == CommonFury.Textures.TextureFormat.BC5Unorm)
                 u[16] |= 1u << (8 + layer);
-        if (material.ShaderName.StartsWith("terrain", StringComparison.OrdinalIgnoreCase))
+        // Its tint only where its second material map says, when it's told to.
+        if (m.Textures[12] is not null && m.Textures[20] is null && Scalar("tint_mask", 0) is > 0 and var tintMask && Tex("material_2") is { } marks)
+            (m.Textures[20], f[142]) = (marks, Math.Min(tintMask, 1));
+        // terrain_decal lies on the terrain, with maps of its own.
+        if (!m.Decal && material.ShaderName.StartsWith("terrain", StringComparison.OrdinalIgnoreCase))
         {
             uint flags = 1;
             string terrainBlend = State("terrain_blend", "");

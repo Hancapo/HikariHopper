@@ -126,6 +126,9 @@
         "blendSoftness"
       ],
       "decal_height_filter": ["heightFilter"],
+      "decal_height_min": ["heightBlendMin"],
+      "decal_height_max": ["heightBlendMax"],
+      "tint_mask": ["translucencyAsTintMask"],
       "decal_height_uv_set": ["heightUVSet"],
       "decal_fake_cutout": ["useFakeCutout"],
       "terrain_bumpiness": [
@@ -390,14 +393,6 @@
       "tint_colour_set": 0
     },
     {
-      "contains": "standard_decal",
-      "vertex_colour_mode": "NONE"
-    },
-    {
-      "contains": "standard_vehicle_decal",
-      "vertex_colour_mode": "NONE"
-    },
-    {
       "alpha_mode": "BLEND",
       "contains": "decal",
       "decal_mode": "COLOUR",
@@ -449,6 +444,7 @@
     },
     {
       "alpha_mode": "MASK",
+      "coverage": "VERTEX_CUTOUT",
       "suffix": "_cutout_hbb"
     }
   ],
@@ -628,7 +624,9 @@
       "hash": 3936144954
     },
     "terrain_decal": {
+      "coverage": "HEIGHT_VERTEX",
       "hash": 1781984010,
+      "textures": { "height": ["SpecularTex"] },
       "tint_colour_set": 0
     },
     "terrain_lod_2lyr": {
