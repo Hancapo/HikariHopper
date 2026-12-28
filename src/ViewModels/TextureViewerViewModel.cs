@@ -104,9 +104,6 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
             new TextureFormatOption(Formatting.FormatTextureFormat(name, includeExact: true), name))];
     }
 
-    /// <summary>Raised when a document starts loading, so the window can be shown.</summary>
-    public event EventHandler? OpenRequested;
-
     /// <summary>Raised after a save into the source finishes (Qt <c>sourceWriteFinished(str, bool)</c>), only for saves
     /// that were given a source root path.</summary>
     public event EventHandler<SourceWriteResult>? SourceWriteFinished;
@@ -116,9 +113,6 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
 
     /// <summary>Asks the UI to show the unsaved-changes dialog, answered with <see cref="ResolvePendingChanges"/>.</summary>
     public event EventHandler? UnsavedChangesRequested;
-
-    /// <summary>Raised after <see cref="CloseDocument"/>, so the window can close.</summary>
-    public event EventHandler? CloseRequested;
 
     /// <summary>Asks the UI to confirm replacing textures with dropped images, answered with <see cref="ConfirmImageImport"/>.</summary>
     public event EventHandler? ImageImportConfirmationRequested;
@@ -382,16 +376,12 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         }
     }
 
-    /// <summary>Closes the document after resolving unsaved changes.</summary>
-    public void RequestClose() => RequestDocumentChange(CloseDocument);
-
     /// <summary>Closes the open document without prompting (Python <c>close_document</c>).</summary>
     public void CloseDocument()
     {
         ResetDocument();
         EmitStateChanged();
         EmitSelectionChanged();
-        CloseRequested?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Stops background work before the owning tab is destroyed (Python <c>shutdown</c>).</summary>
@@ -455,7 +445,6 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
         SetStatus("Reading texture dictionary…");
         EmitStateChanged();
         EmitSelectionChanged();
-        OpenRequested?.Invoke(this, EventArgs.Empty);
 
         int token = generation;
         pool.Start(() =>

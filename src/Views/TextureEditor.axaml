@@ -6,81 +6,54 @@
              xmlns:ui="using:HikariHopper.Ui"
              x:Class="HikariHopper.Views.TextureEditor"
              x:DataType="v:TextureEditor"
-             v:ModalOverlay.FillsWindow="True"
+             Focusable="True"
+             Background="{x:Static ui:Theme.WindowBg}"
              FontFamily="{x:Static ui:Theme.UiFont}"
              FontSize="{x:Static ui:Theme.FontSize}"
              Foreground="{x:Static ui:Theme.Text}">
-  <!-- The texture editor of one tab, as a modal that fills the main window over its blurred
-       explorer: a header naming the document with a close mark, the menu row, the rail / preview
-       split under the image drop area, and the status bar, with its own dialog layer on top. The
-       header is as tall as the title bar it replaces, so everything below sits where it did. -->
-  <Border Name="Card" Background="{x:Static ui:Theme.AppBg}"
-          CornerRadius="{x:Static ui:Theme.SheetCorner}" BoxShadow="{x:Static ui:Theme.SheetShadow}">
-    <!-- An exact rounded clip: the header and the status bar have backgrounds of their own. -->
-    <c:RoundedClip Name="CardClip" Radius="{x:Static ui:Theme.SheetRadius}">
+  <!-- A texture dictionary's own tab: the tab's toolbar, the folder's other dictionaries on the left when asked for, the
+       rail / preview split under the image drop area, and the status bar, with its own dialog layer on top. -->
+  <Panel>
+    <DockPanel>
+      <v:FileTabBar Name="TabBar" DockPanel.Dock="Top" />
+      <v:TextureViewerStatusBar Name="StatusBar" DockPanel.Dock="Bottom" />
+      <Grid Name="Sides" ColumnDefinitions="0,0,*">
+      <!-- The folder's other dictionaries, where a folder has its tree. -->
+      <Border Name="FolderFrame" ClipToBounds="True" IsVisible="False"
+              CornerRadius="{x:Static ui:Theme.PanelCorner}" Background="{x:Static ui:Theme.SidebarBg}">
+        <v:FolderFileList Name="FolderFiles" />
+      </Border>
+      <c:SplitViewHandle Name="FolderHandle" Grid.Column="1" Margin="0" ShowsLineAtRest="False" IsVisible="False" />
+      <Border Grid.Column="2" ClipToBounds="True" CornerRadius="{x:Static ui:Theme.PanelCorner}" Background="{x:Static ui:Theme.AppBg}">
       <Panel>
-        <DockPanel>
-          <Panel Name="Header" DockPanel.Dock="Top" Height="{x:Static ui:Theme.WindowTitleHeight}"
-                 Background="{x:Static ui:Theme.ChromeRaised}">
-            <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static ui:Theme.BorderHard}" />
-            <StackPanel Margin="12,0,44,0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-              <c:FileGlyph Name="TitleGlyph" Width="13" Height="13" VerticalAlignment="Center" FileKind="Texture Dictionary" />
-              <TextBlock Name="TitleText" VerticalAlignment="Center" Foreground="{x:Static ui:Theme.Text}"
-                         FontFamily="{x:Static ui:Theme.UiFont}" FontSize="{x:Static ui:Theme.SmallFontSize}"
-                         TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-            <c:ChromeToolButton Name="CloseMark" Width="24" Height="22" Margin="0,0,6,0"
-                                HorizontalAlignment="Right" VerticalAlignment="Center" Bordered="False"
-                                CornerRadius="{x:Static ui:Theme.InnerCorner}" IconKind="close" IconSize="11" IconThickness="1.4"
-                                AutomationProperties.Name="Close the texture editor" />
-          </Panel>
-          <v:TextureViewerMenuRow Name="MenuRow" DockPanel.Dock="Top" />
-          <!-- In a tab of its own, in the header's and the menus' place: the tab's toolbar (ShowInTab). -->
-          <v:FileTabBar Name="TabBar" DockPanel.Dock="Top" IsVisible="False" />
-          <v:TextureViewerStatusBar Name="StatusBar" DockPanel.Dock="Bottom" />
-          <Grid Name="Sides" ColumnDefinitions="0,0,*">
-          <!-- In a tab: the folder's other dictionaries, where a folder has its tree. -->
-          <Border Name="FolderFrame" ClipToBounds="True" IsVisible="False"
-                  CornerRadius="{x:Static ui:Theme.PanelCorner}" Background="{x:Static ui:Theme.SidebarBg}">
-            <v:FolderFileList Name="FolderFiles" />
-          </Border>
-          <c:SplitViewHandle Name="FolderHandle" Grid.Column="1" Margin="0" ShowsLineAtRest="False" IsVisible="False" />
-          <Border Name="BodyFrame" Grid.Column="2" ClipToBounds="True">
-          <Panel>
-            <v:TextureImageDropArea Name="DropArea">
-              <v:TextureImageDropArea.Body>
-                <Grid Name="SplitGrid">
-                  <Grid.ColumnDefinitions>
-                    <!-- Width: Theme.TextureRailWidth, set in code. -->
-                    <ColumnDefinition MinWidth="280" MaxWidth="440" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                  </Grid.ColumnDefinitions>
-                  <v:TextureRail Name="Rail" Grid.Column="0" />
-                  <v:TexturePreview Name="Preview" Grid.Column="2" />
-                  <Border Name="OutsideResults" Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                          Margin="0,0,0,42" CornerRadius="{x:Static ui:Theme.ControlCorner}" Background="{x:Static ui:Theme.InsetBg}"
-                          IsVisible="{Binding SelectionOutsideResults}" x:DataType="vm:TextureViewerViewModel" Padding="9,5" IsHitTestVisible="False">
-                    <TextBlock Text="Selection outside results" Foreground="{x:Static ui:Theme.TextRow}" />
-                  </Border>
-                  <c:SplitViewHandle Grid.Column="1" />
-                </Grid>
-              </v:TextureImageDropArea.Body>
-            </v:TextureImageDropArea>
-            <!-- A long task (an import, a transform, an extract, a save): the loading overlay over the rail and the
-                 preview, with its progress and Cancel when it has them. -->
-            <v:LoadingOverlay Name="WorkOverlay" IsVisible="False" />
-          </Panel>
-          </Border>
-          </Grid>
-        </DockPanel>
-
-        <v:TextureDialogLayer Name="DialogLayer" />
-
-        <!-- The card's outline, drawn over the content so the content keeps the whole card. -->
-        <Border Name="CardOutline" BorderBrush="{x:Static ui:Theme.Border}" BorderThickness="1" CornerRadius="{x:Static ui:Theme.SheetCorner}"
-                IsHitTestVisible="False" />
+        <v:TextureImageDropArea Name="DropArea">
+          <v:TextureImageDropArea.Body>
+            <Grid Name="SplitGrid">
+              <Grid.ColumnDefinitions>
+                <!-- Width: Theme.TextureRailWidth, set in code. -->
+                <ColumnDefinition MinWidth="280" MaxWidth="440" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <v:TextureRail Name="Rail" Grid.Column="0" />
+              <v:TexturePreview Name="Preview" Grid.Column="2" />
+              <Border Name="OutsideResults" Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                      Margin="0,0,0,42" CornerRadius="{x:Static ui:Theme.ControlCorner}" Background="{x:Static ui:Theme.InsetBg}"
+                      IsVisible="{Binding SelectionOutsideResults}" x:DataType="vm:TextureViewerViewModel" Padding="9,5" IsHitTestVisible="False">
+                <TextBlock Text="Selection outside results" Foreground="{x:Static ui:Theme.TextRow}" />
+              </Border>
+              <c:SplitViewHandle Grid.Column="1" />
+            </Grid>
+          </v:TextureImageDropArea.Body>
+        </v:TextureImageDropArea>
+        <!-- A long task (an import, a transform, an extract, a save): the loading overlay over the rail and the
+             preview, with its progress and Cancel when it has them. -->
+        <v:LoadingOverlay Name="WorkOverlay" IsVisible="False" />
       </Panel>
-    </c:RoundedClip>
-  </Border>
+      </Border>
+      </Grid>
+    </DockPanel>
+
+    <v:TextureDialogLayer Name="DialogLayer" />
+  </Panel>
 </UserControl>

@@ -55,7 +55,7 @@ public sealed class ImageImportTests
         Assert.Equal("Copying dropped images…", viewer.Status);
         Assert.False(viewer.CanImportImages);
         Assert.False(viewer.ImportImagesFromFiles().GetAwaiter().GetResult());
-        viewer.RequestClose();
+        viewer.RequestDocumentChange(viewer.CloseDocument);
         Assert.True(viewer.HasDocument);
         Assert.Equal("Wait for the texture operation to finish", viewer.Status);
 

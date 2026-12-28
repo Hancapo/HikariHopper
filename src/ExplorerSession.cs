@@ -8,14 +8,15 @@ namespace HikariHopper;
 /// <summary>
 /// The startup session (Python: the <c>ExplorerTabs</c> handed to <c>main.qml</c>): builds the
 /// <see cref="ExplorerScreen"/> into the main window, keeps the window title on the active tab and
-/// keeps one <see cref="TextureEditor"/> per tab (main.qml's <c>Instantiator</c>), shown as the page of
-/// a texture dictionary's tab; and a <see cref="ModelPage"/> or a
-/// <see cref="TextPage"/> per tab that shows a model or a text.
+/// keeps the page of each tab that shows a file: a <see cref="TextureEditor"/>, a <see cref="ModelPage"/> or a
+/// <see cref="TextPage"/>.
 /// </summary>
 public sealed class ExplorerSession : IStartupSession
 {
     private static readonly Serilog.ILogger Logger = HikariHopper.Infrastructure.AppLog.For<ExplorerSession>();
 
+    // The tabs it listens to, and the editor of each that shows files.
+    private readonly HashSet<ExplorerViewModel> tracked = [];
     private readonly Dictionary<ExplorerViewModel, TextureEditor> textureEditors = [];
     // The tabs that show a model.
     private readonly Dictionary<ExplorerViewModel, ModelPage> modelPages = [];
@@ -42,7 +43,7 @@ public sealed class ExplorerSession : IStartupSession
 
     public string GameName => Tabs.ActiveBridge.GameName;
 
-    /// <summary>The texture editor of each open tab.</summary>
+    /// <summary>The texture editor of each tab that shows files.</summary>
     public IReadOnlyDictionary<ExplorerViewModel, TextureEditor> TextureEditors => textureEditors;
 
     /// <summary>The text viewer of the tab shown; none when it shows no text.</summary>
@@ -92,7 +93,7 @@ public sealed class ExplorerSession : IStartupSession
         Tabs.PropertyChanged += OnTabsPropertyChanged;
         Tabs.Tabs.CollectionChanged += OnTabsChanged;
         foreach (ExplorerViewModel tab in Tabs.Tabs)
-            AddTextureEditor(tab);
+            Track(tab);
         TrackTitle();
     }
 
@@ -128,10 +129,10 @@ public sealed class ExplorerSession : IStartupSession
 
     private void OnTabsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        foreach (ExplorerViewModel tab in textureEditors.Keys.Where(tab => !Tabs.Tabs.Contains(tab)).ToList())
+        foreach (ExplorerViewModel tab in tracked.Where(tab => !Tabs.Tabs.Contains(tab)).ToList())
         {
-            textureEditors.Remove(tab, out TextureEditor? editor);
-            editor?.Destroy();
+            tracked.Remove(tab);
+            textureEditors.Remove(tab);
             tab.TextFileOpened -= OnTextFileOpened;
             tab.ImageFileOpened -= OnImageFileOpened;
             tab.ModelFileOpened -= OnModelFileOpened;
@@ -140,14 +141,15 @@ public sealed class ExplorerSession : IStartupSession
             OnKindLeft(tab, TabFileKind.Text);
         }
         foreach (ExplorerViewModel tab in Tabs.Tabs)
-            AddTextureEditor(tab);
+            Track(tab);
     }
 
-    private void AddTextureEditor(ExplorerViewModel tab)
+    private void Track(ExplorerViewModel tab)
     {
-        if (textureEditors.ContainsKey(tab))
+        if (!tracked.Add(tab))
             return;
-        textureEditors[tab] = new TextureEditor(tab.TextureViewer, tab.IsFileTab ? tab : null) { Anchor = window?.ExplorerScreenHost };
+        if (tab.IsFileTab)
+            textureEditors[tab] = new TextureEditor(tab);
         tab.TextFileOpened += OnTextFileOpened;
         tab.ImageFileOpened += OnImageFileOpened;
         tab.ModelFileOpened += OnModelFileOpened;

@@ -28,9 +28,8 @@ public sealed class DocumentLifecycleTests
     {
         using var folder = new TempFolder();
         var (viewer, path) = EditedDocument(folder);
-        int prompts = 0, opens = 0;
+        int prompts = 0;
         viewer.UnsavedChangesRequested += (_, _) => prompts++;
-        viewer.OpenRequested += (_, _) => opens++;
         viewer.OpenDictionary("second.ytd", "", Bytes(Dictionary("other")));
         Assert.Equal(1, prompts);
         Assert.Equal("first.ytd", viewer.SourceName);
@@ -38,7 +37,6 @@ public sealed class DocumentLifecycleTests
         await viewer.ResolvePendingChanges(decision);
         Settle(viewer);
         Assert.Equal(decision == "cancel" ? "first.ytd" : "second.ytd", viewer.SourceName);
-        Assert.Equal(decision == "cancel" ? 0 : 1, opens);
         Assert.Equal(decision == "save" ? ["edited"] : ["paint"], SavedNames(path));
         if (decision == "cancel")
         {
@@ -49,17 +47,14 @@ public sealed class DocumentLifecycleTests
     }
 
     [AvaloniaFact]
-    public async Task RequestCloseClearsTheDocumentAfterDiscard()
+    public async Task ClosingClearsTheDocumentAfterDiscard()
     {
         using var folder = new TempFolder();
         var (viewer, _) = EditedDocument(folder);
-        int closed = 0;
-        viewer.CloseRequested += (_, _) => closed++;
-        viewer.RequestClose();
-        Assert.Equal(0, closed);
+        viewer.RequestDocumentChange(viewer.CloseDocument);
+        Assert.True(viewer.HasDocument);
         await viewer.ResolvePendingChanges("discard");
         Settle(viewer);
-        Assert.Equal(1, closed);
         Assert.Equal(0, viewer.TextureCount);
         Assert.False(viewer.Modified);
         Assert.False(viewer.HasDocument);
@@ -142,13 +137,10 @@ public sealed class DocumentLifecycleTests
     public void ReadFailureReportsTheError()
     {
         TextureViewerViewModel viewer = Viewer();
-        int opens = 0;
-        viewer.OpenRequested += (_, _) => opens++;
         viewer.OpenDictionary("broken.ytd", "", [1, 2, 3]);
         Assert.True(viewer.Loading);
         Assert.Equal("Reading texture dictionary…", viewer.Status);
         Settle(viewer);
-        Assert.Equal(1, opens);
         Assert.False(viewer.Loading);
         Assert.False(viewer.HasDocument);
         Assert.NotEqual("", viewer.Error);

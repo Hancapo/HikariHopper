@@ -7,14 +7,12 @@ using HikariHopper.Views.Controls;
 namespace HikariHopper.Views;
 
 /// <summary>
-/// The texture window's status bar (port of <c>TextureViewerStatusBar.qml</c>). The middle cell
-/// shows the view model's status only while an operation runs or after an error, in the error
-/// colour when there is one.
+/// The status bar of a texture dictionary's tab: the game, the count, the tab's messages and keys. While an operation runs
+/// or after an error its middle says so instead, in the error colour when there is one.
 /// </summary>
 public partial class TextureViewerStatusBar : UserControl
 {
     private TextureViewerViewModel? viewModel;
-    private ExplorerViewModel? tab;
 
     public TextureViewerStatusBar()
     {
@@ -25,29 +23,20 @@ public partial class TextureViewerStatusBar : UserControl
         Hints.Margin = new Thickness(Ui.Theme.StatusHintInset, 0, 14 + Ui.Theme.StatusHintInset, 0);
     }
 
-    /// <summary>As the explorer's status bar, for a dictionary's own tab: the game, the count, and the tab's messages and keys.</summary>
-    internal void ShowInTab(ExplorerViewModel fileTab)
+    /// <summary>The tab whose game and messages it shows.</summary>
+    internal ExplorerViewModel? Tab
     {
-        tab = fileTab;
-        Height = Ui.Theme.ExplorerStatusHeight;
-        Background = null;
-        Edge.IsVisible = CountSeam.IsVisible = HintSeam.IsVisible = false;
-        ResultCount.MinWidth = 0;
-        ResultCount.FontSize = EditionText.FontSize = StatusText.FontSize = 11;
-        Hints.Children.Clear();
-        foreach ((string key, string action) in new[] { ("Esc", "Folder"), ("PgUp PgDn", "Other files") })
+        get;
+        set
         {
-            var hint = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 5 };
-            hint.Children.Add(new TextBlock { Text = key, Classes = { "key" }, FontSize = 11 });
-            hint.Children.Add(new TextBlock { Text = action, Classes = { "label" }, FontSize = 11 });
-            Hints.Children.Add(hint);
+            field = value;
+            value?.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(ExplorerViewModel.Status) or nameof(ExplorerViewModel.GameEdition))
+                    Refresh();
+            };
+            Refresh();
         }
-        tab.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is nameof(ExplorerViewModel.Status) or nameof(ExplorerViewModel.GameEdition))
-                Refresh();
-        };
-        Refresh();
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -89,12 +78,12 @@ public partial class TextureViewerStatusBar : UserControl
             string label = viewModel.SortBy == TextureSort.FileSize ? "File size" : viewModel.SortBy.ToString();
             SortLabel.Text = $"{label} {(viewModel.SortDescending ? "↓" : "↑")} · Reset";
         }
-        string edition = tab?.GameEdition ?? "";
+        string edition = Tab?.GameEdition ?? "";
         Edition.IsVisible = edition.Length > 0;
         EditionText.Text = edition;
-        EditionMark.Edition = tab?.GameEditionId ?? "";
+        EditionMark.Edition = Tab?.GameEditionId ?? "";
         StatusText.Text = showStatus ? viewModel.Status
-            : tab is not null && StatusBar.StatusWorthShowing(tab.Status, edition) ? tab.Status : "";
+            : Tab is not null && StatusBar.StatusWorthShowing(Tab.Status, edition) ? Tab.Status : "";
         StatusText.Foreground = viewModel.Error.Length == 0 ? Ui.Theme.TextFaint : Ui.Theme.Error;
     }
 }

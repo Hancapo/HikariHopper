@@ -12,9 +12,8 @@ using HikariHopper.Views;
 namespace HikariHopper.Tests;
 
 /// <summary>
-/// Builds a headless <see cref="TextureEditor"/> over a real view model, presented as the app presents
-/// it: a modal filling a host window, here one sized so the editor is exactly 1250×738. Points given to
-/// the input helpers are in the editor's own coordinates.
+/// Builds a headless <see cref="TextureEditor"/> over a real view model, as a tab's page: filling a host window, here one
+/// sized so the editor is exactly 1250×738. Points given to the input helpers are in the editor's own coordinates.
 /// </summary>
 internal sealed class TextureWindowHarness
 {
@@ -25,39 +24,31 @@ internal sealed class TextureWindowHarness
     {
         Clipboard = clipboard ?? new FakeClipboard();
         ViewModel = TextureTestKit.Viewer(Clipboard);
-        Backdrop = new Panel { Background = Ui.Theme.WindowBg };
-        ModalOverlay.SetIsBackdrop(Backdrop, true);
-        Host = new Window
-        {
-            Width = EditorWidth + 2 * ModalOverlay.Inset,
-            Height = EditorHeight + 2 * ModalOverlay.Inset,
-            Content = Backdrop,
-        };
+        Window = new TextureEditor(Tab, ViewModel);
+        Host = new Window { Width = EditorWidth, Height = EditorHeight, Content = Window };
         Host.Show();
-        Window = new TextureEditor(ViewModel) { Anchor = Backdrop };
     }
 
     public FakeClipboard Clipboard { get; }
 
     public TextureViewerViewModel ViewModel { get; }
 
-    /// <summary>The window the editor is a modal in.</summary>
-    public Window Host { get; }
+    /// <summary>The tab the editor is the page of.</summary>
+    public ExplorerViewModel Tab { get; } = new() { IsFileTab = true };
 
-    /// <summary>What the editor blurs.</summary>
-    public Panel Backdrop { get; }
+    /// <summary>The window the editor is in.</summary>
+    public Window Host { get; }
 
     /// <summary>The editor (named for the window it used to be).</summary>
     public TextureEditor Window { get; }
 
     public TextureViewport Viewport => Window.Preview.Viewport;
 
-    /// <summary>Opens a document (which shows the editor) and waits for its previews, thumbnails and entrance.</summary>
+    /// <summary>Opens a document and waits for its previews and thumbnails.</summary>
     public TextureWindowHarness Open(string name, byte[] data, string path = "")
     {
         ViewModel.OpenDictionary(name, path, data);
         Settle();
-        // The card rises into place (at once in tests); let it, so points land where the tests expect.
         TestWait.Settle();
         return this;
     }
@@ -91,7 +82,7 @@ internal sealed class TextureWindowHarness
 
     /// <summary>A point in the editor, in the host window's coordinates.</summary>
     public Point ToHost(Point point) =>
-        Window.TranslatePoint(point, Host) ?? point + new Point(ModalOverlay.Inset, ModalOverlay.Inset);
+        Window.TranslatePoint(point, Host) ?? point;
 
     public void Click(double x, double y, MouseButton button = MouseButton.Left, RawInputModifiers modifiers = RawInputModifiers.None)
     {
