@@ -16,7 +16,7 @@ namespace HikariHopper.Games.Rdr2.Rendering;
 internal sealed class Rdr2Material
 {
     /// <summary>The bytes of Rdr2/surface.hlsl's MaterialUniforms.</summary>
-    public const int UniformBytes = 576;
+    public const int UniformBytes = 624;
 
     /// <summary>The texture slots, as Rdr2/surface.hlsl binds them (slot + 2).</summary>
     public const int Slots = 24;
@@ -59,6 +59,12 @@ internal sealed class Rdr2Material
 
     // Rdr2/cutout.hlsl's RDR2_VERTEX_CUTOUT: the ground's litter, cut out by its texture's alpha and its vertices' together.
     internal const uint VertexCutoutFlag = 4096;
+
+    // Rdr2/material.hlsl's RDR2_TWO_LAYERS: a _2lyr shader's, its second layer painted on the vertices.
+    internal const uint TwoLayersFlag = 8192;
+
+    /// <summary>The _2lyr shaders, which read COLOR1 for how their two layers blend.</summary>
+    public bool TwoLayers { get; private set; }
 
     /// <summary>The alpha mode Rdr2/surface.hlsl reads: 0 opaque, 1 cut out, 2 blended.</summary>
     public int AlphaMode => (int)(Floats[11] + .5f);
@@ -232,8 +238,29 @@ internal sealed class Rdr2Material
         for (int layer = 0; layer < NormalSlots.Length; layer++)
             if (m.Textures[NormalSlots[layer]]?.Format == CommonFury.Textures.TextureFormat.BC5Unorm)
                 u[16] |= 1u << (8 + layer);
+        if (State("layers", "") == "TWO" && count == 2)
+        {
+            m.TwoLayers = true;
+            u[19] |= TwoLayersFlag;
+            // A UV set of 1 is the first, anything else the second.
+            static float Set(float authored) => authored == 1 ? 0 : 1;
+            f[49] = Set(Scalar("layer0_uv_set", 1)); f[50] = Set(Scalar("layer1_uv_set", 1));
+            float[] scale = Values("layer1_uv_scale", 1, 1), filter = Values("layer_control", 1, 0, 0, 0);
+            f[62] = scale[0]; f[63] = scale.Length > 1 ? scale[1] : scale[0];
+            // Without its control map, the paint alone.
+            for (int i = 0; i < Math.Min(4, filter.Length); i++)
+                f[144 + i] = m.Textures[4] is not null ? filter[i] : 0;
+            f[148] = Scalar("terrain_blend_softness", 1); f[149] = Scalar("layer_control_inverted", 0); f[150] = Set(Scalar("layer_control_uv_set", 1));
+            f[151] = m.Textures[11] is not null ? Scalar("dirt_roughness", 0) : 0;
+            if (Scalar("layer_procedural", 0) != 0 && Values("layer_procedural_direction", 0, 0, 1) is { Length: >= 3 } way
+                && new Vector3(way[0], way[1], way[2]) is var direction && direction.LengthSquared() > 1e-6f)
+            {
+                direction = Vector3.Normalize(direction);
+                (f[152], f[153], f[154], f[155]) = (direction.X, direction.Y, direction.Z, Scalar("layer_procedural_threshold", 0));
+            }
+        }
         // Its tint only where its second material map says, when it's told to.
-        if (m.Textures[12] is not null && m.Textures[20] is null && Scalar("tint_mask", 0) is > 0 and var tintMask && Tex("material_2") is { } marks)
+        if (m.Textures[12] is not null && Scalar("tint_mask", 0) is > 0 and var tintMask && (m.Textures[20] ?? Tex("material_2")) is { } marks)
             (m.Textures[20], f[142]) = (marks, Math.Min(tintMask, 1));
         // terrain_decal lies on the terrain, with maps of its own.
         if (!m.Decal && material.ShaderName.StartsWith("terrain", StringComparison.OrdinalIgnoreCase))

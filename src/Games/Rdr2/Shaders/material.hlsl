@@ -50,6 +50,12 @@ struct MaterialUniforms {
     float4 grass_settings;
     // The heights a decal's are stretched from (nought) to (one), and how much its tint keeps to the second material map.
     float4 decal_height_range;
+    // Two layers (RDR2_TWO_LAYERS): what of the control map's channels blends them.
+    float4 layer_control;
+    // How soft the blend is, whether the control map is the other way round, its UV set, and how much rougher dirt is.
+    float4 layer_blend;
+    // Which way the second layer lies on the first's bumps (a direction in the world), and past how much of it; none without.
+    float4 layer_procedural;
 };
 
 #ifdef HH_INDIRECT
@@ -103,6 +109,7 @@ struct MaterialVertexInput {
     float2 uv2 : LOC5;
     float4 colour : LOC6;
     float tint_palette_coordinate : LOC7;
+    float3 layers : LOC8;
 };
 
 struct MaterialVertexOutput {
@@ -124,6 +131,9 @@ struct MaterialVertexOutput {
     nointerpolation float2 lod_fade : LOC12;
     // One for a placement in an interior in a world (Scene/light.hlsl's shaded_room).
     nointerpolation float room : LOC13;
+    // Two layers' second vertex colour: how much of the second there is, how much of the first's bumps show through it, and
+    // how little parallax.
+    float3 layers : LOC14;
 };
 
 MaterialVertexOutput material_vertex_geometry(MaterialVertexInput input)
@@ -144,6 +154,7 @@ MaterialVertexOutput material_vertex_geometry(MaterialVertexInput input)
     output.uv1 = input.uv1;
     output.uv2 = input.uv2;
     output.colour = input.colour;
+    output.layers = input.layers;
     output.tangent = tangent;
     // Retail vertex programs build the binormal as cross(tangent, normal) * w; the opposite order
     // inverts the normal map's green channel and lights bumps from the wrong side along V.
@@ -336,6 +347,12 @@ bool native_terrain_blend()
 bool lod_terrain_encoding()
 { return (terrain_flags() & 16384u) != 0u; }
 
+// The material's bit in flags.w that says it's one of the _2lyr shaders (Rdr2Material.cs).
+static const uint RDR2_TWO_LAYERS = 8192u;
+
+bool two_layers()
+{ return (material.flags.w & RDR2_TWO_LAYERS) != 0u; }
+
 float2 select_texcoord(MaterialVertexOutput input, float selector)
 {
     uint index = uint(clamp(round(selector), 0.0, 2.0));
@@ -356,6 +373,10 @@ float2 terrain_lookup_uv(MaterialVertexOutput input)
 
 float2 layer_uv(MaterialVertexOutput input, uint index)
 {
+    if (two_layers()) {
+        return (index == 0u ? select_texcoord(input, material.terrain_uv_sets.y)
+            : select_texcoord(input, material.terrain_uv_sets.z) * material.terrain_layer_uv_scale_01.zw);
+    }
     if ((terrain_flags() & 1u) == 0u) {
         return input.uv;
     }
@@ -414,10 +435,43 @@ float4 terrain_material_a(MaterialVertexOutput input, uint index)
     return sample_rage(material0_texture, material_sampler, uv);
 }
 
+float3 decoded_normal(float3 value, float normal_scale, uint layer);
+
+// How much of the second of two layers there is, as standard_2lyr's programs have it (PS_TexturedDeferred): the vertices'
+// second colour's red, up to twice as much where the control map says, kept to a softness; or, for the procedural ones,
+// by which way the first layer's bumps face. Then by its own texture's alpha.
+float second_layer(MaterialVertexOutput input)
+{
+    float painted = input.layers.x;
+    float control = dot(sample_rage(control_texture, material_sampler, select_texcoord(input, material.layer_blend.z)), material.layer_control);
+    if (material.layer_blend.y != 0.0) {
+        control = 1.0 - control;
+    }
+    float amount = 0.0;
+    if (any(material.layer_procedural.xyz != (float3)0.0)) {
+        float3 bumps = decoded_normal(sample_rage(normal_texture, material_sampler, layer_uv(input, 0u)).xyz, material.layer_normal_scale.x, 0u);
+        float facing = dot(material.layer_procedural.xyz, normalize(mul(bumps, float3x3(input.tangent, input.bitangent, input.normal))));
+        float threshold = material.layer_procedural.w, softness = 2.0 * material.layer_blend.x + 0.001;
+        float whole = smoothstep(threshold, max(min(threshold + softness, 1.0), threshold + 0.0001), facing);
+        float from = lerp(1.0, threshold, painted);
+        float some = smoothstep(from, max(min(from + softness, 1.0), from + 0.0001), facing) * control;
+        amount = lerp(some, whole, pow(max(painted, 0.0), 25.0));
+    } else {
+        amount = saturate(painted * control + painted);
+        float hardness = 1.0 / max(material.layer_blend.x * material.layer_blend.x, 0.00001);
+        amount = saturate(amount / max(lerp(hardness, 1.0, amount), 0.01));
+    }
+    return amount * sample_rage(layer1_texture, material_sampler, layer_uv(input, 1u)).a;
+}
+
 float4 layer_weights(MaterialVertexOutput input)
 {
     uint layer_count = uint(material.emission_alpha_layers.z + 0.5);
     uint has_control = material.flags.w & 1u;
+    if (two_layers()) {
+        float second = second_layer(input);
+        return float4(1.0 - second, second, 0.0, 0.0);
+    }
     if (layer_count <= 1u) {
         return float4(1.0, 0.0, 0.0, 0.0);
     }
@@ -550,16 +604,24 @@ float4 sample_colour(MaterialVertexOutput input, float4 weights, float3 palette_
         return sum;
     }
     uint layer_count = uint(material.emission_alpha_layers.z + 0.5);
+    float4 tint_strength = material.layer_tint_strength;
+    if (material.decal_height_range.z > 0.0) {
+        // Only what the second material map's alpha marks is tinted (translucencyAsTintMask).
+        tint_strength.x *= 1.0 - (1.0 - sample_rage(material_b0_texture, material_sampler, layer_uv(input, 0u)).a) * material.decal_height_range.z;
+        if (layer_count > 1u) {
+            tint_strength.y *= 1.0 - (1.0 - sample_rage(material_b1_texture, material_sampler, layer_uv(input, 1u)).a) * material.decal_height_range.z;
+        }
+    }
     float4 colour = tinted_colour(
         sample_rage(base_texture, material_sampler, layer_uv(input, 0u)),
         palette_tint,
-        material.layer_tint_strength.x
+        tint_strength.x
     ) * weights.x;
     if (layer_count > 1u) {
         colour += tinted_colour(
             sample_rage(layer1_texture, material_sampler, layer_uv(input, 1u)),
             palette_tint,
-            material.layer_tint_strength.y
+            tint_strength.y
         ) * weights.y;
     }
     if (layer_count > 2u) {
@@ -665,6 +727,10 @@ float3 sample_normal(MaterialVertexOutput input, float4 weights)
     uint normal_mask = material.flags.x;
     if (normal_mask == 0u) {
         return normalize(input.normal);
+    }
+    if (two_layers()) {
+        weights.y *= 1.0 - input.layers.y;
+        weights.x = 1.0 - weights.y;
     }
     float3 value = float3(0.0, 0.0, 1.0);
     if ((normal_mask & 1u) != 0u) {
@@ -846,11 +912,6 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     float3 palette_tint = (float3)1.0;
     if (has_tint_palette) {
         palette_tint = sample_tint_palette(input);
-        if (material.decal_height_range.z > 0.0) {
-            // Only what the second material map's alpha marks is tinted (translucencyAsTintMask).
-            float marked = sample_rage(material_b0_texture, material_sampler, input.uv).a;
-            palette_tint = lerp((float3)1.0, palette_tint, 1.0 - (1.0 - marked) * material.decal_height_range.z);
-        }
     }
     MaterialAlbedo surface = material_albedo(input, palette_tint);
     float4 weights = surface.weights;
@@ -958,7 +1019,7 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
         surface_roughness = 1.0 - lerp(smoothness, wet_smoothness, terrain_wetness);
     }
     surface_roughness = clamp(
-        surface_roughness + material.pbr_tweaks.x,
+        surface_roughness + material.pbr_tweaks.x + dirt_mask * material.layer_blend.w,
         0.08,
         1.0
     );
@@ -1105,7 +1166,7 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
 
     float ao = surface_ao;
     if ((material.flags.y & 1u) != 0u) {
-        ao *= sample_rage(occlusion_texture, material_sampler, input.uv).r;
+        ao *= sample_rage(occlusion_texture, material_sampler, (two_layers() ? input.uv2 : input.uv)).r;
     }
     // The viewer has no screen-space mask: every surface reads the cascades (Scene/light.hlsl's sun_shadow), on the side of
     // its geometric normal being drawn. A world's screen-space occlusion is taken out after (Post/ambient_occlusion.hlsl).

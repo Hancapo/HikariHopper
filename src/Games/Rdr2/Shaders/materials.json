@@ -7,10 +7,12 @@
       "water_foam_scale": ["RiverFoamTextureScale"],
       "water_opacity_override": ["FogAndOpacityOverride"],
       "dirt_blend": [
-        "DirtBlend"
+        "DirtBlend",
+        "bUseHardLight"
       ],
       "dirt_factor": [
-        "dirtFactor"
+        "dirtFactor",
+        "dirtIntensity"
       ],
       "emissive_multiplier": [
         "emissiveMultiplier",
@@ -129,6 +131,13 @@
       "decal_height_min": ["heightBlendMin"],
       "decal_height_max": ["heightBlendMax"],
       "tint_mask": ["translucencyAsTintMask"],
+      "layer_control": ["controlFilter"],
+      "layer_control_inverted": ["invControl"],
+      "layer_control_uv_set": ["controlUVSet"],
+      "layer_procedural": ["bUseProceduralBlend"],
+      "layer_procedural_direction": ["proceduralDir"],
+      "layer_procedural_threshold": ["proceduralThreshold"],
+      "dirt_roughness": ["dirtRoughness"],
       "decal_height_uv_set": ["heightUVSet"],
       "decal_fake_cutout": ["useFakeCutout"],
       "terrain_bumpiness": [
@@ -401,6 +410,26 @@
       "depth_write": false,
       "render_pass": "DECAL",
       "vertex_colour_mode": "ALPHA"
+    },
+    {
+      "contains": "standard_2lyr",
+      "layers": "TWO",
+      "vertex_colour_mode": "DIRT"
+    },
+    {
+      "contains": "_2lyr_procedural",
+      "layers": "TWO",
+      "vertex_colour_mode": "DIRT"
+    },
+    {
+      "contains": "standard_vehicle_2lyr",
+      "layers": "TWO",
+      "vertex_colour_mode": "DIRT"
+    },
+    {
+      "contains": "standard_weapon_2lyr",
+      "layers": "TWO",
+      "vertex_colour_mode": "DIRT"
     },
     {
       "contains": "dirt",
