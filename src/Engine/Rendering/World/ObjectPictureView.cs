@@ -33,7 +33,7 @@ internal static class ObjectPictureView
         // The nearest eye that sees every point, a pyramid of the picture's sides pushed forward until it touches them:
         // along each axis, the furthest point out on either side says where the two sides meet.
         (Vector3 right, Vector3 up, Vector3 forward) = (camera.Right, camera.Up, camera.Forward);
-        float slope = OrbitCamera.TanHalf * Fill;
+        float slope = camera.TanHalf * Fill;
         Vector2 positive = new(float.MinValue), negative = new(float.MinValue);
         float first = float.MaxValue, last = float.MinValue;
         foreach (Vector3 point in points)

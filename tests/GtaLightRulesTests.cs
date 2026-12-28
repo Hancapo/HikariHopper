@@ -165,7 +165,7 @@ public sealed class GtaLightRulesTests
             CullPlane = new Vector4(0, 0, 1, -5),
         };
         var frame = new LocalLightFrame();
-        frame.Update([light], eye, Vector3.UnitY, .1f, 1, eye, 19 + 59.5f / 60);
+        frame.Update([light], eye, Vector3.UnitY, .1f, OrbitCamera.UsualTanHalf, 1, eye, 19 + 59.5f / 60);
         Assert.Equal(1, frame.Count);
         ReadOnlySpan<float> packed = MemoryMarshal.Cast<byte, float>(frame.LightData);
         // Half on by its hours, half by its distance.
@@ -174,12 +174,12 @@ public sealed class GtaLightRulesTests
         Assert.Equal(LocalLightFlags.ExteriorOnly | LocalLightFlags.NoAlpha, packed[20]);
         Assert.Equal(.2f, packed[21], 4);
         // Off at its hours, or past its fade distance, it isn't drawn.
-        frame.Update([light], eye, Vector3.UnitY, .1f, 1, eye, 12);
+        frame.Update([light], eye, Vector3.UnitY, .1f, OrbitCamera.UsualTanHalf, 1, eye, 12);
         Assert.Equal(0, frame.Count);
-        frame.Update([light with { FadeDistance = 9 }], eye, Vector3.UnitY, .1f, 1, eye, 23);
+        frame.Update([light with { FadeDistance = 9 }], eye, Vector3.UnitY, .1f, OrbitCamera.UsualTanHalf, 1, eye, 23);
         Assert.Equal(0, frame.Count);
         // A light without the game's values: whole, no plane, full specular.
-        frame.Update([new LocalLight(LocalLightType.Point, eye + new Vector3(0, 10, 0), Vector3.One, 8, 4)], eye, Vector3.UnitY, .1f, 1, eye, 12);
+        frame.Update([new LocalLight(LocalLightType.Point, eye + new Vector3(0, 10, 0), Vector3.One, 8, 4)], eye, Vector3.UnitY, .1f, OrbitCamera.UsualTanHalf, 1, eye, 12);
         packed = MemoryMarshal.Cast<byte, float>(frame.LightData);
         Assert.Equal(8, packed[4]);
         Assert.Equal(0, packed[19]);

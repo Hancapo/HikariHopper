@@ -9,9 +9,29 @@ namespace HikariHopper.Rendering;
 /// </summary>
 internal sealed class OrbitCamera
 {
-    public const float FieldOfView = 55 * MathF.PI / 180;
+    /// <summary>How much a camera takes in from top to bottom unless it's told otherwise, in degrees.</summary>
+    public const float UsualFieldOfView = 55;
 
-    public static readonly float TanHalf = MathF.Tan(FieldOfView / 2);
+    /// <summary>How much it takes in from top to bottom, in degrees.</summary>
+    public float FieldOfView
+    {
+        get => fieldOfView;
+        set
+        {
+            fieldOfView = Math.Clamp(value, 5, 150);
+            TanHalf = Slope(fieldOfView);
+        }
+    }
+
+    private float fieldOfView = UsualFieldOfView;
+
+    /// <summary>How far up the top of its view is, a unit ahead.</summary>
+    public float TanHalf { get; private set; } = UsualTanHalf;
+
+    /// <summary><see cref="TanHalf"/> at <see cref="UsualFieldOfView"/>.</summary>
+    public static readonly float UsualTanHalf = Slope(UsualFieldOfView);
+
+    private static float Slope(float degrees) => MathF.Tan(float.DegreesToRadians(degrees) / 2);
 
     /// <summary>The furthest the near plane is, in metres.</summary>
     public const float NearPlane = .005f;
@@ -164,7 +184,7 @@ internal sealed class OrbitCamera
     {
         Vector3 eye = Eye - origin;
         float near = Near;
-        var projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, aspect, near, near * 2);
+        var projection = Matrix4x4.CreatePerspectiveFieldOfView(float.DegreesToRadians(FieldOfView), aspect, near, near * 2);
         projection.M33 = 0;
         projection.M43 = near;
         return Matrix4x4.CreateLookAt(eye, eye + Forward, Up) * projection;

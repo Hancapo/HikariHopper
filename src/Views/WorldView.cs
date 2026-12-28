@@ -323,6 +323,7 @@ internal sealed partial class WorldView : UserControl
         if (!speedChanged)
             Viewport.FreeSpeed = flySpeed = CameraSettings.Speed;
         Viewport.Boost = CameraSettings.Boost;
+        Viewport.FieldOfView = CameraSettings.FieldOfView;
         Viewport.LookScale = CameraSettings.Sensitivity / 100;
         Viewport.LookAlways = CameraSettings.LookAlways && bridge is { InWorld: true };
     }
@@ -921,7 +922,7 @@ internal sealed partial class WorldView : UserControl
         Vector3 center = (least + most) / 2;
         float radius = Math.Max(spheres.Max(sphere => Vector3.Distance(sphere.Center, center) + sphere.Radius), 0.5f);
         Rendering.OrbitCamera camera = renderer.Camera;
-        float distance = radius / Rendering.OrbitCamera.TanHalf * 2;
+        float distance = radius / camera.TanHalf * 2;
         Viewport.Place(center - camera.Forward * distance, camera.Yaw, camera.Pitch);
     }
 

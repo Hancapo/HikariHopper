@@ -67,7 +67,7 @@ internal readonly record struct MoveGizmo(Vector3 Origin, Vector3 X, Vector3 Y, 
         }
         // As long as ScreenLength pixels at its distance along the view.
         float depth = Math.Max(Vector3.Dot(origin - camera.Eye, camera.Forward), OrbitCamera.NearPlane * 10);
-        float length = depth * OrbitCamera.TanHalf * 2 * ScreenLength / Math.Max(height, 1);
+        float length = depth * camera.TanHalf * 2 * ScreenLength / Math.Max(height, 1);
         return new MoveGizmo(origin, x, y, z, length);
     }
 

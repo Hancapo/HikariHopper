@@ -1,4 +1,5 @@
 using System.Numerics;
+using HikariHopper.Rendering;
 using HikariHopper.Rendering.World;
 
 namespace HikariHopper.Tests;
@@ -18,7 +19,7 @@ public sealed class WorldCullingTests
         WorldLodNode node = Node(1) with { Center = new Vector3(10, 0, 0), Transform = Matrix4x4.CreateTranslation(10, 0, 0), EntityFlags = flags };
         var set = new WorldCullSet([node]);
         var camera = new List<int>();
-        WorldCulling.Camera(set, 0, 1, Vector3.Zero, new CameraFrustum(Vector3.Zero, Vector3.UnitX, 1), camera);
+        WorldCulling.Camera(set, 0, 1, Vector3.Zero, new CameraFrustum(Vector3.Zero, Vector3.UnitX, OrbitCamera.UsualTanHalf, 1), camera);
         Assert.Equal(expected, camera.Count);
         Assert.Single(new WorldLodGraph([node]).Select(Vector3.Zero, _ => true).Coverage);
     }
@@ -33,7 +34,7 @@ public sealed class WorldCullingTests
         WorldLodNode normal = Node(2) with { Asset = proxy.Asset, Instances = [.. Enumerable.Range(10, 9).Select(i => Instance(i))] };
         var set = new WorldCullSet([proxy, normal]);
         var camera = new List<int>();
-        WorldCulling.Camera(set, 2, 15, Vector3.Zero, new CameraFrustum(Vector3.Zero, Vector3.UnitX, 1), camera);
+        WorldCulling.Camera(set, 2, 15, Vector3.Zero, new CameraFrustum(Vector3.Zero, Vector3.UnitX, OrbitCamera.UsualTanHalf, 1), camera);
         Assert.Equal(Enumerable.Range(9, 8), camera);
     }
 
@@ -59,7 +60,7 @@ public sealed class WorldCullingTests
         nodes.Add(new WorldLodNode(new(99, 0), null, new WorldAssetKey(99, 2), Matrix4x4.CreateTranslation(300, 10, 0), new(300, 10, 0), 25, 1000, 0, 0));
         var set = new WorldCullSet(nodes);
         var eye = new Vector3(15, -40, 60);
-        var frustum = new CameraFrustum(eye, Vector3.Normalize(new Vector3(1, .3f, -.1f)), 16 / 9f);
+        var frustum = new CameraFrustum(eye, Vector3.Normalize(new Vector3(1, .3f, -.1f)), OrbitCamera.UsualTanHalf, 16 / 9f);
         var actual = new List<int>();
         for (int n = 0; n < set.Nodes.Length; n++)
             WorldCulling.Camera(set, set.First[n], set.Count[n], eye, frustum, actual);
@@ -196,7 +197,7 @@ public sealed class WorldCullingTests
         WorldLodNode node = Node(1) with { Instances = [.. Enumerable.Range(1, 9).Select(i => Instance(i))] };
         var set = new WorldCullSet([node]);
         var output = new List<int>();
-        var frustum = new CameraFrustum(Vector3.Zero, Vector3.UnitX, 1);
+        var frustum = new CameraFrustum(Vector3.Zero, Vector3.UnitX, OrbitCamera.UsualTanHalf, 1);
         WorldCulling.Camera(set, 0, 9, Vector3.Zero, frustum, output);
         Assert.Equal(9, output.Count);
         set.Update([node with { ArchetypeFlags = 0x8000000000000800 }]);

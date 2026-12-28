@@ -222,7 +222,7 @@ internal sealed class LocalLightFrame
     /// Where a kept light's projected texture is for the shader this frame: its layer of the light textures, or below
     /// nought for none (the light lit plain).
     /// </param>
-    internal void Update(IReadOnlyList<LocalLight> lights, Vector3 eye, Vector3 forward, float near, float aspect, Vector3 relativeTo, float hours = 12,
+    internal void Update(IReadOnlyList<LocalLight> lights, Vector3 eye, Vector3 forward, float near, float tanHalf, float aspect, Vector3 relativeTo, float hours = 12,
         uint milliseconds = 0, Func<DictionaryTexture, int>? textureLayer = null)
     {
         Count = 0;
@@ -238,7 +238,7 @@ internal sealed class LocalLightFrame
                 fade *= LightFlash.Multiplier(light.Flashiness, milliseconds, light.Position);
             if (fade <= 0)
                 continue;
-            if (!Project(light, eye, forward, right, up, near, aspect, out _, out double distance))
+            if (!Project(light, eye, forward, right, up, near, tanHalf, aspect, out _, out double distance))
                 continue;
             int insertion = Count;
             while (insertion > 0 && distance < scores[insertion - 1])
@@ -258,7 +258,7 @@ internal sealed class LocalLightFrame
             Count = Math.Min(Count + 1, Capacity);
         }
         Span<float> data = MemoryMarshal.Cast<byte, float>(lightData.AsSpan());
-        clusters.Begin(OrbitCamera.TanHalf, aspect);
+        clusters.Begin(tanHalf, aspect);
         for (int i = 0; i < Count; i++)
         {
             LocalLight light = selected[i];
@@ -307,7 +307,7 @@ internal sealed class LocalLightFrame
         new Vector4(shape.FacingOffset, shape.Sky.X, shape.Sky.Y, shape.Sky.Z).CopyTo(target[32..]);
     }
 
-    internal static bool Project(in LocalLight light, Vector3 eye, Vector3 forward, Vector3 right, Vector3 up, float near, float aspect,
+    internal static bool Project(in LocalLight light, Vector3 eye, Vector3 forward, Vector3 right, Vector3 up, float near, float tanHalf, float aspect,
         out TileBounds bounds, out double distance)
     {
         bounds = default;
@@ -326,7 +326,7 @@ internal sealed class LocalLightFrame
         }
         double x = dx * right.X + dy * right.Y + dz * right.Z, y = dx * up.X + dy * up.Y + dz * up.Z;
         // The box round it in the view, at both depths, projected; the denominators are positive here.
-        double tangent = OrbitCamera.TanHalf;
+        double tangent = tanHalf;
         double left = Math.Min((x - radius) / (z - radius), (x - radius) / (z + radius)) / (tangent * aspect);
         double rightEdge = Math.Max((x + radius) / (z - radius), (x + radius) / (z + radius)) / (tangent * aspect);
         double bottom = Math.Min((y - radius) / (z - radius), (y - radius) / (z + radius)) / tangent;

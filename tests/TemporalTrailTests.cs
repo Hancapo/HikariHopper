@@ -83,7 +83,7 @@ public sealed class TemporalTrailTests
             }
             at -= step;
             // Where the board's edge is now, and the pixels it has just left.
-            float scale = Width / 2f / (10 * OrbitCamera.TanHalf * Width / Height);
+            float scale = Width / 2f / (10 * OrbitCamera.UsualTanHalf * Width / Height);
             int edge = (int)MathF.Ceiling(Width / 2f + (2 - at) * scale);
             for (int x = edge + 3; x < edge + 9; x++)
             {

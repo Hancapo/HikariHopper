@@ -275,6 +275,20 @@ internal sealed partial class ViewportHost : NativeControlHost
     /// <summary>How far the free camera turns for the mouse's motion, of the usual.</summary>
     public float LookScale { get; set; } = 1;
 
+    private float fieldOfView = OrbitCamera.UsualFieldOfView;
+
+    /// <summary>How much of what's before it the camera takes in from top to bottom, in degrees.</summary>
+    public float FieldOfView
+    {
+        get => fieldOfView;
+        set
+        {
+            fieldOfView = value;
+            if (renderer is not null)
+                renderer.Camera.FieldOfView = value;
+        }
+    }
+
     /// <summary>Gives the viewport the keyboard, for the free camera's keys.</summary>
     public void FocusViewport()
     {
@@ -668,6 +682,7 @@ internal sealed partial class ViewportHost : NativeControlHost
             renderer.SetTime(hours);
             ApplyGraphics();
             renderer.Camera.Free = free;
+            renderer.Camera.FieldOfView = fieldOfView;
             renderer.WorldShown = world;
             renderer.OcclusionCulling = true;
             ApplyCorners();

@@ -814,6 +814,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             origin = Camera.Eye;
         sceneViewProjection = Camera.ViewProjection(aspect, origin);
         sceneCamera.Restore(Camera.Current);
+        sceneCamera.FieldOfView = Camera.FieldOfView;
         MemoryMarshal.Write(MemoryMarshal.AsBytes(values), in sceneViewProjection);
         Span<Vector4> vectors = MemoryMarshal.Cast<float, Vector4>(values[16..]);
         vectors[0] = new Vector4(Camera.Eye, 0);
@@ -821,7 +822,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         vectors[2] = new Vector4(Camera.Right, 0);
         vectors[3] = new Vector4(Camera.Up, 0);
         // The ground under what is framed, its grid a power of ten about a tenth of its size.
-        vectors[4] = new Vector4(aspect, OrbitCamera.TanHalf, Ground, GridSpacing(Camera.Radius));
+        vectors[4] = new Vector4(aspect, Camera.TanHalf, Ground, GridSpacing(Camera.Radius));
         ViewportPalette.Linear().CopyTo(vectors[5..]);
         if (worldShown)
         {

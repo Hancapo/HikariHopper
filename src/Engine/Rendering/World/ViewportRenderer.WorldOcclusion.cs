@@ -45,7 +45,7 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>Whether the world's placements hidden behind others are left out: the window's view, not a picture's or a test's.</summary>
     public bool OcclusionCulling { get; set; }
 
-    private OcclusionView OcclusionViewNow => new(Camera.Eye, Camera.Forward, Camera.Right, Camera.Up, OrbitCamera.TanHalf * Aspect, OrbitCamera.TanHalf);
+    private OcclusionView OcclusionViewNow => new(Camera.Eye, Camera.Forward, Camera.Right, Camera.Up, Camera.TanHalf * Aspect, Camera.TanHalf);
 
     // Whether a view that hasn't changed is to be culled again: with the depth of its own frame, once that's here.
     private bool OcclusionSettles => OcclusionCulling && hidingHeld == hidingUpdate && hidingCulledWith != hidingUpdate;

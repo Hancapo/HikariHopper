@@ -7,19 +7,31 @@ namespace HikariHopper.Tests;
 
 public sealed class PickingTests
 {
-    [Fact]
-    public void A_pixels_ray_goes_from_the_eye_through_it()
+    [Theory]
+    [InlineData(OrbitCamera.UsualFieldOfView), InlineData(20f), InlineData(110f)]
+    public void A_pixels_ray_goes_from_the_eye_through_it(float fieldOfView)
     {
-        var camera = new OrbitCamera();
+        var camera = new OrbitCamera { FieldOfView = fieldOfView };
         camera.Frame(new Vector3(3, 4, 5), 2);
         // The middle of the view looks along the camera; the right edge as far right as the field of view goes.
         (Vector3 from, Vector3 direction) = camera.Ray(99.5f, 49.5f, 200, 100);
         Assert.Equal(camera.Eye, from);
         Assert.True(Vector3.Dot(direction, camera.Forward) > .9999f);
         (_, Vector3 edge) = camera.Ray(199.5f, 49.5f, 200, 100);
-        Assert.Equal(OrbitCamera.TanHalf * 2, Vector3.Dot(edge, camera.Right) / Vector3.Dot(edge, camera.Forward), 2);
+        Assert.Equal(camera.TanHalf * 2, Vector3.Dot(edge, camera.Right) / Vector3.Dot(edge, camera.Forward), 2);
         (_, Vector3 top) = camera.Ray(99.5f, -.5f, 200, 100);
-        Assert.Equal(OrbitCamera.TanHalf, Vector3.Dot(top, camera.Up) / Vector3.Dot(top, camera.Forward), 2);
+        Assert.Equal(camera.TanHalf, Vector3.Dot(top, camera.Up) / Vector3.Dot(top, camera.Forward), 2);
+        // What's drawn there is what the ray goes through, a gizmo there is as long, and what's culled is out of it.
+        (_, Vector3 corner) = camera.Ray(150, 20, 200, 100);
+        Vector2 back = GizmoShapes.Projector(camera, 200, 100)(from + corner * 40)!.Value;
+        Assert.True(Vector2.Distance(new Vector2(150.5f, 20.5f), back) < .01f);
+        Vector3 ahead = from + camera.Forward * 10;
+        Vector2 along = GizmoShapes.Projector(camera, 200, 100)(ahead + camera.Up * GizmoShapes.LengthAt(ahead, camera, 100))!.Value;
+        Assert.Equal(GizmoShapes.ScreenLength, 50 - along.Y, 1);
+        var frustum = new HikariHopper.Rendering.World.CameraFrustum(from, camera.Forward, camera.TanHalf, 2);
+        Assert.True(frustum.IsVisible(from + (camera.Forward + camera.Up * camera.TanHalf * .99f + camera.Right * camera.TanHalf * 1.98f) * 50, 0));
+        Assert.False(frustum.IsVisible(from + (camera.Forward + camera.Up * camera.TanHalf * 1.01f) * 50, 0));
+        Assert.False(frustum.IsVisible(from + (camera.Forward + camera.Right * camera.TanHalf * 2.02f) * 50, 0));
     }
 
     [Fact]

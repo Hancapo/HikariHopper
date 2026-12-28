@@ -427,8 +427,8 @@ internal sealed class Rdr2WorldPasses : WorldPasses
         Sky.Write(values, hours, sun, moon, camera.Eye, renderer.SceneTime.TotalSeconds);
         // The camera's rays, for the aerial perspective.
         values[Rdr2Sky.CameraRays] = new Vector4(camera.Forward, Sky.AerialFarClip);
-        values[Rdr2Sky.CameraRays + 1] = new Vector4(camera.Right * (renderer.Aspect * OrbitCamera.TanHalf), 0);
-        values[Rdr2Sky.CameraRays + 2] = new Vector4(camera.Up * OrbitCamera.TanHalf, camera.Near);
+        values[Rdr2Sky.CameraRays + 1] = new Vector4(camera.Right * (renderer.Aspect * camera.TanHalf), 0);
+        values[Rdr2Sky.CameraRays + 2] = new Vector4(camera.Up * camera.TanHalf, camera.Near);
         values[Rdr2Sky.RelativeCamera] = new Vector4(camera.Eye - renderer.Origin, 0);
         if (!tablesBuilt || Rdr2Sky.SameTables(values, built))
         {

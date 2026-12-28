@@ -336,6 +336,7 @@ public partial class SettingsDialog : ModalSheet
     {
         SpeedRow.Actions = CameraSpeed = Slider("Speed", " m/s", (1, 1000), value => CameraSettings.Speed = value, logarithmic: true);
         BoostRow.Actions = CameraBoost = Slider("Speed with Shift", "×", (1, 20), value => CameraSettings.Boost = value);
+        FieldOfViewRow.Actions = CameraFieldOfView = Slider("Field of view", "°", (20, 110), value => CameraSettings.FieldOfView = value, "0");
         SensitivityRow.Actions = CameraSensitivity = Slider("Mouse sensitivity", "%", (10, 300), value => CameraSettings.Sensitivity = value, "0");
         LookSwitch.Sides.Add(new Controls.SwitchSide { Text = "Dragging", Width = 82, Label = "Dragging", ToolTip = "Hold a mouse button to look around" });
         LookSwitch.Sides.Add(new Controls.SwitchSide
@@ -368,12 +369,15 @@ public partial class SettingsDialog : ModalSheet
 
     internal ScrubField CameraBoost { get; private set; } = null!;
 
+    internal ScrubField CameraFieldOfView { get; private set; } = null!;
+
     internal ScrubField CameraSensitivity { get; private set; } = null!;
 
     private void RefreshCamera()
     {
         CameraSpeed.Value = CameraSettings.Speed;
         CameraBoost.Value = CameraSettings.Boost;
+        CameraFieldOfView.Value = CameraSettings.FieldOfView;
         CameraSensitivity.Value = CameraSettings.Sensitivity;
         LookSwitch.SelectedIndex = CameraSettings.LookAlways ? 1 : 0;
     }

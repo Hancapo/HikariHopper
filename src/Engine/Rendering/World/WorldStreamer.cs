@@ -516,7 +516,7 @@ internal sealed class WorldStreamer : IDisposable
         IReadOnlySet<WorldEntityId> chosen = plan;
         long revision = budget.Revision, grass = grassRevision;
         int failures = failed.Count;
-        float aspect = viewport.Aspect;
+        float aspect = viewport.Aspect, tanHalf = viewport.Camera.TanHalf;
         Vector3 forward = viewport.Camera.Forward;
         WorldTimeFilter filter = timeFilter;
         Placed[] own = placed;
@@ -539,7 +539,7 @@ internal sealed class WorldStreamer : IDisposable
             }
             // Time archetypes out of their hours are left out; those that mustn't switch in view wait until they're out of it.
             filter.Hour = hour;
-            filter.InView = (center, radius) => new CameraFrustum(eye, forward, aspect).IsVisible(center, radius);
+            filter.InView = (center, radius) => new CameraFrustum(eye, forward, tanHalf, aspect).IsVisible(center, radius);
             filter.BeginSelection();
             WorldSelection result = graph.Select(eye, readyKeys.Contains, null, Admit, unavailable.Contains, chosen, MaxRefinementGroups, filter.IsActive);
             result = WithPlaced(result, own, carried, left, eye, readyKeys.Contains, filter.IsActive);

@@ -9,6 +9,7 @@ public static class CameraSettings
     public const string SpeedKey = "camera/speed";
     public const string BoostKey = "camera/boost";
     public const string SensitivityKey = "camera/sensitivity";
+    public const string FieldOfViewKey = "camera/fieldOfView";
     public const string LookAlwaysKey = "camera/lookAlways";
 
     /// <summary>A setting changed.</summary>
@@ -33,6 +34,13 @@ public static class CameraSettings
     {
         get => Read(SensitivityKey, 100, 10, 1000);
         set => Write(SensitivityKey, Sensitivity, value, 10, 1000);
+    }
+
+    /// <summary>How much it takes in from top to bottom, in degrees.</summary>
+    public static float FieldOfView
+    {
+        get => Read(FieldOfViewKey, 55, 20, 110);
+        set => Write(FieldOfViewKey, FieldOfView, value, 20, 110);
     }
 
     /// <summary>Whether the mouse turns it with no button held; off by default.</summary>
