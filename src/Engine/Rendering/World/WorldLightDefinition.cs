@@ -9,6 +9,8 @@ internal readonly record struct WorldLightDefinition(Vector3 Position, Vector3 D
     float ConeInnerAngle, float ConeOuterAngle, Vector3 Extents, Vector3 ExtensionOffset,
     byte LightHash = 0, byte Flashiness = 0, byte GroupId = 0, uint Value66657D69 = 0, uint ValueCED22A4C = 0)
 {
+    /// <summary>Its game's rules on it alone (its index nought), where its definition brings them; none by default.</summary>
+    public DrawableLightRules? Rules { get; init; }
 }
 
 /// <summary>Immutable primary and secondary light lists.</summary>

@@ -1,5 +1,6 @@
 using System.Numerics;
 using CommonFury;
+using HikariHopper.Games.Rdr2.Rendering;
 using HikariHopper.Rendering.World;
 using RedFury.Extensions;
 using RedFury.Meta;
@@ -292,6 +293,12 @@ internal sealed partial class Rdr2WorldCatalog
         return new(light.Position, light.Direction, light.Tangent, new Vector3(color[0], color[1], color[2]) / 255f,
             light.Intensity, light.Falloff, light.FalloffExponent, light.LightType, light.BoneTag, light.TimeFlags, light.Flags,
             light.ConeInnerAngle, light.ConeOuterAngle, light.Extents, extensionOffset,
-            light.LightHash, light.Flashiness, light.GroupId, light.LightId, light.OverrideHash);
+            light.LightHash, light.Flashiness, light.GroupId, light.LightId, light.OverrideHash)
+        {
+            // 0x53A339C3, 0x2EBE653A and 0x208D587D: how much of the sky it takes, and how much of its strength and colour that gives.
+            Rules = new Rdr2LightRules(new(light.ExtraFlags, light.FalloffBias, light.InnerFalloffHardRadius, light.InnerFalloffSoftRadius, light.WrapAmount,
+                light.NonDirectionality, light.LightFadeDistance, light.SpecularFadeDistance, light.CullingPlane,
+                new(light.Value53A339C3, light.Value2EBE653A, light.Value208D587D))),
+        };
     }
 }

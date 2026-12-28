@@ -44,7 +44,7 @@ public sealed class Rdr2WorldCatalogLightTests
     [Theory]
     [InlineData(60, uint.MaxValue)] // Shared set table count.
     [InlineData(64, uint.MaxValue)] // First primary list count.
-    [InlineData(563, 2u)] // First node's set reference: only indices 0 and 1 exist.
+    [InlineData(725, 2u)] // First node's set reference: only indices 0 and 1 exist.
     public void CacheRejectsInvalidLightCountsAndReferencesEvenWithValidChecksum(int offset, uint invalid)
     {
         string archive = Path.Combine(Path.GetTempPath(), $"redfury-light-limits-{Guid.NewGuid():N}.rpf");
