@@ -36,6 +36,9 @@ public sealed class Rdr2WorldCatalogIntegrationTests(ITestOutputHelper output)
             Rdr2AmbientBox porch = boxes.First(box => box.Outside);
             Rdr2AmbientCells cells = ambient.AmbientCells(porch.Zone)![$"{porch.Cells}_0"];
             Assert.Equal((porch.Size, porch.Size.X * porch.Size.Y * porch.Size.Z * 4), ((cells.X, cells.Y, cells.Z), cells.Data.Length));
+            // A road's ruts only bend its normals: they're drawn by how that changes the light, not by their colour.
+            var road = catalog.Find(RedFury.Hashing.Jenkins.Hash("val_03_road_d_11"), 2).Last().Load(crypto, e => RedFury.Ydr.Ydr.FromEntry(e));
+            Assert.All(road.Drawable.Materials, material => Assert.True(Rdr2SurfaceMaterial.From(material, _ => null).Modulates));
         }
         output.WriteLine($"Archetype shadow-only nodes: {world.Lod.Nodes.Count(n => (n.ArchetypeFlags & 0x800) != 0)}");
         var grassNodes = world.Lod.Nodes.Where(n => n.Grass is not null).ToArray();

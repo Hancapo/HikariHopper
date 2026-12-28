@@ -679,10 +679,10 @@ float3 sample_normal(MaterialVertexOutput input, float4 weights)
     return normalize(mul(normalize(blended), tangent_frame));
 }
 
-float3 decal_irradiance(float3 n)
+// The irradiance over pi on a decal, as much of the sun as reaches it.
+float3 decal_irradiance(float3 n, float sunlit)
 {
-    return sky_irradiance(n) + rdr2_sun()
-        * max(dot(n, light.sun_direction.xyz), 0.0);
+    return sky_irradiance(n) + rdr2_sun() * (max(dot(n, light.sun_direction.xyz), 0.0) * sunlit / 3.14159265);
 }
 
 // Entity tint palette row of the placement being drawn; 0 keeps the material's row (set by vs_world).
@@ -991,8 +991,9 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
         if (!front_facing) {
             receiver_normal = -receiver_normal;
         }
-        float3 receiver = max(decal_irradiance(receiver_normal), (float3)0.05);
-        float3 bumped = decal_irradiance(n);
+        float sunlit = sun_shadow(input.world_position, receiver_normal);
+        float3 receiver = max(decal_irradiance(receiver_normal, sunlit), (float3)0.0001);
+        float3 bumped = decal_irradiance(n, sunlit);
         float coverage = clamp(
             albedo.a * material.decal_opacity.y,
             0.0,

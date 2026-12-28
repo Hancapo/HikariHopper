@@ -34,6 +34,10 @@ internal sealed class Rdr2Material
     public bool MissingBase { get; private set; }
     public bool Blend { get; private set; }
     public bool Decal { get; private set; }
+
+    /// <summary>A decal that only bends the normals of what it lies on: it's drawn by how much that changes the light there.</summary>
+    public bool NormalOnly { get; private set; }
+
     public bool DoubleSided { get; private set; }
     /// <summary>Terrain programs that read COLOR1 in place of COLOR0.</summary>
     public bool TerrainColour1 { get; private set; }
@@ -156,9 +160,10 @@ internal sealed class Rdr2Material
         bool heightDecal = State("coverage", "") == "HEIGHT_VERTEX";
         for (int i = 0; i < 4; i++)
         {
-            float opacity = Scalar($"decal_gbuffer{i}_opacity", 1);
-            f[12 + i] = heightDecal || opacity > 0 ? Math.Clamp(opacity, 0, 1) : 1;
+            f[12 + i] = Math.Clamp(Scalar($"decal_gbuffer{i}_opacity", 1), 0, 1);
         }
+        // Its shader's kind, or one that's told to leave the colour under it alone, and still bends its normals.
+        m.NormalOnly = State("decal_mode", "NONE") == "NORMAL_ONLY" || m.Decal && f[12] == 0 && f[13] > 0;
         if (heightDecal)
         {
             float[] filter = Values("decal_height_filter", 0, 0, 1, 0);
@@ -181,7 +186,7 @@ internal sealed class Rdr2Material
         // dirt_normal programs have no DirtBlend and always use hard light; standard_dirt ones switch on it.
         f[20] = Math.Max(0, Scalar("dirt_factor", 1)); f[23] = Scalar("dirt_blend", 1) != 0 ? 1 : 0;
         string vertexMode = State("vertex_colour_mode", "NONE");
-        u[19] = (m.Textures[4] is not null ? 1u : 0) | (m.Decal ? 2u : 0) | (State("decal_mode", "NONE") == "NORMAL_ONLY" ? 4u : 0)
+        u[19] = (m.Textures[4] is not null ? 1u : 0) | (m.Decal ? 2u : 0) | (m.NormalOnly ? 4u : 0)
             | ((vertexMode switch { "RGB" => 1u, "ALPHA" => 2u, "DIRT" => 3u, _ => 0u }) << 3)
             | (m.Textures[11] is not null ? 32u : 0) | (m.Textures[12] is not null ? 64u : 0)
             | (State("material_encoding", "AUTO") == "SPECULAR_ONLY" ? 128u : 0);

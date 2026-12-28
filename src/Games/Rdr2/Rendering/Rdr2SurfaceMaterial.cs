@@ -29,6 +29,8 @@ internal sealed class Rdr2SurfaceMaterial : SceneMaterial
         };
     }
 
+    public override bool Modulates => Material.NormalOnly;
+
     internal override IEnumerable<DictionaryTexture?> BoundTextures() => Material.Textures;
 
     internal override PlainTextures? Plain => new(Material.Textures[0], Material.Textures[1], Material.MissingBase);
