@@ -69,7 +69,7 @@ public sealed partial class ExplorerViewModel
     private string worldStatus = "";
 
     private static readonly string[] FaceProperties =
-        [nameof(Face), nameof(InWorld), nameof(FilesShown), nameof(TabTitle), nameof(CanGoBack), nameof(CanGoForward), nameof(CanGoUp), nameof(WorldCoordinates)];
+        [nameof(Face), nameof(InWorld), nameof(FilesShown), nameof(FileItemsShown), nameof(TabTitle), nameof(CanGoBack), nameof(CanGoForward), nameof(CanGoUp), nameof(WorldCoordinates)];
 
     /// <summary>The side the tab shows.</summary>
     public TabFace Face => face;
