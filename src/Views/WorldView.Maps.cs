@@ -48,6 +48,8 @@ internal sealed partial class WorldView
     private float twist;
     private (PlacedObject Piece, WorldConnector Exit)? continuing;
     private (int X, int Y)? placedPointer;
+    // Which way the camera looked then: with the look held the pointer stays in the middle, and the view turns.
+    private (float Yaw, float Pitch) placedLook;
     private ((int X, int Y) Pointer, OrbitCamera.State Camera, long At) asked;
 
     /// <summary>The panel of the user's maps, beside the view (<see cref="WorldToolSettings.Maps"/>).</summary>
@@ -198,7 +200,7 @@ internal sealed partial class WorldView
         grabbedFrom = carriedAt = Middle;
         grabbed = PicksToMove(renderer);
         grabbedTurn = 0;
-        placedPointer = hoverPointer;
+        WaitForPointer();
         entry = 0;
         surface = null;
         asked = default;
@@ -206,6 +208,13 @@ internal sealed partial class WorldView
         ReadPlacementMode();
         ShowTools();
         Viewport.FocusViewport();
+    }
+
+    // Nothing follows the pointer until it moves from where it is now.
+    private void WaitForPointer()
+    {
+        placedPointer = hoverPointer;
+        placedLook = Viewport.Renderer?.Camera is { } camera ? (camera.Yaw, camera.Pitch) : default;
     }
 
     // What's selected goes back to where it stood.
@@ -277,7 +286,8 @@ internal sealed partial class WorldView
         if (!Carrying)
             return;
         bool still = placedPointer is { } last && hoverPointer is { } now &&
-            Math.Abs(now.X - last.X) + Math.Abs(now.Y - last.Y) < NextAfter;
+            Math.Abs(now.X - last.X) + Math.Abs(now.Y - last.Y) < NextAfter &&
+            (!Viewport.LookHeld || placedLook == (renderer.Camera.Yaw, renderer.Camera.Pitch));
         if (!still)
         {
             placedPointer = null;
@@ -430,7 +440,7 @@ internal sealed partial class WorldView
             Select([placed]);
             return;
         }
-        placedPointer = hoverPointer;
+        WaitForPointer();
         // Continue through the straightest available exit until the pointer moves to another handle.
         WorldConnector? exit = pieceEnds.Length < 2 ? null : pieceEnds.Where((_, i) => i != entry)
             .MinBy(end => Vector3.Dot(end.Out, pieceEnds[entry].Out));

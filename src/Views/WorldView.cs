@@ -13,7 +13,7 @@ namespace HikariHopper.Views;
 /// <summary>
 /// A game's world, on its tab's World side (<see cref="ExplorerViewModel.InWorld"/>): the 3D view, under the address row
 /// and over the status bar, with a camera that flies (W A S D, Q and E down and up, drag to look, wheel for speed; with
-/// the tools shown, only while dragging, as the letters are theirs). It
+/// the tools shown, only while dragging, as the letters are theirs, unless the camera is free: <see cref="WorldToolSettings.FreeCamera"/>). It
 /// starts where the tab's camera was left (<see cref="ExplorerViewModel.WorldSpot"/>) and says where it is as it moves.
 /// One view serves every tab, as the files' views do, moving its camera to the tab shown. Until the game's world index is
 /// ready, the loading screen shows in its place: the train, what the index is doing, "Preparing the world" and how far
@@ -50,11 +50,17 @@ internal sealed partial class WorldView : UserControl
     // Why the 3D view stopped, shown over it in place of its last frame; none while it draws.
     private string? viewFailure;
     private WorldIndex? streamed;
-    // The toolbar over the top of the view, its tools down the left and the strip at its foot, each a window of its own
-    // over the viewport.
+    // The toolbar over the top of the view, its tools down the left, the camera's buttons at the top right and the strip
+    // at its foot, each a window of its own over the viewport.
     private readonly ViewportOverlay toolbarOverlay;
     private readonly ViewportOverlay toolsOverlay;
+    private readonly ViewportOverlay cameraOverlay;
     private readonly ViewportOverlay stripOverlay;
+    // The view's middle, marked while the mouse looks round with no button held.
+    private readonly ViewportOverlay crosshair;
+    // How fast the camera flies, and whether that's still to be saved.
+    private float flySpeed = WorldToolSettings.FlySpeed.Value;
+    private bool speedChanged;
 
     // The session's moves, for undo and redo; and the move gizmo: the handle under the pointer, the one a press took, and
     // where it took it (the gizmo then, the point on its handle, and the transform it stood over).
@@ -111,7 +117,7 @@ internal sealed partial class WorldView : UserControl
         {
             if (Carrying)
                 StopPlacing();
-            else
+            else if (!Viewport.ReleaseLook())
                 ClearSelection();
         };
         Toolbar = new WorldToolbar();
@@ -123,6 +129,12 @@ internal sealed partial class WorldView : UserControl
             else
                 StartMoving();
         };
+        Viewport.SpeedChanged += ShowSpeed;
+        Toolbar.SpeedEdited += speed =>
+        {
+            Viewport.FreeSpeed = speed;
+            ShowSpeed(Viewport.Renderer is null ? speed : Viewport.FreeSpeed);
+        };
         Strip = new WorldValuesStrip();
         browserTab.Click += (_, _) => Shortcut('O');
         mapsTab.Click += (_, _) => Shortcut('M');
@@ -132,6 +144,9 @@ internal sealed partial class WorldView : UserControl
         PropertiesOverlay = propertiesTab.Over(Viewport);
         toolbarOverlay = new ViewportOverlay(Viewport, Toolbar, left: null, top: Ui.Theme.ToolStripInset);
         toolsOverlay = new ViewportOverlay(Viewport, Toolbar.Tools, left: Ui.Theme.ToolStripInset);
+        cameraOverlay = new ViewportOverlay(Viewport, Toolbar.Camera, top: Ui.Theme.ToolStripInset, right: Ui.Theme.ToolStripInset);
+        crosshair = new ViewportOverlay(Viewport, Crosshair(), left: null);
+        Viewport.LookHeldChanged += () => Dispatcher.UIThread.Post(() => crosshair.IsWanted = Viewport.LookHeld);
         stripOverlay = new ViewportOverlay(Viewport, Strip, left: null, bottom: Ui.Theme.ToolStripInset) { BottomLeftTab = BrowserOverlay };
         Viewport.ShortcutPressed += Shortcut;
         Pattern = new RailPattern { IsRunning = false };
@@ -236,6 +251,8 @@ internal sealed partial class WorldView : UserControl
             PropertiesOverlay.Hide();
             toolbarOverlay.Hide();
             toolsOverlay.Hide();
+            cameraOverlay.Hide();
+            crosshair.Hide();
             stripOverlay.Hide();
             follow.Stop();
             top = null;
@@ -257,6 +274,26 @@ internal sealed partial class WorldView : UserControl
 
     /// <summary>The window of the toolbar's tools, at the view's left; for tests.</summary>
     internal ViewportOverlay ToolsOverlay => toolsOverlay;
+
+    /// <summary>The window of the camera's buttons, at the view's top right; for tests.</summary>
+    internal ViewportOverlay CameraOverlay => cameraOverlay;
+
+    // White over a dark edge, to show over a bright sky; the pointer goes through it.
+    private static Panel Crosshair()
+    {
+        static LucideIcon Mark(double weight, Avalonia.Media.IBrush ink) => new() { IconName = "plus", Width = 20, Height = 20, Weight = weight, Stroke = ink };
+        return new Panel
+        {
+            IsHitTestVisible = false,
+            Children = { Mark(4, new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Colors.Black, .45)), Mark(1.6, Avalonia.Media.Brushes.White) },
+        };
+    }
+
+    private void ShowSpeed(float speed)
+    {
+        (flySpeed, speedChanged) = (speed, true);
+        Toolbar.ShowSpeed(speed);
+    }
 
     /// <summary>The strip's window over the viewport; for tests.</summary>
     internal ViewportOverlay StripOverlay => stripOverlay;
@@ -529,6 +566,14 @@ internal sealed partial class WorldView : UserControl
         objects = WorldToolSettings.Objects;
         drawer.OpenHeight = WorldToolSettings.ObjectsHeight;
         ShowTools(slide: switched);
+        bool freed = WorldToolSettings.FreeCamera && !free;
+        free = WorldToolSettings.FreeCamera;
+        // Let go, it has the keyboard at once, and the mouse if that's how it looks.
+        if (freed && bridge is { InWorld: true })
+        {
+            Viewport.FocusViewport();
+            Viewport.HoldLook();
+        }
         if (!switched)
             return;
         // The shelf opened takes the keyboard, to type what to look for; closed, the view has it again.
@@ -546,9 +591,13 @@ internal sealed partial class WorldView : UserControl
     // Whether the shelf was switched on, as last seen.
     private bool objects = WorldToolSettings.Objects;
 
+    // Whether the camera was free, as last seen.
+    private bool free = WorldToolSettings.FreeCamera;
+
     /// <summary>
-    /// A key pressed in the view: T shows or hides the toolbar, O the Asset Browser, M the panel of maps and P the properties; with the
-    /// toolbar shown, 1 to 4 take a tool and F frames what's selected. W, A, S, D, Q and E fly the camera, so the tools have numbers.
+    /// A key pressed in the view: T shows or hides the toolbar, O the Asset Browser, M the panel of maps, P the properties and V
+    /// frees the camera; with the toolbar shown, 1 to 4 take a tool and F frames what's selected. W, A, S, D, Q and E fly a
+    /// free camera, and one that isn't while a button is held.
     /// </summary>
     internal void Shortcut(char key)
     {
@@ -579,10 +628,17 @@ internal sealed partial class WorldView : UserControl
             WorldToolSettings.Properties = !WorldToolSettings.Properties;
             return;
         }
+        if (key == 'V')
+        {
+            WorldToolSettings.FreeCamera = !WorldToolSettings.FreeCamera;
+            return;
+        }
         if (!WorldToolSettings.Toolbar)
             return;
         switch (key)
         {
+            case 'W' or 'S' when WorldToolSettings.FreeCamera:
+                break;
             case >= '1' and <= '4':
                 WorldToolSettings.Tool = (WorldTool)(key - '1');
                 break;
@@ -623,7 +679,11 @@ internal sealed partial class WorldView : UserControl
         drawer.Show(BrowserOverlay.IsWanted && WorldToolSettings.Objects, slide);
         browserTab.IsChecked = drawer.Shown;
         toolbarOverlay.IsWanted = toolsOverlay.IsWanted = shown;
-        Viewport.ToolKeys = shown && !Carrying;
+        // Clear of the properties' tab, on the same edge.
+        cameraOverlay.MoveFromRight(Ui.Theme.ToolStripInset + (PropertiesOverlay.IsWanted ? propertiesTab.Width : 0));
+        cameraOverlay.IsWanted = shown;
+        Viewport.ToolKeys = shown && !Carrying && !WorldToolSettings.FreeCamera;
+        Viewport.LookAlways = WorldToolSettings.FreeCamera && WorldToolSettings.LookAlways && bridge is { InWorld: true };
         stripOverlay.IsWanted = shown && selectionName is not null;
         FitSideTabs();
     }
@@ -882,11 +942,18 @@ internal sealed partial class WorldView : UserControl
         WorldSpot spot = model.WorldSpot;
         Viewport.Frame(new CommonFury.Numerics.Aabb3(spot.Eye - new Vector3(Reach), spot.Eye + new Vector3(Reach)));
         Viewport.Place(spot.Eye, spot.Yaw, spot.Pitch);
+        Viewport.FreeSpeed = flySpeed;
     }
 
     // Tells the tab where the camera is, and what's streamed, while the world is shown.
     private void Follow()
     {
+        // Once the wheel or the slider rests, not at each step.
+        if (speedChanged)
+        {
+            speedChanged = false;
+            WorldToolSettings.FlySpeed.Value = flySpeed;
+        }
         if (bridge is { InWorld: true } model && Viewport.CameraSpot is { } camera)
         {
             model.RememberWorldSpot(new WorldSpot(camera.Eye, camera.Yaw, camera.Pitch));
@@ -981,6 +1048,7 @@ internal sealed partial class WorldView : UserControl
         int request = ++shownRequest;
         if (!shown)
         {
+            Viewport.ReleaseLook();
             Viewport.IsVisible = false;
             follow.Stop();
         }

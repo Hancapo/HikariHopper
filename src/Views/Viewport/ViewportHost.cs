@@ -82,6 +82,18 @@ internal sealed partial class ViewportHost : NativeControlHost
     private bool pointerHidden;
     private ScreenPoint pressedAt;
 
+    // The look with no button held (HoldLook): whether it has the mouse, and the press made meanwhile, whose release clicks.
+    private bool held;
+    private uint heldPress;
+    private bool lookAlways;
+
+    // Where the pointer was over a handle being dragged, and the camera then: flying drags it too.
+    private (int X, int Y) handleAt;
+    private OrbitCamera.State handleCamera;
+
+    // How far from the view's middle a hidden pointer can go with the look held, in pixels.
+    private const int HeldRoom = 100;
+
     // The pointer it showed before it hid it: the view's window has none of its own for Windows to put back.
     private nint shownCursor;
 
@@ -248,7 +260,11 @@ internal sealed partial class ViewportHost : NativeControlHost
     internal event Action<ViewportRenderer, float>? Drawing;
 
     /// <summary>How fast the free camera flies, in metres a second.</summary>
-    public float FreeSpeed => renderer?.Camera.Speed ?? 0;
+    public float FreeSpeed
+    {
+        get => renderer?.Camera.Speed ?? 0;
+        set => renderer?.Camera.FlyAt(value);
+    }
 
     /// <summary>The wheel changed how fast the free camera flies.</summary>
     public event Action<float>? SpeedChanged;
@@ -454,6 +470,84 @@ internal sealed partial class ViewportHost : NativeControlHost
     /// </summary>
     public bool ToolKeys { get; set; }
 
+    /// <summary>
+    /// Whether the mouse turns the free camera with no button held, once it has it (<see cref="HoldLook"/>, or a click on
+    /// the view): the pointer is hidden, and what a click or a drag is on is what's in the view's middle.
+    /// </summary>
+    public bool LookAlways
+    {
+        get => lookAlways;
+        set
+        {
+            lookAlways = value;
+            if (!value)
+                ReleaseLook();
+        }
+    }
+
+    /// <summary>Whether the mouse turns the camera now with no button held.</summary>
+    public bool LookHeld => held;
+
+    /// <summary><see cref="LookHeld"/> changed; inside the window's message, so only quick.</summary>
+    public event Action? LookHeldChanged;
+
+    /// <summary>Has the mouse turn the camera with no button held, until <see cref="ReleaseLook"/> or the keyboard goes elsewhere.</summary>
+    public void HoldLook()
+    {
+        if (!lookAlways || held || handleDragging || stopped || renderer is not { Camera.Free: true })
+            return;
+        FocusViewport();
+        // Not in front, or hidden: the pointer is someone else's. (A test's view has no window.)
+        if (hwnd != 0 && GetFocus() != hwnd)
+            return;
+        EndLook();
+        BeginLook(hwnd);
+        (held, heldPress, pressMoved) = (true, 0, true);
+        if (hwnd != 0)
+        {
+            pointerHidden = true;
+            shownCursor = SetCursor(0);
+            ConfineCursor(hwnd);
+        }
+        LookHeldChanged?.Invoke();
+    }
+
+    /// <summary>Gives the pointer back, where it was; false if the look didn't have it.</summary>
+    public bool ReleaseLook()
+    {
+        if (!held)
+            return false;
+        EndLook();
+        ReleaseHandle();
+        return true;
+    }
+
+    private void ReleaseHandle()
+    {
+        if (!handleDragging)
+            return;
+        handleDragging = false;
+        HandleReleased?.Invoke();
+    }
+
+    private (int X, int Y) Middle => (surfaceWidth / 2, surfaceHeight / 2);
+
+    // Before each frame: with the look held, the pointer is the view's middle; and a handle being dragged goes with a
+    // camera that moved under a pointer that didn't.
+    private void TellPointer(OrbitCamera camera)
+    {
+        if (held)
+        {
+            handleAt = Middle;
+            PointerMoved?.Invoke(handleAt.X, handleAt.Y);
+        }
+        if (handleDragging && camera.Current != handleCamera)
+        {
+            handleCamera = camera.Current;
+            HandleDragged?.Invoke(handleAt.X, handleAt.Y);
+        }
+    }
+
     // A letter that flies, down with no button held, while they are shortcuts; none otherwise.
     private char tapped;
 
@@ -630,8 +724,11 @@ internal sealed partial class ViewportHost : NativeControlHost
                     renderer.Resize(width, height);
                     ApplyCorners();
                     (surfaceWidth, surfaceHeight) = (width, height);
+                    if (held)
+                        ConfineCursor(hwnd);
                 }
                 Fly(renderer.Camera);
+                TellPointer(renderer.Camera);
                 long now = Stopwatch.GetTimestamp();
                 // A pause (a hidden viewport) isn't one long frame.
                 float seconds = lastFrame == 0 ? 0 : (float)Math.Min(Stopwatch.GetElapsedTime(lastFrame, now).TotalSeconds, .25);
@@ -752,6 +849,8 @@ internal sealed partial class ViewportHost : NativeControlHost
         if (!looking)
             return;
         looking = false;
+        bool wasHeld = held;
+        held = false;
         var device = new RawDevice { Page = 1, Usage = 2, Flags = 1 };
         RegisterRawInputDevices(ref device, 1, (uint)Marshal.SizeOf<RawDevice>());
         if (pointerHidden)
@@ -766,6 +865,8 @@ internal sealed partial class ViewportHost : NativeControlHost
             SetCursor(shownCursor != 0 ? shownCursor : LoadCursorW(0, 32512));
             shownCursor = 0;
         }
+        if (wasHeld)
+            LookHeldChanged?.Invoke();
     }
 
     private unsafe void ConfineCursor(nint window)
@@ -777,6 +878,17 @@ internal sealed partial class ViewportHost : NativeControlHost
         if (ClientToScreen(window, ref start) == 0 || ClientToScreen(window, ref end) == 0)
             return;
         var screen = new ClientRect { Left = start.X, Top = start.Y, Right = end.X, Bottom = end.Y };
+        // With the look held, by its middle: away from what's over the view, which would have the clicks.
+        if (held)
+        {
+            (int x, int y) = (start.X + (end.X - start.X) / 2, start.Y + (end.Y - start.Y) / 2);
+            screen = new ClientRect
+            {
+                Left = Math.Max(screen.Left, x - HeldRoom), Top = Math.Max(screen.Top, y - HeldRoom),
+                Right = Math.Min(screen.Right, x + HeldRoom), Bottom = Math.Min(screen.Bottom, y + HeldRoom),
+            };
+            SetCursorPos(x, y);
+        }
         ClipCursor(&screen);
     }
 
@@ -906,16 +1018,48 @@ internal sealed partial class ViewportHost : NativeControlHost
             return null;
         switch (message)
         {
+            // The look held: the mouse turns the camera, and a press is on what's in the view's middle.
+            case MouseMove when held:
+                (int awayX, int awayY) = (Point(lParam).X - Middle.X, Point(lParam).Y - Middle.Y);
+                int away = Math.Max(Math.Abs(awayX), Math.Abs(awayY));
+                // As in a drag, the pointer's own motion only where no raw one comes; one from before it was hidden isn't.
+                if (!rawLook && away <= HeldRoom)
+                    AddLook(window, awayX * 2, awayY * 2);
+                if (away > (rawLook ? HeldRoom / 2 : 0) && window != 0)
+                    ConfineCursor(window);
+                return 0;
+            case LeftDown or RightDown when held:
+                heldPress = 0;
+                if (message == LeftDown && !Adds(wParam) && HandlePressed?.Invoke(Middle.X, Middle.Y) == true)
+                    (handleDragging, handleAt, handleCamera) = (true, Middle, r.Camera.Current);
+                else
+                    heldPress = message;
+                return 0;
+            case LeftUp or RightUp when held:
+                if (message == LeftUp && handleDragging)
+                    ReleaseHandle();
+                else if (heldPress == (message == LeftUp ? LeftDown : RightDown))
+                {
+                    (int middleX, int middleY) = Middle;
+                    bool menu = message == RightUp, more = Adds(wParam);
+                    Dispatcher.UIThread.Post(() => Clicking(() => PixelClicked?.Invoke(middleX, middleY, menu, more)));
+                }
+                heldPress = 0;
+                return 0;
             // A press on something of the view's own (the world's gizmo), before the camera takes it; not one that adds to
             // what's picked, which can be behind it.
             case LeftDown when !Adds(wParam) && HandlePressed is { } pressed && Point(lParam) is var (handleX, handleY) && pressed(handleX, handleY):
-                handleDragging = true;
+                (handleDragging, handleAt, handleCamera) = (true, (handleX, handleY), r.Camera.Current);
                 SetFocus(window);
                 SetCapture(window);
                 return 0;
             case MouseMove when handleDragging:
-                (int dragX, int dragY) = Point(lParam);
-                HandleDragged?.Invoke(dragX, dragY);
+                handleAt = Point(lParam);
+                HandleDragged?.Invoke(handleAt.X, handleAt.Y);
+                return 0;
+            // The click that gives the camera the mouse is no more than that.
+            case LeftDown when lookAlways && r.Camera.Free:
+                HoldLook();
                 return 0;
             case LeftUp when handleDragging:
                 handleDragging = false;
@@ -982,11 +1126,7 @@ internal sealed partial class ViewportHost : NativeControlHost
                 tapped = '\0';
                 dragging = false;
                 EndLook();
-                if (handleDragging)
-                {
-                    handleDragging = false;
-                    HandleReleased?.Invoke();
-                }
+                ReleaseHandle();
                 return null;
             case MouseMove when !dragging:
                 (int overX, int overY) = Point(lParam);

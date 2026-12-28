@@ -1718,6 +1718,85 @@ public sealed class MapEditingTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void With_the_look_held_clicks_and_drags_are_on_what_is_in_the_middle_of_the_view()
+    {
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "Handle")]
+        static extern nint? Handle(ViewportHost host, nint window, uint message, nuint key, nint data);
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "TellPointer")]
+        static extern void TellPointer(ViewportHost host, OrbitCamera camera);
+
+        const uint move = 0x200, leftDown = 0x201, leftUp = 0x202, rightDown = 0x204, rightUp = 0x205, focusLost = 0x8;
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            var host = new ViewportHost { World = true };
+            Renderer(host) = renderer;
+            (SurfaceWidth(host), SurfaceHeight(host)) = (640, 480);
+            List<(int, int, bool, bool)> clicks = [];
+            (int, int)? over = null, dragged = null;
+            int changes = 0, released = 0;
+            bool onHandle = false;
+            host.PixelClicked += (x, y, right, adds) => clicks.Add((x, y, right, adds));
+            host.LookHeldChanged += () => changes++;
+            host.PointerMoved = (x, y) => over = (x, y);
+            host.HandlePressed = (_, _) => onHandle;
+            host.HandleDragged = (x, y) => dragged = (x, y);
+            host.HandleReleased = () => released++;
+            // Only a free camera's, asked to look always.
+            host.HoldLook();
+            host.LookAlways = true;
+            host.HoldLook();
+            Assert.False(host.LookHeld);
+            renderer.Camera.Free = true;
+            // The click that gives it the mouse picks nothing; the next ones are on the middle, wherever the pointer is.
+            Handle(host, 0, leftDown, 1, 5 | 5 << 16);
+            Assert.True(host.LookHeld);
+            Handle(host, 0, leftUp, 0, 5 | 5 << 16);
+            Handle(host, 0, leftDown, 1, 5 | 5 << 16);
+            Handle(host, 0, leftUp, 0, 5 | 5 << 16);
+            Handle(host, 0, leftDown, 9, 0);
+            Handle(host, 0, leftUp, 8, 0);
+            Handle(host, 0, rightDown, 2, 0);
+            Handle(host, 0, rightUp, 0, 0);
+            TestWait.Pump(30);
+            Assert.Equal([(320, 240, false, false), (320, 240, false, true), (320, 240, true, false)], clicks);
+            Assert.True(host.LookHeld);
+            TellPointer(host, renderer.Camera);
+            Assert.Equal((320, 240), over);
+            // A handle in the middle is dragged by looking elsewhere.
+            onHandle = true;
+            Handle(host, 0, leftDown, 1, 0);
+            Handle(host, 0, move, 1, 330 | 240 << 16);
+            TellPointer(host, renderer.Camera);
+            Assert.Null(dragged);
+            renderer.Camera.Look(40, 0);
+            TellPointer(host, renderer.Camera);
+            Assert.Equal((320, 240), dragged);
+            Handle(host, 0, leftUp, 0, 0);
+            Assert.Equal((1, 1), (released, changes));
+            // Given back when asked, or as the keyboard goes; a handle still held is let go of.
+            Handle(host, 0, leftDown, 1, 0);
+            Assert.True(host.ReleaseLook());
+            Assert.False(host.ReleaseLook());
+            Assert.Equal((2, 2), (released, changes));
+            // With the pointer back, the handles are under it again.
+            Handle(host, 0, leftDown, 1, 5 | 5 << 16);
+            Assert.False(host.LookHeld);
+            Handle(host, 0, leftUp, 0, 0);
+            host.HoldLook();
+            Handle(host, 0, focusLost, 0, 0);
+            Assert.False(host.LookHeld);
+            host.HoldLook();
+            host.LookAlways = false;
+            Assert.False(host.LookHeld);
+            TestWait.Pump(30);
+            Assert.Equal(3, clicks.Count);
+            Renderer(host) = null;
+        }
+    }
+
+    [AvaloniaFact]
     public void A_click_with_Ctrl_or_Shift_adds_to_what_is_picked_and_goes_past_the_gizmo()
     {
         [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "Handle")]

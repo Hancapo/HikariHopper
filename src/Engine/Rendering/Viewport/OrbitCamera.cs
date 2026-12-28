@@ -102,7 +102,10 @@ internal sealed class OrbitCamera
     }
 
     /// <summary>Flies faster for positive wheel steps, slower for negative.</summary>
-    public void Accelerate(float steps) => Speed = Math.Clamp(Speed * MathF.Exp(steps * .2f), Radius * .02f, Math.Max(Radius, 1) * 200);
+    public void Accelerate(float steps) => FlyAt(Speed * MathF.Exp(steps * .2f));
+
+    /// <summary>Flies at this speed from now, in metres a second, within what suits the size of what is framed.</summary>
+    public void FlyAt(float speed) => Speed = Math.Clamp(speed, Radius * .02f, Math.Max(Radius, 1) * 200);
 
     /// <summary>Turns around the centre by a drag in pixels; dragging up raises the camera.</summary>
     public void Orbit(float dx, float dy)
