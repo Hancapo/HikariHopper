@@ -107,7 +107,6 @@ public partial class ShortcutsDialog : ModalSheet
             new("Ctrl+Z · Ctrl+Y", "Undo or redo"),
             new("T", "Show or hide the tools"),
             new("O · M · P", "Asset Browser, maps, properties"),
-            new("V", "Free camera"),
             new("W A S D · Q E", "Fly (hold them)"),
         ], NewArea: true),
         new("TEXT VIEWER",

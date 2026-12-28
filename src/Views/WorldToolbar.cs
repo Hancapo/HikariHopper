@@ -12,8 +12,7 @@ namespace HikariHopper.Views;
 /// The World side's toolbar. Down the left of its view, <see cref="Tools"/>: select, move, rotate and scale, and
 /// under them the button that has what's selected follow the pointer. Over its top,
 /// this: whether the gizmo follows the world's axes or the placement's own, and whether it snaps, each with an arrow
-/// for the rest of it. At its top right,
-/// <see cref="Camera"/>: the free camera and how the camera moves.
+/// for the rest of it.
 /// Each group is a strip of segments, as the model viewer's tool strip is; the tool in hand and the switches that
 /// are on are pressed in. What it sets is <see cref="WorldToolSettings"/>'s.
 /// </summary>
@@ -22,12 +21,8 @@ internal sealed class WorldToolbar : Border
     private readonly Dictionary<WorldTool, ChromeToolButton> tools = [];
     private readonly ChromeToolButton space;
     private readonly ChromeToolButton snap;
-    private readonly ChromeToolButton free;
     private readonly Dropdown spaceOptions;
     private readonly Dropdown snapOptions;
-    private readonly Dropdown cameraOptions;
-    private WorldCameraOptions? camera;
-    private float speed = WorldToolSettings.FlySpeed.Value;
 
     public WorldToolbar()
     {
@@ -50,17 +45,6 @@ internal sealed class WorldToolbar : Border
         OptionsButton = Button("caretDown", "Snap and placement options", () => snapOptions!.Toggle());
         snapOptions = new Dropdown(OptionsButton, () => new WorldSnapOptions());
         row.Children.Add(Group(Orientation.Horizontal, snap, OptionsButton));
-        free = Button("camera", "Free camera", () => WorldToolSettings.FreeCamera = !WorldToolSettings.FreeCamera);
-        free.IconSize = 16;
-        CameraOptionsButton = Button("caretDown", "Camera options", () => cameraOptions!.Toggle());
-        cameraOptions = new Dropdown(CameraOptionsButton, () =>
-        {
-            camera = new WorldCameraOptions(speed);
-            camera.SpeedEdited += value => SpeedEdited?.Invoke(value);
-            return camera;
-        });
-        Camera = Group(Orientation.Horizontal, free, CameraOptionsButton);
-        Avalonia.Controls.Documents.TextElement.SetForeground(Camera, Ui.Theme.Text);
         Child = row;
         AttachedToVisualTree += (_, _) =>
         {
@@ -77,19 +61,6 @@ internal sealed class WorldToolbar : Border
 
     /// <summary>Asks for what's selected to follow the pointer, or to go back while it does.</summary>
     public event Action? MoveRequested;
-
-    /// <summary>The camera's speed was dragged or typed, in metres a second.</summary>
-    public event Action<float>? SpeedEdited;
-
-    /// <summary>The camera's buttons, a strip of its own for the view's top right: not in this row, but shown and set with it.</summary>
-    public Control Camera { get; }
-
-    /// <summary>Shows how fast the camera flies, as the wheel changes it.</summary>
-    public void ShowSpeed(float value)
-    {
-        speed = value;
-        camera?.ShowSpeed(value);
-    }
 
     /// <summary>The tools, a column of its own for the view's left: not in this row, but shown and set with it.</summary>
     public Control Tools { get; }
@@ -117,13 +88,6 @@ internal sealed class WorldToolbar : Border
 
     internal DropdownWindow? OptionsWindow => snapOptions.Window;
 
-    /// <summary>The free camera's switch; for tests.</summary>
-    internal ChromeToolButton FreeButton => free;
-
-    internal ChromeToolButton CameraOptionsButton { get; }
-
-    internal DropdownWindow? CameraOptionsWindow => cameraOptions.Window;
-
     // The axes to choose from.
     private ChoiceFrame Spaces()
     {
@@ -149,8 +113,6 @@ internal sealed class WorldToolbar : Border
             spaceOptions.Window?.Close();
         if (but != OptionsButton)
             snapOptions.Window?.Close();
-        if (but != CameraOptionsButton)
-            cameraOptions.Window?.Close();
     }
 
     // An arrow of the toolbar's and what it opens under it.
@@ -187,7 +149,7 @@ internal sealed class WorldToolbar : Border
                 return;
             Set(button, true);
             overlay.PropertyChanged += OverlayChanged;
-            Window.Closing += (_, _) => (options as WorldOptions)?.FinishTyping();
+            Window.Closing += (_, _) => (options as WorldSnapOptions)?.FinishTyping();
             Window.Closed += (_, _) =>
             {
                 overlay.PropertyChanged -= OverlayChanged;
@@ -217,8 +179,6 @@ internal sealed class WorldToolbar : Border
         Set(SpaceOptionsButton, SpaceOptionsWindow is not null);
         Set(snap, WorldToolSettings.Snap);
         Set(OptionsButton, OptionsWindow is not null);
-        Set(free, WorldToolSettings.FreeCamera);
-        Set(CameraOptionsButton, CameraOptionsWindow is not null);
     }
 
     private ChromeToolButton Tool(WorldTool tool, string icon, string tip)

@@ -123,7 +123,16 @@
         </StackPanel>
 
         <StackPanel Name="WorldPage" IsVisible="False">
-          <TextBlock Classes="section" Text="OBJECT PLACEMENT" Margin="0,2,0,8" />
+          <TextBlock Classes="section" Text="CAMERA" Margin="0,2,0,8" />
+          <v:SettingsCard>
+            <v:SettingsRow Name="SpeedRow" Title="Speed" Detail="The wheel changes it too" />
+            <v:SettingsRow Name="BoostRow" Title="Speed with Shift" />
+            <v:SettingsRow Name="SensitivityRow" Title="Mouse sensitivity" />
+            <v:SettingsRow Title="Look around">
+              <c:SegmentedSwitch Name="LookSwitch" Height="26" />
+            </v:SettingsRow>
+          </v:SettingsCard>
+          <TextBlock Classes="section" Text="OBJECT PLACEMENT" Margin="0,22,0,8" />
           <v:SettingsCard>
             <v:SettingsRow Title="Keep placing copies" Detail="When off, the Move tool is ready to drag the object you just placed. When on, click to place another copy or press Esc to stop.">
               <c:OnOffSwitch Name="KeepPlacingSwitch" />

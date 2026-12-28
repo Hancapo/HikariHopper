@@ -29,8 +29,6 @@ public static class WorldToolSettings
     public const string ToolKey = "world/tool";
     public const string LocalKey = "world/localSpace";
     public const string SnapKey = "world/snap";
-    public const string FreeCameraKey = "world/freeCamera";
-    public const string LookAlwaysKey = "world/lookAlways";
     private const string SurfaceKey = "world/surfacePlacement";
 
     /// <summary>A setting changed; the worlds show the toolbar and the tool as they now are.</summary>
@@ -114,20 +112,6 @@ public static class WorldToolSettings
         set => Set(SnapKey, Snap ? 1 : 0, value ? 1 : 0);
     }
 
-    /// <summary>Whether the camera's keys always fly it, the tools shown or not; off by default.</summary>
-    public static bool FreeCamera
-    {
-        get => AppSettings.GetInt(FreeCameraKey, 0) != 0;
-        set => Set(FreeCameraKey, FreeCamera ? 1 : 0, value ? 1 : 0);
-    }
-
-    /// <summary>Whether the mouse turns the free camera with no button held; off by default.</summary>
-    public static bool LookAlways
-    {
-        get => AppSettings.GetInt(LookAlwaysKey, 0) != 0;
-        set => Set(LookAlwaysKey, LookAlways ? 1 : 0, value ? 1 : 0);
-    }
-
     /// <summary>How an object from the Asset Browser meets the world. The first two values preserve the original switch.</summary>
     internal static WorldPlacementMode Placement
     {
@@ -157,9 +141,6 @@ public static class WorldToolSettings
     internal static readonly ToolNumber RotateStep = new("world/rotateStep", 15_000, 1, 180_000);
     internal static readonly ToolNumber ScaleStep = new("world/scaleStep", 100, 1, 100_000);
     internal static readonly ToolNumber SurfaceOffset = new("world/surfaceOffset", 0, -1_000_000, 1_000_000);
-
-    /// <summary>How fast the camera flies, in metres a second: the wheel's or the slider's last.</summary>
-    internal static readonly ToolNumber FlySpeed = new("world/flySpeed", 30_000, 400, 4_000_000);
 
     internal static float? SnapStep(WorldTool tool) => !Snap ? null : tool switch
     {

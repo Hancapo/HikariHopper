@@ -269,6 +269,12 @@ internal sealed partial class ViewportHost : NativeControlHost
     /// <summary>The wheel changed how fast the free camera flies.</summary>
     public event Action<float>? SpeedChanged;
 
+    /// <summary>How many times faster it flies with Shift.</summary>
+    public float Boost { get; set; } = 4;
+
+    /// <summary>How far the free camera turns for the mouse's motion, of the usual.</summary>
+    public float LookScale { get; set; } = 1;
+
     /// <summary>Gives the viewport the keyboard, for the free camera's keys.</summary>
     public void FocusViewport()
     {
@@ -835,7 +841,7 @@ internal sealed partial class ViewportHost : NativeControlHost
         if ((lookX, lookY) != (0, 0))
         {
             if (camera.Free)
-                camera.Look(lookX * LookPerCount, lookY * LookPerCount);
+                camera.Look(lookX * LookPerCount * LookScale, lookY * LookPerCount * LookScale);
             (lookX, lookY) = (0, 0);
         }
         float seconds = elapsed > Pause ? 0 : (float)Math.Min(elapsed, LongestFlight);
@@ -847,12 +853,15 @@ internal sealed partial class ViewportHost : NativeControlHost
         float forward = Axis('W', 'S'), right = Axis('D', 'A'), up = Axis('E', 'Q');
         if (forward != 0 || right != 0 || up != 0)
         {
-            camera.Fly(forward, right, up, seconds, Held(0x10) ? 4 : 1);
+            camera.Fly(forward, right, up, seconds, Held(0x10) ? Boost : 1);
             flewAt = Ui.MotionClock.Timestamp;
         }
     }
 
-    private static bool Held(int key) => GetKeyState(key) < 0;
+    private static bool Held(int key) => KeyHeld(key);
+
+    /// <summary>Whether a key is down; tests have it their own way, not the keyboard's.</summary>
+    internal static Func<int, bool> KeyHeld { get; set; } = key => GetKeyState(key) < 0;
 
     // A free camera's drag begins: raw motion from now, the pointer where it was pressed.
     private void BeginLook(nint window)
@@ -1206,9 +1215,9 @@ internal sealed partial class ViewportHost : NativeControlHost
                     return 0;
                 if (ToolKeys && Flies(wParam))
                 {
-                    // Looking round or hurrying, it can only be to fly. On the move it flies at once, and may still be a tap.
+                    // Dragging to look round, or hurrying, it can only be to fly. On the move it flies at once, and may still be a tap.
                     bool another = WithAnother(key);
-                    tapped = key is 'W' or 'S' && !looking && !Held(0x10) ? key : '\0';
+                    tapped = key is 'W' or 'S' && (held || !looking) && !Held(0x10) ? key : '\0';
                     (tappedAt, tappedWait, tappedFrom) = (Ui.MotionClock.Timestamp, JustFlew || another ? default : TapWait, another ? null : r.Camera.Eye);
                 }
                 else

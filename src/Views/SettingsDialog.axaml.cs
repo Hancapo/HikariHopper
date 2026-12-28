@@ -12,7 +12,7 @@ namespace HikariHopper.Views;
 /// Settings, shown as a sheet over the main window, a group at a time: Games lists every installation of the
 /// games in <see cref="GameCatalog"/>, bound to the shared <see cref="Core.GamePathSettings"/>; Display has what the 3D
 /// views draw on (the graphics card), their render scale and frame rate, and Graphics how they draw
-/// (<see cref="GraphicsSettings"/>), both the same in every viewer. World controls object placement. Startup has what
+/// (<see cref="GraphicsSettings"/>), both the same in every viewer. World has the camera and object placement. Startup has what
 /// the app does when it starts, and the start page's recent games; Updates has the version, Check now and the
 /// check at startup; Cache rebuilds or deletes the texture and search indexes.
 /// Every change is saved as it is made.
@@ -36,6 +36,7 @@ public partial class SettingsDialog : ModalSheet
         BuildGameRows();
         BuildGraphics();
         BuildDebug();
+        BuildCamera();
         KeepPlacingSwitch.Toggled += (_, _) => WorldToolSettings.KeepPlacing = KeepPlacingSwitch.IsOn;
         OpenLastGame.Toggled += (_, _) => GameSettings.OpenLastGameOnStartup = OpenLastGame.IsOn;
         CheckForUpdates.Toggled += (_, _) => Infrastructure.Updates.CheckOnStartup = CheckForUpdates.IsOn;
@@ -330,6 +331,53 @@ public partial class SettingsDialog : ModalSheet
         Avalonia.Automation.AutomationProperties.SetName(OverlayCameraSwitch, "Camera rotation");
     }
 
+    // The world camera's sliders, each kept as it's dragged, and how the mouse turns it.
+    private void BuildCamera()
+    {
+        SpeedRow.Actions = CameraSpeed = Slider("Speed", " m/s", (1, 1000), value => CameraSettings.Speed = value, logarithmic: true);
+        BoostRow.Actions = CameraBoost = Slider("Speed with Shift", "×", (1, 20), value => CameraSettings.Boost = value);
+        SensitivityRow.Actions = CameraSensitivity = Slider("Mouse sensitivity", "%", (10, 300), value => CameraSettings.Sensitivity = value, "0");
+        LookSwitch.Sides.Add(new Controls.SwitchSide { Text = "Dragging", Width = 82, Label = "Dragging", ToolTip = "Hold a mouse button to look around" });
+        LookSwitch.Sides.Add(new Controls.SwitchSide
+        {
+            Text = "Always",
+            Width = 82,
+            Label = "Always",
+            ToolTip = "Click the world, then look around without holding a button and click what’s at the crosshair. Esc gives the pointer back.",
+        });
+        LookSwitch.RefreshSides();
+        LookSwitch.SideRequested += (_, side) =>
+        {
+            CameraSettings.LookAlways = side == 1;
+            RefreshCamera();
+        };
+        Avalonia.Automation.AutomationProperties.SetName(LookSwitch, "Look around");
+
+        ScrubField Slider(string name, string unit, (float, float) range, Action<float> keep, string pattern = "0.#", bool logarithmic = false)
+        {
+            var slider = new ScrubField([], pattern, 1, unit, range) { Width = 168, Height = 26, Logarithmic = logarithmic };
+            slider.Edited += (value, _) => keep(value);
+            // One typed past what it can be is shown as kept.
+            slider.Ended += RefreshCamera;
+            Avalonia.Automation.AutomationProperties.SetName(slider, name);
+            return slider;
+        }
+    }
+
+    internal ScrubField CameraSpeed { get; private set; } = null!;
+
+    internal ScrubField CameraBoost { get; private set; } = null!;
+
+    internal ScrubField CameraSensitivity { get; private set; } = null!;
+
+    private void RefreshCamera()
+    {
+        CameraSpeed.Value = CameraSettings.Speed;
+        CameraBoost.Value = CameraSettings.Boost;
+        CameraSensitivity.Value = CameraSettings.Sensitivity;
+        LookSwitch.SelectedIndex = CameraSettings.LookAlways ? 1 : 0;
+    }
+
     // What the overlay shows is dimmed, and can't be changed, while it isn't shown.
     private void RefreshDebug()
     {
@@ -386,6 +434,7 @@ public partial class SettingsDialog : ModalSheet
         GamePaths.Refresh();
         RefreshGraphics();
         RefreshDebug();
+        RefreshCamera();
         RefreshAdapter();
         RefreshGameRows();
         KeepPlacingSwitch.IsOn = WorldToolSettings.KeepPlacing;
