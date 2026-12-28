@@ -258,6 +258,33 @@ public sealed class WorldFaceTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void The_orientation_is_switched_by_its_button_or_chosen_from_its_list()
+    {
+        var toolbar = new WorldToolbar();
+        var window = new Window { Content = toolbar, SizeToContent = SizeToContent.WidthAndHeight };
+        window.Show();
+        TestWait.Pump(60);
+        WorldToolSettings.Local = false;
+        toolbar.SpaceButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.True(WorldToolSettings.Local);
+        toolbar.SpaceOptionsButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        TestWait.Pump(60);
+        DropdownWindow dropdown = Assert.IsType<DropdownWindow>(toolbar.SpaceOptionsWindow);
+        Assert.True(toolbar.SpaceOptionsButton.Sunken);
+        ChoiceRow[] rows = [.. dropdown.GetVisualDescendants().OfType<ChoiceRow>()];
+        Assert.Equal([("World", false), ("Local", true)], rows.Select(row => (row.Text, row.Chosen)));
+        // Just under its button, their left edges together.
+        PixelPoint button = toolbar.SpaceButton.PointToScreen(new Point(0, toolbar.SpaceButton.Bounds.Height));
+        Assert.Equal(new PixelPoint(button.X, button.Y + 3), Find<ChoiceFrame>(dropdown).PointToScreen(default));
+        rows[0].Trigger();
+        TestWait.Pump(60);
+        Assert.False(WorldToolSettings.Local);
+        Assert.Null(toolbar.SpaceOptionsWindow);
+        Assert.False(toolbar.SpaceOptionsButton.Sunken);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void The_camera_dropdown_sets_how_the_mouse_looks_and_the_speed()
     {
         var toolbar = new WorldToolbar();
