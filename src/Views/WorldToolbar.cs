@@ -29,11 +29,11 @@ internal sealed class WorldToolbar : Border
         Avalonia.Controls.Documents.TextElement.SetForeground(this, Ui.Theme.Text);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         Control held = Group(Orientation.Vertical,
-            Tool(WorldTool.Select, "select", "Select  W · Ctrl+click for several"),
-            Tool(WorldTool.Move, "move", "Move  G"),
-            Tool(WorldTool.Rotate, "rotate", "Rotate  R"),
-            Tool(WorldTool.Scale, "scale", "Scale  S"));
-        Place = Button("place", "Move with the pointer  G G", () => MoveRequested?.Invoke());
+            Tool(WorldTool.Select, "select", "Select"),
+            Tool(WorldTool.Move, "move", "Move"),
+            Tool(WorldTool.Rotate, "rotate", "Rotate"),
+            Tool(WorldTool.Scale, "scale", "Scale"));
+        Place = Button("place", "Move with the pointer", () => MoveRequested?.Invoke());
         Place.Height = Place.Width;
         Tools = new StackPanel { Spacing = 6, Children = { held, Group(Orientation.Vertical, Place) } };
         Avalonia.Controls.Documents.TextElement.SetForeground(Tools, Ui.Theme.Text);
@@ -43,10 +43,10 @@ internal sealed class WorldToolbar : Border
         OptionsButton.Width = 20;
         OptionsButton.IconSize = 12;
         row.Children.Add(Group(Orientation.Horizontal, space, snap, OptionsButton));
-        Frame = Button("frame", "Frame the selection  F", () => FrameRequested?.Invoke());
+        Frame = Button("frame", "Frame the selection", () => FrameRequested?.Invoke());
         row.Children.Add(Group(Orientation.Horizontal, Frame));
-        Undo = Button("undo", "Undo  Ctrl+Z", () => UndoRequested?.Invoke());
-        Redo = Button("redo", "Redo  Ctrl+Y", () => RedoRequested?.Invoke());
+        Undo = Button("undo", "Undo", () => UndoRequested?.Invoke());
+        Redo = Button("redo", "Redo", () => RedoRequested?.Invoke());
         row.Children.Add(Group(Orientation.Horizontal, Undo, Redo));
         Child = row;
         AttachedToVisualTree += (_, _) =>
@@ -174,7 +174,7 @@ internal sealed class WorldToolbar : Border
         };
         ToolTip.SetShowOnDisabled(button, true);
         ThemedToolTip.Set(button, tip);
-        AutomationProperties.SetName(button, tip.Split("  ")[0]);
+        AutomationProperties.SetName(button, tip);
         button.Click += (_, _) =>
         {
             // The toolbar doesn't take focus, so its other buttons won't deactivate the dropdown.
