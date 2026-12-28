@@ -7,7 +7,7 @@ using CommonFury;
 namespace HikariHopper.Games.Rdr2.World;
 
 /// <summary>Red Dead Redemption 2's sky around its world, as its files set it, read as the streaming starts.</summary>
-internal sealed class Rdr2WorldEnvironment(Func<Rdr2Sky?> read) : WorldEnvironment
+internal sealed class Rdr2WorldEnvironment(Func<Rdr2Sky?> read, Rdr2AmbientFiles? ground = null) : WorldEnvironment
 {
     private readonly Task<Rdr2Sky?> sky = Task.Run(read);
 
@@ -20,7 +20,7 @@ internal sealed class Rdr2WorldEnvironment(Func<Rdr2Sky?> read) : WorldEnvironme
     {
         // As soon as it's read, and again for a viewport that hasn't it.
         if (sky.IsCompletedSuccessfully && sky.Result is { } air && viewport.WorldPasses is not Rdr2WorldPasses)
-            viewport.ShowWorldPasses(new Rdr2WorldPasses(viewport, air));
+            viewport.ShowWorldPasses(new Rdr2WorldPasses(viewport, air, ground));
         return false;
     }
 }

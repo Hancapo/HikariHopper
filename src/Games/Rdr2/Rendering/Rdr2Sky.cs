@@ -115,6 +115,10 @@ internal sealed class Rdr2Sky
         ["far_clip"] = 1500,
         ["far_haze_start"] = 100, ["far_haze_power"] = 1, ["far_haze_ambient_intensity"] = .5f,
         ["fog_isotropic_phase"] = 4,
+        ["ambient_sky_intensity"] = 1, ["indirect_light_multiplier"] = 1,
+        ["ambient_sky_horizon_occlusion"] = .1f,
+        ["ambient_sky_distance_falloff_x"] = .9478f, ["ambient_sky_distance_falloff_y"] = .9893f, ["ambient_sky_distance_mult"] = 1,
+        ["ambient_bounce_intensity"] = 1,
     };
 
     /// <summary>The dome it's drawn on and its textures, from the game's files; none without them (a sphere stands in).</summary>
@@ -253,6 +257,18 @@ internal sealed class Rdr2Sky
         float start = Field("far_haze_start", at);
         values[FarHaze] = new(start, 1 / (MathF.Max(Field("far_clip", at), start * 2) - start), Field("far_haze_power", at),
             Field("far_haze_ambient_intensity", at) / Math.Max(Field("fog_isotropic_phase", at), 1e-3f));
+    }
+
+    /// <summary>What the ambient map takes of the timecycle at an hour, as the game fills its AmbientMapDataBuffer.</summary>
+    public Rdr2AmbientValues AmbientAt(float hours)
+    {
+        TimecycleSample at = Timecycle.Sample(hours);
+        float to = Field("ambient_sky_distance_falloff_y", at);
+        return new Rdr2AmbientValues(
+            new Vector4(Colour("ambient_sky_color_mult", at, 1) * Field("ambient_sky_intensity", at), MathF.Max(Field("ambient_sky_horizon_occlusion", at), .0001f)),
+            new Vector4(MathF.Min(Field("ambient_sky_distance_falloff_x", at), to - .0001f), to, Field("ambient_sky_distance_mult", at), 0),
+            new Vector4(Field("ambient_bounce_intensity", at), visuals.Get("ambientmap.bounceConeAngle", 1), 0, 0),
+            Field("indirect_light_multiplier", at));
     }
 
     /// <summary>How far the aerial perspective reaches, in metres (sky.AerialPerspectiveFarClip).</summary>

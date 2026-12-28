@@ -33,6 +33,18 @@ internal sealed partial class Rdr2Lighting : GameLighting
         queue = renderer.Queue;
         meter = device.CreateBuffer(new BufferDescriptor { Size = MeterBytes, Usage = BufferUsage.Storage });
         noCube = device.CreateBuffer(new BufferDescriptor { Size = Rdr2WorldPasses.SkyLightBytes, Usage = BufferUsage.Storage });
+        noAmbient = device.CreateBuffer(new BufferDescriptor { Size = Rdr2AmbientMap.Bytes, Usage = BufferUsage.Uniform });
+        HikariHopper.Gpu.Texture None(TextureDimension dimension, uint layers) => device.CreateTexture(new TextureDescriptor
+        {
+            Usage = TextureUsage.TextureBinding,
+            Dimension = dimension,
+            Size = new Extent3D(1, 1, layers),
+            Format = TextureFormat.RGBA8Unorm,
+        });
+        (noMaps, noBase, noVolume) = (None(TextureDimension.D2, 7), None(TextureDimension.D2, 1), None(TextureDimension.D3, 1));
+        TextureView maps = noMaps.CreateView(), volume = noVolume.CreateView();
+        noViews = [maps, maps, noBase.CreateView(), volume, volume];
+        noSampler = device.CreateSampler(new SamplerDescriptor());
         CreateRdr2Grading();
     }
 
@@ -45,6 +57,56 @@ internal sealed partial class Rdr2Lighting : GameLighting
     internal override Range LightBlock => Block;
 
     internal override bool LightBlockOnGpu => true;
+
+    // The ambient maps the light groups were made with; and what stands in for them, nought until there are any.
+    private Rdr2AmbientMap? ambient;
+    private readonly Buffer noAmbient;
+    private readonly HikariHopper.Gpu.Texture noMaps, noBase, noVolume;
+    private readonly TextureView[] noViews;
+    private readonly Sampler noSampler;
+
+    // The ambient maps, past the other games' bindings (Rdr2/ambient_light.hlsl): their constants, their samplers, the
+    // maps, and the volumes.
+    internal override IEnumerable<BindGroupLayoutEntry> LayoutEntries { get; } =
+    [
+        new BindGroupLayoutEntry
+        {
+            Binding = 32,
+            Visibility = ShaderStage.Fragment,
+            Buffer = new BufferBindingLayout { Type = BufferBindingType.Uniform, MinBindingSize = Rdr2AmbientMap.Bytes },
+        },
+        .. Enumerable.Range(33, 2).Select(binding => new BindGroupLayoutEntry
+        {
+            Binding = (uint)binding,
+            Visibility = ShaderStage.Fragment,
+            Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering },
+        }),
+        .. ((TextureViewDimension[])[TextureViewDimension.D2Array, TextureViewDimension.D2Array, TextureViewDimension.D2, TextureViewDimension.D3,
+            TextureViewDimension.D3]).Select((dimension, i) => new BindGroupLayoutEntry
+        {
+            Binding = (uint)i + 35,
+            Visibility = ShaderStage.Fragment,
+            Texture = new TextureBindingLayout { SampleType = TextureSampleType.Float, ViewDimension = dimension },
+        }),
+    ];
+
+    internal override IEnumerable<BindGroupEntry> GroupEntries() =>
+    [
+        new BindGroupEntry { Binding = 32, Buffer = ambient?.Constants ?? noAmbient, Size = Rdr2AmbientMap.Bytes },
+        new BindGroupEntry { Binding = 33, Sampler = ambient?.Wrap ?? noSampler },
+        new BindGroupEntry { Binding = 34, Sampler = ambient?.Clamp ?? noSampler },
+        .. (ambient?.Views ?? noViews).Select((view, i) => new BindGroupEntry { Binding = (uint)i + 35, TextureView = view }),
+    ];
+
+    // Another world's maps, or none any more: the light groups take them in.
+    internal override void BeginFrame(CommandEncoder encoder)
+    {
+        Rdr2AmbientMap? now = (renderer.ShownPasses as Rdr2WorldPasses)?.Ambient;
+        if (ReferenceEquals(now, ambient))
+            return;
+        ambient = now;
+        renderer.CreateLightGroups();
+    }
 
     // The sky's light, the cube's, of the RDR2 world's passes; none without them.
     private Buffer Cube => (renderer.WorldPasses as Rdr2WorldPasses)?.SkyLight ?? noCube;
@@ -141,6 +203,10 @@ internal sealed partial class Rdr2Lighting : GameLighting
     {
         meter.Destroy();
         noCube.Destroy();
+        noAmbient.Destroy();
+        noMaps.Destroy();
+        noBase.Destroy();
+        noVolume.Destroy();
         rdr2GradeBuffer?.Destroy();
         rdr2LevelsTable?.Destroy();
         rdr2WeatherTable?.Destroy();

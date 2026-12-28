@@ -1015,9 +1015,20 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     // Baked and screen-space occlusion describe the same missing light; combine with min, not product.
     float ambient_visibility = min(ao, screen_occlusion);
     float3 diffuse_colour = base_colour * (1.0 - metallic);
-    float3 irradiance = sky_irradiance(n);
-    float3 lit = diffuse_colour * irradiance * multi_bounce_occlusion(ambient_visibility, diffuse_colour);
-    occludable(diffuse_colour * irradiance, ao, n, diffuse_colour);
+    float3 lit = (float3)0.0;
+    if (rdr2_ambient_mapped()) {
+        // The game's: the ambient map's, by the material's occlusion and its vertices' together, squared.
+        if (!retail_terrain && material.grass_settings.w < 0.5) {
+            ambient_visibility *= input.colour.r;
+        }
+        ambient_visibility *= ambient_visibility;
+        lit = diffuse_colour * rdr2_ambient_light(input.world_position, n) * ambient_visibility;
+        occludable(lit, 1.0, n, diffuse_colour);
+    } else {
+        float3 irradiance = sky_irradiance(n);
+        lit = diffuse_colour * irradiance * multi_bounce_occlusion(ambient_visibility, diffuse_colour);
+        occludable(diffuse_colour * irradiance, ao, n, diffuse_colour);
+    }
     // Specular ambient: analytic sky along the reflection, widened towards irradiance with roughness.
     float3 reflected = reflect(-v, n);
     // The sky-view LUT is unfiltered; rough lobes average most of the sky, so fade towards the
