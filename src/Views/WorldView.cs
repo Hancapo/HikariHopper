@@ -49,8 +49,10 @@ internal sealed partial class WorldView : UserControl
     // Why the 3D view stopped, shown over it in place of its last frame; none while it draws.
     private string? viewFailure;
     private WorldIndex? streamed;
-    // The toolbar over the top of the view and the strip at its foot, each a window of its own over the viewport.
+    // The toolbar over the top of the view, its tools down the left and the strip at its foot, each a window of its own
+    // over the viewport.
     private readonly ViewportOverlay toolbarOverlay;
+    private readonly ViewportOverlay toolsOverlay;
     private readonly ViewportOverlay stripOverlay;
 
     // The session's moves, for undo and redo; and the move gizmo: the handle under the pointer, the one a press took, and
@@ -123,6 +125,7 @@ internal sealed partial class WorldView : UserControl
         MapsOverlay = mapsTab.Over(Viewport);
         PropertiesOverlay = propertiesTab.Over(Viewport);
         toolbarOverlay = new ViewportOverlay(Viewport, Toolbar, left: null, top: Ui.Theme.ToolStripInset);
+        toolsOverlay = new ViewportOverlay(Viewport, Toolbar.Tools, left: Ui.Theme.ToolStripInset);
         stripOverlay = new ViewportOverlay(Viewport, Strip, left: null, bottom: Ui.Theme.ToolStripInset) { BottomLeftTab = BrowserOverlay };
         Viewport.ShortcutPressed += Shortcut;
         Pattern = new RailPattern { IsRunning = false };
@@ -226,6 +229,7 @@ internal sealed partial class WorldView : UserControl
             MapsOverlay.Hide();
             PropertiesOverlay.Hide();
             toolbarOverlay.Hide();
+            toolsOverlay.Hide();
             stripOverlay.Hide();
             follow.Stop();
             top = null;
@@ -236,7 +240,7 @@ internal sealed partial class WorldView : UserControl
     /// <summary>The 3D view.</summary>
     internal ViewportHost Viewport { get; }
 
-    /// <summary>The toolbar over the view's top, while it's switched on (<see cref="WorldToolSettings.Toolbar"/>).</summary>
+    /// <summary>The toolbar over the view's top and left, while it's switched on (<see cref="WorldToolSettings.Toolbar"/>).</summary>
     internal WorldToolbar Toolbar { get; }
 
     /// <summary>The strip at the view's foot, with the toolbar while something is selected: what it is, and the tool's values.</summary>
@@ -244,6 +248,9 @@ internal sealed partial class WorldView : UserControl
 
     /// <summary>The toolbar's window over the viewport; for tests.</summary>
     internal ViewportOverlay ToolbarOverlay => toolbarOverlay;
+
+    /// <summary>The window of the toolbar's tools, at the view's left; for tests.</summary>
+    internal ViewportOverlay ToolsOverlay => toolsOverlay;
 
     /// <summary>The strip's window over the viewport; for tests.</summary>
     internal ViewportOverlay StripOverlay => stripOverlay;
@@ -598,7 +605,7 @@ internal sealed partial class WorldView : UserControl
         BrowserOverlay.IsWanted = world && HasObjects;
         drawer.Show(BrowserOverlay.IsWanted && WorldToolSettings.Objects, slide);
         browserTab.IsChecked = drawer.Shown;
-        toolbarOverlay.IsWanted = shown;
+        toolbarOverlay.IsWanted = toolsOverlay.IsWanted = shown;
         stripOverlay.IsWanted = shown && selectionName is not null;
         FitSideTabs();
     }
@@ -610,7 +617,10 @@ internal sealed partial class WorldView : UserControl
             room -= browserTab.Height;
         if (stripOverlay.IsWanted)
             room -= Strip.Bounds.Height + Ui.Theme.ToolStripInset;
-        mapsTab.FitHeight(room);
+        // The tools are in the middle of the left edge, which the Maps tab is at the top of.
+        Toolbar.Tools.Measure(Size.Infinity);
+        double above = (Viewport.Bounds.Height - Toolbar.Tools.DesiredSize.Height) / 2 - Ui.Theme.ToolStripInset;
+        mapsTab.FitHeight(toolsOverlay.IsWanted ? Math.Min(room, above) : room);
         propertiesTab.FitHeight(room);
     }
 

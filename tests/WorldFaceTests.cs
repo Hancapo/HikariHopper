@@ -281,6 +281,13 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.True(WorldToolSettings.Toolbar);
         Assert.True(status.ToolbarButton.Raised);
         Assert.True(world.ToolbarOverlay.IsWanted);
+        // Its tools go down the view's left, in the middle of its height.
+        Assert.True(world.ToolsOverlay.IsShown);
+        PixelPoint corner = world.Viewport.PointToScreen(default);
+        PixelPoint column = world.ToolsOverlay.Window!.Position;
+        Assert.Equal(corner.X + Ui.Theme.ToolStripInset, column.X);
+        Assert.Equal(corner.Y + (world.Viewport.Bounds.Height - world.Toolbar.Tools.Bounds.Height) / 2, column.Y, 1.0);
+        Assert.True(world.Toolbar.Tools.Bounds.Height > world.Toolbar.Tools.Bounds.Width);
         // Nothing picked: no strip, nothing to frame, nothing to undo.
         Assert.False(world.StripOverlay.IsWanted);
         Assert.False(world.Toolbar.Frame.IsEnabled);
@@ -307,6 +314,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         tab.ShowFiles();
         TestWait.Pump(50);
         Assert.False(world.ToolbarOverlay.IsShown);
+        Assert.False(world.ToolsOverlay.IsShown);
         Assert.False(status.ToolbarWell.IsVisible);
         window.Close();
     }
