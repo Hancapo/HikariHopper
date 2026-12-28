@@ -1268,7 +1268,6 @@ public partial class ModelViewer : UserControl
             new("Save", "Ctrl+S", () => Save(), () => CanSave && Dirty && !saving),
             new("Save as…", "Ctrl+Shift+S", () => _ = SaveAs(), () => surfaces?.Saving is not null && !saving),
             null,
-            new("Embedded textures", "T", () => OpenTextures(), () => Details.Has(DetailsTab.Textures)),
             new("Extract all textures…", "", () => _ = ExtractTextures(), () => HasTextures),
         ]),
         ("Edit",

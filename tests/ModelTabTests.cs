@@ -249,9 +249,14 @@ public sealed class ModelTabTests : ExplorerTestBase
         MenuRow menus = ((ExplorerScreen)window.ExplorerScreenHost.Content!).Menu;
         IEnumerable<string> Shown(MenuBarButton title) => menus.MenuFor(title).Items.Cast<Control>().Where(item => item.IsVisible)
             .Select(item => (item as RetroMenuItem)?.Text ?? "-");
-        Assert.Equal(["New tab", "-", "Open game", "Open", "Open recent", "-", "Save", "Save as…", "-", "Embedded textures…", "Extract all textures…", "-", "Exit"],
+        Assert.Equal(["New tab", "-", "Open game", "Open", "Open recent", "-", "Save", "Save as…", "-", "Extract all textures…", "-", "Exit"],
             Shown(menus.FileButton));
         Assert.Equal(["Undo", "Redo", "-", "Reset the picked shader's values", "Reset every shader value", "-", "Settings…"], Shown(menus.EditButton));
+        // Each is one the viewer has, by its name.
+        ViewerMenuRow viewers = Viewer.Menus;
+        foreach (RetroMenuItem item in new[] { menus.FileButton, menus.EditButton }.SelectMany(title => menus.MenuFor(title).Items.OfType<RetroMenuItem>()))
+            if (item.IsVisible && item.Tag is string tag && tag.StartsWith("Viewer:", StringComparison.Ordinal))
+                Assert.Contains(item.Text, viewers.ItemsOf(tag["Viewer:".Length..]).Select(entry => entry.Text));
         RetroMenuItem Item(string text) => menus.MenuFor(menus.EditButton).Items.OfType<RetroMenuItem>().First(item => item.IsVisible && item.Text == text);
         menus.Toggle(menus.EditButton);
         TestWait.Pump(50);

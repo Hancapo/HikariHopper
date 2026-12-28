@@ -43,6 +43,17 @@ internal sealed class DropdownWindow : Window
     }
 
     /// <summary>
+    /// The window something asked for in <paramref name="active"/> belongs to: not a dropdown, which closes as soon as what
+    /// was picked in it takes the keyboard, but the one it's over. A system dialog fails when its window closes under it.
+    /// </summary>
+    public static Window? Lasting(Window? active)
+    {
+        while (active is DropdownWindow { Owner: Window under })
+            active = under;
+        return active;
+    }
+
+    /// <summary>
     /// Shows it over <paramref name="owner"/>, which gets the keyboard back once it closes: its window takes the
     /// keyboard while open, and the owner, active again, had nothing focused, so the viewer's keys (M, H, Delete) did
     /// nothing until something in it was clicked. What had the keyboard gets it again, unless what was picked in it gave
