@@ -49,7 +49,7 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
         Sources is { } sources
             ? Rendering.Rdr2Sky.Read(sources.Read, () => Rendering.Rdr2SkyDome.Read(sources, Crypto), () => Rendering.Rdr2Grading.Read(sources, Crypto),
                 () => Rendering.Rdr2Clouds.Read(sources, Crypto, Rendering.Rdr2Sky.Weather))
-            : null, new Rendering.Rdr2AmbientFiles(assetReads.TextureData));
+            : null, new Rendering.Rdr2AmbientFiles(assetReads.TextureData) { Boxes = assetReads.AmbientBoxes, Zone = assetReads.AmbientCells });
 
     protected override void Close()
     {
