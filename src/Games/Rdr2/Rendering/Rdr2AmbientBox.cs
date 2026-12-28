@@ -21,6 +21,14 @@ internal readonly record struct Rdr2AmbientCells(int X, int Y, int Z, bool Float
 internal sealed record Rdr2AmbientBox(int Zone, string Cells, Vector3 Position, Matrix4x4 Rotation, Vector3 Half, Vector3 Inner, Vector3 Outer,
     float Power, float Offset, (int X, int Y, int Z) Size, IReadOnlyList<Vector4> Planes, bool Upper, int Order, bool Inside, bool Outside)
 {
+    /// <summary>How much of it a place has: one inside, less as it fades out, nought past that or past its planes.</summary>
+    internal float Held(Vector3 place)
+    {
+        Vector3 at = Vector3.Abs(Vector3.Transform(place - Position, Matrix4x4.Transpose(Rotation)) / Half);
+        Vector3 left = (Outer - at) / Vector3.Max(Outer - Inner, new(1e-4f));
+        return Planes.Any(plane => Vector4.Dot(plane, new(place, 1)) < 0) ? 0 : Math.Clamp(MathF.Min(left.X, MathF.Min(left.Y, left.Z)), 0, 1);
+    }
+
     // The fields' names' hashes.
     private const uint List = 0xF9E74101, Enabled = 0x5B12990F, Placed = 0x01166164, Turned = 0x77DD4010, Scale = 0x50032CDC, FadeFrom = 0x9AD8489E,
         FadeTo = 0x8209FBE6, SampleOffset = 0x9AE0CFEF, FadePower = 0x631936CD, CountX = 0x4F39D6A7, CountY = 0x3CF83224, CountZ = 0xEFF99828,

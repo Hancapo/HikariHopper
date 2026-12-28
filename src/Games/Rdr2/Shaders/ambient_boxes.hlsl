@@ -24,6 +24,8 @@ ByteAddressBuffer ambient_boxes : register(t43, space3);
 Texture3D<float4> box_sides : register(t44, space3);
 Texture3D<float4> box_ends : register(t45, space3);
 
+// How far past an interior's box the air is taken to be in it: between two rooms' there's as much as a wall.
+static const float RDR2_AIR_REACH = 1.5;
 static const uint RDR2_BOX_SQUARES = 64;
 static const uint RDR2_BOX_LIST = 32 + 64 * 64 * 4;
 static const uint RDR2_BOX_LISTED = RDR2_BOX_LIST + 640 * 192;
@@ -68,8 +70,9 @@ float rdr2_box_seen(Rdr2AmbientBox box, float3 eye)
     return saturate((110.0 - distance(box.middle.xyz, eye)) / 20.0);
 }
 
-// How open a place (in the world) is to the side n faces, by the boxes round it, and by the ground's volumes past them.
-float rdr2_place_openness(float3 place, float3 n)
+// How open a place (in the world) is to the side n faces, by the boxes round it, and by the ground's volumes past them;
+// inside for what's in an interior, which some boxes are for alone, and others not for.
+float rdr2_place_openness(float3 place, float3 n, bool inside)
 {
     float4 head = ambient_boxes.Load<float4>(0);
     float3 corner = float3(head.xy, 0.0), at = place - corner, eye = scene.origin.xyz - corner;
@@ -80,21 +83,16 @@ float rdr2_place_openness(float3 place, float3 n)
     }
     uint first = listed >> 8, last = first + (listed & 255u), i;
 
-    // The box whose inside the place is in, of both layers, and whether it's in one of each: for a place outside, then for
-    // one in an interior, as some boxes are for one of them alone. The game knows an interior's pixels by its rooms; here
-    // it's what faces into a box only interiors take.
+    // The box whose inside the place is in, of both layers, and whether it's in one of each.
     static const uint NONE = ~0u;
     uint2 core = NONE;
     bool2 lower = false, upper = false;
-    bool held = false, inside = false;
+    bool held = false;
     for (i = first; i < last; i++) {
         uint index = ambient_boxes.Load(RDR2_BOX_LISTED + i * 4);
         Rdr2AmbientBox box = ambient_boxes.Load<Rdr2AmbientBox>(RDR2_BOX_LIST + index * 192);
         uint flags = (uint)box.fade_flags.w;
         float3 inner = box.outer_power.xyz - 1.0 / box.fade_flags.xyz;
-        if ((flags & 6u) == 2u) {
-            inside = inside || all(abs(rdr2_box_place(box, at + n * 0.25)) <= inner);
-        }
         if (any(abs(rdr2_box_place(box, at)) > inner) || rdr2_box_cut(box, at) < 0.0) {
             continue;
         }
@@ -163,16 +161,34 @@ float rdr2_air_openness(float3 place, float3 eye)
         return saturate(open);
     }
     uint listed = ambient_boxes.Load(32 + (square.y * RDR2_BOX_SQUARES + square.x) * 4);
+    // By interiors' boxes, over the rest whatever their order, as a street's reach into its houses; and how much of it those
+    // have. Then what those nearby would, for what none has.
+    float room = 1.0, held = 0.0, by = 0.0, beside = 0.0, most = 0.0;
     for (uint i = listed >> 8, last = i + (listed & 255u); i < last; i++) {
         Rdr2AmbientBox box = ambient_boxes.Load<Rdr2AmbientBox>(RDR2_BOX_LIST + ambient_boxes.Load(RDR2_BOX_LISTED + i * 4) * 192);
         float3 q = rdr2_box_place(box, at), left = saturate((box.outer_power.xyz - abs(q)) * box.fade_flags.xyz);
-        float weight = min(left.x, min(left.y, left.z));
-        if (weight <= 0.0 || rdr2_box_cut(box, at) <= 0.0) {
+        float weight = min(left.x, min(left.y, left.z)), reached = 0.0;
+        if (((uint)box.fade_flags.w & 6u) == 2u) {
+            // Metres past an interior's.
+            float3 past = max(abs(q) - box.outer_power.xyz, (float3)0.0) / float3(length(box.to_x.xyz), length(box.to_y.xyz), length(box.to_z.xyz));
+            reached = saturate(1.0 - length(past) / RDR2_AIR_REACH);
+        }
+        if (max(weight, reached) <= 0.0 || rdr2_box_cut(box, at) <= 0.0) {
             continue;
         }
         float3 uvw = (box.cells_offset.xyz + clamp((q * 0.5 + 0.5) * box.size.xyz, 0.5, box.size.xyz - 0.5)) / RDR2_BOX_CELLS;
         float own = dot(box_sides.SampleLevel(ambient_clamp, uvw, 0.0).rgb + box_ends.SampleLevel(ambient_clamp, uvw, 0.0).rgb, (float3)1.0) / OPEN;
-        open = lerp(open, own, weight * rdr2_box_seen(box, eye - float3(head.xy, 0.0)));
+        float seen = rdr2_box_seen(box, eye - float3(head.xy, 0.0));
+        if (((uint)box.fade_flags.w & 6u) != 2u) {
+            open = lerp(open, own, weight * seen);
+            continue;
+        }
+        room = held > 0.0 ? lerp(room, own, weight * seen) : own;
+        held = max(held, weight * seen);
+        beside += own * reached * seen;
+        by += reached * seen;
+        most = max(most, reached * seen);
     }
-    return saturate(open);
+    open = lerp(open, room, held);
+    return saturate(by > 0.0 ? lerp(open, beside / by, most * (1.0 - held)) : open);
 }

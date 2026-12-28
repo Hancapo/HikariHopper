@@ -28,6 +28,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - The Move tool is ready to drag each object as soon as you place it. To place several copies in a row, turn on Keep placing copies in Settings → World. Press Esc or right-click to stop. ([#578](https://github.com/Hancapo/HikariHopper/pull/578))
 - Added the shadows of lamps and spotlights to the world, for the lights whose flags cast them. The Shadows setting turns them on and off with the sun’s. ([#586](https://github.com/Hancapo/HikariHopper/pull/586))
 
+#### Red Dead Redemption 2
+
+- Furnished the world’s buildings: saloons, stores, hotels and homes have everything that’s in them, lit as rooms by their own lamps and what comes in through the windows. ([#628](https://github.com/Hancapo/HikariHopper/pull/628))
+
 #### The Witness
 
 - Added The Witness: open its archive to see its textures, lightmaps and models, and press F6 to fly over the whole island, lit and coloured as in the game. The puzzles on the panels aren’t shown, as the game draws them in code. ([#599](https://github.com/Hancapo/HikariHopper/pull/599), [#605](https://github.com/Hancapo/HikariHopper/pull/605))

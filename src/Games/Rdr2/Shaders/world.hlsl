@@ -34,6 +34,7 @@ MaterialVertexOutput vs_rdr2_world(Rdr2Vertex vertex, uint source_index : LOC8)
         output.grass_colour_ao = float4(instance.n0.w, instance.n1.w, instance.n2.w, instance.n3.w);
     }
     output.lod_fade = instance_lod_fade(instance);
+    output.room = instance_room(instance).w;
     output.position = mul(float4(placed.position, 1.0), scene.view_projection);
     return output;
 }
@@ -54,6 +55,7 @@ Rdr2WorldTargets MakeRdr2WorldTargets(float4 colour, float4 ambient, float4 norm
 Rdr2WorldTargets fs_rdr2_world(MaterialVertexOutput input, bool front : SV_IsFrontFace)
 {
     use_local_lights(input.position.xy, input.relative_position);
+    shaded_room = float4(1.0, 1.0, 0.0, input.room);
     sub_sampled_view = true;
     // Left out after shading, which needs uniform control flow.
     float4 colour = shade_material(input, front);

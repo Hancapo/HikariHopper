@@ -56,4 +56,16 @@ public class Rdr2AmbientBoxesTests
         Assert.InRange(texel >> 11 & 2047, 0x37Fu, 0x381u);
         Assert.Equal(0u, texel >> 22);
     }
+
+    [Fact]
+    public void A_place_is_held_by_a_box_inside_it_less_as_it_fades_and_not_behind_its_planes()
+    {
+        // 10 m each way along its length, faded out by 15; turned a quarter, so along y.
+        Rdr2AmbientBox box = Box(new(100, 50, 0), new(10, 2, 3), (1, 1, 1), MathF.PI / 2);
+        Assert.Equal(1, box.Held(new(100, 58, 0)), 4);
+        Assert.Equal(.5f, box.Held(new(100, 62.5f, 0)), 4);
+        Assert.Equal(0, box.Held(new(100, 66, 0)));
+        Assert.Equal(0, box.Held(new(108, 50, 0)));
+        Assert.Equal(0, (box with { Planes = [new(0, 1, 0, -60)] }).Held(new(100, 58, 0)));
+    }
 }

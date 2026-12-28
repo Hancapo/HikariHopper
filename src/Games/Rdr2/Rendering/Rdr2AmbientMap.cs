@@ -12,7 +12,9 @@ namespace HikariHopper.Games.Rdr2.Rendering;
 /// <param name="Falloff">How the sky's light fades with the distance: from, to, and the least of it.</param>
 /// <param name="Bounce">How much light bounces, and how wide the cone it's gathered in is.</param>
 /// <param name="Indirect">How much of all of it is taken.</param>
-internal readonly record struct Rdr2AmbientValues(Vector4 Sky, Vector4 Falloff, Vector4 Bounce, float Indirect, Vector4 Direct, Vector4 Reflected);
+/// <param name="RoomDown">The light its lamps are taken to fill an interior with, on what faces up.</param>
+/// <param name="RoomUp">And on every side.</param>
+internal readonly record struct Rdr2AmbientValues(Vector4 Sky, Vector4 Falloff, Vector4 Bounce, float Indirect, Vector4 Direct, Vector4 Reflected, Vector4 RoomDown, Vector4 RoomUp);
 
 /// <summary>
 /// The light Red Dead Redemption 2's world takes from around it (Rdr2/ambient_build.hlsl): the sky by how open each place
@@ -24,7 +26,10 @@ internal readonly record struct Rdr2AmbientValues(Vector4 Sky, Vector4 Falloff, 
 internal sealed class Rdr2AmbientMap : IDisposable
 {
     /// <summary>The constants' size: Rdr2/ambient.hlsl's Rdr2AmbientMaps.</summary>
-    internal const int Bytes = 29 * 16;
+    internal const int Bytes = 31 * 16;
+
+    // How many of them are the hour's and the camera's; then come the tiles held, and the volumes.
+    private const int Hour = 11;
 
     private const int Tile = Rdr2AmbientFiles.TileTexels, Column = Rdr2AmbientFiles.VolumeTexels, Reach = Rdr2AmbientFiles.ReachTexels;
     // The atlases' tiles a side, and how many of them are held to each side of the camera's: all but one row and column.
@@ -43,7 +48,7 @@ internal sealed class Rdr2AmbientMap : IDisposable
     private readonly Texture bent, albedo, height, worldBent, worldAlbedo, worldHeight, reach, volumeBase, volumeSides, volumeEnds;
     private readonly BindGroup inputs;
     private readonly List<(ComputePipeline Pipeline, BindGroup Group, uint Texels)> passes = [];
-    private readonly Vector4[] values = new Vector4[Bytes / 16], built = new Vector4[9];
+    private readonly Vector4[] values = new Vector4[Bytes / 16], built = new Vector4[Hour];
     private readonly Vector4[] lit = new Vector4[Rdr2Sky.Vectors];
     private readonly HashSet<(bool Volume, int Tile)> absent = [];
     private readonly int[] tiles = [.. Enumerable.Repeat(-1, TilesAcross * TilesAcross)], volumes = [.. Enumerable.Repeat(-1, VolumesAcross * VolumesAcross)];
@@ -254,13 +259,15 @@ internal sealed class Rdr2AmbientMap : IDisposable
         values[6] = hour.Bounce;
         values[7] = hour.Direct;
         values[8] = hour.Reflected;
-        if (!stale && values.AsSpan(0, 9).SequenceEqual(built) && SameSky(dome, lit))
+        values[9] = hour.RoomDown;
+        values[10] = hour.RoomUp;
+        if (!stale && values.AsSpan(0, Hour).SequenceEqual(built) && SameSky(dome, lit))
             return;
         stale = false;
-        values.AsSpan(0, 9).CopyTo(built);
+        values.AsSpan(0, Hour).CopyTo(built);
         dome.CopyTo(lit);
-        MemoryMarshal.Cast<int, Vector4>(tiles).CopyTo(values.AsSpan(9));
-        MemoryMarshal.Cast<int, Vector4>(volumes).CopyTo(values.AsSpan(13));
+        MemoryMarshal.Cast<int, Vector4>(tiles).CopyTo(values.AsSpan(Hour));
+        MemoryMarshal.Cast<int, Vector4>(volumes).CopyTo(values.AsSpan(Hour + 4));
         renderer.Queue.WriteBuffer(Constants, 0, (ReadOnlySpan<Vector4>)values);
         Builds++;
         ComputePassEncoder pass = encoder.BeginComputePass();

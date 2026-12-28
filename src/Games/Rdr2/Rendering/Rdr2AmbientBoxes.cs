@@ -73,6 +73,12 @@ internal sealed class Rdr2AmbientBoxes : IDisposable
     /// <summary>How many boxes there are round the camera; for tests.</summary>
     internal int Count { get; private set; }
 
+    // Those round the camera that only interiors take.
+    private IReadOnlyList<Rdr2AmbientBox> rooms = [];
+
+    /// <summary>How far a place is into an interior: one in its boxes, less as they fade out, nought outside.</summary>
+    internal float Indoors(Vector3 place) => rooms.Count == 0 ? 0 : rooms.Max(box => box.Held(place));
+
     /// <summary>Whether they're being read or put together.</summary>
     internal bool Busy => packing is not null;
 
@@ -84,6 +90,7 @@ internal sealed class Rdr2AmbientBoxes : IDisposable
             if (packing.GetAwaiter().GetResult() is { } packed)
             {
                 Count = packed.Count;
+                rooms = packed.Rooms;
                 queue.WriteBuffer(List, 0, (ReadOnlySpan<byte>)packed.List);
                 if (packed.Layers > 0)
                     foreach (var (texture, data) in ((Texture, byte[])[])[(sides, packed.Sides), (ends, packed.Ends)])
@@ -106,7 +113,7 @@ internal sealed class Rdr2AmbientBoxes : IDisposable
             boxes ??= readBoxes();
             Rdr2AmbientBox[] near = [.. boxes.Select(box => (Box: box, Away: Vector3.Distance(box.Position, eye)))
                 .Where(box => box.Away < Seen + Step * 2).OrderBy(box => box.Away).Select(box => box.Box)];
-            return Pack(near, new(eye.X, eye.Y), CellsOf);
+            return Pack(near, new(eye.X, eye.Y), CellsOf) with { Rooms = [.. near.Where(box => box.Inside && !box.Outside)] };
         }
         // The world may be closed meanwhile.
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or ArgumentException or ObjectDisposedException)
@@ -129,7 +136,10 @@ internal sealed class Rdr2AmbientBoxes : IDisposable
     }
 
     /// <summary>Boxes put together: the list, then the cells of as many layers of the textures as they take.</summary>
-    internal sealed record Packed(int Count, byte[] List, byte[] Sides, byte[] Ends, int Layers);
+    internal sealed record Packed(int Count, byte[] List, byte[] Sides, byte[] Ends, int Layers)
+    {
+        public IReadOnlyList<Rdr2AmbientBox> Rooms { get; init; } = [];
+    }
 
     /// <summary>Puts boxes together, nearest first, leaving out what there's no room for.</summary>
     internal static Packed Pack(IReadOnlyList<Rdr2AmbientBox> near, Vector2 eye, Func<Rdr2AmbientBox, int, Rdr2AmbientCells?> cellsOf)
@@ -196,10 +206,14 @@ internal sealed class Rdr2AmbientBoxes : IDisposable
         }
     }
 
+    // How far past an interior's box the air is taken to be in it: between two rooms' boxes there's as much as a wall. As in
+    // Rdr2/ambient_boxes.hlsl.
+    private const float AirReach = 1.5f;
+
     // The squares a box stands on, all it fades out over with it.
     private static List<int> Under(Rdr2AmbientBox box, Vector2 corner)
     {
-        Vector3 reach = box.Half * box.Outer;
+        Vector3 reach = box.Half * box.Outer + (box.Inside && !box.Outside ? new Vector3(AirReach) : default);
         Matrix4x4 turn = box.Rotation;
         var spread = new Vector2(MathF.Abs(turn.M11) * reach.X + MathF.Abs(turn.M21) * reach.Y + MathF.Abs(turn.M31) * reach.Z,
             MathF.Abs(turn.M12) * reach.X + MathF.Abs(turn.M22) * reach.Y + MathF.Abs(turn.M32) * reach.Z);

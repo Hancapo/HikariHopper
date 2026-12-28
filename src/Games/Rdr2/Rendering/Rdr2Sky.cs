@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using HikariHopper.Core;
+using HikariHopper.Games.Rdr2.World;
 using HikariHopper.Rendering;
 
 namespace HikariHopper.Games.Rdr2.Rendering;
@@ -152,6 +153,19 @@ internal sealed class Rdr2Sky
     /// <summary>What its clouds are drawn from, from the game's files; none without them (the sky's clear).</summary>
     public Rdr2Clouds? Clouds { get; init; }
 
+    /// <summary>The world's interiors, whose rooms change the timecycle while the camera is in them; none without.</summary>
+    public Rdr2Interiors? Interiors { get; init; }
+
+    // The room the camera is in, and how far into it.
+    private IReadOnlyDictionary<string, float>? room;
+    private float inside;
+
+    /// <summary>
+    /// Takes the timecycle as the room a place is in changes it, by how far inside it is (0 to 1). In steps, as what's
+    /// worked out from the timecycle is made again each time it changes.
+    /// </summary>
+    internal void Enter(Vector3 place, float indoors) => (room, inside) = (indoors > 0 ? Interiors?.At(place) : null, MathF.Round(indoors * 16) / 16);
+
     /// <summary>
     /// The climate the weather's colour tables are blended for: the viewer simulates none, so the middle of the game's
     /// base bands (WeatherColorCorrection.Humidity's and .Temperature's BaseMin to BaseMax) stands in, the temperate,
@@ -172,7 +186,7 @@ internal sealed class Rdr2Sky
     /// <paramref name="dome"/> reads; null without its weather, and no dome where that can't be read.
     /// </summary>
     public static Rdr2Sky? Read(Func<string, byte[]?> read, Func<Rdr2SkyDome?>? dome = null, Func<Rdr2Grading?>? grading = null,
-        Func<Rdr2Clouds?>? clouds = null, string name = Weather)
+        Func<Rdr2Clouds?>? clouds = null, Func<Rdr2Interiors>? interiors = null, string name = Weather)
     {
         IReadOnlyDictionary<string, float[]> weather;
         VisualSettings visuals;
@@ -216,7 +230,7 @@ internal sealed class Rdr2Sky
         catch (Exception error) when (error is not OutOfMemoryException)
         {
         }
-        return new Rdr2Sky(weather, visuals) { Dome = shape, Grading = tables, Clouds = drawn };
+        return new Rdr2Sky(weather, visuals) { Dome = shape, Grading = tables, Clouds = drawn, Interiors = interiors?.Invoke() };
     }
 
     private static string Text(byte[] bytes) => Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF');
@@ -224,9 +238,10 @@ internal sealed class Rdr2Sky
     // A field at the hour, between the keyframes either side, or its default where the weather hasn't it.
     private float Field(string name, TimecycleSample at, float? fallback = null)
     {
+        float value = fallback ?? Defaults.GetValueOrDefault(name, 0);
         if (weather.TryGetValue(name, out float[]? keyframes) && keyframes.Length > Math.Max(at.Index, at.Next))
-            return keyframes[at.Index] + (keyframes[at.Next] - keyframes[at.Index]) * at.T;
-        return fallback ?? Defaults.GetValueOrDefault(name, 0);
+            value = keyframes[at.Index] + (keyframes[at.Next] - keyframes[at.Index]) * at.T;
+        return room is not null && room.TryGetValue(name, out float own) ? float.Lerp(value, own, inside) : value;
     }
 
     private Vector3 Colour(string name, TimecycleSample at, float? fallback = null) =>
@@ -383,7 +398,9 @@ internal sealed class Rdr2Sky
             Field("indirect_light_multiplier", at),
             new Vector4(Field("light_dir_ao_strength", at), Field("direct_light_directional_strength_ao", at), Field("direct_light_roughness_mod", at), 0),
             new Vector4(Field("amv_reflection_tweak_remap_mult", at), Field("amv_reflection_tweak_remap_bias", at), Field("amv_reflection_tweak_remap_near", at),
-                1 / MathF.Max(Field("amv_reflection_tweak_remap_far", at) - Field("amv_reflection_tweak_remap_near", at), 1e-3f)));
+                1 / MathF.Max(Field("amv_reflection_tweak_remap_far", at) - Field("amv_reflection_tweak_remap_near", at), 1e-3f)),
+            new Vector4(Colour("light_artificial_int_down_col", at, 1) * Field("light_artificial_int_down_intensity", at, 0), 0),
+            new Vector4(Colour("light_artificial_int_up_col", at, 1) * Field("light_artificial_int_up_intensity", at, 0), 0));
     }
 
     /// <summary>How far the aerial perspective reaches, in metres (sky.AerialPerspectiveFarClip).</summary>
@@ -456,6 +473,8 @@ internal sealed class Rdr2Sky
             visuals.Get($"WeatherColorCorrection.{name}.BaseMax", name == "Humidity" ? .51f : 16),
             visuals.Get($"WeatherColorCorrection.{name}.Max", name == "Humidity" ? 1 : 35));
         var (humidity, temperature) = Climate;
+        // A room's own warmth, by how little it takes of the weather's.
+        temperature = float.Lerp(temperature, Field("temperature_target", at), Math.Clamp(Field("temperature_flatten", at), 0, 1));
         return new Rdr2GradeValues(
             new Vector4(Colour("postfx_correct_col", at, 1), MathF.Max(Field("postfx_correct_cutoff", at), .0001f)),
             new Vector4(Colour("postfx_shift_col", at, 1), Field("postfx_shift_cutoff", at)),

@@ -106,6 +106,12 @@ float rdr2_open_reflection(float open, float away)
     return lerp(saturate(open * ambient_maps.reflected.x + ambient_maps.reflected.y), open, saturate((away - ambient_maps.reflected.z) * ambient_maps.reflected.w));
 }
 
+// What an interior's lamps are taken to fill it with, on a surface facing a way.
+float3 rdr2_room_ambient(float3 n)
+{
+    return ambient_maps.room_down.rgb * saturate(n.z) + ambient_maps.room_up.rgb;
+}
+
 // The irradiance over pi on a surface at a place (relative to the scene's origin) facing a way, as open as it is that way.
 float3 rdr2_ambient_light(float3 world_position, float3 n, float open)
 {

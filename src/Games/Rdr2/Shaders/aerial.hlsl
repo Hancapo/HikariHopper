@@ -32,7 +32,7 @@ RWTexture3D<float4> fog_inscatter_out : register(u3, space4);
 static const uint RDR2_AERIAL_SIZE = 32u;
 static const uint3 RDR2_FOG_GRID = uint3(128u, 72u, 64u);
 // The fog's slices: the distance at a fraction t of the way out is RDR2_FOG_NEAR ((1 + far / RDR2_FOG_NEAR)^t - 1).
-static const float RDR2_FOG_NEAR = 32.0;
+static const float RDR2_FOG_NEAR = 8.0;
 // The most a half float holds, which the light scattered in is kept to.
 static const float RDR2_HALF_MAX = 65504.0;
 
@@ -117,11 +117,11 @@ float rdr2_fog_phase(float cosine, float g)
 
 // The ambient light on the fog at a place: near the ground and the camera, what the ambient map has arriving from all round, by
 // how open the place is, so that what's covered stays clear of the sky's haze; from 5 m over the ground, over the next 20,
-// the sky's own.
-float3 rdr2_fog_ambient(float3 place, float distance, float3 sky)
+// the sky's own. Then how open it is, one by the sky's own.
+float4 rdr2_fog_ambient(float3 place, float distance, float3 sky)
 {
     if (!rdr2_ambient_mapped()) {
-        return sky;
+        return float4(sky, 1.0);
     }
     float over = 0.0;
     if (rdr2_volume_held(ambient_maps, place.xy)) {
@@ -130,11 +130,12 @@ float3 rdr2_fog_ambient(float3 place, float distance, float3 sky)
     }
     over = max(over, saturate((distance - 60.0) / 60.0));
     if (over >= 1.0) {
-        return sky;
+        return float4(sky, 1.0);
     }
     float3 round = ambient_near.SampleLevel(ambient_clamp, float3((place.xy - ambient_maps.near.xy) * ambient_maps.near.z, 0.0), 0.0).rgb
         * (0.886228 * ambient_maps.world.w * RDR2_AMBIENT_SCALE / 3.14159265);
-    return lerp(round * dome.night.fog[2].rgb * rdr2_air_openness(place, dome.night.camera.xyz), sky, over);
+    float open = rdr2_air_openness(place, dome.night.camera.xyz);
+    return lerp(float4(round * dome.night.fog[2].rgb * open, open), float4(sky, 1.0), over);
 }
 
 [numthreads(8, 8, 1)]
@@ -163,14 +164,17 @@ void cs_rdr2_fog(uint3 id : SV_DispatchThreadID)
     float along = dot(view, night.rays[0].xyz);
     float transmittance = 1.0;
     float3 inscattered = (float3)0.0;
-    float behind = 0.0;
+    float behind = 0.0, opened = 0.0;
     for (uint slice = 0u; slice < RDR2_FOG_GRID.z; slice++) {
         float ahead = rdr2_fog_distance((float(slice) + 1.0) / float(RDR2_FOG_GRID.z), far);
         float middle = (behind + ahead) * 0.5;
         float density = rdr2_fog_density(night.camera.z + view.z * middle);
         float through = exp(-density * (ahead - behind));
-        float sunlit = rdr2_fog_sun_shadow(eye + view * middle, middle * along);
-        float3 lit = key * sunlit + rdr2_fog_ambient(night.camera.xyz + view * middle, middle, ambient_lit);
+        // Lit as at its near end, which is before any surface that's in it: past a wall there's the light behind it.
+        float sunlit = rdr2_fog_sun_shadow(eye + view * behind, behind * along);
+        float4 around = rdr2_fog_ambient(night.camera.xyz + view * behind, behind, ambient_lit);
+        opened += around.a * (ahead - behind);
+        float3 lit = key * sunlit + around.rgb;
         // The fog shades itself, the lower the more.
         float shade = 1.0 - sqrt(saturate(1.0 - (night.camera.z + view.z * middle - fog[3].w) * fog[2].w)) * fog[1].w;
         lit *= shade * shade;
@@ -181,7 +185,8 @@ void cs_rdr2_fog(uint3 id : SV_DispatchThreadID)
         uint3 cell = uint3(id.xy, slice);
         fog_transmittance_out[cell] = float4((float3)transmittance, 1.0);
         // Kept to half floats' range: towards the sun through thick fog it would pass it (and be infinite).
-        fog_inscatter_out[cell] = float4(min(inscattered, (float3)RDR2_HALF_MAX), 1.0);
+        // With it, how open the way there is, which the air on it's lit by: a room's isn't in the sun.
+        fog_inscatter_out[cell] = float4(min(inscattered, (float3)RDR2_HALF_MAX), opened / ahead);
     }
 }
 
@@ -379,9 +384,10 @@ float4 fs_rdr2_aerial_inscatter(Rdr2AerialVarying input) : SV_Target0
 {
     Rdr2AerialCell cell = rdr2_aerial_cells(input);
     float3 air = aerial_inscatter.SampleLevel(dome_sampler, cell.aerial, 0.0).rgb * cell.near;
-    float3 fog = fog_inscatter.SampleLevel(dome_sampler, cell.fog, 0.0).rgb;
+    float4 fog = fog_inscatter.SampleLevel(dome_sampler, cell.fog, 0.0);
+    air *= fog.a;
     float3 through = fog_transmittance.SampleLevel(dome_sampler, cell.fog, 0.0).rgb;
     float3 clear = lerp((float3)1.0, aerial_transmittance.SampleLevel(dome_sampler, cell.aerial, 0.0).rgb, cell.near);
     float3 far = cell.far_inscatter * through * lerp((float3)1.0, clear, cell.drawn);
-    return float4(min(fog + far + (air * through + cell.haze_light * cell.haze * clear) * cell.drawn, (float3)RDR2_HALF_MAX), 1.0);
+    return float4(min(fog.rgb + far + (air * through + cell.haze_light * cell.haze * clear) * cell.drawn, (float3)RDR2_HALF_MAX), 1.0);
 }
