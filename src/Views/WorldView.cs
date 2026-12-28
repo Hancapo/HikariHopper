@@ -13,7 +13,7 @@ namespace HikariHopper.Views;
 /// <summary>
 /// A game's world, on its tab's World side (<see cref="ExplorerViewModel.InWorld"/>): the 3D view, under the address row
 /// and over the status bar, with a camera that flies (W A S D, Q and E down and up, drag to look, wheel for speed; with
-/// the tools shown, only while dragging, as the letters are theirs, unless the camera is free: <see cref="WorldToolSettings.FreeCamera"/>). It
+/// the tools shown, a tap on W or S takes one instead). It
 /// starts where the tab's camera was left (<see cref="ExplorerViewModel.WorldSpot"/>) and says where it is as it moves.
 /// One view serves every tab, as the files' views do, moving its camera to the tab shown. Until the game's world index is
 /// ready, the loading screen shows in its place: the train, what the index is doing, "Preparing the world" and how far
@@ -597,8 +597,8 @@ internal sealed partial class WorldView : UserControl
 
     /// <summary>
     /// A key pressed in the view: T shows or hides the toolbar, O the Asset Browser, M the panel of maps, P the properties and V
-    /// frees the camera; with the toolbar shown, 1 to 4 take a tool and F frames what's selected. W, A, S, D, Q and E fly a
-    /// free camera, and one that isn't while a button is held.
+    /// frees the camera; with the toolbar shown, 1 to 4 take a tool and F frames what's selected. W, A, S, D, Q and E fly the
+    /// camera, W and S when held rather than tapped.
     /// </summary>
     internal void Shortcut(char key)
     {

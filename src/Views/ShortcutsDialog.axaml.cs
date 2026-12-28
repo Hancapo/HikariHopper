@@ -99,7 +99,7 @@ public partial class ShortcutsDialog : ModalSheet
         ]),
         new("WORLD",
         [
-            new("W · G · R · S", "Select, move, rotate or scale"),
+            new("W · G · R · S", "Select, move, rotate or scale (tap)"),
             new("1 – 4", "The same tools, in order"),
             new("G G", "Move the selection by pointer"),
             new("Ctrl+click", "Select several"),
@@ -108,8 +108,7 @@ public partial class ShortcutsDialog : ModalSheet
             new("T", "Show or hide the tools"),
             new("O · M · P", "Asset Browser, maps, properties"),
             new("V", "Free camera"),
-            new("W A S D · Q E", "Fly (free camera or no tools)"),
-            new("Drag + W A S D", "Fly with the tools shown"),
+            new("W A S D · Q E", "Fly (hold them)"),
         ], NewArea: true),
         new("TEXT VIEWER",
         [

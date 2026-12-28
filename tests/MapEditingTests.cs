@@ -1679,7 +1679,7 @@ public sealed class MapEditingTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void The_letters_that_fly_are_shortcuts_while_no_button_is_held()
+    public void W_and_S_are_shortcuts_tapped_and_fly_held_or_pressed_on_the_move()
     {
         [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "Handle")]
         static extern nint? Handle(ViewportHost host, nint window, uint message, nuint key, nint data);
@@ -1702,6 +1702,9 @@ public sealed class MapEditingTests : ExplorerTestBase
                 TestWait.Pump(20);
                 return told;
             }
+            // Tests' keys come faster than a tap, and the clock is moved on by hand.
+            [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "flewAt")]
+            static extern ref long FlewAt(ViewportHost host);
             // The others as they go down, once however long they're held; these once let go of.
             Assert.Equal("G", Told((down, 'G'), (up, 'G')));
             Handle(host, 0, down, 'G', 1 << 30);
@@ -1710,6 +1713,32 @@ public sealed class MapEditingTests : ExplorerTestBase
             // Flying with a button held, whichever went down first, picks no tool.
             Assert.Equal("", Told((down, 'S'), (rightDown, '\0'), (up, 'S'), (down, 'W'), (up, 'W'), (rightUp, '\0')));
             Assert.Equal("W", Told((down, 'W'), (up, 'W')));
+            // A tap waits to fly; held past one, it flies and picks no tool.
+            Handle(host, 0, down, 'S', 1);
+            Assert.True(host.Waits('S'));
+            Ui.MotionClock.Skip(ViewportHost.Tap);
+            Assert.False(host.Waits('S'));
+            Assert.Equal("", Told((up, 'S')));
+            // Let go of soon after it began to fly it's still a tap, and the camera goes back.
+            Vector3 eye = renderer.Camera.Eye;
+            Handle(host, 0, down, 'S', 1);
+            Ui.MotionClock.Skip(ViewportHost.TapWait);
+            Assert.False(host.Waits('S'));
+            renderer.Camera.Fly(-1, 0, 0, .05f);
+            Assert.NotEqual(eye, renderer.Camera.Eye);
+            Assert.Equal("S", Told((up, 'S')));
+            Assert.True(Vector3.Distance(eye, renderer.Camera.Eye) < 1e-3f);
+            // Another that flies pressed after it: it was to fly.
+            Assert.Equal("", Told((down, 'W'), (down, 'D'), (up, 'D'), (up, 'W')));
+            // Just after flying it doesn't wait, but is a tap if it's one.
+            FlewAt(host) = Ui.MotionClock.Timestamp;
+            Handle(host, 0, down, 'S', 1);
+            Assert.False(host.Waits('S'));
+            Assert.Equal("S", Told((up, 'S')));
+            Ui.MotionClock.Skip(TimeSpan.FromSeconds(1));
+            Assert.Equal("W", Told((down, 'W'), (up, 'W')));
+            // The rest only fly.
+            Assert.Equal("", Told((down, 'A'), (up, 'A'), (down, 'E'), (up, 'E')));
             // Where they aren't tools' keys they're told as the others are.
             host.ToolKeys = false;
             Assert.Equal("S", Told((down, 'S')));
