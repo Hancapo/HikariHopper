@@ -1039,9 +1039,10 @@ public sealed class WorldFaceTests : ExplorerTestBase
         double wellRight = well.X + status.LevelWell.Bounds.Width * scale;
         Assert.True(Math.Abs(right - wellRight) <= 1, $"menu's right edge at {right}, well's at {wellRight}");
         Assert.True(menu.ClientSize.Height > 4 * Ui.Theme.MenuItemHeight, $"menu {menu.ClientSize.Height} tall");
-        PartsPanel.MenuRowItem[] rows = [.. status.LevelMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
+        HikariHopper.Views.Controls.ChoiceRow[] rows = [.. status.LevelMenu!.GetVisualDescendants().OfType<HikariHopper.Views.Controls.ChoiceRow>()];
         Assert.Equal(["Base game", "Beach Bum", "Further Adventures in Finance and Felony", "The Cayo Perico Heist"], rows.Select(row => row.Text));
-        Assert.Equal(["", "mpbeach", "mpexecutive", "mpheist4"], rows.Select(row => row.Shortcut));
+        Assert.Equal(["", "mpbeach", "mpexecutive", "mpheist4"], rows.Select(row => row.Note));
+        Assert.Equal([true, false, false, false], rows.Select(row => row.Chosen));
 
         // Picking one makes its index, the camera kept, and lets go of the last once its streamer stopped.
         WorldSpot spot = tab.WorldSpot;
@@ -1086,7 +1087,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         HikariHopper.Views.Controls.QuietScrollBar bar = scroller.GetVisualDescendants().OfType<HikariHopper.Views.Controls.QuietScrollBar>().Single();
         // Scrolled to the level shown, which is in view.
         Assert.True(scroller.Offset.Y > 0, $"offset {scroller.Offset.Y}");
-        PartsPanel.MenuRowItem shown = menu.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().Single(row => row.Shortcut == "mpsmuggler");
+        HikariHopper.Views.Controls.ChoiceRow shown = menu.GetVisualDescendants().OfType<HikariHopper.Views.Controls.ChoiceRow>().Single(row => row.Note == "mpsmuggler");
         double top = shown.TranslatePoint(new Point(0, 0), scroller)!.Value.Y;
         Assert.InRange(top, 0, scroller.Bounds.Height - shown.Bounds.Height);
         // Its thumb dragged to the bottom shows the oldest levels.

@@ -18,7 +18,7 @@ public sealed record FlatComboOption(string Label, object? Value = null, bool Su
 
 /// <summary>
 /// A square, sunken combo box in the house style (port of <c>FlatComboBox.qml</c>): an inset well,
-/// a drawn caret, and a popup built like <see cref="RetroMenu"/>.
+/// a drawn caret, and a popup built like <see cref="ChoiceFrame"/>.
 /// </summary>
 /// <remarks>
 /// Items are <see cref="FlatComboOption"/>s (or any object, shown by <c>ToString()</c>).
@@ -229,7 +229,7 @@ public class FlatComboBox : ComboBox
     }
 }
 
-/// <summary>A row of the <see cref="FlatComboBox"/> popup: 24px, accent fill while highlighted.</summary>
+/// <summary>A row of the <see cref="FlatComboBox"/> popup: the accent on the one chosen, lighter while highlighted.</summary>
 public class FlatComboBoxItem : ComboBoxItem
 {
     public static readonly StyledProperty<string> LabelProperty =
@@ -297,7 +297,7 @@ public class FlatComboBoxItem : ComboBoxItem
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == IsHighlightedProperty || change.Property == SupportedProperty
+        if (change.Property == IsHighlightedProperty || change.Property == SupportedProperty || change.Property == IsSelectedProperty
             || change.Property == NoteProperty)
             Refresh();
     }
@@ -311,10 +311,10 @@ public class FlatComboBoxItem : ComboBoxItem
     {
         if (background is null || label is null || note is null)
             return;
-        background.Background = IsHighlighted && Supported ? Ui.Theme.Accent : Brushes.Transparent;
-        label.Foreground = !Supported ? Ui.Theme.TextFaint : IsHighlighted ? Ui.Theme.Text : Ui.Theme.TextRow;
+        background.Background = ChoiceRow.Fill(IsSelected, IsHighlighted && Supported);
+        label.Foreground = !Supported && !IsSelected ? Ui.Theme.TextFaint : IsHighlighted || IsSelected ? Ui.Theme.Text : Ui.Theme.TextRow;
         // A note shows for any option that has one: why a disabled one is, or what a supported one costs.
         note.IsVisible = Note.Length > 0;
-        note.Foreground = IsHighlighted && Supported ? Ui.Theme.Text : Ui.Theme.TextDim;
+        note.Foreground = IsSelected || IsHighlighted && Supported ? Ui.Theme.Text : Ui.Theme.TextDim;
     }
 }
