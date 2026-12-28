@@ -1,6 +1,7 @@
 using System.Numerics;
 using Avalonia;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using FiveFury;
 using FiveFury.Drawables;
 using HikariHopper.Rendering;
@@ -307,6 +308,44 @@ public sealed class ShaderValuesTests
         Assert.False(viewer.ShaderEdits.Dirty);
         Assert.Equal(1 / 3f, ShaderEdits.Current(viewer.Card.Material!, "bumpiness")[0]);
         viewer.Discard();
+    }
+
+    [AvaloniaFact]
+    public void Opening_a_field_while_another_is_typed_in_keeps_the_keyboard_in_the_card()
+    {
+        DrawableMaterial material = FiveFury.Ydr.Ydr.Read(Triangle()).Drawable.Materials.Single();
+        var card = new Views.ShaderValuesCard(new ShaderEdits());
+        card.Show("tri", material);
+        var window = new Avalonia.Controls.Window { Width = 320, Height = 600, Content = card };
+        window.Show();
+        TestWait.Pump(20);
+        Views.ScrubField[] fields = [.. card.GetVisualDescendants().OfType<Views.ScrubField>().Where(field => field.IsEffectivelyVisible).Take(2)];
+        int ended = 0;
+        // The keyboard given back to the main window closes whatever is typed in the card's.
+        card.TypingEnded += () =>
+        {
+            ended++;
+            card.FinishTyping();
+        };
+
+        fields[0].StartTyping();
+        fields[1].StartTyping();
+        Assert.False(fields[0].Typing);
+        Assert.True(fields[1].Typing);
+        Assert.Equal(0, ended);
+        fields[1].FinishTyping(keep: true);
+        Assert.Equal(1, ended);
+        window.Close();
+
+        // Nor does a field closed as it takes the focus fail.
+        Views.ScrubField first = new() { Value = 1 }, second = new() { Value = 2 };
+        window = new Avalonia.Controls.Window { Width = 200, Height = 90, Content = new Avalonia.Controls.StackPanel { Children = { first, second } } };
+        window.Show();
+        first.TypingEnded += () => second.FinishTyping(keep: true);
+        first.StartTyping();
+        second.StartTyping();
+        Assert.False(first.Typing || second.Typing);
+        window.Close();
     }
 
     private static Views.ModelViewer Open(byte[] ydr)

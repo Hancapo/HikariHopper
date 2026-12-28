@@ -287,7 +287,7 @@ internal sealed class ScrubField : Border
         if (editor is not null)
             return;
         shownText = mixed ? "" : Format(value);
-        editor = new TextBox
+        var box = editor = new TextBox
         {
             Text = shownText,
             FontFamily = Ui.Theme.MonoFont,
@@ -326,8 +326,9 @@ internal sealed class ScrubField : Border
         Cursor = null;
         Paint();
         TypingStarted?.Invoke();
-        editor.Focus();
-        editor.SelectAll();
+        // Another field open for typing closes as this one takes the focus, and what that does can close this one too.
+        box.Focus();
+        box.SelectAll();
     }
 
     /// <summary>Closes the field, keeping the number typed when <paramref name="keep"/> and it is one.</summary>
@@ -793,7 +794,12 @@ internal sealed class ShaderValuesCard : Border
             };
             field.Ended += edits.Close;
             field.TypingStarted += () => TypingStarted?.Invoke();
-            field.TypingEnded += () => TypingEnded?.Invoke();
+            // Not when it ended because another field was opened: the keyboard is that one's.
+            field.TypingEnded += () =>
+            {
+                if (!rows.Any(row => row.Fields.Any(other => other.Typing)))
+                    TypingEnded?.Invoke();
+            };
             fields[i] = field;
         }
 
