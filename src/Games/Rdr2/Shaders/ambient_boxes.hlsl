@@ -143,3 +143,36 @@ float rdr2_place_openness(float3 place, float3 n)
     root *= root;
     return root * root;
 }
+
+// How open the air is at a place, all ways alike: the boxes' insides, over the ground's volumes, as a share of what the open
+// ground's is.
+float rdr2_air_openness(float3 place, float3 eye)
+{
+    static const float OPEN = dot(OPEN_SIDES, (float4)1.0) + dot(OPEN_ENDS, (float2)1.0);
+    float open = 1.0;
+    if (rdr2_volume_held(ambient_maps, place.xy)) {
+        float2 uv = (place.xy - ambient_maps.world.xy) / RDR2_ATLAS_METRES;
+        float up = clamp((place.z - volume_base.SampleLevel(ambient_wrap, uv, 0.0).r) / RDR2_VOLUME_HEIGHT, 0.0625, 0.9375);
+        open = (dot(volume_sides.SampleLevel(ambient_wrap, float3(uv, up), 0.0), (float4)1.0)
+            + dot(volume_ends.SampleLevel(ambient_wrap, float3(uv, up), 0.0).rg, (float2)1.0)) / OPEN;
+    }
+    float4 head = ambient_boxes.Load<float4>(0);
+    float3 at = place - float3(head.xy, 0.0);
+    int2 square = int2(floor(at.xy * head.z));
+    if (head.w < 0.5 || any(square < 0) || any(square >= (int)RDR2_BOX_SQUARES)) {
+        return saturate(open);
+    }
+    uint listed = ambient_boxes.Load(32 + (square.y * RDR2_BOX_SQUARES + square.x) * 4);
+    for (uint i = listed >> 8, last = i + (listed & 255u); i < last; i++) {
+        Rdr2AmbientBox box = ambient_boxes.Load<Rdr2AmbientBox>(RDR2_BOX_LIST + ambient_boxes.Load(RDR2_BOX_LISTED + i * 4) * 192);
+        float3 q = rdr2_box_place(box, at), left = saturate((box.outer_power.xyz - abs(q)) * box.fade_flags.xyz);
+        float weight = min(left.x, min(left.y, left.z));
+        if (weight <= 0.0 || rdr2_box_cut(box, at) <= 0.0) {
+            continue;
+        }
+        float3 uvw = (box.cells_offset.xyz + clamp((q * 0.5 + 0.5) * box.size.xyz, 0.5, box.size.xyz - 0.5)) / RDR2_BOX_CELLS;
+        float own = dot(box_sides.SampleLevel(ambient_clamp, uvw, 0.0).rgb + box_ends.SampleLevel(ambient_clamp, uvw, 0.0).rgb, (float3)1.0) / OPEN;
+        open = lerp(open, own, weight * rdr2_box_seen(box, eye - float3(head.xy, 0.0)));
+    }
+    return saturate(open);
+}

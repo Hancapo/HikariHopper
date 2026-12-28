@@ -61,8 +61,9 @@ struct Rdr2Night {
     // frame's edge, the latter with the near plane.
     float4 rays[3];
     // The height fog (the local atmosphere's): its density a metre, the height it's thickest below and one over the
-    // height it thins out over, its anisotropy; the tint of the key light through it, with how much the sun's shadow in
-    // it is lifted; the tint of the sky's ambient through it, and its fill ambient.
+    // height it thins out over, its anisotropy; the tint of the key light through it, with how much it shades
+    // itself; the tint of the sky's ambient through it, with one over how far up it does; and its fill ambient, with the
+    // height it does from.
     float4 fog[4];
     // The camera relative to the scene's origin, where the world's shadow is cast from.
     float4 relative_camera;

@@ -67,6 +67,10 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Fixed dirt and baked shadows looking inverted, such as the black walls of Los Santos Customs. ([#591](https://github.com/Hancapo/HikariHopper/pull/591))
 - Fixed nearly half of the world’s objects and lamps being there twice with the online updates, which made some rooms too bright. The world also draws up to 1.2× faster and uses less memory. ([#592](https://github.com/Hancapo/HikariHopper/pull/592))
 
+#### Red Dead Redemption 2
+
+- Fixed the blue haze over everything dark near the camera in the world, such as the inside of rooms and barns. ([#624](https://github.com/Hancapo/HikariHopper/pull/624))
+
 #### Watch Dogs
 
 - Fixed holes at street corners, and sidewalks, curbs, walls and fences on the wrong side of some streets. ([#597](https://github.com/Hancapo/HikariHopper/pull/597))

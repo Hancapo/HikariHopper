@@ -308,12 +308,13 @@ internal sealed class Rdr2Sky
         // its fill ambient, over a thousand as the air glow's colours are taken.
         values[Fog] = new(Field("local_atmosphere_fog_density", at), Field("local_atmosphere_fog_height", at),
             1 / MathF.Max(Field("local_atmosphere_fog_falloff", at, 500), 1), Math.Min(Field("local_atmosphere_anisotropy_high_density", at, .5f), .99f));
-        // Then how much the sun's shadow in the fog is lifted, back towards the light.
+        // Then how much the fog shades itself, one over how far up it does, and from what height.
         values[Fog + 1] = new(Colour("local_atmosphere_direct_light_color", at, 1) * Field("local_atmosphere_direct_light_intensity", at, 1),
             Field("local_atmosphere_fog_shadow_amount", at, 0));
-        values[Fog + 2] = new(Colour("local_atmosphere_sky_col", at, 1) * Field("local_atmosphere_sky_intensity", at, 1), 0);
+        values[Fog + 2] = new(Colour("local_atmosphere_sky_col", at, 1) * Field("local_atmosphere_sky_intensity", at, 1),
+            1 / MathF.Max(Field("fog_shadow_falloff", at, 1000), .1f));
         values[Fog + 3] = new(Colour("local_atmosphere_fill_ambient_light_color", at, 0) * Field("local_atmosphere_fill_ambient_light_intensity", at, 1)
-            / AirGlowScale, 0);
+            / AirGlowScale, Field("fog_shadow_base_height", at, 0));
         // The far haze, as the game's haze is laid over the world: where it starts and one over how far it builds up,
         // out to the camera's far clip (the timecycle's far_clip), at least as far again as it starts; its power; how
         // much of the sky's ambient it takes in, over pi times the isotropic phase's divisor.
