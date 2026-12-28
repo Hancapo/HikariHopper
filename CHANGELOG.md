@@ -70,6 +70,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 #### Red Dead Redemption 2
 
 - Fixed the blue haze over everything dark near the camera in the world, such as the inside of rooms and barns. ([#624](https://github.com/Hancapo/HikariHopper/pull/624))
+- Fixed white wheel tracks on the world’s roads, and red and dark rings on porches and in the sky. ([#625](https://github.com/Hancapo/HikariHopper/pull/625))
 
 #### Watch Dogs
 

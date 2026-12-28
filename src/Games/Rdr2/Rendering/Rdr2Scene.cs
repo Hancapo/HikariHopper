@@ -162,6 +162,9 @@ internal static class Rdr2Scene
     private const byte MainViewRenderMask = 1;
     private const uint GrassImposterShader = 0x6E5234A1;
 
+    // standard_decal_heightmap: how deep ruts and footprints are, which the game draws into the mud's heights and never shows.
+    private const uint HeightDecalShader = 0x0EDA3A8B;
+
     /// <summary>Builds one scene of placed RDR2 drawables, as GtaScene.Build does GTA V's.</summary>
     internal static DrawableScene Build(IReadOnlyList<Placed> models, TextureLookup lookup, Func<Vector3, IReadOnlyList<SceneCollision>>? collisions = null) =>
         Build(models, reference => reference.Name.Length > 0 ? lookup.Find(reference.Name) : null, lookup, viewer: true, collisions);
@@ -223,7 +226,7 @@ internal static class Rdr2Scene
                     // In the world, as RedFury's world viewer has it: a model draws only where its render mask has the
                     // main view's bit (shadow proxies, water helper volumes and trees' shadow copies don't), and grass's
                     // distant impostor proxy needs instance buffers of its own.
-                    if (!viewer && ((model.RenderMask & MainViewRenderMask) == 0 || geometry.Material?.ShaderNameHash == GrassImposterShader))
+                    if (!viewer && ((model.RenderMask & MainViewRenderMask) == 0 || geometry.Material?.ShaderNameHash is GrassImposterShader or HeightDecalShader))
                     {
                         omitted++;
                         continue;
