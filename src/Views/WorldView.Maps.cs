@@ -268,10 +268,11 @@ internal sealed partial class WorldView
     {
         if (!Carrying)
             return false;
-        float step = WorldToolSettings.SnapStep(WorldTool.Rotate) ?? TurnStep;
+        float step = WheelStep;
         // Keep the unwrapped heading so arbitrary steps (e.g. 7°) stay on the same grid across a full turn.
-        ref float angle = ref (connectors.Target is not null ? ref twist : ref carried is null ? ref grabbedTurn : ref turn);
+        ref float angle = ref Turned;
         angle = MathF.Round(angle / step + steps) * step;
+        dialStays = DialStays;
         return true;
     }
 
@@ -283,6 +284,7 @@ internal sealed partial class WorldView
     {
         if (renderer.TakeWorldSurface(out WorldSurface? found) && asked.At != 0)
             surface = found;
+        turnsAbout = null;
         if (!Carrying)
             return;
         bool still = placedPointer is { } last && hoverPointer is { } now &&
@@ -341,6 +343,7 @@ internal sealed partial class WorldView
         if (!pieceEnds[entry].Fits(target))
             entry = Array.FindIndex(pieceEnds, end => end.Fits(target));
         MovePreview(pieceEnds[entry].Join(target, float.DegreesToRadians(twist % 360)), renderer);
+        turnsAbout = (target.Center, target.Out);
         return true;
     }
 
@@ -350,7 +353,10 @@ internal sealed partial class WorldView
         {
             // Over no surface, it stays where it last was.
             if (at is { } under && renderer is not null)
+            {
                 MovePreview(Grabbed(under, renderer), renderer);
+                TurnAbout(under);
+            }
             return;
         }
         if (carried is null)
@@ -372,7 +378,13 @@ internal sealed partial class WorldView
                 to = hit.Place(heading, bottom, surfaceOffset.Value);
         }
         MovePreview(to, renderer);
+        if (at is { } on && to != Away)
+            TurnAbout(on);
     }
+
+    // What's carried turns about where it stands, upright unless it's laid on the slope.
+    private void TurnAbout(WorldSurface on) =>
+        turnsAbout = (on.Position, surfaceOffset is null || pieceEnds.Length > 0 ? Vector3.UnitZ : on.Normal);
 
     // Where what's selected stands on a surface: turned by the wheel from how it stood, with its size; on the slope, or
     // by the end of a piece, when it's one and it's placed so.

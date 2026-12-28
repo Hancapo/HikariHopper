@@ -266,6 +266,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         CreateSurfacePipelines();
         CreateAntialiasing();
         CreateOutline();
+        CreateTurnDial();
         Resize(width, height);
         ThrowIfFailed();
     }
@@ -735,6 +736,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
                 }
                 gizmo.End();
             }
+            DrawTurnDial(encoder);
             if (overlayBuffer is not null)
             {
                 RenderPassEncoder lined = encoder.BeginRenderPass(new RenderPassDescriptor
@@ -892,6 +894,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         segmentBuffer?.Destroy();
         DisposeAntialiasing();
         DestroyOutline();
+        DestroyTurnDial();
         ClearWorld();
         foreach (GameLighting lighting in gameLighting)
             lighting.Dispose();

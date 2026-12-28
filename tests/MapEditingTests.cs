@@ -1162,6 +1162,11 @@ public sealed class MapEditingTests : ExplorerTestBase
             world.Shortcut('R');
             Assert.True(host.WheelTurned!(1));
             Frame();
+            // The dial goes round the joint, from the way up to how far it's rolled.
+            TurnDial rolled = Assert.NotNull(renderer.Dial).Dial;
+            Assert.Equal((seam, 30f), (rolled.Centre, MathF.Round(float.RadiansToDegrees(rolled.Turned), 2)));
+            Assert.True(Vector3.Distance(rolled.From, Vector3.UnitZ) < .001f);
+            Assert.True(Vector3.Distance(rolled.Facing, right.Transformed(renderer.WorldTransformOf(world.Streamer!.Carried!, -1)).Up) < .001f);
             world.PlaceHere();
             Assert.Equal(2, map.Objects.Count);
             WorldConnector joined = right.Transformed(map.Objects[1].Transform);
@@ -1308,12 +1313,22 @@ public sealed class MapEditingTests : ExplorerTestBase
             Assert.Equal(WorldTool.Move, WorldToolSettings.Tool);
             Assert.True(world.Viewport.WheelTurned!(2));
             world.CarryTo(new Vector3(9, 9, 1));
+            // A dial round it says how far, and goes after a moment, but for the arrow.
+            world.DrawDial(renderer, .1f);
+            Assert.Equal((new Vector3(9, 9, 1), 10f, 1f, 1f), (renderer.Dial!.Value.Dial.Centre,
+                MathF.Round(float.RadiansToDegrees(renderer.Dial.Value.Dial.Turned), 2), renderer.Dial.Value.Shown, renderer.Dial.Value.ArrowShown));
+            for (int i = 0; i < 15; i++)
+                world.DrawDial(renderer, .1f);
+            Assert.Equal((0f, 1f), (renderer.Dial!.Value.Shown, renderer.Dial.Value.ArrowShown));
             Assert.Equal(new Vector3(9, 9, 1), renderer.WorldTransformOf(benches[1].Node, -1).Translation);
             Assert.Equal([new(1, 2, 3), new(5, 2, 3)], Stand());
 
             // Escape puts it back, as it stood.
             world.StopPlacing();
             Assert.False(world.Moving);
+            for (int i = 0; i < 4; i++)
+                world.DrawDial(renderer, .1f);
+            Assert.Null(renderer.Dial);
             Assert.True(world.Viewport.ToolKeys);
             Assert.Equal(benches[1].Transform, renderer.WorldTransformOf(benches[1].Node, -1));
 
