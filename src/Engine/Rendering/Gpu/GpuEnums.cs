@@ -107,6 +107,9 @@ public enum TextureFormat
     ASTC12x10UnormSrgb = 0x00000063,
     ASTC12x12Unorm = 0x00000064,
     ASTC12x12UnormSrgb = 0x00000065,
+
+    // Direct3D's own, which WebGPU has none of: black, with its one channel as the alpha.
+    A8Unorm = 0x00010000,
 }
 
 public enum TextureDimension
