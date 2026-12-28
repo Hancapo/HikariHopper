@@ -27,7 +27,7 @@ public sealed class TextureViewerTests
         var viewer = Loaded(Dictionary("paint", "trim"));
         viewer.ApplyFilters(new TextureFilters(null, new TextureSize(2, 2), null, null));
         Assert.Equal(2, viewer.VisibleTextures.Count);
-        Assert.True(viewer.ResizeSelected(8, 8, "point", 4, true));
+        Assert.True(viewer.ResizeSelection(new ResizePlan(ResizeUnit.Pixels, 8, 8), "point", 4, true));
         Settle(viewer);
         Assert.Equal("trim", Assert.Single(viewer.VisibleTextures).Name);
         Assert.True(viewer.SelectionOutsideResults);
@@ -349,7 +349,7 @@ public sealed class TextureViewerTests
     {
         var viewer = Loaded(Dictionary("paint", "trim", "glass"));
         viewer.SelectTexture(1);
-        Assert.True(viewer.ResizeSelected(8, 8, "point", 4, true));
+        Assert.True(viewer.ResizeSelection(new ResizePlan(ResizeUnit.Pixels, 8, 8), "point", 4, true));
         Settle(viewer);
         viewer.SelectTexture(0);
         Assert.True(viewer.RemoveSelected());
@@ -426,8 +426,8 @@ public sealed class TextureViewerTests
         List<string> statuses = StatusHistory(viewer);
         Assert.True(operation switch
         {
-            "resize" => viewer.ResizeSelected(32, 64, "mitchell", 1, true),
-            "power" => viewer.ResizeSelectionToPowerOfTwo("nearest", "mitchell", 1, true),
+            "resize" => viewer.ResizeSelection(new ResizePlan(ResizeUnit.Pixels, 32, 64), "mitchell", 1, true),
+            "power" => viewer.ResizeSelection(new ResizePlan(ResizeUnit.Percent, 100, 100, PowerOfTwo: true), "mitchell", 1, true),
             "mips" => viewer.RecalculateSelectedMipmaps("mitchell", 1),
             _ => viewer.ChangeSelectedFormat("BC1", 0.7, "mitchell", 1),
         });
@@ -478,10 +478,10 @@ public sealed class TextureViewerTests
         viewer.SelectTexture(0);
         viewer.SelectTexture(1, KeyModifiers.Control);
         DictionaryTexture unchanged = viewer.Dictionary!.Textures[1];
-        Assert.True(viewer.ResizeSelectionToPowerOfTwo("down", "mitchell", 1, true));
+        Assert.True(viewer.ResizeSelection(new ResizePlan(ResizeUnit.Percent, 100, 100, PowerOfTwo: true), "mitchell", 1, true));
         Settle(viewer);
         Assert.Same(unchanged, viewer.Dictionary!.Textures[1]);
-        Assert.Equal((16, 32), (viewer.Dictionary.Textures[0].Width, viewer.Dictionary.Textures[0].Height));
+        Assert.Equal((32, 64), (viewer.Dictionary.Textures[0].Width, viewer.Dictionary.Textures[0].Height));
     }
 
     [AvaloniaFact]
@@ -674,9 +674,7 @@ public sealed class TextureViewerTests
         DictionaryTexture original = viewer.Dictionary!.Textures[0];
         Assert.True(viewer.SelectedNeedsPowerOfTwo);
         Assert.True(viewer.CanResizeToPowerOfTwo);
-        Assert.Equal(new TextureSize(32, 64), viewer.PowerOfTwoSize("nearest"));
-        Assert.Null(viewer.PowerOfTwoSize("sideways"));
-        Assert.True(viewer.ResizeSelected(32, 64, "mitchell", 1, true));
+        Assert.True(viewer.ResizeSelection(new ResizePlan(ResizeUnit.Pixels, 32, 64), "mitchell", 1, true));
         Settle(viewer);
         Assert.Equal((32, 64), (viewer.SelectedWidth, viewer.SelectedHeight));
         Assert.False(viewer.SelectedNeedsPowerOfTwo);
@@ -698,13 +696,11 @@ public sealed class TextureViewerTests
     {
         TextureViewerViewModel viewer = Loaded(TextureSet.Gta5([Bgra("wide", 0x7FFF, 1, [0, 0, 0, 255])], GameTarget.Legacy));
         Assert.Equal(0x7FFF, viewer.MaximumDimension);
-        Assert.False(viewer.ValidPowerOfTwoSelection("up"));
-        Assert.True(viewer.ValidPowerOfTwoSelection("down"));
-        Assert.False(viewer.ResizeSelectionToPowerOfTwo("up", "mitchell", 1, true));
-        Assert.Equal("A rounded dimension exceeds the limit; choose Round down", viewer.Status);
-        Assert.False(viewer.ResizeSelected(0x8000, 4, "mitchell", 1, true));
+        Assert.False(viewer.ResizeSelection(new ResizePlan(ResizeUnit.Percent, 100, 100, PowerOfTwo: true), "mitchell", 1, true));
         Assert.Equal("Texture dimensions cannot exceed 32767", viewer.Status);
-        Assert.False(viewer.ResizeSelected(0, 4, "mitchell", 1, true));
+        Assert.False(viewer.ResizeSelection(new ResizePlan(ResizeUnit.Pixels, 0x8000, 4), "mitchell", 1, true));
+        Assert.Equal("Texture dimensions cannot exceed 32767", viewer.Status);
+        Assert.False(viewer.ResizeSelection(new ResizePlan(ResizeUnit.Pixels, 0, 4), "mitchell", 1, true));
         Assert.Equal("Texture dimensions must be positive", viewer.Status);
         Assert.False(viewer.ChangeSelectedFormat("BC6H", 1, "mitchell", 1));
         Assert.Equal("Unsupported texture format: BC6H", viewer.Status);
@@ -716,8 +712,6 @@ public sealed class TextureViewerTests
     {
         TextureViewerViewModel viewer = Viewer();
         Assert.Equal(7, viewer.EstimatedMipCount(256, 512, 4));
-        Assert.Equal("4 × 8", viewer.EstimatedSmallestMipDimensions(256, 512, 4));
-        Assert.Equal("—", viewer.EstimatedSmallestMipDimensions(0, 512, 4));
         Assert.Equal(["DXT1 (BC1)", "DXT3 (BC2)", "DXT5 (BC3)", "ATI1 (BC4)", "ATI2 (BC5)", "BPTC RGBA (BC7)", "ARGB 32-bit (A8R8G8B8)"],
             viewer.FormatOptions.Select(option => option.Label));
         Assert.Equal(TextureFormatNames.Editable, viewer.FormatOptions.Select(option => option.Value));

@@ -236,14 +236,6 @@ internal sealed unsafe partial class ViewportRenderer
         }
     }
 
-    /// <summary>The assets uploaded, and the one on its way up.</summary>
-    public IReadOnlySet<WorldAssetKey> WorldResident => pendingWorld is { } pending
-        ? worldAssets.Keys.Append(pending.Source.Key).ToHashSet() : worldAssets.Keys.ToHashSet();
-
-    /// <summary>
-    /// <see cref="WorldResident"/> into a set that's kept, for the streamer: it asks ten times a second, and a set made
-    /// each time for a city's assets was most of what the world allocated while nothing was loading.
-    /// </summary>
     /// <summary>Fills <paramref name="into"/> with the assets uploaded: what <see cref="IsWorldReady"/> says of each.</summary>
     public void CopyWorldReady(HashSet<WorldAssetKey> into)
     {
@@ -252,6 +244,11 @@ internal sealed unsafe partial class ViewportRenderer
             into.Add(key);
     }
 
+    /// <summary>
+    /// Fills <paramref name="into"/> with the assets uploaded and the one on its way up. A set that's kept, as the streamer
+    /// asks ten times a second: one made each time for a city's assets was most of what the world allocated while nothing
+    /// was loading.
+    /// </summary>
     public void CopyWorldResident(HashSet<WorldAssetKey> into)
     {
         into.Clear();
@@ -261,7 +258,7 @@ internal sealed unsafe partial class ViewportRenderer
             into.Add(pending.Source.Key);
     }
 
-    /// <summary>Changes whenever <see cref="WorldResident"/> does.</summary>
+    /// <summary>Changes whenever what <see cref="CopyWorldResident"/> gives does.</summary>
     public long WorldResidentRevision { get; private set; }
 
     /// <summary>Changes whenever the assets uploaded do: which <see cref="IsWorldReady"/> says yes to.</summary>
@@ -308,10 +305,6 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>An uploaded asset's bones, where its lights are attached; null when it isn't uploaded.</summary>
     public WorldLightBones? WorldAssetLightBones(WorldAssetKey key) => worldAssets.TryGetValue(key, out WorldGpuAsset? asset) ? asset.LightBones : null;
 
-    /// <summary>What an uploaded asset costs to keep, with its placements' storage; null when it isn't.</summary>
-    public WorldMemoryCost? WorldAssetMemory(WorldAssetKey key) => worldAssets.TryGetValue(key, out WorldGpuAsset? asset) ? asset.MemoryCost
-        : pendingWorld?.Source.Key == key ? pendingWorld.Source.MemoryCost : null;
-
     // Running totals (as RedFury's world prototype kept them), so the budget's checks never add up every asset: shared textures
     // are counted once, at the largest size any holder said, for as long as one holds them.
     private long worldOwnedBytes, worldSharedBytes;
@@ -319,9 +312,6 @@ internal sealed unsafe partial class ViewportRenderer
 
     /// <summary>What the uploaded assets cost, shared textures counted once, with their placements' storage.</summary>
     public long WorldBytes => worldOwnedBytes + worldSharedBytes;
-
-    /// <summary>The assets uploaded.</summary>
-    public int WorldAssetCount => worldAssets.Count;
 
     /// <summary>The placements the camera saw in the last frame.</summary>
     public int WorldDrawnCount { get; private set; }

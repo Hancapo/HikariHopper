@@ -42,25 +42,11 @@ public static class Formatting
         return value.ToString("#,0", CultureInfo.InvariantCulture) + " B";
     }
 
-    public static string FormatTimestamp(DateTimeOffset? value) =>
-        value is null ? "—" : value.Value.ToLocalTime().ToString("dd/MM/yyyy  HH:mm", CultureInfo.InvariantCulture);
-
     /// <summary>Familiar texture names while retaining exact storage terminology.</summary>
     public static string FormatTextureFormat(string value, bool includeExact = false)
     {
         string exact = value.ToUpperInvariant();
         string friendly = TextureFormatLabels.GetValueOrDefault(exact, exact);
         return includeExact && friendly != exact ? $"{friendly} ({exact})" : friendly;
-    }
-
-    /// <summary>Compact path for the tab and the status bar.</summary>
-    public static string DisplayPath(string value)
-    {
-        string trimmed = value.TrimEnd('/', '\\');
-        string name = System.IO.Path.GetFileName(trimmed);
-        string stem = System.IO.Path.GetFileNameWithoutExtension(trimmed);
-        if (name.StartsWith('.') && name.IndexOf('.', 1) < 0)
-            stem = name;
-        return stem.Length > 0 ? stem : name.Length > 0 ? name : "Workspace";
     }
 }

@@ -72,23 +72,19 @@ public sealed class TextureProcessingTests
         Assert.True(written.Validate().IsValid);
     }
 
-    [Theory]
-    [InlineData("nearest", 256, 512)]
-    [InlineData("down", 256, 256)]
-    [InlineData("up", 512, 512)]
-    public void PowerOfTwoRoundingModes(string mode, int width, int height)
+    [Fact]
+    public void PowerOfTwoRoundsToTheNearest()
     {
-        Assert.Equal((width, height), TextureDimensions.PowerOfTwoDimensions(300, 500, mode));
-        Assert.Equal((1, 512), TextureDimensions.PowerOfTwoDimensions(1, 512, mode));
+        Assert.Equal((256, 512), TextureDimensions.PowerOfTwoDimensions(300, 500));
+        Assert.Equal((1, 512), TextureDimensions.PowerOfTwoDimensions(1, 512));
     }
 
     [Theory]
-    [InlineData(0, 4, "nearest")]
-    [InlineData(4, -1, "up")]
-    [InlineData(65536, 4, "down")]
-    [InlineData(3, 5, "unknown")]
-    public void PowerOfTwoRejectsInvalidDimensionsAndModes(int width, int height, string mode) =>
-        Assert.Throws<ArgumentException>(() => TextureDimensions.PowerOfTwoDimensions(width, height, mode));
+    [InlineData(0, 4)]
+    [InlineData(4, -1)]
+    [InlineData(65536, 4)]
+    public void PowerOfTwoRejectsInvalidDimensions(int width, int height) =>
+        Assert.Throws<ArgumentException>(() => TextureDimensions.PowerOfTwoDimensions(width, height));
 
     [Fact]
     public void NearestPowerOfTwoRoundsTiesUp()

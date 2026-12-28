@@ -377,8 +377,6 @@ public sealed class Texture : GpuObject
 
     public TextureFormat GetFormat() => Life.Format;
 
-    public TextureUsage GetUsage() => Life.Usage;
-
     public TextureView CreateView() => CreateView(new TextureViewDescriptor());
 
     public TextureView CreateView(in TextureViewDescriptor descriptor)

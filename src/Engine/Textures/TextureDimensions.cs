@@ -62,19 +62,12 @@ public static class TextureDimensions
         return upper - value <= value - lower ? upper : lower;
     }
 
-    /// <summary>Rounds dimensions to powers of two with <c>nearest</c>, <c>down</c> or <c>up</c>.</summary>
-    /// <exception cref="ArgumentException">Dimensions outside 1..65535 or an unknown mode.</exception>
-    public static (int Width, int Height) PowerOfTwoDimensions(int width, int height, string mode)
+    /// <summary>Rounds dimensions to the nearest powers of two.</summary>
+    /// <exception cref="ArgumentException">Dimensions outside 1..65535.</exception>
+    public static (int Width, int Height) PowerOfTwoDimensions(int width, int height)
     {
         if (!(width is > 0 and <= 0xFFFF && height is > 0 and <= 0xFFFF))
             throw new ArgumentException("Texture dimensions must be between 1 and 65535");
-        if (mode == "nearest")
-            return (NearestPowerOfTwo(width), NearestPowerOfTwo(height));
-        if (mode is not ("down" or "up"))
-            throw new ArgumentException($"Unknown power-of-two rounding mode: {mode}");
-        (int upperWidth, int upperHeight) = (NextPowerOfTwo(width), NextPowerOfTwo(height));
-        if (mode == "up")
-            return (upperWidth, upperHeight);
-        return (upperWidth == width ? upperWidth : upperWidth / 2, upperHeight == height ? upperHeight : upperHeight / 2);
+        return (NearestPowerOfTwo(width), NearestPowerOfTwo(height));
     }
 }

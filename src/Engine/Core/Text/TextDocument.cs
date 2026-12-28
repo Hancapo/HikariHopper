@@ -125,19 +125,6 @@ public sealed class TextDocument
     public string RawLine(int line) => raw[line];
 
     /// <summary>
-    /// The file's own characters for shown columns <paramref name="from"/> to <paramref name="to"/> of
-    /// <paramref name="line"/>: tabs as tabs. A column inside a tab's spaces takes the whole tab.
-    /// </summary>
-    public string RawSlice(int line, int from, int to)
-    {
-        string own = raw[line];
-        if (ReferenceEquals(own, shown[line]))
-            return own[from..to];
-        int start = RawIndex(own, from, roundUp: false), end = RawIndex(own, to, roundUp: true);
-        return own[start..Math.Max(start, end)];
-    }
-
-    /// <summary>
     /// The index in the file's own <paramref name="line"/> of the character shown at <paramref name="column"/>: a
     /// column inside a tab's spaces is the tab's, or the next character's when <paramref name="roundUp"/>.
     /// </summary>

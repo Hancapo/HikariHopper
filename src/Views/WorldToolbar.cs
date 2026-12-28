@@ -77,9 +77,6 @@ internal sealed class WorldToolbar : Border
     /// <summary>A tool's button; for tests.</summary>
     internal ChromeToolButton ToolButton(WorldTool tool) => tools[tool];
 
-    /// <summary>The World/Local switch; for tests.</summary>
-    internal ChromeToolButton SpaceButton => space;
-
     /// <summary>The snap switch; for tests.</summary>
     internal ChromeToolButton SnapButton => snap;
 

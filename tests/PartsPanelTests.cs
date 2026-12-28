@@ -364,9 +364,9 @@ public sealed class PartsPanelVariantTests
         ViewportVertex[] left = mesh.ToArray();
         Assert.Equal(12 * 3, left.Length);
         Assert.All(left, vertex => Assert.Equal(CollisionMesh.Colour((FiveFury.Bounds.BoundMaterialType)1), vertex.Colour));
-        // The mesh itself keeps them, and the legend its counts.
+        // The mesh itself keeps them, and the marks their counts.
         Assert.Equal(36, mesh.TriangleCount);
-        Assert.Equal(2, mesh.Legend.Count);
+        Assert.Equal(2, mesh.Marks.Count);
 
         // Only this one, then all of them again.
         panel.ShowOnly([panel.Rows[0].Node]);

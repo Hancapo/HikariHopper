@@ -295,7 +295,7 @@ public sealed partial class ExplorerViewModel
 
     /// <summary>
     /// Prepares a native drag of the selection (selecting <paramref name="row"/> first when it is not selected)
-    /// and returns the local files to drag as copies, together with <see cref="EntryDragMimeType"/>. Archived
+    /// and returns the local files to drag as copies, together with <see cref="EntryDragMime"/>. Archived
     /// entries are staged in a folder that lives until the next drag or until the tab closes: empty until the drop,
     /// which writes them with <see cref="FinishEntryDrag"/>, so a drag of many starts at once. Returns an empty list when
     /// nothing can be dragged.

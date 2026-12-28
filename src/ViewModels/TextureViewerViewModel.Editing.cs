@@ -36,19 +36,10 @@ public sealed partial class TextureViewerViewModel
     /// <summary>Reads one image an import adds; tests hold it to see an import part way.</summary>
     internal Func<string, DictionaryTexture> ReadImportImage { get; set; } = TextureImport.ReadTextureImage;
 
-    /// <summary>Resizes every selected texture; <paramref name="filterName"/> is a mip filter such as <c>mitchell</c>.</summary>
-    public bool ResizeSelected(int width, int height, string filterName, int minMipSize, bool generateMipmaps)
-    {
-        if (!ValidDimensions(width, height))
-            return false;
-        ImageFilter filter = TextureOperations.MipFilter(filterName);
-        int stop = TextureDimensions.MipStopSize(width, height, minMipSize);
-        return StartTransform("Resizing", texture => TextureOperations.Resize(texture, width, height, filter, stop, generateMipmaps));
-    }
-
     /// <summary>
     /// Resizes every selected texture as <paramref name="plan"/> says: to one size in pixels, or each by a percentage
     /// of its own, rounded to powers of two if the plan asks. A texture the plan leaves at its size is left alone.
+    /// <paramref name="filterName"/> is a mip filter such as <c>mitchell</c>.
     /// </summary>
     public bool ResizeSelection(ResizePlan plan, string filterName, int minMipSize, bool generateMipmaps)
     {
@@ -67,19 +58,6 @@ public sealed partial class TextureViewerViewModel
             return TextureOperations.Resize(texture, width, height, filter,
                 TextureDimensions.MipStopSize(width, height, minMipSize), generateMipmaps);
         });
-    }
-
-    /// <summary>Rounds every selected texture to powers of two (<c>nearest</c>, <c>down</c> or <c>up</c>).</summary>
-    public bool ResizeSelectionToPowerOfTwo(string mode, string filterName, int minMipSize, bool generateMipmaps)
-    {
-        if (!ValidPowerOfTwoSelection(mode))
-        {
-            SetStatus("A rounded dimension exceeds the limit; choose Round down");
-            return false;
-        }
-        ImageFilter filter = TextureOperations.MipFilter(filterName);
-        return StartTransform("Resizing", texture =>
-            TextureOperations.ResizeToPowerOfTwo(texture, mode, filter, minMipSize, generateMipmaps));
     }
 
     /// <summary>Makes each selected texture's chain again, down to <paramref name="minMipSize"/>; or, not generating, leaves its full-size level alone.</summary>

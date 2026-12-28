@@ -47,9 +47,6 @@ public sealed class ListHighlightTracker
         scrolling.UserScrolled += () => following = false;
     }
 
-    /// <summary>The highlight's top edge in content coordinates, or null without a current row.</summary>
-    public double? HighlightPosition => position;
-
     public bool Animating => timer.IsEnabled;
 
     /// <summary>The current index changed (QQuickItemView::setCurrentIndex with moveReason SetIndex).</summary>

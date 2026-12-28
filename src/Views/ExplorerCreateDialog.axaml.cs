@@ -45,8 +45,6 @@ public partial class ExplorerCreateDialog : UserControl
     /// <summary>QML <c>closed</c>.</summary>
     public event EventHandler? Closed;
 
-    public string CreationKind => creationKind;
-
     public string SourcePath => sourcePath;
 
     public string NameError => nameError;

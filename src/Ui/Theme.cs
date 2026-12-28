@@ -40,7 +40,6 @@ public static class Theme
     public static IImmutableSolidColorBrush ChromeBg { get; } = Hex(Rendering.ThemeColours.ChromeBg);      // menu, toolbars, headers, status
     public static IImmutableSolidColorBrush SidebarBg { get; } = Hex("#2C2D43");
     public static IImmutableSolidColorBrush NavigationBg { get; } = Hex("#2C2D43");
-    public static IImmutableSolidColorBrush HeaderBg { get; } = Hex("#2C2D43");
     public static IImmutableSolidColorBrush InsetBg { get; } = Hex("#161623");       // sunken fields, below the chrome and the list alike
     public static IImmutableSolidColorBrush ChromeRaised { get; } = Hex("#33354C");  // menus, inactive tabs, raised buttons
     public static IImmutableSolidColorBrush TabBg { get; } = Hex("#33354C");
@@ -75,7 +74,6 @@ public static class Theme
     public static IImmutableSolidColorBrush SelectionFaint { get; } = Rgba(0.106, 0.110, 0.173, 0.66);
     public static IImmutableSolidColorBrush SelectionWash { get; } = Rgba(0.819, 0.941, 0.667, 0.13);  // unfocused pane
     public static IImmutableSolidColorBrush SelectionRing { get; } = Rgba(0.819, 0.941, 0.667, 0.55);
-    public static IImmutableSolidColorBrush SelectionHalo { get; } = Rgba(0.819, 0.941, 0.667, 0.16);  // the status lamp's halo
 
     // Neutral marquee: it is the selection instrument, not selected state.
     // Green appears only on rows that the marquee has actually included.
@@ -120,14 +118,12 @@ public static class Theme
 
     // Corner radii, largest to smallest. The window and its floating panels carry the largest;
     // anything that sits inside a well steps down so the inner curve stays parallel to the outer.
-    public const double WindowRadius = 7;      // Windows 11 rounds by 8
     public const double PanelRadius = 6;       // the folder and entry panels
     public const double TabRadius = 6;         // active tab top corners, its concave foot, menus
     public const double ControlRadius = 5;     // fields, combo boxes, segmented groups
     public const double ItemRadius = 4;        // rows, menu titles, tabs on hover, buttons
     public const double InnerRadius = 4;       // a button inside a group or a field, menu highlights
     public const double KeyCapRadius = 3;      // key caps, check boxes, scrollbar thumbs
-    public static readonly CornerRadius WindowCorner = new(WindowRadius);
     public static readonly CornerRadius PanelCorner = new(PanelRadius);
     public static readonly CornerRadius TabCorner = new(TabRadius);
     public static readonly CornerRadius ControlCorner = new(ControlRadius);
@@ -157,7 +153,6 @@ public static class Theme
     public const double SheetRadius = 10;
     public static readonly CornerRadius SheetCorner = new(SheetRadius);
     public const double SheetInnerRadius = SheetRadius - 1;
-    public static readonly CornerRadius SheetInnerCorner = new(SheetInnerRadius);
     // Spread pulled in, so the dense part of the shadow stays under the card and only its soft falloff
     // shows past the rounded corners.
     public static readonly BoxShadows SheetShadow = BoxShadows.Parse("0 16 44 -14 #80080812, 0 2 6 -2 #40080812");

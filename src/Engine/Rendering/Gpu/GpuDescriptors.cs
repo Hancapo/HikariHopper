@@ -114,7 +114,6 @@ public struct TextureBindingLayout
 
     public TextureSampleType SampleType = TextureSampleType.Float;
     public TextureViewDimension ViewDimension = TextureViewDimension.D2;
-    public bool Multisampled;
 }
 
 public struct StorageTextureBindingLayout
@@ -150,7 +149,6 @@ public struct PipelineLayoutDescriptor
 {
     public string? Label;
     public BindGroupLayout[] BindGroupLayouts;
-    public uint ImmediateSize;
 
     /// <summary>
     /// Groups 1 (a material) and 3 (one read-only storage buffer, a mesh's placements) are given with each draw, not only
@@ -330,7 +328,6 @@ public struct RenderPassDepthStencilAttachment
     public float DepthClearValue;
     public bool DepthReadOnly;
     public LoadOp StencilLoadOp;
-    public StoreOp StencilStoreOp;
     public uint StencilClearValue;
     public bool StencilReadOnly;
 }
@@ -340,11 +337,6 @@ public struct RenderPassDescriptor
     public string? Label;
     public RenderPassColorAttachment[] ColorAttachments;
     public RenderPassDepthStencilAttachment? DepthStencilAttachment;
-}
-
-public struct ComputePassDescriptor
-{
-    public string? Label;
 }
 
 public struct TexelCopyBufferLayout
@@ -397,7 +389,6 @@ public struct RequestAdapterOptions
     public PowerPreference PowerPreference;
     public BackendType BackendType;
     public bool ForceFallbackAdapter;
-    public Surface? CompatibleSurface;
 }
 
 public struct DeviceDescriptor

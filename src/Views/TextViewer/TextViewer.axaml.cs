@@ -128,10 +128,8 @@ public partial class TextViewer : UserControl, IModalContent
     /// <summary>Whether the CSV table is showing, rather than the text.</summary>
     public bool ShowingTable => TableScroller.IsVisible;
 
-    /// <summary>The find's matches in what is showing, and which is current (-1 for none).</summary>
+    /// <summary>How many matches the find has in what is showing.</summary>
     public int MatchCount => ShowingTable ? cellMatches.Count : textMatches.Count;
-
-    public int CurrentMatch => currentMatch;
 
     /// <summary>Whether the text has changes not yet saved.</summary>
     public bool IsModified => Lines.IsModified;

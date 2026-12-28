@@ -253,7 +253,7 @@ public sealed class GameSettingsTests : ExplorerTestBase
         Assert.Contains(nameof(ExplorerTabsViewModel.ActiveBridge), notified);
         Assert.Equal([new RecentGame("Enhanced", enhanced, "GTA V Enhanced")], tabs.RecentGames);
 
-        tabs.OpenRecentGame(legacy);
+        tabs.ActiveBridge.OpenGameAsync(legacy);
         Settle(tabs);
         tabs.ActiveBridge.OpenGame(enhanced);
         Assert.Equal([enhanced, legacy], AppSettings.GetStringList(GameSettings.RecentGameRootsKey));

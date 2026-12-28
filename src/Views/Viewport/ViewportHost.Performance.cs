@@ -28,9 +28,6 @@ internal sealed partial class ViewportHost
     /// <summary>How far in from the viewport's left the debug overlay sits, clear of the Files or Maps tab.</summary>
     public double PerformanceOverlayLeft { get; set; } = Ui.Theme.ToolStripInset;
 
-    /// <summary>The debug overlay's panel, while it's shown; for tests.</summary>
-    internal PerformanceOverlay? PerformancePanel => performancePanel;
-
     private void FollowDebugSettings()
     {
         DebugSettings.Changed += OnDebugChanged;

@@ -76,7 +76,7 @@ internal static class NavmeshMesh
         return mesh;
     }
 
-    /// <summary>A polygon's ground kind, as the legend names it.</summary>
+    /// <summary>A polygon's ground kind, as the parts panel names it.</summary>
     internal static string Ground(YnvPoly polygon) => Grounds.First(ground => ground.Applies(polygon)).Name;
 
     private static void AddPolygons(Ynv navmesh, ViewportMesh mesh)

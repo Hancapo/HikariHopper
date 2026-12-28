@@ -274,8 +274,6 @@ public sealed partial class ExplorerViewModel : ObservableObject
     /// since the last time, the textures its models take from elsewhere (<see cref="GameTextures"/>).</summary>
     public string GameLoadingStage => gameIndexing ? "INDEXING TEXTURES" : "LOADING GAME";
 
-    public string EntryDragMimeType => EntryDragMime;
-
     /// <summary><c>list</c> or <c>grid</c>.</summary>
     public string ViewMode => viewMode;
 

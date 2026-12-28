@@ -106,10 +106,6 @@ public class FileGlyph : Control
         set => SetValue(SelectedProperty, value);
     }
 
-    public bool IsFolder => Kind is "folder" or "root";
-
-    public bool IsPackage => Kind is "archive" or "package";
-
     /// <summary>The Lucide icon name and family (folder | container | code | asset | data).</summary>
     public (string Icon, string Family) Resolved => Resolve(Kind, FileKind);
 

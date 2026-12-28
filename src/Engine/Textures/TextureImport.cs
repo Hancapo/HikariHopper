@@ -49,7 +49,7 @@ public static class TextureImport
     public static DictionaryTexture NormalizeTextureImage(RgbaImage source, string name)
     {
         TextureFormat target = source.HasTransparency ? TextureFormat.BC3Unorm : TextureFormat.BC1Unorm;
-        (int width, int height) = TextureDimensions.PowerOfTwoDimensions(source.Width, source.Height, "nearest");
+        (int width, int height) = TextureDimensions.PowerOfTwoDimensions(source.Width, source.Height);
         (width, height) = (Math.Max(4, width), Math.Max(4, height));
         RgbaImage image = source.Resize(width, height, new ImageResizeOptions(ImageFilter.Mitchell, ImageColorSpace.Linear));
         var options = new TextureEncodingOptions
