@@ -1678,6 +1678,24 @@ public sealed class MapEditingTests : ExplorerTestBase
         window.Close();
     }
 
+    // No key down and the time standing still, whatever the keyboard and the machine do meanwhile.
+    private sealed class NoKeys : IDisposable
+    {
+        private readonly Func<int, bool> before = ViewportHost.KeyHeld;
+
+        public NoKeys()
+        {
+            ViewportHost.KeyHeld = _ => false;
+            Ui.MotionClock.Hold();
+        }
+
+        public void Dispose()
+        {
+            ViewportHost.KeyHeld = before;
+            Ui.MotionClock.Release();
+        }
+    }
+
     [AvaloniaFact]
     public void W_and_S_are_shortcuts_tapped_and_fly_held_or_pressed_on_the_move()
     {
@@ -1688,6 +1706,7 @@ public sealed class MapEditingTests : ExplorerTestBase
         GpuDevice gpu = TestGpu.Device();
         lock (gpu.Gate)
         {
+            using var keys = new NoKeys();
             using var renderer = new ViewportRenderer(gpu);
             renderer.Camera.Free = true;
             var host = new ViewportHost { World = true, ToolKeys = true };
@@ -1758,6 +1777,7 @@ public sealed class MapEditingTests : ExplorerTestBase
         GpuDevice gpu = TestGpu.Device();
         lock (gpu.Gate)
         {
+            using var keys = new NoKeys();
             using var renderer = new ViewportRenderer(gpu);
             var host = new ViewportHost { World = true };
             Renderer(host) = renderer;
@@ -1804,6 +1824,14 @@ public sealed class MapEditingTests : ExplorerTestBase
             Assert.Equal((320, 240), dragged);
             Handle(host, 0, leftUp, 0, 0);
             Assert.Equal((1, 1), (released, changes));
+            // W and S still take their tools, tapped.
+            string told = "";
+            host.ToolKeys = true;
+            host.ShortcutPressed += key => told += key;
+            Handle(host, 0, 0x100, 'S', 1);
+            Handle(host, 0, 0x101, 'S', 1);
+            TestWait.Pump(20);
+            Assert.Equal("S", told);
             // Given back when asked, or as the keyboard goes; a handle still held is let go of.
             Handle(host, 0, leftDown, 1, 0);
             Assert.True(host.ReleaseLook());

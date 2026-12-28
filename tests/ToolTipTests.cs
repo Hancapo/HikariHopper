@@ -27,7 +27,7 @@ public sealed class ToolTipTests
         var toolbar = new WorldToolbar();
         var panel = new ObjectProperties();
         panel.Show(new ObjectSheet("bench", "in area", new Dictionary<ObjectField, float>()) { InMap = true });
-        var tools = new Window { SizeToContent = SizeToContent.WidthAndHeight, Content = new StackPanel { Children = { toolbar.Tools, toolbar, toolbar.Camera } } };
+        var tools = new Window { SizeToContent = SizeToContent.WidthAndHeight, Content = new StackPanel { Children = { toolbar.Tools, toolbar } } };
         var window = new Window { Width = 400, Height = 600, Content = panel };
         tools.Show();
         window.Show();
