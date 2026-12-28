@@ -16,7 +16,7 @@ namespace HikariHopper.Games.Rdr2.Rendering;
 internal sealed class Rdr2Material
 {
     /// <summary>The bytes of Rdr2/surface.hlsl's MaterialUniforms.</summary>
-    public const int UniformBytes = 624;
+    public const int UniformBytes = 672;
 
     /// <summary>The texture slots, as Rdr2/surface.hlsl binds them (slot + 2).</summary>
     public const int Slots = 24;
@@ -62,6 +62,12 @@ internal sealed class Rdr2Material
 
     // Rdr2/material.hlsl's RDR2_TWO_LAYERS: a _2lyr shader's, its second layer painted on the vertices.
     internal const uint TwoLayersFlag = 8192;
+
+    // Rdr2/material.hlsl's RDR2_PARALLAX: a _pxm shader's, with heights to march.
+    internal const uint ParallaxFlag = 16384;
+
+    /// <summary>Its vertices say how far its parallax goes (Rdr2/parallax.hlsl): the terrain's in COLOR2, the others' in their third UV set.</summary>
+    public bool Parallax { get; private set; }
 
     /// <summary>The _2lyr shaders, which read COLOR1 for how their two layers blend.</summary>
     public bool TwoLayers { get; private set; }
@@ -315,6 +321,8 @@ internal sealed class Rdr2Material
             f[108] = Scalar("terrain_puddle_height_bias", 0); f[109] = Scalar("terrain_puddle_mask_scale", 0);
             f[110] = Scalar("terrain_height_scale", 1); f[111] = Scalar("terrain_height_bias", 0);
         }
+        if (State("parallax", "") == "True" || State("parallax", "") == "true")
+            m.March(material.ShaderName, Tex, Scalar);
         int waterKind = State("water_kind", "") switch { "STILL" => 1, "RIVER" => 2, "FALL" => 3, _ => 0 };
         if (waterKind != 0)
         {
@@ -339,6 +347,24 @@ internal sealed class Rdr2Material
                 f[132 + i] = Math.Clamp(opacity[i], 0, 1);
         }
         return m;
+    }
+
+    // Gives it its heights to march: a terrain's are in its layers' material maps, read already, the others' in a map of their
+    // own or their second material map.
+    private void March(string shader, Func<string, DictionaryTexture?> texture, Func<string, float, float> scalar)
+    {
+        Span<float> f = Floats;
+        bool terrain = TerrainColour1;
+        if (terrain ? scalar("terrain_pxm_enabled", 1) == 0 : (Textures[20] ??= texture("height") ?? texture("material_2")) is null)
+            return;
+        Parallax = true;
+        MemoryMarshal.Cast<float, uint>(f)[19] |= ParallaxFlag;
+        f[156] = scalar("parallax_scale", 0); f[157] = scalar("parallax_bias", 0);
+        // The decals' programs have no shade of their own.
+        f[158] = Decal ? 0 : Math.Clamp(scalar("parallax_self_shadow", 0), 0, 1);
+        f[159] = Trait(shader, "parallax_layers") == "ALL" ? 1 : 0;
+        f[160] = scalar("parallax_scale1", 0); f[161] = scalar("parallax_bias1", 0);
+        f[164 + (Trait(shader, "parallax_channel") switch { "RED" => 0, "GREEN" => 1, _ => 2 })] = 1;
     }
 
     internal static int TerrainUvIndex(float authored) => float.IsFinite(authored) ? Math.Clamp((int)MathF.Round(authored) - 1, 0, 2) : 0;

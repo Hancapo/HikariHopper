@@ -56,6 +56,13 @@ struct MaterialUniforms {
     float4 layer_blend;
     // Which way the second layer lies on the first's bumps (a direction in the world), and past how much of it; none without.
     float4 layer_procedural;
+    // Parallax (RDR2_PARALLAX): how far apart the first layer's heights are, how much of it over the surface, how dark what
+    // stands towards the sun makes what's behind, and whether the terrain's layers' heights are read together.
+    float4 parallax;
+    // The second layer's, as the first two.
+    float4 parallax_second;
+    // Which channel of their map the heights are.
+    float4 parallax_channel;
 };
 
 #ifdef HH_INDIRECT
@@ -132,7 +139,7 @@ struct MaterialVertexOutput {
     // One for a placement in an interior in a world (Scene/light.hlsl's shaded_room).
     nointerpolation float room : LOC13;
     // Two layers' second vertex colour: how much of the second there is, how much of the first's bumps show through it, and
-    // how little parallax.
+    // how little parallax; for one layer's or the terrain's parallax, how flat a view it stops growing at (y), and how little (z).
     float3 layers : LOC14;
 };
 
@@ -353,6 +360,16 @@ static const uint RDR2_TWO_LAYERS = 8192u;
 bool two_layers()
 { return (material.flags.w & RDR2_TWO_LAYERS) != 0u; }
 
+// And that it has heights to march (Rdr2/parallax.hlsl).
+static const uint RDR2_PARALLAX = 16384u;
+
+// Where the view meets the heights, from the UVs, for the first layer (and all of the terrain's) and the second of two;
+// and how much of the sun the heights towards it let through. Found once a pixel, before the maps are read.
+static float2 parallax_offset = (float2)0.0;
+static float2 parallax_offset_second = (float2)0.0;
+static float parallax_sun = 1.0;
+void find_parallax(MaterialVertexOutput input, float4 weights);
+
 float2 select_texcoord(MaterialVertexOutput input, float selector)
 {
     uint index = uint(clamp(round(selector), 0.0, 2.0));
@@ -374,11 +391,11 @@ float2 terrain_lookup_uv(MaterialVertexOutput input)
 float2 layer_uv(MaterialVertexOutput input, uint index)
 {
     if (two_layers()) {
-        return (index == 0u ? select_texcoord(input, material.terrain_uv_sets.y)
-            : select_texcoord(input, material.terrain_uv_sets.z) * material.terrain_layer_uv_scale_01.zw);
+        return (index == 0u ? select_texcoord(input, material.terrain_uv_sets.y) + parallax_offset
+            : select_texcoord(input, material.terrain_uv_sets.z) * material.terrain_layer_uv_scale_01.zw + parallax_offset_second);
     }
     if ((terrain_flags() & 1u) == 0u) {
-        return input.uv;
+        return input.uv + parallax_offset;
     }
     float selector = material.terrain_uv_sets.y;
     float2 scale = material.terrain_layer_uv_scale_01.xy;
@@ -401,7 +418,7 @@ float2 layer_uv(MaterialVertexOutput input, uint index)
         uv = uv * material.terrain_uv_scale_bias.xy
             + material.terrain_uv_scale_bias.zw;
     }
-    return uv * scale;
+    return uv * scale + parallax_offset;
 }
 
 float terrain_material_height(MaterialVertexOutput input, uint index)
@@ -844,9 +861,8 @@ MaterialAlbedo MakeMaterialAlbedo(float4 weights, float4 sampled_colour, float d
 
 // Layer blend, tint, vertex colour and dirt. The caller supplies the palette tint so alpha-only
 // passes (prepass, shadow casters) never reference scene uniforms they do not bind.
-MaterialAlbedo material_albedo(MaterialVertexOutput input, float3 palette_tint)
+MaterialAlbedo material_albedo(MaterialVertexOutput input, float4 weights, float3 palette_tint)
 {
-    float4 weights = layer_weights(input);
     uint vertex_colour_mode = (material.flags.w >> 3u) & 3u;
     bool has_dirt = (material.flags.w & 32u) != 0u;
     float4 sampled_colour = sample_colour(input, weights, palette_tint);
@@ -884,7 +900,7 @@ bool alpha_tested_out(MaterialVertexOutput input)
     if (uint(material.emission_alpha_layers.w + 0.5) != 1u) {
         return false;
     }
-    return material_albedo(input, (float3)1.0).albedo.a < material.emission_alpha_layers.y;
+    return material_albedo(input, layer_weights(input), (float3)1.0).albedo.a < material.emission_alpha_layers.y;
 }
 
 // The material's bits in flags.w that say it's a tree's, and a far tree's (Rdr2Material.cs).
@@ -913,7 +929,10 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     if (has_tint_palette) {
         palette_tint = sample_tint_palette(input);
     }
-    MaterialAlbedo surface = material_albedo(input, palette_tint);
+    float4 found = layer_weights(input);
+    find_parallax(input, found);
+    // The second of two layers goes by its own alpha, which is read where the view meets it too.
+    MaterialAlbedo surface = material_albedo(input, (two_layers() ? layer_weights(input) : found), palette_tint);
     float4 weights = surface.weights;
     float4 sampled_colour = surface.sampled_colour;
     float dirt_mask = surface.dirt_mask;
@@ -1172,7 +1191,7 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     // its geometric normal being drawn. A world's screen-space occlusion is taken out after (Post/ambient_occlusion.hlsl).
     float screen_occlusion = 1.0;
     float sun_visibility = sun_shadow(input.world_position, (front_facing ? normalize(input.normal) : -normalize(input.normal)))
-        * rdr2_cloud_light(input.world_position);
+        * rdr2_cloud_light(input.world_position) * parallax_sun;
     // Baked and screen-space occlusion describe the same missing light; combine with min, not product.
     float ambient_visibility = min(ao, screen_occlusion);
     float3 diffuse_colour = base_colour * (1.0 - metallic);

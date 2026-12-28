@@ -75,6 +75,56 @@ public sealed class Rdr2MaterialTests
         Assert.Equal([0f, 0f, 0f, 0f], MemoryMarshal.Cast<byte, float>(painted.Uniforms.AsSpan())[144..148].ToArray());
     }
 
+    [Theory]
+    [InlineData("standard_pxm", true)]
+    [InlineData("standard_dirt_pxm_ground", true)]
+    [InlineData("standard_2lyr_pxm", true)]
+    [InlineData("standard_pxm_decal_ground", true)]
+    [InlineData("normal_spec_pxm_tnt", true)]
+    [InlineData("terrain_decal", true)]
+    [InlineData("terrain_uber_4lyr_pxm_hbb", true)]
+    [InlineData("terrain_uber_4lyr_spx_dm_hbb_1121", true)]
+    [InlineData("terrain_uber_4lyr_mud_dm_hbb", true)]
+    [InlineData("terrain_uber_4lyr_snow_dm_hbb", false)]
+    [InlineData("terrain_uber_4lyr", false)]
+    [InlineData("standard_dpm", false)]
+    [InlineData("standard", false)]
+    public void Parallax_is_the_shaders_whose_programs_march_heights(string shader, bool parallax) =>
+        Assert.Equal(parallax, Rdr2Material.Trait(shader, "parallax") is not null);
+
+    [Theory]
+    [InlineData("standard_pxm", null, null)]
+    [InlineData("standard_tnt_pxm", "GREEN", null)]
+    [InlineData("normal_pxm", "RED", null)]
+    [InlineData("terrain_uber_4lyr_pxm", null, "ALL")]
+    [InlineData("terrain_uber_4lyr_mud_dm_hbb", null, "ALL")]
+    [InlineData("terrain_uber_4lyr_pxm_hbb", null, null)]
+    public void Heights_come_from_where_each_program_reads_them(string shader, string? channel, string? layers)
+    {
+        Assert.Equal(channel, Rdr2Material.Trait(shader, "parallax_channel"));
+        Assert.Equal(layers, Rdr2Material.Trait(shader, "parallax_layers"));
+    }
+
+    [Fact]
+    public void A_model_with_heights_marches_them_as_far_as_its_vertices_say()
+    {
+        static bool Heights(RedFury.Drawables.Material m) => m.ShaderName is "standard_pxm" or "standard_dirt_pxm" && m.Parameter("SpecularTex2")?.Texture is not null
+            && m.Parameter("heightScale")?.FloatValues() is [> 0, ..];
+        (string name, byte[] data) = Rdr2ModelTests.Find(".ydr", (_, data) => RedFury.Ydr.Ydr.Read(data).Drawable is { } drawable
+            && drawable.Materials.Count == 1 && Heights(drawable.Materials[0])
+            && drawable.Lods.Values.SelectMany(models => models).SelectMany(model => model.Geometries).All(geometry => geometry.Vertices.Decode(RedFury.Drawables.VertexSemantic.TexCoord2) is not null))
+            ?? throw new InvalidOperationException("None of the archives searched holds a model of a material with heights alone");
+        RedFury.Drawables.Material source = RedFury.Ydr.Ydr.Read(data).Drawable.Materials[0];
+        var some = new HikariHopper.Textures.DictionaryTexture("some", new CommonFury.Textures.TextureSurface(4, 4, CommonFury.Textures.TextureFormat.BC1Unorm, 1, new byte[8]));
+        Rdr2Material material = Rdr2Material.From(source, _ => some);
+        Assert.True(material.Parallax);
+        float[] f = MemoryMarshal.Cast<byte, float>(material.Uniforms.AsSpan()).ToArray();
+        Assert.Equal((source.Parameter("heightScale")!.FloatValues()![0], source.Parameter("heightBias")!.FloatValues()![0]), (f[156], f[157]));
+        Assert.Equal([0f, 0f, 1f], f[164..167]);
+        // Without the map its heights are in, there's nothing to march.
+        Assert.False(Rdr2Material.From(source, reference => reference == source.Parameter("SpecularTex2")!.Texture ? null : some).Parallax);
+    }
+
     [Fact]
     public void Its_vertices_carry_the_colour_and_tint_coordinate_RedFurys_program_reads()
     {
