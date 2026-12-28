@@ -20,7 +20,7 @@ internal sealed class Rdr2Sky
     public const int TableVectors = 9, TableBytes = TableVectors * 16;
 
     /// <summary>The dome's: the tables' then the night's (Rdr2/sky.hlsl's Rdr2Dome).</summary>
-    public const int Vectors = TableVectors + 26, Bytes = Vectors * 16;
+    public const int Vectors = TableVectors + 29, Bytes = Vectors * 16;
 
     /// <summary>
     /// Where the camera's rays are among the dome's constants, which the renderer writes: its forward way with the
@@ -36,6 +36,15 @@ internal sealed class Rdr2Sky
 
     /// <summary>Where the far haze's constants are among the dome's: after the camera relative to the scene's origin.</summary>
     public const int FarHaze = TableVectors + 25;
+
+    /// <summary>
+    /// Where the key light's way and strength are among the dome's (Rdr2/sky.hlsl's key_way, key_power and
+    /// key_air): after the far haze.
+    /// </summary>
+    public const int KeyWay = TableVectors + 26;
+
+    // The least the way towards the key light rises, as the game holds it so shadows don't run on for ever.
+    private const float LeastRise = .33f;
 
     /// <summary>
     /// The dome's radius in metres, which the stars' height blends are by: as far as the game puts the sun and moon (it
@@ -116,6 +125,12 @@ internal sealed class Rdr2Sky
         ["sky_air_glow_base_intensity"] = .1f,
         ["light_dir_col_r"] = .89f, ["light_dir_col_g"] = .675f, ["light_dir_col_b"] = .392f,
         ["light_dir_mult"] = 14.75f,
+        ["light_dir_ao_strength"] = 0, ["direct_light_directional_strength_ao"] = 1,
+        ["direct_light_roughness_mod"] = 0,
+        ["direct_light_scattering_strength"] = 1, ["direct_light_scattering_cone_angle"] = 180,
+        ["local_atmosphere_dir_light_scattering_strength"] = 1,
+        ["amv_reflection_tweak_remap_near"] = 2, ["amv_reflection_tweak_remap_far"] = 20,
+        ["amv_reflection_tweak_remap_mult"] = 1, ["amv_reflection_tweak_remap_bias"] = 0,
         ["postfx_exposure"] = 0,
         ["postfx_exposure_min"] = -11, ["postfx_exposure_max"] = 32,
         ["postfx_exposure_blend_curve_weight"] = 0,
@@ -227,11 +242,29 @@ internal sealed class Rdr2Sky
     }
 
     /// <summary>
-    /// The constants at <paramref name="hours"/>, with the sun towards <paramref name="sun"/> and the moon towards
-    /// <paramref name="moon"/> (unit vectors, Z up), the world lit by the sun (<paramref name="sunLights"/>) or else the
-    /// moon, the camera at <paramref name="eye"/>, and <paramref name="seconds"/> of the stars' twinkling.
+    /// What the world's lit by with the sun and the moon these ways (unit vectors, Z up), as the game's sky update has it:
+    /// the sun until it's well under the horizon, then the moon, faded in as the sun goes on down; the way towards it no
+    /// lower than about 19 degrees up; and how far it's faded in.
     /// </summary>
-    public void Write(Span<Vector4> values, float hours, Vector3 sun, Vector3 moon, bool sunLights, Vector3 eye, double seconds)
+    internal (KeyLight Light, float Fade) KeyFrom(Vector3 sun, Vector3 moon)
+    {
+        // One before the threshold (in degrees from the zenith), nought at it and less than nought past it, over the length.
+        float Fade(Vector3 way, string name, float length)
+        {
+            float angle = MathF.Acos(Math.Clamp(way.Z, -1, 1)) * 180 / MathF.PI;
+            return -Math.Clamp((angle - visuals.Get($"misc.{name}Fade.Threshold", 100)) / MathF.Max(visuals.Get($"misc.{name}Fade.ThresholdLength", length), 1e-3f), -1, 1);
+        }
+        static Vector3 Lifted(Vector3 way) => Vector3.Normalize(way with { Z = MathF.Max(way.Z, LeastRise) });
+        float day = Fade(sun, "Sun", 10);
+        return day > 0 ? (new KeyLight(Lifted(sun), true), day) : (new KeyLight(Lifted(moon), false), -day * MathF.Max(Fade(moon, "Moon", 5), 0));
+    }
+
+    /// <summary>
+    /// The constants at <paramref name="hours"/>, with the sun towards <paramref name="sun"/> and the moon towards
+    /// <paramref name="moon"/> (unit vectors, Z up), the camera at <paramref name="eye"/>, and
+    /// <paramref name="seconds"/> of the stars' twinkling.
+    /// </summary>
+    public void Write(Span<Vector4> values, float hours, Vector3 sun, Vector3 moon, Vector3 eye, double seconds)
     {
         TimecycleSample at = Timecycle.Sample(hours);
         Vector3 wavelengths = new(Field("sky_scattering_red_wavelength", at), Field("sky_scattering_green_wavelength", at),
@@ -257,9 +290,19 @@ internal sealed class Rdr2Sky
             Field("sky_scattering_curved_transmittance_density_multiplier_power", at, 1), 1, 1);
         values[8] = new(Field("sky_scattering_multiple_scattering_intensity", at) * visuals.Get("sky.MultipleScattering", 1), 0, 0, 0);
         WriteNight(values[TableVectors..], at, hours, sun, moon, moonIntensity, seconds);
-        // The camera, and the timecycle's tint of the key light the world's lit by.
-        values[TableVectors + 15] = new(eye, 0);
-        values[TableVectors + 16] = new(Colour("light_dir_col", at) * Field("light_dir_mult", at), sunLights ? 1 : 0);
+        // The camera, with how much the glow right at the key light counts in the light round it; and what the world's lit
+        // by: its tint, the way towards it, its multiplier by its fade; its intensity out of the air, and how strongly the
+        // light round it is scattered on, over how wide a cone, and in the fog; and how much of what the air does to it is
+        // taken, on the world and in the fog.
+        var (key, fade) = KeyFrom(sun, moon);
+        values[TableVectors + 15] = new(eye, Field("direct_light_scattering_center_sample_weight", at));
+        values[TableVectors + 16] = new(Colour("light_dir_col", at), key.Sun ? 1 : 0);
+        values[KeyWay] = new(key.Direction, Field("light_dir_mult", at) * fade);
+        values[KeyWay + 1] = new(key.Sun ? sunIntensity : moonIntensity, Field("direct_light_scattering_strength", at),
+            Field("local_atmosphere_dir_light_scattering_strength", at),
+            MathF.Cos(Math.Clamp(Field("direct_light_scattering_cone_angle", at), 0, 360) * MathF.PI / 360));
+        values[KeyWay + 2] = new(Field("light_dir_transmittance_col_mult", at, 1), Field("light_dir_transmittance_intensity_mult", at, 1),
+            Field("local_atmosphere_dir_transmittance_col_mult", at, 1), Field("local_atmosphere_dir_transmittance_intensity_mult", at, 1));
         // The height fog, as the local atmosphere's: its density, the height it's thickest below and one over the
         // height it thins out over; its anisotropy; the tints of the key light and of the sky's ambient through it, and
         // its fill ambient, over a thousand as the air glow's colours are taken.
@@ -336,7 +379,10 @@ internal sealed class Rdr2Sky
             new Vector4(Colour("ambient_sky_color_mult", at, 1) * Field("ambient_sky_intensity", at), MathF.Max(Field("ambient_sky_horizon_occlusion", at), .0001f)),
             new Vector4(MathF.Min(Field("ambient_sky_distance_falloff_x", at), to - .0001f), to, Field("ambient_sky_distance_mult", at), 0),
             new Vector4(Field("ambient_bounce_intensity", at), visuals.Get("ambientmap.bounceConeAngle", 1), 0, 0),
-            Field("indirect_light_multiplier", at));
+            Field("indirect_light_multiplier", at),
+            new Vector4(Field("light_dir_ao_strength", at), Field("direct_light_directional_strength_ao", at), Field("direct_light_roughness_mod", at), 0),
+            new Vector4(Field("amv_reflection_tweak_remap_mult", at), Field("amv_reflection_tweak_remap_bias", at), Field("amv_reflection_tweak_remap_near", at),
+                1 / MathF.Max(Field("amv_reflection_tweak_remap_far", at) - Field("amv_reflection_tweak_remap_near", at), 1e-3f)));
     }
 
     /// <summary>How far the aerial perspective reaches, in metres (sky.AerialPerspectiveFarClip).</summary>

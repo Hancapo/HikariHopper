@@ -1037,10 +1037,12 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     float3 fresnel = (retail_terrain ? fresnel_edge : lerp(f0, fresnel_edge, fresnel_strength));
     // The sun is a disk, not a point: widen the lobe by its angular radius and renormalize (Karis 2013),
     // so mirror-like wet surfaces show a sun-sized highlight instead of a sub-pixel spike.
-    float alpha = roughness * roughness;
+    // RDR2's timecycle roughens its highlight at some hours.
+    float sun_roughness = (rdr2_ambient_mapped() ? lerp(roughness, 1.0, ambient_maps.direct.z) : roughness);
+    float alpha = sun_roughness * sun_roughness;
     float sun_alpha = clamp(alpha + 0.004756 * 0.5, 0.0, 1.0);
     float distribution = distribution_ggx(n, h, sqrt(sun_alpha)) * (alpha / sun_alpha) * (alpha / sun_alpha);
-    float visibility = visibility_smith_schlick(ndotv, ndotl, roughness);
+    float visibility = visibility_smith_schlick(ndotv, ndotl, sun_roughness);
     float specular_scale = material.pbr_specular.x * specular_texture_intensity;
     float2 brdf_scale_bias = environment_brdf(ndotv, roughness);
     float3 specular = distribution * visibility * fresnel * specular_scale;
@@ -1060,13 +1062,20 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     float3 diffuse_colour = base_colour * (1.0 - metallic);
     float3 lit = (float3)0.0;
     float3 ambient = (float3)0.0;
+    // What comes from the sun's way, and how much of what's reflected is kept, by how open the place is.
+    float3 sun = rdr2_sun();
+    float open_reflection = 1.0;
     if (rdr2_ambient_mapped()) {
         // The game's: the ambient map's, by the material's occlusion and its vertices' together, squared.
         if (!retail_terrain && !leaves && !far_tree && material.grass_settings.w < 0.5) {
             ambient_visibility *= input.colour.r;
         }
         ambient_visibility *= ambient_visibility;
-        ambient = rdr2_ambient_light(input.world_position, n) * ambient_visibility;
+        float open = rdr2_volume_openness(input.world_position + scene.origin.xyz, n);
+        ambient = rdr2_ambient_light(input.world_position, n, open) * ambient_visibility;
+        open *= ambient_visibility;
+        sun = rdr2_open_sun(open);
+        open_reflection = rdr2_open_reflection(open, length(input.world_position - rdr2_eye()));
         lit = diffuse_colour * ambient;
         occludable(lit, 1.0, n, diffuse_colour);
     } else {
@@ -1090,17 +1099,17 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     // The split-sum bias is the Fresnel edge term; authored fresnel strength attenuates it as it does for the sun.
     float edge_strength = (retail_terrain ? 1.0 : fresnel_strength);
     float3 reflection = environment * (f0 * brdf_scale_bias.x + brdf_scale_bias.y * edge_strength * fresnel_f90(f0))
-        * specular_occlusion(ndotv, ambient_visibility, roughness) * clamp(specular_scale, 0.0, 1.0);
+        * (rdr2_ambient_mapped() ? open_reflection : specular_occlusion(ndotv, ambient_visibility, roughness)) * clamp(specular_scale, 0.0, 1.0);
     if (rdr2_ambient_mapped()) {
         reflection *= ambient_maps.world.w * rdr2_reflection_kept(reflection, ambient, ndotv, roughness);
     }
     lit += reflection;
     lit += (diffuse + specular)
-        * rdr2_sun()
+        * sun
         * ndotl
         * sun_visibility;
     if (translucency > 0.0) {
-        lit += diffuse_colour * leaf_translucency(translucency, dot(n, l), -dot(v, l)) / PI * rdr2_sun() * sun_visibility;
+        lit += diffuse_colour * leaf_translucency(translucency, dot(n, l), -dot(v, l)) / PI * sun * sun_visibility;
     }
     lit += local_irradiance(input.position.xy, input.relative_position, n, v, base_colour,
         f0, roughness, metallic, specular_scale, edge_strength);

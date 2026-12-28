@@ -117,7 +117,7 @@ internal sealed class WitnessWorldPasses : WorldPasses
 
     internal override bool HasSky => true;
 
-    internal override Vector3? FixedSun => settings.Sun;
+    internal override KeyLight? KeyAt(float hours, SkyPath? path) => settings.Sun is { } sun ? new KeyLight(sun, true) : null;
 
     internal override bool Prepare(CommandEncoder encoder) => true;
 

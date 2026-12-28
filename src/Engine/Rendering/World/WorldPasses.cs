@@ -15,8 +15,11 @@ internal abstract class WorldPasses : IDisposable
     /// <summary>Whether the game's sky is shown behind the world.</summary>
     internal abstract bool HasSky { get; }
 
-    /// <summary>The way towards its sun, for a world whose sun doesn't move through the day; null for one whose does.</summary>
-    internal virtual Vector3? FixedSun => null;
+    /// <summary>
+    /// What its world's lit by at an hour, the sun and the moon moving along <paramref name="path"/>; null for what the
+    /// viewer's day has (DayCycle.Evaluate).
+    /// </summary>
+    internal virtual KeyLight? KeyAt(float hours, SkyPath? path) => null;
 
     /// <summary>
     /// The frame's work before the world's HDR pass; false where the sky isn't drawn this frame, and nothing else of the

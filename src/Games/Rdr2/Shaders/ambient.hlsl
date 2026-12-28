@@ -20,6 +20,12 @@ struct Rdr2AmbientMaps {
     float4 sky_falloff;
     // How much light bounces, and how wide the cone it's gathered in is.
     float4 bounce;
+    // How much of the key light, and of the light of the sky round it, goes by how open a place is; how much rougher its
+    // highlight is than the surface.
+    float4 direct;
+    // How a reflection goes by how open the place is, near the camera: times and plus; from how far off it goes by it as it
+    // is, and one over how much farther till it does.
+    float4 reflected;
     // The tiles held of the heights, albedo and bent normals, by their place in the atlas (4 by 4): the tile's number, or -1.
     int4 tiles[4];
     // The ambient volumes' (8 by 8).

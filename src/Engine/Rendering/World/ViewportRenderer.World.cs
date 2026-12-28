@@ -231,7 +231,7 @@ internal sealed unsafe partial class ViewportRenderer
                 // Outside a world, GLOBAL's timecycle again.
                 SetTimecyclePlace(null);
             }
-            if (worldPasses?.FixedSun is not null)
+            if (worldPasses?.KeyAt(Hours, Sky) is not null)
                 SetTime(Hours);
         }
     }
