@@ -511,7 +511,7 @@ public sealed class ControlMetricsTests
     public void TheKeyboardReferenceListsEveryAreaInColumnsThatStartWhereOneDoes()
     {
         var shortcuts = new ShortcutsDialog();
-        Assert.Equal(["FILE", "GO", "EDIT", "3D VIEWER", "TEXTURE EDITOR", "TEXT VIEWER", "IMAGE VIEWER"], shortcuts.Groups.Select(group => group.Name));
+        Assert.Equal(["FILE", "GO", "EDIT", "3D VIEWER", "TEXTURE EDITOR", "WORLD", "TEXT VIEWER", "IMAGE VIEWER"], shortcuts.Groups.Select(group => group.Name));
         // The explorer's own, the ones the list lacked, and the viewers' and the editor's.
         (string Key, string Action)[] In(string name) => [.. shortcuts.Groups.Single(group => group.Name == name).Keys.Select(entry => (entry.Key, entry.Action))];
         Assert.Contains(("F2", "Rename"), In("EDIT"));
@@ -522,6 +522,7 @@ public sealed class ControlMetricsTests
         Assert.Contains(("Ctrl+E", "Extract as DDS"), In("TEXTURE EDITOR"));
         Assert.Contains(("Alt+Z", "Word wrap"), In("TEXT VIEWER"));
         Assert.Contains(("1", "Actual size"), In("IMAGE VIEWER"));
+        Assert.Contains(("W · G · R · S", "Select, move, rotate or scale"), In("WORLD"));
 
         // Three columns where there is room, fewer in a narrower sheet, each starting where a part of the app does.
         Assert.Equal(3, ShortcutColumns.ColumnsFor(1000));
@@ -535,11 +536,11 @@ public sealed class ControlMetricsTests
         // No more columns than there are places to start one.
         Assert.Equal([3, 2, 2], ShortcutColumns.Partition(heights, starts, 5, 25));
 
-        // Laid out: the explorer's groups, then the 3D viewer's and the texture editor's, then the text and image viewers'.
+        // Laid out: the explorer's groups, then the 3D viewer's and the texture editor's, then the world's and the text and image viewers'.
         Window window = Show(shortcuts, 1040, 760);
-        Assert.Equal([3, 2, 2], shortcuts.Columns.Split);
+        Assert.Equal([3, 2, 3], shortcuts.Columns.Split);
         Control[] groups = [.. shortcuts.Columns.Children.Where(child => child is StackPanel)];
-        Assert.Equal(7, groups.Length);
+        Assert.Equal(8, groups.Length);
         Assert.Equal(0, groups[0].Bounds.Y);
         Assert.Equal(0, groups[3].Bounds.Y);
         Assert.Equal(0, groups[5].Bounds.Y);
@@ -547,8 +548,8 @@ public sealed class ControlMetricsTests
         Assert.True(groups[5].Bounds.X >= groups[3].Bounds.Right + ShortcutColumns.ColumnGap);
         // A rule between two groups of a column, none over a column's first.
         DottedRule[] rules = [.. shortcuts.Columns.Children.OfType<DottedRule>()];
-        Assert.Equal(6, rules.Length);
-        Assert.Equal([true, true, false, true, false, true], rules.Select(rule => rule.Bounds.Width > 0));
+        Assert.Equal(7, rules.Length);
+        Assert.Equal([true, true, false, true, false, true, true], rules.Select(rule => rule.Bounds.Width > 0));
         window.Close();
     }
 

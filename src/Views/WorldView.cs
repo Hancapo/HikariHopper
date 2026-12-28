@@ -12,7 +12,8 @@ namespace HikariHopper.Views;
 
 /// <summary>
 /// A game's world, on its tab's World side (<see cref="ExplorerViewModel.InWorld"/>): the 3D view, under the address row
-/// and over the status bar, with a camera that flies (W A S D, Q and E down and up, drag to look, wheel for speed). It
+/// and over the status bar, with a camera that flies (W A S D, Q and E down and up, drag to look, wheel for speed; with
+/// the tools shown, only while dragging, as the letters are theirs). It
 /// starts where the tab's camera was left (<see cref="ExplorerViewModel.WorldSpot"/>) and says where it is as it moves.
 /// One view serves every tab, as the files' views do, moving its camera to the tab shown. Until the game's world index is
 /// ready, the loading screen shows in its place: the train, what the index is doing, "Preparing the world" and how far
@@ -576,6 +577,10 @@ internal sealed partial class WorldView : UserControl
             case >= '1' and <= '4':
                 WorldToolSettings.Tool = (WorldTool)(key - '1');
                 break;
+            // Blender's keys; while an object is being placed, the letters fly the camera.
+            case 'W' or 'G' or 'R' or 'S' when carried is null:
+                WorldToolSettings.Tool = key switch { 'G' => WorldTool.Move, 'R' => WorldTool.Rotate, 'S' => WorldTool.Scale, _ => WorldTool.Select };
+                break;
             case 'F':
                 FrameSelection();
                 break;
@@ -606,6 +611,7 @@ internal sealed partial class WorldView : UserControl
         drawer.Show(BrowserOverlay.IsWanted && WorldToolSettings.Objects, slide);
         browserTab.IsChecked = drawer.Shown;
         toolbarOverlay.IsWanted = toolsOverlay.IsWanted = shown;
+        Viewport.ToolKeys = shown && carried is null;
         stripOverlay.IsWanted = shown && selectionName is not null;
         FitSideTabs();
     }

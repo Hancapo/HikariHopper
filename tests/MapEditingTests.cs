@@ -1567,6 +1567,45 @@ public sealed class MapEditingTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void The_letters_that_fly_are_shortcuts_while_no_button_is_held()
+    {
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "Handle")]
+        static extern nint? Handle(ViewportHost host, nint window, uint message, nuint key, nint data);
+
+        const uint down = 0x100, up = 0x101, rightDown = 0x204, rightUp = 0x205;
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            renderer.Camera.Free = true;
+            var host = new ViewportHost { World = true, ToolKeys = true };
+            Renderer(host) = renderer;
+            string told = "";
+            host.ShortcutPressed += key => told += key;
+            string Told(params (uint Message, char Key)[] messages)
+            {
+                told = "";
+                foreach (var (message, key) in messages)
+                    Handle(host, 0, message, key, 1);
+                TestWait.Pump(20);
+                return told;
+            }
+            // The others as they go down, once however long they're held; these once let go of.
+            Assert.Equal("G", Told((down, 'G'), (up, 'G')));
+            Handle(host, 0, down, 'G', 1 << 30);
+            Assert.Equal("", Told((down, 'S')));
+            Assert.Equal("S", Told((up, 'S')));
+            // Flying with a button held, whichever went down first, picks no tool.
+            Assert.Equal("", Told((down, 'S'), (rightDown, '\0'), (up, 'S'), (down, 'W'), (up, 'W'), (rightUp, '\0')));
+            Assert.Equal("W", Told((down, 'W'), (up, 'W')));
+            // Where they aren't tools' keys they're told as the others are.
+            host.ToolKeys = false;
+            Assert.Equal("S", Told((down, 'S')));
+            Renderer(host) = null;
+        }
+    }
+
+    [AvaloniaFact]
     public void A_click_with_Ctrl_or_Shift_adds_to_what_is_picked_and_goes_past_the_gizmo()
     {
         [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "Handle")]

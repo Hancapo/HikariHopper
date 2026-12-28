@@ -97,6 +97,16 @@ public partial class ShortcutsDialog : ModalSheet
             new("1", "Actual size"),
             new("Ctrl+W", "Close"),
         ]),
+        new("WORLD",
+        [
+            new("W · G · R · S", "Select, move, rotate or scale"),
+            new("1 – 4", "The same tools, in order"),
+            new("F", "Frame the selection"),
+            new("T", "Show or hide the tools"),
+            new("O · M · P", "Asset Browser, maps, properties"),
+            new("W A S D · Q E", "Fly with the tools hidden"),
+            new("Drag + W A S D", "Fly with the tools shown"),
+        ], NewArea: true),
         new("TEXT VIEWER",
         [
             new("Ctrl+F", "Find"),
@@ -106,7 +116,7 @@ public partial class ShortcutsDialog : ModalSheet
             new("Ctrl+0", "Reset the zoom"),
             new("Alt+Z", "Word wrap"),
             new("Ctrl+PgUp · PgDn", "The folder’s other text files"),
-        ], NewArea: true),
+        ]),
         new("IMAGE VIEWER",
         [
             new("F", "Fit"),
