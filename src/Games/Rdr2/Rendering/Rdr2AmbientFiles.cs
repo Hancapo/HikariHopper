@@ -10,6 +10,11 @@ namespace HikariHopper.Games.Rdr2.Rendering;
 /// <param name="read">A texture dictionary's textures by its name, each its data by its own (in lower case); none when the game hasn't it.</param>
 internal sealed class Rdr2AmbientFiles(Func<string, TextureData?> read)
 {
+    /// <summary>Every ambient box of the game's, and a zone's cells by their names (<see cref="Rdr2AmbientBoxes"/>): none unless they're set.</summary>
+    internal Func<IReadOnlyList<Rdr2AmbientBox>> Boxes { get; init; } = () => [];
+
+    internal Func<int, IReadOnlyDictionary<string, Rdr2AmbientCells>?> Zone { get; init; } = _ => null;
+
     /// <summary>The tiles a side of the ground's, and of the volumes'.</summary>
     internal const int Tiles = 24, Volumes = 48;
 

@@ -1071,7 +1071,7 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
             ambient_visibility *= input.colour.r;
         }
         ambient_visibility *= ambient_visibility;
-        float open = rdr2_volume_openness(input.world_position + scene.origin.xyz, n);
+        float open = rdr2_place_openness(input.world_position + scene.origin.xyz, n);
         ambient = rdr2_ambient_light(input.world_position, n, open) * ambient_visibility;
         open *= ambient_visibility;
         sun = rdr2_open_sun(open);

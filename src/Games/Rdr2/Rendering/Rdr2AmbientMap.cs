@@ -55,12 +55,15 @@ internal sealed class Rdr2AmbientMap : IDisposable
     internal int Builds { get; private set; }
 
     /// <summary>Whether tiles round the camera are still to be read.</summary>
-    internal bool Busy => world is not null || reading is not null;
+    internal bool Busy => world is not null || reading is not null || Boxes.Busy;
 
     /// <summary>What the surfaces read, by Rdr2/ambient_light.hlsl's bindings: the maps, the volumes and the sky's reflection.</summary>
     internal TextureView[] Views { get; }
 
     internal Buffer Constants { get; }
+
+    /// <summary>The ambient boxes round the camera, which the surfaces read with the volumes.</summary>
+    internal Rdr2AmbientBoxes Boxes { get; }
 
     internal Sampler Wrap { get; }
 
@@ -70,6 +73,7 @@ internal sealed class Rdr2AmbientMap : IDisposable
     {
         this.renderer = renderer;
         this.files = files;
+        Boxes = new Rdr2AmbientBoxes(renderer, files.Boxes, files.Zone);
         Device device = renderer.Device;
         Texture Made(TextureFormat format, uint width, uint high, uint layers = 1, uint mips = 1, bool written = false, TextureDimension dimension = TextureDimension.D2)
         {
@@ -238,6 +242,7 @@ internal sealed class Rdr2AmbientMap : IDisposable
             return;
         Vector3 eye = renderer.Camera.Eye;
         Read(eye);
+        Boxes.Update(eye);
         var middle = new Vector2(MathF.Round(eye.X / Step), MathF.Round(eye.Y / Step)) * Step;
         values[0] = new(middle.X - 128, middle.Y - 128, 1 / 256f, 1);
         values[1] = new(middle.X - 256, middle.Y - 256, 1 / 512f, 0);
@@ -359,5 +364,6 @@ internal sealed class Rdr2AmbientMap : IDisposable
         foreach (Texture texture in owned)
             texture.Destroy();
         Constants.Destroy();
+        Boxes.Dispose();
     }
 }

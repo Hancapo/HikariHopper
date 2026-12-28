@@ -27,6 +27,16 @@ public sealed class Rdr2WorldCatalogIntegrationTests(ITestOutputHelper output)
         Assert.Contains(world.Lod.Nodes, n => (n.EntityFlags & 0x00400000) != 0);
         output.WriteLine($"Authored no-shadow nodes: {world.Lod.Nodes.Count(n => (n.EntityFlags & 0x00400000) != 0)}");
         Assert.Contains(world.Lod.Nodes, n => n.ArchetypeFlags != 0);
+        using (var ambient = new Rdr2WorldReads(catalog, crypto))
+        {
+            // The ambient boxes, and the cells of one of them.
+            IReadOnlyList<Rdr2AmbientBox> boxes = ambient.AmbientBoxes();
+            Assert.InRange(boxes.Count, 4000, 6000);
+            Assert.Contains(boxes, box => box.Inside && !box.Outside);
+            Rdr2AmbientBox porch = boxes.First(box => box.Outside);
+            Rdr2AmbientCells cells = ambient.AmbientCells(porch.Zone)![$"{porch.Cells}_0"];
+            Assert.Equal((porch.Size, porch.Size.X * porch.Size.Y * porch.Size.Z * 4), ((cells.X, cells.Y, cells.Z), cells.Data.Length));
+        }
         output.WriteLine($"Archetype shadow-only nodes: {world.Lod.Nodes.Count(n => (n.ArchetypeFlags & 0x800) != 0)}");
         var grassNodes = world.Lod.Nodes.Where(n => n.Grass is not null).ToArray();
         Assert.True(grassNodes.Length > 1000);
