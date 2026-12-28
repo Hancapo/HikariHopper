@@ -76,6 +76,9 @@ public sealed partial class ExplorerViewModel
     /// <summary>A workspace on its Files side: what the files' own commands need.</summary>
     public bool FilesShown => HasWorkspace && !InWorld && !IsFileTab;
 
+    /// <summary>Whether the Edit menu has the files' items: not over a world, nor on a file's own tab.</summary>
+    public bool FileItemsShown => !InWorld && !IsFileTab;
+
     /// <summary>The folder's files of the kind listed (<see cref="ListedKind"/>), for the list beside the file shown.</summary>
     public ObservableCollection<EntryItem> FolderFiles => folderFiles;
 

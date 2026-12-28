@@ -554,7 +554,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void The_files_items_of_the_Edit_and_View_menus_and_their_shortcuts_are_off_over_the_world()
+    public void The_files_items_leave_the_Edit_menu_and_are_off_in_View_over_the_world_as_are_their_shortcuts()
     {
         // Which side the tab is on decides the items, not whether its world is prepared, which since #415 starts only
         // once the world is first shown.
@@ -572,12 +572,13 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.All(edit, text => Assert.True(Item(menus.EditButton, text).IsEnabled, text));
         Assert.All(view, text => Assert.True(Item(menus.ViewButton, text).IsEnabled, text));
 
-        // The world: they're off, with the files still selected behind it, and so are their shortcuts; Settings and the
-        // World switch stay on.
+        // The world: with the files still selected behind it, Edit has only the world's own items, View's are off, and so
+        // are their shortcuts; the World switch stays on.
         tab.ShowWorld();
         TestWait.Pump(100);
         Assert.True(tab.HasSelection);
-        Assert.All([.. edit, "Paste", "Delete"], text => Assert.False(Item(menus.EditButton, text).IsEnabled, text));
+        Assert.Equal(["Undo", "Redo", "-", "Settings…"], menus.MenuFor(menus.EditButton).Items.Cast<Control>().Where(item => item.IsVisible)
+            .Select(item => (item as HikariHopper.Views.Controls.RetroMenuItem)?.Text ?? "-"));
         Assert.All([.. view, "Grid view"], text => Assert.False(Item(menus.ViewButton, text).IsEnabled, text));
         Assert.True(Item(menus.EditButton, "Settings…").IsEnabled);
         Assert.True(Item(menus.ViewButton, "World").IsEnabled);
