@@ -58,6 +58,29 @@ bool rdr2_volume_held(Rdr2AmbientMaps maps, float2 place)
     return maps.volumes[slot >> 2][slot & 3] == tile.x + tile.y * RDR2_VOLUMES;
 }
 
+// The sky as it's reflected: every way round on a square (an octahedron unfolded, its upper half in the middle), with how
+// rough a surface is up its mips.
+static const float RDR2_REFLECTION_MIPS = 5.0;
+
+float2 rdr2_reflection_uv(float3 way)
+{
+    float2 flat = way.xy / (abs(way.x) + abs(way.y) + abs(way.z));
+    if (way.z < 0.0) {
+        flat = (1.0 - abs(flat.yx)) * select(flat >= 0.0, (float2)1.0, (float2)-1.0);
+    }
+    return flat * 0.5 + 0.5;
+}
+
+float3 rdr2_reflection_way(float2 uv)
+{
+    float2 flat = uv * 2.0 - 1.0;
+    float3 way = float3(flat, 1.0 - abs(flat.x) - abs(flat.y));
+    if (way.z < 0.0) {
+        way.xy = (1.0 - abs(way.yx)) * select(way.xy >= 0.0, (float2)1.0, (float2)-1.0);
+    }
+    return normalize(way);
+}
+
 // Light from every way, to the second order: the constant, then by y, z, x, then xy, yz, z squared, xz, x squared less y
 // squared.
 struct Rdr2Harmonics {

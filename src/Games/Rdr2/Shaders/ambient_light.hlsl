@@ -14,10 +14,31 @@ Texture2D<float4> volume_base : register(t37, space3);
 Texture3D<float4> volume_sides : register(t38, space3);
 Texture3D<float4> volume_ends : register(t39, space3);
 
+Texture2D<float4> sky_reflection : register(t40, space3);
+
 // Whether the world has its ambient maps.
 bool rdr2_ambient_mapped()
 {
     return rdr2_sky_lit() && ambient_maps.near.w > 0.5;
+}
+
+// The sky and ground along a reflection, by how rough the surface is.
+float3 rdr2_reflected_sky(float3 direction, float roughness)
+{
+    return sky_reflection.SampleLevel(ambient_clamp, rdr2_reflection_uv(direction),
+        saturate(roughness) * (RDR2_REFLECTION_MIPS - 1.0)).rgb * RDR2_AMBIENT_SCALE;
+}
+
+// How much of a reflection is kept for the ambient on the same surface (its irradiance over pi), as the game limits it: the
+// reflection map knows nothing of what stands between a place and the sky, the ambient does.
+float rdr2_reflection_kept(float3 reflection, float3 ambient, float ndotv, float roughness)
+{
+    static const float3 LUMINANCE = float3(0.2125, 0.7154, 0.0721);
+    // The game's probe has seven mips.
+    float level = saturate(roughness) * 6.0 + 0.0001;
+    float room = max(max(9.13681 * exp2(6.85741 - 2.0 * level), 9.70809 * exp2(7.085 - level - 0.403181 * level * level)) * ndotv, 1.26816);
+    float most = dot(ambient, LUMINANCE) / 3.14159265 * room;
+    return most / max(most + dot(reflection, LUMINANCE), 0.0001);
 }
 
 // How open a place is to the side a surface faces: across, then up or down.

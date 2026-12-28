@@ -54,10 +54,17 @@ float3 sky_irradiance(float3 n)
     return (rdr2_sky_lit() ? rdr2_ambient_cube(n) : timecycle_ambient(n));
 }
 
-// The sky along a reflection: RedFury's sky-view LUT; with RDR2's sky, its ambient cube that way (the sky isn't drawn
-// into a reflection map yet), else the reflection map (sky and the drawable itself), at a mip as rough as the surface.
+// Rdr2/ambient_light.hlsl's.
+bool rdr2_ambient_mapped();
+float3 rdr2_reflected_sky(float3 direction, float roughness);
+
+// The sky along a reflection: RedFury's sky-view LUT; with RDR2's sky, its own reflection map, or its ambient cube that way
+// without the game's maps, else the reflection map (sky and the drawable itself), at a mip as rough as the surface.
 float3 rdr2_sky(float3 direction, float roughness)
 {
+    if (rdr2_ambient_mapped()) {
+        return rdr2_reflected_sky(normalize(direction), roughness);
+    }
     float level = clamp(roughness, 0.0, 1.0) * max(light.reflection.x - 1.0, 0.0);
     float3 mapped = reflection_map.SampleLevel(reflection_sampler, paraboloid_uv(direction), level).rgb;
     return (rdr2_sky_lit() ? rdr2_ambient_cube(normalize(direction)) : mapped);

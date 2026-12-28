@@ -43,7 +43,7 @@ internal sealed partial class Rdr2Lighting : GameLighting
         });
         (noMaps, noBase, noVolume) = (None(TextureDimension.D2, 7), None(TextureDimension.D2, 1), None(TextureDimension.D3, 1));
         TextureView maps = noMaps.CreateView(), volume = noVolume.CreateView();
-        noViews = [maps, maps, noBase.CreateView(), volume, volume];
+        noViews = [maps, maps, noBase.CreateView(), volume, volume, noBase.CreateView()];
         noSampler = device.CreateSampler(new SamplerDescriptor());
         CreateRdr2Grading();
     }
@@ -66,7 +66,7 @@ internal sealed partial class Rdr2Lighting : GameLighting
     private readonly Sampler noSampler;
 
     // The ambient maps, past the other games' bindings (Rdr2/ambient_light.hlsl): their constants, their samplers, the
-    // maps, and the volumes.
+    // maps, the volumes and the sky's reflection.
     internal override IEnumerable<BindGroupLayoutEntry> LayoutEntries { get; } =
     [
         new BindGroupLayoutEntry
@@ -82,7 +82,7 @@ internal sealed partial class Rdr2Lighting : GameLighting
             Sampler = new SamplerBindingLayout { Type = SamplerBindingType.Filtering },
         }),
         .. ((TextureViewDimension[])[TextureViewDimension.D2Array, TextureViewDimension.D2Array, TextureViewDimension.D2, TextureViewDimension.D3,
-            TextureViewDimension.D3]).Select((dimension, i) => new BindGroupLayoutEntry
+            TextureViewDimension.D3, TextureViewDimension.D2]).Select((dimension, i) => new BindGroupLayoutEntry
         {
             Binding = (uint)i + 35,
             Visibility = ShaderStage.Fragment,

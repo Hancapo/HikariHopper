@@ -147,6 +147,11 @@ public class Rdr2AmbientMapTests
                     Assert.True(up.X < 0 && up.Z > 0, $"{map}: {mean} {up}");
                     Assert.True(mean.X > mean.Y, $"{map}: {mean}");
                 }
+                // Reflected: the blue sky straight up, in the middle, and the red ground straight down, at the corners.
+                Texture reflection = ambient.Views[5].Texture;
+                Vector4 above = Texel(gpu, reflection, 64, 64, 0), below = Texel(gpu, reflection, 0, 0, 0);
+                Assert.True(above.Z > above.X && above.X > 0, $"{above}");
+                Assert.True(below.X > 0 && below.X > 4 * below.Z, $"{below}");
                 renderer.SetTime(15);
                 renderer.RenderTo(target.CreateView());
                 Assert.True(ambient.Builds > builds + 1);
