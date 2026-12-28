@@ -203,8 +203,9 @@ internal sealed class Rdr2WorldPasses : WorldPasses
             View(3, total), new BindGroupEntry { Binding = 4, Sampler = wrap }, View(5, stars), View(6, airGlow), View(7, moon),
             new BindGroupEntry { Binding = 8, Buffer = light, Size = SkyLightAllBytes }, View(9, sumViews[GatheredSum]));
         domes = [Dome(totalViews[0]), Dome(totalViews[1])];
-        Clouds = sky.Clouds is null ? null : new Rdr2CloudPasses(renderer, sky.Clouds, nothingLayout, nothing, domeLayout, aerialViews[0], aerialViews[1]);
         Ambient = ground is null ? null : new Rdr2AmbientMap(renderer, ground, nothingLayout, domeLayout);
+        Clouds = sky.Clouds is null ? null
+            : new Rdr2CloudPasses(renderer, sky.Clouds, nothingLayout, nothing, domeLayout, aerialViews[0], aerialViews[1], Ambient?.CloudsRound);
     }
 
     /// <summary>
@@ -463,7 +464,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
         pass.SetBindGroup(2, FogLight());
         pass.DispatchWorkgroups((FogSize.Width + 7) / 8, (FogSize.Height + 7) / 8, 1);
         pass.End();
-        Ambient?.Update(encoder, Sky.AmbientAt(hours), values, nothing, domes[total]);
+        Ambient?.Update(encoder, Sky.AmbientAt(hours), values, nothing, domes[total], Clouds?.Turned ?? false);
         Clouds?.Prepare(encoder, clouds => Sky.WriteClouds(clouds, hours, renderer.SceneTime.TotalSeconds), domes[total], hours,
             renderer.Key.Direction);
         encoder.CopyBufferToBuffer(light, 0, renderer.LightBuffer!, (ulong)ViewportRenderer.GameLightOffset(Rdr2Lighting.Block), SkyLightBytes);
