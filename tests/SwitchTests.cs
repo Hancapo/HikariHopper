@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Tests;
@@ -85,6 +86,34 @@ public sealed class SwitchTests
         Assert.Equal(2, choice.SelectedIndex);
         Assert.True(Assert.IsAssignableFrom<Avalonia.Automation.Provider.ISelectionItemProvider>(items[2]).IsSelected);
         Assert.Same(items[2], Assert.Single(list.GetSelection()));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ASideThatCantBeAskedForIsStruckThroughAndShowsNoHand()
+    {
+        var choice = new SegmentedSwitch { Sides = { new SwitchSide { Icon = "model-parts" }, new SwitchSide { Icon = "skeleton", IsEnabled = false } } };
+        var window = new Window { Width = 400, Height = 120, Content = choice };
+        window.Show();
+        TestWait.Pump(50);
+        var asked = new List<int>();
+        choice.SideRequested += (_, side) => asked.Add(side);
+        static int Lines(Control side) => side.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Line>().Count();
+
+        Assert.Equal(0, Lines(choice.SideElement(0)));
+        Assert.Same(choice.Cursor, choice.SideElement(0).Cursor);
+        Assert.Equal(2, Lines(choice.SideElement(1)));
+        Assert.Same(Cursor.Default, choice.SideElement(1).Cursor);
+        Point point = choice.TranslatePoint(new Point(choice.SideStart(1) + 6, choice.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Assert.Empty(asked);
+
+        // Once it can be, it is as the rest.
+        choice.Sides[1].IsEnabled = true;
+        choice.RefreshSides();
+        Assert.Equal(0, Lines(choice.SideElement(1)));
+        Assert.Same(choice.Cursor, choice.SideElement(1).Cursor);
         window.Close();
     }
 }
