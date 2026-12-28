@@ -15,6 +15,9 @@ public sealed partial class ExplorerTabsViewModel
         return ActiveBridge;
     }
 
+    /// <summary>File › Open › Archive…: one picked, then opened in the active tab, or in a new one from a file's.</summary>
+    internal Task OpenArchiveDialog() => ActiveBridge.OpenArchiveDialog(TabToOpenIn);
+
     /// <summary>Keeps the tab at <paramref name="row"/>: files opened from now on leave it as it is.</summary>
     public void KeepTab(int row)
     {

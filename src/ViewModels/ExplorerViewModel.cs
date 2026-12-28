@@ -569,14 +569,14 @@ public sealed partial class ExplorerViewModel : ObservableObject
         }
     }
 
-    /// <summary>Asks for an archive with the native picker and opens it.</summary>
-    public async Task OpenArchiveDialog()
+    /// <summary>Asks for an archive with the native picker and opens it, in the tab <paramref name="into"/> gives once one is picked, or here.</summary>
+    public async Task OpenArchiveDialog(Func<ExplorerViewModel>? into = null)
     {
         IReadOnlyList<string> paths = await AppServices.Dialogs.PickOpenFilesAsync(
             "Open Archive", [new FileFilter("Game archives", [.. GameCatalog.ArchiveExtensions.Select(extension => "*" + extension), .. GameCatalog.ArchiveFileNames])],
             startPath: Provider.GamePath);
         if (paths.Count > 0 && paths[0].Length > 0)
-            OpenArchive(paths[0]);
+            (into?.Invoke() ?? this).OpenArchive(paths[0]);
     }
 
     /// <summary>Asks for a folder to pack into an archive.</summary>
