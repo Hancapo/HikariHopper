@@ -176,7 +176,7 @@ float3 rdr2_cloud_key(float height)
         return (float3)0.0;
     }
     return (sun ? dome.atmosphere.sun_sun.rgb : night.moon_sun.rgb) * rdr2_view_transmittance(toward, abs(dome.atmosphere.heights.w - height))
-        * night.key_light.rgb * clouds.light.rgb / 3.14159265;
+        * clouds.light.rgb / 3.14159265;
 }
 
 float3 rdr2_cloud_ambient()
@@ -290,8 +290,8 @@ void cs_rdr2_clouds(uint3 id : SV_DispatchThreadID)
     float3 light_step = normalize(lerp(float3(0.0, 0.0, 1.0), toward, clouds.step_way.x)) * clouds.absorption.w;
 
     float through = 1.0;
-    // The ambient's light and the key light's.
-    float2 light = (float2)0.0;
+    // The ambient's light, the key light's, and that of the sky round it.
+    float3 light = (float3)0.0;
     float away = max(near, 1.0);
     if (far > near) {
         float longest = clouds.step_way.y * (1.0 - 0.5 * saturate((abs(view.z) - 0.5) * 2.0));
@@ -338,7 +338,7 @@ void cs_rdr2_clouds(uint3 id : SV_DispatchThreadID)
                 float ambient = exp(-(sum - cover * clouds.lit.y) * clouds.absorption.x);
                 float phase = max(lobe, saturate(cover * clouds.phase.w) * clouds.phase.z) + wide * lerp(clouds.lit.x, 1.0, cover);
                 float passed = exp(-step * cover);
-                light += float2(ambient, key * phase) * (1.0 - passed) * through;
+                light += float3(ambient, key * phase, key) * (1.0 - passed) * through;
                 through *= passed;
             }
             // Where the clouds are, by how much is seen of each part.
@@ -361,7 +361,8 @@ void cs_rdr2_clouds(uint3 id : SV_DispatchThreadID)
     }
     through = saturate((through - RDR2_CLOUD_CUTOFF) / (1.0 - RDR2_CLOUD_CUTOFF));
     float3 ambient_light = rdr2_cloud_ambient() * clouds.lit.z;
-    float3 colour = light.x * ambient_light * (1.0 + 0.5 * view.z) * 0.666667 + light.y * rdr2_cloud_key(clouds.layer.y);
+    float3 colour = light.x * ambient_light * (1.0 + 0.5 * view.z) * 0.666667 + light.y * rdr2_cloud_key(clouds.layer.y)
+        + light.z * sky_light.Load<float4>(9 * 16).rgb * clouds.light.rgb;
 
     // The air before them, at their distance.
     float covered = 1.0 - through;

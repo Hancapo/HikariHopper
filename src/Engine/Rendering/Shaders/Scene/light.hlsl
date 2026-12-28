@@ -47,7 +47,7 @@ struct Light {
     // fades' (lod_fade_keeps); then the frame's near plane (depth is near over distance).
     float4 clock;
     // Each game's own, a block each where its GameLighting.LightBlock puts it, read by its shaders by name.
-    float4 game[18];
+    float4 game[19];
 };
 
 ConstantBuffer<Light> light : register(b0, space3);

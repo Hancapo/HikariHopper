@@ -19,10 +19,11 @@
 //     is: lit from the camera.
 // The game works the scattering out at the dome's vertices and draws the discs as quads; here, each at its pixels, in
 // the game's own units, as its world is lit and exposed in them.
-// And the sky's light on the world, each frame (cs_rdr2_sky_light): the key light's illuminance (the sun's or the
-// moon's intensity and colour through the air from the camera, times the timecycle's light_dir tint), and the sky's
-// ambient cube, as the game's CS_AmbientCubeIBR builds it from 64 ways over the upper half of the sky, its ground face
-// the light a mid-grey ground under it sends back up.
+// And the sky's light on the world, each frame (cs_rdr2_sky_light): the key light's (the sun's or the moon's
+// intensity through the air from the camera, by the timecycle's light_dir tint and multiplier), the sky's ambient cube and
+// the light of the sky round the key light, which is taken to come from its way too, as the game's CS_AmbientCubeIBR builds
+// them from 64 ways over the upper half of the sky; the cube's ground face is the light a mid-grey ground under it sends
+// back up.
 // Put after Scene/scene.hlsl and Rdr2/atmosphere.hlsl.
 
 struct Rdr2Night {
@@ -53,8 +54,7 @@ struct Rdr2Night {
     float4 sky_base;
     // The camera, in the world.
     float4 camera;
-    // The timecycle's tint of the key light (light_dir_col times light_dir_mult), then whether the sun is the key light
-    // (else the moon).
+    // The timecycle's tint of the key light (light_dir_col), then whether the sun is the key light (else the moon).
     float4 key_light;
     // The camera's rays: its forward way, with how far the aerial perspective reaches; its right and up ways at the
     // frame's edge, the latter with the near plane.
@@ -68,6 +68,11 @@ struct Rdr2Night {
     // The far haze: where it starts, one over how far it builds up, its power, how much of the sky's ambient it takes
     // in (over the isotropic phase's divisor).
     float4 far_haze;
+    // The way the world's lit from, no lower than the game holds it; the key light's multiplier (light_dir_mult) by its fade.
+    float4 key_way;
+    // The key light's intensity out of the air; how strongly the sky round it lights the world from its way, and the fog;
+    // the cosine of half the cone round it that light's from.
+    float4 key_power;
 };
 
 struct Rdr2Dome {
@@ -284,12 +289,15 @@ float4 fs_rdr2_sky(Rdr2SkyVarying input) : SV_Target0
     return float4(colour * at.disc.w, 1.0);
 }
 
-// What the world is lit with: the key light's illuminance, with one in w; then the ambient cube's faces (+x, -x, +z,
-// +y, -y, -z), each the irradiance over pi on what faces it.
+// What the world is lit with: the key light, with one in w; the ambient cube's faces (+x, -x, +z, +y, -y, -z), each the
+// irradiance over pi on what faces it; and the light of the sky round the key light, with the key light's multiplier in w.
+// Then what the fog and the clouds are lit with, before their own tint: the key light, and the light round it.
 RWByteAddressBuffer sky_light : register(u8, space2);
 
 // Each way's share of the faces it's towards.
 groupshared float3 faces[64][6];
+// Its light where it's round the key light, and one.
+groupshared float4 around[64];
 
 // Van der Corput's radical inverse in base two, as the game turns its sample's index round the sky.
 float rdr2_radical_inverse(uint index)
@@ -318,6 +326,8 @@ void cs_rdr2_sky_light(uint index : SV_GroupIndex)
     share[(way.y <= 0.0 ? 4 : 3)] += weights.y * radiance;
     share[2] += weights.z * radiance;
     faces[index] = share;
+    float3 toward = (night.key_light.w > 0.5 ? at.sun.xyz : night.moon.xyz);
+    around[index] = (dot(way, toward) > night.key_power.w ? float4(radiance, 1.0) : (float4)0.0);
     GroupMemoryBarrierWithGroupSync();
     if (index != 0u) {
         return;
@@ -326,22 +336,29 @@ void cs_rdr2_sky_light(uint index : SV_GroupIndex)
     for (int face = 0; face < 6; face++) {
         cube[face] = (float3)0.0;
     }
+    float4 glow = (float4)0.0;
     for (int i = 0; i < 64; i++) {
         for (int face = 0; face < 6; face++) {
             cube[face] += faces[i][face];
         }
+        glow += around[i];
     }
-    // The key light through the air from the camera, by the timecycle's tint.
+    glow.rgb /= max(glow.w, 1.0);
+    // The key light through the air from the camera, over pi; on the world by the timecycle's tint and twice its
+    // multiplier, as the game has it, and through the fog by the sky's own colour of it.
     bool sun = night.key_light.w > 0.5;
-    float3 toward = (sun ? at.sun.xyz : night.moon.xyz);
-    bool drawn = (sun ? night.flags.x : night.flags.y) > 0.5;
-    float3 intensity = (sun ? at.sun_sun.rgb : night.moon_sun.rgb) * rdr2_view_transmittance(toward, height) * night.key_light.rgb;
-    float3 illuminance = (drawn && toward.z > 0.0 ? intensity : (float3)0.0);
+    float power = night.key_way.w;
+    float3 through = ((sun ? night.flags.x : night.flags.y) > 0.5 ? rdr2_view_transmittance(toward, height) / 3.14159265 : (float3)0.0);
+    float3 illuminance = night.key_power.x * through * night.key_light.rgb * (power * power);
+    float3 round_it = glow.rgb * (night.key_power.y * power);
     // The ground under it, a mid-grey: what it sends back up from the key light and the sky.
-    float3 ground = 0.25 * (illuminance * max(toward.z, 0.0) / 3.14159265 + cube[2]);
+    float3 ground = 0.25 * ((illuminance + round_it) * night.key_way.z / 3.14159265 + cube[2]);
     sky_light.Store<float4>(0 * 16, float4(illuminance, 1.0));
     for (int face = 0; face < 5; face++) {
         sky_light.Store<float4>((face + 1) * 16, float4(cube[face], 0.0));
     }
     sky_light.Store<float4>(6 * 16, float4(ground, 0.0));
+    sky_light.Store<float4>(7 * 16, float4(round_it, power));
+    sky_light.Store<float4>(8 * 16, float4((sun ? at.sun_sun.rgb : night.moon_sun.rgb) * through, 0.0));
+    sky_light.Store<float4>(9 * 16, float4(glow.rgb * night.key_power.z, 0.0));
 }

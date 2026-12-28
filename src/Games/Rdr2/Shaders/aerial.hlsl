@@ -130,7 +130,8 @@ void cs_rdr2_fog(uint3 id : SV_DispatchThreadID)
     float far = night.rays[0].w;
     // The key light (the sky's, as the world's lit by it) and the sky's ambient, its cube's mean.
     float3 toward = (night.key_light.w > 0.5 ? dome.atmosphere.sun.xyz : night.moon.xyz);
-    float3 key = sky_light.Load<float4>(0 * 16).rgb * fog[1].rgb * rdr2_fog_phase(dot(view, toward), fog[0].w);
+    float3 key = (sky_light.Load<float4>(8 * 16).rgb * rdr2_fog_phase(dot(view, toward), fog[0].w)
+        + sky_light.Load<float4>(9 * 16).rgb) * fog[1].rgb;
     float3 ambient = (float3)0.0;
     for (int face = 1; face < 7; face++) {
         ambient += sky_light.Load<float4>(face * 16).rgb;
@@ -332,7 +333,8 @@ Rdr2AerialCell rdr2_aerial_cells(Rdr2AerialVarying input)
     float through = exp(-rdr2_fog_optical_depth(night.camera.z, view.z, far, end));
     cell.far_transmittance = saturate((through - RDR2_FOG_CUTOFF) / (1.0 - RDR2_FOG_CUTOFF));
     float3 toward = (night.key_light.w > 0.5 ? dome.atmosphere.sun.xyz : night.moon.xyz);
-    float3 key = sky_light.Load<float4>(0 * 16).rgb * night.fog[1].rgb * rdr2_fog_phase(dot(view, toward), night.fog[0].w);
+    float3 key = (sky_light.Load<float4>(8 * 16).rgb * rdr2_fog_phase(dot(view, toward), night.fog[0].w)
+        + sky_light.Load<float4>(9 * 16).rgb) * night.fog[1].rgb;
     cell.far_inscatter = (key + ambient / 6.0 * night.fog[2].rgb + night.fog[3].rgb) * (1.0 - through);
     return cell;
 }

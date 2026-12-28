@@ -12,7 +12,7 @@ namespace HikariHopper.Games.Rdr2.Rendering;
 /// <param name="Falloff">How the sky's light fades with the distance: from, to, and the least of it.</param>
 /// <param name="Bounce">How much light bounces, and how wide the cone it's gathered in is.</param>
 /// <param name="Indirect">How much of all of it is taken.</param>
-internal readonly record struct Rdr2AmbientValues(Vector4 Sky, Vector4 Falloff, Vector4 Bounce, float Indirect);
+internal readonly record struct Rdr2AmbientValues(Vector4 Sky, Vector4 Falloff, Vector4 Bounce, float Indirect, Vector4 Direct, Vector4 Reflected);
 
 /// <summary>
 /// The light Red Dead Redemption 2's world takes from around it (Rdr2/ambient_build.hlsl): the sky by how open each place
@@ -24,7 +24,7 @@ internal readonly record struct Rdr2AmbientValues(Vector4 Sky, Vector4 Falloff, 
 internal sealed class Rdr2AmbientMap : IDisposable
 {
     /// <summary>The constants' size: Rdr2/ambient.hlsl's Rdr2AmbientMaps.</summary>
-    internal const int Bytes = 27 * 16;
+    internal const int Bytes = 29 * 16;
 
     private const int Tile = Rdr2AmbientFiles.TileTexels, Column = Rdr2AmbientFiles.VolumeTexels, Reach = Rdr2AmbientFiles.ReachTexels;
     // The atlases' tiles a side, and how many of them are held to each side of the camera's: all but one row and column.
@@ -43,7 +43,7 @@ internal sealed class Rdr2AmbientMap : IDisposable
     private readonly Texture bent, albedo, height, worldBent, worldAlbedo, worldHeight, reach, volumeBase, volumeSides, volumeEnds;
     private readonly BindGroup inputs;
     private readonly List<(ComputePipeline Pipeline, BindGroup Group, uint Texels)> passes = [];
-    private readonly Vector4[] values = new Vector4[Bytes / 16], built = new Vector4[7];
+    private readonly Vector4[] values = new Vector4[Bytes / 16], built = new Vector4[9];
     private readonly Vector4[] lit = new Vector4[Rdr2Sky.Vectors];
     private readonly HashSet<(bool Volume, int Tile)> absent = [];
     private readonly int[] tiles = [.. Enumerable.Repeat(-1, TilesAcross * TilesAcross)], volumes = [.. Enumerable.Repeat(-1, VolumesAcross * VolumesAcross)];
@@ -247,13 +247,15 @@ internal sealed class Rdr2AmbientMap : IDisposable
         values[4] = hour.Sky;
         values[5] = hour.Falloff;
         values[6] = hour.Bounce;
-        if (!stale && values.AsSpan(0, 7).SequenceEqual(built) && SameSky(dome, lit))
+        values[7] = hour.Direct;
+        values[8] = hour.Reflected;
+        if (!stale && values.AsSpan(0, 9).SequenceEqual(built) && SameSky(dome, lit))
             return;
         stale = false;
-        values.AsSpan(0, 7).CopyTo(built);
+        values.AsSpan(0, 9).CopyTo(built);
         dome.CopyTo(lit);
-        MemoryMarshal.Cast<int, Vector4>(tiles).CopyTo(values.AsSpan(7));
-        MemoryMarshal.Cast<int, Vector4>(volumes).CopyTo(values.AsSpan(11));
+        MemoryMarshal.Cast<int, Vector4>(tiles).CopyTo(values.AsSpan(9));
+        MemoryMarshal.Cast<int, Vector4>(volumes).CopyTo(values.AsSpan(13));
         renderer.Queue.WriteBuffer(Constants, 0, (ReadOnlySpan<Vector4>)values);
         Builds++;
         ComputePassEncoder pass = encoder.BeginComputePass();
@@ -277,7 +279,7 @@ internal sealed class Rdr2AmbientMap : IDisposable
     private static bool SameSky(ReadOnlySpan<Vector4> a, ReadOnlySpan<Vector4> b) =>
         a[..(Rdr2Sky.TableVectors + 4)].SequenceEqual(b[..(Rdr2Sky.TableVectors + 4)])
         && a.Slice(Rdr2Sky.TableVectors + 13, 2).SequenceEqual(b.Slice(Rdr2Sky.TableVectors + 13, 2))
-        && a[Rdr2Sky.TableVectors + 16] == b[Rdr2Sky.TableVectors + 16];
+        && a[Rdr2Sky.TableVectors + 16] == b[Rdr2Sky.TableVectors + 16] && a.Slice(Rdr2Sky.KeyWay, 2).SequenceEqual(b.Slice(Rdr2Sky.KeyWay, 2));
 
     // Takes in the tiles that were read, and reads the nearest that are missing.
     private void Read(Vector3 eye)

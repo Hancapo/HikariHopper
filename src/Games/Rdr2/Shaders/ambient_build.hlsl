@@ -120,7 +120,7 @@ void cs_rdr2_reflection_4(uint3 id : SV_DispatchThreadID) { sky_reflection(id.xy
 
 float3 key_way()
 {
-    return (dome.night.key_light.w > 0.5 ? dome.atmosphere.sun.xyz : dome.night.moon.xyz);
+    return dome.night.key_way.xyz;
 }
 
 [numthreads(8, 8, 1)]
@@ -176,7 +176,9 @@ float3 ground_light(float2 place, bool held, float step, float3 albedo, float3 b
     float3 key = key_way();
     float lit = saturate((dot(key, ground_open(bent).xyz) - 0.3) * 5.0);
     lit = lit * lit * (3.0 - 2.0 * lit);
-    float3 direct = asfloat(sky_light.Load3(0)) * (saturate(dot(n, key)) * lit / (3.14159265 * RDR2_AMBIENT_SCALE));
+    // The key light by its multiplier once, and the light round it by the tint, as the game has them here.
+    float4 round_it = sky_light.Load<float4>(7 * 16);
+    float3 direct = (asfloat(sky_light.Load3(0)) / max(round_it.w, 0.0001) + round_it.rgb * dome.night.key_light.rgb) * (saturate(dot(n, key)) * lit / (3.14159265 * RDR2_AMBIENT_SCALE));
     return albedo * (0.3 * direct + 0.095493 * ambient_maps.world.w * rdr2_irradiance(ambient, n));
 }
 

@@ -21,11 +21,11 @@ internal sealed unsafe partial class ViewportRenderer
     {
         if (ReferenceEquals(passes, worldPasses))
             return;
-        bool still = (worldPasses?.FixedSun ?? passes?.FixedSun) is not null;
+        bool own = (worldPasses?.KeyAt(Hours, Sky) ?? passes?.KeyAt(Hours, Sky)) is not null;
         worldPasses?.Dispose();
         worldPasses = passes;
         // Its light comes from another way.
-        if (still)
+        if (own)
             SetTime(Hours);
     }
 
