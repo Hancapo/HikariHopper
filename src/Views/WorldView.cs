@@ -116,6 +116,13 @@ internal sealed partial class WorldView : UserControl
         };
         Toolbar = new WorldToolbar();
         Toolbar.FrameRequested += FrameSelection;
+        Toolbar.MoveRequested += () =>
+        {
+            if (Moving)
+                StopPlacing();
+            else
+                StartMoving();
+        };
         Toolbar.UndoRequested += Undo;
         Toolbar.RedoRequested += Redo;
         Strip = new WorldValuesStrip();
@@ -341,7 +348,7 @@ internal sealed partial class WorldView : UserControl
             if (own.Length > 0 || picks.Any(CanOpenMap))
             {
                 items.Separator();
-                items.Item("move", MoveByPointer, StartMoving, key: "G G");
+                items.Item("hh-place", MoveByPointer, StartMoving, key: "G G");
                 items.Item("hh-duplicate", "Duplicate", () => Duplicate(picks));
                 items.Item("trash-2", "Delete", () => Delete(picks));
             }
@@ -384,7 +391,7 @@ internal sealed partial class WorldView : UserControl
             if (picked is not null && (Own().Length > 0 || CanOpenMap(picked)))
             {
                 items.Separator();
-                items.Item("move", MoveByPointer, StartMoving, key: "G G");
+                items.Item("hh-place", MoveByPointer, StartMoving, key: "G G");
                 items.Item("hh-duplicate", "Duplicate", () => Duplicate([picked]));
                 items.Item("trash-2", "Delete", () => Delete([picked]));
             }
@@ -646,7 +653,8 @@ internal sealed partial class WorldView : UserControl
         Rendering.WorldPick? picked = Viewport.Renderer?.WorldPicked;
         if (picked is not null && selectionName is not null)
             Strip.Show(selectionName, Middle, Picks.Count > 1);
-        Toolbar.Frame.IsEnabled = picked is not null;
+        Toolbar.Frame.IsEnabled = Toolbar.Place.IsEnabled = picked is not null;
+        Toolbar.ShowMoving(Moving);
         Toolbar.Undo.IsEnabled = edits.CanUndo;
         Toolbar.Redo.IsEnabled = edits.CanRedo;
         ShowProperties();

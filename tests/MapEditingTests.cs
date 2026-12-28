@@ -1317,12 +1317,22 @@ public sealed class MapEditingTests : ExplorerTestBase
             Assert.True(world.Viewport.ToolKeys);
             Assert.Equal(benches[1].Transform, renderer.WorldTransformOf(benches[1].Node, -1));
 
+            // So does its button, which is lit meanwhile, a second time.
+            void Press() => world.Toolbar.Place.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Press();
+            Assert.True(world.Moving && world.Toolbar.Place.Sunken);
+            world.CarryTo(new Vector3(9, 9, 1));
+            Press();
+            Assert.False(world.Moving || world.Toolbar.Place.Sunken);
+            Assert.Equal(benches[1].Transform, renderer.WorldTransformOf(benches[1].Node, -1));
+
             // Put down, it's one move to undo.
-            world.Shortcut('G');
+            Press();
             world.Viewport.WheelTurned!(2);
             world.CarryTo(new Vector3(9, 9, 1));
             world.PlaceHere();
-            Assert.False(world.Moving);
+            Assert.False(world.Moving || world.Toolbar.Place.Sunken);
+            Assert.True(world.Toolbar.Place.IsEnabled);
             Assert.Equal([new(1, 2, 3), new(9, 9, 1)], Stand());
             Assert.Equal(10, 2 * MathF.Acos(benches[1].Rotation.W) * 180 / MathF.PI, 1);
             void Undo() => world.Toolbar.Undo.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));

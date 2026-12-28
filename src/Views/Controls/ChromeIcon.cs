@@ -80,6 +80,7 @@ public class ChromeIcon : Control
         ["rotate"] = "rotate-cw",
         ["scale"] = "scale-3d",
         ["space-local"] = "box",
+        ["place"] = "hh-place",
         ["snap"] = "magnet",
         ["undo"] = "undo-2",
         ["redo"] = "redo-2",
