@@ -46,6 +46,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Gave the world’s tools Blender’s keys: G moves, R rotates, S scales, and W goes back to selecting. While the tools are shown, W A S D, Q and E fly the camera only as you hold a mouse button; hide the tools with T to fly as before. ([#636](https://github.com/Hancapo/HikariHopper/pull/636))
 - Took the keyboard shortcuts out of the tooltips, which now just say what each button does. They’re all in Help → Keyboard shortcuts. ([#639](https://github.com/Hancapo/HikariHopper/pull/639))
 - Gave the lists you choose from a cleaner look across the app: rows from edge to edge, lined up with their field, with the current choice lit. ([#644](https://github.com/Hancapo/HikariHopper/pull/644))
+- Separated the orientation of the world’s move, rotate and scale handles from snapping, with an arrow of its own to choose World or Local. ([#646](https://github.com/Hancapo/HikariHopper/pull/646))
 
 #### Red Dead Redemption 2
 
