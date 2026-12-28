@@ -88,6 +88,20 @@ internal sealed class Rdr2WorldReads(RpfTextureCatalog catalog, Rdr2Crypto crypt
         }
     });
 
+    /// <summary>
+    /// The textures of a dictionary by its name, each its data by its own name in lower case, read without keeping them;
+    /// null when the game has none.
+    /// </summary>
+    public IReadOnlyDictionary<string, ReadOnlyMemory<byte>>? TextureData(string name)
+    {
+        if (Catalog.Find(RedFury.Hashing.Jenkins.Hash(name), 5).LastOrDefault() is not { } location)
+            return null;
+        var data = new Dictionary<string, ReadOnlyMemory<byte>>();
+        foreach (RedFury.Textures.Texture texture in Read(location, Ytd.FromEntry).Textures)
+            data[texture.Name.ToLowerInvariant()] = texture.Data;
+        return data;
+    }
+
     private void CloseSessions()
     {
         while (sessions.TryTake(out RpfReadSession? session))

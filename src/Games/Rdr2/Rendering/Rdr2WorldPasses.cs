@@ -79,6 +79,9 @@ internal sealed class Rdr2WorldPasses : WorldPasses
     private int total;
     private bool disposed;
 
+    /// <summary>The light its world takes from around it; none without the game's maps of its ground.</summary>
+    internal Rdr2AmbientMap? Ambient { get; }
+
     /// <summary>The sky shown.</summary>
     internal Rdr2Sky Sky { get; }
 
@@ -94,7 +97,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
     internal Rdr2Exposure Exposure => Sky.Exposure(renderer.Hours);
 
     /// <summary>Shows this sky behind an RDR2 world on this renderer, its GPU side made now.</summary>
-    internal Rdr2WorldPasses(ViewportRenderer renderer, Rdr2Sky sky)
+    internal Rdr2WorldPasses(ViewportRenderer renderer, Rdr2Sky sky, Rdr2AmbientFiles? ground = null)
     {
         this.renderer = renderer;
         Sky = sky;
@@ -190,6 +193,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
             View(3, total), new BindGroupEntry { Binding = 4, Sampler = wrap }, View(5, stars), View(6, airGlow), View(7, moon),
             new BindGroupEntry { Binding = 8, Buffer = light, Size = SkyLightBytes }, View(9, sumViews[GatheredSum]));
         domes = [Dome(totalViews[0]), Dome(totalViews[1])];
+        Ambient = ground is null ? null : new Rdr2AmbientMap(renderer, ground, nothingLayout, domeLayout);
     }
 
     /// <summary>
@@ -385,6 +389,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
         if (disposed)
             return;
         disposed = true;
+        Ambient?.Dispose();
         foreach (HikariHopper.Gpu.Texture texture in (ReadOnlySpan<HikariHopper.Gpu.Texture>)[transmittance, delta, gathered, .. totals, .. textures,
             .. gatheredSums, .. aerial])
             texture.Destroy();
@@ -443,6 +448,7 @@ internal sealed class Rdr2WorldPasses : WorldPasses
         pass.SetBindGroup(2, FogLight());
         pass.DispatchWorkgroups((FogSize.Width + 7) / 8, (FogSize.Height + 7) / 8, 1);
         pass.End();
+        Ambient?.Update(encoder, Sky.AmbientAt(hours), values, nothing, domes[total]);
         encoder.CopyBufferToBuffer(light, 0, renderer.LightBuffer!, (ulong)ViewportRenderer.GameLightOffset(Rdr2Lighting.Block), SkyLightBytes);
         return true;
     }
