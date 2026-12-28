@@ -30,9 +30,10 @@ public sealed partial class Rdr2CutoutTests
         Assert.Equal(Rdr2Material.FarTreeFlag, flags["RDR2_FAR_TREE"]);
         Assert.Equal(Rdr2Material.VertexCutoutFlag, flags["RDR2_VERTEX_CUTOUT"]);
         Assert.Equal(Rdr2Material.TwoLayersFlag, flags["RDR2_TWO_LAYERS"]);
+        Assert.Equal(Rdr2Material.ParallaxFlag, flags["RDR2_PARALLAX"]);
         // Clear of the flags the material already packs into the same word (bits 0 to 7).
         Assert.Equal(0u, (Rdr2Material.SubSampledFlag | Rdr2Material.TreeCutoutFlag | Rdr2Material.TreeFlag | Rdr2Material.FarTreeFlag | Rdr2Material.VertexCutoutFlag
-            | Rdr2Material.TwoLayersFlag) & 0xFF);
+            | Rdr2Material.TwoLayersFlag | Rdr2Material.ParallaxFlag) & 0xFF);
     }
 
     [Theory]

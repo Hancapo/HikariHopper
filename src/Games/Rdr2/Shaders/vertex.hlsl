@@ -2,7 +2,7 @@
 // and Rdr2/world.hlsl (the world's placements) share. Put after Rdr2/material.hlsl.
 
 // The viewer's surface vertex (SurfaceVertex): colour0 holds the colour RedFury's program reads (COLOR1 for the terrain
-// programs that take it), colour1's red the tint palette's coordinate and the rest two layers' COLOR1, and river water's COLOR1 rides in uv1 and uv2.
+// programs that take it), colour1's red the tint palette's coordinate and the rest two layers' COLOR1 (or how far parallax goes), and river water's COLOR1 rides in uv1 and uv2.
 struct Rdr2Vertex {
     float3 position : LOC0;
     float3 normal : LOC1;

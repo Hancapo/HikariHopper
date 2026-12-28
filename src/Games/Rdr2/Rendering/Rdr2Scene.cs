@@ -421,7 +421,7 @@ internal static class Rdr2Scene
     /// MeshPreparation makes them: a missing normal is the faces' around it, a missing tangent runs along X, missing
     /// second and third UV sets are the first. The first colour is the one its material's program reads (COLOR1 for the
     /// terrain programs that take it, white when missing), the second's red the tint palette's coordinate (its blue, or
-    /// nothing without one) and the rest of it two layers' COLOR1; river water's COLOR1 rides in the second and third UV sets, as RedFury's viewer has it.
+    /// nothing without one) and the rest of it two layers' COLOR1, or how far parallax goes; river water's COLOR1 rides in the second and third UV sets, as RedFury's viewer has it.
     /// </summary>
     private static void Read(RedGeometry geometry, Vector3[] positions, Matrix4x4 transform, Vector3 origin, Rdr2Material? material,
         SceneGeometry into)
@@ -434,6 +434,9 @@ internal static class Rdr2Scene
         if (material?.TerrainColour1 == true)
             colours = Decode(geometry, RedSemantic.Colour1) ?? new Vector4[positions.Length];
         Vector4[]? layers = material?.TwoLayers == true ? Decode(geometry, RedSemantic.Colour1) : null;
+        // How far parallax goes, where nothing's painted all the way: how little of it first, then how flat a view it stops at.
+        Vector4[]? parallax = layers is null && material?.Parallax == true
+            ? Decode(geometry, material.TerrainColour1 ? RedSemantic.Colour2 : RedSemantic.TexCoord2) : null;
         Vector4[]? flow = material?.WaterVertexFlow == true ? Decode(geometry, RedSemantic.Colour1) : null;
         Vector3[]? faces = normals is null ? FaceNormals(geometry, positions) : null;
         Matrix4x4 normalTransform = Matrix4x4.Invert(transform, out Matrix4x4 inverse) ? Matrix4x4.Transpose(inverse) : transform;
@@ -453,7 +456,7 @@ internal static class Rdr2Scene
             Vector4 colour = colours?[i] ?? Vector4.One;
             into.Add(new SurfaceVertex(Vector3.Transform(positions[i], transform) - origin, normal,
                 new Vector4(tangent, along.W < 0 ? -1 : 1), new Vector2(t0.X, t0.Y), new Vector2(t1.X, t1.Y),
-                SurfaceVertex.Pack(colour), SurfaceVertex.Pack(new Vector4(colours?[i].Z ?? 0, layers?[i].X ?? 0, layers?[i].Y ?? 0, layers?[i].Z ?? 0)), new Vector2(t2.X, t2.Y)));
+                SurfaceVertex.Pack(colour), SurfaceVertex.Pack(new Vector4(colours?[i].Z ?? 0, layers?[i].X ?? 0, layers?[i].Y ?? parallax?[i].Y ?? 0, layers?[i].Z ?? parallax?[i].X ?? 0)), new Vector2(t2.X, t2.Y)));
         }
     }
 
