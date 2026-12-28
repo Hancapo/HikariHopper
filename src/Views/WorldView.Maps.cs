@@ -34,6 +34,11 @@ internal sealed partial class WorldView
     private PlacedObject? carried;
     private Matrix4x4 carriedAt = Away;
     private float turn;
+    // What's been taken up from where it stands to follow the pointer: each as it was, the middle of them, and how far
+    // the wheel has turned them.
+    private (WorldPick Pick, Matrix4x4? Move)[] grabbed = [];
+    private Matrix4x4 grabbedFrom;
+    private float grabbedTurn;
     private WorldSurface? surface;
     private float? surfaceOffset;
     private bool connecting;
@@ -51,6 +56,15 @@ internal sealed partial class WorldView
     /// <summary>The object being placed; none otherwise.</summary>
     internal WorldObject? Placing => carried?.Item;
 
+    /// <summary>Whether what's selected follows the pointer, to be put down somewhere else.</summary>
+    internal bool Moving => grabbed.Length > 0;
+
+    // Whether something follows the pointer: a new object, or what's selected.
+    private bool Carrying => carried is not null || Moving;
+
+    // The one piece that does, whose ends, base and scale count; none for several, which go by their middle.
+    private WorldLodNode? Piece => carried?.Node ?? (grabbed is [var only] ? only.Pick.Node : null);
+
     private void SetUpMaps()
     {
         MapsPanel.Left += Viewport.FocusViewport;
@@ -66,7 +80,7 @@ internal sealed partial class WorldView
         Viewport.WheelTurned = Turn;
         Viewport.DeletePressed += () =>
         {
-            if (carried is null)
+            if (!Carrying)
                 Delete(Picks);
         };
     }
@@ -103,6 +117,7 @@ internal sealed partial class WorldView
         // What was done to a map closed can't be undone.
         if (!mapsOpen.SequenceEqual(maps.Maps))
         {
+            StopMoving();
             // What the game has of one closed stands where it was.
             foreach (PlacedObject placed in mapsOpen.Except(maps.Maps).SelectMany(map => map.Objects).Where(placed => placed is { Node.Placed: false, Moved: true }))
                 Viewport.Renderer?.MoveWorldPlacement(placed.Node, -1, null);
@@ -147,6 +162,7 @@ internal sealed partial class WorldView
     {
         if (maps is null || bridge is not { InWorld: true } || streamer is null)
             return;
+        StopMoving();
         ReleaseGizmo();
         Viewport.Renderer?.PickWorld(null);
         hoverPointer = null;
@@ -170,9 +186,52 @@ internal sealed partial class WorldView
         TellStreamer();
     }
 
-    /// <summary>The object following the pointer is let go of.</summary>
+    /// <summary>
+    /// What's selected follows the pointer over the world's surfaces, as an object being placed does, once the pointer
+    /// moves; a click puts it down there, to undo as one move.
+    /// </summary>
+    internal void StartMoving()
+    {
+        if (Carrying || bridge is not { InWorld: true } || Viewport.Renderer is not { } renderer || Picks.Count == 0)
+            return;
+        ReleaseGizmo();
+        grabbedFrom = carriedAt = Middle;
+        grabbed = PicksToMove(renderer);
+        grabbedTurn = 0;
+        placedPointer = hoverPointer;
+        entry = 0;
+        surface = null;
+        asked = default;
+        ClearConnectors();
+        ReadPlacementMode();
+        ShowTools();
+        Viewport.FocusViewport();
+    }
+
+    // What's selected goes back to where it stood.
+    private void StopMoving()
+    {
+        if (!Moving)
+            return;
+        var back = grabbed;
+        LetGo();
+        Viewport.Renderer?.MoveWorldPlacements([.. back.Select(each => (each.Pick.Node, each.Pick.Instance, each.Move))]);
+        ShowTools();
+    }
+
+    private void LetGo()
+    {
+        grabbed = [];
+        surface = null;
+        asked = default;
+        ClearConnectors();
+        ReadPlacementMode();
+    }
+
+    /// <summary>What follows the pointer is let go of: a new object goes, what was selected goes back.</summary>
     internal void StopPlacing()
     {
+        StopMoving();
         if (carried is null)
             return;
         TakeUp(null);
@@ -189,7 +248,7 @@ internal sealed partial class WorldView
 
     private void ReadPlacementMode()
     {
-        WorldPlacementMode mode = carried is null ? WorldPlacementMode.Pivot : WorldToolSettings.Placement;
+        WorldPlacementMode mode = Piece is null ? WorldPlacementMode.Pivot : WorldToolSettings.Placement;
         surfaceOffset = mode == WorldPlacementMode.Surface ? WorldToolSettings.SurfaceOffset.Value : null;
         connecting = mode == WorldPlacementMode.Connector;
         if (!connecting)
@@ -198,24 +257,24 @@ internal sealed partial class WorldView
 
     private bool Turn(float steps)
     {
-        if (carried is null)
+        if (!Carrying)
             return false;
         float step = WorldToolSettings.SnapStep(WorldTool.Rotate) ?? TurnStep;
         // Keep the unwrapped heading so arbitrary steps (e.g. 7°) stay on the same grid across a full turn.
-        ref float angle = ref (connectors.Target is null ? ref turn : ref twist);
+        ref float angle = ref (connectors.Target is not null ? ref twist : ref carried is null ? ref grabbedTurn : ref turn);
         angle = MathF.Round(angle / step + steps) * step;
         return true;
     }
 
     /// <summary>
-    /// Before each frame, while an object is being placed: it stands on the surface last found under the pointer, turned
+    /// Before each frame, while something follows the pointer: it stands on the surface last found under the pointer, turned
     /// as the wheel has it, and where that is now is asked for, with the pointer or the camera moved or a moment gone by.
     /// </summary>
     private void CarryAlong(ViewportRenderer renderer)
     {
         if (renderer.TakeWorldSurface(out WorldSurface? found) && asked.At != 0)
             surface = found;
-        if (carried is null)
+        if (!Carrying)
             return;
         bool still = placedPointer is { } last && hoverPointer is { } now &&
             Math.Abs(now.X - last.X) + Math.Abs(now.Y - last.Y) < NextAfter;
@@ -224,7 +283,7 @@ internal sealed partial class WorldView
             placedPointer = null;
             continuing = null;
         }
-        if (connecting && Connect(renderer, carried.Node, still))
+        if (connecting && Piece is { } piece && Connect(renderer, piece, still))
         {
             surface = null;
             asked = default;
@@ -238,7 +297,8 @@ internal sealed partial class WorldView
         }
         OrbitCamera.State camera = renderer.Camera.Current;
         if ((asked.Pointer != pointer || asked.Camera != camera || Stopwatch.GetElapsedTime(asked.At) > SurfaceAgain)
-            && renderer.AskWorldSurface(pointer.X, pointer.Y, carried.Node))
+            && renderer.AskWorldSurface(pointer.X, pointer.Y, carried is not null ? [(carried.Node, -1)]
+                : [.. grabbed.Select(each => (each.Pick.Node, each.Pick.Instance))]))
             asked = (pointer, camera, Stopwatch.GetTimestamp());
         CarryTo(surface, renderer);
     }
@@ -252,7 +312,8 @@ internal sealed partial class WorldView
             // Wait for the model before deciding it has no ends and falling back to its pivot.
             if (!renderer.IsWorldReady(node.Asset))
             {
-                MovePreview(Away, renderer);
+                if (!Moving)
+                    MovePreview(Away, renderer);
                 return true;
             }
             return false;
@@ -275,6 +336,13 @@ internal sealed partial class WorldView
 
     private void CarryTo(WorldSurface? at, ViewportRenderer? renderer)
     {
+        if (Moving)
+        {
+            // Over no surface, it stays where it last was.
+            if (at is { } under && renderer is not null)
+                MovePreview(Grabbed(under, renderer), renderer);
+            return;
+        }
         if (carried is null)
             return;
         float heading = float.DegreesToRadians(turn % 360);
@@ -296,19 +364,59 @@ internal sealed partial class WorldView
         MovePreview(to, renderer);
     }
 
+    // Where what's selected stands on a surface: turned by the wheel from how it stood, with its size; on the slope, or
+    // by the end of a piece, when it's one and it's placed so.
+    private Matrix4x4 Grabbed(WorldSurface hit, ViewportRenderer renderer)
+    {
+        Matrix4x4 turned = Matrix4x4.CreateRotationZ(float.DegreesToRadians(grabbedTurn % 360));
+        Matrix4x4 stood = grabbedFrom with { Translation = Vector3.Zero };
+        if (Piece is { } piece && pieceEnds.Length > 0)
+        {
+            WorldConnector end = pieceEnds[entry];
+            Vector3 anchor = end.Kind == ConnectorKind.Tube ? end.Center - end.Up * (end.Width / 2) : end.Center;
+            return Matrix4x4.CreateTranslation(-anchor) * stood * turned * Matrix4x4.CreateTranslation(hit.Position);
+        }
+        if (surfaceOffset is { } offset && Piece is { } based && renderer.WorldBaseCenter(based.Asset) is { } bottom
+            && Matrix4x4.Decompose(grabbedFrom, out Vector3 scale, out _, out _))
+        {
+            Vector3 along = Vector3.TransformNormal(Vector3.UnitX, stood);
+            return Matrix4x4.CreateScale(scale) * hit.Place(MathF.Atan2(along.Y, along.X) + float.DegreesToRadians(grabbedTurn % 360), bottom * scale, offset);
+        }
+        return stood * turned * Matrix4x4.CreateTranslation(hit.Position);
+    }
+
     private void MovePreview(Matrix4x4 to, ViewportRenderer? renderer)
     {
-        if (carried is null || to == carriedAt)
+        if (!Carrying || to == carriedAt)
             return;
         carriedAt = to;
-        renderer?.MoveWorldPlacement(carried.Node, -1, to);
+        if (carried is not null)
+        {
+            renderer?.MoveWorldPlacement(carried.Node, -1, to);
+            return;
+        }
+        renderer?.MoveWorldPlacements([.. grabbed.Select(each =>
+        {
+            WorldPick pick = each.Pick;
+            Matrix4x4 at = grabbed.Length == 1 ? to : TransformGizmos.With(pick.Transform, grabbedFrom, to, scales: false);
+            return (pick.Node, pick.Instance, (Matrix4x4?)(maps?.Find(pick.Node)?.Allowed(at) ?? at));
+        })]);
+        ShowValues();
     }
 
     /// <summary>
-    /// Place the object in the current map, then select it for moving or carry another copy.
+    /// Place the object in the current map, then select it for moving or carry another copy; or put down what was selected.
     /// </summary>
     internal void PlaceHere()
     {
+        if (Moving)
+        {
+            var moved = grabbed;
+            LetGo();
+            KeepMoves(moved);
+            ShowTools();
+            return;
+        }
         if (carried is not { } placed || maps is null || carriedAt == Away)
             return;
         EditedMap map = maps.Current ?? maps.New();

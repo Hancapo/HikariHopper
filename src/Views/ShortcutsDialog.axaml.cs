@@ -101,6 +101,7 @@ public partial class ShortcutsDialog : ModalSheet
         [
             new("W · G · R · S", "Select, move, rotate or scale"),
             new("1 – 4", "The same tools, in order"),
+            new("G G", "Move the selection by pointer"),
             new("F", "Frame the selection"),
             new("T", "Show or hide the tools"),
             new("O · M · P", "Asset Browser, maps, properties"),

@@ -159,7 +159,7 @@ internal sealed unsafe partial class ViewportRenderer
     /// </summary>
     public WorldPick? PickWorldAt(int x, int y)
     {
-        if (!DrawPicked(x, y, null, surface: false))
+        if (!DrawPicked(x, y, [], surface: false))
             return null;
         pickReadback!.MapSync(MapMode.Read);
         uint[] picked = pickReadback.GetConstMappedRange<uint[], uint>(0, 2, span => span.ToArray());
@@ -177,11 +177,11 @@ internal sealed unsafe partial class ViewportRenderer
     private int surfaceState;
 
     /// <summary>
-    /// Asks where the surface under a pixel of the view is, as the last frame drew it and as if
-    /// <paramref name="except"/> weren't there; <see cref="TakeWorldSurface"/> has the answer a few frames later. False,
+    /// Asks where the surface under a pixel of the view is, as the last frame drew it and as if the placements in
+    /// <paramref name="except"/> (a node, and which of its instances, -1 for none) weren't there; <see cref="TakeWorldSurface"/> has the answer a few frames later. False,
     /// and nothing asked, while the last answer isn't taken.
     /// </summary>
-    public bool AskWorldSurface(int x, int y, WorldLodNode? except)
+    public bool AskWorldSurface(int x, int y, params ReadOnlySpan<(WorldLodNode Node, int Instance)> except)
     {
         if (Volatile.Read(ref surfaceState) != 0 || !DrawPicked(x, y, except, surface: true))
             return false;
@@ -232,7 +232,7 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     // Draws what's under a pixel into the target of that one pixel, and copies it to be read back.
-    private bool DrawPicked(int x, int y, WorldLodNode? except, bool surface)
+    private bool DrawPicked(int x, int y, ReadOnlySpan<(WorldLodNode Node, int Instance)> except, bool surface)
     {
         if (!worldShown || width <= 0 || height <= 0 || x < 0 || y < 0 || x >= width || y >= height || listedAssets.Count == 0)
             return false;
@@ -297,6 +297,8 @@ internal sealed unsafe partial class ViewportRenderer
         // Only the pixel asked for is needed: the view is moved so it's the target's.
         pass.SetViewport(-x, -y, width, height, 0, 1);
         HashSet<WorldAssetKey> under = AssetsUnder(x, y);
+        // The rows of an asset's storage left out.
+        HashSet<uint> left = [];
         // The surfaces first, then the decals, which lie on them: drawn after, they win where they're as near, and
         // only where they show.
         for (int decals = 0; decals < 2; decals++)
@@ -306,7 +308,10 @@ internal sealed unsafe partial class ViewportRenderer
                 if (asset.Vertices is null || asset.SourceGroup is null || asset.Instances is null || asset.Data.Count == 0
                     || !under.Contains(asset.Key))
                     continue;
-                int left = except is not null && asset.Slots.TryGetValue(except, out WorldSourceSlot own) ? own.First : -1;
+                left.Clear();
+                foreach (var (node, instance) in except)
+                    if (asset.Slots.TryGetValue(node, out WorldSourceSlot own))
+                        left.Add((uint)(own.First + Math.Max(instance, 0)));
                 bool bound = false;
                 foreach (WorldMesh mesh in asset.Meshes)
                 {
@@ -329,14 +334,18 @@ internal sealed unsafe partial class ViewportRenderer
                     mesh.Family.CreatePick();
                     pass.SetPipeline(mesh.Decal ? mesh.Family.DecalPick! : mesh.Mode == AlphaMode.Mask ? mesh.Family.MaskedPick! : mesh.Family.Pick!);
                     pass.SetBindGroup(1, mesh.Material);
-                    // The one left out splits its level's placements in two.
-                    uint start = (uint)asset.LodStart[mesh.Level];
-                    int at = left < 0 ? -1 : Array.IndexOf(asset.Data.Values, (uint)left, (int)start, (int)count);
-                    uint before = at < 0 ? count : (uint)at - start;
-                    if (before > 0)
-                        pass.DrawIndexed(mesh.Part.IndexCount, before, mesh.Part.FirstIndex, 0, start);
-                    if (before + 1 < count)
-                        pass.DrawIndexed(mesh.Part.IndexCount, count - before - 1, mesh.Part.FirstIndex, 0, start + before + 1);
+                    // Its level's placements, but for those left out: the runs between them.
+                    uint from = (uint)asset.LodStart[mesh.Level], end = from + count;
+                    for (uint at = from; left.Count > 0 && at < end; at++)
+                    {
+                        if (!left.Contains(asset.Data.Values[at]))
+                            continue;
+                        if (at > from)
+                            pass.DrawIndexed(mesh.Part.IndexCount, at - from, mesh.Part.FirstIndex, 0, from);
+                        from = at + 1;
+                    }
+                    if (from < end)
+                        pass.DrawIndexed(mesh.Part.IndexCount, end - from, mesh.Part.FirstIndex, 0, from);
                 }
             }
         pass.End();
