@@ -127,6 +127,7 @@
           <v:SettingsCard>
             <v:SettingsRow Name="SpeedRow" Title="Speed" Detail="The wheel changes it too" />
             <v:SettingsRow Name="BoostRow" Title="Speed with Shift" />
+            <v:SettingsRow Name="FieldOfViewRow" Title="Field of view" />
             <v:SettingsRow Name="SensitivityRow" Title="Mouse sensitivity" />
             <v:SettingsRow Title="Look around">
               <c:SegmentedSwitch Name="LookSwitch" Height="26" />

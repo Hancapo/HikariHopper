@@ -1,4 +1,5 @@
 using System.Numerics;
+using HikariHopper.Rendering;
 using System.Runtime.InteropServices;
 using HikariHopper.Rendering.World;
 
@@ -12,7 +13,7 @@ public sealed class WorldLightTests
 
     // A camera at the eye looking along +Y, its near plane at 0.1, square.
     private static void Update(LocalLightFrame frame, IReadOnlyList<LocalLight> lights, Vector3 eye = default, Vector3? forward = null) =>
-        frame.Update(lights, eye, forward ?? Vector3.UnitY, .1f, 1, eye);
+        frame.Update(lights, eye, forward ?? Vector3.UnitY, .1f, OrbitCamera.UsualTanHalf, 1, eye);
 
     [Fact]
     public void Lights_are_packed_relative_to_the_camera_their_clusters_follow_it_and_removed_lights_clear()

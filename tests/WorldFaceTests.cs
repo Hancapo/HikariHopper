@@ -292,14 +292,14 @@ public sealed class WorldFaceTests : ExplorerTestBase
         var sheet = new Window { Width = 900, Height = 700, Content = settings };
         sheet.Show();
         TestWait.Pump(50);
-        Assert.Equal(("30 m/s", "4×", "100%", 0), (settings.CameraSpeed.Text, settings.CameraBoost.Text, settings.CameraSensitivity.Text, settings.LookSwitch.SelectedIndex));
+        Assert.Equal(("30 m/s", "4×", "55°", "100%", 0), (settings.CameraSpeed.Text, settings.CameraBoost.Text, settings.CameraFieldOfView.Text, settings.CameraSensitivity.Text, settings.LookSwitch.SelectedIndex));
 
         var tab = OpenRdr2();
         tab.ShowWorld();
         var world = new WorldView { DataContext = tab };
         var window = new Window { Width = 800, Height = 600, Content = world };
         window.Show();
-        Assert.Equal((4, 1, false), (world.Viewport.Boost, world.Viewport.LookScale, world.Viewport.LookAlways));
+        Assert.Equal((4, 1, 55, false), (world.Viewport.Boost, world.Viewport.LookScale, world.Viewport.FieldOfView, world.Viewport.LookAlways));
 
         // Each part of the speed's slider multiplies: a third of it is ten times. The world open has each at once.
         settings.CameraSpeed.BeginDrag();
@@ -309,17 +309,20 @@ public sealed class WorldFaceTests : ExplorerTestBase
         settings.CameraBoost.Editor!.Text = "500";
         settings.CameraBoost.FinishTyping(true);
         Assert.Equal((100, "100×"), (CameraSettings.Boost, settings.CameraBoost.Text));
+        settings.CameraFieldOfView.StartTyping();
+        settings.CameraFieldOfView.Editor!.Text = "80";
+        settings.CameraFieldOfView.FinishTyping(true);
         settings.CameraSensitivity.StartTyping();
         settings.CameraSensitivity.Editor!.Text = "50";
         settings.CameraSensitivity.FinishTyping(true);
         settings.LookSwitch.Pick(1);
         Assert.True(CameraSettings.LookAlways);
-        Assert.Equal((100, .5f, true), (world.Viewport.Boost, world.Viewport.LookScale, world.Viewport.LookAlways));
+        Assert.Equal((100, .5f, 80, true), (world.Viewport.Boost, world.Viewport.LookScale, world.Viewport.FieldOfView, world.Viewport.LookAlways));
         settings.LookSwitch.Pick(0);
         Assert.False(world.Viewport.LookAlways);
         window.Close();
         sheet.Close();
-        foreach (string key in new[] { CameraSettings.SpeedKey, CameraSettings.BoostKey, CameraSettings.SensitivityKey, CameraSettings.LookAlwaysKey })
+        foreach (string key in new[] { CameraSettings.SpeedKey, CameraSettings.BoostKey, CameraSettings.SensitivityKey, CameraSettings.FieldOfViewKey, CameraSettings.LookAlwaysKey })
             AppSettings.Remove(key);
     }
 

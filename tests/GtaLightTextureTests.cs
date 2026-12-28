@@ -72,13 +72,13 @@ public sealed class GtaLightTextureTests
         DictionaryTexture texture = Gta5Textures.Of(Texture("proj"))!;
         LocalLight light = WorldLightBinding.ToLocal(Spot(), Matrix4x4.CreateTranslation(0, 10, 0), GtaDrawableLightRules.Of(new GtaLightValues(Vector4.Zero, 0, 0, texture)))!.Value;
         var frame = new LocalLightFrame();
-        frame.Update([light], Vector3.Zero, Vector3.UnitY, .1f, 1, Vector3.Zero, 12, 0, t => ReferenceEquals(t, texture) ? 5 : -1);
+        frame.Update([light], Vector3.Zero, Vector3.UnitY, .1f, OrbitCamera.UsualTanHalf, 1, Vector3.Zero, 12, 0, t => ReferenceEquals(t, texture) ? 5 : -1);
         ReadOnlySpan<float> packed = MemoryMarshal.Cast<byte, float>(frame.LightData);
         Assert.Equal(new Vector4(0, 1, 0, 6), new Vector4(packed[24], packed[25], packed[26], packed[27]));
         // No layer for it, or no way to give one: lit plain.
-        frame.Update([light], Vector3.Zero, Vector3.UnitY, .1f, 1, Vector3.Zero, 12, 0, _ => -1);
+        frame.Update([light], Vector3.Zero, Vector3.UnitY, .1f, OrbitCamera.UsualTanHalf, 1, Vector3.Zero, 12, 0, _ => -1);
         Assert.Equal(0, MemoryMarshal.Cast<byte, float>(frame.LightData)[27]);
-        frame.Update([light], Vector3.Zero, Vector3.UnitY, .1f, 1, Vector3.Zero, 12, 0);
+        frame.Update([light], Vector3.Zero, Vector3.UnitY, .1f, OrbitCamera.UsualTanHalf, 1, Vector3.Zero, 12, 0);
         Assert.Equal(0, MemoryMarshal.Cast<byte, float>(frame.LightData)[27]);
     }
 

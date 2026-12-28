@@ -49,7 +49,7 @@ internal sealed class GtaLodLightFrame
     /// The lights in view for a camera at <paramref name="eye"/>, relative to <paramref name="relativeTo"/>, but those
     /// where one of <paramref name="drawn"/> (the frame's local lights) is.
     /// </summary>
-    internal void Update(IReadOnlyList<LocalLight> lights, Vector3 eye, Vector3 forward, float near, float aspect, Vector3 relativeTo,
+    internal void Update(IReadOnlyList<LocalLight> lights, Vector3 eye, Vector3 forward, float near, float tanHalf, float aspect, Vector3 relativeTo,
         ReadOnlySpan<LocalLight> drawn = default)
     {
         Count = 0;
@@ -62,7 +62,7 @@ internal sealed class GtaLodLightFrame
             takenMin = Vector3.Min(takenMin, light.Position - margin);
             takenMax = Vector3.Max(takenMax, light.Position + margin);
         }
-        clusters.Begin(OrbitCamera.TanHalf, aspect);
+        clusters.Begin(tanHalf, aspect);
         int points = 0, capsules = 0;
         Vector3 right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitZ)), up = Vector3.Cross(right, forward);
         Span<float> data = MemoryMarshal.Cast<byte, float>(lightData.AsSpan());
@@ -74,7 +74,7 @@ internal sealed class GtaLodLightFrame
                 || light.Type == LocalLightType.Capsule && capsules == GtaLodLightSelection.CapsuleCapacity)
                 continue;
             if (light.Radius <= 0 || light.Intensity <= 0 || light.Colour == Vector3.Zero || !VectorMath.IsFinite(light.Position - eye)
-                || !LocalLightFrame.Project(light, eye, forward, right, up, near, aspect, out _, out _)
+                || !LocalLightFrame.Project(light, eye, forward, right, up, near, tanHalf, aspect, out _, out _)
                 || Vector3.Clamp(light.Position, takenMin, takenMax) == light.Position && GtaCoronas.IsSceneLight(taken, light.Position))
                 continue;
             if (light.Type == LocalLightType.Point)

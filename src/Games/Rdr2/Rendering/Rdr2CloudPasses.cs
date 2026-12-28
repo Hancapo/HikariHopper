@@ -223,8 +223,8 @@ internal sealed class Rdr2CloudPasses : IDisposable
             valid = false;
         write(values);
         frame++;
-        Vector4 forward = new(camera.Forward, 0), right = new(camera.Right / (renderer.Aspect * OrbitCamera.TanHalf), 0), up = new(camera.Up / OrbitCamera.TanHalf, 0);
-        float kept = !valid ? 0 : hours != hoursBefore ? KeptChanging : camera.Eye != eyeBefore || forward != cameraBefore[0] ? KeptMoving : Kept;
+        Vector4 forward = new(camera.Forward, 0), right = new(camera.Right / (renderer.Aspect * camera.TanHalf), 0), up = new(camera.Up / camera.TanHalf, 0);
+        float kept = !valid ? 0 : hours != hoursBefore ? KeptChanging : camera.Eye != eyeBefore || forward != cameraBefore[0] || right != cameraBefore[1] ? KeptMoving : Kept;
         values[Frame] = values[Frame] with { Z = frame % 1024 * .61803399f % 1, W = kept };
         cameraBefore.CopyTo(values, Frame + 1);
         values[Frame + 4] = new Vector4(camera.Eye - eyeBefore, 0);

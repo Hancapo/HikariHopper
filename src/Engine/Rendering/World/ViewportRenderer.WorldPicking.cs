@@ -218,7 +218,7 @@ internal sealed unsafe partial class ViewportRenderer
     private HashSet<WorldAssetKey> AssetsUnder(int x, int y)
     {
         (Vector3 eye, Vector3 direction) = sceneCamera.Ray(x, y, width, height);
-        float pixel = 2 * OrbitCamera.TanHalf / height;
+        float pixel = 2 * sceneCamera.TanHalf / height;
         var under = new HashSet<WorldAssetKey>();
         WorldCullSet set = worldCull;
         for (int n = 0; n < set.Nodes.Length; n++)

@@ -68,7 +68,7 @@ internal sealed unsafe partial class ViewportRenderer
         IReadOnlyList<LocalLight> lights = worldShown ? localLights : surfaceVertices is not null ? ModelLights() : [];
         float near = worldShown ? WorldShadowCascades.Near : OrbitCamera.NearPlane;
         System.Numerics.Vector3 relativeTo = worldShown ? Camera.Eye : origin;
-        localLightFrame.Update(lights, Camera.Eye, Camera.Forward, near, Aspect, relativeTo, Hours, FlashMilliseconds, textureLayer);
+        localLightFrame.Update(lights, Camera.Eye, Camera.Forward, near, Camera.TanHalf, Aspect, relativeTo, Hours, FlashMilliseconds, textureLayer);
         // A world's once they have their shadows (DrawLocalShadows).
         if (localLightFrame.Count > 0 && !worldShown)
             queue.WriteBuffer(localLightBuffer, 0, localLightFrame.LightData[..(localLightFrame.Count * LocalLightFrame.Bytes)]);

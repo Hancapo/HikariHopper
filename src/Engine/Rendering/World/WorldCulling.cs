@@ -353,8 +353,8 @@ internal static class WorldCulling
             var uz = Vector256.Create(frustum.Up.Z);
             var horizontal = Vector256.Create(frustum.Horizontal);
             var horizontalRadius = Vector256.Create(frustum.HorizontalRadius);
-            var vertical = Vector256.Create(CameraFrustum.Vertical);
-            var verticalRadius = Vector256.Create(CameraFrustum.VerticalRadius);
+            var vertical = Vector256.Create(frustum.Vertical);
+            var verticalRadius = Vector256.Create(frustum.VerticalRadius);
             var far = Vector256.Create(CameraFrustum.Far);
             for (; i + Vector256<float>.Count <= end; i += Vector256<float>.Count)
             {
@@ -516,14 +516,12 @@ internal static class WorldLodSelection
     }
 }
 
-/// <summary>The camera's view as a sphere test (RedFury's, copied): the viewer's 55° field of view, out to 30 km.</summary>
+/// <summary>The camera's view as a sphere test (RedFury's, copied): its field of view, out to 30 km.</summary>
 internal readonly struct CameraFrustum
 {
     private readonly Vector3 position, forward, right, up;
-    private readonly float horizontal, horizontalRadius;
+    private readonly float horizontal, horizontalRadius, vertical, verticalRadius;
 
-    internal static readonly float Vertical = OrbitCamera.TanHalf;
-    internal static readonly float VerticalRadius = MathF.Sqrt(1 + Vertical * Vertical);
     internal const float Far = 30000;
 
     internal Vector3 Forward => forward;
@@ -531,14 +529,18 @@ internal readonly struct CameraFrustum
     internal Vector3 Up => up;
     internal float Horizontal => horizontal;
     internal float HorizontalRadius => horizontalRadius;
+    internal float Vertical => vertical;
+    internal float VerticalRadius => verticalRadius;
 
-    internal CameraFrustum(Vector3 position, Vector3 forward, float aspect)
+    internal CameraFrustum(Vector3 position, Vector3 forward, float tanHalf, float aspect)
     {
         this.position = position;
         this.forward = forward;
         right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitZ));
         up = Vector3.Cross(right, forward);
-        horizontal = Vertical * Math.Max(1, aspect);
+        vertical = tanHalf;
+        verticalRadius = MathF.Sqrt(1 + vertical * vertical);
+        horizontal = vertical * Math.Max(1, aspect);
         horizontalRadius = MathF.Sqrt(1 + horizontal * horizontal);
     }
 
@@ -549,6 +551,6 @@ internal readonly struct CameraFrustum
         if (z < -radius || z > Far + radius)
             return false;
         return Math.Abs(Vector3.Dot(delta, right)) <= Math.Max(0, z) * horizontal + radius * horizontalRadius
-            && Math.Abs(Vector3.Dot(delta, up)) <= Math.Max(0, z) * Vertical + radius * VerticalRadius;
+            && Math.Abs(Vector3.Dot(delta, up)) <= Math.Max(0, z) * vertical + radius * verticalRadius;
     }
 }

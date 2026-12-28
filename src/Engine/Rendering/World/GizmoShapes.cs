@@ -25,7 +25,7 @@ internal static class GizmoShapes
     public static float LengthAt(Vector3 origin, OrbitCamera camera, float height)
     {
         float depth = Math.Max(Vector3.Dot(origin - camera.Eye, camera.Forward), OrbitCamera.NearPlane * 10);
-        return depth * OrbitCamera.TanHalf * 2 * ScreenLength / Math.Max(height, 1);
+        return depth * camera.TanHalf * 2 * ScreenLength / Math.Max(height, 1);
     }
 
     /// <summary>A transform's axes: the world's, or with <paramref name="local"/> its own, each of unit length.</summary>

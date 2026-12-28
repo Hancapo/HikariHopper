@@ -97,12 +97,12 @@ public sealed class GtaLightFlashTests
         LocalLight light = WorldLightBinding.ToLocal(definition, Matrix4x4.CreateTranslation(0, 10, 0), GtaDrawableLightRules.Of(new GtaLightValues(Vector4.Zero, 0, 0)))!.Value;
         Assert.Equal(LightFlash.OnceSecond, light.Flashiness);
         var frame = new LocalLightFrame();
-        frame.Update([light], Vector3.Zero, Vector3.UnitY, .1f, 1, Vector3.Zero, 12, 0);
+        frame.Update([light], Vector3.Zero, Vector3.UnitY, .1f, OrbitCamera.UsualTanHalf, 1, Vector3.Zero, 12, 0);
         Assert.Equal(0, frame.Count);
-        frame.Update([light], Vector3.Zero, Vector3.UnitY, .1f, 1, Vector3.Zero, 12, 600);
+        frame.Update([light], Vector3.Zero, Vector3.UnitY, .1f, OrbitCamera.UsualTanHalf, 1, Vector3.Zero, 12, 600);
         Assert.Equal(1, frame.Count);
         Assert.Equal(4, MemoryMarshal.Cast<byte, float>(frame.LightData)[4]);
-        frame.Update([light with { Flashiness = LightFlash.Candle }], Vector3.Zero, Vector3.UnitY, .1f, 1, Vector3.Zero, 12, 33 * 1000);
+        frame.Update([light with { Flashiness = LightFlash.Candle }], Vector3.Zero, Vector3.UnitY, .1f, OrbitCamera.UsualTanHalf, 1, Vector3.Zero, 12, 33 * 1000);
         Assert.Equal(4 * (new GameRandom(1000).NextFloat() * .15f + .85f), MemoryMarshal.Cast<byte, float>(frame.LightData)[4], 5);
     }
 

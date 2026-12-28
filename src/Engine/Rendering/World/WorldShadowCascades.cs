@@ -59,7 +59,7 @@ internal static class WorldShadowCascades
 
     /// <summary>The cascades for a camera at <paramref name="eye"/> (render space's origin) looking along <paramref name="forward"/>.</summary>
     /// <param name="resolution">The shadow map's size, in texels.</param>
-    internal static ShadowCascade[] Compute(Vector3 eye, Vector3 forward, float aspect, Vector3 sun, int resolution)
+    internal static ShadowCascade[] Compute(Vector3 eye, Vector3 forward, float tanHalf, float aspect, Vector3 sun, int resolution)
     {
         sun = Vector3.Normalize(sun);
         float[] splits = SliceEnds;
@@ -67,7 +67,7 @@ internal static class WorldShadowCascades
         Vector3 hint = MathF.Abs(sun.Z) > .99f ? Vector3.UnitY : Vector3.UnitZ;
         Vector3 lightRight = Vector3.Normalize(Vector3.Cross(lightForward, hint));
         Vector3 lightUp = Vector3.Cross(lightRight, lightForward);
-        float k2 = OrbitCamera.TanHalf * OrbitCamera.TanHalf * (1 + aspect * aspect);
+        float k2 = tanHalf * tanHalf * (1 + aspect * aspect);
         var result = new ShadowCascade[Count];
         for (int c = 0; c < Count; c++)
         {
@@ -113,7 +113,7 @@ internal static class WorldShadowCascades
     /// everything drawn in the slice finds its shadow in it, however long ago it was cast.
     /// </summary>
     /// <param name="right">The camera's right and <paramref name="up"/>, as its forward, of length one.</param>
-    internal static bool Covers(ShadowCascade cascade, int index, Vector3 forward, Vector3 right, Vector3 up, float aspect, int resolution)
+    internal static bool Covers(ShadowCascade cascade, int index, Vector3 forward, Vector3 right, Vector3 up, float tanHalf, float aspect, int resolution)
     {
         float[] splits = SliceEnds;
         // What a pixel reads round its own place: the filter's taps, and its offset along the normal.
@@ -121,7 +121,7 @@ internal static class WorldShadowCascades
         // The nearest slice from the camera itself.
         for (int end = 0; end < 2; end++)
         {
-            float distance = end == 1 ? splits[index] : index == 0 ? 0 : splits[index - 1], half = distance * OrbitCamera.TanHalf;
+            float distance = end == 1 ? splits[index] : index == 0 ? 0 : splits[index - 1], half = distance * tanHalf;
             for (int corner = 0; corner < 4; corner++)
             {
                 Vector3 point = forward * distance + right * (half * aspect * ((corner & 1) * 2 - 1)) + up * (half * ((corner & 2) - 1));

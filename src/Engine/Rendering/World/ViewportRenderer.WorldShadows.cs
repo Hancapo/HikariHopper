@@ -51,7 +51,7 @@ internal sealed unsafe partial class ViewportRenderer
             shadowCastInto = shadowMap;
             shadowsValid = false;
         }
-        ShadowCascade[] fitted = WorldShadowCascades.Compute(eye, forward, Aspect, key.Direction, ShadowResolution);
+        ShadowCascade[] fitted = WorldShadowCascades.Compute(eye, forward, Camera.TanHalf, Aspect, key.Direction, ShadowResolution);
         if (worldShadowDirty)
         {
             Array.Fill(shadowStale, true);
@@ -97,7 +97,7 @@ internal sealed unsafe partial class ViewportRenderer
 
         // Whether a cascade can miss its turn: cast lately, and all of its slice is in it still.
         bool Good(int c) => shadowClock - shadowRenderedAt[c] < WorldShadowCascades.GoodFor(c)
-            && WorldShadowCascades.Covers(shadowRendered[c].Relocate(eye - shadowRenderedOrigin[c]), c, forward, right, up, Aspect, ShadowResolution);
+            && WorldShadowCascades.Covers(shadowRendered[c].Relocate(eye - shadowRenderedOrigin[c]), c, forward, right, up, Camera.TanHalf, Aspect, ShadowResolution);
     }
 
     // Whether a cascade holds a placement moved since the last frame, where it was or where it is: it's cast now, whatever

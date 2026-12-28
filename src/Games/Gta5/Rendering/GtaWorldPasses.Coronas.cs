@@ -226,7 +226,7 @@ internal sealed partial class GtaWorldPasses
         }
         Vector3 eye = renderer.Camera.Eye;
         float ground = data.HeightMap?.MinimumInterpolated(eye.X, eye.Y) ?? 0;
-        GtaCoronas.Write(coronaValues, data.Visuals, renderer.Hours, renderer.Camera.Right, renderer.Camera.Up, renderer.Camera.Forward, OrbitCamera.TanHalf, renderer.Aspect, renderer.HdrWidth,
+        GtaCoronas.Write(coronaValues, data.Visuals, renderer.Hours, renderer.Camera.Right, renderer.Camera.Up, renderer.Camera.Forward, renderer.Camera.TanHalf, renderer.Aspect, renderer.HdrWidth,
             renderer.SceneTime.TotalSeconds, MathF.Max(0, eye.Z - ground), coronaCount, renderer.TimecycleSample);
         queue.WriteBuffer(coronaUniforms!, 0, (ReadOnlySpan<Vector4>)coronaValues);
         Span<float> lightsOn = coronaLightValues.AsSpan(0, coronaCount);

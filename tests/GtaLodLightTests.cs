@@ -96,12 +96,12 @@ public sealed class GtaLodLightTests
         // Looking north from the origin: 600 points behind the camera, then 600 ahead; the cap of 512 points is the view's.
         List<LocalLight> lights = [.. Enumerable.Range(0, 600).Select(i => Point(new Vector3(i % 30 - 15, -50 - i / 30, 0))),
             .. Enumerable.Range(0, 600).Select(i => Point(new Vector3(i % 30 - 15, 50 + i / 30, 0)))];
-        frame.Update(lights, Vector3.Zero, Vector3.UnitY, .1f, 2, Vector3.Zero);
+        frame.Update(lights, Vector3.Zero, Vector3.UnitY, .1f, OrbitCamera.UsualTanHalf, 2, Vector3.Zero);
         Assert.Equal(GtaLodLightSelection.PointCapacity, frame.Count);
         // One ahead, where the frame draws its model's own light: left out.
-        frame.Update([Point(new Vector3(0, 50, 0))], Vector3.Zero, Vector3.UnitY, .1f, 2, Vector3.Zero, [Point(new Vector3(.02f, 50, 0))]);
+        frame.Update([Point(new Vector3(0, 50, 0))], Vector3.Zero, Vector3.UnitY, .1f, OrbitCamera.UsualTanHalf, 2, Vector3.Zero, [Point(new Vector3(.02f, 50, 0))]);
         Assert.Equal(0, frame.Count);
-        frame.Update([Point(new Vector3(0, 50, 0))], Vector3.Zero, Vector3.UnitY, .1f, 2, Vector3.Zero, [Point(new Vector3(9, 50, 0))]);
+        frame.Update([Point(new Vector3(0, 50, 0))], Vector3.Zero, Vector3.UnitY, .1f, OrbitCamera.UsualTanHalf, 2, Vector3.Zero, [Point(new Vector3(9, 50, 0))]);
         Assert.Equal(1, frame.Count);
     }
 
@@ -118,7 +118,7 @@ public sealed class GtaLodLightTests
     {
         var frame = new GtaLodLightFrame();
         // Both straight ahead, one 10 m away, one 1 km: the same tile, but not the same slice.
-        frame.Update([Point(new Vector3(0, 10, 0)), Point(new Vector3(0, 1000, 0))], Vector3.Zero, Vector3.UnitY, .1f, 2, Vector3.Zero);
+        frame.Update([Point(new Vector3(0, 10, 0)), Point(new Vector3(0, 1000, 0))], Vector3.Zero, Vector3.UnitY, .1f, OrbitCamera.UsualTanHalf, 2, Vector3.Zero);
         Assert.Equal([0u], Cluster(frame, 10));
         Assert.Equal([1u], Cluster(frame, 1000));
         Assert.Empty(Cluster(frame, 100));
@@ -131,7 +131,7 @@ public sealed class GtaLodLightTests
         // Spots round the camera reaching everything in view, far more places than there's room for.
         List<LocalLight> lights = [.. Enumerable.Range(0, 40).Select(i => new LocalLight(LocalLightType.Spot, new Vector3(i * .1f, 5, 0),
             Vector3.One, 10, 20000, Vector3.UnitY, .5f, .4f, 1))];
-        frame.Update(lights, Vector3.Zero, Vector3.UnitY, .1f, 2, Vector3.Zero);
+        frame.Update(lights, Vector3.Zero, Vector3.UnitY, .1f, OrbitCamera.UsualTanHalf, 2, Vector3.Zero);
         Assert.True(frame.Wanted > GtaLodLightFrame.IndexCapacity);
         ReadOnlySpan<uint> data = frame.TileData;
         for (int cluster = 0; cluster < GtaLodLightFrame.Clusters; cluster++)

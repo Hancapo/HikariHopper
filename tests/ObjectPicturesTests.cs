@@ -57,7 +57,7 @@ public sealed class ObjectPicturesTests : IDisposable
                 Vector3 to = vertex.Position + scene.Origin - camera.Eye;
                 float depth = Vector3.Dot(to, camera.Forward);
                 Assert.True(depth > camera.Near, $"{size}: {depth}");
-                furthest = Math.Max(furthest, Math.Max(Math.Abs(Vector3.Dot(to, camera.Right)), Math.Abs(Vector3.Dot(to, camera.Up))) / depth / OrbitCamera.TanHalf);
+                furthest = Math.Max(furthest, Math.Max(Math.Abs(Vector3.Dot(to, camera.Right)), Math.Abs(Vector3.Dot(to, camera.Up))) / depth / OrbitCamera.UsualTanHalf);
             }
             Assert.InRange(furthest, .85f, .92f);
         }

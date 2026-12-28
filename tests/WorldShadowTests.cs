@@ -26,15 +26,17 @@ public sealed class WorldShadowTests
     }
 
     [Theory]
-    [InlineData(0f, .3f)]
-    [InlineData(2f, -.9f)]
-    [InlineData(-1f, 0f)]
-    public void Each_cascade_holds_its_whole_slice_of_the_view(float yaw, float pitch)
+    [InlineData(0f, .3f, OrbitCamera.UsualFieldOfView)]
+    [InlineData(2f, -.9f, OrbitCamera.UsualFieldOfView)]
+    [InlineData(-1f, 0f, OrbitCamera.UsualFieldOfView)]
+    [InlineData(2f, -.9f, 20f)]
+    [InlineData(-1f, 0f, 110f)]
+    public void Each_cascade_holds_its_whole_slice_of_the_view(float yaw, float pitch, float fieldOfView)
     {
+        float tangent = new OrbitCamera { FieldOfView = fieldOfView }.TanHalf;
         var forward = new Vector3(MathF.Cos(pitch) * MathF.Cos(yaw), MathF.Cos(pitch) * MathF.Sin(yaw), MathF.Sin(pitch));
-        ShadowCascade[] cascades = WorldShadowCascades.Compute(new Vector3(2483, -1298, 56), forward, Aspect, Sun, 2048);
+        ShadowCascade[] cascades = WorldShadowCascades.Compute(new Vector3(2483, -1298, 56), forward, tangent, Aspect, Sun, 2048);
         Vector3 right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitZ)), up = Vector3.Cross(right, forward);
-        float tangent = OrbitCamera.TanHalf;
         for (int c = 0; c < cascades.Length; c++)
         {
             float near = c == 0 ? WorldShadowCascades.Near : cascades[c - 1].Split, far = cascades[c].Split;
@@ -60,7 +62,7 @@ public sealed class WorldShadowTests
     public void The_cascades_snap_to_a_texel_grid_fixed_in_the_world_as_the_camera_moves()
     {
         foreach (Vector3 eye in new[] { new Vector3(2483, -1298, 56), new Vector3(2483.013f, -1297.991f, 56.004f), new Vector3(2490.7f, -1301.2f, 57) })
-            foreach (ShadowCascade cascade in WorldShadowCascades.Compute(eye, Vector3.Normalize(new Vector3(1, .3f, -.2f)), Aspect, Sun, 2048))
+            foreach (ShadowCascade cascade in WorldShadowCascades.Compute(eye, Vector3.Normalize(new Vector3(1, .3f, -.2f)), OrbitCamera.UsualTanHalf, Aspect, Sun, 2048))
             {
                 // CreateLookAt keeps the light's axes in the matrix's columns.
                 var right = new Vector3(cascade.View.M11, cascade.View.M21, cascade.View.M31);
@@ -107,18 +109,18 @@ public sealed class WorldShadowTests
             {
                 // Turned and moved further each step from where it was cast.
                 (Vector3 forward, _, _) = Looking(.4f);
-                ShadowCascade cast = WorldShadowCascades.Compute(eye, forward, Aspect, Sun, 4096)[c];
+                ShadowCascade cast = WorldShadowCascades.Compute(eye, forward, OrbitCamera.UsualTanHalf, Aspect, Sun, 4096)[c];
                 Vector3 moved = new(step * .3f, step * -.2f, step * .02f);
                 (Vector3 now, Vector3 right, Vector3 up) = Looking(.4f + step * .02f);
                 ShadowCascade seen = cast.Relocate(moved);
-                bool covers = WorldShadowCascades.Covers(seen, c, now, right, up, Aspect, 4096);
+                bool covers = WorldShadowCascades.Covers(seen, c, now, right, up, OrbitCamera.UsualTanHalf, Aspect, 4096);
                 float near = c == 0 ? 0 : WorldShadowCascades.Splits(.5f, 500)[c - 1], far = cast.Split;
                 bool all = true;
                 foreach (float distance in new[] { near, (near + far) / 2, far })
                     foreach (float x in new[] { -1f, -.5f, 0, .5f, 1 })
                         foreach (float y in new[] { -1f, 0, 1 })
                         {
-                            Vector3 point = now * distance + right * (x * distance * OrbitCamera.TanHalf * Aspect) + up * (y * distance * OrbitCamera.TanHalf);
+                            Vector3 point = now * distance + right * (x * distance * OrbitCamera.UsualTanHalf * Aspect) + up * (y * distance * OrbitCamera.UsualTanHalf);
                             Vector3 clip = Vector3.Transform(point, seen.ViewProjection);
                             all &= MathF.Abs(clip.X) < 1 && MathF.Abs(clip.Y) < 1 && clip.Z is > 0 and < 1;
                         }
@@ -140,7 +142,7 @@ public sealed class WorldShadowTests
     public void A_cascade_moved_to_a_new_camera_reads_the_same_point_of_the_world()
     {
         Vector3 first = new(2483, -1298, 56), second = new(2490.5f, -1301.25f, 57.5f), world = new(2500, -1290, 50);
-        foreach (ShadowCascade cascade in WorldShadowCascades.Compute(first, Vector3.Normalize(new Vector3(1, .3f, -.2f)), Aspect, Sun, 2048))
+        foreach (ShadowCascade cascade in WorldShadowCascades.Compute(first, Vector3.Normalize(new Vector3(1, .3f, -.2f)), OrbitCamera.UsualTanHalf, Aspect, Sun, 2048))
         {
             ShadowCascade moved = cascade.Relocate(second - first);
             Vector4 expected = Vector4.Transform(new Vector4(world - first, 1), cascade.ViewProjection);

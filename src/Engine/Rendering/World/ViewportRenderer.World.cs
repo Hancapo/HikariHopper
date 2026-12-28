@@ -1167,7 +1167,7 @@ internal sealed unsafe partial class ViewportRenderer
             worldNodeAssetsDirty = false;
             worldCastersRevision++;
         }
-        var frustum = new CameraFrustum(eye, forward, Aspect);
+        var frustum = new CameraFrustum(eye, forward, Camera.TanHalf, Aspect);
         // The camera's frustum and each cascade are volumes of their own, culled at once. Casters are culled against
         // their cascade's light volume, not the camera: what's behind or beside the view still shadows what's in it.
         // Only the cascades rendered this frame are culled; the others hold no lists until they're due again.

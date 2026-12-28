@@ -195,7 +195,7 @@ public sealed class LocalLightShadowTests
             float Red(Vector3 at)
             {
                 Vector3 way = at - renderer.Camera.Eye;
-                float along = Vector3.Dot(way, renderer.Camera.Forward) * OrbitCamera.TanHalf;
+                float along = Vector3.Dot(way, renderer.Camera.Forward) * OrbitCamera.UsualTanHalf;
                 return GtaCoronaTests.HdrRed(gpu, renderer, (int)((Vector3.Dot(way, renderer.Camera.Right) / along * .25f + .5f) * 64),
                     (int)((.5f - Vector3.Dot(way, renderer.Camera.Up) / along * .5f) * 32));
             }

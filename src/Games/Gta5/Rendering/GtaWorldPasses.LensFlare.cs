@@ -286,7 +286,7 @@ internal sealed partial class GtaWorldPasses
         Vector3 sun = skyValues[12].AsVector3();
         float radius = state.VisibilityRadius(skyValues[6].W);
         float aspect = renderer.Aspect;
-        var view = new GtaLensFlareView(renderer.SceneView.ViewProjection, renderer.Origin, renderer.Camera.Eye, renderer.Camera.Forward, OrbitCamera.TanHalf * aspect, aspect, renderer.HdrWidth);
+        var view = new GtaLensFlareView(renderer.SceneView.ViewProjection, renderer.Origin, renderer.Camera.Eye, renderer.Camera.Forward, renderer.Camera.TanHalf * aspect, aspect, renderer.HdrWidth);
         // The count goes by the disc as it was on its own frame (the target's size may have changed since).
         float expected = GtaLensFlareState.ExpectedPixels(sun, radius, view);
         if (flareResultFrame >= 0)

@@ -428,7 +428,7 @@ internal sealed unsafe partial class ViewportRenderer
         Vector3 forward = Camera.Forward;
         float aspect = height > 0 ? (float)width / height : 1;
         // How far a slice's corners are from its middle line, per metre along it.
-        float spread = OrbitCamera.TanHalf * MathF.Sqrt(1 + aspect * aspect);
+        float spread = Camera.TanHalf * MathF.Sqrt(1 + aspect * aspect);
         float reach = Math.Max(eye.Length() + radius, .5f);
         float near = Math.Clamp(eye.Length() - radius, reach * .002f, reach * .5f);
         Vector3 up = MathF.Abs(sun.Z) > .99f ? Vector3.UnitY : Vector3.UnitZ;

@@ -86,7 +86,7 @@ internal sealed class GtaWorldIndex : WorldIndex
             return false;
         place.ClearRooms();
         zones.Evaluate(camera.Eye, hours, place);
-        rooms?.Evaluate(camera.Eye, camera.Right, camera.Up, camera.Forward, HikariHopper.Rendering.OrbitCamera.TanHalf * new Vector2(aspect, 1), place);
+        rooms?.Evaluate(camera.Eye, camera.Right, camera.Up, camera.Forward, camera.TanHalf * new Vector2(aspect, 1), place);
         // What only interiors take changes nothing where none is in view.
         if (place.Rooms.Count == 0)
             place.InteriorModifiers.Clear();

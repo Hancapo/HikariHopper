@@ -253,7 +253,7 @@ internal sealed partial class GtaWorldPasses
         if (trafficData is { } traffic && trafficBuffer is not null && others > 0)
         {
             Vector3 right = renderer.Camera.Right, up = renderer.Camera.Up, forward = renderer.Camera.Forward;
-            float tanY = OrbitCamera.TanHalf, tanX = tanY * renderer.Aspect;
+            float tanY = renderer.Camera.TanHalf, tanX = tanY * renderer.Aspect;
             // A sphere the view can see: in front of the camera and within the frustum's sides, widened by its radius.
             bool InView(Vector3 centre, float radius)
             {
@@ -294,7 +294,7 @@ internal sealed partial class GtaWorldPasses
         if (trafficLights.Count > 0)
         {
             trafficGroup ??= Group(trafficUniforms!, trafficBuffer!, (ulong)GtaTrafficLights.Capacity * GtaDistantLights.Light.Bytes);
-            WriteTrafficFrame(trafficValues, visuals, renderer.Hours, eye, renderer.Camera.Right, renderer.Camera.Up, renderer.Camera.Forward, OrbitCamera.TanHalf * renderer.Aspect,
+            WriteTrafficFrame(trafficValues, visuals, renderer.Hours, eye, renderer.Camera.Right, renderer.Camera.Up, renderer.Camera.Forward, renderer.Camera.TanHalf * renderer.Aspect,
                 renderer.SceneTime.TotalMilliseconds, renderer.TimecycleSample);
             queue.WriteBuffer(trafficUniforms!, 0, (ReadOnlySpan<Vector4>)trafficValues);
             queue.WriteBuffer(trafficBuffer!, 0, MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(trafficLights)));
@@ -305,7 +305,7 @@ internal sealed partial class GtaWorldPasses
         if (distantRuns.Count > 0)
         {
             distantGroup ??= Group(distantUniforms!, distantLights!, (ulong)distantData!.Lights.Length * GtaDistantLights.Light.Bytes);
-            WriteDistantFrame(distantValues, visuals, renderer.Hours, eye, renderer.Camera.Right, renderer.Camera.Up, renderer.Camera.Forward, OrbitCamera.TanHalf * renderer.Aspect,
+            WriteDistantFrame(distantValues, visuals, renderer.Hours, eye, renderer.Camera.Right, renderer.Camera.Up, renderer.Camera.Forward, renderer.Camera.TanHalf * renderer.Aspect,
                 renderer.SceneTime.TotalMilliseconds, renderer.TimecycleSample);
             queue.WriteBuffer(distantUniforms!, 0, (ReadOnlySpan<Vector4>)distantValues);
             pass.SetBindGroup(1, distantGroup);

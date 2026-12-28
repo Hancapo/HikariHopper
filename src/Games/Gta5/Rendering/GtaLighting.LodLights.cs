@@ -29,7 +29,7 @@ internal sealed partial class GtaLighting
     internal override void LocalLightsLaidOut(ReadOnlySpan<LocalLight> drawn, float near, Vector3 relativeTo)
     {
         OrbitCamera camera = renderer.Camera;
-        lodLightFrame.Update(renderer.WorldShown ? lodLights : [], camera.Eye, camera.Forward, near, renderer.Aspect, relativeTo, drawn);
+        lodLightFrame.Update(renderer.WorldShown ? lodLights : [], camera.Eye, camera.Forward, near, camera.TanHalf, renderer.Aspect, relativeTo, drawn);
         if (lodLightFrame.Count > 0)
             queue.WriteBuffer(lodLightBuffer, 0, lodLightFrame.LightData[..(lodLightFrame.Count * LocalLightFrame.Bytes)]);
         queue.WriteBuffer(lodLightTiles, 0, MemoryMarshal.AsBytes(lodLightFrame.TileData));

@@ -161,7 +161,7 @@ internal sealed unsafe partial class ViewportRenderer
             localShadows.Clear();
         else
         {
-            localShadows.Pick(lights, Camera.Eye, OrbitCamera.TanHalf * Aspect);
+            localShadows.Pick(lights, Camera.Eye, Camera.TanHalf * Aspect);
             if (localShadows.Wanted.Count > 0)
             {
                 CreateLocalShadows();
