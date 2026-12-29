@@ -35,6 +35,9 @@ internal sealed class MapsPanel : Border
     private readonly AvaloniaList<MapLine> lines = [];
     private readonly HashSet<EditedMap> closed = new(ReferenceEqualityComparer.Instance);
     private readonly StackPanel none;
+    // What's wrong with the name being typed, under its row and over those after it.
+    private readonly Border problem;
+    private readonly ScrollViewer scroller;
     private MapEdits? maps;
 
     // The line the keyboard is at, and the one a range picked with Shift starts from.
@@ -82,7 +85,7 @@ internal sealed class MapsPanel : Border
             ItemTemplate = new FuncDataTemplate<MapLine>((_, _) => new MapRow(), supportsRecycling: true),
         };
         AutomationProperties.SetName(list, "Maps");
-        var scroller = new ScrollViewer
+        scroller = new ScrollViewer
         {
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
             Margin = new Thickness(0, 0, 0, 6),
@@ -108,7 +111,21 @@ internal sealed class MapsPanel : Border
                 },
             },
         };
-        Child = new DockPanel { Children = { top, new Panel { Children = { scroller, none } } } };
+        problem = new Border
+        {
+            IsVisible = false,
+            IsHitTestVisible = false,
+            Background = Ui.Theme.InsetBg,
+            BorderBrush = Ui.Theme.Error,
+            BorderThickness = new Thickness(1),
+            CornerRadius = Ui.Theme.ItemCorner,
+            Padding = new Thickness(8, 4),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = new TextBlock { FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.Text, TextWrapping = TextWrapping.Wrap },
+        };
+        scroller.ScrollChanged += (_, _) => PlaceProblem();
+        Child = new DockPanel { Children = { top, new Panel { ClipToBounds = true, Children = { scroller, none, problem } } } };
         Filter.PropertyChanged += (_, e) =>
         {
             if (e.Property == TextBox.TextProperty)
@@ -423,8 +440,15 @@ internal sealed class MapsPanel : Border
         if (map.Data is not null)
             return;
         Filter.Text = "";
+        var named = new MapLine(map, null);
+        // Gone to at once: a row still scrolling into sight is another line's before it's this one's, and its field goes with it.
+        UpdateLayout();
+        double top = lines.IndexOf(named) * RowHeight, least = top + RowHeight - scroller.Viewport.Height;
+        if (scroller.Offset.Y > top || scroller.Offset.Y < least)
+            scroller.Offset = new Vector(0, Math.Max(0, scroller.Offset.Y > top ? top : least));
+        UpdateLayout();
         Renaming = map;
-        Select(new MapLine(map, null));
+        Select(named);
         // The row's field, once it's there.
         Dispatcher.UIThread.Post(() => Rows.FirstOrDefault(row => row.Line is { Object: null } line && line.Map == map)?.FocusName(), DispatcherPriority.Loaded);
     }
@@ -451,8 +475,32 @@ internal sealed class MapsPanel : Border
 
     internal string? NameProblem(string name) => Renaming is { } map ? maps?.NameProblem(map, name.Trim().ToLowerInvariant().Replace(' ', '_')) : null;
 
+    /// <summary>What's said to be wrong with the name being typed; null for nothing.</summary>
+    internal string? ProblemSaid => problem.IsVisible ? ((TextBlock)problem.Child!).Text : null;
+
+    /// <summary>Says what's wrong with the name being typed, or nothing when it can be the map's.</summary>
+    internal void Say(string? wrong)
+    {
+        problem.IsVisible = wrong is not null;
+        ((TextBlock)problem.Child!).Text = wrong ?? "";
+        PlaceProblem();
+    }
+
+    // Under the row, or over it where there's no room below.
+    private void PlaceProblem()
+    {
+        if (!problem.IsVisible)
+            return;
+        double top = lines.TakeWhile(line => line.Object is not null || line.Map != Renaming).Count() * RowHeight - scroller.Offset.Y;
+        problem.Measure(new Size(PanelWidth - 12, double.PositiveInfinity));
+        double height = problem.DesiredSize.Height - problem.Margin.Top, under = top + RowHeight + 3;
+        problem.Margin = new Thickness(6, under + height <= scroller.Bounds.Height ? under : top - height - 3, 6, 0);
+    }
+
     private void Refresh()
     {
+        if (Renaming is null)
+            Say(null);
         foreach (MapRow row in Rows)
             row.Refresh();
     }
@@ -619,7 +667,7 @@ internal sealed class MapRow : Border
         if (Line is not { } line)
             return;
         MapsPanel? maps = Maps;
-        bool picked = maps?.IsPicked(line) == true, map = line.Object is null;
+        bool picked = maps?.IsPicked(line) == true, map = line.Object is null, typing = map && maps?.Renaming == line.Map;
         chevron.IsVisible = map && line.Map.Objects.Count > 0;
         chevron.IconName = maps?.IsOpen(line.Map) == true ? "chevron-down" : "chevron-right";
         cell.Margin = new Thickness(map ? 0 : 12, 0, 0, 0);
@@ -628,16 +676,17 @@ internal sealed class MapRow : Border
         label.Text = map ? line.Map.Name : line.Object!.Item.Name;
         label.FontWeight = map ? FontWeight.SemiBold : FontWeight.Normal;
         label.Foreground = picked || map ? Ui.Theme.Text : Ui.Theme.TextRow;
-        count.IsVisible = map;
+        count.IsVisible = map && !typing;
         count.Text = line.Map.Objects.Count.ToString("N0", CultureInfo.CurrentCulture);
-        dot.IsVisible = map && line.Map.Changed;
-        Background = picked ? Ui.Theme.SelectionWash : IsPointerOver ? Ui.Theme.HoverChrome : Brushes.Transparent;
-        BorderBrush = picked ? Ui.Theme.SelectionRing : Brushes.Transparent;
+        dot.IsVisible = map && line.Map.Changed && !typing;
         AutomationProperties.SetName(this, label.Text);
-        ShowName(map && maps?.Renaming == line.Map);
+        ShowName(typing);
+        // While its name is typed, the row is the field.
+        Background = typing ? Ui.Theme.InsetBg : picked ? Ui.Theme.SelectionWash : IsPointerOver ? Ui.Theme.HoverChrome : Brushes.Transparent;
+        BorderBrush = typing ? name!.Invalid ? Ui.Theme.Error : Ui.Theme.Accent : picked ? Ui.Theme.SelectionRing : Brushes.Transparent;
     }
 
-    // The field over the name, while it's typed.
+    // The field in the place of the name, its text just where that was, while it's typed.
     private void ShowName(bool shown)
     {
         if (shown == name is not null)
@@ -652,8 +701,10 @@ internal sealed class MapRow : Border
         }
         var field = name = new FlatTextField
         {
+            Bare = true,
             Height = 22,
-            Margin = new Thickness(2, 0),
+            Margin = label.Margin,
+            FontWeight = label.FontWeight,
             FontFamily = Ui.Theme.MonoFont,
             FontSize = Ui.Theme.SmallFontSize,
             VerticalAlignment = VerticalAlignment.Center,
@@ -666,7 +717,8 @@ internal sealed class MapRow : Border
                 return;
             string? problem = Maps?.NameProblem(field.Text ?? "");
             field.Invalid = problem is not null;
-            ThemedToolTip.Set(field, problem ?? "");
+            Maps?.Say(problem);
+            Refresh();
         };
         field.KeyDown += (_, e) =>
         {
