@@ -89,7 +89,10 @@ internal static class GtaScene
                     Matrix4x4 transform = scene.Transform;
                     if (model.SkeletonBinding.HasSkin != 0)
                         skinned |= lod == best;
-                    else if (bones is not null && model.SkeletonBinding.BoneIndex < bones.Length)
+                    // A map's own flags and awnings have the turn they're placed with in their root bone too: the world's
+                    // placement has already turned them.
+                    else if (bones is not null && model.SkeletonBinding.BoneIndex < bones.Length
+                        && (viewer || scene.Cloth is null || model.SkeletonBinding.BoneIndex != 0))
                         transform = bones[model.SkeletonBinding.BoneIndex] * scene.Transform;
                     string group = level.Count == 1 ? "" : ModelName(drawable, model, m);
                     // A fragment's skinned drawable is split by the part each triangle's bone belongs to.

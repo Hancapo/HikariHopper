@@ -9,7 +9,7 @@ namespace HikariHopper.Rendering.Cloth;
 internal readonly record struct ClothWind(Vector2 Velocity)
 {
     /// <summary>A breeze, for what has no weather of its own.</summary>
-    internal const float Breeze = 5;
+    internal const float Breeze = 3;
 
     /// <summary>The way it blows where nothing else says.</summary>
     internal static readonly Vector2 Heading = Vector2.Normalize(new Vector2(.8f, .6f));
@@ -27,8 +27,8 @@ internal readonly record struct ClothWind(Vector2 Velocity)
             return default;
         var along = new Vector3(Velocity / speed, 0);
         // The gusts come and go over several seconds, never twice the same way; the wind veers a little with them.
-        float strength = 1 + .22f * Wave(seconds, .31) + .16f * Wave(seconds, .83) + .1f * Wave(seconds, 1.97);
-        float veer = .22f * Wave(seconds, .19) + .12f * Wave(seconds, .57);
+        float strength = 1 + .14f * Wave(seconds, .31) + .1f * Wave(seconds, .83) + .05f * Wave(seconds, 1.97);
+        float veer = .16f * Wave(seconds, .19) + .07f * Wave(seconds, .57);
         (float sin, float cos) = MathF.SinCos(veer);
         along = new Vector3(along.X * cos - along.Y * sin, along.X * sin + along.Y * cos, 0);
         // How far the eddies have been carried, kept small for the waves' precision; each wave's turn on its own.
@@ -55,8 +55,8 @@ internal readonly record struct ClothWind(Vector2 Velocity)
             float first = MathF.Sin(ahead * Long + up * .9f + aside * .6f - First);
             float second = MathF.Sin(ahead * Middle - up * 2.1f + aside * 1.7f - Second);
             float third = MathF.Sin(ahead * Short + up * 3.7f - aside * 2.9f - Third);
-            float across = .3f * first + .22f * second + .12f * third, lift = .16f * second - .1f * first + .06f * third;
-            return new Vector3(Along.X - Along.Y * across, Along.Y + Along.X * across, lift) * (Speed * (1 + .12f * second));
+            float across = .2f * first + .14f * second + .07f * third, lift = .1f * second - .06f * first + .04f * third;
+            return new Vector3(Along.X - Along.Y * across, Along.Y + Along.X * across, lift) * (Speed * (1 + .08f * second));
         }
     }
 }

@@ -29,14 +29,14 @@ internal sealed class ClothMotion
     // How soon what slides along the cloth drags it along, a second; how hard the wind fills one that's blown up, and an
     // air dancer's fan it; how much still air holds back what swings slowly in it; how much heavier than a flag an air dancer
     // and canvas are to the wind; and how an air dancer dances.
-    private const float Friction = .8f, Filling = .7f, Fan = 25, Still = 1, Fanned = 5, Canvas = 4, Dance = 13;
+    private const float Friction = .8f, Filling = .7f, Fan = 25, Still = 1, Fanned = 5, Canvas = 4, Hung = 14, Caught = .25f, Dance = 5;
 
     // In still air it swings for so many steps, then loses more of its speed with each, up to so much of it.
     private const int CalmSteps = 360;
     private const float CalmLoss = 1e-4f, CalmMost = 1;
 
     // Faster than this a particle isn't carried, in metres a second.
-    private const float Fastest = 30;
+    private const float Fastest = 8;
 
     // How little it moves in a step to be at rest, and for how many of them before it's left alone.
     private const float RestSquared = 2.5e-5f * 2.5e-5f;
@@ -45,6 +45,9 @@ internal sealed class ClothMotion
     private readonly ClothSheet sheet;
     private readonly Vector3[] now, before, air, push, drawn, normals, along;
     private readonly float[] share;
+
+    // How many times a flag's weight it is to the wind, as it's placed.
+    private float toWind = 1;
     private double pending;
     private int quiet, calm;
     private bool settled, posed;
@@ -100,6 +103,8 @@ internal sealed class ClothMotion
             if (begun)
                 LeaveBehind(placement, back);
             (placed, inverse, begun) = (placement, back, true);
+            toWind = sheet.Traits.Rises ? Fanned : sheet.Hangs(Vector3.Normalize(Vector3.TransformNormal(-Vector3.UnitZ, back))) ? Hung
+                : sheet.Covers && !sheet.Traits.Light ? Canvas : sheet.Traits.Tube ? Caught : 1;
             Wake();
         }
         if (this.wind != wind)
@@ -148,9 +153,9 @@ internal sealed class ClothMotion
     {
         const float dt = (float)Step;
         ClothTraits traits = sheet.Traits;
-        // What covers a frame is canvas, several times a flag's weight.
-        // Full of a fan's air, an air dancer leans with the wind rather than lying down in it.
-        float weight = Math.Max(traits.Weight, .1f) * (traits.Rises ? Fanned : sheet.Covers ? Canvas : 1);
+        // What the wind makes of it, by what it is: full of a fan's air, an air dancer leans rather than lie down; what hangs
+        // sways about where it hangs; what covers a frame is canvas, several times a flag's weight; a windsock catches it.
+        float weight = Math.Max(traits.Weight, .1f) * toWind;
         ClothWind.Gust gust = wind.At(time);
         Vector3 fall = Vector3.TransformNormal(new Vector3(0, 0, traits.Rises ? Gravity : -Gravity) + traits.Force, inverse);
         Matrix4x4 to = placed, from = inverse;
