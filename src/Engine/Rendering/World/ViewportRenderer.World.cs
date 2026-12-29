@@ -210,7 +210,7 @@ internal sealed unsafe partial class ViewportRenderer
     private readonly List<WorldGpuAsset> listedAssets = [], gatheredAssets = [];
     private bool worldSourcesDirty = true, worldNodeAssetsDirty = true, worldVisibilityDirty = true;
     private long worldSourceBuilds, worldClock;
-    private (Vector3 Eye, Vector3 Forward, int Width, int Height, Vector3 Sun, bool Shadows) worldView;
+    private (Vector3 Eye, Vector3 Forward, float TanHalf, int Width, int Height, Vector3 Sun, bool Shadows) worldView;
     private BindGroupLayout? worldInstanceLayout, worldEmptyLayout;
     private BindGroup? worldEmptyGroup;
     private RenderPipeline? worldShadow;
@@ -1132,7 +1132,7 @@ internal sealed unsafe partial class ViewportRenderer
         if (worldSourcesDirty)
             UpdateWorldSources();
         Vector3 eye = Camera.Eye, forward = Camera.Forward;
-        var view = (eye, forward, width, height, key.Direction, shadows);
+        var view = (eye, forward, Camera.TanHalf, width, height, key.Direction, shadows);
         // A cascade due without its casters' lists forces an update that culls it.
         for (int c = 0; c < WorldShadowCascades.Count; c++)
             if (shadows && shadowRenderNow[c] && !cascadeListsValid[c])

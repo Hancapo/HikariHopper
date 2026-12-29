@@ -513,6 +513,47 @@ public sealed class WorldRenderingTests
     }
 
     [Fact]
+    public void A_camera_at_rest_sees_more_as_its_field_of_view_widens_and_less_as_it_narrows()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            HikariHopper.Gpu.Texture target = gpu.Device.CreateTexture(new HikariHopper.Gpu.TextureDescriptor
+            {
+                Usage = HikariHopper.Gpu.TextureUsage.RenderAttachment,
+                Dimension = HikariHopper.Gpu.TextureDimension.D2,
+                Size = new HikariHopper.Gpu.Extent3D(64, 32, 1),
+                Format = renderer.PresentFormat,
+                MipLevelCount = 1,
+                SampleCount = 1,
+            });
+            HikariHopper.Gpu.TextureView view = target.CreateView();
+            renderer.Resize(64, 32);
+            renderer.WorldShown = true;
+            renderer.Camera.Frame(new Vector3(0, -5, 1), 20);
+            renderer.Camera.Free = true;
+            renderer.Camera.Place(new Vector3(0, -5, 1), -MathF.PI / 2, 0);
+            var key = new HikariHopper.Rendering.World.WorldAssetKey(1, 2);
+            Assert.True(renderer.AddWorldAsset(Square(key, 1, 0, "default"), new HashSet<HikariHopper.Rendering.World.WorldAssetKey>(), long.MaxValue));
+            while (renderer.HasPendingWorldUpload)
+                renderer.ProcessWorldUploads();
+            renderer.SetWorldSelection(new HikariHopper.Rendering.World.WorldSelection([.. Enumerable.Range(0, 40).Select(i => new HikariHopper.Rendering.World.WorldLodNode(
+                new HikariHopper.Rendering.World.WorldEntityId(1, i), null, key, Matrix4x4.CreateTranslation(i, 0, 0), new Vector3(i, 0, 0), .5f, 100, 0, 0))], [key]));
+            int Seen(float fieldOfView)
+            {
+                renderer.Camera.FieldOfView = fieldOfView;
+                renderer.RenderTo(view);
+                return renderer.WorldDrawnCount;
+            }
+            int usual = Seen(OrbitCamera.UsualFieldOfView), wide = Seen(110), narrow = Seen(20);
+            Assert.True(narrow < usual && usual < wide, $"{narrow}, {usual}, {wide}");
+            Assert.Equal(usual, Seen(OrbitCamera.UsualFieldOfView));
+            target.Destroy();
+        }
+    }
+
+    [Fact]
     public void An_asset_is_drawn_in_the_passes_it_has_surfaces_for_and_leaves_with_its_draws()
     {
         GpuDevice gpu = TestGpu.Device();
