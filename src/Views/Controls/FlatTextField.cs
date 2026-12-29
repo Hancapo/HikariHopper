@@ -39,6 +39,10 @@ public class FlatTextField : TextBox
     public static readonly StyledProperty<bool> InvalidProperty =
         AvaloniaProperty.Register<FlatTextField, bool>(nameof(Invalid));
 
+    /// <summary>Only its text, with no well round it: what it's in is drawn as the field.</summary>
+    public static readonly StyledProperty<bool> BareProperty =
+        AvaloniaProperty.Register<FlatTextField, bool>(nameof(Bare));
+
     /// <summary>Qt's <c>editingFinished</c>: Return/Enter, or focus leaving the field.</summary>
     public static readonly RoutedEvent<RoutedEventArgs> EditingFinishedEvent =
         RoutedEvent.Register<FlatTextField, RoutedEventArgs>(nameof(EditingFinished), RoutingStrategies.Bubble);
@@ -97,6 +101,12 @@ public class FlatTextField : TextBox
         set => SetValue(InvalidProperty, value);
     }
 
+    public bool Bare
+    {
+        get => GetValue(BareProperty);
+        set => SetValue(BareProperty, value);
+    }
+
     /// <summary>QML <c>implicitHeight</c>: the background has none, so the field is one Qt text line tall
     /// (plus the zero vertical padding) unless a height is set.</summary>
     protected override Size MeasureOverride(Size availableSize)
@@ -121,7 +131,7 @@ public class FlatTextField : TextBox
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == LeadingIconProperty || change.Property == KeyCapProperty || change.Property == TrailingSpaceProperty)
+        if (change.Property == LeadingIconProperty || change.Property == KeyCapProperty || change.Property == TrailingSpaceProperty || change.Property == BareProperty)
             UpdatePadding();
         // Qt's TextInput moves its cursor to the end whenever the text is replaced from outside.
         if (change.Property == TextProperty && !IsKeyboardFocusWithin)
@@ -138,7 +148,7 @@ public class FlatTextField : TextBox
                 });
         }
         if (change.Property == IsPointerOverProperty || change.Property == IsKeyboardFocusWithinProperty
-            || change.Property == InvalidProperty || change.Property == LeadingIconProperty
+            || change.Property == InvalidProperty || change.Property == BareProperty || change.Property == LeadingIconProperty
             || change.Property == KeyCapProperty || change.Property == TextProperty
             || change.Property == CornerRadiusProperty || change.Property == BoundsProperty)
             Refresh();
@@ -170,9 +180,9 @@ public class FlatTextField : TextBox
         RaiseEvent(new RoutedEventArgs(EditingFinishedEvent));
     }
 
-    /// <summary>leftPadding 10 (32 with a leading icon), rightPadding 10 (40 with a key cap), no vertical padding.</summary>
+    /// <summary>leftPadding 10 (32 with a leading icon), rightPadding 10 (40 with a key cap), no vertical padding; none when bare.</summary>
     private void UpdatePadding() =>
-        Padding = new Thickness(LeadingIcon.Length == 0 ? 10 : 32, 0, (KeyCap.Length == 0 ? 10 : 40) + TrailingSpace, 0);
+        Padding = Bare ? default : new Thickness(LeadingIcon.Length == 0 ? 10 : 32, 0, (KeyCap.Length == 0 ? 10 : 40) + TrailingSpace, 0);
 
     private void Refresh()
     {
@@ -183,8 +193,9 @@ public class FlatTextField : TextBox
         // radius, so it never turns into a pill.
         double radius = Math.Min(CornerRadius.TopLeft, Math.Floor(Bounds.Height / 4));
         background.CornerRadius = new CornerRadius(Math.Max(0, radius));
-        background.Background = IsPointerOver && !focused ? HoverWell : Ui.Theme.InsetBg;
-        background.BorderBrush = Invalid
+        // A bare one's is still there for the pointer, past the text's end too.
+        background.Background = Bare ? Brushes.Transparent : IsPointerOver && !focused ? HoverWell : Ui.Theme.InsetBg;
+        background.BorderBrush = Bare ? Brushes.Transparent : Invalid
             ? Ui.Theme.Error
             : focused ? Ui.Theme.Accent
             : IsPointerOver ? Ui.Theme.Border : Ui.Theme.BorderHard;

@@ -1463,18 +1463,49 @@ public sealed class MapEditingTests : ExplorerTestBase
             Assert.Equal(2, map.Objects.Count);
 
             // Renamed in its row.
+            MapRow row = world.MapsPanel.Rows.First();
+            Point Written(Visual text) => text.TranslatePoint(new Point(0, text.Bounds.Height / 2), row)!.Value;
+            Point stood = Written(row.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "new_map"));
             world.MapsPanel.Rename(map);
             TestWait.Pump(50);
-            FlatTextField field = world.MapsPanel.Rows.First().Field!;
+            FlatTextField field = row.Field!;
             Assert.True(field.IsKeyboardFocusWithin);
+            // The row is the field, with the name where it stood, and nothing after it.
+            Assert.Equal(stood, Written(field.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().Single()));
+            Assert.Equal((Ui.Theme.InsetBg, Ui.Theme.Accent, false), (row.Background, row.BorderBrush, row.Dotted));
+            Assert.Null(world.MapsPanel.ProblemSaid);
             field.Text = "a-b";
             Assert.True(field.Invalid);
+            Assert.Equal((Ui.Theme.Error, "Use a to z, 0 to 9 and _ only"), (row.BorderBrush, world.MapsPanel.ProblemSaid));
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             Assert.Equal("new_map", map.Name);
             field.Text = "Legion bench";
+            Assert.Equal((Ui.Theme.Accent, null), (row.BorderBrush, world.MapsPanel.ProblemSaid));
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             Assert.Equal("legion_bench", map.Name);
-            Assert.Null(world.MapsPanel.Rows.First().Field);
+            Assert.Null(row.Field);
+            Assert.True(row.Dotted);
+            // Left with a name it can't have, it keeps its own, and what's wrong isn't said any more.
+            world.MapsPanel.Rename(map);
+            TestWait.Pump(50);
+            row.Field!.Text = "";
+            Assert.NotNull(world.MapsPanel.ProblemSaid);
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Assert.Equal(("legion_bench", null), (map.Name, world.MapsPanel.ProblemSaid));
+            // One made past the foot of the list is brought up and named there too, what's wrong said over it.
+            EditedMap[] more = [.. Enumerable.Range(0, 60).Select(_ => tab.Maps!.New())];
+            TestWait.Pump(50);
+            world.MapsPanel.NewMap();
+            TestWait.Pump(300);
+            EditedMap last = tab.Maps!.Maps[^1];
+            MapRow foot = world.MapsPanel.Rows.Single(each => each.Line!.Map == last);
+            Assert.Equal((last, true), (world.MapsPanel.Renaming, foot.Field?.IsKeyboardFocusWithin));
+            window.KeyTextInput("-");
+            Assert.Equal(("-", "Use a to z, 0 to 9 and _ only"), (foot.Field!.Text, world.MapsPanel.ProblemSaid));
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            foreach (EditedMap each in more.Append(last))
+                tab.Maps!.Close(each);
+            TestWait.Pump(50);
 
             // Saved from the address row, to a folder picked there: closed, nothing is.
             Assert.True(address.MapsBox.IsVisible);
