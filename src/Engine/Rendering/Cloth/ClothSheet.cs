@@ -13,8 +13,10 @@ internal readonly record struct ClothEdge(int A, int B, float Length, float Shar
 /// <param name="Force">A pull on it besides its weight, in metres a second squared, in the world's axes.</param>
 /// <param name="Rises">Whether its weight pulls it up (an air dancer's).</param>
 /// <param name="Sheltered">Whether it hangs indoors, out of the wind.</param>
+/// <param name="Tube">Whether it's braced open (a windsock): it catches the wind.</param>
+/// <param name="Light">Whether what's stretched over a frame is thin, and flutters with it (a parasol's top), rather than canvas.</param>
 /// <param name="Still">Whether it keeps its shape until something hits it, which nothing does here (a cargo net, a fence).</param>
-internal readonly record struct ClothTraits(float Weight = 1, Vector3 Force = default, bool Rises = false, bool Sheltered = false, bool Still = false);
+internal readonly record struct ClothTraits(float Weight = 1, Vector3 Force = default, bool Rises = false, bool Sheltered = false, bool Tube = false, bool Light = false, bool Still = false);
 
 /// <summary>
 /// A model's cloth, whichever game it's from: its particles as they rest, those pinned to the model first, the edges
@@ -95,7 +97,30 @@ internal sealed class ClothSheet
     /// Which way across the ground the cloth goes from where it's pinned, for a wind it streams out in; nothing for one
     /// that hangs straight down, or is pinned all round.
     /// </summary>
-    public Vector2 Leeward
+    public Vector2 Leeward => new Vector2(Away.X, Away.Y) is var across && across.Length() > .25f * Spread ? Vector2.Normalize(across) : default;
+
+    /// <summary>
+    /// Whether it's modelled hanging from what it's pinned by (a banner, a curtain, a flag down from a ceiling): it goes on
+    /// hanging, whatever blows, and only sways, where one that streams from a pole goes with the wind, and the edge of one
+    /// held out all round (a parasol's top) flutters.
+    /// </summary>
+    /// <param name="down">Which way is down in the scene, as it's placed: some of the map's flags lie flat in their file.</param>
+    public bool Hangs(Vector3 down)
+    {
+        float drop = 0;
+        for (int i = Pins; i < Rest.Length; i++)
+        {
+            Vector3 from = Rest[i] - Rest[Anchor[i]];
+            drop += Vector3.Dot(from, down) / Math.Max(from.Length(), 1e-6f);
+        }
+        return Pins > 0 && drop > Down * (Rest.Length - Pins);
+    }
+
+    // How straight down each particle is from the pin it hangs from, one for straight down, at least for a cloth that hangs.
+    private const float Down = .7f;
+
+    // From the middle of what's pinned to the middle of what isn't.
+    private Vector3 Away
     {
         get
         {
@@ -107,9 +132,7 @@ internal sealed class ClothSheet
                     pinned += Rest[i];
                 else
                     loose += Rest[i];
-            Vector3 away = loose / (Rest.Length - Pins) - pinned / Pins;
-            var across = new Vector2(away.X, away.Y);
-            return across.Length() > .25f * Spread ? Vector2.Normalize(across) : default;
+            return loose / (Rest.Length - Pins) - pinned / Pins;
         }
     }
 

@@ -19,6 +19,10 @@ internal sealed class GtaCloth(IReadOnlyList<SceneModel> models, SceneGeometry b
     // How far a cloth's particles are from the vertices they move, at most: a few of the game's are 3 mm out.
     private const float Apart = .01f;
 
+    // The weight a point has, in the file's own measure, of what no breeze moves until it's hit: cargo nets and wire
+    // fences, where a parasol's canvas has a tenth of it.
+    private const float Heavy = .0045f;
+
     private int cloth = -1, material;
 
     /// <summary>The scene's cloth, once its geometry has been added; none for most models.</summary>
@@ -84,11 +88,16 @@ internal sealed class GtaCloth(IReadOnlyList<SceneModel> models, SceneGeometry b
         for (int i = 0; i < corners; i++)
             triangles[i] = indices[start + i] < count ? particle[indices[start + i]] : 0;
         ClothTuningFlags flags = source.Tuning?.Flags ?? ClothTuningFlags.None;
+        // The game leaves what waits to be hit as it is until then: a parasol's top would look cut out of wood, so it flutters.
+        bool waits = (flags & ClothTuningFlags.ActivateOnHit) != 0 || source.Behavior is { ActivateOnHit: true };
+        bool heavy = bridge.VertexWeights.DefaultIfEmpty().Max() >= Heavy;
         var sheet = new ClothSheet(rest, simulated.ResourcePinVertexCount, simulated.Constraints.Concat(simulated.CustomConstraints).Where(Holds).Select(Edge), triangles,
             new ClothTraits(simulated.ClothWeight, source.Tuning?.ExtraForce ?? default,
                 Rises: (flags & ClothTuningFlags.FlipGravity) != 0,
                 Sheltered: (flags & ClothTuningFlags.IsInInterior) != 0 || (source.Flags & EnvironmentClothFlags.InInterior) != 0,
-                Still: (flags & ClothTuningFlags.ActivateOnHit) != 0 || source.Behavior is { ActivateOnHit: true }),
+                Tube: simulated.CustomConstraints.Count > 0,
+                Light: waits && !heavy,
+                Still: waits && heavy),
             bridge.InflationScales.Count == particles ? [.. bridge.InflationScales] : null);
         sheet.Follow(baseVertex, vertices, particle);
         return sheet;

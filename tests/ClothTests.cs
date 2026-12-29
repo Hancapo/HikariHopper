@@ -125,6 +125,33 @@ public sealed class ClothTests
     }
 
     [Fact]
+    public void What_hangs_where_its_placed_stays_hanging_and_only_sways()
+    {
+        // The flag turned to hang from its pinned edge, as one down from a ceiling, in its model or by its placement.
+        Matrix4x4 hung = Matrix4x4.CreateRotationY(MathF.PI / 2);
+        ClothSheet flag = Flag(), banner = new([.. flag.Rest.Select(at => new Vector3(0, at.Z, -at.X))], flag.Pins, flag.Edges, flag.Triangles);
+        Assert.True(banner.Hangs(-Vector3.UnitZ));
+        Assert.False(flag.Hangs(-Vector3.UnitZ));
+        float length = (Side - 1) * Gap;
+        foreach (var (sheet, placed) in new[] { (banner, Matrix4x4.Identity), (flag, hung) })
+        foreach (Vector2 wind in (Vector2[])[new(3, 0), new(0, 3), new(-4, 2)])
+        {
+            var motion = new ClothMotion(sheet);
+            float moved = 0;
+            for (int i = 1; i <= 1200; i++)
+            {
+                motion.Advance(1 / 60.0, i / 60.0, placed, new ClothWind(wind));
+                float lowest = float.MaxValue;
+                foreach (Vector3 particle in motion.Particles)
+                    lowest = Math.Min(lowest, Vector3.Transform(particle, placed).Z);
+                Assert.True(lowest < -.8f * length, $"{wind} at {i}: {lowest} of {length}");
+                moved = Math.Max(moved, Vector3.Distance(motion.Particles[^1], sheet.Rest[^1]));
+            }
+            Assert.True(moved > .02f, $"{wind}: {moved}");
+        }
+    }
+
+    [Fact]
     public void Its_model_moved_it_follows_from_where_it_was()
     {
         var motion = new ClothMotion(Flag());
@@ -239,8 +266,28 @@ public sealed class ClothTests
         DrawableScene plain = GtaScene.Build(drawable, []);
         Assert.Null(plain.Cloth);
         Assert.False(Assert.Single(plain.Parts).TwoSided);
-        // One that waits to be hit is read, and doesn't move.
-        Assert.False(GtaScene.Build([new SceneModel("net", drawable, Matrix4x4.Identity, Cloth: Cloth(drawable, ClothTuningFlags.ActivateOnHit))], TextureLookup.None).Cloth!.Moves);
+        // One that waits to be hit is read, and doesn't move when it's heavy, a net or a fence; a parasol's top flutters.
+        ClothSheet Waiting(float weight)
+        {
+            EnvironmentCloth cloth = Cloth(drawable, ClothTuningFlags.ActivateOnHit);
+            cloth.Controller!.Bridge!.Levels[0].VertexWeights.AddRange([weight, weight, weight, weight]);
+            return GtaScene.Build([new SceneModel("net", drawable, Matrix4x4.Identity, Cloth: cloth)], TextureLookup.None).Cloth!;
+        }
+        Assert.False(Waiting(.005f).Moves);
+        Assert.True(Waiting(.0004f) is { Moves: true, Traits.Light: true });
+    }
+
+    [Fact]
+    public void In_the_world_a_cloths_root_bone_doesnt_turn_it_again()
+    {
+        // Hung in the map by the same turn its root bone has, which only a model on its own needs.
+        Drawable drawable = Strip();
+        var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2);
+        drawable.Skeleton = new Skeleton();
+        drawable.Skeleton.Bones.Add(new Bone { Name = "strip", Index = 0, Rotation = turn });
+        ClothSheet Sheet(bool viewer) => GtaScene.Build([new SceneModel("flag", drawable, Matrix4x4.Identity, Cloth: Cloth(drawable))], TextureLookup.None, viewer: viewer).Cloth!;
+        Assert.True(Vector3.Distance(new Vector3(0, 0, -1), Sheet(viewer: false).Rest[2] - Sheet(viewer: false).Rest[0]) < 1e-4f);
+        Assert.True(Vector3.Distance(Vector3.Transform(new Vector3(0, 0, -1), turn), Sheet(viewer: true).Rest[2] - Sheet(viewer: true).Rest[0]) < 1e-4f);
     }
 
     [Fact]
@@ -384,7 +431,7 @@ public sealed class ClothTests
             }
             // Down through its lower edge, blown out from under the pins.
             Vector3 edge = renderer.ModelVertex(0) + scene.Origin;
-            Assert.True(Vector3.Distance(edge, Corners[2]) > .1f);
+            Assert.True(Vector3.Distance(edge, Corners[2]) > .01f, $"{edge}");
             Vector3 inside = (renderer.ModelVertex(0) * .9f + renderer.ModelVertex(1) * .05f + renderer.ModelVertex(2) * .05f) + scene.Origin;
             var visibility = new PartVisibility(scene);
             Assert.Equal(0, visibility.PartAt(inside + Vector3.UnitZ * 3 , -Vector3.UnitZ, renderer.ModelVertex));
