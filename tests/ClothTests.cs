@@ -359,6 +359,22 @@ public sealed class ClothTests
                     .Select(pick => pick.Node).Distinct().ToArray();
                 Assert.Contains(nodes[0], picked);
                 Assert.Contains(nodes[1], picked);
+                // Carried by the pointer, it isn't what it stands on: only the other one's cloth is a surface then.
+                (int x, int y) = Enumerable.Range(0, size * size / 16).Select(i => (i % (size / 4) * 4, i / (size / 4) * 4)).First(at => renderer.PickWorldAt(at.Item1, at.Item2)?.Node == nodes[0]);
+                WorldSurface? Surface(WorldLodNode except)
+                {
+                    Assert.True(renderer.AskWorldSurface(x, y, (except, -1)));
+                    WorldSurface? found;
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    while (!renderer.TakeWorldSurface(out found))
+                    {
+                        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30));
+                        Draw(0);
+                    }
+                    return found;
+                }
+                Assert.NotNull(Surface(nodes[1]));
+                Assert.Null(Surface(nodes[0]));
                 renderer.PickWorld(new WorldPick(key, nodes[1], -1, nodes[1].Transform));
                 Draw(1 / 60f);
                 // Turned away from, they're kept a while, then let go; back, they move again.
