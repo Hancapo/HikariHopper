@@ -1,6 +1,7 @@
 using System.Numerics;
 using HikariHopper.Core;
 using HikariHopper.Rendering;
+using HikariHopper.Rendering.Cloth;
 using HikariHopper.Rendering.World;
 using HikariHopper.Games.Gta5.Rendering;
 
@@ -58,7 +59,10 @@ internal sealed class GtaWorldEnvironment : WorldEnvironment
         if (lensFlare.IsCompletedSuccessfully && lensFlare.Result is { } flare && !passes.HasWorldLensFlare)
             passes.ShowWorldLensFlare(flare);
         if (cloudHats.IsCompletedSuccessfully && cloudHats.Result is { } hats && !passes.HasWorldCloudHats)
+        {
             passes.ShowWorldCloudHats(hats);
+            viewport.WorldWind = ClothWind.Heading * hats.WindSpeed;
+        }
         bool bindAgain = UpdateCoronas(passes, viewport, hours);
         UpdateLodLights(viewport, hours);
         return bindAgain;

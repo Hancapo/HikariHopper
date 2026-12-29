@@ -598,6 +598,9 @@ public partial class ModelViewer : UserControl
         PartsSide.Transitions = PartsSlide;
     }
 
+    // Where the vertices of the model's cloth are as it's drawn; none for a model without one that moves.
+    private Func<int, System.Numerics.Vector3>? ClothNow => Viewport.Renderer is { ModelCloth: not null } renderer ? renderer.ModelVertex : null;
+
     /// <summary>
     /// Picks the geometry a ray from the world meets first, as a click on the model does: its row is selected in the parts
     /// panel, opened to it, and it is outlined; a click on nothing picks nothing.
@@ -616,7 +619,7 @@ public partial class ModelViewer : UserControl
             tree.Pick(tab == DetailsTab.Skeleton ? bones?.At(from, direction) : collision?.At(from, direction, Details.Collision.Hidden));
             return tree.Picked is not null;
         }
-        if (visibility.PartAt(from, direction) is int part
+        if (visibility.PartAt(from, direction, ClothNow) is int part
             && Parts.Reveal(node => node.Kind == PartKind.Geometry && node.Parts.Count == 1 && node.Parts[0] == part))
             return true;
         Parts.ClearSelection();

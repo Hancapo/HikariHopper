@@ -29,6 +29,17 @@ internal readonly struct WorldVertex
         (uv0, uv1, colour0, colour1, uv2) = (vertex.Uv0, vertex.Uv1, vertex.Colour0, vertex.Colour1, vertex.Uv2);
     }
 
+    private WorldVertex(in WorldVertex vertex, Vector3 position, Vector3 normal, Vector3 tangent)
+    {
+        this = vertex;
+        this.position = position;
+        (normalX, normalY, normalZ) = ((Half)normal.X, (Half)normal.Y, (Half)normal.Z);
+        (tangentX, tangentY, tangentZ) = ((Half)tangent.X, (Half)tangent.Y, (Half)tangent.Z);
+    }
+
+    /// <summary>The vertex elsewhere, facing another way, the rest of it as it is.</summary>
+    public WorldVertex Moved(Vector3 position, Vector3 normal, Vector3 tangent) => new(this, position, normal, tangent);
+
     public Vector3 Position => position;
 
     public Vector3 Normal => new((float)normalX, (float)normalY, (float)normalZ);

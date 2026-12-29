@@ -9,7 +9,7 @@ namespace HikariHopper.Games.Gta5.Rendering;
 /// <summary>
 /// What a fragment draws, placed: its main drawable, which holds the whole intact model (a vehicle's body and parts,
 /// bound to its skeleton), split into its physics children (the bonnet, the doors) by the bones its triangles are bound
-/// to; its damaged drawable, when it has one, in place of the main one while damaged; its children's own drawables at
+/// to; its cloth's own drawable, for a cloth that isn't its main one's; its damaged drawable, when it has one, in place of the main one while damaged; its children's own drawables at
 /// their bones, damaged ones in place of intact ones; and its wheels. A vehicle's wheels are physics children at its
 /// wheel bones, and usually only one of them has a model (wheel_lf): the game puts that one on every wheel bone
 /// without its own, turned to face out on the other side.
@@ -28,8 +28,13 @@ internal static class FragmentModels
             && fragment.Drawables[fragment.DamagedDrawableIndex].Drawable?.Core is { } wreck && HasGeometry(wreck) ? wreck : null;
         var models = new List<SceneModel>
         {
-            new(title, main, Matrix4x4.Identity, BoneGroups: parts, Variant: damaged is null ? ModelVariant.Always : ModelVariant.Intact),
+            new(title, main, Matrix4x4.Identity, BoneGroups: parts, Variant: damaged is null ? ModelVariant.Always : ModelVariant.Intact,
+                Cloth: fragment.EnvironmentCloths.FirstOrDefault(cloth => ReferenceEquals(cloth.Drawable?.Core, main))),
         };
+        // A cloth beside the main drawable has one of its own: a lorry's canvas, a parasol's top, a net over cargo.
+        foreach (EnvironmentCloth cloth in fragment.EnvironmentCloths)
+            if (cloth.Drawable?.Core is { } sheet && !ReferenceEquals(sheet, main) && HasGeometry(sheet))
+                models.Add(new SceneModel(cloth.Controller is { Name.Length: > 0 } named ? named.Name : "cloth", sheet, Matrix4x4.Identity, Cloth: cloth));
         if (damaged is not null)
         {
             IReadOnlyDictionary<int, string>? damagedParts = damaged.Skeleton is { } own && physics is not null ? PartsOf(own, physics) : parts;

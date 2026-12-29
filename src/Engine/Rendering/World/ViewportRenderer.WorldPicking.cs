@@ -224,7 +224,7 @@ internal sealed unsafe partial class ViewportRenderer
         for (int n = 0; n < set.Nodes.Length; n++)
         {
             Vector3 to = set.Center[n] - eye;
-            float along = Math.Max(Vector3.Dot(to, direction), 0), reach = set.Radius[n] * 1.01f + along * pixel;
+            float along = Math.Max(Vector3.Dot(to, direction), 0), reach = set.Radius[n] * 1.01f + along * pixel + (n < worldNodeSpread.Length ? worldNodeSpread[n] : 0);
             if ((to - direction * along).LengthSquared() <= reach * reach)
                 under.Add(set.Nodes[n].Asset);
         }
@@ -371,6 +371,9 @@ internal sealed unsafe partial class ViewportRenderer
             int row = asset.Placements.FindIndex(slot.First, slot.Count, placement => placement.Instance == pick.Instance);
             if (row < 0)
                 continue;
+            // Its cloth as it hangs, when that moves.
+            if (asset.Cloth?.Copies.GetValueOrDefault((pick.Node, pick.Instance)) is { Drawn.Listed: true } copy)
+                asset = copy.Drawn;
             Vector3 center = pick.Instance >= 0 ? pick.Node.Instances[pick.Instance].Center : pick.Node.Center;
             pickedDraws.Add((asset, asset.Level(Vector3.DistanceSquared(center, Camera.Eye), pick.Node.LevelReach), (uint)row));
         }

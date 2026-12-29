@@ -171,7 +171,7 @@ internal sealed class WorldOcclusion
     }
 
     /// <summary>Takes the entries hidden out of those the camera's frustum has, the rest left in their order.</summary>
-    internal void Cull(WorldCullSet set, List<int> entries)
+    internal void Cull(WorldCullSet set, List<int> entries, float[]? spread = null)
     {
         if (!ready || entries.Count == 0)
             return;
@@ -184,7 +184,7 @@ internal sealed class WorldOcclusion
             for (int i = run * Run, end = Math.Min(count, i + Run); i < end; i++)
             {
                 int entry = entries[i];
-                hidden[i] = Hides(new Vector3(set.X[entry], set.Y[entry], set.Z[entry]), set.R[entry]);
+                hidden[i] = Hides(new Vector3(set.X[entry], set.Y[entry], set.Z[entry]), set.R[entry] + (spread?[set.Node[entry]] ?? 0));
             }
         }
         int runs = (count + Run - 1) / Run;

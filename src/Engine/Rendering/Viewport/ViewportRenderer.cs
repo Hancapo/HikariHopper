@@ -569,6 +569,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         bool drawable = surfaceVertices is not null && surfaceParts.Length > 0;
         bool lit = drawable || worldShown;
         bool worldShadows = worldShown && Shadows && key.Direction.Z > 0;
+        MoveModelCloth();
         if (lit)
         {
             WriteLocalLights(encoder);
@@ -582,6 +583,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             if (!worldShadows)
                 SkipWorldShadows();
             UpdateWorldVisibility(worldCascades, worldShadows);
+            MoveWorldCloths();
             if (worldShadows)
                 DrawWorldShadows(encoder);
             DrawLocalShadows(encoder);

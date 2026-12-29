@@ -161,7 +161,8 @@ internal sealed unsafe partial class ViewportRenderer
     // All of it up: its materials and surfaces, and it's drawn from now on.
     private void FinishWorldUpload(PendingWorldUpload pending)
     {
-        var uploaded = new WorldGpuAsset(pending.Source) { Vertices = pending.VertexBuffer, Indices = pending.IndexBuffer };
+        var uploaded = new WorldGpuAsset(pending.Source) { Vertices = pending.VertexBuffer };
+        uploaded.Indices = pending.IndexBuffer;
         LendWorldTextures(pending.Source, pending.Read);
         try
         {
@@ -217,7 +218,7 @@ internal sealed unsafe partial class ViewportRenderer
                             uploaded.Textures.Add(id);
                 }
                 SurfacePart surface = copy == 0 ? placed : placed with { Passes = placed.Passes & ~ScenePasses.Shadow };
-                uploaded.Meshes.Add(new WorldMesh(surface, group.Group, group.Uniforms, style.Mode, style.DoubleSided, style.Decal, family,
+                uploaded.Meshes.Add(new WorldMesh(surface, group.Group, group.Uniforms, style.Mode, style.DoubleSided || surface.TwoSided, style.Decal, family,
                     style.NightOnly, style.CullsBack, style.Modulates, style.OverWater, style.OnGround));
             }
         }

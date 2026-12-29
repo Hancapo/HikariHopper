@@ -264,6 +264,11 @@ internal sealed record GtaCloudHats(CloudHatDefinition Hat, GtaCloudHatLayer[] L
             direction);
     }
 
+    private float MeanWind => WindMin + (WindMax - WindMin) * WindInterp;
+
+    /// <summary>The weather's wind near the ground, in metres a second.</summary>
+    internal float WindSpeed => MeanWind * WindSpeedMax;
+
     /// <summary>
     /// How strongly the wind scrolls the hats' texture layers for a camera at <paramref name="height"/>
     /// (the layer's wind): the weather's wind (made stronger up to twice from 50 m
@@ -272,7 +277,7 @@ internal sealed record GtaCloudHats(CloudHatDefinition Hat, GtaCloudHatLayer[] L
     /// </summary>
     internal float Wind(float height, float hours, TimecycleSample? timecycle = null)
     {
-        float wind = WindMin + (WindMax - WindMin) * WindInterp;
+        float wind = MeanWind;
         if (height > WindMultZMin)
             wind *= height > WindMultZMax ? WindMultValue : (height - WindMultZMin) / (WindMultZMax - WindMultZMin) * (WindMultValue - 1) + 1;
         wind = MathF.Min(wind, 1);

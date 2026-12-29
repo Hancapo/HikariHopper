@@ -16,8 +16,9 @@ namespace HikariHopper.Games.Gta5.Rendering;
 /// split by the bone their triangles are bound to, one part each.
 /// </param>
 /// <param name="Variant">Whether it is drawn always, or only with the fragment intact or damaged.</param>
+/// <param name="Cloth">The fragment's cloth that is part of it, if one is.</param>
 internal sealed record SceneModel(string Name, Drawable Drawable, Matrix4x4 Transform, string? Group = null,
-    IReadOnlyDictionary<int, string>? BoneGroups = null, ModelVariant Variant = ModelVariant.Always);
+    IReadOnlyDictionary<int, string>? BoneGroups = null, ModelVariant Variant = ModelVariant.Always, FiveFury.Yft.EnvironmentCloth? Cloth = null);
 
 /// <summary>
 /// GTA V's drawables made ready for the viewport as a <see cref="DrawableScene"/> (after RedFury's ViewerDocument): every
@@ -140,6 +141,7 @@ internal static class GtaScene
             }
         var built = new SceneGeometry(vertexTotal, indexTotal);
         var parts = new List<SurfacePart>();
+        var cloth = new GtaCloth(models, built);
         foreach (var (geometry, transform, material, model, lod, group, primary, boneParts, passes) in placed)
         {
             if (geometry.PrimitiveType != 3)
@@ -156,6 +158,7 @@ internal static class GtaScene
             Span<uint> corners = built.AddIndices(count);
             for (int i = 0; i < count; i++)
                 corners[i] = from[start + i] < source.Count ? from[start + i] : 0u;
+            bool hangs = cloth.Add(geometry, transform, origin, model, lod, material, baseVertex);
             // One part for the geometry, or one per part its triangles' bones belong to, in the order they first come,
             // their triangles laid out again in that order where the geometry's were.
             List<(string Name, int First, int Count)> pieces = [(group, geometryFirst, count)];
@@ -177,7 +180,7 @@ internal static class GtaScene
                 (int used, Vector3 middle) = built.Used(first, length, baseVertex, source.Count);
                 geometries.Add(geometry);
                 parts.Add(new SurfacePart(material, (uint)first, (uint)length, baseVertex, middle, model, lod, name, primary, used,
-                    DrawableScene.CountEdges(built.Indices(first, length)), passes));
+                    DrawableScene.CountEdges(built.Indices(first, length)), passes, hangs));
             }
         }
         var made = new DrawableScene
@@ -196,6 +199,7 @@ internal static class GtaScene
             Lights = DrawableLights.Of(models, fragmentLights),
             LightCoronas = DrawableLights.CoronasOf(models, fragmentLights),
             LightRules = DrawableLights.RulesOf(models, fragmentLights, lookup),
+            Cloth = cloth.Sheet,
             Materials = materials,
             Diagnostics = diagnostics,
         };

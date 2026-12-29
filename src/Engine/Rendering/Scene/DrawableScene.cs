@@ -17,9 +17,10 @@ namespace HikariHopper.Rendering;
 /// The passes it is drawn in. A game can draw a model only into some: GTA V's tree shadow proxies, say, only into the
 /// shadow, as their render mask says. A format without render masks (RDR2's) is drawn into every pass.
 /// </param>
+/// <param name="TwoSided">Whether it's seen from behind as well, whatever its material says: a cloth, one layer thick.</param>
 internal readonly record struct SurfacePart(int Material, uint FirstIndex, uint IndexCount, int BaseVertex, Vector3 Center,
     int Model = 0, int Lod = 0, string Group = "", bool Primary = true, int VertexCount = 0, int EdgeCount = 0,
-    ScenePasses Passes = ScenePasses.Every)
+    ScenePasses Passes = ScenePasses.Every, bool TwoSided = false)
 {
     public int TriangleCount => (int)(IndexCount / 3);
 
@@ -99,6 +100,9 @@ internal sealed class DrawableScene
 
     /// <summary>The game's rules on <see cref="Lights"/> (GTA V's); none for lights shown as their definitions say.</summary>
     public World.DrawableLightRules? LightRules { get; init; }
+
+    /// <summary>The cloth its models carry, which hangs from them and moves in the wind; none for most.</summary>
+    public Cloth.ClothSheet? Cloth { get; init; }
 
     /// <summary>What the models carry, as their files have it, for an object of a game's maps.</summary>
     public World.ObjectFacts Facts { get; set; }
