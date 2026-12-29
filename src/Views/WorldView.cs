@@ -338,7 +338,7 @@ internal sealed partial class WorldView : UserControl
     internal ViewportOverlay MapsOverlay { get; }
     internal ViewportOverlay PropertiesOverlay { get; }
     private readonly ViewportPanelTab browserTab = new(Dock.Bottom, ObjectShelf.Title, "box");
-    private readonly ViewportPanelTab mapsTab = new(Dock.Left, "Maps", "map");
+    private readonly ViewportPanelTab mapsTab = new(Dock.Left, "Project", "package");
     private readonly ViewportPanelTab propertiesTab = new(Dock.Right, "Properties", "hh-properties");
     private readonly BottomDrawer drawer;
 

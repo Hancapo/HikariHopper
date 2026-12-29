@@ -22,8 +22,8 @@ internal sealed record MapLine(EditedMap Map, PlacedObject? Object);
 
 /// <summary>
 /// The user's maps, down the world's left side: each with its objects under it, which a click picks in the world and a
-/// double-click goes to; Ctrl and Shift pick several, and Ctrl+A all of a map's. A map's chevron or a click opens and closes it, and F2 renames it. The + opens a map's file, or
-/// makes another map.
+/// double-click goes to; Ctrl and Shift pick several, and Ctrl+A all of a map's. A map's chevron or a click opens and closes it, and F2 renames it. The project's button, before
+/// the filter, has the menu that saves them, makes another or opens a file, and a dot while something isn't saved.
 /// </summary>
 internal sealed class MapsPanel : Border
 {
@@ -38,6 +38,21 @@ internal sealed class MapsPanel : Border
     // What's wrong with the name being typed, under its row and over those after it.
     private readonly Border problem;
     private readonly ScrollViewer scroller;
+    // On the project's button, at its icon's corner: something isn't saved.
+    private readonly Ellipse unsaved = new()
+    {
+        Width = 9,
+        Height = 9,
+        Margin = new Thickness(18, 4, 0, 0),
+        Fill = Ui.Theme.Selection,
+        Stroke = Ui.Theme.ChromeRaised,
+        StrokeThickness = 1.5,
+        HorizontalAlignment = HorizontalAlignment.Left,
+        VerticalAlignment = VerticalAlignment.Top,
+        IsHitTestVisible = false,
+        IsVisible = false,
+    };
+
     private MapEdits? maps;
 
     // The line the keyboard is at, and the one a range picked with Shift starts from.
@@ -55,24 +70,18 @@ internal sealed class MapsPanel : Border
         ClipToBounds = true;
         Filter = new FlatTextField { Height = 28, LeadingIcon = "search", PlaceholderText = "Filter" };
         AutomationProperties.SetName(Filter, "Filter the maps' objects by name");
-        Add = new ChromeToolButton { Width = 28, Height = 28, Margin = new Thickness(6, 0, 0, 0), Raised = true, CornerRadius = Ui.Theme.ControlCorner };
-        ThemedToolTip.Set(Add, "Open or make a map");
-        AutomationProperties.SetName(Add, "Open or make a map");
-        Add.Click += (_, _) => OpenAdd();
-        var plus = new LucideIcon
-        {
-            IconName = "plus",
-            Width = 14,
-            Height = 14,
-            Margin = new Thickness(6, 0, 0, 0),
-            Stroke = Ui.Theme.TextRow,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            IsHitTestVisible = false,
-        };
-        var add = new Panel { Children = { Add, plus } };
-        DockPanel.SetDock(add, Dock.Right);
-        var top = new DockPanel { Margin = new Thickness(8), Children = { add, Filter } };
+        ProjectButton = new ChromeToolButton { Width = 46, Height = 28, Raised = true, CornerRadius = Ui.Theme.ControlCorner };
+        ThemedToolTip.Set(ProjectButton, "Project");
+        AutomationProperties.SetName(ProjectButton, "Project");
+        ProjectButton.Click += (_, _) => OpenProjectMenu();
+        var box = new LucideIcon { IconName = "package", Width = 15, Height = 15, Weight = 1.6, Margin = new Thickness(9, 0, 0, 0), Stroke = Ui.Theme.Text };
+        var arrow = new LucideIcon { IconName = "chevron-down", Width = 9, Height = 9, Weight = 1.6, Margin = new Thickness(0, 0, 8, 0), Stroke = Ui.Theme.TextDim, HorizontalAlignment = HorizontalAlignment.Right };
+        box.HorizontalAlignment = HorizontalAlignment.Left;
+        box.VerticalAlignment = arrow.VerticalAlignment = VerticalAlignment.Center;
+        box.IsHitTestVisible = arrow.IsHitTestVisible = false;
+        var project = new Panel { Margin = new Thickness(0, 0, 6, 0), Children = { ProjectButton, box, arrow, unsaved } };
+        DockPanel.SetDock(project, Dock.Left);
+        var top = new DockPanel { Margin = new Thickness(8), Children = { project, Filter } };
         DockPanel.SetDock(top, Dock.Top);
         list = new ItemsControl
         {
@@ -168,8 +177,11 @@ internal sealed class MapsPanel : Border
     /// <summary>The filter's field.</summary>
     internal FlatTextField Filter { get; }
 
-    /// <summary>The button whose menu opens a map or makes one.</summary>
-    internal ChromeToolButton Add { get; }
+    /// <summary>The button of the project's menu.</summary>
+    internal ChromeToolButton ProjectButton { get; }
+
+    /// <summary>Whether the project's button says something isn't saved.</summary>
+    internal bool Dotted => unsaved.IsVisible;
 
     /// <summary>The lines shown, from the top.</summary>
     internal IReadOnlyList<MapLine> Lines => lines;
@@ -282,6 +294,7 @@ internal sealed class MapsPanel : Border
         if (chosen.Any(placed => placed.Map is not { } map || maps?.Maps.Contains(map) != true))
             Choose([.. chosen.Where(placed => placed.Map is { } map && maps?.Maps.Contains(map) == true)]);
         none.IsVisible = maps is null or { Maps.Count: 0 };
+        unsaved.IsVisible = maps is { Unsaved: > 0 };
         Refresh();
 
         bool There(MapLine line) => maps?.Maps.Contains(line.Map) == true && (line.Object is null || ReferenceEquals(line.Object.Map, line.Map));
@@ -400,30 +413,37 @@ internal sealed class MapsPanel : Border
         MenuRequested?.Invoke(line, at);
     }
 
-    /// <summary>The button's menu, while it's open.</summary>
-    internal DropdownWindow? AddMenu { get; private set; }
+    /// <summary>The project's menu, while it's open.</summary>
+    internal DropdownWindow? ProjectMenu { get; private set; }
 
-    private void OpenAdd()
+    // What saves everything, with how much there is to save, then what brings more into the project.
+    private void OpenProjectMenu()
     {
-        if (AddMenu is not null || maps is null)
+        if (ProjectMenu is not null || maps is not { } all)
         {
-            AddMenu?.Close();
+            ProjectMenu?.Close();
             return;
         }
-        var rows = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 170 };
-        foreach ((string icon, string text, Action action) in new (string, string, Action)[] { ("folder-open", "Open a map…", () => OpenRequested?.Invoke()), ("plus", "New map", NewMap) })
+        var rows = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 210 };
+        Row("save", "Save all", () => _ = SaveMapsDialog.Save(this, all, direct: true), all.Unsaved > 0 ? $"{all.Unsaved} changed" : "", all.Unsaved > 0);
+        Row("folder-output", "Save to folder…", () => _ = SaveMapsDialog.Save(this, all, direct: false), "", all.Unsaved > 0);
+        rows.Children.Add(new RetroMenuSeparator());
+        Row("plus", "New map", NewMap);
+        Row("folder-open", "Open a map…", () => OpenRequested?.Invoke());
+        ProjectMenu = DropdownWindow.OpenUnder(ProjectButton, rows, 4, left: true);
+        if (ProjectMenu is not null)
+            ProjectMenu.Closed += (_, _) => ProjectMenu = null;
+
+        void Row(string icon, string text, Action action, string note = "", bool can = true)
         {
-            var row = new PartsPanel.MenuRowItem(icon, text, "");
+            var row = new PartsPanel.MenuRowItem(icon, text, note) { IsEnabled = can };
             row.Triggered += () =>
             {
-                AddMenu?.Close();
+                ProjectMenu?.Close();
                 action();
             };
             rows.Children.Add(row);
         }
-        AddMenu = DropdownWindow.OpenUnder(Add, rows, 4);
-        if (AddMenu is not null)
-            AddMenu.Closed += (_, _) => AddMenu = null;
     }
 
     /// <summary>Makes a map, its name ready to be typed over.</summary>
