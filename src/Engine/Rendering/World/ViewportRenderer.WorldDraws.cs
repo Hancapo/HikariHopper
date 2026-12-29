@@ -75,6 +75,9 @@ internal sealed unsafe partial class ViewportRenderer
     {
         asset.Draws = null;
         worldVisibilityDirty |= asset.Listed;
+        if (asset.Cloth is { } cloth)
+            foreach (WorldClothCopy copy in cloth.Copies.Values)
+                ForgetWorldDraws(copy.Drawn);
     }
 
     // An asset's draws in each kind of pass, in its surfaces' order.
@@ -413,6 +416,9 @@ internal sealed unsafe partial class ViewportRenderer
                 return;
             foreach (Buffer page in VertexPages.All)
                 pass.Use(page, BufferUsage.Vertex);
+            if (worldClothPages is { } cloths)
+                foreach (Buffer page in cloths.All)
+                    pass.Use(page, BufferUsage.Vertex);
             foreach (Buffer page in IndexPages.All)
                 pass.Use(page, BufferUsage.Index);
             foreach (Buffer page in StoragePages.All)

@@ -30,6 +30,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Placed objects in the world and saved them as YMAPs. Click an object in the Asset Browser, then click where it goes, turning it with the wheel. Right-click a map in the list beside the world to save it where you like, or press Save to pick which ones go to a folder. ([#559](https://github.com/Hancapo/HikariHopper/pull/559), [#576](https://github.com/Hancapo/HikariHopper/pull/576), [#652](https://github.com/Hancapo/HikariHopper/pull/652))
 - The Move tool is ready to drag each object as soon as you place it. To place several copies in a row, turn on Keep placing copies in Settings → World. Press Esc or right-click to stop. ([#578](https://github.com/Hancapo/HikariHopper/pull/578))
 - Added the shadows of lamps and spotlights to the world, for the lights whose flags cast them. The Shadows setting turns them on and off with the sun’s. ([#586](https://github.com/Hancapo/HikariHopper/pull/586))
+- Set flags, bunting, awnings, windsocks and air dancers moving in the wind, in the world and when you open their model. Lorries’ canvas, windsocks and parasol tops, which were missing, are drawn too. ([#654](https://github.com/Hancapo/HikariHopper/pull/654))
 
 #### Red Dead Redemption 2
 

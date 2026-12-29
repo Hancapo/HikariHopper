@@ -190,9 +190,10 @@ internal sealed class PartVisibility : IPartList
 
     /// <summary>
     /// The drawn part a ray from the world first meets, for picking with the pointer; none when it meets nothing drawn.
-    /// Both sides of a triangle count, as a cut-out leaf is seen from both.
+    /// Both sides of a triangle count, as a cut-out leaf is seen from both. <paramref name="cloth"/> says where a vertex
+    /// of a cloth is as it hangs now.
     /// </summary>
-    public int? PartAt(Vector3 origin, Vector3 direction)
+    public int? PartAt(Vector3 origin, Vector3 direction, Func<int, Vector3>? cloth = null)
     {
         Vector3 from = origin - scene.Origin;
         float nearest = float.PositiveInfinity;
@@ -207,7 +208,8 @@ internal sealed class PartVisibility : IPartList
                 long a = part.BaseVertex + scene.Indices[at], b = part.BaseVertex + scene.Indices[at + 1], c = part.BaseVertex + scene.Indices[at + 2];
                 if (a < 0 || b < 0 || c < 0 || a >= scene.Vertices.Length || b >= scene.Vertices.Length || c >= scene.Vertices.Length)
                     continue;
-                if (Hit(from, direction, scene.Vertices[a].Position, scene.Vertices[b].Position, scene.Vertices[c].Position) is { } distance
+                Vector3 At(long vertex) => part.TwoSided && cloth is not null ? cloth((int)vertex) : scene.Vertices[vertex].Position;
+                if (Hit(from, direction, At(a), At(b), At(c)) is { } distance
                     && distance < nearest)
                 {
                     nearest = distance;

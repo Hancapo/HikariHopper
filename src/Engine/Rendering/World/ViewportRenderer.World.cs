@@ -1,7 +1,9 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using CommonFury.Numerics;
 using HikariHopper.Core;
+using HikariHopper.Rendering.Cloth;
 using HikariHopper.Rendering.World;
 using HikariHopper.Gpu;
 using HikariHopper.Textures;
@@ -17,32 +19,83 @@ namespace HikariHopper.Rendering;
 // ViewportRenderer.WorldShadows.cs.
 internal sealed unsafe partial class ViewportRenderer
 {
-    private sealed class WorldGpuAsset(WorldAsset source)
+    private sealed class WorldGpuAsset
     {
-        internal readonly WorldAssetKey Key = source.Key;
-        internal readonly WorldConnector[] Connectors = source.Connectors;
-        internal readonly Vector3 BaseCenter = source.Scene.Box.IsEmpty ? Vector3.Zero
-            : source.Scene.Box.Center with { Z = source.Scene.Box.Minimum.Z };
+        internal WorldGpuAsset(WorldAsset source)
+        {
+            Aabb3 box = source.Scene.Box;
+            Key = source.Key;
+            Connectors = source.Connectors;
+            BaseCenter = box.IsEmpty ? Vector3.Zero : box.Center with { Z = box.Minimum.Z };
+            Corners = box.IsEmpty ? [] : [.. Enumerable.Range(0, 8).Select(i => new Vector3(
+                (i & 1) == 0 ? box.Minimum.X : box.Maximum.X,
+                (i & 2) == 0 ? box.Minimum.Y : box.Maximum.Y,
+                (i & 4) == 0 ? box.Minimum.Z : box.Maximum.Z))];
+            GameData = source.GameData;
+            MemoryCost = source.MemoryCost;
+            LodMask = source.LodMask;
+            CasterLods = source.CasterLods;
+            LightBones = source.LightBones;
+            LodReach2 = source.LodReach2;
+            Meshes = [];
+            DepthRuns = [];
+            Sources = new();
+            Placements = [];
+            if (source.Scene.Cloth is { Moves: true } sheet && source.Layout.Vertices.Length > 0)
+                Cloth = new WorldCloth(sheet, source.Layout.Vertices, source.Scene.Origin);
+        }
+
+        /// <summary>
+        /// One placement of an asset drawn with vertices of its own, as its cloth hangs (ViewportRenderer.Cloth.cs): the
+        /// rest of what it draws with is the asset's.
+        /// </summary>
+        internal WorldGpuAsset(WorldGpuAsset whole)
+        {
+            Whole = whole;
+            (Key, Connectors, BaseCenter, Corners, GameData, MemoryCost, LodMask, CasterLods, LightBones, LodReach2) = (whole.Key, whole.Connectors,
+                whole.BaseCenter, whole.Corners, whole.GameData, whole.MemoryCost, whole.LodMask, whole.CasterLods, whole.LightBones, whole.LodReach2);
+            (Meshes, DepthRuns, Sources, Placements, CastsShadows, SubSampled, Id) = (whole.Meshes, whole.DepthRuns, whole.Sources, whole.Placements,
+                whole.CastsShadows, whole.SubSampled, whole.Id);
+        }
+
+        // The asset a placement drawn on its own is of; null for an asset. And an asset's cloth, if it moves, with the
+        // placements drawn on their own for it.
+        internal readonly WorldGpuAsset? Whole;
+        internal readonly WorldCloth? Cloth;
+
+        internal readonly WorldAssetKey Key;
+        internal readonly WorldConnector[] Connectors;
+        internal readonly Vector3 BaseCenter;
+
         // Its box's corners, in its own space: none of an empty one.
-        internal readonly Vector3[] Corners = source.Scene.Box.IsEmpty ? [] : [.. Enumerable.Range(0, 8).Select(i => new Vector3(
-            (i & 1) == 0 ? source.Scene.Box.Minimum.X : source.Scene.Box.Maximum.X,
-            (i & 2) == 0 ? source.Scene.Box.Minimum.Y : source.Scene.Box.Maximum.Y,
-            (i & 4) == 0 ? source.Scene.Box.Minimum.Z : source.Scene.Box.Maximum.Z))];
-        internal readonly object? GameData = source.GameData;
-        internal WorldMemoryCost MemoryCost = source.MemoryCost;
-        internal readonly byte LodMask = source.LodMask;
+        internal readonly Vector3[] Corners;
+        internal readonly object? GameData;
+        internal WorldMemoryCost MemoryCost;
+        internal readonly byte LodMask;
 
         // Its levels whose models cast, which says the level each placement casts at (WorldLodSelection.ShadowLevel).
-        internal readonly byte CasterLods = source.CasterLods;
-        internal readonly WorldLightBones LightBones = source.LightBones;
-        internal readonly float[] LodReach2 = source.LodReach2;
+        internal readonly byte CasterLods;
+        internal readonly WorldLightBones LightBones;
+        internal readonly float[] LodReach2;
 
-        internal WorldSlice? Vertices, Indices;
+        internal WorldSlice? Vertices;
+
+        // What a placement drawn on its own has of its asset as that has it now: its indexes, its placements' matrices and
+        // whether any is mirrored.
+        private WorldSlice? indices;
+        private BindGroup? sourceGroup;
+        private bool reflected;
+
+        internal ref WorldSlice? Indices => ref (Whole ?? this).indices;
+
+        internal ref BindGroup? SourceGroup => ref (Whole ?? this).sourceGroup;
+
+        internal ref bool Reflected => ref (Whole ?? this).reflected;
 
         // Its surfaces, laid out by level of detail with each level's solid ones together, and those runs of solid
         // surfaces, each drawn as one in the shadow.
-        internal readonly List<WorldMesh> Meshes = [];
-        internal readonly List<WorldDepthRun> DepthRuns = [];
+        internal readonly List<WorldMesh> Meshes;
+        internal readonly List<WorldDepthRun> DepthRuns;
         internal readonly List<object> Textures = [];
         internal bool CastsShadows;
 
@@ -53,11 +106,10 @@ internal sealed unsafe partial class ViewportRenderer
         // The covered placements' matrices (a storage buffer, and the group reading it), and the indexes of those the
         // camera sees and of those casting into each cascade.
         internal WorldSlice? SourceInstances, Instances, ShadowInstances;
-        internal BindGroup? SourceGroup;
-        internal readonly WorldInstanceBuffer Sources = new();
+        internal readonly WorldInstanceBuffer Sources;
 
         // Which placement each of Sources is: its node, and which of its instances (-1 for a node without any).
-        internal readonly List<(WorldLodNode Node, int Instance)> Placements = [];
+        internal readonly List<(WorldLodNode Node, int Instance)> Placements;
 
         // The nodes its storage holds, in the cull set's order, with each one's first row, and this coverage's (by their
         // index in the cull set).
@@ -77,7 +129,6 @@ internal sealed unsafe partial class ViewportRenderer
         internal int Id;
         internal long SourceRevision = -1;
         internal int Capacity, ShadowCapacity;
-        internal bool Reflected;
         internal readonly WorldInstanceIndices Data = new(), ShadowData = new();
 
         // Whether the indexes go to the GPU whether or not they changed: a new buffer holds none.
@@ -202,6 +253,8 @@ internal sealed unsafe partial class ViewportRenderer
     private WorldSelection worldSelection = new([], []);
     private WorldGpuAsset?[] worldNodeAsset = [];
     private bool[] worldNodeCasts = [];
+    // How far each covered node's cloth can blow out of its sphere; nought for most.
+    private float[] worldNodeSpread = [];
     // Each covered node's first row in its asset's storage: its placements' rows follow, as its entries do.
     private int[] worldNodeRow = [];
 
@@ -736,6 +789,8 @@ internal sealed unsafe partial class ViewportRenderer
         worldWaterDraws.Clear();
         worldRiverFoamDraws.Clear();
         worldShoreFoamDraws.Clear();
+        worldClothPages?.Clear();
+        WorldWind = ClothWind.Heading * ClothWind.Breeze;
         worldPicks = [];
         WorldDrawnCount = 0;
         worldNodeAssetsDirty = worldSourcesDirty = worldVisibilityDirty = true;
@@ -793,6 +848,7 @@ internal sealed unsafe partial class ViewportRenderer
             listedAssets.Remove(asset);
         }
         ReleaseWorldMemory(asset.MemoryCost);
+        ForgetClothCopies(asset);
         // Its groups' descriptors go back with it: left to the finalizers, which wait for a collection, a long flight
         // used up every one the GPU has.
         asset.SourceGroup?.Dispose();
@@ -1155,12 +1211,14 @@ internal sealed unsafe partial class ViewportRenderer
             {
                 worldNodeAsset = new WorldGpuAsset?[set.Nodes.Length];
                 worldNodeCasts = new bool[set.Nodes.Length];
+                worldNodeSpread = new float[set.Nodes.Length];
             }
             for (int n = 0; n < set.Nodes.Length; n++)
             {
                 WorldGpuAsset? resident = worldAssets.GetValueOrDefault(set.Nodes[n].Asset);
                 worldNodeAsset[n] = resident;
                 worldNodeCasts[n] = resident is { CastsShadows: true };
+                worldNodeSpread[n] = resident?.Cloth?.Sheet.Spread ?? 0;
             }
             // Past the coverage's nodes, a bigger coverage's assets would stay in memory through this array once let go.
             Array.Clear(worldNodeAsset, set.Nodes.Length, worldNodeAsset.Length - set.Nodes.Length);
@@ -1196,7 +1254,9 @@ internal sealed unsafe partial class ViewportRenderer
                     continue;
                 if (volume == 0)
                 {
-                    if (frustum.IsVisible(set.Center[n], set.Radius[n]))
+                    if (worldNodeSpread[n] > 0)
+                        WorldCulling.Camera(set, n, worldNodeSpread[n], eye, frustum, output);
+                    else if (frustum.IsVisible(set.Center[n], set.Radius[n]))
                         WorldCulling.Camera(set, set.First[n], set.Count[n], eye, frustum, output);
                 }
                 else
@@ -1209,7 +1269,7 @@ internal sealed unsafe partial class ViewportRenderer
             }
         });
         if (occluding)
-            hiding.Cull(set, worldVisible[0]);
+            hiding.Cull(set, worldVisible[0], worldNodeSpread);
         hidingCulledWith = occluding ? hidingHeld : -1;
         nearFirst.Order(set, worldVisible[0], eye);
         // Only the assets listed last time hold ranges.
@@ -1224,6 +1284,7 @@ internal sealed unsafe partial class ViewportRenderer
             Array.Clear(asset.ShadowCount);
         }
         listedAssets.Clear();
+        clothCopiesListed = 0;
         Gather(worldVisible[0], -1);
         if (shadows)
             for (int c = 0; c < cascades.Length; c++)
@@ -1285,6 +1346,10 @@ internal sealed unsafe partial class ViewportRenderer
             {
                 int node = set.Node[entry];
                 WorldGpuAsset asset = worldNodeAsset[node]!;
+                uint row = (uint)(worldNodeRow[node] + entry - set.First[node]);
+                if (asset.Cloth is not null)
+                    asset = ClothCopy(asset, set.Nodes[node], set.Instance[entry], row, set.R[entry],
+                        Vector3.Distance(new Vector3(set.X[entry], set.Y[entry], set.Z[entry]), eye), cascade >= 0) ?? asset;
                 if (!asset.Gathered)
                 {
                     asset.Gathered = true;
@@ -1299,7 +1364,7 @@ internal sealed unsafe partial class ViewportRenderer
                 float distance2 = x * x + y * y + z * z;
                 // A cascade's casters at the level the shadow takes, which isn't always the one in view.
                 float reach = set.Nodes[node].LevelReach;
-                asset.Buckets[cascade < 0 ? asset.Level(distance2, reach) : asset.ShadowLevel(distance2, reach)].Add((uint)(worldNodeRow[node] + entry - set.First[node]));
+                asset.Buckets[cascade < 0 ? asset.Level(distance2, reach) : asset.ShadowLevel(distance2, reach)].Add(row);
             }
             foreach (WorldGpuAsset asset in gatheredAssets)
             {

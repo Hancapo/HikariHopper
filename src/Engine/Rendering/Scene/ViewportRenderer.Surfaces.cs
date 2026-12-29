@@ -292,6 +292,7 @@ internal sealed unsafe partial class ViewportRenderer
         modelLit = null;
         surfaceVertices = Upload((ReadOnlySpan<SurfaceVertex>)drawable.Vertices, SurfaceVertex.Size);
         surfaceIndices = Upload((ReadOnlySpan<uint>)drawable.Indices, sizeof(uint), BufferUsage.Index);
+        ShowModelCloth(drawable);
         var groups = new BindGroup[drawable.Materials.Count];
         var fringes = new BindGroup?[drawable.Materials.Count];
         var families = new MaterialFamily[drawable.Materials.Count];
@@ -371,6 +372,7 @@ internal sealed unsafe partial class ViewportRenderer
         fringeUniforms = [];
         shownMaterials = null;
         surfaceVertices = surfaceIndices = null;
+        ShowModelCloth(null);
         ShowOverlays([]);
         ShowSolid([]);
         ShowBones([]);
@@ -403,7 +405,8 @@ internal sealed unsafe partial class ViewportRenderer
             var (part, group, mode, family, _, culled) = surfaceParts[i];
             if (mode != AlphaMode.Blend && partsShown[i] && Drawn(part, reflected))
             {
-                pass.SetPipeline(family.ViewerSolid(shownMaterials![part.Material], mode, culled, reflected));
+                pass.SetPipeline(part.TwoSided && !reflected && family.ViewDoubleSided is { } both ? both
+                    : family.ViewerSolid(shownMaterials![part.Material], mode, culled, reflected));
                 pass.SetBindGroup(1, group);
                 // Fur: one instance a shell.
                 pass.DrawIndexed(part.IndexCount, family.ViewerInstances, part.FirstIndex, part.BaseVertex, 0);

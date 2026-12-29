@@ -334,6 +334,22 @@ internal static class WorldCulling
         }
     }
 
+    /// <summary>
+    /// As the other, for a node's own entries when what they place can reach <paramref name="spread"/> out of their spheres
+    /// (a flag, blown to another side than its model has it).
+    /// </summary>
+    internal static void Camera(WorldCullSet set, int node, float spread, Vector3 eye, in CameraFrustum frustum, List<int> output)
+    {
+        if ((set.Passes[node] & WorldRenderPass.Main) == 0)
+            return;
+        for (int i = set.First[node], end = i + set.Count[node]; i < end; i++)
+        {
+            var center = new Vector3(set.X[i], set.Y[i], set.Z[i]);
+            if (Vector3.DistanceSquared(eye, center) <= set.Reach2[i] && frustum.IsVisible(center, set.R[i] + spread))
+                output.Add(i);
+        }
+    }
+
     private static void CameraRange(WorldCullSet set, int first, int count, Vector3 eye, in CameraFrustum frustum, List<int> output)
     {
         int i = first, end = first + count;
