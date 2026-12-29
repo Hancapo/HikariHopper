@@ -598,7 +598,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             Assert.Equal(index.Lod.Nodes[1].Transform, renderer.WorldTransformOf(bench.Node, -1));
             maps.Close(maps.Maps[0]);
 
-            // Saved, closed and opened again from its file with the panel's +, and saved back to it.
+            // Saved, closed and opened again from its file with the project's menu, and saved back to it.
             string folder = Directory.CreateDirectory(Path.Combine(tab.Provider.GamePath, "..", "saved maps")).FullName, file = Path.Combine(folder, "area.ymap");
             world.Delete(world.OpenGameMap(Number("area"))!.Objects[0]);
             // One alone says which other goes with it.
@@ -615,11 +615,11 @@ public sealed class MapEditingTests : ExplorerTestBase
             foreach (EditedMap open in maps.Maps.ToArray())
                 maps.Close(open);
             Dialogs.OpenFiles.Enqueue([file]);
-            world.MapsPanel.Add.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            world.MapsPanel.ProjectButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             PartsPanel.MenuRowItem[] adds = [];
-            TestWait.Until(() => (adds = [.. world.MapsPanel.AddMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()]).Length > 0, "the menu's rows");
-            Assert.Equal(["Open a map…", "New map"], adds.Select(item => item.Text));
-            adds[0].Trigger();
+            TestWait.Until(() => (adds = [.. world.MapsPanel.ProjectMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()]).Length > 0, "the menu's rows");
+            Assert.Equal([("Save all", false), ("Save to folder…", false), ("New map", true), ("Open a map…", true)], adds.Select(item => (item.Text, item.IsEnabled)));
+            adds[3].Trigger();
             TestWait.Until(() => maps.Maps.Count == 1, "the map opened");
             area = maps.Maps[0];
             Assert.Equal((file, 2, false), (area.File, area.Objects.Count, area.Changed));
@@ -1386,14 +1386,14 @@ public sealed class MapEditingTests : ExplorerTestBase
         {
             using var renderer = new ViewportRenderer(gpu);
             Renderer(world.Viewport) = renderer;
-            NavigationBar address = Find<NavigationBar>(window);
+            StatusBar status = Find<StatusBar>(window);
             Assert.False(world.MapsPanel.IsVisible);
             // The shelf brings the maps' panel.
             world.Shortcut('O');
             TestWait.Pump(50);
             Assert.True(world.MapsPanel.IsVisible);
             Assert.Null(world.Shelf.PlaceIn);
-            Assert.False(address.MapsBox.IsVisible);
+            Assert.False(world.MapsPanel.Dotted);
 
             // Nothing's placed until the pointer finds a surface; then in a map made for it.
             WorldToolSettings.KeepPlacing = true;
@@ -1457,7 +1457,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             Assert.Empty(map.Objects);
             Assert.False(world.CanUndo);
             Assert.Equal("Undo False, Redo True", Edit());
-            Assert.False(address.MapsBox.IsVisible);
+            Assert.False(world.MapsPanel.Dotted);
             world.Redo();
             world.Redo();
             Assert.Equal(2, map.Objects.Count);
@@ -1507,13 +1507,22 @@ public sealed class MapEditingTests : ExplorerTestBase
                 tab.Maps!.Close(each);
             TestWait.Pump(50);
 
-            // Saved from the address row, to a folder picked there: closed, nothing is.
-            Assert.True(address.MapsBox.IsVisible);
-            Assert.Equal("1 map changed", address.MapsText.Text);
+            // Saved from the project's menu, to a folder picked there: closed, nothing is.
+            Assert.True(world.MapsPanel.Dotted);
+            Assert.False(status.MapsText.IsVisible);
+            PartsPanel.MenuRowItem Row(string text)
+            {
+                if (world.MapsPanel.ProjectMenu is null)
+                    Press(world.MapsPanel.ProjectButton);
+                PartsPanel.MenuRowItem? row = null;
+                TestWait.Until(() => (row = world.MapsPanel.ProjectMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().FirstOrDefault(item => item.Text == text)) is not null, text);
+                return row!;
+            }
+            Assert.Equal((true, "1 changed"), (Row("Save all").IsEnabled, Row("Save all").Shortcut));
             string folder = Directory.CreateDirectory(Path.Combine(tab.Provider.GamePath, "..", "my maps")).FullName;
             SaveMapsDialog Sheet()
             {
-                Press(address.SaveMapsButton);
+                Row("Save to folder…").Trigger();
                 return Current();
             }
             SaveMapsDialog sheet = Sheet();
@@ -1533,9 +1542,10 @@ public sealed class MapEditingTests : ExplorerTestBase
             TestWait.Until(() => !map.Changed, "the map saved");
             string file = Path.Combine(folder, "legion_bench.ymap");
             Assert.Equal(file, map.File);
-            Assert.StartsWith("Saved legion_bench to ", address.MapsText.Text);
-            Assert.EndsWith("my maps", address.MapsText.Text);
-            Assert.False(address.SaveMapsButton.IsVisible);
+            Assert.True(status.MapsText.IsVisible);
+            Assert.StartsWith("Saved legion_bench to ", status.MapsText.Text);
+            Assert.EndsWith("my maps", status.MapsText.Text);
+            Assert.False(world.MapsPanel.Dotted);
             Assert.Equal(2, Ymap.Read(File.ReadAllBytes(file)).Entities.Count);
             Assert.Equal([file], Directory.GetFiles(folder));
 

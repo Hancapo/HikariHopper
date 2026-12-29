@@ -88,7 +88,10 @@
       <Border Name="StatusDivider" Classes="divider" />
     </StackPanel>
 
-    <TextBlock Name="StatusText" Margin="14,0,0,0" Foreground="{x:Static ui:Theme.TextFaint}" TextTrimming="CharacterEllipsis"
-               Text="{Binding Status}" />
+    <Panel Margin="14,0,0,0">
+      <TextBlock Name="StatusText" Foreground="{x:Static ui:Theme.TextFaint}" TextTrimming="CharacterEllipsis" Text="{Binding Status}" />
+      <!-- On the World side, in its place: what the last save of the user's maps did, or what stopped it. -->
+      <TextBlock Name="MapsText" IsVisible="False" TextTrimming="CharacterEllipsis" Text="{Binding MapsNote}" />
+    </Panel>
   </DockPanel>
 </UserControl>

@@ -177,7 +177,8 @@ public partial class StatusBar : UserControl
         if (e.PropertyName is nameof(ExplorerViewModel.Status) or nameof(ExplorerViewModel.GameEdition)
             or nameof(ExplorerViewModel.SelectionCount) or nameof(ExplorerViewModel.SelectedSize) or nameof(ExplorerViewModel.InWorld)
             or nameof(ExplorerViewModel.HasWorld) or nameof(ExplorerViewModel.ShowsItemCount) or nameof(ExplorerViewModel.HasWorkspace)
-            or nameof(ExplorerViewModel.WorldHours) or nameof(ExplorerViewModel.WorldLevel) or nameof(ExplorerViewModel.WorldLevels))
+            or nameof(ExplorerViewModel.WorldHours) or nameof(ExplorerViewModel.WorldLevel) or nameof(ExplorerViewModel.WorldLevels)
+            or nameof(ExplorerViewModel.MapsNote))
             Refresh();
     }
 
@@ -216,9 +217,15 @@ public partial class StatusBar : UserControl
         Dial.Hours = TimeGlyph.Hours = hours;
         if (world)
         {
-            StatusDivider.IsVisible = StatusText.IsVisible = false;
+            StatusText.IsVisible = false;
             SelectionText.Text = "";
         }
+        string note = Bridge?.MapsNote ?? "";
+        MapsText.IsVisible = world && note.Length > 0;
+        if (world)
+            StatusDivider.IsVisible = MapsText.IsVisible;
+        MapsText.Foreground = Bridge?.MapsFailed == true ? Ui.Theme.Error : Ui.Theme.TextRow;
+        Controls.ThemedToolTip.Set(MapsText, note);
     }
 
     // A button's fixed size of its own: as wide as its text, between the icon and the chevron.
