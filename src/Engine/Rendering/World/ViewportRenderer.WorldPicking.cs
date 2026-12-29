@@ -309,8 +309,9 @@ internal sealed unsafe partial class ViewportRenderer
                     || !under.Contains(asset.Key))
                     continue;
                 left.Clear();
+                // A cloth that hangs on its own is drawn by a stand-in, whose placements' rows are its asset's.
                 foreach (var (node, instance) in except)
-                    if (asset.Slots.TryGetValue(node, out WorldSourceSlot own))
+                    if ((asset.Whole ?? asset).Slots.TryGetValue(node, out WorldSourceSlot own))
                         left.Add((uint)(own.First + Math.Max(instance, 0)));
                 bool bound = false;
                 foreach (WorldMesh mesh in asset.Meshes)
