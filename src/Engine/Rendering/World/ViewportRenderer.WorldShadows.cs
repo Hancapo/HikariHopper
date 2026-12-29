@@ -28,7 +28,7 @@ internal sealed unsafe partial class ViewportRenderer
 
     // The frames' times added up, in seconds.
     private double shadowClock;
-    private (Vector3 Eye, Vector3 Forward, int Width, int Height, Vector3 Sun, int Resolution) worldShadowView;
+    private (Vector3 Eye, Vector3 Forward, float TanHalf, int Width, int Height, Vector3 Sun, int Resolution) worldShadowView;
     private HikariHopper.Gpu.Texture? shadowCastInto;
 
     /// <summary>How many cascades have been cast since the view was made.</summary>
@@ -41,7 +41,7 @@ internal sealed unsafe partial class ViewportRenderer
     private void FitWorldShadows()
     {
         Vector3 eye = Camera.Eye, forward = Camera.Forward;
-        var view = (eye, forward, width, height, key.Direction, ShadowResolution);
+        var view = (eye, forward, Camera.TanHalf, width, height, key.Direction, ShadowResolution);
         // A new view, or what's covered or uploaded changing, makes every cascade stale; a new map holds nothing.
         if (worldShadowView != view || worldVisibilityDirty)
             worldShadowDirty = true;
