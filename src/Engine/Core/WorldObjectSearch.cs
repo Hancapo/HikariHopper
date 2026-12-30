@@ -14,7 +14,7 @@ internal static class WorldObjectSearch
 
     /// <summary>The words of a text, in lower case and with no accents.</summary>
     public static string[] Words(string? text) => (text ?? "").ToLowerInvariant()
-        .Replace('á', 'a').Replace('é', 'e').Replace('í', 'i').Replace('ó', 'o').Replace('ú', 'u').Replace('ü', 'u').Replace('ñ', 'n')
+        .Replace('á', 'a').Replace('é', 'e').Replace('í', 'i').Replace('ó', 'o').Replace('ú', 'u').Replace('ü', 'u').Replace('ñ', 'n').Replace('’', '\'')
         .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>Where a word of a name starts with <paramref name="word"/>; -1 where none does.</summary>
@@ -28,6 +28,27 @@ internal static class WorldObjectSearch
                 return at;
         }
         return -1;
+    }
+
+    // The fewest letters that a place is looked for by: with fewer, too many start with them.
+    private const int LeastPlace = 4;
+
+    /// <summary>
+    /// The objects of the places called by the whole of what's looked for, or the start of it ("ammu-n", "contract"): a word
+    /// of one's name says little ("Barber shop").
+    /// </summary>
+    public static HashSet<WorldObject> In(IEnumerable<WorldObjectFolder> folders, string[] words)
+    {
+        var there = new HashSet<WorldObject>(ReferenceEqualityComparer.Instance);
+        string text = string.Join(' ', words);
+        if (text.Length >= LeastPlace)
+            foreach (WorldObjectFolder place in folders.Where(folder => folder.BySource).SelectMany(folder => folder.Folders))
+            {
+                string name = string.Join(' ', Words(place.Name));
+                if (name.StartsWith(text, StringComparison.Ordinal) || name.StartsWith($"the {text}", StringComparison.Ordinal))
+                    there.UnionWith(place.Objects);
+            }
+        return there;
     }
 
     /// <summary>What the folders say of a word: the objects in those called by it, and the paths of the folders those are in.</summary>
@@ -71,10 +92,10 @@ internal static class WorldObjectSearch
     /// <summary>
     /// The objects with every one of <paramref name="words"/> in their names or, as <paramref name="called"/> has them, in
     /// what they're called; all of them for none. Those whose name starts with the first word come first, then those with a
-    /// part that does, those only called by it and the rest; the props before the others in each, and otherwise in the
-    /// order given.
+    /// part that does, those only called by it, or in <paramref name="there"/>, and the rest; the props before the
+    /// others in each, and otherwise in the order given.
     /// </summary>
-    public static IReadOnlyList<WorldObject> Find(IReadOnlyList<WorldObject> objects, string[] words, IReadOnlyList<Called>? called = null)
+    public static IReadOnlyList<WorldObject> Find(IReadOnlyList<WorldObject> objects, string[] words, IReadOnlyList<Called>? called = null, HashSet<WorldObject>? there = null)
     {
         var groups = new List<WorldObject>[8];
         for (int i = 0; i < groups.Length; i++)
@@ -85,14 +106,15 @@ internal static class WorldObjectSearch
             bool all = true;
             for (int i = 0; all && i < words.Length; i++)
                 all = name.Contains(words[i], StringComparison.Ordinal) || called?[i].Objects.Contains(candidate) == true;
-            if (!all)
+            bool placed = there?.Contains(candidate) == true;
+            if (!all && !placed)
                 continue;
             // A match right after prop_ ranks as a start, even though the tile shows the full identifier.
             bool prop = name.StartsWith(Prop, StringComparison.Ordinal);
             int rank = words.Length == 0 || name.StartsWith(words[0], StringComparison.Ordinal)
                 || prop && name.AsSpan(Prop.Length).StartsWith(words[0], StringComparison.Ordinal) ? 0
                 : name.Contains("_" + words[0], StringComparison.Ordinal) ? 1
-                : called?[0].Objects.Contains(candidate) == true ? 2 : 3;
+                : placed || called?[0].Objects.Contains(candidate) == true ? 2 : 3;
             groups[rank * 2 + (prop ? 0 : 1)].Add(candidate);
         }
         return [.. groups.SelectMany(group => group)];

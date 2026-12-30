@@ -18,11 +18,11 @@ internal sealed class WorldObjectFolder(string name, IReadOnlyList<WorldObjectFo
     /// <summary>Its icon's colour, 0xRRGGBB; of no matter with no icon.</summary>
     public uint Colour { get; init; }
 
-    /// <summary>Whether it's by where its objects are from, and not by what they are: the two are shown apart.</summary>
+    /// <summary>
+    /// Whether it's by where its objects are from, and not by what they are: not shown as a folder, but to choose those of
+    /// some places by (<see cref="WorldObjectFilter"/>).
+    /// </summary>
     public bool BySource { get; init; }
-
-    /// <summary>Whether its folders are the game's updates, each to be shown or not by itself.</summary>
-    public bool Updates { get; init; }
 
     /// <summary>Other words its objects are called by, to find them by: a couch, of the sofas. In lower case, with no accents.</summary>
     public IReadOnlyList<string> Words { get; init; } = [];
@@ -34,7 +34,7 @@ internal sealed class WorldObjectFolder(string name, IReadOnlyList<WorldObjectFo
         return left.Length == 0 ? null : left.Length == objects.Count ? this
             : new WorldObjectFolder(name, [.. folders.Select(folder => folder.With(these)).OfType<WorldObjectFolder>()], left)
             {
-                Icon = Icon, Colour = Colour, BySource = BySource, Updates = Updates, Words = Words,
+                Icon = Icon, Colour = Colour, BySource = BySource, Words = Words,
             };
     }
 

@@ -5,8 +5,8 @@ namespace HikariHopper.Games.Gta5.World;
 /// <summary>
 /// GTA V's objects in folders, twice over. By what each is (<see cref="GtaObjectCategories"/>), whatever it's from, the
 /// updates' among the rest: its group, its category and its kind. And by where it's from, as the YTYP that defines it
-/// says: the game's own props, the missions', the interiors', by which one each is, the map's areas' and each update's,
-/// by what's in them again. An object nothing's known of, a mod's say, goes in the last folder of both by its YTYP's name.
+/// says: the game's own props, the missions', the interiors', by which one each is, the map's areas' and each update's.
+/// An object nothing's known of, a mod's say, goes in the last folder of both by its YTYP's name.
 /// </summary>
 internal static class GtaObjectFolders
 {
@@ -266,16 +266,6 @@ internal static class GtaObjectFolders
         }
 
         string[] order = [.. categories.Names.Select(name => name.Group).Distinct()];
-        static WorldObjectFolder Looking(string name, IReadOnlyList<WorldObject> inside, bool bySource) =>
-            new(name, [], inside) { Icon = Looks[name].Icon, Colour = Looks[name].Colour, BySource = bySource };
-        // An update's or an area's objects by what they are: the groups alone, as a category of each would have few.
-        // None if they're all of one, which would only say the same again.
-        IReadOnlyList<WorldObjectFolder> Grouped(List<WorldObject> inside)
-        {
-            var found = inside.ToLookup(item => categories.Of(item.Hash) is { } known ? categories.Names[known.Category].Group : Others);
-            return found.Count < 2 ? [] : [.. found.OrderBy(group => Array.IndexOf(order, group.Key) is >= 0 and var at ? at : int.MaxValue)
-                .Select(group => Looking(group.Key, [.. group], true))];
-        }
 
         var folders = new List<WorldObjectFolder>();
         Dictionary<string, string> kindIcons = KindIcons();
@@ -306,15 +296,14 @@ internal static class GtaObjectFolders
             bool bySource = key is null;
             var (icon, colour, icons) = Looks[folder];
             // In the order given; those it doesn't have after, the updates as they came out and the rest by name.
-            WorldObjectFolder[] inside = folder == Props ? [.. order.Where(found.ContainsKey).Select(group => Looking(group, found[group], bySource))]
-                : [.. found.OrderBy(entry => Array.IndexOf(names, entry.Key) is >= 0 and var at ? at : int.MaxValue)
+            WorldObjectFolder[] inside = folder == Props ? [] : [.. found.OrderBy(entry => Array.IndexOf(names, entry.Key) is >= 0 and var at ? at : int.MaxValue)
                 .ThenBy(entry => folder == Updates ? GtaDlcLevels.OrderOf(entry.Key) : 0)
                 .ThenBy(entry => entry.Key, StringComparer.OrdinalIgnoreCase)
-                .Select(entry => new WorldObjectFolder(entry.Key, folder is Areas or Updates ? Grouped(entry.Value) : [], entry.Value)
+                .Select(entry => new WorldObjectFolder(entry.Key, [], entry.Value)
                 {
                     Icon = icons.GetValueOrDefault(entry.Key, icon), Colour = colour, BySource = bySource,
                 })];
-            folders.Add(new WorldObjectFolder(folder, inside, wholes[key ?? folder]) { Icon = icon, Colour = colour, BySource = bySource, Updates = folder == Updates });
+            folders.Add(new WorldObjectFolder(folder, inside, wholes[key ?? folder]) { Icon = icon, Colour = colour, BySource = bySource });
         }
         foreach (string group in order)
             AddGroup(group);

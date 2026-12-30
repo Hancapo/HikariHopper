@@ -21,7 +21,6 @@ public static class WorldToolSettings
 {
     public const string ToolbarKey = "world/toolbar";
     public const string ObjectsKey = "world/objects";
-    public const string ObjectsBySourceKey = "world/objectsBySource";
     public const string ObjectsHeightKey = "world/objectsHeight";
     public const string KeepPlacingKey = "world/keepPlacing";
     public const string ExactFlagsKey = "world/exactFlags";
@@ -48,13 +47,6 @@ public static class WorldToolSettings
     {
         get => AppSettings.GetInt(ObjectsKey, 0) != 0;
         set => Set(ObjectsKey, Objects ? 1 : 0, value ? 1 : 0);
-    }
-
-    /// <summary>Whether that shelf's folders are by where the objects are from, not by what they are; off by default.</summary>
-    public static bool ObjectsBySource
-    {
-        get => AppSettings.GetInt(ObjectsBySourceKey, 0) != 0;
-        set => Set(ObjectsBySourceKey, ObjectsBySource ? 1 : 0, value ? 1 : 0);
     }
 
     /// <summary>How tall that shelf is, its margins included; two rows of objects by default.</summary>

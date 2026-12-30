@@ -54,11 +54,11 @@ internal sealed class WorldObjectFilter
     }
 
     /// <summary>
-    /// Where a world's objects are from: the mod open beside it, if there's one, each of its folders of that, and in the
-    /// one of its updates each of them, by its path ("DLC/Heists").
+    /// Where a world's objects are from: the mod open beside it, if there's one, and each place its folders have, or
+    /// those with none of their own, by its path ("DLC/Heists").
     /// </summary>
     public static IReadOnlyList<(string Path, WorldObjectFolder Folder)> Sources(IReadOnlyList<WorldObjectFolder> folders, WorldObjectFolder? project) =>
-        [.. project is null ? [] : new[] { (project.Name, project) }, .. folders.Where(folder => folder.BySource).SelectMany(folder => folder.Updates && folder.Folders.Count > 0
+        [.. project is null ? [] : new[] { (project.Name, project) }, .. folders.Where(folder => folder.BySource).SelectMany(folder => folder.Folders.Count > 0
             ? folder.Folders.Select(inside => (PathOf(folder, inside), inside)) : [(folder.Name, folder)])];
 
     internal static string PathOf(WorldObjectFolder folder, WorldObjectFolder inside) => $"{folder.Name}/{inside.Name}";

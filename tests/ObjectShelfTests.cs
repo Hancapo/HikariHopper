@@ -31,21 +31,17 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         [
             Of("Street", ("Seating", "bench"), ("Signs", "sign")),
             Of("Nature", ("Palms", "palm")),
-            .. BySource ? [new WorldObjectFolder("DLC", [], [.. Objects.Take(1)]) { BySource = true }] : Array.Empty<WorldObjectFolder>(),
             .. Places ? Placed() : [],
         ];
 
-        // Whether its folders are by where its objects are from too.
-        public static bool BySource;
-
-        // Or by more places: the benches are the base game's, the palms Heists' and the signs Bikers'.
+        // Whether its folders are by where its objects are from too: the benches are the base game's, the palms Heists' and the signs Bikers'.
         public static bool Places;
 
         private IEnumerable<WorldObjectFolder> Placed()
         {
             WorldObject[] Those(string word) => [.. Objects.Where(item => item.Name.Contains(word, StringComparison.Ordinal))];
             yield return new WorldObjectFolder("Base game props", [], Those("bench")) { BySource = true };
-            yield return new WorldObjectFolder("DLC", [new("Heists", [], Those("palm")) { BySource = true }, new("Bikers", [], Those("sign")) { BySource = true }], [.. Those("palm"), .. Those("sign")]) { BySource = true, Updates = true };
+            yield return new WorldObjectFolder("DLC", [new("Heists", [], Those("palm")) { BySource = true }, new("Bikers", [], Those("sign")) { BySource = true }], [.. Those("palm"), .. Those("sign")]) { BySource = true };
         }
 
         private WorldObjectFolder Of(string name, params (string Name, string Word)[] folders) => new(name,
@@ -498,6 +494,12 @@ public sealed class ObjectShelfTests : ExplorerTestBase
             // By where they're from, each update by itself or all of them at once.
             Click(bar.BySource, 20, window);
             Assert.Equal(["Base game props 2", "DLC 3", "Heists 2", "Bikers 1"], Counts(bar.BySource));
+            // Those inside one are shown by its chevron, which chooses nothing.
+            ObjectFilterRow dlc = Row(bar.BySource, "DLC");
+            Assert.Equal((true, false, false), (dlc.Opens, dlc.IsOpen, Row(bar.BySource, "Base game props").Opens));
+            Assert.Null(TopLevel.GetTopLevel(Row(bar.BySource, "Bikers")));
+            Click(dlc, 8, (Window)TopLevel.GetTopLevel(dlc)!);
+            Assert.Equal((true, true, null), (dlc.IsOpen, Row(bar.BySource, "Bikers").IsEffectivelyVisible, bar.BySource.Says));
             Choose(bar.BySource, "Bikers");
             Assert.Equal(["prop_bench_01", "prop_bench_02", "prop_palm_01", "prop_palm_02"], Names());
             Assert.Null(Row(bar.BySource, "DLC").IsOn());
@@ -517,10 +519,18 @@ public sealed class ObjectShelfTests : ExplorerTestBase
             TestWait.Pump(30);
 
             // With something looked for too; and the button in the empty shelf lets go of the filters.
+            // Opened again, it shows those inside the one with only some chosen.
+            Assert.Null(bar.BySource.Rows);
             shelf.Search.Text = "palm";
             Assert.Equal("Nothing called “palm” gets through the filters", shelf.Nothing);
             bar.Clear();
             Assert.Equal(["prop_palm_01", "prop_palm_02"], Names());
+
+            // A place's name finds all that's in it, by its start alone.
+            shelf.Search.Text = "biker";
+            Assert.Equal(["prop_broken_sign"], Names());
+            shelf.Search.Text = "bik";
+            Assert.Empty(Names());
 
             // With little room, the count goes first and then their names.
             Assert.False(bar.BySize.Compact);
@@ -532,38 +542,6 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         finally
         {
             Stocked.Places = false;
-        }
-    }
-
-    [AvaloniaFact]
-    public void The_switch_over_the_folders_puts_them_by_type_or_by_source_in_every_world()
-    {
-        WorldToolSettings.Objects = true;
-        Stocked.BySource = true;
-        try
-        {
-            var (window, _, world) = Open(["prop_bench_01", "prop_palm_01"], out _);
-            ObjectShelf shelf = world.Shelf;
-            string[] Lines() => [.. shelf.Folders.Lines.Select(line => line.Name)];
-            Assert.True(shelf.Sorting.IsVisible);
-            Assert.Equal(["All objects", "Favourites", "Street", "Nature"], Lines());
-            shelf.Folders.Pick(shelf.Folders.Lines[2]);
-            Point source = shelf.Sorting.TranslatePoint(new Point(shelf.Sorting.Bounds.Width - 20, 12), window)!.Value;
-            window.MouseDown(source, MouseButton.Left);
-            window.MouseUp(source, MouseButton.Left);
-            Assert.True(WorldToolSettings.ObjectsBySource);
-            Assert.Equal(["All objects", "Favourites", "DLC"], Lines());
-            // The one picked isn't there: every object, as it says.
-            Assert.Equal((null, 1, 2), (shelf.Folders.Picked, shelf.Sorting.SelectedIndex, shelf.Found.Count));
-            // Changed from another world's shelf.
-            WorldToolSettings.ObjectsBySource = false;
-            Assert.Equal(["All objects", "Favourites", "Street", "Nature"], Lines());
-            Assert.Equal(0, shelf.Sorting.SelectedIndex);
-            window.Close();
-        }
-        finally
-        {
-            Stocked.BySource = WorldToolSettings.ObjectsBySource = false;
         }
     }
 

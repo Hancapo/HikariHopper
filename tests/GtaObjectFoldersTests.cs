@@ -79,22 +79,15 @@ public sealed class GtaObjectFoldersTests
         Assert.All([.. folders[1].Folders, .. bins.Folders], folder => Assert.Equal(folders[1].Colour, folder.Colour));
         Assert.Equal(["kind-dumpsters", "hh-bin"], bins.Folders.Select(folder => folder.Icon));
 
-        // By where they're from: each in one place, those of an update by what they are again.
+        // By where they're from: each in one place.
         folders = [.. all.Where(folder => folder.BySource)];
         Assert.Equal(["Base game props", "Interiors", "DLC", "Other"], folders.Select(folder => folder.Name));
         Assert.Equal(7, folders.Sum(folder => folder.Objects.Count));
-        Assert.Equal(["Street"], folders[0].Folders.Select(folder => folder.Name));
+        Assert.Empty(folders[0].Folders);
         Assert.Empty(Assert.Single(folders[1].Folders).Folders);
         WorldObjectFolder update = Assert.Single(folders[2].Folders);
         Assert.Equal(("The Diamond Casino Heist", 2), (update.Name, update.Objects.Count));
-        Assert.Equal(["Signs", "Street"], update.Folders.Select(folder => folder.Name));
-        Assert.Equal((folders[0].Folders[0].Icon, folders[0].Folders[0].Colour), (update.Folders[1].Icon, update.Folders[1].Colour));
     }
-
-    [Fact]
-    public void An_updates_objects_that_are_all_alike_have_no_folders_in_theirs() =>
-        Assert.Empty(GtaObjectFolders.Of([Made("prop_bench_01a", "dlc_mpheist3:/x64/a.ytyp"), Made("prop_bin_01a", "dlc_mpheist3:/x64/a.ytyp")])
-            .Single(folder => folder.Name == "DLC").Folders[0].Folders);
 
     [Theory]
     [InlineData("couch", "prop_couch_01", "v_res_tre_sofa")]

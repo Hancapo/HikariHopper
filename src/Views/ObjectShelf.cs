@@ -69,9 +69,6 @@ internal sealed class ObjectShelf : Border
     // Whether the folders and tiles are this world's.
     private bool filled;
 
-    // What the folders shown go by, as the setting was.
-    private bool sorted;
-
     public ObjectShelf()
     {
         Background = Ui.Theme.SidebarBg;
@@ -137,24 +134,11 @@ internal sealed class ObjectShelf : Border
         top = new Panel { Height = 44, Margin = new Thickness(8, 0), Children = { Search, forget, Filters, end } };
         top.SizeChanged += (_, _) => Fit();
         DockPanel.SetDock(top, Dock.Top);
-        Sorting = new SegmentedSwitch
-        {
-            Height = 26,
-            Margin = new Thickness(8, 0, 0, 8),
-            Sides =
-            {
-                new SwitchSide { Text = "By type", Label = "By type", ToolTip = "Everything together, by what it is", Width = SideWidth / 2 - 2 },
-                new SwitchSide { Text = "By source", Label = "By source", ToolTip = "The base game, interiors, map areas and each DLC apart", Width = SideWidth / 2 - 2 },
-            },
-        };
-        Sorting.SideRequested += (_, side) => WorldToolSettings.ObjectsBySource = side == 1;
-        DockPanel.SetDock(Sorting, Dock.Top);
         Folders = new ObjectFolderTree { Width = SideWidth, Margin = new Thickness(8, 0, 0, 6) };
         Folders.Changed += ShowFound;
         Folders.Entered += EnterTiles;
         Folders.Left += () => Left?.Invoke();
-        var side = new DockPanel { Children = { Sorting, Folders } };
-        DockPanel.SetDock(side, Dock.Left);
+        DockPanel.SetDock(Folders, Dock.Left);
         var divider = new Border { Width = 1, Margin = new Thickness(8, 0, 0, 8), Background = Ui.Theme.BorderSoft };
         DockPanel.SetDock(divider, Dock.Left);
         list = new ItemsControl
@@ -189,7 +173,7 @@ internal sealed class ObjectShelf : Border
         unfilter = new ChromeToolButton { Text = "Clear filters", Width = 96, Height = 26, Raised = true, CornerRadius = Ui.Theme.ControlCorner, HorizontalAlignment = HorizontalAlignment.Center };
         unfilter.Click += (_, _) => Filters.Clear();
         nothing = new StackPanel { Spacing = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 30), IsVisible = false, Children = { none, unfilter } };
-        Child = new DockPanel { Children = { top, side, divider, new Panel { Children = { scroller, nothing } } } };
+        Child = new DockPanel { Children = { top, Folders, divider, new Panel { Children = { scroller, nothing } } } };
         Search.PropertyChanged += (_, e) =>
         {
             if (e.Property != TextBox.TextProperty)
@@ -223,9 +207,6 @@ internal sealed class ObjectShelf : Border
 
     /// <summary>The search field.</summary>
     internal FlatTextField Search { get; }
-
-    /// <summary>What the folders go by: what the objects are, or where they're from. Only there if the game's folders have both.</summary>
-    internal SegmentedSwitch Sorting { get; }
 
     /// <summary>What narrows the objects to some of them.</summary>
     internal ObjectFilterBar Filters { get; }
@@ -314,17 +295,14 @@ internal sealed class ObjectShelf : Border
     {
         base.OnAttachedToVisualTree(e);
         ObjectFavourites.Changed += OnFavourites;
-        WorldToolSettings.Changed += OnSettings;
         if (filled)
             OnFavourites();
-        OnSettings();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
         ObjectFavourites.Changed -= OnFavourites;
-        WorldToolSettings.Changed -= OnSettings;
     }
 
     private void OnFavourites()
@@ -387,19 +365,13 @@ internal sealed class ObjectShelf : Border
     {
         if (!filled)
             return;
-        IReadOnlyList<WorldObjectFolder> folders = world?.ObjectFolders ?? [];
-        bool both = folders.Any(folder => folder.BySource), bySource = both && WorldToolSettings.ObjectsBySource;
-        sorted = WorldToolSettings.ObjectsBySource;
-        Sorting.IsVisible = both;
-        Sorting.SelectedIndex = bySource ? 1 : 0;
-        WorldObjectFolder[] shown = [.. project is null ? [] : new[] { project }, .. folders.Where(folder => folder.BySource == bySource)];
+        WorldObjectFolder[] shown = Shown();
         Filters.Show(world, project, By);
         string[] typed = WorldObjectSearch.Words(Search.Text), last = words;
         words = typed;
-        // Always by what they are, and by where they're from too while the folders are by that.
-        WorldObjectSearch.Called[] called = [.. words.Select(word => WorldObjectSearch.Look([.. bySource ? folders.Where(folder => !folder.BySource) : [], .. shown], word))];
+        WorldObjectSearch.Called[] called = [.. words.Select(word => WorldObjectSearch.Look(shown, word))];
         IReadOnlyList<WorldObject> through = world is null ? [] : Filters.Filter.Of(all, world, project);
-        results = WorldObjectSearch.Find(through, words, called);
+        results = WorldObjectSearch.Find(through, words, called, WorldObjectSearch.In(world?.ObjectFolders ?? [], words));
         if (results.Count < all.Count)
         {
             var these = new HashSet<WorldObject>(results, ReferenceEqualityComparer.Instance);
@@ -422,6 +394,9 @@ internal sealed class ObjectShelf : Border
         ShowFound();
     }
 
+    // The folders by what objects are, the mod's own first.
+    private WorldObjectFolder[] Shown() => [.. project is null ? [] : new[] { project }, .. (world?.ObjectFolders ?? []).Where(folder => !folder.BySource)];
+
     // The objects a filter's choices are counted among: those found in the folder picked, but for what one part of it leaves out.
     private IReadOnlyList<WorldObject> By(Func<WorldObjectFilter, IReadOnlyList<WorldObject>, IReadOnlyList<WorldObject>> through)
     {
@@ -431,7 +406,7 @@ internal sealed class ObjectShelf : Border
         if (Folders.PickedPath is { } path)
         {
             // The whole of the folder, not only what's left of it.
-            IEnumerable<WorldObjectFolder> from = [.. project is null ? [] : new[] { project }, .. world.ObjectFolders.Where(folder => folder.BySource == (Sorting.SelectedIndex == 1))];
+            IEnumerable<WorldObjectFolder> from = Shown();
             WorldObjectFolder? folder = null;
             foreach (string name in path.Split('/'))
             {
@@ -443,15 +418,7 @@ internal sealed class ObjectShelf : Border
         among = through(Filters.Filter, among);
         if (words.Length == 0)
             return among;
-        WorldObjectSearch.Called[] called = [.. words.Select(word => WorldObjectSearch.Look(world.ObjectFolders.Where(folder => !folder.BySource || Sorting.SelectedIndex == 1), word))];
-        return WorldObjectSearch.Find(among, words, called);
-    }
-
-    // What the folders go by is one setting for every world open.
-    private void OnSettings()
-    {
-        if (filled && sorted != WorldToolSettings.ObjectsBySource)
-            Fill();
+        return WorldObjectSearch.Find(among, words, [.. words.Select(word => WorldObjectSearch.Look(Shown(), word))], WorldObjectSearch.In(world.ObjectFolders, words));
     }
 
     // The objects of the folder picked, or all that were found.

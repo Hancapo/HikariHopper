@@ -39,7 +39,7 @@ internal sealed class ObjectFilterBar : StackPanel
         Spacing = 6;
         BySize = new ObjectFilterButton("ruler", "Size", "Show only objects of some sizes", SizeRows);
         ByTrait = new ObjectFilterButton("list-filter", "Has", "Show only objects with lights, collision or moving pieces", TraitRows);
-        BySource = new ObjectFilterButton("globe", "From", "Show only objects from some places or DLCs", SourceRows);
+        BySource = new ObjectFilterButton("globe", "From", "Show only objects from some interiors, areas or DLCs", SourceRows);
         BySize.Cleared += () => Change(Filter.Size.Clear);
         ByTrait.Cleared += () => Change(() => Filter.Traits = ObjectTraits.None);
         BySource.Cleared += () => Change(Filter.Without.Clear);
@@ -116,7 +116,7 @@ internal sealed class ObjectFilterBar : StackPanel
         string[] left = [.. sources.Select(source => source.Path).Where(path => !Filter.Without.Contains(path))];
         if (left.Length == sources.Count)
             return null;
-        // By the folders they're in, for the updates: all of them are one.
+        // By the folders they're in: all the updates are one.
         string[] Whole(Func<string, bool> has) => [.. Tops().Where(top => Paths(top).All(has)).Select(top => top.Name)];
         string[] with = Whole(path => !Filter.Without.Contains(path)), without = Whole(Filter.Without.Contains);
         return left.Length == 0 ? "Nothing"
@@ -128,7 +128,7 @@ internal sealed class ObjectFilterBar : StackPanel
     // The folders of where objects are from, one row each, and the paths of the sources in each.
     private List<WorldObjectFolder> Tops() => [.. project is null ? [] : new[] { project }, .. (world?.ObjectFolders ?? []).Where(folder => folder.BySource)];
 
-    private static string[] Paths(WorldObjectFolder top) => top.Updates && top.Folders.Count > 0 ? [.. top.Folders.Select(inside => WorldObjectFilter.PathOf(top, inside))] : [top.Name];
+    private static string[] Paths(WorldObjectFolder top) => top.Folders.Count > 0 ? [.. top.Folders.Select(inside => WorldObjectFilter.PathOf(top, inside))] : [top.Name];
 
     private IReadOnlyList<WorldObject> Among(bool size = true, bool traits = true, bool sources = true) =>
         world is null || among is null ? [] : among((filter, objects) => filter.Of(objects, world, project, size, traits, sources));
@@ -201,9 +201,8 @@ internal sealed class ObjectFilterBar : StackPanel
         foreach (WorldObjectFolder top in Tops())
         {
             Add(top, Paths(top), false);
-            if (top.Updates)
-                foreach (WorldObjectFolder inside in top.Folders)
-                    Add(inside, [WorldObjectFilter.PathOf(top, inside)], true);
+            foreach (WorldObjectFolder inside in top.Folders)
+                Add(inside, [WorldObjectFilter.PathOf(top, inside)], true);
         }
         return new ObjectFilterRows(rows, () =>
         {
@@ -315,7 +314,7 @@ internal sealed class ObjectFilterButton : Panel
         if (Ui.MotionClock.Since(closedAt).TotalMilliseconds < 400)
             return;
         Rows = (ObjectFilterRows)rows();
-        window = DropdownWindow.OpenUnder(this, Rows, 4, left: true);
+        window = DropdownWindow.OpenUnder(this, Rows, 4, left: true, tallest: Rows.Tallest);
         if (window is null)
         {
             Rows = null;
@@ -338,7 +337,10 @@ internal sealed class ObjectFilterButton : Panel
     }
 }
 
-/// <summary>The choices of a filter, a row each; those inside another, the updates, in a part of their own that scrolls.</summary>
+/// <summary>
+/// The choices of a filter, a row each; those inside another (the updates, the interiors), in a part of their own that
+/// scrolls, shown once it's opened, one at a time.
+/// </summary>
 internal sealed class ObjectFilterRows : StackPanel
 {
     // Of those inside another, how many are in sight.
@@ -353,12 +355,13 @@ internal sealed class ObjectFilterRows : StackPanel
         Margin = Ui.Theme.MenuInset;
         MinWidth = 270;
         StackPanel? inside = null;
+        ObjectFilterRow? over = null;
         foreach (ObjectFilterRow row in rows)
         {
             row.Chosen += Refresh;
             if (!row.Inside)
             {
-                inside = null;
+                (inside, over) = (null, row);
                 Children.Add(row);
                 continue;
             }
@@ -369,11 +372,38 @@ internal sealed class ObjectFilterRows : StackPanel
                 if (Application.Current?.TryGetResource("QuietScrollViewer", null, out object? theme) == true)
                     scroller.Theme = (ControlTheme)theme!;
                 SmoothScrolling.Attach(scroller);
+                scroller.IsVisible = false;
                 Children.Add(scroller);
+                ObjectFilterRow its = over!;
+                its.Opens = true;
+                groups.Add((its, scroller));
+                its.OpenRequested += () => Open(its.IsOpen ? null : its);
             }
             inside.Children.Add(row);
         }
+        // Its rows are in line whether they open or not.
+        foreach (ObjectFilterRow row in groups.Count > 0 ? rows.Where(row => !row.Inside) : [])
+            row.HasRoom = true;
+        // As wide as the longest update's name asks for, so it isn't wider once they're shown.
+        if (groups.Count > 0)
+            MinWidth = 356;
+        Tallest = ObjectFilterRow.RowHeight * (rows.Count(row => !row.Inside) + (groups.Count > 0 ? InSight : 0));
+        // On the one with only some chosen.
+        Open(groups.FirstOrDefault(group => group.Over.IsOn() is null).Over);
         Refresh();
+    }
+
+    // The rows with others inside, and what those are in.
+    private readonly List<(ObjectFilterRow Over, ScrollViewer Inside)> groups = [];
+
+    /// <summary>How tall they are with those inside one shown.</summary>
+    public double Tallest { get; }
+
+    // Shows those inside a row, and no others.
+    private void Open(ObjectFilterRow? row)
+    {
+        foreach (var (over, inside) in groups)
+            inside.IsVisible = over.IsOpen = over == row;
     }
 
     /// <summary>All of them, from the top.</summary>
@@ -412,9 +442,13 @@ internal sealed class ObjectFilterRow : Border
         label = new TextBlock { Text = name, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextRow, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(box, name);
         AutomationProperties.SetName(only, $"Only {name}");
-        var said = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { box } };
+        var said = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { cell, box } };
+        chevron.IsVisible = false;
+        cell.Children.Add(chevron);
+        cell.Margin = new Thickness(0, 0, -7, 0);
+        AutomationProperties.SetName(this, name);
         if (inside)
-            box.Margin = new Thickness(20, 0, 0, 0);
+            box.Margin = new Thickness(38, 0, 0, 0);
         if (icon is not null)
             said.Children.Add(new LucideIcon { IconName = icon, Width = 14, Height = 14, Weight = 1.5, Stroke = ink is { } colour ? new SolidColorBrush(Color.FromUInt32(0xFF000000 | colour)).ToImmutable() : Ui.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center });
         said.Children.Add(label);
@@ -429,9 +463,43 @@ internal sealed class ObjectFilterRow : Border
         {
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
                 return;
-            Choose(Turn);
+            if (Opens && e.GetPosition(cell).X < cell.Bounds.Width)
+                OpenRequested?.Invoke();
+            else
+                Choose(Turn);
             e.Handled = true;
         };
+    }
+
+    private readonly LucideIcon chevron = new() { IconName = "chevron-right", Width = 11, Height = 11, Weight = 1.6, Stroke = Ui.Theme.TextDim, IsHitTestVisible = false };
+
+    private readonly Panel cell = new() { Width = 18, Background = Brushes.Transparent, IsVisible = false };
+
+    /// <summary>What's inside it is to be shown, or no longer.</summary>
+    public event Action? OpenRequested;
+
+    /// <summary>Whether there's room before it for a chevron.</summary>
+    public bool HasRoom
+    {
+        set => cell.IsVisible = value;
+    }
+
+    /// <summary>Whether there are others inside it.</summary>
+    public bool Opens
+    {
+        get => chevron.IsVisible;
+        set => chevron.IsVisible = value;
+    }
+
+    /// <summary>Whether those are shown.</summary>
+    public bool IsOpen
+    {
+        get;
+        set
+        {
+            field = value;
+            chevron.IconName = value ? "chevron-down" : "chevron-right";
+        }
     }
 
     /// <summary>It was chosen, or no longer is, or alone.</summary>
