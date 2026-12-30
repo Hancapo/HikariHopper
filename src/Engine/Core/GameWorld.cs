@@ -413,10 +413,38 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     /// <summary>Every object the game's maps can place, by name; none for a game whose objects aren't listed yet.</summary>
     public virtual IReadOnlyList<WorldObject> Objects => [];
 
-    /// <summary>The object a map names by a hash; null for one that isn't listed.</summary>
-    public WorldObject? FindObject(uint hash) => (objectsByHash ??= Objects.ToDictionary(item => item.Hash)).GetValueOrDefault(hash);
+    /// <summary>The object a map names by a hash: the mod's open beside the world, or the game's; null for one that isn't listed.</summary>
+    public WorldObject? FindObject(uint hash) => Project?.Find(hash) ?? FindGameObject(hash);
+
+    /// <summary>The game's object of a hash, whatever a mod has in its place; null for one that isn't listed.</summary>
+    protected WorldObject? FindGameObject(uint hash) => (objectsByHash ??= Objects.ToDictionary(item => item.Hash)).GetValueOrDefault(hash);
 
     private Dictionary<uint, WorldObject>? objectsByHash;
+
+    /// <summary>What the files of the mod open beside the world are to it; null for none.</summary>
+    public ProjectAssets? Project => project;
+
+    private volatile ProjectAssets? project;
+
+    /// <summary>
+    /// Reads what a mod's files are to this world, each with the name the game knows it by; null for a game whose world
+    /// only shows its own. On any thread: <see cref="UseProject"/> then has them.
+    /// </summary>
+    public virtual ProjectAssets? ReadProject(IReadOnlyList<(string Name, ProjectFile File)> files) => null;
+
+    /// <summary>
+    /// Has a mod's files beside the game's, in the place of those of the same name, or none. Which of the assets read
+    /// before are others now: they're to be read again.
+    /// </summary>
+    public Func<WorldAssetKey, bool> UseProject(ProjectAssets? assets)
+    {
+        ProjectAssets? before = project;
+        project = assets;
+        return key => Differs(key, before, assets);
+    }
+
+    /// <summary>Whether an asset is made of other files with a mod's files than with another's, or none.</summary>
+    protected virtual bool Differs(WorldAssetKey key, ProjectAssets? before, ProjectAssets? after) => false;
 
     /// <summary>
     /// The file of one of its maps, as the world has it, by the number its placements know it by

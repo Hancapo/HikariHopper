@@ -220,6 +220,7 @@ internal sealed class ObjectShelf : Border
             pictures?.Dispose();
             pictures = null;
             world = value;
+            project = null;
             Picked = null;
             filled = false;
             ShowWorld();
@@ -228,6 +229,35 @@ internal sealed class ObjectShelf : Border
 
     /// <summary>The game whose favourites it keeps, by its id; set before its world.</summary>
     public string Game { get; set; } = "";
+
+    // The objects of the mod open beside the world, in a folder of their own over the game's.
+    private WorldObjectFolder? project;
+
+    /// <summary>Shows the objects of the mod open beside the world, none for null; pictures that aren't what they were are taken again.</summary>
+    public void ShowProject(WorldObjectFolder? folder, Func<WorldAssetKey, bool> changed)
+    {
+        pictures?.Forget(changed);
+        if (project is null && folder is null)
+        {
+            foreach (ObjectTile tile in Tiles)
+                tile.Refresh();
+            return;
+        }
+        project = folder;
+        filled = false;
+        ShowWorld();
+    }
+
+    // All there are to place: the mod's first, then the game's but for those it has its own of.
+    private IReadOnlyList<WorldObject> All()
+    {
+        if (world is null || project is null)
+            return world?.Objects ?? [];
+        HashSet<uint> own = [.. project.Objects.Select(item => item.Hash)];
+        return [.. project.Objects, .. world.Objects.Where(item => !own.Contains(item.Hash))];
+    }
+
+    private IReadOnlyList<WorldObject> all = [];
 
     /// <summary>Whether an object is one of the favourites.</summary>
     internal bool IsFavourite(WorldObject item) => favourites.Contains(item.Name);
@@ -277,7 +307,7 @@ internal sealed class ObjectShelf : Border
     private WorldObjectFolder Favourites()
     {
         favourites = ObjectFavourites.Of(Game);
-        return new WorldObjectFolder("Favourites", [], favourites.Count == 0 || world is null ? [] : [.. world.Objects.Where(IsFavourite)]);
+        return new WorldObjectFolder("Favourites", [], favourites.Count == 0 ? [] : [.. all.Where(IsFavourite)]);
     }
 
     // The folders, and the pictures' threads and renderer, are only made once the shelf is seen.
@@ -286,7 +316,9 @@ internal sealed class ObjectShelf : Border
         if (IsVisible && !filled)
         {
             filled = true;
-            Folders.Show(world?.ObjectFolders ?? [], world?.Objects.Count ?? 0, Favourites());
+            all = All();
+            IReadOnlyList<WorldObjectFolder> folders = world?.ObjectFolders ?? [];
+            Folders.Show(project is null ? folders : [project, .. folders], all.Count, Favourites());
             Find();
         }
         if (IsVisible && world is not null && pictures is null)
@@ -305,7 +337,7 @@ internal sealed class ObjectShelf : Border
     private void Find()
     {
         WorldObjectFolder? folder = Folders.Picked;
-        found = world is null ? [] : WorldObjectSearch.Find(folder?.Objects ?? world.Objects, Search.Text ?? "");
+        found = world is null ? [] : WorldObjectSearch.Find(folder?.Objects ?? all, Search.Text ?? "");
         Search.PlaceholderText = folder is null ? "Search objects" : $"Search in {folder.Name}";
         if (Picked is not null && !found.Contains(Picked))
             Picked = null;

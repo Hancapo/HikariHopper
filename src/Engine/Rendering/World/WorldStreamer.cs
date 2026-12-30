@@ -100,6 +100,9 @@ internal sealed class WorldStreamer : IDisposable
     private int wantedNext;
     private readonly HashSet<WorldAssetKey> loading = [];
 
+    // Those being read whose files changed meanwhile (Forget): read again once they are.
+    private readonly HashSet<WorldAssetKey> outdated = [];
+
     // What the viewport holds, copied when it changed (its WorldResidentRevision) into the one set, which the workers
     // read under the lock; and the revision the workers were last told of.
     private readonly HashSet<WorldAssetKey> resident = [];
@@ -278,6 +281,8 @@ internal sealed class WorldStreamer : IDisposable
                 throw new InvalidDataException($"Asset exceeds the world's upload budget ({asset.Bytes:N0} bytes).");
             lock (gate)
             {
+                if (outdated.Contains(key))
+                    return true;
                 budget.Observe(key, asset.MemoryCost);
                 foreach (string message in asset.Diagnostics)
                     Note($"{key}: {message}");
@@ -291,12 +296,20 @@ internal sealed class WorldStreamer : IDisposable
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or ArgumentException
             or OverflowException or IndexOutOfRangeException)
         {
+            lock (gate)
+                if (outdated.Contains(key))
+                    return true;
             MarkFailed(key, error);
         }
         finally
         {
             lock (gate)
+            {
                 loading.Remove(key);
+                // From the start again, as it was passed over.
+                if (outdated.Remove(key))
+                    wantedNext = 0;
+            }
         }
         return true;
     }
@@ -417,6 +430,37 @@ internal sealed class WorldStreamer : IDisposable
         placed = [.. objects.Select(entry => new Placed(entry.Node, Standing(entry.Node, entry.At) with { Distance = entry.Distance ?? entry.Node.Distance }))];
         Carried = carried;
         placedRevision++;
+    }
+
+    /// <summary>
+    /// The files of some assets are others now (<see cref="WorldIndex.UseProject"/>): those are let go, wherever they've got
+    /// to, and read again as they're wanted.
+    /// </summary>
+    public void Forget(ViewportRenderer? viewport, Func<WorldAssetKey, bool> changed)
+    {
+        lock (gate)
+        {
+            outdated.UnionWith(loading.Where(changed));
+            foreach (WorldAssetKey key in failed.Where(changed).ToArray())
+                failed.Remove(key);
+            // Only this thread takes from the queue, and a reader adds to it under the lock.
+            for (int left = prepared.Count; left > 0 && prepared.TryDequeue(out WorldAsset? asset); left--)
+                if (changed(asset.Key))
+                {
+                    queued.Remove(asset.Key);
+                    preparedBytes -= asset.Bytes;
+                }
+                else
+                {
+                    prepared.Enqueue(asset);
+                }
+            viewport?.ForgetWorldAssets(changed);
+            if (viewport is not null)
+                SyncResident(viewport);
+            wantedNext = 0;
+            selectionPending = true;
+            SignalWorker();
+        }
     }
 
     /// <summary>Gives placements another look than the world has for them, as <see cref="SetPlaced"/> does, for the ones prepared from now.</summary>

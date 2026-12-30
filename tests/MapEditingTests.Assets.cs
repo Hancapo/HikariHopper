@@ -1,0 +1,176 @@
+using System.Diagnostics;
+using System.Numerics;
+using Avalonia.Headless.XUnit;
+using CommonFury.Hashing;
+using CommonFury.Numerics;
+using FiveFury;
+using FiveFury.Ytyp;
+using HikariHopper.Core;
+using HikariHopper.Games.Gta5.World;
+using HikariHopper.Rendering;
+using HikariHopper.Rendering.World;
+using HikariHopper.Views;
+using Xunit;
+
+namespace HikariHopper.Tests;
+
+// A mod's own objects, models and textures in the world.
+public sealed partial class MapEditingTests
+{
+    private static BaseArchetypeDef Archetype(string name, float distance = 0, ArchetypeAssetType type = ArchetypeAssetType.Drawable) => new()
+    {
+        Name = new Hash32(name),
+        AssetName = new Hash32(name),
+        TextureDictionary = new Hash32($"{name}_txd"),
+        AssetType = type,
+        LodDistance = distance,
+        BoundingSphere = new Sphere3(new(0, 0, 1), 2),
+        Bounds = new Aabb3(new(-1), new(1)),
+    };
+
+    private static byte[] Types(params BaseArchetypeDef[] archetypes)
+    {
+        var types = new Ytyp { Name = new Hash32("types") };
+        types.Archetypes.AddRange(archetypes);
+        return types.Write(GameTarget.Legacy);
+    }
+
+    // A map with an object for each X, twice its size.
+    private static byte[] MapWith(string name, params float[] across)
+    {
+        MapEdits edits = Edits();
+        EditedMap map = edits.New("made");
+        foreach (float x in across)
+            Put(edits, map, Bench with { Hash = new Hash32(name).Value }, Matrix4x4.CreateScale(2) * At(x, 0, 0));
+        return new GtaMapFormat(GameTarget.Legacy).Write(map);
+    }
+
+    private static readonly WorldAssetKey Kiosk = new(new Hash32("kiosk").Value, 2, 0, new Hash32("kiosk_txd").Value);
+
+    [AvaloniaFact]
+    public void A_projects_own_objects_are_known_to_its_maps_and_the_shelf_as_its_files_come_and_go()
+    {
+        var (window, tab, world) = Open(root => GameWorldOf(root, GameTarget.Legacy));
+        MapEdits maps = tab.Maps!;
+        WorldIndex index = tab.WorldIndex!;
+        string mod = Directory.CreateDirectory(Path.Combine(tab.Provider.GamePath, "..", "beach")).FullName;
+        string model = FileOf(mod, "kiosk.ydr", TestDrawables.Triangle());
+        // One with a model of its own, one drawn with the game's, and one nobody has a model of.
+        BaseArchetypeDef bench = Archetype("bench_too", 70);
+        bench.AssetName = new Hash32(Bench.Asset.Hash);
+        string types = FileOf(mod, "beach.ytyp", Types(Archetype("kiosk"), bench, Archetype("ghost")));
+        string broken = FileOf(mod, "broken.ytyp");
+        FileOf(mod, "area_two.ymap", MapWith("kiosk", 1, 2));
+        Assert.True(Finished(world.OpenProject(mod)));
+        TestWait.Until(() => maps.Maps.Count == 1, "its map");
+        ProjectAssets assets = Assert.IsType<GtaProjectAssets>(index.Project);
+        Assert.Equal(["kiosk", (index.NameOf(bench.Name.Value))], assets.Objects.Select(item => item.Name).OrderByDescending(name => name));
+        WorldObject kiosk = index.FindObject(Kiosk.Hash)!;
+        // Its archetype doesn't say how far it's seen from.
+        Assert.Equal((Kiosk, 2f, 100f, "beach.ytyp"), (kiosk.Asset, kiosk.Radius, kiosk.Distance, kiosk.File));
+        Assert.Equal([broken], maps.Project!.Problems.Keys);
+        TestWait.Until(() => maps.Note.StartsWith("Couldn't read broken.ytyp: ", StringComparison.Ordinal), "what's wrong with the other types");
+        PlacedObject[] placed = [.. maps.Maps[0].Objects];
+        Assert.All(placed, each => Assert.Equal((kiosk, true, Kiosk), (each.Item, each.Known, each.Node.Asset)));
+        Assert.Equal(2, maps.Drawn().Shown.Count);
+        Assert.Equal((true, false), (assets.Has(Kiosk), assets.Has(Bench.Asset)));
+
+        // On the shelf they're in a folder of the project's, before the game's.
+        WorldToolSettings.Objects = true;
+        TestWait.Until(() => world.Shelf.Found.Count == 4, "the shelf");
+        Assert.Contains(world.Shelf.Folders.Lines, line => line.Name == "beach" && line.Folder!.Objects.Count == 2);
+        Assert.Contains(kiosk, world.Shelf.Found);
+
+        // Its types gone, nothing's known of them but where they stand; back as an object of a fixed size, they stand as such.
+        WorldEntityId[] ids = [.. placed.Select(each => each.Node.Id)];
+        maps.Move(placed[1], At(9, 0, 0));
+        maps.Maps[0].Changed = false;
+        File.Delete(types);
+        TestWait.Until(() => placed.All(each => !each.Known), "the types that went");
+        Assert.Empty(maps.Drawn().Shown);
+        Assert.Equal(2, placed[0].Scale.XY, 3);
+        File.Move(model, Path.ChangeExtension(model, ".yft"));
+        File.WriteAllBytes(types, Types(Archetype("kiosk", 50, ArchetypeAssetType.Fragment)));
+        TestWait.Until(() => placed.All(each => each is { Known: true, Item.FixedSize: true }), "the types that came back");
+        Assert.Equal(ids, placed.Select(each => each.Node.Id));
+        Assert.All(placed, each => Assert.Same(each, maps.Find(each.Node)));
+        Assert.Equal((1f, 1f), (MathF.Round(placed[0].Scale.XY, 3), placed[0].Transform.Translation.X));
+        Assert.Equal((9f, true, 2f), (placed[1].Transform.Translation.X, placed[1].Moved, placed[1].Original.Translation.X));
+        Assert.False(maps.Maps[0].Changed);
+
+        // Written again, it's another; closed, only the game's are left.
+        ProjectAssets before = index.Project!;
+        FileOf(mod, "signs.ytd");
+        TestWait.Until(() => index.Project != before, "the textures that came");
+        Assert.True(Finished(world.CloseProject().ContinueWith(_ => true)));
+        TestWait.Until(() => index.Project is null, "the project gone from the world");
+        Assert.Null(index.FindObject(Kiosk.Hash));
+        TestWait.Until(() => world.Shelf.Found.Count == 2, "the shelf without it");
+        Assert.DoesNotContain(world.Shelf.Folders.Lines, line => line.Name == "beach");
+        window.Close();
+    }
+
+    [Fact]
+    public void A_mods_files_change_the_assets_made_of_them_alone()
+    {
+        string folder = Directory.CreateTempSubdirectory("hikari-assets-").FullName;
+        try
+        {
+            GtaProjectAssets Of(params string[] names) => GtaProjectAssets.Read([.. names.Select(name =>
+            {
+                string file = Path.Combine(folder, name);
+                return (Path.GetFileNameWithoutExtension(name), new ProjectFile(file, ProjectFileKind.Other) { Stamp = (new FileInfo(file).Length, File.GetLastWriteTimeUtc(file)) });
+            })], (_, _) => false, hash => $"{hash}", dictionary => dictionary == 5 ? null : [dictionary, new Hash32("shared").Value]);
+            FileOf(folder, "kiosk.ydr");
+            FileOf(folder, "shared.ytd");
+            WorldAssetKey other = new(7, 2, 0, 1), unread = new(7, 2, 0, 5);
+            GtaProjectAssets model = Of("kiosk.ydr"), both = Of("kiosk.ydr", "shared.ytd");
+            Assert.True(GtaProjectAssets.Differs(Kiosk, null, model));
+            Assert.False(GtaProjectAssets.Differs(Kiosk, model, Of("kiosk.ydr")));
+            Assert.False(GtaProjectAssets.Differs(Kiosk with { Extension = 3 }, null, model));
+            Assert.False(GtaProjectAssets.Differs(other, null, model));
+            // A dictionary changes all that look in it, and what's never been read, whose dictionaries aren't known.
+            Assert.All(new[] { Kiosk, other, unread }, key => Assert.True(GtaProjectAssets.Differs(key, model, both)));
+            Assert.All(new[] { Kiosk, other, unread }, key => Assert.False(GtaProjectAssets.Differs(key, both, Of("kiosk.ydr", "shared.ytd"))));
+            FileOf(folder, "kiosk.ydr", [1, 2, 3]);
+            GtaProjectAssets again = Of("kiosk.ydr", "shared.ytd");
+            Assert.Equal((true, false), (GtaProjectAssets.Differs(Kiosk, both, again), GtaProjectAssets.Differs(other, both, again)));
+            Assert.True(GtaProjectAssets.Differs(other, again, null));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void An_asset_whose_file_changed_is_read_again_and_the_others_stay()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            HikariHopper.Gpu.TextureView view = Target(gpu, renderer).CreateView();
+            WorldAssetKey first = new(1, 2), second = new(2, 2), missing = new(3, 2);
+            WorldLodNode Node(int index, WorldAssetKey asset) => new(new WorldEntityId(1, index), null, asset, At(index, 10, 0), new Vector3(index, 10, 0), 5, 1000, 0, 0);
+            var world = new Wall(Path.GetTempPath(), new WorldLodGraph([Node(0, first), Node(1, second)]));
+            using var streamer = new WorldStreamer(world);
+            void Frames(Func<bool> done, string what)
+            {
+                var clock = Stopwatch.StartNew();
+                while (!done())
+                {
+                    Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), $"Timed out waiting for {what}.");
+                    streamer.Update(renderer, .1f, 13);
+                    renderer.RenderTo(view);
+                    Thread.Sleep(1);
+                }
+            }
+            Frames(() => renderer.IsWorldReady(first) && renderer.IsWorldReady(second) && renderer.WorldDrawnCount == 2, "both");
+            streamer.Forget(renderer, key => key == first);
+            Assert.Equal((false, true), (renderer.IsWorldReady(first), renderer.IsWorldReady(second)));
+            Frames(() => renderer.IsWorldReady(first) && renderer.WorldDrawnCount == 2, "the first again");
+            Assert.Equal((2, 1), (world.Loads[first], world.Loads[second]));
+        }
+    }
+}

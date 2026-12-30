@@ -189,13 +189,16 @@ internal sealed class GtaWorldIndex : WorldIndex
     // read them, so a parent's textures go up once.
     private GameFileCache? graph;
     private readonly Dictionary<uint, uint[]> chains = [];
-    private readonly Dictionary<uint, LinkedListNode<(uint Hash, IReadOnlyList<DictionaryTexture>? Dictionary, long Bytes)>> dictionaries = [];
+    private readonly Dictionary<DictionaryKey, LinkedListNode<(DictionaryKey Key, IReadOnlyList<DictionaryTexture>? Dictionary, long Bytes)>> dictionaries = [];
+
+    // A dictionary by its name's hash, and which: the game's own (nought), or a mod's file (GtaProjectAssets.OwnFile.Version).
+    private readonly record struct DictionaryKey(uint Hash, int Version);
 
     // Held around the caches here (not the archives, which Gate covers), as assets are read on several threads; and
     // the dictionaries being read, so a dictionary two assets want at once is read once and shared.
     private readonly Lock cacheGate = new();
-    private readonly Dictionary<uint, Lazy<(IReadOnlyList<DictionaryTexture>? Dictionary, long Bytes)>> reading = [];
-    private readonly LinkedList<(uint Hash, IReadOnlyList<DictionaryTexture>? Dictionary, long Bytes)> recent = new();
+    private readonly Dictionary<DictionaryKey, Lazy<(IReadOnlyList<DictionaryTexture>? Dictionary, long Bytes)>> reading = [];
+    private readonly LinkedList<(DictionaryKey Key, IReadOnlyList<DictionaryTexture>? Dictionary, long Bytes)> recent = new();
     private long dictionaryBytes;
 
     /// <summary>
@@ -213,6 +216,25 @@ internal sealed class GtaWorldIndex : WorldIndex
         data.CopyTo(bytes);
         return (bytes, data.Length);
     });
+
+    /// <summary>The files of the mod open beside the world.</summary>
+    private GtaProjectAssets? Own => Project as GtaProjectAssets;
+
+    public override ProjectAssets ReadProject(IReadOnlyList<(string Name, ProjectFile File)> files) => GtaProjectAssets.Read(files,
+        (hash, type) =>
+        {
+            lock (Gate)
+                return Game.FileSystem.ResolveRegistered(new Hash32(hash), type) is not null;
+        },
+        hash => FindGameObject(hash)?.Name ?? NameOf(hash),
+        dictionary =>
+        {
+            lock (cacheGate)
+                return chains.GetValueOrDefault(dictionary);
+        });
+
+    protected override bool Differs(WorldAssetKey key, ProjectAssets? before, ProjectAssets? after) =>
+        GtaProjectAssets.Differs(key, before as GtaProjectAssets, after as GtaProjectAssets);
 
     // Each dictionary's textures, named as they're read.
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<DictionaryTexture, object> textureIds = new();
@@ -258,21 +280,27 @@ internal sealed class GtaWorldIndex : WorldIndex
     {
         GameFileType type = TypeOf(key.Extension) is { } known and not GameFileType.Ymap ? known
             : throw new NotSupportedException($"Unsupported world asset {key}.");
-        (byte[] Bytes, int Length) lent;
+        (byte[] Bytes, int Length)? lent = null;
+        byte[]? read = null;
         string name;
-        lock (Gate)
-        {
-            GameFile file = Game.FileSystem.ResolveRegistered(new Hash32(key.Hash), type) ?? throw new FileNotFoundException($"Asset {key} not found.");
-            lent = Lend(file);
-            name = Path.GetFileNameWithoutExtension(file.VirtualPath);
-        }
+        // The mod's own stands in for the game's of its name.
+        GtaProjectAssets? project = Own;
+        if (project?.File(key.Hash, type) is { } mods)
+            (read, name) = (GtaProjectAssets.Read(mods), project.NameOf(key.Hash)!);
+        else
+            lock (Gate)
+            {
+                GameFile file = Game.FileSystem.ResolveRegistered(new Hash32(key.Hash), type) ?? throw new FileNotFoundException($"Asset {key} not found.");
+                lent = Lend(file);
+                name = Path.GetFileNameWithoutExtension(file.VirtualPath);
+            }
         Yft? fragment;
         IReadOnlyList<SceneModel> models;
         try
         {
             // Read for drawing only (FiveFury's transient mode): the decoded resource is lent from a pool and given back
             // as it's parsed, instead of kept with what was read of it.
-            ReadOnlySpan<byte> data = lent.Bytes.AsSpan(0, lent.Length);
+            ReadOnlySpan<byte> data = read ?? lent!.Value.Bytes.AsSpan(0, lent.Value.Length);
             // A fragment's lights are its own (a lamp post's), not its drawables'.
             fragment = type == GameFileType.Yft ? Yft.Read(data, mode: ResourceReadMode.Transient) : null;
             models = type switch
@@ -285,11 +313,12 @@ internal sealed class GtaWorldIndex : WorldIndex
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(lent.Bytes);
+            if (lent is { } back)
+                ArrayPool<byte>.Shared.Return(back.Bytes);
         }
         if (models.Count == 0)
             throw new FileNotFoundException($"Asset {key} has no such drawable.");
-        DrawableScene scene = GtaScene.Build(models, new TextureLookup([.. Chain(key.TextureDictionary).Select(Dictionary).OfType<IReadOnlyList<DictionaryTexture>>()], []),
+        DrawableScene scene = GtaScene.Build(models, new TextureLookup([.. Chain(key.TextureDictionary).Select(dictionary => Dictionary(dictionary, project)).OfType<IReadOnlyList<DictionaryTexture>>()], []),
             fragmentLights: fragment?.Lights, viewer: false);
         scene.Facts = new ObjectFacts(fragment?.Lights.Count ?? models.Sum(model => model.Drawable.Lights.Count),
             fragment?.PhysicsLods.Any(lod => lod?.CompositeBound is not null) == true || models.Any(model => model.Drawable.Bound is not null));
@@ -362,23 +391,26 @@ internal sealed class GtaWorldIndex : WorldIndex
     private static readonly uint MapDetail = new Hash32("mapdetail").Value;
 
     // A dictionary by name hash, as the game streams it; null when the game has none or it can't be read. One being read
-    // for another asset is waited for, so each dictionary's textures are one set, uploaded once.
-    private IReadOnlyList<DictionaryTexture>? Dictionary(uint hash)
+    // for another asset is waited for, so each dictionary's textures are one set, uploaded once. With a mod's files, its
+    // own of that name.
+    private IReadOnlyList<DictionaryTexture>? Dictionary(uint hash, GtaProjectAssets? project = null)
     {
+        GtaProjectAssets.OwnFile? own = project?.File(hash, GameFileType.Ytd);
+        var key = new DictionaryKey(hash, own?.Version ?? 0);
         Lazy<(IReadOnlyList<DictionaryTexture>? Dictionary, long Bytes)>? read;
         bool mine = false;
         lock (cacheGate)
         {
-            if (dictionaries.TryGetValue(hash, out var known))
+            if (dictionaries.TryGetValue(key, out var known))
             {
                 recent.Remove(known);
                 recent.AddFirst(known);
                 return known.Value.Dictionary;
             }
-            if (!reading.TryGetValue(hash, out read))
+            if (!reading.TryGetValue(key, out read))
             {
-                read = new(() => ReadDictionary(hash), LazyThreadSafetyMode.ExecutionAndPublication);
-                reading.Add(hash, read);
+                read = new(() => ReadDictionary(key, own), LazyThreadSafetyMode.ExecutionAndPublication);
+                reading.Add(key, read);
                 mine = true;
             }
         }
@@ -392,47 +424,50 @@ internal sealed class GtaWorldIndex : WorldIndex
         catch
         {
             lock (cacheGate)
-                reading.Remove(hash);
+                reading.Remove(key);
             throw;
         }
         // Kept as it stops being read, in one step, so no other asset reads it again in between.
         lock (cacheGate)
         {
-            reading.Remove(hash);
-            dictionaries[hash] = recent.AddFirst((hash, dictionary, bytes));
+            reading.Remove(key);
+            dictionaries[key] = recent.AddFirst((key, dictionary, bytes));
             dictionaryBytes += bytes;
-            while (dictionaryBytes > DictionaryBudget && recent.Last is { } oldest && oldest.Value.Hash != hash)
+            while (dictionaryBytes > DictionaryBudget && recent.Last is { } oldest && oldest.Value.Key != key)
             {
                 recent.RemoveLast();
-                dictionaries.Remove(oldest.Value.Hash);
+                dictionaries.Remove(oldest.Value.Key);
                 dictionaryBytes -= oldest.Value.Bytes;
             }
         }
         return dictionary;
     }
 
-    // Read under Gate, parsed outside it.
-    private (IReadOnlyList<DictionaryTexture>? Dictionary, long Bytes) ReadDictionary(uint hash)
+    // Read under Gate, parsed outside it; or a mod's own file.
+    private (IReadOnlyList<DictionaryTexture>? Dictionary, long Bytes) ReadDictionary(DictionaryKey key, GtaProjectAssets.OwnFile? own)
     {
         try
         {
             (byte[] Bytes, int Length)? lent = null;
-            lock (Gate)
-                if (Game.FileSystem.ResolveRegistered(new Hash32(hash), GameFileType.Ytd) is { } file)
-                    lent = Lend(file);
-            if (lent is not { } read)
+            byte[]? mods = own is null ? null : GtaProjectAssets.Read(own);
+            if (mods is null)
+                lock (Gate)
+                    if (Game.FileSystem.ResolveRegistered(new Hash32(key.Hash), GameFileType.Ytd) is { } file)
+                        lent = Lend(file);
+            if (mods is null && lent is null)
                 return (null, 0);
             IReadOnlyList<DictionaryTexture> dictionary;
             try
             {
-                dictionary = Gta5Textures.Of(FiveFury.Ytd.Ytd.Read(read.Bytes.AsSpan(0, read.Length), mode: ResourceReadMode.Transient).Dictionary);
+                dictionary = Gta5Textures.Of(FiveFury.Ytd.Ytd.Read(mods ?? lent!.Value.Bytes.AsSpan(0, lent.Value.Length), mode: ResourceReadMode.Transient).Dictionary);
             }
             finally
             {
-                ArrayPool<byte>.Shared.Return(read.Bytes);
+                if (lent is { } back)
+                    ArrayPool<byte>.Shared.Return(back.Bytes);
             }
             foreach (DictionaryTexture texture in dictionary)
-                textureIds.AddOrUpdate(texture, new WorldTextureId(hash, new Hash32(texture.Name.ToLowerInvariant()).Value));
+                textureIds.AddOrUpdate(texture, new WorldTextureId(key.Hash, new Hash32(texture.Name.ToLowerInvariant()).Value, key.Version));
             return (dictionary, dictionary.Sum(texture => (long)texture.Data.Length));
         }
         catch (Exception error) when (error is IOException or InvalidDataException or EndOfStreamException or ArgumentException or NotSupportedException
@@ -631,7 +666,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                     return [];
                 FiveFury.Drawables.Drawable drawable = Ydr.Read(data).Drawable;
                 uint dictionary = archetype.TextureDictionary.Value;
-                IReadOnlyList<DictionaryTexture>[] dictionaries = dictionary == 0 ? [] : [.. Chain(dictionary).Select(Dictionary).OfType<IReadOnlyList<DictionaryTexture>>()];
+                IReadOnlyList<DictionaryTexture>[] dictionaries = dictionary == 0 ? [] : [.. Chain(dictionary).Select(dictionary => Dictionary(dictionary)).OfType<IReadOnlyList<DictionaryTexture>>()];
                 return GtaCloudHatGeometry.From(drawable, dictionaries);
             }
             GtaCloudHatLayer[] layers = [.. hat.Layers.Select(layer => new GtaCloudHatLayer(layer, Geometries(layer)))];
@@ -715,6 +750,8 @@ internal sealed class GtaWorldIndex : WorldIndex
         GameFileType? type = TypeOf(extension);
         if (type is null)
             return null;
+        if (Own?.File(hash, type.Value) is { } own)
+            return new WorldFile(own.Path, own.Size) { Loose = true };
         lock (Gate)
             return Game.FileSystem.ResolveRegistered(new Hash32(hash), type.Value) is { } file && GameTextures.GamePath(Root, file.SourcePath) is { } path
                 ? new WorldFile(path, file.Size) : null;
@@ -735,6 +772,8 @@ internal sealed class GtaWorldIndex : WorldIndex
 
     public override string NameOf(uint hash)
     {
+        if (Own?.NameOf(hash) is { } own)
+            return own;
         lock (Gate)
             foreach (GameFileType type in new[] { GameFileType.Ydr, GameFileType.Yft, GameFileType.Ydd, GameFileType.Ymap, GameFileType.Ytyp })
                 if (Game.FileSystem.ResolveRegistered(new Hash32(hash), type) is { } file)
@@ -744,7 +783,7 @@ internal sealed class GtaWorldIndex : WorldIndex
 
     // An asset's file type, by the extension the LOD graph gives it (RDR2's numbering: 2 drawable, 3 fragment, 4
     // drawable dictionary, 73 map).
-    private static GameFileType? TypeOf(byte extension) => extension switch
+    internal static GameFileType? TypeOf(byte extension) => extension switch
     {
         2 => GameFileType.Ydr,
         3 => GameFileType.Yft,
@@ -868,9 +907,6 @@ internal sealed class GtaWorldIndex : WorldIndex
 /// </summary>
 internal static class GtaWorldCatalog
 {
-    private sealed record Archetype(WorldAssetKey Asset, Vector3 Center, float Radius, float Distance, ArchetypeFlags Flags, ArchetypeAssetType Type,
-        bool Animated, uint TimeFlags, string Source);
-
     public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, Vector2> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
         TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales, WorldObject[] Objects,
         (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) Rooms)
@@ -896,7 +932,7 @@ internal static class GtaWorldCatalog
             return winners;
         }
         List<GameFile> types = Winners(GameFileType.Ytyp), maps = Winners(GameFileType.Ymap);
-        var archetypes = new Dictionary<uint, Archetype>();
+        var archetypes = new Dictionary<uint, GtaArchetype>();
         var interiors = new Dictionary<uint, MloArchetypeDef>();
         int done = 0, total = types.Count + maps.Count;
         void Progress(string stage)
@@ -918,19 +954,8 @@ internal static class GtaWorldCatalog
                     interiors[interior.Name.Value] = interior;
                     continue;
                 }
-                if (value is not BaseArchetypeDef archetype || archetype.AssetType is ArchetypeAssetType.Assetless or ArchetypeAssetType.Uninitialized)
-                    continue;
-                uint name = archetype.Name.Value, asset = archetype.AssetName.Value != 0 ? archetype.AssetName.Value : name;
-                WorldAssetKey key = archetype.DrawableDictionary.Value != 0 && archetype.AssetType != ArchetypeAssetType.Fragment
-                    ? new WorldAssetKey(archetype.DrawableDictionary.Value, 4, asset, archetype.TextureDictionary.Value)
-                    : archetype.AssetType == ArchetypeAssetType.Fragment
-                        ? new WorldAssetKey(asset, 3, 0, archetype.TextureDictionary.Value)
-                        : new WorldAssetKey(asset, 2, 0, archetype.TextureDictionary.Value);
-                uint hours = archetype is TimeArchetypeDef timed ? (uint)timed.TimeFlags : WorldTimeFlags.AllHours;
-                // A tree by its flag, or by the special attribute the flag replaced, which the game still reads as one.
-                ArchetypeFlags flags = archetype.SpecialAttribute == ArchetypeSpecialAttribute.TreeDeprecated ? archetype.Flags | ArchetypeFlags.IsTree : archetype.Flags;
-                archetypes[name] = new Archetype(key, archetype.BoundingSphere.Center, archetype.BoundingSphere.Radius, archetype.LodDistance,
-                    flags, archetype.AssetType, archetype.ClipDictionary.Value != 0 && (archetype.Flags & ArchetypeFlags.HasAnim) != 0, hours, source.VirtualPath);
+                if (GtaArchetype.Of(value, source.VirtualPath) is { } archetype)
+                    archetypes[archetype.Name] = archetype;
             }
         }
         var nodes = new List<WorldLodNode>();
@@ -967,7 +992,7 @@ internal static class GtaWorldCatalog
                     placedInteriors.Add((instance, LodParent(instance, map, parentMap, indexes)));
                     continue;
                 }
-                if (ymap.Entities[i] is not EntityDef entity || !archetypes.TryGetValue(entity.ArchetypeName.Value, out Archetype? type))
+                if (ymap.Entities[i] is not EntityDef entity || !archetypes.TryGetValue(entity.ArchetypeName.Value, out GtaArchetype? type))
                     continue;
                 if (Place(entity, type, Matrix4x4.Identity) is not var (transform, center, radius, distance))
                     continue;
@@ -1012,7 +1037,7 @@ internal static class GtaWorldCatalog
     // The archetypes whose model the game has, by name. A map file has their hashes alone: an archetype is named after its
     // model's file, or a file of another kind. Those with no such name are the members of the dictionaries the game's
     // tools made for the maps' distant models (tens of thousands), which no one places.
-    private static WorldObject[] Placeable(GameFileSystem files, Dictionary<uint, Archetype> archetypes)
+    private static WorldObject[] Placeable(GameFileSystem files, Dictionary<uint, GtaArchetype> archetypes)
     {
         var names = new Dictionary<uint, string>();
         var models = new HashSet<(uint Hash, byte Extension)>();
@@ -1023,15 +1048,7 @@ internal static class GtaWorldCatalog
                 models.Add((file.NameHash.Value, extension));
             }
         return [.. archetypes.Where(entry => names.ContainsKey(entry.Key) && models.Contains((entry.Value.Asset.Hash, entry.Value.Asset.Extension)))
-            .Select(entry => new WorldObject(entry.Key, names[entry.Key], entry.Value.Asset, entry.Value.Radius, entry.Value.Source)
-            {
-                Center = entry.Value.Center,
-                Distance = entry.Value.Distance,
-                Flags = (ulong)entry.Value.Flags,
-                TimeFlags = entry.Value.TimeFlags,
-                FixedSize = entry.Value.Type == ArchetypeAssetType.Fragment,
-                Animated = entry.Value.Animated,
-            })
+            .Select(entry => entry.Value.Object(names[entry.Key]))
             .OrderBy(placeable => placeable.Name, StringComparer.Ordinal)];
     }
 
@@ -1073,13 +1090,13 @@ internal static class GtaWorldCatalog
 
     // A map's instanced data, after its entities, numbered on from them (as Rdr2WorldCatalog numbers them): each grass batch a node
     // whose plants are read when it's wanted, each batch of instanced props a node with its placements.
-    private static int AddInstances(Ymap ymap, uint map, Dictionary<uint, Archetype> archetypes, List<WorldLodNode> nodes)
+    private static int AddInstances(Ymap ymap, uint map, Dictionary<uint, GtaArchetype> archetypes, List<WorldLodNode> nodes)
     {
         int index = ymap.Entities.Count;
         for (int g = 0; g < ymap.InstancedData.Grass.Count; g++, index++)
         {
             GrassInstanceBatch batch = ymap.InstancedData.Grass[g];
-            if (batch.Instances.Count == 0 || !archetypes.TryGetValue(batch.ArchetypeName.Value, out Archetype? type))
+            if (batch.Instances.Count == 0 || !archetypes.TryGetValue(batch.ArchetypeName.Value, out GtaArchetype? type))
                 continue;
             float distance = Math.Min(batch.LodDistance > 0 ? batch.LodDistance : type.Distance, GrassReach);
             Vector3 range = batch.ScaleRange;
@@ -1099,7 +1116,7 @@ internal static class GtaWorldCatalog
         foreach (PropInstanceBatch batch in ymap.InstancedData.Props)
         {
             int at = index++;
-            if (batch.Instances.Count == 0 || !archetypes.TryGetValue(batch.ArchetypeName.Value, out Archetype? type))
+            if (batch.Instances.Count == 0 || !archetypes.TryGetValue(batch.ArchetypeName.Value, out GtaArchetype? type))
                 continue;
             var placements = new List<WorldInstance>(batch.Instances.Count);
             foreach (PropInstance instance in batch.Instances)
@@ -1137,7 +1154,7 @@ internal static class GtaWorldCatalog
     /// into (<see cref="SeenFromOutside"/>). Returns the
     /// next number.
     /// </summary>
-    private static int AddInterior(MloInstanceDef instance, WorldEntityId? parent, uint map, int next, Dictionary<uint, Archetype> archetypes,
+    private static int AddInterior(MloInstanceDef instance, WorldEntityId? parent, uint map, int next, Dictionary<uint, GtaArchetype> archetypes,
         Dictionary<uint, MloArchetypeDef> interiors, List<WorldLodNode> nodes, GameTimecycle? timecycle, Dictionary<WorldEntityId, Vector2> ambients,
         Dictionary<WorldEntityId, int> adopted, Dictionary<WorldEntityId, (int Set, int Entity)> interiorEntities,
         (List<GtaInteriorShape> All, Dictionary<uint, int> Of, List<GtaPlacedInterior> Placed) shapes)
@@ -1189,7 +1206,7 @@ internal static class GtaWorldCatalog
             int index = next++;
             interiorEntities[new WorldEntityId(map, index)] = (set, at);
             if (value is not EntityDef entity || value is MloInstanceDef || room is not null && !seen.Contains(room)
-                || !archetypes.TryGetValue(entity.ArchetypeName.Value, out Archetype? type) || Place(entity, type, placement) is not { } placed)
+                || !archetypes.TryGetValue(entity.ArchetypeName.Value, out GtaArchetype? type) || Place(entity, type, placement) is not { } placed)
                 continue;
             // How much of the ambient light it takes, everything in an interior being lit as inside, its shell too, which
             // most have in room 0: all, over what its vertices have baked in, unless its archetype takes the scales;
@@ -1214,10 +1231,10 @@ internal static class GtaWorldCatalog
     }
 
     // An interior's rooms and the openings between them.
-    private static GtaInteriorShape ShapeOf(MloArchetypeDef interior, Dictionary<uint, Archetype> archetypes)
+    private static GtaInteriorShape ShapeOf(MloArchetypeDef interior, Dictionary<uint, GtaArchetype> archetypes)
     {
         bool IsDoor(LocalReference<YmapEntity> attached) => attached.Target is EntityDef entity
-            && archetypes.TryGetValue(entity.ArchetypeName.Value, out Archetype? type) && (type.Flags & ArchetypeFlags.DoorPhysics) != 0;
+            && archetypes.TryGetValue(entity.ArchetypeName.Value, out GtaArchetype? type) && (type.Flags & ArchetypeFlags.DoorPhysics) != 0;
         // Around where everything in it is, its openings too, with some to spare: the rooms' own boxes aren't in its coordinates.
         Vector3 min = new(float.MaxValue), max = new(float.MinValue);
         foreach (Vector3 point in interior.Entities.OfType<EntityDef>().Select(entity => entity.Position).Concat(interior.Portals.SelectMany(portal => portal.Corners)))
@@ -1277,7 +1294,7 @@ internal static class GtaWorldCatalog
     /// <paramref name="parent"/> (an interior's placement; the identity for a map's own); its bounds and its reach (its
     /// own LOD distance, or its archetype's). Null where it can't be placed.
     /// </summary>
-    private static (Matrix4x4 Transform, Vector3 Center, float Radius, float Distance)? Place(EntityDef entity, Archetype type, Matrix4x4 parent)
+    private static (Matrix4x4 Transform, Vector3 Center, float Radius, float Distance)? Place(EntityDef entity, GtaArchetype type, Matrix4x4 parent)
     {
         Matrix4x4 transform;
         try

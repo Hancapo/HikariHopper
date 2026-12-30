@@ -762,6 +762,18 @@ internal sealed unsafe partial class ViewportRenderer
         return normal;
     }
 
+    /// <summary>
+    /// Lets go of the assets that are other than they were, drawn or not, and of the one on its way up if it's one: what
+    /// stands in for them from afar is drawn until they're read again.
+    /// </summary>
+    public void ForgetWorldAssets(Func<WorldAssetKey, bool> changed)
+    {
+        if (WorldUploadKey is { } uploading && changed(uploading))
+            CancelWorldUpload();
+        foreach (WorldAssetKey key in worldAssets.Keys.Where(changed).ToArray())
+            RemoveWorldAsset(key);
+    }
+
     /// <summary>Lets go of every asset: another world, or none.</summary>
     public void ClearWorld()
     {
