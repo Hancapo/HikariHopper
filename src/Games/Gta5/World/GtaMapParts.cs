@@ -29,12 +29,12 @@ internal static class GtaMapParts
             {
                 Flags =
                 [
-                    new("GPS On", (uint)YmapMloInstanceFlags.GpsOn, "The GPS finds ways through it.", "INSTANCE_MLO_GPS_ON"),
-                    new("Cap Contents Alpha", (uint)YmapMloInstanceFlags.CapContentsAlpha, "What’s in it is never more solid than the interior as it fades.", "INSTANCE_MLO_CAP_CONTENTS_ALPHA"),
-                    new("Short Fade", (uint)YmapMloInstanceFlags.ShortFade, "It fades in and out over a shorter distance.", "INSTANCE_MLO_SHORT_FADE"),
-                    new("Special Behaviour 1", (uint)YmapMloInstanceFlags.SpecialBehaviour1, "", "INSTANCE_MLO_SPECIAL_BEHAVIOUR_1"),
-                    new("Special Behaviour 2", (uint)YmapMloInstanceFlags.SpecialBehaviour2, "", "INSTANCE_MLO_SPECIAL_BEHAVIOUR_2"),
-                    new("Special Behaviour 3", (uint)YmapMloInstanceFlags.SpecialBehaviour3, "", "INSTANCE_MLO_SPECIAL_BEHAVIOUR_3"),
+                    new("GPS On", (uint)YmapMloInstanceFlags.GpsOn, "The GPS finds ways through it.", "GPS_ON"),
+                    new("Cap Contents Alpha", (uint)YmapMloInstanceFlags.CapContentsAlpha, "What’s in it is never more solid than the interior as it fades.", "CAP_CONTENTS_ALPHA"),
+                    new("Short Fade", (uint)YmapMloInstanceFlags.ShortFade, "It fades in and out over a shorter distance.", "SHORT_FADE"),
+                    new("Special Behaviour 1", (uint)YmapMloInstanceFlags.SpecialBehaviour1, "", "SPECIAL_BEHAVIOUR_1"),
+                    new("Special Behaviour 2", (uint)YmapMloInstanceFlags.SpecialBehaviour2, "", "SPECIAL_BEHAVIOUR_2"),
+                    new("Special Behaviour 3", (uint)YmapMloInstanceFlags.SpecialBehaviour3, "", "SPECIAL_BEHAVIOUR_3"),
                 ],
             }, mlo => (uint)mlo.MloFlags, (mlo, value) => mlo.MloFlags = (YmapMloInstanceFlags)(uint)value),
         ])
@@ -84,12 +84,12 @@ internal static class GtaMapParts
             {
                 Flags =
                 [
-                    Flag("Force Spawn", CarGeneratorFlags.ForceSpawn, "CARGEN_FORCESPAWN", "It always makes one."), Flag("Ignore Density", CarGeneratorFlags.IgnoreDensity, "CARGEN_IGNORE_DENSITY", "It makes one however few cars are parked at that hour."),
-                    Flag("Police", CarGeneratorFlags.Police, "CARGEN_POLICE"), Flag("Firetruck", CarGeneratorFlags.Firetruck, "CARGEN_FIRETRUCK"), Flag("Ambulance", CarGeneratorFlags.Ambulance, "CARGEN_AMBULANCE"),
-                    Flag("During Day", CarGeneratorFlags.DuringDay, "CARGEN_DURING_DAY"), Flag("At Night", CarGeneratorFlags.AtNight, "CARGEN_AT_NIGHT"),
-                    Flag("Align Left", CarGeneratorFlags.AlignLeft, "CARGEN_ALIGN_LEFT"), Flag("Align Right", CarGeneratorFlags.AlignRight, "CARGEN_ALIGN_RIGHT"),
-                    Flag("Single Player", CarGeneratorFlags.SinglePlayer, "CARGEN_SINGLE_PLAYER"), Flag("Network Player", CarGeneratorFlags.NetworkPlayer, "CARGEN_NETWORK_PLAYER"),
-                    Flag("Low Priority", CarGeneratorFlags.LowPriority, "CARGEN_LOWPRIORITY"), Flag("Prevent Entry", CarGeneratorFlags.PreventEntry, "CARGEN_PREVENT_ENTRY", "The vehicle can’t be got into."),
+                    Flag("Force Spawn", CarGeneratorFlags.ForceSpawn, "FORCESPAWN", "It always makes one."), Flag("Ignore Density", CarGeneratorFlags.IgnoreDensity, "IGNORE_DENSITY", "It makes one however few cars are parked at that hour."),
+                    Flag("Police", CarGeneratorFlags.Police, "POLICE"), Flag("Firetruck", CarGeneratorFlags.Firetruck, "FIRETRUCK"), Flag("Ambulance", CarGeneratorFlags.Ambulance, "AMBULANCE"),
+                    Flag("During Day", CarGeneratorFlags.DuringDay, "DURING_DAY"), Flag("At Night", CarGeneratorFlags.AtNight, "AT_NIGHT"),
+                    Flag("Align Left", CarGeneratorFlags.AlignLeft, "ALIGN_LEFT"), Flag("Align Right", CarGeneratorFlags.AlignRight, "ALIGN_RIGHT"),
+                    Flag("Single Player", CarGeneratorFlags.SinglePlayer, "SINGLE_PLAYER"), Flag("Network Player", CarGeneratorFlags.NetworkPlayer, "NETWORK_PLAYER"),
+                    Flag("Low Priority", CarGeneratorFlags.LowPriority, "LOWPRIORITY"), Flag("Prevent Entry", CarGeneratorFlags.PreventEntry, "PREVENT_ENTRY", "The vehicle can’t be got into."),
                 ],
             }, car => (uint)car.Flags & 0x0FFFFFFF, (car, value) => car.Flags = (CarGeneratorFlags)((uint)value & 0x0FFFFFFF | (uint)car.Flags & 0xF0000000)),
         ])
@@ -129,7 +129,7 @@ internal static class GtaMapParts
             new(new("Time Flags", PartFieldKind.Whole) { Tip = "The hours it’s on, a bit for each from midnight." }, light => light.TimeFlags, (light, value) => light.TimeFlags = (uint)value & 0xFFFFFF),
             new(new("Flags", PartFieldKind.Flags)
             {
-                Flags = [new("Street Light", 1u << 24, "", "bIsStreetLight"), new("Corona Only", 1u << 25, "It’s seen, but lights nothing.", "bIsCoronaOnly"), new("Don’t Use in Cutscene", 1u << 31, "", "bDontUseInCutscene")],
+                Flags = [new("Street Light", 1u << 24, "", "IsStreetLight"), new("Corona Only", 1u << 25, "It’s seen, but lights nothing.", "IsCoronaOnly"), new("Don’t Use in Cutscene", 1u << 31, "", "DontUseInCutscene")],
             }, light => light.TimeAndStateFlags & 0x83000000, (light, value) => light.TimeAndStateFlags = light.TimeAndStateFlags & ~0x83000000 | (uint)value & 0x83000000),
         ])
         {
@@ -188,7 +188,7 @@ internal static class GtaMapParts
         [
             new(new("Min", PartFieldKind.Vector) { Section = "BOUNDS", Fixed = true }, model => model.Bounds.Minimum, null),
             new(new("Max", PartFieldKind.Vector) { Fixed = true }, model => model.Bounds.Maximum, null),
-            new(new("Flags", PartFieldKind.Flags) { Flags = [new("Water Only", (uint)OccludeModelFlags.WaterOnly, "It hides only water.", "FLAG_WATER_ONLY")] }, model => (uint)model.Flags, (model, value) => model.Flags = (OccludeModelFlags)(uint)value),
+            new(new("Flags", PartFieldKind.Flags) { Flags = [new("Water Only", (uint)OccludeModelFlags.WaterOnly, "It hides only water.", "WATER_ONLY")] }, model => (uint)model.Flags, (model, value) => model.Flags = (OccludeModelFlags)(uint)value),
         ])
         {
             Title = (_, index) => $"Model {index + 1}",

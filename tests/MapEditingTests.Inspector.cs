@@ -137,14 +137,14 @@ public sealed partial class MapEditingTests
         (WorldToolSettings.Maps, WorldToolSettings.Properties) = (true, true);
         EditedMap map = world.OpenMapFile(FileOf(Path.Combine(tab.Provider.GamePath, "..", "elsewhere"), "pier.ymap", MadeElsewhere()))!;
         world.MapsPanel.Click(new MapLine(map, null), chevron: false, twice: false);
-        Assert.Equal("FLAG_MANUAL_STREAM_ONLY", world.Properties.Map.FlagBox("Loaded only by scripts").Text);
+        Assert.Equal("MANUAL_STREAM_ONLY", world.Properties.Map.FlagBox("Loaded only by scripts").Text);
 
         // The names change as they're chosen, with what's on the same.
         ObjectProperties panel = world.Properties;
         WorldToolSettings.ExactFlags = false;
-        Assert.Equal(("Loaded only by scripts", true), (panel.Map.FlagBox("FLAG_MANUAL_STREAM_ONLY").Text, panel.Map.FlagBox("FLAG_MANUAL_STREAM_ONLY").IsChecked));
+        Assert.Equal(("Loaded only by scripts", true), (panel.Map.FlagBox("MANUAL_STREAM_ONLY").Text, panel.Map.FlagBox("MANUAL_STREAM_ONLY").IsChecked));
         WorldToolSettings.ExactFlags = true;
-        Assert.Equal(("FLAG_MANUAL_STREAM_ONLY", true), (panel.Map.FlagBox("FLAG_MANUAL_STREAM_ONLY").Text, panel.Map.FlagBox("FLAG_MANUAL_STREAM_ONLY").IsChecked));
+        Assert.Equal(("MANUAL_STREAM_ONLY", true), (panel.Map.FlagBox("MANUAL_STREAM_ONLY").Text, panel.Map.FlagBox("MANUAL_STREAM_ONLY").IsChecked));
 
         // None is without one, nor has another's.
         MapFormat format = maps.Edition.Game.Module.MapFormat(maps.Edition)!;

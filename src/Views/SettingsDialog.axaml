@@ -141,7 +141,7 @@
           </v:SettingsCard>
           <TextBlock Classes="section" Text="INSPECTOR" Margin="0,22,0,8" />
           <v:SettingsCard>
-            <v:SettingsRow Title="Flag names" Detail="FLAG_IS_FIXED, or “Fixed in place”">
+            <v:SettingsRow Title="Flag names" Detail="IS_FIXED, or “Fixed in place”">
               <c:SegmentedSwitch Name="FlagNamesSwitch" Height="26" />
             </v:SettingsRow>
           </v:SettingsCard>

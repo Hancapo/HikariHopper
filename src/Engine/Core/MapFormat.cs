@@ -116,7 +116,7 @@ internal sealed record MapFlagPlace(string Name, uint Hidden, uint Only, string 
 internal sealed record MapFlagGroup(string Name, IReadOnlyList<MapFlag> Flags);
 
 /// <summary>A flag, and what it does.</summary>
-/// <param name="Exact">What the game itself calls it (<see cref="WorldToolSettings.ExactFlags"/>).</param>
+/// <param name="Exact">What the game itself calls it, without what all of its kind begin with, such as FLAG_ (<see cref="WorldToolSettings.ExactFlags"/>).</param>
 internal sealed record MapFlag(string Name, uint Bit, string Tip, string Exact);
 
 /// <summary>What a map says of one of its objects besides where it stands.</summary>

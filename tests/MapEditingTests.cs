@@ -491,10 +491,10 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             // Its flags, by what they do: a place it's seen in, another flag, or all as a number, each one step to undo.
             void Click(SquareCheckBox box) => box.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             // By the game's names each is on its own.
-            Click(panel.FlagBox("FLAG_ONLY_RENDER_IN_SHADOWS"));
+            Click(panel.FlagBox("ONLY_RENDER_IN_SHADOWS"));
             Assert.Equal(((uint)YmapEntityFlags.OnlyRenderInShadows, "1 on"), (bin.Values.Flags, panel.FlagsCount));
             WorldToolSettings.ExactFlags = false;
-            Assert.Equal((2, "Fixed in place"), (panel.PlaceSwitch("Shadows").SelectedIndex, panel.FlagBox("FLAG_IS_FIXED").Text));
+            Assert.Equal((2, "Fixed in place"), (panel.PlaceSwitch("Shadows").SelectedIndex, panel.FlagBox("IS_FIXED").Text));
             Undo();
             Assert.Equal(("None on", 0u, 0), (panel.FlagsCount, panel.FlagsValue.Value, panel.Priority.SelectedIndex));
             Assert.True(panel.Priority.IsEnabled);
