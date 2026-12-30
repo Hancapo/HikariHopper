@@ -200,6 +200,9 @@ internal sealed class MapsPanel : Border
     /// <summary>Asks for the project to be closed.</summary>
     public event Action? CloseProjectRequested;
 
+    /// <summary>Asks for every map there is to close (<see cref="Closable"/>) to be.</summary>
+    public event Action? CloseAllRequested;
+
     /// <summary>Asks for files from outside the project's folder to be picked for it.</summary>
     public event Action? AddFilesRequested;
 
@@ -350,6 +353,9 @@ internal sealed class MapsPanel : Border
     };
 
     // Whether a map isn't the project's: one of the game's, or a file from another folder. One not saved yet will be.
+    /// <summary>The maps that can be closed together: all of them, or with a project those outside it, as its own are there with it.</summary>
+    internal IReadOnlyList<EditedMap> Closable => maps is null ? [] : [.. maps.Maps.Where(map => maps.Project is null || IsStray(map))];
+
     private bool IsStray(EditedMap map) => maps?.Project is { } project && (map.File is not null || map.Game is not null) && !project.Has(map.File);
 
     // Opens what a map is under, and with its objects the map too.
@@ -790,6 +796,8 @@ internal sealed class MapsPanel : Border
         });
         if (project is not null)
             Row("settings", "Project settings…", () => SettingsRequested?.Invoke());
+        if (project is null || Closable.Count > 0)
+            Row("copy-x", project is null ? "Close all maps" : "Close maps outside the project", () => CloseAllRequested?.Invoke(), can: Closable.Count > 0);
         if (project is not null)
             Row("x", "Close project", () => CloseProjectRequested?.Invoke());
         ProjectMenu = DropdownWindow.OpenUnder(ProjectButton, rows, 4, left: true);

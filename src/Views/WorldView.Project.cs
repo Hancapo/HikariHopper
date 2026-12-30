@@ -27,6 +27,7 @@ internal sealed partial class WorldView
     {
         MapsPanel.ProjectRequested += folder => _ = folder is null ? PickProject() : OpenProject(folder);
         MapsPanel.CloseProjectRequested += () => _ = CloseProject();
+        MapsPanel.CloseAllRequested += () => _ = CloseMaps();
         MapsPanel.FileRequested += OpenProjectFile;
         MapsPanel.FileMenuRequested += OpenFileMenu;
         MapsPanel.AddFilesRequested += () => _ = AddProjectFiles();
