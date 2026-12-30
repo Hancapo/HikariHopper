@@ -405,7 +405,7 @@ internal sealed partial class WorldView : UserControl
         int among = own.Select(placed => placed.Map).Distinct().Count();
         string from = own.Length < picks.Length ? "" : among == 1 ? $"in {own[0].Map?.Name}" : $"in {among} maps";
         uint[] closed = [.. picks.Where(pick => CanOpenMap(pick) && maps!.FindGame(pick.Node.Id.Map) is null).Select(pick => pick.Node.Id.Map).Distinct()];
-        OpenMenu(this, at, Several, from, items =>
+        OpenMenu(Viewport, at, Several, from, items =>
         {
             items.Item("copy", "Copy names", () => model.CopyWorldText(string.Join(Environment.NewLine, picks.Select(pick => Describe(pick)?.Name).OfType<string>()), "names"));
             items.Item("map", closed.Length == 1 ? "Open their map" : "Open their maps", () => maps!.Together(() =>
@@ -446,7 +446,7 @@ internal sealed partial class WorldView : UserControl
     {
         if (bridge is not { } model)
             return;
-        OpenMenu(this, at, placement.Name, placement.Detail, items =>
+        OpenMenu(Viewport, at, placement.Name, placement.Detail, items =>
         {
             AddModelItems(items, model, placement.Model);
             items.Item("map", "Show map file in Files", () => model.ShowWorldFile(placement.Map!), placement.Map is not null);

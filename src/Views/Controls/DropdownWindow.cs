@@ -108,7 +108,7 @@ internal sealed class DropdownWindow : Window
 
     /// <summary>
     /// Opens <paramref name="body"/> as a context menu: its corner at <paramref name="at"/> in <paramref name="anchor"/>,
-    /// moved back onto the screen where it would run off it; none when the anchor isn't in a window.
+    /// to its right and under it, or on the other side where it would run off the screen; none when the anchor isn't in a window.
     /// </summary>
     public static DropdownWindow? OpenAt(Control anchor, Point at, Control body)
     {
@@ -122,11 +122,15 @@ internal sealed class DropdownWindow : Window
         var size = new PixelSize((int)Math.Ceiling(body.DesiredSize.Width * scale), (int)Math.Ceiling(body.DesiredSize.Height * scale));
         var position = new PixelPoint(corner.X, corner.Y);
         if (owner.Screens.ScreenFromPoint(corner)?.WorkingArea is { } screen)
-            position = new PixelPoint(Math.Min(position.X, screen.Right - size.Width), Math.Min(position.Y, screen.Bottom - size.Height));
+            position = new PixelPoint(Within(corner.X, size.Width, screen.X, screen.Right), Within(corner.Y, size.Height, screen.Y, screen.Bottom));
         dropdown.Position = new PixelPoint((int)Math.Round(position.X - margin.Left * scale), (int)Math.Round(position.Y - margin.Top * scale));
         dropdown.ShowOver(owner);
         return dropdown;
     }
+
+    // Where a menu this long starts along the screen: at a place, or ending there when it doesn't fit after it, or as far
+    // along as it fits when it does neither.
+    internal static int Within(int at, int length, int start, int end) => at + length <= end ? at : at - length >= start ? at - length : Math.Max(start, end - length);
 
     // How long the pointer rests on a row before its submenu opens, and how long off it before it closes: long enough to
     // reach it across the rows between.

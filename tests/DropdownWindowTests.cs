@@ -44,4 +44,16 @@ public sealed class DropdownWindowTests
         Assert.Null(DropdownWindow.Lasting(null));
         window.Close();
     }
+
+    [Theory]
+    [InlineData(100, 100)]
+    [InlineData(790, 790)]
+    [InlineData(791, 591)]
+    [InlineData(990, 790)]
+    public void A_context_menu_opens_after_the_pointer_or_before_it_where_the_screen_ends(int at, int starts) =>
+        Assert.Equal(starts, DropdownWindow.Within(at, 200, 0, 990));
+
+    [Fact]
+    public void A_context_menu_with_no_room_on_either_side_stays_on_the_screen() =>
+        Assert.Equal((90, 0), (DropdownWindow.Within(150, 200, 0, 290), DropdownWindow.Within(150, 400, 0, 290)));
 }
