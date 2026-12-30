@@ -200,6 +200,9 @@ internal sealed class MapsPanel : Border
     /// <summary>Asks for the project to be closed.</summary>
     public event Action? CloseProjectRequested;
 
+    /// <summary>Asks for a project to be made, and opened.</summary>
+    public event Action? NewProjectRequested;
+
     /// <summary>Asks for every map there is to close (<see cref="Closable"/>) to be.</summary>
     public event Action? CloseAllRequested;
 
@@ -236,7 +239,7 @@ internal sealed class MapsPanel : Border
     /// <summary>What opens a mod's folder, with none open.</summary>
     internal ChromeToolButton OpenFolder { get; } = new()
     {
-        Text = "Open a folder…",
+        Text = "Open project…",
         Primary = true,
         Height = 28,
         Width = 124,
@@ -755,7 +758,8 @@ internal sealed class MapsPanel : Border
     /// <summary>The project's menu, while it's open.</summary>
     internal DropdownWindow? ProjectMenu { get; private set; }
 
-    // What saves everything, with how much there is to save, then what brings more into the project.
+    // The project first: with none, what opens one; with one, what's done to it and what's in it. Files can be opened and
+    // made with none too.
     private void OpenProjectMenu()
     {
         if (ProjectMenu is not null || maps is not { } all)
@@ -770,43 +774,71 @@ internal sealed class MapsPanel : Border
             rows.Children.Add(WorldView.MenuHeader(project.Name, ViewModels.MapSaving.Shorten(project.Folder, 40)));
             rows.Children.Add(new RetroMenuSeparator());
         }
+        if (project is null)
+        {
+            Projects();
+            rows.Children.Add(new RetroMenuSeparator());
+        }
+        Submenu("plus", "New file", () =>
+        {
+            var kinds = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 210 };
+            Row(IconOf(ProjectFileKind.Map), "Map Data", NewMap, all.Edition.Game.Module.MapFormat(all.Edition)?.Extension ?? "", into: kinds, ink: InkOf(ProjectFileKind.Map));
+            // There's no editor of them yet.
+            Row(IconOf(ProjectFileKind.Archetypes), "Archetype Definition", () => { }, ".ytyp", can: false, into: kinds, ink: InkOf(ProjectFileKind.Archetypes));
+            return kinds;
+        });
+        if (project is null)
+            Row("folder", "Open files…", () => OpenRequested?.Invoke());
+        else
+        {
+            Row("link", "Add files…", () => AddFilesRequested?.Invoke());
+            Row("external-link", "Show in Explorer", () => RevealRequested?.Invoke(project.Folder));
+        }
+        rows.Children.Add(new RetroMenuSeparator());
         Row("save", "Save all", () => _ = SaveMapsDialog.Save(this, all, direct: true), all.Unsaved > 0 ? $"{all.Unsaved} changed" : "", all.Unsaved > 0);
         Row("folder-output", "Save to folder…", () => _ = SaveMapsDialog.Save(this, all, direct: false), "", all.Unsaved > 0);
-        rows.Children.Add(new RetroMenuSeparator());
-        Row("plus", "New map", NewMap);
         if (project is null)
-            Row("map", "Open a map…", () => OpenRequested?.Invoke());
+            Row("copy-x", "Close all", () => CloseAllRequested?.Invoke(), can: Closable.Count > 0);
         else
-            Row("link", "Add files from elsewhere…", () => AddFilesRequested?.Invoke());
-        if (project is not null)
-            Row("external-link", "Show in Explorer", () => RevealRequested?.Invoke(project.Folder));
-        rows.Children.Add(new RetroMenuSeparator());
-        Row("folder-open", "Open a folder…", () => ProjectRequested?.Invoke(null));
-        string[] recent = [.. WorldToolSettings.Projects(all.Edition.Id).Where(folder => !string.Equals(folder, project?.Folder, StringComparison.OrdinalIgnoreCase))];
-        var recents = new PartsPanel.MenuRowItem("clock", "Open recent", "", opens: true) { IsEnabled = recent.Length > 0 };
-        rows.Children.Add(recents);
-        DropdownWindow.Cascade(rows, recents, () =>
         {
-            var submenu = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 180 };
-            // Where one is, only beside another of its name: a tooltip would be cut off at the menu's edge.
-            foreach (string folder in recent)
-                Row("package", Project.NameOf(folder), () => ProjectRequested?.Invoke(folder), recent.Count(other => Project.NameOf(other) == Project.NameOf(folder)) > 1
-                    ? ViewModels.MapSaving.Shorten(folder, 40) : "", into: submenu);
-            return submenu;
-        });
-        if (project is not null)
+            rows.Children.Add(new RetroMenuSeparator());
             Row("settings", "Project settings…", () => SettingsRequested?.Invoke());
-        if (project is null || Closable.Count > 0)
-            Row("copy-x", project is null ? "Close all maps" : "Close maps outside the project", () => CloseAllRequested?.Invoke(), can: Closable.Count > 0);
-        if (project is not null)
+            if (Closable.Count > 0)
+                Row("copy-x", "Close files outside the project", () => CloseAllRequested?.Invoke());
             Row("x", "Close project", () => CloseProjectRequested?.Invoke());
+            rows.Children.Add(new RetroMenuSeparator());
+            Projects();
+        }
         ProjectMenu = DropdownWindow.OpenUnder(ProjectButton, rows, 4, left: true);
         if (ProjectMenu is not null)
             ProjectMenu.Closed += (_, _) => ProjectMenu = null;
 
-        void Row(string icon, string text, Action action, string note = "", bool can = true, StackPanel? into = null)
+        void Projects()
         {
-            var row = new PartsPanel.MenuRowItem(icon, text, note) { IsEnabled = can };
+            Row("package", "New project…", () => NewProjectRequested?.Invoke());
+            Row("folder-open", "Open project…", () => ProjectRequested?.Invoke(null));
+            string[] recent = [.. WorldToolSettings.Projects(all.Edition.Id).Where(folder => !string.Equals(folder, project?.Folder, StringComparison.OrdinalIgnoreCase))];
+            Submenu("clock", "Open recent", () =>
+            {
+                var submenu = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 180 };
+                // Where one is, only beside another of its name: a tooltip would be cut off at the menu's edge.
+                foreach (string folder in recent)
+                    Row("package", Project.NameOf(folder), () => ProjectRequested?.Invoke(folder), recent.Count(other => Project.NameOf(other) == Project.NameOf(folder)) > 1
+                        ? ViewModels.MapSaving.Shorten(folder, 40) : "", into: submenu);
+                return submenu;
+            }, can: recent.Length > 0);
+        }
+
+        void Submenu(string icon, string text, Func<Control> body, bool can = true)
+        {
+            var row = new PartsPanel.MenuRowItem(icon, text, "", opens: true) { IsEnabled = can };
+            rows.Children.Add(row);
+            DropdownWindow.Cascade(rows, row, body);
+        }
+
+        void Row(string icon, string text, Action action, string note = "", bool can = true, StackPanel? into = null, IBrush? ink = null)
+        {
+            var row = new PartsPanel.MenuRowItem(icon, text, note, ink: ink) { IsEnabled = can };
             row.Triggered += () =>
             {
                 ProjectMenu?.Close();

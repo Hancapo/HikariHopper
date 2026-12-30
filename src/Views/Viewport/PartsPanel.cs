@@ -1107,11 +1107,14 @@ internal sealed class PartsPanel : UserControl
         private readonly LucideIcon icon;
         private readonly TextBlock label;
         private readonly TextBlock key;
+        private readonly IBrush? ink;
         private bool open;
 
+        /// <param name="ink">Its icon's own colour, a kind of file's; the menu's for none.</param>
         /// <param name="opens">Whether it opens a submenu (<see cref="DropdownWindow.Cascade"/>), which a chevron says.</param>
-        public MenuRowItem(string iconName, string text, string shortcut, bool opens = false)
+        public MenuRowItem(string iconName, string text, string shortcut, bool opens = false, IBrush? ink = null)
         {
+            this.ink = ink;
             Text = text;
             Height = Ui.Theme.MenuItemHeight;
             CornerRadius = Ui.Theme.InnerCorner;
@@ -1169,7 +1172,7 @@ internal sealed class PartsPanel : UserControl
         private void Paint(bool highlighted)
         {
             Background = highlighted ? Ui.Theme.HoverChrome : Brushes.Transparent;
-            icon.Stroke = highlighted ? Ui.Theme.Text : Ui.Theme.TextDim;
+            icon.Stroke = ink ?? (highlighted ? Ui.Theme.Text : Ui.Theme.TextDim);
             label.Foreground = highlighted ? Ui.Theme.Text : Ui.Theme.TextRow;
             key.Foreground = Ui.Theme.TextDim;
         }

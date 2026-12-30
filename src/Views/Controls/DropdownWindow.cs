@@ -137,7 +137,7 @@ internal sealed class DropdownWindow : Window
 
     /// <summary>
     /// Has a row of a menu's open a submenu beside it, as the app's menus do: at once with a click, or as the pointer rests
-    /// on it; it closes as the pointer rests on another of the <paramref name="rows"/>.
+    /// on it; it closes as the pointer rests on another of the <paramref name="rows"/>, which can have one too.
     /// </summary>
     public static void Cascade(Control rows, PartsPanel.MenuRowItem row, Func<Control> body)
     {
@@ -148,7 +148,7 @@ internal sealed class DropdownWindow : Window
         rows.PointerMoved += (_, e) =>
         {
             bool over = new Rect(row.Bounds.Size).Contains(e.GetPosition(row));
-            if (TopLevel.GetTopLevel(row) is not DropdownWindow menu || !row.IsEnabled || over == (menu.Beside is not null))
+            if (TopLevel.GetTopLevel(row) is not DropdownWindow || !row.IsEnabled || over == row.Open)
                 rest.Stop();
             else if (!rest.IsEnabled || open != over)
             {
@@ -163,12 +163,11 @@ internal sealed class DropdownWindow : Window
         void Turn(bool on)
         {
             rest.Stop();
-            if (TopLevel.GetTopLevel(row) is not DropdownWindow { IsVisible: true } menu || on == (menu.Beside is not null))
+            if (TopLevel.GetTopLevel(row) is not DropdownWindow { IsVisible: true } menu || on == row.Open)
                 return;
+            menu.Beside?.Close();
             if (on)
                 menu.OpenBeside(row, body());
-            else
-                menu.Beside!.Close();
         }
     }
 
@@ -190,7 +189,8 @@ internal sealed class DropdownWindow : Window
         row.Open = true;
         dropdown.Closed += (_, _) =>
         {
-            Beside = null;
+            if (Beside == dropdown)
+                Beside = null;
             row.Open = false;
         };
         dropdown.Show(this);
