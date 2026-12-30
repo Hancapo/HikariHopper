@@ -27,6 +27,10 @@ internal sealed record GtaArchetype(uint Name, WorldAssetKey Asset, Vector3 Cent
             flags, archetype.AssetType, archetype.ClipDictionary.Value != 0 && (archetype.Flags & ArchetypeFlags.HasAnim) != 0, hours, source);
     }
 
+    /// <summary>What an object listed is, which was made of one.</summary>
+    public static GtaArchetype Of(WorldObject item) => new(item.Hash, item.Asset, item.Center, item.Radius, item.Distance, (ArchetypeFlags)item.Flags,
+        item.FixedSize ? ArchetypeAssetType.Fragment : ArchetypeAssetType.Drawable, item.Animated, item.TimeFlags, item.Source);
+
     /// <summary>It as an object to place, called by its name.</summary>
     public WorldObject Object(string name) => new(Name, name, Asset, Radius, Source)
     {

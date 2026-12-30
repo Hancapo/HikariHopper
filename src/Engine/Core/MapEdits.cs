@@ -111,6 +111,9 @@ internal sealed class EditedMap
     /// <summary>How many objects the world's own of it has, those that can't be edited included: a file's is shown in their place.</summary>
     internal int Entities { get; init; }
 
+    /// <summary>The interiors its file places.</summary>
+    public IReadOnlyList<MapInterior> Interiors { get; internal init; } = [];
+
     /// <summary>
     /// Whether other maps know its objects by their places in it, as they do a map's of low-detail models: none can be
     /// taken out, or they'd know the wrong ones.
@@ -439,6 +442,8 @@ internal sealed class MapEdits
             File = file,
             Entities = Math.Max(contents.Count, here?.Count ?? 0),
             KeepsOrder = game is not null && index.Lod.StandsIn(hash),
+            // The world has those of the game's own.
+            Interiors = file is null ? [] : contents.Interiors,
         };
         foreach (MapEntity entity in contents.Entities)
         {
@@ -562,6 +567,45 @@ internal sealed class MapEdits
         return any;
     }
 
+    // What's in the interiors the maps place, of the world and the mod's files they were opened with; and what the world
+    // has of the game's maps that's in the place of it.
+    private readonly Dictionary<MapInterior, IReadOnlyList<WorldLodNode>> furnished = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<WorldEntityId> replaced = [];
+    private (WorldIndex? Index, ProjectAssets? Assets) furnishedOf;
+
+    /// <summary>
+    /// Opens the interiors the maps shown place in the world, and closes those of the others: before
+    /// <see cref="Drawn"/>, which draws what's in them.
+    /// </summary>
+    public void Furnish(WorldIndex index)
+    {
+        HashSet<MapInterior> wanted = new(maps.Where(map => !map.Hidden).SelectMany(map => map.Interiors), ReferenceEqualityComparer.Instance);
+        bool other = !ReferenceEquals(furnishedOf.Index, index) || !ReferenceEquals(furnishedOf.Assets, index.Project);
+        foreach (MapInterior interior in furnished.Keys.Where(interior => other || !wanted.Contains(interior)).ToArray())
+        {
+            furnishedOf.Index!.CloseInterior(interior);
+            furnished.Remove(interior);
+        }
+        furnishedOf = furnished.Count == 0 && wanted.Count == 0 ? default : (index, index.Project);
+        foreach (MapInterior interior in wanted.Where(interior => !furnished.ContainsKey(interior)))
+            furnished[interior] = index.OpenInterior(interior, Map, ref next);
+        // The game's own of a map stay where one can't be opened, as nothing says which of them it is.
+        replaced.Clear();
+        foreach (EditedMap map in maps.Where(map => !map.Hidden && map.Game is not null && map.Interiors.Count > 0))
+            if (map.Interiors.All(interior => furnished[interior].Count > 0))
+                replaced.UnionWith(index.Lod.OfMap(map.Game!.Value).Where(index.IsInInterior).Select(node => node.Id));
+            else
+                foreach (MapInterior interior in map.Interiors)
+                {
+                    index.CloseInterior(interior);
+                    furnished[interior] = [];
+                }
+    }
+
+    /// <summary>The map shown that places the interior a placement is in; null for one in none of theirs.</summary>
+    public EditedMap? FurnishedBy(WorldLodNode node) => !node.Placed ? null
+        : maps.FirstOrDefault(map => map.Interiors.Any(interior => furnished.TryGetValue(interior, out var inside) && inside.Contains(node, ReferenceEqualityComparer.Instance)));
+
     /// <summary>
     /// What the world draws of the user's maps on its own (<see cref="WorldStreamer.SetPlaced"/>): the objects placed,
     /// and the game's own moved from where the world has them, or seen from another distance. Which of the world's
@@ -571,7 +615,9 @@ internal sealed class MapEdits
     public (List<ShownObject> Shown, HashSet<WorldEntityId> Hidden, Dictionary<WorldLodNode, ObjectLook> Looks) Drawn()
     {
         var shown = new List<ShownObject>();
-        var hidden = new HashSet<WorldEntityId>();
+        var hidden = new HashSet<WorldEntityId>(replaced);
+        foreach (WorldLodNode inside in furnished.Values.SelectMany(nodes => nodes))
+            shown.Add(new(inside, inside.Transform, inside.Distance));
         var looks = new Dictionary<WorldLodNode, ObjectLook>(ReferenceEqualityComparer.Instance);
         foreach (EditedMap map in maps.Where(map => !map.Hidden))
         {

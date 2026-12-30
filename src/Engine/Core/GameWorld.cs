@@ -447,6 +447,18 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     protected virtual bool Differs(WorldAssetKey key, ProjectAssets? before, ProjectAssets? after) => false;
 
     /// <summary>
+    /// Has an interior that a map of the user's places in the world, until <see cref="CloseInterior"/>: what's in it,
+    /// each a placement of <paramref name="map"/> numbered from <paramref name="next"/> on. None of one that isn't the
+    /// mod's open beside the world.
+    /// </summary>
+    public virtual IReadOnlyList<WorldLodNode> OpenInterior(MapInterior interior, uint map, ref int next) => [];
+
+    /// <summary>Takes an interior a map of the user's placed out of the world.</summary>
+    public virtual void CloseInterior(MapInterior interior)
+    {
+    }
+
+    /// <summary>
     /// The file of one of its maps, as the world has it, by the number its placements know it by
     /// (<see cref="WorldEntityId.Map"/>); null when it has none of its own.
     /// </summary>

@@ -122,7 +122,11 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
                 Extensions = [.. entity.Extensions.Select(NameOf)],
             });
         }
-        return new MapContents(ymap.Entities.Count, entities);
+        return new MapContents(ymap.Entities.Count, entities)
+        {
+            Interiors = [.. ymap.Entities.OfType<MloInstanceDef>().Select(interior => new MapInterior(interior.ArchetypeName.Value, interior.Position, interior.Rotation,
+                interior.LodDistance, [.. interior.DefaultEntitySets.Select(set => set.Value)]))],
+        };
     }
 
     // An extension by its kind, in words: a ParticleEffectExtension is a particle effect.

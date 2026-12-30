@@ -142,7 +142,7 @@ internal sealed partial class WorldView
         if (placedRevision != maps.Revision)
             TellStreamer();
 
-        bool InSight(WorldPick pick) => maps.Find(pick.Node) is { Map.Hidden: false };
+        bool InSight(WorldPick pick) => maps.Find(pick.Node) is { Map.Hidden: false } || maps.FurnishedBy(pick.Node) is not null;
     }
 
     // The renderer stands each where it is now, which a new one, or a world streamed again, doesn't know.
@@ -159,6 +159,8 @@ internal sealed partial class WorldView
     private void TellStreamer()
     {
         placedRevision = maps?.Revision ?? -1;
+        if (streamed is not null)
+            maps?.Furnish(streamed);
         var (shown, hidden, looks) = maps?.Drawn() ?? ([], [], []);
         streamer?.SetPlaced(shown, carried?.Node, hidden, looks);
         // Those that look otherwise than they did are drawn so where they stand.
@@ -680,6 +682,8 @@ internal sealed partial class WorldView
     // What a placement picked is called and where it's from: a map of the user's, or the game's.
     private WorldPlacement? Describe(WorldPick pick)
     {
+        if (maps?.FurnishedBy(pick.Node) is { } map)
+            return bridge?.DescribePlacement(pick) is { } inside ? inside with { Detail = $"in {map.Name} · {streamed?.PlacementDetail(pick.Node)}", Map = null } : null;
         if (!pick.Node.Placed || maps?.Find(pick.Node) is not { } own)
             return bridge?.DescribePlacement(pick);
         return new WorldPlacement(own.Item.Name, $"in {own.Map?.Name}", ModelOf(own.Item), null, pick.Position);

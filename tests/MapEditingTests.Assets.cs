@@ -111,6 +111,65 @@ public sealed partial class MapEditingTests
     }
 
     [Fact]
+    public void The_interiors_a_file_places_are_in_the_world_while_its_map_is_shown()
+    {
+        // A map with an interior of so many things in it.
+        static byte[] Placing(params int[] things)
+        {
+            var ymap = new FiveFury.Ymap.Ymap { Name = new Hash32("inside") };
+            foreach (int count in things)
+            {
+                var instance = new FiveFury.Ymap.MloInstanceDef { ArchetypeName = new Hash32("club"), Position = new(count, 0, 0), LodDistance = 80 };
+                instance.DefaultEntitySets.AddRange(Enumerable.Range(1, count).Select(set => new Hash32((uint)set)));
+                ymap.Entities.Add(instance);
+            }
+            return ymap.Write(GameTarget.Legacy);
+        }
+        var format = new GtaMapFormat(GameTarget.Legacy);
+        WorldLodNode Game(int index) => new(new WorldEntityId(Number("area"), index), null, Bench.Asset, At(0, 0, 0), default, 2, 60, 0, 0);
+        var world = new Wall(Path.GetTempPath(), new WorldLodGraph([Game(0), Game(100), Game(101)]), Bench);
+        MapEdits edits = Edits();
+        EditedMap Open(string name, uint? game, params int[] things) => Placing(things) is var data ? edits.Open(name, data, format.Read(data, world.FindObject), world, game, "a.ymap") : null!;
+        EditedMap club = Open("club", null, 2);
+        MapInterior interior = Assert.Single(club.Interiors);
+        Assert.Equal((new Hash32("club").Value, new Vector3(2, 0, 0), 80f, 2), (interior.Hash, interior.Position, interior.Distance, interior.Sets.Count));
+        Assert.Empty(edits.Drawn().Shown);
+        edits.Furnish(world);
+        WorldLodNode[] inside = [.. edits.Drawn().Shown.Select(shown => shown.Node)];
+        Assert.Equal(2, inside.Length);
+        Assert.All(inside, node => Assert.Same(club, edits.FurnishedBy(node)));
+        // The same while nothing changes; out of the world with its map, or with other files.
+        edits.Furnish(world);
+        Assert.Equal(inside, edits.Drawn().Shown.Select(shown => shown.Node));
+        edits.Hide(club, true);
+        edits.Furnish(world);
+        Assert.Empty(edits.Drawn().Shown);
+        Assert.Empty(world.Interiors);
+        edits.Hide(club, false);
+        edits.Furnish(world);
+        world.UseProject(world.ReadProject([]));
+        edits.Furnish(world);
+        Assert.Equal(2, edits.Drawn().Shown.Count);
+        Assert.Single(world.Interiors);
+        edits.Close(club);
+        edits.Furnish(world);
+        Assert.Empty(world.Interiors);
+
+        // In the place of the game's own of its map; which stay with one that can't be opened, as it may be theirs.
+        EditedMap area = Open("area", Number("area"), 1);
+        edits.Furnish(world);
+        Assert.Single(edits.Drawn().Shown);
+        Assert.Equal([100, 101], edits.Drawn().Hidden.Select(id => id.Index).Order());
+        edits.Close(area);
+        Open("area", Number("area"), 1, 0);
+        edits.Furnish(world);
+        Assert.Empty(edits.Drawn().Shown);
+        Assert.Empty(edits.Drawn().Hidden);
+        edits.Furnish(world);
+        Assert.Empty(edits.Drawn().Hidden);
+    }
+
+    [Fact]
     public void A_mods_files_change_the_assets_made_of_them_alone()
     {
         string folder = Directory.CreateTempSubdirectory("hikari-assets-").FullName;

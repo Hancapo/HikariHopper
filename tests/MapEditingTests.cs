@@ -661,6 +661,21 @@ public sealed partial class MapEditingTests : ExplorerTestBase
 
         public override uint? FindMap(string name) => Maps.ContainsKey(Number(name)) ? Number(name) : null;
 
+        // What's in each interior a map places, the open ones; as many as it has sets.
+        public HashSet<MapInterior> Interiors { get; } = new(ReferenceEqualityComparer.Instance);
+
+        public override IReadOnlyList<WorldLodNode> OpenInterior(MapInterior interior, uint map, ref int next)
+        {
+            Assert.True(Interiors.Add(interior));
+            int first = next;
+            next += interior.Sets.Count;
+            return [.. interior.Sets.Select((_, i) => new WorldLodNode(new WorldEntityId(map, first + i), null, Bench.Asset, Matrix4x4.CreateTranslation(interior.Position), interior.Position, 2, 60, 0, 0) { Placed = true })];
+        }
+
+        public override void CloseInterior(MapInterior interior) => Interiors.Remove(interior);
+
+        public override bool IsInInterior(WorldLodNode node) => node.Id.Index >= 100;
+
         // How many times each was read.
         public System.Collections.Concurrent.ConcurrentDictionary<WorldAssetKey, int> Loads { get; } = new();
 
