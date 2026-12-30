@@ -71,6 +71,27 @@ internal static class InspectorParts
     // A value that's only read: no well, so it doesn't look like one to type in; the parent's has its link.
     internal static Border Well(Control child) => new() { Height = 26, Padding = new Thickness(8, 0), Background = Brushes.Transparent, Child = child };
 
+    internal static WholeNumberField Whole(string label, string tip, Action<uint> edited)
+    {
+        var field = new WholeNumberField { Height = 26, CornerRadius = Ui.Theme.InnerCorner, FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.TextRow };
+        AutomationProperties.SetName(field, label);
+        if (tip.Length > 0)
+            ThemedToolTip.Set(field, tip);
+        field.Edited += edited;
+        return field;
+    }
+
+    // Names as the game's files have them; one that isn't known, by its hash.
+    internal static string? NameWrong(string name) =>
+        name.All(letter => char.IsAsciiLetterOrDigit(letter) || letter is '_' or '-' or '@' or '+' or '.' or '!') ? null : "It can’t have this name";
+
+    internal static KeptTextField Kept(string label, Func<string, string?>? check = null)
+    {
+        var field = new KeptTextField { Height = 26, CornerRadius = Ui.Theme.InnerCorner, FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.TextRow, Check = check };
+        AutomationProperties.SetName(field, label);
+        return field;
+    }
+
     internal static TextBlock Section(string text)
     {
         TextBlock line = Line(Ui.Theme.UiFont, Ui.Theme.SmallFontSize, Ui.Theme.TextDim, FontWeight.Bold);

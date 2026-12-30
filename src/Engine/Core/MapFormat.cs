@@ -24,6 +24,9 @@ internal abstract class MapFormat
     /// <summary>What a map's own flags say of it.</summary>
     public virtual IReadOnlyList<MapFlag> OwnFlags => [];
 
+    /// <summary>The fields of a kind of thing maps have in them.</summary>
+    public virtual IReadOnlyList<PartField> Fields(MapContent content) => [];
+
     /// <summary>What a map says of itself as it now is; null where its file doesn't say anything.</summary>
     public virtual MapSheet? Describe(EditedMap map) => null;
 
@@ -38,11 +41,11 @@ internal abstract class MapFormat
     public abstract MapContents Read(byte[] data, Func<uint, WorldObject?> find);
 }
 
-/// <summary>What a map file has in it: the entities that can be edited (its interiors aren't), and how many it has in all.</summary>
+/// <summary>What a map file has in it: its objects, and how many entities it has in all, the interiors it places included.</summary>
 internal sealed record MapContents(int Count, IReadOnlyList<MapEntity> Entities)
 {
-    /// <summary>The interiors it places.</summary>
-    public IReadOnlyList<MapInterior> Interiors { get; init; } = [];
+    /// <summary>What else it has in it: its interiors, its grass.</summary>
+    public IReadOnlyList<MapPart> Parts { get; init; } = [];
 
     /// <summary>The map with the low-detail models of its entities, by its name's hash; 0 for none.</summary>
     public uint Parent { get; init; }

@@ -20,6 +20,9 @@ internal enum WorldEditKind
 
     /// <summary>What a map says of itself was changed (<see cref="WorldEdit.OfMap"/>): no placement's.</summary>
     Map,
+
+    /// <summary>A part of a map was changed or taken out (<see cref="WorldEdit.OfPart"/>): no placement's.</summary>
+    Part,
 }
 
 /// <summary>
@@ -35,6 +38,15 @@ internal sealed record WorldEdit(WorldLodNode Node, int Instance, Matrix4x4? Bef
 
     /// <summary>A map, and what it said of itself before and says after.</summary>
     public (EditedMap Map, MapValues? Before, MapValues? After)? OfMap { get; init; }
+
+    /// <summary>
+    /// A part of a map, its place among them, and what was in its fields before and is after; none after for one taken out.
+    /// </summary>
+    public (EditedMap Map, MapPart Part, int At, IReadOnlyList<object> Before, IReadOnlyList<object>? After)? OfPart { get; init; }
+
+    /// <summary>A change to a part of a map.</summary>
+    public static WorldEdit To(EditedMap map, MapPart part, int at, IReadOnlyList<object> before, IReadOnlyList<object>? after) =>
+        new(null!, -1, null, null) { Kind = WorldEditKind.Part, OfPart = (map, part, at, before, after) };
 
     /// <summary>A change to what a map says of itself.</summary>
     public static WorldEdit To(EditedMap map, MapValues? before, MapValues? after) => new(null!, -1, null, null) { Kind = WorldEditKind.Map, OfMap = (map, before, after) };
@@ -97,7 +109,7 @@ internal sealed class WorldEditHistory
                     steps[i] = [.. steps[i].Where(edit => !Closed(edit))];
             steps.RemoveAll(edits => edits.Count == 0);
         }
-        bool Closed(WorldEdit edit) => (edit.Own?.Map ?? edit.OfMap?.Map) is { } map && !open.Contains(map);
+        bool Closed(WorldEdit edit) => (edit.Own?.Map ?? edit.OfMap?.Map ?? edit.OfPart?.Map) is { } map && !open.Contains(map);
     }
 
     /// <summary>Forgets every edit, with the world they were made in.</summary>

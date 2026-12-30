@@ -116,6 +116,7 @@ internal sealed class ObjectProperties : Border
         ClipToBounds = true;
         AutomationProperties.SetName(this, "Inspector");
         Map.Left += () => Left?.Invoke();
+        Part.Left += () => Left?.Invoke();
 
         Frame = Button("Go to it", () => FrameRequested?.Invoke());
         Copy = Button("Duplicate", () => CopyRequested?.Invoke());
@@ -199,7 +200,7 @@ internal sealed class ObjectProperties : Border
         body = new DockPanel { Children = { header, scroller } };
         none = Text("Select an object or a map to see and change what it has.");
         none.Margin = new Thickness(14, 14);
-        Child = new Panel { Children = { body, Map, none } };
+        Child = new Panel { Children = { body, Map, Part, none } };
 
         // Tab goes on to the next number, open to type over; Enter and Escape give the keyboard back to the world.
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
@@ -253,6 +254,9 @@ internal sealed class ObjectProperties : Border
     /// <summary>What's shown of a map, with one picked and no object.</summary>
     internal MapProperties Map { get; } = new();
 
+    /// <summary>What's shown of something in a map that isn't an object, with that picked.</summary>
+    internal PartProperties Part { get; } = new();
+
     /// <summary>The switch of a place it's seen in: shown, hidden or only there.</summary>
     internal SegmentedSwitch PlaceSwitch(string name) => places.Single(entry => entry.Place.Name == name).Switch;
 
@@ -279,6 +283,7 @@ internal sealed class ObjectProperties : Border
         FlagsValue.Finish();
         Guid.Finish();
         Map.FinishTyping();
+        Part.FinishTyping();
     }
 
     /// <summary>Takes the flags and priorities a game's maps have.</summary>
@@ -353,14 +358,25 @@ internal sealed class ObjectProperties : Border
         (Map.IsVisible, none.IsVisible) = (true, false);
     }
 
+    /// <summary>Shows something in a map that isn't an object.</summary>
+    public void Show(EditedMap map, MapPart part, string name, IReadOnlyList<PartField> fields)
+    {
+        Show(null);
+        Part.Show(map, part, name, fields);
+        (Part.IsVisible, none.IsVisible) = (true, false);
+    }
+
     /// <summary>Shows an object, or several; none says what to pick.</summary>
     public void Show(ObjectSheet? sheet)
     {
         Sheet = sheet;
         if (sheet is not null)
+        {
             Map.Show(null, null);
+            Part.Show(null, null);
+        }
         body.IsVisible = sheet is not null;
-        Map.IsVisible = false;
+        Map.IsVisible = Part.IsVisible = false;
         none.IsVisible = sheet is null;
         if (sheet is null)
             return;
@@ -447,15 +463,6 @@ internal sealed class ObjectProperties : Border
         box.Ended += () => Ended?.Invoke();
         fields[field] = box;
         return box;
-    }
-
-    private static WholeNumberField Whole(string label, string tip, Action<uint> edited)
-    {
-        var field = new WholeNumberField { Height = 26, CornerRadius = Ui.Theme.InnerCorner, FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.TextRow };
-        AutomationProperties.SetName(field, label);
-        ThemedToolTip.Set(field, tip);
-        field.Edited += edited;
-        return field;
     }
 
     private static Border Extension(string name)

@@ -111,8 +111,28 @@ internal sealed class EditedMap
     /// <summary>How many objects the world's own of it has, those that can't be edited included: a file's is shown in their place.</summary>
     internal int Entities { get; init; }
 
-    /// <summary>The interiors its file places.</summary>
-    public IReadOnlyList<MapInterior> Interiors { get; internal init; } = [];
+    /// <summary>What it has in it besides its objects, each kind's together.</summary>
+    public IReadOnlyList<MapPart> Parts => parts;
+
+    internal readonly List<MapPart> parts = [];
+
+    /// <summary>Those of its file taken out of it.</summary>
+    public IReadOnlyCollection<MapPart> RemovedParts => removedParts;
+
+    internal readonly HashSet<MapPart> removedParts = [];
+
+    /// <summary>
+    /// The interiors it places, for the world to have them as it does: a file's, or those of one of the game's that has
+    /// them otherwise than the game.
+    /// </summary>
+    public IEnumerable<MapInterior> Interiors => Inside ? parts.Select(part => part.Interior).OfType<MapInterior>() : [];
+
+    // Whether the interiors are its own to show, and not the game's.
+    internal bool Inside => File is not null || removedParts.Any(part => part.Interior is not null) || parts.Any(part => part is { Interior: not null, Changed: true });
+
+    /// <summary>Where something in it is.</summary>
+    public MapBox BoxOf(MapPart part) => part.Interior is not { } interior ? part.Box
+        : interiorBoxes.TryGetValue(interior, out MapBox box) ? box : MapBox.Around(interior.Position, 5);
 
     /// <summary>What those opened (<see cref="MapEdits.Furnish"/>) are within.</summary>
     public IReadOnlyDictionary<MapInterior, MapBox> InteriorBoxes => interiorBoxes;
@@ -339,6 +359,59 @@ internal sealed class MapEdits
         ?? maps.Select(map => map.Name).Concat(project?.Files.Select(file => file.Name.ToLowerInvariant()) ?? []).FirstOrDefault(name => CommonFury.Hashing.Jenkins.Hash(name) == hash)
         ?? index?.NameOf(hash) ?? $"0x{hash:X8}";
 
+    // What the names in the maps' parts are, as the world open last has them.
+    private readonly Dictionary<uint, string> partNames = [];
+    private WorldIndex? world;
+
+    /// <summary>What a part of a map is called: the object or the interior it's of.</summary>
+    public string NameOf(MapPart part)
+    {
+        uint hash = part.Named(part.Values);
+        if (!partNames.TryGetValue(hash, out string? name))
+            partNames[hash] = name = world?.FindObject(hash)?.Name ?? NameOf(hash, world);
+        return name;
+    }
+
+    /// <summary>Changes what's in the fields of a part of a map, to save.</summary>
+    public void Set(EditedMap map, MapPart part, IReadOnlyList<object> values)
+    {
+        if (MapPart.Same(values, part.Values))
+            return;
+        part.Values = values;
+        map.Hidden = false;
+        map.Changed = true;
+        Touch();
+    }
+
+    /// <summary>What keeps a part from being taken out of its map, as it's said; null when it can be.</summary>
+    public string? KeptBecause(EditedMap map, MapPart part) => part.Kept is { } why ? $"{NameOf(part)} can't be deleted: {why}"
+        : part.Interior is not null && map.KeepsOrder ? $"Nothing can be deleted from {map.Name}: other maps count on its order" : null;
+
+    /// <summary>Takes a part out of its map; where it was among them.</summary>
+    public int Remove(EditedMap map, MapPart part)
+    {
+        int at = map.parts.IndexOf(part);
+        if (at < 0)
+            return at;
+        map.parts.RemoveAt(at);
+        map.removedParts.Add(part);
+        map.Hidden = false;
+        map.Changed = true;
+        Touch();
+        return at;
+    }
+
+    /// <summary>Has a part taken out of a map back where it was.</summary>
+    public void Add(EditedMap map, MapPart part, int at)
+    {
+        if (!map.removedParts.Remove(part))
+            return;
+        map.parts.Insert(Math.Clamp(at, 0, map.parts.Count), part);
+        map.Hidden = false;
+        map.Changed = true;
+        Touch();
+    }
+
     /// <summary>Changes what a map says of itself, to save; null has it as its file does.</summary>
     public void Set(EditedMap map, MapValues? values)
     {
@@ -493,9 +566,11 @@ internal sealed class MapEdits
             Entities = Math.Max(contents.Count, here?.Count ?? 0),
             KeepsOrder = game is not null && index.Lod.StandsIn(hash),
             // The world has those of the game's own.
-            Interiors = file is null ? [] : contents.Interiors,
             parent = contents.Parent,
         };
+        map.parts.AddRange(contents.Parts);
+        partNames.Clear();
+        world = index;
         foreach (MapEntity entity in contents.Entities)
         {
             WorldObject? known = index.FindObject(entity.Hash) ?? unlisted.GetValueOrDefault(entity.Hash);
@@ -547,6 +622,8 @@ internal sealed class MapEdits
     /// </summary>
     public void Show(WorldIndex index)
     {
+        partNames.Clear();
+        world = index;
         if (maps.All(map => map.Game is null || map.File is not null && map.objects.All(placed => placed.Node.Placed)))
             return;
         HashSet<WorldEntityId> wanted = [.. maps.SelectMany(map => map.objects.Concat(map.removed)).Where(placed => !placed.Node.Placed).Select(placed => placed.Node.Id)];
@@ -574,6 +651,8 @@ internal sealed class MapEdits
     /// <param name="before">What the mod's files were to the world before; null for none.</param>
     public bool Learn(WorldIndex index, MapFormat format, ProjectAssets? before)
     {
+        partNames.Clear();
+        world = index;
         bool any = false;
         foreach (EditedMap map in maps)
         {
@@ -646,7 +725,7 @@ internal sealed class MapEdits
                     map.interiorBoxes[interior] = inside.Select(node => MapBox.Around(node.Center, node.Radius)).Aggregate((all, box) => all.With(box));
         // The game's own of a map stay where one can't be opened, as nothing says which of them it is.
         replaced.Clear();
-        foreach (EditedMap map in maps.Where(map => !map.Hidden && map.Game is not null && map.Interiors.Count > 0))
+        foreach (EditedMap map in maps.Where(map => !map.Hidden && map.Game is not null && map.Inside))
             if (map.Interiors.All(interior => furnished[interior].Count > 0))
                 replaced.UnionWith(index.Lod.OfMap(map.Game!.Value).Where(index.IsInInterior).Select(node => node.Id));
             else

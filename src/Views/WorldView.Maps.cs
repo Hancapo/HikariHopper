@@ -78,6 +78,12 @@ internal sealed partial class WorldView
                 Select([]);
         };
         MapsPanel.Moved += ShowProperties;
+        MapsPanel.PartDeleteRequested += Delete;
+        MapsPanel.PartMenuRequested += (line, at) => OpenMenu(MapsPanel, at, maps?.NameOf(line.Part) ?? "", $"in {line.Map.Name}", items =>
+        {
+            items.Item("focus", "Go to it", FrameMap);
+            items.Item("trash-2", "Delete", () => Delete(line.Map, line.Part));
+        });
         MapsPanel.Toggled += placed => Toggle(PickOf(placed));
         MapsPanel.FrameRequested += FrameSelection;
         MapsPanel.DeleteRequested += Delete;
@@ -674,6 +680,16 @@ internal sealed partial class WorldView
                 if (edit.OfMap is var (own, was, now))
                 {
                     maps.Set(own, back ? was : now);
+                    continue;
+                }
+                if (edit.OfPart is var (within, part, where, first, last))
+                {
+                    if (last is not null)
+                        maps.Set(within, part, back ? first : last);
+                    else if (back)
+                        maps.Add(within, part, where);
+                    else
+                        maps.Remove(within, part);
                     continue;
                 }
                 if (edit.Own is not var (map, placed, at))

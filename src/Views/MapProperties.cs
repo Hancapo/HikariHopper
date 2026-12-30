@@ -32,7 +32,7 @@ internal sealed class MapProperties : DockPanel
 
     // The corners of the two boxes: what its entities are in, then where it's loaded from.
     private readonly ScrubField[] corners = new ScrubField[12];
-    private readonly StackPanel physics = new() { Spacing = 4 };
+    private readonly NamesField physics;
     private readonly InspectorFold physicsFold, blockFold;
     private readonly KeptTextField[] block;
 
@@ -63,6 +63,8 @@ internal sealed class MapProperties : DockPanel
         var measured = new Panel { Margin = new Thickness(0, 16, 0, 2), Children = { entities, Recalculate } };
         entities.Margin = default;
 
+        physics = new NamesField("Physics dictionary") { HashOf = name => HashOf!(name), NameOf = hash => NameOf!(hash) };
+        physics.Edited += names => Edit(values => values with { Physics = names });
         physicsFold = new InspectorFold("Physics Dictionaries", physics);
         block =
         [
@@ -137,7 +139,7 @@ internal sealed class MapProperties : DockPanel
     internal string Content => content.Text ?? "";
 
     /// <summary>The fields of its dictionaries of collisions, the last to add one.</summary>
-    internal IReadOnlyList<KeptTextField> Physics => [.. physics.Children.Select(row => (KeptTextField)((Panel)row).Children[0])];
+    internal IReadOnlyList<KeptTextField> Physics => physics.Fields;
 
     /// <summary>The fields of what made it: name, owner, exported by and time.</summary>
     internal IReadOnlyList<KeptTextField> Block => block;
@@ -199,7 +201,7 @@ internal sealed class MapProperties : DockPanel
         Recalculate.IsEnabled = values.Extents != MapExtents.Measured;
         Recalculate.Opacity = Recalculate.IsEnabled ? 1 : .5;
         physicsFold.Note = values.Physics.Count.ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
-        ShowPhysics(values.Physics);
+        physics.Show(values.Physics);
         foreach (var (field, text) in block.Zip([values.Block.Name, values.Block.Owner, values.Block.ExportedBy, values.Block.Time]))
             field.Value = text;
         blockFold.Note = values.Block.ExportedBy;
@@ -219,43 +221,6 @@ internal sealed class MapProperties : DockPanel
 
     private KeptTextField[] Texts => [Name, Parent, .. Physics, .. block];
 
-    // A row for each dictionary, with a button that takes it out, and one more to add another.
-    private void ShowPhysics(IReadOnlyList<uint> names)
-    {
-        while (physics.Children.Count > names.Count + 1)
-            physics.Children.RemoveAt(physics.Children.Count - 1);
-        while (physics.Children.Count < names.Count + 1)
-        {
-            int at = physics.Children.Count;
-            KeptTextField field = Kept("Physics dictionary", NameWrong);
-            field.PlaceholderText = "Add…";
-            field.Edited += name => Edit(values =>
-            {
-                List<uint> now = [.. values.Physics];
-                if (name.Length == 0)
-                    now.RemoveAt(at);
-                else if (at < now.Count)
-                    now[at] = HashOf!(name);
-                else
-                    now.Add(HashOf!(name));
-                return values with { Physics = [.. now.Distinct()] };
-            });
-            ChromeToolButton remove = Button("Take it out", () => Edit(values => values with { Physics = [.. values.Physics.Where((_, i) => i != at)] }));
-            (remove.Width, remove.Height) = (22, 22);
-            Panel mark = With(remove, "x");
-            ((LucideIcon)mark.Children[1]).Width = ((LucideIcon)mark.Children[1]).Height = 12;
-            (mark.HorizontalAlignment, mark.VerticalAlignment, mark.Margin) = (HorizontalAlignment.Right, VerticalAlignment.Center, new Thickness(0, 0, 2, 0));
-            field.TrailingSpace = 18;
-            physics.Children.Add(new Panel { Children = { field, mark } });
-        }
-        for (int i = 0; i <= names.Count; i++)
-        {
-            var row = (Panel)physics.Children[i];
-            ((KeptTextField)row.Children[0]).Value = i < names.Count ? NameOf!(names[i]) : "";
-            row.Children[1].IsVisible = i < names.Count;
-        }
-    }
-
     private void Tell(Action<EditedMap, MapSheet> tell)
     {
         if (Shown is var (map, sheet))
@@ -263,17 +228,6 @@ internal sealed class MapProperties : DockPanel
     }
 
     private void Edit(Func<MapValues, MapValues> change) => Tell((map, sheet) => Edited?.Invoke(map, change(sheet.Values)));
-
-    // Names as the game's files have them; one that isn't known, by its hash.
-    private static string? NameWrong(string name) =>
-        name.All(letter => char.IsAsciiLetterOrDigit(letter) || letter is '_' or '-' or '@' or '+' or '.' or '!') ? null : "It can’t have this name";
-
-    private static KeptTextField Kept(string label, Func<string, string?>? check = null)
-    {
-        var field = new KeptTextField { Height = 26, CornerRadius = Ui.Theme.InnerCorner, FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.TextRow, Check = check };
-        AutomationProperties.SetName(field, label);
-        return field;
-    }
 
     private KeptTextField Said(string label, Func<MapBlock, string, MapBlock> change)
     {

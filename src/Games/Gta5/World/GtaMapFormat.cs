@@ -73,6 +73,8 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
         new("Parent of other maps", (uint)YmapFlags.IsParent, "It has the low-detail models of other maps’ entities."),
     ];
 
+    public override IReadOnlyList<PartField> Fields(MapContent content) => GtaMapParts.Kinds.FirstOrDefault(kind => kind.Content == content)?.Fields ?? [];
+
     public override MapSheet Describe(EditedMap map)
     {
         Ymap ymap = Made(map, light: true);
@@ -165,12 +167,12 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
                 Extensions = [.. entity.Extensions.Select(NameOf)],
             });
         }
+        MapPart[] parts = [.. GtaMapParts.Kinds.SelectMany(kind => kind.Read(ymap))];
         Lighten(data, ymap);
         return new MapContents(ymap.Entities.Count, entities)
         {
             Parent = ymap.Parent.Value,
-            Interiors = [.. ymap.Entities.OfType<MloInstanceDef>().Select(interior => new MapInterior(interior.ArchetypeName.Value, interior.Position, interior.Rotation,
-                interior.LodDistance, [.. interior.DefaultEntitySets.Select(set => set.Value)]))],
+            Parts = parts,
         };
     }
 
@@ -217,6 +219,10 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
         bool opened = map.Data is not null;
         Ymap ymap = opened ? Ymap.Read(light && Lightened.TryGetValue(map.Data!, out byte[]? small) ? small : map.Data) : new Ymap { Name = new Hash32(map.Name) };
         YmapEntity[] original = [.. ymap.Entities];
+        MloInstanceDef[] interiors = [.. original.OfType<MloInstanceDef>()];
+        foreach (GtaMapParts.Kind kind in GtaMapParts.Kinds)
+            if (map.Parts.Any(part => part.Content == kind.Content && part.Changed) || map.RemovedParts.Any(part => part.Content == kind.Content))
+                kind.Writing(ymap)(map.Parts.Where(part => part.Content == kind.Content), map.RemovedParts.Where(part => part.Content == kind.Content));
         var bounds = new Dictionary<EntityDef, Aabb3>(ReferenceEqualityComparer.Instance);
         foreach (PlacedObject placed in map.Objects)
         {
@@ -288,9 +294,9 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
                 foreach (PlacedObject placed in map.Objects)
                     if (placed is { Entity: { } own, Known: true })
                         bounds.TryAdd((EntityDef)original[own.Index], Around(placed));
-                foreach (var (interior, instance) in map.Interiors.Zip(original.OfType<MloInstanceDef>()))
-                    if (map.InteriorBoxes.TryGetValue(interior, out MapBox box))
-                        bounds.TryAdd(instance, new Aabb3(box.Min, box.Max));
+                foreach (MapPart part in map.Parts)
+                    if (part.Interior is { } interior && map.InteriorBoxes.TryGetValue(interior, out MapBox box))
+                        bounds.TryAdd(interiors[part.Index], new Aabb3(box.Min, box.Max));
                 Measure(ymap, bounds);
                 break;
             case MapExtents.Typed:
