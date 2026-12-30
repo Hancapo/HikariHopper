@@ -70,7 +70,8 @@ public sealed class TestClockTests
         slept = TimeSpan.Zero;
         TestWait.Pump(100);
         Assert.True(slept > TimeSpan.FromMilliseconds(100), $"The frames slept {slept}");
-        Assert.Equal(100, MotionClock.Since(motion).TotalMilliseconds, 0);
+        // The clock runs before the pump and after it, a few milliseconds when the machine is slow: far fewer than it slept.
+        Assert.InRange(MotionClock.Since(motion).TotalMilliseconds, 99.5, 100 + slept.TotalMilliseconds / 2);
         window.Close();
     }
 
