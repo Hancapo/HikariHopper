@@ -103,6 +103,7 @@ internal sealed class FileRow : Border
 {
     private readonly LucideIcon icon = new() { Width = 13, Height = 13, Weight = 1.6, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock label = new() { FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, TextTrimming = Ui.Theme.NameTrimming, Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly LucideIcon link = new() { IconName = "link", Width = 12, Height = 12, Weight = 1.6, Stroke = Ui.Theme.TextDim, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
     private readonly TextBlock extension = new() { FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.TextFaint, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
 
     public FileRow()
@@ -113,7 +114,8 @@ internal sealed class FileRow : Border
         Padding = new Thickness(20, 0, 0, 0);
         DockPanel.SetDock(icon, Dock.Left);
         DockPanel.SetDock(extension, Dock.Right);
-        Child = new DockPanel { Children = { icon, extension, label } };
+        DockPanel.SetDock(link, Dock.Right);
+        Child = new DockPanel { Children = { icon, extension, link, label } };
         PointerPressed += (_, e) =>
         {
             if (Line is not { } line || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
@@ -165,6 +167,7 @@ internal sealed class FileRow : Border
         label.Text = file.Name;
         label.Foreground = !opens || problem is not null ? Ui.Theme.TextDim : picked ? Ui.Theme.Text : Ui.Theme.TextRow;
         extension.Text = file.Extension;
+        link.IsVisible = file.Outside;
         Tip(problem is not null ? $"Couldn’t open it: {problem}" : opens ? "" : file.Kind == ProjectFileKind.ObjectTypes ? "Object types can’t be edited here yet" : "HikariHopper doesn’t open these files");
         AutomationProperties.SetName(this, Path.GetFileName(file.Path));
         Background = picked ? Ui.Theme.SelectionWash : IsPointerOver ? Ui.Theme.HoverChrome : Brushes.Transparent;

@@ -720,6 +720,8 @@ internal sealed partial class WorldView
             // One of the project's is there for as long as its file is.
             if (all.Project?.Has(map.File) != true)
                 items.Item("x", "Close", () => _ = CloseMap(all, map));
+            else if (all.Project.IsOutside(map.File))
+                items.Item("x", "Take out of the project", () => _ = TakeOut(map.File!));
         });
     }
 

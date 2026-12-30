@@ -13,8 +13,8 @@ internal enum ProjectFileKind
     Other,
 }
 
-/// <summary>A file of a project.</summary>
-internal sealed record ProjectFile(string Path, ProjectFileKind Kind)
+/// <summary>A file of a project; <paramref name="Outside"/> for one from outside its folder.</summary>
+internal sealed record ProjectFile(string Path, ProjectFileKind Kind, bool Outside = false)
 {
     /// <summary>Its name, without the extension.</summary>
     public string Name { get; } = System.IO.Path.GetFileNameWithoutExtension(Path) is { Length: > 0 } name ? name : System.IO.Path.GetFileName(Path);
@@ -25,7 +25,8 @@ internal sealed record ProjectFile(string Path, ProjectFileKind Kind)
 
 /// <summary>
 /// A mod's folder, open to work on what's in it. It has no list of its own: its files are the folder's, read again
-/// whenever something changes there (<see cref="Stale"/>, then <see cref="Refresh"/>).
+/// whenever something changes there (<see cref="Stale"/>, then <see cref="Refresh"/>), and those from elsewhere its own
+/// file names (<see cref="Settings"/>).
 /// </summary>
 internal sealed class Project : IDisposable
 {
@@ -39,9 +40,10 @@ internal sealed class Project : IDisposable
     private readonly FileSystemWatcher? watcher;
     private readonly Timer settled;
 
-    private Project(string folder, MapFormat format, IReadOnlyList<ProjectFile> files)
+    private Project(string folder, MapFormat format, Contents contents)
     {
-        (Folder, this.format, Files) = (folder, format, files);
+        (Folder, this.format) = (folder, format);
+        Take(contents);
         settled = new Timer(_ => Stale?.Invoke());
         try
         {
@@ -62,11 +64,27 @@ internal sealed class Project : IDisposable
     /// <summary>Its folder, whole and without a separator at the end.</summary>
     public string Folder { get; }
 
-    /// <summary>Its name: its folder's.</summary>
-    public string Name => Path.GetFileName(Folder) is { Length: > 0 } name ? name : Folder;
+    /// <summary>Its name: its own file's, or its folder's.</summary>
+    public string Name => Settings.Name ?? FolderName;
+
+    /// <summary>Its folder's name.</summary>
+    public string FolderName => NameOf(Folder);
+
+    /// <summary>What a mod's folder is called: a resource's "stream" with the resource's name, as every one has its own.</summary>
+    public static string NameOf(string folder) => Path.GetFileName(folder) is not { Length: > 0 } name ? folder
+        : name.Equals("stream", StringComparison.OrdinalIgnoreCase) && Path.GetFileName(Path.GetDirectoryName(folder)) is { Length: > 0 } resource ? $"{resource}/{name}" : name;
+
+    /// <summary>What its own file says; nothing without one.</summary>
+    public ProjectSettings Settings { get; private set; } = new();
+
+    /// <summary>Its own file, there or as it would be made.</summary>
+    public string SettingsFile { get; private set; } = "";
+
+    /// <summary>Whether it has a file of its own.</summary>
+    public bool HasSettings { get; private set; }
 
     /// <summary>Its files, by kind and then by name.</summary>
-    public IReadOnlyList<ProjectFile> Files { get; private set; }
+    public IReadOnlyList<ProjectFile> Files { get; private set; } = [];
 
     /// <summary>Why some of its maps couldn't be opened, by their paths.</summary>
     public Dictionary<string, string> Problems { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -76,16 +94,20 @@ internal sealed class Project : IDisposable
 
     /// <summary>Opens a folder, read off this thread.</summary>
     /// <exception cref="IOException">It can't be read, or has too much in it.</exception>
+    /// <exception cref="InvalidDataException">Its own file can't be read.</exception>
     public static async Task<Project> Open(string folder, MapFormat format)
     {
         folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
         return new Project(folder, format, await Task.Run(() => Read(folder, format)));
     }
 
-    /// <summary>Reads the folder again; whether its files are others now. One that's gone, or can't be read, has none.</summary>
+    /// <summary>
+    /// Reads the folder again; whether it's other than it was. One that's gone, or can't be read, has no files; with its
+    /// own file damaged since, it stays as it was read.
+    /// </summary>
     public async Task<bool> Refresh()
     {
-        IReadOnlyList<ProjectFile> now;
+        Contents now;
         try
         {
             now = await Task.Run(() => Read(Folder, format));
@@ -93,22 +115,76 @@ internal sealed class Project : IDisposable
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Serilog.Log.Warning(error, "Couldn't read the project's folder");
-            now = [];
+            now = new(new(), SettingsFile, false, []);
         }
-        if (now.SequenceEqual(Files))
+        catch (InvalidDataException error)
+        {
+            Serilog.Log.Warning(error, "Couldn't read the project's own file");
             return false;
-        Files = now;
-        foreach (string gone in Problems.Keys.Except(now.Select(file => file.Path), StringComparer.OrdinalIgnoreCase).ToArray())
-            Problems.Remove(gone);
+        }
+        if (now.Files.SequenceEqual(Files) && now.Settings.Same(Settings) && now.HasSettings == HasSettings)
+            return false;
+        Take(now);
         return true;
     }
 
+    /// <summary>Keeps <paramref name="settings"/> in its own file, made if there's none, and has the files they name.</summary>
+    /// <exception cref="IOException">It can't be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">It can't be written.</exception>
+    public async Task Save(ProjectSettings settings)
+    {
+        string file = SettingsFile;
+        await Task.Run(() => CommonFury.IO.AtomicFile.Write(file, settings.Write()));
+        (Settings, HasSettings) = (settings, true);
+        await Refresh();
+    }
+
+    /// <summary>Its settings to change: for the first time, for the game and the DLC level it's open in.</summary>
+    public ProjectSettings SettingsIn(GameEditionInfo edition, WorldDlcLevel? level) =>
+        HasSettings ? Settings : Settings with { Game = ProjectSettings.KeyOf(edition), Level = level is null ? null : WorldLevel.Key(level) };
+
+    /// <summary>A file's path as its settings keep it: from its folder, or whole on another drive.</summary>
+    public string Relative(string file) => Path.GetRelativePath(Folder, file).Replace('\\', '/');
+
+    /// <summary>What a map of its is called: its file's name, or the game's map it's shown in the place of.</summary>
+    public string MapName(ProjectFile file) => (Settings.Replaces.GetValueOrDefault(Relative(file.Path)) ?? file.Name).ToLowerInvariant();
+
+    // What was read of the folder.
+    private sealed record Contents(ProjectSettings Settings, string SettingsFile, bool HasSettings, IReadOnlyList<ProjectFile> Files);
+
+    private void Take(Contents contents)
+    {
+        (Settings, SettingsFile, HasSettings, Files) = contents;
+        foreach (string gone in Problems.Where(pair => pair.Value is Missing or Elsewhere || Files.All(file => !string.Equals(file.Path, pair.Key, StringComparison.OrdinalIgnoreCase))).Select(pair => pair.Key).ToArray())
+            Problems.Remove(gone);
+        foreach (ProjectFile file in Files)
+            if (file.Outside && IsElsewhere(file.Path))
+                Problems[file.Path] = Elsewhere;
+            else if (file.Outside && !File.Exists(file.Path))
+                Problems[file.Path] = Missing;
+    }
+
+    private const string Missing = "it isn't there", Elsewhere = "it's on another computer than the project";
+
+    /// <summary>
+    /// Whether a file is on another computer than the folder is. It isn't looked for: a project from someone else doesn't
+    /// have this computer sign in to theirs.
+    /// </summary>
+    public bool IsElsewhere(string path) => path.StartsWith(@"\\", StringComparison.Ordinal)
+        && !string.Equals(Path.GetPathRoot(path), Path.GetPathRoot(Folder), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether a file is one of its own: in the folder, however deep, or one from elsewhere.</summary>
+    public bool Has(string? file) => IsInside(file) || IsOutside(file);
+
+    /// <summary>Whether a file is one of those from elsewhere.</summary>
+    public bool IsOutside(string? file) => file is not null && Files.Any(own => own.Outside && string.Equals(own.Path, file, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Whether a file is in the folder, however deep.</summary>
-    public bool Has(string? file) => file is not null && file.StartsWith(Path.EndsInDirectorySeparator(Folder) ? Folder : Folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    public bool IsInside(string? file) => file is not null && file.StartsWith(Path.EndsInDirectorySeparator(Folder) ? Folder : Folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Where a new map goes: beside most of the others, or in the folder a FiveM resource has for them, or at its root.</summary>
     public string MapsFolder =>
-        Files.Where(file => file.Kind == ProjectFileKind.Map).GroupBy(file => Path.GetDirectoryName(file.Path)!, StringComparer.OrdinalIgnoreCase)
+        Files.Where(file => file is { Kind: ProjectFileKind.Map, Outside: false }).GroupBy(file => Path.GetDirectoryName(file.Path)!, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(group => group.Count()).ThenBy(group => group.Key.Length).FirstOrDefault()?.Key
         ?? (Path.Combine(Folder, "stream") is var stream && Directory.Exists(stream) ? stream : Folder);
 
@@ -140,8 +216,21 @@ internal sealed class Project : IDisposable
     // What a save is written to first.
     private static bool IsTemporary(string name) => name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase);
 
-    private static List<ProjectFile> Read(string folder, MapFormat format)
+    private static Contents Read(string folder, MapFormat format)
     {
+        string name = Path.GetFileName(folder) is { Length: > 0 } own ? own : "project";
+        // The one of its name, of several.
+        string? kept = Directory.EnumerateFiles(folder, "*" + ProjectSettings.Extension)
+            .OrderByDescending(file => string.Equals(Path.GetFileNameWithoutExtension(file), name, StringComparison.OrdinalIgnoreCase)).ThenBy(file => file, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+        ProjectSettings settings;
+        try
+        {
+            settings = kept is null ? new() : ProjectSettings.Read(kept);
+        }
+        catch (InvalidDataException error)
+        {
+            throw new InvalidDataException($"{Path.GetFileName(kept)} can't be read: {error.Message}", error);
+        }
         var options = new EnumerationOptions
         {
             RecurseSubdirectories = true,
@@ -152,7 +241,8 @@ internal sealed class Project : IDisposable
         // Folders of tools (.git, .vs) aren't the mod's.
         var found = new System.IO.Enumeration.FileSystemEnumerable<string>(folder, (ref System.IO.Enumeration.FileSystemEntry entry) => entry.ToFullPath(), options)
         {
-            ShouldIncludePredicate = (ref System.IO.Enumeration.FileSystemEntry entry) => !entry.IsDirectory && !entry.FileName.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase),
+            ShouldIncludePredicate = (ref System.IO.Enumeration.FileSystemEntry entry) => !entry.IsDirectory && !entry.FileName.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
+                && !entry.FileName.EndsWith(ProjectSettings.Extension, StringComparison.OrdinalIgnoreCase),
             ShouldRecursePredicate = (ref System.IO.Enumeration.FileSystemEntry entry) => !entry.FileName.StartsWith(".") && !entry.FileName.Equals("node_modules", StringComparison.OrdinalIgnoreCase),
         };
         foreach (string file in found)
@@ -161,8 +251,24 @@ internal sealed class Project : IDisposable
                 throw new IOException($"it has more than {MostFiles:N0} files");
             files.Add(new ProjectFile(file, format.KindOf(Path.GetExtension(file).ToLowerInvariant())));
         }
+        HashSet<string> there = new(files.Select(file => file.Path), StringComparer.OrdinalIgnoreCase);
+        foreach (string outside in settings.Outside)
+            if (Full(outside) is { } path && there.Add(path))
+                files.Add(new ProjectFile(path, format.KindOf(Path.GetExtension(path).ToLowerInvariant()), Outside: true));
         files.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind)
             : StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name) is var name and not 0 ? name : StringComparer.OrdinalIgnoreCase.Compare(a.Path, b.Path));
-        return files;
+        return new Contents(settings, kept ?? Path.Combine(folder, name + ProjectSettings.Extension), kept is not null, files);
+
+        string? Full(string path)
+        {
+            try
+            {
+                return Path.GetFullPath(path, folder);
+            }
+            catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return null;
+            }
+        }
     }
 }

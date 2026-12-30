@@ -300,7 +300,7 @@ internal sealed class MapEdits
 
     // Whether the project has a map's file of a name, other than one's own.
     private bool HasFile(string name, string? but) => project?.Files.Any(file => file.Kind == ProjectFileKind.Map
-        && string.Equals(file.Name, name, StringComparison.OrdinalIgnoreCase) && !string.Equals(file.Path, but, StringComparison.OrdinalIgnoreCase)) == true;
+        && project.MapName(file) == name && !string.Equals(file.Path, but, StringComparison.OrdinalIgnoreCase)) == true;
 
     /// <summary>
     /// Renames a map; saved next, it's in a file of its new name. Whether it could: one opened keeps the name the game
