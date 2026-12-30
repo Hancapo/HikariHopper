@@ -152,8 +152,8 @@ public sealed partial class MapEditingTests
         // With none, all of them are.
         maps.New();
         maps.New();
-        foreach (EditedMap made in maps.Maps)
-            made.Changed = false;
+        foreach (EditedMap each in maps.Maps)
+            each.Changed = false;
         Assert.Equal(2, world.MapsPanel.Closable.Count);
         Finished(world.CloseMaps().ContinueWith(_ => true));
         Assert.Empty(maps.Maps);
@@ -175,8 +175,59 @@ public sealed partial class MapEditingTests
         Assert.False(menu.IsVisible);
         TestWait.Until(() => maps.Maps.Count > 0, "its maps");
         TestWait.Pump(100);
+
+        // With one open, the menu's what's done to it. One submenu takes the place of another.
+        world.MapsPanel.ProjectButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        menu = world.MapsPanel.ProjectMenu!;
+        TestWait.Until(() => Row(menu, "New file") is not null, "the menu's rows");
+        Assert.Equal(["New file", "Add files…", "Show in Explorer", "Save all", "Save to folder…", "Project settings…", "Close project", "New project…", "Open project…", "Open recent"],
+            menu.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().Select(row => row.Text));
+        Row(menu, "New file")!.Trigger();
+        TestWait.Until(() => Row(menu.Beside, "Map Data") is not null, "the kinds of file");
+        Assert.Equal((".ymap", false), (Row(menu.Beside, "Map Data")!.Shortcut, Row(menu.Beside, "Archetype Definition")!.IsEnabled));
+        if (Row(menu, "Open recent") is { IsEnabled: true } recents)
+        {
+            recents.Trigger();
+            Assert.Equal((false, true), (Row(menu, "New file")!.Open, recents.Open));
+            Row(menu, "New file")!.Trigger();
+        }
+        TestWait.Until(() => Row(menu.Beside, "Map Data") is not null, "the kinds again");
+        int had = maps.Maps.Count;
+        Row(menu.Beside, "Map Data")!.Trigger();
+        Assert.Equal((had + 1, false), (maps.Maps.Count, menu.IsVisible));
+        maps.Close(maps.Maps[^1]);
+
+        // One made: a folder with its own file, for the game shown, open in the place of the other.
+        string made = Path.Combine(mod, "..", "made");
+        Assert.True(Finished(world.MakeProject(made)));
+        Assert.Equal(("made", true, ProjectSettings.KeyOf(maps.Edition)), (maps.Project!.Name, File.Exists(Path.Combine(made, "made.hhproj")), maps.Project.Settings.Game));
+        Assert.Empty(maps.Maps);
         Finished(world.CloseProject().ContinueWith(_ => true));
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_new_projects_name_and_place_are_ones_a_folder_can_have()
+    {
+        string place = Directory.CreateDirectory(Path.Combine(Work, "mods")).FullName;
+        Directory.CreateDirectory(Path.Combine(place, "taken"));
+        var dialog = new NewProjectDialog(place);
+        (bool, string) Of(string name, string? at = null)
+        {
+            (dialog.NameField.Text, dialog.PlaceField.Text) = (name, at ?? place);
+            return (dialog.CreateButton.IsEnabled, dialog.Wrong);
+        }
+        Assert.Equal((false, ""), Of(""));
+        Assert.Equal((true, ""), Of("my mod"));
+        Assert.Equal((false, "There's already a taken there"), Of("taken"));
+        foreach (string wrong in new[] { "a/b", "a:b", "what?", "mod.", "..", "con" })
+        {
+            var (can, said) = Of(wrong);
+            Assert.False(can);
+            Assert.NotEmpty(said);
+        }
+        Assert.Equal((false, "There's no such folder to put it in"), Of("my mod", Path.Combine(place, "gone")));
+        Assert.Equal((false, "There's no such folder to put it in"), Of("my mod", "mods"));
     }
 
     [AvaloniaFact]

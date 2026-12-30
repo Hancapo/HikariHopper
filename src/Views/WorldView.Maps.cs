@@ -545,8 +545,8 @@ internal sealed partial class WorldView
     {
         if (maps is not { } all || all.Edition.Game.Module.MapFormat(all.Edition) is not { } format)
             return;
-        IReadOnlyList<string> files = await Infrastructure.AppServices.Dialogs.PickOpenFilesAsync("Open a map",
-            [new FileFilter("Maps", [$"*{format.Extension}"])], allowMultiple: true, startPath: WorldToolSettings.MapsFolders(all.Edition.Id).FirstOrDefault());
+        IReadOnlyList<string> files = await Infrastructure.AppServices.Dialogs.PickOpenFilesAsync("Open files",
+            [new FileFilter("Map Data", [$"*{format.Extension}"])], allowMultiple: true, startPath: WorldToolSettings.MapsFolders(all.Edition.Id).FirstOrDefault());
         // The world can have gone while the files were picked.
         foreach (string file in files)
             if (ReferenceEquals(maps, all))

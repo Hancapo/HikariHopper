@@ -27,6 +27,7 @@ internal sealed partial class WorldView
     {
         MapsPanel.ProjectRequested += folder => _ = folder is null ? PickProject() : OpenProject(folder);
         MapsPanel.CloseProjectRequested += () => _ = CloseProject();
+        MapsPanel.NewProjectRequested += () => _ = NewProject();
         MapsPanel.CloseAllRequested += () => _ = CloseMaps();
         MapsPanel.FileRequested += OpenProjectFile;
         MapsPanel.FileMenuRequested += OpenFileMenu;
@@ -142,8 +143,48 @@ internal sealed partial class WorldView
         if (maps is not { } all)
             return;
         string? start = all.Project?.Folder ?? WorldToolSettings.Projects(all.Edition.Id).FirstOrDefault();
-        if (await AppServices.Dialogs.PickFolderAsync("Open a mod's folder", start) is { Length: > 0 } folder && ReferenceEquals(maps, all))
+        if (await AppServices.Dialogs.PickFolderAsync("Open a project's folder", start) is { Length: > 0 } folder && ReferenceEquals(maps, all))
             await OpenProject(folder);
+    }
+
+    // Makes a project's folder, with its own file in it, and opens it.
+    private async Task NewProject()
+    {
+        if (maps is not { } all)
+            return;
+        // Beside the last one.
+        string? beside = Path.GetDirectoryName(all.Project?.Folder ?? WorldToolSettings.Projects(all.Edition.Id).FirstOrDefault());
+        if (await NewProjectDialog.Ask(this, beside ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)) is { } folder && ReferenceEquals(maps, all))
+            await MakeProject(folder);
+    }
+
+    /// <summary>Makes a project in a folder there isn't yet, for the game and the DLC level shown, and opens it. Whether it did.</summary>
+    internal async Task<bool> MakeProject(string folder)
+    {
+        if (maps is not { } all)
+            return false;
+        try
+        {
+            Directory.CreateDirectory(folder);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            Serilog.Log.Error(error, "Couldn't make the project's folder");
+            all.Say($"Couldn't make {Path.GetFileName(folder)}: {error.Message}", failed: true);
+            return false;
+        }
+        if (await OpenProject(folder) && all.Project is { } project && string.Equals(project.Folder, Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase))
+            return await SaveProject(all, project, project.SettingsIn(all.Edition, bridge?.WorldLevel?.Level));
+        // Not opened, as something of the one before wasn't saved, say: nothing is left of it.
+        try
+        {
+            Directory.Delete(folder);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Serilog.Log.Warning(error, "Couldn't take the project's folder back");
+        }
+        return false;
     }
 
     /// <summary>
