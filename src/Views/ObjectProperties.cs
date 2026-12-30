@@ -83,6 +83,9 @@ internal sealed class ObjectProperties : Border
 {
     internal const double PanelWidth = 296;
 
+    // The flags' number, as wide as the other fields.
+    private const double FlagsWidth = 142;
+
     private static readonly IBrush XInk = new SolidColorBrush(Color.Parse("#E5534B"));
     private static readonly IBrush YInk = new SolidColorBrush(Color.Parse("#7BC96F"));
     private static readonly IBrush ZInk = new SolidColorBrush(Color.Parse("#5E8BD0"));
@@ -149,7 +152,7 @@ internal sealed class ObjectProperties : Border
         Panel copyMark = With(copyFlags, "copy");
         ((LucideIcon)copyMark.Children[1]).Width = ((LucideIcon)copyMark.Children[1]).Height = 13;
         (copyMark.HorizontalAlignment, copyMark.VerticalAlignment, copyMark.Margin) = (HorizontalAlignment.Right, VerticalAlignment.Center, new Thickness(0, 0, 2, 0));
-        flagsFold = new InspectorFold("Flags", new StackPanel { Children = { flagRows, Row("Flags value", new Panel { Children = { FlagsValue, copyMark } }) } });
+        flagsFold = new InspectorFold("Flags", flagRows, new Panel { Width = FlagsWidth, Height = 26, VerticalAlignment = VerticalAlignment.Center, Cursor = new Cursor(StandardCursorType.Ibeam), Children = { FlagsValue, copyMark } });
 
         Priority = new FlatComboBox { Height = 26, FontSize = Ui.Theme.SmallFontSize, HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(Priority, "Priority");
@@ -263,9 +266,6 @@ internal sealed class ObjectProperties : Border
 
     /// <summary>The check box of a flag.</summary>
     internal SquareCheckBox FlagBox(string name) => checks.Single(entry => entry.Flag.Name == name || entry.Flag.Exact == name).Box;
-
-    /// <summary>How many flags are on, as the heading says it.</summary>
-    internal string FlagsCount => flagsFold.Note;
 
     /// <summary>Opens or folds the flags or the extensions, as a click on the heading does.</summary>
     internal void SetOpen(string section, bool open) => (section == "Flags" ? flagsFold : extensionsFold).IsOpen = open;
@@ -417,7 +417,6 @@ internal sealed class ObjectProperties : Border
         foreach (var (flag, box) in checks)
             box.IsChecked = (all & flag.Bit) != 0 ? true : (any & flag.Bit) != 0 ? null : false;
         FlagsValue.Value = all == any ? all : null;
-        flagsFold.Note = ((all ^ any) & known.Named) != 0 ? "" : System.Numerics.BitOperations.PopCount(all & known.Named) is > 0 and var on ? $"{on} on" : "None on";
         Priority.SelectedIndex = sheet.Priority ?? -1;
         Priority.IsEnabled = sheet.CanBeOptional;
         fields[ObjectField.ChildDistance].IsEnabled = sheet.HasChildren;
