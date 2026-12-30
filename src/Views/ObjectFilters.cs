@@ -2,9 +2,11 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.Styling;
 using HikariHopper.Core;
 using HikariHopper.Views.Controls;
@@ -13,37 +15,44 @@ namespace HikariHopper.Views;
 
 /// <summary>
 /// What narrows the shelf's objects to some of them (<see cref="WorldObjectFilter"/>): by size, by what they have and by
-/// where they're from. A button each, that opens its choices and, with some made, says them and lets go of them.
+/// where they're from. One button in the search field, that opens them all in a panel and says how many are in use.
 /// </summary>
-internal sealed class ObjectFilterBar : StackPanel
+internal sealed class ObjectFilterButton : Panel
 {
-    // A size, what's about as large, and the letters of where it starts.
-    private static readonly string[] Like = ["a bottle", "a chair", "a car", "a house", "a block"];
+    /// <summary>The accent for words: lighter than its marks, to be read as well as the text beside it.</summary>
+    internal static readonly IImmutableSolidColorBrush Ink = new ImmutableSolidColorBrush(Ui.Theme.Lighter(Ui.Theme.Accent.Color, 1.2));
+
+    // A size's start, in metres.
     private static readonly double[] Starts = [0, .5, 2, 10, 50];
 
-    private static readonly (ObjectTraits Trait, string Icon, string Name, string Short)[] Has =
+    internal static readonly (ObjectTraits Trait, string Icon, string Name, string Said, string Tip)[] Has =
     [
-        (ObjectTraits.Lights, "lightbulb", "Lights", "Lights"),
-        (ObjectTraits.Collision, "brick-wall", "Embedded collision", "Collision"),
-        (ObjectTraits.Breaks, "hh-fragment", "Pieces that break or move", "Breaks"),
-        (ObjectTraits.Hours, "clock", "Only there at some hours", "Some hours"),
+        (ObjectTraits.Lights, "lightbulb", "Lights", "lights", "With lights of its own"),
+        (ObjectTraits.Collision, "brick-wall", "Collision", "collision", "With its collision in its own file"),
+        (ObjectTraits.Breaks, "hh-fragment", "Moving parts", "moving parts", "With pieces that break off or move"),
+        (ObjectTraits.Hours, "clock", "Set hours", "set hours", "Only there at some hours"),
     ];
+
+    private readonly ChromeToolButton face = new() { Bordered = false, CornerRadius = Ui.Theme.InnerCorner };
+    private readonly LucideIcon icon = new() { IconName = "list-filter", Width = 13, Height = 13, Weight = 1.5, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock number = new() { FontFamily = Ui.Theme.MonoFont, FontSize = 11, Foreground = Ink, VerticalAlignment = VerticalAlignment.Center };
 
     private WorldIndex? world;
     private WorldObjectFolder? project;
     private Func<Func<WorldObjectFilter, IReadOnlyList<WorldObject>, IReadOnlyList<WorldObject>>, IReadOnlyList<WorldObject>>? among;
+    private DropdownWindow? window;
+    private long closedAt;
 
-    public ObjectFilterBar()
+    public ObjectFilterButton()
     {
-        Orientation = Orientation.Horizontal;
-        Spacing = 6;
-        BySize = new ObjectFilterButton("ruler", "Size", "Show only objects of some sizes", SizeRows);
-        ByTrait = new ObjectFilterButton("list-filter", "Has", "Show only objects with lights, collision or moving pieces", TraitRows);
-        BySource = new ObjectFilterButton("globe", "From", "Show only objects from some interiors, areas or DLCs", SourceRows);
-        BySize.Cleared += () => Change(Filter.Size.Clear);
-        ByTrait.Cleared += () => Change(() => Filter.Traits = ObjectTraits.None);
-        BySource.Cleared += () => Change(Filter.Without.Clear);
-        Children.AddRange([BySize, ByTrait, BySource]);
+        Height = 22;
+        ThemedToolTip.Set(face, "Show only objects of some sizes, with lights or collision, or from some places");
+        face.Click += (_, _) => Toggle();
+        Children.AddRange([face, new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center, IsHitTestVisible = false, Children = { icon, number },
+        }]);
+        Refresh();
     }
 
     /// <summary>Another choice was made: the objects are others.</summary>
@@ -52,31 +61,17 @@ internal sealed class ObjectFilterBar : StackPanel
     /// <summary>What's chosen.</summary>
     public WorldObjectFilter Filter { get; } = new();
 
-    internal ObjectFilterButton BySize { get; }
+    /// <summary>What its panel opens under: the field it's in.</summary>
+    public Control? Under { get; init; }
 
-    internal ObjectFilterButton ByTrait { get; }
+    /// <summary>How many of the three are in use.</summary>
+    public int Used => (Filter.Size.Count > 0 ? 1 : 0) + (Filter.Traits != ObjectTraits.None ? 1 : 0) + (Filter.Without.Count > 0 ? 1 : 0);
 
-    internal ObjectFilterButton BySource { get; }
+    /// <summary>What's chosen, in a few words ("0.5 – 10 m, with lights, no map areas"); empty for nothing.</summary>
+    public string Says => string.Join(", ", new[] { SaidSize(), SaidTraits(), SaidSource() }.OfType<string>());
 
-    /// <summary>Whether its buttons are only their icons, for want of room.</summary>
-    public bool Compact
-    {
-        set
-        {
-            foreach (ObjectFilterButton button in Children.OfType<ObjectFilterButton>())
-                button.Compact = value;
-        }
-    }
-
-    /// <summary>How wide it is with their names on its buttons.</summary>
-    public double WholeWidth
-    {
-        get
-        {
-            ObjectFilterButton[] shown = [.. Children.OfType<ObjectFilterButton>().Where(button => button.IsVisible)];
-            return shown.Sum(button => button.WholeWidth) + Spacing * (shown.Length - 1);
-        }
-    }
+    /// <summary>Its choices, while they're open.</summary>
+    internal ObjectFilterPanel? Panel { get; private set; }
 
     /// <summary>Shows what's chosen of a world's objects.</summary>
     /// <param name="project">The folder of the mod open beside the world, a source of its own; none for null.</param>
@@ -84,31 +79,55 @@ internal sealed class ObjectFilterBar : StackPanel
     public void Show(WorldIndex? world, WorldObjectFolder? project, Func<Func<WorldObjectFilter, IReadOnlyList<WorldObject>, IReadOnlyList<WorldObject>>, IReadOnlyList<WorldObject>> among)
     {
         (this.world, this.project, this.among) = (world, project, among);
-        BySource.IsVisible = Sources.Count > 1;
-        BySize.Says = SaidSize();
-        var has = Has.Where(each => Filter.Traits.HasFlag(each.Trait)).ToArray();
-        ByTrait.Says = has.Length == 0 ? null : has.Length <= 2 ? string.Join(", ", has.Select(each => each.Short)) : $"{has.Length} things";
-        BySource.Says = SaidSource();
+        Refresh();
     }
 
     /// <summary>Lets go of all that's chosen.</summary>
     public void Clear() => Change(Filter.Clear);
 
-    private void Change(Action change)
+    internal void Change(Action change)
     {
         change();
         Changed?.Invoke();
+        Refresh();
+        Panel?.Refresh();
     }
 
-    private IReadOnlyList<(string Path, WorldObjectFolder Folder)> Sources => WorldObjectFilter.Sources(world?.ObjectFolders ?? [], project);
+    private void Refresh()
+    {
+        int used = Used;
+        number.IsVisible = used > 0;
+        number.Text = used.ToString(CultureInfo.CurrentCulture);
+        icon.Stroke = used > 0 ? Ink : window is not null ? Ui.Theme.Text : Ui.Theme.TextDim;
+        Width = used > 0 ? 36 : 24;
+        AutomationProperties.SetName(face, used > 0 ? $"Filters: {Says}" : "Filters");
+    }
+
+    internal IReadOnlyList<(string Path, WorldObjectFolder Folder)> Sources => WorldObjectFilter.Sources(world?.ObjectFolders ?? [], project);
+
+    // The folders of where objects are from, one row each, and the paths of the sources in each.
+    internal List<WorldObjectFolder> Tops() => [.. project is null ? [] : new[] { project }, .. (world?.ObjectFolders ?? []).Where(folder => folder.BySource)];
+
+    internal static string[] Paths(WorldObjectFolder top) => top.Folders.Count > 0 ? [.. top.Folders.Select(inside => WorldObjectFilter.PathOf(top, inside))] : [top.Name];
 
     private static string Metres(double length) => length.ToString("0.#", CultureInfo.CurrentCulture);
 
-    private static string SizeName(int from, int to) => from == 0 ? $"Under {Metres(Starts[to + 1])} m"
-        : to == WorldObjectFilter.Sizes - 1 ? $"Over {Metres(Starts[from])} m" : $"{Metres(Starts[from])} – {Metres(Starts[to + 1])} m";
+    /// <summary>A size in full, or those from one to another.</summary>
+    internal static string SizeName(int from, int to) => from == 0 ? $"Under {Metres(Starts[to + 1])} m"
+        : to == WorldObjectFilter.Sizes - 1 ? $"Over {Metres(Starts[from])} m" : $"{Metres(Starts[from])}–{Metres(Starts[to + 1])} m";
+
+    /// <summary>A size as its segment says it.</summary>
+    internal static string ShortSize(int size) => size == 0 ? $"< {Metres(Starts[1])}"
+        : size == WorldObjectFilter.Sizes - 1 ? $"> {Metres(Starts[size])} m" : $"{Metres(Starts[size])}–{Metres(Starts[size + 1])}";
 
     private string? SaidSize() => Filter.Size.Count == 0 ? null
-        : Filter.Size.Max - Filter.Size.Min == Filter.Size.Count - 1 ? SizeName(Filter.Size.Min, Filter.Size.Max) : $"{Filter.Size.Count} sizes";
+        : Filter.Size.Max - Filter.Size.Min == Filter.Size.Count - 1 ? SizeName(Filter.Size.Min, Filter.Size.Max).ToLowerInvariant() : $"{Filter.Size.Count} sizes";
+
+    private string? SaidTraits()
+    {
+        string[] has = [.. Has.Where(each => Filter.Traits.HasFlag(each.Trait)).Select(each => each.Said)];
+        return has.Length == 0 ? null : has.Length == 1 ? $"with {has[0]}" : $"with {string.Join(", ", has[..^1])} and {has[^1]}";
+    }
 
     private string? SaidSource()
     {
@@ -116,183 +135,24 @@ internal sealed class ObjectFilterBar : StackPanel
         string[] left = [.. sources.Select(source => source.Path).Where(path => !Filter.Without.Contains(path))];
         if (left.Length == sources.Count)
             return null;
-        // By the folders they're in: all the updates are one.
-        string[] Whole(Func<string, bool> has) => [.. Tops().Where(top => Paths(top).All(has)).Select(top => top.Name)];
+        // By the folders they're in: all the updates are one. In a sentence, but for a mod's name and DLC.
+        string[] Whole(Func<string, bool> has) => [.. Tops().Where(top => Paths(top).All(has))
+            .Select(top => top == project || top.Name is [_, var second, ..] && char.IsUpper(second) ? top.Name : top.Name.ToLowerInvariant())];
         string[] with = Whole(path => !Filter.Without.Contains(path)), without = Whole(Filter.Without.Contains);
-        return left.Length == 0 ? "Nothing"
-            : left.Length == 1 ? left[0][(left[0].LastIndexOf('/') + 1)..]
-            : with.Length == 1 && with.Length + without.Length == Tops().Count ? with[0]
-            : without.Length == 1 && with.Length + without.Length == Tops().Count ? $"Without {without[0]}" : $"{left.Length} sources";
+        bool whole = with.Length + without.Length == Tops().Count;
+        return left.Length == 0 ? "from nowhere"
+            : whole && with.Length == 1 ? $"only {with[0]}"
+            : whole && without.Length is 1 or 2 ? $"no {string.Join(" or ", without)}"
+            : left.Length == 1 ? $"from {Last(left[0])}"
+            : Filter.Without.Count == 1 ? $"no {Last(Filter.Without.First())}" : $"from {left.Length} places";
+        static string Last(string path) => path[(path.LastIndexOf('/') + 1)..];
     }
 
-    // The folders of where objects are from, one row each, and the paths of the sources in each.
-    private List<WorldObjectFolder> Tops() => [.. project is null ? [] : new[] { project }, .. (world?.ObjectFolders ?? []).Where(folder => folder.BySource)];
-
-    private static string[] Paths(WorldObjectFolder top) => top.Folders.Count > 0 ? [.. top.Folders.Select(inside => WorldObjectFilter.PathOf(top, inside))] : [top.Name];
-
-    private IReadOnlyList<WorldObject> Among(bool size = true, bool traits = true, bool sources = true) =>
+    /// <summary>The objects a part of the filter is counted among: those all the rest of it lets through.</summary>
+    internal IReadOnlyList<WorldObject> Among(bool size = true, bool traits = true, bool sources = true) =>
         world is null || among is null ? [] : among((filter, objects) => filter.Of(objects, world, project, size, traits, sources));
 
-    private Control SizeRows() => new ObjectFilterRows([.. Enumerable.Range(0, WorldObjectFilter.Sizes).Select(size => new ObjectFilterRow(SizeName(size, size), Like[size])
-    {
-        IsOn = () => Filter.Size.Contains(size),
-        Turn = () => Change(() =>
-        {
-            if (!Filter.Size.Remove(size))
-                Filter.Size.Add(size);
-            // All of them are none in particular.
-            if (Filter.Size.Count == WorldObjectFilter.Sizes)
-                Filter.Size.Clear();
-        }),
-    })], () =>
-    {
-        int[] counts = new int[WorldObjectFilter.Sizes];
-        foreach (WorldObject item in Among(size: false))
-            counts[world!.TraitsOf(item).Size]++;
-        return counts;
-    });
-
-    private Control TraitRows() => new ObjectFilterRows([.. Has.Select(each => new ObjectFilterRow(each.Name, icon: each.Icon)
-    {
-        IsOn = () => Filter.Traits.HasFlag(each.Trait),
-        Turn = () => Change(() => Filter.Traits ^= each.Trait),
-    })], () =>
-    {
-        int[] counts = new int[Has.Length];
-        foreach (WorldObject item in Among(traits: false))
-        {
-            ObjectTraits its = world!.TraitsOf(item).Traits;
-            // With what's asked for already: they're to have all of it.
-            for (int i = 0; i < Has.Length; i++)
-                if ((its & (Filter.Traits | Has[i].Trait)) == (Filter.Traits | Has[i].Trait))
-                    counts[i]++;
-        }
-        return counts;
-    });
-
-    private Control SourceRows()
-    {
-        var rows = new List<ObjectFilterRow>();
-        var folders = new List<WorldObjectFolder>();
-        void Add(WorldObjectFolder folder, string[] paths, bool inside)
-        {
-            bool Only() => !paths.Any(Filter.Without.Contains) && Sources.All(source => paths.Contains(source.Path) || Filter.Without.Contains(source.Path));
-            folders.Add(folder);
-            rows.Add(new ObjectFilterRow(folder.Name, icon: inside ? null : folder.Icon ?? "folder", ink: folder.Icon is null ? null : folder.Colour, inside: inside)
-            {
-                IsOn = () => paths.Count(Filter.Without.Contains) is var out_ && out_ == 0 ? true : out_ == paths.Length ? false : null,
-                Turn = () => Change(() =>
-                {
-                    if (paths.Any(Filter.Without.Contains))
-                        Filter.Without.ExceptWith(paths);
-                    else
-                        Filter.Without.UnionWith(paths);
-                }),
-                IsOnly = Only,
-                Only = () => Change(() =>
-                {
-                    bool all = Only();
-                    Filter.Without.Clear();
-                    if (!all)
-                        Filter.Without.UnionWith(Sources.Select(source => source.Path).Except(paths));
-                }),
-            });
-        }
-        foreach (WorldObjectFolder top in Tops())
-        {
-            Add(top, Paths(top), false);
-            foreach (WorldObjectFolder inside in top.Folders)
-                Add(inside, [WorldObjectFilter.PathOf(top, inside)], true);
-        }
-        return new ObjectFilterRows(rows, () =>
-        {
-            var these = new HashSet<WorldObject>(Among(sources: false), ReferenceEqualityComparer.Instance);
-            return [.. folders.Select(folder => folder.Objects.Count(these.Contains))];
-        });
-    }
-}
-
-/// <summary>A button of <see cref="ObjectFilterBar"/>: what it narrows by, or what's chosen, ringed, with a cross that lets go of it.</summary>
-internal sealed class ObjectFilterButton : Panel
-{
-    private readonly string name;
-    private readonly ChromeToolButton face, clear;
-    private readonly Border ring;
-    private readonly LucideIcon icon, chevron;
-    private readonly Func<Control> rows;
-    private DropdownWindow? window;
-    private long closedAt;
-    private string? says;
-    private bool compact;
-
-    public ObjectFilterButton(string icon, string name, string tip, Func<Control> rows)
-    {
-        (this.name, this.rows) = (name, rows);
-        Height = 26;
-        face = new ChromeToolButton { Raised = true, CornerRadius = Ui.Theme.ControlCorner };
-        ThemedToolTip.Set(face, tip);
-        face.Click += (_, _) => Toggle();
-        ring = new Border { BorderThickness = new Thickness(1), BorderBrush = Ui.Theme.BorderAccent, Background = Ui.Theme.AccentWash, CornerRadius = Ui.Theme.ControlCorner, IsHitTestVisible = false, IsVisible = false };
-        this.icon = new LucideIcon { IconName = icon, Width = 13, Height = 13, Margin = new Thickness(8, 0), Weight = 1.5, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
-        chevron = new LucideIcon { IconName = "chevron-down", Width = 9, Height = 9, Margin = new Thickness(8, 0), Weight = 1.6, Stroke = Ui.Theme.TextDim, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
-        clear = new ChromeToolButton { IconKind = "close", IconSize = 10, Bordered = false, Width = 20, Height = 20, Margin = new Thickness(0, 0, 3, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(clear, $"Clear {name.ToLowerInvariant()} filter");
-        clear.Click += (_, _) => Cleared?.Invoke();
-        Children.AddRange([face, ring, this.icon, chevron, clear]);
-        Refresh();
-    }
-
-    /// <summary>What's chosen is to be let go of.</summary>
-    public event Action? Cleared;
-
-    /// <summary>What's chosen, in a few words; null for nothing.</summary>
-    public string? Says
-    {
-        get => says;
-        set
-        {
-            says = value;
-            Refresh();
-        }
-    }
-
-    /// <summary>Whether it's only its icon.</summary>
-    public bool Compact
-    {
-        get => compact;
-        set
-        {
-            if (compact == value)
-                return;
-            compact = value;
-            Refresh();
-        }
-    }
-
-    /// <summary>Its choices, while they're open.</summary>
-    internal ObjectFilterRows? Rows { get; private set; }
-
-    private void Refresh()
-    {
-        string text = compact ? "" : says ?? name;
-        face.Text = text;
-        AutomationProperties.SetName(face, says is null ? name : $"{name}: {says}");
-        if (says is null)
-            face.ClearValue(Avalonia.Controls.Primitives.TemplatedControl.ForegroundProperty);
-        else
-            face.Foreground = Ui.Theme.Text;
-        face.TakeInk();
-        icon.Stroke = says is null ? Ui.Theme.TextDim : Ui.Theme.Text;
-        icon.HorizontalAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
-        ring.IsVisible = says is not null;
-        chevron.IsVisible = says is null && !compact;
-        clear.IsVisible = says is not null && !compact;
-        WholeWidth = WidthOf(says ?? name) + 52;
-        Width = compact ? 30 : WholeWidth;
-    }
-
-    /// <summary>How wide it is when it's not only its icon.</summary>
-    public double WholeWidth { get; private set; }
+    internal (int Size, ObjectTraits Traits) TraitsOf(WorldObject item) => world!.TraitsOf(item);
 
     /// <summary>How wide a button's text is.</summary>
     internal static double WidthOf(string text)
@@ -313,21 +173,21 @@ internal sealed class ObjectFilterButton : Panel
         // The click may be the one that closed them.
         if (Ui.MotionClock.Since(closedAt).TotalMilliseconds < 400)
             return;
-        Rows = (ObjectFilterRows)rows();
-        window = DropdownWindow.OpenUnder(this, Rows, 4, left: true, tallest: Rows.Tallest);
+        Panel = new ObjectFilterPanel(this);
+        window = DropdownWindow.OpenUnder(Under ?? this, Panel, 4, left: true, tallest: Panel.Tallest);
         if (window is null)
         {
-            Rows = null;
+            Panel = null;
             return;
         }
-        face.Sunken = true;
         window.Closed += (_, _) =>
         {
             window = null;
-            Rows = null;
+            Panel = null;
             closedAt = Ui.MotionClock.Timestamp;
-            face.Sunken = false;
+            Refresh();
         };
+        Refresh();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -338,27 +198,155 @@ internal sealed class ObjectFilterButton : Panel
 }
 
 /// <summary>
-/// The choices of a filter, a row each; those inside another (the updates, the interiors), in a part of their own that
+/// All the choices of <see cref="ObjectFilterButton"/>: the sizes as a switch with any of them on, what objects have, and
+/// where they're from, a row each. Those inside another (the updates, the interiors) are in a part of their own that
 /// scrolls, shown once it's opened, one at a time.
 /// </summary>
-internal sealed class ObjectFilterRows : StackPanel
+internal sealed class ObjectFilterPanel : StackPanel
 {
     // Of those inside another, how many are in sight.
     private const double InSight = 8.5;
 
-    private readonly Func<IReadOnlyList<int>> count;
+    // What's about as large as each size.
+    private static readonly string[] Like = ["a bottle", "a chair", "a car", "a house", "a block"];
 
-    public ObjectFilterRows(IReadOnlyList<ObjectFilterRow> rows, Func<IReadOnlyList<int>> count)
+    private readonly ObjectFilterButton owner;
+    private readonly ChromeToolButton clear;
+    private readonly List<WorldObjectFolder> folders = [];
+
+    // The rows with others inside, and what those are in.
+    private readonly List<(ObjectFilterRow Over, ScrollViewer Inside)> groups = [];
+
+    public ObjectFilterPanel(ObjectFilterButton owner)
     {
-        this.count = count;
-        All = rows;
+        this.owner = owner;
         Margin = Ui.Theme.MenuInset;
-        MinWidth = 270;
+        // As wide as the longest update's name asks for, so it isn't wider once they're shown.
+        Width = 356;
+        clear = new ChromeToolButton { Text = "Clear all", Bordered = false, Width = 62, Height = 20, CornerRadius = Ui.Theme.InnerCorner, Foreground = ObjectFilterButton.Ink, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        clear.Click += (_, _) => owner.Clear();
+        Sizes = [.. Enumerable.Range(0, WorldObjectFilter.Sizes).Select(SizeSegment)];
+        Traits = [.. ObjectFilterButton.Has.Select(TraitRow)];
+        Places = PlaceRows();
+        Children.AddRange([
+            new Panel { Height = 26, Children = { Heading("Size"), clear } },
+            new Border
+            {
+                Height = 26, Margin = new Thickness(6, 0, 6, 4), Padding = new Thickness(2), Background = Ui.Theme.InsetBg, CornerRadius = Ui.Theme.ControlCorner,
+                Child = Cells(1, WorldObjectFilter.Sizes, Sizes),
+            },
+            Heading("Has"),
+            Cells(2, 2, Traits)]);
+        // With only one place there's nothing to choose.
+        if (Places.Count > 1)
+        {
+            Children.Add(Heading("From"));
+            Stack();
+        }
+        Refresh();
+        Measure(Size.Infinity);
+        Tallest = DesiredSize.Height + (groups.Count > 0 ? ObjectFilterRow.RowHeight * InSight : 0);
+        // On the one with only some chosen.
+        Open(groups.FirstOrDefault(group => group.Over.IsOn() is null).Over);
+    }
+
+    /// <summary>How tall it is with those inside one shown.</summary>
+    public double Tallest { get; }
+
+    /// <summary>The sizes, smallest first.</summary>
+    internal IReadOnlyList<ChromeToolButton> Sizes { get; }
+
+    /// <summary>What objects can have.</summary>
+    internal IReadOnlyList<ObjectFilterRow> Traits { get; }
+
+    /// <summary>Where they can be from, each after the one it's inside.</summary>
+    internal IReadOnlyList<ObjectFilterRow> Places { get; }
+
+    private static TextBlock Heading(string text) => new()
+    {
+        Text = text, FontFamily = Ui.Theme.UiFont, FontSize = 11, Foreground = Ui.Theme.TextFaint, Height = 26, Padding = new Thickness(6, 6, 0, 0),
+    };
+
+    private static UniformGrid Cells(int rows, int columns, IEnumerable<Control> cells)
+    {
+        var grid = new UniformGrid { Rows = rows, Columns = columns };
+        grid.Children.AddRange(cells);
+        return grid;
+    }
+
+    private ChromeToolButton SizeSegment(int size)
+    {
+        var segment = new ChromeToolButton { Text = ObjectFilterButton.ShortSize(size), Bordered = false, InWell = true };
+        string name = ObjectFilterButton.SizeName(size, size);
+        AutomationProperties.SetName(segment, name);
+        ThemedToolTip.Set(segment, $"{name}, like {Like[size]}");
+        segment.Click += (_, _) => owner.Change(() =>
+        {
+            SortedSet<int> chosen = owner.Filter.Size;
+            if (!chosen.Remove(size))
+                chosen.Add(size);
+            // All of them are none in particular.
+            if (chosen.Count == WorldObjectFilter.Sizes)
+                chosen.Clear();
+        });
+        return segment;
+    }
+
+    private ObjectFilterRow TraitRow((ObjectTraits Trait, string Icon, string Name, string Said, string Tip) each)
+    {
+        var row = new ObjectFilterRow(each.Name, icon: each.Icon, counts: false)
+        {
+            IsOn = () => owner.Filter.Traits.HasFlag(each.Trait),
+            Turn = () => owner.Change(() => owner.Filter.Traits ^= each.Trait),
+        };
+        ThemedToolTip.Set(row, each.Tip);
+        return row;
+    }
+
+    private List<ObjectFilterRow> PlaceRows()
+    {
+        var rows = new List<ObjectFilterRow>();
+        HashSet<string> without = owner.Filter.Without;
+        void Add(WorldObjectFolder folder, string[] paths, bool inside)
+        {
+            bool Only() => !paths.Any(without.Contains) && owner.Sources.All(source => paths.Contains(source.Path) || without.Contains(source.Path));
+            folders.Add(folder);
+            rows.Add(new ObjectFilterRow(folder.Name, icon: inside ? null : folder.Icon ?? "folder", ink: folder.Icon is null ? null : folder.Colour, inside: inside)
+            {
+                IsOn = () => paths.Count(without.Contains) is var out_ && out_ == 0 ? true : out_ == paths.Length ? false : null,
+                Turn = () => owner.Change(() =>
+                {
+                    if (paths.Any(without.Contains))
+                        without.ExceptWith(paths);
+                    else
+                        without.UnionWith(paths);
+                }),
+                IsOnly = Only,
+                Only = () => owner.Change(() =>
+                {
+                    bool all = Only();
+                    without.Clear();
+                    if (!all)
+                        without.UnionWith(owner.Sources.Select(source => source.Path).Except(paths));
+                }),
+            });
+        }
+        foreach (WorldObjectFolder top in owner.Tops())
+        {
+            Add(top, ObjectFilterButton.Paths(top), false);
+            foreach (WorldObjectFolder inside in top.Folders)
+                Add(inside, [WorldObjectFilter.PathOf(top, inside)], true);
+        }
+        return rows;
+    }
+
+    // Where they're from, those inside another in a part of its own.
+    private void Stack()
+    {
         StackPanel? inside = null;
         ObjectFilterRow? over = null;
-        foreach (ObjectFilterRow row in rows)
+        foreach (ObjectFilterRow row in Places)
         {
-            row.Chosen += Refresh;
             if (!row.Inside)
             {
                 (inside, over) = (null, row);
@@ -368,11 +356,10 @@ internal sealed class ObjectFilterRows : StackPanel
             if (inside is null)
             {
                 inside = new StackPanel();
-                var scroller = new ScrollViewer { MaxHeight = ObjectFilterRow.RowHeight * InSight, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = inside };
+                var scroller = new ScrollViewer { MaxHeight = ObjectFilterRow.RowHeight * InSight, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = inside, IsVisible = false };
                 if (Application.Current?.TryGetResource("QuietScrollViewer", null, out object? theme) == true)
                     scroller.Theme = (ControlTheme)theme!;
                 SmoothScrolling.Attach(scroller);
-                scroller.IsVisible = false;
                 Children.Add(scroller);
                 ObjectFilterRow its = over!;
                 its.Opens = true;
@@ -382,22 +369,9 @@ internal sealed class ObjectFilterRows : StackPanel
             inside.Children.Add(row);
         }
         // Its rows are in line whether they open or not.
-        foreach (ObjectFilterRow row in groups.Count > 0 ? rows.Where(row => !row.Inside) : [])
+        foreach (ObjectFilterRow row in groups.Count > 0 ? Places.Where(row => !row.Inside) : [])
             row.HasRoom = true;
-        // As wide as the longest update's name asks for, so it isn't wider once they're shown.
-        if (groups.Count > 0)
-            MinWidth = 356;
-        Tallest = ObjectFilterRow.RowHeight * (rows.Count(row => !row.Inside) + (groups.Count > 0 ? InSight : 0));
-        // On the one with only some chosen.
-        Open(groups.FirstOrDefault(group => group.Over.IsOn() is null).Over);
-        Refresh();
     }
-
-    // The rows with others inside, and what those are in.
-    private readonly List<(ObjectFilterRow Over, ScrollViewer Inside)> groups = [];
-
-    /// <summary>How tall they are with those inside one shown.</summary>
-    public double Tallest { get; }
 
     // Shows those inside a row, and no others.
     private void Open(ObjectFilterRow? row)
@@ -406,14 +380,41 @@ internal sealed class ObjectFilterRows : StackPanel
             inside.IsVisible = over.IsOpen = over == row;
     }
 
-    /// <summary>All of them, from the top.</summary>
-    internal IReadOnlyList<ObjectFilterRow> All { get; }
-
-    private void Refresh()
+    /// <summary>Shows what's chosen, and what there is of the rest.</summary>
+    internal void Refresh()
     {
-        IReadOnlyList<int> counts = count();
-        for (int i = 0; i < All.Count; i++)
-            All[i].Refresh(counts[i]);
+        WorldObjectFilter filter = owner.Filter;
+        clear.IsVisible = !filter.IsEmpty;
+
+        int[] sizes = new int[WorldObjectFilter.Sizes];
+        foreach (WorldObject item in owner.Among(size: false))
+            sizes[owner.TraitsOf(item).Size]++;
+        for (int i = 0; i < Sizes.Count; i++)
+        {
+            bool on = filter.Size.Contains(i);
+            Sizes[i].Sunken = on;
+            // Rounded where those on begin and end.
+            double from = on && !filter.Size.Contains(i - 1) ? Ui.Theme.InnerCorner.TopLeft : 0, to = on && !filter.Size.Contains(i + 1) ? Ui.Theme.InnerCorner.TopLeft : 0;
+            Sizes[i].CornerRadius = on ? new CornerRadius(from, to, to, from) : Ui.Theme.InnerCorner;
+            Sizes[i].Foreground = on ? Ui.Theme.Text : sizes[i] == 0 ? Ui.Theme.TextFaint : Ui.Theme.TextRow;
+            Sizes[i].TakeInk();
+        }
+
+        int[] traits = new int[Traits.Count];
+        foreach (WorldObject item in owner.Among(traits: false))
+        {
+            ObjectTraits its = owner.TraitsOf(item).Traits;
+            // With what's asked for already: they're to have all of it.
+            for (int i = 0; i < traits.Length; i++)
+                if ((its & (filter.Traits | ObjectFilterButton.Has[i].Trait)) == (filter.Traits | ObjectFilterButton.Has[i].Trait))
+                    traits[i]++;
+        }
+        for (int i = 0; i < traits.Length; i++)
+            Traits[i].Refresh(traits[i]);
+
+        var these = new HashSet<WorldObject>(owner.Among(sources: false), ReferenceEqualityComparer.Instance);
+        for (int i = 0; i < Places.Count; i++)
+            Places[i].Refresh(folders[i].Objects.Count(these.Contains));
     }
 }
 
@@ -432,10 +433,12 @@ internal sealed class ObjectFilterRow : Border
     private readonly ChromeToolButton only = new() { Width = 38, Height = 20, Bordered = false, IsVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0) };
 
     private readonly TextBlock label;
+    private readonly bool counts;
 
-    public ObjectFilterRow(string name, string? hint = null, string? icon = null, uint? ink = null, bool inside = false)
+    public ObjectFilterRow(string name, string? icon = null, uint? ink = null, bool inside = false, bool counts = true)
     {
-        (Label, Inside) = (name, inside);
+        (Label, Inside, this.counts) = (name, inside, counts);
+        count.IsVisible = counts;
         Height = RowHeight;
         CornerRadius = Ui.Theme.InnerCorner;
         Background = Brushes.Transparent;
@@ -452,13 +455,11 @@ internal sealed class ObjectFilterRow : Border
         if (icon is not null)
             said.Children.Add(new LucideIcon { IconName = icon, Width = 14, Height = 14, Weight = 1.5, Stroke = ink is { } colour ? new SolidColorBrush(Color.FromUInt32(0xFF000000 | colour)).ToImmutable() : Ui.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center });
         said.Children.Add(label);
-        if (hint is not null)
-            said.Children.Add(new TextBlock { Text = hint, FontFamily = Ui.Theme.UiFont, FontSize = 11, Foreground = Ui.Theme.TextFaint, VerticalAlignment = VerticalAlignment.Center });
         DockPanel.SetDock(count, Dock.Right);
         DockPanel.SetDock(only, Dock.Right);
         Child = new DockPanel { Children = { count, only, said } };
-        box.Click += (_, _) => Choose(Turn);
-        only.Click += (_, _) => Choose(Only);
+        box.Click += (_, _) => Turn!();
+        only.Click += (_, _) => Only!();
         PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
@@ -466,7 +467,7 @@ internal sealed class ObjectFilterRow : Border
             if (Opens && e.GetPosition(cell).X < cell.Bounds.Width)
                 OpenRequested?.Invoke();
             else
-                Choose(Turn);
+                Turn!();
             e.Handled = true;
         };
     }
@@ -502,9 +503,6 @@ internal sealed class ObjectFilterRow : Border
         }
     }
 
-    /// <summary>It was chosen, or no longer is, or alone.</summary>
-    public event Action? Chosen;
-
     public string Label { get; }
 
     /// <summary>Whether it's one of those inside the one before.</summary>
@@ -525,12 +523,6 @@ internal sealed class ObjectFilterRow : Border
     /// <summary>How many objects it says there are of it; for tests.</summary>
     internal string? Counted => count.Text;
 
-    private void Choose(Action? how)
-    {
-        how?.Invoke();
-        Chosen?.Invoke();
-    }
-
     /// <summary>Shows whether it's chosen, and how many there are of it.</summary>
     internal void Refresh(int objects)
     {
@@ -550,6 +542,6 @@ internal sealed class ObjectFilterRow : Border
         Background = IsPointerOver ? Ui.Theme.HoverChrome : Brushes.Transparent;
         // In the count's place, so it doesn't take room from the name.
         only.IsVisible = IsPointerOver && Only is not null;
-        count.IsVisible = !only.IsVisible;
+        count.IsVisible = counts && !only.IsVisible;
     }
 }

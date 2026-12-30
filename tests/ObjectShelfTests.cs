@@ -449,81 +449,81 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         {
             var (window, _, world) = Open(["prop_bench_01", "prop_bench_02", "prop_broken_sign", "prop_palm_01", "prop_palm_02"], out _);
             ObjectShelf shelf = world.Shelf;
-            ObjectFilterBar bar = shelf.Filters;
+            ObjectFilterButton filters = shelf.Filters;
             string[] Names() => [.. shelf.Found.Select(item => item.Name)];
             string[] Lines() => [.. shelf.Folders.Lines.Select(line => $"{line.Name} {line.Count}")];
-            void Click(Control on, double x, Window at)
+            void Click(Control on, double x)
             {
+                var at = (Window)TopLevel.GetTopLevel(on)!;
                 Point to = on.TranslatePoint(new Point(x, on.Bounds.Height / 2), at)!.Value;
                 at.MouseMove(to);
                 at.MouseDown(to, MouseButton.Left);
                 at.MouseUp(to, MouseButton.Left);
                 TestWait.Pump(30);
             }
-            ObjectFilterRow Row(ObjectFilterButton button, string name) => button.Rows!.All.Single(row => row.Label == name);
-            void Choose(ObjectFilterButton button, string name) => Click(Row(button, name), 60, (Window)TopLevel.GetTopLevel(button.Rows!)!);
-            string[] Counts(ObjectFilterButton button) => [.. button.Rows!.All.Select(row => $"{row.Label} {row.Counted}")];
+            ObjectFilterRow Row(string name) => filters.Panel!.Traits.Concat(filters.Panel.Places).Single(row => row.Label == name);
+            void Choose(string name) => Click(Row(name), 60);
+            string[] Counts() => [.. filters.Panel!.Places.Select(row => $"{row.Label} {row.Counted}")];
 
-            // By size: the palms are the large ones. The counts in the folders are of what's left.
-            Click(bar.BySize, 20, window);
-            Assert.Equal([0, 3, 2, 0, 0], bar.BySize.Rows!.All.Select(row => int.Parse(row.Counted!)));
-            bar.BySize.Rows.All[2].Turn();
+            // All of them in one panel. By size: the palms are the large ones. The counts in the folders are of what's left.
+            Assert.Equal((0, ""), (filters.Used, shelf.Filtered ?? ""));
+            Click(filters, 12);
+            Click(filters.Panel!.Sizes[2], 20);
             Assert.Equal(["prop_palm_01", "prop_palm_02"], Names());
             Assert.Equal(["All objects 2", "Favourites 0", "Nature 2"], Lines());
-            Assert.NotNull(bar.BySize.Says);
-            bar.BySize.Rows.All[1].Turn();
-            Assert.Equal(5, Names().Length);
-            Assert.Contains("–", bar.BySize.Says);
-            bar.BySize.Toggle();
-            TestWait.Pump(30);
-            // Its cross lets go of it.
-            Click(bar.BySize, bar.BySize.Bounds.Width - 12, window);
-            Assert.Equal((null, true), (bar.BySize.Says, bar.Filter.IsEmpty));
+            Assert.Equal((1, "2–10 m"), (filters.Used, shelf.Filtered));
+            // What's left of each place is counted again with it.
+            Assert.Equal(2, filters.Panel.Places.Where(row => !row.Inside).Sum(row => int.Parse(row.Counted!)));
+            Click(filters.Panel.Sizes[1], 20);
+            Assert.Equal((5, $"{.5:0.#}–10 m"), (Names().Length, shelf.Filtered));
+            Click(filters.Panel.Sizes[2], 20);
+            Click(filters.Panel.Sizes[1], 20);
+            Assert.Equal((0, true, ""), (filters.Used, filters.Filter.IsEmpty, shelf.Filtered));
 
             // By what they have.
-            Click(bar.ByTrait, 20, window);
-            Choose(bar.ByTrait, "Pieces that break or move");
+            Choose("Moving parts");
             Assert.Equal("prop_broken_sign", Assert.Single(shelf.Found).Name);
-            Choose(bar.ByTrait, "Lights");
+            Choose("Lights");
             Assert.Equal("No object gets through the filters", shelf.Nothing);
-            bar.ByTrait.Toggle();
-            TestWait.Pump(30);
-            bar.Clear();
-            Assert.Equal((5, null), (Names().Length, shelf.Nothing));
+            Assert.Equal((1, "with lights and moving parts"), (filters.Used, shelf.Filtered));
+            filters.Clear();
+            Assert.Equal((5, null, false), (Names().Length, shelf.Nothing, Row("Lights").IsOn()));
 
             // By where they're from, each update by itself or all of them at once.
-            Click(bar.BySource, 20, window);
-            Assert.Equal(["Base game props 2", "DLC 3", "Heists 2", "Bikers 1"], Counts(bar.BySource));
+            Assert.Equal(["Base game props 2", "DLC 3", "Heists 2", "Bikers 1"], Counts());
             // Those inside one are shown by its chevron, which chooses nothing.
-            ObjectFilterRow dlc = Row(bar.BySource, "DLC");
-            Assert.Equal((true, false, false), (dlc.Opens, dlc.IsOpen, Row(bar.BySource, "Base game props").Opens));
-            Assert.Null(TopLevel.GetTopLevel(Row(bar.BySource, "Bikers")));
-            Click(dlc, 8, (Window)TopLevel.GetTopLevel(dlc)!);
-            Assert.Equal((true, true, null), (dlc.IsOpen, Row(bar.BySource, "Bikers").IsEffectivelyVisible, bar.BySource.Says));
-            Choose(bar.BySource, "Bikers");
+            ObjectFilterRow dlc = Row("DLC");
+            Assert.Equal((true, false, false), (dlc.Opens, dlc.IsOpen, Row("Base game props").Opens));
+            Assert.Null(TopLevel.GetTopLevel(Row("Bikers")));
+            Click(dlc, 8);
+            Assert.Equal((true, true, ""), (dlc.IsOpen, Row("Bikers").IsEffectivelyVisible, shelf.Filtered));
+            Choose("Bikers");
             Assert.Equal(["prop_bench_01", "prop_bench_02", "prop_palm_01", "prop_palm_02"], Names());
-            Assert.Null(Row(bar.BySource, "DLC").IsOn());
+            Assert.Null(Row("DLC").IsOn());
             // What's left out is still counted, to know what it would bring.
-            Assert.Equal("Bikers 1", Counts(bar.BySource)[3]);
-            Assert.Equal("2 sources", bar.BySource.Says);
-            Row(bar.BySource, "Heists").Only!();
-            Assert.Equal(("Heists", 2), (bar.BySource.Says, Names().Length));
-            Assert.True(Row(bar.BySource, "Heists").IsOnly!());
-            Row(bar.BySource, "DLC").Only!();
-            Assert.Equal(("DLC", 3), (bar.BySource.Says, Names().Length));
-            Row(bar.BySource, "DLC").Only!();
-            Assert.Null(bar.BySource.Says);
-            Choose(bar.BySource, "DLC");
-            Assert.Equal(("Base game props", 2), (bar.BySource.Says, Names().Length));
-            bar.BySource.Toggle();
+            Assert.Equal("Bikers 1", Counts()[3]);
+            Assert.Equal("no Bikers", shelf.Filtered);
+            Row("Heists").Only!();
+            Assert.Equal(("from Heists", 2), (shelf.Filtered, Names().Length));
+            Assert.True(Row("Heists").IsOnly!());
+            Row("DLC").Only!();
+            Assert.Equal(("only DLC", 3), (shelf.Filtered, Names().Length));
+            Row("DLC").Only!();
+            Assert.Equal("", shelf.Filtered);
+            Choose("DLC");
+            Assert.Equal(("only base game props", 2), (shelf.Filtered, Names().Length));
+            // One after the other, as a sentence.
+            Click(filters.Panel.Sizes[1], 20);
+            Assert.Equal((2, $"{.5:0.#}–2 m, only base game props"), (filters.Used, shelf.Filtered));
+            Click(filters.Panel.Sizes[1], 20);
+            filters.Toggle();
             TestWait.Pump(30);
+            Assert.Null(filters.Panel);
 
-            // With something looked for too; and the button in the empty shelf lets go of the filters.
-            // Opened again, it shows those inside the one with only some chosen.
-            Assert.Null(bar.BySource.Rows);
+            // With something looked for too; and Clear lets go of the filters alone.
             shelf.Search.Text = "palm";
             Assert.Equal("Nothing called “palm” gets through the filters", shelf.Nothing);
-            bar.Clear();
+            filters.Clear();
             Assert.Equal(["prop_palm_01", "prop_palm_02"], Names());
 
             // A place's name finds all that's in it, by its start alone.
@@ -531,12 +531,16 @@ public sealed class ObjectShelfTests : ExplorerTestBase
             Assert.Equal(["prop_broken_sign"], Names());
             shelf.Search.Text = "bik";
             Assert.Empty(Names());
+            shelf.Search.Text = "";
 
-            // With little room, the count goes first and then their names.
-            Assert.False(bar.BySize.Compact);
+            // With little room, what's chosen is cut short, and Clear stays.
+            filters.Change(() => (filters.Filter.Traits, _) = (ObjectTraits.Lights | ObjectTraits.Breaks | ObjectTraits.Collision, filters.Filter.Size.Add(1)));
             window.Width = 620;
             TestWait.Pump(50);
-            Assert.True(bar.TranslatePoint(new Point(bar.Bounds.Width, 0), shelf)!.Value.X <= shelf.Bounds.Width);
+            ChromeToolButton clear = shelf.GetVisualDescendants().OfType<ChromeToolButton>().Single(button => button.Text == "Clear");
+            Assert.InRange(clear.TranslatePoint(new Point(clear.Bounds.Width, 0), shelf)!.Value.X, 0, shelf.Bounds.Width);
+            Click(clear, 20);
+            Assert.True(filters.Filter.IsEmpty);
             window.Close();
         }
         finally

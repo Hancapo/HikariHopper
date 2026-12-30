@@ -19,7 +19,7 @@ namespace HikariHopper.Views;
 
 /// <summary>
 /// The shelf under the world: the pictures of every object its game's maps can place, in folders by what they're for
-/// (<see cref="ObjectFolderTree"/>), found by name and by what they are, and narrowed to some (<see cref="ObjectFilterBar"/>).
+/// (<see cref="ObjectFolderTree"/>), found by name and by what they are, and narrowed to some (<see cref="ObjectFilterButton"/>).
 /// What's looked for is looked for in all of them, and the folders are those of what's found. The pictures in sight are the ones made
 /// (<see cref="ObjectPictures"/>), as they come into sight. A click picks an object to place in the world, or the arrow
 /// keys pick one from the search field or the shelf and Enter places it; a double-click opens its model. The star on a
@@ -42,12 +42,12 @@ internal sealed class ObjectShelf : Border
     private readonly ItemsControl list;
     private readonly SmoothScrolling wheel;
     private readonly TextBlock count;
+    private readonly TextBlock filtered;
+    private readonly ChromeToolButton clear;
     private readonly TextBlock none;
     private readonly StackPanel nothing;
     private readonly ChromeToolButton unfilter;
     private readonly ChromeToolButton forget;
-    private readonly Panel top;
-    private readonly StackPanel end;
     private readonly StackPanel place;
     private readonly ChromeToolButton placeIn;
     private WorldIndex? world;
@@ -80,11 +80,11 @@ internal sealed class ObjectShelf : Border
             Height = 28,
             HorizontalAlignment = HorizontalAlignment.Left,
             LeadingIcon = "search",
-            PlaceholderText = "Search objects and categories",
+            PlaceholderText = "Search objects",
             TrailingSpace = 14,
         };
         AutomationProperties.SetName(Search, "Search objects and categories");
-        forget = new ChromeToolButton { IconKind = "close", IconSize = 11, Bordered = false, Width = 20, Height = 20, Margin = new Thickness(SideWidth - 24, 0, 0, 0), IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+        forget = new ChromeToolButton { IconKind = "close", IconSize = 11, Bordered = false, Width = 20, Height = 20, IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(forget, "Clear search");
         forget.Click += (_, _) => Search.Text = "";
         count = new TextBlock
@@ -128,11 +128,27 @@ internal sealed class ObjectShelf : Border
                 chooser,
             },
         };
-        Filters = new ObjectFilterBar { Margin = new Thickness(SideWidth + 1 + Ui.Theme.ScrollbarWidth + 14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+        Filters = new ObjectFilterButton { Under = Search };
         Filters.Changed += Fill;
-        end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Right, Children = { count, place } };
-        top = new Panel { Height = 44, Margin = new Thickness(8, 0), Children = { Search, forget, Filters, end } };
-        top.SizeChanged += (_, _) => Fit();
+        // What's in the search field, at its end.
+        var within = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(0, 0, 3, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Children = { forget, Filters } };
+        within.SizeChanged += (_, _) => Search.TrailingSpace = Math.Max(0, within.Bounds.Width - 4);
+        var field = new Panel { Width = SideWidth, Children = { Search, within } };
+        DockPanel.SetDock(field, Dock.Left);
+        filtered = new TextBlock
+        {
+            FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(8, 0, 0, 0),
+        };
+        clear = new ChromeToolButton { Text = "Clear", Bordered = false, Width = 44, Height = 24, CornerRadius = Ui.Theme.ControlCorner, Foreground = ObjectFilterButton.Ink, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
+        AutomationProperties.SetName(clear, "Clear filters");
+        clear.Click += (_, _) => Filters.Clear();
+        DockPanel.SetDock(place, Dock.Right);
+        DockPanel.SetDock(count, Dock.Left);
+        DockPanel.SetDock(clear, Dock.Right);
+        // Over the first picture's edge. With little room it's what's chosen that's cut short.
+        var said = new DockPanel { Margin = new Thickness(1 + Ui.Theme.ScrollbarWidth + 14, 0, 14, 0), HorizontalAlignment = HorizontalAlignment.Left, Children = { count, clear, filtered } };
+        var top = new DockPanel { Height = 44, Margin = new Thickness(8, 0), Children = { field, place, said } };
         DockPanel.SetDock(top, Dock.Top);
         Folders = new ObjectFolderTree { Width = SideWidth, Margin = new Thickness(8, 0, 0, 6) };
         Folders.Changed += ShowFound;
@@ -209,13 +225,16 @@ internal sealed class ObjectShelf : Border
     internal FlatTextField Search { get; }
 
     /// <summary>What narrows the objects to some of them.</summary>
-    internal ObjectFilterBar Filters { get; }
+    internal ObjectFilterButton Filters { get; }
 
     /// <summary>The folders of the objects.</summary>
     internal ObjectFolderTree Folders { get; }
 
     /// <summary>What it says of the objects shown: the file they're from, if it's one or two, and how many they are; for tests.</summary>
     internal string? Counted => count.Text;
+
+    /// <summary>What it says is chosen of the filters; for tests.</summary>
+    internal string? Filtered => filtered.Text;
 
     /// <summary>The object picked; none before one is, or once the search leaves it out.</summary>
     public WorldObject? Picked { get; private set; }
@@ -449,20 +468,8 @@ internal sealed class ObjectShelf : Border
         none.Text = starred && favourites.Count == 0 ? "No favourites yet: click the star on an object’s picture to keep it here"
             : narrowed ? asked.Length > 0 ? $"Nothing called {asked} gets through the filters" : $"No {(starred ? "favourite" : "object")} gets through the filters"
             : $"No object or category is called {asked}";
-        unfilter.IsVisible = narrowed;
-        Fit();
-    }
-
-    // As much as there's room for: without how many there are first, then with the filters' icons alone.
-    private void Fit()
-    {
-        double room = top.Bounds.Width - Filters.Margin.Left - 16;
-        if (room <= 0)
-            return;
-        room -= place.IsVisible ? ObjectFilterButton.WidthOf(PlaceLabel) + place.Spacing + placeIn.Width + end.Spacing : 0;
-        // The count's letters are all as wide as each other, about two thirds of their height.
-        count.IsVisible = Filters.WholeWidth + (count.Text?.Length ?? 0) * count.FontSize * .65 + 12 <= room;
-        Filters.Compact = Filters.WholeWidth > room;
+        unfilter.IsVisible = clear.IsVisible = narrowed;
+        filtered.Text = Filters.Says;
     }
 
     /// <summary>How many objects are in a row.</summary>
@@ -563,7 +570,6 @@ internal sealed class ObjectShelf : Border
             placeIn.Text = value is { Length: > LongestMap } ? $"{value[..(LongestMap - 1)]}…" : value ?? "";
             // As wide as its name, between its icon and its chevron.
             placeIn.Width = ObjectFilterButton.WidthOf(placeIn.Text) + 54;
-            Fit();
         }
     }
 
