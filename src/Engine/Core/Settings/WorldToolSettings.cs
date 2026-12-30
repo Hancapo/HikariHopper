@@ -23,6 +23,7 @@ public static class WorldToolSettings
     public const string ObjectsKey = "world/objects";
     public const string ObjectsHeightKey = "world/objectsHeight";
     public const string KeepPlacingKey = "world/keepPlacing";
+    public const string ExactFlagsKey = "world/exactFlags";
     public const string MapsKey = "world/maps";
     public const string PropertiesKey = "world/properties";
     public const string MapsFolderKey = "world/mapsFolder";
@@ -60,6 +61,13 @@ public static class WorldToolSettings
     {
         get => AppSettings.GetInt(KeepPlacingKey, 0) != 0;
         set => Set(KeepPlacingKey, KeepPlacing ? 1 : 0, value ? 1 : 0);
+    }
+
+    /// <summary>Whether the Inspector calls flags what the game itself does, rather than by what they do; on by default.</summary>
+    public static bool ExactFlags
+    {
+        get => AppSettings.GetInt(ExactFlagsKey, 1) != 0;
+        set => Set(ExactFlagsKey, ExactFlags ? 1 : 0, value ? 1 : 0);
     }
 
     /// <summary>Whether the panel of the user's maps is open beside the world; off by default.</summary>

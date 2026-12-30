@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
+using HikariHopper.Core;
 using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
@@ -30,6 +31,17 @@ internal static class InspectorParts
         {
             Children = { mark, can, new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), Children = { name, where } } },
         };
+    }
+
+    /// <summary>A flag's check box, by the game's own name for it or by what it does.</summary>
+    internal static SquareCheckBox CheckOf(MapFlag flag, bool exact)
+    {
+        var box = new SquareCheckBox { Text = exact ? flag.Exact : flag.Name, Height = 26, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch };
+        if (exact)
+            (box.FontFamily, box.FontSize) = (Ui.Theme.MonoFont, Ui.Theme.SmallFontSize);
+        if (flag.Tip.Length > 0)
+            ThemedToolTip.Set(box, flag.Tip);
+        return box;
     }
 
     /// <summary>What scrolls under the header.</summary>
@@ -158,14 +170,16 @@ internal sealed class InspectorFold : StackPanel
     private readonly LucideIcon chevron = InspectorParts.Icon("chevron-right", 13);
     private readonly TextBlock note = InspectorParts.Line(Ui.Theme.MonoFont, Ui.Theme.SmallFontSize, Ui.Theme.TextDim);
 
-    public InspectorFold(string name, Control content)
+    /// <param name="value">What's at the heading's right in place of a note: a field, seen folded too.</param>
+    public InspectorFold(string name, Control content, Control? value = null)
     {
         (this.name, this.content) = (name, content);
         TextBlock title = InspectorParts.Line(Ui.Theme.UiFont, Ui.Theme.FontSize, Ui.Theme.Text);
         title.Text = name;
         chevron.Margin = new Thickness(0, 0, 10, 0);
         DockPanel.SetDock(chevron, Dock.Left);
-        DockPanel.SetDock(note, Dock.Right);
+        Control right = value ?? note;
+        DockPanel.SetDock(right, Dock.Right);
         var heading = new Border
         {
             Height = 38,
@@ -173,7 +187,7 @@ internal sealed class InspectorFold : StackPanel
             BorderThickness = new Thickness(0, 1, 0, 0),
             Background = Brushes.Transparent,
             Cursor = new Cursor(StandardCursorType.Hand),
-            Child = new DockPanel { Children = { chevron, note, title } },
+            Child = new DockPanel { Children = { chevron, right, title } },
         };
         AutomationProperties.SetName(heading, name);
         heading.PointerPressed += (_, e) =>
@@ -183,7 +197,7 @@ internal sealed class InspectorFold : StackPanel
             IsOpen = !IsOpen;
             e.Handled = true;
         };
-        content.Margin = new Thickness(0, -6, 0, 14);
+        content.Margin = new Thickness(0, value is null ? -6 : 0, 0, 14);
         Children.Add(heading);
         Children.Add(content);
         IsOpen = Opened.Contains(name);

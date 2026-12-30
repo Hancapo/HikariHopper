@@ -144,7 +144,7 @@ internal sealed class MapProperties : DockPanel
     /// <summary>The fields of what made it: name, owner, exported by and time.</summary>
     internal IReadOnlyList<KeptTextField> Block => block;
 
-    internal SquareCheckBox FlagBox(string name) => checks.Single(entry => entry.Flag.Name == name).Box;
+    internal SquareCheckBox FlagBox(string name) => checks.Single(entry => entry.Flag.Name == name || entry.Flag.Exact == name).Box;
 
     /// <summary>A corner's number: of the entities' box or the streaming one's, its least or most, along X, Y or Z.</summary>
     internal ScrubField Field(bool streaming, bool most, int axis) => corners[(streaming ? 6 : 0) + (most ? 3 : 0) + axis];
@@ -159,8 +159,7 @@ internal sealed class MapProperties : DockPanel
         checks.Clear();
         foreach (MapFlag flag in format?.OwnFlags ?? [])
         {
-            var box = new SquareCheckBox { Text = flag.Name, Height = 26, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch };
-            ThemedToolTip.Set(box, flag.Tip);
+            SquareCheckBox box = CheckOf(flag, WorldToolSettings.ExactFlags);
             box.Click += (_, _) => Edit(values => values with { Flags = values.Flags ^ flag.Bit });
             box.AddHandler(PointerReleasedEvent, (_, _) => Dispatcher.UIThread.Post(() => Left?.Invoke()), RoutingStrategies.Bubble, handledEventsToo: true);
             flags.Children.Add(box);

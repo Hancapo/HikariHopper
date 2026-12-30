@@ -105,6 +105,13 @@ internal sealed class PartProperties : DockPanel
             sheet.Shows[i](part.Values[i]);
     }
 
+    /// <summary>Has its fields made again as they're next shown: the flags go by other names.</summary>
+    internal void Rename()
+    {
+        FinishTyping();
+        sheets.Clear();
+    }
+
     /// <summary>Ends what's being typed, keeping it.</summary>
     internal void FinishTyping()
     {
@@ -217,9 +224,7 @@ internal sealed class PartProperties : DockPanel
                     InspectorFold flags = Folded(field.Label, boxes);
                     foreach (MapFlag flag in field.Flags)
                     {
-                        var box = new SquareCheckBox { Text = flag.Name, Height = 26, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch };
-                        if (flag.Tip.Length > 0)
-                            ThemedToolTip.Set(box, flag.Tip);
+                        SquareCheckBox box = CheckOf(flag, WorldToolSettings.ExactFlags);
                         box.Click += (_, _) => Edit(at, value => (uint)value ^ flag.Bit);
                         box.AddHandler(PointerReleasedEvent, (_, _) => Dispatcher.UIThread.Post(() => Left?.Invoke()), RoutingStrategies.Bubble, handledEventsToo: true);
                         boxes.Children.Add(box);

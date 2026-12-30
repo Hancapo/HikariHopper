@@ -129,6 +129,33 @@ public sealed partial class MapEditingTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void Flags_go_by_the_games_names_or_by_what_they_do()
+    {
+        var (window, tab, world) = Open(root => GameWorldOf(root, GameTarget.Legacy));
+        MapEdits maps = tab.Maps!;
+        (WorldToolSettings.Maps, WorldToolSettings.Properties) = (true, true);
+        EditedMap map = world.OpenMapFile(FileOf(Path.Combine(tab.Provider.GamePath, "..", "elsewhere"), "pier.ymap", MadeElsewhere()))!;
+        world.MapsPanel.Click(new MapLine(map, null), chevron: false, twice: false);
+        Assert.Equal("MANUAL_STREAM_ONLY", world.Properties.Map.FlagBox("Loaded only by scripts").Text);
+
+        // The names change as they're chosen, with what's on the same.
+        ObjectProperties panel = world.Properties;
+        WorldToolSettings.ExactFlags = false;
+        Assert.Equal(("Loaded only by scripts", true), (panel.Map.FlagBox("MANUAL_STREAM_ONLY").Text, panel.Map.FlagBox("MANUAL_STREAM_ONLY").IsChecked));
+        WorldToolSettings.ExactFlags = true;
+        Assert.Equal(("MANUAL_STREAM_ONLY", true), (panel.Map.FlagBox("MANUAL_STREAM_ONLY").Text, panel.Map.FlagBox("MANUAL_STREAM_ONLY").IsChecked));
+
+        // None is without one, nor has another's.
+        MapFormat format = maps.Edition.Game.Module.MapFormat(maps.Edition)!;
+        foreach (IReadOnlyList<MapFlag> flags in new[] { format.Flags.All, format.OwnFlags }.Concat(Enum.GetValues<MapContent>().SelectMany(format.Fields).Where(field => field.Kind == PartFieldKind.Flags).Select(field => field.Flags)))
+        {
+            Assert.All(flags, flag => Assert.Matches("^[A-Za-z][A-Za-z_0-9]+$", flag.Exact));
+            Assert.Equal(flags.Count, flags.Select(flag => flag.Exact).Distinct().Count());
+        }
+        window.Close();
+    }
+
     [Fact]
     public void A_map_others_have_as_their_parent_keeps_its_name()
     {

@@ -42,25 +42,25 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
 
     public override MapFlags Flags { get; } = new(
         [
-            new("Shadows", (uint)YmapEntityFlags.DontRenderInShadows, (uint)YmapEntityFlags.OnlyRenderInShadows, "Hidden: it casts no shadow. Only: its shadow is seen, not the object."),
-            new("Reflections", (uint)YmapEntityFlags.DontRenderInReflections, (uint)YmapEntityFlags.OnlyRenderInReflections, "What cars, windows and other shiny things reflect. Hidden here, it’s hidden in mirrors too."),
-            new("Water", (uint)YmapEntityFlags.DontRenderInWaterReflections, (uint)YmapEntityFlags.OnlyRenderInWaterReflections, "What water reflects."),
-            new("Mirrors", (uint)YmapEntityFlags.DontRenderInMirrorReflections, (uint)YmapEntityFlags.OnlyRenderInMirrorReflections, "What mirrors show."),
+            new("Shadows", (uint)YmapEntityFlags.DontRenderInShadows, (uint)YmapEntityFlags.OnlyRenderInShadows, "Hidden: it casts no shadow. Only: its shadow is seen, not the object.", "DONT_RENDER_IN_SHADOWS", "ONLY_RENDER_IN_SHADOWS"),
+            new("Reflections", (uint)YmapEntityFlags.DontRenderInReflections, (uint)YmapEntityFlags.OnlyRenderInReflections, "What cars, windows and other shiny things reflect. Hidden here, it’s hidden in mirrors too.", "DONT_RENDER_IN_REFLECTIONS", "ONLY_RENDER_IN_REFLECTIONS"),
+            new("Water", (uint)YmapEntityFlags.DontRenderInWaterReflections, (uint)YmapEntityFlags.OnlyRenderInWaterReflections, "What water reflects.", "DONT_RENDER_IN_WATER_REFLECTIONS", "ONLY_RENDER_IN_WATER_REFLECTIONS"),
+            new("Mirrors", (uint)YmapEntityFlags.DontRenderInMirrorReflections, (uint)YmapEntityFlags.OnlyRenderInMirrorReflections, "What mirrors show.", "DONT_RENDER_IN_MIRROR_REFLECTIONS", "ONLY_RENDER_IN_MIRROR_REFLECTIONS"),
         ],
         [
-            new("Its lights",
+            new("Lights",
             [
-                new("Cast shadows from fixed things", (uint)YmapEntityFlags.LightsCastStaticShadows, "Buildings and other things that never move cast shadows in its lights."),
-                new("Cast shadows from moving things", (uint)YmapEntityFlags.LightsCastDynamicShadows, "People, vehicles and loose objects cast shadows in its lights."),
-                new("Stay on day and night", (uint)YmapEntityFlags.LightsIgnoreDayNightSettings, "Its lights are on whatever hours they’re set to."),
+                new("Cast shadows from fixed things", (uint)YmapEntityFlags.LightsCastStaticShadows, "Buildings and other things that never move cast shadows in its lights.", "LIGHTS_CAST_STATIC_SHADOWS"),
+                new("Cast shadows from moving things", (uint)YmapEntityFlags.LightsCastDynamicShadows, "People, vehicles and loose objects cast shadows in its lights.", "LIGHTS_CAST_DYNAMIC_SHADOWS"),
+                new("Stay on day and night", (uint)YmapEntityFlags.LightsIgnoreDayNightSettings, "Its lights are on whatever hours they’re set to.", "LIGHTS_IGNORE_DAY_NIGHT_SETTINGS"),
             ]),
             new("Behaviour",
             [
-                new("Fixed in place", (uint)YmapEntityFlags.IsFixed, "Nothing can push it or knock it over."),
-                new("No collision", (uint)YmapEntityFlags.DontInstanceCollision, "Its own collision isn’t used; the map’s collision files still are."),
-                new("No people spawn on it", (uint)YmapEntityFlags.DoesNotSpawnPeds, "Its spawn points, a bench’s seats say, aren’t used."),
-                new("Doesn’t touch water", (uint)YmapEntityFlags.DoesNotTouchWater, "Drawn as something that’s never under water."),
-                new("Loads after everything else", (uint)YmapEntityFlags.StreamLowPriority, "The rest of the map is loaded before it."),
+                new("Fixed in place", (uint)YmapEntityFlags.IsFixed, "Nothing can push it or knock it over.", "IS_FIXED"),
+                new("No collision", (uint)YmapEntityFlags.DontInstanceCollision, "Its own collision isn’t used; the map’s collision files still are.", "DONT_INSTANCE_COLLISION"),
+                new("No people spawn on it", (uint)YmapEntityFlags.DoesNotSpawnPeds, "Its spawn points, a bench’s seats say, aren’t used.", "DOESNOTSPAWNPEDS"),
+                new("Doesn’t touch water", (uint)YmapEntityFlags.DoesNotTouchWater, "Drawn as something that’s never under water.", "DOESNOTTOUCHWATER"),
+                new("Loads after everything else", (uint)YmapEntityFlags.StreamLowPriority, "The rest of the map is loaded before it.", "STREAM_LOWPRIORITY"),
             ]),
         ],
         (uint)(YmapEntityFlags.FullMatrix | YmapEntityFlags.LodIsInParentMapData | YmapEntityFlags.LodAdoptMe | YmapEntityFlags.IsInteriorLod));
@@ -69,8 +69,8 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
 
     public override IReadOnlyList<MapFlag> OwnFlags { get; } =
     [
-        new("Loaded only by scripts", (uint)YmapFlags.ManualStreamOnly, "The game doesn’t load it on its own as you get near: a script does."),
-        new("Parent of other maps", (uint)YmapFlags.IsParent, "It has the low-detail models of other maps’ entities."),
+        new("Loaded only by scripts", (uint)YmapFlags.ManualStreamOnly, "The game doesn’t load it on its own as you get near: a script does.", "MANUAL_STREAM_ONLY"),
+        new("Parent of other maps", (uint)YmapFlags.IsParent, "It has the low-detail models of other maps’ entities.", "IS_PARENT"),
     ];
 
     public override IReadOnlyList<PartField> Fields(MapContent content) => GtaMapParts.Kinds.FirstOrDefault(kind => kind.Content == content)?.Fields ?? [];

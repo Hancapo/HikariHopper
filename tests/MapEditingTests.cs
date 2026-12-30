@@ -488,16 +488,22 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             Assert.Equal([1f, 1f], new[] { bench, bin }.Select(each => each.Transform.Translation.Z));
             Assert.Equal((1f, false), (Number(ObjectField.PositionZ), panel.Field(ObjectField.ScaleXY).IsEnabled));
 
-            // Its flags: a place it's seen in, another flag, or all as a number, each one step to undo.
-            Assert.Equal(("None on", 0u, 0), (panel.FlagsCount, panel.FlagsValue.Value, panel.Priority.SelectedIndex));
+            // Its flags, by what they do: a place it's seen in, another flag, or all as a number, each one step to undo.
+            void Click(SquareCheckBox box) => box.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            // By the game's names each is on its own.
+            Click(panel.FlagBox("ONLY_RENDER_IN_SHADOWS"));
+            Assert.Equal(((uint)YmapEntityFlags.OnlyRenderInShadows, "8388608"), (bin.Values.Flags, panel.FlagsValue.Text));
+            WorldToolSettings.ExactFlags = false;
+            Assert.Equal((2, "Fixed in place"), (panel.PlaceSwitch("Shadows").SelectedIndex, panel.FlagBox("IS_FIXED").Text));
+            Undo();
+            Assert.Equal((0u, 0), (panel.FlagsValue.Value, panel.Priority.SelectedIndex));
             Assert.True(panel.Priority.IsEnabled);
             panel.PlaceSwitch("Shadows").Pick(2);
             Assert.Equal((uint)YmapEntityFlags.OnlyRenderInShadows, bin.Values.Flags);
             panel.PlaceSwitch("Shadows").Pick(1);
-            Assert.Equal(((uint)YmapEntityFlags.DontRenderInShadows, 1, "1 on"), (bin.Values.Flags, panel.PlaceSwitch("Shadows").SelectedIndex, panel.FlagsCount));
-            void Click(SquareCheckBox box) => box.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(((uint)YmapEntityFlags.DontRenderInShadows, 1), (bin.Values.Flags, panel.PlaceSwitch("Shadows").SelectedIndex));
             Click(panel.FlagBox("Fixed in place"));
-            Assert.Equal(((uint)(YmapEntityFlags.DontRenderInShadows | YmapEntityFlags.IsFixed), "2 on"), (bin.Values.Flags, panel.FlagsCount));
+            Assert.Equal((uint)(YmapEntityFlags.DontRenderInShadows | YmapEntityFlags.IsFixed), bin.Values.Flags);
             panel.SetOpen("Flags", true);
             TestWait.Pump(50);
             void Put(WholeNumberField field, string text)
@@ -506,6 +512,10 @@ public sealed partial class MapEditingTests : ExplorerTestBase
                 field.Text = text;
                 window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             }
+            // The number is in the heading, which a click on it doesn't fold.
+            window.MouseDown(panel.FlagsValue.TranslatePoint(new Point(20, 13), window)!.Value, MouseButton.Left);
+            window.MouseUp(panel.FlagsValue.TranslatePoint(new Point(20, 13), window)!.Value, MouseButton.Left);
+            Assert.Equal((true, true), (panel.FlagsValue.IsKeyboardFocusWithin, panel.FlagBox("Fixed in place").IsEffectivelyVisible));
             Put(panel.FlagsValue, "nothing");
             Assert.Equal("4194336", panel.FlagsValue.Text);
             // One of how the map's put together isn't taken.
@@ -514,7 +524,7 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             // Of several, a flag only some have is neither on nor off, and clicked it's on for all.
             uint before = bench.Values.Flags;
             world.MapsPanel.Click(world.MapsPanel.Lines.Single(line => line.Object == bench), chevron: false, twice: false, KeyModifiers.Control);
-            Assert.Equal((null, null, "", false), (panel.FlagBox("Fixed in place").IsChecked, panel.FlagsValue.Value, panel.FlagsCount, panel.Guid.IsEnabled));
+            Assert.Equal((null, null, false), (panel.FlagBox("Fixed in place").IsChecked, panel.FlagsValue.Value, panel.Guid.IsEnabled));
             Click(panel.FlagBox("Fixed in place"));
             Assert.Equal((32u, before | 32), (bin.Values.Flags, bench.Values.Flags));
             Undo();

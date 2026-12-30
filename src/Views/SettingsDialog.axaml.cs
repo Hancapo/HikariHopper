@@ -38,6 +38,15 @@ public partial class SettingsDialog : ModalSheet
         BuildDebug();
         BuildCamera();
         KeepPlacingSwitch.Toggled += (_, _) => WorldToolSettings.KeepPlacing = KeepPlacingSwitch.IsOn;
+        foreach (string names in new[] { "Original", "Friendly" })
+            FlagNamesSwitch.Sides.Add(new Controls.SwitchSide { Text = names, Width = 82, Label = names });
+        FlagNamesSwitch.RefreshSides();
+        FlagNamesSwitch.SideRequested += (_, side) =>
+        {
+            WorldToolSettings.ExactFlags = side == 0;
+            FlagNamesSwitch.SelectedIndex = side;
+        };
+        Avalonia.Automation.AutomationProperties.SetName(FlagNamesSwitch, "Flag names");
         OpenLastGame.Toggled += (_, _) => GameSettings.OpenLastGameOnStartup = OpenLastGame.IsOn;
         CheckForUpdates.Toggled += (_, _) => Infrastructure.Updates.CheckOnStartup = CheckForUpdates.IsOn;
         ClearRecents.Click += (_, _) => tabs.ClearRecentGames();
@@ -442,6 +451,7 @@ public partial class SettingsDialog : ModalSheet
         RefreshAdapter();
         RefreshGameRows();
         KeepPlacingSwitch.IsOn = WorldToolSettings.KeepPlacing;
+        FlagNamesSwitch.SelectedIndex = WorldToolSettings.ExactFlags ? 0 : 1;
         OpenLastGame.IsOn = GameSettings.OpenLastGameOnStartup;
         RefreshRecents();
         RefreshUpdates();

@@ -83,6 +83,9 @@ internal sealed class ObjectProperties : Border
 {
     internal const double PanelWidth = 296;
 
+    // The flags' number, as wide as the other fields.
+    private const double FlagsWidth = 142;
+
     private static readonly IBrush XInk = new SolidColorBrush(Color.Parse("#E5534B"));
     private static readonly IBrush YInk = new SolidColorBrush(Color.Parse("#7BC96F"));
     private static readonly IBrush ZInk = new SolidColorBrush(Color.Parse("#5E8BD0"));
@@ -107,6 +110,7 @@ internal sealed class ObjectProperties : Border
     private readonly List<(MapFlagPlace Place, SegmentedSwitch Switch)> places = [];
     private readonly List<(MapFlag Flag, SquareCheckBox Box)> checks = [];
     private MapFlags known = MapFlags.None;
+    private bool exact;
     private readonly StackPanel extensions = new() { Spacing = 4 };
 
     public ObjectProperties()
@@ -148,7 +152,7 @@ internal sealed class ObjectProperties : Border
         Panel copyMark = With(copyFlags, "copy");
         ((LucideIcon)copyMark.Children[1]).Width = ((LucideIcon)copyMark.Children[1]).Height = 13;
         (copyMark.HorizontalAlignment, copyMark.VerticalAlignment, copyMark.Margin) = (HorizontalAlignment.Right, VerticalAlignment.Center, new Thickness(0, 0, 2, 0));
-        flagsFold = new InspectorFold("Flags", new StackPanel { Children = { flagRows, Row("Flags value", new Panel { Children = { FlagsValue, copyMark } }) } });
+        flagsFold = new InspectorFold("Flags", flagRows, new Panel { Width = FlagsWidth, Height = 26, VerticalAlignment = VerticalAlignment.Center, Cursor = new Cursor(StandardCursorType.Ibeam), Children = { FlagsValue, copyMark } });
 
         Priority = new FlatComboBox { Height = 26, FontSize = Ui.Theme.SmallFontSize, HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(Priority, "Priority");
@@ -261,10 +265,7 @@ internal sealed class ObjectProperties : Border
     internal SegmentedSwitch PlaceSwitch(string name) => places.Single(entry => entry.Place.Name == name).Switch;
 
     /// <summary>The check box of a flag.</summary>
-    internal SquareCheckBox FlagBox(string name) => checks.Single(entry => entry.Flag.Name == name).Box;
-
-    /// <summary>How many flags are on, as the heading says it.</summary>
-    internal string FlagsCount => flagsFold.Note;
+    internal SquareCheckBox FlagBox(string name) => checks.Single(entry => entry.Flag.Name == name || entry.Flag.Exact == name).Box;
 
     /// <summary>Opens or folds the flags or the extensions, as a click on the heading does.</summary>
     internal void SetOpen(string section, bool open) => (section == "Flags" ? flagsFold : extensionsFold).IsOpen = open;
@@ -286,19 +287,26 @@ internal sealed class ObjectProperties : Border
         Part.FinishTyping();
     }
 
-    /// <summary>Takes the flags and priorities a game's maps have.</summary>
+    /// <summary>Takes the flags and priorities a game's maps have, by the names the user wants them to have.</summary>
     public void Use(MapFormat? format)
     {
-        if (ReferenceEquals(known, format?.Flags ?? MapFlags.None))
+        if (ReferenceEquals(known, format?.Flags ?? MapFlags.None) && exact == WorldToolSettings.ExactFlags)
             return;
+        exact = WorldToolSettings.ExactFlags;
         Map.Use(format);
+        Part.Rename();
         known = format?.Flags ?? MapFlags.None;
         flagRows.Children.Clear();
         places.Clear();
         checks.Clear();
-        if (known.Places.Count > 0)
-            flagRows.Children.Add(Caption("Where it shows"));
-        foreach (MapFlagPlace place in known.Places)
+        if (exact)
+        {
+            foreach (MapFlag flag in known.All)
+                Check(flag);
+        }
+        if (!exact && known.Places.Count > 0)
+            Heading("Visibility");
+        foreach (MapFlagPlace place in exact ? [] : known.Places)
         {
             var choice = new SegmentedSwitch
             {
@@ -321,31 +329,39 @@ internal sealed class ObjectProperties : Border
 
             SwitchSide Side(string text) => new() { Text = text, Width = 56, Label = $"{place.Name}: {text}", ToolTip = place.Tip };
         }
-        foreach (MapFlagGroup group in known.Groups)
+        foreach (MapFlagGroup group in exact ? [] : known.Groups)
         {
-            TextBlock about = Caption(group.Name);
-            about.Margin = new Thickness(0, 14, 0, 4);
-            flagRows.Children.Add(about);
+            Heading(group.Name);
             foreach (MapFlag flag in group.Flags)
-            {
-                var box = new SquareCheckBox { Text = flag.Name, Height = 26, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch };
-                ThemedToolTip.Set(box, flag.Tip);
-                // One that only some of them have goes on for all.
-                box.Click += (_, _) =>
-                {
-                    bool on = (Sheet?.Flags.All & flag.Bit) == 0;
-                    box.IsChecked = on;
-                    SetFlags(on ? flag.Bit : 0, on ? 0 : flag.Bit);
-                };
-                flagRows.Children.Add(box);
-                checks.Add((flag, box));
-            }
+                Check(flag);
         }
         // Clicked, they leave the keyboard with the world, as the panel's buttons do; reached with it, they keep it.
         foreach (Control control in places.Select(entry => (Control)entry.Switch).Concat(checks.Select(entry => entry.Box)))
             control.AddHandler(PointerReleasedEvent, (_, _) => Dispatcher.UIThread.Post(() => Left?.Invoke()), RoutingStrategies.Bubble, handledEventsToo: true);
         flagsFold.IsVisible = known != MapFlags.None;
         Priority.ItemsSource = format?.Priorities.Select(name => new FlatComboOption(name)).ToArray();
+
+        void Heading(string name)
+        {
+            TextBlock heading = Section(name.ToUpperInvariant());
+            if (flagRows.Children.Count == 0)
+                heading.Margin = new Thickness(0, 6, 0, 2);
+            flagRows.Children.Add(heading);
+        }
+
+        void Check(MapFlag flag)
+        {
+            SquareCheckBox box = CheckOf(flag, exact);
+            // One that only some of them have goes on for all.
+            box.Click += (_, _) =>
+            {
+                bool on = (Sheet?.Flags.All & flag.Bit) == 0;
+                box.IsChecked = on;
+                SetFlags(on ? flag.Bit : 0, on ? 0 : flag.Bit);
+            };
+            flagRows.Children.Add(box);
+            checks.Add((flag, box));
+        }
     }
 
     private void SetFlags(uint on, uint off) => ValuesEdited?.Invoke(values => values with { Flags = values.Flags & ~off | on });
@@ -407,7 +423,6 @@ internal sealed class ObjectProperties : Border
         foreach (var (flag, box) in checks)
             box.IsChecked = (all & flag.Bit) != 0 ? true : (any & flag.Bit) != 0 ? null : false;
         FlagsValue.Value = all == any ? all : null;
-        flagsFold.Note = ((all ^ any) & known.Named) != 0 ? "" : System.Numerics.BitOperations.PopCount(all & known.Named) is > 0 and var on ? $"{on} on" : "None on";
         Priority.SelectedIndex = sheet.Priority ?? -1;
         Priority.IsEnabled = sheet.CanBeOptional;
         fields[ObjectField.ChildDistance].IsEnabled = sheet.HasChildren;
