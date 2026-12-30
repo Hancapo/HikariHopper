@@ -758,7 +758,11 @@ internal sealed partial class WorldView
                 items.Item("external-link", "Show in Explorer", () => Reveal(map.File, select: true));
             // One of the project's is there for as long as its file is.
             if (all.Project?.Has(map.File) != true)
+            {
                 items.Item("x", "Close", () => _ = CloseMap(all, map));
+                if (MapsPanel.Closable is { Count: > 1 } several && several.Contains(map))
+                    items.Item("copy-x", "Close all", () => _ = CloseMaps());
+            }
             else if (all.Project.IsOutside(map.File))
                 items.Item("x", "Take out of the project", () => _ = TakeOut(map.File!));
         });
@@ -769,6 +773,19 @@ internal sealed partial class WorldView
     {
         if (await LetGo(all, [map], "the map closes"))
             all.Close(map);
+    }
+
+    /// <summary>Closes every map there is to close: those with something not saved are asked about first, together.</summary>
+    internal async Task CloseMaps()
+    {
+        if (maps is not { } all || MapsPanel.Closable is not { Count: > 0 } closing || !await LetGo(all, closing, "the maps close"))
+            return;
+        all.Together(() =>
+        {
+            // One saved into the project's folder as it was asked about is the project's now.
+            foreach (EditedMap map in closing.Where(map => all.Project?.Has(map.File) != true))
+                all.Close(map);
+        });
     }
 
     // Whether maps can be closed: those with something not saved are asked about, and saved if that's the answer.

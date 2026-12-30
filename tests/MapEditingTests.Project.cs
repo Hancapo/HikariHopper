@@ -129,6 +129,19 @@ public sealed partial class MapEditingTests
         session.Tabs.ActivateTab(0);
         TestWait.Pump(50);
 
+        // Maps outside it are closed together, and it stays with its own.
+        int own = maps.Maps.Count;
+        Assert.Empty(world.MapsPanel.Closable);
+        string outside = Directory.CreateDirectory(Path.Combine(mod, "..", "outside")).FullName;
+        foreach (string name in new[] { "one.ymap", "two.ymap" })
+        {
+            File.WriteAllBytes(Path.Combine(outside, name), MapOf(1));
+            Assert.NotNull(world.OpenMapFile(Path.Combine(outside, name)));
+        }
+        Assert.Equal(["one", "two"], world.MapsPanel.Closable.Select(open => open.Name));
+        Finished(world.CloseMaps().ContinueWith(_ => true));
+        Assert.Equal((own, 0), (maps.Maps.Count, world.MapsPanel.Closable.Count));
+
         // Closed, its maps leave the world, once what isn't saved is let go; it's offered again.
         map.Changed = false;
         Task closing = world.CloseProject();
@@ -136,6 +149,14 @@ public sealed partial class MapEditingTests
         Assert.Null(maps.Project);
         Assert.Empty(maps.Maps);
         Assert.True(world.MapsPanel.Invites);
+        // With none, all of them are.
+        maps.New();
+        maps.New();
+        foreach (EditedMap made in maps.Maps)
+            made.Changed = false;
+        Assert.Equal(2, world.MapsPanel.Closable.Count);
+        Finished(world.CloseMaps().ContinueWith(_ => true));
+        Assert.Empty(maps.Maps);
         // The menu has it to open again.
         world.MapsPanel.ProjectButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         HikariHopper.Views.Controls.DropdownWindow menu = world.MapsPanel.ProjectMenu!;

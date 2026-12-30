@@ -639,7 +639,7 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             world.MapsPanel.ProjectButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             PartsPanel.MenuRowItem[] adds = [];
             TestWait.Until(() => (adds = [.. world.MapsPanel.ProjectMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()]).Length > 0, "the menu's rows");
-            Assert.Equal([("Save all", false), ("Save to folder…", false), ("New map", true), ("Open a map…", true), ("Open a folder…", true), ("Open recent", false)], adds.Select(item => (item.Text, item.IsEnabled)));
+            Assert.Equal([("Save all", false), ("Save to folder…", false), ("New map", true), ("Open a map…", true), ("Open a folder…", true), ("Open recent", false), ("Close all maps", false)], adds.Select(item => (item.Text, item.IsEnabled)));
             adds[3].Trigger();
             TestWait.Until(() => maps.Maps.Count == 1, "the map opened");
             area = maps.Maps[0];
