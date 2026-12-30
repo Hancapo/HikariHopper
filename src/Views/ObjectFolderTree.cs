@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
@@ -46,7 +47,11 @@ internal sealed class ObjectFolderTree : ScrollViewer
     private readonly ItemsControl list;
     private readonly SmoothScrolling wheel;
     private readonly AvaloniaList<ObjectFolderLine> lines = [];
-    private readonly HashSet<string> open = new(StringComparer.Ordinal); // by their paths
+    private readonly HashSet<string> opened = new(StringComparer.Ordinal); // by their paths
+    private HashSet<string>? finding;
+
+    // While something's looked for, those with what was found, and not the ones opened before, which are again after.
+    private HashSet<string> open => finding ?? opened;
 
     public ObjectFolderTree()
     {
@@ -88,13 +93,36 @@ internal sealed class ObjectFolderTree : ScrollViewer
     /// <summary>The rows drawn; for tests.</summary>
     internal IEnumerable<ObjectFolderRow> Rows => list.GetRealizedContainers().OfType<ContentPresenter>().Select(place => place.Child).OfType<ObjectFolderRow>();
 
-    /// <summary>Shows a world's folders: those open stay so, and the one picked too if this world has it.</summary>
-    public void Show(IReadOnlyList<WorldObjectFolder> folders, int count, WorldObjectFolder favourites)
+    /// <summary>What's looked for, marked where a folder's name has it; none while nothing is.</summary>
+    internal IReadOnlyList<string> Words { get; private set; } = [];
+
+    /// <summary>
+    /// Looks for something, or, with no words, no longer: the folders shown next have what's found of theirs, those of the
+    /// paths in <paramref name="over"/> open.
+    /// </summary>
+    public void Look(IReadOnlyList<string> words, IEnumerable<string> over)
     {
-        ObjectFolderLine? before = lines.FirstOrDefault(line => ReferenceEquals(line.Folder, Picked));
+        Words = words;
+        finding = words.Count == 0 ? null : new HashSet<string>(over, StringComparer.Ordinal);
+    }
+
+    /// <summary>The path of the folder picked; null for all the objects.</summary>
+    public string? PickedPath => Picked is null ? null : lines.FirstOrDefault(line => ReferenceEquals(line.Folder, Picked))?.Path;
+
+    /// <summary>
+    /// Shows a world's folders: those open stay so, and the one picked too if this world has it, or else the one it was in.
+    /// </summary>
+    /// <param name="pick">The path of the one to pick in its place, in ones opened to show it; empty for all the objects.</param>
+    public void Show(IReadOnlyList<WorldObjectFolder> folders, int count, WorldObjectFolder favourites, string? pick = null)
+    {
+        string path = pick ?? PickedPath ?? "";
+        if (pick is not null)
+            for (int at = 0; (at = pick.IndexOf('/', at)) > 0; at++)
+                open.Add(pick[..at]);
         lines.Clear();
         lines.Add(new ObjectFolderLine(null, null, count));
-        lines.Add(Line(favourites));
+        if (finding is null || favourites.Objects.Count > 0 || path == favourites.Name)
+            lines.Add(Line(favourites));
         foreach (WorldObjectFolder folder in folders)
         {
             var line = new ObjectFolderLine(folder, null, folder.Objects.Count);
@@ -102,8 +130,16 @@ internal sealed class ObjectFolderTree : ScrollViewer
             if (IsOpen(line))
                 lines.AddRange(Inside(line));
         }
-        Picked = lines.FirstOrDefault(line => line.Path == before?.Path)?.Folder;
+        ObjectFolderLine? picked = null;
+        while (picked is null && path.Length > 0)
+        {
+            picked = lines.FirstOrDefault(line => line.Folder is not null && line.Path == path);
+            path = path[..Math.Max(0, path.LastIndexOf('/'))];
+        }
+        Picked = picked?.Folder;
         Refresh();
+        if (pick is not null)
+            wheel.EnsureVisible(Math.Max(0, picked is null ? 0 : lines.IndexOf(picked)) * RowHeight, (picked is null ? 1 : lines.IndexOf(picked) + 1) * RowHeight);
     }
 
     private static ObjectFolderLine Line(WorldObjectFolder favourites) => new(favourites, null, favourites.Objects.Count) { Favourites = true };
@@ -347,11 +383,38 @@ internal sealed class ObjectFolderRow : Border
         icon.IsVisible = !line.Favourites && icon.IconName.Length > 0;
         glyph.IsVisible = !line.Favourites && !icon.IsVisible;
         star.IsVisible = line.Favourites;
-        label.Text = line.Name;
+        Name(line.Folder is null && tree is { Words.Count: > 0 } ? "All results" : line.Name, tree?.Words ?? []);
         label.Foreground = picked ? Ui.Theme.Text : Ui.Theme.TextRow;
         count.Text = line.Count.ToString("N0", CultureInfo.CurrentCulture);
         Background = picked ? Ui.Theme.SelectionWash : IsPointerOver ? Ui.Theme.HoverChrome : Brushes.Transparent;
         BorderBrush = picked ? Ui.Theme.SelectionRing : Brushes.Transparent;
         AutomationProperties.SetName(this, line.Name);
+    }
+
+    // Its name, with the start of each word that's looked for marked.
+    private void Name(string name, IReadOnlyList<string> words)
+    {
+        (int At, int Length)[] marks = Line!.Folder is null ? [] : [.. words.Select(word => (At: WorldObjectSearch.At(name, word), word.Length)).Where(mark => mark.At >= 0).OrderBy(mark => mark.At)];
+        if (marks.Length == 0)
+        {
+            label.Inlines?.Clear();
+            label.Text = name;
+            return;
+        }
+        label.Text = null;
+        var runs = new InlineCollection();
+        int done = 0;
+        foreach (var (at, length) in marks)
+        {
+            if (at < done)
+                continue;
+            if (at > done)
+                runs.Add(new Run(name[done..at]));
+            runs.Add(new Run(name.Substring(at, length)) { Background = Ui.Theme.AccentMuted, Foreground = Ui.Theme.Text });
+            done = at + length;
+        }
+        if (done < name.Length)
+            runs.Add(new Run(name[done..]));
+        label.Inlines = runs;
     }
 }

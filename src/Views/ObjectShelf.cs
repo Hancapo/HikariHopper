@@ -19,7 +19,8 @@ namespace HikariHopper.Views;
 
 /// <summary>
 /// The shelf under the world: the pictures of every object its game's maps can place, in folders by what they're for
-/// (<see cref="ObjectFolderTree"/>) and found by name. The pictures in sight are the ones made
+/// (<see cref="ObjectFolderTree"/>), found by name and by what they are, and narrowed to some (<see cref="ObjectFilterButton"/>).
+/// What's looked for is looked for in all of them, and the folders are those of what's found. The pictures in sight are the ones made
 /// (<see cref="ObjectPictures"/>), as they come into sight. A click picks an object to place in the world, or the arrow
 /// keys pick one from the search field or the shelf and Enter places it; a double-click opens its model. The star on a
 /// picture keeps its object among the favourites, a folder of their own.
@@ -41,7 +42,12 @@ internal sealed class ObjectShelf : Border
     private readonly ItemsControl list;
     private readonly SmoothScrolling wheel;
     private readonly TextBlock count;
+    private readonly TextBlock filtered;
+    private readonly ChromeToolButton clear;
     private readonly TextBlock none;
+    private readonly StackPanel nothing;
+    private readonly ChromeToolButton unfilter;
+    private readonly ChromeToolButton forget;
     private readonly StackPanel place;
     private readonly ChromeToolButton placeIn;
     private WorldIndex? world;
@@ -52,6 +58,8 @@ internal sealed class ObjectShelf : Border
     // The favourites of the world's game, by name.
     private IReadOnlySet<string> favourites = new HashSet<string>();
 
+    private const string PlaceLabel = "Place in";
+
     // The letters of a map's name its button has room for.
     private const int LongestMap = 28;
 
@@ -60,9 +68,6 @@ internal sealed class ObjectShelf : Border
 
     // Whether the folders and tiles are this world's.
     private bool filled;
-
-    // What the folders shown go by, as the setting was.
-    private bool sorted;
 
     public ObjectShelf()
     {
@@ -76,8 +81,12 @@ internal sealed class ObjectShelf : Border
             HorizontalAlignment = HorizontalAlignment.Left,
             LeadingIcon = "search",
             PlaceholderText = "Search objects",
+            TrailingSpace = 14,
         };
-        AutomationProperties.SetName(Search, "Search objects by name");
+        AutomationProperties.SetName(Search, "Search objects and categories");
+        forget = new ChromeToolButton { IconKind = "close", IconSize = 11, Bordered = false, Width = 20, Height = 20, IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(forget, "Clear search");
+        forget.Click += (_, _) => Search.Text = "";
         count = new TextBlock
         {
             FontFamily = Ui.Theme.MonoFont,
@@ -115,31 +124,37 @@ internal sealed class ObjectShelf : Border
             IsVisible = false,
             Children =
             {
-                new TextBlock { Text = "Place in", FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock { Text = PlaceLabel, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center },
                 chooser,
             },
         };
-        var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Right, Children = { count, place } };
-        var top = new Panel { Height = 44, Margin = new Thickness(8, 0), Children = { Search, end } };
-        DockPanel.SetDock(top, Dock.Top);
-        Sorting = new SegmentedSwitch
+        Filters = new ObjectFilterButton { Under = Search };
+        Filters.Changed += Fill;
+        // What's in the search field, at its end.
+        var within = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(0, 0, 3, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Children = { forget, Filters } };
+        within.SizeChanged += (_, _) => Search.TrailingSpace = Math.Max(0, within.Bounds.Width - 4);
+        var field = new Panel { Width = SideWidth, Children = { Search, within } };
+        DockPanel.SetDock(field, Dock.Left);
+        filtered = new TextBlock
         {
-            Height = 26,
-            Margin = new Thickness(8, 0, 0, 8),
-            Sides =
-            {
-                new SwitchSide { Text = "By type", Label = "By type", ToolTip = "Everything together, by what it is", Width = SideWidth / 2 - 2 },
-                new SwitchSide { Text = "By source", Label = "By source", ToolTip = "The base game, interiors, map areas and each DLC apart", Width = SideWidth / 2 - 2 },
-            },
+            FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(8, 0, 0, 0),
         };
-        Sorting.SideRequested += (_, side) => WorldToolSettings.ObjectsBySource = side == 1;
-        DockPanel.SetDock(Sorting, Dock.Top);
+        clear = new ChromeToolButton { Text = "Clear", Bordered = false, Width = 44, Height = 24, CornerRadius = Ui.Theme.ControlCorner, Foreground = ObjectFilterButton.Ink, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
+        AutomationProperties.SetName(clear, "Clear filters");
+        clear.Click += (_, _) => Filters.Clear();
+        DockPanel.SetDock(place, Dock.Right);
+        DockPanel.SetDock(count, Dock.Left);
+        DockPanel.SetDock(clear, Dock.Right);
+        // Over the first picture's edge. With little room it's what's chosen that's cut short.
+        var said = new DockPanel { Margin = new Thickness(1 + Ui.Theme.ScrollbarWidth + 14, 0, 14, 0), HorizontalAlignment = HorizontalAlignment.Left, Children = { count, clear, filtered } };
+        var top = new DockPanel { Height = 44, Margin = new Thickness(8, 0), Children = { field, place, said } };
+        DockPanel.SetDock(top, Dock.Top);
         Folders = new ObjectFolderTree { Width = SideWidth, Margin = new Thickness(8, 0, 0, 6) };
-        Folders.Changed += Find;
+        Folders.Changed += ShowFound;
         Folders.Entered += EnterTiles;
         Folders.Left += () => Left?.Invoke();
-        var side = new DockPanel { Children = { Sorting, Folders } };
-        DockPanel.SetDock(side, Dock.Left);
+        DockPanel.SetDock(Folders, Dock.Left);
         var divider = new Border { Width = 1, Margin = new Thickness(8, 0, 0, 8), Background = Ui.Theme.BorderSoft };
         DockPanel.SetDock(divider, Dock.Left);
         list = new ItemsControl
@@ -170,15 +185,17 @@ internal sealed class ObjectShelf : Border
             FontSize = Ui.Theme.FontSize,
             Foreground = Ui.Theme.TextDim,
             HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 0, 30),
-            IsVisible = false,
         };
-        Child = new DockPanel { Children = { top, side, divider, new Panel { Children = { scroller, none } } } };
+        unfilter = new ChromeToolButton { Text = "Clear filters", Width = 96, Height = 26, Raised = true, CornerRadius = Ui.Theme.ControlCorner, HorizontalAlignment = HorizontalAlignment.Center };
+        unfilter.Click += (_, _) => Filters.Clear();
+        nothing = new StackPanel { Spacing = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 30), IsVisible = false, Children = { none, unfilter } };
+        Child = new DockPanel { Children = { top, Folders, divider, new Panel { Children = { scroller, nothing } } } };
         Search.PropertyChanged += (_, e) =>
         {
-            if (e.Property == TextBox.TextProperty)
-                Find();
+            if (e.Property != TextBox.TextProperty)
+                return;
+            forget.IsVisible = Search.Text is { Length: > 0 };
+            Fill();
         };
         Search.KeyDown += OnSearchKey;
         list.KeyDown += OnListKey;
@@ -207,14 +224,17 @@ internal sealed class ObjectShelf : Border
     /// <summary>The search field.</summary>
     internal FlatTextField Search { get; }
 
-    /// <summary>What the folders go by: what the objects are, or where they're from. Only there if the game's folders have both.</summary>
-    internal SegmentedSwitch Sorting { get; }
+    /// <summary>What narrows the objects to some of them.</summary>
+    internal ObjectFilterButton Filters { get; }
 
     /// <summary>The folders of the objects.</summary>
     internal ObjectFolderTree Folders { get; }
 
     /// <summary>What it says of the objects shown: the file they're from, if it's one or two, and how many they are; for tests.</summary>
     internal string? Counted => count.Text;
+
+    /// <summary>What it says is chosen of the filters; for tests.</summary>
+    internal string? Filtered => filtered.Text;
 
     /// <summary>The object picked; none before one is, or once the search leaves it out.</summary>
     public WorldObject? Picked { get; private set; }
@@ -223,7 +243,7 @@ internal sealed class ObjectShelf : Border
     internal IReadOnlyList<WorldObject> Found => found;
 
     /// <summary>What it says in the tiles' place when it finds none; for tests.</summary>
-    internal string? Nothing => none.IsVisible ? none.Text : null;
+    internal string? Nothing => nothing.IsVisible ? none.Text : null;
 
     /// <summary>The tiles drawn, row by row.</summary>
     internal IReadOnlyList<ObjectTile> Tiles => [.. list.GetRealizedContainers().OrderBy(list.IndexFromContainer)
@@ -294,29 +314,26 @@ internal sealed class ObjectShelf : Border
     {
         base.OnAttachedToVisualTree(e);
         ObjectFavourites.Changed += OnFavourites;
-        WorldToolSettings.Changed += OnSettings;
         if (filled)
             OnFavourites();
-        OnSettings();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
         ObjectFavourites.Changed -= OnFavourites;
-        WorldToolSettings.Changed -= OnSettings;
     }
 
     private void OnFavourites()
     {
         if (!filled)
             return;
-        Folders.ShowFavourites(Favourites());
         // While they're the ones shown, one taken away goes at once, the rest staying where they were scrolled to.
+        Folders.ShowFavourites(Favourites());
         if (FavouritesShown)
         {
             double at = scroller.Offset.Y;
-            Find();
+            ShowFound();
             UpdateLayout();
             wheel.ScrollTo(Math.Min(at, Math.Max(0, scroller.Extent.Height - scroller.Viewport.Height)));
         }
@@ -330,7 +347,7 @@ internal sealed class ObjectShelf : Border
     private WorldObjectFolder Favourites()
     {
         favourites = ObjectFavourites.Of(Game);
-        return new WorldObjectFolder("Favourites", [], favourites.Count == 0 ? [] : [.. all.Where(IsFavourite)]);
+        return new WorldObjectFolder("Favourites", [], favourites.Count == 0 ? [] : [.. results.Where(IsFavourite)]);
     }
 
     // The folders, and the pictures' threads and renderer, are only made once the shelf is seen.
@@ -340,7 +357,7 @@ internal sealed class ObjectShelf : Border
         {
             filled = true;
             all = All();
-            ShowFolders();
+            Fill();
         }
         if (IsVisible && world is not null && pictures is null)
         {
@@ -355,30 +372,88 @@ internal sealed class ObjectShelf : Border
             tile.Refresh();
     }
 
-    private void ShowFolders()
+    // What's looked for, as words, and the objects it and the filters let through, the first ones first.
+    private string[] words = [];
+    private IReadOnlyList<WorldObject> results = [];
+
+    // The folder picked before anything was looked for, by its path.
+    private string before = "";
+
+    // Finds what's looked for in all the objects the filters let through, and shows the folders with what's found of theirs.
+    private void Fill()
     {
-        IReadOnlyList<WorldObjectFolder> folders = world?.ObjectFolders ?? [];
-        bool both = folders.Any(folder => folder.BySource), bySource = both && WorldToolSettings.ObjectsBySource;
-        sorted = WorldToolSettings.ObjectsBySource;
-        Sorting.IsVisible = both;
-        Sorting.SelectedIndex = bySource ? 1 : 0;
-        folders = [.. folders.Where(folder => folder.BySource == bySource)];
-        Folders.Show(project is null ? folders : [project, .. folders], all.Count, Favourites());
-        Find();
+        if (!filled)
+            return;
+        WorldObjectFolder[] shown = Shown();
+        Filters.Show(world, project, By);
+        string[] typed = WorldObjectSearch.Words(Search.Text), last = words;
+        words = typed;
+        WorldObjectSearch.Called[] called = [.. words.Select(word => WorldObjectSearch.Look(shown, word))];
+        IReadOnlyList<WorldObject> through = world is null ? [] : Filters.Filter.Of(all, world, project);
+        results = WorldObjectSearch.Find(through, words, called, WorldObjectSearch.In(world?.ObjectFolders ?? [], words));
+        if (results.Count < all.Count)
+        {
+            var these = new HashSet<WorldObject>(results, ReferenceEqualityComparer.Instance);
+            shown = [.. shown.Select(folder => folder.With(these)).OfType<WorldObjectFolder>()];
+        }
+        string? pick = null;
+        if (last.Length == 0 && words.Length > 0)
+        {
+            before = Folders.PickedPath ?? "";
+            pick = "";
+        }
+        else if (last.Length > 0 && words.Length == 0)
+        {
+            // On the folder picked of those found, if one was, or back on the one before.
+            pick = Folders.PickedPath ?? before;
+        }
+        if (!words.SequenceEqual(last))
+            Folders.Look(words, called.SelectMany(each => each.Over));
+        Folders.Show(shown, results.Count, Favourites(), pick);
+        ShowFound();
     }
 
-    // What the folders go by is one setting for every world open.
-    private void OnSettings()
+    // The folders by what objects are, the mod's own first.
+    private WorldObjectFolder[] Shown() => [.. project is null ? [] : new[] { project }, .. (world?.ObjectFolders ?? []).Where(folder => !folder.BySource)];
+
+    // The objects a filter's choices are counted among: those found in the folder picked, but for what one part of it leaves out.
+    private IReadOnlyList<WorldObject> By(Func<WorldObjectFilter, IReadOnlyList<WorldObject>, IReadOnlyList<WorldObject>> through)
     {
-        if (filled && sorted != WorldToolSettings.ObjectsBySource)
-            ShowFolders();
+        if (world is null)
+            return [];
+        IReadOnlyList<WorldObject> among = all;
+        if (Folders.PickedPath is { } path)
+        {
+            // The whole of the folder, not only what's left of it.
+            IEnumerable<WorldObjectFolder> from = Shown();
+            WorldObjectFolder? folder = null;
+            foreach (string name in path.Split('/'))
+            {
+                folder = from.FirstOrDefault(each => each.Name == name);
+                from = folder?.Folders ?? [];
+            }
+            among = FavouritesShown ? [.. all.Where(IsFavourite)] : folder?.Objects ?? all;
+        }
+        among = through(Filters.Filter, among);
+        if (words.Length == 0)
+            return among;
+        return WorldObjectSearch.Find(among, words, [.. words.Select(word => WorldObjectSearch.Look(Shown(), word))], WorldObjectSearch.In(world.ObjectFolders, words));
     }
 
-    private void Find()
+    // The objects of the folder picked, or all that were found.
+    private void ShowFound()
     {
         WorldObjectFolder? folder = Folders.Picked;
-        found = world is null ? [] : WorldObjectSearch.Find(folder?.Objects ?? all, Search.Text ?? "");
-        Search.PlaceholderText = folder is null ? "Search objects" : $"Search in {folder.Name}";
+        // In the order they were found.
+        if (folder is null)
+            found = results;
+        else if (words.Length == 0)
+            found = WorldObjectSearch.Find(folder.Objects, []);
+        else
+        {
+            var its = new HashSet<WorldObject>(folder.Objects, ReferenceEqualityComparer.Instance);
+            found = [.. results.Where(its.Contains)];
+        }
         if (Picked is not null && !found.Contains(Picked))
             Picked = null;
         wheel.ScrollTo(0);
@@ -387,8 +462,14 @@ internal sealed class ObjectShelf : Border
         string total = found.Count.ToString("N0", CultureInfo.CurrentCulture);
         bool starred = FavouritesShown;
         count.Text = !starred && folder is { Folders.Count: 0, Files: { Count: 1 or 2 } files } ? $"{string.Join(", ", files)} · {total}" : found.Count == 1 ? "1 object" : $"{total} objects";
-        none.IsVisible = found.Count == 0 && world is not null;
-        none.Text = starred && folder!.Objects.Count == 0 ? "No favourites yet: click the star on an object’s picture to keep it here" : $"No object{(folder is null ? "" : $" in {folder.Name}")} is called “{Search.Text?.Trim()}”";
+        nothing.IsVisible = found.Count == 0 && world is not null;
+        string asked = words.Length == 0 ? "" : $"“{Search.Text?.Trim()}”";
+        bool narrowed = !Filters.Filter.IsEmpty;
+        none.Text = starred && favourites.Count == 0 ? "No favourites yet: click the star on an object’s picture to keep it here"
+            : narrowed ? asked.Length > 0 ? $"Nothing called {asked} gets through the filters" : $"No {(starred ? "favourite" : "object")} gets through the filters"
+            : $"No object or category is called {asked}";
+        unfilter.IsVisible = clear.IsVisible = narrowed;
+        filtered.Text = Filters.Says;
     }
 
     /// <summary>How many objects are in a row.</summary>
@@ -488,9 +569,7 @@ internal sealed class ObjectShelf : Border
             place.IsVisible = placeIn.IsVisible = value is not null;
             placeIn.Text = value is { Length: > LongestMap } ? $"{value[..(LongestMap - 1)]}…" : value ?? "";
             // As wide as its name, between its icon and its chevron.
-            var text = new TextBlock { Text = placeIn.Text, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize };
-            text.Measure(Size.Infinity);
-            placeIn.Width = Math.Ceiling(text.DesiredSize.Width) + 54;
+            placeIn.Width = ObjectFilterButton.WidthOf(placeIn.Text) + 54;
         }
     }
 

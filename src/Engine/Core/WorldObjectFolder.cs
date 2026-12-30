@@ -18,8 +18,25 @@ internal sealed class WorldObjectFolder(string name, IReadOnlyList<WorldObjectFo
     /// <summary>Its icon's colour, 0xRRGGBB; of no matter with no icon.</summary>
     public uint Colour { get; init; }
 
-    /// <summary>Whether it's by where its objects are from, and not by what they are: the two are shown apart.</summary>
+    /// <summary>
+    /// Whether it's by where its objects are from, and not by what they are: not shown as a folder, but to choose those of
+    /// some places by (<see cref="WorldObjectFilter"/>).
+    /// </summary>
     public bool BySource { get; init; }
+
+    /// <summary>Other words its objects are called by, to find them by: a couch, of the sofas. In lower case, with no accents.</summary>
+    public IReadOnlyList<string> Words { get; init; } = [];
+
+    /// <summary>It with only those of its objects that are in <paramref name="these"/>, and the folders with some; null with none.</summary>
+    public WorldObjectFolder? With(HashSet<WorldObject> these)
+    {
+        WorldObject[] left = [.. objects.Where(these.Contains)];
+        return left.Length == 0 ? null : left.Length == objects.Count ? this
+            : new WorldObjectFolder(name, [.. folders.Select(folder => folder.With(these)).OfType<WorldObjectFolder>()], left)
+            {
+                Icon = Icon, Colour = Colour, BySource = BySource, Words = Words,
+            };
+    }
 
     /// <summary>The names of the files that define its objects (GTA V's YTYPs).</summary>
     public IReadOnlyList<string> Files => field ??= [.. (folders.Count > 0 ? folders.SelectMany(folder => folder.Files)

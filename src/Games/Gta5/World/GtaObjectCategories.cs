@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using HikariHopper.Core;
 
 namespace HikariHopper.Games.Gta5.World;
 
@@ -10,14 +11,15 @@ namespace HikariHopper.Games.Gta5.World;
 /// <remarks>
 /// The table is compressed: how many categories there are and the group and name of each with the names of its kinds, how
 /// many objects, their hashes in order, each as what it adds to the one before, seven bits a byte, and then the category
-/// of each and the kind of each.
+/// of each, the kind of each, and what the model of each is like: 1 for lights, 2 for its own collision, and from 4 up its
+/// size, from one on (<see cref="WorldObjectFilter.SizeOf"/>), nought for one whose model isn't there.
 /// </remarks>
 internal sealed class GtaObjectCategories
 {
     private const string Resource = "HikariHopper.object-categories.bin";
 
     private readonly uint[] hashes;
-    private readonly byte[] categories, kinds;
+    private readonly byte[] categories, kinds, models;
 
     private GtaObjectCategories(BinaryReader reader)
     {
@@ -35,6 +37,7 @@ internal sealed class GtaObjectCategories
             hashes[i] = last += (uint)reader.Read7BitEncodedInt();
         categories = reader.ReadBytes(hashes.Length);
         kinds = reader.ReadBytes(hashes.Length);
+        models = reader.ReadBytes(hashes.Length);
     }
 
     /// <summary>Reads the table: a few milliseconds, for whoever files the objects to keep only as long as it takes.</summary>
@@ -64,4 +67,8 @@ internal sealed class GtaObjectCategories
     /// mod's or a newer update's.
     /// </summary>
     public (int Category, int Kind)? Of(uint hash) => Array.BinarySearch(hashes, hash) is >= 0 and var at ? (categories[at], kinds[at]) : null;
+
+    /// <summary>How large an object's model is and what it has, by its name's hash; none for one it doesn't know, or with no model.</summary>
+    public (int Size, ObjectTraits Traits)? ModelOf(uint hash) => Array.BinarySearch(hashes, hash) is >= 0 and var at && models[at] >> 2 is > 0 and var size
+        ? (size - 1, (ObjectTraits)(models[at] & 3)) : null;
 }

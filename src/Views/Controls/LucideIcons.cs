@@ -48,6 +48,8 @@ public static class LucideIcons
         ["panel-left"] = ["M 5.0 3.0 h 14.0 a 2.0 2.0 0 0 1 2.0 2.0 v 14.0 a 2.0 2.0 0 0 1 -2.0 2.0 h -14.0 a 2.0 2.0 0 0 1 -2.0 -2.0 v -14.0 a 2.0 2.0 0 0 1 2.0 -2.0 Z", "M9 3v18"],
         // HikariHopper's own, drawn on Lucide's grid in its stroke: an arrow circling a cube (orbit), an eye with four
         // arrows (fly), a cube casting its shadow (shadows), a triangle split in two (mesh counts).
+        ["ruler"] = ["M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z", "m14.5 12.5 2-2", "m11.5 9.5 2-2", "m8.5 6.5 2-2", "m17.5 15.5 2-2"],
+        ["list-filter"] = ["M2 5h20", "M6 12h12", "M9 19h6"],
         ["hh-orbit"] = ["M12 8 15.4 9.9v4L12 15.8 8.6 13.9v-4Z", "M8.6 9.9 12 11.8 15.4 9.9M12 11.8v4", "M21.5 12A9.5 9.5 0 1 1 18.72 5.28", "M18.46 2.29 18.72 5.28 15.73 5.02"],
         ["hh-fly"] = ["M7 12s2-3.4 5-3.4 5 3.4 5 3.4-2 3.4-5 3.4S7 12 7 12Z", "M10.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0", "M10.2 4.3 12 2.5 13.8 4.3M10.2 19.7 12 21.5 13.8 19.7M4.3 10.2 2.5 12 4.3 13.8M19.7 10.2 21.5 12 19.7 13.8"],
         // An object and what's written of it; an object in front of another like it; one and the pointer it follows; up to what stands in for one.

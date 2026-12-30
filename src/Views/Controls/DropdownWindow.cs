@@ -223,8 +223,9 @@ internal sealed class DropdownWindow : Window
     /// <summary>
     /// Opens <paramref name="body"/> under <paramref name="anchor"/>, its right edge on the anchor's, or its left edge with
     /// <paramref name="left"/>, <paramref name="gap"/> below it, or above it where the screen ends sooner; none when the anchor isn't in a window.
+    /// It stays against the anchor as <paramref name="body"/> grows, on the side with room for it at its <paramref name="tallest"/>.
     /// </summary>
-    public static DropdownWindow? OpenUnder(Control anchor, Control body, double gap, bool left = false)
+    public static DropdownWindow? OpenUnder(Control anchor, Control body, double gap, bool left = false, double tallest = 0)
     {
         if (TopLevel.GetTopLevel(anchor) is not Window owner)
             return null;
@@ -235,9 +236,14 @@ internal sealed class DropdownWindow : Window
         body.Measure(Size.Infinity);
         double scale = owner.RenderScaling;
         double width = body.DesiredSize.Width + margin.Left + margin.Right, tall = body.DesiredSize.Height;
-        double top = corner.Y + gap * scale, above = corner.Y - (anchor.Bounds.Height + gap + tall) * scale;
-        if (owner.Screens.ScreenFromPoint(corner)?.WorkingArea is { } screen && top + tall * scale > screen.Bottom && above >= screen.Y)
-            top = above;
+        double most = Math.Max(tall, tallest);
+        double top = corner.Y + gap * scale;
+        double Above(double height) => corner.Y - (anchor.Bounds.Height + gap + height) * scale;
+        if (owner.Screens.ScreenFromPoint(corner)?.WorkingArea is { } screen && top + most * scale > screen.Bottom && Above(most) >= screen.Y)
+        {
+            top = Above(tall);
+            body.SizeChanged += (_, e) => dropdown.Position = dropdown.Position.WithY((int)Math.Round(Above(e.NewSize.Height + body.Margin.Top + body.Margin.Bottom) - margin.Top * scale));
+        }
         double x = left ? corner.X - (anchor.Bounds.Width + margin.Left) * scale : corner.X - (width - margin.Right) * scale;
         dropdown.Position = new PixelPoint((int)Math.Round(x), (int)Math.Round(top - margin.Top * scale));
         dropdown.ShowOver(owner);

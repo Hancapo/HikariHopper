@@ -5,8 +5,8 @@ namespace HikariHopper.Games.Gta5.World;
 /// <summary>
 /// GTA V's objects in folders, twice over. By what each is (<see cref="GtaObjectCategories"/>), whatever it's from, the
 /// updates' among the rest: its group, its category and its kind. And by where it's from, as the YTYP that defines it
-/// says: the game's own props, the missions', the interiors', by which one each is, the map's areas' and each update's,
-/// by what's in them again. An object nothing's known of, a mod's say, goes in the last folder of both by its YTYP's name.
+/// says: the game's own props, the missions', the interiors', by which one each is, the map's areas' and each update's.
+/// An object nothing's known of, a mod's say, goes in the last folder of both by its YTYP's name.
 /// </summary>
 internal static class GtaObjectFolders
 {
@@ -171,6 +171,18 @@ internal static class GtaObjectFolders
         return icons;
     }
 
+    /// <summary>The other words the folders by what objects are go by, by their names.</summary>
+    internal static Dictionary<string, string[]> OtherWords()
+    {
+        using Stream file = typeof(GtaObjectFolders).Assembly.GetManifestResourceStream("HikariHopper.object-words.txt")!;
+        using var reader = new StreamReader(file);
+        var words = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        while (reader.ReadLine() is { } line)
+            if (line.Split('=') is [var name, var others])
+                words.Add(name, [.. others.Split(',').Select(other => string.Join(' ', WorldObjectSearch.Words(other)))]);
+        return words;
+    }
+
     private static readonly Dictionary<string, (string Folder, string Name)> ByFile = Named(whole: true);
 
     private static readonly (string Start, (string Folder, string Name) Place)[] ByStart = [.. Named(whole: false).Select(entry => (entry.Key, entry.Value))];
@@ -254,19 +266,10 @@ internal static class GtaObjectFolders
         }
 
         string[] order = [.. categories.Names.Select(name => name.Group).Distinct()];
-        static WorldObjectFolder Looking(string name, IReadOnlyList<WorldObject> inside, bool bySource) =>
-            new(name, [], inside) { Icon = Looks[name].Icon, Colour = Looks[name].Colour, BySource = bySource };
-        // An update's or an area's objects by what they are: the groups alone, as a category of each would have few.
-        // None if they're all of one, which would only say the same again.
-        IReadOnlyList<WorldObjectFolder> Grouped(List<WorldObject> inside)
-        {
-            var found = inside.ToLookup(item => categories.Of(item.Hash) is { } known ? categories.Names[known.Category].Group : Others);
-            return found.Count < 2 ? [] : [.. found.OrderBy(group => Array.IndexOf(order, group.Key) is >= 0 and var at ? at : int.MaxValue)
-                .Select(group => Looking(group.Key, [.. group], true))];
-        }
 
         var folders = new List<WorldObjectFolder>();
         Dictionary<string, string> kindIcons = KindIcons();
+        Dictionary<string, string[]> words = OtherWords();
         // A category's kinds, each in its own icon; what's left of it, in that of all that's left over.
         void AddGroup(string group)
         {
@@ -276,14 +279,15 @@ internal static class GtaObjectFolders
             var inside = new List<WorldObjectFolder>();
             foreach (var (_, name, kinds) in categories.Names.Where(name => name.Group == group && found.ContainsKey(name.Name)))
             {
-                WorldObjectFolder Made(string called, IReadOnlyList<WorldObjectFolder> of, IReadOnlyList<WorldObject> items, string icon) => new(called, of, items) { Icon = icon, Colour = colour };
+                WorldObjectFolder Made(string called, IReadOnlyList<WorldObjectFolder> of, IReadOnlyList<WorldObject> items, string icon, params string[] more) => new(called, of, items) { Icon = icon, Colour = colour, Words = [.. words.GetValueOrDefault(called, []), .. more] };
                 List<WorldObject> own = found[name];
                 WorldObjectFolder[] split = kinds.Length == 0 ? [] : [.. own.GroupBy(item => categories.Of(item.Hash)!.Value.Kind).OrderBy(kind => kind.Key)
                     .Select(kind => (Name: kinds[kind.Key], Items: kind))
                     .Select(kind => Made(kind.Name, [], [.. kind.Items], kindIcons.GetValueOrDefault(kind.Name) ?? (kind.Name.StartsWith(Rest, StringComparison.Ordinal) ? Looks[Others].Icon : icons[name])))];
-                inside.Add(Made(name, split.Length < 2 ? [] : split, own, icons[name]));
+                // With one kind alone, it's that one it's found by.
+                inside.Add(split.Length == 1 ? Made(name, [], own, icons[name], [split[0].Name.ToLowerInvariant(), .. split[0].Words]) : Made(name, split, own, icons[name]));
             }
-            folders.Add(new WorldObjectFolder(group, inside, wholes[group]) { Icon = icon, Colour = colour });
+            folders.Add(new WorldObjectFolder(group, inside, wholes[group]) { Icon = icon, Colour = colour, Words = words.GetValueOrDefault(group, []) });
         }
         void AddSource(string folder, string[] names, string? key = null)
         {
@@ -292,11 +296,10 @@ internal static class GtaObjectFolders
             bool bySource = key is null;
             var (icon, colour, icons) = Looks[folder];
             // In the order given; those it doesn't have after, the updates as they came out and the rest by name.
-            WorldObjectFolder[] inside = folder == Props ? [.. order.Where(found.ContainsKey).Select(group => Looking(group, found[group], bySource))]
-                : [.. found.OrderBy(entry => Array.IndexOf(names, entry.Key) is >= 0 and var at ? at : int.MaxValue)
+            WorldObjectFolder[] inside = folder == Props ? [] : [.. found.OrderBy(entry => Array.IndexOf(names, entry.Key) is >= 0 and var at ? at : int.MaxValue)
                 .ThenBy(entry => folder == Updates ? GtaDlcLevels.OrderOf(entry.Key) : 0)
                 .ThenBy(entry => entry.Key, StringComparer.OrdinalIgnoreCase)
-                .Select(entry => new WorldObjectFolder(entry.Key, folder is Areas or Updates ? Grouped(entry.Value) : [], entry.Value)
+                .Select(entry => new WorldObjectFolder(entry.Key, [], entry.Value)
                 {
                     Icon = icons.GetValueOrDefault(entry.Key, icon), Colour = colour, BySource = bySource,
                 })];

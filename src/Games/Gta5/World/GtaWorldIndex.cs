@@ -228,6 +228,17 @@ internal sealed class GtaWorldIndex : WorldIndex
     // Made the first time the shelf shows them.
     public override IReadOnlyList<WorldObjectFolder> ObjectFolders => objectFolders ??= GtaObjectFolders.Of(Objects);
 
+    // Read the first time the shelf's asked for only some of them, and kept: it's asked of each.
+    private GtaObjectCategories? models;
+
+    public override (int Size, ObjectTraits Traits) TraitsOf(WorldObject item)
+    {
+        var told = base.TraitsOf(item);
+        // One of a mod's has another model than the game's of its name.
+        return !ReferenceEquals(FindGameObject(item.Hash), item) || (models ??= GtaObjectCategories.Read()).ModelOf(item.Hash) is not { } model ? told
+            : (model.Size, model.Traits | told.Traits);
+    }
+
     public override string Fingerprint { get; }
 
     protected override void Close()

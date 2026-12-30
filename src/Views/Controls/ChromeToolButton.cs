@@ -229,6 +229,9 @@ public class ChromeToolButton : Button
         base.OnKeyDown(e);
     }
 
+    /// <summary>Takes a <see cref="Foreground"/> set to the ink it already had from what it's in, which changes nothing it hears of.</summary>
+    internal void TakeInk() => Refresh();
+
     private void NameTip()
     {
         if (ToolTip.GetTip(this) is { } tip && tip != nameTip)
