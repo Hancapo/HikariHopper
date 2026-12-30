@@ -170,6 +170,58 @@ public sealed partial class MapEditingTests
     }
 
     [Fact]
+    public void A_maps_grass_is_drawn_as_it_is_now_in_the_place_of_the_games()
+    {
+        var made = new FiveFury.Ymap.Ymap { Name = new Hash32("field") };
+        foreach (uint of in new[] { Bench.Hash, 7u, Bench.Hash })
+        {
+            var batch = new FiveFury.Ymap.GrassInstanceBatch { ArchetypeName = new Hash32(of), LodDistance = 100 };
+            batch.Instances.Add(new());
+            made.InstancedData.Grass.Add(batch);
+        }
+        byte[] data = made.Write(GameTarget.Legacy);
+        var format = new GtaMapFormat(GameTarget.Legacy);
+        WorldLodNode Game(int index, bool grass) => new(new WorldEntityId(Number("field"), index), null, Bench.Asset, At(0, 0, 0), default, 2, 60, 0, 0) { Grass = grass ? new WorldGrassBatch(index, 1, default, 1) : null };
+        var world = new Wall(Path.GetTempPath(), new WorldLodGraph([Game(0, true), Game(1, true), Game(2, false)]), Bench);
+        MapEdits edits = Edits();
+        EditedMap Open(string name, uint? game, string? file) => edits.Open(name, data, format.Read(data, world.FindObject), world, game, file);
+
+        // A file's: each batch there's something to draw with, and none of the game's own of that map.
+        EditedMap field = Open("field", Number("field"), "field.ymap");
+        edits.Furnish(world);
+        WorldLodNode[] shown = [.. edits.Drawn().Shown.Select(entry => entry.Node)];
+        Assert.Equal([0, 2], shown.Select(node => node.Grass!.BatchIndex));
+        Assert.Equal([0, 1], edits.Drawn().Hidden.Select(id => id.Index).Where(index => index < 2).Order());
+        // The same while nothing changes; changed, only that one is put there again; taken out, or hidden, it's gone.
+        edits.Furnish(world);
+        Assert.Equal(shown, edits.Drawn().Shown.Select(entry => entry.Node));
+        MapPart last = field.Parts[2];
+        object[] near = [.. last.Values];
+        near[1] = 50f;
+        edits.Set(field, last, near);
+        edits.Furnish(world);
+        WorldLodNode[] now = [.. edits.Drawn().Shown.Select(entry => entry.Node)];
+        Assert.Same(shown[0], now[0]);
+        Assert.NotEqual(shown[1].Id, now[1].Id);
+        Assert.Equal([100f, 50f], world.Grass.Values.Select(values => (float)values[1]));
+        edits.Remove(field, last);
+        edits.Furnish(world);
+        Assert.Single(edits.Drawn().Shown);
+        edits.Close(field);
+        edits.Furnish(world);
+        Assert.Empty(world.Grass);
+        Assert.Empty(edits.Drawn().Hidden);
+
+        // One of the game's is drawn by the game until it's changed.
+        field = Open("field", Number("field"), null);
+        edits.Furnish(world);
+        Assert.Empty(world.Grass);
+        edits.Set(field, field.Parts[0], [field.Parts[0].Values[0], 30f, .. field.Parts[0].Values.Skip(2)]);
+        edits.Furnish(world);
+        Assert.Equal((2, 2), (world.Grass.Count, edits.Drawn().Hidden.Count));
+    }
+
+    [Fact]
     public void A_mods_files_change_the_assets_made_of_them_alone()
     {
         string folder = Directory.CreateTempSubdirectory("hikari-assets-").FullName;

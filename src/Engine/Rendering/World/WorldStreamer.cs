@@ -484,7 +484,7 @@ internal sealed class WorldStreamer : IDisposable
     private long placedRevision, selectedPlacedRevision = -1;
 
     private static WorldLodNode Standing(WorldLodNode node, Matrix4x4 at) =>
-        !Matrix4x4.Invert(node.Transform, out Matrix4x4 back) ? node : node with { Transform = at, Center = Vector3.Transform(Vector3.Transform(node.Center, back), at) };
+        node.Grass is not null || !Matrix4x4.Invert(node.Transform, out Matrix4x4 back) ? node : node with { Transform = at, Center = Vector3.Transform(Vector3.Transform(node.Center, back), at) };
 
     // The cut with the user's objects in it: those near enough to be seen are asked for before the world's own, and
     // drawn once they're up.

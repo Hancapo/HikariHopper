@@ -239,7 +239,7 @@ internal sealed class PartRow : LineRow
         icon.Stroke = MapsPanel.InkOf(line.Part.Content);
         label.Text = maps.NameOf(line.Part);
         label.Foreground = picked ? Ui.Theme.Text : Ui.Theme.TextRow;
-        note.Text = line.Part.Note;
+        note.Text = line.Part.Count?.ToString("N0", CultureInfo.CurrentCulture) ?? "";
         Padding = new Thickness(panel.IndentOf(line) + MapsPanel.Leaf - BorderThickness.Left, 0, 0, 0);
         Background = picked ? Ui.Theme.SelectionWash : IsPointerOver ? Ui.Theme.HoverChrome : Brushes.Transparent;
         BorderBrush = picked ? Ui.Theme.SelectionRing : Brushes.Transparent;

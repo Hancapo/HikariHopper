@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Numerics;
 using CommonFury.Hashing;
 using FiveFury.Ymap;
@@ -9,10 +8,8 @@ namespace HikariHopper.Games.Gta5.World;
 /// <summary>What a YMAP has in it besides its entities: how each kind is read, what its fields are, and how it's written.</summary>
 internal static class GtaMapParts
 {
-    /// <summary>The kinds there are.</summary>
-    public static IReadOnlyList<Kind> Kinds { get; } =
-    [
-        new Kind<MloInstanceDef>(MapContent.MloInstances, ymap => ymap.Entities.OfType<MloInstanceDef>(), (ymap, gone) => ymap.Entities.RemoveAll(gone.Contains),
+    private static readonly Kind<MloInstanceDef> Interiors =
+        new(MapContent.MloInstances, ymap => ymap.Entities.OfType<MloInstanceDef>(), (ymap, gone) => ymap.Entities.RemoveAll(gone.Contains),
         [
             new(new("Archetype", PartFieldKind.Name) { Section = "MLO INSTANCE" }, mlo => mlo.ArchetypeName.Value, (mlo, value) => mlo.ArchetypeName = new Hash32((uint)value)),
             new(new("GUID", PartFieldKind.Whole), mlo => mlo.Guid, (mlo, value) => mlo.Guid = (uint)value),
@@ -43,8 +40,10 @@ internal static class GtaMapParts
         {
             InteriorOf = values => new MapInterior((uint)values[0], (Vector3)values[2], (Quaternion)values[3], (float)values[4], (IReadOnlyList<uint>)values[8]),
             Kept = mlo => mlo.Parent.Kind == EntityParentKind.None ? null : "a low-detail model stands in for it from afar",
-        },
-        new Kind<GrassInstanceBatch>(MapContent.GrassBatches, ymap => ymap.InstancedData.Grass, (ymap, gone) => ymap.InstancedData.Grass.RemoveAll(gone.Contains),
+        };
+
+    private static readonly Kind<GrassInstanceBatch> Grass =
+        new(MapContent.GrassBatches, ymap => ymap.InstancedData.Grass, (ymap, gone) => ymap.InstancedData.Grass.RemoveAll(gone.Contains),
         [
             new(new("Archetype", PartFieldKind.Name) { Section = "GRASS BATCH" }, batch => batch.ArchetypeName.Value, (batch, value) => batch.ArchetypeName = new Hash32((uint)value)),
             new(new("LOD Distance", PartFieldKind.Number) { Unit = " m", Limits = (0, 8191), Tip = "How far it’s seen from." }, batch => (float)batch.LodDistance, (batch, value) => batch.LodDistance = (uint)MathF.Round((float)value)),
@@ -57,9 +56,22 @@ internal static class GtaMapParts
         ])
         {
             Box = batch => new(batch.Bounds.Minimum, batch.Bounds.Maximum),
-            Note = batch => batch.Instances.Count.ToString("N0", CultureInfo.CurrentCulture),
-        },
-    ];
+            Count = batch => batch.Instances.Count,
+        };
+
+    /// <summary>The kinds there are.</summary>
+    public static IReadOnlyList<Kind> Kinds { get; } = [Interiors, Grass];
+
+    /// <summary>A batch of grass as its fields now are, without its plants.</summary>
+    public static GrassInstanceBatch Batch(MapPart part)
+    {
+        var batch = new GrassInstanceBatch { Bounds = new(part.Box.Min, part.Box.Max) };
+        Give(batch, part.Values);
+        return batch;
+    }
+
+    /// <summary>Gives a batch of grass what's in the fields of one.</summary>
+    public static void Give(GrassInstanceBatch batch, IReadOnlyList<object> values) => Grass.Give(batch, values);
 
     /// <summary>A kind of thing a YMAP has in it.</summary>
     internal abstract class Kind(MapContent content)
@@ -85,7 +97,7 @@ internal static class GtaMapParts
 
         public Func<T, MapBox>? Box { get; init; }
 
-        public Func<T, string>? Note { get; init; }
+        public Func<T, int>? Count { get; init; }
 
         public Func<T, string?>? Kept { get; init; }
 
@@ -96,9 +108,15 @@ internal static class GtaMapParts
             {
                 Named = values => (uint)values[named],
                 Box = Box?.Invoke(item) ?? default,
-                Note = Note?.Invoke(item) ?? "",
+                Count = Count?.Invoke(item),
                 Kept = Kept?.Invoke(item),
             });
+        }
+
+        public void Give(T item, IReadOnlyList<object> values)
+        {
+            foreach (var (field, value) in fields.Zip(values))
+                field.Set?.Invoke(item, value);
         }
 
         public override Action<IEnumerable<MapPart>, IEnumerable<MapPart>> Writing(Ymap ymap)

@@ -110,8 +110,8 @@ internal sealed class MapPart
     /// <summary>Where it is, for one whose place doesn't change.</summary>
     public MapBox Box { get; init; }
 
-    /// <summary>What's said beside its name: how many plants.</summary>
-    public string Note { get; init; } = "";
+    /// <summary>How many things are in it: a batch's plants. None for one that's a thing itself.</summary>
+    public int? Count { get; init; }
 
     /// <summary>What keeps it from being deleted, as it's said; null for nothing.</summary>
     public string? Kept { get; init; }
