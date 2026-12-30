@@ -19,7 +19,7 @@ internal sealed class WorldObjectFolder(string name, IReadOnlyList<WorldObjectFo
     public uint Colour { get; init; }
 
     /// <summary>The names of the files that define its objects (GTA V's YTYPs).</summary>
-    public IReadOnlyList<string> Files { get; } = [.. (folders.Count > 0 ? folders.SelectMany(folder => folder.Files)
+    public IReadOnlyList<string> Files => field ??= [.. (folders.Count > 0 ? folders.SelectMany(folder => folder.Files)
         : objects.Select(item => item.Source).Distinct().Select(Path.GetFileName).OfType<string>().Where(file => file.Length > 0))
         .Distinct().Order(StringComparer.Ordinal)];
 }

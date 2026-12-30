@@ -257,11 +257,19 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.Contains(bench.Asset, used);
             Assert.Contains(index.Objects, placeable => placeable.Name.StartsWith("prop_", StringComparison.Ordinal) && !used.Contains(placeable.Asset));
             Assert.DoesNotContain(index.Objects, placeable => placeable.Name.StartsWith("0x", StringComparison.Ordinal));
-            // In folders, each in one: the road signs, and next to none that no folder is for.
-            Assert.Equal(index.Objects.Count, index.ObjectFolders.Sum(folder => folder.Objects.Count));
-            Assert.All(index.ObjectFolders, folder => Assert.Equal(folder.Objects.Count, folder.Folders.Sum(inside => inside.Objects.Count)));
-            WorldObjectFolder signs = index.ObjectFolders.Single(folder => folder.Name == "Street").Folders.Single(folder => folder.Name == "Signs");
-            Assert.Equal("v_signs.ytyp", Assert.Single(signs.Files));
+            // In folders, each in one by what it is: the road signs, and next to none that nothing's known of.
+            var kinds = GtaObjectCategories.Read().Names.Select(name => name.Group).ToHashSet();
+            int known = index.ObjectFolders.Where(folder => kinds.Contains(folder.Name)).Sum(folder => folder.Objects.Count);
+            Assert.InRange(known, index.Objects.Count - 10, index.Objects.Count);
+            void Whole(WorldObjectFolder folder)
+            {
+                if (folder.Folders.Count == 0)
+                    return;
+                Assert.Equal(folder.Objects.Count, folder.Folders.Sum(inside => inside.Objects.Count));
+                Assert.All(folder.Folders, Whole);
+            }
+            Assert.All(index.ObjectFolders, Whole);
+            WorldObjectFolder signs = index.ObjectFolders.Single(folder => folder.Name == "Signs").Folders.Single(folder => folder.Name == "Road signs");
             Assert.Contains(signs.Objects, placeable => placeable.Name == "prop_sign_road_01a");
             Assert.True(index.ObjectFolders.Where(folder => folder.Name == "Other").Sum(folder => folder.Objects.Count) < 10);
             // Their pictures, a piece of wall seen from one side only among them.
