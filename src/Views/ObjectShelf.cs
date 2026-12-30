@@ -27,9 +27,9 @@ namespace HikariHopper.Views;
 internal sealed class ObjectShelf : Border
 {
     internal const string Title = "Asset Browser";
+
+    /// <summary>About how wide a tile is: a row's share its width, a little more or less each.</summary>
     internal const double TileWidth = 118;
-    internal const double PictureHeight = 98;
-    internal const double MinTileHeight = 132;
 
     /// <summary>The least height it's shown at, its margins included: one row of objects.</summary>
     internal const double LeastHeight = 200;
@@ -131,7 +131,8 @@ internal sealed class ObjectShelf : Border
             Focusable = true,
             FocusAdorner = null,
             Background = Brushes.Transparent,
-            Margin = new Thickness(6, 0),
+            // As far from the divider as the scroll bar's gutter keeps it from the other edge.
+            Margin = new Thickness(Ui.Theme.ScrollbarWidth, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Top,
             ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
             ItemTemplate = new FuncDataTemplate<ObjectTileRow>((_, _) => new ObjectTileStrip(), supportsRecycling: true),
@@ -357,22 +358,32 @@ internal sealed class ObjectShelf : Border
     // The objects found in rows as wide as the shelf, wrapped again as that many more or fewer fit.
     private void Wrap()
     {
-        int fit = Math.Max(1, (int)((scroller.Bounds.Width - list.Margin.Left - Ui.Theme.ScrollbarWidth) / TileWidth));
+        int fit = Math.Max(1, (int)Math.Round((scroller.Bounds.Width - list.Margin.Left - Ui.Theme.ScrollbarWidth) / TileWidth));
         if (fit == columns)
             return;
-        // Captions can take several lines. Keep the first visible object in the top row when reflowing.
+        // Captions can take several lines. Keep the first row that is mostly in sight at the top when reflowing.
         int first = columns == 0 ? 0 : list.GetRealizedContainers()
-            .Where(row => row.Bounds.Bottom > scroller.Offset.Y).Select(list.IndexFromContainer).DefaultIfEmpty(0).Min() * columns;
+            .Where(row => row.Bounds.Center.Y > scroller.Offset.Y).Select(list.IndexFromContainer).DefaultIfEmpty(0).Min() * columns;
         columns = fit;
         list.ItemsSource = Enumerable.Range(0, (found.Count + fit - 1) / fit).Select(row => new ObjectTileRow(found, row * fit, fit)).ToArray();
-        if (first > 0)
+        if (first == 0)
+            return;
+        // Once this layout, which gave the shelf its new width, is over: another can't be made in it. Before a frame's drawn.
+        Dispatcher.UIThread.Post(() =>
         {
+            if (columns != fit)
+                return;
             UpdateLayout();
             int row = first / fit;
             list.ScrollIntoView(row);
-            if (list.ContainerFromIndex(row) is { } container)
+            // The list guesses where a row is from the height of those it has, which goes with their width: its guess
+            // moves as it lays the rows out there.
+            for (int i = 0; i < 4 && list.ContainerFromIndex(row) is { } container && Math.Abs(container.Bounds.Top - scroller.Offset.Y) >= 1; i++)
+            {
                 wheel.ScrollTo(container.Bounds.Top);
-        }
+                UpdateLayout();
+            }
+        }, DispatcherPriority.Send);
     }
 
     /// <summary>
@@ -521,14 +532,9 @@ internal sealed class ObjectShelf : Border
 /// <summary>A row of the shelf: some of the objects found, from one on.</summary>
 internal sealed record ObjectTileRow(IReadOnlyList<WorldObject> Found, int First, int Columns);
 
-/// <summary>A row's tiles, which others' objects take the place of as the shelf scrolls.</summary>
-internal sealed class ObjectTileStrip : StackPanel
+/// <summary>A row's tiles, as wide as it between them, which others' objects take the place of as the shelf scrolls.</summary>
+internal sealed class ObjectTileStrip : Panel
 {
-    public ObjectTileStrip()
-    {
-        Orientation = Orientation.Horizontal;
-    }
-
     /// <summary>Those with an object: a last row can be short.</summary>
     public IEnumerable<ObjectTile> Tiles => Children.OfType<ObjectTile>().Where(tile => tile.IsVisible);
 
@@ -546,6 +552,45 @@ internal sealed class ObjectTileStrip : StackPanel
             Children[i].DataContext = item;
         }
     }
+
+    // A short last row's tiles are as wide as the others'.
+    private int Columns => (DataContext as ObjectTileRow)?.Columns ?? 1;
+
+    private double Share(double width) => width / Columns;
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        // The list measures a row it's to scroll to with no width of its own.
+        double width = double.IsFinite(availableSize.Width) ? availableSize.Width : Columns * ObjectShelf.TileWidth, height = 0;
+        foreach (Control tile in Children)
+        {
+            tile.Measure(new Size(Share(width), double.PositiveInfinity));
+            height = Math.Max(height, tile.DesiredSize.Height);
+        }
+        return new Size(width, height);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        double share = Share(finalSize.Width);
+        for (int i = 0; i < Children.Count; i++)
+        {
+            double left = Math.Round(i * share);
+            Children[i].Arrange(new Rect(left, 0, Math.Round((i + 1) * share) - left, finalSize.Height));
+        }
+        return finalSize;
+    }
+}
+
+/// <summary>The place of an object's picture: as high as its width makes it, a little less than square.</summary>
+internal sealed class ObjectPictureFrame : Border
+{
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        double height = Math.Round(availableSize.Width * 0.925);
+        base.MeasureOverride(availableSize.WithHeight(height));
+        return new Size(0, height);
+    }
 }
 
 /// <summary>An object on the shelf: its picture over its name, ringed as the app's picked rows are when it's the one picked.</summary>
@@ -554,7 +599,7 @@ internal sealed class ObjectTile : Border
     // What's behind the objects in their pictures, for a tile whose own isn't there yet.
     private static readonly IBrush Empty = new SolidColorBrush(Color.FromRgb(0x6C, 0x6E, 0x85)).ToImmutable();
 
-    private readonly Border picture = new() { Height = ObjectShelf.PictureHeight, CornerRadius = Ui.Theme.InnerCorner, Background = Empty };
+    private readonly ObjectPictureFrame picture = new() { CornerRadius = Ui.Theme.InnerCorner, Background = Empty };
 
     private readonly TextBlock label = new()
     {
@@ -562,6 +607,7 @@ internal sealed class ObjectTile : Border
         FontSize = Ui.Theme.SmallFontSize,
         TextWrapping = TextWrapping.Wrap,
         LineHeight = 12,
+        MinHeight = 22,
         Margin = new Thickness(1, 4, 1, 0),
     };
 
@@ -587,8 +633,6 @@ internal sealed class ObjectTile : Border
 
     public ObjectTile()
     {
-        Width = ObjectShelf.TileWidth;
-        MinHeight = ObjectShelf.MinTileHeight;
         Padding = new Thickness(5, 3);
         BorderThickness = new Thickness(1);
         CornerRadius = Ui.Theme.ItemCorner;
