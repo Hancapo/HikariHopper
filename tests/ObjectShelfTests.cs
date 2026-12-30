@@ -23,7 +23,7 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         public readonly HashSet<uint> Read = [];
 
         public override IReadOnlyList<WorldObject> Objects { get; } = [.. names.Order(StringComparer.Ordinal).Select((name, i) =>
-            new WorldObject((uint)i + 1, name, new WorldAssetKey((uint)i + 1, name.Contains("broken", StringComparison.Ordinal) ? (byte)3 : (byte)2), 1,
+            new WorldObject((uint)i + 1, name, new WorldAssetKey((uint)i + 1, name.Contains("broken", StringComparison.Ordinal) ? (byte)3 : (byte)2), name.Contains("palm", StringComparison.Ordinal) ? 6 : 1,
                 $"x64/props.rpf/v_{name.Split('_')[1]}.ytyp"))];
 
         // The benches and the signs in Street, the palms in Nature.
@@ -32,10 +32,21 @@ public sealed class ObjectShelfTests : ExplorerTestBase
             Of("Street", ("Seating", "bench"), ("Signs", "sign")),
             Of("Nature", ("Palms", "palm")),
             .. BySource ? [new WorldObjectFolder("DLC", [], [.. Objects.Take(1)]) { BySource = true }] : Array.Empty<WorldObjectFolder>(),
+            .. Places ? Placed() : [],
         ];
 
         // Whether its folders are by where its objects are from too.
         public static bool BySource;
+
+        // Or by more places: the benches are the base game's, the palms Heists' and the signs Bikers'.
+        public static bool Places;
+
+        private IEnumerable<WorldObjectFolder> Placed()
+        {
+            WorldObject[] Those(string word) => [.. Objects.Where(item => item.Name.Contains(word, StringComparison.Ordinal))];
+            yield return new WorldObjectFolder("Base game props", [], Those("bench")) { BySource = true };
+            yield return new WorldObjectFolder("DLC", [new("Heists", [], Those("palm")) { BySource = true }, new("Bikers", [], Those("sign")) { BySource = true }], [.. Those("palm"), .. Those("sign")]) { BySource = true, Updates = true };
+        }
 
         private WorldObjectFolder Of(string name, params (string Name, string Word)[] folders) => new(name,
             [.. folders.Select(folder => new WorldObjectFolder(folder.Name, [], [.. Objects.Where(item => item.Name.Contains(folder.Word, StringComparison.Ordinal))]))],
@@ -337,7 +348,7 @@ public sealed class ObjectShelfTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void Its_folders_open_and_show_their_objects_and_the_search_looks_in_the_one_picked()
+    public void Its_folders_open_and_show_their_objects()
     {
         WorldToolSettings.Objects = true;
         var (window, _, world) = Open(Many, out _);
@@ -364,10 +375,6 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         Click("Signs", 60);
         Assert.Equal("prop_broken_sign", Assert.Single(shelf.Found).Name);
         Assert.Equal("v_broken.ytyp · 1", shelf.Counted);
-        Assert.Equal("Search in Signs", shelf.Search.PlaceholderText);
-        shelf.Search.Text = "palm";
-        Assert.Equal("No object in Signs is called “palm”", shelf.Nothing);
-        shelf.Search.Text = "";
 
         // The arrow keys: up the folders, closing the one they're in, to all of them; Enter to the objects.
         window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
@@ -392,6 +399,140 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         Assert.Null(folders.Picked);
         Assert.Equal(Many.Length, shelf.Found.Count);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Its_search_is_of_every_object_and_leaves_the_folders_with_some_open_on_what_it_is()
+    {
+        WorldToolSettings.Objects = true;
+        var (window, _, world) = Open(["prop_bench_01", "prop_bench_02", "prop_broken_sign", "prop_palm_01", "ap1_seat"], out _);
+        ObjectShelf shelf = world.Shelf;
+        ObjectFolderTree folders = shelf.Folders;
+        string[] Lines() => [.. folders.Lines.Select(line => $"{new string('-', line.Depth)}{line.Name} {line.Count}")];
+        folders.Pick(folders.Lines.Single(line => line.Name == "Nature"));
+        Assert.Equal("prop_palm_01", Assert.Single(shelf.Found).Name);
+
+        // By what they are and by name, wherever they are; the folder it's of is open, its name marked.
+        shelf.Search.Text = "seat";
+        TestWait.Pump(50);
+        Assert.Equal(["ap1_seat", "prop_bench_01", "prop_bench_02"], shelf.Found.Select(item => item.Name));
+        Assert.Equal(["All objects 3", "Street 2", "-Seating 2"], Lines());
+        Assert.Null(folders.Picked);
+        TextBlock Label(int row) => folders.Rows.Single(each => each.Line == folders.Lines[row]).GetVisualDescendants().OfType<TextBlock>().First();
+        string Marked(TextBlock label) => string.Join("|", label.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Where(run => run.Background is not null).Select(run => run.Text));
+        string Said(ObjectFolderRow row) => string.Concat(row.GetVisualDescendants().OfType<TextBlock>().SelectMany(text => text.Text is { Length: > 0 } said ? [said] : text.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(run => run.Text!)));
+        Assert.Contains("All results", Said(folders.Rows.Single(row => row.Line!.Folder is null)));
+        ObjectFolderRow seating = folders.Rows.Single(row => row.Line!.Name == "Seating");
+        Assert.Contains("Seating", Said(seating));
+        Assert.Contains("Seat", seating.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Inlines is null ? "" : Marked(text)));
+
+        // One of the folders found narrows it, and stays as more is typed.
+        folders.Pick(folders.Lines[2]);
+        Assert.Equal(["prop_bench_01", "prop_bench_02"], shelf.Found.Select(item => item.Name));
+        shelf.Search.Text = "seat 02";
+        Assert.Equal(("Seating", "prop_bench_02"), (folders.Picked!.Name, Assert.Single(shelf.Found).Name));
+        // With nothing looked for any more, it's still the one picked, among all of them.
+        shelf.Search.Text = "";
+        Assert.Equal(["All objects 5", "Favourites 0", "Street 3", "-Seating 2", "-Signs 1", "Nature 1"], Lines());
+        Assert.Equal(("Seating", 2), (folders.Picked!.Name, shelf.Found.Count));
+        // With none picked of those found, the one before is again, and the folders as they were.
+        shelf.Search.Text = "palm";
+        Assert.Equal(["All objects 1", "Nature 1", "-Palms 1"], Lines());
+        shelf.Search.Text = "";
+        Assert.Equal(["All objects 5", "Favourites 0", "Street 3", "-Seating 2", "-Signs 1", "Nature 1"], Lines());
+        Assert.Equal("Seating", folders.Picked!.Name);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Its_filters_leave_the_objects_of_a_size_with_what_they_have_from_where_theyre_wanted()
+    {
+        WorldToolSettings.Objects = true;
+        Stocked.Places = true;
+        try
+        {
+            var (window, _, world) = Open(["prop_bench_01", "prop_bench_02", "prop_broken_sign", "prop_palm_01", "prop_palm_02"], out _);
+            ObjectShelf shelf = world.Shelf;
+            ObjectFilterBar bar = shelf.Filters;
+            string[] Names() => [.. shelf.Found.Select(item => item.Name)];
+            string[] Lines() => [.. shelf.Folders.Lines.Select(line => $"{line.Name} {line.Count}")];
+            void Click(Control on, double x, Window at)
+            {
+                Point to = on.TranslatePoint(new Point(x, on.Bounds.Height / 2), at)!.Value;
+                at.MouseMove(to);
+                at.MouseDown(to, MouseButton.Left);
+                at.MouseUp(to, MouseButton.Left);
+                TestWait.Pump(30);
+            }
+            ObjectFilterRow Row(ObjectFilterButton button, string name) => button.Rows!.All.Single(row => row.Label == name);
+            void Choose(ObjectFilterButton button, string name) => Click(Row(button, name), 60, (Window)TopLevel.GetTopLevel(button.Rows!)!);
+            string[] Counts(ObjectFilterButton button) => [.. button.Rows!.All.Select(row => $"{row.Label} {row.Counted}")];
+
+            // By size: the palms are the large ones. The counts in the folders are of what's left.
+            Click(bar.BySize, 20, window);
+            Assert.Equal([0, 3, 2, 0, 0], bar.BySize.Rows!.All.Select(row => int.Parse(row.Counted!)));
+            bar.BySize.Rows.All[2].Turn();
+            Assert.Equal(["prop_palm_01", "prop_palm_02"], Names());
+            Assert.Equal(["All objects 2", "Favourites 0", "Nature 2"], Lines());
+            Assert.NotNull(bar.BySize.Says);
+            bar.BySize.Rows.All[1].Turn();
+            Assert.Equal(5, Names().Length);
+            Assert.Contains("–", bar.BySize.Says);
+            bar.BySize.Toggle();
+            TestWait.Pump(30);
+            // Its cross lets go of it.
+            Click(bar.BySize, bar.BySize.Bounds.Width - 12, window);
+            Assert.Equal((null, true), (bar.BySize.Says, bar.Filter.IsEmpty));
+
+            // By what they have.
+            Click(bar.ByTrait, 20, window);
+            Choose(bar.ByTrait, "Pieces that break or move");
+            Assert.Equal("prop_broken_sign", Assert.Single(shelf.Found).Name);
+            Choose(bar.ByTrait, "Lights");
+            Assert.Equal("No object gets through the filters", shelf.Nothing);
+            bar.ByTrait.Toggle();
+            TestWait.Pump(30);
+            bar.Clear();
+            Assert.Equal((5, null), (Names().Length, shelf.Nothing));
+
+            // By where they're from, each update by itself or all of them at once.
+            Click(bar.BySource, 20, window);
+            Assert.Equal(["Base game props 2", "DLC 3", "Heists 2", "Bikers 1"], Counts(bar.BySource));
+            Choose(bar.BySource, "Bikers");
+            Assert.Equal(["prop_bench_01", "prop_bench_02", "prop_palm_01", "prop_palm_02"], Names());
+            Assert.Null(Row(bar.BySource, "DLC").IsOn());
+            // What's left out is still counted, to know what it would bring.
+            Assert.Equal("Bikers 1", Counts(bar.BySource)[3]);
+            Assert.Equal("2 sources", bar.BySource.Says);
+            Row(bar.BySource, "Heists").Only!();
+            Assert.Equal(("Heists", 2), (bar.BySource.Says, Names().Length));
+            Assert.True(Row(bar.BySource, "Heists").IsOnly!());
+            Row(bar.BySource, "DLC").Only!();
+            Assert.Equal(("DLC", 3), (bar.BySource.Says, Names().Length));
+            Row(bar.BySource, "DLC").Only!();
+            Assert.Null(bar.BySource.Says);
+            Choose(bar.BySource, "DLC");
+            Assert.Equal(("Base game props", 2), (bar.BySource.Says, Names().Length));
+            bar.BySource.Toggle();
+            TestWait.Pump(30);
+
+            // With something looked for too; and the button in the empty shelf lets go of the filters.
+            shelf.Search.Text = "palm";
+            Assert.Equal("Nothing called “palm” gets through the filters", shelf.Nothing);
+            bar.Clear();
+            Assert.Equal(["prop_palm_01", "prop_palm_02"], Names());
+
+            // With little room, the count goes first and then their names.
+            Assert.False(bar.BySize.Compact);
+            window.Width = 620;
+            TestWait.Pump(50);
+            Assert.True(bar.TranslatePoint(new Point(bar.Bounds.Width, 0), shelf)!.Value.X <= shelf.Bounds.Width);
+            window.Close();
+        }
+        finally
+        {
+            Stocked.Places = false;
+        }
     }
 
     [AvaloniaFact]
@@ -482,7 +623,7 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         Assert.Null(shelf.Picked);
         Assert.Equal(12, shelf.Found.Count);
         shelf.Search.Text = "nothing like it";
-        Assert.Equal("No object is called “nothing like it”", shelf.Nothing);
+        Assert.Equal("No object or category is called “nothing like it”", shelf.Nothing);
         // Escape clears the search, then gives the world the keyboard.
         shelf.Search.Focus();
         window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
@@ -675,10 +816,41 @@ public sealed class ObjectShelfTests : ExplorerTestBase
     {
         WorldObject[] objects = [.. new[] { "ap1_repalmed", "dt1_palm_row", "palm_big", "plant_palm_01", "prop_bench", "prop_palm_fan", "prop_pot_palm" }
             .Select((name, i) => new WorldObject((uint)i, name, default, 1))];
-        IEnumerable<string> Names(string text) => WorldObjectSearch.Find(objects, text).Select(item => item.Name);
+        IEnumerable<string> Names(string text) => WorldObjectSearch.Find(objects, WorldObjectSearch.Words(text)).Select(item => item.Name);
         Assert.Equal(["prop_palm_fan", "palm_big", "prop_pot_palm", "dt1_palm_row", "plant_palm_01", "ap1_repalmed"], Names("palm"));
         Assert.Equal(["prop_palm_fan"], Names(" PALM  fan "));
         Assert.Equal(["prop_bench", "prop_palm_fan", "prop_pot_palm", "ap1_repalmed", "dt1_palm_row", "palm_big", "plant_palm_01"], Names(""));
         Assert.Equal(["prop_palm_fan"], Names("prop_palm"));
+    }
+
+    [Fact]
+    public void Objects_are_found_by_what_they_are_too_the_deepest_folder_called_by_it()
+    {
+        WorldObject[] objects = [.. new[] { "prop_couch_01", "v_sofa_02", "prop_gate_01", "prop_shutter_01", "prop_dumpster", "ap1_cabin", "prop_isofast" }.Select((name, i) => new WorldObject((uint)i, name, default, 1))];
+        WorldObjectFolder Of(string name, int[] these, params WorldObjectFolder[] inside) => new(name, inside, [.. these.Select(at => objects[at])]);
+        WorldObjectFolder[] folders =
+        [
+            Of("Furniture", [0, 1], new WorldObjectFolder("Sofas", [], [objects[0], objects[1]]) { Words = ["couches", "sillones"] }),
+            Of("Doors and gates", [2, 3], Of("Garage doors", [3]), Of("Gates", [2])),
+            Of("Bins", [4], Of("Street bins", []), Of("Dumpsters", [4])),
+        ];
+        IEnumerable<string> Names(string text)
+        {
+            string[] words = WorldObjectSearch.Words(text);
+            return WorldObjectSearch.Find(objects, words, [.. words.Select(word => WorldObjectSearch.Look(folders, word))]).Select(item => item.Name);
+        }
+        // Those with it in their names, then those that are it, then those with it by chance.
+        Assert.Equal(["v_sofa_02", "prop_couch_01", "prop_isofast"], Names("sofa"));
+        // By the other words it goes by, in any number, with no need of the accent.
+        Assert.Equal(["prop_couch_01", "v_sofa_02"], Names("couch"));
+        Assert.Equal(["prop_couch_01", "v_sofa_02"], Names("Sillón"));
+        // The garage doors, not the gates beside them; and all the bins, being called just that.
+        Assert.Equal(["prop_shutter_01"], Names("door"));
+        Assert.Equal(["prop_dumpster", "ap1_cabin"], Names("bin"));
+        // Each word by its name or by what it is.
+        Assert.Equal(["prop_couch_01"], Names("sofa 01"));
+        Assert.Equal(["Furniture"], WorldObjectSearch.Look(folders, "sofa").Over);
+        // The start of a word, all of a short one.
+        Assert.Equal([0, -1, 7, 0, -1], new[] { WorldObjectSearch.At("Sofas", "sof"), WorldObjectSearch.At("Cabins", "bin"), WorldObjectSearch.At("Garage doors", "door"), WorldObjectSearch.At("TVs", "tv"), WorldObjectSearch.At("Tvshow", "tv") });
     }
 }

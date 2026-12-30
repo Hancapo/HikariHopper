@@ -21,6 +21,23 @@ internal sealed class WorldObjectFolder(string name, IReadOnlyList<WorldObjectFo
     /// <summary>Whether it's by where its objects are from, and not by what they are: the two are shown apart.</summary>
     public bool BySource { get; init; }
 
+    /// <summary>Whether its folders are the game's updates, each to be shown or not by itself.</summary>
+    public bool Updates { get; init; }
+
+    /// <summary>Other words its objects are called by, to find them by: a couch, of the sofas. In lower case, with no accents.</summary>
+    public IReadOnlyList<string> Words { get; init; } = [];
+
+    /// <summary>It with only those of its objects that are in <paramref name="these"/>, and the folders with some; null with none.</summary>
+    public WorldObjectFolder? With(HashSet<WorldObject> these)
+    {
+        WorldObject[] left = [.. objects.Where(these.Contains)];
+        return left.Length == 0 ? null : left.Length == objects.Count ? this
+            : new WorldObjectFolder(name, [.. folders.Select(folder => folder.With(these)).OfType<WorldObjectFolder>()], left)
+            {
+                Icon = Icon, Colour = Colour, BySource = BySource, Updates = Updates, Words = Words,
+            };
+    }
+
     /// <summary>The names of the files that define its objects (GTA V's YTYPs).</summary>
     public IReadOnlyList<string> Files => field ??= [.. (folders.Count > 0 ? folders.SelectMany(folder => folder.Files)
         : objects.Select(item => item.Source).Distinct().Select(Path.GetFileName).OfType<string>().Where(file => file.Length > 0))

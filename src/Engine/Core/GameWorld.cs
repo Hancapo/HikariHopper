@@ -481,6 +481,14 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     /// <summary>Those objects in folders, by what they're for or where they're from; none for a game whose objects aren't listed.</summary>
     public virtual IReadOnlyList<WorldObjectFolder> ObjectFolders => [];
 
+    /// <summary>
+    /// How large one of its objects is, as <see cref="WorldObjectFilter.SizeOf"/> has it, and what it has, as far as that's
+    /// known without reading its model.
+    /// </summary>
+    public virtual (int Size, ObjectTraits Traits) TraitsOf(WorldObject item) =>
+        // About its longest side, of the sphere around it.
+        (WorldObjectFilter.SizeOf(item.Radius * 1.5f), (KindOf(item.Asset) == ObjectModelKind.Fragment ? ObjectTraits.Breaks : 0) | (item.TimeFlags != WorldTimeFlags.AllHours ? ObjectTraits.Hours : 0));
+
     /// <summary>What the index was made from (<see cref="GameWorld.Fingerprint(string, string)"/>), for what else is kept of it; empty for none.</summary>
     public virtual string Fingerprint => "";
 

@@ -13,6 +13,7 @@
     <EmbeddedResource Include="Assets/keys.bin" LogicalName="HikariHopper.keys.bin" />
     <EmbeddedResource Include="Assets/object-categories.bin" LogicalName="HikariHopper.object-categories.bin" />
     <EmbeddedResource Include="Assets/object-kind-icons.txt" LogicalName="HikariHopper.object-kind-icons.txt" />
+    <EmbeddedResource Include="Assets/object-words.txt" LogicalName="HikariHopper.object-words.txt" />
     <!-- Shader manifest and renderer data. ShaderPack.targets embeds the compiled shaders. -->
     <EmbeddedResource Include="Shaders/modules.txt" LogicalName="HikariHopper.Shaders.modules.txt" />
     <EmbeddedResource Include="Shaders/*.json" LogicalName="HikariHopper.Shaders.Gta5/%(Filename)%(Extension)" />

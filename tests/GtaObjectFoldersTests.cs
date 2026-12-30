@@ -96,6 +96,36 @@ public sealed class GtaObjectFoldersTests
         Assert.Empty(GtaObjectFolders.Of([Made("prop_bench_01a", "dlc_mpheist3:/x64/a.ytyp"), Made("prop_bin_01a", "dlc_mpheist3:/x64/a.ytyp")])
             .Single(folder => folder.Name == "DLC").Folders[0].Folders);
 
+    [Theory]
+    [InlineData("couch", "prop_couch_01", "v_res_tre_sofa")]
+    [InlineData("trash", "prop_dumpster_01a", "prop_rub_binbag_01")]
+    [InlineData("puerta", "prop_cs4_05_tdoor", "prop_gate_farm_01a")]
+    public void An_object_is_found_by_the_other_words_for_what_it_is(string word, params string[] names)
+    {
+        IReadOnlyList<WorldObjectFolder> folders = GtaObjectFolders.Of([.. names.Append("prop_bench_01a").Append("prop_traffic_01a").Select(name => Made(name))]);
+        Assert.Equal(names.Order(), WorldObjectSearch.Look(folders.Where(folder => !folder.BySource), word).Objects.Select(item => item.Name).Order());
+    }
+
+    [Fact]
+    public void The_other_words_are_of_folders_there_are()
+    {
+        var names = GtaObjectCategories.Read().Names;
+        string[] folders = [.. names.Select(name => name.Group), .. names.Select(name => name.Name), .. names.SelectMany(name => name.Kinds)];
+        Dictionary<string, string[]> words = GtaObjectFolders.OtherWords();
+        Assert.Empty(words.Keys.Except(folders));
+        Assert.All(words.Values.SelectMany(others => others), word => Assert.True(word.Length > 1 && word.All(letter => char.IsAscii(letter)), word));
+    }
+
+    [Fact]
+    public void The_table_says_how_large_models_are_and_what_they_have()
+    {
+        GtaObjectCategories table = GtaObjectCategories.Read();
+        (int, ObjectTraits)? Of(string name) => table.ModelOf(new CommonFury.Hashing.Hash32(name).Value);
+        Assert.Equal((2, ObjectTraits.Lights | ObjectTraits.Collision), Of("prop_streetlight_01"));
+        Assert.Equal((2, ObjectTraits.Collision), Of("prop_bench_01a"));
+        Assert.Null(Of("a_mods_own_bench"));
+    }
+
     [Avalonia.Headless.XUnit.AvaloniaFact]
     public void Every_folder_has_an_icon()
     {
