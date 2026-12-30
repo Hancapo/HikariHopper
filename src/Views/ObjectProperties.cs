@@ -305,7 +305,7 @@ internal sealed class ObjectProperties : Border
                 Check(flag);
         }
         if (!exact && known.Places.Count > 0)
-            flagRows.Children.Add(Caption("Where it shows"));
+            flagRows.Children.Add(Caption("Visibility"));
         foreach (MapFlagPlace place in exact ? [] : known.Places)
         {
             var choice = new SegmentedSwitch

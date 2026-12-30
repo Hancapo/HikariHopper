@@ -48,7 +48,7 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
             new("Mirrors", (uint)YmapEntityFlags.DontRenderInMirrorReflections, (uint)YmapEntityFlags.OnlyRenderInMirrorReflections, "What mirrors show.", "DONT_RENDER_IN_MIRROR_REFLECTIONS", "ONLY_RENDER_IN_MIRROR_REFLECTIONS"),
         ],
         [
-            new("Its lights",
+            new("Lights",
             [
                 new("Cast shadows from fixed things", (uint)YmapEntityFlags.LightsCastStaticShadows, "Buildings and other things that never move cast shadows in its lights.", "LIGHTS_CAST_STATIC_SHADOWS"),
                 new("Cast shadows from moving things", (uint)YmapEntityFlags.LightsCastDynamicShadows, "People, vehicles and loose objects cast shadows in its lights.", "LIGHTS_CAST_DYNAMIC_SHADOWS"),
