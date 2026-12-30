@@ -61,6 +61,9 @@ internal sealed class ObjectShelf : Border
     // Whether the folders and tiles are this world's.
     private bool filled;
 
+    // What the folders shown go by, as the setting was.
+    private bool sorted;
+
     public ObjectShelf()
     {
         Background = Ui.Theme.SidebarBg;
@@ -119,11 +122,24 @@ internal sealed class ObjectShelf : Border
         var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Right, Children = { count, place } };
         var top = new Panel { Height = 44, Margin = new Thickness(8, 0), Children = { Search, end } };
         DockPanel.SetDock(top, Dock.Top);
+        Sorting = new SegmentedSwitch
+        {
+            Height = 26,
+            Margin = new Thickness(8, 0, 0, 8),
+            Sides =
+            {
+                new SwitchSide { Text = "By type", Label = "By type", ToolTip = "Everything together, by what it is", Width = SideWidth / 2 - 2 },
+                new SwitchSide { Text = "By source", Label = "By source", ToolTip = "The base game, interiors, map areas and each DLC apart", Width = SideWidth / 2 - 2 },
+            },
+        };
+        Sorting.SideRequested += (_, side) => WorldToolSettings.ObjectsBySource = side == 1;
+        DockPanel.SetDock(Sorting, Dock.Top);
         Folders = new ObjectFolderTree { Width = SideWidth, Margin = new Thickness(8, 0, 0, 6) };
         Folders.Changed += Find;
         Folders.Entered += EnterTiles;
         Folders.Left += () => Left?.Invoke();
-        DockPanel.SetDock(Folders, Dock.Left);
+        var side = new DockPanel { Children = { Sorting, Folders } };
+        DockPanel.SetDock(side, Dock.Left);
         var divider = new Border { Width = 1, Margin = new Thickness(8, 0, 0, 8), Background = Ui.Theme.BorderSoft };
         DockPanel.SetDock(divider, Dock.Left);
         list = new ItemsControl
@@ -158,7 +174,7 @@ internal sealed class ObjectShelf : Border
             Margin = new Thickness(0, 0, 0, 30),
             IsVisible = false,
         };
-        Child = new DockPanel { Children = { top, Folders, divider, new Panel { Children = { scroller, none } } } };
+        Child = new DockPanel { Children = { top, side, divider, new Panel { Children = { scroller, none } } } };
         Search.PropertyChanged += (_, e) =>
         {
             if (e.Property == TextBox.TextProperty)
@@ -190,6 +206,9 @@ internal sealed class ObjectShelf : Border
 
     /// <summary>The search field.</summary>
     internal FlatTextField Search { get; }
+
+    /// <summary>What the folders go by: what the objects are, or where they're from. Only there if the game's folders have both.</summary>
+    internal SegmentedSwitch Sorting { get; }
 
     /// <summary>The folders of the objects.</summary>
     internal ObjectFolderTree Folders { get; }
@@ -275,14 +294,17 @@ internal sealed class ObjectShelf : Border
     {
         base.OnAttachedToVisualTree(e);
         ObjectFavourites.Changed += OnFavourites;
+        WorldToolSettings.Changed += OnSettings;
         if (filled)
             OnFavourites();
+        OnSettings();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
         ObjectFavourites.Changed -= OnFavourites;
+        WorldToolSettings.Changed -= OnSettings;
     }
 
     private void OnFavourites()
@@ -318,9 +340,7 @@ internal sealed class ObjectShelf : Border
         {
             filled = true;
             all = All();
-            IReadOnlyList<WorldObjectFolder> folders = world?.ObjectFolders ?? [];
-            Folders.Show(project is null ? folders : [project, .. folders], all.Count, Favourites());
-            Find();
+            ShowFolders();
         }
         if (IsVisible && world is not null && pictures is null)
         {
@@ -333,6 +353,25 @@ internal sealed class ObjectShelf : Border
             Want();
         foreach (ObjectTile tile in Tiles)
             tile.Refresh();
+    }
+
+    private void ShowFolders()
+    {
+        IReadOnlyList<WorldObjectFolder> folders = world?.ObjectFolders ?? [];
+        bool both = folders.Any(folder => folder.BySource), bySource = both && WorldToolSettings.ObjectsBySource;
+        sorted = WorldToolSettings.ObjectsBySource;
+        Sorting.IsVisible = both;
+        Sorting.SelectedIndex = bySource ? 1 : 0;
+        folders = [.. folders.Where(folder => folder.BySource == bySource)];
+        Folders.Show(project is null ? folders : [project, .. folders], all.Count, Favourites());
+        Find();
+    }
+
+    // What the folders go by is one setting for every world open.
+    private void OnSettings()
+    {
+        if (filled && sorted != WorldToolSettings.ObjectsBySource)
+            ShowFolders();
     }
 
     private void Find()

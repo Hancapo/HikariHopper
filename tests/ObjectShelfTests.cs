@@ -31,7 +31,11 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         [
             Of("Street", ("Seating", "bench"), ("Signs", "sign")),
             Of("Nature", ("Palms", "palm")),
+            .. BySource ? [new WorldObjectFolder("DLC", [], [.. Objects.Take(1)]) { BySource = true }] : Array.Empty<WorldObjectFolder>(),
         ];
+
+        // Whether its folders are by where its objects are from too.
+        public static bool BySource;
 
         private WorldObjectFolder Of(string name, params (string Name, string Word)[] folders) => new(name,
             [.. folders.Select(folder => new WorldObjectFolder(folder.Name, [], [.. Objects.Where(item => item.Name.Contains(folder.Word, StringComparison.Ordinal))]))],
@@ -388,6 +392,38 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         Assert.Null(folders.Picked);
         Assert.Equal(Many.Length, shelf.Found.Count);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_switch_over_the_folders_puts_them_by_type_or_by_source_in_every_world()
+    {
+        WorldToolSettings.Objects = true;
+        Stocked.BySource = true;
+        try
+        {
+            var (window, _, world) = Open(["prop_bench_01", "prop_palm_01"], out _);
+            ObjectShelf shelf = world.Shelf;
+            string[] Lines() => [.. shelf.Folders.Lines.Select(line => line.Name)];
+            Assert.True(shelf.Sorting.IsVisible);
+            Assert.Equal(["All objects", "Favourites", "Street", "Nature"], Lines());
+            shelf.Folders.Pick(shelf.Folders.Lines[2]);
+            Point source = shelf.Sorting.TranslatePoint(new Point(shelf.Sorting.Bounds.Width - 20, 12), window)!.Value;
+            window.MouseDown(source, MouseButton.Left);
+            window.MouseUp(source, MouseButton.Left);
+            Assert.True(WorldToolSettings.ObjectsBySource);
+            Assert.Equal(["All objects", "Favourites", "DLC"], Lines());
+            // The one picked isn't there: every object, as it says.
+            Assert.Equal((null, 1, 2), (shelf.Folders.Picked, shelf.Sorting.SelectedIndex, shelf.Found.Count));
+            // Changed from another world's shelf.
+            WorldToolSettings.ObjectsBySource = false;
+            Assert.Equal(["All objects", "Favourites", "Street", "Nature"], Lines());
+            Assert.Equal(0, shelf.Sorting.SelectedIndex);
+            window.Close();
+        }
+        finally
+        {
+            Stocked.BySource = WorldToolSettings.ObjectsBySource = false;
+        }
     }
 
     [AvaloniaFact]

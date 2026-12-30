@@ -27,17 +27,19 @@ public sealed class GtaObjectFoldersTests
     private static WorldObject Made(string name, string source = "x64/v_props.ytyp") => new(new CommonFury.Hashing.Hash32(name).Value, name, default, 1, source);
 
     [Theory]
-    [InlineData("prop_bench_01a", "Street", "Benches")]
-    [InlineData("prop_sign_road_01a", "Signs", "Road signs")]
-    [InlineData("prop_traffic_01a", "Street", "Street and traffic lights")]
-    [InlineData("prop_bin_01a", "Street", "Bins")]
-    [InlineData("prop_palm_fan_02_a", "Nature", "Palms")]
-    [InlineData("prop_beachball_02", "Leisure", "Fairground and beach")]
-    public void The_table_says_what_an_object_is(string name, string group, string category)
+    [InlineData("prop_bench_01a", "Street", "Benches", "Park benches")]
+    [InlineData("prop_sign_road_01a", "Signs", "Road signs", "Street signs")]
+    [InlineData("prop_traffic_01a", "Street", "Street and traffic lights", "Traffic lights")]
+    [InlineData("prop_dumpster_01a", "Street", "Bins", "Dumpsters")]
+    [InlineData("prop_palm_fan_02_a", "Nature", "Palms", "Palm trees")]
+    [InlineData("prop_toilet_01", "Furniture", "Bathroom", "Toilets")]
+    [InlineData("prop_microwave_1", "Furniture", "Kitchen", "Microwaves")]
+    [InlineData("prop_bongos_01", "Leisure", "Musical instruments", "Drums")]
+    public void The_table_says_what_an_object_is(string name, string group, string category, string kind)
     {
         GtaObjectCategories categories = GtaObjectCategories.Read();
-        int found = Assert.IsType<int>(categories.Of(new CommonFury.Hashing.Hash32(name).Value));
-        Assert.Equal((group, category), categories.Names[found]);
+        var (found, which) = Assert.IsType<(int, int)>(categories.Of(new CommonFury.Hashing.Hash32(name).Value));
+        Assert.Equal((group, category, kind), (categories.Names[found].Group, categories.Names[found].Name, categories.Names[found].Kinds[which]));
     }
 
     [Fact]
@@ -45,37 +47,48 @@ public sealed class GtaObjectFoldersTests
     {
         GtaObjectCategories categories = GtaObjectCategories.Read();
         Assert.True(categories.Count > 80_000);
-        Assert.Equal(categories.Names, categories.Names.Distinct());
+        Assert.Equal(categories.Names.Count, categories.Names.Select(name => (name.Group, name.Name)).Distinct().Count());
+        Assert.All(categories.Names, name => Assert.Equal(name.Kinds, name.Kinds.Distinct()));
+        Assert.True(categories.Names.Sum(name => name.Kinds.Length) > 500);
         Assert.Null(categories.Of(new CommonFury.Hashing.Hash32("a_mods_own_bench").Value));
         Assert.Null(categories.Of(0));
         Assert.Null(categories.Of(uint.MaxValue));
     }
 
     [Fact]
-    public void Folders_are_what_objects_are_then_where_theyre_from()
+    public void Folders_are_by_what_objects_are_all_together_and_by_where_theyre_from()
     {
-        IReadOnlyList<WorldObjectFolder> folders = GtaObjectFolders.Of(
+        IReadOnlyList<WorldObjectFolder> all = GtaObjectFolders.Of(
         [
-            Made("a_mod", "mods/zed.ytyp"), Made("prop_bench_01a"), Made("prop_bin_01a"), Made("prop_palm_fan_02_a", "dlc_mpheist3:/x64/a.ytyp"),
-            Made("prop_sign_road_01a", "dlc_mpheist3:/x64/a.ytyp"), Made("prop_traffic_01a", "x64i.rpf/v_int_44.ytyp"),
+            Made("a_mod", "mods/zed.ytyp"), Made("prop_bench_01a"), Made("prop_dumpster_01a"), Made("prop_dumpster_02a", "dlc_mpheist3:/x64/a.ytyp"),
+            Made("prop_sign_road_01a", "dlc_mpheist3:/x64/a.ytyp"), Made("prop_traffic_01a", "x64i.rpf/levels/gta5/interiors/v_int_44.rpf/v_int_44.ytyp"), Made("prop_bin_01a"),
         ]);
-        // Those with nothing are left out, and the game's props need no folder but their category.
-        Assert.Equal(["Signs", "Street", "Nature", "Interiors", "DLC", "Other"], folders.Select(folder => folder.Name));
+        // By what they are: an update's with the rest, and no folder for where any is from but a mod's.
+        WorldObjectFolder[] folders = [.. all.Where(folder => !folder.BySource)];
+        Assert.Equal(["Signs", "Street", "Other"], folders.Select(folder => folder.Name));
         Assert.Equal(["Street and traffic lights", "Benches", "Bins"], folders[1].Folders.Select(folder => folder.Name));
-        Assert.Equal(["prop_bench_01a", "prop_bin_01a", "prop_traffic_01a"], folders[1].Objects.Select(item => item.Name));
-        Assert.Equal("a_mod", Assert.Single(folders[5].Objects).Name);
-        // An update's are by what they are again.
-        WorldObjectFolder update = Assert.Single(folders[4].Folders);
-        Assert.Equal(("The Diamond Casino Heist", 2), (update.Name, update.Objects.Count));
-        Assert.Equal(["Signs", "Nature"], update.Folders.Select(folder => folder.Name));
-        Assert.Equal("prop_palm_fan_02_a", Assert.Single(update.Folders[1].Objects).Name);
-        Assert.Empty(Assert.Single(folders[3].Folders).Folders);
-        // Each has its icon, in its group's colour; one nothing's known of, its group's.
-        Assert.Equal(["hh-sign", "hh-street", "hh-nature", "hh-mlo", "hh-dlc", "hh-other"], folders.Select(folder => folder.Icon));
+        WorldObjectFolder bins = folders[1].Folders[2];
+        Assert.Equal(["Dumpsters", "Street bins"], bins.Folders.Select(folder => folder.Name));
+        Assert.Equal(["prop_dumpster_01a", "prop_dumpster_02a"], bins.Folders[0].Objects.Select(item => item.Name));
+        // One kind alone says no more than its category does.
+        Assert.Empty(folders[1].Folders[1].Folders);
+        Assert.Equal("a_mod", Assert.Single(folders[2].Objects).Name);
+        // Each has its icon, in its group's colour, and a kind its category's.
+        Assert.Equal(["hh-sign", "hh-street", "hh-other"], folders.Select(folder => folder.Icon));
         Assert.Equal(["hh-traffic-light", "hh-bench", "hh-bin"], folders[1].Folders.Select(folder => folder.Icon));
-        Assert.All(folders[1].Folders, folder => Assert.Equal(folders[1].Colour, folder.Colour));
-        Assert.Equal((folders[2].Icon, folders[2].Colour), (update.Folders[1].Icon, update.Folders[1].Colour));
-        Assert.Equal("hh-other", Assert.Single(folders[5].Folders).Icon);
+        Assert.All([.. folders[1].Folders, .. bins.Folders], folder => Assert.Equal(folders[1].Colour, folder.Colour));
+        Assert.All(bins.Folders, folder => Assert.Equal("hh-bin", folder.Icon));
+
+        // By where they're from: each in one place, those of an update by what they are again.
+        folders = [.. all.Where(folder => folder.BySource)];
+        Assert.Equal(["Base game props", "Interiors", "DLC", "Other"], folders.Select(folder => folder.Name));
+        Assert.Equal(7, folders.Sum(folder => folder.Objects.Count));
+        Assert.Equal(["Street"], folders[0].Folders.Select(folder => folder.Name));
+        Assert.Empty(Assert.Single(folders[1].Folders).Folders);
+        WorldObjectFolder update = Assert.Single(folders[2].Folders);
+        Assert.Equal(("The Diamond Casino Heist", 2), (update.Name, update.Objects.Count));
+        Assert.Equal(["Signs", "Street"], update.Folders.Select(folder => folder.Name));
+        Assert.Equal((folders[0].Folders[0].Icon, folders[0].Folders[0].Colour), (update.Folders[1].Icon, update.Folders[1].Colour));
     }
 
     [Fact]
@@ -90,7 +103,7 @@ public sealed class GtaObjectFoldersTests
         Assert.Equal([.. categories.Select(group => group.Key), .. GtaObjectFolders.Sources.Select(folder => folder.Folder)], GtaObjectFolders.Looks.Keys);
         foreach (var group in categories)
             Assert.Equal(group.Order(), GtaObjectFolders.Looks[group.Key].Inside.Keys.Order());
-        Assert.Equal(GtaObjectFolders.Sources[0].Folders.Select(entry => entry.Name), GtaObjectFolders.Looks["Missions"].Inside.Keys);
+        Assert.Equal(GtaObjectFolders.Sources.Single(folder => folder.Folder == "Missions").Folders.Select(entry => entry.Name), GtaObjectFolders.Looks["Missions"].Inside.Keys);
         Assert.All(GtaObjectFolders.Looks.Values.SelectMany(look => look.Inside.Values.Append(look.Icon)),
             name => Assert.True(HikariHopper.Views.Controls.LucideIcons.Paths.ContainsKey(name), name));
     }
