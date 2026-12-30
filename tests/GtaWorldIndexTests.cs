@@ -150,6 +150,34 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.Contains("interior_v_michael", index.NameOf(armchair.Id.Map));
             Assert.Equal(.1f, index.AmbientOf(armchair)!.Value.X, 2);
             Assert.Null(index.AmbientOf(placed));
+            // An interior of a mod's: what's in it is placed where a map puts it, lit as its room says, and gone once closed.
+            var lounge = new FiveFury.Ytyp.MloRoomDef { Name = "lounge", TimecycleName = new CommonFury.Hashing.Hash32("v_michael"), SecondaryTimecycleName = new CommonFury.Hashing.Hash32("v_michael_lounge"), Blend = 1, PortalCount = 1 };
+            FiveFury.Ymap.EntityDef Chair(float x) => new() { ArchetypeName = new CommonFury.Hashing.Hash32("v_res_m_armchair"), Position = new Vector3(x, 0, 0), LodDistance = 30 };
+            var bar = new FiveFury.Ytyp.MloArchetypeDef { Name = new CommonFury.Hashing.Hash32("beach_bar") };
+            bar.Rooms.Add(new FiveFury.Ytyp.MloRoomDef { Name = "limbo", PortalCount = 1 });
+            bar.Rooms.Add(lounge);
+            bar.Entities.Add(Chair(0));
+            bar.Entities.Add(Chair(1));
+            bar.Rooms[0].AttachedObjects.Add(new(bar.Entities[0]));
+            lounge.AttachedObjects.Add(new(bar.Entities[1]));
+            var portal = new FiveFury.Ytyp.MloPortalDef { RoomFrom = new(bar.Rooms[0]), RoomTo = new(lounge) };
+            portal.Corners.AddRange([new(-20, -1, 0), new(-20, -1, 2), new(-20, 1, 2), new(-20, 1, 0)]);
+            bar.Portals.Add(portal);
+            var types = new FiveFury.Ytyp.Ytyp { Name = new CommonFury.Hashing.Hash32("beach") };
+            types.Archetypes.Add(bar);
+            index.UseProject(index.ReadProject([("beach", Own("beach.ytyp", ProjectFileKind.ObjectTypes, types.Write(FiveFury.GameTarget.Legacy)))]));
+            var inPlace = new MapInterior(bar.Name.Value, new Vector3(100, 200, 30), Quaternion.Identity, 50, []);
+            int next = 7;
+            IReadOnlyList<WorldLodNode> chairs = index.OpenInterior(inPlace, 0xFFFFFFF0, ref next);
+            Assert.Equal((2, 9), (chairs.Count, next));
+            Assert.All(chairs, chair => Assert.Equal((true, true, armchair.Asset), (chair.Placed, index.IsInInterior(chair), chair.Asset)));
+            Assert.Equal(new Vector3(101, 200, 30), chairs[1].Transform.Translation);
+            Assert.Equal(.1f, index.AmbientOf(chairs[1])!.Value.X, 2);
+            Assert.Equal("interior entity 1", index.PlacementDetail(chairs[1]));
+            index.CloseInterior(inPlace);
+            Assert.Null(index.AmbientOf(chairs[1]));
+            Assert.Empty(index.OpenInterior(inPlace with { Hash = 1 }, 0xFFFFFFF0, ref next));
+            index.UseProject(null);
             // The interior takes its placement's place under the interior's LOD model, which gives way to all of it.
             WorldLodNode interiorLod = index.Lod.Nodes.Single(node => node.Id == armchair.Parent);
             Assert.Equal("bh1_48", index.NameOf(interiorLod.Id.Map));

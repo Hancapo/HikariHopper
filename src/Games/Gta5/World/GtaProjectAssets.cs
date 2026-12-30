@@ -23,6 +23,9 @@ internal sealed class GtaProjectAssets : ProjectAssets
     private readonly Dictionary<uint, string> names;
     private readonly Func<uint, uint[]?> chain;
 
+    /// <summary>Its interiors, by their names' hashes.</summary>
+    internal IReadOnlyDictionary<uint, MloArchetypeDef> Interiors { get; private init; } = new Dictionary<uint, MloArchetypeDef>();
+
     private GtaProjectAssets(IReadOnlyList<WorldObject> objects, IReadOnlyDictionary<string, string> problems,
         Dictionary<(uint Hash, GameFileType Type), OwnFile> files, Dictionary<uint, string> names, Func<uint, uint[]?> chain)
         : base(objects, problems) => (this.files, this.names, this.chain) = (files, names, chain);
@@ -85,6 +88,7 @@ internal sealed class GtaProjectAssets : ProjectAssets
                 "yft" => GameFileType.Yft,
                 "ydd" => GameFileType.Ydd,
                 "ytd" => GameFileType.Ytd,
+                "ybn" => GameFileType.Ybn,
                 _ => null,
             };
             if (file.Kind == ProjectFileKind.ObjectTypes)
@@ -95,6 +99,7 @@ internal sealed class GtaProjectAssets : ProjectAssets
                 names.TryAdd(new Hash32(name).Value, name);
         }
         var objects = new Dictionary<uint, WorldObject>();
+        var interiors = new Dictionary<uint, MloArchetypeDef>();
         foreach (ProjectFile file in types)
         {
             Ytyp ytyp;
@@ -110,6 +115,8 @@ internal sealed class GtaProjectAssets : ProjectAssets
                 continue;
             }
             // Of two that define one, the first stands.
+            foreach (MloArchetypeDef interior in ytyp.Archetypes.OfType<MloArchetypeDef>())
+                interiors.TryAdd(interior.Name.Value, interior);
             foreach (GtaArchetype archetype in ytyp.Archetypes.Select(value => GtaArchetype.Of(value, file.Path)).OfType<GtaArchetype>())
                 if (GtaWorldIndex.TypeOf(archetype.Asset.Extension) is { } type
                     && (files.ContainsKey((archetype.Asset.Hash, type)) || inGame(archetype.Asset.Hash, type)))
@@ -117,6 +124,6 @@ internal sealed class GtaProjectAssets : ProjectAssets
         }
         // Many a mod's say nothing of how far they're seen from, leaving it to its maps: placed as they are, they'd never be seen.
         static WorldObject Seen(WorldObject item) => item.Distance > 0 ? item : item with { Distance = UnsaidDistance };
-        return new GtaProjectAssets([.. objects.Values.OrderBy(item => item.Name, StringComparer.Ordinal)], problems, files, names, chain);
+        return new GtaProjectAssets([.. objects.Values.OrderBy(item => item.Name, StringComparer.Ordinal)], problems, files, names, chain) { Interiors = interiors };
     }
 }

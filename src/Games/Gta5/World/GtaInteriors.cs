@@ -132,6 +132,9 @@ internal sealed class GtaInteriors
     private readonly Placed[] placed;
     private readonly GameTimecycle timecycle;
 
+    /// <summary>The timecycle their rooms' modifiers are of.</summary>
+    public GameTimecycle Timecycle => timecycle;
+
     // Each interior's floor by its name, read in the background the first time the camera is near one.
     private readonly Func<uint, GtaInteriorFloor?> readFloor;
     private readonly Dictionary<uint, Task<GtaInteriorFloor?>> floors = [];
@@ -145,17 +148,28 @@ internal sealed class GtaInteriors
     {
         this.timecycle = timecycle;
         this.readFloor = readFloor;
+        placed = Kept(interiors.Select(interior => (shapes[interior.Shape], interior.Transform)));
+    }
+
+    private GtaInteriors(Placed[] placed, GameTimecycle timecycle, Func<uint, GtaInteriorFloor?> readFloor) =>
+        (this.placed, this.timecycle, this.readFloor) = (placed, timecycle, readFloor);
+
+    /// <summary>These with others before them, whose floors are read by <paramref name="floorOf"/>, and where it has none as these's are.</summary>
+    public GtaInteriors With(IEnumerable<(GtaInteriorShape Shape, Matrix4x4 Transform)> others, Func<uint, GtaInteriorFloor?> floorOf) =>
+        new([.. Kept(others), .. placed], timecycle, name => floorOf(name) ?? readFloor(name));
+
+    private static Placed[] Kept(IEnumerable<(GtaInteriorShape Shape, Matrix4x4 Transform)> interiors)
+    {
         var kept = new List<Placed>();
-        foreach (var (number, transform) in interiors)
+        foreach (var (shape, transform) in interiors)
         {
-            GtaInteriorShape shape = shapes[number];
             if (shape.Rooms.Length < 2 || !Matrix4x4.Invert(transform, out Matrix4x4 toLocal))
                 continue;
             float radius = (shape.Max - shape.Min).Length() / 2;
             if (float.IsFinite(radius) && shape.Max.X >= shape.Min.X)
                 kept.Add(new Placed(shape, transform, toLocal, Vector3.Transform((shape.Min + shape.Max) / 2, transform), radius));
         }
-        placed = [.. kept];
+        return [.. kept];
     }
 
     /// <summary>The room the camera at <paramref name="eye"/> is in, by the floor under it; none until its interior's is read.</summary>

@@ -33,7 +33,14 @@ internal abstract class MapFormat
 }
 
 /// <summary>What a map file has in it: the entities that can be edited (its interiors aren't), and how many it has in all.</summary>
-internal sealed record MapContents(int Count, IReadOnlyList<MapEntity> Entities);
+internal sealed record MapContents(int Count, IReadOnlyList<MapEntity> Entities)
+{
+    /// <summary>The interiors it places.</summary>
+    public IReadOnlyList<MapInterior> Interiors { get; init; } = [];
+}
+
+/// <summary>An interior a map places: which, where it stands, how far what's in it is seen from, and the sets of things it starts with.</summary>
+internal sealed record MapInterior(uint Hash, Vector3 Position, Quaternion Rotation, float Distance, IReadOnlyList<uint> Sets);
 
 /// <summary>An entity of a map file: its place in it, what it places and where.</summary>
 /// <param name="Index">Its place among the map's entities, which other maps can know it by.</param>
