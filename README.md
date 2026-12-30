@@ -57,6 +57,41 @@ For Watch Dogs, keep each `.fat` index beside its `.dat` file. Built-in file lis
 offline. The [Watch Dogs guide](src/Games/WatchDogs/README.md) includes example XBT textures and XBG
 models, preview limitations and instructions for adding lists with `DOGSFURY_FILELISTS`.
 
+### Find names and calculate hashes
+
+Open **Tools → Hash Collider** from any tab, including the start page. Choose **JOAAT** or **Murmur64** and
+press **Enter**. Type a name to calculate its hash, or enter a hash as decimal, `0x…` or `hash_…` to find
+matching strings. Quote a numeric name to treat it as text. Click a result to copy it, or use **Copy all**.
+
+Open the gear and choose **Dictionaries → Add…** to select one or more UTF-8 text files with one name per
+line. Check the lists to search and press **Apply**. The tool reads enabled dictionaries in the order shown,
+then checks file names from an existing search index. Built-in lists cover shader and parameter
+names, technical terms, ambient audio, English (including inflected forms), Spanish, Portuguese, Italian
+and Japanese. Each language has its own checkbox. Japanese uses lowercase ASCII romaji only and includes
+common variants such as `tokyo` and `toukyou`. Other languages keep accented letters.
+The executable embeds the built-in word lists compressed with Brotli and reads them into memory on first use.
+**Common words** is a separate, compact English list
+for building short phrases of up to four words. **Apply** saves the file paths, search order and checkboxes
+across restarts. Missing files stay listed and are skipped until they return. Removing a custom list
+leaves its file on disk.
+
+**Source** identifies the first list that matched. If no known name matches, the tool tries nearby numbers
+and prefix or suffix substitutions learned from the names it searched. **Inferred** marks these candidates.
+**Combined** marks names built from words, adjacent parts, abbreviations, separators and
+digits. For example, a list containing only `ar_birds_song_sparrow_day` can produce `ar_birds_#song_sparrow`.
+These searches sample up to 65,536 entries per list and 131,072 in total. Smaller vocabularies allow
+more combinations. The default length limit is 64 UTF-8 bytes.
+
+Direct matches take priority. Raising **Max results** above five for JOAAT also searches for alternatives
+to known names and tries larger four-word combinations. The limit is a maximum of 500 distinct names.
+Short length limits, small dictionaries and 64-bit hashes can yield fewer results.
+Arbitrary strings marked **Collision** are opt-in and
+only appear when the other searches come up empty. A matching hash alone does not establish the original name.
+
+Name searches use DirectCompute on Windows with Shader Model 6.0. Murmur64 also requires 64-bit shader
+arithmetic. Generating arbitrary 64-bit collisions can take a very long time. Press **Esc** to stop a
+search or return to the explorer when idle.
+
 ### Inspect models and explore worlds
 
 Open a model and press **P** to show its parts. Use **1–4** to compare levels of detail or **K** to

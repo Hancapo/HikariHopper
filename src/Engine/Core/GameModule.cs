@@ -44,6 +44,9 @@ public abstract class GameModule
     /// <summary>Its archive format: how the explorer recognises one of its archives and opens it.</summary>
     public abstract ArchiveFormat Archives { get; }
 
+    /// <summary>Shader and parameter names the module can supply without loading a game.</summary>
+    internal virtual IEnumerable<string> ShaderIdentifiers => [];
+
     /// <summary>
     /// What the explorer calls a file of <paramref name="name"/> by the kinds of file the game has ("Drawable",
     /// "Map Data"…); null for a name it doesn't know, which the next game's module, then a general kind, names.

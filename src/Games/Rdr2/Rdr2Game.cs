@@ -18,6 +18,8 @@ namespace HikariHopper.Games.Rdr2;
 [SupportedOSPlatform("windows")]
 public sealed class Rdr2Game : GameModule
 {
+    internal override IEnumerable<string> ShaderIdentifiers => Rdr2Material.ShaderIdentifiers;
+
     /// <summary>The game's id.</summary>
     public const string Id = "rdr2";
 

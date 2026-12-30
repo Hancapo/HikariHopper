@@ -134,6 +134,17 @@ public sealed class SearchIndex
     /// <summary>Forgets every shared index; for tests.</summary>
     internal static void ForgetAll() => Shared.Clear();
 
+    // Name lookups can use an existing inventory without starting a scan or registering an index without keys.
+    internal static IReadOnlyList<IndexedGroup> KnownGroups(string root)
+    {
+        if (string.IsNullOrEmpty(root))
+            return [];
+        root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        if (Shared.TryGetValue(root, out var index) && index.State is { Groups.Count: > 0 } state)
+            return state.Groups;
+        return new SearchIndex(root, false, null).ReadCache();
+    }
+
     /// <summary>The bytes of every index on disk and of a write of one left unfinished, what <see cref="DeleteCache"/> deletes.</summary>
     public static long CacheSize => CacheFiles.Size(CacheFolder, "*.index") + CacheFiles.Size(CacheFolder, "*.tmp");
 

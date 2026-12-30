@@ -14,6 +14,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(CommonFuryRoot)CommonFury/CommonFury.csproj" AdditionalProperties="CommonFuryRoot=$(CommonFuryRoot);Configuration=Release" />
+    <ProjectReference Include="$(CommonFuryRoot)CommonFury.HashCollider/CommonFury.HashCollider.csproj"
+                      Condition="'$(MSBuildProjectName)' == 'HikariHopper' or '$(MSBuildProjectName)' == 'HikariHopper.Tests'"
+                      AdditionalProperties="CommonFuryRoot=$(CommonFuryRoot);Configuration=Release" />
   </ItemGroup>
   <!-- Each game's library, unless the project says it doesn't read that game. -->
   <ItemGroup Condition="'$(UsesFiveFury)' != 'false'">

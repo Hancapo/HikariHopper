@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.Versioning;
 using FiveFury;
+using FiveFury.Drawables;
 using HikariHopper.Core;
 using HikariHopper.Rendering;
 using HikariHopper.Textures;
@@ -19,6 +20,29 @@ namespace HikariHopper.Games.Gta5;
 [SupportedOSPlatform("windows")]
 public sealed class Gta5Game : GameModule
 {
+    internal override IEnumerable<string> ShaderIdentifiers
+    {
+        get
+        {
+            foreach (ShaderCatalog catalog in new[] { ShaderCatalog.Legacy, ShaderCatalog.Enhanced })
+            foreach (ShaderDefinition shader in catalog.Shaders)
+            {
+                yield return shader.Name;
+                foreach (string file in shader.Files.Keys)
+                {
+                    yield return file;
+                    yield return Path.GetFileNameWithoutExtension(file);
+                }
+                foreach (var parameter in shader.Parameters)
+                {
+                    yield return parameter.Name;
+                    if (parameter.LegacyName is { } alias)
+                        yield return alias;
+                }
+            }
+        }
+    }
+
     /// <summary>The game's id.</summary>
     public const string Id = "gta5";
 
