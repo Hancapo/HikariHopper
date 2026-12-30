@@ -877,6 +877,8 @@ public sealed class WorldFaceTests : ExplorerTestBase
         var placement = new WorldPlacement("val_bank", "val_02__strm_0.ymap · entity 50", null,
             new WorldFile("x64/val_02__strm_0.ymap", 3), new System.Numerics.Vector3(-306.42f, 771.15f, 120.61f));
         world.OpenMenu(placement, new Avalonia.Point(200, 150));
+        // Where it was asked for in the view, which is beside the project's panel.
+        Assert.Equal(world.Viewport.PointToScreen(new Avalonia.Point(200 - Ui.Theme.MenuShadowMargin.Left, 150 - Ui.Theme.MenuShadowMargin.Top)), world.Menu!.Position);
         TestWait.Pump(50);
         Assert.NotNull(world.Menu);
         List<TextBlock> texts = [.. world.Menu!.GetVisualDescendants().OfType<TextBlock>()];
