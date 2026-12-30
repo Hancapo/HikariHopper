@@ -156,6 +156,21 @@ internal static class GtaObjectFolders
         ["sunset"] = "Burton", ["venice_01"] = "Vespucci",
     };
 
+    // A kind that's what's left of its category.
+    private const string Rest = "Other ";
+
+    /// <summary>The icon of each kind of object, by its name: the same one wherever two categories have it.</summary>
+    internal static Dictionary<string, string> KindIcons()
+    {
+        using Stream file = typeof(GtaObjectFolders).Assembly.GetManifestResourceStream("HikariHopper.object-kind-icons.txt")!;
+        using var reader = new StreamReader(file);
+        var icons = new Dictionary<string, string>(StringComparer.Ordinal);
+        while (reader.ReadLine() is { } line)
+            if (line.Split('=') is [var kind, var icon])
+                icons.Add(kind, icon);
+        return icons;
+    }
+
     private static readonly Dictionary<string, (string Folder, string Name)> ByFile = Named(whole: true);
 
     private static readonly (string Start, (string Folder, string Name) Place)[] ByStart = [.. Named(whole: false).Select(entry => (entry.Key, entry.Value))];
@@ -251,7 +266,8 @@ internal static class GtaObjectFolders
         }
 
         var folders = new List<WorldObjectFolder>();
-        // A category's kinds, in its icon: each is one of what it's of.
+        Dictionary<string, string> kindIcons = KindIcons();
+        // A category's kinds, each in its own icon; what's left of it, in that of all that's left over.
         void AddGroup(string group)
         {
             if (!filed.TryGetValue(group, out var found))
@@ -260,11 +276,12 @@ internal static class GtaObjectFolders
             var inside = new List<WorldObjectFolder>();
             foreach (var (_, name, kinds) in categories.Names.Where(name => name.Group == group && found.ContainsKey(name.Name)))
             {
-                WorldObjectFolder Made(string called, IReadOnlyList<WorldObjectFolder> of, IReadOnlyList<WorldObject> items) => new(called, of, items) { Icon = icons[name], Colour = colour };
+                WorldObjectFolder Made(string called, IReadOnlyList<WorldObjectFolder> of, IReadOnlyList<WorldObject> items, string icon) => new(called, of, items) { Icon = icon, Colour = colour };
                 List<WorldObject> own = found[name];
                 WorldObjectFolder[] split = kinds.Length == 0 ? [] : [.. own.GroupBy(item => categories.Of(item.Hash)!.Value.Kind).OrderBy(kind => kind.Key)
-                    .Select(kind => Made(kinds[kind.Key], [], [.. kind]))];
-                inside.Add(Made(name, split.Length < 2 ? [] : split, own));
+                    .Select(kind => (Name: kinds[kind.Key], Items: kind))
+                    .Select(kind => Made(kind.Name, [], [.. kind.Items], kindIcons.GetValueOrDefault(kind.Name) ?? (kind.Name.StartsWith(Rest, StringComparison.Ordinal) ? Looks[Others].Icon : icons[name])))];
+                inside.Add(Made(name, split.Length < 2 ? [] : split, own, icons[name]));
             }
             folders.Add(new WorldObjectFolder(group, inside, wholes[group]) { Icon = icon, Colour = colour });
         }

@@ -73,11 +73,11 @@ public sealed class GtaObjectFoldersTests
         // One kind alone says no more than its category does.
         Assert.Empty(folders[1].Folders[1].Folders);
         Assert.Equal("a_mod", Assert.Single(folders[2].Objects).Name);
-        // Each has its icon, in its group's colour, and a kind its category's.
+        // Each has its icon, in its group's colour, and a kind one of its own.
         Assert.Equal(["hh-sign", "hh-street", "hh-other"], folders.Select(folder => folder.Icon));
         Assert.Equal(["hh-traffic-light", "hh-bench", "hh-bin"], folders[1].Folders.Select(folder => folder.Icon));
         Assert.All([.. folders[1].Folders, .. bins.Folders], folder => Assert.Equal(folders[1].Colour, folder.Colour));
-        Assert.All(bins.Folders, folder => Assert.Equal("hh-bin", folder.Icon));
+        Assert.Equal(["kind-dumpsters", "hh-bin"], bins.Folders.Select(folder => folder.Icon));
 
         // By where they're from: each in one place, those of an update by what they are again.
         folders = [.. all.Where(folder => folder.BySource)];
@@ -96,7 +96,7 @@ public sealed class GtaObjectFoldersTests
         Assert.Empty(GtaObjectFolders.Of([Made("prop_bench_01a", "dlc_mpheist3:/x64/a.ytyp"), Made("prop_bin_01a", "dlc_mpheist3:/x64/a.ytyp")])
             .Single(folder => folder.Name == "DLC").Folders[0].Folders);
 
-    [Fact]
+    [Avalonia.Headless.XUnit.AvaloniaFact]
     public void Every_folder_has_an_icon()
     {
         var categories = GtaObjectCategories.Read().Names.GroupBy(name => name.Group, name => name.Name).ToList();
@@ -106,5 +106,10 @@ public sealed class GtaObjectFoldersTests
         Assert.Equal(GtaObjectFolders.Sources.Single(folder => folder.Folder == "Missions").Folders.Select(entry => entry.Name), GtaObjectFolders.Looks["Missions"].Inside.Keys);
         Assert.All(GtaObjectFolders.Looks.Values.SelectMany(look => look.Inside.Values.Append(look.Icon)),
             name => Assert.True(HikariHopper.Views.Controls.LucideIcons.Paths.ContainsKey(name), name));
+        // Every kind has one of its own, but what's left of a category; and none is for a kind there isn't.
+        Dictionary<string, string> icons = GtaObjectFolders.KindIcons();
+        Assert.Equal(GtaObjectCategories.Read().Names.SelectMany(name => name.Kinds).Where(kind => !kind.StartsWith("Other ", StringComparison.Ordinal)).Distinct().Order(), icons.Keys.Order());
+        Assert.All(icons.Values, name => Assert.NotEmpty(HikariHopper.Views.Controls.LucideIcons.Find(name) ?? []));
+        Assert.All(icons.Values, name => Assert.All(HikariHopper.Views.Controls.LucideIcons.Find(name)!, stroke => Avalonia.Media.Geometry.Parse(stroke)));
     }
 }
