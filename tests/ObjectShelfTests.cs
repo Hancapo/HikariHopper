@@ -222,14 +222,14 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         }
         Assert.All(shelf.Tiles, CheckLabel);
         Assert.Equal(longName, shelf.Tiles[2].Item!.Name);
-        Assert.True(shelf.Tiles[2].Bounds.Height > ObjectShelf.MinTileHeight);
+        Assert.True(shelf.Tiles[2].GetVisualDescendants().OfType<TextBlock>().Single().TextLayout.TextLines.Count > 1);
         shelf.FocusTiles();
         shelf.Pick(shelf.Found[0]);
         window.KeyPressQwerty(PhysicalKey.PageDown, RawInputModifiers.None);
         Assert.Same(shelf.Found[wholeRows * shelf.Columns], shelf.Picked);
         shelf.Pick(shelf.Found[99]);
         TestWait.Pump(50);
-        WorldObject first = shelf.Tiles[0].Item!;
+        WorldObject first = Top(shelf)[0].Item!;
         window.Width = 1000;
         TestWait.Pump(100);
         Assert.Contains(first, shelf.Tiles.Select(tile => tile.Item));
@@ -242,6 +242,39 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         TestWait.Pump(100);
         Assert.Same(shelf.Found[0], shelf.Tiles[0].Item);
         Assert.All(shelf.Tiles, CheckLabel);
+        window.Close();
+    }
+
+    private static ScrollViewer Area(ObjectShelf shelf) =>
+        shelf.GetVisualDescendants().OfType<ScrollViewer>().First(viewer => viewer.GetVisualDescendants().OfType<ObjectTile>().Any());
+
+    // The first row that's mostly in sight.
+    private static ObjectTile[] Top(ObjectShelf shelf) =>
+        [.. shelf.Tiles.SkipWhile(tile => tile.TranslatePoint(new Point(0, tile.Bounds.Height / 2), Area(shelf))!.Value.Y <= 0).Take(shelf.Columns)];
+
+    [AvaloniaFact]
+    public void Its_tiles_fill_the_width_with_the_same_gap_on_both_sides()
+    {
+        WorldToolSettings.Objects = true;
+        var (window, _, world) = Open(Many, out _);
+        ObjectShelf shelf = world.Shelf;
+        shelf.Pick(shelf.Found[100]);
+        TestWait.Pump(50);
+        Control area = Area(shelf);
+        WorldObject first = Top(shelf)[0].Item!;
+        for (int width = 1360; width >= 1000; width -= 45)
+        {
+            window.Width = width;
+            TestWait.Pump(30);
+            Rect[] row = [.. Top(shelf).Select(tile => new Rect(tile.TranslatePoint(default, area)!.Value, tile.Bounds.Size))];
+            Assert.InRange(Math.Abs(row[0].Left - (area.Bounds.Width - row[^1].Right)), 0, 1);
+            Assert.All(row, tile => Assert.InRange(tile.Width, ObjectShelf.TileWidth * 0.9, ObjectShelf.TileWidth * 1.1));
+            Assert.InRange(row.Max(tile => tile.Width) - row.Min(tile => tile.Width), 0, 1);
+            // The row at the top still has the object it began with.
+            Assert.Contains(first, Top(shelf).Select(tile => tile.Item));
+            Assert.InRange(row[0].Top, width == 1360 ? -100 : -1, width == 1360 ? 100 : 1);
+            first = Top(shelf)[0].Item!;
+        }
         window.Close();
     }
 
@@ -458,7 +491,8 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         ObjectTile palm = Tile("prop_palm_01");
         Point corner = palm.Marks.TranslatePoint(new Point(0, palm.Marks.Bounds.Height), palm)!.Value;
         Assert.InRange(corner.X, 0, 14);
-        Assert.InRange(corner.Y, ObjectShelf.PictureHeight - 10, ObjectShelf.PictureHeight + 4);
+        double foot = palm.GetVisualDescendants().OfType<ObjectPictureFrame>().Single().Bounds.Bottom;
+        Assert.InRange(corner.Y, foot - 10, foot + 4);
         Point at = palm.Marks.TranslatePoint(new Point(9, 9), window)!.Value;
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
