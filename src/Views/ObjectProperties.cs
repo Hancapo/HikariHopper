@@ -305,7 +305,7 @@ internal sealed class ObjectProperties : Border
                 Check(flag);
         }
         if (!exact && known.Places.Count > 0)
-            flagRows.Children.Add(Caption("Visibility"));
+            Heading("Visibility");
         foreach (MapFlagPlace place in exact ? [] : known.Places)
         {
             var choice = new SegmentedSwitch
@@ -331,9 +331,7 @@ internal sealed class ObjectProperties : Border
         }
         foreach (MapFlagGroup group in exact ? [] : known.Groups)
         {
-            TextBlock about = Caption(group.Name);
-            about.Margin = new Thickness(0, 14, 0, 4);
-            flagRows.Children.Add(about);
+            Heading(group.Name);
             foreach (MapFlag flag in group.Flags)
                 Check(flag);
         }
@@ -342,6 +340,14 @@ internal sealed class ObjectProperties : Border
             control.AddHandler(PointerReleasedEvent, (_, _) => Dispatcher.UIThread.Post(() => Left?.Invoke()), RoutingStrategies.Bubble, handledEventsToo: true);
         flagsFold.IsVisible = known != MapFlags.None;
         Priority.ItemsSource = format?.Priorities.Select(name => new FlatComboOption(name)).ToArray();
+
+        void Heading(string name)
+        {
+            TextBlock heading = Section(name.ToUpperInvariant());
+            if (flagRows.Children.Count == 0)
+                heading.Margin = new Thickness(0, 6, 0, 2);
+            flagRows.Children.Add(heading);
+        }
 
         void Check(MapFlag flag)
         {
