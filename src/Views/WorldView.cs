@@ -339,7 +339,7 @@ internal sealed partial class WorldView : UserControl
     internal ViewportOverlay PropertiesOverlay { get; }
     private readonly ViewportPanelTab browserTab = new(Dock.Bottom, ObjectShelf.Title, "box");
     private readonly ViewportPanelTab mapsTab = new(Dock.Left, "Project", "package");
-    private readonly ViewportPanelTab propertiesTab = new(Dock.Right, "Properties", "hh-properties");
+    private readonly ViewportPanelTab propertiesTab = new(Dock.Right, "Inspector", "hh-properties");
     private readonly BottomDrawer drawer;
 
     /// <summary>The loading screen, shown while the world's index is made.</summary>
@@ -931,16 +931,22 @@ internal sealed partial class WorldView : UserControl
     /// </summary>
     private void FrameSelection()
     {
-        if (Viewport.Renderer is not { } renderer || Picks.Count == 0)
+        if (Picks.Count == 0)
             return;
         (Vector3 Center, float Radius)[] spheres = [.. Picks.Select(SphereOf)];
         Vector3 least = spheres[0].Center, most = least;
         foreach (var (at, reach) in spheres)
             (least, most) = (Vector3.Min(least, at - new Vector3(reach)), Vector3.Max(most, at + new Vector3(reach)));
         Vector3 center = (least + most) / 2;
-        float radius = Math.Max(spheres.Max(sphere => Vector3.Distance(sphere.Center, center) + sphere.Radius), 0.5f);
-        Rendering.OrbitCamera camera = renderer.Camera;
-        float distance = radius / camera.TanHalf * 2;
+        Frame(center, spheres.Max(sphere => Vector3.Distance(sphere.Center, center) + sphere.Radius));
+    }
+
+    // Goes to a sphere, looking the way the camera does, with so many times its size in the view.
+    private void Frame(Vector3 center, float radius, float room = 2)
+    {
+        if (Viewport.Renderer is not { Camera: { } camera })
+            return;
+        float distance = Math.Max(radius, 0.5f) / camera.TanHalf * room;
         Viewport.Place(center - camera.Forward * distance, camera.Yaw, camera.Pitch);
     }
 

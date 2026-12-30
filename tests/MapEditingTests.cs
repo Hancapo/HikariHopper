@@ -526,7 +526,6 @@ public sealed partial class MapEditingTests : ExplorerTestBase
 
             // What's seldom changed.
             panel.SetOpen("Flags", false);
-            panel.SetOpen("Advanced", true);
             TestWait.Pump(50);
             Type(ObjectField.Tint, "300");
             Put(panel.Guid, "123456789");
@@ -534,7 +533,6 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             Undo();
             Undo();
             Assert.Equal((3u, 21u, 3f), (bin.Values.Tint, bin.Values.Guid, Number(ObjectField.Tint)));
-            panel.SetOpen("Advanced", false);
 
             // Another like it, picked, in its map.
             panel.Copy.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));

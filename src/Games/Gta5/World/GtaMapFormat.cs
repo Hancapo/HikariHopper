@@ -67,6 +67,46 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
 
     public override IReadOnlyList<string> Priorities { get; } = ["Required", "Optional high", "Optional medium", "Optional low"];
 
+    public override IReadOnlyList<MapFlag> OwnFlags { get; } =
+    [
+        new("Loaded only by scripts", (uint)YmapFlags.ManualStreamOnly, "The game doesn’t load it on its own as you get near: a script does."),
+        new("Parent of other maps", (uint)YmapFlags.IsParent, "It has the low-detail models of other maps’ entities."),
+    ];
+
+    public override MapSheet Describe(EditedMap map)
+    {
+        Ymap ymap = Made(map, light: true);
+        return new MapSheet(new MapValues
+        {
+            Parent = ymap.Parent.Value,
+            Flags = (uint)ymap.Flags,
+            Extents = ExtentsOf(map),
+            Entities = new(ymap.EntityExtents.Minimum, ymap.EntityExtents.Maximum),
+            Streaming = new(ymap.StreamingExtents.Minimum, ymap.StreamingExtents.Maximum),
+            Physics = [.. ymap.PhysicsDictionaries.Select(name => name.Value)],
+            Block = new() { Name = ymap.Block.Name, Owner = ymap.Block.Owner, ExportedBy = ymap.Block.ExportedBy, Time = ymap.Block.Time },
+        }, [.. Contents.Where(content => ymap.ContentFlags.HasFlag(content.Flag)).Select(content => content.Name)],
+            ymap.Entities.Count(entity => entity is EntityDef { Parent.Kind: EntityParentKind.ParentMap }));
+    }
+
+    private static readonly (YmapContentFlags Flag, string Name)[] Contents =
+    [
+        (YmapContentFlags.EntitiesHd, "HD Entities"),
+        (YmapContentFlags.EntitiesLod, "LOD Entities"),
+        (YmapContentFlags.EntitiesContainerLod, "Container LODs"),
+        (YmapContentFlags.EntitiesCritical, "Critical Entities"),
+        (YmapContentFlags.Mlo, "MLO Instances"),
+        (YmapContentFlags.InstanceList, "Instance Batches"),
+        (YmapContentFlags.LodLights, "LOD Lights"),
+        (YmapContentFlags.DistantLodLights, "Distant LOD Lights"),
+        (YmapContentFlags.Occluder, "Occluders"),
+        (YmapContentFlags.EntitiesUsingPhysics, "Physics"),
+        (YmapContentFlags.BlockInfo, "Block"),
+    ];
+
+    // A new map's are worked out, and one opened has its own, until the user says.
+    private static MapExtents ExtentsOf(EditedMap map) => map.Values?.Extents ?? (map.Data is null ? MapExtents.Measured : MapExtents.Kept);
+
     public override byte[] Write(EditedMap map)
     {
         try
@@ -125,11 +165,36 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
                 Extensions = [.. entity.Extensions.Select(NameOf)],
             });
         }
+        Lighten(data, ymap);
         return new MapContents(ymap.Entities.Count, entities)
         {
+            Parent = ymap.Parent.Value,
             Interiors = [.. ymap.Entities.OfType<MloInstanceDef>().Select(interior => new MapInterior(interior.ArchetypeName.Value, interior.Position, interior.Rotation,
                 interior.LodDistance, [.. interior.DefaultEntitySets.Select(set => set.Value)]))],
         };
+    }
+
+    // The maps read that have thousands of instances, without them: what a map says of itself is asked for again with each
+    // change, and they'd take most of the time.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], byte[]> Lightened = [];
+
+    private const int ManyInstances = 2000;
+
+    // What's read is of no use after.
+    private void Lighten(byte[] data, Ymap ymap)
+    {
+        if (ymap.InstancedData.Grass.Sum(batch => batch.Instances.Count) + ymap.InstancedData.Props.Sum(batch => batch.Instances.Count) < ManyInstances)
+            return;
+        ymap.InstancedData.Grass.ForEach(batch => batch.Instances.Clear());
+        ymap.InstancedData.Props.ForEach(batch => batch.Instances.Clear());
+        try
+        {
+            Lightened.AddOrUpdate(data, ymap.Write(target));
+        }
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException or NotSupportedException)
+        {
+            Serilog.Log.Debug(error, "Couldn't leave a map's instances out");
+        }
     }
 
     // An extension by its kind, in words: a ParticleEffectExtension is a particle effect.
@@ -146,10 +211,11 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
     /// The map with what the user did to it: a new one, or the one opened, read again from its file. Each object placed
     /// is an entity of its own, which no lower-detail model takes the place of from afar.
     /// </summary>
-    internal Ymap Made(EditedMap map)
+    /// <param name="light">Whether it can be without its batches' instances: to be looked at, not written.</param>
+    internal Ymap Made(EditedMap map, bool light = false)
     {
         bool opened = map.Data is not null;
-        Ymap ymap = opened ? Ymap.Read(map.Data) : new Ymap { Name = new Hash32(map.Name) };
+        Ymap ymap = opened ? Ymap.Read(light && Lightened.TryGetValue(map.Data!, out byte[]? small) ? small : map.Data) : new Ymap { Name = new Hash32(map.Name) };
         YmapEntity[] original = [.. ymap.Entities];
         var bounds = new Dictionary<EntityDef, Aabb3>(ReferenceEqualityComparer.Instance);
         foreach (PlacedObject placed in map.Objects)
@@ -208,21 +274,61 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
             }
         HashSet<YmapEntity> removed = new(map.Removed.Select(gone => original[gone.Entity!.Index]), ReferenceEqualityComparer.Instance);
         ymap.Entities.RemoveAll(removed.Contains);
+        if (opened && map.Renamed)
+            ymap.Name = new Hash32(map.Name);
+        if (map.Values is { } values)
+            Say(ymap, values);
         if (!opened)
-        {
             ymap.RecalculateContentFlags();
-            ymap.RecalculateExtents(entity => bounds[entity]);
-            return ymap;
-        }
-        // The game's own bounds hold more than its objects' spheres say: they only grow, to hold what was moved or added.
-        if (map.Objects.Any(placed => placed.Entity is null))
+        else if (map.Objects.Any(placed => placed.Entity is null))
             ymap.ContentFlags |= YmapContentFlags.EntitiesHd;
-        foreach ((EntityDef entity, Aabb3 box) in bounds)
+        switch (ExtentsOf(map))
         {
-            ymap.EntityExtents = Grown(ymap.EntityExtents, box, 0);
-            ymap.StreamingExtents = Grown(ymap.StreamingExtents, box, Math.Max(entity.LodDistance, 0));
+            case MapExtents.Measured:
+                foreach (PlacedObject placed in map.Objects)
+                    if (placed is { Entity: { } own, Known: true })
+                        bounds.TryAdd((EntityDef)original[own.Index], Around(placed));
+                foreach (var (interior, instance) in map.Interiors.Zip(original.OfType<MloInstanceDef>()))
+                    if (map.InteriorBoxes.TryGetValue(interior, out MapBox box))
+                        bounds.TryAdd(instance, new Aabb3(box.Min, box.Max));
+                Measure(ymap, bounds);
+                break;
+            case MapExtents.Typed:
+                (ymap.EntityExtents, ymap.StreamingExtents) = (new(map.Values!.Entities.Min, map.Values.Entities.Max), new(map.Values.Streaming.Min, map.Values.Streaming.Max));
+                break;
+            default:
+                // The game's own bounds hold more than its objects' spheres say: they only grow, to hold what was moved or added.
+                foreach ((EntityDef entity, Aabb3 box) in bounds)
+                {
+                    ymap.EntityExtents = Grown(ymap.EntityExtents, box, 0);
+                    ymap.StreamingExtents = Grown(ymap.StreamingExtents, box, Math.Max(entity.LodDistance, 0));
+                }
+                break;
         }
         return ymap;
+    }
+
+    // What the user has a map say of itself, but for its extents.
+    private static void Say(Ymap ymap, MapValues values)
+    {
+        ymap.Parent = new Hash32(values.Parent);
+        ymap.Flags = (YmapFlags)values.Flags;
+        ymap.PhysicsDictionaries.Clear();
+        ymap.PhysicsDictionaries.AddRange(values.Physics.Select(name => new Hash32(name)));
+        ymap.ContentFlags = ymap.ContentFlags & ~YmapContentFlags.EntitiesUsingPhysics | (values.Physics.Count > 0 ? YmapContentFlags.EntitiesUsingPhysics : 0);
+        (ymap.Block.Name, ymap.Block.Owner, ymap.Block.ExportedBy, ymap.Block.Time) = (values.Block.Name, values.Block.Owner, values.Block.ExportedBy, values.Block.Time);
+        if (values.Block != new MapBlock())
+            ymap.ContentFlags |= YmapContentFlags.BlockInfo;
+    }
+
+    // Works out a map's extents from everything in it. One whose size isn't known is taken to be anywhere it was within.
+    private static void Measure(Ymap ymap, Dictionary<EntityDef, Aabb3> bounds)
+    {
+        Aabb3 was = ymap.EntityExtents;
+        ymap.RecalculateExtents(entity => bounds.GetValueOrDefault(entity, was));
+        // Batches are seen from a distance too.
+        foreach (InstanceBatch batch in ymap.InstancedData.Props.Cast<InstanceBatch>().Concat(ymap.InstancedData.Grass))
+            ymap.StreamingExtents = Grown(ymap.StreamingExtents, batch.Bounds, batch.LodDistance);
     }
 
     // An entity where an object stands; one only moved keeps its rotation and scale as they were written.

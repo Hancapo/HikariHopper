@@ -167,6 +167,12 @@ internal sealed class MapsPanel : Border
     /// <summary>Objects were picked here, in place of what was.</summary>
     public event Action<IReadOnlyList<PlacedObject>>? Picked;
 
+    /// <summary>A map was picked here.</summary>
+    public event Action? MapPicked;
+
+    /// <summary>What's picked here is another line.</summary>
+    public event Action? Moved;
+
     /// <summary>An object was added to what's picked, or left out of it.</summary>
     public event Action<PlacedObject>? Toggled;
 
@@ -242,6 +248,14 @@ internal sealed class MapsPanel : Border
 
     /// <summary>The objects lit, in the order they were picked.</summary>
     internal IReadOnlyList<PlacedObject> Chosen => chosen;
+
+    /// <summary>The map picked, or what's in one: none with an object or a file.</summary>
+    internal EditedMap? PickedMap => picked switch
+    {
+        MapLine { Object: null } line => line.Map,
+        ContentLine line => line.Map,
+        _ => null,
+    };
 
     /// <summary>The map whose name is being typed.</summary>
     internal EditedMap? Renaming { get; private set; }
@@ -505,6 +519,7 @@ internal sealed class MapsPanel : Border
         if (at >= 0)
             wheel.EnsureVisible(at * RowHeight, (at + 1) * RowHeight);
         Refresh();
+        Moved?.Invoke();
     }
 
     /// <summary>Picks a line: its object in the world, or its map to place in.</summary>
@@ -514,13 +529,18 @@ internal sealed class MapsPanel : Border
         PickAll(line.Object is { } placed ? [placed] : [], line);
     }
 
-    // Picks objects, the keyboard at a line. With none, a map's picked, and what is in the world stays so.
+    // Picks objects, the keyboard at a line. With none, a map's picked.
     private void PickAll(IReadOnlyList<PlacedObject> objects, MapLine at)
     {
         Choose(objects);
         Select(at);
-        if (objects.Count > 0)
-            Lead(() => Picked?.Invoke(objects));
+        Lead(() =>
+        {
+            if (objects.Count > 0)
+                Picked?.Invoke(objects);
+            else
+                MapPicked?.Invoke();
+        });
         if (maps is not null)
             maps.Current = at.Map;
     }
@@ -726,8 +746,8 @@ internal sealed class MapsPanel : Border
     /// <summary>Has a map's name typed in its row.</summary>
     internal void Rename(EditedMap map)
     {
-        // One opened keeps the name the game knows it by.
-        if (map.Data is not null)
+        // One of the game's keeps the name it knows it by.
+        if (map.Game is not null)
             return;
         Filter.Text = "";
         Reveal(map, objects: false);

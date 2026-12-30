@@ -29,6 +29,18 @@ internal sealed partial class WorldView
 
     private void SetUpProperties()
     {
+        MapProperties map = Properties.Map;
+        map.NameProblem = (own, name) => maps?.NameProblem(own, name);
+        map.HashOf = name => maps?.HashOf(name) ?? 0;
+        map.NameOf = hash => maps?.NameOf(hash, streamed) ?? "";
+        map.Renamed += (own, name) => maps?.Rename(own, name, fileToo: true);
+        map.Edited += Change;
+        map.FrameRequested += FrameMap;
+        map.HideRequested += () =>
+        {
+            if (map.Shown is var (own, _))
+                maps?.Hide(own, !own.Hidden);
+        };
         Properties.Edited += OnPropertyEdited;
         Properties.Ended += OnPropertyEnded;
         Properties.ValuesEdited += change => Change(Picks, change);
@@ -48,7 +60,10 @@ internal sealed partial class WorldView
         IReadOnlyList<WorldPick> picks = Picks;
         if (carried is not null || picks.Count == 0 || maps is null)
         {
-            Properties.Show(null);
+            if (carried is null && MapsPanel.PickedMap is { } picked && SheetOf(picked) is { } sheet)
+                Properties.Show(picked, sheet);
+            else
+                Properties.Show(null);
             return;
         }
         var numbers = new Dictionary<ObjectField, float>();
@@ -122,6 +137,51 @@ internal sealed partial class WorldView
                 numbers.TryAdd(field, number);
             }
         }
+    }
+
+    // What a map says of itself, last worked out: reading it again as each thing changes elsewhere would take long.
+    private (EditedMap Map, long Revision, int Interiors, MapSheet? Sheet)? mapSheet;
+
+    private MapSheet? SheetOf(EditedMap map)
+    {
+        if (maps is null)
+            return null;
+        if (mapSheet is var (last, revision, interiors, sheet) && last == map && revision == maps.Revision && interiors == map.InteriorBoxes.Count)
+            return sheet;
+        try
+        {
+            sheet = maps.Edition.Game.Module.MapFormat(maps.Edition)?.Describe(map);
+        }
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or ArgumentException or NotSupportedException)
+        {
+            Serilog.Log.Warning(error, "Couldn't tell what the map {Map} says of itself", map.Name);
+            sheet = null;
+        }
+        mapSheet = (map, maps.Revision, map.InteriorBoxes.Count, sheet);
+        return sheet;
+    }
+
+    // Changes what a map says of itself, to undo.
+    private void Change(EditedMap map, MapValues to)
+    {
+        if (maps is null || SheetOf(map) is not { } sheet || to.Same(sheet.Values))
+            return;
+        if (to.Parent == 0 && sheet.Values.Parent != 0 && sheet.FarParents > 0)
+        {
+            maps.Say($"{map.Name} needs its parent: {sheet.FarParents:N0} of its entities have their low-detail model in it", failed: true);
+            return;
+        }
+        MapValues? before = map.Values;
+        maps.Set(map, to);
+        edits.Add([WorldEdit.To(map, before, to)]);
+        ShowTools();
+    }
+
+    // Goes to a map: where all its entities are, looked at from as far as fits them.
+    private void FrameMap()
+    {
+        if (Properties.Map.Shown is var (_, sheet) && Viewport.Renderer is not null)
+            Frame((sheet.Values.Entities.Min + sheet.Values.Entities.Max) / 2, Vector3.Distance(sheet.Values.Entities.Min, sheet.Values.Entities.Max) / 2, room: 1);
     }
 
     // One that nothing takes the place of from afar, as the game's modders call it.
