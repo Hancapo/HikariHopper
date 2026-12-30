@@ -391,6 +391,41 @@ public sealed class ObjectShelfTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
+    public void A_folder_inside_another_opens_too_and_those_of_the_same_name_open_apart()
+    {
+        static WorldObjectFolder Of(string name, params WorldObjectFolder[] inside) => new(name, inside, []);
+        IReadOnlyList<WorldObjectFolder> Made() => [Of("DLC", Of("Heists", Of("Signs"), Of("Nature")), Of("Lowriders", Of("Signs"))), Of("Signs", Of("Road signs"))];
+        var tree = new ObjectFolderTree();
+        var window = new Window { Width = 220, Height = 400, Content = tree };
+        window.Show();
+        string[] Lines() => [.. tree.Lines.Skip(2).Select(line => new string('-', line.Depth) + line.Name)];
+        ObjectFolderLine Line(string path) => tree.Lines.Single(line => line.Path == path);
+        tree.Show(Made(), 0, Of("Favourites"));
+        tree.Toggle(Line("DLC"));
+        tree.Toggle(Line("DLC/Heists"));
+        Assert.Equal(["DLC", "-Heists", "--Signs", "--Nature", "-Lowriders", "Signs"], Lines());
+        // Each further in than the one it's in.
+        TestWait.Pump(50);
+        double Across(string path) => tree.Rows.Single(row => row.Line == Line(path)).GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == Line(path).Name).TranslatePoint(default, tree)!.Value.X;
+        Assert.Equal((16, 16), (Across("DLC/Heists") - Across("DLC"), Across("DLC/Heists/Signs") - Across("DLC/Heists")));
+
+        // The folders made again, the same are open and the same one is picked.
+        tree.Pick(Line("DLC/Heists/Signs"));
+        IReadOnlyList<WorldObjectFolder> again = Made();
+        tree.Show(again, 0, Of("Favourites"));
+        Assert.Equal(["DLC", "-Heists", "--Signs", "--Nature", "-Lowriders", "Signs"], Lines());
+        Assert.Same(again[0].Folders[0].Folders[0], tree.Picked);
+
+        // Closed two folders over the one picked, it's picked in its place; opened, those in it are as they were.
+        tree.Toggle(Line("DLC"));
+        Assert.Equal(["DLC", "Signs"], Lines());
+        Assert.Equal("DLC", tree.Picked!.Name);
+        tree.Toggle(Line("DLC"));
+        Assert.Equal(["DLC", "-Heists", "--Signs", "--Nature", "-Lowriders", "Signs"], Lines());
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Its_search_finds_objects_the_keys_go_through_them_and_Enter_places_the_one_picked()
     {
         WorldToolSettings.Objects = true;

@@ -15,9 +15,18 @@ using HikariHopper.Views.Controls;
 namespace HikariHopper.Views;
 
 /// <summary>A line of the shelf's folders: the favourites, one of the game's, one inside it, or, with none, every object.</summary>
-internal sealed record ObjectFolderLine(WorldObjectFolder? Folder, WorldObjectFolder? Parent, int Count)
+/// <param name="Folder">Its folder; none for every object.</param>
+/// <param name="Parent">The line of the folder it's in; none for one that's in no other.</param>
+/// <param name="Count">How many objects it says are in it.</param>
+internal sealed record ObjectFolderLine(WorldObjectFolder? Folder, ObjectFolderLine? Parent, int Count)
 {
     public string Name => Folder?.Name ?? "All objects";
+
+    /// <summary>How many folders it's inside of.</summary>
+    public int Depth { get; } = Parent is null ? 0 : Parent.Depth + 1;
+
+    /// <summary>Its name after those of the folders it's in: folders in different ones can share a name.</summary>
+    public string Path => Parent is null ? Name : $"{Parent.Path}/{Name}";
 
     public bool Opens => Folder is { Folders.Count: > 0 };
 
@@ -37,7 +46,7 @@ internal sealed class ObjectFolderTree : ScrollViewer
     private readonly ItemsControl list;
     private readonly SmoothScrolling wheel;
     private readonly AvaloniaList<ObjectFolderLine> lines = [];
-    private readonly HashSet<string> open = new(StringComparer.Ordinal);
+    private readonly HashSet<string> open = new(StringComparer.Ordinal); // by their paths
 
     public ObjectFolderTree()
     {
@@ -88,11 +97,12 @@ internal sealed class ObjectFolderTree : ScrollViewer
         lines.Add(Line(favourites));
         foreach (WorldObjectFolder folder in folders)
         {
-            lines.Add(new ObjectFolderLine(folder, null, folder.Objects.Count));
-            if (open.Contains(folder.Name))
-                lines.AddRange(Inside(folder));
+            var line = new ObjectFolderLine(folder, null, folder.Objects.Count);
+            lines.Add(line);
+            if (IsOpen(line))
+                lines.AddRange(Inside(line));
         }
-        Picked = lines.FirstOrDefault(line => line.Name == before?.Name && line.Parent?.Name == before.Parent?.Name)?.Folder;
+        Picked = lines.FirstOrDefault(line => line.Path == before?.Path)?.Folder;
         Refresh();
     }
 
@@ -111,26 +121,39 @@ internal sealed class ObjectFolderTree : ScrollViewer
         Refresh();
     }
 
-    private static IEnumerable<ObjectFolderLine> Inside(WorldObjectFolder folder) =>
-        folder.Folders.Select(inside => new ObjectFolderLine(inside, folder, inside.Objects.Count));
+    // The lines in one that's open, with those in each of them that is too.
+    private IEnumerable<ObjectFolderLine> Inside(ObjectFolderLine line)
+    {
+        foreach (WorldObjectFolder folder in line.Folder!.Folders)
+        {
+            var inside = new ObjectFolderLine(folder, line, folder.Objects.Count);
+            yield return inside;
+            if (IsOpen(inside))
+                foreach (ObjectFolderLine deeper in Inside(inside))
+                    yield return deeper;
+        }
+    }
 
-    internal bool IsOpen(ObjectFolderLine line) => line.Opens && open.Contains(line.Name);
+    internal bool IsOpen(ObjectFolderLine line) => line.Opens && open.Contains(line.Path);
 
     /// <summary>Opens a folder of folders, or closes it; closed over the one picked, it's picked in its place.</summary>
     internal void Toggle(ObjectFolderLine line)
     {
         int at = lines.IndexOf(line);
-        if (at < 0 || line.Folder is not { Folders.Count: > 0 } folder)
+        if (at < 0 || !line.Opens)
             return;
-        if (open.Add(folder.Name))
+        if (open.Add(line.Path))
         {
-            lines.InsertRange(at + 1, Inside(folder));
+            lines.InsertRange(at + 1, Inside(line));
         }
         else
         {
-            open.Remove(folder.Name);
-            bool inside = Picked is not null && folder.Folders.Contains(Picked);
-            lines.RemoveRange(at + 1, folder.Folders.Count);
+            open.Remove(line.Path);
+            int end = at + 1;
+            bool inside = false;
+            for (; end < lines.Count && lines[end].Depth > line.Depth; end++)
+                inside |= ReferenceEquals(lines[end].Folder, Picked);
+            lines.RemoveRange(at + 1, end - at - 1);
             if (inside)
                 Pick(line);
         }
@@ -200,7 +223,7 @@ internal sealed class ObjectFolderTree : ScrollViewer
                 Pick(lines[at + 1]);
                 break;
             case Key.Left when line.Parent is { } parent:
-                Pick(lines.First(other => ReferenceEquals(other.Folder, parent)));
+                Pick(parent);
                 break;
             case Key.Left or Key.Right:
                 break;
@@ -318,7 +341,7 @@ internal sealed class ObjectFolderRow : Border
         bool picked = tree is not null && ReferenceEquals(tree.Picked, line.Folder);
         chevron.IsVisible = line.Opens;
         chevron.IconName = tree?.IsOpen(line) == true ? "chevron-down" : "chevron-right";
-        cell.Margin = new Thickness(line.Parent is null ? 0 : 16, 0, 0, 0);
+        cell.Margin = new Thickness(16 * line.Depth, 0, 0, 0);
         icon.IconName = line.Folder is null ? "hh-all" : line.Folder.Icon ?? "";
         icon.Stroke = line.Folder is null ? Ui.Theme.TextDim : Ink(line.Folder.Colour);
         icon.IsVisible = !line.Favourites && icon.IconName.Length > 0;

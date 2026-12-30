@@ -3,41 +3,19 @@ using HikariHopper.Core;
 namespace HikariHopper.Games.Gta5.World;
 
 /// <summary>
-/// GTA V's objects in folders by the YTYP that defines each. The game's own props are filed by what they're for already
-/// (props/roadside/v_signs), so its folders are those, in plain words; then the interiors, by which one each is, the map's
-/// areas, and each update's. A YTYP none of these know, a mod's say, goes in the last folder by its file's name.
+/// GTA V's objects in folders: first by what each is (<see cref="GtaObjectCategories"/>), whatever file it's from; then
+/// by where it's from, as the YTYP that defines it says: the missions' own, the interiors, by which one each is, the
+/// map's areas, and each update's, these two by what's in them again. An object that's nowhere else, a mod's say, goes
+/// in the last folder by its YTYP's name.
 /// </summary>
 internal static class GtaObjectFolders
 {
     private const string Interiors = "Interiors", Areas = "Map areas", Updates = "DLC", Others = "Other";
 
-    // Each folder's folders, and the YTYPs in each; by the file's name, or its start for one that ends in a star.
-    internal static readonly (string Folder, (string Name, string[] Files)[] Folders)[] Props =
+    // Each folder of those by source, its folders, and the YTYPs in each; by the file's name, or its start for one that
+    // ends in a star.
+    internal static readonly (string Folder, (string Name, string[] Files)[] Folders)[] Sources =
     [
-        ("Street",
-        [
-            ("Signs", ["v_signs"]), ("Lights", ["v_traffic_lights"]), ("Fences", ["v_fences", "v_fences_2"]), ("Seating", ["v_seating_tables"]),
-            ("Bins", ["v_bins"]), ("Crates", ["v_storage"]), ("Construction", ["v_construction"]), ("Utility", ["v_utility"]), ("Rubbish", ["v_rubbish"]),
-        ]),
-        ("Nature",
-        [
-            ("Trees", ["v_trees"]), ("Palms", ["v_palm", "v_fanpalm"]), ("Bushes", ["v_bush"]), ("Cacti", ["v_cacti"]), ("Wild plants", ["v_ext_veg"]),
-            ("Potted plants", ["v_potted"]), ("Crops and coral", ["v_crops"]), ("Rocks", ["v_rocks"]), ("Snow", ["v_snow"]),
-            ("Ground clutter", ["v_proc1", "v_proc2", "v_proc3", "procobj"]),
-        ]),
-        ("Home",
-        [
-            ("Kitchen", ["v_kitchen"]), ("Bathroom", ["v_bathroom"]), ("Sofas", ["v_seating"]), ("Electronics", ["v_electrical"]), ("Garden", ["v_garden"]),
-        ]),
-        ("Shops", [("Food", ["v_fastfood"]), ("Bar", ["v_bar"]), ("Office", ["v_office"]), ("Garage", ["v_garage"])]),
-        ("Leisure", [("Sports", ["v_sports"]), ("Arcade and vending", ["v_coin_op"])]),
-        ("Industry", [("Airport", ["v_airport"]), ("Factory", ["v_industrial"]), ("Docks and rail", ["v_industrial_2"]), ("Farm", ["v_farm"])]),
-        ("Buildings", [("Rooftops", ["v_rooftop"]), ("Doors", ["v_lev_doors"]), ("Houses", ["building_xrefs"])]),
-        ("Furniture",
-        [
-            ("Homes", ["int_residential"]), ("Offices", ["int_corporate"]), ("Shops", ["int_retail"]), ("Hospital", ["int_medical"]), ("Clubs", ["int_club"]),
-            ("Industrial", ["int_industrial"]), ("Services", ["int_services"]), ("Doors and fittings", ["int_lev_des"]), ("Light rigs", ["int_light_rig"]),
-        ]),
         ("Missions",
         [
             ("Mission props", ["lev_des", "p_v_lev_des_skin", "v_prop_patch"]), ("Minigames", ["v_minigame"]), ("Set pieces", ["v_set_pieces"]),
@@ -71,41 +49,85 @@ internal static class GtaObjectFolders
     // area, an update) has its folder's.
     internal static readonly Dictionary<string, (string Icon, uint Colour, Dictionary<string, string> Inside)> Looks = new(StringComparer.Ordinal)
     {
+        ["Signs"] = ("hh-sign", 0xF0A15E, new()
+        {
+            ["Road signs"] = "hh-sign", ["Shop signs and neon"] = "hh-neon", ["Billboards"] = "hh-billboard",
+        }),
         ["Street"] = ("hh-street", 0xE8B86D, new()
         {
-            ["Signs"] = "hh-sign", ["Lights"] = "hh-traffic-light", ["Fences"] = "hh-fence", ["Seating"] = "hh-bench", ["Bins"] = "hh-bin",
-            ["Crates"] = "hh-crate", ["Construction"] = "hh-cone", ["Utility"] = "hh-pole", ["Rubbish"] = "hh-rubbish",
+            ["Street and traffic lights"] = "hh-traffic-light", ["Poles and utility boxes"] = "hh-pole", ["Cables"] = "hh-cable",
+            ["Fences and railings"] = "hh-fence", ["Barriers and cones"] = "hh-cone", ["Benches"] = "hh-bench", ["Bins"] = "hh-bin",
+            ["Rubbish"] = "hh-rubbish", ["Kiosks and machines"] = "hh-vending",
         }),
         ["Nature"] = ("hh-nature", 0x9CCB86, new()
         {
-            ["Trees"] = "hh-tree", ["Palms"] = "hh-palm", ["Bushes"] = "hh-bush", ["Cacti"] = "hh-cactus", ["Wild plants"] = "hh-plant",
-            ["Potted plants"] = "hh-potted", ["Crops and coral"] = "hh-crops", ["Rocks"] = "hh-rocks", ["Snow"] = "hh-snow",
-            ["Ground clutter"] = "hh-clutter",
-        }),
-        ["Home"] = ("hh-home", 0xE79A8B, new()
-        {
-            ["Kitchen"] = "hh-kitchen", ["Bathroom"] = "hh-bath", ["Sofas"] = "hh-sofa", ["Electronics"] = "hh-tv", ["Garden"] = "hh-watering-can",
-        }),
-        ["Shops"] = ("hh-shop", 0xE58FB4, new()
-        {
-            ["Food"] = "hh-burger", ["Bar"] = "hh-cocktail", ["Office"] = "hh-briefcase", ["Garage"] = "hh-garage",
-        }),
-        ["Leisure"] = ("hh-ball", 0xF0A15E, new()
-        {
-            ["Sports"] = "hh-dumbbell", ["Arcade and vending"] = "hh-arcade",
-        }),
-        ["Industry"] = ("hh-factory", 0xA9B4C6, new()
-        {
-            ["Airport"] = "hh-plane", ["Factory"] = "hh-cog", ["Docks and rail"] = "hh-anchor", ["Farm"] = "hh-barn",
+            ["Trees"] = "hh-tree", ["Palms"] = "hh-palm", ["Bushes and hedges"] = "hh-bush", ["Grass and weeds"] = "hh-clutter",
+            ["Flowers and plants"] = "hh-potted", ["Vines and crops"] = "hh-crops", ["Cacti"] = "hh-cactus", ["Rocks and cliffs"] = "hh-rocks",
+            ["Water"] = "hh-water", ["Underwater"] = "hh-fish",
         }),
         ["Buildings"] = ("hh-buildings", 0x86B4E6, new()
         {
-            ["Rooftops"] = "hh-air-con", ["Doors"] = "hh-door", ["Houses"] = "hh-houses",
+            ["Houses"] = "hh-houses", ["Tall buildings"] = "hh-tower", ["Shops and low buildings"] = "hh-shop", ["Warehouses and industry"] = "hh-factory",
+            ["Sheds and trailers"] = "hh-barn", ["Towers and structures"] = "hh-mast",
+        }),
+        ["Building parts"] = ("puzzle", 0x8FA8D8, new()
+        {
+            ["Walls"] = "brick-wall", ["Windows and glass"] = "hh-window", ["Doors and gates"] = "hh-door", ["Stairs and ladders"] = "hh-stairs",
+            ["Roofs and canopies"] = "hh-roof", ["Pipes, vents and air con"] = "hh-air-con", ["Beams and supports"] = "hh-beam",
+            ["Tarps and cloth"] = "hh-cloth", ["Trims and details"] = "hh-fittings",
+        }),
+        ["Roads and ground"] = ("hh-road", 0xB8AE9C, new()
+        {
+            ["Roads"] = "hh-road", ["Pavements and floors"] = "hh-tiles", ["Land"] = "mountain", ["Bridges"] = "hh-bridge", ["Tunnels"] = "hh-tunnel",
+            ["Railways"] = "hh-rails", ["Piers and docks"] = "hh-anchor",
+        }),
+        ["Rooms"] = ("hh-room", 0xC4A6DE, new()
+        {
+            ["Room shells"] = "hh-room", ["Ceilings"] = "hh-ceiling", ["Room contents"] = "boxes",
         }),
         ["Furniture"] = ("hh-armchair", 0xC9A184, new()
         {
-            ["Homes"] = "hh-home", ["Offices"] = "hh-office-chair", ["Shops"] = "hh-bag", ["Hospital"] = "hh-cross", ["Clubs"] = "hh-music",
-            ["Industrial"] = "hh-spanner", ["Services"] = "hh-badge", ["Doors and fittings"] = "hh-fittings", ["Light rigs"] = "hh-light-rig",
+            ["Chairs and stools"] = "hh-office-chair", ["Sofas and armchairs"] = "hh-sofa", ["Tables and desks"] = "hh-table", ["Beds"] = "hh-bed",
+            ["Shelves and cabinets"] = "hh-shelves", ["Indoor lights"] = "hh-lamp", ["Rugs and curtains"] = "hh-curtain", ["Kitchen"] = "hh-kitchen",
+            ["Bathroom"] = "hh-bath",
+        }),
+        ["Decoration"] = ("hh-vase", 0xE58FB4, new()
+        {
+            ["Pictures and posters"] = "image", ["Ornaments and statues"] = "hh-trophy", ["Flags and banners"] = "hh-flag",
+            ["Christmas and Halloween"] = "hh-snow", ["Toys and figures"] = "hh-bear",
+        }),
+        ["Electronics"] = ("hh-tv", 0x7FCFD8, new()
+        {
+            ["Screens"] = "monitor", ["Computers"] = "hh-laptop", ["Audio"] = "hh-music", ["Phones and cameras"] = "hh-phone", ["Control panels"] = "gauge",
+        }),
+        ["Food and drink"] = ("hh-burger", 0xE79A8B, new()
+        {
+            ["Food"] = "hh-apple", ["Drinks"] = "hh-cocktail", ["Plates and cookware"] = "hh-plate",
+        }),
+        ["Things"] = ("package", 0xD9C27A, new()
+        {
+            ["Boxes and crates"] = "hh-crate", ["Barrels and canisters"] = "hh-barrel", ["Containers and trolleys"] = "hh-container", ["Clothes"] = "hh-shirt",
+            ["Bags and luggage"] = "hh-bag", ["Books and papers"] = "library", ["Money and valuables"] = "hh-coins", ["Medical and lab"] = "hh-cross",
+            ["Drugs and smoking"] = "hh-leaf", ["Household bits"] = "hh-bucket", ["Bodies and animals"] = "hh-skull",
+        }),
+        ["Tools and machines"] = ("hh-cog", 0xA9B4C6, new()
+        {
+            ["Tools"] = "hh-spanner", ["Machinery"] = "hh-cog", ["Weapons and ammo"] = "hh-target",
+        }),
+        ["Vehicles"] = ("car-front", 0x8FD0A8, new()
+        {
+            ["Cars and trucks"] = "hh-car", ["Vehicle parts and tyres"] = "hh-wheel", ["Boats and ships"] = "hh-boat", ["Aircraft"] = "hh-plane",
+            ["Trains and carriages"] = "hh-train",
+        }),
+        ["Leisure"] = ("hh-ball", 0xEFA36F, new()
+        {
+            ["Sports and fitness"] = "hh-dumbbell", ["Arcade and casino"] = "hh-arcade", ["Race and stunt tracks"] = "hh-ramp",
+            ["Fairground and beach"] = "hh-umbrella", ["Musical instruments"] = "hh-guitar",
+        }),
+        ["Map helpers"] = ("layers", 0x9A9CB4, new()
+        {
+            ["Distance models"] = "hh-low-detail", ["Shadows and stand-ins"] = "hh-shadows", ["Decals and overlays"] = "layers",
+            ["Light overlays"] = "lightbulb", ["Clouds and effects"] = "hh-cloud",
         }),
         ["Missions"] = ("hh-target", 0xE57F7F, new()
         {
@@ -133,7 +155,7 @@ internal static class GtaObjectFolders
 
     private static readonly (string Start, (string Folder, string Name) Place)[] ByStart = [.. Named(whole: false).Select(entry => (entry.Key, entry.Value))];
 
-    private static Dictionary<string, (string Folder, string Name)> Named(bool whole) => (from folder in Props
+    private static Dictionary<string, (string Folder, string Name)> Named(bool whole) => (from folder in Sources
         from inside in folder.Folders
         from file in inside.Files
         where file.EndsWith('*') != whole
@@ -145,7 +167,7 @@ internal static class GtaObjectFolders
         string path = source.ToLowerInvariant(), file = Path.GetFileNameWithoutExtension(path);
         int colon = path.IndexOf(':');
         string pack = colon < 0 ? "" : path[..colon];
-        // An update's own, whatever it is for: its pack, but the ones that patch the game's files, which are read as those.
+        // An update's own: its pack, but the ones that patch the game's files, which are read as those.
         if (pack.StartsWith("dlc", StringComparison.Ordinal))
         {
             string folder = pack["dlc".Length..].TrimStart('_');
@@ -162,7 +184,8 @@ internal static class GtaObjectFolders
         const string Levels = "levels/gta5/";
         int level = path.IndexOf(Levels, StringComparison.Ordinal);
         string[] parts = level < 0 ? [] : path[(level + Levels.Length)..].Split('/');
-        if (parts is ["interiors", ..])
+        // But for what any of them is furnished with.
+        if (parts is ["interiors", not "int_props", ..])
             return (Interiors, file);
         if (parts is ["_prologue", ..])
             return (Areas, "North Yankton");
@@ -174,34 +197,66 @@ internal static class GtaObjectFolders
     /// <summary>The objects, given by name, in their folders; those with none are left out.</summary>
     public static IReadOnlyList<WorldObjectFolder> Of(IReadOnlyList<WorldObject> objects)
     {
+        GtaObjectCategories categories = GtaObjectCategories.Read();
         var places = new Dictionary<string, (string Folder, string Name)>(StringComparer.Ordinal);
-        var found = new Dictionary<(string Folder, string Name), List<WorldObject>>();
-        var all = new Dictionary<string, List<WorldObject>>(StringComparer.Ordinal);
+        var filed = new Dictionary<string, Dictionary<string, List<WorldObject>>>(StringComparer.Ordinal);
+        // Each folder's whole, in the order given: by name.
+        var wholes = new Dictionary<string, List<WorldObject>>(StringComparer.Ordinal);
+        string GroupOf(WorldObject item) => categories.Of(item.Hash) is { } category ? categories.Names[category].Group : Others;
+        void File((string Folder, string Name) place, WorldObject item)
+        {
+            if (!filed.TryGetValue(place.Folder, out var inside))
+            {
+                filed[place.Folder] = inside = new(StringComparer.Ordinal);
+                wholes[place.Folder] = [];
+            }
+            wholes[place.Folder].Add(item);
+            if (!inside.TryGetValue(place.Name, out List<WorldObject>? found))
+                inside[place.Name] = found = [];
+            found.Add(item);
+        }
         foreach (WorldObject item in objects)
         {
             if (!places.TryGetValue(item.Source, out var place))
                 places[item.Source] = place = Place(item.Source);
-            if (!found.TryGetValue(place, out List<WorldObject>? inside))
-                found[place] = inside = [];
-            inside.Add(item);
-            if (!all.TryGetValue(place.Folder, out List<WorldObject>? whole))
-                all[place.Folder] = whole = [];
-            whole.Add(item);
+            int? category = categories.Of(item.Hash);
+            if (category is { } known)
+                File(categories.Names[known], item);
+            // Where it's from too, but for the game's own props, which their categories are enough for.
+            if (place.Folder != Others || category is null)
+                File(place, item);
         }
-        var folders = new List<WorldObjectFolder>();
-        foreach (var (folder, order) in Props)
+
+        string[] order = [.. categories.Names.Select(name => name.Group).Distinct()];
+        // An update's or an area's objects by what they are: the groups alone, as a category of each would have few.
+        // None if they're all of one, which would only say the same again.
+        IReadOnlyList<WorldObjectFolder> Grouped(List<WorldObject> inside)
         {
-            string[] names = [.. order.Select(entry => entry.Name)];
-            var (icon, colour, icons) = Looks[folder];
-            // In the order above; those it doesn't have after, the updates as they came out and the rest by name.
-            WorldObjectFolder[] inside = [.. found.Where(entry => entry.Key.Folder == folder)
-                .OrderBy(entry => Array.IndexOf(names, entry.Key.Name) is >= 0 and var at ? at : int.MaxValue)
-                .ThenBy(entry => folder == Updates ? GtaDlcLevels.OrderOf(entry.Key.Name) : 0)
-                .ThenBy(entry => entry.Key.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(entry => new WorldObjectFolder(entry.Key.Name, [], entry.Value) { Icon = icons.GetValueOrDefault(entry.Key.Name, icon), Colour = colour })];
-            if (inside.Length > 0)
-                folders.Add(new WorldObjectFolder(folder, inside, all[folder]) { Icon = icon, Colour = colour });
+            var found = inside.ToLookup(GroupOf);
+            return found.Count < 2 ? [] : [.. found.OrderBy(group => Array.IndexOf(order, group.Key) is >= 0 and var at ? at : int.MaxValue)
+                .Select(group => new WorldObjectFolder(group.Key, [], [.. group]) { Icon = Looks[group.Key].Icon, Colour = Looks[group.Key].Colour })];
         }
+
+        var folders = new List<WorldObjectFolder>();
+        void Add(string folder, string[] names)
+        {
+            if (!filed.TryGetValue(folder, out var found))
+                return;
+            var (icon, colour, icons) = Looks[folder];
+            // In the order given; those it doesn't have after, the updates as they came out and the rest by name.
+            WorldObjectFolder[] inside = [.. found.OrderBy(entry => Array.IndexOf(names, entry.Key) is >= 0 and var at ? at : int.MaxValue)
+                .ThenBy(entry => folder == Updates ? GtaDlcLevels.OrderOf(entry.Key) : 0)
+                .ThenBy(entry => entry.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(entry => new WorldObjectFolder(entry.Key, folder is Areas or Updates ? Grouped(entry.Value) : [], entry.Value)
+                {
+                    Icon = icons.GetValueOrDefault(entry.Key, icon), Colour = colour,
+                })];
+            folders.Add(new WorldObjectFolder(folder, inside, wholes[folder]) { Icon = icon, Colour = colour });
+        }
+        foreach (string group in order)
+            Add(group, [.. categories.Names.Where(name => name.Group == group).Select(name => name.Name)]);
+        foreach (var (folder, inside) in Sources)
+            Add(folder, [.. inside.Select(entry => entry.Name)]);
         return folders;
     }
 }

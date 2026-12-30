@@ -1,0 +1,55 @@
+using System.IO.Compression;
+using System.Text;
+
+namespace HikariHopper.Games.Gta5.World;
+
+/// <summary>
+/// What each of GTA V's objects is, whatever file it's from: worked out once, outside the app, from pictures of all of
+/// them (SigLIP 2), their names and their shaders, and kept as a table (Assets/object-categories.bin).
+/// </summary>
+/// <remarks>
+/// The table is compressed: how many categories there are and the group and name of each, how many objects, their hashes
+/// in order, each as what it adds to the one before, seven bits a byte, and then the category of each.
+/// </remarks>
+internal sealed class GtaObjectCategories
+{
+    private const string Resource = "HikariHopper.object-categories.bin";
+
+    private readonly uint[] hashes;
+    private readonly byte[] categories;
+
+    private GtaObjectCategories(BinaryReader reader)
+    {
+        var names = new (string, string)[reader.ReadByte()];
+        for (int i = 0; i < names.Length; i++)
+            names[i] = (reader.ReadString(), reader.ReadString());
+        Names = names;
+        hashes = new uint[reader.ReadInt32()];
+        uint last = 0;
+        for (int i = 0; i < hashes.Length; i++)
+            hashes[i] = last += (uint)reader.Read7BitEncodedInt();
+        categories = reader.ReadBytes(hashes.Length);
+    }
+
+    /// <summary>Reads the table: a few milliseconds, for whoever files the objects to keep only as long as it takes.</summary>
+    public static GtaObjectCategories Read()
+    {
+        using Stream table = typeof(GtaObjectCategories).Assembly.GetManifestResourceStream(Resource)!;
+        using var brotli = new BrotliStream(table, CompressionMode.Decompress);
+        // Whole first: byte by byte from what's compressed is slow.
+        using var whole = new MemoryStream();
+        brotli.CopyTo(whole);
+        whole.Position = 0;
+        using var reader = new BinaryReader(whole, Encoding.UTF8);
+        return new GtaObjectCategories(reader);
+    }
+
+    /// <summary>The categories, in the order they're shown: the group each is in, and its name.</summary>
+    public IReadOnlyList<(string Group, string Name)> Names { get; }
+
+    /// <summary>How many objects it knows.</summary>
+    public int Count => hashes.Length;
+
+    /// <summary>Which of <see cref="Names"/> an object is, by its name's hash; none for one it doesn't know, a mod's or a newer update's.</summary>
+    public int? Of(uint hash) => Array.BinarySearch(hashes, hash) is >= 0 and var at ? categories[at] : null;
+}
