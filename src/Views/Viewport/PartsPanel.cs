@@ -1107,8 +1107,10 @@ internal sealed class PartsPanel : UserControl
         private readonly LucideIcon icon;
         private readonly TextBlock label;
         private readonly TextBlock key;
+        private bool open;
 
-        public MenuRowItem(string iconName, string text, string shortcut)
+        /// <param name="opens">Whether it opens a submenu (<see cref="DropdownWindow.Cascade"/>), which a chevron says.</param>
+        public MenuRowItem(string iconName, string text, string shortcut, bool opens = false)
         {
             Text = text;
             Height = Ui.Theme.MenuItemHeight;
@@ -1119,10 +1121,13 @@ internal sealed class PartsPanel : UserControl
             key = new TextBlock { Text = shortcut, FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             label = new TextBlock { Text = text, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(key, Dock.Right);
-            Child = new Panel { Children = { icon, new DockPanel { Margin = new Thickness(32, 0, 10, 0), Children = { key, label } } } };
+            Child = new Panel { Children = { icon, new DockPanel { Margin = new Thickness(32, 0, opens ? 26 : 10, 0), Children = { key, label } } } };
+            if (opens)
+                ((Panel)Child).Children.Add(new ChromeIcon { Kind = "chevron", Thickness = 1.5, Width = 12, Height = 12, Margin = new Thickness(0, 0, 8, 0), Stroke = Ui.Theme.TextDim,
+                    HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
             Paint(false);
             PointerEntered += (_, _) => Paint(IsEnabled);
-            PointerExited += (_, _) => Paint(false);
+            PointerExited += (_, _) => Paint(open);
             PointerReleased += (_, e) =>
             {
                 if (IsEnabled && e.InitialPressMouseButton == MouseButton.Left)
@@ -1137,6 +1142,13 @@ internal sealed class PartsPanel : UserControl
                     Cursor = IsEnabled ? new Cursor(StandardCursorType.Hand) : Cursor.Default;
                 }
             };
+        }
+
+        /// <summary>Whether its submenu is open, which keeps it lit.</summary>
+        internal bool Open
+        {
+            get => open;
+            set => Paint((open = value) || IsPointerOver);
         }
 
         /// <summary>The item's label.</summary>
