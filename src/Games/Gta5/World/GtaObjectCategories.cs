@@ -8,27 +8,33 @@ namespace HikariHopper.Games.Gta5.World;
 /// them (SigLIP 2), their names and their shaders, and kept as a table (Assets/object-categories.bin).
 /// </summary>
 /// <remarks>
-/// The table is compressed: how many categories there are and the group and name of each, how many objects, their hashes
-/// in order, each as what it adds to the one before, seven bits a byte, and then the category of each.
+/// The table is compressed: how many categories there are and the group and name of each with the names of its kinds, how
+/// many objects, their hashes in order, each as what it adds to the one before, seven bits a byte, and then the category
+/// of each and the kind of each.
 /// </remarks>
 internal sealed class GtaObjectCategories
 {
     private const string Resource = "HikariHopper.object-categories.bin";
 
     private readonly uint[] hashes;
-    private readonly byte[] categories;
+    private readonly byte[] categories, kinds;
 
     private GtaObjectCategories(BinaryReader reader)
     {
-        var names = new (string, string)[reader.ReadByte()];
+        var names = new (string, string, string[])[reader.ReadByte()];
         for (int i = 0; i < names.Length; i++)
-            names[i] = (reader.ReadString(), reader.ReadString());
+        {
+            names[i] = (reader.ReadString(), reader.ReadString(), new string[reader.ReadByte()]);
+            for (int j = 0; j < names[i].Item3.Length; j++)
+                names[i].Item3[j] = reader.ReadString();
+        }
         Names = names;
         hashes = new uint[reader.ReadInt32()];
         uint last = 0;
         for (int i = 0; i < hashes.Length; i++)
             hashes[i] = last += (uint)reader.Read7BitEncodedInt();
         categories = reader.ReadBytes(hashes.Length);
+        kinds = reader.ReadBytes(hashes.Length);
     }
 
     /// <summary>Reads the table: a few milliseconds, for whoever files the objects to keep only as long as it takes.</summary>
@@ -44,12 +50,18 @@ internal sealed class GtaObjectCategories
         return new GtaObjectCategories(reader);
     }
 
-    /// <summary>The categories, in the order they're shown: the group each is in, and its name.</summary>
-    public IReadOnlyList<(string Group, string Name)> Names { get; }
+    /// <summary>
+    /// The categories, in the order they're shown: the group each is in, its name, and the kinds of thing in it (the doors,
+    /// the gates and the garage doors); none if they're all of one.
+    /// </summary>
+    public IReadOnlyList<(string Group, string Name, string[] Kinds)> Names { get; }
 
     /// <summary>How many objects it knows.</summary>
     public int Count => hashes.Length;
 
-    /// <summary>Which of <see cref="Names"/> an object is, by its name's hash; none for one it doesn't know, a mod's or a newer update's.</summary>
-    public int? Of(uint hash) => Array.BinarySearch(hashes, hash) is >= 0 and var at ? categories[at] : null;
+    /// <summary>
+    /// Which of <see cref="Names"/> an object is and which of its kinds, by its name's hash; none for one it doesn't know, a
+    /// mod's or a newer update's.
+    /// </summary>
+    public (int Category, int Kind)? Of(uint hash) => Array.BinarySearch(hashes, hash) is >= 0 and var at ? (categories[at], kinds[at]) : null;
 }

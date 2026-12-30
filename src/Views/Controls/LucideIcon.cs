@@ -74,7 +74,7 @@ public class LucideIcon : Control
     /// <summary>Strokes the named icon scaled to <paramref name="span"/> pixels from the origin.</summary>
     internal static void DrawIcon(DrawingContext context, string name, IBrush stroke, double weight, double span, bool solid = false)
     {
-        if (span <= 0 || string.IsNullOrEmpty(name) || !LucideIcons.Paths.ContainsKey(name))
+        if (span <= 0 || string.IsNullOrEmpty(name) || LucideIcons.Find(name) is null)
             return;
         var pen = new Pen(stroke, weight, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
         IBrush? fill = null;
@@ -95,7 +95,7 @@ public class LucideIcon : Control
         if (GeometryCache.TryGetValue((name, span), out (Geometry, bool)[]? cached))
             return cached;
         var transform = new MatrixTransform(Matrix.CreateScale(span / 24, span / 24));
-        (Geometry, bool)[] geometries = LucideIcons.Paths[name]
+        (Geometry, bool)[] geometries = LucideIcons.Find(name)!
             .Select(data =>
             {
                 bool filled = data.StartsWith("fill:", StringComparison.Ordinal);

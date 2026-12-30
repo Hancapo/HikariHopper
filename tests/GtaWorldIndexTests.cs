@@ -257,10 +257,9 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.Contains(bench.Asset, used);
             Assert.Contains(index.Objects, placeable => placeable.Name.StartsWith("prop_", StringComparison.Ordinal) && !used.Contains(placeable.Asset));
             Assert.DoesNotContain(index.Objects, placeable => placeable.Name.StartsWith("0x", StringComparison.Ordinal));
-            // In folders, each in one by what it is: the road signs, and next to none that nothing's known of.
-            var kinds = GtaObjectCategories.Read().Names.Select(name => name.Group).ToHashSet();
-            int known = index.ObjectFolders.Where(folder => kinds.Contains(folder.Name)).Sum(folder => folder.Objects.Count);
-            Assert.InRange(known, index.Objects.Count - 10, index.Objects.Count);
+            // In folders, each in one by what it is and in one by where it's from: the road signs, and next to none that
+            // nothing's known of.
+            Assert.All([false, true], bySource => Assert.Equal(index.Objects.Count, index.ObjectFolders.Where(folder => folder.BySource == bySource).Sum(folder => folder.Objects.Count)));
             void Whole(WorldObjectFolder folder)
             {
                 if (folder.Folders.Count == 0)

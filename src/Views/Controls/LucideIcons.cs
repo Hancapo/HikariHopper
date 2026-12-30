@@ -17,6 +17,21 @@ public static class LucideIcons
     private const string LockBody = "M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z";
     private const string Bookmark = "M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4Z";
 
+    // What the Asset Browser marks its kinds of object with: hundreds, so read from a file the first time one's drawn.
+    private static readonly Lazy<Dictionary<string, string[]>> Objects = new(() =>
+    {
+        using Stream file = typeof(LucideIcons).Assembly.GetManifestResourceStream("HikariHopper.object-icons.txt")!;
+        using var reader = new StreamReader(file);
+        var icons = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        while (reader.ReadLine() is { } line)
+            if (line.Length > 0 && line[0] != '#' && line.Split('|') is [var name, .. var strokes])
+                icons.Add(name, strokes);
+        return icons;
+    });
+
+    /// <summary>An icon's strokes, of <see cref="Paths"/> or of those kinds of object have; none if there's no such icon.</summary>
+    public static IReadOnlyList<string>? Find(string name) => Paths.TryGetValue(name, out var paths) ? paths : Objects.Value.GetValueOrDefault(name);
+
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> Paths { get; } = new Dictionary<string, IReadOnlyList<string>>
     {
         ["app-window"] = ["M 4.0 4.0 h 16.0 a 2.0 2.0 0 0 1 2.0 2.0 v 12.0 a 2.0 2.0 0 0 1 -2.0 2.0 h -16.0 a 2.0 2.0 0 0 1 -2.0 -2.0 v -12.0 a 2.0 2.0 0 0 1 2.0 -2.0 Z", "M10 4v4", "M2 8h20", "M6 4v4"],
