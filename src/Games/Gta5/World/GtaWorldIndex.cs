@@ -735,7 +735,22 @@ internal sealed class GtaWorldIndex : WorldIndex
     public override Func<WorldLodNode, CancellationToken, WorldLodNode>? CreateGrass() => ExpandGrass;
 
     // The maps grass was read from lately, by name hash: neighbouring batches are in the same map.
-    private readonly LinkedList<(uint Map, Ymap Ymap)> grassMaps = new();
+    private readonly LinkedList<(object Map, Ymap Ymap)> grassMaps = new();
+
+    // The grass of the user's maps, by the placements it's in the world as: its map's file, its place there and its
+    // fields. Asked for as it's read, on another thread.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<WorldEntityId, (byte[] Map, int Batch, IReadOnlyList<object> Values)> ownGrass = new();
+
+    public override WorldLodNode? OpenGrass(byte[] map, MapPart batch, WorldEntityId id)
+    {
+        GrassInstanceBatch made = GtaMapParts.Batch(batch);
+        if (FindObject(made.ArchetypeName.Value) is not { } item || GtaWorldCatalog.Grass(made, batch.Index, batch.Count ?? 0, GtaArchetype.Of(item), id) is not { } node)
+            return null;
+        ownGrass[id] = (map, batch.Index, batch.Values);
+        return node with { Placed = true };
+    }
+
+    public override void CloseGrass(WorldEntityId id) => ownGrass.TryRemove(id, out _);
 
     /// <summary>
     /// A grass batch's plants, read from its map and placed as GTA V's grass_batch vertex shader places them: at their
@@ -747,12 +762,18 @@ internal sealed class GtaWorldIndex : WorldIndex
     private WorldLodNode ExpandGrass(WorldLodNode node, CancellationToken cancellation)
     {
         WorldGrassBatch descriptor = node.Grass ?? throw new ArgumentException("Node is not a grass batch.", nameof(node));
-        Ymap ymap = GrassMap(node.Id.Map);
+        (byte[] Map, int Batch, IReadOnlyList<object> Values) own = default;
+        // Taken out since it was asked for.
+        if (node.Placed && !ownGrass.TryGetValue(node.Id, out own))
+            return node;
+        Ymap ymap = GrassMap(node.Placed ? own.Map : node.Id.Map);
         if ((uint)descriptor.BatchIndex >= ymap.InstancedData.Grass.Count)
             throw new InvalidDataException("Grass batch index is invalid.");
         GrassInstanceBatch batch = ymap.InstancedData.Grass[descriptor.BatchIndex];
         if (batch.Instances.Count != descriptor.InstanceCount)
             throw new InvalidDataException("Grass batch changed since indexing.");
+        if (node.Placed)
+            GtaMapParts.Give(batch, own.Values);
         float fadeStart = float.IsFinite(batch.LodFadeStartDistance) && batch.LodFadeStartDistance > 0
             ? Math.Min(batch.LodFadeStartDistance, node.Distance * .85f) : node.Distance * .7f;
         var instances = new List<WorldInstance>(batch.Instances.Count);
@@ -780,17 +801,18 @@ internal sealed class GtaWorldIndex : WorldIndex
         return node with { Instances = instances.AsReadOnly() };
     }
 
-    private Ymap GrassMap(uint map)
+    // One of the game's by its name's hash, or a file of the user's by what's in it.
+    private Ymap GrassMap(object map)
     {
-        for (LinkedListNode<(uint Map, Ymap Ymap)>? at = grassMaps.First; at is not null; at = at.Next)
-            if (at.Value.Map == map)
+        for (LinkedListNode<(object Map, Ymap Ymap)>? at = grassMaps.First; at is not null; at = at.Next)
+            if (at.Value.Map.Equals(map))
             {
                 grassMaps.Remove(at);
                 grassMaps.AddFirst(at);
                 return at.Value.Ymap;
             }
-        GameFile file = Game.FileSystem.ResolveRegistered(new Hash32(map), GameFileType.Ymap) ?? throw new FileNotFoundException("Grass map is unavailable.");
-        Ymap ymap = Ymap.Read(file.ReadStandalone());
+        byte[] data = map as byte[] ?? (Game.FileSystem.ResolveRegistered(new Hash32((uint)map), GameFileType.Ymap) ?? throw new FileNotFoundException("Grass map is unavailable.")).ReadStandalone();
+        Ymap ymap = Ymap.Read(data);
         grassMaps.AddFirst((map, ymap));
         if (grassMaps.Count > 8)
             grassMaps.RemoveLast();
@@ -1138,6 +1160,24 @@ internal static class GtaWorldCatalog
         }
     }
 
+    /// <summary>A batch of grass as a node, of so many plants; null for one with nothing to draw.</summary>
+    internal static WorldLodNode? Grass(GrassInstanceBatch batch, int at, int plants, GtaArchetype type, WorldEntityId id)
+    {
+        float distance = Math.Min(batch.LodDistance > 0 ? batch.LodDistance : type.Distance, GrassReach);
+        Vector3 range = batch.ScaleRange;
+        float maxScale = Math.Max(Math.Abs(range.X), Math.Abs(range.Y)) + Math.Abs(range.Y * range.Z);
+        Vector3 min = batch.Bounds.Minimum, max = batch.Bounds.Maximum;
+        if (plants == 0 || !float.IsFinite(maxScale) || !float.IsFinite(distance) || distance <= 0 || !(type.Radius > 0) || !VectorMath.IsFinite(min) || !VectorMath.IsFinite(max))
+            return null;
+        float padding = (type.Center.Length() + type.Radius) * maxScale;
+        return new WorldLodNode(id, null, type.Asset, Matrix4x4.Identity, (min + max) * .5f, (max - min).Length() * .5f + padding, distance, 0, 0)
+        {
+            Grass = new WorldGrassBatch(at, plants, type.Center, type.Radius),
+            ArchetypeFlags = (ulong)type.Flags,
+            TimeFlags = type.TimeFlags,
+        };
+    }
+
     /// <summary>The longest a grass batch is drawn from, whatever it says (RedFury's near-field tier).</summary>
     internal const float GrassReach = 180;
 
@@ -1149,22 +1189,8 @@ internal static class GtaWorldCatalog
         for (int g = 0; g < ymap.InstancedData.Grass.Count; g++, index++)
         {
             GrassInstanceBatch batch = ymap.InstancedData.Grass[g];
-            if (batch.Instances.Count == 0 || !archetypes.TryGetValue(batch.ArchetypeName.Value, out GtaArchetype? type))
-                continue;
-            float distance = Math.Min(batch.LodDistance > 0 ? batch.LodDistance : type.Distance, GrassReach);
-            Vector3 range = batch.ScaleRange;
-            float maxScale = Math.Max(Math.Abs(range.X), Math.Abs(range.Y)) + Math.Abs(range.Y * range.Z);
-            Vector3 min = batch.Bounds.Minimum, max = batch.Bounds.Maximum;
-            if (!float.IsFinite(maxScale) || !float.IsFinite(distance) || distance <= 0 || !(type.Radius > 0) || !VectorMath.IsFinite(min) || !VectorMath.IsFinite(max))
-                continue;
-            float padding = (type.Center.Length() + type.Radius) * maxScale;
-            nodes.Add(new WorldLodNode(new WorldEntityId(map, index), null, type.Asset, Matrix4x4.Identity, (min + max) * .5f,
-                (max - min).Length() * .5f + padding, distance, 0, 0)
-            {
-                Grass = new WorldGrassBatch(g, batch.Instances.Count, type.Center, type.Radius),
-                ArchetypeFlags = (ulong)type.Flags,
-                TimeFlags = type.TimeFlags,
-            });
+            if (archetypes.TryGetValue(batch.ArchetypeName.Value, out GtaArchetype? type) && Grass(batch, g, batch.Instances.Count, type, new WorldEntityId(map, index)) is { } node)
+                nodes.Add(node);
         }
         foreach (PropInstanceBatch batch in ymap.InstancedData.Props)
         {

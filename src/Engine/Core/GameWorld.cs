@@ -453,6 +453,17 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     /// </summary>
     public virtual IReadOnlyList<WorldLodNode> OpenInterior(MapInterior interior, uint map, ref int next) => [];
 
+    /// <summary>
+    /// Has a batch of a map's grass in the world, as its fields now are, until <see cref="CloseGrass"/>: the placement of
+    /// it, whose plants are read from the map's file when it's wanted. None where there's nothing to draw it with.
+    /// </summary>
+    public virtual WorldLodNode? OpenGrass(byte[] map, MapPart batch, WorldEntityId id) => null;
+
+    /// <summary>Takes a batch of grass of a map of the user's out of the world.</summary>
+    public virtual void CloseGrass(WorldEntityId id)
+    {
+    }
+
     /// <summary>Takes an interior a map of the user's placed out of the world.</summary>
     public virtual void CloseInterior(MapInterior interior)
     {

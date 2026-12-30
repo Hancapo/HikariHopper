@@ -672,6 +672,19 @@ public sealed partial class MapEditingTests : ExplorerTestBase
 
         public override void CloseInterior(MapInterior interior) => Interiors.Remove(interior);
 
+        // The grass in the world, by its placements, with its fields as they were then.
+        public Dictionary<WorldEntityId, IReadOnlyList<object>> Grass { get; } = [];
+
+        public override WorldLodNode? OpenGrass(byte[] map, MapPart batch, WorldEntityId id)
+        {
+            if (FindObject(batch.Named(batch.Values)) is not { } item)
+                return null;
+            Grass.Add(id, batch.Values);
+            return new WorldLodNode(id, null, item.Asset, Matrix4x4.Identity, batch.Box.Min, 2, 60, 0, 0) { Placed = true, Grass = new WorldGrassBatch(batch.Index, batch.Count!.Value, default, 1) };
+        }
+
+        public override void CloseGrass(WorldEntityId id) => Assert.True(Grass.Remove(id));
+
         public override bool IsInInterior(WorldLodNode node) => node.Id.Index >= 100;
 
         // How many times each was read.

@@ -142,6 +142,18 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.InRange(plants.Instances.Count, 1, grass.Grass!.InstanceCount);
             Assert.All(plants.Instances, plant => Assert.Equal(grass.Distance, plant.Grass!.Value.FadeEnd));
             Assert.True(grass.Distance <= GtaWorldCatalog.GrassReach);
+            // The same from a map of the user's, by its fields as they are now, until it's taken out.
+            byte[] field = index.ReadMap(grass.Id.Map)!;
+            MapPart batch = new GtaMapFormat(FiveFury.GameTarget.Legacy).Read(field, index.FindObject).Parts.Where(part => part.Content == MapContent.GrassBatches).ElementAt(grass.Grass.BatchIndex);
+            Assert.Equal(grass.Grass.InstanceCount, batch.Count);
+            batch.Values = [batch.Values[0], 20f, .. batch.Values.Skip(2).Take(3), new Vector3(3, 3, 0), .. batch.Values.Skip(6)];
+            WorldLodNode own = index.OpenGrass(field, batch, new WorldEntityId(1, 2))!;
+            Assert.Equal((grass.Asset, 20f, true, grass.Transform), (own.Asset, own.Distance, own.Placed, own.Transform));
+            lock (index.Gate)
+                own = index.CreateGrass()!(own, CancellationToken.None);
+            Assert.Equal(plants.Instances.Count, own.Instances.Count);
+            Assert.All(own.Instances.Zip(plants.Instances), pair => Assert.True(Vector3.Distance(pair.First.Transform.Translation, pair.Second.Transform.Translation) < 1e-3f && pair.First.Radius > pair.Second.Radius));
+            index.CloseGrass(own.Id);
             // Interiors: Michael's house's contents are placed, each in a room taking its ambient from the game's
             // timecycle modifiers, its secondary over its primary as the game takes them (the lounge's v_michael_lounge lets a
             // tenth of the natural ambient in, over the house's v_michael's fifth).

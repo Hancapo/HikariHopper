@@ -169,7 +169,7 @@ public sealed partial class MapEditingTests
 
         // A batch of grass, which keeps its plants.
         panel.Click(new PartLine(map, bins), twice: false);
-        Assert.Equal((Bin.Name, "4"), (sheet.Title, bins.Note));
+        Assert.Equal((Bin.Name, 4), (sheet.Title, bins.Count));
         Type("LOD Distance", "55");
         Type("Scale Range Max", "2");
         Assert.False(sheet.Field<ScrubField>("Min X").IsEnabled);

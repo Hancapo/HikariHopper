@@ -130,6 +130,9 @@ internal sealed class EditedMap
     // Whether the interiors are its own to show, and not the game's.
     internal bool Inside => File is not null || removedParts.Any(part => part.Interior is not null) || parts.Any(part => part is { Interior: not null, Changed: true });
 
+    // Whether its grass is its own to show, and not the game's.
+    internal bool Planted => File is not null || removedParts.Any(part => part.Content == MapContent.GrassBatches) || parts.Any(part => part is { Content: MapContent.GrassBatches, Changed: true });
+
     /// <summary>Where something in it is.</summary>
     public MapBox BoxOf(MapPart part) => part.Interior is not { } interior ? part.Box
         : interiorBoxes.TryGetValue(interior, out MapBox box) ? box : MapBox.Around(interior.Position, 5);
@@ -703,9 +706,12 @@ internal sealed class MapEdits
     private readonly HashSet<WorldEntityId> replaced = [];
     private (WorldIndex? Index, ProjectAssets? Assets) furnishedOf;
 
+    // The grass of the maps, each batch with its fields as they were when it was put in the world; none for one that can't be.
+    private readonly Dictionary<MapPart, (IReadOnlyList<object> Values, WorldLodNode? Node)> planted = [];
+
     /// <summary>
-    /// Opens the interiors the maps shown place in the world, and closes those of the others: before
-    /// <see cref="Drawn"/>, which draws what's in them.
+    /// Opens the interiors the maps shown place in the world and puts their grass there, and takes out those of the
+    /// others: before <see cref="Drawn"/>, which draws them.
     /// </summary>
     public void Furnish(WorldIndex index)
     {
@@ -716,7 +722,20 @@ internal sealed class MapEdits
             furnishedOf.Index!.CloseInterior(interior);
             furnished.Remove(interior);
         }
-        furnishedOf = furnished.Count == 0 && wanted.Count == 0 ? default : (index, index.Project);
+        Dictionary<MapPart, EditedMap> grass = [];
+        foreach (EditedMap map in maps.Where(map => map is { Hidden: false, Planted: true, Data: not null }))
+            foreach (MapPart part in map.Parts.Where(part => part.Content == MapContent.GrassBatches))
+                grass[part] = map;
+        foreach (var (part, (values, node)) in planted.Where(entry => other || !grass.ContainsKey(entry.Key) || !ReferenceEquals(entry.Value.Values, entry.Key.Values)).ToArray())
+        {
+            if (node is not null)
+                furnishedOf.Index!.CloseGrass(node.Id);
+            planted.Remove(part);
+        }
+        furnishedOf = furnished.Count + planted.Count + wanted.Count + grass.Count == 0 ? default : (index, index.Project);
+        foreach (var (part, map) in grass)
+            if (!planted.ContainsKey(part))
+                planted[part] = (part.Values, index.OpenGrass(map.Data!, part, new WorldEntityId(Map, next++)));
         foreach (MapInterior interior in wanted.Where(interior => !furnished.ContainsKey(interior)))
             furnished[interior] = index.OpenInterior(interior, Map, ref next);
         foreach (EditedMap map in maps.Where(map => !map.Hidden))
@@ -734,6 +753,8 @@ internal sealed class MapEdits
                     index.CloseInterior(interior);
                     furnished[interior] = [];
                 }
+        foreach (EditedMap map in maps.Where(map => map is { Hidden: false, Game: not null, Planted: true }))
+            replaced.UnionWith(index.Lod.OfMap(map.Game!.Value).Where(node => node.Grass is not null).Select(node => node.Id));
     }
 
     /// <summary>The map shown that places the interior a placement is in; null for one in none of theirs.</summary>
@@ -752,6 +773,7 @@ internal sealed class MapEdits
         var hidden = new HashSet<WorldEntityId>(replaced);
         foreach (WorldLodNode inside in furnished.Values.SelectMany(nodes => nodes))
             shown.Add(new(inside, inside.Transform, inside.Distance));
+        shown.AddRange(planted.Values.Select(entry => entry.Node).OfType<WorldLodNode>().Select(node => new ShownObject(node, node.Transform, node.Distance)));
         var looks = new Dictionary<WorldLodNode, ObjectLook>(ReferenceEqualityComparer.Instance);
         foreach (EditedMap map in maps.Where(map => !map.Hidden))
         {
