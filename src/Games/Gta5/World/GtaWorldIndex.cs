@@ -319,6 +319,8 @@ internal sealed class GtaWorldIndex : WorldIndex
 
     public override DrawableScene LoadScene(WorldAssetKey key) => ReadModel(key).Scene;
 
+    public override ObjectTints Tints(WorldAssetKey key) => key.Extension == GtaWorldWater.Extension ? ObjectTints.None : GtaTints.Of(LoadScene(key));
+
     public override ObjectModelKind? KindOf(WorldAssetKey key) => TypeOf(key.Extension) switch
     {
         GameFileType.Ydr => ObjectModelKind.Drawable,

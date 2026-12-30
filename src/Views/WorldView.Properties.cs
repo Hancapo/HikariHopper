@@ -17,6 +17,9 @@ internal sealed partial class WorldView
     // The entities of the game's maps that aren't open, by their places, as each map is asked about: read in the background.
     private readonly Dictionary<uint, Task<Dictionary<int, MapEntity>>> lookedUp = [];
 
+    // The tints of the models of what's been picked, read in the background too.
+    private readonly Dictionary<WorldAssetKey, Task<ObjectTints>> tints = [];
+
     // A rotation as it was typed, and what it is: the same one can be said in other angles.
     private (Quaternion Rotation, Vector3 Degrees)? typedRotation;
 
@@ -134,6 +137,7 @@ internal sealed partial class WorldView
         {
             Level = level ?? "", Parent = parent, Scales = scales, InMap = inMap,
             Flags = (all, any), Priority = priorities.Count == 1 ? priorities.Single() : null, CanBeOptional = orphans, HasChildren = parents,
+            Tints = inMap ? TintsOf(picks) : ObjectTints.None,
             Guid = picks.Count == 1 ? its?.Guid : null, Extensions = picks.Count == 1 ? last?.Extensions ?? [] : [],
         });
 
@@ -267,6 +271,37 @@ internal sealed partial class WorldView
         return reading.IsCompletedSuccessfully ? reading.Result.GetValueOrDefault(pick.Node.Id.Index) : null;
     }
 
+    // The tints there are to choose from, once they're read: the panel shows them then. Objects of other models have others.
+    private ObjectTints TintsOf(IReadOnlyList<WorldPick> picks)
+    {
+        WorldAssetKey asset = picks[0].Node.Asset;
+        if (streamed is not { } index || picks.Any(pick => pick.Node.Asset != asset))
+            return ObjectTints.None;
+        if (!tints.TryGetValue(asset, out Task<ObjectTints>? reading))
+        {
+            tints[asset] = reading = Task.Run(() =>
+            {
+                if (!index.Hold())
+                    return ObjectTints.None;
+                try
+                {
+                    return index.Tints(asset);
+                }
+                finally
+                {
+                    index.Release();
+                }
+            });
+            reading.ContinueWith(done =>
+            {
+                if (done.Exception is { } error)
+                    Serilog.Log.Warning(error, "Couldn't read the tints of {Asset}", asset);
+                Dispatcher.UIThread.Post(ShowProperties);
+            }, TaskScheduler.Default);
+        }
+        return reading.IsCompletedSuccessfully ? reading.Result : ObjectTints.None;
+    }
+
     // What takes a placement's place from afar, as the world has it; null for nothing.
     private WorldLodNode? ParentOf(WorldPick pick)
     {
@@ -304,7 +339,7 @@ internal sealed partial class WorldView
         if (field >= ObjectField.Distance)
         {
             changing = (field, value);
-            if (field is ObjectField.Natural or ObjectField.Artificial or ObjectField.Tint)
+            if (field is ObjectField.Natural or ObjectField.Artificial)
                 LookAs(field, value);
             return;
         }
@@ -336,8 +371,7 @@ internal sealed partial class WorldView
             looks[pick.Node] = field switch
             {
                 ObjectField.Natural => look with { Natural = Byte(value) },
-                ObjectField.Artificial => look with { Artificial = Byte(value) },
-                _ => look with { Tint = Byte(value) },
+                _ => look with { Artificial = Byte(value) },
             };
         }
         streamer?.SetLooks(looks);
@@ -370,7 +404,6 @@ internal sealed partial class WorldView
                 ObjectField.Distance => values with { Distance = Math.Clamp(value, 1, 30000) },
                 ObjectField.Natural => values with { Natural = Byte(value) },
                 ObjectField.ChildDistance => values with { ChildDistance = Math.Clamp(value, 0, 30000) },
-                ObjectField.Tint => values with { Tint = Byte(value) },
                 _ => values with { Artificial = Byte(value) },
             });
         }
