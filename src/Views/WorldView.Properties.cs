@@ -178,9 +178,10 @@ internal sealed partial class WorldView
     // Changes a part of a map, to undo.
     private void Change(EditedMap map, MapPart part, IReadOnlyList<object> to)
     {
-        if (maps is null)
+        if (maps?.Edition.Game.Module.MapFormat(maps.Edition) is not { } format)
             return;
         IReadOnlyList<object> before = part.Values;
+        to = format.Kept(part.Content, before, to);
         maps.Set(map, part, to);
         edits.Add([WorldEdit.To(map, part, -1, before, to)]);
         ShowTools();
@@ -221,8 +222,8 @@ internal sealed partial class WorldView
     {
         if (MapsPanel.PickedPart is { Map: var within, Part: var part })
         {
-            MapBox box = within.BoxOf(part);
-            Frame((box.Min + box.Max) / 2, Vector3.Distance(box.Min, box.Max) / 2, room: 1);
+            if (within.BoxOf(part) is { } box)
+                Frame((box.Min + box.Max) / 2, Vector3.Distance(box.Min, box.Max) / 2, room: 1);
             return;
         }
         if (Properties.Map.Shown is var (_, sheet) && Viewport.Renderer is not null)

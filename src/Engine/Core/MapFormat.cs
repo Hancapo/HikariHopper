@@ -27,6 +27,9 @@ internal abstract class MapFormat
     /// <summary>The fields of a kind of thing maps have in them.</summary>
     public virtual IReadOnlyList<PartField> Fields(MapContent content) => [];
 
+    /// <summary>What a file keeps of new values of the fields of a kind of thing: the nearest it has room for.</summary>
+    public virtual IReadOnlyList<object> Kept(MapContent content, IReadOnlyList<object> before, IReadOnlyList<object> values) => values;
+
     /// <summary>What a map says of itself as it now is; null where its file doesn't say anything.</summary>
     public virtual MapSheet? Describe(EditedMap map) => null;
 

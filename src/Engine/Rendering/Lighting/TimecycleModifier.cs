@@ -7,6 +7,8 @@ namespace HikariHopper.Rendering;
 /// </summary>
 internal sealed record TimecycleModifier(int Order, uint Flags, Dictionary<string, (float A, float B)> Fields)
 {
+    public string Name { get; init; } = "";
+
     /// <summary>The modifier applies only with the camera under water (the game's first user flag).</summary>
     public const uint UnderwaterOnly = 1;
 

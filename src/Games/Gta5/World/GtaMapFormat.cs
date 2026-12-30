@@ -75,6 +75,8 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
 
     public override IReadOnlyList<PartField> Fields(MapContent content) => GtaMapParts.Kinds.FirstOrDefault(kind => kind.Content == content)?.Fields ?? [];
 
+    public override IReadOnlyList<object> Kept(MapContent content, IReadOnlyList<object> before, IReadOnlyList<object> values) => GtaMapParts.Kinds.First(kind => kind.Content == content).Kept(before, values);
+
     public override MapSheet Describe(EditedMap map)
     {
         Ymap ymap = Made(map, light: true);
@@ -280,6 +282,8 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
             }
         HashSet<YmapEntity> removed = new(map.Removed.Select(gone => original[gone.Entity!.Index]), ReferenceEqualityComparer.Instance);
         ymap.Entities.RemoveAll(removed.Contains);
+        if (map.RemovedParts.Count > 0)
+            Empty(ymap);
         if (opened && map.Renamed)
             ymap.Name = new Hash32(map.Name);
         if (map.Values is { } values)
@@ -312,6 +316,19 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
                 break;
         }
         return ymap;
+    }
+
+    // What a map no longer has any of, it doesn't say it has.
+    private static void Empty(Ymap ymap)
+    {
+        if (ymap.Entities.Count == 0)
+            ymap.ContentFlags &= ~(YmapContentFlags.EntitiesHd | YmapContentFlags.EntitiesLod | YmapContentFlags.EntitiesContainerLod | YmapContentFlags.EntitiesCritical);
+        if (!ymap.Entities.OfType<MloInstanceDef>().Any())
+            ymap.ContentFlags &= ~YmapContentFlags.Mlo;
+        if (ymap.InstancedData.Grass.Count + ymap.InstancedData.Props.Count == 0)
+            ymap.ContentFlags &= ~YmapContentFlags.InstanceList;
+        if (ymap.BoxOccluders.Count + ymap.OccludeModels.Count == 0)
+            ymap.ContentFlags &= ~YmapContentFlags.Occluder;
     }
 
     // What the user has a map say of itself, but for its extents.

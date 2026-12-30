@@ -22,7 +22,7 @@ namespace HikariHopper.Views;
 internal sealed class PartProperties : DockPanel
 {
     // A kind's fields, made the first time one of it is shown: what shows a value in each, and those that take numbers.
-    private sealed record Sheet(StackPanel Content, IReadOnlyList<PartField> Fields, List<Action<object>> Shows, List<ScrubField> Numbers, List<KeptTextField> Names, List<WholeNumberField> Wholes, List<NamesField> Lists);
+    private sealed record Sheet(StackPanel Content, List<Action<object>> Shows, List<ScrubField> Numbers, List<KeptTextField> Names, List<WholeNumberField> Wholes, List<Control> Others);
 
     // Wide enough for most names.
     private const double ValueWidth = 164;
@@ -77,7 +77,7 @@ internal sealed class PartProperties : DockPanel
 
     /// <summary>A field's control, by what it's called; a vector's or a rotation's by that and its letter.</summary>
     internal T Field<T>(string label) where T : Control => sheets[Shown!.Value.Part.Content] is var sheet
-        ? sheet.Numbers.Concat<Control>(sheet.Names).Concat(sheet.Wholes).Concat(sheet.Lists).OfType<T>().First(field => AutomationProperties.GetName(field) == label) : null!;
+        ? sheet.Numbers.Concat<Control>(sheet.Names).Concat(sheet.Wholes).Concat(sheet.Others).OfType<T>().First(field => AutomationProperties.GetName(field) == label) : null!;
 
     /// <summary>Shows a part, whose fields are of these; null for none.</summary>
     public void Show(EditedMap? map, MapPart? part, string name = "", IReadOnlyList<PartField>? fields = null)
@@ -118,7 +118,7 @@ internal sealed class PartProperties : DockPanel
             field.Finish();
     }
 
-    private static IEnumerable<KeptTextField> Texts(Sheet sheet) => sheet.Names.Concat(sheet.Lists.SelectMany(list => list.Fields));
+    private static IEnumerable<KeptTextField> Texts(Sheet sheet) => sheet.Names.Concat(sheet.Others.OfType<NamesField>().SelectMany(list => list.Fields));
 
     private void Edit(int at, Func<object, object> change)
     {
@@ -129,7 +129,7 @@ internal sealed class PartProperties : DockPanel
 
     private Sheet Made(IReadOnlyList<PartField> fields)
     {
-        var sheet = new Sheet(new StackPanel(), fields, [], [], [], [], []);
+        var sheet = new Sheet(new StackPanel(), [], [], [], [], []);
         bool folded = false;
         for (int i = 0; i < fields.Count; i++)
         {
@@ -181,19 +181,30 @@ internal sealed class PartProperties : DockPanel
                     sheet.Content.Children.Add(Fields(axes));
                     break;
                 case PartFieldKind.Name:
-                    KeptTextField name = Kept(field.Label, text => text.Length == 0 ? "It needs a name" : NameWrong(text));
+                    KeptTextField name = Kept(field.Label, text => text.Length > 0 ? NameWrong(text) : field.Optional ? null : "It needs a name");
+                    if (field.Optional)
+                        name.PlaceholderText = "None";
                     if (field.Tip.Length > 0)
                         ThemedToolTip.Set(name, field.Tip);
-                    name.Edited += text => Edit(at, _ => HashOf!(text));
+                    name.Edited += text => Edit(at, _ => text.Length == 0 ? 0u : HashOf!(text));
                     sheet.Names.Add(name);
-                    sheet.Shows.Add(value => name.Value = NameOf!((uint)value));
+                    sheet.Shows.Add(value => name.Value = field.Optional && (uint)value == 0 ? "" : NameOf!((uint)value));
                     sheet.Content.Children.Add(Row(field.Label, name, ValueWidth));
+                    break;
+                case PartFieldKind.Choice:
+                    var choice = new FlatComboBox { Height = 26, FontSize = Ui.Theme.SmallFontSize, HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = field.Choices.Select(each => new FlatComboOption(each)).ToArray() };
+                    AutomationProperties.SetName(choice, field.Label);
+                    choice.Activated += (_, index) => Edit(at, _ => (uint)index);
+                    choice.DropDownClosed += (_, _) => Left?.Invoke();
+                    sheet.Others.Add(choice);
+                    sheet.Shows.Add(value => choice.SelectedIndex = (uint)value < field.Choices.Count ? (int)(uint)value : -1);
+                    sheet.Content.Children.Add(Row(field.Label, choice, ValueWidth));
                     break;
                 case PartFieldKind.Names:
                     var names = new NamesField(field.Label) { HashOf = text => HashOf!(text), NameOf = hash => NameOf!(hash) };
                     AutomationProperties.SetName(names, field.Label);
                     names.Edited += now => Edit(at, _ => now);
-                    sheet.Lists.Add(names);
+                    sheet.Others.Add(names);
                     InspectorFold listed = Folded(field.Label, names);
                     sheet.Shows.Add(value =>
                     {

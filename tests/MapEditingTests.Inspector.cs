@@ -10,6 +10,7 @@ using FiveFury;
 using FiveFury.Ymap;
 using HikariHopper.Core;
 using HikariHopper.Games.Gta5.World;
+using HikariHopper.Rendering.World;
 using HikariHopper.Views;
 using HikariHopper.Views.Controls;
 using Xunit;
@@ -214,5 +215,91 @@ public sealed partial class MapEditingTests
         string[] Lines() => [.. panel.Shown.Select(line => line is PartLine { Part: var part } ? $"  {(maps.NameOf(part) is var name && name == Bin.Name ? name : "?")}"
             : line is ContentLine content ? $" {MapsPanel.NameOf(content.Content)} {panel.CountOf(line)}" : ((MapLine)line).Object is { } placed ? $"  {placed.Item.Name}" : ((MapLine)line).Map.Name)];
         Ymap Saved() => Ymap.Read(new GtaMapFormat(GameTarget.Legacy).Write(map));
+    }
+
+    // A map with one of everything there is besides objects.
+    private static Ymap Everything()
+    {
+        var ymap = new Ymap { Name = new Hash32("all") };
+        ymap.Entities.Add(new MloInstanceDef { ArchetypeName = new Hash32("shell"), LodDistance = 80 });
+        ymap.CarGenerators.Add(new CarGenerator { Position = new Vector3(1, 2, 3), Orientation = new Vector2(0, 5), PerpendicularLength = 2.5f, CreationRule = CarCreationRule.NoBig, Flags = (CarGeneratorFlags)0x40000001 });
+        ymap.InstancedData.Grass.Add(new GrassInstanceBatch { ArchetypeName = new Hash32("grass"), Bounds = new Aabb3(default, Vector3.One), LodDistance = 100 });
+        ymap.InstancedData.Props.Add(new PropInstanceBatch { ArchetypeName = new Hash32("fence"), Bounds = new Aabb3(default, Vector3.One), LodDistance = 100 });
+        ymap.LodLights.Lights.Add(new LodLight { Type = LodLightType.Spot, IsStreetLight = true, TimeFlags = 7 });
+        ymap.DistantLights.Lights.Add(new DistantLodLight { Position = new Vector3(4, 5, 6), Color = new(new(1, 2, 3), 4) });
+        ymap.TimeCycleModifiers.Add(new TimeCycleModifier { Name = new Hash32("smog"), Bounds = new Aabb3(default, new Vector3(10)), Percentage = 50, EndHour = 24 });
+        ymap.BoxOccluders.Add(BoxOccluder.FromBox(new Vector3(8, 0, 0), new Vector3(4, 2, 6)));
+        var model = new OccludeModel();
+        model.SetGeometry([default, Vector3.UnitX, Vector3.UnitY], [0, 1, 2]);
+        ymap.OccludeModels.Add(model);
+        ymap.RecalculateContentFlags();
+        return ymap;
+    }
+
+    [Fact]
+    public void Every_field_of_whats_in_a_map_is_written_as_its_changed()
+    {
+        var format = new GtaMapFormat(GameTarget.Legacy);
+        byte[] data = Everything().Write(GameTarget.Legacy);
+        var world = new Wall(Path.GetTempPath(), new WorldLodGraph([]), Bench);
+        foreach (MapContent content in Enum.GetValues<MapContent>().Where(content => content != MapContent.Entities))
+        {
+            IReadOnlyList<PartField> fields = format.Fields(content);
+            Assert.NotEmpty(fields);
+            for (int i = 0; i < fields.Count; i++)
+            {
+                PartField field = fields[i];
+                MapEdits edits = Edits();
+                EditedMap map = edits.Open("all", data, format.Read(data, world.FindObject), world, null, "all.ymap");
+                MapPart part = Assert.Single(map.Parts, part => part.Content == content);
+                Assert.Equal(fields.Count, part.Values.Count);
+                Assert.False(part.Changed);
+                Assert.NotEqual("", edits.NameOf(part));
+                if (field.Fixed)
+                    continue;
+                (float least, float most) = field.Limits ?? (0, 100);
+                float number = float.Lerp(least, most, .3f);
+                object[] values = [.. part.Values];
+                values[i] = field.Kind switch
+                {
+                    PartFieldKind.Number => number,
+                    PartFieldKind.Vector => new Vector3(least, number, number),
+                    PartFieldKind.Rotation => Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 1),
+                    PartFieldKind.Names => new uint[] { 5, 6 },
+                    PartFieldKind.Choice => 1u,
+                    PartFieldKind.Flags => (uint)part.Values[i] ^ field.Flags[^1].Bit,
+                    _ => 77u,
+                };
+                IReadOnlyList<object> kept = format.Kept(content, part.Values, values);
+                Assert.False(MapPart.Same([kept[i]], [part.Values[i]]), $"{content} {field.Label} stays {kept[i]}");
+                edits.Set(map, part, kept);
+                IReadOnlyList<object> read = format.Read(format.Write(map), world.FindObject).Parts.Single(each => each.Content == content).Values;
+                for (int j = 0; j < read.Count; j++)
+                    Assert.True(Near(kept[j], read[j]), $"{content} {fields[j].Label} after {field.Label}: {read[j]}, not {kept[j]}");
+            }
+        }
+
+        // Taken out, all but the lights: what's left doesn't say it has them.
+        MapEdits all = Edits();
+        EditedMap last = all.Open("all", data, format.Read(data, world.FindObject), world, null, "all.ymap");
+        foreach (MapPart part in last.Parts.ToArray())
+            if (all.KeptBecause(last, part) is null)
+                all.Remove(last, part);
+        Assert.Equal([MapContent.LodLights, MapContent.DistantLodLights], last.Parts.Select(part => part.Content));
+        Ymap left = Ymap.Read(format.Write(last));
+        Assert.Equal(YmapContentFlags.LodLights | YmapContentFlags.DistantLodLights, left.ContentFlags);
+        Assert.Equal(0, left.Entities.Count + left.CarGenerators.Count + left.TimeCycleModifiers.Count + left.BoxOccluders.Count + left.OccludeModels.Count);
+
+        // One corner of a box past the other is the other.
+        MapPart smog = Edits().Open("all", data, format.Read(data, world.FindObject), world, null, "all.ymap").Parts.Single(part => part.Content == MapContent.TimecycleModifiers);
+        Assert.Equal(new object[] { new Vector3(1, 10, 10), new Vector3(10, 12, 12) }, format.Kept(smog.Content, smog.Values, [.. smog.Values.Take(5), new Vector3(1, 12, 12), smog.Values[6]]).Skip(5));
+
+        static bool Near(object one, object other) => (one, other) switch
+        {
+            (float a, float b) => MathF.Abs(a - b) < .01f,
+            (Vector3 a, Vector3 b) => Vector3.Distance(a, b) < .01f,
+            (Quaternion a, Quaternion b) => MathF.Abs(Quaternion.Dot(a, b)) > .9999f,
+            _ => MapPart.Same([one], [other]),
+        };
     }
 }

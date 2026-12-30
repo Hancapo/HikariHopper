@@ -12,8 +12,29 @@ internal enum MapContent
     /// <summary>The interiors it places.</summary>
     MloInstances,
 
+    /// <summary>Where parked vehicles are made.</summary>
+    CarGenerators,
+
     /// <summary>Patches of plants.</summary>
     GrassBatches,
+
+    /// <summary>Many of one object, drawn together.</summary>
+    PropBatches,
+
+    /// <summary>What the lamps far away light.</summary>
+    LodLights,
+
+    /// <summary>The lamps seen further still, as points.</summary>
+    DistantLodLights,
+
+    /// <summary>Boxes with a light and weather of their own.</summary>
+    TimecycleModifiers,
+
+    /// <summary>Boxes the game takes to hide what's behind them.</summary>
+    BoxOccluders,
+
+    /// <summary>Meshes it does.</summary>
+    OccludeModels,
 }
 
 /// <summary>What a field of a part of a map holds, and so how it's shown and typed.</summary>
@@ -39,6 +60,9 @@ internal enum PartFieldKind
 
     /// <summary>Flags: a <see cref="uint"/>.</summary>
     Flags,
+
+    /// <summary>One of a few (<see cref="PartField.Choices"/>), by its place among them: a <see cref="uint"/>.</summary>
+    Choice,
 }
 
 /// <summary>A field of a kind of part: what it's called, and what it takes.</summary>
@@ -62,13 +86,18 @@ internal sealed record PartField(string Label, PartFieldKind Kind)
     /// <summary>Whether it can only be looked at.</summary>
     public bool Fixed { get; init; }
 
+    /// <summary>Whether a name can be left out: a hash of nought.</summary>
+    public bool Optional { get; init; }
+
+    public IReadOnlyList<string> Choices { get; init; } = [];
+
     /// <summary>What a vector's three numbers are.</summary>
     public IReadOnlyList<string> Letters { get; init; } = ["X", "Y", "Z"];
 
     public IReadOnlyList<MapFlag> Flags { get; init; } = [];
 }
 
-/// <summary>Something a map has in it that isn't an object of its: an interior, or a patch of grass.</summary>
+/// <summary>Something a map has in it that isn't an object of its: an interior, a patch of grass, a light.</summary>
 internal sealed class MapPart
 {
     private readonly Func<IReadOnlyList<object>, MapInterior>? interiorOf;
@@ -101,14 +130,19 @@ internal sealed class MapPart
     /// <summary>Whether its map's file has it otherwise.</summary>
     public bool Changed => !Same(values, Original);
 
-    /// <summary>What it's called by, as a hash: the first of its fields that's a name.</summary>
+    /// <summary>What it's called by, as a hash: of the object it's of. Nought for one that's <see cref="Title"/>.</summary>
     public required Func<IReadOnlyList<object>, uint> Named { get; init; }
+
+    /// <summary>What it's called with no name of its own.</summary>
+    public string Title { get; init; } = "";
 
     /// <summary>The interior it places; none for another kind.</summary>
     public MapInterior? Interior { get; private set; }
 
-    /// <summary>Where it is, for one whose place doesn't change.</summary>
-    public MapBox Box { get; init; }
+    /// <summary>Where it is, by its fields; null for one that doesn't say.</summary>
+    public MapBox? Box => BoxOf?.Invoke(values);
+
+    internal Func<IReadOnlyList<object>, MapBox>? BoxOf { get; init; }
 
     /// <summary>How many things are in it: a batch's plants. None for one that's a thing itself.</summary>
     public int? Count { get; init; }
