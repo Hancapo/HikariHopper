@@ -28,7 +28,7 @@ internal sealed class WorldSnapOptions : StackPanel
         Children.Add(Label("Placement"));
         var placement = new SegmentedSwitch { Height = 26, SelectedIndex = (int)WorldToolSettings.Placement };
         placement.Sides.Add(new SwitchSide { Text = "Pivot", Label = "Pivot", Width = 60, ToolTip = "Place the pivot at the pointer and keep the object upright" });
-        placement.Sides.Add(new SwitchSide { Text = "Surface", Label = "Surface", Width = 72, ToolTip = "Rest the base on the surface and follow its slope" });
+        placement.Sides.Add(new SwitchSide { Text = "Surface", Label = "Surface", Width = 72, ToolTip = "Rest the object on the surface and follow its slope. R turns another side to it." });
         placement.Sides.Add(new SwitchSide { Text = "Connector", Label = "Connector", Width = 88, ToolTip = "Hover over a handle to align the piece. R switches ends. Scroll to twist." });
         AutomationProperties.SetName(placement, "Placement");
         Children.Add(placement);
