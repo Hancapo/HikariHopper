@@ -12,28 +12,6 @@ internal sealed record WorldPick(WorldAssetKey Asset, WorldLodNode Node, int Ins
     public Vector3 Position => Transform.Translation;
 }
 
-/// <summary>A hit on a visible triangle, with its normal facing the camera.</summary>
-internal readonly record struct WorldSurface(Vector3 Position, Vector3 Normal)
-{
-    // Inverse stereographic projection of the two signed coordinates in world_pick.hlsl.
-    internal static Vector3 FaceNormal(uint packed, Vector3 ray)
-    {
-        Vector2 point = new Vector2((short)packed, (short)(packed >> 16)) / short.MaxValue;
-        Vector3 normal = Vector3.Normalize(new Vector3(2 * point, 1 - point.LengthSquared()));
-        return Vector3.Dot(normal, ray) > 0 ? -normal : normal;
-    }
-
-    /// <summary>Turn about the object's own up axis, tilt it to the face, then bring its base to the hit.</summary>
-    internal Matrix4x4 Place(float heading, Vector3 baseCenter, float offset)
-    {
-        Vector3 axis = Vector3.Cross(Vector3.UnitZ, Normal);
-        float length = axis.Length();
-        Matrix4x4 tilt = Matrix4x4.CreateFromAxisAngle(length > 0 ? axis / length : Vector3.UnitX, MathF.Atan2(length, Normal.Z));
-        return Matrix4x4.CreateTranslation(-baseCenter) * Matrix4x4.CreateRotationZ(heading) * tilt
-            * Matrix4x4.CreateTranslation(Position + offset * Normal);
-    }
-}
-
 // What's under the pointer in the world (World/world_pick.hlsl and its game's): on a click, the placements the pointer's
 // ray goes by are drawn into a target of ids of that one pixel, nearest first, and it's read back; then the placements
 // picked are outlined as the model viewer outlines its parts, their shapes drawn into Scene/outline.hlsl's mask. While an

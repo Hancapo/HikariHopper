@@ -35,7 +35,7 @@ internal sealed partial class WorldView
             (int width, int height) = Viewport.SurfaceSize;
             // By an end, it's how far the joint is rolled: from the end's up, round the way through it.
             bool rolls = connectors.Target is not null;
-            Matrix4x4 facing = rolls ? Matrix4x4.CreateWorld(Vector3.Zero, normal, -pieceEnds[entry].Transformed(carriedAt).Up) : carriedAt;
+            Matrix4x4 facing = rolls ? Matrix4x4.CreateWorld(Vector3.Zero, normal, -pieceEnds[entry].Transformed(carriedAt).Up) : Facing();
             dial = TurnDial.Of(centre, normal, facing, Turned, WheelStep, rolls ? pieceEnds[entry].Width * .7f : ReachRound(renderer, centre, normal),
                 renderer.Camera, width, height);
         }
@@ -49,6 +49,10 @@ internal sealed partial class WorldView
         renderer.ShowDial(drawn, dialShown, arrowShown);
         if (dialShown <= 0 && arrowShown <= 0)
             dial = null;
+
+        // On its back, say, its front is the way out: the arrow is up it instead.
+        Matrix4x4 Facing() => surfaceOffset is null || pieceEnds.Length > 0 || side is SurfaceSide.Bottom or SurfaceSide.Top ? carriedAt
+            : Matrix4x4.CreateRotationZ(MathF.PI) * Matrix4x4.Transpose(WorldSurface.Laid(side)) * carriedAt;
 
         float Ease(float now, bool on) => Math.Clamp(now + (on ? seconds / DialComes : -seconds / DialGoes), 0, 1);
     }

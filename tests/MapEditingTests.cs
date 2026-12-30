@@ -1286,6 +1286,12 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             }, "the carried model");
             Vector3 point = new(4, 5, 6);
             world.CarryTo(point);
+            // R puts each other side of it down in turn, then its bottom again.
+            for (int i = 0; i < 6; i++)
+            {
+                world.Shortcut('R');
+                world.CarryTo(point);
+            }
             world.PlaceHere();
             EditedMap map = Assert.Single(tab.Maps!.Maps);
             PlacedObject placed = Assert.Single(map.Objects);
@@ -1293,6 +1299,20 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             Vector3 contact = Vector3.Transform(bottom, placed.Transform);
             Assert.True(Vector3.Distance(point + .12f * Vector3.UnitZ, contact) < .001f);
             Assert.Equal(45, float.RadiansToDegrees(MathF.Atan2(placed.Transform.M12, placed.Transform.M11)), 3);
+
+            // The next is on the side chosen, and so is the one after it.
+            WorldToolSettings.KeepPlacing = true;
+            world.Shelf.Place(Bench);
+            world.CarryTo(point);
+            world.Shortcut('R');
+            for (int i = 0; i < 2; i++)
+            {
+                world.CarryTo(point);
+                world.PlaceHere();
+                Assert.True(Vector3.Distance(-Vector3.UnitZ, Vector3.TransformNormal(Vector3.UnitY, map.Objects[^1].Transform)) < .001f);
+            }
+            world.StopPlacing();
+            WorldToolSettings.KeepPlacing = false;
             target.Destroy();
             Renderer(world.Viewport) = null;
             tab.Maps.Close(map);

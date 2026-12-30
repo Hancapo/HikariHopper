@@ -26,7 +26,6 @@ internal sealed unsafe partial class ViewportRenderer
             Aabb3 box = source.Scene.Box;
             Key = source.Key;
             Connectors = source.Connectors;
-            BaseCenter = box.IsEmpty ? Vector3.Zero : box.Center with { Z = box.Minimum.Z };
             Corners = box.IsEmpty ? [] : [.. Enumerable.Range(0, 8).Select(i => new Vector3(
                 (i & 1) == 0 ? box.Minimum.X : box.Maximum.X,
                 (i & 2) == 0 ? box.Minimum.Y : box.Maximum.Y,
@@ -52,8 +51,8 @@ internal sealed unsafe partial class ViewportRenderer
         internal WorldGpuAsset(WorldGpuAsset whole)
         {
             Whole = whole;
-            (Key, Connectors, BaseCenter, Corners, GameData, MemoryCost, LodMask, CasterLods, LightBones, LodReach2) = (whole.Key, whole.Connectors,
-                whole.BaseCenter, whole.Corners, whole.GameData, whole.MemoryCost, whole.LodMask, whole.CasterLods, whole.LightBones, whole.LodReach2);
+            (Key, Connectors, Corners, GameData, MemoryCost, LodMask, CasterLods, LightBones, LodReach2) = (whole.Key, whole.Connectors,
+                whole.Corners, whole.GameData, whole.MemoryCost, whole.LodMask, whole.CasterLods, whole.LightBones, whole.LodReach2);
             (Meshes, DepthRuns, Sources, Placements, CastsShadows, SubSampled, Id) = (whole.Meshes, whole.DepthRuns, whole.Sources, whole.Placements,
                 whole.CastsShadows, whole.SubSampled, whole.Id);
         }
@@ -65,7 +64,6 @@ internal sealed unsafe partial class ViewportRenderer
 
         internal readonly WorldAssetKey Key;
         internal readonly WorldConnector[] Connectors;
-        internal readonly Vector3 BaseCenter;
 
         // Its box's corners, in its own space: none of an empty one.
         internal readonly Vector3[] Corners;
@@ -328,8 +326,9 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>Whether an asset is uploaded and can be drawn.</summary>
     public bool IsWorldReady(WorldAssetKey key) => worldAssets.ContainsKey(key);
 
-    /// <summary>Bottom centre of the model in its own space, once its geometry has streamed in.</summary>
-    public Vector3? WorldBaseCenter(WorldAssetKey key) => worldAssets.GetValueOrDefault(key)?.BaseCenter;
+    /// <summary>The model's box in its own space, once its geometry has streamed in; its pivot, of one with none.</summary>
+    public (Vector3 Least, Vector3 Most)? WorldBox(WorldAssetKey key) => worldAssets.GetValueOrDefault(key) is not { } asset ? null
+        : asset.Corners is [var least, .., var most] ? (least, most) : (Vector3.Zero, Vector3.Zero);
 
     /// <summary>
     /// How far a model standing somewhere reaches from a point, along a surface with this normal: the same however it's

@@ -41,6 +41,9 @@ internal sealed partial class WorldView
     private float grabbedTurn;
     private WorldSurface? surface;
     private float? surfaceOffset;
+    // The side of what's carried that's against the surface; and those chosen, which others of the same model have too.
+    private SurfaceSide side;
+    private readonly Dictionary<WorldAssetKey, SurfaceSide> sides = [];
     private bool connecting;
     private readonly ConnectorHandles connectors = new();
     private WorldConnector[] pieceEnds = [];
@@ -213,6 +216,7 @@ internal sealed partial class WorldView
     {
         carried = placed;
         carriedAt = Away;
+        side = SurfaceSide.Bottom;
         surface = null;
         ClearConnectors();
         ReadPlacementMode();
@@ -234,6 +238,7 @@ internal sealed partial class WorldView
         grabbedFrom = carriedAt = Middle;
         grabbed = PicksToMove(renderer);
         grabbedTurn = 0;
+        side = SurfaceSide.Bottom;
         WaitForPointer();
         entry = 0;
         surface = null;
@@ -408,12 +413,27 @@ internal sealed partial class WorldView
             }
             else if (surfaceOffset is null)
                 to = Matrix4x4.CreateRotationZ(heading) * Matrix4x4.CreateTranslation(hit.Position);
-            else if (renderer?.WorldBaseCenter(carried.Node.Asset) is { } bottom)
-                to = hit.Place(heading, bottom, surfaceOffset.Value);
+            else if (renderer?.WorldBox(carried.Node.Asset) is { } box)
+            {
+                side = SideOn(hit, carried.Node.Asset, box);
+                to = hit.Place(heading, WorldSurface.Middle(side, box.Least, box.Most), surfaceOffset.Value, side);
+            }
         }
         MovePreview(to, renderer);
         if (at is { } on && to != Away)
             TurnAbout(on);
+    }
+
+    private SurfaceSide SideOn(WorldSurface hit, WorldAssetKey model, (Vector3 Least, Vector3 Most) box) =>
+        sides.TryGetValue(model, out SurfaceSide chosen) ? chosen : hit.SideOf(box.Least, box.Most);
+
+    // The next side of what's carried is put against the surface, which its copies are too. False when it doesn't rest on one by a side.
+    private bool TurnOver()
+    {
+        if (surfaceOffset is null || pieceEnds.Length > 0 || Piece is not { } piece)
+            return false;
+        sides[piece.Asset] = (SurfaceSide)(((int)sides.GetValueOrDefault(piece.Asset, side) + 1) % Enum.GetValues<SurfaceSide>().Length);
+        return true;
     }
 
     // What's carried turns about where it stands, upright unless it's laid on the slope.
@@ -432,11 +452,12 @@ internal sealed partial class WorldView
             Vector3 anchor = end.Kind == ConnectorKind.Tube ? end.Center - end.Up * (end.Width / 2) : end.Center;
             return Matrix4x4.CreateTranslation(-anchor) * stood * turned * Matrix4x4.CreateTranslation(hit.Position);
         }
-        if (surfaceOffset is { } offset && Piece is { } based && renderer.WorldBaseCenter(based.Asset) is { } bottom
-            && Matrix4x4.Decompose(grabbedFrom, out Vector3 scale, out _, out _))
+        if (surfaceOffset is { } offset && Piece is { } based && renderer.WorldBox(based.Asset) is { } box
+            && Matrix4x4.Decompose(grabbedFrom, out Vector3 scale, out Quaternion rotation, out _))
         {
-            Vector3 along = Vector3.TransformNormal(Vector3.UnitX, stood);
-            return Matrix4x4.CreateScale(scale) * hit.Place(MathF.Atan2(along.Y, along.X) + float.DegreesToRadians(grabbedTurn % 360), bottom * scale, offset);
+            side = SideOn(hit, based.Asset, box);
+            float heading = WorldSurface.HeadingOf(Matrix4x4.CreateFromQuaternion(rotation), side) + float.DegreesToRadians(grabbedTurn % 360);
+            return Matrix4x4.CreateScale(scale) * hit.Place(heading, WorldSurface.Middle(side, box.Least, box.Most) * scale, offset, side);
         }
         return stood * turned * Matrix4x4.CreateTranslation(hit.Position);
     }

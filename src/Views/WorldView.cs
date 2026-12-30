@@ -665,7 +665,7 @@ internal sealed partial class WorldView : UserControl
 
     /// <summary>
     /// A key pressed in the view: T shows or hides the toolbar, O the Asset Browser, M the panel of maps and P the properties;
-    /// with the toolbar shown, 1 to 4 take a tool and F frames what's selected. W, A, S, D, Q and E fly the
+    /// R turns over what's placed on a surface; with the toolbar shown, 1 to 4 take a tool and F frames what's selected. W, A, S, D, Q and E fly the
     /// camera, W and S when held rather than tapped.
     /// </summary>
     internal void Shortcut(char key)
@@ -677,6 +677,8 @@ internal sealed partial class WorldView : UserControl
             entry = (entry + 1) % pieceEnds.Length;
             return;
         }
+        if (key == 'R' && TurnOver())
+            return;
         if (key == 'T')
         {
             WorldToolSettings.Toolbar = !WorldToolSettings.Toolbar;
