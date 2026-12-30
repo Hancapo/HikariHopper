@@ -68,6 +68,9 @@ internal sealed record ObjectSheet(string Name, string Where, IReadOnlyDictionar
     /// <summary>The number its map tells it from its other objects by; of one alone.</summary>
     public uint? Guid { get; init; }
 
+    /// <summary>The tints its model has.</summary>
+    public ObjectTints Tints { get; init; } = ObjectTints.None;
+
     /// <summary>What else it has, as it's called.</summary>
     public IReadOnlyList<string> Extensions { get; init; } = [];
 }
@@ -162,6 +165,14 @@ internal sealed class ObjectProperties : Border
         Guid = Whole("GUID", "The number its map tells it from its other objects by.", number => ValuesEdited?.Invoke(values => values with { Guid = number }));
         extensionsFold = new InspectorFold("Extensions", extensions);
         flagsFold.Margin = new Thickness(0, 16, 0, 0);
+        TextBlock tintHeading = Section("TINT");
+        Tint.Picked += value => ValuesEdited?.Invoke(values => values with { Tint = value });
+        Tint.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty)
+                tintHeading.IsVisible = Tint.IsVisible;
+        };
+        Tint.IsVisible = tintHeading.IsVisible = false;
         mapped = new StackPanel
         {
             Children =
@@ -175,7 +186,8 @@ internal sealed class ObjectProperties : Border
                 Section("AMBIENT"),
                 Row("Ambient Occlusion", Number(ObjectField.Natural, "Ambient Occlusion", "0", 1, range: (0, 255), tip: "How much natural light it takes, 0 to 255. At 255 the game works it out from where it stands.")),
                 Row("Artificial AO", Number(ObjectField.Artificial, "Artificial AO", "0", 1, range: (0, 255), tip: "How much artificial light it takes, 0 to 255. Used when the ambient occlusion is below 255.")),
-                Row("Tint", Number(ObjectField.Tint, "Tint", "0", .1f, tip: "Which of its model’s colours it takes, from 0: a dumpster’s green or yellow. Only some models have more than one.", limits: (0, 255))),
+                tintHeading,
+                Tint,
                 flagsFold,
                 extensionsFold,
             },
@@ -260,6 +272,9 @@ internal sealed class ObjectProperties : Border
 
     /// <summary>What's shown of something in a map that isn't an object, with that picked.</summary>
     internal PartProperties Part { get; } = new();
+
+    /// <summary>The tints it can take: not shown when there's nothing to choose.</summary>
+    internal TintBoxes Tint { get; } = new() { Margin = new Thickness(-3, 3, -3, 0) };
 
     /// <summary>The switch of a place it's seen in: shown, hidden or only there.</summary>
     internal SegmentedSwitch PlaceSwitch(string name) => places.Single(entry => entry.Place.Name == name).Switch;
@@ -426,6 +441,9 @@ internal sealed class ObjectProperties : Border
         Priority.SelectedIndex = sheet.Priority ?? -1;
         Priority.IsEnabled = sheet.CanBeOptional;
         fields[ObjectField.ChildDistance].IsEnabled = sheet.HasChildren;
+        Tint.IsVisible = sheet.Tints.Choices.Count > 1;
+        if (Tint.IsVisible)
+            Tint.Show(sheet.Tints, sheet.Numbers.TryGetValue(ObjectField.Tint, out float tint) ? (uint)tint : null);
         Guid.Value = sheet.Guid;
         Guid.IsEnabled = sheet.Guid is not null;
         guidRow.IsVisible = sheet.InMap;

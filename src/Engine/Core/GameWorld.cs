@@ -489,6 +489,10 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     /// <exception cref="NotSupportedException">An asset this can't read, or a game whose objects aren't listed yet.</exception>
     public virtual Rendering.DrawableScene LoadScene(WorldAssetKey key) => throw new NotSupportedException($"No model of {key}.");
 
+    /// <summary>The tints an asset's model has, read from its files; none for a game whose maps don't say one. On any thread.</summary>
+    /// <exception cref="FileNotFoundException">The game has no such asset.</exception>
+    public virtual ObjectTints Tints(WorldAssetKey key) => ObjectTints.None;
+
     /// <summary>What kind of file an object's model is in; null for a game that doesn't say.</summary>
     public virtual ObjectModelKind? KindOf(WorldAssetKey key) => null;
 

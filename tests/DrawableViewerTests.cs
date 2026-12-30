@@ -5,6 +5,8 @@ using FiveFury;
 using FiveFury.Drawables;
 using FiveFury.Textures;
 using FiveFury.Ydr;
+using HikariHopper.Core;
+using HikariHopper.Games.Gta5.Rendering;
 using HikariHopper.Rendering;
 using GameFormat = CommonFury.Textures.TextureFormat;
 
@@ -301,6 +303,36 @@ public sealed class DrawableViewerTests
         Assert.Equal("barrel_pal", material.TintPalette?.Name);
         Assert.Equal([1f, .25f], material.Uniforms[13..15]);
         Assert.Equal(0, material.Uniforms[11]);
+    }
+
+    [Fact]
+    public void A_models_tints_are_those_its_vertices_tell_apart()
+    {
+        // Six rows: 0 and 2 differ only where no vertex looks, 3 is another, 4 says there are no more.
+        var pixels = new byte[256 * 6 * 4];
+        void Put(int row, int column, uint colour)
+        {
+            for (int i = 0; i < 4; i++)
+                pixels[(row * 256 + column) * 4 + i] = (byte)(colour >> i * 8);
+        }
+        for (int row = 0; row < 6; row++)
+            Put(row, 10, row switch { 1 => 0xFF00FF00, 3 => 0xFF0000FF, _ => 0xFFFF0000 });
+        for (int row = 0; row < 6; row++)
+            Put(row, 200, 0xFFFFFFFF);
+        Put(2, 90, 0xFF123456);
+        Put(4, 0, 0xFFFF7FFF);
+        ObjectTints Of(Action<DrawableMeshInput> colours) => GtaTints.Of(ModelContent.Read("quad.ydr", Quad(GameTarget.Legacy, "normal_spec_tnt",
+            m => m.Textures["TintPaletteSampler"] = new TextureReference(new Texture("bin_pal", 256, 6, GameFormat.B8G8R8A8Unorm, 1, pixels)), colours)).Surfaces!);
+
+        // The quad's first corner is in both its triangles, as its third is.
+        ObjectTints tints = Of(mesh => mesh.SetChannel(VertexSemantic.Color0, [.. new[] { 10, 10, 10, 200 }.Select(blue => new Vector4(1, 1, blue / 255f, 1))]));
+        Assert.Equal([0u, 1u, 3u], tints.Choices.Select(choice => choice.Value));
+        Assert.Equal([0, 1, 0, 2, -1, -1], Enumerable.Range(0, 6).Select(value => tints.IndexOf((uint)value)));
+        Assert.Equal([0xFF0000u, 0xFFFFFFu], tints.Choices[0].Bands.Select(band => band.Colour));
+        Assert.Equal(1 / 6f, tints.Choices[0].Bands[1].Share, 3);
+        // One whose vertices all look at what's the same in every row has a single tint.
+        Assert.Single(Of(mesh => mesh.SetChannel(VertexSemantic.Color0, [.. Enumerable.Repeat(new Vector4(1, 1, 200 / 255f, 1), 4)])).Choices);
+        Assert.Empty(GtaTints.Of(ModelContent.Read("quad.ydr", Quad(GameTarget.Legacy, "default")).Surfaces!).Choices);
     }
 
     [Theory]

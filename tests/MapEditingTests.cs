@@ -537,12 +537,25 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             // What's seldom changed.
             panel.SetOpen("Flags", false);
             TestWait.Pump(50);
-            Type(ObjectField.Tint, "300");
+            // Its tints, but for those that look like another: a click is one step to undo.
+            TestWait.Until(() => panel.Tint.IsEffectivelyVisible, "the bin's tints");
+            TestWait.Pump(50);
+            Assert.Equal((3, 2), (panel.Tint.Children.Count, panel.Tint.Selected));
+            window.MouseDown(panel.Tint.Children[1].TranslatePoint(new Point(10, 10), window)!.Value, MouseButton.Left);
+            window.MouseUp(panel.Tint.Children[1].TranslatePoint(new Point(10, 10), window)!.Value, MouseButton.Left);
+            Assert.Equal((2u, 1), (bin.Values.Tint, panel.Tint.Selected));
             Put(panel.Guid, "123456789");
-            Assert.Equal((255u, 123456789u, false), (bin.Values.Tint, bin.Values.Guid, panel.Field(ObjectField.ChildDistance).IsEnabled));
+            Assert.Equal((2u, 123456789u, false), (bin.Values.Tint, bin.Values.Guid, panel.Field(ObjectField.ChildDistance).IsEnabled));
             Undo();
             Undo();
-            Assert.Equal((3u, 21u, 3f), (bin.Values.Tint, bin.Values.Guid, Number(ObjectField.Tint)));
+            Assert.Equal((3u, 21u, 2), (bin.Values.Tint, bin.Values.Guid, panel.Tint.Selected));
+            // A bench has none to choose, nor have several of other models.
+            world.MapsPanel.Click(world.MapsPanel.Lines.Single(line => line.Object == bench), chevron: false, twice: false, KeyModifiers.Control);
+            Assert.False(panel.Tint.IsVisible);
+            world.MapsPanel.Click(world.MapsPanel.Lines.Single(line => line.Object == bench), chevron: false, twice: false);
+            TestWait.Pump(50);
+            Assert.False(panel.Tint.IsVisible);
+            world.MapsPanel.Click(world.MapsPanel.Lines.Single(line => line.Object == bin), chevron: false, twice: false);
 
             // Another like it, picked, in its map.
             panel.Copy.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -666,6 +679,10 @@ public sealed partial class MapEditingTests : ExplorerTestBase
         public override IReadOnlyList<WorldObject> Objects => objects;
 
         public override byte[]? ReadMap(uint map) => Maps.GetValueOrDefault(map);
+
+        // The bin's second is as its first.
+        public override ObjectTints Tints(WorldAssetKey key) => key == Bin.Asset
+            ? new ObjectTints([new(0, [(0xFF0000, 1)]), new(2, [(0x00FF00, .7f), (0xFFFFFF, .3f)]), new(3, [(0x0000FF, 1)])], [0, 0, 1, 2]) : ObjectTints.None;
 
         public override uint? FindMap(string name) => Maps.ContainsKey(Number(name)) ? Number(name) : null;
 

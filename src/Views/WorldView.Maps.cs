@@ -118,6 +118,7 @@ internal sealed partial class WorldView
         MapsPanel.Maps = maps;
         Properties.Use(maps?.Edition.Game.Module.MapFormat(maps.Edition));
         lookedUp.Clear();
+        tints.Clear();
         parentFound = null;
         mapsOpen = [.. maps?.Maps ?? []];
         mapsShown = [.. mapsOpen.Where(map => !map.Hidden)];

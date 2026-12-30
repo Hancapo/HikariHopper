@@ -103,6 +103,8 @@ internal sealed partial class WorldView
             return;
         Func<WorldAssetKey, bool> changed = index.UseProject(assets);
         streamer?.Forget(Viewport.Renderer, changed);
+        foreach (WorldAssetKey asset in tints.Keys.Where(changed).ToArray())
+            tints.Remove(asset);
         if (project is not null)
         {
             foreach (string file in before?.Problems.Keys ?? [])
