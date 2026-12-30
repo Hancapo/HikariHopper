@@ -21,6 +21,12 @@ internal abstract class MapFormat
     /// <summary>How much an object matters, by the number its map has for it: what the game loads whatever happens is the first.</summary>
     public virtual IReadOnlyList<string> Priorities => [];
 
+    /// <summary>What a map's own flags say of it.</summary>
+    public virtual IReadOnlyList<MapFlag> OwnFlags => [];
+
+    /// <summary>What a map says of itself as it now is; null where its file doesn't say anything.</summary>
+    public virtual MapSheet? Describe(EditedMap map) => null;
+
     /// <summary>
     /// The file of a map as it now is. One opened from a file keeps everything in it but what was changed.
     /// </summary>
@@ -37,6 +43,9 @@ internal sealed record MapContents(int Count, IReadOnlyList<MapEntity> Entities)
 {
     /// <summary>The interiors it places.</summary>
     public IReadOnlyList<MapInterior> Interiors { get; init; } = [];
+
+    /// <summary>The map with the low-detail models of its entities, by its name's hash; 0 for none.</summary>
+    public uint Parent { get; init; }
 }
 
 /// <summary>An interior a map places: which, where it stands, how far what's in it is seen from, and the sets of things it starts with.</summary>

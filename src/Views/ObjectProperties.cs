@@ -11,10 +11,11 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using HikariHopper.Core;
 using HikariHopper.Views.Controls;
+using static HikariHopper.Views.InspectorParts;
 
 namespace HikariHopper.Views;
 
-/// <summary>A number of an object's in the properties panel.</summary>
+/// <summary>A number of an object's in the Inspector.</summary>
 internal enum ObjectField
 {
     PositionX,
@@ -33,7 +34,7 @@ internal enum ObjectField
 }
 
 /// <summary>
-/// What the properties panel shows: of one object, or of several the numbers they share. A number that isn't in
+/// What the Inspector shows: of one object, or of several the numbers they share. A number that isn't in
 /// <paramref name="Numbers"/> isn't known, or isn't the same for all of them.
 /// </summary>
 /// <param name="Name">The object's name, or how many there are.</param>
@@ -72,10 +73,11 @@ internal sealed record ObjectSheet(string Name, string Where, IReadOnlyDictionar
 }
 
 /// <summary>
-/// The selected object's properties, down the world's right side: its name and map, with going to it, another like it
-/// and deleting it; where it stands, how it's turned and scaled; how far it's seen from, and the light it takes; and folded away, its flags and
-/// what's seldom changed. A number is dragged sideways or typed, Tab going to the next one. With several selected a number is shown when they
-/// share it, and typed, it's all of theirs.
+/// The Inspector, down the world's right side. Of the selected object: its name and map, with going to it, another like
+/// it and deleting it; where it stands, how it's turned and scaled; its levels of detail and the light it takes; and
+/// folded away, its flags and extensions. A number is dragged sideways or typed, Tab going to the next one. With several
+/// selected a number is shown when they share it, and typed, it's all of theirs. With none, a map picked in the
+/// project's tree is shown (<see cref="Map"/>).
 /// </summary>
 internal sealed class ObjectProperties : Border
 {
@@ -95,19 +97,16 @@ internal sealed class ObjectProperties : Border
     private readonly TextBlock parent = Line(Ui.Theme.MonoFont, Ui.Theme.SmallFontSize, Ui.Theme.TextRow);
     private readonly LucideIcon parentIcon = Icon("hh-low-detail", 13);
     private readonly Border parentWell;
-    private readonly Control body, mapped;
+    private readonly Control body, mapped, guidRow;
     private readonly TextBlock unmapped, none;
 
-    // The sections that fold, open or not as they were last left.
-    private static readonly HashSet<string> Opened = [];
-    private readonly Fold flagsFold, advancedFold;
+    private readonly InspectorFold flagsFold, extensionsFold;
 
     // The flags, as a game's maps have them: a switch for each place, a check box for each other flag.
     private readonly StackPanel flagRows = new();
     private readonly List<(MapFlagPlace Place, SegmentedSwitch Switch)> places = [];
     private readonly List<(MapFlag Flag, SquareCheckBox Box)> checks = [];
     private MapFlags known = MapFlags.None;
-    private readonly TextBlock extensionsCaption;
     private readonly StackPanel extensions = new() { Spacing = 4 };
 
     public ObjectProperties()
@@ -115,30 +114,19 @@ internal sealed class ObjectProperties : Border
         Width = PanelWidth;
         Background = Ui.Theme.SidebarBg;
         ClipToBounds = true;
-        AutomationProperties.SetName(this, "Properties");
+        AutomationProperties.SetName(this, "Inspector");
+        Map.Left += () => Left?.Invoke();
 
         Frame = Button("Go to it", () => FrameRequested?.Invoke());
         Copy = Button("Duplicate", () => CopyRequested?.Invoke());
         Delete = Button("Delete", () => DeleteRequested?.Invoke());
-        var buttons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center,
-            Children = { With(Frame, "focus"), With(Copy, "hh-duplicate"), With(Delete, "trash-2") },
-        };
-        DockPanel.SetDock(buttons, Dock.Right);
-        LucideIcon box = Icon("box", 15);
-        box.Margin = new Thickness(0, 0, 10, 0);
-        DockPanel.SetDock(box, Dock.Left);
         var header = new Border
         {
-            Height = 54,
-            Padding = new Thickness(14, 0, 8, 0),
+            Height = HeaderHeight,
+            Padding = HeaderPadding,
             BorderBrush = Ui.Theme.BorderHard,
             BorderThickness = new Thickness(0, 0, 0, 1),
-            Child = new DockPanel
-            {
-                Children = { box, buttons, new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), Children = { name, where } } },
-            },
+            Child = Header("box", Ui.Theme.InkModel, name, where, With(Frame, "focus"), With(Copy, "hh-duplicate"), With(Delete, "trash-2")),
         };
         DockPanel.SetDock(header, Dock.Top);
 
@@ -159,7 +147,7 @@ internal sealed class ObjectProperties : Border
         Panel copyMark = With(copyFlags, "copy");
         ((LucideIcon)copyMark.Children[1]).Width = ((LucideIcon)copyMark.Children[1]).Height = 13;
         (copyMark.HorizontalAlignment, copyMark.VerticalAlignment, copyMark.Margin) = (HorizontalAlignment.Right, VerticalAlignment.Center, new Thickness(0, 0, 2, 0));
-        flagsFold = new Fold("Flags", new StackPanel { Children = { flagRows, Row("Flags value", new Panel { Children = { FlagsValue, copyMark } }) } });
+        flagsFold = new InspectorFold("Flags", new StackPanel { Children = { flagRows, Row("Flags value", new Panel { Children = { FlagsValue, copyMark } }) } });
 
         Priority = new FlatComboBox { Height = 26, FontSize = Ui.Theme.SmallFontSize, HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(Priority, "Priority");
@@ -167,67 +155,51 @@ internal sealed class ObjectProperties : Border
         Priority.Activated += (_, index) => ValuesEdited?.Invoke(values => values with { Priority = index });
         Priority.DropDownClosed += (_, _) => Left?.Invoke();
         Guid = Whole("GUID", "The number its map tells it from its other objects by.", number => ValuesEdited?.Invoke(values => values with { Guid = number }));
-        extensionsCaption = Caption("Extensions");
-        advancedFold = new Fold("Advanced", new StackPanel
-        {
-            Children =
-            {
-                Row("Priority", Priority),
-                Row("Children seen up to", Number(ObjectField.ChildDistance, "Children seen up to", "0.##", 1, " m", tip: "Nearer than this, the objects it takes the place of are seen instead of it.", limits: (0, 30000))),
-                Row("Tint", Number(ObjectField.Tint, "Tint", "0", .1f, tip: "Which of its model’s colours it takes, from 0: a dumpster’s green or yellow. Only some models have more than one.", limits: (0, 255))),
-                Row("GUID", Guid),
-                extensionsCaption,
-                extensions,
-            },
-        });
+        extensionsFold = new InspectorFold("Extensions", extensions);
         flagsFold.Margin = new Thickness(0, 16, 0, 0);
         mapped = new StackPanel
         {
             Children =
             {
-                Section("DISTANCE"),
-                Row("Detail level", Well(level)),
-                Row("Seen up to", Number(ObjectField.Distance, "Seen up to", "0.##", 1, " m")),
-                Row("Low-detail parent", parentWell),
-                Section("LIGHT"),
-                Row("Natural light", Number(ObjectField.Natural, "Natural light", "0", 1, range: (0, 255), tip: "0 to 255. At 255 the game works out the light from where it stands.")),
-                Row("Artificial light", Number(ObjectField.Artificial, "Artificial light", "0", 1, range: (0, 255), tip: "0 to 255. Used when the natural light is below 255.")),
+                Section("LOD"),
+                Row("LOD Level", Well(level)),
+                Row("LOD Distance", Number(ObjectField.Distance, "LOD Distance", "0.##", 1, " m", tip: "How far it’s seen from.")),
+                Row("Child LOD Distance", Number(ObjectField.ChildDistance, "Child LOD Distance", "0.##", 1, " m", tip: "Nearer than this, the objects it takes the place of are seen instead of it.", limits: (0, 30000))),
+                Row("Parent", parentWell),
+                Row("Priority", Priority),
+                Section("AMBIENT"),
+                Row("Ambient Occlusion", Number(ObjectField.Natural, "Ambient Occlusion", "0", 1, range: (0, 255), tip: "How much natural light it takes, 0 to 255. At 255 the game works it out from where it stands.")),
+                Row("Artificial AO", Number(ObjectField.Artificial, "Artificial AO", "0", 1, range: (0, 255), tip: "How much artificial light it takes, 0 to 255. Used when the ambient occlusion is below 255.")),
+                Row("Tint", Number(ObjectField.Tint, "Tint", "0", .1f, tip: "Which of its model’s colours it takes, from 0: a dumpster’s green or yellow. Only some models have more than one.", limits: (0, 255))),
                 flagsFold,
-                advancedFold,
+                extensionsFold,
             },
         };
         unmapped = Text("It isn’t in a map that can be changed: moving it is only to look, and isn’t saved.");
         unmapped.Margin = new Thickness(0, 18, 0, 0);
-        var scroller = new ScrollViewer
+        guidRow = Row("GUID", Guid);
+        ScrollViewer scroller = Scroller(new StackPanel
         {
-            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-            Content = new StackPanel
+            Children =
             {
-                // The scrollbar's gutter is the rest of the right one.
-                Margin = new Thickness(14, 0, 14 - Ui.Theme.ScrollbarWidth, 14),
-                Children =
-                {
-                    Section("PLACEMENT"),
-                    Caption("Position"),
-                    Fields(Axis(ObjectField.PositionX, "Position X", "0.00", .05f, ("X", XInk)), Axis(ObjectField.PositionY, "Position Y", "0.00", .05f, ("Y", YInk)),
-                        Axis(ObjectField.PositionZ, "Position Z", "0.00", .05f, ("Z", ZInk))),
-                    Caption("Rotation"),
-                    Fields(Axis(ObjectField.RotationX, "Rotation X", "0.0", .5f, ("X", XInk)), Axis(ObjectField.RotationY, "Rotation Y", "0.0", .5f, ("Y", YInk)),
-                        Axis(ObjectField.RotationZ, "Rotation Z", "0.0", .5f, ("Z", ZInk))),
-                    Caption("Scale"),
-                    Fields(Axis(ObjectField.ScaleXY, "Scale X and Y", "0.00", .005f, ("X", XInk), ("Y", YInk)), Axis(ObjectField.ScaleZ, "Scale Z", "0.00", .005f, ("Z", ZInk))),
-                    mapped,
-                    unmapped,
-                },
+                Section("ENTITY"),
+                guidRow,
+                Caption("Position"),
+                Fields(Axis(ObjectField.PositionX, "Position X", "0.00", .05f, ("X", XInk)), Axis(ObjectField.PositionY, "Position Y", "0.00", .05f, ("Y", YInk)),
+                    Axis(ObjectField.PositionZ, "Position Z", "0.00", .05f, ("Z", ZInk))),
+                Caption("Rotation"),
+                Fields(Axis(ObjectField.RotationX, "Rotation X", "0.0", .5f, ("X", XInk)), Axis(ObjectField.RotationY, "Rotation Y", "0.0", .5f, ("Y", YInk)),
+                    Axis(ObjectField.RotationZ, "Rotation Z", "0.0", .5f, ("Z", ZInk))),
+                Caption("Scale"),
+                Fields(Axis(ObjectField.ScaleXY, "Scale X and Y", "0.00", .005f, ("X", XInk), ("Y", YInk)), Axis(ObjectField.ScaleZ, "Scale Z", "0.00", .005f, ("Z", ZInk))),
+                mapped,
+                unmapped,
             },
-        };
-        if (Application.Current?.TryGetResource("QuietScrollViewer", null, out object? theme) == true)
-            scroller.Theme = (ControlTheme)theme!;
-        SmoothScrolling.Attach(scroller);
+        });
         body = new DockPanel { Children = { header, scroller } };
-        none = Text("Click something in the world to see where it stands, how far it’s seen from and its light.");
+        none = Text("Select an object or a map to see and change what it has.");
         none.Margin = new Thickness(14, 14);
-        Child = new Panel { Children = { body, none } };
+        Child = new Panel { Children = { body, Map, none } };
 
         // Tab goes on to the next number, open to type over; Enter and Escape give the keyboard back to the world.
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
@@ -278,6 +250,9 @@ internal sealed class ObjectProperties : Border
 
     internal WholeNumberField Guid { get; }
 
+    /// <summary>What's shown of a map, with one picked and no object.</summary>
+    internal MapProperties Map { get; } = new();
+
     /// <summary>The switch of a place it's seen in: shown, hidden or only there.</summary>
     internal SegmentedSwitch PlaceSwitch(string name) => places.Single(entry => entry.Place.Name == name).Switch;
 
@@ -287,8 +262,8 @@ internal sealed class ObjectProperties : Border
     /// <summary>How many flags are on, as the heading says it.</summary>
     internal string FlagsCount => flagsFold.Note;
 
-    /// <summary>Opens or folds the flags or what's advanced, as a click on its heading does.</summary>
-    internal void SetOpen(string section, bool open) => (section == "Flags" ? flagsFold : advancedFold).IsOpen = open;
+    /// <summary>Opens or folds the flags or the extensions, as a click on the heading does.</summary>
+    internal void SetOpen(string section, bool open) => (section == "Flags" ? flagsFold : extensionsFold).IsOpen = open;
 
     /// <summary>What it shows now; null with nothing selected.</summary>
     internal ObjectSheet? Sheet { get; private set; }
@@ -303,6 +278,7 @@ internal sealed class ObjectProperties : Border
             field.FinishTyping(keep: true);
         FlagsValue.Finish();
         Guid.Finish();
+        Map.FinishTyping();
     }
 
     /// <summary>Takes the flags and priorities a game's maps have.</summary>
@@ -310,6 +286,7 @@ internal sealed class ObjectProperties : Border
     {
         if (ReferenceEquals(known, format?.Flags ?? MapFlags.None))
             return;
+        Map.Use(format);
         known = format?.Flags ?? MapFlags.None;
         flagRows.Children.Clear();
         places.Clear();
@@ -368,11 +345,22 @@ internal sealed class ObjectProperties : Border
 
     private void SetFlags(uint on, uint off) => ValuesEdited?.Invoke(values => values with { Flags = values.Flags & ~off | on });
 
-    /// <summary>Shows an object, or several; none says how to pick one.</summary>
+    /// <summary>Shows a map; none says what to pick.</summary>
+    public void Show(EditedMap map, MapSheet sheet)
+    {
+        Show(null);
+        Map.Show(map, sheet);
+        (Map.IsVisible, none.IsVisible) = (true, false);
+    }
+
+    /// <summary>Shows an object, or several; none says what to pick.</summary>
     public void Show(ObjectSheet? sheet)
     {
         Sheet = sheet;
+        if (sheet is not null)
+            Map.Show(null, null);
         body.IsVisible = sheet is not null;
+        Map.IsVisible = false;
         none.IsVisible = sheet is null;
         if (sheet is null)
             return;
@@ -409,7 +397,9 @@ internal sealed class ObjectProperties : Border
         fields[ObjectField.ChildDistance].IsEnabled = sheet.HasChildren;
         Guid.Value = sheet.Guid;
         Guid.IsEnabled = sheet.Guid is not null;
-        extensionsCaption.IsVisible = extensions.IsVisible = sheet.Extensions.Count > 0;
+        guidRow.IsVisible = sheet.InMap;
+        extensionsFold.IsVisible = sheet.Extensions.Count > 0;
+        extensionsFold.Note = sheet.Extensions.Count.ToString(CultureInfo.CurrentCulture);
         if (!extensions.Children.Select(child => child.Tag as string).SequenceEqual(sheet.Extensions))
         {
             extensions.Children.Clear();
@@ -479,147 +469,5 @@ internal sealed class ObjectProperties : Border
             Tag = name, Height = 26, Padding = new Thickness(8, 0), CornerRadius = Ui.Theme.InnerCorner, Background = Ui.Theme.InsetBg,
             Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, text } },
         };
-    }
-
-    // A section that folds, under a line: a click on its heading opens it, and it's left so.
-    private sealed class Fold : StackPanel
-    {
-        private readonly string name;
-        private readonly Control content;
-        private readonly LucideIcon chevron = Icon("chevron-right", 13);
-        private readonly TextBlock note = Line(Ui.Theme.MonoFont, Ui.Theme.SmallFontSize, Ui.Theme.TextDim);
-
-        public Fold(string name, Control content)
-        {
-            (this.name, this.content) = (name, content);
-            TextBlock title = Line(Ui.Theme.UiFont, Ui.Theme.FontSize, Ui.Theme.Text);
-            title.Text = name;
-            chevron.Margin = new Thickness(0, 0, 10, 0);
-            DockPanel.SetDock(chevron, Dock.Left);
-            DockPanel.SetDock(note, Dock.Right);
-            var heading = new Border
-            {
-                Height = 38,
-                BorderBrush = Ui.Theme.BorderHard,
-                BorderThickness = new Thickness(0, 1, 0, 0),
-                Background = Brushes.Transparent,
-                Cursor = new Cursor(StandardCursorType.Hand),
-                Child = new DockPanel { Children = { chevron, note, title } },
-            };
-            AutomationProperties.SetName(heading, name);
-            heading.PointerPressed += (_, e) =>
-            {
-                if (!e.GetCurrentPoint(heading).Properties.IsLeftButtonPressed)
-                    return;
-                IsOpen = !IsOpen;
-                e.Handled = true;
-            };
-            content.Margin = new Thickness(0, -6, 0, 14);
-            Children.Add(heading);
-            Children.Add(content);
-            IsOpen = Opened.Contains(name);
-        }
-
-        public bool IsOpen
-        {
-            get => content.IsVisible;
-            set
-            {
-                content.IsVisible = value;
-                chevron.IconName = value ? "chevron-down" : "chevron-right";
-                if (value)
-                    Opened.Add(name);
-                else
-                    Opened.Remove(name);
-            }
-        }
-
-        /// <summary>What's said at the heading's right.</summary>
-        public string Note
-        {
-            get => note.Text ?? "";
-            set => note.Text = value;
-        }
-    }
-
-    // Fields side by side, as wide as each other.
-    private static Grid Fields(params ScrubField[] boxes)
-    {
-        var grid = new Grid { ColumnSpacing = 4 };
-        for (int i = 0; i < boxes.Length; i++)
-        {
-            grid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
-            Grid.SetColumn(boxes[i], i);
-            grid.Children.Add(boxes[i]);
-        }
-        return grid;
-    }
-
-    private static Grid Row(string label, Control value)
-    {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,142"), Height = 26, Margin = new Thickness(0, 6, 0, 0) };
-        TextBlock text = Line(Ui.Theme.UiFont, Ui.Theme.FontSize, Ui.Theme.TextDim);
-        text.Text = label;
-        Grid.SetColumn(value, 1);
-        grid.Children.Add(text);
-        grid.Children.Add(value);
-        return grid;
-    }
-
-    // A value that's only read: no well, so it doesn't look like one to type in; the parent's has its link.
-    private static Border Well(Control child) => new() { Height = 26, Padding = new Thickness(8, 0), Background = Brushes.Transparent, Child = child };
-
-    private static TextBlock Section(string text)
-    {
-        TextBlock line = Line(Ui.Theme.UiFont, Ui.Theme.SmallFontSize, Ui.Theme.TextDim, FontWeight.Bold);
-        line.Text = text;
-        line.LetterSpacing = .8;
-        line.Margin = new Thickness(0, 16, 0, 2);
-        return line;
-    }
-
-    private static TextBlock Caption(string text)
-    {
-        TextBlock line = Line(Ui.Theme.UiFont, Ui.Theme.FontSize, Ui.Theme.TextDim);
-        line.Text = text;
-        line.Margin = new Thickness(0, 8, 0, 4);
-        return line;
-    }
-
-    private static TextBlock Text(string text) => new()
-    {
-        Text = text, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextDim, TextWrapping = TextWrapping.Wrap,
-    };
-
-    private static TextBlock Line(FontFamily font, double size, IBrush ink, FontWeight weight = FontWeight.Normal) => new()
-    {
-        FontFamily = font, FontSize = size, Foreground = ink, FontWeight = weight, TextTrimming = Ui.Theme.NameTrimming, VerticalAlignment = VerticalAlignment.Center,
-    };
-
-    private static LucideIcon Icon(string icon, double size) => new()
-    {
-        IconName = icon, Width = size, Height = size, Weight = 1.6, Stroke = Ui.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false,
-    };
-
-    // A button with its icon over it.
-    private static Panel With(ChromeToolButton button, string icon)
-    {
-        LucideIcon mark = Icon(icon, 15);
-        mark.HorizontalAlignment = HorizontalAlignment.Center;
-        button.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == IsEnabledProperty)
-                mark.Opacity = button.IsEnabled ? 1 : .4;
-        };
-        return new Panel { Children = { button, mark } };
-    }
-
-    private static ChromeToolButton Button(string tip, Action click)
-    {
-        var button = new ChromeToolButton { Width = 28, Height = 28, Bordered = false, CornerRadius = Ui.Theme.ControlCorner };
-        ThemedToolTip.Set(button, tip);
-        AutomationProperties.SetName(button, tip);
-        button.Click += (_, _) => click();
-        return button;
     }
 }

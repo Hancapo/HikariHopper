@@ -71,6 +71,13 @@ internal sealed partial class WorldView
     {
         MapsPanel.Left += Viewport.FocusViewport;
         MapsPanel.Picked += Select;
+        MapsPanel.MapPicked += () =>
+        {
+            // What's being placed goes in it.
+            if (!Carrying)
+                Select([]);
+        };
+        MapsPanel.Moved += ShowProperties;
         MapsPanel.Toggled += placed => Toggle(PickOf(placed));
         MapsPanel.FrameRequested += FrameSelection;
         MapsPanel.DeleteRequested += Delete;
@@ -664,6 +671,11 @@ internal sealed partial class WorldView
         {
             foreach (WorldEdit edit in made)
             {
+                if (edit.OfMap is var (own, was, now))
+                {
+                    maps.Set(own, back ? was : now);
+                    continue;
+                }
                 if (edit.Own is not var (map, placed, at))
                     continue;
                 if (edit.Kind == WorldEditKind.Moved)
@@ -717,7 +729,7 @@ internal sealed partial class WorldView
             items.Item("save", "Save", () => _ = MapSaving.Save(all, map), map.Changed);
             items.Item("folder", "Save as…", () => _ = MapSaving.SaveAs(all, map));
             items.Separator();
-            items.Item("pencil", "Rename", () => MapsPanel.Rename(map), map.Data is null);
+            items.Item("pencil", "Rename", () => MapsPanel.Rename(map), map.Game is null);
             items.Item(map.Hidden ? "eye" : "eye-off", map.Hidden ? "Show" : "Hide", () => all.Hide(map, !map.Hidden));
             if (File.Exists(map.File))
                 items.Item("external-link", "Show in Explorer", () => Reveal(map.File, select: true));

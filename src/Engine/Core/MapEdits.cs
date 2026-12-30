@@ -114,6 +114,22 @@ internal sealed class EditedMap
     /// <summary>The interiors its file places.</summary>
     public IReadOnlyList<MapInterior> Interiors { get; internal init; } = [];
 
+    /// <summary>What those opened (<see cref="MapEdits.Furnish"/>) are within.</summary>
+    public IReadOnlyDictionary<MapInterior, MapBox> InteriorBoxes => interiorBoxes;
+
+    internal readonly Dictionary<MapInterior, MapBox> interiorBoxes = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>What it says of itself, when that was changed; null while it's as its file has it.</summary>
+    public MapValues? Values { get; internal set; }
+
+    /// <summary>The map with the low-detail models of its entities, by its name's hash; 0 for none.</summary>
+    public uint Parent => Values?.Parent ?? parent;
+
+    internal uint parent;
+
+    /// <summary>Whether its name isn't the one its file was opened with.</summary>
+    public bool Renamed { get; internal set; }
+
     /// <summary>
     /// Whether other maps know its objects by their places in it, as they do a map's of low-detail models: none can be
     /// taken out, or they'd know the wrong ones.
@@ -298,7 +314,39 @@ internal sealed class MapEdits
             return "The name is too long";
         if (name.Any(letter => letter is not (>= 'a' and <= 'z' or >= '0' and <= '9' or '_')))
             return "Use a to z, 0 to 9 and _ only";
-        return maps.Any(other => other != map && other.Name == name) || HasFile(name, map.File) ? "Another map has this name" : null;
+        if (maps.Any(other => other != map && other.Name == name) || HasFile(name, map.File))
+            return "Another map has this name";
+        return name != map.Name && maps.Any(other => other != map && other.Parent == HashOf(map.Name)) ? "Other maps have it as their parent" : null;
+    }
+
+    // The names typed for maps and dictionaries nothing else knows of.
+    private readonly Dictionary<uint, string> typedNames = [];
+
+    /// <summary>What a map or dictionary is known by in a file: its name, or a hash in hexadecimal after 0x.</summary>
+    public uint HashOf(string name)
+    {
+        if (name.StartsWith("0x", StringComparison.OrdinalIgnoreCase) && uint.TryParse(name[2..], System.Globalization.NumberStyles.AllowHexSpecifier, null, out uint number))
+            return number;
+        name = name.ToLowerInvariant();
+        uint hash = CommonFury.Hashing.Jenkins.Hash(name);
+        typedNames[hash] = name;
+        return hash;
+    }
+
+    /// <summary>The name of a map or dictionary: of one open or in the project, as it was typed, or as the world knows it.</summary>
+    public string NameOf(uint hash, WorldIndex? index) =>
+        typedNames.GetValueOrDefault(hash)
+        ?? maps.Select(map => map.Name).Concat(project?.Files.Select(file => file.Name.ToLowerInvariant()) ?? []).FirstOrDefault(name => CommonFury.Hashing.Jenkins.Hash(name) == hash)
+        ?? index?.NameOf(hash) ?? $"0x{hash:X8}";
+
+    /// <summary>Changes what a map says of itself, to save; null has it as its file does.</summary>
+    public void Set(EditedMap map, MapValues? values)
+    {
+        if (values is null ? map.Values is null : map.Values?.Same(values) == true)
+            return;
+        map.Values = values;
+        map.Changed = true;
+        Touch();
     }
 
     // Whether the project has a map's file of a name, other than one's own.
@@ -306,7 +354,7 @@ internal sealed class MapEdits
         && project.MapName(file) == name && !string.Equals(file.Path, but, StringComparison.OrdinalIgnoreCase)) == true;
 
     /// <summary>
-    /// Renames a map; saved next, it's in a file of its new name. Whether it could: one opened keeps the name the game
+    /// Renames a map; saved next, it's in a file of its new name. Whether it could: one of the game's keeps the name it
     /// knows it by. With <paramref name="fileToo"/>, one saved in the project has its file there renamed: left as it
     /// was, it would be another map of it.
     /// </summary>
@@ -314,7 +362,7 @@ internal sealed class MapEdits
     {
         if (map.Name == name)
             return true;
-        if (map.Data is not null || NameProblem(map, name) is not null)
+        if (map.Game is not null || NameProblem(map, name) is not null)
             return false;
         string? renamed = null;
         if (fileToo && project?.Has(map.File) == true && File.Exists(map.File))
@@ -332,12 +380,14 @@ internal sealed class MapEdits
         }
         map.Name = name;
         map.File = renamed;
-        if (renamed is not null)
+        // Its file has its name in it too.
+        map.Renamed = map.Data is not null;
+        if (renamed is not null && !map.Renamed)
         {
             Tell();
             return true;
         }
-        map.Changed = map.Changed || map.Objects.Count > 0;
+        map.Changed = map.Changed || map.Renamed || map.Objects.Count > 0;
         Tell();
         return true;
     }
@@ -444,6 +494,7 @@ internal sealed class MapEdits
             KeepsOrder = game is not null && index.Lod.StandsIn(hash),
             // The world has those of the game's own.
             Interiors = file is null ? [] : contents.Interiors,
+            parent = contents.Parent,
         };
         foreach (MapEntity entity in contents.Entities)
         {
@@ -589,6 +640,10 @@ internal sealed class MapEdits
         furnishedOf = furnished.Count == 0 && wanted.Count == 0 ? default : (index, index.Project);
         foreach (MapInterior interior in wanted.Where(interior => !furnished.ContainsKey(interior)))
             furnished[interior] = index.OpenInterior(interior, Map, ref next);
+        foreach (EditedMap map in maps.Where(map => !map.Hidden))
+            foreach (MapInterior interior in map.Interiors)
+                if (furnished[interior] is { Count: > 0 } inside)
+                    map.interiorBoxes[interior] = inside.Select(node => MapBox.Around(node.Center, node.Radius)).Aggregate((all, box) => all.With(box));
         // The game's own of a map stay where one can't be opened, as nothing says which of them it is.
         replaced.Clear();
         foreach (EditedMap map in maps.Where(map => !map.Hidden && map.Game is not null && map.Interiors.Count > 0))

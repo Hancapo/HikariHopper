@@ -17,6 +17,9 @@ internal enum WorldEditKind
 
     /// <summary>What its map says of one of the user's objects was changed (<see cref="WorldEdit.Values"/>).</summary>
     Changed,
+
+    /// <summary>What a map says of itself was changed (<see cref="WorldEdit.OfMap"/>): no placement's.</summary>
+    Map,
 }
 
 /// <summary>
@@ -29,6 +32,12 @@ internal sealed record WorldEdit(WorldLodNode Node, int Instance, Matrix4x4? Bef
 
     /// <summary>What its map said of the object before, and says after, for one changed.</summary>
     public (ObjectValues Before, ObjectValues After)? Values { get; init; }
+
+    /// <summary>A map, and what it said of itself before and says after.</summary>
+    public (EditedMap Map, MapValues? Before, MapValues? After)? OfMap { get; init; }
+
+    /// <summary>A change to what a map says of itself.</summary>
+    public static WorldEdit To(EditedMap map, MapValues? before, MapValues? after) => new(null!, -1, null, null) { Kind = WorldEditKind.Map, OfMap = (map, before, after) };
 
     /// <summary>One of the user's: the object, the map it's in, and its place in it. Null for the game's.</summary>
     public (EditedMap Map, PlacedObject Object, int At)? Own { get; init; }
@@ -88,7 +97,7 @@ internal sealed class WorldEditHistory
                     steps[i] = [.. steps[i].Where(edit => !Closed(edit))];
             steps.RemoveAll(edits => edits.Count == 0);
         }
-        bool Closed(WorldEdit edit) => edit.Own is var (map, _, _) && !open.Contains(map);
+        bool Closed(WorldEdit edit) => (edit.Own?.Map ?? edit.OfMap?.Map) is { } map && !open.Contains(map);
     }
 
     /// <summary>Forgets every edit, with the world they were made in.</summary>
