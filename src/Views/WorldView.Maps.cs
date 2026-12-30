@@ -27,7 +27,7 @@ internal sealed partial class WorldView
     private static readonly TimeSpan SurfaceAgain = TimeSpan.FromMilliseconds(250);
 
     private MapEdits? maps;
-    private IReadOnlyList<EditedMap> mapsOpen = [];
+    private IReadOnlyList<EditedMap> mapsOpen = [], mapsShown = [];
     private long placedRevision = -1;
 
     // The object being placed: where it is, how it's turned, and what its place was last asked for.
@@ -76,6 +76,7 @@ internal sealed partial class WorldView
         MapsPanel.DeleteRequested += Delete;
         MapsPanel.MenuRequested += OpenMapMenu;
         MapsPanel.OpenRequested += () => _ = PickMapFile();
+        SetUpProject();
         SetUpProperties();
         Shelf.PlaceRequested += StartPlacing;
         Shelf.MapRequested += OpenMapChooser;
@@ -106,9 +107,11 @@ internal sealed partial class WorldView
         lookedUp.Clear();
         parentFound = null;
         mapsOpen = [.. maps?.Maps ?? []];
+        mapsShown = [.. mapsOpen.Where(map => !map.Hidden)];
         placedRevision = -1;
         PutPlaced();
         OnMapsChanged();
+        ShowProjectOf(maps);
     }
 
     private void OnMapsChanged()
@@ -119,18 +122,27 @@ internal sealed partial class WorldView
         // What was done to a map closed can't be undone.
         if (!mapsOpen.SequenceEqual(maps.Maps))
         {
-            StopMoving();
-            // What the game has of one closed stands where it was.
-            foreach (PlacedObject placed in mapsOpen.Except(maps.Maps).SelectMany(map => map.Objects).Where(placed => placed is { Node.Placed: false, Moved: true }))
-                Viewport.Renderer?.MoveWorldPlacement(placed.Node, -1, null);
             mapsOpen = [.. maps.Maps];
             edits.Keep(mapsOpen);
-            if (Picks.Any(pick => pick.Node.Placed && maps.Find(pick.Node) is null))
-                Viewport.Renderer!.PickWorldPlacements(Picks.Where(pick => !pick.Node.Placed || maps.Find(pick.Node) is not null));
+        }
+        EditedMap[] shown = [.. maps.Maps.Where(map => !map.Hidden)];
+        if (!mapsShown.SequenceEqual(shown))
+        {
+            StopMoving();
+            // What the game has of one closed, or hidden, stands where it was; of one shown again, where it's been moved.
+            foreach (PlacedObject placed in mapsShown.Except(shown).SelectMany(map => map.Objects).Where(placed => placed is { Node.Placed: false, Moved: true }))
+                Viewport.Renderer?.MoveWorldPlacement(placed.Node, -1, null);
+            foreach (PlacedObject placed in shown.Except(mapsShown).SelectMany(map => map.Objects).Where(placed => placed.Transform != placed.Node.Transform))
+                Viewport.Renderer?.MoveWorldPlacement(placed.Node, -1, placed.Transform);
+            mapsShown = shown;
+            if (Picks.Any(pick => pick.Node.Placed && !InSight(pick)))
+                Viewport.Renderer!.PickWorldPlacements(Picks.Where(pick => !pick.Node.Placed || InSight(pick)));
             ShowTools();
         }
         if (placedRevision != maps.Revision)
             TellStreamer();
+
+        bool InSight(WorldPick pick) => maps.Find(pick.Node) is { Map.Hidden: false };
     }
 
     // The renderer stands each where it is now, which a new one, or a world streamed again, doesn't know.
@@ -138,7 +150,7 @@ internal sealed partial class WorldView
     {
         if (Viewport.Renderer is not { } renderer)
             return;
-        foreach (PlacedObject placed in (maps?.Maps.SelectMany(map => map.Objects) ?? []).Where(placed => placed.Node.Placed || placed.Moved))
+        foreach (PlacedObject placed in (maps?.Maps.Where(map => !map.Hidden).SelectMany(map => map.Objects) ?? []).Where(placed => placed.Node.Placed || placed.Moved))
             renderer.MoveWorldPlacement(placed.Node, -1, placed.Transform);
         if (carried is not null)
             renderer.MoveWorldPlacement(carried.Node, -1, carriedAt);
@@ -538,21 +550,33 @@ internal sealed partial class WorldView
 
     private EditedMap? OpenMap(string name, uint? number, string? file)
     {
+        if (ReadMap(name, number, file, out string problem) is not { } map)
+        {
+            if (problem.Length > 0)
+                maps!.Say($"Couldn't open {name}: {problem}", failed: true);
+            return null;
+        }
+        MapsPanel.Fold(map);
+        WorldToolSettings.Maps = true;
+        return map;
+    }
+
+    // Opens a map, or says why it can't be.
+    private EditedMap? ReadMap(string name, uint? number, string? file, out string problem)
+    {
+        problem = "";
         if (maps is null || streamed is null || maps.Edition.Game.Module.MapFormat(maps.Edition) is not { } format)
             return null;
         try
         {
             byte[] data = file is not null ? File.ReadAllBytes(file) : streamed.ReadMap(number!.Value) ?? throw new FileNotFoundException("it isn't among the game's files");
             MapContents? before = file is not null && number is { } own && streamed.ReadMap(own) is { } game ? format.Read(game, streamed.FindObject) : null;
-            EditedMap map = maps.Open(name, data, format.Read(data, streamed.FindObject), streamed, number, file, before);
-            MapsPanel.Fold(map);
-            WorldToolSettings.Maps = true;
-            return map;
+            return maps.Open(name, data, format.Read(data, streamed.FindObject), streamed, number, file, before);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException or OverflowException)
         {
             Serilog.Log.Error(error, "Couldn't open the map {Map}", name);
-            maps.Say($"Couldn't open {name}: {error.Message}", failed: true);
+            problem = error.Message;
             return null;
         }
     }
@@ -690,26 +714,36 @@ internal sealed partial class WorldView
             items.Item("folder", "Save as…", () => _ = MapSaving.SaveAs(all, map));
             items.Separator();
             items.Item("pencil", "Rename", () => MapsPanel.Rename(map), map.Data is null);
-            items.Item("x", "Close", () => _ = CloseMap(all, map));
+            items.Item(map.Hidden ? "eye" : "eye-off", map.Hidden ? "Show" : "Hide", () => all.Hide(map, !map.Hidden));
+            if (File.Exists(map.File))
+                items.Item("external-link", "Show in Explorer", () => Reveal(map.File, select: true));
+            // One of the project's is there for as long as its file is.
+            if (all.Project?.Has(map.File) != true)
+                items.Item("x", "Close", () => _ = CloseMap(all, map));
         });
     }
 
     // A map with something not saved is asked about first.
     private async Task CloseMap(MapEdits all, EditedMap map)
     {
-        if (map.Changed && this.FindAncestorOfType<ExplorerScreen>() is { } anchor)
-        {
-            var file = new UnsavedFile($"{map.Name}.ymap", "World", bridge, () => MapSaving.Save(all, map), () => { });
-            var prompt = new UnsavedFilesDialog([file], "the map closes");
-            UnsavedChoice choice = await prompt.Ask(anchor);
-            if (choice == UnsavedChoice.Cancel)
-                return;
-            bool saved = choice != UnsavedChoice.Save || await file.Save();
-            prompt.Close();
-            if (!saved)
-                return;
-        }
-        all.Close(map);
+        if (await LetGo(all, [map], "the map closes"))
+            all.Close(map);
+    }
+
+    // Whether maps can be closed: those with something not saved are asked about, and saved if that's the answer.
+    private async Task<bool> LetGo(MapEdits all, IReadOnlyList<EditedMap> closing, string because)
+    {
+        string extension = all.Edition.Game.Module.MapFormat(all.Edition)?.Extension ?? "";
+        UnsavedFile[] files = [.. closing.Where(map => map.Changed).Select(map => new UnsavedFile(map.Name + extension, "World", bridge, () => MapSaving.Save(all, map), () => { }))];
+        if (files.Length == 0 || this.FindAncestorOfType<ExplorerScreen>() is not { } anchor)
+            return true;
+        var prompt = new UnsavedFilesDialog(files, because);
+        UnsavedChoice choice = await prompt.Ask(anchor);
+        if (choice == UnsavedChoice.Cancel)
+            return false;
+        bool saved = choice != UnsavedChoice.Save || await UnsavedWork.SaveAll(files) is null;
+        prompt.Close();
+        return saved;
     }
 
     private DropdownWindow? chooser;

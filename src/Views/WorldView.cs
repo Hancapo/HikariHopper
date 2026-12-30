@@ -511,30 +511,7 @@ internal sealed partial class WorldView : UserControl
     private void OpenMenu(Control over, Point at, string name, string detail, Action<MenuItems> fill)
     {
         menu?.Close();
-        var items = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 280 };
-        items.Children.Add(new StackPanel
-        {
-            Margin = new Thickness(10, 6, 10, 6),
-            Spacing = 2,
-            Children =
-            {
-                new TextBlock
-                {
-                    Text = name,
-                    FontFamily = Ui.Theme.UiFont,
-                    FontSize = Ui.Theme.FontSize,
-                    FontWeight = Avalonia.Media.FontWeight.SemiBold,
-                    Foreground = Ui.Theme.Text,
-                },
-                new TextBlock
-                {
-                    Text = detail,
-                    FontFamily = Ui.Theme.MonoFont,
-                    FontSize = Ui.Theme.SmallFontSize,
-                    Foreground = Ui.Theme.TextDim,
-                },
-            },
-        });
+        var items = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 280, Children = { MenuHeader(name, detail) } };
         var rows = new MenuItems(items, () => menu?.Close());
         rows.Separator();
         fill(rows);
@@ -542,6 +519,31 @@ internal sealed partial class WorldView : UserControl
         if (menu is not null)
             menu.Closed += (_, _) => menu = null;
     }
+
+    /// <summary>What a menu is for, over its rows: a name, and a line about it.</summary>
+    internal static Control MenuHeader(string name, string detail) => new StackPanel
+    {
+        Margin = new Thickness(10, 6, 10, 6),
+        Spacing = 2,
+        Children =
+        {
+            new TextBlock
+            {
+                Text = name,
+                FontFamily = Ui.Theme.UiFont,
+                FontSize = Ui.Theme.FontSize,
+                FontWeight = Avalonia.Media.FontWeight.SemiBold,
+                Foreground = Ui.Theme.Text,
+            },
+            new TextBlock
+            {
+                Text = detail,
+                FontFamily = Ui.Theme.MonoFont,
+                FontSize = Ui.Theme.SmallFontSize,
+                Foreground = Ui.Theme.TextDim,
+            },
+        },
+    };
 
     /// <summary>What streams the world in, once its index is ready; none before, or without a world.</summary>
     internal WorldStreamer? Streamer => streamer;

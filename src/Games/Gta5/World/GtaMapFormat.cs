@@ -25,6 +25,16 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
 
     public override string Extension => ".ymap";
 
+    public override ProjectFileKind KindOf(string extension) => extension switch
+    {
+        ".ytyp" => ProjectFileKind.ObjectTypes,
+        ".ydr" or ".ydd" or ".yft" => ProjectFileKind.Model,
+        ".ytd" => ProjectFileKind.Textures,
+        ".ybn" => ProjectFileKind.Collision,
+        ".ynv" => ProjectFileKind.Navmesh,
+        _ => base.KindOf(extension),
+    };
+
     public override uint NewFlags => (uint)(YmapEntityFlags.LightsCastStaticShadows | YmapEntityFlags.LightsCastDynamicShadows);
 
     public override MapFlags Flags { get; } = new(

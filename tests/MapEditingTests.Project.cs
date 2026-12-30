@@ -1,0 +1,197 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using FiveFury;
+using HikariHopper.Core;
+using HikariHopper.Games.Gta5.World;
+using HikariHopper.Rendering.World;
+using HikariHopper.ViewModels;
+using HikariHopper.Views;
+using Xunit;
+
+namespace HikariHopper.Tests;
+
+// A mod's folder open as a project.
+public sealed partial class MapEditingTests
+{
+    // A map's file with a bench in it for each X.
+    private static byte[] MapOf(params float[] across)
+    {
+        MapEdits edits = Edits();
+        EditedMap map = edits.New("made");
+        foreach (float x in across)
+            Put(edits, map, Bench, At(x, 0, 0));
+        return new GtaMapFormat(GameTarget.Legacy).Write(map);
+    }
+
+    private static string FileOf(string folder, string name, byte[]? data = null)
+    {
+        string file = Path.Combine(folder, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllBytes(file, data ?? "x"u8.ToArray());
+        return file;
+    }
+
+    // The lines as they read: a heading's name and count, a map's or a file's name.
+    private static string[] Read(WorldView world) => [.. world.MapsPanel.Shown.Select(line => line switch
+    {
+        KindLine kind => $"{MapsPanel.NameOf(kind.Kind)} {kind.Count}",
+        MapLine { Object: { } placed } => $"  {placed.Item.Name}",
+        MapLine map => map.Map.Name,
+        FileLine file => $"{file.File.Name}.{file.File.Extension}",
+        _ => "?",
+    })];
+
+    [AvaloniaFact]
+    public void A_mods_folder_opens_as_a_project_with_its_maps_in_the_world()
+    {
+        var (window, tab, world) = Open(root => GameWorldOf(root, GameTarget.Legacy));
+        MapEdits maps = tab.Maps!;
+        WorldToolSettings.Maps = true;
+        TestWait.Pump(50);
+        string mod = Directory.CreateDirectory(Path.Combine(tab.Provider.GamePath, "..", "beach_club")).FullName, stream = Path.Combine(mod, "stream");
+        string club = FileOf(mod, @"stream\club.ymap", MapOf(1, 2)), broken = FileOf(mod, @"stream\broken.ymap");
+        FileOf(mod, @"stream\club.ytyp");
+        FileOf(mod, @"stream\bar.ydr");
+        FileOf(mod, @"stream\signs.ytd");
+        FileOf(mod, @".git\config.ymap");
+        string manifest = FileOf(mod, "fxmanifest.lua", "fx_version 'cerulean'"u8.ToArray());
+
+        // With nothing open it offers to; a map made before stays, and is saved into the project.
+        Assert.True(world.MapsPanel.Invites);
+        Dialogs.Folders.Enqueue(mod);
+        world.MapsPanel.OpenFolder.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        TestWait.Until(() => maps.Project?.Problems.Count == 1 && maps.Failed, "the project opened");
+        Assert.StartsWith("Couldn't open broken: ", maps.Note);
+        Assert.Equal((mod, "beach_club", stream), (maps.Project!.Folder, maps.Project.Name, maps.Project.MapsFolder));
+        Assert.Equal(["Maps 2", "club", "broken.ymap", "Object types 1", "club.ytyp", "Models 1", "bar.ydr", "Textures 1", "signs.ytd", "Other files 1"], Read(world));
+        EditedMap map = Assert.Single(maps.Maps);
+        Assert.Equal((club, 2, false), (map.File, map.Objects.Count, map.Changed));
+        Assert.False(world.MapsPanel.Dotted);
+
+        // A heading folds; a file of a kind that doesn't open does nothing.
+        PanelLine Line(string name) => world.MapsPanel.Shown[Array.IndexOf(Read(world), name)];
+        world.MapsPanel.Click(Line("Models 1"));
+        world.MapsPanel.Click(Line("Other files 1"));
+        Assert.Equal(["Models 1", "Textures 1", "signs.ytd", "Other files 1", "fxmanifest.lua"], Read(world)[5..]);
+        world.MapsPanel.Filter.Text = "bar";
+        Assert.Equal(["Models 1", "bar.ydr"], Read(world));
+        world.MapsPanel.Filter.Text = "";
+        world.MapsPanel.Click(Line("club.ytyp"));
+        Assert.Single(session!.Tabs.Tabs);
+
+        // Hidden, it's out of the world as if closed, and what's changed of it shows it.
+        Assert.Equal(2, maps.Drawn().Shown.Count);
+        maps.Hide(map, true);
+        Assert.Empty(maps.Drawn().Shown);
+        Assert.False(map.Changed);
+        maps.Move(map.Objects[0], At(5, 0, 0));
+        Assert.Equal((false, 2), (map.Hidden, maps.Drawn().Shown.Count));
+
+        // One made is saved among the others without asking; renamed, its file is too.
+        EditedMap bar = maps.New("bar");
+        Put(maps, bar, Bench, At(3, 0, 0));
+        Task<bool> saved = SaveMapsDialog.Save(world, maps, direct: true);
+        TestWait.Until(() => saved.IsCompleted, "the maps saved");
+        Assert.True(saved.Result);
+        Assert.Equal((Path.Combine(stream, "bar.ymap"), 0), (bar.File, maps.Unsaved));
+        Assert.Equal("Another map has this name", maps.NameProblem(bar, "broken"));
+        Assert.True(maps.Rename(bar, "terrace", fileToo: true));
+        Assert.Equal((Path.Combine(stream, "terrace.ymap"), false, true), (bar.File, bar.Changed, File.Exists(bar.File)));
+        Assert.False(File.Exists(Path.Combine(stream, "bar.ymap")));
+        // One there already isn't written over unasked.
+        EditedMap taken = maps.New("later");
+        Put(maps, taken, Bench, At(3, 0, 0));
+        Assert.Equal(Path.Combine(stream, "later.ymap"), MapSaving.PlaceOf(maps, taken));
+        FileOf(mod, @"stream\later.ymap", MapOf(9));
+        Assert.Null(MapSaving.PlaceOf(maps, taken));
+        maps.Close(taken);
+
+        // What comes and goes in the folder does in the project.
+        TestWait.Until(() => maps.Maps.Any(open => open.Name == "later"), "the map that came");
+        File.Delete(bar.File!);
+        FileOf(mod, @"stream\door.ydr");
+        TestWait.Until(() => !maps.Maps.Contains(bar) && Read(world).Contains("Models 2"), "the map that went");
+        // Put right, it opens.
+        File.WriteAllBytes(broken, MapOf(4));
+        world.MapsPanel.Click(Line("broken.ymap"));
+        TestWait.Until(() => maps.Maps.Any(open => open.Name == "broken"), "the map put right");
+        Assert.Empty(maps.Project.Problems);
+
+        // A text opens in a tab of its own.
+        world.MapsPanel.Click(Line("fxmanifest.lua"));
+        TestWait.Until(() => session.Tabs.Tabs.Count == 2, "the file's tab");
+        Assert.Equal((manifest, true), (session.Tabs.ActiveBridge.FilePath, session.Tabs.ActiveBridge.IsTextTab));
+        session.Tabs.ActivateTab(0);
+        TestWait.Pump(50);
+
+        // Closed, its maps leave the world, once what isn't saved is let go; it's offered again.
+        map.Changed = false;
+        Task closing = world.CloseProject();
+        TestWait.Until(() => closing.IsCompleted, "the project closed");
+        Assert.Null(maps.Project);
+        Assert.Empty(maps.Maps);
+        Assert.True(world.MapsPanel.Invites);
+        Assert.Equal([mod], world.MapsPanel.Recent);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Another_project_takes_the_place_of_the_one_open_once_whats_not_saved_is_answered()
+    {
+        var (window, tab, world) = Open(root => GameWorldOf(root, GameTarget.Legacy));
+        MapEdits maps = tab.Maps!;
+        string Mod(string name)
+        {
+            string mod = Directory.CreateDirectory(Path.Combine(tab.Provider.GamePath, "..", name)).FullName;
+            FileOf(mod, $"{name}.ymap", MapOf(1));
+            return mod;
+        }
+        string first = Mod("first"), second = Mod("second");
+        EditedMap own = maps.New("own");
+        Put(maps, own, Bench, At(1, 0, 0));
+        Assert.True(Done(world.OpenProject(first)));
+        TestWait.Until(() => maps.Maps.Count == 2, "the first's map");
+        // Only maps: no heading, and no question asked of one open on its own.
+        Assert.Equal(["own", "first"], maps.Maps.Select(map => map.Name));
+        Assert.DoesNotContain(world.MapsPanel.Shown, line => line is KindLine);
+
+        Task<bool> opening = world.OpenProject(second);
+        UnsavedFilesDialog? prompt = null;
+        TestWait.Until(() => (prompt = Prompt()) is { IsOpen: true }, "the question");
+        prompt!.CancelButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.False(Done(opening));
+        Assert.Equal((first, 2), (maps.Project!.Folder, maps.Maps.Count));
+
+        opening = world.OpenProject(second);
+        TestWait.Until(() => (prompt = Prompt()) is { IsOpen: true }, "the question again");
+        prompt!.SaveButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.True(Done(opening));
+        TestWait.Until(() => maps.Maps.Count == 1, "the second's map");
+        Assert.Equal(("second", second), (maps.Maps[0].Name, maps.Project!.Folder));
+        Assert.True(File.Exists(Path.Combine(first, "own.ymap")));
+
+        // Opened while another's maps still come in, its own do too.
+        for (int i = 0; i < 40; i++)
+            FileOf(first, $"more_{i}.ymap", MapOf(i));
+        Task<bool> one = world.OpenProject(first);
+        TestWait.Until(() => one.IsCompleted && maps.Project!.Folder == first, "the first again");
+        Assert.True(Done(world.OpenProject(second)));
+        TestWait.Until(() => maps.Maps.Count == 1 && maps.Maps[0].Name == "second", "the second's map again");
+
+        // One that isn't there says so, and leaves the one open.
+        Assert.False(Done(world.OpenProject(Path.Combine(first, "gone"))));
+        Assert.True(maps.Failed);
+        Assert.Equal(second, maps.Project.Folder);
+        Done(world.CloseProject().ContinueWith(_ => true));
+        window.Close();
+
+        UnsavedFilesDialog? Prompt() => window.OwnedWindows.Prepend(window).SelectMany(each => each.GetVisualDescendants()).OfType<UnsavedFilesDialog>().LastOrDefault(each => each.IsOpen);
+        static bool Done(Task<bool> task)
+        {
+            TestWait.Until(() => task.IsCompleted, "it done");
+            return task.Result;
+        }
+    }
+}

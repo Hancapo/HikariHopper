@@ -24,7 +24,7 @@ namespace HikariHopper.Tests;
 
 /// <summary>The maps the user makes: objects placed in the world, kept in maps, saved as YMAPs.</summary>
 [Collection(ExplorerCollection.Name)]
-public sealed class MapEditingTests : ExplorerTestBase
+public sealed partial class MapEditingTests : ExplorerTestBase
 {
     private static readonly WorldObject Bench = new(0x1234, "prop_bench", new WorldAssetKey(2, 2), 2) { Center = new(0, 0, 1), Distance = 60 };
     private static readonly WorldObject Bin = new(0x5678, "prop_bin", new WorldAssetKey(3, 3), 1) { Distance = 40, FixedSize = true };
@@ -618,7 +618,7 @@ public sealed class MapEditingTests : ExplorerTestBase
             world.MapsPanel.ProjectButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             PartsPanel.MenuRowItem[] adds = [];
             TestWait.Until(() => (adds = [.. world.MapsPanel.ProjectMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()]).Length > 0, "the menu's rows");
-            Assert.Equal([("Save all", false), ("Save to folder…", false), ("New map", true), ("Open a map…", true)], adds.Select(item => (item.Text, item.IsEnabled)));
+            Assert.Equal([("Save all", false), ("Save to folder…", false), ("New map", true), ("Open a map…", true), ("Open a folder…", true)], adds.Select(item => (item.Text, item.IsEnabled)));
             adds[3].Trigger();
             TestWait.Until(() => maps.Maps.Count == 1, "the map opened");
             area = maps.Maps[0];
