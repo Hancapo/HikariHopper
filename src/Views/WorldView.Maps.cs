@@ -133,7 +133,8 @@ internal sealed partial class WorldView
         if (maps is null)
             return;
         // What was done to a map closed can't be undone.
-        if (!mapsOpen.SequenceEqual(maps.Maps))
+        bool others = !mapsOpen.SequenceEqual(maps.Maps);
+        if (others)
         {
             mapsOpen = [.. maps.Maps];
             edits.Keep(mapsOpen);
@@ -151,6 +152,11 @@ internal sealed partial class WorldView
             if (Picks.Any(pick => pick.Node.Placed && !InSight(pick)))
                 Viewport.Renderer!.PickWorldPlacements(Picks.Where(pick => !pick.Node.Placed || InSight(pick)));
             ShowTools();
+        }
+        // One closed isn't in the Inspector any more, hidden or not.
+        else if (others)
+        {
+            ShowProperties();
         }
         if (placedRevision != maps.Revision)
             TellStreamer();

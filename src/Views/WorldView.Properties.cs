@@ -72,7 +72,7 @@ internal sealed partial class WorldView
         {
             if (carried is null && maps is not null && MapsPanel.PickedPart is { Map: var within, Part: var part } && maps.Maps.Contains(within) && FieldsOf(part.Content) is { Count: > 0 } fields)
                 Properties.Show(within, part, maps.NameOf(part), fields);
-            else if (carried is null && MapsPanel.PickedMap is { } picked && SheetOf(picked) is { } sheet)
+            else if (carried is null && MapsPanel.PickedMap is { } picked && maps.Maps.Contains(picked) && SheetOf(picked) is { } sheet)
                 Properties.Show(picked, sheet);
             else
                 Properties.Show(null);
