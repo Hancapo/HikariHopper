@@ -17,6 +17,12 @@ internal readonly record struct WorldSurface(Vector3 Position, Vector3 Normal)
     // How far from the plane of a side its pivot can be to be on it: some are a wall's plaster away.
     private const float OnSide = .04f;
 
+    // How near a side's edge the pivot can be to be at it.
+    private const float AtEdge = .05f;
+
+    // How much of an object's size can be past its pivot and be meant to go into what it's on.
+    private const float Sinks = .15f;
+
     // Inverse stereographic projection of the two signed coordinates in world_pick.hlsl.
     internal static Vector3 FaceNormal(uint packed, Vector3 ray)
     {
@@ -35,19 +41,33 @@ internal readonly record struct WorldSurface(Vector3 Position, Vector3 Normal)
         : Normal.Z <= -Steep && MathF.Abs(most.Z) <= OnSide ? SurfaceSide.Top
         : SurfaceSide.Bottom;
 
-    /// <summary>The middle of a side of a box.</summary>
-    internal static Vector3 Middle(SurfaceSide side, Vector3 least, Vector3 most)
+    /// <summary>
+    /// The point of an object it rests by on a side: its pivot over that side, as a lamp post's is over its foot however far
+    /// its arm goes, or the middle of the side with the pivot at an edge, a door's hinge say, or away from it. What little
+    /// there is past the pivot, a post's footing or a tree's roots, goes into the surface, as it does in the game.
+    /// </summary>
+    internal static Vector3 RestOf(SurfaceSide side, Vector3 least, Vector3 most)
     {
-        Vector3 middle = (least + most) / 2;
-        return side switch
+        (int axis, bool far) = side switch
         {
-            SurfaceSide.Back => middle with { Y = most.Y },
-            SurfaceSide.Front => middle with { Y = least.Y },
-            SurfaceSide.Left => middle with { X = least.X },
-            SurfaceSide.Right => middle with { X = most.X },
-            SurfaceSide.Top => middle with { Z = most.Z },
-            _ => middle with { Z = least.Z },
+            SurfaceSide.Back => (1, true),
+            SurfaceSide.Front => (1, false),
+            SurfaceSide.Left => (0, false),
+            SurfaceSide.Right => (0, true),
+            SurfaceSide.Top => (2, true),
+            _ => (2, false),
         };
+        Vector3 rest = (least + most) / 2;
+        rest[axis] = far ? most[axis] : least[axis];
+        int u = (axis + 1) % 3, v = (axis + 2) % 3;
+        if (!Over(u) || !Over(v))
+            return rest;
+        rest[u] = rest[v] = 0;
+        if (MathF.Abs(rest[axis]) <= Sinks * (most[axis] - least[axis]))
+            rest[axis] = 0;
+        return rest;
+
+        bool Over(int across) => least[across] < -AtEdge && most[across] > AtEdge;
     }
 
     /// <summary>
