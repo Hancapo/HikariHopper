@@ -104,20 +104,20 @@ internal sealed class HeadingRow : Border
         if (Line is not { } line || this.FindAncestorOfType<MapsPanel>() is not { } panel)
             return;
         bool lit = IsPointerOver || panel.IsPicked(line);
-        (icon.IconName, label.Text) = line switch
+        (icon.IconName, icon.Stroke, label.Text) = line switch
         {
-            RootLine { Project: { } project } => ("folder", project.Name),
-            RootLine => ("map", "Outside the project"),
-            KindLine kind => (MapsPanel.IconOf(kind.Kind), MapsPanel.NameOf(kind.Kind)),
-            ContentLine content => (MapsPanel.IconOf(content.Content), MapsPanel.NameOf(content.Content)),
-            _ => ("", ""),
+            RootLine { Project: { } project } => ("folder", Ui.Theme.Text, project.Name),
+            RootLine => ("map", Ui.Theme.Text, "Outside the project"),
+            KindLine kind => (MapsPanel.IconOf(kind.Kind), MapsPanel.InkOf(kind.Kind), MapsPanel.NameOf(kind.Kind)),
+            ContentLine content => (MapsPanel.IconOf(content.Content), Ui.Theme.InkModel, MapsPanel.NameOf(content.Content)),
+            _ => ("", Ui.Theme.Text, ""),
         };
         chevron.IconName = panel.IsOpen(line) ? "chevron-down" : "chevron-right";
         Padding = new Thickness(panel.IndentOf(line), 0, 0, 0);
         // What isn't the project's is set apart from it.
         BorderThickness = new Thickness(0, line is RootLine { Project: null } ? 1 : 0, 0, 0);
         label.FontWeight = line is RootLine ? FontWeight.Bold : FontWeight.Normal;
-        label.Foreground = icon.Stroke = lit || line is RootLine ? Ui.Theme.Text : Ui.Theme.TextDim;
+        label.Foreground = lit || line is RootLine ? Ui.Theme.Text : Ui.Theme.TextDim;
         count.Text = line is RootLine ? "" : panel.CountOf(line).ToString("N0", CultureInfo.CurrentCulture);
         AutomationProperties.SetName(this, label.Text);
     }
@@ -188,7 +188,7 @@ internal sealed class FileRow : Border
         string? problem = panel?.Maps?.Project?.Problems.GetValueOrDefault(file.Path);
         Padding = new Thickness((panel?.IndentOf(line) ?? 0) + MapsPanel.Leaf - BorderThickness.Left, 0, 0, 0);
         icon.IconName = file.Kind == ProjectFileKind.Other && !opens ? "file" : MapsPanel.IconOf(file.Kind);
-        icon.Stroke = problem is not null ? Ui.Theme.Error : picked ? Ui.Theme.Text : Ui.Theme.TextDim;
+        icon.Stroke = problem is not null ? Ui.Theme.Error : MapsPanel.InkOf(file.Kind);
         label.Text = file.Name;
         label.Foreground = !opens || problem is not null ? Ui.Theme.TextDim : picked ? Ui.Theme.Text : Ui.Theme.TextRow;
         extension.Text = file.Kind == ProjectFileKind.Other ? file.Extension : "";

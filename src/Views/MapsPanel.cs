@@ -364,6 +364,18 @@ internal sealed class MapsPanel : Border
         _ => "file-text",
     };
 
+    /// <summary>The colour of a kind of file's icon: a model's is the same whichever file it's in.</summary>
+    internal static IBrush InkOf(ProjectFileKind kind) => kind switch
+    {
+        ProjectFileKind.Map => Ui.Theme.InkMap,
+        ProjectFileKind.Archetypes => Ui.Theme.InkArchetypes,
+        ProjectFileKind.Drawable or ProjectFileKind.DrawableDictionary or ProjectFileKind.Fragment => Ui.Theme.InkModel,
+        ProjectFileKind.Textures => Ui.Theme.InkTextures,
+        ProjectFileKind.Collision => Ui.Theme.InkCollision,
+        ProjectFileKind.Navmesh => Ui.Theme.InkNavmesh,
+        _ => Ui.Theme.TextDim,
+    };
+
     /// <summary>What a kind of thing in a map is called, over those there are.</summary>
     internal static string NameOf(MapContent content) => content switch
     {
@@ -984,7 +996,8 @@ internal sealed class MapRow : Border
         // The chevron is in the middle of its cell, which begins before the indent.
         cell.Margin = new Thickness((maps?.IndentOf(line) ?? 0) + MapsPanel.Leaf - ChevronCell - BorderThickness.Left, 0, 0, 0);
         icon.IconName = map ? "hh-ymap" : "box";
-        icon.Stroke = picked ? Ui.Theme.Text : Ui.Theme.TextDim;
+        icon.Stroke = map ? Ui.Theme.InkMap : Ui.Theme.InkModel;
+        icon.Opacity = hidden ? .5 : 1;
         label.Text = map ? line.Map.Name : line.Object!.Item.Name;
         label.Foreground = hidden && !picked ? Ui.Theme.TextDim : picked || map ? Ui.Theme.Text : Ui.Theme.TextRow;
         dot.IsVisible = map && line.Map.Changed && !typing;
