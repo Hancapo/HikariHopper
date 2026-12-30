@@ -58,6 +58,8 @@ internal sealed class ObjectPictures : IDisposable
     private readonly object gate = new();
     private readonly LinkedList<WorldAssetKey> wanted = new();
     private readonly HashSet<WorldAssetKey> making = [];
+    // Those being made whose files changed meanwhile (Forget): made again.
+    private readonly HashSet<WorldAssetKey> outdated = [];
     // Those that can't have a picture, and what their models carry, if they were read.
     private readonly Dictionary<WorldAssetKey, ObjectFacts?> failed = [];
     private readonly Queue<(WorldAssetKey Key, DrawableScene Scene)> models = new();
@@ -124,6 +126,29 @@ internal sealed class ObjectPictures : IDisposable
         }
     }
 
+    /// <summary>The files of some objects' models are others now: their pictures are made again as they're wanted.</summary>
+    public void Forget(Func<WorldAssetKey, bool> changed)
+    {
+        lock (gate)
+        {
+            outdated.UnionWith(making.Where(changed));
+            foreach (WorldAssetKey key in failed.Keys.Where(changed).ToArray())
+                failed.Remove(key);
+            foreach (WorldAssetKey key in pictures.Keys.Where(changed).ToArray())
+            {
+                recent.Remove(pictures[key]);
+                pictures.Remove(key);
+            }
+        }
+    }
+
+    // Whether a picture is the game's own, to keep on disk: a mod's files change, and are gone once its folder is closed.
+    private bool Keeps(WorldAssetKey key)
+    {
+        lock (gate)
+            return !outdated.Contains(key) && index.Project?.Has(key) != true;
+    }
+
     /// <summary>A picture that's ready, now; null for one that isn't.</summary>
     public ObjectPicture? Find(WorldAssetKey key)
     {
@@ -167,7 +192,7 @@ internal sealed class ObjectPictures : IDisposable
                 wanted.RemoveFirst();
                 making.Add(key);
             }
-            if (store?.Read(key) is { } kept && Decode(kept) is { } picture)
+            if (store is not null && Keeps(key) && store.Read(key) is { } kept && Decode(kept) is { } picture)
             {
                 Finish(key, picture);
                 continue;
@@ -224,6 +249,8 @@ internal sealed class ObjectPictures : IDisposable
                     Stop();
                     return;
                 }
+                // Asked before they're told of: one made of files that changed meanwhile isn't kept.
+                bool[] keeps = [.. batch.Select(item => Keeps(item.Key))];
                 for (int i = 0; i < batch.Count; i++)
                 {
                     if (drawn[i] is not { } pixels)
@@ -234,7 +261,7 @@ internal sealed class ObjectPictures : IDisposable
                     using SKBitmap small = Halve(pixels);
                     ObjectFacts facts = batch[i].Scene.Facts;
                     Finish(batch[i].Key, new ObjectPicture(small.Bytes, facts));
-                    if (store is null)
+                    if (store is null || !keeps[i])
                         continue;
                     using SKImage image = SKImage.FromBitmap(small);
                     using SKData data = image.Encode(SKEncodedImageFormat.Webp, 85);
@@ -257,6 +284,13 @@ internal sealed class ObjectPictures : IDisposable
         lock (gate)
         {
             making.Remove(key);
+            if (outdated.Remove(key))
+            {
+                if (!closing)
+                    wanted.AddFirst(key);
+                Monitor.PulseAll(gate);
+                return;
+            }
             if (picture is null)
                 failed[key] = facts;
             else

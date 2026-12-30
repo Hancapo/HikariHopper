@@ -448,8 +448,7 @@ internal sealed partial class WorldView : UserControl
             return;
         OpenMenu(this, at, placement.Name, placement.Detail, items =>
         {
-            items.Item("box", "Open model", () => model.OpenWorldModel(placement.Model!), placement.Model is not null);
-            items.Item("folder", "Show model in Files", () => model.ShowWorldFile(placement.Model!), placement.Model is not null);
+            AddModelItems(items, model, placement.Model);
             items.Item("map", "Show map file in Files", () => model.ShowWorldFile(placement.Map!), placement.Map is not null);
             items.Separator();
             items.Item("copy", "Copy name", () => model.CopyWorldText(placement.Name, "name"));
@@ -471,8 +470,26 @@ internal sealed partial class WorldView : UserControl
 
     private void OpenObject(WorldObject item)
     {
-        if (ModelOf(item) is { } file)
-            bridge?.OpenWorldModel(file);
+        if (ModelOf(item) is { } file && bridge is { } model)
+            OpenModel(model, file);
+    }
+
+    // A model's file in a tab of its own: one of the project's as it opens from its panel.
+    private void OpenModel(ExplorerViewModel model, WorldFile file)
+    {
+        if (!file.Loose)
+            model.OpenWorldModel(file);
+        else if (model.OpenProjectFile(file.Path, maps?.Project?.Folder ?? Path.GetDirectoryName(file.Path)!) is { } problem)
+            maps?.Say(problem, failed: true);
+    }
+
+    private void AddModelItems(MenuItems items, ExplorerViewModel model, WorldFile? file)
+    {
+        items.Item("box", "Open model", () => OpenModel(model, file!), file is not null);
+        if (file is { Loose: true })
+            items.Item("external-link", "Show model in Explorer", () => Reveal(file.Path, select: true));
+        else
+            items.Item("folder", "Show model in Files", () => model.ShowWorldFile(file!), file is not null);
     }
 
     private void OpenObjectMenu(WorldObject item, Point at)
@@ -482,8 +499,7 @@ internal sealed partial class WorldView : UserControl
         WorldFile? file = ModelOf(item);
         OpenMenu(Shelf, at, item.Name, string.Join(" · ", new[] { file?.Name, item.File }.Where(name => name is { Length: > 0 })), items =>
         {
-            items.Item("box", "Open model", () => model.OpenWorldModel(file!), file is not null);
-            items.Item("folder", "Show model in Files", () => model.ShowWorldFile(file!), file is not null);
+            AddModelItems(items, model, file);
             items.Separator();
             items.Item("star", Shelf.IsFavourite(item) ? "Remove from favourites" : "Add to favourites", () => Shelf.ToggleFavourite(item));
             items.Item("copy", "Copy name", () => model.CopyWorldText(item.Name, "name"));

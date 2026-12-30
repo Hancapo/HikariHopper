@@ -155,7 +155,7 @@ internal sealed class WorldAsset
 }
 
 /// <summary>A texture of a texture dictionary the game streams: the dictionary's name hash and the texture's.</summary>
-internal readonly record struct WorldTextureId(uint Dictionary, uint Name);
+internal readonly record struct WorldTextureId(uint Dictionary, uint Name, int Version = 0);
 
 /// <summary>
 /// A texture no dictionary names (a model's own, or one of RDR2's, read through its binding): its pixels' hash, with

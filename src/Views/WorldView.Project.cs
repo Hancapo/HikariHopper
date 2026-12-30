@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Threading;
 using HikariHopper.Core;
 using HikariHopper.Infrastructure;
+using HikariHopper.Rendering.World;
 using HikariHopper.ViewModels;
 
 namespace HikariHopper.Views;
@@ -46,6 +47,87 @@ internal sealed partial class WorldView
         }
         if (open && watched is not null && streamed is not null)
             _ = ReadProject();
+        else
+            _ = UseAssets();
+    }
+
+    // The files the world last had of the project, and of which project and world.
+    private (WorldIndex? Index, Project? Project, ProjectFile[] Files, string? Names) used = (null, null, [], null);
+    private bool usingAssets;
+
+    /// <summary>
+    /// Has the world draw with the project's own models and textures, and know the objects it defines; read again where
+    /// they changed, off this thread. What's drawn of the ones that did goes until it's read again.
+    /// </summary>
+    private async Task UseAssets()
+    {
+        if (usingAssets)
+            return;
+        usingAssets = true;
+        try
+        {
+            // Again while it's another by the time it's read.
+            while (streamed is { } index)
+            {
+                Project? project = maps?.Project;
+                ProjectFile[] files = [.. (project?.Files ?? []).Where(file => file.Kind is ProjectFileKind.ObjectTypes or ProjectFileKind.Model or ProjectFileKind.Textures
+                    && !project!.IsElsewhere(file.Path))];
+                // What they're called can change without them.
+                string names = string.Join('|', files.Select(file => project!.MapName(file)));
+                if (ReferenceEquals(used.Index, index) && ReferenceEquals(used.Project, project) && files.SequenceEqual(used.Files) && names == used.Names)
+                    return;
+                ProjectAssets? assets = null;
+                if (files.Length > 0)
+                {
+                    (string, ProjectFile)[] named = [.. files.Select(file => (project!.MapName(file), file))];
+                    assets = await Task.Run(() => index.ReadProject(named));
+                    if (!ReferenceEquals(streamed, index) || !ReferenceEquals(maps?.Project, project))
+                        continue;
+                }
+                used = (index, project, files, names);
+                Use(index, project, assets);
+            }
+            // Without a world, none is held on to.
+            used = (null, null, [], null);
+        }
+        finally
+        {
+            usingAssets = false;
+        }
+    }
+
+    private void Use(WorldIndex index, Project? project, ProjectAssets? assets)
+    {
+        ProjectAssets? before = index.Project;
+        if (before is null && assets is null)
+            return;
+        Func<WorldAssetKey, bool> changed = index.UseProject(assets);
+        streamer?.Forget(Viewport.Renderer, changed);
+        if (project is not null)
+        {
+            foreach (string file in before?.Problems.Keys ?? [])
+                project.Problems.Remove(file);
+            foreach (var (file, problem) in assets?.Problems ?? new Dictionary<string, string>())
+            {
+                project.Problems[file] = problem;
+                unsaid = $"Couldn't read {Path.GetFileName(file)}: {problem}";
+            }
+        }
+        Shelf.ShowProject(project is null || assets is not { Objects.Count: > 0 } ? null : new WorldObjectFolder(project.Name, [], assets.Objects), changed);
+        if (maps is not { } all || all.Edition.Game.Module.MapFormat(all.Edition) is not { } format)
+            return;
+        // One following the pointer can be of an object that's gone.
+        if (carried is not null && index.FindObject(carried.Item.Hash) != carried.Item)
+            StopPlacing();
+        Rendering.WorldPick[] picks = [.. Picks];
+        if (all.Learn(index, format, before))
+        {
+            PutPlaced();
+            Viewport.Renderer?.PickWorldPlacements(picks.Select(pick => all.Find(pick.Node) is { } own ? PickOf(own) : pick));
+            ShowTools();
+        }
+        if (project is not null)
+            all.ProjectRead();
     }
 
     private void OnProjectStale() => Dispatcher.UIThread.Post(() => _ = ReadProject());
@@ -199,7 +281,7 @@ internal sealed partial class WorldView
         if (ReferenceEquals(all.Project, project))
         {
             all.ProjectRead();
-            _ = OpenProjectMaps();
+            _ = UseFiles();
         }
         return true;
     }
@@ -239,6 +321,13 @@ internal sealed partial class WorldView
                     all.Close(map);
                 all.ProjectRead();
             });
+        await UseFiles();
+    }
+
+    // Its objects first, which its maps know as they open.
+    private async Task UseFiles()
+    {
+        await UseAssets();
         await OpenProjectMaps();
     }
 

@@ -661,8 +661,19 @@ public sealed partial class MapEditingTests : ExplorerTestBase
 
         public override uint? FindMap(string name) => Maps.ContainsKey(Number(name)) ? Number(name) : null;
 
+        // How many times each was read.
+        public System.Collections.Concurrent.ConcurrentDictionary<WorldAssetKey, int> Loads { get; } = new();
+
+        // A mod's files as GTA V's world takes them, its own models being those of its objects.
+        public override ProjectAssets ReadProject(IReadOnlyList<(string Name, ProjectFile File)> files) =>
+            GtaProjectAssets.Read(files, (hash, _) => objects.Any(item => item.Asset.Hash == hash), NameOf, dictionary => [dictionary]);
+
+        protected override bool Differs(WorldAssetKey key, ProjectAssets? before, ProjectAssets? after) =>
+            GtaProjectAssets.Differs(key, before as GtaProjectAssets, after as GtaProjectAssets);
+
         public override WorldAsset LoadAsset(WorldAssetKey key)
         {
+            Loads.AddOrUpdate(key, 1, (_, count) => count + 1);
             FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
             if (Ends.Length > 0)
                 return new WorldAsset(key, GtaScene.Build(drawable, []), [0, 0, 0, 0], WorldLightBones.Empty) { Connectors = Ends };

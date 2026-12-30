@@ -16,6 +16,9 @@ internal enum ProjectFileKind
 /// <summary>A file of a project; <paramref name="Outside"/> for one from outside its folder.</summary>
 internal sealed record ProjectFile(string Path, ProjectFileKind Kind, bool Outside = false)
 {
+    /// <summary>Which content it has: another when it's written again. A map has none, as it's open to be changed here.</summary>
+    public (long Size, DateTime Written) Stamp { get; init; }
+
     /// <summary>Its name, without the extension.</summary>
     public string Name { get; } = System.IO.Path.GetFileNameWithoutExtension(Path) is { Length: > 0 } name ? name : System.IO.Path.GetFileName(Path);
 
@@ -47,8 +50,9 @@ internal sealed class Project : IDisposable
         settled = new Timer(_ => Stale?.Invoke());
         try
         {
-            watcher = new FileSystemWatcher(folder) { IncludeSubdirectories = true, NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName };
+            watcher = new FileSystemWatcher(folder) { IncludeSubdirectories = true, NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size };
             watcher.Created += OnChange;
+            watcher.Changed += OnChange;
             watcher.Deleted += OnChange;
             watcher.Renamed += OnChange;
             watcher.Error += (_, _) => Wait();
@@ -89,7 +93,7 @@ internal sealed class Project : IDisposable
     /// <summary>Why some of its maps couldn't be opened, by their paths.</summary>
     public Dictionary<string, string> Problems { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Files came or went in the folder. Raised on a thread of the pool's.</summary>
+    /// <summary>Files came, went or were written in the folder. Raised on a thread of the pool's.</summary>
     public event Action? Stale;
 
     /// <summary>Opens a folder, read off this thread.</summary>
@@ -146,7 +150,7 @@ internal sealed class Project : IDisposable
     /// <summary>A file's path as its settings keep it: from its folder, or whole on another drive.</summary>
     public string Relative(string file) => Path.GetRelativePath(Folder, file).Replace('\\', '/');
 
-    /// <summary>What a map of its is called: its file's name, or the game's map it's shown in the place of.</summary>
+    /// <summary>What a file of its is called in the game: its own name, or the game's file it's in the place of.</summary>
     public string MapName(ProjectFile file) => (Settings.Replaces.GetValueOrDefault(Relative(file.Path)) ?? file.Name).ToLowerInvariant();
 
     // What was read of the folder.
@@ -170,8 +174,10 @@ internal sealed class Project : IDisposable
     /// Whether a file is on another computer than the folder is. It isn't looked for: a project from someone else doesn't
     /// have this computer sign in to theirs.
     /// </summary>
-    public bool IsElsewhere(string path) => path.StartsWith(@"\\", StringComparison.Ordinal)
-        && !string.Equals(Path.GetPathRoot(path), Path.GetPathRoot(Folder), StringComparison.OrdinalIgnoreCase);
+    public bool IsElsewhere(string path) => IsElsewhere(path, Folder);
+
+    private static bool IsElsewhere(string path, string folder) => path.StartsWith(@"\\", StringComparison.Ordinal)
+        && !string.Equals(Path.GetPathRoot(path), Path.GetPathRoot(folder), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether a file is one of its own: in the folder, however deep, or one from elsewhere.</summary>
     public bool Has(string? file) => IsInside(file) || IsOutside(file);
@@ -239,25 +245,33 @@ internal sealed class Project : IDisposable
         };
         var files = new List<ProjectFile>();
         // Folders of tools (.git, .vs) aren't the mod's.
-        var found = new System.IO.Enumeration.FileSystemEnumerable<string>(folder, (ref System.IO.Enumeration.FileSystemEntry entry) => entry.ToFullPath(), options)
+        var found = new System.IO.Enumeration.FileSystemEnumerable<ProjectFile>(folder, (ref System.IO.Enumeration.FileSystemEntry entry) => Of(entry.ToFullPath(), (entry.Length, entry.LastWriteTimeUtc.UtcDateTime)), options)
         {
             ShouldIncludePredicate = (ref System.IO.Enumeration.FileSystemEntry entry) => !entry.IsDirectory && !entry.FileName.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
                 && !entry.FileName.EndsWith(ProjectSettings.Extension, StringComparison.OrdinalIgnoreCase),
             ShouldRecursePredicate = (ref System.IO.Enumeration.FileSystemEntry entry) => !entry.FileName.StartsWith(".") && !entry.FileName.Equals("node_modules", StringComparison.OrdinalIgnoreCase),
         };
-        foreach (string file in found)
+        foreach (ProjectFile file in found)
         {
             if (files.Count == MostFiles)
                 throw new IOException($"it has more than {MostFiles:N0} files");
-            files.Add(new ProjectFile(file, format.KindOf(Path.GetExtension(file).ToLowerInvariant())));
+            files.Add(file);
         }
         HashSet<string> there = new(files.Select(file => file.Path), StringComparer.OrdinalIgnoreCase);
         foreach (string outside in settings.Outside)
             if (Full(outside) is { } path && there.Add(path))
-                files.Add(new ProjectFile(path, format.KindOf(Path.GetExtension(path).ToLowerInvariant()), Outside: true));
+                files.Add(Of(path, StampOf(path)) with { Outside = true });
         files.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind)
             : StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name) is var name and not 0 ? name : StringComparer.OrdinalIgnoreCase.Compare(a.Path, b.Path));
         return new Contents(settings, kept ?? Path.Combine(folder, name + ProjectSettings.Extension), kept is not null, files);
+
+        ProjectFile Of(string path, (long, DateTime) stamp)
+        {
+            ProjectFileKind kind = format.KindOf(Path.GetExtension(path).ToLowerInvariant());
+            return new ProjectFile(path, kind) { Stamp = kind == ProjectFileKind.Map ? default : stamp };
+        }
+
+        (long, DateTime) StampOf(string path) => !IsElsewhere(path, folder) && new FileInfo(path) is { Exists: true } file ? (file.Length, file.LastWriteTimeUtc) : default;
 
         string? Full(string path)
         {

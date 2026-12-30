@@ -108,6 +108,32 @@ public sealed class GtaWorldIndexTests : IDisposable
             var shared = bound.SelectMany(textures => textures).GroupBy(texture => texture.Name, StringComparer.OrdinalIgnoreCase);
             Assert.Contains(shared, same => same.Count() > 1);
             Assert.All(shared, same => Assert.Single(same.Distinct(ReferenceEqualityComparer.Instance)));
+            // A mod's files stand in for the game's of their names while its folder is open: a road's model, then the
+            // dictionary of the textures it shares with others, which are other textures than the game's.
+            string mod = Directory.CreateDirectory(Path.Combine(scratch, "mod")).FullName;
+            string roadName = index.NameOf(road.Asset.Hash);
+            ProjectFile Own(string name, ProjectFileKind kind, byte[] data)
+            {
+                string file = Path.Combine(mod, name);
+                File.WriteAllBytes(file, data);
+                return new ProjectFile(file, kind) { Stamp = (data.Length, File.GetLastWriteTimeUtc(file)) };
+            }
+            Func<WorldAssetKey, bool> changed = index.UseProject(index.ReadProject([(roadName, Own($"{roadName}.ydr", ProjectFileKind.Model, TestDrawables.Triangle()))]));
+            Assert.Equal((true, false, true), (changed(road.Asset), changed(placed.Asset with { Hash = 1 }), index.Project!.Has(road.Asset)));
+            Assert.True(index.Locate(road.Asset.Hash, 2)!.Loose);
+            Assert.Equal(3, index.LoadAsset(road.Asset).Scene.Vertices.Length);
+            string roadsName = index.Game.FileSystem.ResolveRegistered(new CommonFury.Hashing.Hash32(roads[0].TextureDictionary), FiveFury.Assets.GameFileType.Ytd)!.VirtualPath;
+            byte[] dictionary = index.Game.FileSystem.ResolveRegistered(new CommonFury.Hashing.Hash32(roads[0].TextureDictionary), FiveFury.Assets.GameFileType.Ytd)!.ReadStandalone();
+            changed = index.UseProject(index.ReadProject([(Path.GetFileNameWithoutExtension(roadsName), Own("roads.ytd", ProjectFileKind.Textures, dictionary))]));
+            Assert.True(changed(road.Asset));
+            Assert.All(roads, key => Assert.True(changed(key)));
+            object[] Ids(Rendering.World.WorldAsset of) => [.. of.Scene.Materials.SelectMany(material => material.BoundTextures()).OfType<HikariHopper.Textures.DictionaryTexture>().Select(of.TextureId).Distinct()];
+            object[] mods = Ids(index.LoadAsset(roads[0])), games = Ids(together[0]);
+            Assert.Equal(games.Length, mods.Length);
+            Assert.Contains(mods.Cast<WorldTextureId>(), id => id.Version != 0 && games.Contains(id with { Version = 0 }));
+            index.UseProject(null);
+            Assert.Equal(games, Ids(index.LoadAsset(roads[0])));
+            Assert.Equal(asset.Scene.Vertices.Length, index.LoadAsset(road.Asset).Scene.Vertices.Length);
             // Grass batches are indexed unread; one expands into its plants, each with its colour and fade.
             WorldLodNode grass = index.Lod.Nodes.First(node => node.Grass is { InstanceCount: > 16 });
             WorldLodNode plants;

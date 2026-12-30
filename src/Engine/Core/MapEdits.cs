@@ -9,7 +9,7 @@ internal sealed class PlacedObject
 {
     internal PlacedObject(WorldObject item, WorldLodNode node, Matrix4x4 transform) => (Item, Node, Transform) = (item, node, transform);
 
-    public WorldObject Item { get; }
+    public WorldObject Item { get; internal set; }
 
     /// <summary>What the world draws it as: the game's own placement of it, for an object of one of its maps.</summary>
     public WorldLodNode Node { get; internal set; }
@@ -21,7 +21,7 @@ internal sealed class PlacedObject
     public MapEntity? Entity { get; internal init; }
 
     /// <summary>Where its map's file has it.</summary>
-    public Matrix4x4 Original { get; internal init; }
+    public Matrix4x4 Original { get; internal set; }
 
     /// <summary>Whether it stands somewhere its map's file doesn't have it.</summary>
     public bool Moved => Entity is not null && Transform != Original;
@@ -30,13 +30,13 @@ internal sealed class PlacedObject
     public ObjectValues Values { get; internal set; }
 
     /// <summary>Those its map's file has.</summary>
-    public ObjectValues OriginalValues { get; internal init; }
+    public ObjectValues OriginalValues { get; internal set; }
 
     /// <summary>Whether its map's file has it otherwise than it is.</summary>
     public bool Changed => Moved || Entity is not null && Values != OriginalValues;
 
-    /// <summary>Whether the game has something to draw it with: a mod's own object is only known by its map.</summary>
-    public bool Known { get; internal init; } = true;
+    /// <summary>Whether there's something to draw it with: neither the game nor the mod open has an object only its map knows.</summary>
+    public bool Known { get; internal set; } = true;
 
     /// <summary>Where it stands, turned and scaled as it is.</summary>
     public Matrix4x4 Transform { get; internal set; }
@@ -508,6 +508,58 @@ internal sealed class MapEdits
                 if (placed.Map is not null)
                     byNode[placed.Node.Id] = placed;
             }
+    }
+
+    /// <summary>
+    /// The mod open beside the world defines other objects than it did (<see cref="WorldIndex.UseProject"/>): those of
+    /// the maps open are what the world has of them now, each where its map says such an object stands. What was done to
+    /// them stays. Whether any was another.
+    /// </summary>
+    /// <param name="before">What the mod's files were to the world before; null for none.</param>
+    public bool Learn(WorldIndex index, MapFormat format, ProjectAssets? before)
+    {
+        bool any = false;
+        foreach (EditedMap map in maps)
+        {
+            // What its file has of each, read again only for an object that stands otherwise than the one before.
+            Dictionary<int, MapEntity>? entities = null;
+            foreach (PlacedObject placed in map.objects.Concat(map.removed))
+            {
+                WorldObject? now = index.FindObject(placed.Item.Hash);
+                // One that's gone was the mod's: the others not listed are what the game's own maps have.
+                if (now is null ? !placed.Known || !placed.Node.Placed || before?.Find(placed.Item.Hash) is null : now == placed.Item && placed.Known)
+                    continue;
+                any = true;
+                WorldObject was = placed.Item;
+                (placed.Item, placed.Known) = (now ?? Unlisted(was.Hash, null, index.NameOf), now is not null);
+                if (!placed.Node.Placed)
+                    continue;
+                if (placed.Entity is { } entity)
+                {
+                    if ((was.Animated, was.FixedSize) != (placed.Item.Animated, placed.Item.FixedSize) && map.Data is { } data)
+                    {
+                        entities ??= format.Read(data, index.FindObject).Entities.ToDictionary(each => each.Index);
+                        if (entities.TryGetValue(entity.Index, out MapEntity? read))
+                        {
+                            if (!placed.Moved)
+                                placed.Transform = read.Transform;
+                            placed.Original = read.Transform;
+                        }
+                    }
+                    ObjectValues values = entity.Values(entity.Distance > 0 ? entity.Distance : placed.Item.Distance);
+                    if (placed.Values == placed.OriginalValues)
+                        placed.Values = values;
+                    placed.OriginalValues = values;
+                }
+                byNode.Remove(placed.Node.Id);
+                placed.Node = NodeOf(placed.Item, placed.Entity is null ? placed.Node.Transform : placed.Original, placed.Values, placed.Entity) with { Id = placed.Node.Id };
+                if (placed.Map is not null)
+                    byNode[placed.Node.Id] = placed;
+            }
+        }
+        if (any)
+            Touch();
+        return any;
     }
 
     /// <summary>

@@ -52,7 +52,7 @@ public sealed partial class MapEditingTests
         TestWait.Pump(50);
         string mod = Directory.CreateDirectory(Path.Combine(tab.Provider.GamePath, "..", "beach_club")).FullName, stream = Path.Combine(mod, "stream");
         string club = FileOf(mod, @"stream\club.ymap", MapOf(1, 2)), broken = FileOf(mod, @"stream\broken.ymap");
-        FileOf(mod, @"stream\club.ytyp");
+        FileOf(mod, @"stream\club.ytyp", Types());
         FileOf(mod, @"stream\bar.ydr");
         FileOf(mod, @"stream\signs.ytd");
         FileOf(mod, @".git\config.ymap");

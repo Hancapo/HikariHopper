@@ -128,10 +128,11 @@ public sealed partial class MapEditingTests
             TestWait.Until(() => (found = window.OwnedWindows.Prepend(window).SelectMany(each => each.GetVisualDescendants()).OfType<ProjectSettingsDialog>().LastOrDefault(each => each.IsOpen)) is not null, "the settings");
             return found!;
         }
-        static bool Finished(Task<bool> task)
-        {
-            TestWait.Until(() => task.IsCompleted, "it done");
-            return task.Result;
-        }
+    }
+
+    private static bool Finished(Task<bool> task)
+    {
+        TestWait.Until(() => task.IsCompleted, "it done");
+        return task.Result;
     }
 }
