@@ -112,6 +112,23 @@ public sealed partial class MapEditingTests
         Ymap Saved() => Ymap.Read(new GtaMapFormat(GameTarget.Legacy).Write(map));
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_map_closed_leaves_the_Inspector(bool hidden)
+    {
+        var (window, tab, world) = Open(root => GameWorldOf(root, GameTarget.Legacy));
+        MapEdits maps = tab.Maps!;
+        (WorldToolSettings.Maps, WorldToolSettings.Properties) = (true, true);
+        EditedMap map = maps.New();
+        world.MapsPanel.Click(new MapLine(map, null), chevron: false, twice: false);
+        maps.Hide(map, hidden);
+        Assert.True(world.Properties.Map.IsVisible);
+        maps.Close(map);
+        Assert.False(world.Properties.Map.IsVisible);
+        window.Close();
+    }
+
     [Fact]
     public void A_map_others_have_as_their_parent_keeps_its_name()
     {
