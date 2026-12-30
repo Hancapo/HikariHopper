@@ -226,6 +226,9 @@ internal sealed class ObjectFolderRow : Border
 
     private readonly FileGlyph glyph = new() { Kind = "folder", Width = 16, Height = 16, IsHitTestVisible = false };
 
+    // What its objects are for, in place of the folder's.
+    private readonly LucideIcon icon = new() { Width = 16, Height = 16, Weight = 1.45, IsHitTestVisible = false };
+
     private readonly LucideIcon star = new() { IconName = "star", Width = 14, Height = 14, Margin = new Thickness(1, 0), Weight = 1.5, Stroke = Ui.Theme.Brass, Filled = true, IsHitTestVisible = false };
 
     private readonly TextBlock label = new()
@@ -256,9 +259,10 @@ internal sealed class ObjectFolderRow : Border
         cell = new Panel { Width = ChevronCell, Children = { chevron } };
         DockPanel.SetDock(cell, Dock.Left);
         DockPanel.SetDock(glyph, Dock.Left);
+        DockPanel.SetDock(icon, Dock.Left);
         DockPanel.SetDock(star, Dock.Left);
         DockPanel.SetDock(count, Dock.Right);
-        Child = new DockPanel { Children = { cell, glyph, star, count, label } };
+        Child = new DockPanel { Children = { cell, glyph, icon, star, count, label } };
         PointerPressed += (_, e) =>
         {
             if (Line is not { } line || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
@@ -293,6 +297,19 @@ internal sealed class ObjectFolderRow : Border
         Refresh();
     }
 
+    // The few colours there are, each made once.
+    private static readonly Dictionary<uint, IBrush> Inks = [];
+
+    private static IBrush Ink(uint colour)
+    {
+        if (!Inks.TryGetValue(colour, out IBrush? ink))
+            Inks[colour] = ink = new SolidColorBrush(Color.FromUInt32(0xFF000000 | colour)).ToImmutable();
+        return ink;
+    }
+
+    /// <summary>The icon it has in place of a folder's; for tests.</summary>
+    internal string? Icon => icon.IsVisible ? icon.IconName : null;
+
     internal void Refresh()
     {
         if (Line is not { } line)
@@ -302,7 +319,10 @@ internal sealed class ObjectFolderRow : Border
         chevron.IsVisible = line.Opens;
         chevron.IconName = tree?.IsOpen(line) == true ? "chevron-down" : "chevron-right";
         cell.Margin = new Thickness(line.Parent is null ? 0 : 16, 0, 0, 0);
-        glyph.IsVisible = !line.Favourites;
+        icon.IconName = line.Folder is null ? "hh-all" : line.Folder.Icon ?? "";
+        icon.Stroke = line.Folder is null ? Ui.Theme.TextDim : Ink(line.Folder.Colour);
+        icon.IsVisible = !line.Favourites && icon.IconName.Length > 0;
+        glyph.IsVisible = !line.Favourites && !icon.IsVisible;
         star.IsVisible = line.Favourites;
         label.Text = line.Name;
         label.Foreground = picked ? Ui.Theme.Text : Ui.Theme.TextRow;

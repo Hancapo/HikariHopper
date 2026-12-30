@@ -12,6 +12,12 @@ internal sealed class WorldObjectFolder(string name, IReadOnlyList<WorldObjectFo
 
     public IReadOnlyList<WorldObject> Objects => objects;
 
+    /// <summary>The name of its icon; none for a plain folder's.</summary>
+    public string? Icon { get; init; }
+
+    /// <summary>Its icon's colour, 0xRRGGBB; of no matter with no icon.</summary>
+    public uint Colour { get; init; }
+
     /// <summary>The names of the files that define its objects (GTA V's YTYPs).</summary>
     public IReadOnlyList<string> Files { get; } = [.. (folders.Count > 0 ? folders.SelectMany(folder => folder.Files)
         : objects.Select(item => item.Source).Distinct().Select(Path.GetFileName).OfType<string>().Where(file => file.Length > 0))
