@@ -593,8 +593,18 @@ internal sealed class MapsPanel : Border
             Row("external-link", "Show in Explorer", () => RevealRequested?.Invoke(project.Folder));
         rows.Children.Add(new RetroMenuSeparator());
         Row("folder-open", "Open a folder…", () => ProjectRequested?.Invoke(null));
-        foreach (string folder in WorldToolSettings.Projects(all.Edition.Id).Where(folder => !string.Equals(folder, project?.Folder, StringComparison.OrdinalIgnoreCase)))
-            ThemedToolTip.Set(Row("clock", Project.NameOf(folder), () => ProjectRequested?.Invoke(folder)), folder);
+        string[] recent = [.. WorldToolSettings.Projects(all.Edition.Id).Where(folder => !string.Equals(folder, project?.Folder, StringComparison.OrdinalIgnoreCase))];
+        var recents = new PartsPanel.MenuRowItem("clock", "Open recent", "", opens: true) { IsEnabled = recent.Length > 0 };
+        rows.Children.Add(recents);
+        DropdownWindow.Cascade(rows, recents, () =>
+        {
+            var submenu = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 180 };
+            // Where one is, only beside another of its name: a tooltip would be cut off at the menu's edge.
+            foreach (string folder in recent)
+                Row("package", Project.NameOf(folder), () => ProjectRequested?.Invoke(folder), recent.Count(other => Project.NameOf(other) == Project.NameOf(folder)) > 1
+                    ? ViewModels.MapSaving.Shorten(folder, 40) : "", into: submenu);
+            return submenu;
+        });
         if (project is not null)
             Row("settings", "Project settings…", () => SettingsRequested?.Invoke());
         if (project is not null)
@@ -603,7 +613,7 @@ internal sealed class MapsPanel : Border
         if (ProjectMenu is not null)
             ProjectMenu.Closed += (_, _) => ProjectMenu = null;
 
-        PartsPanel.MenuRowItem Row(string icon, string text, Action action, string note = "", bool can = true)
+        void Row(string icon, string text, Action action, string note = "", bool can = true, StackPanel? into = null)
         {
             var row = new PartsPanel.MenuRowItem(icon, text, note) { IsEnabled = can };
             row.Triggered += () =>
@@ -611,8 +621,7 @@ internal sealed class MapsPanel : Border
                 ProjectMenu?.Close();
                 action();
             };
-            rows.Children.Add(row);
-            return row;
+            (into ?? rows).Children.Add(row);
         }
     }
 

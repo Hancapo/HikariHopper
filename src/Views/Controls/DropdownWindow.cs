@@ -32,12 +32,21 @@ internal sealed class DropdownWindow : Window
             : frame
             ? new Panel { Margin = Ui.Theme.MenuShadowMargin, Children = { new RetroMenuFrame { ConnectionWidth = 0 }, body } }
             : new Panel { Children = { body } };
-        Deactivated += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (IsVisible) Close(); });
+        // Not for a click in the menu beside it; which going takes this with it, unless this has the keyboard again.
+        Deactivated += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (!IsVisible || Beside is { IsActive: true })
+                return;
+            if (Owner is DropdownWindow { IsVisible: true, IsActive: false } under && under.Beside == this)
+                under.Close();
+            else
+                Close();
+        });
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape)
             {
-                Close();
+                (Beside ?? this).Close();
                 e.Handled = true;
             }
         };
@@ -117,6 +126,74 @@ internal sealed class DropdownWindow : Window
         dropdown.Position = new PixelPoint((int)Math.Round(position.X - margin.Left * scale), (int)Math.Round(position.Y - margin.Top * scale));
         dropdown.ShowOver(owner);
         return dropdown;
+    }
+
+    // How long the pointer rests on a row before its submenu opens, and how long off it before it closes: long enough to
+    // reach it across the rows between.
+    private static readonly TimeSpan OpenAfter = TimeSpan.FromMilliseconds(225), CloseAfter = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>The submenu open beside this menu.</summary>
+    internal DropdownWindow? Beside { get; private set; }
+
+    /// <summary>
+    /// Has a row of a menu's open a submenu beside it, as the app's menus do: at once with a click, or as the pointer rests
+    /// on it; it closes as the pointer rests on another of the <paramref name="rows"/>.
+    /// </summary>
+    public static void Cascade(Control rows, PartsPanel.MenuRowItem row, Func<Control> body)
+    {
+        bool open = false;
+        var rest = new Avalonia.Threading.DispatcherTimer();
+        rest.Tick += (_, _) => Turn(open);
+        row.Triggered += () => Turn(true);
+        rows.PointerMoved += (_, e) =>
+        {
+            bool over = new Rect(row.Bounds.Size).Contains(e.GetPosition(row));
+            if (TopLevel.GetTopLevel(row) is not DropdownWindow menu || !row.IsEnabled || over == (menu.Beside is not null))
+                rest.Stop();
+            else if (!rest.IsEnabled || open != over)
+            {
+                open = over;
+                rest.Stop();
+                rest.Interval = over ? OpenAfter : CloseAfter;
+                rest.Start();
+            }
+        };
+        rows.PointerExited += (_, _) => rest.Stop();
+
+        void Turn(bool on)
+        {
+            rest.Stop();
+            if (TopLevel.GetTopLevel(row) is not DropdownWindow { IsVisible: true } menu || on == (menu.Beside is not null))
+                return;
+            if (on)
+                menu.OpenBeside(row, body());
+            else
+                menu.Beside!.Close();
+        }
+    }
+
+    private void OpenBeside(PartsPanel.MenuRowItem row, Control submenu)
+    {
+        const double Gap = RetroMenuItem.SubmenuGap;
+        // The keyboard stays with this one, which would close without it.
+        var dropdown = new DropdownWindow(submenu) { ShowActivated = false };
+        Thickness shadow = Ui.Theme.MenuShadowMargin, inset = Ui.Theme.MenuInset;
+        submenu.Measure(Size.Infinity);
+        double scale = RenderScaling, width = submenu.DesiredSize.Width + Gap;
+        PixelPoint corner = row.PointToScreen(new Point(row.Bounds.Width + inset.Right, -inset.Top));
+        bool right = Screens.ScreenFromPoint(corner)?.WorkingArea is not { } screen || corner.X + width * scale <= screen.Right;
+        // No shadow on the side facing this menu: there it would take the pointer from its rows.
+        ((Panel)dropdown.Content!).Margin = right ? new Thickness(Gap, shadow.Top, shadow.Right, shadow.Bottom) : new Thickness(shadow.Left, shadow.Top, Gap, shadow.Bottom);
+        double x = right ? corner.X : row.PointToScreen(new Point(-inset.Left, 0)).X - (width + shadow.Left) * scale;
+        dropdown.Position = new PixelPoint((int)Math.Round(x), (int)Math.Round(corner.Y - shadow.Top * scale));
+        Beside = dropdown;
+        row.Open = true;
+        dropdown.Closed += (_, _) =>
+        {
+            Beside = null;
+            row.Open = false;
+        };
+        dropdown.Show(this);
     }
 
     /// <summary>

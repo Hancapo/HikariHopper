@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -135,8 +136,23 @@ public sealed partial class MapEditingTests
         Assert.True(world.MapsPanel.Invites);
         // The menu has it to open again.
         world.MapsPanel.ProjectButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        TestWait.Until(() => world.MapsPanel.ProjectMenu?.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().Any(row => row.Text == "beach_club") == true, "it in the menu");
-        world.MapsPanel.ProjectMenu!.Close();
+        HikariHopper.Views.Controls.DropdownWindow menu = world.MapsPanel.ProjectMenu!;
+        PartsPanel.MenuRowItem? Row(HikariHopper.Views.Controls.DropdownWindow? of, string text) => of?.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().FirstOrDefault(row => row.Text == text);
+        TestWait.Until(() => Row(menu, "Open recent") is not null, "the menu's rows");
+        Assert.Null(Row(menu, "beach_club"));
+        Row(menu, "Open recent")!.Trigger();
+        TestWait.Until(() => Row(menu.Beside, "beach_club") is not null, "it in the submenu");
+        Assert.True(Row(menu, "Open recent")!.Open);
+        // Escape closes the submenu, then the menu; the project opens from it, and both go.
+        menu.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Assert.Equal((null, true), (menu.Beside, menu.IsVisible));
+        Row(menu, "Open recent")!.Trigger();
+        Row(menu.Beside, "beach_club")!.Trigger();
+        TestWait.Until(() => maps.Project?.Folder == mod, "it opened again");
+        Assert.False(menu.IsVisible);
+        TestWait.Until(() => maps.Maps.Count > 0, "its maps");
+        TestWait.Pump(100);
+        Finished(world.CloseProject().ContinueWith(_ => true));
         window.Close();
     }
 
