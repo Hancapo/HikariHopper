@@ -102,6 +102,9 @@ internal sealed class EditedMap
     /// <summary>What it was opened from, as it was then; null for a new one.</summary>
     public byte[]? Data { get; internal init; }
 
+    /// <summary>Whether it's kept out of the world for now, as if it weren't open; changing it shows it.</summary>
+    public bool Hidden { get; internal set; }
+
     /// <summary>The number the world's placements of it have (<see cref="WorldEntityId.Map"/>), for one of the game's.</summary>
     public uint? Game { get; internal init; }
 
@@ -187,6 +190,35 @@ internal sealed class MapEdits
     /// <summary>The maps open, in the order they were made.</summary>
     public IReadOnlyList<EditedMap> Maps => maps;
 
+    /// <summary>The mod's folder open, whose maps are among these; none for maps open on their own.</summary>
+    public Project? Project
+    {
+        get => project;
+        set
+        {
+            if (ReferenceEquals(project, value))
+                return;
+            project?.Dispose();
+            project = value;
+            Tell();
+        }
+    }
+
+    private Project? project;
+
+    /// <summary>The project's files are others than they were.</summary>
+    public void ProjectRead() => Tell();
+
+    /// <summary>Keeps a map out of the world, or has it back in: its file isn't changed by it.</summary>
+    public void Hide(EditedMap map, bool hidden)
+    {
+        if (map.Hidden == hidden)
+            return;
+        map.Hidden = hidden;
+        Revision++;
+        Tell();
+    }
+
     /// <summary>The map objects are placed in; the last one made, unless another is picked. Null with none.</summary>
     public EditedMap? Current
     {
@@ -242,7 +274,7 @@ internal sealed class MapEdits
     public EditedMap New(string name = DefaultName)
     {
         string own = name;
-        for (int number = 2; maps.Any(map => map.Name == own); number++)
+        for (int number = 2; maps.Any(map => map.Name == own) || HasFile(own, null); number++)
             own = $"{name}_{number}";
         var made = new EditedMap(own);
         maps.Add(made);
@@ -263,21 +295,45 @@ internal sealed class MapEdits
             return "The name is too long";
         if (name.Any(letter => letter is not (>= 'a' and <= 'z' or >= '0' and <= '9' or '_')))
             return "Use a to z, 0 to 9 and _ only";
-        return maps.Any(other => other != map && other.Name == name) ? "Another map has this name" : null;
+        return maps.Any(other => other != map && other.Name == name) || HasFile(name, map.File) ? "Another map has this name" : null;
     }
+
+    // Whether the project has a map's file of a name, other than one's own.
+    private bool HasFile(string name, string? but) => project?.Files.Any(file => file.Kind == ProjectFileKind.Map
+        && string.Equals(file.Name, name, StringComparison.OrdinalIgnoreCase) && !string.Equals(file.Path, but, StringComparison.OrdinalIgnoreCase)) == true;
 
     /// <summary>
     /// Renames a map; saved next, it's in a file of its new name. Whether it could: one opened keeps the name the game
-    /// knows it by.
+    /// knows it by. With <paramref name="fileToo"/>, one saved in the project has its file there renamed: left as it
+    /// was, it would be another map of it.
     /// </summary>
-    public bool Rename(EditedMap map, string name)
+    public bool Rename(EditedMap map, string name, bool fileToo = false)
     {
         if (map.Name == name)
             return true;
         if (map.Data is not null || NameProblem(map, name) is not null)
             return false;
+        string? renamed = null;
+        if (fileToo && project?.Has(map.File) == true && File.Exists(map.File))
+        {
+            renamed = Path.Combine(Path.GetDirectoryName(map.File)!, name + Path.GetExtension(map.File));
+            try
+            {
+                File.Move(map.File, renamed);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Say($"Couldn't rename {map.Name}: {error.Message}", failed: true);
+                return false;
+            }
+        }
         map.Name = name;
-        map.File = null;
+        map.File = renamed;
+        if (renamed is not null)
+        {
+            Tell();
+            return true;
+        }
         map.Changed = map.Changed || map.Objects.Count > 0;
         Tell();
         return true;
@@ -313,6 +369,7 @@ internal sealed class MapEdits
     /// <summary>Puts an object in a map, last or where it was.</summary>
     public void Add(EditedMap map, PlacedObject placed, int at = int.MaxValue)
     {
+        map.Hidden = false;
         map.objects.Insert(Math.Clamp(at, 0, map.objects.Count), placed);
         placed.Map = map;
         byNode[placed.Node.Id] = placed;
@@ -364,8 +421,8 @@ internal sealed class MapEdits
         var own = new Dictionary<int, WorldLodNode>();
         MapContents? here = file is null ? contents : before;
         if (game is not null && here is not null)
-            foreach (WorldLodNode node in index.Lod.Nodes)
-                if (node.Id.Map == hash && node.Id.Index < here.Count && node.Instances.Count == 0)
+            foreach (WorldLodNode node in index.Lod.OfMap(hash))
+                if (node.Id.Index < here.Count && node.Instances.Count == 0)
                     own[node.Id.Index] = node;
         var unlisted = new Dictionary<uint, WorldObject>();
         if (file is not null)
@@ -381,7 +438,7 @@ internal sealed class MapEdits
             Game = game,
             File = file,
             Entities = Math.Max(contents.Count, here?.Count ?? 0),
-            KeepsOrder = game is not null && index.Lod.Nodes.Any(node => node.Parent?.Map == hash && node.Id.Map != hash),
+            KeepsOrder = game is not null && index.Lod.StandsIn(hash),
         };
         foreach (MapEntity entity in contents.Entities)
         {
@@ -464,7 +521,7 @@ internal sealed class MapEdits
         var shown = new List<ShownObject>();
         var hidden = new HashSet<WorldEntityId>();
         var looks = new Dictionary<WorldLodNode, ObjectLook>(ReferenceEqualityComparer.Instance);
-        foreach (EditedMap map in maps)
+        foreach (EditedMap map in maps.Where(map => !map.Hidden))
         {
             foreach (PlacedObject placed in map.objects)
             {
@@ -516,6 +573,7 @@ internal sealed class MapEdits
     {
         if (placed.Map is not { } map)
             return -1;
+        map.Hidden = false;
         int at = map.objects.IndexOf(placed);
         map.objects.RemoveAt(at);
         placed.Map = null;
@@ -539,6 +597,7 @@ internal sealed class MapEdits
         placed.Transform = to;
         if (placed.Map is not { } map)
             return;
+        map.Hidden = false;
         map.Changed = true;
         Touch();
     }
@@ -551,6 +610,7 @@ internal sealed class MapEdits
         placed.Values = values;
         if (placed.Map is not { } map)
             return;
+        map.Hidden = false;
         map.Changed = true;
         Touch();
     }

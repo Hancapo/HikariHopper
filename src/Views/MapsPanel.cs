@@ -17,13 +17,11 @@ using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
-/// <summary>A line of the panel of maps: one of the maps, or an object in it.</summary>
-internal sealed record MapLine(EditedMap Map, PlacedObject? Object);
-
 /// <summary>
 /// The user's maps, down the world's left side: each with its objects under it, which a click picks in the world and a
 /// double-click goes to; Ctrl and Shift pick several, and Ctrl+A all of a map's. A map's chevron or a click opens and closes it, and F2 renames it. The project's button, before
 /// the filter, has the menu that saves them, makes another or opens a file, and a dot while something isn't saved.
+/// With a mod's folder open (<see cref="Project"/>), its other files are listed too, each kind under its heading.
 /// </summary>
 internal sealed class MapsPanel : Border
 {
@@ -32,9 +30,13 @@ internal sealed class MapsPanel : Border
 
     private readonly ItemsControl list;
     private readonly SmoothScrolling wheel;
-    private readonly AvaloniaList<MapLine> lines = [];
+    private readonly AvaloniaList<PanelLine> lines = [];
     private readonly HashSet<EditedMap> closed = new(ReferenceEqualityComparer.Instance);
-    private readonly StackPanel none;
+    // The kinds of file folded: what can't be opened starts so.
+    private readonly HashSet<ProjectFileKind> folded = [ProjectFileKind.Other];
+    // What the panel says with nothing in it: of no project, or of an empty one.
+    private readonly StackPanel none, empty;
+    private readonly StackPanel recent = new() { Margin = new Thickness(-8, 14, -8, 0) };
     // What's wrong with the name being typed, under its row and over those after it.
     private readonly Border problem;
     private readonly ScrollViewer scroller;
@@ -56,7 +58,7 @@ internal sealed class MapsPanel : Border
     private MapEdits? maps;
 
     // The line the keyboard is at, and the one a range picked with Shift starts from.
-    private MapLine? picked, anchor;
+    private PanelLine? picked, anchor;
 
     // The objects picked, in the order they were; and whether the panel is the one picking them.
     private IReadOnlyList<PlacedObject> chosen = [];
@@ -91,7 +93,7 @@ internal sealed class MapsPanel : Border
             Margin = new Thickness(6, 0),
             ItemsSource = lines,
             ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
-            ItemTemplate = new FuncDataTemplate<MapLine>((_, _) => new MapRow(), supportsRecycling: true),
+            ItemTemplate = new PanelRows(),
         };
         AutomationProperties.SetName(list, "Maps");
         scroller = new ScrollViewer
@@ -109,17 +111,23 @@ internal sealed class MapsPanel : Border
             Spacing = 4,
             Children =
             {
-                new TextBlock { Text = "No maps yet", FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextRow },
-                new TextBlock
-                {
-                    Text = "Pick an object below and click in the world to place it, or right-click something there to open its map.",
-                    FontFamily = Ui.Theme.UiFont,
-                    FontSize = Ui.Theme.FontSize,
-                    Foreground = Ui.Theme.TextDim,
-                    TextWrapping = TextWrapping.Wrap,
-                },
+                Said("No project open", Ui.Theme.Text),
+                Said("Open a mod’s folder to work on everything in it, or just place an object to start.", Ui.Theme.TextDim),
+                OpenFolder,
+                recent,
             },
         };
+        empty = new StackPanel
+        {
+            Margin = new Thickness(14, 10),
+            Spacing = 4,
+            Children =
+            {
+                Said("Nothing in it yet", Ui.Theme.TextRow),
+                Said("Place an object from the Asset Browser: its map is saved in this folder.", Ui.Theme.TextDim),
+            },
+        };
+        OpenFolder.Click += (_, _) => ProjectRequested?.Invoke(null);
         problem = new Border
         {
             IsVisible = false,
@@ -134,7 +142,7 @@ internal sealed class MapsPanel : Border
             Child = new TextBlock { FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.Text, TextWrapping = TextWrapping.Wrap },
         };
         scroller.ScrollChanged += (_, _) => PlaceProblem();
-        Child = new DockPanel { Children = { top, new Panel { ClipToBounds = true, Children = { scroller, none, problem } } } };
+        Child = new DockPanel { Children = { top, new Panel { ClipToBounds = true, Children = { scroller, none, empty, problem } } } };
         Filter.PropertyChanged += (_, e) =>
         {
             if (e.Property == TextBox.TextProperty)
@@ -168,6 +176,21 @@ internal sealed class MapsPanel : Border
     /// <summary>Asks for a map file to be opened.</summary>
     public event Action? OpenRequested;
 
+    /// <summary>Asks for a mod's folder to be opened: this one, or null for one to pick.</summary>
+    public event Action<string?>? ProjectRequested;
+
+    /// <summary>Asks for the project to be closed.</summary>
+    public event Action? CloseProjectRequested;
+
+    /// <summary>Asks for a file of the project's to be opened.</summary>
+    public event Action<ProjectFile>? FileRequested;
+
+    /// <summary>Asks for a file's menu at a point of the panel.</summary>
+    public event Action<ProjectFile, Point>? FileMenuRequested;
+
+    /// <summary>Asks for a folder to be opened in Explorer.</summary>
+    public event Action<string>? RevealRequested;
+
     /// <summary>Asks for a map's menu, or with an object that object's, at a point of the panel.</summary>
     public event Action<MapLine, Point>? MenuRequested;
 
@@ -183,8 +206,26 @@ internal sealed class MapsPanel : Border
     /// <summary>Whether the project's button says something isn't saved.</summary>
     internal bool Dotted => unsaved.IsVisible;
 
-    /// <summary>The lines shown, from the top.</summary>
-    internal IReadOnlyList<MapLine> Lines => lines;
+    /// <summary>What opens a mod's folder, with none open.</summary>
+    internal ChromeToolButton OpenFolder { get; } = new()
+    {
+        Text = "Open a folder…",
+        Primary = true,
+        Height = 28,
+        Width = 124,
+        Margin = new Thickness(0, 8, 0, 0),
+        HorizontalAlignment = HorizontalAlignment.Left,
+        CornerRadius = Ui.Theme.ControlCorner,
+    };
+
+    /// <summary>The maps' and their objects' lines shown, from the top.</summary>
+    internal IReadOnlyList<MapLine> Lines => [.. lines.OfType<MapLine>()];
+
+    /// <summary>Every line shown, from the top.</summary>
+    internal IReadOnlyList<PanelLine> Shown => lines;
+
+    /// <summary>What it says with no project open and no maps; for tests.</summary>
+    internal bool Invites => none.IsVisible;
 
     /// <summary>The rows drawn; for tests.</summary>
     internal IEnumerable<MapRow> Rows => list.GetRealizedContainers().OrderBy(list.IndexFromContainer).OfType<ContentPresenter>()
@@ -230,17 +271,18 @@ internal sealed class MapsPanel : Border
         if (objects.Count == 0)
         {
             // A map picked here stays so.
-            if (picked is { Object: not null })
+            if (picked is MapLine { Object: not null })
                 picked = anchor = null;
             Refresh();
             return;
         }
         if (objects[^1] is not { Map: { } map } last || maps?.Maps.Contains(map) != true)
             return;
-        if (closed.Remove(map))
+        if (closed.Remove(map) | folded.Remove(ProjectFileKind.Map))
             Fill();
-        anchor = new MapLine(map, last);
-        Select(anchor);
+        var line = new MapLine(map, last);
+        anchor = line;
+        Select(line);
     }
 
     private void Choose(IReadOnlyList<PlacedObject> objects)
@@ -252,13 +294,54 @@ internal sealed class MapsPanel : Border
 
     private bool Filtering => Filter.Text?.Trim() is { Length: > 0 };
 
-    internal bool IsOpen(EditedMap map) => Filtering || !closed.Contains(map);
+    internal bool IsOpen(EditedMap map) => !map.Hidden && (Filtering || !closed.Contains(map));
+
+    internal bool IsOpen(ProjectFileKind kind) => Filtering || !folded.Contains(kind);
+
+    /// <summary>What a kind of file is called, over those there are.</summary>
+    internal static string NameOf(ProjectFileKind kind) => kind switch
+    {
+        ProjectFileKind.Map => "Maps",
+        ProjectFileKind.ObjectTypes => "Object types",
+        ProjectFileKind.Model => "Models",
+        ProjectFileKind.Textures => "Textures",
+        ProjectFileKind.Collision => "Collisions",
+        ProjectFileKind.Navmesh => "Navmeshes",
+        _ => "Other files",
+    };
+
+    internal static string IconOf(ProjectFile file) => file.Kind switch
+    {
+        ProjectFileKind.Map => "map",
+        ProjectFileKind.ObjectTypes => "list-tree",
+        ProjectFileKind.Model => "component",
+        ProjectFileKind.Textures => "image",
+        ProjectFileKind.Collision => "shape-mesh",
+        ProjectFileKind.Navmesh => "route",
+        _ => CanOpen(file) ? "file-text" : "file",
+    };
+
+    /// <summary>Whether a file opens in a tab, or is a map to open once more.</summary>
+    internal static bool CanOpen(ProjectFile file) => file.Kind == ProjectFileKind.Map || ViewModels.ExplorerViewModel.KindOf(System.IO.Path.GetFileName(file.Path)) is not null;
+
+    /// <summary>The folder of the project a file is in, as its menu says it.</summary>
+    internal static string PlaceIn(Project project, ProjectFile file) =>
+        System.IO.Path.GetRelativePath(project.Folder, System.IO.Path.GetDirectoryName(file.Path)!) is var place and not "." ? $"in {place}" : $"in {project.Name}";
+
+    private static TextBlock Said(string text, IBrush ink) =>
+        new() { Text = text, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = ink, TextWrapping = TextWrapping.Wrap };
 
     // The lines as the maps now are; those that stay keep their rows.
     private void Fill()
     {
         string filter = Filter.Text?.Trim() ?? "";
-        var now = new List<MapLine>();
+        var now = new List<PanelLine>();
+        int count = 0;
+        // Each kind has a heading once there's more than one.
+        HashSet<string> open = new((maps?.Maps ?? []).Select(map => map.File).OfType<string>(), StringComparer.OrdinalIgnoreCase);
+        ProjectFile[] files = [.. (maps?.Project?.Files ?? []).Where(file => !open.Contains(file.Path))];
+        bool headed = files.Any(file => file.Kind != ProjectFileKind.Map);
+        bool listed = !headed || IsOpen(ProjectFileKind.Map);
         foreach (EditedMap map in maps?.Maps ?? [])
         {
             IEnumerable<PlacedObject> found = map.Objects;
@@ -268,10 +351,29 @@ internal sealed class MapsPanel : Border
                 if (!found.Any() && !map.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
                     continue;
             }
+            count++;
+            if (!listed)
+                continue;
             now.Add(new MapLine(map, null));
             if (IsOpen(map))
                 now.AddRange(found.Select(placed => new MapLine(map, placed)));
         }
+        foreach (var kind in files.Where(file => file.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)).GroupBy(file => file.Kind))
+        {
+            if (kind.Key == ProjectFileKind.Map)
+            {
+                // Those that couldn't be opened, after the others.
+                count += kind.Count();
+                if (listed)
+                    now.AddRange(kind.Select(file => new FileLine(file)));
+                continue;
+            }
+            now.Add(new KindLine(kind.Key, kind.Count()));
+            if (IsOpen(kind.Key))
+                now.AddRange(kind.Select(file => new FileLine(file)));
+        }
+        if (headed && count > 0)
+            now.Insert(0, new KindLine(ProjectFileKind.Map, count));
         if (!now.SequenceEqual(lines))
         {
             // Only what changed between the lines that stay at the top and at the foot.
@@ -293,16 +395,47 @@ internal sealed class MapsPanel : Border
             anchor = null;
         if (chosen.Any(placed => placed.Map is not { } map || maps?.Maps.Contains(map) != true))
             Choose([.. chosen.Where(placed => placed.Map is { } map && maps?.Maps.Contains(map) == true)]);
-        none.IsVisible = maps is null or { Maps.Count: 0 };
+        bool nothing = maps is null or { Maps.Count: 0 };
+        none.IsVisible = nothing && maps?.Project is null;
+        empty.IsVisible = nothing && maps?.Project is { Files.Count: 0 };
+        if (none.IsVisible)
+            ShowRecent();
         unsaved.IsVisible = maps is { Unsaved: > 0 };
         Refresh();
 
-        bool There(MapLine line) => maps?.Maps.Contains(line.Map) == true && (line.Object is null || ReferenceEquals(line.Object.Map, line.Map));
+        bool There(PanelLine line) => line is MapLine own ? maps?.Maps.Contains(own.Map) == true && (own.Object is null || ReferenceEquals(own.Object.Map, own.Map)) : lines.Contains(line);
     }
 
-    internal bool IsPicked(MapLine line) => line.Object is { } placed ? lit.Contains(placed) : line == picked;
+    // The mods' folders opened before, a click away.
+    private void ShowRecent()
+    {
+        IReadOnlyList<string> folders = maps is null ? [] : WorldToolSettings.Projects(maps.Edition.Id);
+        if (folders.SequenceEqual(recentShown))
+            return;
+        recentShown = folders;
+        recent.Children.Clear();
+        if (folders.Count == 0)
+            return;
+        TextBlock heading = Said("Recent", Ui.Theme.TextDim);
+        heading.Margin = new Thickness(8, 0, 0, 4);
+        recent.Children.Add(heading);
+        foreach (string folder in folders)
+        {
+            var row = new PartsPanel.MenuRowItem("package", System.IO.Path.GetFileName(folder), "");
+            ThemedToolTip.Set(row, folder);
+            row.Triggered += () => ProjectRequested?.Invoke(folder);
+            recent.Children.Add(row);
+        }
+    }
 
-    private void Select(MapLine line)
+    private IReadOnlyList<string> recentShown = [];
+
+    /// <summary>The folders offered with no project open; for tests.</summary>
+    internal IReadOnlyList<string> Recent => none.IsVisible ? recentShown : [];
+
+    internal bool IsPicked(PanelLine line) => line is MapLine { Object: { } placed } ? lit.Contains(placed) : line == picked;
+
+    private void Select(PanelLine line)
     {
         picked = line;
         int at = lines.IndexOf(line);
@@ -352,7 +485,7 @@ internal sealed class MapsPanel : Border
             Pick(line);
             return;
         }
-        PlacedObject[] range = [.. lines.Skip(Math.Min(from, to)).Take(Math.Abs(to - from) + 1).Select(within => within.Object).OfType<PlacedObject>()];
+        PlacedObject[] range = [.. lines.Skip(Math.Min(from, to)).Take(Math.Abs(to - from) + 1).OfType<MapLine>().Select(within => within.Object).OfType<PlacedObject>()];
         if (to < from)
             Array.Reverse(range);
         PickAll(range, line);
@@ -392,6 +525,42 @@ internal sealed class MapsPanel : Border
             Rename(line.Map);
     }
 
+    /// <summary>A click on a heading folds its files or lists them; on a file, opens it.</summary>
+    internal void Click(PanelLine line)
+    {
+        list.Focus();
+        GoTo(line);
+        Open(line);
+    }
+
+    // The keyboard at a line, what's picked in the world left as it is but for another object's.
+    private void GoTo(PanelLine line)
+    {
+        if (line is MapLine own)
+        {
+            Pick(own);
+            return;
+        }
+        anchor = null;
+        Choose([]);
+        Select(line);
+    }
+
+    // What Enter, or a click, does to a line that isn't a map's.
+    private void Open(PanelLine? line)
+    {
+        if (line is KindLine { Kind: var kind })
+        {
+            if (!folded.Remove(kind))
+                folded.Add(kind);
+            Fill();
+        }
+        else if (line is FileLine { File: var file } && CanOpen(file))
+        {
+            FileRequested?.Invoke(file);
+        }
+    }
+
     private void Toggle(EditedMap map)
     {
         if (!closed.Remove(map))
@@ -400,10 +569,17 @@ internal sealed class MapsPanel : Border
     }
 
     /// <summary>Shows a map with only its name, its objects a click away: one opened can have thousands.</summary>
-    internal void Fold(EditedMap map)
+    /// <param name="fill">Not for one whose line comes with what's told next.</param>
+    internal void Fold(EditedMap map, bool fill = true)
     {
-        if (closed.Add(map))
+        if (closed.Add(map) && fill)
             Fill();
+    }
+
+    internal void OpenMenu(FileLine line, Point at)
+    {
+        GoTo(line);
+        FileMenuRequested?.Invoke(line.File, at);
     }
 
     internal void OpenMenu(MapLine line, Point at)
@@ -424,12 +600,26 @@ internal sealed class MapsPanel : Border
             ProjectMenu?.Close();
             return;
         }
+        Project? project = all.Project;
         var rows = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 210 };
+        if (project is not null)
+        {
+            rows.Children.Add(WorldView.MenuHeader(project.Name, ViewModels.MapSaving.Shorten(project.Folder, 40)));
+            rows.Children.Add(new RetroMenuSeparator());
+        }
         Row("save", "Save all", () => _ = SaveMapsDialog.Save(this, all, direct: true), all.Unsaved > 0 ? $"{all.Unsaved} changed" : "", all.Unsaved > 0);
         Row("folder-output", "Save to folder…", () => _ = SaveMapsDialog.Save(this, all, direct: false), "", all.Unsaved > 0);
         rows.Children.Add(new RetroMenuSeparator());
         Row("plus", "New map", NewMap);
-        Row("folder-open", "Open a map…", () => OpenRequested?.Invoke());
+        Row("map", "Open a map…", () => OpenRequested?.Invoke());
+        if (project is not null)
+            Row("external-link", "Show in Explorer", () => RevealRequested?.Invoke(project.Folder));
+        rows.Children.Add(new RetroMenuSeparator());
+        Row("folder-open", "Open a folder…", () => ProjectRequested?.Invoke(null));
+        foreach (string folder in WorldToolSettings.Projects(all.Edition.Id).Where(folder => !string.Equals(folder, project?.Folder, StringComparison.OrdinalIgnoreCase)).Take(3))
+            Row("clock", System.IO.Path.GetFileName(folder), () => ProjectRequested?.Invoke(folder));
+        if (project is not null)
+            Row("x", "Close project", () => CloseProjectRequested?.Invoke());
         ProjectMenu = DropdownWindow.OpenUnder(ProjectButton, rows, 4, left: true);
         if (ProjectMenu is not null)
             ProjectMenu.Closed += (_, _) => ProjectMenu = null;
@@ -460,6 +650,8 @@ internal sealed class MapsPanel : Border
         if (map.Data is not null)
             return;
         Filter.Text = "";
+        if (folded.Remove(ProjectFileKind.Map))
+            Fill();
         var named = new MapLine(map, null);
         // Gone to at once: a row still scrolling into sight is another line's before it's this one's, and its field goes with it.
         UpdateLayout();
@@ -486,7 +678,7 @@ internal sealed class MapsPanel : Border
             return false;
         Renaming = null;
         if (keep)
-            maps.Rename(map, name);
+            maps.Rename(map, name, fileToo: true);
         Refresh();
         if (insist || !keep)
             list.Focus();
@@ -511,7 +703,7 @@ internal sealed class MapsPanel : Border
     {
         if (!problem.IsVisible)
             return;
-        double top = lines.TakeWhile(line => line.Object is not null || line.Map != Renaming).Count() * RowHeight - scroller.Offset.Y;
+        double top = lines.TakeWhile(line => line is not MapLine { Object: null } own || own.Map != Renaming).Count() * RowHeight - scroller.Offset.Y;
         problem.Measure(new Size(PanelWidth - 12, double.PositiveInfinity));
         double height = problem.DesiredSize.Height - problem.Margin.Top, under = top + RowHeight + 3;
         problem.Margin = new Thickness(6, under + height <= scroller.Bounds.Height ? under : top - height - 3, 6, 0);
@@ -521,8 +713,13 @@ internal sealed class MapsPanel : Border
     {
         if (Renaming is null)
             Say(null);
-        foreach (MapRow row in Rows)
-            row.Refresh();
+        foreach (Control? row in list.GetRealizedContainers().OfType<ContentPresenter>().Select(place => place.Child))
+            if (row is MapRow map)
+                map.Refresh();
+            else if (row is KindRow kind)
+                kind.Refresh();
+            else
+                (row as FileRow)?.Refresh();
     }
 
     private void OnKey(object? sender, KeyEventArgs e)
@@ -530,19 +727,25 @@ internal sealed class MapsPanel : Border
         if (e.Source is TextBox || lines.Count == 0)
             return;
         int at = picked is null ? -1 : lines.IndexOf(picked);
-        Action<MapLine> go = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? PickTo : Pick;
+        void go(PanelLine line)
+        {
+            if (line is MapLine own && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+                PickTo(own);
+            else
+                GoTo(line);
+        }
         switch (e.Key)
         {
             case Key.A when e.KeyModifiers == KeyModifiers.Control:
-                EditedMap? all = picked?.Map ?? maps?.Current;
+                EditedMap? all = (picked as MapLine)?.Map ?? maps?.Current;
                 // A map folded is opened, for what's picked to be seen.
                 if (all is not null && closed.Remove(all))
                     Fill();
-                MapLine[] own = [.. lines.Where(line => line.Object is not null && line.Map == all)];
+                MapLine[] own = [.. lines.OfType<MapLine>().Where(line => line.Object is not null && line.Map == all)];
                 if (own.Length > 0)
                 {
                     anchor = own[0];
-                    PickAll([.. own.Select(line => line.Object!)], picked is { Object: not null } here ? here : own[0]);
+                    PickAll([.. own.Select(line => line.Object!)], picked is MapLine { Object: not null } here ? here : own[0]);
                 }
                 break;
             case Key.Up:
@@ -557,12 +760,21 @@ internal sealed class MapsPanel : Border
             case Key.End:
                 go(lines[^1]);
                 break;
-            case Key.Right when picked is { Object: null } && !IsOpen(picked.Map):
-            case Key.Left when picked is { Object: null } && IsOpen(picked.Map):
-                Toggle(picked.Map);
+            case Key.Right when picked is MapLine { Object: null, Map: { Hidden: false } map } && !IsOpen(map):
+                Toggle(map);
                 break;
-            case Key.Left when picked is { Object: not null }:
-                Pick(new MapLine(picked.Map, null));
+            case Key.Left when picked is MapLine { Object: null } line && IsOpen(line.Map):
+                Toggle(line.Map);
+                break;
+            case Key.Left when picked is MapLine { Object: not null } line:
+                Pick(line with { Object = null });
+                break;
+            case Key.Right when picked is KindLine line && !IsOpen(line.Kind):
+            case Key.Left when picked is KindLine kind && IsOpen(kind.Kind):
+                Open(picked);
+                break;
+            case Key.Enter when picked is KindLine or FileLine:
+                Open(picked);
                 break;
             case Key.Left or Key.Right:
                 break;
@@ -572,8 +784,8 @@ internal sealed class MapsPanel : Border
             case Key.Delete when chosen.Count > 0:
                 DeleteRequested?.Invoke(chosen);
                 break;
-            case Key.F2 when picked is not null:
-                Rename(picked.Map);
+            case Key.F2 when picked is MapLine line:
+                Rename(line.Map);
                 break;
             case Key.Escape:
                 Left?.Invoke();
@@ -612,6 +824,10 @@ internal sealed class MapRow : Border
         Margin = new Thickness(0, 0, 7, 0),
     };
 
+    // Hides the map, or shows it again: there under the pointer, and for as long as it's hidden.
+    private readonly LucideIcon eye = new() { Width = 13, Height = 13, Weight = 1.6, IsHitTestVisible = false };
+    private readonly Border eyeCell = new() { Width = 21, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), IsVisible = false };
+
     private readonly Ellipse dot = new() { Width = 6, Height = 6, Fill = Ui.Theme.Text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
 
     private readonly Panel cell;
@@ -627,7 +843,16 @@ internal sealed class MapRow : Border
         DockPanel.SetDock(icon, Dock.Left);
         DockPanel.SetDock(count, Dock.Right);
         DockPanel.SetDock(dot, Dock.Right);
-        Child = new DockPanel { Children = { cell, icon, count, dot, new Panel { Children = { label } } } };
+        DockPanel.SetDock(eyeCell, Dock.Right);
+        eyeCell.Child = eye;
+        eyeCell.PointerPressed += (_, e) =>
+        {
+            if (Line is not { } line || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+                return;
+            Maps?.Maps?.Hide(line.Map, !line.Map.Hidden);
+            e.Handled = true;
+        };
+        Child = new DockPanel { Children = { cell, icon, count, eyeCell, dot, new Panel { Children = { label } } } };
         ThemedToolTip.Set(dot, "Not saved");
         PointerPressed += (_, e) =>
         {
@@ -688,14 +913,19 @@ internal sealed class MapRow : Border
             return;
         MapsPanel? maps = Maps;
         bool picked = maps?.IsPicked(line) == true, map = line.Object is null, typing = map && maps?.Renaming == line.Map;
-        chevron.IsVisible = map && line.Map.Objects.Count > 0;
+        bool hidden = line.Map.Hidden;
+        chevron.IsVisible = map && line.Map.Objects.Count > 0 && !hidden;
+        eyeCell.IsVisible = map && !typing && (hidden || IsPointerOver);
+        eye.IconName = hidden ? "eye-off" : "eye";
+        eye.Stroke = Ui.Theme.TextDim;
+        AutomationProperties.SetName(eyeCell, hidden ? "Show" : "Hide");
         chevron.IconName = maps?.IsOpen(line.Map) == true ? "chevron-down" : "chevron-right";
         cell.Margin = new Thickness(map ? 0 : 12, 0, 0, 0);
         icon.IconName = map ? "map" : "box";
         icon.Stroke = picked ? Ui.Theme.Text : Ui.Theme.TextDim;
         label.Text = map ? line.Map.Name : line.Object!.Item.Name;
         label.FontWeight = map ? FontWeight.SemiBold : FontWeight.Normal;
-        label.Foreground = picked || map ? Ui.Theme.Text : Ui.Theme.TextRow;
+        label.Foreground = hidden && !picked ? Ui.Theme.TextDim : picked || map ? Ui.Theme.Text : Ui.Theme.TextRow;
         count.IsVisible = map && !typing;
         count.Text = line.Map.Objects.Count.ToString("N0", CultureInfo.CurrentCulture);
         dot.IsVisible = map && line.Map.Changed && !typing;

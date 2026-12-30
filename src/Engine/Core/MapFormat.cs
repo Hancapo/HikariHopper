@@ -9,6 +9,9 @@ internal abstract class MapFormat
     /// <summary>A map file's extension, with the dot.</summary>
     public abstract string Extension { get; }
 
+    /// <summary>What a file of a mod for the game is, by its extension in lower case, with the dot.</summary>
+    public virtual ProjectFileKind KindOf(string extension) => extension == Extension ? ProjectFileKind.Map : ProjectFileKind.Other;
+
     /// <summary>The flags an object placed in a map is given.</summary>
     public virtual uint NewFlags => 0;
 

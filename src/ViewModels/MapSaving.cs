@@ -12,8 +12,20 @@ internal static class MapSaving
     // One at a time: a second press while the place is asked for, or a file written, does nothing.
     private static bool saving;
 
-    /// <summary>Whether a map has a file that saving it goes back to.</summary>
-    public static bool HasPlace(EditedMap map) => FolderOf(map) is not null;
+    /// <summary>
+    /// The file saving a map goes to without asking: its own, or one in the project open, when that takes no other's
+    /// place; null for none.
+    /// </summary>
+    public static string? PlaceOf(MapEdits edits, EditedMap map)
+    {
+        if (FolderOf(map) is not null)
+            return map.File;
+        return FolderFor(edits, map) is { } folder && FileIn(edits, map, folder) is var file && !File.Exists(file) ? file : null;
+    }
+
+    /// <summary>The folder a map goes to unless another is picked: its file's, or the project's for maps; null for neither.</summary>
+    public static string? FolderFor(MapEdits edits, EditedMap map) =>
+        FolderOf(map) ?? (edits.Project?.MapsFolder is { } folder && Directory.Exists(folder) ? folder : null);
 
     /// <summary>The folder of a map's file; null for one with none, or whose folder is gone.</summary>
     public static string? FolderOf(EditedMap map) => Path.GetDirectoryName(map.File) is { Length: > 0 } own && Directory.Exists(own) ? own : null;
@@ -28,7 +40,7 @@ internal static class MapSaving
     /// Saves a map to its file, or asks where for one without. True once it is; false when it couldn't be, which
     /// <see cref="MapEdits.Note"/> then says, or nowhere was picked.
     /// </summary>
-    public static Task<bool> Save(MapEdits edits, EditedMap map) => HasPlace(map) ? Save(edits, [(map, map.File!)]) : SaveAs(edits, map);
+    public static Task<bool> Save(MapEdits edits, EditedMap map) => PlaceOf(edits, map) is { } file ? Save(edits, [(map, file)]) : SaveAs(edits, map);
 
     /// <summary>
     /// Asks where to save a map, and what to call it, and saves it there. One the user made takes the name of its file;
@@ -39,7 +51,7 @@ internal static class MapSaving
         string extension = ExtensionOf(edits);
         if (saving || extension.Length == 0)
             return false;
-        string? start = FolderOf(map) ?? WorldToolSettings.MapsFolders(edits.Edition.Id).FirstOrDefault();
+        string? start = FolderFor(edits, map) ?? WorldToolSettings.MapsFolders(edits.Edition.Id).FirstOrDefault();
         saving = true;
         string file;
         try

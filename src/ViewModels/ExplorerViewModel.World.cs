@@ -251,6 +251,17 @@ public sealed partial class ExplorerViewModel
         OpenGameModel(model);
     }
 
+    /// <summary>
+    /// Opens a file of the project beside the world in a tab of its own, at its folder there. What stopped it; null once
+    /// it's open.
+    /// </summary>
+    internal string? OpenProjectFile(string file, string folder)
+    {
+        var request = new FileTabRequest(new TabLocation(GamePath, folder, file, OpenFile: true), Keep: false);
+        FileTabRequested?.Invoke(this, request);
+        return request.Unreadable ? Status : null;
+    }
+
     private void OpenGameModel(WorldFile model)
     {
         // The world's files are the game's, wherever the tab's files are (a folder open with the game).

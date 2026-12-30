@@ -91,6 +91,16 @@ public static class WorldToolSettings
             MapsFolders(edition).Where(other => !string.Equals(other, folder, StringComparison.OrdinalIgnoreCase)).Prepend(folder).Take(MostFolders));
     }
 
+    private const string ProjectsKey = "world/projects";
+
+    /// <summary>The mods' folders opened for an edition of a game, the last one first; those there are.</summary>
+    public static IReadOnlyList<string> Projects(string edition) => [.. AppSettings.GetStringList($"{ProjectsKey}/{edition}").Where(Directory.Exists)];
+
+    /// <summary>A mod's folder was opened for an edition.</summary>
+    public static void AddProject(string edition, string folder) =>
+        AppSettings.SetStringList($"{ProjectsKey}/{edition}",
+            Projects(edition).Where(other => !string.Equals(other, folder, StringComparison.OrdinalIgnoreCase)).Prepend(folder).Take(MostFolders));
+
     /// <summary>The tool in hand; Select by default, and while the toolbar is hidden.</summary>
     public static WorldTool Tool
     {

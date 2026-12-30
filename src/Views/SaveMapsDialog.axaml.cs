@@ -48,6 +48,12 @@ public partial class SaveMapsDialog : UserControl, IModalContent
         this.edits = edits;
         InitializeComponent();
         folders = [.. WorldToolSettings.MapsFolders(edits.Edition.Id)];
+        // The project's first, open as it is.
+        if (edits.Project?.MapsFolder is { } project && Directory.Exists(project))
+        {
+            folders.RemoveAll(other => string.Equals(other, project, StringComparison.OrdinalIgnoreCase));
+            folders.Insert(0, project);
+        }
         ListScroller.MaxHeight = VisibleRows * RowHeight;
         foreach (EditedMap map in maps)
             MapRows.Children.Add(Row(map));
@@ -77,8 +83,9 @@ public partial class SaveMapsDialog : UserControl, IModalContent
         EditedMap[] changed = [.. maps?.Maps.Where(map => map.Changed) ?? []];
         if (maps is null || changed.Length == 0)
             return Task.FromResult(true);
-        if (direct && changed.All(MapSaving.HasPlace))
-            return MapSaving.Save(maps, [.. changed.Select(map => (map, map.File!))]);
+        string?[] places = [.. changed.Select(map => MapSaving.PlaceOf(maps, map))];
+        if (direct && places.All(place => place is not null))
+            return MapSaving.Save(maps, [.. changed.Zip(places, (map, place) => (map, place!))]);
         if (TopLevel.GetTopLevel(anchor) is not { } top || ModalOverlay.IsOpen(top))
             return Task.FromResult(false);
         var dialog = new SaveMapsDialog(maps, changed);

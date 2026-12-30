@@ -93,7 +93,7 @@ internal sealed class WorldLodGraph
     /// <summary>Rejects duplicate identities and non-finite bounds.</summary>
     public WorldLodGraph(IEnumerable<WorldLodNode> source)
     {
-        nodes = source.ToArray(); Nodes = Array.AsReadOnly(nodes);
+        nodes = source.ToArray(); Nodes = Array.AsReadOnly(nodes); byMap = new(ByMap);
         var ids = new Dictionary<WorldEntityId, int>(); var diagnostics = new List<string>();
         for (int i = 0; i < nodes.Length; i++)
         {
@@ -135,6 +135,42 @@ internal sealed class WorldLodGraph
         }
         Diagnostics = diagnostics.AsReadOnly();
     }
+    // Where each map's placements are among the nodes, in runs, as most of a map's come one after another; and the maps
+    // whose placements stand in for another map's from afar. Made as they're first asked for.
+    private readonly Lazy<(Dictionary<uint, List<(int First, int End)>> Runs, HashSet<uint> StandingIn)> byMap;
+
+    /// <summary>A map's placements.</summary>
+    public IEnumerable<WorldLodNode> OfMap(uint map)
+    {
+        if (!byMap.Value.Runs.TryGetValue(map, out var runs))
+            yield break;
+        foreach (var (first, end) in runs)
+            for (int i = first; i < end; i++)
+                yield return nodes[i];
+    }
+
+    /// <summary>Whether a map has placements that stand in for another map's from afar.</summary>
+    public bool StandsIn(uint map) => byMap.Value.StandingIn.Contains(map);
+
+    private (Dictionary<uint, List<(int First, int End)>> Runs, HashSet<uint> StandingIn) ByMap()
+    {
+        var runs = new Dictionary<uint, List<(int First, int End)>>();
+        var standing = new HashSet<uint>();
+        for (int first = 0, i = 0; i < nodes.Length; i++)
+        {
+            uint map = nodes[i].Id.Map;
+            if (nodes[i].Parent is { } parent && parent.Map != map)
+                standing.Add(parent.Map);
+            if (i + 1 < nodes.Length && nodes[i + 1].Id.Map == map)
+                continue;
+            if (!runs.TryGetValue(map, out var own))
+                runs.Add(map, own = []);
+            own.Add((first, i + 1));
+            first = i + 1;
+        }
+        return (runs, standing);
+    }
+
     private static int Cell(float value) => (int)Math.Clamp(Math.Floor((double)value / CellSize), -1_000_000_000, 1_000_000_000);
     private static float DistancePriority(Vector3 eye, WorldLodNode node)
         => Math.Max(0, Vector3.Distance(eye, node.Center) - node.Radius) + node.Radius * .05f;
