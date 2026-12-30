@@ -182,6 +182,12 @@ internal sealed class MapsPanel : Border
     /// <summary>Asks for the project to be closed.</summary>
     public event Action? CloseProjectRequested;
 
+    /// <summary>Asks for files from outside the project's folder to be picked for it.</summary>
+    public event Action? AddFilesRequested;
+
+    /// <summary>Asks for the project's settings.</summary>
+    public event Action? SettingsRequested;
+
     /// <summary>Asks for a file of the project's to be opened.</summary>
     public event Action<ProjectFile>? FileRequested;
 
@@ -326,7 +332,7 @@ internal sealed class MapsPanel : Border
 
     /// <summary>The folder of the project a file is in, as its menu says it.</summary>
     internal static string PlaceIn(Project project, ProjectFile file) =>
-        System.IO.Path.GetRelativePath(project.Folder, System.IO.Path.GetDirectoryName(file.Path)!) is var place and not "." ? $"in {place}" : $"in {project.Name}";
+        System.IO.Path.GetRelativePath(project.Folder, System.IO.Path.GetDirectoryName(file.Path)!) is var place and not "." ? $"in {ViewModels.MapSaving.Shorten(place, 50)}" : $"in {project.FolderName}";
 
     private static TextBlock Said(string text, IBrush ink) =>
         new() { Text = text, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = ink, TextWrapping = TextWrapping.Wrap };
@@ -421,7 +427,7 @@ internal sealed class MapsPanel : Border
         recent.Children.Add(heading);
         foreach (string folder in folders)
         {
-            var row = new PartsPanel.MenuRowItem("package", System.IO.Path.GetFileName(folder), "");
+            var row = new PartsPanel.MenuRowItem("package", Project.NameOf(folder), "");
             ThemedToolTip.Set(row, folder);
             row.Triggered += () => ProjectRequested?.Invoke(folder);
             recent.Children.Add(row);
@@ -611,13 +617,18 @@ internal sealed class MapsPanel : Border
         Row("folder-output", "Save to folder…", () => _ = SaveMapsDialog.Save(this, all, direct: false), "", all.Unsaved > 0);
         rows.Children.Add(new RetroMenuSeparator());
         Row("plus", "New map", NewMap);
-        Row("map", "Open a map…", () => OpenRequested?.Invoke());
+        if (project is null)
+            Row("map", "Open a map…", () => OpenRequested?.Invoke());
+        else
+            Row("link", "Add files from elsewhere…", () => AddFilesRequested?.Invoke());
         if (project is not null)
             Row("external-link", "Show in Explorer", () => RevealRequested?.Invoke(project.Folder));
         rows.Children.Add(new RetroMenuSeparator());
         Row("folder-open", "Open a folder…", () => ProjectRequested?.Invoke(null));
         foreach (string folder in WorldToolSettings.Projects(all.Edition.Id).Where(folder => !string.Equals(folder, project?.Folder, StringComparison.OrdinalIgnoreCase)).Take(3))
-            Row("clock", System.IO.Path.GetFileName(folder), () => ProjectRequested?.Invoke(folder));
+            Row("clock", Project.NameOf(folder), () => ProjectRequested?.Invoke(folder));
+        if (project is not null)
+            Row("settings", "Project settings…", () => SettingsRequested?.Invoke());
         if (project is not null)
             Row("x", "Close project", () => CloseProjectRequested?.Invoke());
         ProjectMenu = DropdownWindow.OpenUnder(ProjectButton, rows, 4, left: true);
@@ -828,6 +839,9 @@ internal sealed class MapRow : Border
     private readonly LucideIcon eye = new() { Width = 13, Height = 13, Weight = 1.6, IsHitTestVisible = false };
     private readonly Border eyeCell = new() { Width = 21, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), IsVisible = false };
 
+    // One from outside the project's folder.
+    private readonly LucideIcon link = new() { IconName = "link", Width = 12, Height = 12, Weight = 1.6, Stroke = Ui.Theme.TextDim, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false, IsHitTestVisible = false };
+
     private readonly Ellipse dot = new() { Width = 6, Height = 6, Fill = Ui.Theme.Text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
 
     private readonly Panel cell;
@@ -844,6 +858,7 @@ internal sealed class MapRow : Border
         DockPanel.SetDock(count, Dock.Right);
         DockPanel.SetDock(dot, Dock.Right);
         DockPanel.SetDock(eyeCell, Dock.Right);
+        DockPanel.SetDock(link, Dock.Right);
         eyeCell.Child = eye;
         eyeCell.PointerPressed += (_, e) =>
         {
@@ -852,7 +867,7 @@ internal sealed class MapRow : Border
             Maps?.Maps?.Hide(line.Map, !line.Map.Hidden);
             e.Handled = true;
         };
-        Child = new DockPanel { Children = { cell, icon, count, eyeCell, dot, new Panel { Children = { label } } } };
+        Child = new DockPanel { Children = { cell, icon, count, eyeCell, link, dot, new Panel { Children = { label } } } };
         ThemedToolTip.Set(dot, "Not saved");
         PointerPressed += (_, e) =>
         {
@@ -916,6 +931,7 @@ internal sealed class MapRow : Border
         bool hidden = line.Map.Hidden;
         chevron.IsVisible = map && line.Map.Objects.Count > 0 && !hidden;
         eyeCell.IsVisible = map && !typing && (hidden || IsPointerOver);
+        link.IsVisible = map && !typing && maps?.Maps?.Project?.IsOutside(line.Map.File) == true;
         eye.IconName = hidden ? "eye-off" : "eye";
         eye.Stroke = Ui.Theme.TextDim;
         AutomationProperties.SetName(eyeCell, hidden ? "Show" : "Hide");

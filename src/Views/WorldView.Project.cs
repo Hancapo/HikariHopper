@@ -19,17 +19,22 @@ internal sealed partial class WorldView
     private Project? watched;
     private bool openingMaps;
 
+    // What's to be said once the project's maps are in: each that comes in clears what's said.
+    private string? unsaid;
+
     private void SetUpProject()
     {
         MapsPanel.ProjectRequested += folder => _ = folder is null ? PickProject() : OpenProject(folder);
         MapsPanel.CloseProjectRequested += () => _ = CloseProject();
         MapsPanel.FileRequested += OpenProjectFile;
         MapsPanel.FileMenuRequested += OpenFileMenu;
+        MapsPanel.AddFilesRequested += () => _ = AddProjectFiles();
+        MapsPanel.SettingsRequested += () => _ = EditProject();
         MapsPanel.RevealRequested += path => Reveal(path, select: false);
     }
 
     // The project of the maps shown, followed as its folder changes: read again, as it may have changed unseen.
-    private void ShowProjectOf(MapEdits? now)
+    private void ShowProjectOf(MapEdits? now, bool open = true)
     {
         if (!ReferenceEquals(watched, now?.Project))
         {
@@ -39,7 +44,7 @@ internal sealed partial class WorldView
             if (watched is not null)
                 watched.Stale += OnProjectStale;
         }
-        if (watched is not null && streamed is not null)
+        if (open && watched is not null && streamed is not null)
             _ = ReadProject();
     }
 
@@ -67,7 +72,7 @@ internal sealed partial class WorldView
         {
             opened = await Project.Open(folder, format);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException)
         {
             Serilog.Log.Error(error, "Couldn't open the project");
             all.Say($"Couldn't open {Path.GetFileName(Path.TrimEndingDirectorySeparator(folder))}: {error.Message}", failed: true);
@@ -78,6 +83,13 @@ internal sealed partial class WorldView
             opened.Dispose();
             await ReadProject();
             return true;
+        }
+        // One for another game isn't opened in this one, whose objects and maps are others.
+        if (!ProjectSettings.IsFor(opened.Settings.Game, all.Edition))
+        {
+            all.Say($"{opened.Name} is for {ProjectSettings.NameOf(opened.Settings.Game!)}: open it there", failed: true);
+            opened.Dispose();
+            return false;
         }
         if (!ReferenceEquals(maps, all) || all.Project is not null && !await LetGo(all, all.Maps, "the project closes") || !ReferenceEquals(maps, all))
         {
@@ -93,7 +105,102 @@ internal sealed partial class WorldView
         });
         WorldToolSettings.AddProject(all.Edition.Id, opened.Folder);
         WorldToolSettings.Maps = true;
-        ShowProjectOf(all);
+        // At another level its maps come once that's shown.
+        ShowProjectOf(all, open: !ShowLevelOf(opened));
+        return true;
+    }
+
+    // Shows the world at the DLC level a project is for, when it's at another: whether it changes. One this installation
+    // hasn't got is said, and the world stays as it is.
+    private bool ShowLevelOf(Project project)
+    {
+        if (project.Settings.Level is not { } key || bridge is not { } model || model.WorldLevels.Count == 0 || model.WorldLevel is { } shown && IsAt(shown))
+            return false;
+        if (model.WorldLevels.FirstOrDefault(IsAt) is not { } level)
+        {
+            unsaid = $"{project.Name} is made for a DLC level this game doesn't have: {key}";
+            return false;
+        }
+        model.SetWorldLevel(level);
+        return true;
+
+        bool IsAt(WorldLevel level) => string.Equals(WorldLevel.Key(level.Level), key, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Has files from elsewhere in the project, picked by the user: its own file names them.</summary>
+    internal async Task AddProjectFiles()
+    {
+        if (maps is not { Project: { } project } all)
+            return;
+        IReadOnlyList<string> files = await AppServices.Dialogs.PickOpenFilesAsync("Add files from elsewhere", [], allowMultiple: true);
+        string[] added = [.. files.Where(file => !project.Has(file)).Select(project.Relative)];
+        if (added.Length > 0)
+            await SaveProject(all, project, project.SettingsIn(all.Edition, bridge?.WorldLevel?.Level) is var settings ? settings with { Outside = [.. settings.Outside, .. added] } : settings);
+    }
+
+    // Has a file from elsewhere in the project no more; the file stays where it is.
+    private async Task TakeOut(string file)
+    {
+        if (maps is not { Project: { } project } all)
+            return;
+        EditedMap[] open = [.. all.Maps.Where(map => string.Equals(map.File, file, StringComparison.OrdinalIgnoreCase))];
+        if (!await LetGo(all, open, "it leaves the project") || !ReferenceEquals(all.Project, project))
+            return;
+        string path = project.Relative(file);
+        ProjectSettings settings = project.SettingsIn(all.Edition, bridge?.WorldLevel?.Level);
+        if (await SaveProject(all, project, settings with { Outside = [.. settings.Outside.Where(own => !IsIt(own))] }))
+            foreach (EditedMap map in open)
+                all.Close(map);
+
+        bool IsIt(string own) => string.Equals(own, path, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(Path.GetFullPath(own, project.Folder), file, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Shows the project's settings to change, and keeps them; for another game, it closes here.</summary>
+    internal async Task EditProject()
+    {
+        if (maps is not { Project: { } project } all || bridge is not { } model)
+            return;
+        ProjectSettings was = project.Settings;
+        if (await ProjectSettingsDialog.Edit(this, project, project.SettingsIn(all.Edition, model.WorldLevel?.Level), all.Edition, model.WorldLevels) is not { } settings
+            || !ReferenceEquals(all.Project, project))
+            return;
+        // What isn't saved of the maps taken out, or of them all when it closes, is asked about first.
+        bool closes = !ProjectSettings.IsFor(settings.Game, all.Edition);
+        HashSet<string> kept = new(settings.Outside.Select(path => Path.GetFullPath(path, project.Folder)), StringComparer.OrdinalIgnoreCase);
+        EditedMap[] leaving = [.. all.Maps.Where(map => closes || project.IsOutside(map.File) && !kept.Contains(map.File!))];
+        if (!await LetGo(all, leaving, closes ? "the project closes" : "they leave the project") || !await SaveProject(all, project, settings))
+            return;
+        all.Together(() =>
+        {
+            foreach (EditedMap map in leaving)
+                all.Close(map);
+            if (closes)
+                all.Project = null;
+        });
+        if (closes)
+            ShowProjectOf(all);
+        else if (settings.Level != was.Level)
+            ShowLevelOf(project);
+    }
+
+    private async Task<bool> SaveProject(MapEdits all, Project project, ProjectSettings settings)
+    {
+        try
+        {
+            await project.Save(settings);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Serilog.Log.Error(error, "Couldn't save the project's own file");
+            all.Say($"Couldn't save {Path.GetFileName(project.SettingsFile)}: {error.Message}", failed: true);
+            return false;
+        }
+        if (ReferenceEquals(all.Project, project))
+        {
+            all.ProjectRead();
+            _ = OpenProjectMaps();
+        }
         return true;
     }
 
@@ -161,8 +268,8 @@ internal sealed partial class WorldView
                 {
                     foreach (ProjectFile file in left)
                     {
-                        string name = file.Name.ToLowerInvariant();
-                        string problem = "Another map open has its name";
+                        string name = project.MapName(file);
+                        string problem = "another map open has its name";
                         if (all.Maps.All(map => map.Name != name) && ReadMap(name, index.FindMap(name), file.Path, out problem) is { } map)
                         {
                             MapsPanel.Fold(map, fill: false);
@@ -187,6 +294,11 @@ internal sealed partial class WorldView
         {
             openingMaps = false;
         }
+        if (unsaid is { } note)
+        {
+            unsaid = null;
+            maps?.Say(note, failed: true);
+        }
         if (failed > 0 && ReferenceEquals(maps?.Project, of))
             maps!.Say(failed == 1 ? said : $"{failed} maps couldn't be opened: they're marked in the project", failed: true);
     }
@@ -206,6 +318,11 @@ internal sealed partial class WorldView
     {
         if (maps is not { Project: { } project } all)
             return;
+        if (project.IsElsewhere(file.Path))
+        {
+            all.Say($"{Path.GetFileName(file.Path)} isn't opened: it's on another computer than the project", failed: true);
+            return;
+        }
         // A map that couldn't be opened: once more, as it may have been put right.
         if (file.Kind == ProjectFileKind.Map)
         {
@@ -225,8 +342,13 @@ internal sealed partial class WorldView
         OpenMenu(MapsPanel, at, Path.GetFileName(file.Path), MapsPanel.PlaceIn(project, file), items =>
         {
             items.Item("arrow-right-to-line", "Open", () => OpenProjectFile(file), MapsPanel.CanOpen(file));
-            items.Item("external-link", "Show in Explorer", () => Reveal(file.Path, select: true));
+            items.Item("external-link", "Show in Explorer", () => Reveal(file.Path, select: true), !project.IsElsewhere(file.Path));
             items.Item("copy", "Copy path", () => model.CopyWorldText(file.Path, "path"));
+            if (file.Outside)
+            {
+                items.Separator();
+                items.Item("x", "Take out of the project", () => _ = TakeOut(file.Path));
+            }
         });
     }
 

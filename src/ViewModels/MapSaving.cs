@@ -115,6 +115,7 @@ internal static class MapSaving
                     });
                     edits.Saved(map, file, changedSince: edits.Revision != revision);
                     WorldToolSettings.AddMapsFolder(edits.Edition.Id, Path.GetDirectoryName(file)!);
+                    await KeepReplaced(edits, map, file);
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException
                     or InvalidOperationException or NotSupportedException)
@@ -135,6 +136,19 @@ internal static class MapSaving
         {
             saving = false;
         }
+    }
+
+    // One of the game's saved in the project under another name is still the game's: its project says which, or it would
+    // open again beside it.
+    private static async Task KeepReplaced(MapEdits edits, EditedMap map, string file)
+    {
+        if (map.Game is null || edits.Project is not { } project || !project.IsInside(file) || Same(Path.GetFileNameWithoutExtension(file), map.Name))
+            return;
+        ProjectSettings settings = project.SettingsIn(edits.Edition, level: null);
+        string path = project.Relative(file);
+        if (Same(settings.Replaces.GetValueOrDefault(path), map.Name))
+            return;
+        await project.Save(settings with { Replaces = new Dictionary<string, string>(settings.Replaces, StringComparer.OrdinalIgnoreCase) { [path] = map.Name } });
     }
 
     private static bool Same(string? file, string other) => string.Equals(file, other, StringComparison.OrdinalIgnoreCase);
