@@ -407,14 +407,27 @@ internal sealed class MapsPanel : Border
     internal static string NameOf(MapContent content) => content switch
     {
         MapContent.MloInstances => "MLO Instances",
+        MapContent.CarGenerators => "Car Generators",
         MapContent.GrassBatches => "Grass Batches",
+        MapContent.PropBatches => "Prop Batches",
+        MapContent.LodLights => "LOD Lights",
+        MapContent.DistantLodLights => "Distant LOD Lights",
+        MapContent.TimecycleModifiers => "Timecycle Modifiers",
+        MapContent.BoxOccluders => "Box Occluders",
+        MapContent.OccludeModels => "Occlude Models",
         _ => "Entities",
     };
 
     internal static string IconOf(MapContent content) => content switch
     {
         MapContent.MloInstances => "hh-mlo",
+        MapContent.CarGenerators => "hh-car",
         MapContent.GrassBatches => "hh-grass",
+        MapContent.PropBatches => "hh-props",
+        MapContent.LodLights => "hh-lamp",
+        MapContent.DistantLodLights => "hh-far",
+        MapContent.TimecycleModifiers => "hh-tcm",
+        MapContent.BoxOccluders or MapContent.OccludeModels => "hh-occ",
         _ => "box",
     };
 
@@ -422,6 +435,10 @@ internal sealed class MapsPanel : Border
     {
         MapContent.MloInstances => Ui.Theme.InkArchetypes,
         MapContent.GrassBatches => Ui.Theme.InkMap,
+        MapContent.CarGenerators => Ui.Theme.InkCollision,
+        MapContent.LodLights or MapContent.DistantLodLights => Ui.Theme.InkLight,
+        MapContent.TimecycleModifiers => Ui.Theme.InkTextures,
+        MapContent.BoxOccluders or MapContent.OccludeModels => Ui.Theme.InkNavmesh,
         _ => Ui.Theme.InkModel,
     };
 

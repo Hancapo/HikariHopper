@@ -852,7 +852,7 @@ internal sealed class GtaWorldIndex : WorldIndex
             foreach (GameFileType type in new[] { GameFileType.Ydr, GameFileType.Yft, GameFileType.Ydd, GameFileType.Ymap, GameFileType.Ytyp })
                 if (Game.FileSystem.ResolveRegistered(new Hash32(hash), type) is { } file)
                     return Path.GetFileNameWithoutExtension(file.VirtualPath);
-        return $"0x{hash:X8}";
+        return gameRooms?.Timecycle.Modifiers.GetValueOrDefault(hash)?.Name is { Length: > 0 } modifier ? modifier : $"0x{hash:X8}";
     }
 
     // An asset's file type, by the extension the LOD graph gives it (RDR2's numbering: 2 drawable, 3 fragment, 4

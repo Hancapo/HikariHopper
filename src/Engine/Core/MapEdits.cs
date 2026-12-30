@@ -133,8 +133,8 @@ internal sealed class EditedMap
     // Whether its grass is its own to show, and not the game's.
     internal bool Planted => File is not null || removedParts.Any(part => part.Content == MapContent.GrassBatches) || parts.Any(part => part is { Content: MapContent.GrassBatches, Changed: true });
 
-    /// <summary>Where something in it is.</summary>
-    public MapBox BoxOf(MapPart part) => part.Interior is not { } interior ? part.Box
+    /// <summary>Where something in it is; null when it isn't known.</summary>
+    public MapBox? BoxOf(MapPart part) => part.Interior is not { } interior ? part.Box
         : interiorBoxes.TryGetValue(interior, out MapBox box) ? box : MapBox.Around(interior.Position, 5);
 
     /// <summary>What those opened (<see cref="MapEdits.Furnish"/>) are within.</summary>
@@ -370,6 +370,8 @@ internal sealed class MapEdits
     public string NameOf(MapPart part)
     {
         uint hash = part.Named(part.Values);
+        if (hash == 0)
+            return part.Title;
         if (!partNames.TryGetValue(hash, out string? name))
             partNames[hash] = name = world?.FindObject(hash)?.Name ?? NameOf(hash, world);
         return name;

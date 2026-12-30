@@ -70,7 +70,7 @@ internal sealed class GameTimecycle
             for (int i = 1; i <= 4; i++)
                 if (ReadText(game, $"timecycle_mods_{i}.xml") is { } text)
                     foreach (var (name, flags, fields) in TimecycleXml.ParseModifiers(text))
-                        modifiers[new Hash32(name.ToLowerInvariant()).Value] = new TimecycleModifier(order++, flags, fields);
+                        modifiers[new Hash32(name.ToLowerInvariant()).Value] = new TimecycleModifier(order++, flags, fields) { Name = name };
             return new GameTimecycle(TimecycleXml.ParseRegions(weather), modifiers);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or XmlException or UnauthorizedAccessException

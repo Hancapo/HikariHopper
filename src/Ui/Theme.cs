@@ -107,6 +107,7 @@ public static class Theme
     public static IImmutableSolidColorBrush InkTextures { get; } = Hex("#D793C4");
     public static IImmutableSolidColorBrush InkCollision { get; } = Hex("#E58C76");
     public static IImmutableSolidColorBrush InkNavmesh { get; } = Hex("#6CC7BE");
+    public static IImmutableSolidColorBrush InkLight { get; } = Hex("#E8D88A");
 
     // Brass: the app emblem, and search matches.
     public static IImmutableSolidColorBrush Brass { get; } = Hex(Rendering.ThemeColours.Brass);
