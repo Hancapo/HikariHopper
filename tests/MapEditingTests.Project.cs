@@ -133,7 +133,10 @@ public sealed partial class MapEditingTests
         Assert.Null(maps.Project);
         Assert.Empty(maps.Maps);
         Assert.True(world.MapsPanel.Invites);
-        Assert.Equal([mod], world.MapsPanel.Recent);
+        // The menu has it to open again.
+        world.MapsPanel.ProjectButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        TestWait.Until(() => world.MapsPanel.ProjectMenu?.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().Any(row => row.Text == "beach_club") == true, "it in the menu");
+        world.MapsPanel.ProjectMenu!.Close();
         window.Close();
     }
 

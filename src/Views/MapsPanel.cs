@@ -36,7 +36,6 @@ internal sealed class MapsPanel : Border
     private readonly HashSet<ProjectFileKind> folded = [ProjectFileKind.Other];
     // What the panel says with nothing in it: of no project, or of an empty one.
     private readonly StackPanel none, empty;
-    private readonly StackPanel recent = new() { Margin = new Thickness(-8, 14, -8, 0) };
     // What's wrong with the name being typed, under its row and over those after it.
     private readonly Border problem;
     private readonly ScrollViewer scroller;
@@ -111,10 +110,8 @@ internal sealed class MapsPanel : Border
             Spacing = 4,
             Children =
             {
-                Said("No project open", Ui.Theme.Text),
-                Said("Open a mod’s folder to work on everything in it, or just place an object to start.", Ui.Theme.TextDim),
+                Said("No project open", Ui.Theme.TextDim),
                 OpenFolder,
-                recent,
             },
         };
         empty = new StackPanel
@@ -404,40 +401,11 @@ internal sealed class MapsPanel : Border
         bool nothing = maps is null or { Maps.Count: 0 };
         none.IsVisible = nothing && maps?.Project is null;
         empty.IsVisible = nothing && maps?.Project is { Files.Count: 0 };
-        if (none.IsVisible)
-            ShowRecent();
         unsaved.IsVisible = maps is { Unsaved: > 0 };
         Refresh();
 
         bool There(PanelLine line) => line is MapLine own ? maps?.Maps.Contains(own.Map) == true && (own.Object is null || ReferenceEquals(own.Object.Map, own.Map)) : lines.Contains(line);
     }
-
-    // The mods' folders opened before, a click away.
-    private void ShowRecent()
-    {
-        IReadOnlyList<string> folders = maps is null ? [] : WorldToolSettings.Projects(maps.Edition.Id);
-        if (folders.SequenceEqual(recentShown))
-            return;
-        recentShown = folders;
-        recent.Children.Clear();
-        if (folders.Count == 0)
-            return;
-        TextBlock heading = Said("Recent", Ui.Theme.TextDim);
-        heading.Margin = new Thickness(8, 0, 0, 4);
-        recent.Children.Add(heading);
-        foreach (string folder in folders)
-        {
-            var row = new PartsPanel.MenuRowItem("package", Project.NameOf(folder), "");
-            ThemedToolTip.Set(row, folder);
-            row.Triggered += () => ProjectRequested?.Invoke(folder);
-            recent.Children.Add(row);
-        }
-    }
-
-    private IReadOnlyList<string> recentShown = [];
-
-    /// <summary>The folders offered with no project open; for tests.</summary>
-    internal IReadOnlyList<string> Recent => none.IsVisible ? recentShown : [];
 
     internal bool IsPicked(PanelLine line) => line is MapLine { Object: { } placed } ? lit.Contains(placed) : line == picked;
 
@@ -625,8 +593,8 @@ internal sealed class MapsPanel : Border
             Row("external-link", "Show in Explorer", () => RevealRequested?.Invoke(project.Folder));
         rows.Children.Add(new RetroMenuSeparator());
         Row("folder-open", "Open a folder…", () => ProjectRequested?.Invoke(null));
-        foreach (string folder in WorldToolSettings.Projects(all.Edition.Id).Where(folder => !string.Equals(folder, project?.Folder, StringComparison.OrdinalIgnoreCase)).Take(3))
-            Row("clock", Project.NameOf(folder), () => ProjectRequested?.Invoke(folder));
+        foreach (string folder in WorldToolSettings.Projects(all.Edition.Id).Where(folder => !string.Equals(folder, project?.Folder, StringComparison.OrdinalIgnoreCase)))
+            ThemedToolTip.Set(Row("clock", Project.NameOf(folder), () => ProjectRequested?.Invoke(folder)), folder);
         if (project is not null)
             Row("settings", "Project settings…", () => SettingsRequested?.Invoke());
         if (project is not null)
@@ -635,7 +603,7 @@ internal sealed class MapsPanel : Border
         if (ProjectMenu is not null)
             ProjectMenu.Closed += (_, _) => ProjectMenu = null;
 
-        void Row(string icon, string text, Action action, string note = "", bool can = true)
+        PartsPanel.MenuRowItem Row(string icon, string text, Action action, string note = "", bool can = true)
         {
             var row = new PartsPanel.MenuRowItem(icon, text, note) { IsEnabled = can };
             row.Triggered += () =>
@@ -644,6 +612,7 @@ internal sealed class MapsPanel : Border
                 action();
             };
             rows.Children.Add(row);
+            return row;
         }
     }
 
