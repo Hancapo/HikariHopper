@@ -855,7 +855,8 @@ internal sealed partial class WorldView : UserControl
             }
         }
         Rendering.ITransformGizmo? gizmo = Gizmo();
-        if (gizmo is not null || connectors.Shown)
+        MapBox? around = !Carrying && Picks.Count == 0 && MapsPanel is { IsVisible: true, PickedPart: { Map: { Hidden: false } within, Part: var part } } ? within.BoxOf(part) : null;
+        if (gizmo is not null || connectors.Shown || around is not null)
         {
             List<Rendering.ViewportVertex> solid = [], seeThrough = [];
             if (gizmo is { } shown)
@@ -864,6 +865,8 @@ internal sealed partial class WorldView : UserControl
                     hovered = shown.HandleAt(renderer.Camera, width, height, new Vector2(over.X, over.Y));
                 shown.Triangles(solid, seeThrough, renderer.Camera, taken != Rendering.GizmoHandle.None ? taken : hovered);
             }
+            else if (around is { } box)
+                Rendering.BoxEdges.Triangles(solid, box, renderer.Camera, height, Rendering.GizmoShapes.Flat(PickedInk));
             else
                 connectors.Triangles(solid, renderer.Camera, height);
             if (!gizmoShown || solid.Count + seeThrough.Count != gizmoTriangles.Length || !solid.Concat(seeThrough).SequenceEqual(gizmoTriangles))
@@ -881,6 +884,9 @@ internal sealed partial class WorldView : UserControl
             hovered = Rendering.GizmoHandle.None;
         }
     }
+
+    // The colour of what's selected.
+    private static readonly uint PickedInk = Rendering.ViewportMesh.Pack(Ui.Theme.Selection.Color.R, Ui.Theme.Selection.Color.G, Ui.Theme.Selection.Color.B);
 
     // What's dragged goes with what the gizmo stood over: one placement to where that is, several round their middle.
     private void DragTo(Matrix4x4 to, bool scales, Rendering.ViewportRenderer renderer) =>
@@ -932,7 +938,10 @@ internal sealed partial class WorldView : UserControl
     private void FrameSelection()
     {
         if (Picks.Count == 0)
+        {
+            FrameMap();
             return;
+        }
         (Vector3 Center, float Radius)[] spheres = [.. Picks.Select(SphereOf)];
         Vector3 least = spheres[0].Center, most = least;
         foreach (var (at, reach) in spheres)

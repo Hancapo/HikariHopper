@@ -37,6 +37,9 @@ internal sealed class MapsPanel : Border
     private readonly AvaloniaList<PanelLine> lines = [];
     // How many each heading has under it.
     private readonly Dictionary<PanelLine, int> counts = [];
+    // The kinds of thing in maps listed before, and how many of one make it start folded.
+    private readonly HashSet<PanelLine> listed = [];
+    private const int ManyLines = 50;
     // The lines whose own aren't shown: files the game doesn't read start so.
     private readonly HashSet<PanelLine> folded = [new KindLine(ProjectFileKind.Other)];
     // What the panel says with nothing in it: of no project, or of an empty one.
@@ -167,8 +170,14 @@ internal sealed class MapsPanel : Border
     /// <summary>Objects were picked here, in place of what was.</summary>
     public event Action<IReadOnlyList<PlacedObject>>? Picked;
 
-    /// <summary>A map was picked here.</summary>
+    /// <summary>A map was picked here, or something in one that isn't an object.</summary>
     public event Action? MapPicked;
+
+    /// <summary>Asks for something in a map to be taken out of it.</summary>
+    public event Action<EditedMap, MapPart>? PartDeleteRequested;
+
+    /// <summary>Asks for the menu of something in a map, at a point of the panel.</summary>
+    public event Action<PartLine, Point>? PartMenuRequested;
 
     /// <summary>What's picked here is another line.</summary>
     public event Action? Moved;
@@ -257,6 +266,9 @@ internal sealed class MapsPanel : Border
         _ => null,
     };
 
+    /// <summary>What's picked in a map that isn't an object.</summary>
+    internal PartLine? PickedPart => picked as PartLine;
+
     /// <summary>The map whose name is being typed.</summary>
     internal EditedMap? Renaming { get; private set; }
 
@@ -317,7 +329,7 @@ internal sealed class MapsPanel : Border
     private bool Filtering => Filter.Text?.Trim() is { Length: > 0 };
 
     /// <summary>Whether what's under a line is shown, for one that can have something.</summary>
-    internal bool IsOpen(PanelLine line) => line is not (FileLine or MapLine { Object: not null } or MapLine { Map.Hidden: true }) && (Filtering || !folded.Contains(line));
+    internal bool IsOpen(PanelLine line) => line is not (FileLine or PartLine or MapLine { Object: not null } or MapLine { Map.Hidden: true }) && (Filtering || !folded.Contains(line));
 
     /// <summary>How many there are under a heading.</summary>
     internal int CountOf(PanelLine line) => counts.GetValueOrDefault(line);
@@ -331,6 +343,7 @@ internal sealed class MapsPanel : Border
         KindLine => 1,
         FileLine => 2,
         ContentLine content => DepthOf(new MapLine(content.Map, null)) + 1,
+        PartLine part => DepthOf(new MapLine(part.Map, null)) + 2,
         MapLine { Object: not null } own => DepthOf(own with { Object = null }) + 2,
         MapLine { Map: var map } => maps?.Project is null ? 0 : IsStray(map) ? 1 : 2,
         _ => 0,
@@ -393,12 +406,23 @@ internal sealed class MapsPanel : Border
     /// <summary>What a kind of thing in a map is called, over those there are.</summary>
     internal static string NameOf(MapContent content) => content switch
     {
+        MapContent.MloInstances => "MLO Instances",
+        MapContent.GrassBatches => "Grass Batches",
         _ => "Entities",
     };
 
     internal static string IconOf(MapContent content) => content switch
     {
+        MapContent.MloInstances => "hh-mlo",
+        MapContent.GrassBatches => "hh-grass",
         _ => "box",
+    };
+
+    internal static IBrush InkOf(MapContent content) => content switch
+    {
+        MapContent.MloInstances => Ui.Theme.InkArchetypes,
+        MapContent.GrassBatches => Ui.Theme.InkMap,
+        _ => Ui.Theme.InkModel,
     };
 
     /// <summary>Whether a file opens in a tab, or is a map to open once more.</summary>
@@ -481,19 +505,32 @@ internal sealed class MapsPanel : Border
             foreach (EditedMap map in from)
             {
                 PlacedObject[] found = [.. map.Objects.Where(placed => placed.Item.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))];
-                if (found.Length == 0 && !map.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                MapPart[] parts = filter.Length == 0 ? [.. map.Parts] : [.. map.Parts.Where(part => maps!.NameOf(part).Contains(filter, StringComparison.OrdinalIgnoreCase))];
+                if (found.Length + parts.Length == 0 && !map.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
                     continue;
                 count++;
                 var line = new MapLine(map, null);
                 if (shown)
                     into.Add(line);
-                if (!shown || found.Length == 0 || !IsOpen(line))
+                if (!shown || !IsOpen(line))
                     continue;
-                var entities = new ContentLine(map, MapContent.Entities);
-                into.Add(entities);
-                counts[entities] = found.Length;
-                if (IsOpen(entities))
-                    into.AddRange(found.Select(placed => new MapLine(map, placed)));
+                Content(MapContent.Entities, found.Length, () => found.Select(placed => new MapLine(map, placed)));
+                foreach (var kind in parts.GroupBy(part => part.Content).OrderBy(kind => kind.Key))
+                    Content(kind.Key, kind.Count(), () => kind.Select(part => new PartLine(map, part)));
+
+                void Content(MapContent content, int many, Func<IEnumerable<PanelLine>> own)
+                {
+                    if (many == 0)
+                        return;
+                    var heading = new ContentLine(map, content);
+                    // Many of one kind would have the others far below.
+                    if (listed.Add(heading) && many > ManyLines)
+                        folded.Add(heading);
+                    into.Add(heading);
+                    counts[heading] = many;
+                    if (IsOpen(heading))
+                        into.AddRange(own());
+                }
             }
             return count;
         }
@@ -507,7 +544,7 @@ internal sealed class MapsPanel : Border
                 now.AddRange(own);
         }
 
-        bool There(PanelLine line) => line is MapLine own ? maps?.Maps.Contains(own.Map) == true && (own.Object is null || ReferenceEquals(own.Object.Map, own.Map)) : lines.Contains(line);
+        bool There(PanelLine line) => line is PartLine { Map: var at, Part: var part } ? maps?.Maps.Contains(at) == true && at.Parts.Contains(part) : line is MapLine own ? maps?.Maps.Contains(own.Map) == true && (own.Object is null || ReferenceEquals(own.Object.Map, own.Map)) : lines.Contains(line);
     }
 
     internal bool IsPicked(PanelLine line) => line is MapLine { Object: { } placed } ? lit.Contains(placed) : line == picked;
@@ -616,6 +653,15 @@ internal sealed class MapsPanel : Border
         Open(line);
     }
 
+    /// <summary>A click on something in a map picks it, and the second goes to it.</summary>
+    internal void Click(PartLine line, bool twice)
+    {
+        list.Focus();
+        GoTo(line);
+        if (twice)
+            FrameRequested?.Invoke();
+    }
+
     // The keyboard at a line, what's picked in the world left as it is but for another object's.
     private void GoTo(PanelLine line)
     {
@@ -627,8 +673,11 @@ internal sealed class MapsPanel : Border
         anchor = null;
         Choose([]);
         Select(line);
-        if (line is ContentLine { Map: var map } && maps is not null)
-            maps.Current = map;
+        if (((line as ContentLine)?.Map ?? (line as PartLine)?.Map) is not { } map || maps is null)
+            return;
+        maps.Current = map;
+        if (line is PartLine)
+            Lead(() => MapPicked?.Invoke());
     }
 
     // What Enter, or a click, does to a line that isn't a map's.
@@ -639,7 +688,7 @@ internal sealed class MapsPanel : Border
             if (CanOpen(file))
                 FileRequested?.Invoke(file);
         }
-        else if (line is not null)
+        else if (line is not (null or PartLine))
         {
             Fold(line);
         }
@@ -665,6 +714,12 @@ internal sealed class MapsPanel : Border
     {
         GoTo(line);
         FileMenuRequested?.Invoke(line.File, at);
+    }
+
+    internal void OpenMenu(PartLine line, Point at)
+    {
+        GoTo(line);
+        PartMenuRequested?.Invoke(line, at);
     }
 
     internal void OpenMenu(MapLine line, Point at)
@@ -813,12 +868,7 @@ internal sealed class MapsPanel : Border
         if (Renaming is null)
             Say(null);
         foreach (Control? row in list.GetRealizedContainers().OfType<ContentPresenter>().Select(place => place.Child))
-            if (row is MapRow map)
-                map.Refresh();
-            else if (row is HeadingRow heading)
-                heading.Refresh();
-            else
-                (row as FileRow)?.Refresh();
+            (row as LineRow)?.Refresh();
     }
 
     private void OnKey(object? sender, KeyEventArgs e)
@@ -836,7 +886,7 @@ internal sealed class MapsPanel : Border
         switch (e.Key)
         {
             case Key.A when e.KeyModifiers == KeyModifiers.Control:
-                EditedMap? all = (picked as MapLine)?.Map ?? (picked as ContentLine)?.Map ?? maps?.Current;
+                EditedMap? all = (picked as MapLine)?.Map ?? (picked as ContentLine)?.Map ?? (picked as PartLine)?.Map ?? maps?.Current;
                 // A map folded is opened, for what's picked to be seen.
                 if (all is not null)
                     Reveal(all, objects: true);
@@ -869,16 +919,19 @@ internal sealed class MapsPanel : Border
                 if (lines.Take(at).LastOrDefault(line => DepthOf(line) < depth) is { } over)
                     GoTo(over);
                 break;
-            case Key.Enter when picked is not (null or MapLine):
+            case Key.Enter when picked is not (null or MapLine or PartLine):
                 Open(picked);
                 break;
             case Key.Left or Key.Right:
                 break;
-            case Key.Enter when chosen.Count > 0:
+            case Key.Enter when chosen.Count > 0 || picked is PartLine:
                 FrameRequested?.Invoke();
                 break;
             case Key.Delete when chosen.Count > 0:
                 DeleteRequested?.Invoke(chosen);
+                break;
+            case Key.Delete when picked is PartLine { Map: var from, Part: var gone }:
+                PartDeleteRequested?.Invoke(from, gone);
                 break;
             case Key.F2 when picked is MapLine line:
                 Rename(line.Map);
@@ -891,12 +944,12 @@ internal sealed class MapsPanel : Border
         }
         e.Handled = true;
 
-        static bool Folds(PanelLine line) => line is not (FileLine or MapLine { Object: not null } or MapLine { Map: { Hidden: true } or { Objects.Count: 0 } });
+        static bool Folds(PanelLine line) => line is not (FileLine or PartLine or MapLine { Object: not null } or MapLine { Map: { Hidden: true } or { Objects.Count: 0, Parts.Count: 0 } });
     }
 }
 
 /// <summary>A row of the panel of maps: a map's name and whether it's changed; or an object's name.</summary>
-internal sealed class MapRow : Border
+internal sealed class MapRow : LineRow
 {
     private const double ChevronCell = 20, Chevron = 10;
 
@@ -972,26 +1025,7 @@ internal sealed class MapRow : Border
     /// <summary>Whether it's marked as not saved.</summary>
     internal bool Dotted => dot.IsVisible;
 
-    private MapsPanel? Maps => this.FindAncestorOfType<MapsPanel>();
-
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property == IsPointerOverProperty)
-            Refresh();
-    }
-
-    protected override void OnDataContextChanged(EventArgs e)
-    {
-        base.OnDataContextChanged(e);
-        Refresh();
-    }
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        Refresh();
-    }
+    private MapsPanel? Maps => Lines;
 
     internal void FocusName()
     {
@@ -999,14 +1033,14 @@ internal sealed class MapRow : Border
         name?.SelectAll();
     }
 
-    internal void Refresh()
+    internal override void Refresh()
     {
         if (Line is not { } line)
             return;
         MapsPanel? maps = Maps;
         bool picked = maps?.IsPicked(line) == true, map = line.Object is null, typing = map && maps?.Renaming == line.Map;
         bool hidden = line.Map.Hidden;
-        chevron.IsVisible = map && line.Map.Objects.Count > 0 && !hidden;
+        chevron.IsVisible = map && line.Map.Objects.Count + line.Map.Parts.Count > 0 && !hidden;
         eyeCell.IsVisible = map && !typing && (hidden || IsPointerOver);
         link.IsVisible = map && !typing && maps?.Maps?.Project?.IsOutside(line.Map.File) == true;
         eye.IconName = hidden ? "eye-off" : "eye";

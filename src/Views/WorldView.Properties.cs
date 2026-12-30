@@ -35,6 +35,16 @@ internal sealed partial class WorldView
         map.NameOf = hash => maps?.NameOf(hash, streamed) ?? "";
         map.Renamed += (own, name) => maps?.Rename(own, name, fileToo: true);
         map.Edited += Change;
+        PartProperties part = Properties.Part;
+        part.HashOf = map.HashOf;
+        part.NameOf = map.NameOf;
+        part.Edited += Change;
+        part.FrameRequested += FrameMap;
+        part.DeleteRequested += () =>
+        {
+            if (part.Shown is var (own, shown))
+                Delete(own, shown);
+        };
         map.FrameRequested += FrameMap;
         map.HideRequested += () =>
         {
@@ -60,7 +70,9 @@ internal sealed partial class WorldView
         IReadOnlyList<WorldPick> picks = Picks;
         if (carried is not null || picks.Count == 0 || maps is null)
         {
-            if (carried is null && MapsPanel.PickedMap is { } picked && SheetOf(picked) is { } sheet)
+            if (carried is null && maps is not null && MapsPanel.PickedPart is { Map: var within, Part: var part } && maps.Maps.Contains(within) && FieldsOf(part.Content) is { Count: > 0 } fields)
+                Properties.Show(within, part, maps.NameOf(part), fields);
+            else if (carried is null && MapsPanel.PickedMap is { } picked && SheetOf(picked) is { } sheet)
                 Properties.Show(picked, sheet);
             else
                 Properties.Show(null);
@@ -161,6 +173,33 @@ internal sealed partial class WorldView
         return sheet;
     }
 
+    private IReadOnlyList<PartField> FieldsOf(MapContent content) => maps?.Edition.Game.Module.MapFormat(maps.Edition)?.Fields(content) ?? [];
+
+    // Changes a part of a map, to undo.
+    private void Change(EditedMap map, MapPart part, IReadOnlyList<object> to)
+    {
+        if (maps is null)
+            return;
+        IReadOnlyList<object> before = part.Values;
+        maps.Set(map, part, to);
+        edits.Add([WorldEdit.To(map, part, -1, before, to)]);
+        ShowTools();
+    }
+
+    // Takes a part out of its map, to undo; or says why it can't be.
+    private void Delete(EditedMap map, MapPart part)
+    {
+        if (maps is null)
+            return;
+        if (maps.KeptBecause(map, part) is { } kept)
+        {
+            maps.Say(kept, failed: true);
+            return;
+        }
+        edits.Add([WorldEdit.To(map, part, maps.Remove(map, part), part.Values, null)]);
+        ShowTools();
+    }
+
     // Changes what a map says of itself, to undo.
     private void Change(EditedMap map, MapValues to)
     {
@@ -177,9 +216,15 @@ internal sealed partial class WorldView
         ShowTools();
     }
 
-    // Goes to a map: where all its entities are, looked at from as far as fits them.
+    // Goes to a map, or to what's picked in it: where all its entities are, looked at from as far as fits them.
     private void FrameMap()
     {
+        if (MapsPanel.PickedPart is { Map: var within, Part: var part })
+        {
+            MapBox box = within.BoxOf(part);
+            Frame((box.Min + box.Max) / 2, Vector3.Distance(box.Min, box.Max) / 2, room: 1);
+            return;
+        }
         if (Properties.Map.Shown is var (_, sheet) && Viewport.Renderer is not null)
             Frame((sheet.Values.Entities.Min + sheet.Values.Entities.Max) / 2, Vector3.Distance(sheet.Values.Entities.Min, sheet.Values.Entities.Max) / 2, room: 1);
     }
