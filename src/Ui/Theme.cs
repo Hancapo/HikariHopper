@@ -100,6 +100,14 @@ public static class Theme
     public static IImmutableSolidColorBrush InkAsset { get; } = Hex(Rendering.ThemeColours.InkAsset);  // textures, models, audio, maps — hue 141
     public static IImmutableSolidColorBrush InkData { get; } = Hex(Rendering.ThemeColours.InkData);   // metadata, xml, text — hue 303
 
+    // The files of a project, each kind its own: they're told apart in one list, where the others above would be one.
+    public static IImmutableSolidColorBrush InkMap { get; } = Hex("#9AD27E");
+    public static IImmutableSolidColorBrush InkArchetypes { get; } = Hex("#E0B36A");
+    public static IImmutableSolidColorBrush InkModel { get; } = Hex("#7FB2E8");
+    public static IImmutableSolidColorBrush InkTextures { get; } = Hex("#D793C4");
+    public static IImmutableSolidColorBrush InkCollision { get; } = Hex("#E58C76");
+    public static IImmutableSolidColorBrush InkNavmesh { get; } = Hex("#6CC7BE");
+
     // Brass: the app emblem, and search matches.
     public static IImmutableSolidColorBrush Brass { get; } = Hex(Rendering.ThemeColours.Brass);
     public static IImmutableSolidColorBrush BrassOnSelection { get; } = Hex("#A26207");

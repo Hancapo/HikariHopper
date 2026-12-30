@@ -118,7 +118,7 @@ public sealed class GtaWorldIndexTests : IDisposable
                 File.WriteAllBytes(file, data);
                 return new ProjectFile(file, kind) { Stamp = (data.Length, File.GetLastWriteTimeUtc(file)) };
             }
-            Func<WorldAssetKey, bool> changed = index.UseProject(index.ReadProject([(roadName, Own($"{roadName}.ydr", ProjectFileKind.Model, TestDrawables.Triangle()))]));
+            Func<WorldAssetKey, bool> changed = index.UseProject(index.ReadProject([(roadName, Own($"{roadName}.ydr", ProjectFileKind.Drawable, TestDrawables.Triangle()))]));
             Assert.Equal((true, false, true), (changed(road.Asset), changed(placed.Asset with { Hash = 1 }), index.Project!.Has(road.Asset)));
             Assert.True(index.Locate(road.Asset.Hash, 2)!.Loose);
             Assert.Equal(3, index.LoadAsset(road.Asset).Scene.Vertices.Length);
@@ -165,7 +165,7 @@ public sealed class GtaWorldIndexTests : IDisposable
             bar.Portals.Add(portal);
             var types = new FiveFury.Ytyp.Ytyp { Name = new CommonFury.Hashing.Hash32("beach") };
             types.Archetypes.Add(bar);
-            index.UseProject(index.ReadProject([("beach", Own("beach.ytyp", ProjectFileKind.ObjectTypes, types.Write(FiveFury.GameTarget.Legacy)))]));
+            index.UseProject(index.ReadProject([("beach", Own("beach.ytyp", ProjectFileKind.Archetypes, types.Write(FiveFury.GameTarget.Legacy)))]));
             var inPlace = new MapInterior(bar.Name.Value, new Vector3(100, 200, 30), Quaternion.Identity, 50, []);
             int next = 7;
             IReadOnlyList<WorldLodNode> chairs = index.OpenInterior(inPlace, 0xFFFFFFF0, ref next);
