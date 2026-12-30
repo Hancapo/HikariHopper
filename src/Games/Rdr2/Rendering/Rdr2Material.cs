@@ -81,6 +81,23 @@ internal sealed class Rdr2Material
     private Span<float> Floats => MemoryMarshal.Cast<byte, float>(Uniforms.AsSpan());
 
     private static readonly JsonDocument Mapping = JsonDocument.Parse(ViewportRenderer.Read("Rdr2/materials.json"));
+
+    internal static IEnumerable<string> ShaderIdentifiers
+    {
+        get
+        {
+            foreach (var shader in Mapping.RootElement.GetProperty("shaders").EnumerateObject())
+                yield return shader.Name;
+            foreach (var group in Mapping.RootElement.GetProperty("defaults").EnumerateObject())
+            foreach (var parameter in group.Value.EnumerateObject())
+            {
+                yield return parameter.Name;
+                foreach (var name in parameter.Value.EnumerateArray())
+                    if (name.GetString() is { } text)
+                        yield return text;
+            }
+        }
+    }
     private static readonly HashSet<uint> GrassShaders = new[] { "grass_batch", "grass_batch_nobump", "grass_batch_filler",
         "grass_batch_floating_veg", "grass_batch_floating_veg_no_bump", "grass_batch_floating_veg_tess" }
         .Select(name => RedFury.Hashing.Jenkins.Hash(name)).ToHashSet();

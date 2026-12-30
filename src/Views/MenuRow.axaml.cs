@@ -11,7 +11,7 @@ using HikariHopper.Views.Controls;
 namespace HikariHopper.Views;
 
 /// <summary>
-/// The File/Edit/View/Go/Help menu bar (port of <c>MenuRow.qml</c>) with its window shortcuts and
+/// The File/Edit/View/Go/Tools/Help menu bar (port of <c>MenuRow.qml</c>) with its window shortcuts and
 /// the Settings, Keyboard shortcuts and About windows. Its DataContext is the
 /// <see cref="ExplorerTabsViewModel"/>; the menus act on <see cref="ExplorerTabsViewModel.ActiveBridge"/>.
 /// </summary>
@@ -29,6 +29,7 @@ public partial class MenuRow : UserControl
     private SettingsDialog? settingsDialog;
     private ShortcutsDialog? shortcutsDialog;
     private AboutDialog? aboutDialog;
+    private HashColliderDialog? hashCollider;
 
     public MenuRow()
     {
@@ -45,6 +46,7 @@ public partial class MenuRow : UserControl
                 item.IsChecked = Core.WorldToolSettings.Toolbar;
         };
         Bind(GoButton, "GoMenu");
+        Bind(ToolsButton, "ToolsMenu");
         Bind(HelpButton, "HelpMenu");
         OpenGameItem = menus[FileButton].Items.OfType<RetroMenuItem>().First(item => item.Tag is "OpenGame");
         openRecent = menus[FileButton].Items.OfType<RetroMenuItem>().Single(item => item.Tag is "OpenRecent");
@@ -433,6 +435,14 @@ public partial class MenuRow : UserControl
     private void OnForward(object? sender, RoutedEventArgs e) => Bridge?.GoForward();
 
     private void OnUp(object? sender, RoutedEventArgs e) => Bridge?.GoUp();
+
+    private void OnHashCollider(object? sender, RoutedEventArgs e)
+    {
+        var provider = Bridge?.Provider;
+        string root = provider is { HasGame: true } ? provider.LoosePath
+            : provider is { HasArchive: true } ? provider.ArchivePath : GameSettings.ConfiguredGameRootToOpen();
+        (hashCollider ??= new HashColliderDialog()).Open(this, root);
+    }
 
     private void OnShortcuts(object? sender, RoutedEventArgs e) => (shortcutsDialog ??= new ShortcutsDialog()).Present(this);
 

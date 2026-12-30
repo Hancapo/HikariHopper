@@ -149,6 +149,10 @@
       <c:RetroMenuItem Text="Up one level" IconName="arrow-up" ShortcutText="Backspace" IsEnabled="{Binding ActiveBridge.CanGoUp}" Triggered="OnUp" />
     </c:RetroMenu>
 
+    <c:RetroMenu x:Key="ToolsMenu" x:DataType="vm:ExplorerTabsViewModel">
+      <c:RetroMenuItem Text="Hash Collider…" IconName="hash" Triggered="OnHashCollider" />
+    </c:RetroMenu>
+
     <c:RetroMenu x:Key="HelpMenu" x:DataType="vm:ExplorerTabsViewModel">
       <c:RetroMenuItem Text="Keyboard shortcuts" IconName="keyboard" Triggered="OnShortcuts" />
       <c:RetroMenuItem Text="Check for updates…" IconName="refresh-cw" Triggered="OnCheckForUpdates" />
@@ -163,6 +167,7 @@
     <c:MenuBarButton Name="EditButton" Text="Edit" Click="OnMenuButton" />
     <c:MenuBarButton Name="ViewButton" Text="View" Click="OnMenuButton" />
     <c:MenuBarButton Name="GoButton" Text="Go" Click="OnMenuButton" />
+    <c:MenuBarButton Name="ToolsButton" Text="Tools" Click="OnMenuButton" />
     <c:MenuBarButton Name="HelpButton" Text="Help" Click="OnMenuButton" />
   </StackPanel>
 </UserControl>

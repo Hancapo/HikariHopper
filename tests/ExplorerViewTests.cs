@@ -2847,13 +2847,13 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Click(ui.Window, CentreOf(menus.FileButton));
         Assert.True(menus.MenuFor(menus.FileButton).IsOpen);
         // Pointing at another title swaps the open menu for that one, one at a time.
-        foreach (Views.Controls.MenuBarButton title in new[] { menus.EditButton, menus.ViewButton, menus.GoButton, menus.HelpButton, menus.FileButton })
+        foreach (Views.Controls.MenuBarButton title in new[] { menus.EditButton, menus.ViewButton, menus.GoButton, menus.ToolsButton, menus.HelpButton, menus.FileButton })
         {
             ui.Window.MouseMove(CentreOf(title));
             Pump(20);
             Assert.True(menus.MenuFor(title).IsOpen);
             Assert.True(title.MenuOpen);
-            Assert.Single(new[] { menus.FileButton, menus.EditButton, menus.ViewButton, menus.GoButton, menus.HelpButton }, other => menus.MenuFor(other).IsOpen);
+            Assert.Single(new[] { menus.FileButton, menus.EditButton, menus.ViewButton, menus.GoButton, menus.ToolsButton, menus.HelpButton }, other => menus.MenuFor(other).IsOpen);
         }
         menus.MenuFor(menus.FileButton).Close();
         Pump(20);
