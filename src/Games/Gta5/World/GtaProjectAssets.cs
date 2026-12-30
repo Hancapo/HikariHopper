@@ -91,7 +91,7 @@ internal sealed class GtaProjectAssets : ProjectAssets
                 "ybn" => GameFileType.Ybn,
                 _ => null,
             };
-            if (file.Kind == ProjectFileKind.ObjectTypes)
+            if (file.Kind == ProjectFileKind.Archetypes)
                 types.Add(file);
             else if (type is { } known)
                 files.TryAdd((new Hash32(name).Value, known), new OwnFile(file.Path, file.Stamp.Size, HashCode.Combine(file.Path, file.Stamp) | 1));
@@ -110,7 +110,7 @@ internal sealed class GtaProjectAssets : ProjectAssets
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException
                 or OverflowException or IndexOutOfRangeException)
             {
-                Serilog.Log.Warning(error, "Couldn't read the object types {File}", file.Path);
+                Serilog.Log.Warning(error, "Couldn't read the archetype definitions {File}", file.Path);
                 problems[file.Path] = error.Message;
                 continue;
             }

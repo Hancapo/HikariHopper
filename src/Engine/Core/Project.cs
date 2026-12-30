@@ -5,11 +5,15 @@ internal enum ProjectFileKind
 {
     Map,
     /// <summary>What the maps' objects are: a YTYP.</summary>
-    ObjectTypes,
-    Model,
+    Archetypes,
+    Drawable,
+    DrawableDictionary,
+    Fragment,
     Textures,
     Collision,
     Navmesh,
+    /// <summary>What a pack of maps needs loaded with them: a YMF.</summary>
+    Manifest,
     Other,
 }
 

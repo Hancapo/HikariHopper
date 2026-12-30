@@ -1710,8 +1710,9 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             Assert.Equal(("2,1,0", "0,1,2"), (Picked(), Lit()));
             Click(placed[3], KeyModifiers.Shift);
             Assert.Equal(("2,3", "2,3"), (Picked(), Lit()));
-            window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
-            window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
+            // Past its map's heading and its map.
+            for (int i = 0; i < 3; i++)
+                window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
             window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.Shift);
             Assert.Equal(("2,1", "1,2"), (Picked(), Lit()));
             window.KeyPressQwerty(PhysicalKey.A, RawInputModifiers.Control);

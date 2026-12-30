@@ -34,10 +34,12 @@ public sealed partial class MapEditingTests
         return file;
     }
 
-    // The lines as they read: a heading's name and count, a map's or a file's name.
+    // The lines as they read: a heading's name and count, but the project's own; a map's or a file's name.
     private static string[] Read(WorldView world) => [.. world.MapsPanel.Shown.Select(line => line switch
     {
-        KindLine kind => $"{MapsPanel.NameOf(kind.Kind)} {kind.Count}",
+        RootLine root => root.Project?.Name ?? "Outside",
+        KindLine kind => $"{MapsPanel.NameOf(kind.Kind)} {world.MapsPanel.CountOf(line)}",
+        ContentLine content => $" {MapsPanel.NameOf(content.Content)} {world.MapsPanel.CountOf(line)}",
         MapLine { Object: { } placed } => $"  {placed.Item.Name}",
         MapLine map => map.Map.Name,
         FileLine file => $"{file.File.Name}.{file.File.Extension}",
@@ -66,18 +68,18 @@ public sealed partial class MapEditingTests
         TestWait.Until(() => maps.Project?.Problems.Count == 1 && maps.Failed, "the project opened");
         Assert.StartsWith("Couldn't open broken: ", maps.Note);
         Assert.Equal((mod, "beach_club", stream), (maps.Project!.Folder, maps.Project.Name, maps.Project.MapsFolder));
-        Assert.Equal(["Maps 2", "club", "broken.ymap", "Object types 1", "club.ytyp", "Models 1", "bar.ydr", "Textures 1", "signs.ytd", "Other files 1"], Read(world));
+        Assert.Equal(["beach_club", "Map Data 2", "club", "broken.ymap", "Archetype Definitions 1", "club.ytyp", "Drawables 1", "bar.ydr", "Texture Dictionaries 1", "signs.ytd", "Other Files 1"], Read(world));
         EditedMap map = Assert.Single(maps.Maps);
         Assert.Equal((club, 2, false), (map.File, map.Objects.Count, map.Changed));
         Assert.False(world.MapsPanel.Dotted);
 
         // A heading folds; a file of a kind that doesn't open does nothing.
         PanelLine Line(string name) => world.MapsPanel.Shown[Array.IndexOf(Read(world), name)];
-        world.MapsPanel.Click(Line("Models 1"));
-        world.MapsPanel.Click(Line("Other files 1"));
-        Assert.Equal(["Models 1", "Textures 1", "signs.ytd", "Other files 1", "fxmanifest.lua"], Read(world)[5..]);
+        world.MapsPanel.Click(Line("Drawables 1"));
+        world.MapsPanel.Click(Line("Other Files 1"));
+        Assert.Equal(["Drawables 1", "Texture Dictionaries 1", "signs.ytd", "Other Files 1", "fxmanifest.lua"], Read(world)[6..]);
         world.MapsPanel.Filter.Text = "bar";
-        Assert.Equal(["Models 1", "bar.ydr"], Read(world));
+        Assert.Equal(["beach_club", "Drawables 1", "bar.ydr"], Read(world));
         world.MapsPanel.Filter.Text = "";
         world.MapsPanel.Click(Line("club.ytyp"));
         Assert.Single(session!.Tabs.Tabs);
@@ -113,7 +115,7 @@ public sealed partial class MapEditingTests
         TestWait.Until(() => maps.Maps.Any(open => open.Name == "later"), "the map that came");
         File.Delete(bar.File!);
         FileOf(mod, @"stream\door.ydr");
-        TestWait.Until(() => !maps.Maps.Contains(bar) && Read(world).Contains("Models 2"), "the map that went");
+        TestWait.Until(() => !maps.Maps.Contains(bar) && Read(world).Contains("Drawables 2"), "the map that went");
         // Put right, it opens.
         File.WriteAllBytes(broken, MapOf(4));
         world.MapsPanel.Click(Line("broken.ymap"));
@@ -172,9 +174,28 @@ public sealed partial class MapEditingTests
         Put(maps, own, Bench, At(1, 0, 0));
         Assert.True(Done(world.OpenProject(first)));
         TestWait.Until(() => maps.Maps.Count == 2, "the first's map");
-        // Only maps: no heading, and no question asked of one open on its own.
+        // No question asked of one not saved yet, which is the project's now.
         Assert.Equal(["own", "first"], maps.Maps.Select(map => map.Name));
-        Assert.DoesNotContain(world.MapsPanel.Shown, line => line is KindLine);
+        Assert.Equal(["first", "Map Data 2", "own", " Entities 1", "  prop_bench", "first"], Read(world));
+        // Left goes to what a line is under, folding it the next time; Right opens it again.
+        world.MapsPanel.Click(world.MapsPanel.Lines[1], chevron: false, twice: false);
+        void Press(PhysicalKey key) => window.KeyPressQwerty(key, RawInputModifiers.None);
+        Press(PhysicalKey.ArrowLeft);
+        Press(PhysicalKey.ArrowLeft);
+        Assert.Equal(["first", "Map Data 2", "own", " Entities 1", "first"], Read(world));
+        for (int i = 0; i < 6; i++)
+            Press(PhysicalKey.ArrowLeft);
+        Assert.Equal(["first"], Read(world));
+        Press(PhysicalKey.ArrowRight);
+        Assert.Equal(["first", "Map Data 2"], Read(world));
+        // Picked in the world, an object's line is shown with all it's under.
+        world.MapsPanel.Show([own.Objects[0]]);
+        Assert.Equal(["first", "Map Data 2", "own", " Entities 1", "  prop_bench", "first"], Read(world));
+        // A map from another folder is apart from the project's.
+        EditedMap stray = world.OpenMapFile(FileOf(Path.Combine(second, ".."), "stray.ymap", MapOf(1)))!;
+        Assert.Equal(["Outside", "stray"], Read(world)[^2..]);
+        maps.Close(stray);
+        Assert.Equal("first", Read(world)[^1]);
 
         Task<bool> opening = world.OpenProject(second);
         UnsavedFilesDialog? prompt = null;

@@ -70,7 +70,7 @@ internal sealed partial class WorldView
             while (streamed is { } index)
             {
                 Project? project = maps?.Project;
-                ProjectFile[] files = [.. (project?.Files ?? []).Where(file => file.Kind is ProjectFileKind.ObjectTypes or ProjectFileKind.Model or ProjectFileKind.Textures or ProjectFileKind.Collision
+                ProjectFile[] files = [.. (project?.Files ?? []).Where(file => file.Kind is ProjectFileKind.Archetypes or ProjectFileKind.Drawable or ProjectFileKind.DrawableDictionary or ProjectFileKind.Fragment or ProjectFileKind.Textures or ProjectFileKind.Collision
                     && !project!.IsElsewhere(file.Path))];
                 // What they're called can change without them.
                 string names = string.Join('|', files.Select(file => project!.MapName(file)));

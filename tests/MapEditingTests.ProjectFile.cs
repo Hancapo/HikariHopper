@@ -69,7 +69,7 @@ public sealed partial class MapEditingTests
         Dialogs.OpenFiles.Enqueue([signs, extra, Path.Combine(mod, "pier.ymap")]);
         Finished(world.AddProjectFiles().ContinueWith(_ => true));
         TestWait.Until(() => maps.Maps.Count == 2, "the map from elsewhere");
-        Assert.Equal(["Maps 2", "pier", "extra", "Textures 1", "signs.ytd"], Read(world));
+        Assert.Equal(["pier", "Map Data 2", "pier", "extra", "Texture Dictionaries 1", "signs.ytd"], Read(world));
         Assert.True(maps.Project!.IsOutside(extra));
         ProjectSettings kept = ProjectSettings.Read(own);
         Assert.Equal((here, null), (kept.Game, kept.Name));

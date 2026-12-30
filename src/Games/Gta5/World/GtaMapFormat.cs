@@ -27,11 +27,14 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
 
     public override ProjectFileKind KindOf(string extension) => extension switch
     {
-        ".ytyp" => ProjectFileKind.ObjectTypes,
-        ".ydr" or ".ydd" or ".yft" => ProjectFileKind.Model,
+        ".ytyp" => ProjectFileKind.Archetypes,
+        ".ydr" => ProjectFileKind.Drawable,
+        ".ydd" => ProjectFileKind.DrawableDictionary,
+        ".yft" => ProjectFileKind.Fragment,
         ".ytd" => ProjectFileKind.Textures,
         ".ybn" => ProjectFileKind.Collision,
         ".ynv" => ProjectFileKind.Navmesh,
+        ".ymf" => ProjectFileKind.Manifest,
         _ => base.KindOf(extension),
     };
 

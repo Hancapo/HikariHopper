@@ -15,11 +15,23 @@ namespace HikariHopper.Views;
 /// <summary>A line of the project's panel.</summary>
 internal abstract record PanelLine;
 
+/// <summary>The project's folder, at the top of what's in it; with none, of the maps open that aren't the project's.</summary>
+internal sealed record RootLine(Project? Project) : PanelLine;
+
 /// <summary>One of the maps open, or an object in it.</summary>
 internal sealed record MapLine(EditedMap Map, PlacedObject? Object) : PanelLine;
 
-/// <summary>The heading of a kind of file, over how many there are.</summary>
-internal sealed record KindLine(ProjectFileKind Kind, int Count) : PanelLine;
+/// <summary>What a map can have in it.</summary>
+internal enum MapContent
+{
+    Entities,
+}
+
+/// <summary>The heading of a kind of thing a map has in it.</summary>
+internal sealed record ContentLine(EditedMap Map, MapContent Content) : PanelLine;
+
+/// <summary>The heading of a kind of file.</summary>
+internal sealed record KindLine(ProjectFileKind Kind) : PanelLine;
 
 /// <summary>A file of the project's that isn't a map open.</summary>
 internal sealed record FileLine(ProjectFile File) : PanelLine;
@@ -34,27 +46,29 @@ internal sealed class PanelRows : IRecyclingDataTemplate
     public Control? Build(object? data, Control? existing) => data switch
     {
         MapLine => existing as MapRow ?? new MapRow(),
-        KindLine => existing as KindRow ?? new KindRow(),
+        RootLine or KindLine or ContentLine => existing as HeadingRow ?? new HeadingRow(),
         FileLine => existing as FileRow ?? new FileRow(),
         _ => null,
     };
 }
 
-/// <summary>The heading of a kind of file: a click folds or opens it.</summary>
-internal sealed class KindRow : Border
+/// <summary>A heading: the project's folder, a kind of file or what a map has in it. A click folds or opens it.</summary>
+internal sealed class HeadingRow : Border
 {
     private readonly LucideIcon chevron = new() { Width = 10, Height = 10, Weight = 1.6, Stroke = Ui.Theme.TextDim, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock label = new() { FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly LucideIcon icon = new() { Width = 14, Height = 14, Weight = 1.6, Margin = new Thickness(6, 0, 0, 0), IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock label = new() { FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(7, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock count = new() { FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.TextFaint, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
 
-    public KindRow()
+    public HeadingRow()
     {
         Height = MapsPanel.RowHeight;
         Background = Brushes.Transparent;
-        Padding = new Thickness(6, 0, 0, 0);
+        BorderBrush = Ui.Theme.BorderHard;
         DockPanel.SetDock(chevron, Dock.Left);
+        DockPanel.SetDock(icon, Dock.Left);
         DockPanel.SetDock(count, Dock.Right);
-        Child = new DockPanel { Children = { chevron, count, label } };
+        Child = new DockPanel { Children = { chevron, icon, count, label } };
         PointerPressed += (_, e) =>
         {
             if (Line is not { } line || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
@@ -64,7 +78,7 @@ internal sealed class KindRow : Border
         };
     }
 
-    public KindLine? Line => DataContext as KindLine;
+    public PanelLine? Line => DataContext as PanelLine;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -87,18 +101,29 @@ internal sealed class KindRow : Border
 
     internal void Refresh()
     {
-        if (Line is not { } line)
+        if (Line is not { } line || this.FindAncestorOfType<MapsPanel>() is not { } panel)
             return;
-        MapsPanel? panel = this.FindAncestorOfType<MapsPanel>();
-        chevron.IconName = panel?.IsOpen(line.Kind) == false ? "chevron-right" : "chevron-down";
-        label.Text = MapsPanel.NameOf(line.Kind);
-        label.Foreground = IsPointerOver || panel?.IsPicked(line) == true ? Ui.Theme.Text : Ui.Theme.TextDim;
-        count.Text = line.Count.ToString("N0", CultureInfo.CurrentCulture);
+        bool lit = IsPointerOver || panel.IsPicked(line);
+        (icon.IconName, label.Text) = line switch
+        {
+            RootLine { Project: { } project } => ("folder", project.Name),
+            RootLine => ("map", "Outside the project"),
+            KindLine kind => (MapsPanel.IconOf(kind.Kind), MapsPanel.NameOf(kind.Kind)),
+            ContentLine content => (MapsPanel.IconOf(content.Content), MapsPanel.NameOf(content.Content)),
+            _ => ("", ""),
+        };
+        chevron.IconName = panel.IsOpen(line) ? "chevron-down" : "chevron-right";
+        Padding = new Thickness(panel.IndentOf(line), 0, 0, 0);
+        // What isn't the project's is set apart from it.
+        BorderThickness = new Thickness(0, line is RootLine { Project: null } ? 1 : 0, 0, 0);
+        label.FontWeight = line is RootLine ? FontWeight.Bold : FontWeight.Normal;
+        label.Foreground = icon.Stroke = lit || line is RootLine ? Ui.Theme.Text : Ui.Theme.TextDim;
+        count.Text = line is RootLine ? "" : panel.CountOf(line).ToString("N0", CultureInfo.CurrentCulture);
         AutomationProperties.SetName(this, label.Text);
     }
 }
 
-/// <summary>A file of the project's: its name and extension. A click opens it, when it's of a kind that opens.</summary>
+/// <summary>A file of the project's: its name, and its extension where its heading doesn't say it. A click opens it, when it's of a kind that opens.</summary>
 internal sealed class FileRow : Border
 {
     private readonly LucideIcon icon = new() { Width = 13, Height = 13, Weight = 1.6, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center };
@@ -111,7 +136,6 @@ internal sealed class FileRow : Border
         Height = MapsPanel.RowHeight;
         BorderThickness = new Thickness(1);
         CornerRadius = Ui.Theme.ItemCorner;
-        Padding = new Thickness(20, 0, 0, 0);
         DockPanel.SetDock(icon, Dock.Left);
         DockPanel.SetDock(extension, Dock.Right);
         DockPanel.SetDock(link, Dock.Right);
@@ -162,13 +186,14 @@ internal sealed class FileRow : Border
         MapsPanel? panel = Panel;
         bool picked = panel?.IsPicked(line) == true, opens = MapsPanel.CanOpen(file);
         string? problem = panel?.Maps?.Project?.Problems.GetValueOrDefault(file.Path);
-        icon.IconName = MapsPanel.IconOf(file);
+        Padding = new Thickness((panel?.IndentOf(line) ?? 0) + MapsPanel.Leaf - BorderThickness.Left, 0, 0, 0);
+        icon.IconName = file.Kind == ProjectFileKind.Other && !opens ? "file" : MapsPanel.IconOf(file.Kind);
         icon.Stroke = problem is not null ? Ui.Theme.Error : picked ? Ui.Theme.Text : Ui.Theme.TextDim;
         label.Text = file.Name;
         label.Foreground = !opens || problem is not null ? Ui.Theme.TextDim : picked ? Ui.Theme.Text : Ui.Theme.TextRow;
-        extension.Text = file.Extension;
+        extension.Text = file.Kind == ProjectFileKind.Other ? file.Extension : "";
         link.IsVisible = file.Outside;
-        Tip(problem is not null ? $"Couldn’t open it: {problem}" : opens ? "" : file.Kind == ProjectFileKind.ObjectTypes ? "Object types can’t be edited here yet" : "HikariHopper doesn’t open these files");
+        Tip(problem is not null ? $"Couldn’t open it: {problem}" : opens ? "" : file.Kind == ProjectFileKind.Archetypes ? "Archetype definitions can’t be edited here yet" : "HikariHopper doesn’t open these files");
         AutomationProperties.SetName(this, Path.GetFileName(file.Path));
         Background = picked ? Ui.Theme.SelectionWash : IsPointerOver ? Ui.Theme.HoverChrome : Brushes.Transparent;
         BorderBrush = picked ? Ui.Theme.SelectionRing : Brushes.Transparent;
