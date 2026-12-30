@@ -416,7 +416,7 @@ internal sealed partial class WorldView
             else if (renderer?.WorldBox(carried.Node.Asset) is { } box)
             {
                 side = SideOn(hit, carried.Node.Asset, box);
-                to = hit.Place(heading, WorldSurface.Middle(side, box.Least, box.Most), surfaceOffset.Value, side);
+                to = hit.Place(heading, WorldSurface.RestOf(side, box.Least, box.Most), surfaceOffset.Value, side);
             }
         }
         MovePreview(to, renderer);
@@ -457,7 +457,7 @@ internal sealed partial class WorldView
         {
             side = SideOn(hit, based.Asset, box);
             float heading = WorldSurface.HeadingOf(Matrix4x4.CreateFromQuaternion(rotation), side) + float.DegreesToRadians(grabbedTurn % 360);
-            return Matrix4x4.CreateScale(scale) * hit.Place(heading, WorldSurface.Middle(side, box.Least, box.Most) * scale, offset, side);
+            return Matrix4x4.CreateScale(scale) * hit.Place(heading, WorldSurface.RestOf(side, box.Least, box.Most) * scale, offset, side);
         }
         return stood * turned * Matrix4x4.CreateTranslation(hit.Position);
     }
