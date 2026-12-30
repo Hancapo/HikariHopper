@@ -134,7 +134,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                 return null;
             inside = (own.Set, own.Entity);
         }
-        return inside.Set < 0 ? $"interior entity {inside.Entity}" : $"interior entity set {inside.Set} · entity {inside.Entity}";
+        return inside.Set < 0 ? "interior" : $"interior · entity set {inside.Set}";
     }
 
     // The open water (water.xml's quads) and its tuning, and the water textures the game binds itself (graphics.ytd's).

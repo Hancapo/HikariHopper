@@ -41,7 +41,7 @@ public readonly record struct WorldSpot(Vector3 Eye, float Yaw, float Pitch)
 }
 
 /// <summary>
-/// A placement picked in the world, as its menu shows it: its archetype's name, its map file and entity, the files of
+/// A placement picked in the world, as its menu shows it: its archetype's name, its map file, the files of
 /// its model and its map (null where they aren't found), and where it stands.
 /// </summary>
 internal sealed record WorldPlacement(string Name, string Detail, WorldFile? Model, WorldFile? Map, Vector3 Position)
@@ -220,15 +220,15 @@ public sealed partial class ExplorerViewModel
 
     /// <summary>
     /// A picked placement as its menu shows it: its archetype's name (its model's file's, or its dictionary member's),
-    /// "&lt;map file&gt; · entity N" (and which instance, for a batch's), and the files of its model and map.
+    /// its map's file, with what it is there when it isn't one of its objects (an interior's, a terrain), and the files of
+    /// its model and map.
     /// </summary>
     internal WorldPlacement? DescribePlacement(Rendering.WorldPick pick)
     {
         if (WorldIndex is not { } index)
             return null;
         var (name, where, model, map) = index.PlacementFiles(pick.Asset, pick.Node.Id.Map);
-        string entity = index.PlacementDetail(pick.Node) ?? $"entity {pick.Node.Id.Index}";
-        string detail = pick.Instance >= 0 ? $"{where} · {entity} · instance {pick.Instance}" : $"{where} · {entity}";
+        string detail = index.PlacementDetail(pick.Node) is { } what ? $"{where} · {what}" : where;
         return new WorldPlacement(name, detail, model, map, pick.Position);
     }
 
