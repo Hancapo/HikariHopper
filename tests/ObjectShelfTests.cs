@@ -349,6 +349,8 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         }
         string[] Lines() => [.. folders.Lines.Select(line => line.Name)];
         Assert.Equal(["All objects", "Favourites", "Street", "Nature"], Lines());
+        // These have no icon of their own, so they're plain folders; every object's has its own, and the favourites their star.
+        Assert.Equal(["hh-all", null, null, null], folders.Rows.OrderBy(row => row.Bounds.Y + row.TranslatePoint(default, folders)!.Value.Y).Select(row => row.Icon));
         Assert.Equal("204 objects", shelf.Counted);
 
         // One of folders shows all of theirs, and opens; one inside it its own, and the file they're from.

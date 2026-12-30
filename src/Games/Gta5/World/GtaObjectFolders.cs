@@ -12,7 +12,7 @@ internal static class GtaObjectFolders
     private const string Interiors = "Interiors", Areas = "Map areas", Updates = "DLC", Others = "Other";
 
     // Each folder's folders, and the YTYPs in each; by the file's name, or its start for one that ends in a star.
-    private static readonly (string Folder, (string Name, string[] Files)[] Folders)[] Props =
+    internal static readonly (string Folder, (string Name, string[] Files)[] Folders)[] Props =
     [
         ("Street",
         [
@@ -66,6 +66,57 @@ internal static class GtaObjectFolders
         (Updates, []),
         (Others, []),
     ];
+
+    // Each folder's icon and its colour, which those in it have too, and theirs; one with none of its own (an interior, an
+    // area, an update) has its folder's.
+    internal static readonly Dictionary<string, (string Icon, uint Colour, Dictionary<string, string> Inside)> Looks = new(StringComparer.Ordinal)
+    {
+        ["Street"] = ("hh-street", 0xE8B86D, new()
+        {
+            ["Signs"] = "hh-sign", ["Lights"] = "hh-traffic-light", ["Fences"] = "hh-fence", ["Seating"] = "hh-bench", ["Bins"] = "hh-bin",
+            ["Crates"] = "hh-crate", ["Construction"] = "hh-cone", ["Utility"] = "hh-pole", ["Rubbish"] = "hh-rubbish",
+        }),
+        ["Nature"] = ("hh-nature", 0x9CCB86, new()
+        {
+            ["Trees"] = "hh-tree", ["Palms"] = "hh-palm", ["Bushes"] = "hh-bush", ["Cacti"] = "hh-cactus", ["Wild plants"] = "hh-plant",
+            ["Potted plants"] = "hh-potted", ["Crops and coral"] = "hh-crops", ["Rocks"] = "hh-rocks", ["Snow"] = "hh-snow",
+            ["Ground clutter"] = "hh-clutter",
+        }),
+        ["Home"] = ("hh-home", 0xE79A8B, new()
+        {
+            ["Kitchen"] = "hh-kitchen", ["Bathroom"] = "hh-bath", ["Sofas"] = "hh-sofa", ["Electronics"] = "hh-tv", ["Garden"] = "hh-watering-can",
+        }),
+        ["Shops"] = ("hh-shop", 0xE58FB4, new()
+        {
+            ["Food"] = "hh-burger", ["Bar"] = "hh-cocktail", ["Office"] = "hh-briefcase", ["Garage"] = "hh-garage",
+        }),
+        ["Leisure"] = ("hh-ball", 0xF0A15E, new()
+        {
+            ["Sports"] = "hh-dumbbell", ["Arcade and vending"] = "hh-arcade",
+        }),
+        ["Industry"] = ("hh-factory", 0xA9B4C6, new()
+        {
+            ["Airport"] = "hh-plane", ["Factory"] = "hh-cog", ["Docks and rail"] = "hh-anchor", ["Farm"] = "hh-barn",
+        }),
+        ["Buildings"] = ("hh-buildings", 0x86B4E6, new()
+        {
+            ["Rooftops"] = "hh-air-con", ["Doors"] = "hh-door", ["Houses"] = "hh-houses",
+        }),
+        ["Furniture"] = ("hh-armchair", 0xC9A184, new()
+        {
+            ["Homes"] = "hh-home", ["Offices"] = "hh-office-chair", ["Shops"] = "hh-bag", ["Hospital"] = "hh-cross", ["Clubs"] = "hh-music",
+            ["Industrial"] = "hh-spanner", ["Services"] = "hh-badge", ["Doors and fittings"] = "hh-fittings", ["Light rigs"] = "hh-light-rig",
+        }),
+        ["Missions"] = ("hh-target", 0xE57F7F, new()
+        {
+            ["Mission props"] = "hh-flag", ["Minigames"] = "hh-gamepad", ["Set pieces"] = "hh-stage", ["Cutscenes"] = "hh-clapper",
+            ["Destruction"] = "hh-blast", ["Clouds and effects"] = "hh-cloud",
+        }),
+        [Interiors] = ("hh-mlo", 0xB59BE8, new()),
+        [Areas] = ("hh-map", 0x6FC7B8, new()),
+        [Updates] = ("hh-dlc", 0x7FC4E8, new()),
+        [Others] = ("hh-other", 0xA8AABF, new()),
+    };
 
     // The map's areas, by their folder under _citye, _cityw and _hills.
     private static readonly Dictionary<string, string> AreaNames = new(StringComparer.Ordinal)
@@ -141,14 +192,15 @@ internal static class GtaObjectFolders
         foreach (var (folder, order) in Props)
         {
             string[] names = [.. order.Select(entry => entry.Name)];
+            var (icon, colour, icons) = Looks[folder];
             // In the order above; those it doesn't have after, the updates as they came out and the rest by name.
             WorldObjectFolder[] inside = [.. found.Where(entry => entry.Key.Folder == folder)
                 .OrderBy(entry => Array.IndexOf(names, entry.Key.Name) is >= 0 and var at ? at : int.MaxValue)
                 .ThenBy(entry => folder == Updates ? GtaDlcLevels.OrderOf(entry.Key.Name) : 0)
                 .ThenBy(entry => entry.Key.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(entry => new WorldObjectFolder(entry.Key.Name, [], entry.Value))];
+                .Select(entry => new WorldObjectFolder(entry.Key.Name, [], entry.Value) { Icon = icons.GetValueOrDefault(entry.Key.Name, icon), Colour = colour })];
             if (inside.Length > 0)
-                folders.Add(new WorldObjectFolder(folder, inside, all[folder]));
+                folders.Add(new WorldObjectFolder(folder, inside, all[folder]) { Icon = icon, Colour = colour });
         }
         return folders;
     }

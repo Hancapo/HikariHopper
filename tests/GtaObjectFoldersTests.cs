@@ -37,5 +37,23 @@ public sealed class GtaObjectFoldersTests
         Assert.Equal(["Signs", "Fences", "Bins"], folders[0].Folders.Select(folder => folder.Name));
         Assert.Equal(["prop_bin", "prop_sign_a", "prop_wall", "prop_wire"], folders[0].Objects.Select(item => item.Name));
         Assert.Equal(["v_fences.ytyp", "v_fences_2.ytyp"], folders[0].Folders[1].Files);
+        // Each has its icon, in its group's colour; one nothing's known of, its group's.
+        Assert.Equal(["hh-street", "hh-nature", "hh-other"], folders.Select(folder => folder.Icon));
+        Assert.Equal(["hh-sign", "hh-fence", "hh-bin"], folders[0].Folders.Select(folder => folder.Icon));
+        Assert.All(folders[0].Folders, folder => Assert.Equal(folders[0].Colour, folder.Colour));
+        Assert.Equal("hh-other", Assert.Single(folders[2].Folders).Icon);
+    }
+
+    [Fact]
+    public void Every_folder_has_an_icon()
+    {
+        Assert.Equal(GtaObjectFolders.Props.Select(folder => folder.Folder), GtaObjectFolders.Looks.Keys);
+        foreach (var (folder, inside) in GtaObjectFolders.Props)
+        {
+            var (icon, _, icons) = GtaObjectFolders.Looks[folder];
+            if (icons.Count > 0)
+                Assert.Equal(inside.Select(entry => entry.Name), icons.Keys);
+            Assert.All([icon, .. icons.Values], name => Assert.True(HikariHopper.Views.Controls.LucideIcons.Paths.ContainsKey(name), name));
+        }
     }
 }
