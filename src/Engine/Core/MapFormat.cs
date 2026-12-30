@@ -96,6 +96,13 @@ internal sealed record MapEntity(int Index, uint Hash, Matrix4x4 Transform, floa
 /// <param name="Kept">Those that say how the map is put together: they stay as they are.</param>
 internal sealed record MapFlags(IReadOnlyList<MapFlagPlace> Places, IReadOnlyList<MapFlagGroup> Groups, uint Kept)
 {
+    /// <summary>Every flag on its own, the lowest bit first, as the game has them.</summary>
+    public IReadOnlyList<MapFlag> All { get; } =
+    [
+        .. Places.SelectMany(place => new MapFlag[] { new($"{place.Name}: Hidden", place.Hidden, place.Tip, place.HiddenExact), new($"{place.Name}: Only", place.Only, place.Tip, place.OnlyExact) })
+            .Concat(Groups.SelectMany(group => group.Flags)).OrderBy(flag => flag.Bit),
+    ];
+
     public static readonly MapFlags None = new([], [], 0);
 
     /// <summary>Those with a name here.</summary>
@@ -103,13 +110,14 @@ internal sealed record MapFlags(IReadOnlyList<MapFlagPlace> Places, IReadOnlyLis
 }
 
 /// <summary>Something objects are seen in: shadows, or water's reflections.</summary>
-internal sealed record MapFlagPlace(string Name, uint Hidden, uint Only, string Tip);
+internal sealed record MapFlagPlace(string Name, uint Hidden, uint Only, string Tip, string HiddenExact, string OnlyExact);
 
 /// <summary>Flags about the same thing.</summary>
 internal sealed record MapFlagGroup(string Name, IReadOnlyList<MapFlag> Flags);
 
 /// <summary>A flag, and what it does.</summary>
-internal sealed record MapFlag(string Name, uint Bit, string Tip);
+/// <param name="Exact">What the game itself calls it (<see cref="WorldToolSettings.ExactFlags"/>).</param>
+internal sealed record MapFlag(string Name, uint Bit, string Tip, string Exact);
 
 /// <summary>What a map says of one of its objects besides where it stands.</summary>
 /// <param name="Distance">How far it's seen from, in metres.</param>

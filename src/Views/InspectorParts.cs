@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
+using HikariHopper.Core;
 using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
@@ -30,6 +31,17 @@ internal static class InspectorParts
         {
             Children = { mark, can, new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), Children = { name, where } } },
         };
+    }
+
+    /// <summary>A flag's check box, by the game's own name for it or by what it does.</summary>
+    internal static SquareCheckBox CheckOf(MapFlag flag, bool exact)
+    {
+        var box = new SquareCheckBox { Text = exact ? flag.Exact : flag.Name, Height = 26, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch };
+        if (exact)
+            (box.FontFamily, box.FontSize) = (Ui.Theme.MonoFont, Ui.Theme.SmallFontSize);
+        if (flag.Tip.Length > 0)
+            ThemedToolTip.Set(box, flag.Tip);
+        return box;
     }
 
     /// <summary>What scrolls under the header.</summary>

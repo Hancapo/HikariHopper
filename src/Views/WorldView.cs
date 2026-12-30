@@ -616,6 +616,7 @@ internal sealed partial class WorldView : UserControl
         bool switched = objects != WorldToolSettings.Objects;
         objects = WorldToolSettings.Objects;
         drawer.OpenHeight = WorldToolSettings.ObjectsHeight;
+        Properties.Use(maps?.Edition.Game.Module.MapFormat(maps.Edition));
         ShowTools(slide: switched);
         if (!switched)
             return;
