@@ -407,23 +407,28 @@ internal sealed partial class WorldView : UserControl
         uint[] closed = [.. picks.Where(pick => CanOpenMap(pick) && maps!.FindGame(pick.Node.Id.Map) is null).Select(pick => pick.Node.Id.Map).Distinct()];
         OpenMenu(Viewport, at, Several, from, items =>
         {
-            items.Item("copy", "Copy names", () => model.CopyWorldText(string.Join(Environment.NewLine, picks.Select(pick => Describe(pick)?.Name).OfType<string>()), "names"));
-            items.Item("map", closed.Length == 1 ? "Open their map" : "Open their maps", () => maps!.Together(() =>
+            if (closed.Length > 0)
             {
-                foreach (uint map in closed)
-                    OpenGameMap(map);
-            }), closed.Length > 0);
+                items.Item(MapIcon, closed.Length == 1 ? "Edit their YMAP" : "Edit their YMAPs", () => maps!.Together(() =>
+                {
+                    foreach (uint map in closed)
+                        OpenGameMap(map);
+                }), ink: MapInk);
+                items.Separator();
+            }
             if (own.Length > 0 || picks.Any(CanOpenMap))
             {
-                items.Separator();
-                items.Item("hh-place", MoveByPointer, StartMoving, key: "G G");
                 items.Item("hh-duplicate", "Duplicate", () => Duplicate(picks));
                 items.Item("trash-2", "Delete", () => Delete(picks));
+                items.Separator();
             }
+            items.Item("copy", "Copy names", () => model.CopyWorldText(string.Join(Environment.NewLine, picks.Select(pick => Describe(pick)?.Name).OfType<string>()), "names"));
         });
     }
 
-    private const string MoveByPointer = "Move with the pointer";
+    private static string MapIcon => MapsPanel.IconOf(ProjectFileKind.Map);
+
+    private static Avalonia.Media.IBrush MapInk => MapsPanel.InkOf(ProjectFileKind.Map);
 
     // What several placements picked are called together.
     private string Several => $"{Picks.Count:N0} objects";
@@ -439,8 +444,8 @@ internal sealed partial class WorldView : UserControl
     }
 
     /// <summary>
-    /// A picked placement's menu at a point of the view (mockup 5A), over the viewport: its name and where it's from,
-    /// then opening its model, its model's and map's files, and copying its name and coordinates.
+    /// A picked placement's menu at a point of the view, over the viewport: its name and where it's from, then opening its
+    /// model and its map to change, what's done to it, and what's seldom wanted of it in submenus.
     /// </summary>
     internal void OpenMenu(WorldPlacement placement, Point at, Rendering.WorldPick? picked = null)
     {
@@ -448,20 +453,30 @@ internal sealed partial class WorldView : UserControl
             return;
         OpenMenu(Viewport, at, placement.Name, placement.Detail, items =>
         {
-            AddModelItems(items, model, placement.Model);
-            items.Item("map", "Show map file in Files", () => model.ShowWorldFile(placement.Map!), placement.Map is not null);
-            items.Separator();
-            items.Item("copy", "Copy name", () => model.CopyWorldText(placement.Name, "name"));
-            items.Item("copy", "Copy coordinates", () => model.CopyWorldText(placement.Coordinates, "coordinates"));
+            WorldFile? file = placement.Model, map = placement.Map;
+            items.Item("box", "Open model", () => OpenModel(model, file!), file is not null);
             if (picked is not null && CanOpenMap(picked))
-                items.Item("map", "Open its map", () => OpenGameMap(picked.Node.Id.Map), maps!.FindGame(picked.Node.Id.Map) is null);
+                items.Item(MapIcon, "Edit YMAP", () => OpenGameMap(picked.Node.Id.Map), maps!.FindGame(picked.Node.Id.Map) is null, ink: MapInk);
+            items.Separator();
             if (picked is not null && (Own().Length > 0 || CanOpenMap(picked)))
             {
-                items.Separator();
-                items.Item("hh-place", MoveByPointer, StartMoving, key: "G G");
                 items.Item("hh-duplicate", "Duplicate", () => Duplicate([picked]));
                 items.Item("trash-2", "Delete", () => Delete([picked]));
+                items.Separator();
             }
+            items.Submenu("copy", "Copy", copies =>
+            {
+                copies.Item("copy", "Name", () => model.CopyWorldText(placement.Name, "name"));
+                copies.Item("copy", "Coordinates", () => model.CopyWorldText(placement.Coordinates, "coordinates"));
+            });
+            if (file is { Loose: true })
+                items.Item("external-link", "Show in Explorer", () => Reveal(file.Path, select: true));
+            else
+                items.Submenu("folder", "Show in Files", files =>
+                {
+                    files.Item("box", "Model", () => model.ShowWorldFile(file!), file is not null, Path.GetExtension(file?.Path) ?? "");
+                    files.Item(MapIcon, MapsPanel.NameOf(ProjectFileKind.Map), () => model.ShowWorldFile(map!), map is not null, Path.GetExtension(map?.Path) ?? "", MapInk);
+                }, file is not null || map is not null);
         });
     }
 
@@ -511,9 +526,22 @@ internal sealed partial class WorldView : UserControl
     {
         public void Separator() => rows.Children.Add(new RetroMenuSeparator());
 
-        public void Item(string icon, string text, Action action, bool enabled = true, string key = "")
+        // One with rows of its own, beside it.
+        public void Submenu(string icon, string text, Action<MenuItems> fill, bool enabled = true)
         {
-            var row = new PartsPanel.MenuRowItem(icon, text, key) { IsEnabled = enabled };
+            var row = new PartsPanel.MenuRowItem(icon, text, "", opens: true) { IsEnabled = enabled };
+            rows.Children.Add(row);
+            DropdownWindow.Cascade(rows, row, () =>
+            {
+                var body = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 150 };
+                fill(new MenuItems(body, close));
+                return body;
+            });
+        }
+
+        public void Item(string icon, string text, Action action, bool enabled = true, string key = "", Avalonia.Media.IBrush? ink = null)
+        {
+            var row = new PartsPanel.MenuRowItem(icon, text, key, ink: ink) { IsEnabled = enabled };
             row.Triggered += () =>
             {
                 close();
@@ -527,7 +555,7 @@ internal sealed partial class WorldView : UserControl
     private void OpenMenu(Control over, Point at, string name, string detail, Action<MenuItems> fill)
     {
         menu?.Close();
-        var items = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 280, Children = { MenuHeader(name, detail) } };
+        var items = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 220, Children = { MenuHeader(name, detail) } };
         var rows = new MenuItems(items, () => menu?.Close());
         rows.Separator();
         fill(rows);

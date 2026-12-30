@@ -41,7 +41,7 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
     // Marks them for the shader (World/world_instances.hlsl's instance_room): their light is an interior's.
     public override System.Numerics.Vector2? AmbientOf(WorldLodNode node) => IsInInterior(node) ? System.Numerics.Vector2.One : null;
 
-    public override string? PlacementDetail(WorldLodNode node) => Interiors.TryGetValue(node.Id, out int at) ? $"interior entity {at}" : null;
+    public override string? PlacementDetail(WorldLodNode node) => Interiors.ContainsKey(node.Id) ? "interior" : null;
 
     public override bool LoadsConcurrently => true;
 

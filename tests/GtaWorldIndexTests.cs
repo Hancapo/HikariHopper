@@ -185,7 +185,7 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.All(chairs, chair => Assert.Equal((true, true, armchair.Asset), (chair.Placed, index.IsInInterior(chair), chair.Asset)));
             Assert.Equal(new Vector3(101, 200, 30), chairs[1].Transform.Translation);
             Assert.Equal(.1f, index.AmbientOf(chairs[1])!.Value.X, 2);
-            Assert.Equal("interior entity 1", index.PlacementDetail(chairs[1]));
+            Assert.Equal("interior", index.PlacementDetail(chairs[1]));
             index.CloseInterior(inPlace);
             Assert.Null(index.AmbientOf(chairs[1]));
             Assert.Empty(index.OpenInterior(inPlace with { Hash = 1 }, 0xFFFFFFF0, ref next));
@@ -200,9 +200,8 @@ public sealed class GtaWorldIndexTests : IDisposable
             // beach itself before.
             uint[] standIns = [.. new[] { "v_65_main_ext", "v_65_main_ext2", "v_65_main_ext3_build" }.Select(name => new CommonFury.Hashing.Hash32(name).Value)];
             Assert.DoesNotContain(index.Lod.Nodes, node => standIns.Contains(node.Asset.Hash));
-            // The menu says where it is in its interior, not the placing map's entity of its number; a map's own entity
-            // is that.
-            Assert.Matches(@"^interior entity \d+$", index.PlacementDetail(armchair));
+            // The menu says it's an interior's.
+            Assert.Equal("interior", index.PlacementDetail(armchair));
             Assert.Null(index.PlacementDetail(placed));
             // The open water: water.xml's quads, each its own asset, with the game's water textures and watertune.xml's
             // values; the ocean's fog map read over the map by world position.

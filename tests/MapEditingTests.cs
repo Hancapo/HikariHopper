@@ -590,8 +590,8 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             world.OpenMenu(new WorldPlacement("prop_bin", "area", null, null, default), new Avalonia.Point(10, 10), Pick(3));
             PartsPanel.MenuRowItem[] items = [];
             TestWait.Until(() => (items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()]).Length > 0, "the menu's rows");
-            Assert.Equal("Copy coordinates, Open its map, Move with the pointer, Duplicate, Delete", string.Join(", ", items.Skip(4).Select(item => item.Text)));
-            items.Single(item => item.Text == "Open its map").Trigger();
+            Assert.Equal("Open model, Edit YMAP, Duplicate, Delete, Copy, Show in Files", string.Join(", ", items.Select(item => item.Text)));
+            items.Single(item => item.Text == "Edit YMAP").Trigger();
             TestWait.Pump(50);
             EditedMap area = Assert.Single(maps.Maps);
             Assert.True(world.MapsPanel.IsVisible);
@@ -1787,9 +1787,9 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             world.OpenMenu(new Avalonia.Point(10, 10));
             PartsPanel.MenuRowItem[] items = [];
             TestWait.Until(() => (items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()]).Length > 0, "the menu's rows");
-            Assert.Equal("Copy names, Open their maps, Move with the pointer, Duplicate, Delete", string.Join(", ", items.Select(item => item.Text)));
+            Assert.Equal("Duplicate, Delete, Copy names", string.Join(", ", items.Select(item => item.Text)));
             Assert.Contains("in 2 maps", world.Menu!.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
-            items[4].Trigger();
+            items[1].Trigger();
             Assert.Equal((2, 0), (park.Objects.Count, street.Objects.Count));
             maps.Close(street);
             maps.Close(park);

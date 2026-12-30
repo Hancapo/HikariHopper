@@ -527,8 +527,8 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     public virtual bool IsMovable(WorldLodNode node) => false;
 
     /// <summary>
-    /// Where in its map a placement is, as the right-click menu says it (after the map's name), for one that isn't simply
-    /// the map's entity of its number (a GTA V interior's); null for those that are.
+    /// What a placement is in its map, as the right-click menu says it (after the map's name), for one that isn't simply
+    /// one of the map's entities (a GTA V interior's); null for those that are.
     /// </summary>
     public virtual string? PlacementDetail(WorldLodNode node) => null;
 

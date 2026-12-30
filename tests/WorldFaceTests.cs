@@ -874,7 +874,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         tab.ShowWorld();
         TestWait.Pump(50);
         WorldView world = Find<WorkspaceView>(window).World!;
-        var placement = new WorldPlacement("val_bank", "val_02__strm_0.ymap · entity 50", null,
+        var placement = new WorldPlacement("val_bank", "val_02__strm_0.ymap", null,
             new WorldFile("x64/val_02__strm_0.ymap", 3), new System.Numerics.Vector3(-306.42f, 771.15f, 120.61f));
         world.OpenMenu(placement, new Avalonia.Point(200, 150));
         // Where it was asked for in the view, which is beside the project's panel.
@@ -883,26 +883,30 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.NotNull(world.Menu);
         List<TextBlock> texts = [.. world.Menu!.GetVisualDescendants().OfType<TextBlock>()];
         Assert.Equal("val_bank", texts[0].Text);
-        Assert.Equal("val_02__strm_0.ymap · entity 50", texts[1].Text);
+        Assert.Equal("val_02__strm_0.ymap", texts[1].Text);
         List<PartsPanel.MenuRowItem> items = [.. world.Menu.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
-        Assert.Equal(["Open model", "Show model in Files", "Show map file in Files", "Copy name", "Copy coordinates"], items.Select(item => item.Text));
+        Assert.Equal(["Open model", "Copy", "Show in Files"], items.Select(item => item.Text));
         // Its model wasn't found: what needs it is off.
         Assert.False(items[0].IsEnabled);
-        Assert.False(items[1].IsEnabled);
-        Assert.True(items[2].IsEnabled);
+        List<PartsPanel.MenuRowItem> Under(string text)
+        {
+            items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
+            items.Single(item => item.Text == text).Trigger();
+            TestWait.Pump(50);
+            return [.. world.Menu!.Beside!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
+        }
+        Assert.Equal([("Model", false, ""), ("Map Data", true, ".ymap")], Under("Show in Files").Select(item => (item.Text, item.IsEnabled, item.Shortcut)));
 
         world.OpenMenu(placement, new Avalonia.Point(200, 150));
         TestWait.Pump(50);
-        items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
-        items[4].Trigger();
+        Under("Copy")[1].Trigger();
         Assert.Equal("-306.42, 771.15, 120.61", Clipboard.Text);
         Assert.Null(world.Menu);
 
         // The map file shown in its folder, selected; Back returns to the world.
         world.OpenMenu(placement, new Avalonia.Point(200, 150));
         TestWait.Pump(50);
-        items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
-        items[2].Trigger();
+        Under("Show in Files")[1].Trigger();
         Settle([tab]);
         Assert.False(tab.InWorld);
         Assert.Equal(["val_02__strm_0.ymap"], tab.EntriesModel.Where(item => item.Selected).Select(item => item.Name));
