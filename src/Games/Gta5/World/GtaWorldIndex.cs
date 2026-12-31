@@ -445,7 +445,7 @@ internal sealed class GtaWorldIndex : WorldIndex
         GtaProjectAssets? project, ReadOnlySpan<byte> data, bool moves, WorldLayout? upload)
     {
         // Only the upload path finishes reading the geometry here. An editable scene can rebuild itself later.
-        using var resource = upload is null ? null : new FiveFury.Drawables.DrawableResource(data);
+        using var resource = upload is null ? null : new StreamingResource(data);
         Yft? fragment = type == GameFileType.Yft ? resource?.ReadYft() ?? Yft.Read(data, mode: ResourceReadMode.Transient) : null;
         IReadOnlyList<SceneModel> models = type switch
         {
@@ -600,7 +600,8 @@ internal sealed class GtaWorldIndex : WorldIndex
             IReadOnlyList<DictionaryTexture> dictionary;
             try
             {
-                dictionary = Gta5Textures.Of(FiveFury.Ytd.Ytd.Read(mods ?? lent!.Value.Bytes.AsSpan(0, lent.Value.Length), mode: ResourceReadMode.Transient).Dictionary);
+                using var resource = new StreamingResource(mods ?? lent!.Value.Bytes.AsSpan(0, lent.Value.Length));
+                dictionary = Gta5Textures.Of(resource.ReadYtd().Dictionary);
             }
             finally
             {

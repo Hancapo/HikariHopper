@@ -314,7 +314,7 @@ public sealed class WorldMemoryTests
 
     private static WorldAsset PreparedTriangle()
     {
-        using var resource = new FiveFury.Drawables.DrawableResource(TestDrawables.Triangle());
+        using var resource = new FiveFury.Resources.StreamingResource(TestDrawables.Triangle());
         var drawable = resource.ReadYdr().Drawable;
         var layout = new WorldLayout();
         var scene = GtaScene.Build([new SceneModel("triangle", drawable, Matrix4x4.Identity)], TextureLookup.None, viewer: false, upload: layout);
