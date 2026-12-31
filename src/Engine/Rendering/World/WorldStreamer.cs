@@ -209,6 +209,13 @@ internal sealed class WorldStreamer : IDisposable
     /// <summary>The plants expanded and shown.</summary>
     public int GrassInstances { get; private set; }
 
+    /// <summary>The weather the world is shown in (<see cref="WorldEnvironment.Weather"/>): it changes as soon as it's read.</summary>
+    public string? Weather
+    {
+        get => environment.Weather;
+        set => environment.Weather = value;
+    }
+
     /// <summary>What it says in the status bar: the placements drawn, and what's streamed in.</summary>
     public string Status { get; private set; } = "";
 
@@ -385,7 +392,11 @@ internal sealed class WorldStreamer : IDisposable
         Apply(viewport);
         // The timecycle at the camera's place, every frame as the game works it out; the view takes it only where it changed.
         // A world without them (RDR2's) has GLOBAL's alone, whatever world the view showed before.
-        viewport.SetTimecyclePlace(index.PlaceTimecycle(viewport.Camera, viewport.Aspect, viewport.Hours, place) ? place : null);
+        bool placed = index.PlaceTimecycle(viewport.Camera, viewport.Aspect, viewport.Hours, place);
+        if (!placed)
+            place.Clear();
+        place.Weather = environment.WeatherLight;
+        viewport.SetTimecyclePlace(placed || place.Weather is not null ? place : null);
         // What the game draws around the world as soon as it's read; the cut's lights again once their coronas can be drawn.
         if (environment.Update(viewport, hours) && lightDisplay is var (display, eye, hour))
             BindLights(viewport, display, eye, hour, viewport.WorldReadyRevision);

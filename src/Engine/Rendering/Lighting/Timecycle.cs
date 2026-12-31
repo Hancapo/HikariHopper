@@ -88,7 +88,12 @@ internal static class Timecycle
     /// to blend over it by place; none goes back to the copy. The keyframes are kept as the game keeps them, at half
     /// precision. Views pick it up the next time they set their hour.
     /// </summary>
-    internal static void Use(IReadOnlyDictionary<string, float[]>? weather, IReadOnlyDictionary<string, float[]>? region = null)
+    internal static void Use(IReadOnlyDictionary<string, float[]>? weather, IReadOnlyDictionary<string, float[]>? region = null) =>
+        (Values, Region) = Prepare(weather, region);
+
+    /// <summary>A weather's regions as they're kept: over the app's copy, at half precision.</summary>
+    internal static (Dictionary<string, float[]> Values, Dictionary<string, float[]>? Region) Prepare(IReadOnlyDictionary<string, float[]>? weather,
+        IReadOnlyDictionary<string, float[]>? region)
     {
         var values = new Dictionary<string, float[]>(Kept);
         foreach (var (name, keyframes) in weather ?? new Dictionary<string, float[]>())
@@ -102,7 +107,7 @@ internal static class Timecycle
                 if (keyframes.Length == Hours.Length)
                     regionValues[name] = Half(keyframes);
         }
-        (Values, Region) = (values, regionValues);
+        return (values, regionValues);
     }
 
     /// <summary>
@@ -163,8 +168,8 @@ internal static class Timecycle
     {
         TimecycleSample sample = Sample(hours);
         var (index, next, t) = sample;
-        Dictionary<string, float[]> values = Values;
-        Dictionary<string, float[]>? region = Region;
+        Dictionary<string, float[]> values = place?.Weather?.Values ?? Values;
+        Dictionary<string, float[]>? region = place?.Weather is { } weather ? weather.Region : Region;
         float strength = place?.Region ?? 0;
         Dictionary<string, float> resolved = frame.Values;
         if (!ReferenceEquals(frame.Source, values))

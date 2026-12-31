@@ -26,12 +26,15 @@ internal sealed record GameWeatherWater(float WindMin, float WindMax, float Ripp
     public (float Amplitude, float WindScale, float Min, float Max) ShoreWaves { get; init; } = (1.8f, .7f, .2f, 1.5f);
 
     /// <summary>How strongly the ocean swells for the wind, as the game sets it, before the deep ocean's scale.</summary>
-    public float OceanWaveMult => Math.Clamp(OceanWaves.Amplitude + (OceanWaves.Amplitude * Wind - OceanWaves.Amplitude) * OceanWaves.WindScale,
+    public float OceanWaveMult => Clamp(OceanWaves.Amplitude + (OceanWaves.Amplitude * Wind - OceanWaves.Amplitude) * OceanWaves.WindScale,
         OceanWaves.Min, OceanWaves.Max);
 
     /// <summary>How strongly the shore's waves push for the wind, as the game sets it.</summary>
-    public float ShoreWaveMult => Math.Clamp(ShoreWaves.Amplitude + (ShoreWaves.Amplitude * Wind - ShoreWaves.Amplitude) * ShoreWaves.WindScale,
+    public float ShoreWaveMult => Clamp(ShoreWaves.Amplitude + (ShoreWaves.Amplitude * Wind - ShoreWaves.Amplitude) * ShoreWaves.WindScale,
         ShoreWaves.Min, ShoreWaves.Max);
+
+    // The game's: kept under the most even where the least is over it, as rain's shore waves have them (2 to 1.5).
+    private static float Clamp(float value, float least, float most) => MathF.Min(MathF.Max(value, least), most);
 
     private static readonly (string Archive, string Path)[] Places =
         [("update/update.rpf", "common/data/levels/gta5/weather.xml"), ("common.rpf", "data/levels/gta5/weather.xml")];
@@ -43,7 +46,7 @@ internal sealed record GameWeatherWater(float WindMin, float WindMax, float Ripp
     /// The ripples' bumpiness, as the game sets it by the wind: from the weather's bumpiness towards it scaled by the
     /// wind, by the wind scale, kept between the weather's least and most.
     /// </summary>
-    public float Bumpiness => Math.Clamp(RippleBumpiness + (RippleBumpiness * Wind - RippleBumpiness) * RippleBumpinessWindScale,
+    public float Bumpiness => Clamp(RippleBumpiness + (RippleBumpiness * Wind - RippleBumpiness) * RippleBumpinessWindScale,
         RippleMinBumpiness, RippleMaxBumpiness);
 
     /// <summary>A weather type's water from the game's weather.xml; null when it can't be read or has no such type.</summary>

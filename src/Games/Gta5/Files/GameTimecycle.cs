@@ -58,6 +58,20 @@ internal sealed class GameTimecycle
     /// <summary>Forgets every shared instance; for tests.</summary>
     internal static void ForgetAll() => Shared.Clear();
 
+    /// <summary>The regions of a weather's file (<c>w_rain.xml</c>), GLOBAL first; null when it can't be read.</summary>
+    public static IReadOnlyList<(string Name, Dictionary<string, float[]> Fields)>? ReadWeather(LoadedGame game, string file)
+    {
+        try
+        {
+            return ReadText(game, file) is { } text ? TimecycleXml.ParseRegions(text) : null;
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or XmlException or UnauthorizedAccessException
+            or NotSupportedException or ArgumentException or EndOfStreamException)
+        {
+            return null;
+        }
+    }
+
     private static GameTimecycle? Read(LoadedGame game)
     {
         try

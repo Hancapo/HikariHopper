@@ -247,6 +247,15 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.Equal(0, sky.Indices.Length % 3);
             Assert.InRange(sky.Vertices.Chunk(7).Max(vertex => new Vector3(vertex[0], vertex[1], vertex[2]).Length()), .99f, 1.01f);
             Assert.All(new[] { sky.Noise, sky.HighDetail, sky.Dither, sky.Stars, sky.Moon }, Assert.NotNull);
+            // Its weathers: the light, clouds, wind and water of each, whatever the game's file says of them.
+            Assert.Equal("EXTRASUNNY", index.Weather!.Id);
+            Assert.True(index.Weathers.Count >= 14, $"{index.Weathers.Count} weathers");
+            foreach (WorldWeather weathered in index.Weathers)
+            {
+                GtaWeather given = index.LoadWeather(weathered.Id)!;
+                Assert.True(given is { Light: not null, Hats.Layers.Length: > 0, Water: not null }, weathered.Id);
+                Assert.True(float.IsFinite(given.Water!.Bumpiness + given.Water.OceanWaveMult + given.Water.ShoreWaveMult), weathered.Id);
+            }
             // Every object its maps can place, by name: a bench placed all over, and what no map of the base game places.
             Assert.True(index.Objects.Count > 40_000, $"{index.Objects.Count} objects");
             Assert.Equal(index.Objects.OrderBy(placeable => placeable.Name, StringComparer.Ordinal), index.Objects);

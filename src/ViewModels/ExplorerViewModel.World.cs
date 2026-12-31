@@ -324,6 +324,18 @@ public sealed partial class ExplorerViewModel
         OnPropertyChanged(nameof(WorldHours));
     }
 
+    /// <summary>The weather the tab's world is in, by its name in the game's files; null for the one a world starts with.</summary>
+    public string? WorldWeather { get; private set; }
+
+    /// <summary>Puts the world in another of its game's weathers.</summary>
+    public void SetWorldWeather(string? id)
+    {
+        if (WorldWeather == id)
+            return;
+        WorldWeather = id;
+        OnPropertyChanged(nameof(WorldWeather));
+    }
+
     /// <summary>What the world shows, as the status bar says it on the World side.</summary>
     public string WorldStatus => worldStatus;
 

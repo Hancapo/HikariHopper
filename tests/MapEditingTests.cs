@@ -672,6 +672,12 @@ public sealed partial class MapEditingTests : ExplorerTestBase
     {
         public WorldConnector[] Ends { get; init; } = [];
 
+        public override IReadOnlyList<WorldWeather> Weathers => Skies;
+
+        public override WorldWeather? Weather => Skies.FirstOrDefault();
+
+        public IReadOnlyList<WorldWeather> Skies { get; init; } = [];
+
         public Dictionary<uint, byte[]> Maps { get; } = [];
 
         public override GameModule Module => GameCatalog.Modules[0];

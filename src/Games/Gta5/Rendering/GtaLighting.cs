@@ -123,7 +123,8 @@ internal sealed partial class GtaLighting : GameLighting
     {
         TimecycleLight cycle = renderer.Cycle;
         block[0] = new Vector4(cycle.OcclusionProp, cycle.OcclusionVehicle, cycle.OcclusionPed, cycle.PedRim);
-        block[1] = new Vector4(cycle.WaterSpecular, cycle.WaterFogLight, 0, 0);
+        (float ripples, float still) = Gta?.OceanBumps ?? default;
+        block[1] = new Vector4(cycle.WaterSpecular, cycle.WaterFogLight, ripples, still);
         // With the timecycle's light_ambient_bake_ramp (gBakeAdjust), and what the game's alpha pass keeps of the sun
         // (one less cloud_shadow_opacity: forward surfaces have no cloud shadow of their own).
         block[2] = new Vector4(cycle.ArtificialDown, cycle.BakeRamp);

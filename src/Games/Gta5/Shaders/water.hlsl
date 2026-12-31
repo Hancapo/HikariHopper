@@ -144,6 +144,12 @@ float4 water_flow_params()
 // edges (or, in detail, the wave bump over a finer copy of itself), then the two drifting static bumps.
 float3 water_ocean_bump(float2 world, float scale, float static_strength, float bumpiness, bool detail)
 {
+    // Another weather's than the one the material is made for.
+    float2 weather = gta_water_light().zw;
+    if (weather.x > 0.0) {
+        bumpiness = weather.x;
+        static_strength = weather.y;
+    }
     float2 wave_uv = world * scale;
     float2 bump = (float2)0;
     if (detail) {

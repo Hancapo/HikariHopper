@@ -62,6 +62,14 @@ internal sealed partial class WorldView
         Properties.DeleteRequested += () => Delete(Picks);
         Properties.ParentRequested += SelectParent;
         Properties.Left += Viewport.FocusViewport;
+        Properties.World.Picked += weather => bridge?.SetWorldWeather(weather.Id);
+    }
+
+    // The tab's weather, in the world shown and in the panel.
+    private void ShowWeather()
+    {
+        streamer?.Weather = bridge?.WorldWeather;
+        ShowProperties();
     }
 
     // ---------------- What's shown ----------------
@@ -77,6 +85,8 @@ internal sealed partial class WorldView
                 Properties.Show(within, part, maps.NameOf(part), fields);
             else if (carried is null && MapsPanel.PickedMap is { } picked && maps.Maps.Contains(picked) && SheetOf(picked) is { } sheet)
                 Properties.Show(picked, sheet);
+            else if (carried is null && streamed is { Weathers.Count: > 0 } world)
+                Properties.Show(bridge?.GameEdition ?? "", world.Weathers, bridge?.WorldWeather ?? world.Weather?.Id);
             else
                 Properties.Show(null);
             return;

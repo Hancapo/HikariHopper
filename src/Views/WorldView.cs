@@ -611,6 +611,7 @@ internal sealed partial class WorldView : UserControl
             Viewport.SetTime(bridge.WorldHours);
         }
         Refresh();
+        ShowWeather();
     }
 
     private void OnBridgePropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -632,6 +633,9 @@ internal sealed partial class WorldView : UserControl
                 break;
             case nameof(ExplorerViewModel.WorldHours):
                 Viewport.SetTime(bridge!.WorldHours);
+                break;
+            case nameof(ExplorerViewModel.WorldWeather):
+                ShowWeather();
                 break;
         }
     }
@@ -1059,7 +1063,7 @@ internal sealed partial class WorldView : UserControl
         grabbed = [];
         // What it may keep sized by the GPU's memory budget now: a smaller GPU keeps less than the 4 GB a large one does.
         if (index is not null)
-            streamer = new WorldStreamer(index, WorldStreamer.ResidenceFor(Rendering.GpuDevice.Made?.Adapter.LocalMemoryBudget() ?? 0));
+            streamer = new WorldStreamer(index, WorldStreamer.ResidenceFor(Rendering.GpuDevice.Made?.Adapter.LocalMemoryBudget() ?? 0)) { Weather = bridge?.WorldWeather };
         ShowMapsOf(index is null ? null : bridge?.Maps);
     }
 
