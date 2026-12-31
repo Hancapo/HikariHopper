@@ -25,6 +25,9 @@ internal readonly record struct TimecycleRoom(TimecycleModifier? Primary, Timecy
 /// </summary>
 internal sealed class TimecyclePlace
 {
+    /// <summary>The weather the world is shown in; none for the timecycle every view is lit with.</summary>
+    public TimecycleWeather? Weather { get; set; }
+
     /// <summary>The strength of the weather's second region, 0 to 1.</summary>
     public float Region { get; set; }
 
@@ -45,13 +48,13 @@ internal sealed class TimecyclePlace
 
     public bool NoSun { get; set; }
 
-    /// <summary>Whether this is GLOBAL alone: no region, no modifier and no room.</summary>
-    public bool IsGlobal => Region <= 0 && Modifiers.Count == 0 && Rooms.Count == 0;
+    /// <summary>Whether this is GLOBAL alone: no weather of its own, no region, no modifier and no room.</summary>
+    public bool IsGlobal => Weather is null && Region <= 0 && Modifiers.Count == 0 && Rooms.Count == 0;
 
     /// <summary>Whether <paramref name="other"/> is the same place to the timecycle.</summary>
     public bool Matches(TimecyclePlace other)
     {
-        if (Region != other.Region || Rooms.Count != other.Rooms.Count || InRoom != other.InRoom || NoSun != other.NoSun)
+        if (Weather != other.Weather || Region != other.Region || Rooms.Count != other.Rooms.Count || InRoom != other.InRoom || NoSun != other.NoSun)
             return false;
         for (int i = 0; i < Rooms.Count; i++)
             if (!Rooms[i].Same(other.Rooms[i]) || Rooms[i].Strength != other.Rooms[i].Strength || Rooms[i].Weight != other.Rooms[i].Weight)
@@ -76,7 +79,7 @@ internal sealed class TimecyclePlace
     /// </summary>
     public float Distance(TimecyclePlace other)
     {
-        if (Modifiers.Count != other.Modifiers.Count || Rooms.Count != other.Rooms.Count || InRoom != other.InRoom || NoSun != other.NoSun)
+        if (Weather != other.Weather || Modifiers.Count != other.Modifiers.Count || Rooms.Count != other.Rooms.Count || InRoom != other.InRoom || NoSun != other.NoSun)
             return 1;
         float distance = MathF.Abs(Region - other.Region);
         for (int i = 0; i < Modifiers.Count; i++)
@@ -96,7 +99,7 @@ internal sealed class TimecyclePlace
 
     public void CopyFrom(TimecyclePlace other)
     {
-        Region = other.Region;
+        (Weather, Region) = (other.Weather, other.Region);
         Modifiers.Clear();
         Modifiers.AddRange(other.Modifiers);
         Rooms.Clear();
@@ -108,7 +111,7 @@ internal sealed class TimecyclePlace
 
     public void Clear()
     {
-        Region = 0;
+        (Weather, Region) = (null, 0);
         Modifiers.Clear();
         ClearRooms();
     }

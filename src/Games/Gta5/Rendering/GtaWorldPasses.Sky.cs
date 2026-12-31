@@ -1,4 +1,5 @@
 using System.Numerics;
+using HikariHopper.Games.Gta5.Files;
 using HikariHopper.Gpu;
 using HikariHopper.Textures;
 using Buffer = HikariHopper.Gpu.Buffer;
@@ -148,6 +149,27 @@ internal sealed partial class GtaWorldPasses
             skyDome = skyMoon = skySun = skyCover = skyPerlin = null;
     }
 
+    /// <summary>
+    /// The water under a weather other than the one the world starts with: how bumpy its ripples and its two drifting
+    /// bumps leave the ocean, which its materials have for the starting one; none for that.
+    /// </summary>
+    internal (float Ripples, float Static) OceanBumps { get; private set; }
+
+    /// <summary>
+    /// Has the water move by this weather's wind (its ripples, waves and foam), and the ocean as bumpy as it leaves it;
+    /// <paramref name="starting"/> for the one the world starts with, which the ocean's materials are made for.
+    /// </summary>
+    internal void SetWorldWeather(GameWeatherWater water, bool starting)
+    {
+        OceanBumps = starting ? default : (water.Bumpiness, water.OceanBumpiness);
+        if (worldSky is { } sky)
+            worldSky = sky with
+            {
+                Ripples = (water.RippleSpeed, water.RippleVelocityTransfer, water.RippleDisturb),
+                Waves = sky.Waves is { } waves ? waves with { Weather = water } : null,
+            };
+    }
+
     /// <summary>Shows this sky behind the world, in place of any before; null shows none (the backdrop again).</summary>
     public void ShowWorldSky(GtaSkyDome? dome)
     {
@@ -253,6 +275,7 @@ internal sealed partial class GtaWorldPasses
         if (worldSky is not { } sky)
             return;
         worldSky = null;
+        OceanBumps = default;
         Lighting.ClearWorldFog();
         sky.Vertices.Destroy();
         sky.Indices.Destroy();

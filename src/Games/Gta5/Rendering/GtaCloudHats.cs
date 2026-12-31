@@ -264,13 +264,15 @@ internal sealed record GtaCloudHats(CloudHatDefinition Hat, GtaCloudHatLayer[] L
             direction);
     }
 
-    private float MeanWind => WindMin + (WindMax - WindMin) * WindInterp;
+    private float MeanWind => Mean(WindMin, WindMax);
+
+    private static float Mean(float least, float most) => least + (most - least) * WindInterp;
 
     // How much of the weather's wind there is down among the buildings.
     private const float WindOnGround = .4f;
 
-    /// <summary>The weather's wind near the ground, in metres a second.</summary>
-    internal float WindSpeed => MeanWind * WindSpeedMax * WindOnGround;
+    /// <summary>A weather's wind near the ground, in metres a second, from its lightest and its strongest.</summary>
+    internal static float GroundWind(float least, float most) => Mean(least, most) * WindSpeedMax * WindOnGround;
 
     /// <summary>
     /// How strongly the wind scrolls the hats' texture layers for a camera at <paramref name="height"/>

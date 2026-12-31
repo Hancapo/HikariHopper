@@ -542,6 +542,12 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     /// </summary>
     public virtual string? PlacementDetail(WorldLodNode node) => null;
 
+    /// <summary>The weathers its world can be shown in, in the game's order; none for a game that shows it in one.</summary>
+    public virtual IReadOnlyList<WorldWeather> Weathers => [];
+
+    /// <summary>The one of them it's shown in to begin with.</summary>
+    public virtual WorldWeather? Weather => null;
+
     /// <summary>
     /// What the game draws around its world (its sky, and what it draws over it), which starts reading it from the game's
     /// files: one for each streaming of the world.

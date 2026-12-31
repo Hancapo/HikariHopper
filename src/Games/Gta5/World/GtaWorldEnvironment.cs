@@ -34,17 +34,43 @@ internal sealed class GtaWorldEnvironment : WorldEnvironment
     private IReadOnlyList<Vector3> movedFrom = [];
     private Vector2 lodMultipliers = new(float.NaN);
 
+    // The weathers asked for, each read once, and what the view was last given: the clouds, and the passes and weather its
+    // water is set for.
+    private readonly GtaWorldIndex index;
+    private readonly Dictionary<string, Task<GtaWeather?>> weathers = new(StringComparer.OrdinalIgnoreCase);
+    private string? weather;
+    private GtaCloudHats? hatsShown;
+    private (GtaWorldPasses Passes, GtaWeather? Weather)? watered;
+    // The one shown: the last asked for that's read. None for the one the world starts with.
+    private GtaWeather? shown;
+
     public GtaWorldEnvironment(GtaWorldIndex index)
     {
+        this.index = index;
         sky = Task.Run(index.LoadSky);
         lensFlare = Task.Run(index.LoadLensFlare);
         cloudHats = Task.Run(index.LoadCloudHats);
         coronas = Task.Run(index.LoadCoronas);
     }
 
-    public override bool Reading => !sky.IsCompleted || !lensFlare.IsCompleted || !cloudHats.IsCompleted;
+    public override bool Reading => !sky.IsCompleted || !lensFlare.IsCompleted || !cloudHats.IsCompleted || Asked is { IsCompleted: false };
 
-    public override Task Read => Task.WhenAll(sky, lensFlare, cloudHats, coronas);
+    public override Task Read => Task.WhenAll([sky, lensFlare, cloudHats, coronas, .. weathers.Values]);
+
+    public override string? Weather
+    {
+        get => weather;
+        set
+        {
+            weather = value is null || string.Equals(value, index.Weather?.Id, StringComparison.OrdinalIgnoreCase) ? null : value;
+            if (weather is not null && !weathers.ContainsKey(weather))
+                weathers[weather] = Task.Run(() => index.LoadWeather(value!));
+        }
+    }
+
+    public override TimecycleWeather? WeatherLight => shown?.Light;
+
+    private Task<GtaWeather?>? Asked => weather is null ? null : weathers[weather];
 
     public override bool DrawsCoronas => coronas.IsCompletedSuccessfully && coronas.Result is not null;
 
@@ -55,17 +81,38 @@ internal sealed class GtaWorldEnvironment : WorldEnvironment
         if (viewport.WorldPasses is not GtaWorldPasses passes)
             viewport.ShowWorldPasses(passes = new GtaWorldPasses(viewport));
         if (sky.IsCompletedSuccessfully && sky.Result is { } dome && !passes.HasWorldSky)
+        {
             passes.ShowWorldSky(dome);
+            watered = null;
+        }
         if (lensFlare.IsCompletedSuccessfully && lensFlare.Result is { } flare && !passes.HasWorldLensFlare)
             passes.ShowWorldLensFlare(flare);
-        if (cloudHats.IsCompletedSuccessfully && cloudHats.Result is { } hats && !passes.HasWorldCloudHats)
-        {
-            passes.ShowWorldCloudHats(hats);
-            viewport.WorldWind = ClothWind.Heading * hats.WindSpeed;
-        }
+        ShowWeather(passes, viewport);
         bool bindAgain = UpdateCoronas(passes, viewport, hours);
         UpdateLodLights(viewport, hours);
         return bindAgain;
+    }
+
+    // The weather asked for once it's read, whole: until then the one before stays. Its light is taken with the camera's
+    // place (WeatherLight).
+    private void ShowWeather(GtaWorldPasses passes, ViewportRenderer viewport)
+    {
+        if (Asked is not { } asked)
+            shown = null;
+        else if (asked.IsCompleted)
+            shown = asked.IsCompletedSuccessfully ? asked.Result : null;
+        GtaCloudHats? hats = shown is not null ? shown.Hats : cloudHats.IsCompletedSuccessfully ? cloudHats.Result : null;
+        if (hats != hatsShown || hats is not null && !passes.HasWorldCloudHats)
+        {
+            passes.ShowWorldCloudHats(hats);
+            hatsShown = hats;
+        }
+        if (passes.HasWorldSky && watered != (passes, shown) && (shown?.Water ?? index.StartingWater) is { } water)
+        {
+            passes.SetWorldWeather(water, starting: shown?.Water is null);
+            viewport.WorldWind = ClothWind.Heading * GtaCloudHats.GroundWind(water.WindMin, water.WindMax);
+            watered = (passes, shown);
+        }
     }
 
     public override void LightsBound(WorldLightBinding lighting)

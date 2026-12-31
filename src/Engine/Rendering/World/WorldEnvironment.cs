@@ -1,4 +1,5 @@
 using System.Numerics;
+using HikariHopper.Core;
 
 namespace HikariHopper.Rendering.World;
 
@@ -20,6 +21,12 @@ internal abstract class WorldEnvironment
 
     /// <summary>Whether the cut's lights are to be bound with their coronas: once it can draw them.</summary>
     public virtual bool DrawsCoronas => false;
+
+    /// <summary>The weather it's shown in, by its name in the game's files; null for the one it starts with (<see cref="WorldIndex.Weather"/>).</summary>
+    public virtual string? Weather { get; set; }
+
+    /// <summary>The light of its weather, once it's read; null for the timecycle every view is lit with.</summary>
+    public virtual TimecycleWeather? WeatherLight => null;
 
     /// <summary>For worlds with independent light placements. Null uses the lights attached to the visible models.</summary>
     public virtual IReadOnlyList<LocalLight>? LightsNear(Vector3 eye) => null;

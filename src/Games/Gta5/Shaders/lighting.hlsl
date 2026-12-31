@@ -12,7 +12,8 @@ float4 gta_occlusion()
     return light.game[GTA_LIGHT];
 }
 
-// The ocean's specular intensity (water_specular_intensity) and the timecycle's water_foglight.
+// The ocean's specular intensity (water_specular_intensity) and the timecycle's water_foglight; then how much the
+// weather's ripples and its static bumps bend the ocean, nought where its materials say.
 float4 gta_water_light()
 {
     return light.game[GTA_LIGHT + 1u];

@@ -80,7 +80,7 @@ internal sealed record ObjectSheet(string Name, string Where, IReadOnlyDictionar
 /// it and deleting it; where it stands, how it's turned and scaled; its levels of detail and the light it takes; and
 /// folded away, its flags and extensions. A number is dragged sideways or typed, Tab going to the next one. With several
 /// selected a number is shown when they share it, and typed, it's all of theirs. With none, a map picked in the
-/// project's tree is shown (<see cref="Map"/>).
+/// project's tree is shown (<see cref="Map"/>), or the world itself (<see cref="World"/>).
 /// </summary>
 internal sealed class ObjectProperties : Border
 {
@@ -124,6 +124,7 @@ internal sealed class ObjectProperties : Border
         AutomationProperties.SetName(this, "Inspector");
         Map.Left += () => Left?.Invoke();
         Part.Left += () => Left?.Invoke();
+        World.Left += () => Left?.Invoke();
 
         Frame = Button("Go to it", () => FrameRequested?.Invoke());
         Copy = Button("Duplicate", () => CopyRequested?.Invoke());
@@ -216,7 +217,8 @@ internal sealed class ObjectProperties : Border
         body = new DockPanel { Children = { header, scroller } };
         none = Text("Select an object or a map to see and change what it has.");
         none.Margin = new Thickness(14, 14);
-        Child = new Panel { Children = { body, Map, Part, none } };
+        World.IsVisible = false;
+        Child = new Panel { Children = { body, Map, Part, World, none } };
 
         // Tab goes on to the next number, open to type over; Enter and Escape give the keyboard back to the world.
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
@@ -272,6 +274,9 @@ internal sealed class ObjectProperties : Border
 
     /// <summary>What's shown of something in a map that isn't an object, with that picked.</summary>
     internal PartProperties Part { get; } = new();
+
+    /// <summary>What's shown of the world itself, with nothing picked, for a game whose world has weathers.</summary>
+    internal WorldProperties World { get; } = new();
 
     /// <summary>The tints it can take: not shown when there's nothing to choose.</summary>
     internal TintBoxes Tint { get; } = new() { Margin = new Thickness(-3, 3, -3, 0) };
@@ -397,6 +402,14 @@ internal sealed class ObjectProperties : Border
         (Part.IsVisible, none.IsVisible) = (true, false);
     }
 
+    /// <summary>Shows the world itself, in one of its weathers.</summary>
+    public void Show(string edition, IReadOnlyList<WorldWeather> weathers, string? now)
+    {
+        Show(null);
+        World.Show(edition, weathers, now);
+        (World.IsVisible, none.IsVisible) = (true, false);
+    }
+
     /// <summary>Shows an object, or several; none says what to pick.</summary>
     public void Show(ObjectSheet? sheet)
     {
@@ -407,7 +420,7 @@ internal sealed class ObjectProperties : Border
             Part.Show(null, null);
         }
         body.IsVisible = sheet is not null;
-        Map.IsVisible = Part.IsVisible = false;
+        Map.IsVisible = Part.IsVisible = World.IsVisible = false;
         none.IsVisible = sheet is null;
         if (sheet is null)
             return;

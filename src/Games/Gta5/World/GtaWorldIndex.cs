@@ -36,16 +36,40 @@ internal sealed class GtaWorldIndex : WorldIndex
     private GtaWorldIndex(string root, int mapCount, WorldLodGraph lod, GameInstallation game, Dictionary<WorldEntityId, Vector2> ambients,
         Dictionary<WorldEntityId, (int Set, int Entity)> interiorEntities, GtaWorldWater water, VisualSettings? visuals, GameClouds? clouds,
         Rendering.TimecycleZones? zones, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> scales, IReadOnlyList<WorldLevel> levels,
-        IReadOnlyList<WorldObject> objects, GtaInteriors? rooms, IReadOnlyDictionary<WorldAssetKey, WorldMovingObject> moving, string fingerprint)
+        IReadOnlyList<WorldObject> objects, GtaInteriors? rooms, IReadOnlyDictionary<WorldAssetKey, WorldMovingObject> moving, string fingerprint, LoadedGame loaded)
         : base(root, mapCount, lod)
     {
         (Game, this.ambients, this.interiorEntities, this.water, this.visuals, this.clouds, TimecycleZones, this.scales, Levels, Objects, this.rooms, this.moving, Fingerprint) =
             (game, ambients, interiorEntities, water, visuals, clouds, zones, scales, levels, objects, rooms, moving, fingerprint);
         gameRooms = rooms;
+        this.loaded = loaded;
+        weathers = GameWeather.Read(loaded);
+        Weathers = [.. weathers.Select(weather => weather.Weather)];
         foreach (WorldLodNode node in lod.Nodes)
             if ((node.ArchetypeFlags & (ulong)ArchetypeFlags.IsTree) != 0)
                 trees.Add(node.Asset);
     }
+
+    // The game, whose loose files and archives its weathers are read from; and them.
+    private readonly LoadedGame loaded;
+    private readonly IReadOnlyList<GameWeather> weathers;
+
+    public override IReadOnlyList<WorldWeather> Weathers { get; }
+
+    public override WorldWeather? Weather => Weathers.FirstOrDefault(weather => string.Equals(weather.Id, GameClouds.Weather, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>What a weather gives the world, read from the game's files; null for one it hasn't.</summary>
+    internal GtaWeather? LoadWeather(string id)
+    {
+        if (weathers.FirstOrDefault(weather => string.Equals(weather.Weather.Id, id, StringComparison.OrdinalIgnoreCase)) is not { } found)
+            return null;
+        IReadOnlyList<(string Name, Dictionary<string, float[]> Fields)>? regions = GameTimecycle.ReadWeather(loaded, found.Timecycle);
+        return new GtaWeather(regions is null ? null : new HikariHopper.Rendering.TimecycleWeather(regions[0].Fields, regions.Count > 1 ? regions[1].Fields : null),
+            LoadCloudHats(GameClouds.Read(loaded, id)), GameWeatherWater.Read(loaded, id));
+    }
+
+    /// <summary>The wind and water of the weather the world starts with.</summary>
+    internal GameWeatherWater? StartingWater => water.Weather;
 
     // The models of the archetypes flagged trees, which the game draws as trees (WorldAsset.Tree).
     private readonly HashSet<WorldAssetKey> trees = [];
@@ -715,7 +739,10 @@ internal sealed class GtaWorldIndex : WorldIndex
     /// archetype by name among the level's permanent archetype files (v_clouds.ityp's, in the game's), its drawable,
     /// and its textures from the drawable's own dictionary, then the archetype's and that one's gtxd parents.
     /// </summary>
-    internal GtaCloudHats? LoadCloudHats()
+    internal GtaCloudHats? LoadCloudHats() => LoadCloudHats(clouds);
+
+    // The hat of a weather's clouds.
+    private GtaCloudHats? LoadCloudHats(GameClouds? clouds)
     {
         if (clouds is not { Settings: { } settings } found)
             return null;
@@ -990,7 +1017,7 @@ internal sealed class GtaWorldIndex : WorldIndex
             Rendering.TimecycleZones? zones = timecycle is null ? null : new Rendering.TimecycleZones(timecycle, catalog.Value.Boxes);
             return new GtaWorldIndex(root, catalog.Value.Maps, lod!, game, catalog.Value.Ambients, catalog.Value.Interiors, water, visuals, clouds, zones,
                 catalog.Value.Scales, GtaDlcLevels.From(GtaDlcLevels.LoadOrder(game)), catalog.Value.Objects,
-                timecycle is null ? null : new GtaInteriors(catalog.Value.Rooms.Shapes, catalog.Value.Rooms.Placed, timecycle, name => FloorOf(() => game.FileSystem.ResolveRegistered(new Hash32(name), GameFileType.Ybn)?.ReadStandalone())), catalog.Value.Moving, fingerprint);
+                timecycle is null ? null : new GtaInteriors(catalog.Value.Rooms.Shapes, catalog.Value.Rooms.Placed, timecycle, name => FloorOf(() => game.FileSystem.ResolveRegistered(new Hash32(name), GameFileType.Ybn)?.ReadStandalone())), catalog.Value.Moving, fingerprint, loaded);
         }
         catch
         {

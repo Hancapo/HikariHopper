@@ -94,7 +94,7 @@ internal sealed record GameClouds(CloudHatDefinition[] Hats, Vector3 CamPosition
     /// <summary>The names of the level's permanent archetype files, as gta5.meta lists them (no folder, no extension).</summary>
     internal string[] ArchetypeFiles { get; init; } = [];
 
-    /// <summary>The weather the viewer shows.</summary>
+    /// <summary>The weather the viewer shows unless it's asked for another.</summary>
     internal const string Weather = "EXTRASUNNY";
 
     private static readonly (string Archive, string Path)[] HatPlaces = [("update/update.rpf", "common/data/clouds.xml"), ("common.rpf", "data/clouds.xml")];
@@ -105,14 +105,14 @@ internal sealed record GameClouds(CloudHatDefinition[] Hats, Vector3 CamPosition
     private static readonly (string Archive, string Path)[] LevelPlaces =
         [("update/update.rpf", "common/data/levels/gta5/gta5.meta"), ("common.rpf", "data/levels/gta5/gta5.meta")];
 
-    /// <summary>The clouds of the GTA V game <paramref name="game"/>; null when its files can't be read.</summary>
-    public static GameClouds? Read(LoadedGame game)
+    /// <summary>The clouds of a weather of the GTA V game <paramref name="game"/>; null when its files can't be read.</summary>
+    public static GameClouds? Read(LoadedGame game, string type = Weather)
     {
         try
         {
             if (GameFiles.ReadText(game, HatPlaces) is not { } hats || GameFiles.ReadText(game, KeyframePlaces) is not { } keyframes)
                 return null;
-            return Parse(hats, keyframes, GameFiles.ReadText(game, WeatherPlaces)) with
+            return Parse(hats, keyframes, GameFiles.ReadText(game, WeatherPlaces), type) with
             {
                 ArchetypeFiles = GameFiles.ReadText(game, LevelPlaces) is { } level ? PermanentArchetypes(level) : [],
             };
@@ -128,7 +128,7 @@ internal sealed record GameClouds(CloudHatDefinition[] Hats, Vector3 CamPosition
     /// The clouds from the files' text: clouds.xml's hats, cloudkeyframes.xml's settings for the weather's clouds and
     /// weather.xml's weather (null: the weather's settings and wind aren't known, and no hat is chosen).
     /// </summary>
-    internal static GameClouds Parse(string hats, string keyframes, string? weather)
+    internal static GameClouds Parse(string hats, string keyframes, string? weather, string type = Weather)
     {
         var manager = new XmlDocument();
         manager.LoadXml(hats);
@@ -149,12 +149,12 @@ internal sealed record GameClouds(CloudHatDefinition[] Hats, Vector3 CamPosition
         {
             var weathers = new XmlDocument();
             weathers.LoadXml(weather);
-            foreach (XmlElement type in weathers.GetElementsByTagName("Item").OfType<XmlElement>())
-                if (string.Equals(type["Name"]?.InnerText.Trim(), Weather, StringComparison.OrdinalIgnoreCase))
+            foreach (XmlElement item in weathers.GetElementsByTagName("Item").OfType<XmlElement>())
+                if (string.Equals(item["Name"]?.InnerText.Trim(), type, StringComparison.OrdinalIgnoreCase))
                 {
-                    settingsName = type["CloudSettingsName"]?.InnerText.Trim();
-                    windMin = Value(type["WindMin"], 0);
-                    windMax = Value(type["WindMax"], 0);
+                    settingsName = item["CloudSettingsName"]?.InnerText.Trim();
+                    windMin = Value(item["WindMin"], 0);
+                    windMax = Value(item["WindMax"], 0);
                     break;
                 }
         }
