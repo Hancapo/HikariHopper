@@ -332,10 +332,42 @@ public struct RenderPassDepthStencilAttachment
     public bool StencilReadOnly;
 }
 
+/// <summary>A pass's colour attachments, up to the eight Direct3D 12 draws to, held in place: a frame begins dozens of passes.</summary>
+[System.Runtime.CompilerServices.CollectionBuilder(typeof(ColorAttachments), nameof(Of))]
+public struct ColorAttachments
+{
+    private const int Most = 8;
+
+    [System.Runtime.CompilerServices.InlineArray(Most)]
+    private struct Held
+    {
+        private RenderPassColorAttachment first;
+    }
+
+    private Held held;
+
+    public int Count { get; private set; }
+
+    public static ColorAttachments Of(ReadOnlySpan<RenderPassColorAttachment> attachments)
+    {
+        if (attachments.Length > Most)
+            throw new ArgumentException($"A pass draws to {Most} targets at most.", nameof(attachments));
+        var all = new ColorAttachments { Count = attachments.Length };
+        attachments.CopyTo(all.held);
+        return all;
+    }
+
+    [System.Diagnostics.CodeAnalysis.UnscopedRef]
+    public readonly ReadOnlySpan<RenderPassColorAttachment> AsSpan() => ((ReadOnlySpan<RenderPassColorAttachment>)held)[..Count];
+
+    // What a collection expression needs of the type it makes.
+    public readonly IEnumerator<RenderPassColorAttachment> GetEnumerator() => ((IEnumerable<RenderPassColorAttachment>)AsSpan().ToArray()).GetEnumerator();
+}
+
 public struct RenderPassDescriptor
 {
     public string? Label;
-    public RenderPassColorAttachment[] ColorAttachments;
+    public ColorAttachments ColorAttachments;
     public RenderPassDepthStencilAttachment? DepthStencilAttachment;
 }
 

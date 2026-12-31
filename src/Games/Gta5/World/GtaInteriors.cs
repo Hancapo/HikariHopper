@@ -195,7 +195,7 @@ internal sealed class GtaInteriors
                 continue;
             uint name = interior.Shape.Name;
             if (!floors.TryGetValue(name, out Task<GtaInteriorFloor?>? floor))
-                floors[name] = floor = Task.Run(() => readFloor(name));
+                floors[name] = floor = Reading(name);
             reading |= !floor.IsCompleted;
             if (floor.IsCompletedSuccessfully && floor.Result?.RoomAt(local) is var (room, over) && room > 0 && room < interior.Shape.Rooms.Length
                 && over <= interior.Shape.Rooms[room].Height + 0.5f)
@@ -203,6 +203,9 @@ internal sealed class GtaInteriors
         }
         return null;
     }
+
+    // Apart, as a lambda in the loop above makes an object for each interior of the map, every frame.
+    private Task<GtaInteriorFloor?> Reading(uint name) => Task.Run(() => readFloor(name));
 
     /// <summary>
     /// Puts into <paramref name="place"/> the rooms the view takes its timecycle from, for a camera at

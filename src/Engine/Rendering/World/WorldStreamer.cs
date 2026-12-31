@@ -95,7 +95,7 @@ internal sealed class WorldStreamer : IDisposable
     private readonly WorldEnvironment environment;
     // What the cut asks for, then what the plan will: each once, in the order they're read, and how far through them the
     // workers have looked. From the start again at every selection, for what was let go or put off meanwhile.
-    private WorldAssetKey[] wanted = [];
+    private readonly List<WorldAssetKey> wanted = [];
     private readonly HashSet<WorldAssetKey> wantedKeys = [];
     private int wantedNext;
     private readonly HashSet<WorldAssetKey> loading = [];
@@ -269,7 +269,7 @@ internal sealed class WorldStreamer : IDisposable
             // On from where the last look ended: from the start each time, a city's few thousand were looked through for
             // each one read.
             if (prepared.Count + loading.Count < preparedLimit && preparedBytes < PreparedBytesLimit)
-                while (next is null && wantedNext < wanted.Length)
+                while (next is null && wantedNext < wanted.Count)
                     if (wanted[wantedNext++] is var candidate && !resident.Contains(candidate) && !queued.Contains(candidate) && !failed.Contains(candidate)
                         && !deferred.Contains(candidate) && !loading.Contains(candidate))
                         next = candidate;
@@ -697,7 +697,11 @@ internal sealed class WorldStreamer : IDisposable
                 requestedKeys.UnionWith(selected.Requested);
                 wantedKeys.Clear();
                 wantedKeys.UnionWith(requestedKeys);
-                wanted = [.. selected.Requested, .. ahead.Where(wantedKeys.Add)];
+                wanted.Clear();
+                wanted.AddRange(selected.Requested);
+                foreach (WorldAssetKey key in ahead)
+                    if (wantedKeys.Add(key))
+                        wanted.Add(key);
             }
         viewport.KeepWorldAssets(wanted, clock);
         viewport.QueueWorldReleases(clock - ReleaseAfter);
@@ -763,6 +767,8 @@ internal sealed class WorldStreamer : IDisposable
     private (WorldLodNode[] Moved, int Hour) bindingMoved;
     private (WorldSelection Display, Vector3 Eye, int Hour)? bindNext;
 
+    private readonly Dictionary<WorldAssetKey, WorldLightBones> bindingBones = [];
+
     private void BindLights(ViewportRenderer viewport, WorldSelection display, Vector3 eye, int hour, long ready)
     {
         // Asked for: not asked again for the same.
@@ -786,7 +792,9 @@ internal sealed class WorldStreamer : IDisposable
         bindingMoved = (moved, hour);
         boundMovesRevision = viewport.WorldMovesRevision;
         display = Lit(display);
-        var bones = new Dictionary<WorldAssetKey, WorldLightBones>();
+        // No binding is running, so none reads the last one's.
+        Dictionary<WorldAssetKey, WorldLightBones> bones = bindingBones;
+        bones.Clear();
         foreach (WorldLodNode node in display.Coverage)
             if (!bones.ContainsKey(node.Asset) && viewport.WorldAssetLightBones(node.Asset) is { } own)
                 bones.Add(node.Asset, own);

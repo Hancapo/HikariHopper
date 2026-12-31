@@ -581,7 +581,7 @@ internal sealed partial class Recorder
 
     internal void BeginPass(in RenderPassDescriptor descriptor)
     {
-        RenderPassColorAttachment[] colors = descriptor.ColorAttachments ?? [];
+        ReadOnlySpan<RenderPassColorAttachment> colors = descriptor.ColorAttachments.AsSpan();
         Span<CpuDescriptorHandle> targets = stackalloc CpuDescriptorHandle[8];
         int count = 0;
         uint width = 0, height = 0;

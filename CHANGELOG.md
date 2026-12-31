@@ -117,6 +117,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Made worlds draw up to 3× faster in RDR2, 1.5× in Watch Dogs and 1.3× in GTA V, by leaving out what’s hidden behind walls and hills. Streets gain the most, wide views the least. ([#595](https://github.com/Hancapo/HikariHopper/pull/595))
 - Made moving through worlds up to 2.2× faster in Watch Dogs, 1.9× in GTA V and 1.5× in RDR2, with fewer hitches while flying. ([#596](https://github.com/Hancapo/HikariHopper/pull/596))
 - Sped up switching levels of detail and counting visible triangles, vertices and edges in the model viewer. ([#587](https://github.com/Hancapo/HikariHopper/pull/587))
+- Took out nearly all the stutter while flying through GTA V’s world: the longest wait between frames over the city is about 5× shorter. ([#707](https://github.com/Hancapo/HikariHopper/pull/707))
 - Reduced memory allocations when streaming the world and updating grass as the camera moves. ([#587](https://github.com/Hancapo/HikariHopper/pull/587))
 
 #### GTA V
