@@ -28,11 +28,23 @@ internal static class GtaAnimation
     public static async Task<AnimationContents> Contents(LoadedGame? game, byte[] data, IReadOnlyList<string> beside)
     {
         Ycd clips = await Task.Run(() => game is null ? Ycd.Read(data) : Ycd.Read(data, game.Target)).ConfigureAwait(false);
-        IReadOnlyList<KeyValuePair<uint, string>> models = game is null ? [] : await GameTextures.ForGame(game).AnimatedModels().ConfigureAwait(false);
+        IReadOnlyList<KeyValuePair<uint, string>> models = game is null ? [] : WithHeist(await GameTextures.ForGame(game).AnimatedModels().ConfigureAwait(false));
         return await Task.Run(() => new AnimationContents(
             AnimationContents.Match(beside, models, name => new Hash32(name).Value, name => Of(clips, name), path => GameFiles.Read(game!, path)),
             [.. clips.Clips.Select(entry => entry.Clip).OfType<AnimationClip>().Select(clip => (Path.GetFileNameWithoutExtension(clip.Name ?? ""), clip.Duration))
                 .OrderBy(clip => clip.Item1, StringComparer.OrdinalIgnoreCase)])).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The game's models, those of its map by their names in the Heists update's version of it too: that one has clips of
+    /// its own (hei_po1_01_tug), some for models it has only as they were (po1_01_tug).
+    /// </summary>
+    internal static IReadOnlyList<KeyValuePair<uint, string>> WithHeist(IReadOnlyList<KeyValuePair<uint, string>> models)
+    {
+        var all = new Dictionary<uint, string>(models);
+        foreach (var (_, path) in models)
+            all.TryAdd(new Hash32("hei_" + Path.GetFileNameWithoutExtension(path)).Value, path);
+        return [.. all];
     }
 
     private static SceneAnimation? Of(Ycd clips, uint name)

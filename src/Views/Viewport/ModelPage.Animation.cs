@@ -73,7 +73,7 @@ public partial class ModelPage
         animations!.Show(contents);
         if (contents.Objects.Count == 0)
         {
-            ShowNote("It doesn't animate objects");
+            ShowNote("No objects to play it on");
             return;
         }
         pictures = new ObjectPictures(new Models(file, contents.Objects));

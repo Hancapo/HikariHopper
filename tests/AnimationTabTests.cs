@@ -5,6 +5,7 @@ using Avalonia.Input;
 using CommonFury.Hashing;
 using FiveFury;
 using HikariHopper.Games.Gta5.Files;
+using HikariHopper.Games.Gta5.Rendering;
 using HikariHopper.Rendering.Animation;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
@@ -140,7 +141,7 @@ public sealed class AnimationTabTests : ExplorerTestBase
         Assert.Same(page, Page);
         Assert.Equal(["idle_a", "walk"], Panel.Lines.Select(line => line.Name));
         Assert.Equal("Filter 2 clips", Panel.Filter.PlaceholderText);
-        Assert.Equal((true, "It doesn't animate objects"), (page.NoteHost.IsVisible, page.NoteText.Text));
+        Assert.Equal((true, "No objects to play it on"), (page.NoteHost.IsVisible, page.NoteText.Text));
         Assert.Null(page.Viewer!.Motion);
         Panel.Click(Panel.Lines[0], twice: true);
         Assert.Null(Panel.Picked);
@@ -157,6 +158,16 @@ public sealed class AnimationTabTests : ExplorerTestBase
         Activate(Active, "still.ydr");
         Assert.Equal("Home >still.ydr~", Strip());
         Assert.Null(session.AnimationPageOf(Active));
+    }
+
+    [AvaloniaFact]
+    public void A_clip_of_the_heist_map_plays_on_the_model_as_it_was()
+    {
+        static uint Hash(string name) => new Hash32(name).Value;
+        var models = GtaAnimation.WithHeist([new(Hash("tug"), "a.rpf/tug.ydr"), new(Hash("fan"), "a.rpf/fan.ydr"), new(Hash("hei_fan"), "b.rpf/hei_fan.ydr")]).ToDictionary();
+        Assert.Equal("a.rpf/tug.ydr", models[Hash("hei_tug")]);
+        // One it has of its own is played on that.
+        Assert.Equal(("b.rpf/hei_fan.ydr", "a.rpf/fan.ydr"), (models[Hash("hei_fan")], models[Hash("fan")]));
     }
 
     [AvaloniaFact]
