@@ -213,6 +213,7 @@ internal sealed unsafe partial class ViewportRenderer
                     queue.WriteBuffer(uniforms.Buffer, uniforms.Offset, family.Uniforms(material, copy));
                     group = (family.Group(material, uniforms.Buffer, uniforms.Offset), uniforms);
                     groups.Add((part.Material, copy), group);
+                    uploaded.Descriptors += group.Group.Layout.Size;
                     foreach (DictionaryTexture? texture in family.Textures(material))
                         if (texture is not null && pending.Source.TextureId(texture) is var id && !uploaded.Textures.Contains(id))
                             uploaded.Textures.Add(id);

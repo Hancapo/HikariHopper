@@ -149,6 +149,48 @@ public sealed class WorldMemoryTests
     }
 
     [Fact]
+    public void Short_of_descriptors_the_longest_left_behind_go_without_waiting_and_nothing_goes_up_until_there_is_room()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            var (renderer, target, _) = Scene(gpu);
+            WorldAssetKey[] keys = [.. Enumerable.Range(1, 6).Select(i => Place(renderer, (uint)i, new Vector3(i, 0, 0)).Asset)];
+            // The device is every test's: what the ones before left to the finalizers goes first, not while this counts.
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            gpu.Device.Poll(true);
+            uint taken = gpu.Device.Heaps.Taken;
+            // The camera passed them one by one, and asks for the last alone.
+            for (int i = 0; i < keys.Length; i++)
+                renderer.KeepWorldAssets(keys[i..], i);
+            Assert.Equal(0, renderer.QueueWorldReleases(5 - 30));
+            // With room for all but a descriptor, the one passed first goes; well past it, all but the one asked for.
+            renderer.WorldDescriptorsKept = taken - 1;
+            Assert.Equal(1, renderer.QueueWorldReleases(5 - 30));
+            Assert.Equal(1, renderer.ReleaseWorldAssets(Stopwatch.Frequency));
+            Assert.Equal([false, true, true, true, true, true], keys.Select(renderer.IsWorldReady));
+            renderer.WorldDescriptorsKept = 0;
+            Assert.Equal(4, renderer.QueueWorldReleases(5 - 30));
+            // One asked for again before its turn stays.
+            renderer.KeepWorldAssets([keys[2], keys[5]], 6);
+            Assert.Equal(3, renderer.ReleaseWorldAssets(Stopwatch.Frequency));
+            Assert.Equal([false, false, true, false, false, true], keys.Select(renderer.IsWorldReady));
+            gpu.Device.Poll(true);
+            Assert.True(gpu.Device.Heaps.Taken < taken, $"{gpu.Device.Heaps.Taken} of {taken}");
+            // At the most of them, one more waits rather than fails.
+            FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
+            WorldAsset more = GtaWorldAssets.From(new WorldAssetKey(9, 2), GtaScene.Build(drawable, []), [drawable]);
+            renderer.WorldDescriptorsMost = 0;
+            Assert.False(renderer.AddWorldAsset(more, new HashSet<WorldAssetKey>(), long.MaxValue));
+            renderer.WorldDescriptorsMost = uint.MaxValue;
+            Assert.True(renderer.AddWorldAsset(more, new HashSet<WorldAssetKey>(), long.MaxValue));
+            renderer.Dispose();
+            target.Destroy();
+        }
+    }
+
+    [Fact]
     public void A_texture_its_last_asset_lets_go_of_stays_for_the_asset_on_its_way_up()
     {
         GpuDevice gpu = TestGpu.Device();
