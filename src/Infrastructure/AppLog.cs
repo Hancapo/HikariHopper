@@ -47,8 +47,8 @@ internal static class AppLog
             Log.ForContext(Constants.SourceContextPropertyName, "Tasks").Error(e.Exception, "A task failed and nothing awaited it");
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Stop();
         Log.ForContext(Constants.SourceContextPropertyName, "App").Information(
-            "HikariHopper {Version} ({Build}) started as {Mode}: {Os}, {Runtime}, {Architecture}, {Cores} cores, culture {Culture}",
-            Views.StartPage.AppVersion, BuildInfo.IsRelease ? "release" : "dev build", mode, RuntimeInformation.OSDescription,
+            "HikariHopper {Version} started as {Mode}: {Os}, {Runtime}, {Architecture}, {Cores} cores, culture {Culture}",
+            BuildInfo.Version, mode, RuntimeInformation.OSDescription,
             RuntimeInformation.FrameworkDescription, RuntimeInformation.ProcessArchitecture.ToString(), Environment.ProcessorCount,
             System.Globalization.CultureInfo.CurrentCulture.Name);
         CrashDumps.Install();

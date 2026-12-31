@@ -60,6 +60,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Tidied the world’s right-click menu: what you do most comes first, and copying and finding its files are in submenus. It opens right at the pointer. ([#679](https://github.com/Hancapo/HikariHopper/pull/679), [#680](https://github.com/Hancapo/HikariHopper/pull/680))
 - Gave the lists you choose from a cleaner look across the app: rows from edge to edge, lined up with their field, with the current choice lit. ([#644](https://github.com/Hancapo/HikariHopper/pull/644))
 - Separated the orientation of the world’s move, rotate and scale handles from snapping, with an arrow of its own to choose World or Local. ([#646](https://github.com/Hancapo/HikariHopper/pull/646))
+- Showed the commit a dev build was made from, such as “dev f8159a25”, where it used to give the last release’s number. ([#702](https://github.com/Hancapo/HikariHopper/pull/702))
 
 #### Red Dead Redemption 2
 

@@ -218,7 +218,8 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.Empty(ui.Window.GetVisualDescendants().OfType<StatusBar>());
         Assert.DoesNotContain(start.GetVisualDescendants().OfType<TextBlock>(), text => text.Text is "NAME" or "No installation open");
         Assert.Equal(StartPage.AppVersion, start.FindControl<TextBlock>("VersionText")!.Text);
-        Assert.Matches(@"^\d+\.\d+\.\d+", StartPage.AppVersion);
+        // The tests run a dev build, which shows its commit rather than the last release's number.
+        Assert.Matches("^dev( [0-9a-f]{8})?$", StartPage.AppVersion);
 
         // Nothing set up: each game gets one row that leads to Settings, GTA V's first.
         Assert.Equal(GameCatalog.Games.Select(game => (game.Id, false)),
