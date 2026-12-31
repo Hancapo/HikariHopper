@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using FiveFury.Cryptography;
 using HikariHopper.Core;
 using HikariHopper.Rendering.World;
@@ -95,6 +96,20 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.NotEmpty(asset.Layout.Kept);
             Assert.DoesNotContain(asset.Diagnostics, line => line.StartsWith("Texture not found", StringComparison.Ordinal));
             Assert.All(asset.Layout.Kept, kept => Assert.IsType<SurfaceMaterial>(kept.Material));
+            WorldAsset streamed = index.PrepareAsset(road.Asset);
+            try
+            {
+                Assert.Equal(asset.Bytes, streamed.Bytes);
+                Assert.True(MemoryMarshal.AsBytes(asset.Layout.Vertices).SequenceEqual(MemoryMarshal.AsBytes(streamed.Layout.Vertices)));
+                Assert.True(asset.Layout.Indices.SequenceEqual(streamed.Layout.Indices));
+                Assert.Equal(asset.Layout.Order, streamed.Layout.Order);
+            }
+            finally
+            {
+                streamed.Layout.Release();
+            }
+            Assert.True(streamed.Layout.Vertices.IsEmpty);
+            Assert.NotEmpty(asset.Scene.Vertices);
             // Assets are read on several threads at once: those sharing a dictionary (the area's busiest one, and so its
             // parents) share its textures, read once, so each texture goes up once.
             Assert.True(index.LoadsConcurrently);

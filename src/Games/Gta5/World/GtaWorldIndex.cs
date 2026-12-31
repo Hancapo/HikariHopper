@@ -331,6 +331,8 @@ internal sealed class GtaWorldIndex : WorldIndex
 
     public override GameModule Module => GameCatalog.Modules.OfType<global::HikariHopper.Games.Gta5.Gta5Game>().First();
 
+    private readonly WorldGeometryPool geometry = new();
+
     public override WorldAsset LoadAsset(WorldAssetKey key) => LoadAsset(key, false);
 
     public override WorldAsset PrepareAsset(WorldAssetKey key) => LoadAsset(key, true);
@@ -347,7 +349,7 @@ internal sealed class GtaWorldIndex : WorldIndex
             return quad;
         }
         SceneAnimation? animation = AnimationOf(key);
-        WorldLayout? upload = prepare && animation is null ? new WorldLayout() : null;
+        WorldLayout? upload = prepare && animation is null ? new WorldLayout(geometry) : null;
         try
         {
             var (scene, models) = ReadModel(key, moves: animation?.Bones is not null, upload);

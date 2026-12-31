@@ -180,13 +180,21 @@ internal readonly record struct WorldTextureId(uint Dictionary, uint Name, int V
 /// </summary>
 internal readonly record struct WorldTextureContent(ulong Pixels, string? Name, int Width, int Height, int Format, int Mips);
 
+// One set per world. The shared pool keeps a spare of each size on every thread that reads a model.
+internal sealed class WorldGeometryPool
+{
+    internal ArrayPool<SurfaceVertex> Surfaces { get; init; } = ArrayPool<SurfaceVertex>.Create(65536, 16);
+    internal ArrayPool<WorldVertex> Vertices { get; init; } = ArrayPool<WorldVertex>.Create(65536, 32);
+    internal ArrayPool<uint> Indices { get; init; } = ArrayPool<uint>.Create(262144, 32);
+}
+
 /// <summary>
 /// An asset's surfaces as the world draws them, laid out for the GPU: the materials its game's families draw,
 /// water and glass among them, by level of detail, each level's solid surfaces first so they cast as one,
 /// the indexes made the vertices' own, and the vertices in the asset's own space (the scene has them from its middle), as
 /// the placements' matrices take them.
 /// </summary>
-internal sealed class WorldLayout
+internal sealed class WorldLayout(WorldGeometryPool? pool = null)
 {
     /// <summary>Its surfaces, by part, with their materials.</summary>
     public List<(SurfacePart Part, SceneMaterial Material)> Kept { get; } = [];
@@ -200,24 +208,24 @@ internal sealed class WorldLayout
     private WorldVertex[] vertices = [];
     private uint[] indices = [];
     private int vertexCount, indexCount;
-    private bool rented;
+    internal WorldGeometryPool? Pool { get; private set; } = pool;
 
     public ReadOnlySpan<WorldVertex> Vertices => vertices.AsSpan(0, vertexCount);
     public ReadOnlySpan<uint> Indices => indices.AsSpan(0, indexCount);
 
     // Motion and cloth keep this array for as long as the model is up.
-    public WorldVertex[] Rest => !rented ? vertices : throw new InvalidOperationException("Upload vertices cannot be retained.");
+    public WorldVertex[] Rest => Pool is null ? vertices : throw new InvalidOperationException("Upload vertices cannot be retained.");
 
     public void Release()
     {
-        if (!rented)
+        if (Pool is not { } storage)
             return;
-        rented = false;
+        Pool = null;
         vertexCount = indexCount = 0;
         if (vertices.Length != 0)
-            ArrayPool<WorldVertex>.Shared.Return(vertices);
+            storage.Vertices.Return(vertices);
         if (indices.Length != 0)
-            ArrayPool<uint>.Shared.Return(indices);
+            storage.Indices.Return(indices);
         vertices = [];
         indices = [];
     }
@@ -239,7 +247,8 @@ internal sealed class WorldLayout
     {
         if (rent && scene.Cloth is not null)
             throw new ArgumentException("Cloth must keep its vertices.", nameof(scene));
-        rented = rent;
+        if (!rent)
+            Pool = null;
         foreach (SurfacePart part in scene.Parts)
             if (part.IndexCount > 0 && scene.Materials[part.Material] is var material && Drawn(material))
                 Kept.Add((part, material));
@@ -248,7 +257,7 @@ internal sealed class WorldLayout
         static int Key(SceneMaterial material) => material.AlphaMode == AlphaMode.Opaque && !material.Decal ? 0 : 1;
         Order = [.. Enumerable.Range(0, Kept.Count).OrderBy(i => Kept[i].Part.Lod).ThenBy(i => Key(Kept[i].Material))];
         indexCount = checked((int)Kept.Sum(item => (long)item.Part.IndexCount));
-        indices = rent ? ArrayPool<uint>.Shared.Rent(indexCount) : new uint[indexCount];
+        indices = Pool?.Indices.Rent(indexCount) ?? new uint[indexCount];
         Placed = new SurfacePart[Kept.Count];
         uint next = 0;
         foreach (int i in Order)
@@ -260,7 +269,7 @@ internal sealed class WorldLayout
             next += part.IndexCount;
         }
         vertexCount = source.Length;
-        vertices = rent ? ArrayPool<WorldVertex>.Shared.Rent(vertexCount) : new WorldVertex[vertexCount];
+        vertices = Pool?.Vertices.Rent(vertexCount) ?? new WorldVertex[vertexCount];
         for (int v = 0; v < vertexCount; v++)
             vertices[v] = new WorldVertex(source[v], scene.Origin);
     }

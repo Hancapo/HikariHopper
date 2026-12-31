@@ -1,5 +1,5 @@
-using System.Buffers;
 using System.Numerics;
+using HikariHopper.Rendering.World;
 
 namespace HikariHopper.Rendering;
 
@@ -12,30 +12,30 @@ internal sealed class SceneGeometry : IDisposable
 {
     private SurfaceVertex[] vertices;
     private uint[] indices;
-    private readonly bool temporary;
+    private WorldGeometryPool? pool;
 
-    public SceneGeometry(int vertexCount, int indexCount, bool temporary = false)
+    public SceneGeometry(int vertexCount, int indexCount, WorldGeometryPool? pool = null)
     {
-        this.temporary = temporary;
-        vertices = temporary ? ArrayPool<SurfaceVertex>.Shared.Rent(vertexCount) : new SurfaceVertex[vertexCount];
+        this.pool = pool;
+        vertices = pool?.Surfaces.Rent(vertexCount) ?? new SurfaceVertex[vertexCount];
         try
         {
-            indices = temporary ? ArrayPool<uint>.Shared.Rent(indexCount) : new uint[indexCount];
+            indices = pool?.Indices.Rent(indexCount) ?? new uint[indexCount];
         }
         catch
         {
-            if (temporary)
-                ArrayPool<SurfaceVertex>.Shared.Return(vertices);
+            pool?.Surfaces.Return(vertices);
             throw;
         }
     }
 
     public void Dispose()
     {
-        if (!temporary)
+        if (pool is null)
             return;
-        ArrayPool<SurfaceVertex>.Shared.Return(vertices);
-        ArrayPool<uint>.Shared.Return(indices);
+        pool.Surfaces.Return(vertices);
+        pool.Indices.Return(indices);
+        pool = null;
         vertices = [];
         indices = [];
     }
@@ -54,7 +54,7 @@ internal sealed class SceneGeometry : IDisposable
 
     public void Add(in SurfaceVertex vertex)
     {
-        if (!temporary && VertexCount == vertices.Length)
+        if (pool is null && VertexCount == vertices.Length)
             Array.Resize(ref vertices, Math.Max(16, vertices.Length * 2));
         vertices[VertexCount++] = vertex;
     }
@@ -62,7 +62,7 @@ internal sealed class SceneGeometry : IDisposable
     /// <summary>Room for <paramref name="count"/> more indexes, at the end: they're the next ones.</summary>
     public Span<uint> AddIndices(int count)
     {
-        if (!temporary && IndexCount + count > indices.Length)
+        if (pool is null && IndexCount + count > indices.Length)
             Array.Resize(ref indices, Math.Max(IndexCount + count, indices.Length * 2));
         Span<uint> added = indices.AsSpan(IndexCount, count);
         IndexCount += count;
@@ -98,8 +98,8 @@ internal sealed class SceneGeometry : IDisposable
     }
 
     /// <summary>The vertices: the array they were built in when it came out the size foreseen.</summary>
-    public SurfaceVertex[] Vertices() => !temporary && VertexCount == vertices.Length ? vertices : Written.ToArray();
+    public SurfaceVertex[] Vertices() => pool is null && VertexCount == vertices.Length ? vertices : Written.ToArray();
 
     /// <summary>The indexes, likewise.</summary>
-    public uint[] AllIndices() => !temporary && IndexCount == indices.Length ? indices : indices.AsSpan(0, IndexCount).ToArray();
+    public uint[] AllIndices() => pool is null && IndexCount == indices.Length ? indices : indices.AsSpan(0, IndexCount).ToArray();
 }

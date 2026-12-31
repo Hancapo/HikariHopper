@@ -165,7 +165,7 @@ internal static class GtaScene
             }
         // The connectors of a stunt piece still need the scene's triangles. Cloth keeps its rest vertices.
         bool temporary = upload is not null && !GtaStuntConnectors.MayConnect(models[0].Name) && !models.Any(model => model.Cloth is not null);
-        using var built = new SceneGeometry(vertexTotal, indexTotal, temporary);
+        using var built = new SceneGeometry(vertexTotal, indexTotal, temporary ? upload!.Pool : null);
         var parts = new List<SurfacePart>();
         var cloth = new GtaCloth(models, built);
         var bound = new List<(DrawableGeometry, SkeletonBinding, int, int)>();
