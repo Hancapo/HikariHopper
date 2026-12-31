@@ -463,8 +463,18 @@ internal sealed partial class ViewportHost : NativeControlHost
         overlays = [];
         solid = [];
         bones = [];
+        motion = null;
         shown = null;
         renderer?.Show(drawable);
+    }
+
+    private Rendering.Animation.ModelMotion? motion;
+
+    /// <summary>Moves the drawable shown as <paramref name="motion"/>, one of it, has it, each frame; until another is shown.</summary>
+    internal void Animate(Rendering.Animation.ModelMotion? motion)
+    {
+        this.motion = motion;
+        renderer?.Animate(motion);
     }
 
     /// <summary>
@@ -488,7 +498,7 @@ internal sealed partial class ViewportHost : NativeControlHost
     /// <summary>A letter was pressed with Ctrl, without Alt, while the viewport had the keyboard (Ctrl+Z, say), and whether with Shift.</summary>
     public event Action<char, bool>? CommandPressed;
 
-    /// <summary>A letter or digit was pressed while the viewport had the keyboard, without Ctrl or Alt: a shortcut.</summary>
+    /// <summary>A letter, a digit or space was pressed while the viewport had the keyboard, without Ctrl or Alt: a shortcut.</summary>
     public event Action<char>? ShortcutPressed;
 
     /// <summary>
@@ -695,6 +705,7 @@ internal sealed partial class ViewportHost : NativeControlHost
                 renderer.ShowOverlays(overlays);
                 renderer.ShowSolid(solid);
                 renderer.ShowBones(bones);
+                renderer.Animate(motion);
             }
             else
                 renderer.Show(shown);
@@ -1214,6 +1225,9 @@ internal sealed partial class ViewportHost : NativeControlHost
                 return 0;
             case KeyPressed when wParam == 0x1B:
                 Dispatcher.UIThread.Post(() => EscapePressed?.Invoke());
+                return 0;
+            case KeyPressed when wParam == 0x20 && ((long)lParam & 1 << 30) == 0:
+                Dispatcher.UIThread.Post(() => ShortcutPressed?.Invoke(' '));
                 return 0;
             case KeyPressed when wParam == 0x2E:
                 Dispatcher.UIThread.Post(() => DeletePressed?.Invoke());

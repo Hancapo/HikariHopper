@@ -7,17 +7,36 @@ namespace HikariHopper.Games.Gta5.Files;
 
 /// <summary>
 /// What GTA V gives the 3D viewer for one of its models (<see cref="GameModule.ModelInputs"/>): the dictionaries its
-/// archetypes name and their parents, its texture directory, a vehicle's paints, and the game's sky.
+/// archetypes name and their parents, its texture directory, its animation, a vehicle's paints, and the game's sky.
 /// </summary>
 internal static class GtaModelInputs
 {
+    private static readonly Serilog.ILogger Logger = Serilog.Log.ForContext(typeof(GtaModelInputs));
+
     public static GtaModelGameInputs For(LoadedGame game, string modelName, string? gamePath) => new()
     {
         Dictionaries = Rendering.GtaModelFormat.Instance.IsDrawable(modelName) ? Dictionaries(game, modelName) : null,
         Holding = Holding(game, gamePath),
         Paints = modelName.EndsWith(".yft", StringComparison.OrdinalIgnoreCase) ? GameTextures.ForGame(game).PaintsFor(modelName) : null,
+        Clip = modelName.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase) || modelName.EndsWith(".yft", StringComparison.OrdinalIgnoreCase) ? ClipOf(game, modelName) : null,
         Sky = SkyOf(game),
     };
+
+    /// <summary>The clip the game plays on an object, which its archetype names the dictionary of; none for one without, or that can't be read.</summary>
+    private static async Task<HikariHopper.Rendering.Animation.SceneClip?> ClipOf(LoadedGame game, string modelName)
+    {
+        if (await GameTextures.ForGame(game).ClipsFor(modelName).ConfigureAwait(false) is not { } path)
+            return null;
+        try
+        {
+            return Rendering.GtaClip.Read(GameFiles.Read(game, path), game.Target, Path.GetFileNameWithoutExtension(modelName));
+        }
+        catch (Exception error) when (OperationErrors.IsExpected(error))
+        {
+            Logger.Warning(error, "Couldn't read {Model}'s animation from {File}", modelName, path);
+            return null;
+        }
+    }
 
     /// <summary>
     /// The game's dictionaries for a drawable's textures (<see cref="GameTextures"/>): the ones its archetypes name and

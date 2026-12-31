@@ -373,6 +373,7 @@ internal sealed unsafe partial class ViewportRenderer
         shownMaterials = null;
         surfaceVertices = surfaceIndices = null;
         ShowModelCloth(null);
+        Animate(null);
         ShowOverlays([]);
         ShowSolid([]);
         ShowBones([]);

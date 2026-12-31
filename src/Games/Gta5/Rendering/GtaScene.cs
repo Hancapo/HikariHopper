@@ -17,8 +17,10 @@ namespace HikariHopper.Games.Gta5.Rendering;
 /// </param>
 /// <param name="Variant">Whether it is drawn always, or only with the fragment intact or damaged.</param>
 /// <param name="Cloth">The fragment's cloth that is part of it, if one is.</param>
+/// <param name="Bone">The bone of the first model's skeleton it's placed at, and moves with; -1 for none.</param>
 internal sealed record SceneModel(string Name, Drawable Drawable, Matrix4x4 Transform, string? Group = null,
-    IReadOnlyDictionary<int, string>? BoneGroups = null, ModelVariant Variant = ModelVariant.Always, FiveFury.Yft.EnvironmentCloth? Cloth = null);
+    IReadOnlyDictionary<int, string>? BoneGroups = null, ModelVariant Variant = ModelVariant.Always, FiveFury.Yft.EnvironmentCloth? Cloth = null,
+    int Bone = -1);
 
 /// <summary>
 /// GTA V's drawables made ready for the viewport as a <see cref="DrawableScene"/> (after RedFury's ViewerDocument): every
@@ -61,7 +63,7 @@ internal static class GtaScene
         // By material list: a drawable placed more than once shares its materials, as do drawables using another's.
         var firstMaterial = new Dictionary<List<DrawableMaterial>, int>(ReferenceEqualityComparer.Instance);
         var placed = new List<(DrawableGeometry Geometry, Matrix4x4 Transform, int Material, int Model, int Lod, string Group, bool Primary,
-            IReadOnlyDictionary<int, string>? Bones, ScenePasses Passes)>();
+            IReadOnlyDictionary<int, string>? Bones, ScenePasses Passes, SkeletonBinding Binding)>();
         bool skinned = false;
         for (int index = 0; index < models.Count; index++)
         {
@@ -100,7 +102,7 @@ internal static class GtaScene
                     foreach (DrawableGeometry geometry in model.Geometries)
                         if (geometry.MaterialIndex < entries.Count)
                             placed.Add((geometry, transform, first + geometry.MaterialIndex, index, lod, group,
-                                lod == best && scene.Variant != ModelVariant.Damaged, boneParts, Passes(model.RenderMask)));
+                                lod == best && scene.Variant != ModelVariant.Damaged, boneParts, Passes(model.RenderMask), model.SkeletonBinding));
                 }
             }
         }
@@ -117,7 +119,7 @@ internal static class GtaScene
         diagnostics.AddRange(lookup.Diagnostics);
 
         Aabb3 box = Aabb3.Empty;
-        foreach (var (geometry, transform, _, _, _, _, _, _, _) in placed.Where(p => p.Primary))
+        foreach (var (geometry, transform, _, _, _, _, _, _, _, _) in placed.Where(p => p.Primary))
         {
             var reader = new VertexReader(geometry.Vertices);
             for (int i = 0; i < geometry.Vertices.Count; i++)
@@ -145,7 +147,8 @@ internal static class GtaScene
         var built = new SceneGeometry(vertexTotal, indexTotal);
         var parts = new List<SurfacePart>();
         var cloth = new GtaCloth(models, built);
-        foreach (var (geometry, transform, material, model, lod, group, primary, boneParts, passes) in placed)
+        var bound = new List<(DrawableGeometry, SkeletonBinding, int, int)>();
+        foreach (var (geometry, transform, material, model, lod, group, primary, boneParts, passes, binding) in placed)
         {
             if (geometry.PrimitiveType != 3)
                 continue;
@@ -162,6 +165,8 @@ internal static class GtaScene
             for (int i = 0; i < count; i++)
                 corners[i] = from[start + i] < source.Count ? from[start + i] : 0u;
             bool hangs = cloth.Add(geometry, transform, origin, model, lod, material, baseVertex);
+            if (!hangs)
+                bound.Add((geometry, binding, model, baseVertex));
             // One part for the geometry, or one per part its triangles' bones belong to, in the order they first come,
             // their triangles laid out again in that order where the geometry's were.
             List<(string Name, int First, int Count)> pieces = [(group, geometryFirst, count)];
@@ -203,6 +208,7 @@ internal static class GtaScene
             LightCoronas = DrawableLights.CoronasOf(models, fragmentLights),
             LightRules = DrawableLights.RulesOf(models, fragmentLights, lookup),
             Cloth = cloth.Sheet,
+            Rig = viewer ? new(() => GtaRig.Of(models, bound)) : null,
             Materials = materials,
             Diagnostics = diagnostics,
         };

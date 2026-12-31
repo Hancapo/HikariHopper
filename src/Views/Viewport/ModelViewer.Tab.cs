@@ -72,6 +72,8 @@ public partial class ModelViewer
         partsTab.Close();
         toolStrip.Close();
         gizmo.Close();
+        Playback.Close();
+        playback.Close();
         shaderCard.Close();
     }
 }

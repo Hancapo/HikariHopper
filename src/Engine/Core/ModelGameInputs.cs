@@ -22,6 +22,9 @@ internal record ModelGameInputs
     /// </summary>
     public Task<object?>? CollisionMaterials { get; init; }
 
+    /// <summary>The animation the game has for the model; none for most.</summary>
+    public Task<Rendering.Animation.SceneClip?>? Clip { get; init; }
+
     /// <summary>The sun's and moon's paths across the game's sky.</summary>
     public Task<Rendering.SkyPath>? Sky { get; init; }
 }

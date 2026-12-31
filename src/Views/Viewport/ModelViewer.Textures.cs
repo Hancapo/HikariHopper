@@ -189,7 +189,7 @@ public partial class ModelViewer
     private bool PickTextureAt(System.Numerics.Vector3 from, System.Numerics.Vector3 direction)
     {
         int found = -1;
-        if (visibility?.PartAt(from, direction, ClothNow) is int part && surfaces is { TexturesNamed: { } named } scene)
+        if (visibility?.PartAt(from, direction, VertexNow) is int part && surfaces is { TexturesNamed: { } named } scene)
             found = named(scene.Parts[part].Material).OrderBy(texture => texture.Role.StartsWith("Diffuse", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
                 .Select(texture => Textures.IndexOf(texture.Name)).FirstOrDefault(row => row >= 0, -1);
         if (found >= 0)
