@@ -131,7 +131,15 @@ public sealed class ModelAnimationTests
     }
 
     // The arm slides two metres along X in two seconds.
-    internal static byte[] Slide(string name = "post")
+    internal static byte[] Slide(params string[] names)
+    {
+        var dictionary = new Ycd(GameTarget.Legacy);
+        foreach (string name in names.Length > 0 ? names : ["post"])
+            dictionary.AddClip(name, Sliding());
+        return dictionary.Write();
+    }
+
+    private static Animation Sliding()
     {
         var animation = new Animation { FrameCount = 3, FramesPerChunk = 64, Duration = 2 };
         animation.Tracks.Add(new(77, AnimationTrackId.BoneTranslation, AnimationTrackFormat.Vector3));
@@ -142,9 +150,7 @@ public sealed class ModelAnimationTests
         var sequence = new AnimationSequence(3);
         sequence.Tracks.Add(track);
         animation.Sequences.Add(sequence);
-        var dictionary = new Ycd(GameTarget.Legacy);
-        dictionary.AddClip(name, animation);
-        return dictionary.Write();
+        return animation;
     }
 
     internal static SceneAnimation Clip(byte[]? dictionary = null) => Assert.IsType<SceneAnimation>(GtaAnimation.Read(dictionary ?? Slide(), GameTarget.Legacy, new Hash32("post").Value));

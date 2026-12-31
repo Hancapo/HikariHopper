@@ -20,10 +20,12 @@ public enum TabFileKind
     Textures,
     /// <summary>A text file.</summary>
     Text,
+    /// <summary>A dictionary of animation clips.</summary>
+    Animation,
 }
 
 /// <summary>
-/// A tab that shows a file, a texture dictionary, a model or a text, rather than a folder. It is an explorer tab like the others,
+/// A tab that shows a file, a texture dictionary, a model, a text or animations, rather than a folder. It is an explorer tab like the others,
 /// at the file's folder, so what the others do (writing to an RPF, reading it again when another tab changes it) holds
 /// for it too; the view shows the file in the files' place, with the folder's others of its kind beside it.
 /// </summary>
@@ -62,11 +64,14 @@ public sealed partial class ExplorerViewModel
     /// <summary>Whether the file the tab shows is a texture dictionary.</summary>
     public bool IsTextureTab => IsFileTab && shownKind == TabFileKind.Textures;
 
+    /// <summary>Whether the file the tab shows is a dictionary of animation clips.</summary>
+    public bool IsAnimationTab => IsFileTab && shownKind == TabFileKind.Animation;
+
     /// <summary>Whether the file has a viewer of its own, whose commands the window's menus hold: a model or a text.</summary>
     public bool HasViewer => IsModelTab || IsTextTab;
 
     /// <summary>Whether the tab shows a 3D view, a native window over which nothing the main window draws can be seen.</summary>
-    public bool Shows3D => InWorld || IsModelTab;
+    public bool Shows3D => InWorld || IsModelTab || IsAnimationTab;
 
     /// <summary>The name of the file shown, "" with none.</summary>
     public string FileName => !IsFileTab ? "" : IsTextureTab ? TextureViewer.SourceName : viewedName;
@@ -101,6 +106,7 @@ public sealed partial class ExplorerViewModel
         TextureDictionaryFormat.IsDictionary(name) ? TabFileKind.Textures
         : TextDocument.IsTextName(name) ? TabFileKind.Text
         : IsModelName(name) ? TabFileKind.Model
+        : IsAnimationName(name) ? TabFileKind.Animation
         : null;
 
     private static TabFileKind? KindOf(EntryItem item) => item.Record.IsDirectory ? null : KindOf(item.Name);
@@ -162,6 +168,8 @@ public sealed partial class ExplorerViewModel
                 return OpenModelFile(entry);
             case TabFileKind.Text:
                 return OpenTextFile(entry);
+            case TabFileKind.Animation:
+                return OpenAnimationFile(entry);
         }
         if (!OpenTextureDictionary(entry))
             return false;
@@ -239,6 +247,7 @@ public sealed partial class ExplorerViewModel
         OnPropertyChanged(nameof(IsModelTab));
         OnPropertyChanged(nameof(IsTextTab));
         OnPropertyChanged(nameof(IsTextureTab));
+        OnPropertyChanged(nameof(IsAnimationTab));
         OnPropertyChanged(nameof(HasViewer));
         OnPropertyChanged(nameof(Shows3D));
         OnPropertyChanged(nameof(TabTitle));

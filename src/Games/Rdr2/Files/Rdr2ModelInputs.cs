@@ -20,7 +20,7 @@ internal static class Rdr2ModelInputs
     };
 
     // A model's name's hash: named, or shown as its hash where the game's names don't say (0x1A2B3C4D.ydr).
-    private static uint AssetOf(string modelName)
+    internal static uint AssetOf(string modelName)
     {
         string stem = Path.GetFileNameWithoutExtension(modelName);
         return stem.StartsWith("0x", StringComparison.OrdinalIgnoreCase)

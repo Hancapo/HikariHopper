@@ -10,7 +10,7 @@ using HikariHopper.Views.Controls;
 namespace HikariHopper.Views;
 
 /// <summary>
-/// The page of a model's own tab: the toolbar back to its folder, the folder's other files, the 3D view, the model's parts
+/// The page of a model's own tab, or a dictionary of animation clips': the toolbar back to its folder, the folder's other files, the 3D view, the model's parts
 /// and its footer. The view and the list are the tab's and stay as models go by; each model has a
 /// <see cref="ModelViewer"/> of its own, which shows it in the view.
 /// </summary>
@@ -66,11 +66,12 @@ public partial class ModelPage : UserControl
     private void RoundCorners() => View.RoundCorners(Ui.Theme.PanelRadius, left: true, right: ViewerHost.Bounds.Width < 1);
 
     /// <summary>Shows a model in place of the one before, which is let go; what the view draws stays until this one is read.</summary>
-    internal void Show(ModelFile file)
+    /// <param name="side">What's beside it in place of its details.</param>
+    internal void Show(ModelFile file, Control? side = null)
     {
         ModelViewer? before = Viewer;
         View.Release();
-        Viewer = new ModelViewer(file, tab, View, before);
+        Viewer = new ModelViewer(file, tab, View, before, side);
         before?.Discard();
         // The window's shortcuts, while the view has the keyboard.
         View.KeyForwarded += key =>
@@ -96,6 +97,8 @@ public partial class ModelPage : UserControl
     /// <summary>Closes the model for good, with its tab or as the tab shows something else.</summary>
     internal void Destroy()
     {
+        destroyed = true;
+        pictures?.Dispose();
         tab.PropertyChanged -= OnTabChanged;
         Edition.Tab = null;
         Viewer?.Discard();
@@ -147,7 +150,7 @@ public partial class ModelPage : UserControl
     private void RefreshView(bool settled = false)
     {
         int request = ++shownRequest;
-        if (Covered || StageHost.IsVisible)
+        if (Covered || StageHost.IsVisible || noted)
             View.IsVisible = false;
         else if (settled)
             View.IsVisible = true;

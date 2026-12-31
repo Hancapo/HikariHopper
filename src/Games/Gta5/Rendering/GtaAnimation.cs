@@ -3,6 +3,8 @@ using CommonFury.Hashing;
 using FiveFury;
 using FiveFury.Animations;
 using FiveFury.Ycd;
+using HikariHopper.Core;
+using HikariHopper.Games.Gta5.Files;
 using HikariHopper.Rendering.Animation;
 
 namespace HikariHopper.Games.Gta5.Rendering;
@@ -19,9 +21,22 @@ internal static class GtaAnimation
     /// </summary>
     /// <param name="name">The object's name's hash.</param>
     /// <exception cref="InvalidDataException">The dictionary can't be read.</exception>
-    public static SceneAnimation? Read(ReadOnlySpan<byte> dictionary, GameTarget target, uint name)
+    public static SceneAnimation? Read(ReadOnlySpan<byte> dictionary, GameTarget target, uint name) => Of(Ycd.Read(dictionary, target), name);
+
+    /// <summary>What a dictionary opened by itself animates, of the models beside it and the game's own.</summary>
+    /// <exception cref="InvalidDataException">The dictionary can't be read.</exception>
+    public static async Task<AnimationContents> Contents(LoadedGame? game, byte[] data, IReadOnlyList<string> beside)
     {
-        Ycd clips = Ycd.Read(dictionary, target);
+        Ycd clips = await Task.Run(() => game is null ? Ycd.Read(data) : Ycd.Read(data, game.Target)).ConfigureAwait(false);
+        IReadOnlyList<KeyValuePair<uint, string>> models = game is null ? [] : await GameTextures.ForGame(game).AnimatedModels().ConfigureAwait(false);
+        return await Task.Run(() => new AnimationContents(
+            AnimationContents.Match(beside, models, name => new Hash32(name).Value, name => Of(clips, name), path => GameFiles.Read(game!, path)),
+            [.. clips.Clips.Select(entry => entry.Clip).OfType<AnimationClip>().Select(clip => (Path.GetFileNameWithoutExtension(clip.Name ?? ""), clip.Duration))
+                .OrderBy(clip => clip.Item1, StringComparer.OrdinalIgnoreCase)])).ConfigureAwait(false);
+    }
+
+    private static SceneAnimation? Of(Ycd clips, uint name)
+    {
         AnimationClip? clip = clips.FindClip(new Hash32(name));
         SceneClip? bones = clip is null ? null : GtaClip.Of(clip);
         TextureClip[] textures = [.. clips.Clips.Select(entry => (Material: unchecked(entry.Name.Value - name - 1), entry.Clip))

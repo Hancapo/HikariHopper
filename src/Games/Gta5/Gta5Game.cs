@@ -129,6 +129,11 @@ public sealed class Gta5Game : GameModule
     internal override ModelGameInputs ModelInputs(LoadedGame game, string modelName, string? gamePath) =>
         GtaModelInputs.For(game, modelName, gamePath);
 
+    internal override bool IsAnimation(string name) => name.EndsWith(".ycd", StringComparison.OrdinalIgnoreCase);
+
+    internal override Task<HikariHopper.Rendering.Animation.AnimationContents> ReadAnimations(LoadedGame? game, byte[] data, IReadOnlyList<string> beside) =>
+        Rendering.GtaAnimation.Contents(game, data, beside);
+
     // Written by FiveFury for the installation's edition, whose layouts differ.
     public override Func<LoadedGame, byte[]> NewTextureDictionary => static game => new FiveFury.Ytd.Ytd(game.Target).Write(allowEmpty: true);
 

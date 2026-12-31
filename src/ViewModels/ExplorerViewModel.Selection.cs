@@ -378,8 +378,8 @@ public sealed partial class ExplorerViewModel
     public bool CanOpenSelection => SelectedEntries() is [var entry] && Opens(entry);
 
     /// <summary>
-    /// What <see cref="ActivateEntry"/> opens: folders, RPFs, YTD texture dictionaries, text files, images, and the 3D
-    /// viewer's collisions, navmeshes and drawables.
+    /// What <see cref="ActivateEntry"/> opens: folders, RPFs, YTD texture dictionaries, text files, images, animations, and
+    /// the 3D viewer's collisions, navmeshes and drawables.
     /// </summary>
     internal static bool Opens(EntryRecord entry) =>
         entry.IsDirectory
@@ -387,7 +387,8 @@ public sealed partial class ExplorerViewModel
         || Textures.TextureDictionaryFormat.IsDictionary(entry.Name)
         || TextDocument.IsTextName(entry.Name)
         || ImageViewerViewModel.CanOpen(entry.Name)
-        || IsModelName(entry.Name);
+        || IsModelName(entry.Name)
+        || IsAnimationName(entry.Name);
 
     /// <summary>Enter/double-click: opens folders, RPFs, YTD texture dictionaries, text files, images and 3D files.</summary>
     public void ActivateEntry(int row)
@@ -423,6 +424,8 @@ public sealed partial class ExplorerViewModel
                 OpenTextureDictionary(entry);
             else if (kind == TabFileKind.Text)
                 OpenTextFile(entry);
+            else if (kind == TabFileKind.Animation)
+                OpenAnimationFile(entry);
             else
                 OpenModelFile(entry);
             return;
@@ -527,18 +530,79 @@ public sealed partial class ExplorerViewModel
         }
         RecentSource(CopyPathOf(entry)).Remember();
         TabFileKind before = IsFileTab ? TakeTab(TabFileKind.Model, entry.Name, source) : default;
-        ModelFileOpened?.Invoke(this, WithGameInputs(new ModelFile(entry.Name, data)
-        {
-            Source = new(Provider.Game, entry.ArchiveItem?.Node.Root.SourcePath),
-            Dictionaries = DictionariesBeside(entry),
-            Nearby = NearbyDictionaries(entry),
-            SaveTarget = SaveTargetOf(entry),
-        }, Provider.Game, GamePathOf(entry)));
+        ModelFileOpened?.Invoke(this, ModelFileOf(entry, data) with { SaveTarget = SaveTargetOf(entry) });
         if (IsFileTab)
             FileShown(before);
         // On its own tab the name is said already.
         SetStatus(IsFileTab ? "" : $"Opened {entry.Name}");
         return true;
+    }
+
+    private ModelFile ModelFileOf(EntryRecord entry, byte[] data) => WithGameInputs(new ModelFile(entry.Name, data)
+    {
+        Source = new(Provider.Game, entry.ArchiveItem?.Node.Root.SourcePath),
+        Dictionaries = DictionariesBeside(entry),
+        Nearby = NearbyDictionaries(entry),
+    }, Provider.Game, GamePathOf(entry));
+
+    /// <summary>
+    /// Reads a dictionary of animation clips and hands it to its page, with the objects it animates: those whose models
+    /// are beside it, and the game's own. Only on a tab of its own.
+    /// </summary>
+    private bool OpenAnimationFile(EntryRecord entry)
+    {
+        byte[] data;
+        string source;
+        try
+        {
+            data = Provider.ReadEntryBytes(entry);
+            source = Provider.EntrySourcePath(entry);
+        }
+        catch (Exception error) when (OperationErrors.IsExpected(error))
+        {
+            SetStatus($"Could not open {entry.Name}: {error.Message}");
+            return false;
+        }
+        LoadedGame? game = Provider.Game;
+        // Outside a game, the one whose resources start as it does.
+        GameModule? module = game?.Module?.IsAnimation(entry.Name) == true ? game.Module : GameCatalog.Modules.FirstOrDefault(each =>
+            each.IsAnimation(entry.Name) && each.Models is { } models && data.Length >= 4 && models.Magic == BitConverter.ToUInt32(data));
+        if (module is null || !IsFileTab)
+        {
+            SetStatus($"{entry.Name} isn't a file HikariHopper reads");
+            return false;
+        }
+        RecentSource(CopyPathOf(entry)).Remember();
+        // One a name: of a drawable and a fragment of the same, the game has the fragment.
+        Dictionary<string, EntryRecord> beside = FolderRecords().Where(record => !record.IsDirectory && ModelFile.IsDrawableName(record.Name))
+            .OrderByDescending(record => record.Name.EndsWith(".yft", StringComparison.OrdinalIgnoreCase))
+            .DistinctBy(record => record.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(record => record.Name, StringComparer.OrdinalIgnoreCase);
+        TabFileKind before = TakeTab(TabFileKind.Animation, entry.Name, source);
+        AnimationFileOpened?.Invoke(this, new AnimationFile(entry.Name, module.ReadAnimations(module == game?.Module ? game : null, data, [.. beside.Keys]), Open));
+        FileShown(before);
+        SetStatus("");
+        return true;
+
+        ModelFile Open(Rendering.Animation.AnimatedObject item)
+        {
+            ModelFile model = item is { GamePath: { } path, Read: { } read }
+                ? WithGameInputs(new ModelFile(item.File, read()) { Source = new(game, null) }, game, path)
+                // The archive's reader is the explorer's, on the UI thread.
+                : Dispatcher.UIThread.CheckAccess() ? Beside() : Dispatcher.UIThread.Invoke(Beside);
+            return model with { GameAnimation = Task.FromResult<Rendering.Animation.SceneAnimation?>(item.Animation) };
+
+            ModelFile Beside() => ModelFileOf(beside[item.File], Provider.ReadEntryBytes(beside[item.File]));
+        }
+    }
+
+    /// <summary>Opens the model of an object a dictionary of clips animates, in a tab of its own: this one stays.</summary>
+    internal void OpenAnimated(Rendering.Animation.AnimatedObject item)
+    {
+        IsTemporary = false;
+        if (item.GamePath is { } path)
+            RequestFileTab(Path.Combine(GamePath, path.Replace('/', '\\')), folder: "");
+        else
+            OpenFolderFile(item.File);
     }
 
     /// <summary>

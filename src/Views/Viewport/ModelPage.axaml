@@ -31,6 +31,10 @@
             <v:ViewportHost Name="View" />
             <!-- One of the model's textures shown large, in the view's place. -->
             <ContentControl Name="StageHost" IsVisible="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+            <!-- What there is to say in its place, of a dictionary of clips with nothing to show. -->
+            <Panel Name="NoteHost" IsVisible="False">
+              <TextBlock Name="NoteText" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{x:Static ui:Theme.TextDim}" />
+            </Panel>
           </Panel>
         </DockPanel>
       </Border>

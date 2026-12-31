@@ -19,7 +19,7 @@ public sealed class ExplorerSession : IStartupSession
     private readonly HashSet<ExplorerViewModel> tracked = [];
     private readonly Dictionary<ExplorerViewModel, TextureEditor> textureEditors = [];
     // The tabs that show a model.
-    private readonly Dictionary<ExplorerViewModel, ModelPage> modelPages = [];
+    private readonly Dictionary<ExplorerViewModel, ModelPage> modelPages = [], animationPages = [];
     private readonly Dictionary<ExplorerViewModel, TextPage> textPages = [];
     private readonly UnsavedWork unsaved;
     private MainWindow? window;
@@ -65,6 +65,9 @@ public sealed class ExplorerSession : IStartupSession
     /// <summary>The page of a tab that shows a model; none for another.</summary>
     internal ModelPage? ModelPageOf(ExplorerViewModel tab) => modelPages.GetValueOrDefault(tab);
 
+    /// <summary>The page of a tab that shows animations; none for another.</summary>
+    internal ModelPage? AnimationPageOf(ExplorerViewModel tab) => animationPages.GetValueOrDefault(tab);
+
     /// <summary>Every 3D viewer open, and the tab it is on.</summary>
     internal IEnumerable<(ModelViewer Viewer, ExplorerViewModel Tab)> ModelViewers =>
         modelPages.Where(page => page.Value.Viewer is not null).Select(page => (page.Value.Viewer!, page.Key));
@@ -98,7 +101,7 @@ public sealed class ExplorerSession : IStartupSession
     }
 
     private Avalonia.Controls.Control? PageOf(ExplorerViewModel tab) =>
-        tab.IsModelTab ? ModelPageOf(tab) : tab.IsTextTab ? TextPageOf(tab) : textureEditors.GetValueOrDefault(tab);
+        tab.IsModelTab ? ModelPageOf(tab) : tab.IsAnimationTab ? AnimationPageOf(tab) : tab.IsTextTab ? TextPageOf(tab) : textureEditors.GetValueOrDefault(tab);
 
     private void OnTabsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -136,9 +139,11 @@ public sealed class ExplorerSession : IStartupSession
             tab.TextFileOpened -= OnTextFileOpened;
             tab.ImageFileOpened -= OnImageFileOpened;
             tab.ModelFileOpened -= OnModelFileOpened;
+            tab.AnimationFileOpened -= OnAnimationFileOpened;
             tab.KindLeft -= OnKindLeft;
             OnKindLeft(tab, TabFileKind.Model);
             OnKindLeft(tab, TabFileKind.Text);
+            OnKindLeft(tab, TabFileKind.Animation);
         }
         foreach (ExplorerViewModel tab in Tabs.Tabs)
             Track(tab);
@@ -153,6 +158,7 @@ public sealed class ExplorerSession : IStartupSession
         tab.TextFileOpened += OnTextFileOpened;
         tab.ImageFileOpened += OnImageFileOpened;
         tab.ModelFileOpened += OnModelFileOpened;
+        tab.AnimationFileOpened += OnAnimationFileOpened;
         tab.KindLeft += OnKindLeft;
     }
 
@@ -163,6 +169,8 @@ public sealed class ExplorerSession : IStartupSession
             return;
         if (kind == TabFileKind.Model && modelPages.Remove(tab, out ModelPage? models))
             models.Destroy();
+        else if (kind == TabFileKind.Animation && animationPages.Remove(tab, out ModelPage? animations))
+            animations.Destroy();
         else if (kind == TabFileKind.Text && textPages.Remove(tab, out TextPage? texts))
             texts.Destroy();
     }
@@ -175,6 +183,16 @@ public sealed class ExplorerSession : IStartupSession
         if (!modelPages.TryGetValue(tab, out ModelPage? page))
             modelPages[tab] = page = new ModelPage(tab);
         page.Show(file);
+    }
+
+    private void OnAnimationFileOpened(object? sender, AnimationFile file)
+    {
+        if (sender is not ExplorerViewModel { IsFileTab: true } tab)
+            return;
+        Logger.Information("Opening the animations of {File}", file.Name);
+        if (!animationPages.TryGetValue(tab, out ModelPage? page))
+            animationPages[tab] = page = new ModelPage(tab);
+        page.ShowAnimations(file);
     }
 
     private void OnImageFileOpened(object? sender, ImageViewerViewModel image)

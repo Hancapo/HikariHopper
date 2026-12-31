@@ -96,8 +96,8 @@ public partial class FolderFileList : UserControl
             KindSwitch.Sides.Clear();
             KindSwitch.Sides.AddRange(kinds.Select(kind => new SwitchSide
             {
-                Icon = kind switch { TabFileKind.Model => "models", TabFileKind.Textures => "textures", _ => "text" },
-                Label = kind switch { TabFileKind.Model => "Models", TabFileKind.Textures => "Texture dictionaries", _ => "Text files" },
+                Icon = kind switch { TabFileKind.Model => "models", TabFileKind.Textures => "textures", TabFileKind.Animation => "play", _ => "text" },
+                Label = kind switch { TabFileKind.Model => "Models", TabFileKind.Textures => "Texture dictionaries", TabFileKind.Animation => "Animations", _ => "Text files" },
                 Width = 26, IconSize = 13,
             }));
         }

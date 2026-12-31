@@ -36,7 +36,7 @@ public sealed class GameTextures
     // streaming changes are run.
     // 9: a dictionary name in two archives at the same rank is the copy in the archive the game's level registers.
     // 10: the high-definition dictionaries the manifests bind to models and dictionaries, and each dictionary's +hi one.
-    private const int FormatVersion = 12;
+    private const int FormatVersion = 13;
 
     /// <summary>
     /// Where the RPFs the game doesn't mount itself start to rank: over every file of the game (its DLC packs rank from
@@ -265,11 +265,28 @@ public sealed class GameTextures
         try
         {
             await Load().ConfigureAwait(false);
-            return loading!.Result.Clips.GetValueOrDefault(new Hash32(Path.GetFileNameWithoutExtension(modelName)).Value);
+            return loading!.Result.Clips.TryGetValue(new Hash32(Path.GetFileNameWithoutExtension(modelName)).Value, out var animated) ? animated.Clips : null;
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             return null;
+        }
+    }
+
+    /// <summary>
+    /// The models whose archetypes animate them, by the hash of their names: each one's path from the game folder, RPFs
+    /// included; none when the tables couldn't be made.
+    /// </summary>
+    public async Task<IReadOnlyList<KeyValuePair<uint, string>>> AnimatedModels()
+    {
+        try
+        {
+            await Load().ConfigureAwait(false);
+            return [.. loading!.Result.Clips.Select(entry => KeyValuePair.Create(entry.Key, entry.Value.Model))];
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            return [];
         }
     }
 
@@ -418,8 +435,8 @@ public sealed class GameTextures
         // Dictionary → the high-definition dictionaries that take the place of its textures.
         public Dictionary<uint, uint[]> DictionaryHigh { get; } = [];
 
-        // Model name hash → the clip dictionary its bones are animated from, by its file as the game streams it.
-        public Dictionary<uint, string> Clips { get; } = [];
+        // Model name hash → the clip dictionary it's animated from, and the model itself, by their files as the game streams them.
+        public Dictionary<uint, (string Clips, string Model)> Clips { get; } = [];
 
         // Car colour number → its name as carcols has it, its colour, and its metallic setting if it has one.
         public Dictionary<int, (string Name, uint Argb, Rendering.CarMetallic? Metallic)> Colours { get; } = [];
@@ -545,8 +562,9 @@ public sealed class GameTextures
             foreach (GameFileType type in new[] { GameFileType.Ydr, GameFileType.Yft })
                 foreach (Hash32 model in files.EnumerateFiles(type).Select(file => file.NameHash).Distinct())
                     if (cache.AssetTextures.ForArchetype(model).FirstOrDefault(value => value.ModelType == type && (value.Flags & Animates) != 0) is { } moving
-                        && files.ResolveRegistered(moving.ClipDictionary, GameFileType.Ycd) is { } clips && GamePath(root, clips.SourcePath) is { } path)
-                        tables.Clips[model.Value] = path;
+                        && files.ResolveRegistered(moving.ClipDictionary, GameFileType.Ycd) is { } clips && GamePath(root, clips.SourcePath) is { } path
+                        && files.ResolveRegistered(model, type) is { } own && GamePath(root, own.SourcePath) is { } file)
+                        tables.Clips[model.Value] = (path, file);
             // A vehicle's mod parts, which no archetype names: the game streams them with the vehicle's dictionary, and
             // wheels, which any vehicle can take, with the vehicles' shared one.
             foreach (var (part, declared) in ModParts(files, tables.Models))
@@ -794,7 +812,8 @@ public sealed class GameTextures
                 foreach (var (model, clips) in Clips)
                 {
                     writer.Write(model);
-                    writer.Write(clips);
+                    writer.Write(clips.Clips);
+                    writer.Write(clips.Model);
                 }
                 writer.Write(Colours.Count);
                 foreach (var (index, (name, argb, metallic)) in Colours)
@@ -873,7 +892,7 @@ public sealed class GameTextures
                 tables.DictionaryHigh[target] = High();
             }
             for (int i = reader.ReadInt32(); i > 0; i--)
-                tables.Clips[reader.ReadUInt32()] = reader.ReadString();
+                tables.Clips[reader.ReadUInt32()] = (reader.ReadString(), reader.ReadString());
             for (int i = reader.ReadInt32(); i > 0; i--)
                 tables.Colours[reader.ReadInt32()] = (reader.ReadString(), reader.ReadUInt32(),
                     reader.ReadBoolean() ? new Rendering.CarMetallic(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()) : null);

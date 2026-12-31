@@ -22,10 +22,12 @@ public partial class ModelViewer : UserControl
     private static readonly Serilog.ILogger Logger = Infrastructure.AppLog.For<ModelViewer>();
 
     // The parts tab and the tool strip, over the viewport.
-    internal ViewportPanelTab PartsTab { get; } = new(Dock.Right, "Details", "boxes");
+    internal ViewportPanelTab PartsTab { get; }
     private readonly ViewportOverlay partsTab;
     private readonly ViewportOverlay toolStrip;
     private readonly ViewportOverlay gizmo;
+    // What's beside the model in its details' place: the list of what its file animates. None for a model's own tab.
+    private readonly Control? side;
     // The picked geometry's shader values, at the view's top left, and what has been changed in them.
     private readonly ViewportOverlay shaderCard;
     private readonly ShaderEdits shaderEdits = new();
@@ -40,11 +42,21 @@ public partial class ModelViewer : UserControl
 
     /// <param name="fileTab">The file's own tab, whose page this is a part of; none for a viewer alone.</param>
     /// <param name="viewport">The page's 3D view, which this one shows its file in; none makes one.</param>
+    /// <param name="side">What's beside the model in place of its details, which aren't shown then: the page's, given back as another viewer takes it.</param>
     /// <param name="before">The viewer that had the view until now, whose tools over it this one's take the place of.</param>
-    internal ModelViewer(ModelFile file, ExplorerViewModel? fileTab = null, ViewportHost? viewport = null, ModelViewer? before = null)
+    internal ModelViewer(ModelFile file, ExplorerViewModel? fileTab = null, ViewportHost? viewport = null, ModelViewer? before = null, Control? side = null)
     {
         this.fileTab = fileTab;
+        this.side = side;
         InitializeComponent();
+        PartsTab = side is null ? new(Dock.Right, "Details", "boxes") : new(Dock.Right, "Objects", "box");
+        if (side is not null)
+        {
+            before?.PartsSide.Child = null;
+            side.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+            side.Width = partsWidth;
+            PartsSide.Child = side;
+        }
         Viewport = viewport ?? new ViewportHost();
         if (viewport is null)
             ViewportSlot.Children.Add(Viewport);
@@ -242,6 +254,8 @@ public partial class ModelViewer : UserControl
             partsShown = PartsHandle.IsVisible = true;
             PartsSide.Width = partsWidth;
         }
+        partsTab.IsWanted |= side is not null;
+        PartsTab.IsChecked = partsShown;
     }
 
     /// <summary>The 3D view the file is shown in.</summary>
@@ -413,7 +427,7 @@ public partial class ModelViewer : UserControl
     // the collision's. What was drawn for the one left is as it was before.
     private void FollowTab()
     {
-        DetailsTab now = partsShown ? Details.Tab : DetailsTab.Parts;
+        DetailsTab now = partsShown && side is null ? Details.Tab : DetailsTab.Parts;
         if (now == tab)
             return;
         Turn(tab, drawnBefore);
@@ -546,15 +560,18 @@ public partial class ModelViewer : UserControl
     /// <summary>Slides the parts panel open or closed, as every tab has it from then on.</summary>
     internal void SetPartsShown(bool shown)
     {
-        if (fileTab is not null && Parts.Parts is not null)
+        if (fileTab is not null && HasSide)
             PartsWanted = shown;
         ShowPartsPanel(shown, slide: true);
     }
 
+    // Whether there's anything to show beside the model.
+    private bool HasSide => side is not null || Parts.Parts is not null;
+
     // Open or closed; its edge's arrow points the way it would go.
     private void ShowPartsPanel(bool shown, bool slide)
     {
-        partsShown = shown && Parts.Parts is not null;
+        partsShown = shown && HasSide;
         PartsHandle.IsVisible = partsShown;
         PartsSide.Transitions = slide ? PartsSlide : null;
         PartsSide.Width = partsShown ? partsWidth : 0;
@@ -569,6 +586,7 @@ public partial class ModelViewer : UserControl
     {
         partsWidth = Math.Clamp(width, MinPartsWidth, MaxPartsWidth);
         Details.Width = partsWidth;
+        side?.Width = partsWidth;
         if (partsShown)
             PartsSide.Width = partsWidth;
     }
@@ -610,7 +628,7 @@ public partial class ModelViewer : UserControl
     /// </summary>
     internal bool PickAt(System.Numerics.Vector3 from, System.Numerics.Vector3 direction)
     {
-        if (visibility is null)
+        if (visibility is null || side is not null)
             return false;
         if (tab == DetailsTab.Textures)
             return PickTextureAt(from, direction);
@@ -1632,6 +1650,8 @@ public partial class ModelViewer : UserControl
             case 'P':
                 SetPartsShown(!PartsShown);
                 return true;
+            case 'T' or 'M' when side is not null:
+                return false;
             case 'T':
                 return OpenTextures();
             case 'M':
@@ -1932,7 +1952,7 @@ public partial class ModelViewer : UserControl
         Location = Describe(after);
     }
 
-    private static (ModelContent? Content, string? Failure) Read(ModelFile file, byte[] data, IReadOnlyList<NearbyDictionary> game,
+    internal static (ModelContent? Content, string? Failure) Read(ModelFile file, byte[] data, IReadOnlyList<NearbyDictionary> game,
         IReadOnlyList<DictionaryTexture>? textures, IReadOnlyDictionary<string, string>? renamed = null)
     {
         try
@@ -2021,8 +2041,9 @@ public partial class ModelViewer : UserControl
     {
         Viewport.Show((DrawableScene?)null);
         Viewport.ShowBones([]);
-        gizmo.IsWanted = partsTab.IsWanted = toolStrip.IsWanted = false;
-        ShowPartsPanel(false, slide: false);
+        gizmo.IsWanted = toolStrip.IsWanted = false;
+        partsTab.IsWanted = side is not null;
+        ShowPartsPanel(side is not null && PartsWanted, slide: false);
     }
 
     /// <summary>A drawable's triangles, vertices and edges, beside their button while it is on.</summary>

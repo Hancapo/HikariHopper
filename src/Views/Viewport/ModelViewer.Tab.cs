@@ -31,7 +31,7 @@ public partial class ModelViewer
     // The tab's keys, in the footer.
     private void ShowHints()
     {
-        foreach ((string key, string action) in new[] { ("Esc", "Folder"), ("PgUp PgDn", "Other models") })
+        foreach ((string key, string action) in new[] { ("Esc", "Folder"), ("PgUp PgDn", side is null ? "Other models" : "Other files") })
         {
             var hint = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
             hint.Children.Add(new TextBlock { Text = key, FontFamily = Ui.Theme.MonoFont, FontSize = 11, Foreground = Ui.Theme.TextRow });
