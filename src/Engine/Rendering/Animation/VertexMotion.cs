@@ -256,12 +256,12 @@ internal sealed class VertexMotion<T> where T : struct, IMovingVertex<T>
 
     /// <summary>
     /// How much farther from <paramref name="center"/> its bones take its vertices than where they rest, at most, over its
-    /// clip: worked out from a box round what each bone moves.
+    /// clip, and the box what moves stays in: worked out from a box round what each bone moves.
     /// </summary>
-    public float Spread(Vector3 center)
+    public (float Spread, CommonFury.Numerics.Aabb3 Within) Reach(Vector3 center)
     {
         if (rig is null)
-            return 0;
+            return (0, CommonFury.Numerics.Aabb3.Empty);
         var boxes = new CommonFury.Numerics.Aabb3[slots.Length];
         Array.Fill(boxes, CommonFury.Numerics.Aabb3.Empty);
         foreach (RigRun run in runs)
@@ -279,21 +279,31 @@ internal sealed class VertexMotion<T> where T : struct, IMovingVertex<T>
                     if (weight > 0)
                         boxes[slot] = boxes[slot].Merge(point);
             }
-        float Farthest() => boxes.Select((box, slot) => box.IsEmpty ? 0 : Enumerable.Range(0, 8).Max(corner => Vector3.Distance(center, Vector3.Transform(
-            new Vector3((corner & 1) == 0 ? box.Minimum.X : box.Maximum.X, (corner & 2) == 0 ? box.Minimum.Y : box.Maximum.Y, (corner & 4) == 0 ? box.Minimum.Z : box.Maximum.Z),
-            slots[slot])))).DefaultIfEmpty().Max();
+        IEnumerable<Vector3> Corners(int slot) => Enumerable.Range(0, boxes[slot].IsEmpty ? 0 : 8).Select(corner => Vector3.Transform(boxes[slot].Corner(corner), slots[slot]));
+        float Farthest() => Enumerable.Range(0, slots.Length).SelectMany(Corners).Select(corner => Vector3.Distance(center, corner)).DefaultIfEmpty().Max();
         Forget();
         float resting = Farthest(), farthest = resting;
+        var went = new CommonFury.Numerics.Aabb3[slots.Length];
+        Array.Fill(went, CommonFury.Numerics.Aabb3.Empty);
+        var moves = new bool[slots.Length];
         for (int step = 0; step <= SpreadSteps; step++)
         {
             PoseBones(animation.Bones!.Duration * step / SpreadSteps);
             farthest = Math.Max(farthest, Farthest());
+            for (int slot = 0; slot < slots.Length; slot++)
+            {
+                moves[slot] |= step > 0 && slotMoved[slot];
+                foreach (Vector3 corner in Corners(slot))
+                    went[slot] = went[slot].Merge(new CommonFury.Numerics.Aabb3(corner, corner));
+            }
         }
         Forget();
-        return farthest - resting;
+        CommonFury.Numerics.Aabb3 within = went.Where((_, slot) => moves[slot]).Aggregate(CommonFury.Numerics.Aabb3.Empty, (all, box) => all.Merge(box));
+        // A little more, for what it does between those moments.
+        return (farthest - resting, within.IsEmpty ? within : new(within.Minimum - within.Size * .05f, within.Maximum + within.Size * .05f));
     }
 
-    // How many moments of a clip its spread is worked out at.
+    // How many moments of a clip its reach is worked out at.
     private const int SpreadSteps = 24;
 
     /// <summary>The scene's skeletons with the animated one's bones where they are now.</summary>

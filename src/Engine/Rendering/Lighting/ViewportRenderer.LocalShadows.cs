@@ -211,7 +211,7 @@ internal sealed unsafe partial class ViewportRenderer
             {
                 if (localCasterDraws.Count >= most || localShadowPasses.Count + map.View.Faces > localShadowViewGroups.Length)
                     break;
-                bool due = turn == 0 ? !map.Drawn : map.Drawn && (turn == 1 ? map.Checked != worldCastersRevision || map.Moves && Math.Abs(clothTime - map.DrawnAt) >= MovingLampShadow : map.High != map.WantsHigh);
+                bool due = turn == 0 ? !map.Drawn : map.Drawn && (turn == 1 ? map.Checked != worldCastersRevision || map.Moves && map.DrawnAt < motionAt : map.High != map.WantsHigh);
                 if (!due)
                     continue;
                 ulong casters = GatherLocalCasters(map.View, out bool moves);

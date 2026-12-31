@@ -35,7 +35,7 @@ internal sealed class WorldAsset
             LodMask = 1;
         Layout = WorldLayout.Of(scene);
         Animation = Layout.Vertices.Length == 0 ? null : animation?.For(scene);
-        Spread = Animation?.Bones is null ? 0 : Motion()!.Spread(scene.Origin);
+        (Spread, MovesWithin) = Animation?.Bones is null ? (0, CommonFury.Numerics.Aabb3.Empty) : Motion()!.Reach(scene.Origin);
         // The textures that go up with it: those its drawn surfaces bind, each by what it is.
         var ids = new Dictionary<DictionaryTexture, object>(ReferenceEqualityComparer.Instance);
         foreach (var (_, material) in Layout.Kept)
@@ -73,6 +73,9 @@ internal sealed class WorldAsset
 
     /// <summary>How much farther than where it rests its animation takes it, at most, in metres.</summary>
     public float Spread { get; }
+
+    /// <summary>The box what its bones move stays in, in its own space; empty for one whose bones stay still.</summary>
+    public CommonFury.Numerics.Aabb3 MovesWithin { get; }
 
     /// <summary>Its vertices as its animation has them, for what draws it to write over its own; null for one that stays still.</summary>
     public VertexMotion<WorldVertex>? Motion() => Animation is null ? null : new(Scene, Animation, Layout.Vertices, Vector3.Zero);

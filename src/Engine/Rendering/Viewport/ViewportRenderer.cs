@@ -895,6 +895,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         cornersBuffer?.Destroy();
         shadowMap?.Destroy();
         ForgetStillShadows();
+        shadowSquares?.Destroy();
         DestroyLocalShadows();
         DestroyOcclusion();
         vertexBuffer?.Destroy();

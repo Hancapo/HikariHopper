@@ -25,7 +25,10 @@ public sealed class WorldAnimationTests
         WorldVertex[] rest = [.. scene.Vertices.Select(vertex => new WorldVertex(vertex, scene.Origin))];
         var motion = new VertexMotion<WorldVertex>(scene, animation, rest, Vector3.Zero);
         // Its arm goes two metres along, from a metre at most past the middle.
-        Assert.InRange(motion.Spread(scene.Origin), 1, 2);
+        var (spread, within) = motion.Reach(scene.Origin);
+        Assert.InRange(spread, 1, 2);
+        // Only the arm's box: the post under it stays still.
+        Assert.InRange(within.Size.X, 2, 3.5f);
         Assert.True(motion.Pose(1, .11, alone: true));
         Assert.Equal([(4, 4), (0, 4)], motion.Changed());
         for (int i = 0; i < rest.Length; i++)
@@ -110,7 +113,7 @@ public sealed class WorldAnimationTests
             foreach (var (now, before) in Widths().Zip(rest))
                 Assert.InRange(now / before, varies ? 1.15f : 1.6f, varies ? 1.5f : 2.3f);
             // Turned away from, nothing's moved, and those with vertices of their own let go of them after a while.
-            renderer.Camera.Place(new Vector3(1.5f, -40, .5f), MathF.PI / 2, 0);
+            renderer.Camera.Place(new Vector3(1.5f, -100, .5f), MathF.PI / 2, 0);
             Draw(.1f);
             Assert.Equal(0, renderer.WorldAssetsMoving);
             for (int i = 0; i < 60; i++)
@@ -137,74 +140,85 @@ public sealed class WorldAnimationTests
         }
     }
 
-    /// <summary>With the camera still, what moves is cast over a copy of what doesn't: the same shadow as all of it cast again.</summary>
+    /// <summary>What moves is cast over a copy of what doesn't, in the very frame it moves: the same shadow as all of it cast anew.</summary>
     [Fact]
-    public void The_shadow_of_what_moves_is_cast_over_what_stays_still()
+    public void The_shadow_of_what_moves_is_cast_over_what_stays_still_as_it_moves()
     {
         const int size = 256, resolution = 1024;
         GpuDevice gpu = TestGpu.Device();
         lock (gpu.Gate)
         {
             gpu.Device.PushErrorScope(ErrorFilter.Validation);
-            using var renderer = new ViewportRenderer(gpu) { ShadowResolution = resolution };
-            renderer.Resize(size, size);
-            renderer.WorldShown = renderer.Shadows = true;
-            renderer.SetTime(13);
-            renderer.Camera.Free = true;
-            Look(9);
+            using ViewportRenderer first = World(), second = World(), over = World();
             Texture target = gpu.Device.CreateTexture(new TextureDescriptor
             {
                 Usage = TextureUsage.RenderAttachment,
                 Dimension = TextureDimension.D2,
                 Size = new Extent3D(size, size, 1),
-                Format = renderer.PresentFormat,
+                Format = first.PresentFormat,
                 MipLevelCount = 1,
                 SampleCount = 1,
             });
             TextureView view = target.CreateView();
-            Drawable drawable = Signs();
-            WorldAssetKey moves = new(1, 2), still = new(2, 2);
-            foreach (var key in new[] { moves, still })
+            // As a renderer's first frame has it, half a second and seven tenths into the clip.
+            float[] early = Cast(first, .5f), late = Cast(second, .7f);
+            Assert.NotEqual(early, late);
+            Cast(over, .1f);
+            for (int i = 0; i < 8; i++)
+                Cast(over, .05f);
+            Assert.Equal([true, true, true, true], Copied(over));
+            // Each frame that moves it casts it again where it's seen, however soon after the last, and the cascades as they were.
+            long whole = over.CascadesCast, moved = over.CascadesMoved;
+            Cast(over, .005f);
+            Cast(over, .005f);
+            Assert.Equal(whole, over.CascadesCast);
+            Assert.InRange(over.CascadesMoved - moved, 2, 8);
+            Assert.Equal(late, Cast(over, .19f));
+            // The camera going on, too: a cascade waiting its turn has what moves cast into it all the same.
+            whole = over.CascadesCast;
+            moved = over.CascadesMoved;
+            for (int i = 1; i <= 8; i++)
             {
-                Assert.True(renderer.AddWorldAsset(GtaWorldAssets.From(key, GtaScene.Build([new SceneModel("post", drawable, Matrix4x4.Identity)], TextureLookup.None, viewer: false, moves: key == moves),
-                    [drawable], animation: key == moves ? Clip() : null), new HashSet<WorldAssetKey>(), long.MaxValue));
-                while (renderer.HasPendingWorldUpload)
-                    renderer.ProcessWorldUploads();
+                over.Camera.Place(new Vector3(1.5f + i * .001f, 2, 9), -MathF.PI / 2, 1.55f);
+                Cast(over, .005f);
             }
-            WorldLodNode Node(int id, WorldAssetKey key, Vector3 at) => new(new WorldEntityId(1, id), null, key, Matrix4x4.CreateTranslation(at), at + new Vector3(.5f, .5f, .5f), 1, 5000, 0, 0);
-            WorldLodNode[] nodes = [Node(0, moves, default), Node(1, still, new Vector3(0, 3, 0))];
-            renderer.SetWorldSelection(new WorldSelection(nodes, [moves, still]));
-            float[] before = Cast(0);
-            Assert.Equal([false, false, false, false], Copied());
-            float[] over = Cast(.5f);
-            Assert.Equal([true, true, true, true], Copied());
-            // What doesn't move is still in it, and what does isn't where it was.
-            Assert.InRange(over.Count(depth => depth < 1), before.Count(depth => depth < 1) + 1, int.MaxValue);
-            Assert.NotEqual(before, over);
-            // The view changing makes all of it cast again.
-            Look(12);
-            Cast(0);
-            Look(9);
-            float[] whole = Cast(0);
-            Assert.Equal([false, false, false, false], Copied());
-            Assert.Equal(whole, over);
+            Assert.InRange(over.CascadesCast - whole + over.CascadesMoved - moved, 8, 32);
+            Assert.InRange(over.CascadesMoved - moved, 1, 32);
             target.Destroy();
             var (type, message) = gpu.Device.PopErrorScopeSync(10_000_000_000);
             Assert.True(type == ErrorType.NoError, message);
 
-            void Look(float height) => renderer.Camera.Place(new Vector3(1.5f, 2, height), -MathF.PI / 2, 1.55f);
+            // One post that moves, and one that doesn't.
+            ViewportRenderer World()
+            {
+                var renderer = new ViewportRenderer(gpu) { ShadowResolution = resolution };
+                renderer.Resize(size, size);
+                renderer.WorldShown = renderer.Shadows = true;
+                renderer.SetTime(13);
+                renderer.Camera.Free = true;
+                renderer.Camera.Place(new Vector3(1.5f, 2, 9), -MathF.PI / 2, 1.55f);
+                Drawable drawable = Signs();
+                WorldAssetKey moves = new(1, 2), still = new(2, 2);
+                foreach (var key in new[] { moves, still })
+                {
+                    Assert.True(renderer.AddWorldAsset(GtaWorldAssets.From(key, GtaScene.Build([new SceneModel("post", drawable, Matrix4x4.Identity)], TextureLookup.None, viewer: false, moves: key == moves),
+                        [drawable], animation: key == moves ? Clip() : null), new HashSet<WorldAssetKey>(), long.MaxValue));
+                    while (renderer.HasPendingWorldUpload)
+                        renderer.ProcessWorldUploads();
+                }
+                WorldLodNode Node(int id, WorldAssetKey key, Vector3 at) => new(new WorldEntityId(1, id), null, key, Matrix4x4.CreateTranslation(at), at + new Vector3(.5f, .5f, .5f), 1, 5000, 0, 0);
+                renderer.SetWorldSelection(new WorldSelection([Node(0, moves, default), Node(1, still, new Vector3(0, 3, 0))], [moves, still]));
+                return renderer;
+            }
 
             // The nearest cascade's depths, that long after the last.
-            float[] Cast(float seconds)
+            float[] Cast(ViewportRenderer renderer, float seconds)
             {
                 renderer.FrameSeconds = seconds;
                 renderer.RenderTo(view);
-                renderer.FrameSeconds = 0;
-                for (int i = 0; seconds > 0 && i < 8; i++)
-                    renderer.RenderTo(view);
                 GpuBuffer read = gpu.Device.CreateBuffer(new BufferDescriptor { Size = resolution * resolution * 4, Usage = BufferUsage.CopyDst | BufferUsage.MapRead });
                 CommandEncoder encoder = gpu.Device.CreateCommandEncoder();
-                encoder.CopyTextureToBuffer(new TexelCopyTextureInfo { Texture = Field<Texture>("shadowMap"), Aspect = TextureAspect.DepthOnly },
+                encoder.CopyTextureToBuffer(new TexelCopyTextureInfo { Texture = Field<Texture>(renderer, "shadowMap"), Aspect = TextureAspect.DepthOnly },
                     new TexelCopyBufferInfo { Buffer = read, Layout = new TexelCopyBufferLayout { BytesPerRow = resolution * 4, RowsPerImage = resolution } }, new Extent3D(resolution, resolution, 1));
                 gpu.Queue.Submit(encoder.Finish());
                 read.MapSync(MapMode.Read);
@@ -214,9 +228,9 @@ public sealed class WorldAnimationTests
                 return depths;
             }
 
-            bool[] Copied() => [.. Field<bool[]>("shadowStillValid")];
+            static bool[] Copied(ViewportRenderer renderer) => [.. Field<bool[]>(renderer, "shadowStillValid")];
 
-            T Field<T>(string name) => (T)typeof(ViewportRenderer).GetField(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(renderer)!;
+            static T Field<T>(ViewportRenderer renderer, string name) => (T)typeof(ViewportRenderer).GetField(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(renderer)!;
         }
     }
 

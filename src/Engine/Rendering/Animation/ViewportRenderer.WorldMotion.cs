@@ -10,18 +10,21 @@ namespace HikariHopper.Rendering;
 // but where the game has each at a pace of its own, a farm's windmills, each near enough has vertices of its own.
 internal sealed unsafe partial class ViewportRenderer
 {
-    // How many pixels tall a placement has to be for its shadow to be cast as it moves, with the camera still.
-    private const float MovingShadowPixels = 24;
+    // How many pixels tall a placement has to be for its shadow to be cast as it moves.
+    private const float MovingShadowPixels = 12;
 
     // How many placements move at a pace of their own at once, and how many pixels tall one has to be to.
     private const int MotionCopies = 96;
     private const float MotionPixels = 12;
 
-    // How long a lamp's shadow of what moves is kept, in seconds.
-    private const double MovingLampShadow = 1 / 30d;
-
     // How long an asset's vertices are good for, in seconds: no screen shows more, and faster frames only cost more.
     private const double MotionGoodFor = 1 / 250d;
+
+    // When they last moved.
+    private double motionAt = double.NegativeInfinity;
+
+    // Whether they move in this frame: known before they do, as the shadows are planned.
+    private bool MotionDue => ObjectsMove && clothTime - motionAt >= MotionGoodFor;
 
     // Those in view, and those of them whose vertices are written this frame.
     private readonly List<WorldGpuAsset> assetsMoving = [], assetsDue = [];
@@ -48,8 +51,7 @@ internal sealed unsafe partial class ViewportRenderer
         if (copy is not { Drawn.Listed: true } || !ObjectsMove)
         {
             float pixels = height * radius / (Math.Max(distance, .1f) * Camera.TanHalf);
-            // One that only casts into the view is seen by its shadow alone, not much farther than it's tall.
-            if (!ObjectsMove || pixels < MotionPixels || casting && distance > 40 + 4 * radius || motionCopiesListed >= MotionCopies)
+            if (!ObjectsMove || pixels < MotionPixels || casting && distance > CastingReach(radius) || motionCopiesListed >= MotionCopies)
                 return null;
             if (copy is null)
             {
@@ -66,6 +68,19 @@ internal sealed unsafe partial class ViewportRenderer
         return copy.Drawn;
     }
 
+    // How far one that only casts into the view, seen by its shadow alone, is moved: not much farther than it's tall.
+    private static float CastingReach(float radius) => 40 + 4 * radius;
+
+    private bool InReach(WorldGpuAsset asset)
+    {
+        if (asset.Data.Count > 0 || asset.Whole is not null)
+            return true;
+        foreach (WorldLodNode node in asset.Slots.Keys)
+            if (Vector3.Distance(node.Center, Camera.Eye) <= CastingReach(node.Radius))
+                return true;
+        return false;
+    }
+
     private void MoveWorldAssets()
     {
         assetsMoving.Clear();
@@ -74,13 +89,15 @@ internal sealed unsafe partial class ViewportRenderer
         if (!ObjectsMove)
             return;
         foreach (WorldGpuAsset asset in listedAssets)
-            if (asset is { Motion: not null, Vertices: not null })
+            if (asset is { Motion: not null, Vertices: not null } && InReach(asset))
                 assetsMoving.Add(asset);
         if (assetsMoving.Count == 0)
             return;
         double time = clothTime;
+        if (MotionDue)
+            motionAt = time;
         foreach (WorldGpuAsset asset in assetsMoving)
-            if (asset.PosedAt is not { } posed || time - posed >= MotionGoodFor)
+            if (asset.PosedAt is not { } posed || motionAt == time && posed != time)
             {
                 asset.PosedAt = time;
                 assetsDue.Add(asset);
@@ -118,7 +135,16 @@ internal sealed unsafe partial class ViewportRenderer
         }
     }
 
-    // Whether something in a cascade moves, large enough in the view to see its shadow move: it's cast again at its turn.
+    // Whether something that moves is drawn between two distances from the camera along its view: a cascade's slice.
+    private bool MovesIn(Vector3 forward, float near, float far)
+    {
+        foreach (var (center, radius) in movingSpheres)
+            if (Vector3.Dot(center - Camera.Eye, forward) is var distance && distance + radius > near && distance - radius < far)
+                return true;
+        return false;
+    }
+
+    // Whether something in a cascade moves, large enough in the view to see its shadow move.
     private bool Moving(ShadowCascade cascade, Vector3 eye)
     {
         foreach (var (center, radius) in movingSpheres)

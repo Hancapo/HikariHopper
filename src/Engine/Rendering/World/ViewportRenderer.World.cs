@@ -44,6 +44,7 @@ internal sealed unsafe partial class ViewportRenderer
             if (source.Scene.Cloth is { Moves: true } sheet && source.Layout.Vertices.Length > 0)
                 Cloth = new WorldCloth(sheet, source.Layout.Vertices, source.Scene.Origin);
             (Motion, MovesFor, Spread) = (source.Motion(), source.Animation?.Bones?.Duration ?? 0, Math.Max(source.Spread, Cloth?.Sheet.Spread ?? 0));
+            MovesWithin = source.MovesWithin;
             Varies = MovesFor > 0 ? source.Animation!.Varies : null;
             Copies = Cloth is null && Varies is null ? null : new(SamePlacement.Instance);
         }
@@ -76,6 +77,9 @@ internal sealed unsafe partial class ViewportRenderer
         internal double? PosedAt { get; set; }
 
         internal float Spread { get; init; }
+
+        // The box what its bones move stays in, in its own space.
+        internal CommonFury.Numerics.Aabb3 MovesWithin { get; }
 
         // How its placements' paces differ, for one whose aren't all the same; and a placement's own: how many seconds of
         // the clip go by in one, and how far into it, in seconds, it began.
@@ -273,6 +277,9 @@ internal sealed unsafe partial class ViewportRenderer
     private WorldSelection worldSelection = new([], []);
     private WorldGpuAsset?[] worldNodeAsset = [];
     private bool[] worldNodeCasts = [];
+
+    // The covered nodes whose assets move and cast: listed for every cascade, which can cast them again at any time.
+    private readonly List<int> worldNodesMoving = [];
     // How far each covered node's cloth can blow out of its sphere; nought for most.
     private float[] worldNodeSpread = [];
     // Each covered node's first row in its asset's storage: its placements' rows follow, as its entries do.
@@ -1250,12 +1257,15 @@ internal sealed unsafe partial class ViewportRenderer
                 worldNodeCasts = new bool[set.Nodes.Length];
                 worldNodeSpread = new float[set.Nodes.Length];
             }
+            worldNodesMoving.Clear();
             for (int n = 0; n < set.Nodes.Length; n++)
             {
                 WorldGpuAsset? resident = worldAssets.GetValueOrDefault(set.Nodes[n].Asset);
                 worldNodeAsset[n] = resident;
                 worldNodeCasts[n] = resident is { CastsShadows: true };
                 worldNodeSpread[n] = resident?.Spread ?? 0;
+                if (resident is { CastsShadows: true, MovesFor: > 0 })
+                    worldNodesMoving.Add(n);
             }
             // Past the coverage's nodes, a bigger coverage's assets would stay in memory through this array once let go.
             Array.Clear(worldNodeAsset, set.Nodes.Length, worldNodeAsset.Length - set.Nodes.Length);
@@ -1266,7 +1276,7 @@ internal sealed unsafe partial class ViewportRenderer
         // The camera's frustum and each cascade are volumes of their own, culled at once. Casters are culled against
         // their cascade's light volume, not the camera: what's behind or beside the view still shadows what's in it.
         // Only the cascades rendered this frame are culled; the others hold no lists until they're due again, unless the
-        // view is at rest: theirs are as good as they were.
+        // view is at rest: theirs are as good as they were. What moves is listed for them all.
         int volumes = shadows ? 1 + cascades.Length : 1;
         for (int c = 0; c < WorldShadowCascades.Count; c++)
             cascadeListsValid[c] = shadows && (shadowRenderNow[c] || rest && cascadeListsValid[c]);
@@ -1283,7 +1293,11 @@ internal sealed unsafe partial class ViewportRenderer
             List<int> output = worldVisible[volume];
             output.Clear();
             if (volume > 0 && !cascadeListsValid[volume - 1])
+            {
+                foreach (int n in worldNodesMoving)
+                    Cast(n, cascades[volume - 1]);
                 return;
+            }
             for (int n = 0; n < set.Nodes.Length; n++)
             {
                 WorldLodNode node = set.Nodes[n];
@@ -1298,12 +1312,14 @@ internal sealed unsafe partial class ViewportRenderer
                         WorldCulling.Camera(set, set.First[n], set.Count[n], eye, frustum, output);
                 }
                 else
-                {
-                    ShadowCascade cascade = cascades[volume - 1];
-                    // What's fading out casts no longer: the models replacing it do.
-                    if (worldNodeCasts[n] && cascade.Intersects(set.Center[n] - eye, set.Radius[n]) && !worldFadingOut.ContainsKey(node))
-                        WorldCulling.Cascade(set, set.First[n], set.Count[n], eye, cascade, output);
-                }
+                    Cast(n, cascades[volume - 1]);
+            }
+
+            void Cast(int n, ShadowCascade cascade)
+            {
+                // What's fading out casts no longer: the models replacing it do.
+                if (worldNodeCasts[n] && worldNodeAsset[n]!.Capacity > 0 && set.Count[n] > 0 && cascade.Intersects(set.Center[n] - eye, set.Radius[n]) && !worldFadingOut.ContainsKey(set.Nodes[n]))
+                    WorldCulling.Cascade(set, set.First[n], set.Count[n], eye, cascade, output);
             }
         });
         if (occluding)
