@@ -100,7 +100,7 @@ internal sealed class SurfaceMaterial : SceneMaterial
     public bool Grass { get; private init; }
 
     /// <summary>The fur grass's combo height maps (ComboHeightTexFur01, 23, 45, 67), two shells each.</summary>
-    public DictionaryTexture?[] FurHeights { get; private init; } = new DictionaryTexture?[4];
+    public DictionaryTexture?[] FurHeights { get; private init; } = [];
 
     /// <summary>grass_fur_mask's mask over its fur, on the second UV set.</summary>
     public DictionaryTexture? FurMask { get; private init; }
@@ -246,7 +246,7 @@ internal sealed class SurfaceMaterial : SceneMaterial
     public EnvironmentKind Reflection { get; private init; }
 
     /// <summary>A terrain shader's four layers: their diffuse maps, then their bump maps, then their height maps (_pxm).</summary>
-    public DictionaryTexture?[] Layers { get; private init; } = new DictionaryTexture?[12];
+    public DictionaryTexture?[] Layers { get; private init; } = [];
 
     /// <summary>
     /// The roles (Gta5/materials.json's: diffuse, layer0…) whose texture the material names but which wasn't found; the
@@ -319,13 +319,27 @@ internal sealed class SurfaceMaterial : SceneMaterial
                 }
             return null;
         }
-        bool Declares(string group, string role) => Names(group, role).Any(name => definition?.FindParameter(name) is not null || values.ContainsKey(name));
+        bool Declares(string group, string role)
+        {
+            foreach (string name in Names(group, role))
+                if (definition?.FindParameter(name) is not null || values.ContainsKey(name))
+                    return true;
+            return false;
+        }
+
+        static bool Finite(ReadOnlySpan<float> numbers)
+        {
+            foreach (float number in numbers)
+                if (!float.IsFinite(number))
+                    return false;
+            return true;
+        }
         // The material's own value, else its shader's default, else the fallback.
         float[] Constant(string role, params float[] fallback)
         {
             foreach (string name in Names("constants", role))
             {
-                if (values.TryGetValue(name, out MaterialParameterValue? value) && value.Values.Length > 0 && value.Values.Span.ToArray().All(float.IsFinite))
+                if (values.TryGetValue(name, out MaterialParameterValue? value) && value.Values.Length > 0 && Finite(value.Values.Span))
                     return value.Values.ToArray();
                 if (definition?.FindParameter(name) is { Defaults.Count: > 0 } parameter)
                     return [.. parameter.Defaults];
@@ -348,7 +362,7 @@ internal sealed class SurfaceMaterial : SceneMaterial
             DictionaryTexture? fog = Sampled("Fog");
             DictionaryTexture? flow = Sampled("Flow");
             float[] colour = values.TryGetValue("FogColor", out MaterialParameterValue? colourValue) && colourValue.Values.Length >= 4
-                && colourValue.Values.Span[..4].ToArray().All(float.IsFinite) ? colourValue.Values.Span[..4].ToArray()
+                && Finite(colourValue.Values.Span[..4]) ? colourValue.Values.Span[..4].ToArray()
                 : definition?.FindParameter("FogColor") is { Defaults.Count: >= 4 } colourParameter ? [.. colourParameter.Defaults.Take(4)]
                 : [GtaWater.DefaultFountainColour.X, GtaWater.DefaultFountainColour.Y, GtaWater.DefaultFountainColour.Z, GtaWater.DefaultFountainColour.W];
             DictionaryTexture? foam = Sampled("Foam");
@@ -402,10 +416,15 @@ internal sealed class SurfaceMaterial : SceneMaterial
             Grass = Grasses.Contains(shader),
             Tree = Trees.Contains(shader) ? TreeProgram.Foliage : TreeLods.Contains(shader) ? TreeProgram.Lod
                 : TreeBillboards.Contains(shader) ? TreeProgram.Billboard : TreeProgram.None,
-            FurHeights = Furs.Contains(shader) ? [.. new[] { "01", "23", "45", "67" }.Select(pair => Texture($"fur_height{pair}"))] : new DictionaryTexture?[4],
+            FurHeights = Furs.Contains(shader) ? [Texture("fur_height01"), Texture("fur_height23"), Texture("fur_height45"), Texture("fur_height67")] : new DictionaryTexture?[4],
             FurMask = Furs.Contains(shader) ? Texture("fur_mask") : null,
             DiffuseHf = Furs.Contains(shader) ? Texture("diffuse_hf") : null,
-            Layers = [.. new[] { "layer", "layer_bump", "layer_height" }.SelectMany(role => Enumerable.Range(0, 4).Select(i => Texture($"{role}{i}")))],
+            Layers =
+            [
+                Texture("layer0"), Texture("layer1"), Texture("layer2"), Texture("layer3"),
+                Texture("layer_bump0"), Texture("layer_bump1"), Texture("layer_bump2"), Texture("layer_bump3"),
+                Texture("layer_height0"), Texture("layer_height1"), Texture("layer_height2"), Texture("layer_height3"),
+            ],
             Lookup = Texture("lookup"),
             Diffuse = Texture("diffuse"),
             Normal = Texture("normal"),
@@ -830,21 +849,36 @@ internal sealed class SurfaceMaterial : SceneMaterial
     internal static int PaintLayer(ReadOnlySpan<float> value) =>
         value.Length > 1 && MathF.Abs(value[0] - 2) < .001f && MathF.Round(value[1]) is >= 1 and <= 7 and var layer ? (int)layer : 0;
 
-    private static IEnumerable<string> Names(string group, string role) =>
-        Mapping.RootElement.GetProperty(group).TryGetProperty(role, out JsonElement names) ? names.EnumerateArray().Select(n => n.GetString()!) : [];
+    // Read the mapping's strings once, across all models and all workers.
+    private static readonly Dictionary<(string Group, string Role), string[]> Parameters = new[] { "textures", "constants" }
+        .SelectMany(group => Mapping.RootElement.GetProperty(group).EnumerateObject().Select(entry => (group, entry)))
+        .ToDictionary(pair => (pair.group, pair.entry.Name), pair => pair.entry.Value.EnumerateArray().Select(n => n.GetString()!).ToArray());
+
+    private static readonly Dictionary<string, Dictionary<string, string>> ShaderSettings = Mapping.RootElement.GetProperty("shaders")
+        .EnumerateObject().ToDictionary(shader => shader.Name, shader => Settings(shader.Value));
+
+    private static readonly (string Contains, Dictionary<string, string> Values)[] Patterns =
+        [.. Mapping.RootElement.GetProperty("patterns").EnumerateArray().Select(pattern => (pattern.GetProperty("contains").GetString()!, Settings(pattern)))];
+
+    private static Dictionary<string, string> Settings(JsonElement entry) =>
+        entry.EnumerateObject().ToDictionary(setting => setting.Name, setting => setting.Value.ValueKind switch
+        {
+            JsonValueKind.True => "true",
+            JsonValueKind.False => "false",
+            _ => setting.Value.ToString(),
+        });
+
+    private static string[] Names(string group, string role) => Parameters.GetValueOrDefault((group, role)) ?? [];
 
     /// <summary>A setting for a shader: its own entry in Gta5/materials.json, else the first pattern its name matches.</summary>
     private static string? Pattern(string shader, string setting)
     {
-        if (Mapping.RootElement.GetProperty("shaders").TryGetProperty(shader, out JsonElement own) && own.TryGetProperty(setting, out JsonElement value))
-            return Text(value);
-        foreach (JsonElement pattern in Mapping.RootElement.GetProperty("patterns").EnumerateArray())
-            if (pattern.TryGetProperty("contains", out JsonElement contains) && shader.Contains(contains.GetString()!, StringComparison.OrdinalIgnoreCase)
-                && pattern.TryGetProperty(setting, out JsonElement found))
-                return Text(found);
+        if (ShaderSettings.TryGetValue(shader, out var own) && own.TryGetValue(setting, out string? value))
+            return value;
+        foreach (var (contains, values) in Patterns)
+            if (values.TryGetValue(setting, out string? found) && shader.Contains(contains, StringComparison.OrdinalIgnoreCase))
+                return found;
         return null;
-
-        static string Text(JsonElement value) => value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.ToString().ToLowerInvariant() : value.ToString();
     }
 }
 
