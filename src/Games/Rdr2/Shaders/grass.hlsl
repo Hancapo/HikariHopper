@@ -16,8 +16,9 @@
 #define grass_bend material.water_settings
 #define grass_uneven material.water_detail.x
 
-// The open plains' wind against the one what hangs in it moves by.
-static const float GRASS_WIND = 1.8;
+// The open plains' wind against the breeze flags hang in, and the most a plant bends to it: the tall ones would lie down.
+static const float GRASS_WIND = 3.5;
+static const float GRASS_BEND = 0.14;
 
 // A vertex of a plant, placed: position is from the plant's root in the world, x and up its axes, height how far up it is.
 float3 grass_blown(float3 position, float3 x, float3 up, float height, float4 colour, float3 root)
@@ -35,6 +36,7 @@ float3 grass_blown(float3 position, float3 x, float3 up, float height, float4 co
     wind = lerp(wind, general, 0.75 * abs(sin(seconds * 0.5 + turn)));
     float3 bend = wind * (0.25 * grass_bend.z * min(saturate(2.0 * height), colour.r));
     float3 aside = bend - up * dot(up, bend);
+    aside *= min(1.0, GRASS_BEND / max(length(aside), 1e-6));
     float amount = min(pow(max(length(aside), 1e-6), 0.2), 0.8);
     float3 leant = normalize(lerp(up, aside, amount));
     float along = dot(position, up);
