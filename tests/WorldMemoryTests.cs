@@ -156,6 +156,10 @@ public sealed class WorldMemoryTests
         {
             var (renderer, target, _) = Scene(gpu);
             WorldAssetKey[] keys = [.. Enumerable.Range(1, 6).Select(i => Place(renderer, (uint)i, new Vector3(i, 0, 0)).Asset)];
+            // The device is every test's: what the ones before left to the finalizers goes first, not while this counts.
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            gpu.Device.Poll(true);
             uint taken = gpu.Device.Heaps.Taken;
             // The camera passed them one by one, and asks for the last alone.
             for (int i = 0; i < keys.Length; i++)
