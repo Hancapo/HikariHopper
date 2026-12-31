@@ -26,12 +26,12 @@ internal sealed record GtaArchetype(uint Name, WorldAssetKey Asset, Vector3 Cent
         return new GtaArchetype(name, key, archetype.BoundingSphere.Center, archetype.BoundingSphere.Radius, archetype.LodDistance,
             flags, archetype.AssetType, archetype.ClipDictionary.Value != 0 && (archetype.Flags & ArchetypeFlags.HasAnim) != 0, hours, source)
         {
-            Moves = GtaMovingObject.Of(archetype),
+            Moves = WorldMovingObject.Of(name, archetype.ClipDictionary.Value, (ulong)archetype.Flags),
         };
     }
 
     /// <summary>How the game animates it by itself; null for one that stays still.</summary>
-    public GtaMovingObject? Moves { get; init; }
+    public WorldMovingObject? Moves { get; init; }
 
     /// <summary>What an object listed is, which was made of one.</summary>
     public static GtaArchetype Of(WorldObject item) => new(item.Hash, item.Asset, item.Center, item.Radius, item.Distance, (ArchetypeFlags)item.Flags,

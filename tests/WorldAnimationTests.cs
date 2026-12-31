@@ -251,13 +251,12 @@ public sealed class WorldAnimationTests
     [Fact]
     public void Only_what_its_archetype_starts_moves_in_the_world()
     {
-        static GtaMovingObject? Of(FiveFury.Ytyp.ArchetypeFlags flags, string clips = "lib") =>
-            GtaMovingObject.Of(new FiveFury.Ytyp.BaseArchetypeDef { Name = new Hash32("post"), ClipDictionary = new Hash32(clips), Flags = flags });
+        static WorldMovingObject? Of(FiveFury.Ytyp.ArchetypeFlags flags, uint clips = 5) => WorldMovingObject.Of(1, clips, (ulong)flags);
         // Scripts play the clips of those that only have one.
         Assert.Null(Of(FiveFury.Ytyp.ArchetypeFlags.HasAnim));
         Assert.Equal((true, false), Of(FiveFury.Ytyp.ArchetypeFlags.HasAnim | FiveFury.Ytyp.ArchetypeFlags.AutostartAnim) is { } bones ? (bones.Bones, bones.Textures) : default);
         Assert.Equal((false, true), Of(FiveFury.Ytyp.ArchetypeFlags.HasUvAnim) is { } textures ? (textures.Bones, textures.Textures) : default);
-        Assert.Null(GtaMovingObject.Of(new FiveFury.Ytyp.BaseArchetypeDef { Name = new Hash32("post"), Flags = FiveFury.Ytyp.ArchetypeFlags.HasUvAnim }));
+        Assert.Null(Of(FiveFury.Ytyp.ArchetypeFlags.HasUvAnim, clips: 0));
     }
 
     [Fact]

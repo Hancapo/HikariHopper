@@ -24,9 +24,11 @@ internal sealed partial class Rdr2WorldCatalog
     public IReadOnlyDictionary<WorldEntityId, int> Interiors { get; }
     /// <summary>The interiors placed, with their rooms.</summary>
     public IReadOnlyList<Rdr2PlacedInterior> Rooms { get; }
-    private Rdr2WorldCatalog(WorldLodNode[] nodes, Dictionary<WorldEntityId, int> interiors, Rdr2PlacedInterior[] rooms, Vector3 start, int maps, List<string> diagnostics)
-    { Lod = new(nodes); Interiors = interiors; Rooms = rooms; StartPosition = start; MapCount = maps; diagnostics.AddRange(Lod.Diagnostics); Diagnostics = diagnostics.AsReadOnly(); }
-    private sealed record Archetype(WorldAssetKey Asset, Vector3 Center, float Radius, float Distance, ulong Flags, WorldLightSet Lights, uint TimeFlags);
+    /// <summary>The models of the objects the game animates by itself.</summary>
+    public IReadOnlyDictionary<WorldAssetKey, WorldMovingObject> Moving { get; }
+    private Rdr2WorldCatalog(WorldLodNode[] nodes, Dictionary<WorldEntityId, int> interiors, Rdr2PlacedInterior[] rooms, Dictionary<WorldAssetKey, WorldMovingObject> moving, Vector3 start, int maps, List<string> diagnostics)
+    { Lod = new(nodes); Interiors = interiors; Rooms = rooms; Moving = moving; StartPosition = start; MapCount = maps; diagnostics.AddRange(Lod.Diagnostics); Diagnostics = diagnostics.AsReadOnly(); }
+    private sealed record Archetype(WorldAssetKey Asset, Vector3 Center, float Radius, float Distance, ulong Flags, WorldLightSet Lights, uint TimeFlags, WorldMovingObject? Moves);
     // An object of a map or an interior, as they place it.
     private readonly record struct PlacedObject(uint Archetype, Vector3 Position, Vector4 Rotation, float ScaleXY, float ScaleZ, float Distance, uint Flags, uint Tint, WorldLightSet Lights)
     {
@@ -129,9 +131,11 @@ internal sealed partial class Rdr2WorldCatalog
                             interiorObjects[name] = (held, ReadRooms(reader, v, held));
                             continue;
                         }
+                        ulong flags = v.ReadUInt64(0xC067A638);
                         archetypes[name] = new(new(ext == 4 && dictionary != 0 ? dictionary : hash, ext, ext == 4 ? hash : 0, v.ReadUInt32(0x75D215A1)),
-                            v.ReadVector3(0xD61872FF), v.ReadSingle(0x82E8C5DE), v.ReadSingle(0xBF74DFA7), v.ReadUInt64(0xC067A638), ReadLights(reader, v),
-                            v.Schema.NameHash == 0x76B0C56C ? v.ReadUInt32(0x8609D52C) : RedFury.Ytyp.TimeArchetype.AllHours);
+                            v.ReadVector3(0xD61872FF), v.ReadSingle(0x82E8C5DE), v.ReadSingle(0xBF74DFA7), flags, ReadLights(reader, v),
+                            v.Schema.NameHash == 0x76B0C56C ? v.ReadUInt32(0x8609D52C) : RedFury.Ytyp.TimeArchetype.AllHours,
+                            WorldMovingObject.Of(name, v.Schema.Find(0x19471791) is null ? 0 : v.ReadUInt32(0x19471791), flags));
                     }
                 }
             }
@@ -282,7 +286,9 @@ internal sealed partial class Rdr2WorldCatalog
             var more = adopted.Values.SelectMany(map => map).GroupBy(pair => pair.Key, pair => pair.Value).ToDictionary(group => group.Key, group => group.Sum());
             for (int i = 0; more.Count > 0 && i < nodes.Length; i++)
                 if (more.TryGetValue(nodes[i].Id, out int extra)) nodes[i] = nodes[i] with { ExpectedChildren = Math.Max(0, nodes[i].ExpectedChildren + extra) };
-            return new(nodes, inside.Values.SelectMany(map => map).ToDictionary(pair => pair.Key, pair => pair.Value), [.. rooms.Values.SelectMany(map => map)], best == float.MaxValue ? nodes[0].Center + new Vector3(0, 0, nodes[0].Radius + 50) : start,
+            var moving = new Dictionary<WorldAssetKey, WorldMovingObject>();
+            foreach (var type in archetypes.Values) if (type.Moves is { } own) moving.TryAdd(type.Asset, own);
+            return new(nodes, inside.Values.SelectMany(map => map).ToDictionary(pair => pair.Key, pair => pair.Value), [.. rooms.Values.SelectMany(map => map)], moving, best == float.MaxValue ? nodes[0].Center + new Vector3(0, 0, nodes[0].Radius + 50) : start,
                 mapNodes.Count, new List<string>(diagnostics));
         }
         int discovered = 0, typeIndex = 0; long lastPublish = Environment.TickCount64;

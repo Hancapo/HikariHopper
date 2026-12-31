@@ -40,6 +40,38 @@ public sealed class Rdr2WorldCatalogFlagsTests
     }
 
     [Fact]
+    public void CatalogKnowsWhatTheGameAnimatesByItselfAndCachesIt()
+    {
+        var types = new Rdr2WorldFixture(); var typeRoot = types.Add(Rdr2WorldFixture.TypeSchema());
+        // One that starts its clip, one a script plays, one whose texture scrolls.
+        var made = new[] { (9u, 0x80200ul), (19u, 0x200ul), (29u, 0x400ul) }.Select(item =>
+        {
+            var archetype = types.Add(Rdr2WorldFixture.ArchetypeSchema());
+            archetype.U(0xE6E17F14, item.Item1); archetype.U(0x9A77C7C5, item.Item1 + 1); archetype.U(0x069004B2, 2); archetype.U(0x19471791, 77);
+            archetype.Q(0xC067A638, item.Item2); archetype.F(0x82E8C5DE, 2); archetype.F(0xBF74DFA7, 100); return archetype;
+        }).ToArray();
+        types.Pointers(typeRoot, 0x018A3B1B, made);
+        var maps = new Rdr2WorldFixture(); var mapRoot = maps.Add(Rdr2WorldFixture.MapSchema()); mapRoot.U(0xE6E17F14, 123);
+        var entity = maps.Add(Rdr2WorldFixture.EntitySchema());
+        entity.U(0xA023A02C, 9); entity.U(0xD89231BD, uint.MaxValue);
+        entity.V(0x77DD4010, new(0, 0, 0, 1)); entity.F(0x9CA32637, 1); entity.F(0x10FB7C42, 1);
+        maps.Pointers(mapRoot, 0xCCAB9307, entity);
+        string path = Path.Combine(Path.GetTempPath(), $"redfury-moving-{Guid.NewGuid():N}.rpf"), cache = path + ".index";
+        try
+        {
+            var builder = new RpfBuilder();
+            builder.Files.Add(RpfFile.FromResource(new(1), types.Build(typeRoot), 74));
+            builder.Files.Add(RpfFile.FromResource(new(123), maps.Build(mapRoot), 73)); builder.Save(path);
+            var catalog = Rdr2WorldCatalog.Load(new RpfTextureCatalog([path]), null, cancellation: TestContext.Current.CancellationToken);
+            Assert.Equal([new WorldMovingObject(9, 77, true, false), new WorldMovingObject(29, 77, false, true)], catalog.Moving.Values.OrderBy(own => own.Name));
+            Assert.Equal(new WorldMovingObject(9, 77, true, false), catalog.Moving[Assert.Single(catalog.Lod.Nodes).Asset]);
+            string fingerprint = new('E', 64); catalog.SaveCache(cache, fingerprint);
+            Assert.Equal(catalog.Moving, Rdr2WorldCatalog.ReadCache(cache, fingerprint).Moving);
+        }
+        finally { File.Delete(path); File.Delete(cache); }
+    }
+
+    [Fact]
     public void CatalogCarriesTimeArchetypeFlagsAndUntimedPlacementsAreActiveEveryHour()
     {
         var types = new Rdr2WorldFixture(); var typeRoot = types.Add(Rdr2WorldFixture.TypeSchema());

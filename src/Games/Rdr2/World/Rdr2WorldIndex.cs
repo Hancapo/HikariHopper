@@ -36,6 +36,9 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
     /// <summary>The interiors placed, with their rooms.</summary>
     public IReadOnlyList<Rdr2PlacedInterior> Rooms { get; init; } = [];
 
+    /// <summary>The models of the objects the game animates by itself.</summary>
+    public IReadOnlyDictionary<WorldAssetKey, WorldMovingObject> Moving { get; init; } = new Dictionary<WorldAssetKey, WorldMovingObject>();
+
     public override bool IsInInterior(WorldLodNode node) => Interiors.ContainsKey(node.Id);
 
     // Marks them for the shader (World/world_instances.hlsl's instance_room): their light is an interior's.
@@ -45,7 +48,7 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
 
     public override bool LoadsConcurrently => true;
 
-    public override WorldAsset LoadAsset(WorldAssetKey key) => Rdr2WorldAssets.Load(key, assetReads);
+    public override WorldAsset LoadAsset(WorldAssetKey key) => Rdr2WorldAssets.Load(key, assetReads, Moving.TryGetValue(key, out WorldMovingObject own) ? own : null);
 
     public override Func<WorldLodNode, CancellationToken, WorldLodNode>? CreateGrass()
     {
@@ -73,7 +76,7 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
     }
 
     /// <summary>HikariHopper's RDR2 world cache format; RedFury checks its own inside the file.</summary>
-    private const string CacheVersion = "hh-rdr2-world-1";
+    private const string CacheVersion = "hh-rdr2-world-2";
 
     /// <summary>The index of the RDR2 game at <paramref name="root"/>: read from the cache, or made and cached.</summary>
     public static Rdr2WorldIndex Build(string root, Rdr2Crypto crypto, Action<WorldProgress> report, CancellationToken cancellation)
@@ -137,6 +140,6 @@ internal sealed class Rdr2WorldIndex(string root, int mapCount, WorldLodGraph lo
         }
         scanning.GetAwaiter().GetResult();
         report(new WorldProgress("Ready", 1));
-        return new Rdr2WorldIndex(root, catalog.MapCount, catalog.Lod, assets, reads, crypto) { Sources = sources, Interiors = catalog.Interiors, Rooms = catalog.Rooms };
+        return new Rdr2WorldIndex(root, catalog.MapCount, catalog.Lod, assets, reads, crypto) { Sources = sources, Interiors = catalog.Interiors, Rooms = catalog.Rooms, Moving = catalog.Moving };
     }
 }

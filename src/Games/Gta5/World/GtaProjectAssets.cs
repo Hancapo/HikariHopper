@@ -27,7 +27,7 @@ internal sealed class GtaProjectAssets : ProjectAssets
     internal IReadOnlyDictionary<uint, MloArchetypeDef> Interiors { get; private init; } = new Dictionary<uint, MloArchetypeDef>();
 
     /// <summary>The models of its objects that the game animates by itself.</summary>
-    internal IReadOnlyDictionary<WorldAssetKey, GtaMovingObject> Moving { get; private init; } = new Dictionary<WorldAssetKey, GtaMovingObject>();
+    internal IReadOnlyDictionary<WorldAssetKey, WorldMovingObject> Moving { get; private init; } = new Dictionary<WorldAssetKey, WorldMovingObject>();
 
     private GtaProjectAssets(IReadOnlyList<WorldObject> objects, IReadOnlyDictionary<string, string> problems,
         Dictionary<(uint Hash, GameFileType Type), OwnFile> files, Dictionary<uint, string> names, Func<uint, uint[]?> chain)
@@ -51,7 +51,7 @@ internal sealed class GtaProjectAssets : ProjectAssets
             return false;
         if (Version(key.Hash, type) is var (was, now) && was != now)
             return true;
-        GtaMovingObject? moved = before?.MovesOf(key), moves = after?.MovesOf(key);
+        WorldMovingObject? moved = before?.MovesOf(key), moves = after?.MovesOf(key);
         if (moved != moves || moves is { } own && Version(own.Clips, GameFileType.Ycd) is var (old, young) && old != young)
             return true;
         GtaProjectAssets? either = after ?? before;
@@ -65,7 +65,7 @@ internal sealed class GtaProjectAssets : ProjectAssets
         static bool HasTextures(GtaProjectAssets? assets) => assets?.files.Keys.Any(file => file.Type == GameFileType.Ytd) == true;
     }
 
-    private GtaMovingObject? MovesOf(WorldAssetKey key) => Moving.TryGetValue(key, out GtaMovingObject own) ? own : null;
+    private WorldMovingObject? MovesOf(WorldAssetKey key) => Moving.TryGetValue(key, out WorldMovingObject own) ? own : null;
 
     /// <summary>Reads a file of its as it now is, whoever has it open.</summary>
     internal static byte[] Read(OwnFile file) => Read(file.Path);
@@ -109,7 +109,7 @@ internal sealed class GtaProjectAssets : ProjectAssets
         }
         var objects = new Dictionary<uint, WorldObject>();
         var interiors = new Dictionary<uint, MloArchetypeDef>();
-        var moving = new Dictionary<WorldAssetKey, GtaMovingObject>();
+        var moving = new Dictionary<WorldAssetKey, WorldMovingObject>();
         foreach (ProjectFile file in types)
         {
             Ytyp ytyp;

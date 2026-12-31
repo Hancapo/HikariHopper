@@ -17,10 +17,10 @@ public sealed class Rdr2TextureIndexTests
     {
         var common = new Rdr2TextureIndex.Part("common_0.rpf", 1, 1,
             [Ytd("shared_parent", 0), Ytd("arch_txd", 1), Ytd("barrel", 2), Ytd("barrel_hd", 3), Ytd("unrelated", 4), Ytd("arch_txd+hi", 5)],
-            [new Rdr2TextureIndex.Ytyp(H("props"), [(H("barrel"), H("arch_txd"))])],
+            [new Rdr2TextureIndex.Ytyp(H("props"), [(H("barrel"), H("arch_txd"))], [])],
             [(H("arch_txd"), H("shared_parent"))],
             // The manifest binds an HD dictionary to the drawable (RedFury's YmfAssetType 1) and one to its dictionary (0).
-            [(H("barrel"), 1, H("barrel_hd")), (H("arch_txd"), 0, H("arch_txd+hi"))]);
+            [(H("barrel"), 1, H("barrel_hd")), (H("arch_txd"), 0, H("arch_txd+hi"))], []);
         var found = Rdr2TextureIndex.DictionariesFor([common], H("barrel"), 2);
         Assert.Equal([3, 5, 1, 0, 2], found.Select(dictionary => dictionary.Indices[0]));
         // Only the drawable's own takes the place of the textures it embeds.
@@ -32,9 +32,11 @@ public sealed class Rdr2TextureIndexTests
     public void A_later_archive_overrides_an_earlier_ones_dictionary_parent_and_ytyp()
     {
         var base0 = new Rdr2TextureIndex.Part("levels_0.rpf", 1, 1, [Ytd("barrel", 0), Ytd("old_txd", 1), Ytd("old_parent", 2)],
-            [new Rdr2TextureIndex.Ytyp(H("props"), [(H("barrel"), H("old_txd"))])], [(H("old_txd"), H("old_parent"))], []);
+            [new Rdr2TextureIndex.Ytyp(H("props"), [(H("barrel"), H("old_txd"))], [(H("barrel"), H("barrel"), H("old_clips"))])], [(H("old_txd"), H("old_parent"))], [], [Ytd("old_clips", 7), Ytd("clips", 8)]);
         var update = new Rdr2TextureIndex.Part("update_1.rpf", 1, 1, [Ytd("barrel", 5), Ytd("new_txd", 6)],
-            [new Rdr2TextureIndex.Ytyp(H("props"), [(H("barrel"), H("new_txd"))])], [], []);
+            [new Rdr2TextureIndex.Ytyp(H("props"), [(H("barrel"), H("new_txd"))], [(H("barrel"), H("barrel_moving"), H("clips"))])], [], [], [Ytd("clips", 9)]);
+        Assert.Equal(("update_1.rpf", 9, H("barrel_moving")), Rdr2TextureIndex.ClipsFor([base0, update], H("barrel")) is { } clips ? (clips.Archive, clips.Indices[0], clips.Name) : default);
+        Assert.Null(Rdr2TextureIndex.ClipsFor([base0, update], H("old")));
         var found = Rdr2TextureIndex.DictionariesFor([base0, update], H("barrel"), 2);
         // The update's YTYP of the same name replaces the base's, and its dictionary of the same name the base's.
         Assert.Equal([("update_1.rpf", 6), ("update_1.rpf", 5)], found.Select(dictionary => (dictionary.Archive, dictionary.Indices[0])));
@@ -45,7 +47,7 @@ public sealed class Rdr2TextureIndexTests
     {
         string path = Path.Combine(Path.GetTempPath(), $"hh-rdr2-index-{Guid.NewGuid():N}.bin");
         var part = new Rdr2TextureIndex.Part("levels_0.rpf", 1234, 5678, [new(H("a"), [1, 2, 3], 99)],
-            [new Rdr2TextureIndex.Ytyp(H("y"), [(H("b"), H("c"))])], [(H("c"), H("d"))], [(H("b"), 1, H("e"))]);
+            [new Rdr2TextureIndex.Ytyp(H("y"), [(H("b"), H("c"))], [(H("b"), H("n"), H("k"))])], [(H("c"), H("d"))], [(H("b"), 1, H("e"))], [new(H("k"), [4, 5], 77)]);
         try
         {
             Rdr2TextureIndex.WriteCache(path, [part]);
@@ -55,6 +57,8 @@ public sealed class Rdr2TextureIndexTests
             Assert.Equal(99, read.Dictionaries[0].Size);
             Assert.Equal(part.Ytyps[0].Bindings, read.Ytyps[0].Bindings);
             Assert.Equal(part.Parents, read.Parents);
+            Assert.Equal(part.Ytyps[0].Animated, read.Ytyps[0].Animated);
+            Assert.Equal([4, 5], Assert.Single(read.Clips).Indices);
             Assert.Equal(part.HighDefinition, read.HighDefinition);
         }
         finally
