@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Reflection;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -29,9 +28,8 @@ public partial class StartPage : UserControl
         RefreshGroups();
     }
 
-    /// <summary>The app's version, as the project sets it ("0.0.2").</summary>
-    public static string AppVersion { get; } =
-        typeof(StartPage).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "";
+    /// <summary>The app's version as shown: "0.0.2", or a dev build's commit.</summary>
+    public static string AppVersion => Infrastructure.BuildInfo.Version;
 
     /// <summary>Raised by the launcher's Settings links; the menu row owns the Settings window.</summary>
     public event EventHandler? SettingsRequested;

@@ -133,6 +133,14 @@ public sealed class ChangelogTests
         Assert.False(Infrastructure.BuildInfo.IsRelease);
     }
 
+    [Theory]
+    [InlineData("0.5.1+f8159a25ee874d92e7fb719545ebdceee7a7a0c2", true, "0.5.1")]
+    [InlineData("0.5.1", true, "0.5.1")]
+    [InlineData("0.5.1+f8159a25ee874d92e7fb719545ebdceee7a7a0c2", false, "dev f8159a25")]
+    [InlineData("0.5.1", false, "dev")]
+    public void ADevBuildShowsItsCommitInsteadOfTheLastReleasesNumber(string informational, bool release, string shown) =>
+        Assert.Equal(shown, Infrastructure.BuildInfo.Describe(informational, release));
+
     // Avalonia's asset loader needs the app platform, which a plain [Fact] only has if another test started it.
     [AvaloniaFact]
     public void TheAppCarriesTheRepositorysOwnChangelog()

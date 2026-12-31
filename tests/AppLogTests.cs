@@ -38,7 +38,7 @@ public sealed class AppLogTests : IDisposable
         AppLog.For<AppLogTests>().Warning(new InvalidDataException("The archive's header is damaged"), "Couldn't open {File}", "x64a.rpf");
         string text = Written();
         Assert.Matches($@"hikarihopper-{DateTime.Now:yyyyMMdd}\.log$", Directory.GetFiles(folder).Single());
-        Assert.Matches(@"\[INF\] \[\d+[^\]]*\] App: HikariHopper \S* \((release|dev build)\) started as test: .*Windows.*\.NET", text);
+        Assert.Matches(@"\[INF\] \[\d+[^\]]*\] App: HikariHopper (\d+\.\d+\.\d+\S*|dev( [0-9a-f]{8})?) started as test: .*Windows.*\.NET", text);
         Assert.Contains("[WRN]", text);
         Assert.Contains("HikariHopper.Tests.AppLogTests: Couldn't open x64a.rpf", text);
         // The exception in full, its type and message, under its line.
