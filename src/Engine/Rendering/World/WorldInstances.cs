@@ -1,6 +1,14 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace HikariHopper.Rendering.World;
+
+// Large batches stay for as long as the cut covers them. Avoid copying all their placements during a collection.
+internal static class WorldPlacements
+{
+    internal static T[] Allocate<T>(int count) where T : unmanaged =>
+        GC.AllocateArray<T>(count, pinned: (long)count * Unsafe.SizeOf<T>() >= 8192);
+}
 
 /// <summary>
 /// An asset's placements as World/world_instances.hlsl reads them, each its world matrix (from the asset's own vertices) and its
@@ -20,8 +28,8 @@ internal sealed class WorldInstanceBuffer
         int length = checked(rows * 2);
         if (length <= Matrices.Length)
             return;
-        Matrix4x4[] grown = Matrices;
-        Array.Resize(ref grown, Math.Max(length, Matrices.Length * 2));
+        Matrix4x4[] grown = WorldPlacements.Allocate<Matrix4x4>(Math.Max(length, Matrices.Length * 2));
+        Matrices.CopyTo(grown, 0);
         Matrices = grown;
     }
 

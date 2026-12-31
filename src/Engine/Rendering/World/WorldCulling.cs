@@ -76,8 +76,8 @@ internal sealed class WorldCullSet
             Func<WorldLodNode, int, Matrix4x4, Matrix4x4?>? moves = null, uint? tint = null)
         {
             int capacity = node.Instances.Count == 0 ? (node.Grass is null ? 1 : 0) : node.Instances.Count;
-            World = new Matrix4x4[capacity];
-            Normal = new Matrix4x4[capacity];
+            World = WorldPlacements.Allocate<Matrix4x4>(capacity);
+            Normal = WorldPlacements.Allocate<Matrix4x4>(capacity);
             X = new float[capacity];
             Y = new float[capacity];
             Z = new float[capacity];

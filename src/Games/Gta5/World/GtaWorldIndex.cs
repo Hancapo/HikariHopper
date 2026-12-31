@@ -854,7 +854,8 @@ internal sealed class GtaWorldIndex : WorldIndex
         if (node.Placed)
             GtaMapParts.Give(batch, own.Values);
         (float fadeStart, float fadeEnd) = GtaWorldCatalog.GrassFade(batch, node.Distance);
-        var instances = new List<WorldInstance>(plants.Length);
+        WorldInstance[] instances = WorldPlacements.Allocate<WorldInstance>(plants.Length);
+        int count = 0;
         for (int i = 0; i < plants.Length; i++)
         {
             cancellation.ThrowIfCancellationRequested();
@@ -876,12 +877,12 @@ internal sealed class GtaWorldIndex : WorldIndex
             (float start, float end) = WorldGrassAttributes.Fade(place.X, place.Y, i, fadeStart, fadeEnd);
             // None is cut off where the batch ends.
             end = Math.Min(end, node.Distance);
-            instances.Add(new WorldInstance(rows, Vector3.Transform(descriptor.ModelCenter, t), descriptor.ModelRadius * scale)
+            instances[count++] = new WorldInstance(rows, Vector3.Transform(descriptor.ModelCenter, t), descriptor.ModelRadius * scale)
             {
                 Grass = new WorldGrassAttributes(colour, plant.Occlusion / 255f, Math.Min(start, end * .8f), end),
-            });
+            };
         }
-        return node with { Instances = instances.AsReadOnly() };
+        return node with { Instances = new ArraySegment<WorldInstance>(instances, 0, count) };
     }
 
     // One of the game's by its name's hash, or a file of the user's by what's in it.
