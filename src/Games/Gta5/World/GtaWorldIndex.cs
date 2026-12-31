@@ -804,17 +804,11 @@ internal sealed class GtaWorldIndex : WorldIndex
 
     public override Func<WorldLodNode, CancellationToken, WorldLodNode>? CreateGrass() => ExpandGrass;
 
-    // The maps grass was read from lately, by name hash: neighbouring batches are in the same map. A hundred kilobytes
-    // each or so, for what takes a hundred times that to read.
+    // The maps grass was read from lately, by name hash: neighbouring batches are in the same map. A megabyte
+    // each or so.
     private const int GrassMapsKept = 64;
 
-    private readonly LinkedList<(object Map, GrassBatch[] Batches)> grassMaps = new();
-
-    // A map's grass batch, and its plants as its file packs them: in the reader's own objects, five to a plant, the few
-    // maps kept were hundreds of thousands of them for each collection to go through.
-    private sealed record GrassBatch(GrassInstanceBatch Fields, Plant[] Plants);
-
-    private readonly record struct Plant(ushort X, ushort Y, ushort Z, byte NormalX, byte NormalY, byte Red, byte Green, byte Blue, byte Scale, byte Occlusion);
+    private readonly LinkedList<(object Map, IReadOnlyList<PackedGrassBatch> Batches)> grassMaps = new();
 
     // The grass of the user's maps, by the placements it's in the world as: its map's file, its place there and its
     // fields. Asked for as it's read, on another thread.
@@ -845,10 +839,11 @@ internal sealed class GtaWorldIndex : WorldIndex
         // Taken out since it was asked for.
         if (node.Placed && !ownGrass.TryGetValue(node.Id, out own))
             return node;
-        GrassBatch[] batches = GrassMap(node.Placed ? own.Map : node.Id.Map);
-        if ((uint)descriptor.BatchIndex >= batches.Length)
+        IReadOnlyList<PackedGrassBatch> batches = GrassMap(node.Placed ? own.Map : node.Id.Map);
+        if ((uint)descriptor.BatchIndex >= batches.Count)
             throw new InvalidDataException("Grass batch index is invalid.");
-        (GrassInstanceBatch batch, Plant[] plants) = batches[descriptor.BatchIndex];
+        GrassInstanceBatch batch = batches[descriptor.BatchIndex].Settings;
+        ReadOnlySpan<PackedGrassInstance> plants = batches[descriptor.BatchIndex].Instances.Span;
         if (plants.Length != descriptor.InstanceCount)
             throw new InvalidDataException("Grass batch changed since indexing.");
         if (node.Placed)
@@ -859,7 +854,7 @@ internal sealed class GtaWorldIndex : WorldIndex
         for (int i = 0; i < plants.Length; i++)
         {
             cancellation.ThrowIfCancellationRequested();
-            ref readonly Plant plant = ref plants[i];
+            ref readonly PackedGrassInstance plant = ref plants[i];
             float scale = batch.ScaleRange.X + (batch.ScaleRange.Y - batch.ScaleRange.X) * (plant.Scale / 255f)
                 + batch.ScaleRange.Y * batch.ScaleRange.Z * ((i & 7) * 2 / 7f - 1);
             if (!(scale > .00001f) || !float.IsFinite(scale))
@@ -867,44 +862,38 @@ internal sealed class GtaWorldIndex : WorldIndex
             Vector3 normal = Quantization.DecodePositiveZNormal(plant.NormalX, plant.NormalY);
             var tilt = Quaternion.Normalize(new Quaternion(-normal.Y, normal.X, 0, 1 + normal.Z));
             tilt = Quaternion.Slerp(Quaternion.Identity, tilt, Math.Clamp(batch.OrientToTerrain, 0, 1));
-            Vector3 place = Quantization.DecodePosition16(plant.X, plant.Y, plant.Z, batch.Bounds);
+            Vector3 place = Quantization.DecodePosition16(plant.PositionX, plant.PositionY, plant.PositionZ, batch.Bounds);
             Matrix4x4 t = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationZ((i & 7) * MathF.PI / 4)
                 * Matrix4x4.CreateFromQuaternion(tilt) * Matrix4x4.CreateTranslation(place);
             if (!VectorMath.IsFinite(t))
                 continue;
             var rows = new Matrix3x4(new(t.M11, t.M21, t.M31, t.M41), new(t.M12, t.M22, t.M32, t.M42), new(t.M13, t.M23, t.M33, t.M43));
-            var colour = new Vector3(plant.Red, plant.Green, plant.Blue) / 255f;
+            var colour = new Vector3(plant.Color.R, plant.Color.G, plant.Color.B) / 255f;
             (float start, float end) = WorldGrassAttributes.Fade(place.X, place.Y, i, fadeStart, fadeEnd);
             // None is cut off where the batch ends.
             end = Math.Min(end, node.Distance);
             instances[count++] = new WorldInstance(rows, Vector3.Transform(descriptor.ModelCenter, t), descriptor.ModelRadius * scale)
             {
-                Grass = new WorldGrassAttributes(colour, plant.Occlusion / 255f, Math.Min(start, end * .8f), end),
+                Grass = new WorldGrassAttributes(colour, plant.AmbientOcclusion / 255f, Math.Min(start, end * .8f), end),
             };
         }
         return node with { Instances = new ArraySegment<WorldInstance>(instances, 0, count) };
     }
 
     // One of the game's by its name's hash, or a file of the user's by what's in it.
-    private GrassBatch[] GrassMap(object map)
+    private IReadOnlyList<PackedGrassBatch> GrassMap(object map)
     {
-        for (LinkedListNode<(object Map, GrassBatch[] Batches)>? at = grassMaps.First; at is not null; at = at.Next)
+        for (LinkedListNode<(object Map, IReadOnlyList<PackedGrassBatch> Batches)>? at = grassMaps.First; at is not null; at = at.Next)
             if (at.Value.Map.Equals(map))
             {
                 grassMaps.Remove(at);
                 grassMaps.AddFirst(at);
                 return at.Value.Batches;
             }
-        byte[] data = map as byte[] ?? (Game.FileSystem.ResolveRegistered(new Hash32((uint)map), GameFileType.Ymap) ?? throw new FileNotFoundException("Grass map is unavailable.")).ReadStandalone();
-        Ymap ymap = Ymap.Read(data);
-        ymap.DiscardSourceMetadata();
-        GrassBatch[] batches = [.. ymap.InstancedData.Grass.Select(batch => new GrassBatch(batch, [.. batch.Instances.Select(plant => new Plant(plant.PositionX,
-            plant.PositionY, plant.PositionZ, plant.NormalX, plant.NormalY, plant.Color.R, plant.Color.G, plant.Color.B, plant.Scale, plant.AmbientOcclusion))]))];
-        foreach (GrassInstanceBatch batch in ymap.InstancedData.Grass)
-        {
-            batch.Instances.Clear();
-            batch.Instances.TrimExcess();
-        }
+        using StandaloneFile? file = map is byte[] ? null
+            : (Game.FileSystem.ResolveRegistered(new Hash32((uint)map), GameFileType.Ymap) ?? throw new FileNotFoundException("Grass map is unavailable.")).OpenStandalone();
+        // Its grass alone, as its file packs it: a model of the whole map has an object or more for each plant.
+        IReadOnlyList<PackedGrassBatch> batches = Ymap.ReadGrass(file is null ? (byte[])map : file.Bytes);
         grassMaps.AddFirst((map, batches));
         if (grassMaps.Count > GrassMapsKept)
             grassMaps.RemoveLast();
