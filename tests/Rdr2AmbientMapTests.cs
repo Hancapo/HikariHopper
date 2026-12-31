@@ -172,6 +172,39 @@ public class Rdr2AmbientMapTests
         }
     }
 
+    // The GPU's memory is used again as it was left, so what a new texture holds is whatever was there before.
+    [Fact]
+    public void There_are_no_clouds_all_round_until_they_are_drawn()
+    {
+        const uint Texels = Rdr2AmbientMap.ReflectionTexels;
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            Half[] bright = [.. Enumerable.Repeat((Half)7712, (int)(Texels * Texels * 4))];
+            Texture[] before = [.. Enumerable.Range(0, 48).Select(_ => gpu.Device.CreateTexture(new TextureDescriptor
+            {
+                Usage = TextureUsage.TextureBinding | TextureUsage.StorageBinding | TextureUsage.CopyDst,
+                Size = new Extent3D(Texels, Texels, 1),
+                Format = TextureFormat.RGBA16Float,
+                MipLevelCount = 5,
+            }))];
+            foreach (Texture texture in before)
+                gpu.Device.Queue.WriteTexture(new TexelCopyTextureInfo { Texture = texture }, bright,
+                    new TexelCopyBufferLayout { BytesPerRow = Texels * 8, RowsPerImage = Texels }, new Extent3D(Texels, Texels, 1));
+            Texel(gpu, before[0], 0, 0, 0);
+            // Every other one goes, so that what's between them keeps their memory from going back to the system.
+            for (int i = 0; i < before.Length; i += 2)
+                before[i].Destroy();
+            gpu.Device.Poll(true);
+            using var renderer = new ViewportRenderer(gpu);
+            using var passes = new Rdr2WorldPasses(renderer, Sky(), Ground(0xF800));
+            foreach (uint at in (uint[])[0, Texels / 2, Texels - 1])
+                Assert.Equal(Vector4.Zero, Texel(gpu, passes.Ambient!.CloudsRound.Texture, at, at, 0));
+            foreach (Texture texture in before)
+                texture.Destroy();
+        }
+    }
+
     internal static Vector4 Texel(GpuDevice gpu, Texture texture, uint x, uint y, uint layer)
     {
         Buffer readback = gpu.Device.CreateBuffer(new BufferDescriptor { Size = 256, Usage = BufferUsage.CopyDst | BufferUsage.MapRead });
