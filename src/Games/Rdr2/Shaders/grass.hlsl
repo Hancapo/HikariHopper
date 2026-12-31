@@ -33,7 +33,7 @@ float3 grass_blown(float3 position, float3 x, float3 up, float height, float4 co
     float swing = lerp(sin(seconds * grass_beat.x + turn), sin(seconds * grass_beat.y + turn), blows) * wide;
     wind += x * swing * dot(x, wind);
     wind = lerp(wind, general, 0.75 * abs(sin(seconds * 0.5 + turn)));
-    float3 bend = wind * (grass_bend.z * min(saturate(2.0 * height), colour.r));
+    float3 bend = wind * (0.25 * grass_bend.z * min(saturate(2.0 * height), colour.r));
     float3 aside = bend - up * dot(up, bend);
     float amount = min(pow(max(length(aside), 1e-6), 0.2), 0.8);
     float3 leant = normalize(lerp(up, aside, amount));
@@ -59,7 +59,9 @@ float4 shade_grass(MaterialVertexOutput input, float tint_weight)
     float3 packed = ((material.flags.y >> 1u) != 0u ? sample_rage(material0_texture, material_sampler, input.uv).rgb : float3(0.6, 0.7, 1.0));
     // As much of the pixel as the blade covers.
     float edge = max(abs(ddx(texel.a)) + abs(ddy(texel.a)), 1e-4);
-    float coverage = saturate((texel.a - material.emission_alpha_layers.y) / edge + 0.5);
+    float level = max(base_texture.CalculateLevelOfDetailUnclamped(material_sampler, input.uv), 0.0);
+    // The alpha of the smaller mips blurs away: a thin blade would go before its plant does.
+    float coverage = saturate((texel.a * (1.0 + 0.25 * level) - material.emission_alpha_layers.y) / edge + 0.5);
     if (scene.eye.w > 0.0 && sub_sampled_view) {
         if (rdr2_dither_drops(input.position.xy, input.uv.x, coverage, (uint)scene.eye.w)) {
             discard;
@@ -136,7 +138,7 @@ float4 shade_grass(MaterialVertexOutput input, float tint_weight)
     return float4(apply_aerial_perspective(lit, input.world_position, input.position.xy), 1.0);
 }
 
-// In the model viewer: one plant, uncoloured, in a breeze.
+// In the model viewer: one plant, in a breeze, in the colour most of the fields give theirs.
 MaterialVertexOutput grass_vertex(Rdr2Vertex vertex)
 {
     MaterialVertexInput input = rdr2_input(vertex);
@@ -147,6 +149,7 @@ MaterialVertexOutput grass_vertex(Rdr2Vertex vertex)
     input.normal = normalize(lerp(input.normal, up, grass_bend.w));
     MaterialVertexOutput output = material_vertex_geometry(input);
     output.relative_position = input.position;
+    output.grass_colour_ao = float4(0.48, 0.5, 0.26, 1.0);
     // How far the plant's colour goes.
     output.layers.x = input.layers.x;
     return output;

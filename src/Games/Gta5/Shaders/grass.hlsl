@@ -51,7 +51,9 @@ float3 grass_tint(float3 colour, float4 colour1)
 float4 shade_grass(GrassOutput input)
 {
     float4 diffuse = diffuse_map.Sample(surface_sampler, input.uv);
-    if (diffuse.a * input.tint.a <= material.extra.x) {
+    // The alpha of the smaller mips blurs away: a thin blade would go before its plant does.
+    float level = max(diffuse_map.CalculateLevelOfDetailUnclamped(surface_sampler, input.uv), 0.0);
+    if (diffuse.a * (1.0 + 0.25 * level) * input.tint.a <= material.extra.x) {
         discard;
     }
     float3 view = normalize(scene.eye.xyz - (input.place + scene.origin.xyz));
