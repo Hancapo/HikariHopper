@@ -1,8 +1,12 @@
+using Avalonia;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using HikariHopper.Core;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
+using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Tests;
 
@@ -18,16 +22,30 @@ public sealed partial class MapEditingTests
         WorldToolSettings.Properties = true;
         TestWait.Pump(50);
         WorldProperties sheet = world.Properties.World;
-        string[] Chosen() => [.. sheet.Rows.Where(row => row.Chosen).Select(row => row.Weather.Id)];
         Assert.True(sheet.IsVisible);
-        Assert.Equal(["Extra Sunny", "Rain", "Xmas"], sheet.Rows.Select(row => row.Weather.Name));
-        Assert.Equal(["EXTRASUNNY"], Chosen());
+        Assert.Equal(["Extra Sunny", "Rain", "Xmas"], sheet.Weather.Items.Select(FlatComboBox.LabelOf));
+        Assert.Equal("EXTRASUNNY", sheet.Weather.CurrentValue);
 
         tab.SetWorldWeather("RAIN");
-        Assert.Equal(["RAIN"], Chosen());
+        Assert.Equal("RAIN", sheet.Weather.CurrentValue);
         // By the keyboard, one up or down.
-        ((Avalonia.Controls.Control)sheet.Rows.First().Parent!).RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down });
-        Assert.Equal(("XMAS", "XMAS"), (tab.WorldWeather, Assert.Single(Chosen())));
+        sheet.Weather.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down });
+        Assert.Equal(("XMAS", "XMAS"), (tab.WorldWeather, sheet.Weather.CurrentValue));
+
+        // Open, each has its picture; one clicked is on, the list closes and the keyboard is the world's again.
+        string[] Pictures(Visual of) => [.. of.GetVisualDescendants().OfType<WeatherIcon>().Where(icon => icon.IsEffectivelyVisible).Select(icon => icon.IconName)];
+        sheet.Weather.IsDropDownOpen = true;
+        FlatComboBoxItem[] rows = [];
+        TestWait.Until(() => (rows = [.. sheet.Weather.GetRealizedContainers().OfType<FlatComboBoxItem>()]) is [{ Bounds.Width: > 0 }, ..], "the weathers never showed");
+        Assert.Equal(["sunny", "rain", "xmas"], rows.SelectMany(Pictures));
+        var list = Avalonia.Controls.TopLevel.GetTopLevel(rows[0])!;
+        Point at = rows[0].TranslatePoint(new Point(20, 10), list)!.Value;
+        list.MouseDown(at, MouseButton.Left);
+        list.MouseUp(at, MouseButton.Left);
+        TestWait.Pump(50);
+        Assert.Equal(("EXTRASUNNY", "EXTRASUNNY", false), (tab.WorldWeather, sheet.Weather.CurrentValue, sheet.Weather.IsDropDownOpen));
+        Assert.Equal(["sunny"], Pictures(sheet.Weather));
+        Assert.False(sheet.Weather.IsKeyboardFocusWithin);
 
         // A map picked takes its place, and it's back after.
         EditedMap map = tab.Maps!.New("pier");

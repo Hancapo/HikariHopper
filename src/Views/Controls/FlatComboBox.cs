@@ -1,6 +1,7 @@
 using System.Collections;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -14,7 +15,11 @@ namespace HikariHopper.Views.Controls;
 /// An unsupported entry is listed disabled with its <see cref="Note"/> as the reason; a supported one's note says
 /// something about it (what a format costs), at the right of its row and of the closed box.
 /// </summary>
-public sealed record FlatComboOption(string Label, object? Value = null, bool Supported = true, string? Note = null);
+public sealed record FlatComboOption(string Label, object? Value = null, bool Supported = true, string? Note = null)
+{
+    /// <summary>Makes the picture before its label, in its row and in the closed box; none by default.</summary>
+    public Func<Control>? Picture { get; init; }
+}
 
 /// <summary>
 /// A square, sunken combo box in the house style (port of <c>FlatComboBox.qml</c>): an inset well,
@@ -55,7 +60,9 @@ public class FlatComboBox : ComboBox
     private string currentNote = "";
     private object? currentValue;
     private int highlightedIndex = -1;
+    private Func<Control>? pictured;
     private Border? background;
+    private ContentPresenter? picture;
     private TextBlock? display;
     private ChromeIcon? caret;
     private Border? popupFrame;
@@ -124,6 +131,7 @@ public class FlatComboBox : ComboBox
             option.Label = LabelOf(item);
             option.Supported = item is not FlatComboOption { Supported: false };
             option.Note = item is FlatComboOption { Note: { } note } ? note : "";
+            option.Picture = (item as FlatComboOption)?.Picture?.Invoke();
             option.IsEnabled = option.Supported;
             option.IsHighlighted = index == HighlightedIndex;
         }
@@ -135,6 +143,8 @@ public class FlatComboBox : ComboBox
         background = e.NameScope.Find<Border>("PART_Background");
         display = e.NameScope.Find<TextBlock>("PART_Display");
         caret = e.NameScope.Find<ChromeIcon>("PART_Caret");
+        picture = e.NameScope.Find<ContentPresenter>("PART_Picture");
+        pictured = null;
         popupFrame = e.NameScope.Find<Border>("PART_PopupFrame");
         UpdateCurrent();
         Refresh();
@@ -205,6 +215,12 @@ public class FlatComboBox : ComboBox
         CurrentSupported = SelectedIndex < 0 || item is not FlatComboOption { Supported: false };
         CurrentNote = item is FlatComboOption { Note: { } note } ? note : "";
         CurrentValue = item is FlatComboOption option ? option.Value : item;
+        if (picture is not null && pictured != (item as FlatComboOption)?.Picture)
+        {
+            pictured = (item as FlatComboOption)?.Picture;
+            picture.Content = pictured?.Invoke();
+            picture.IsVisible = pictured is not null;
+        }
     }
 
     private object? ItemAt(int index)
@@ -238,6 +254,9 @@ public class FlatComboBoxItem : ComboBoxItem
     public static readonly StyledProperty<string> NoteProperty =
         AvaloniaProperty.Register<FlatComboBoxItem, string>(nameof(Note), "");
 
+    public static readonly StyledProperty<Control?> PictureProperty =
+        AvaloniaProperty.Register<FlatComboBoxItem, Control?>(nameof(Picture));
+
     public static readonly StyledProperty<bool> SupportedProperty =
         AvaloniaProperty.Register<FlatComboBoxItem, bool>(nameof(Supported), true);
 
@@ -258,6 +277,12 @@ public class FlatComboBoxItem : ComboBoxItem
     {
         get => GetValue(NoteProperty);
         set => SetValue(NoteProperty, value);
+    }
+
+    public Control? Picture
+    {
+        get => GetValue(PictureProperty);
+        set => SetValue(PictureProperty, value);
     }
 
     public bool Supported
