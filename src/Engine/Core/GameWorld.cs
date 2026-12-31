@@ -319,7 +319,7 @@ internal sealed class GameWorld
 /// expanded and its files found. The streamer's workers read through it one thing at a time, under <see cref="Gate"/>,
 /// unless it reads assets on several threads at once (<see cref="LoadsConcurrently"/>).
 /// </summary>
-internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
+internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod) : Rendering.World.IPictureModels
 {
     /// <summary>The game folder.</summary>
     public string Root { get; } = root;
@@ -423,6 +423,8 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
 
     /// <summary>What the files of the mod open beside the world are to it; null for none.</summary>
     public ProjectAssets? Project => project;
+
+    bool Rendering.World.IPictureModels.Passing(WorldAssetKey key) => Project?.Has(key) == true;
 
     private volatile ProjectAssets? project;
 

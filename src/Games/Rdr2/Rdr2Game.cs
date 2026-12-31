@@ -84,6 +84,11 @@ public sealed class Rdr2Game : GameModule
     internal override ModelGameInputs ModelInputs(LoadedGame game, string modelName, string? gamePath) =>
         Rdr2ModelInputs.For(game, modelName);
 
+    internal override bool IsAnimation(string name) => name.EndsWith(".ycd", StringComparison.OrdinalIgnoreCase);
+
+    internal override Task<HikariHopper.Rendering.Animation.AnimationContents> ReadAnimations(LoadedGame? game, byte[] data, IReadOnlyList<string> beside) =>
+        Task.Run(() => Rendering.Rdr2Animation.Contents(data, beside));
+
     public override HikariHopper.Textures.TextureDictionaryFormat TextureDictionaries => Textures.Rdr2TextureFormat.Instance;
 
     internal override HikariHopper.Rendering.ModelFormat Models => Rendering.Rdr2ModelFormat.Instance;

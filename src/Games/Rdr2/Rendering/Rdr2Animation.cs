@@ -22,6 +22,15 @@ internal static class Rdr2Animation
         return bones is null && textures is null ? null : new SceneAnimation(bones, textures is null ? [] : [textures]);
     }
 
+    /// <summary>What a dictionary opened by itself animates, of the models beside it: the game keeps its objects' own there.</summary>
+    /// <exception cref="InvalidDataException">The dictionary can't be read.</exception>
+    public static AnimationContents Contents(byte[] data, IReadOnlyList<string> beside)
+    {
+        RedFury.Ycd.Ycd clips = RedFury.Ycd.Ycd.Read(data);
+        return new AnimationContents(AnimationContents.Match(beside, [], Files.Rdr2ModelInputs.AssetOf, name => Read(clips, name), _ => throw new NotSupportedException()),
+            [.. clips.Clips.Select(clip => (clip.ShortName, clip.Duration)).OrderBy(clip => clip.ShortName, StringComparer.OrdinalIgnoreCase)]);
+    }
+
     /// <summary>
     /// What follows the bones of the first drawable placed: its models', bound whole to a bone or skinned to several, whose
     /// blend indices are the skeleton's bones. Not what's drawn only damaged.

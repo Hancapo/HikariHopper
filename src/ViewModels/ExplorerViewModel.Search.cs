@@ -598,16 +598,20 @@ public sealed partial class ExplorerViewModel
         bool text = TextDocument.IsTextName(name);
         bool image = ImageViewerViewModel.CanOpen(name);
         bool model = IsModelName(name);
-        if (!texture && !text && !image && !model)
+        bool animation = IsAnimationName(name);
+        if (!texture && !text && !image && !model && !animation)
         {
             SetStatus($"{name} has no viewer here; Open location shows it in its folder");
             return;
         }
-        if (texture || model || text)
+        if (texture || model || text || animation)
         {
             HitPlace place = PlaceOf(hit);
             string address = place.InArchive ? Path.Combine(place.RootFull, place.FromRoot.Replace('/', '\\')) : place.LooseFull;
             if (RequestFileTab(address, folder: gameHits ? "" : null))
+                return;
+            // Only shown in a tab of its own.
+            if (animation)
                 return;
         }
         long limit = text ? TextDocument.MaxSize : image ? ImageViewerViewModel.MaxSize : model ? ModelFile.MaxSize : long.MaxValue;

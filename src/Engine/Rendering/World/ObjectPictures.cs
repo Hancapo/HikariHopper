@@ -9,6 +9,25 @@ namespace HikariHopper.Rendering.World;
 /// <summary>An object's picture: <see cref="ObjectPictures.Size"/> pixels a side, as sRGB bytes, blue first; and what its model carries.</summary>
 internal sealed record ObjectPicture(byte[] Pixels, ObjectFacts Facts = default);
 
+/// <summary>Models <see cref="ObjectPictures"/> takes pictures of: a world's, or those a file names. Read on its threads.</summary>
+internal interface IPictureModels
+{
+    /// <summary>Holds them open; false once they're closed. Let go of with <see cref="Release"/>.</summary>
+    bool Hold();
+
+    void Release();
+
+    string Root { get; }
+
+    /// <summary>What the pictures kept on disk are made again by the change of; empty for none kept.</summary>
+    string Fingerprint { get; }
+
+    DrawableScene LoadScene(WorldAssetKey key);
+
+    /// <summary>Whether one's picture isn't to be kept on disk: a mod's, whose files change.</summary>
+    bool Passing(WorldAssetKey key);
+}
+
 /// <summary>
 /// Pictures of a game's objects (<see cref="WorldIndex.Objects"/>), drawn by the 3D view's own renderer as they're
 /// wanted and kept, in memory and on disk (<see cref="ObjectPictureStore"/>).
@@ -49,7 +68,7 @@ internal sealed class ObjectPictures : IDisposable
 
     private static readonly Serilog.ILogger Logger = Serilog.Log.ForContext<ObjectPictures>();
 
-    private readonly WorldIndex index;
+    private readonly IPictureModels index;
     private readonly Func<GpuDevice> gpu;
     private readonly ObjectPictureStore? store;
     private readonly bool held;
@@ -69,10 +88,10 @@ internal sealed class ObjectPictures : IDisposable
     private bool closing;
     private int running;
 
-    /// <param name="index">The world whose objects they are, held open until this is disposed.</param>
+    /// <param name="index">The objects' models: the world's, held open until this is disposed.</param>
     /// <param name="gpu">What they're drawn with, made as the first is; the app's, unless a test says.</param>
     /// <param name="path">Where they're kept; beside the world's own cache unless said, and nowhere for a world without one.</param>
-    public ObjectPictures(WorldIndex index, Func<GpuDevice>? gpu = null, string? path = null)
+    public ObjectPictures(IPictureModels index, Func<GpuDevice>? gpu = null, string? path = null)
     {
         this.index = index;
         this.gpu = gpu ?? (() => GpuDevice.Shared);
@@ -146,7 +165,7 @@ internal sealed class ObjectPictures : IDisposable
     private bool Keeps(WorldAssetKey key)
     {
         lock (gate)
-            return !outdated.Contains(key) && index.Project?.Has(key) != true;
+            return !outdated.Contains(key) && !index.Passing(key);
     }
 
     /// <summary>A picture that's ready, now; null for one that isn't.</summary>

@@ -112,6 +112,17 @@ public abstract class GameModule
     /// </summary>
     internal virtual ModelGameInputs ModelInputs(LoadedGame game, string modelName, string? gamePath) => ModelGameInputs.None;
 
+    /// <summary>Whether a file of <paramref name="name"/> is a dictionary of the game's animation clips, which <see cref="ReadAnimations"/> reads.</summary>
+    internal virtual bool IsAnimation(string name) => false;
+
+    /// <summary>
+    /// What a dictionary of animation clips animates, read off the UI thread. <paramref name="game"/> is the game it was
+    /// opened from, null outside one, and <paramref name="beside"/> the models in its folder, by file name.
+    /// </summary>
+    /// <exception cref="InvalidDataException">It can't be read.</exception>
+    internal virtual Task<Rendering.Animation.AnimationContents> ReadAnimations(LoadedGame? game, byte[] data, IReadOnlyList<string> beside) =>
+        throw new NotSupportedException("This game has no animations HikariHopper reads.");
+
     /// <summary>
     /// Creates an empty texture dictionary for an installation. Null disables creation.
     /// </summary>

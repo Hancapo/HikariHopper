@@ -65,6 +65,18 @@ public sealed class Rdr2AnimationTests
         Assert.Null(Rdr2Animation.Read(clips, Jenkins.Hash("another")));
     }
 
+    [Fact]
+    public void A_dictionary_opened_by_itself_animates_the_models_beside_it()
+    {
+        byte[] file = Clips().Write();
+        AnimationContents contents = Rdr2Animation.Contents(file, ["wheel.yft", "wheel.ydr", $"0x{Jenkins.Hash("fall"):X8}.ydr", "another.ydr"]);
+        // One a name, the first; a model without a name is known by its hash.
+        Assert.Equal([$"0x{Jenkins.Hash("fall"):X8}.ydr", "wheel.yft"], contents.Objects.Select(item => item.File));
+        Assert.Equal((false, 1), (contents.Objects[0].Animation.Bones is not null, contents.Objects[0].Animation.Textures.Count));
+        Assert.True(contents.Objects[1].Animation.Bones is not null);
+        Assert.Equal(["fall", "wheel"], contents.Clips.Select(clip => clip.Name));
+    }
+
     /// <summary>What the game animates by itself, over the installed game: each moves, no farther than it's large, and stays whole.</summary>
     [Fact]
     [Trait("Category", "Integration")]
