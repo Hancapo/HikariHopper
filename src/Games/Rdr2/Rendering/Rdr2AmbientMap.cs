@@ -85,12 +85,14 @@ internal sealed class Rdr2AmbientMap : IDisposable
         this.files = files;
         Boxes = new Rdr2AmbientBoxes(renderer, files.Boxes, files.Zone);
         Device device = renderer.Device;
-        Texture Made(TextureFormat format, uint width, uint high, uint layers = 1, uint mips = 1, bool written = false, TextureDimension dimension = TextureDimension.D2)
+        Texture Made(TextureFormat format, uint width, uint high, uint layers = 1, uint mips = 1, bool written = false, TextureDimension dimension = TextureDimension.D2, bool cleared = false)
         {
             Texture made = device.CreateTexture(new TextureDescriptor
             {
                 // The maps are read back by the tests too.
-                Usage = TextureUsage.TextureBinding | (written ? TextureUsage.StorageBinding | TextureUsage.CopySrc : TextureUsage.CopyDst),
+                Usage = TextureUsage.TextureBinding | (written ? TextureUsage.StorageBinding | TextureUsage.CopySrc : TextureUsage.CopyDst)
+                    // Only what can be drawn into starts cleared; the rest holds whatever its memory last did.
+                    | (cleared ? TextureUsage.RenderAttachment : 0),
                 Dimension = dimension,
                 Size = new Extent3D(width, high, layers),
                 Format = format,
@@ -116,7 +118,8 @@ internal sealed class Rdr2AmbientMap : IDisposable
         Texture nearLight = Made(TextureFormat.RGBA16Float, NearLightTexels, NearLightTexels, mips: LightMips, written: true);
         Texture worldLight = Made(TextureFormat.RGBA16Float, MapTexels, MapTexels, mips: LightMips, written: true);
         Texture reflection = Made(TextureFormat.RGBA16Float, ReflectionTexels, ReflectionTexels, mips: ReflectionMips, written: true);
-        Texture clouds = Made(TextureFormat.RGBA16Float, ReflectionTexels, ReflectionTexels, mips: ReflectionMips, written: true);
+        // Read before the clouds are first drawn, which takes some frames.
+        Texture clouds = Made(TextureFormat.RGBA16Float, ReflectionTexels, ReflectionTexels, mips: ReflectionMips, written: true, cleared: true);
         Views = [near, whole, volumeBase.CreateView(), volumeSides.CreateView(), volumeEnds.CreateView(), reflection.CreateView()];
         Constants = device.CreateBuffer(new BufferDescriptor { Size = Bytes, Usage = BufferUsage.Uniform | BufferUsage.CopyDst });
         Sampler Filtering(AddressMode mode) => device.CreateSampler(new SamplerDescriptor
