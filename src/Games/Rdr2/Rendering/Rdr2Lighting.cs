@@ -121,7 +121,13 @@ internal sealed partial class Rdr2Lighting : GameLighting
         }),
     ];
 
-    internal override IEnumerable<BindGroupEntry> GroupEntries() => AmbientEntries(ambient, clouds);
+    // Those of the world shown now: the last one's go with it, and the groups can be made again before the next frame.
+    internal override IEnumerable<BindGroupEntry> GroupEntries()
+    {
+        var shown = renderer.ShownPasses as Rdr2WorldPasses;
+        (ambient, clouds) = (shown?.Ambient, shown?.Clouds);
+        return AmbientEntries(ambient, clouds);
+    }
 
     /// <summary>What <see cref="AmbientLayout"/> takes, of a world's maps and clouds.</summary>
     internal IEnumerable<BindGroupEntry> AmbientEntries(Rdr2AmbientMap? ambient, Rdr2CloudPasses? clouds) =>
@@ -143,7 +149,6 @@ internal sealed partial class Rdr2Lighting : GameLighting
         var shown = renderer.ShownPasses as Rdr2WorldPasses;
         if (ReferenceEquals(shown?.Ambient, ambient) && ReferenceEquals(shown?.Clouds, clouds))
             return;
-        (ambient, clouds) = (shown?.Ambient, shown?.Clouds);
         renderer.CreateLightGroups();
     }
 

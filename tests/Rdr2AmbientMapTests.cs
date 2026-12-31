@@ -172,6 +172,34 @@ public class Rdr2AmbientMapTests
         }
     }
 
+    // As a tab going from RDR2's world to another game's does, its view changing size before the next frame.
+    [Fact]
+    public void A_world_let_go_of_leaves_the_view_nothing_of_it_to_light_by()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            Texture target = gpu.Device.CreateTexture(new TextureDescriptor
+            {
+                Usage = TextureUsage.RenderAttachment,
+                Size = new Extent3D(64, 32, 1),
+                Format = renderer.PresentFormat,
+            });
+            renderer.Resize(64, 32);
+            renderer.WorldShown = true;
+            renderer.ShowWorldPasses(new Rdr2WorldPasses(renderer, Sky(), Ground(0xF800)));
+            renderer.RenderTo(target.CreateView());
+            renderer.ShowWorldPasses(null);
+            // What it held is freed once the GPU is done with it.
+            gpu.Device.Poll(true);
+            renderer.Resize(48, 32);
+            renderer.Resize(64, 32);
+            renderer.RenderTo(target.CreateView());
+            target.Destroy();
+        }
+    }
+
     internal static Vector4 Texel(GpuDevice gpu, Texture texture, uint x, uint y, uint layer)
     {
         Buffer readback = gpu.Device.CreateBuffer(new BufferDescriptor { Size = 256, Usage = BufferUsage.CopyDst | BufferUsage.MapRead });
