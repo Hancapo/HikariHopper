@@ -150,6 +150,7 @@ public sealed class GameTexturesTests : IDisposable
         tables.Models[H("bench")] = [H("a")];
         tables.ModelHigh[(H("bench"), 1)] = [H("bench+hidr")];
         tables.DictionaryHigh[H("a")] = [H("a+hi"), H("b+hi")];
+        tables.Clips[H("windmill")] = "x64c.rpf/v_farm.ycd";
         string cache = Path.Combine(scratch, "tables.bin");
         tables.Write(cache, stamp);
 
@@ -159,6 +160,7 @@ public sealed class GameTexturesTests : IDisposable
         Assert.Equal([H("a")], read.Models[H("bench")]);
         Assert.Equal([H("bench+hidr")], read.ModelHigh[(H("bench"), 1)]);
         Assert.Equal([H("a+hi"), H("b+hi")], read.DictionaryHigh[H("a")]);
+        Assert.Equal("x64c.rpf/v_farm.ycd", read.Clips[H("windmill")]);
 
         // An archive written since, another edition, or a new archive: the tables are made again.
         File.WriteAllBytes(rpf, [1, 2, 3, 4]);

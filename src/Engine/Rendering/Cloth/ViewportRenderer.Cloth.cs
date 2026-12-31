@@ -93,14 +93,17 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>The model's cloth as it hangs now; none for a model without one that moves.</summary>
     internal ClothMotion? ModelCloth => modelCloth;
 
-    /// <summary>Where a vertex of the model shown is, its cloth as it hangs now, from the scene's origin.</summary>
+    /// <summary>Whether vertices of the model shown aren't where its scene has them: its cloth's, or those its clip moves.</summary>
+    internal bool ModelMoves => modelCloth is not null || modelMotion is not null;
+
+    /// <summary>Where a vertex of the model shown is, its cloth as it hangs now and its bones where its clip has them, from the scene's origin.</summary>
     internal Vector3 ModelVertex(int vertex)
     {
         if (modelCloth is { Posed: true } && modelClothScene?.Cloth is { } sheet)
             for (int s = 0; s < sheet.Surfaces.Count; s++)
                 if (vertex - sheet.Surfaces[s].FirstVertex is var at and >= 0 && at < modelClothVertices[s].Length)
                     return modelClothVertices[s][at].Position;
-        return modelClothScene?.Vertices[vertex].Position ?? default;
+        return modelMotion?.Vertices[vertex].Position ?? modelClothScene?.Vertices[vertex].Position ?? default;
     }
 
     private void ShowModelCloth(DrawableScene? drawable)

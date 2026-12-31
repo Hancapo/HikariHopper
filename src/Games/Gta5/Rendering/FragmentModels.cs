@@ -58,7 +58,7 @@ internal static class FragmentModels
             Drawable? broken = child.DamagedDrawable?.Core is { } piece && !ReferenceEquals(piece, intact) && HasGeometry(piece) ? piece : null;
             string label = bone.Name is { Length: > 0 } boneName ? boneName : $"child {physics.Children.IndexOf(child) + 1}";
             if (intact is not null)
-                models.Add(new SceneModel(label, intact, bones[bone.Index], "Children", Variant: broken is null ? ModelVariant.Always : ModelVariant.Intact));
+                models.Add(new SceneModel(label, intact, bones[bone.Index], "Children", Variant: broken is null ? ModelVariant.Always : ModelVariant.Intact, Bone: bone.Index));
             if (broken is not null)
                 models.Add(new SceneModel(label, broken, bones[bone.Index], "Children", Variant: ModelVariant.Damaged));
         }
@@ -69,7 +69,7 @@ internal static class FragmentModels
             // A wheel on the other side from the one it borrows is turned half round, its outer face out.
             bool turned = model is null && Side(bone.Name!) != Side(shared.Name!);
             Matrix4x4 turn = turned ? Matrix4x4.CreateRotationZ(MathF.PI) : Matrix4x4.Identity;
-            models.Add(new SceneModel(bone.Name!, model ?? sharedModel, turn * bones[bone.Index], "Wheels"));
+            models.Add(new SceneModel(bone.Name!, model ?? sharedModel, turn * bones[bone.Index], "Wheels", Bone: bone.Index));
         }
         return models;
     }

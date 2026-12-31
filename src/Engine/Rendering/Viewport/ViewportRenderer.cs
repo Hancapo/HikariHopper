@@ -570,6 +570,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         bool lit = drawable || worldShown;
         bool worldShadows = worldShown && Shadows && key.Direction.Z > 0;
         MoveModelCloth();
+        MoveModel();
         if (lit)
         {
             WriteLocalLights(encoder);

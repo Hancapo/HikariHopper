@@ -556,6 +556,7 @@ public sealed partial class ExplorerViewModel
             CollisionMaterials = inputs.CollisionMaterials,
             GameSky = inputs.Sky,
             GamePaints = (inputs as GtaModelGameInputs)?.Paints,
+            GameClip = inputs.Clip,
         };
     }
 

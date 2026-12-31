@@ -104,6 +104,9 @@ internal sealed class DrawableScene
     /// <summary>The cloth its models carry, which hangs from them and moves in the wind; none for most.</summary>
     public Cloth.ClothSheet? Cloth { get; init; }
 
+    /// <summary>What of it follows its model's bones, worked out once a clip is to move them; none for one without bones, or a world's.</summary>
+    public Lazy<Animation.SceneRig?>? Rig { get; init; }
+
     /// <summary>What the models carry, as their files have it, for an object of a game's maps.</summary>
     public World.ObjectFacts Facts { get; set; }
 

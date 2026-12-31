@@ -53,6 +53,7 @@ public partial class ModelViewer : UserControl
         // Centred across the view's top.
         toolStrip = new ViewportOverlay(Viewport, ToolStrip, left: null, top: Ui.Theme.ToolStripInset);
         gizmo = new ViewportOverlay(Viewport, Gizmo, top: Ui.Theme.GizmoInset, right: Ui.Theme.GizmoInset + PartsTab.Width);
+        playback = new ViewportOverlay(Viewport, Playback, left: PlaybackBar.Inset, bottom: PlaybackBar.Inset) { LeavesKeyboard = true };
         if (before is not null)
         {
             partsTab.Replace(before.partsTab);
@@ -234,6 +235,7 @@ public partial class ModelViewer : UserControl
         ShowSpeed(Viewport.FreeSpeed);
         RefreshToggles();
         Viewport.ShortcutPressed += key => Shortcut(key);
+        Viewport.Drawing += (_, _) => ShowMotion();
         // On its tab the panel is there from the start, as the last one was, so the view keeps its size as files go by.
         if (fileTab is not null && PartsWanted)
         {
@@ -251,6 +253,7 @@ public partial class ModelViewer : UserControl
             return;
         card.Room = Viewport.Bounds.Height - CardTop - Ui.Theme.ToolStripInset;
         PlaceCard();
+        SizePlayback();
     }
 
     /// <summary>The game's sky paths being read and put on the viewport; done at once outside a game.</summary>
@@ -364,7 +367,7 @@ public partial class ModelViewer : UserControl
     private void DrawOverlays()
     {
         (ViewportVertex[] shapes, ViewportSegment[] links) = skeletonShown && surfaces is { } scene
-            ? (bones ??= new BoneShapes(overlays.Skeletons, scene.Box, scene.Origin)).Build(tab == DetailsTab.Skeleton ? Details.Skeleton.Picked : null) : ([], []);
+            ? (bones ??= new BoneShapes(motion?.Posed(overlays.Skeletons) ?? overlays.Skeletons, scene.Box, scene.Origin)).Build(tab == DetailsTab.Skeleton ? Details.Skeleton.Picked : null) : ([], []);
         (ViewportVertex[] filled, ViewportSegment[] edges) = solidShown && surfaces is { } model
             ? (collision ??= new CollisionShapes(overlays.Collisions, model.Origin)).Build(Details.Collision.Hidden, tab == DetailsTab.Collision ? Details.Collision.Picked : null, Details.Collision.Pointed) : ([], []);
         Viewport.ShowBones(shapes);
@@ -598,8 +601,8 @@ public partial class ModelViewer : UserControl
         PartsSide.Transitions = PartsSlide;
     }
 
-    // Where the vertices of the model's cloth are as it's drawn; none for a model without one that moves.
-    private Func<int, System.Numerics.Vector3>? ClothNow => Viewport.Renderer is { ModelCloth: not null } renderer ? renderer.ModelVertex : null;
+    // Where the model's vertices are as it's drawn, for one with cloth or an animation; none for one that stays as it is.
+    private Func<int, System.Numerics.Vector3>? VertexNow => Viewport.Renderer is { ModelMoves: true } renderer ? renderer.ModelVertex : null;
 
     /// <summary>
     /// Picks the geometry a ray from the world meets first, as a click on the model does: its row is selected in the parts
@@ -619,7 +622,7 @@ public partial class ModelViewer : UserControl
             tree.Pick(tab == DetailsTab.Skeleton ? bones?.At(from, direction) : collision?.At(from, direction, Details.Collision.Hidden));
             return tree.Picked is not null;
         }
-        if (visibility.PartAt(from, direction, ClothNow) is int part
+        if (visibility.PartAt(from, direction, VertexNow) is int part
             && Parts.Reveal(node => node.Kind == PartKind.Geometry && node.Parts.Count == 1 && node.Parts[0] == part))
             return true;
         Parts.ClearSelection();
@@ -1591,7 +1594,7 @@ public partial class ModelViewer : UserControl
 
     /// <summary>
     /// The viewer's keys, from the viewport or the viewer: P details, 1 to 4 the level of detail, H shadows, T its textures,
-    /// X damaged, B skeleton, K collision, L lights, V orbit or fly, F frame. None is W, A, S, D, Q or E, which the free
+    /// X damaged, space plays and pauses, B skeleton, K collision, L lights, V orbit or fly, F frame. None is W, A, S, D, Q or E, which the free
     /// camera moves with.
     /// </summary>
     internal bool Shortcut(char key)
@@ -1611,6 +1614,9 @@ public partial class ModelViewer : UserControl
                 return true;
             case 'F':
                 Reframe();
+                return true;
+            case ' ' when motion is not null:
+                Playback.Toggle();
                 return true;
             case 'X':
                 return SetDamaged(visibility?.Damaged != true);
@@ -1678,6 +1684,7 @@ public partial class ModelViewer : UserControl
         {
             >= Avalonia.Input.Key.A and <= Avalonia.Input.Key.Z => (char)('A' + (e.Key - Avalonia.Input.Key.A)),
             >= Avalonia.Input.Key.D0 and <= Avalonia.Input.Key.D9 => (char)('0' + (e.Key - Avalonia.Input.Key.D0)),
+            Avalonia.Input.Key.Space => ' ',
             _ => null,
         };
         if (key is { } shortcut && Shortcut(shortcut))
@@ -1781,6 +1788,8 @@ public partial class ModelViewer : UserControl
         ShowPaint();
         if (asked is not null && !paintedNow)
             PaintsAdded = PaintWhenReady(asked);
+        if (content?.Surfaces is not null && file.GameClip is { } moves)
+            AnimationAdded = AddAnimation(moves);
         if (started)
             StatusText.Text = Location;
         if (content?.Surfaces is { } first && pending is not null && !gameIncluded && Missing(first) > 0)
@@ -1905,6 +1914,7 @@ public partial class ModelViewer : UserControl
             painted.Repaint(VehiclePaint.Of(carPaints, paintIndices));
         Viewport.Show(after);
         surfaces = after;
+        Animate(after);
         visibility = new PartVisibility(after);
         if (before is not null)
             visibility.KeepFrom(before);

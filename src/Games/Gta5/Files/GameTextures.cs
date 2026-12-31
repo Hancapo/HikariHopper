@@ -36,7 +36,7 @@ public sealed class GameTextures
     // streaming changes are run.
     // 9: a dictionary name in two archives at the same rank is the copy in the archive the game's level registers.
     // 10: the high-definition dictionaries the manifests bind to models and dictionaries, and each dictionary's +hi one.
-    private const int FormatVersion = 10;
+    private const int FormatVersion = 11;
 
     /// <summary>
     /// Where the RPFs the game doesn't mount itself start to rank: over every file of the game (its DLC packs rank from
@@ -256,6 +256,23 @@ public sealed class GameTextures
         }
     }
 
+    /// <summary>
+    /// The clip dictionary (.ycd) <paramref name="modelName"/>'s archetype animates its bones from, as a path from the game
+    /// folder, RPFs included; none when it has none, or the tables couldn't be made.
+    /// </summary>
+    public async Task<string?> ClipsFor(string modelName)
+    {
+        try
+        {
+            await Load().ConfigureAwait(false);
+            return loading!.Result.Clips.GetValueOrDefault(new Hash32(Path.GetFileNameWithoutExtension(modelName)).Value);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
     private string CachePath =>
         Path.Combine(AppCache.Folder, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))[..16] + ".bin");
 
@@ -401,6 +418,9 @@ public sealed class GameTextures
         // Dictionary → the high-definition dictionaries that take the place of its textures.
         public Dictionary<uint, uint[]> DictionaryHigh { get; } = [];
 
+        // Model name hash → the clip dictionary its bones are animated from, by its file as the game streams it.
+        public Dictionary<uint, string> Clips { get; } = [];
+
         // Car colour number → its name as carcols has it, its colour, and its metallic setting if it has one.
         public Dictionary<int, (string Name, uint Argb, Rendering.CarMetallic? Metallic)> Colours { get; } = [];
         // Vehicle model name hash → its colour combinations (carvariations): each the slots' colour numbers, -1 for none.
@@ -518,6 +538,12 @@ public sealed class GameTextures
                     tables.Models[model.Value] = declared;
                     dictionaries.UnionWith(declared);
                 }
+            // The objects whose archetypes animate their bones, and from where: each clip has its object's name.
+            foreach (GameFileType type in new[] { GameFileType.Ydr, GameFileType.Yft })
+                foreach (Hash32 model in files.EnumerateFiles(type).Select(file => file.NameHash).Distinct())
+                    if (cache.AssetTextures.ForArchetype(model).FirstOrDefault(value => value.ModelType == type && (value.Flags & (FiveFury.Ytyp.ArchetypeFlags.HasAnim | FiveFury.Ytyp.ArchetypeFlags.AutostartAnim)) != 0) is { } moving
+                        && files.ResolveRegistered(moving.ClipDictionary, GameFileType.Ycd) is { } clips && GamePath(root, clips.SourcePath) is { } path)
+                        tables.Clips[model.Value] = path;
             // A vehicle's mod parts, which no archetype names: the game streams them with the vehicle's dictionary, and
             // wheels, which any vehicle can take, with the vehicles' shared one.
             foreach (var (part, declared) in ModParts(files, tables.Models))
@@ -761,6 +787,12 @@ public sealed class GameTextures
                     foreach (uint dictionary in high)
                         writer.Write(dictionary);
                 }
+                writer.Write(Clips.Count);
+                foreach (var (model, clips) in Clips)
+                {
+                    writer.Write(model);
+                    writer.Write(clips);
+                }
                 writer.Write(Colours.Count);
                 foreach (var (index, (name, argb, metallic)) in Colours)
                 {
@@ -837,6 +869,8 @@ public sealed class GameTextures
                 uint target = reader.ReadUInt32();
                 tables.DictionaryHigh[target] = High();
             }
+            for (int i = reader.ReadInt32(); i > 0; i--)
+                tables.Clips[reader.ReadUInt32()] = reader.ReadString();
             for (int i = reader.ReadInt32(); i > 0; i--)
                 tables.Colours[reader.ReadInt32()] = (reader.ReadString(), reader.ReadUInt32(),
                     reader.ReadBoolean() ? new Rendering.CarMetallic(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()) : null);
