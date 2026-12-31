@@ -195,7 +195,7 @@ internal sealed class AnimationRow : Border
 {
     private readonly Image picture = new() { Stretch = Stretch.Uniform };
     private readonly LucideIcon waiting = new() { IconName = "box", Width = 14, Height = 14, Weight = 1.5, Stroke = Ui.Theme.InkAsset };
-    private readonly LucideIcon bones = Mark("bone", "Its bones move"), textures = Mark("image", "Its textures move");
+    private readonly LucideIcon bones = Mark("bone", "Bone Animation"), textures = Mark("image", "UV Animation");
     private readonly TextBlock name = new() { FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
     private readonly TextBlock length = new()
     {
