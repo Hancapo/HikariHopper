@@ -13,6 +13,9 @@ internal sealed partial class GtaLighting
 {
     private const int RippleSide = 256, RippleMips = 5;
     // Heights and velocities in full floats, as the game's 16-bit fields keep a fine enough step; read texel by texel.
+    // The longest step the ripples take, in seconds.
+    internal const double RippleStepMax = 1 / 30.0;
+
     private const TextureFormat RippleStateFormat = TextureFormat.RG32Float, RippleBumpFormat = TextureFormat.RG16Float;
     private readonly Texture?[] waterRippleState = new Texture?[2];
     // Each state's view as the pass's target, made once rather than every frame.
@@ -183,9 +186,10 @@ internal sealed partial class GtaLighting
             return;
         WaterRippleView();
         CreateWaterRipplePipelines();
-        // The game's step, clamped as a frame the viewer was hidden for would throw the field about.
+        // The game's step, a long frame counting for no more than a slow one: a step of a tenth of a second pushes the field
+        // so hard that the sea is white with it, and at a high frame rate it takes minutes to settle.
         double now = renderer.SceneTime.TotalSeconds;
-        float step = double.IsNaN(waterRippleClock) ? 0 : (float)Math.Clamp(now - waterRippleClock, 0, .1);
+        float step = double.IsNaN(waterRippleClock) ? 0 : (float)Math.Clamp(now - waterRippleClock, 0, RippleStepMax);
         waterRippleClock = now;
         // WaterBumpParams: the game's defaults, then the weather's velocity transfer and push, the time, and the step
         // times its speed; and a new random offset into the noise.

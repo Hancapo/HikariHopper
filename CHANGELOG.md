@@ -86,6 +86,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### GTA V
 
+- Fixed the sea turning white after the app stalls for a moment, and staying so for minutes at a high frame rate. ([#697](https://github.com/Hancapo/HikariHopper/pull/697))
 - Fixed interiors being too dark or tinted: their walls, floors and ceilings now take the light of the room and its lamps. The view’s exposure, fog and bloom follow the room you’re in, too. ([#590](https://github.com/Hancapo/HikariHopper/pull/590))
 - Fixed a crash in the shader parameters when clicking a value while typing in another. ([#608](https://github.com/Hancapo/HikariHopper/pull/608))
 - Fixed most .yft files failing to save: nearly every vehicle, tuning part and prop from GTA V’s updates did. ([#603](https://github.com/Hancapo/HikariHopper/pull/603))
