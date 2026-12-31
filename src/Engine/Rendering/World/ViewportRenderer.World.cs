@@ -42,7 +42,7 @@ internal sealed unsafe partial class ViewportRenderer
             Sources = new();
             Placements = [];
             if (source.Scene.Cloth is { Moves: true } sheet && source.Layout.Vertices.Length > 0)
-                Cloth = new WorldCloth(sheet, source.Layout.Vertices, source.Scene.Origin);
+                Cloth = new WorldCloth(sheet, source.Layout.Rest, source.Scene.Origin);
             (Motion, MovesFor, Spread) = (source.Motion(), source.Animation?.Bones?.Duration ?? 0, Math.Max(source.Spread, Cloth?.Sheet.Spread ?? 0));
             MovesWithin = source.MovesWithin;
             Varies = MovesFor > 0 ? source.Animation!.Varies : null;
@@ -1072,6 +1072,8 @@ internal sealed unsafe partial class ViewportRenderer
                 int first = TakeGap(asset, block.Count);
                 var fade = worldFades.GetValueOrDefault(node);
                 asset.Slots.Add(node, new WorldSourceSlot { First = first, Count = block.Count, Reflected = block.Reflected, Fade = fade, Seen = seen });
+                asset.Sources.Reserve(first + block.Count);
+                asset.Placements.EnsureCapacity(first + block.Count);
                 while (asset.Placements.Count < first + block.Count)
                     asset.Placements.Add((null!, -1));
                 for (int i = 0; i < block.Count; i++)

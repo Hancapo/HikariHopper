@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Numerics;
 using CommonFury.Numerics;
 using FiveFury;
@@ -299,15 +298,6 @@ internal sealed class GtaWorldIndex : WorldIndex
     /// </summary>
     internal const long DictionaryBudget = 192L * 1024 * 1024;
 
-    // An entry's stored bytes, under Gate, into a buffer lent from the pool: parsed outside Gate (the reading threads
-    // parse at once), then given back.
-    private static (byte[] Bytes, int Length) Lend(GameFile file) => file.ReadStandalone(data =>
-    {
-        byte[] bytes = ArrayPool<byte>.Shared.Rent(data.Length);
-        data.CopyTo(bytes);
-        return (bytes, data.Length);
-    });
-
     /// <summary>The files of the mod open beside the world.</summary>
     private GtaProjectAssets? Own => Project as GtaProjectAssets;
 
@@ -341,7 +331,13 @@ internal sealed class GtaWorldIndex : WorldIndex
 
     public override GameModule Module => GameCatalog.Modules.OfType<global::HikariHopper.Games.Gta5.Gta5Game>().First();
 
-    public override WorldAsset LoadAsset(WorldAssetKey key)
+    private readonly WorldGeometryPool geometry = new();
+
+    public override WorldAsset LoadAsset(WorldAssetKey key) => LoadAsset(key, false);
+
+    public override WorldAsset PrepareAsset(WorldAssetKey key) => LoadAsset(key, true);
+
+    private WorldAsset LoadAsset(WorldAssetKey key, bool prepare)
     {
         // A quad of the open water.
         if (key.Extension == GtaWorldWater.Extension)
@@ -353,8 +349,17 @@ internal sealed class GtaWorldIndex : WorldIndex
             return quad;
         }
         SceneAnimation? animation = AnimationOf(key);
-        (DrawableScene scene, IReadOnlyList<SceneModel> models) = ReadModel(key, moves: animation?.Bones is not null);
-        return GtaWorldAssets.From(key, scene, models.Select(model => model.Drawable), TextureId, trees.Contains(key), models[0].Name, animation);
+        WorldLayout? upload = prepare && animation is null ? new WorldLayout(geometry) : null;
+        try
+        {
+            var (scene, models) = ReadModel(key, moves: animation?.Bones is not null, upload);
+            return GtaWorldAssets.From(key, scene, models.Select(model => model.Drawable), TextureId, trees.Contains(key), models[0].Name, animation, upload);
+        }
+        catch
+        {
+            upload?.Release();
+            throw;
+        }
     }
 
     // How the game animates a model by itself; none for one that stays still, or whose clips can't be read.
@@ -397,11 +402,12 @@ internal sealed class GtaWorldIndex : WorldIndex
     };
 
     // An archetype's drawables, and the scene they make with the textures the game binds them.
-    private (DrawableScene Scene, IReadOnlyList<SceneModel> Models) ReadModel(WorldAssetKey key, bool moves = false)
+    private (DrawableScene Scene, IReadOnlyList<SceneModel> Models) ReadModel(WorldAssetKey key, bool moves = false,
+        WorldLayout? upload = null)
     {
         GameFileType type = TypeOf(key.Extension) is { } known and not GameFileType.Ymap ? known
             : throw new NotSupportedException($"Unsupported world asset {key}.");
-        (byte[] Bytes, int Length)? lent = null;
+        StandaloneFile? lent = null;
         byte[]? read = null;
         string name;
         // The mod's own stands in for the game's of its name.
@@ -412,39 +418,33 @@ internal sealed class GtaWorldIndex : WorldIndex
             lock (Gate)
             {
                 GameFile file = Game.FileSystem.ResolveRegistered(new Hash32(key.Hash), type) ?? throw new FileNotFoundException($"Asset {key} not found.");
-                lent = Lend(file);
                 name = Path.GetFileNameWithoutExtension(file.VirtualPath);
+                lent = file.OpenStandalone();
             }
-        Yft? fragment;
-        IReadOnlyList<SceneModel> models;
-        try
+        using (lent)
+            return BuildModel(key, type, name, project, read ?? lent!.Bytes, moves, upload);
+    }
+
+    private (DrawableScene Scene, IReadOnlyList<SceneModel> Models) BuildModel(WorldAssetKey key, GameFileType type, string name,
+        GtaProjectAssets? project, ReadOnlySpan<byte> data, bool moves, WorldLayout? upload)
+    {
+        // Only the upload path finishes reading the geometry here. An editable scene can rebuild itself later.
+        using var resource = upload is null ? null : new StreamingResource(data);
+        Yft? fragment = type == GameFileType.Yft ? resource?.ReadYft() ?? Yft.Read(data, mode: ResourceReadMode.Transient) : null;
+        IReadOnlyList<SceneModel> models = type switch
         {
-            // Read for drawing only (FiveFury's transient mode): the decoded resource is lent from a pool and given back
-            // as it's parsed, instead of kept with what was read of it.
-            ReadOnlySpan<byte> data = read ?? lent!.Value.Bytes.AsSpan(0, lent.Value.Length);
-            // A fragment's lights are its own (a lamp post's), not its drawables'.
-            fragment = type == GameFileType.Yft ? Yft.Read(data, mode: ResourceReadMode.Transient) : null;
-            models = type switch
-            {
-                GameFileType.Ydr => [new SceneModel(name, Ydr.Read(data, mode: ResourceReadMode.Transient).Drawable, Matrix4x4.Identity)],
-                GameFileType.Yft => [.. FragmentModels.Of(fragment!, name).Where(model => model.Variant != ModelVariant.Damaged)],
-                // One alone: a map's distant models are dozens to a dictionary, and reading them all for each was most of
-                // what flying allocated.
-                _ when key.Member != 0 => Ydd.ReadMember(data, new Hash32(key.Member)) is { } member
-                    ? [new SceneModel(GtaModelFormat.EntryName(key.Member, member.Name), member, Matrix4x4.Identity)] : [],
-                _ => [.. Ydd.Read(data, mode: ResourceReadMode.Transient).Drawables
-                    .Select(entry => new SceneModel(GtaModelFormat.EntryName(entry.Name.Value, entry.Drawable.Name), entry.Drawable, Matrix4x4.Identity))],
-            };
-        }
-        finally
-        {
-            if (lent is { } back)
-                ArrayPool<byte>.Shared.Return(back.Bytes);
-        }
+            GameFileType.Ydr => [new SceneModel(name, (resource?.ReadYdr() ?? Ydr.Read(data, mode: ResourceReadMode.Transient)).Drawable, Matrix4x4.Identity)],
+            GameFileType.Yft => [.. FragmentModels.Of(fragment!, name).Where(model => model.Variant != ModelVariant.Damaged)],
+            // Read one alone: a map's distant models are dozens to a dictionary.
+            _ when key.Member != 0 => (resource is null ? Ydd.ReadMember(data, new Hash32(key.Member)) : resource.ReadMember(new Hash32(key.Member))) is { } member
+                ? [new SceneModel(GtaModelFormat.EntryName(key.Member, member.Name), member, Matrix4x4.Identity)] : [],
+            _ => [.. (resource?.ReadYdd() ?? Ydd.Read(data, mode: ResourceReadMode.Transient)).Drawables
+                .Select(entry => new SceneModel(GtaModelFormat.EntryName(entry.Name.Value, entry.Drawable.Name), entry.Drawable, Matrix4x4.Identity))],
+        };
         if (models.Count == 0)
             throw new FileNotFoundException($"Asset {key} has no such drawable.");
         DrawableScene scene = GtaScene.Build(models, new TextureLookup([.. Chain(key.TextureDictionary).Select(dictionary => Dictionary(dictionary, project)).OfType<IReadOnlyList<DictionaryTexture>>()], []),
-            fragmentLights: fragment?.Lights, viewer: false, moves: moves);
+            fragmentLights: fragment?.Lights, viewer: false, moves: moves, upload: upload);
         scene.Facts = new ObjectFacts(fragment?.Lights.Count ?? models.Sum(model => model.Drawable.Lights.Count),
             fragment?.PhysicsLods.Any(lod => lod?.CompositeBound is not null) == true || models.Any(model => model.Drawable.Bound is not null));
         // A water shader's drawables: the game's own water textures, and its fog map where the material has no fog texture.
@@ -573,24 +573,18 @@ internal sealed class GtaWorldIndex : WorldIndex
     {
         try
         {
-            (byte[] Bytes, int Length)? lent = null;
+            StandaloneFile? lent = null;
             byte[]? mods = own is null ? null : GtaProjectAssets.Read(own);
             if (mods is null)
                 lock (Gate)
                     if (Game.FileSystem.ResolveRegistered(new Hash32(key.Hash), GameFileType.Ytd) is { } file)
-                        lent = Lend(file);
+                        lent = file.OpenStandalone();
             if (mods is null && lent is null)
                 return (null, 0);
             IReadOnlyList<DictionaryTexture> dictionary;
-            try
-            {
-                dictionary = Gta5Textures.Of(FiveFury.Ytd.Ytd.Read(mods ?? lent!.Value.Bytes.AsSpan(0, lent.Value.Length), mode: ResourceReadMode.Transient).Dictionary);
-            }
-            finally
-            {
-                if (lent is { } back)
-                    ArrayPool<byte>.Shared.Return(back.Bytes);
-            }
+            using (lent)
+            using (var resource = new StreamingResource(mods ?? lent!.Bytes))
+                dictionary = Gta5Textures.Of(resource.ReadYtd().Dictionary);
             foreach (DictionaryTexture texture in dictionary)
                 textureIds.AddOrUpdate(texture, new WorldTextureId(key.Hash, new Hash32(texture.Name.ToLowerInvariant()).Value, key.Version));
             return (dictionary, dictionary.Sum(texture => (long)texture.Data.Length));
@@ -860,7 +854,8 @@ internal sealed class GtaWorldIndex : WorldIndex
         if (node.Placed)
             GtaMapParts.Give(batch, own.Values);
         (float fadeStart, float fadeEnd) = GtaWorldCatalog.GrassFade(batch, node.Distance);
-        var instances = new List<WorldInstance>(plants.Length);
+        WorldInstance[] instances = WorldPlacements.Allocate<WorldInstance>(plants.Length);
+        int count = 0;
         for (int i = 0; i < plants.Length; i++)
         {
             cancellation.ThrowIfCancellationRequested();
@@ -882,12 +877,12 @@ internal sealed class GtaWorldIndex : WorldIndex
             (float start, float end) = WorldGrassAttributes.Fade(place.X, place.Y, i, fadeStart, fadeEnd);
             // None is cut off where the batch ends.
             end = Math.Min(end, node.Distance);
-            instances.Add(new WorldInstance(rows, Vector3.Transform(descriptor.ModelCenter, t), descriptor.ModelRadius * scale)
+            instances[count++] = new WorldInstance(rows, Vector3.Transform(descriptor.ModelCenter, t), descriptor.ModelRadius * scale)
             {
                 Grass = new WorldGrassAttributes(colour, plant.Occlusion / 255f, Math.Min(start, end * .8f), end),
-            });
+            };
         }
-        return node with { Instances = instances.AsReadOnly() };
+        return node with { Instances = new ArraySegment<WorldInstance>(instances, 0, count) };
     }
 
     // One of the game's by its name's hash, or a file of the user's by what's in it.

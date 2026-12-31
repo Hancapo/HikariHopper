@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using HikariHopper.Rendering.Animation;
@@ -18,7 +19,7 @@ internal sealed class WorldAsset
     /// other assets, and what its game animates it with.
     /// </summary>
     internal WorldAsset(WorldAssetKey key, DrawableScene scene, float[] lodDistances, WorldLightBones lightBones,
-        Func<DictionaryTexture, WorldTextureId?>? identify = null, SceneAnimation? animation = null)
+        Func<DictionaryTexture, WorldTextureId?>? identify = null, SceneAnimation? animation = null, WorldLayout? upload = null)
     {
         Key = key;
         Scene = scene;
@@ -33,7 +34,9 @@ internal sealed class WorldAsset
             }
         if (LodMask == 0)
             LodMask = 1;
-        Layout = WorldLayout.Of(scene);
+        if (upload is not null && animation is not null)
+            throw new ArgumentException("Moving assets must keep their vertices.", nameof(upload));
+        Layout = upload ?? WorldLayout.Of(scene);
         Animation = Layout.Vertices.Length == 0 ? null : animation?.For(scene);
         (Spread, MovesWithin) = Animation?.Bones is null ? (0, CommonFury.Numerics.Aabb3.Empty) : Motion()!.Reach(scene.Origin);
         // The textures that go up with it: those its drawn surfaces bind, each by what it is.
@@ -43,9 +46,8 @@ internal sealed class WorldAsset
                 if (texture is not null && !ids.ContainsKey(texture))
                     ids.Add(texture, identify?.Invoke(texture) is { } named ? named : Contents.GetValue(texture, ContentOf));
         textureIds = ids;
-        WorldMemoryCost cost = Estimate(Layout, ids);
-        MemoryCost = new WorldMemoryCost(cost.OwnedBytes + lightBones.Bytes, cost.Shared);
-        Bytes = WorldMemoryCost.Total([MemoryCost]);
+        MemoryCost = Estimate(Layout, ids, lightBones.Bytes);
+        Bytes = MemoryCost.Bytes;
     }
 
     /// <summary>The drawable levels of detail an asset has at most.</summary>
@@ -78,7 +80,7 @@ internal sealed class WorldAsset
     public CommonFury.Numerics.Aabb3 MovesWithin { get; }
 
     /// <summary>Its vertices as its animation has them, for what draws it to write over its own; null for one that stays still.</summary>
-    public VertexMotion<WorldVertex>? Motion() => Animation is null ? null : new(Scene, Animation, Layout.Vertices, Vector3.Zero);
+    public VertexMotion<WorldVertex>? Motion() => Animation is null ? null : new(Scene, Animation, Layout.Rest, Vector3.Zero);
 
     /// <summary>
     /// Its parts and their materials; its vertices are <see cref="Layout"/>'s, moved there into the asset's own space
@@ -158,10 +160,10 @@ internal sealed class WorldAsset
     // up, and only the few assets read ahead of the uploads hold that meanwhile. Geometry used to count twice and
     // textures three times, so the world was charged two and a half times what it held: GTA V's reached the limit and
     // evicted while holding 1.7 GB, and RDR2's stood at it in Valentine holding 1.5 GB, its plan turning detail away.
-    private static WorldMemoryCost Estimate(WorldLayout layout, Dictionary<DictionaryTexture, object> textures)
+    private static WorldMemoryCost Estimate(WorldLayout layout, Dictionary<DictionaryTexture, object> textures, long lightBytes)
     {
         long owned = (long)layout.Vertices.Length * WorldVertex.Size + (long)layout.Indices.Length * sizeof(uint)
-            + (long)layout.Kept.Select(kept => kept.Part.Material).Distinct().Count() * SceneMaterial.LargestUniformBytes + 1024;
+            + (long)layout.Kept.Select(kept => kept.Part.Material).Distinct().Count() * SceneMaterial.LargestUniformBytes + lightBytes + 1024;
         // Two of the objects it read can be one texture: the larger says what it takes.
         var shared = textures.GroupBy(texture => IdentityOf(texture.Value))
             .Select(group => new WorldSharedMemory(group.Key, group.Max(texture => (long)texture.Key.Data.Length)));
@@ -178,13 +180,21 @@ internal readonly record struct WorldTextureId(uint Dictionary, uint Name, int V
 /// </summary>
 internal readonly record struct WorldTextureContent(ulong Pixels, string? Name, int Width, int Height, int Format, int Mips);
 
+// One set per world. The shared pool keeps a spare of each size on every thread that reads a model.
+internal sealed class WorldGeometryPool
+{
+    internal ArrayPool<SurfaceVertex> Surfaces { get; init; } = ArrayPool<SurfaceVertex>.Create(65536, 16);
+    internal ArrayPool<WorldVertex> Vertices { get; init; } = ArrayPool<WorldVertex>.Create(65536, 32);
+    internal ArrayPool<uint> Indices { get; init; } = ArrayPool<uint>.Create(262144, 32);
+}
+
 /// <summary>
 /// An asset's surfaces as the world draws them, laid out for the GPU: the materials its game's families draw,
 /// water and glass among them, by level of detail, each level's solid surfaces first so they cast as one,
 /// the indexes made the vertices' own, and the vertices in the asset's own space (the scene has them from its middle), as
 /// the placements' matrices take them.
 /// </summary>
-internal sealed class WorldLayout
+internal sealed class WorldLayout(WorldGeometryPool? pool = null)
 {
     /// <summary>Its surfaces, by part, with their materials.</summary>
     public List<(SurfacePart Part, SceneMaterial Material)> Kept { get; } = [];
@@ -195,9 +205,30 @@ internal sealed class WorldLayout
     /// <summary>Each surface's part with its indexes where they're laid out, and its middle in the asset's space.</summary>
     public SurfacePart[] Placed { get; private set; } = [];
 
-    public WorldVertex[] Vertices { get; private set; } = [];
+    private WorldVertex[] vertices = [];
+    private uint[] indices = [];
+    private int vertexCount, indexCount;
+    internal WorldGeometryPool? Pool { get; private set; } = pool;
 
-    public uint[] Indices { get; private set; } = [];
+    public ReadOnlySpan<WorldVertex> Vertices => vertices.AsSpan(0, vertexCount);
+    public ReadOnlySpan<uint> Indices => indices.AsSpan(0, indexCount);
+
+    // Motion and cloth keep this array for as long as the model is up.
+    public WorldVertex[] Rest => Pool is null ? vertices : throw new InvalidOperationException("Upload vertices cannot be retained.");
+
+    public void Release()
+    {
+        if (Pool is not { } storage)
+            return;
+        Pool = null;
+        vertexCount = indexCount = 0;
+        if (vertices.Length != 0)
+            storage.Vertices.Return(vertices);
+        if (indices.Length != 0)
+            storage.Indices.Return(indices);
+        vertices = [];
+        indices = [];
+    }
 
     // Whether the world draws a material yet.
     // A GTA V decal that changes only the specular of what's under it (decal_spec_only: the wet rock along a river or
@@ -208,31 +239,38 @@ internal sealed class WorldLayout
     public static WorldLayout Of(DrawableScene scene)
     {
         var layout = new WorldLayout();
+        layout.Pack(scene, scene.Vertices, scene.Indices, false);
+        return layout;
+    }
+
+    internal void Pack(DrawableScene scene, ReadOnlySpan<SurfaceVertex> source, ReadOnlySpan<uint> corners, bool rent)
+    {
+        if (rent && scene.Cloth is not null)
+            throw new ArgumentException("Cloth must keep its vertices.", nameof(scene));
+        if (!rent)
+            Pool = null;
         foreach (SurfacePart part in scene.Parts)
             if (part.IndexCount > 0 && scene.Materials[part.Material] is var material && Drawn(material))
-                layout.Kept.Add((part, material));
-        if (layout.Kept.Count == 0 || scene.Vertices.Length == 0)
-            return layout;
-        var kept = layout.Kept;
+                Kept.Add((part, material));
+        if (Kept.Count == 0 || source.IsEmpty)
+            return;
         static int Key(SceneMaterial material) => material.AlphaMode == AlphaMode.Opaque && !material.Decal ? 0 : 1;
-        layout.Order = [.. kept.Select((item, i) => i).OrderBy(i => kept[i].Part.Lod).ThenBy(i => Key(kept[i].Material))];
-        layout.Indices = new uint[kept.Sum(item => (long)item.Part.IndexCount)];
-        layout.Placed = new SurfacePart[kept.Count];
+        Order = [.. Enumerable.Range(0, Kept.Count).OrderBy(i => Kept[i].Part.Lod).ThenBy(i => Key(Kept[i].Material))];
+        indexCount = checked((int)Kept.Sum(item => (long)item.Part.IndexCount));
+        indices = Pool?.Indices.Rent(indexCount) ?? new uint[indexCount];
+        Placed = new SurfacePart[Kept.Count];
         uint next = 0;
-        foreach (int i in layout.Order)
+        foreach (int i in Order)
         {
-            SurfacePart part = kept[i].Part;
-            for (uint c = 0; c < part.IndexCount; c++)
-                layout.Indices[next + c] = scene.Indices[part.FirstIndex + c] + (uint)part.BaseVertex;
-            layout.Placed[i] = part with { FirstIndex = next, BaseVertex = 0, Center = part.Center + scene.Origin };
+            SurfacePart part = Kept[i].Part;
+            for (int c = 0; c < part.IndexCount; c++)
+                indices[next + c] = corners[(int)part.FirstIndex + c] + (uint)part.BaseVertex;
+            Placed[i] = part with { FirstIndex = next, BaseVertex = 0, Center = part.Center + scene.Origin };
             next += part.IndexCount;
         }
-        // Packed as the world keeps them (WorldVertex), moved into the asset's space: the scene's go once it's laid out.
-        SurfaceVertex[] vertices = scene.Vertices;
-        var packed = new WorldVertex[vertices.Length];
-        for (int v = 0; v < vertices.Length; v++)
-            packed[v] = new WorldVertex(vertices[v], scene.Origin);
-        layout.Vertices = packed;
-        return layout;
+        vertexCount = source.Length;
+        vertices = Pool?.Vertices.Rent(vertexCount) ?? new WorldVertex[vertexCount];
+        for (int v = 0; v < vertexCount; v++)
+            vertices[v] = new WorldVertex(source[v], scene.Origin);
     }
 }

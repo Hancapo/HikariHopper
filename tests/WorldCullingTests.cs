@@ -123,7 +123,7 @@ public sealed class WorldCullingTests
         Assert.Same(positions, set.X);
         Assert.Same(spheres, set.Y);
         Assert.Equal(reads, placements.Reads);
-        Assert.Equal([b, a], set.Nodes);
+        Assert.Equal([b, a], set.Nodes.ToArray());
         Assert.Equal([0, 1], set.First);
         Assert.Equal([1, 2], set.Count);
         Assert.Equal([30f, 10f, 20f], set.X.AsSpan(0, 3).ToArray());
@@ -140,10 +140,14 @@ public sealed class WorldCullingTests
         WorldLodNode b = Node(2);
         var set = new WorldCullSet([a, b]);
         float[] storage = set.Y;
+        var blocks = set.Blocks;
         int reads = placements.Reads;
         set.Update([b]);
         Assert.Same(storage, set.Y);
-        Assert.Single(set.Nodes);
+        Assert.Equal(1, set.Nodes.Length);
+        Assert.Same(blocks, set.Blocks);
+        Assert.Null(set.Blocks[1]);
+        Assert.Null(set.Move(a));
         Assert.Equal(1, set.Count[0]);
         set.Update([a, b]);
         // What left the coverage keeps nothing prepared.
@@ -155,7 +159,8 @@ public sealed class WorldCullingTests
         Assert.Equal(4, set.Count[0]);
         Assert.Equal([40f, 50f, 60f, 70f], set.X.AsSpan(0, 4).ToArray());
         set.Update([]);
-        Assert.Empty(set.Nodes);
+        Assert.True(set.Nodes.IsEmpty);
+        Assert.Null(set.Blocks[0]);
         set.Update([b]);
         Assert.Equal(1, set.Count[0]);
         Assert.Equal(0, set.First[0]);

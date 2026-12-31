@@ -335,7 +335,7 @@ internal sealed unsafe partial class ViewportRenderer
         localCasters.Clear();
         WorldCullSet set = worldCull;
         ulong hash = 14695981039346656037;
-        ReadOnlySpan<Vector3> centers = set.Center;
+        ReadOnlySpan<Vector3> centers = set.Center.AsSpan(0, set.Nodes.Length);
         ReadOnlySpan<float> radii = set.Radius;
         for (int n = 0; n < centers.Length; n++)
         {

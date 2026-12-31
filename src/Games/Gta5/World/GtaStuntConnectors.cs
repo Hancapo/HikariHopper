@@ -10,10 +10,13 @@ internal static class GtaStuntConnectors
     private const string Stunt = "stt_prop_stunt_";
     private const string Track = "stt_prop_track_";
 
+    public static bool MayConnect(string name) =>
+        name.StartsWith(Track, StringComparison.OrdinalIgnoreCase) || name.StartsWith(Stunt, StringComparison.OrdinalIgnoreCase);
+
     public static WorldConnector[] Find(string name, DrawableScene scene)
     {
         bool track = name.StartsWith(Track, StringComparison.OrdinalIgnoreCase);
-        if (!track && !name.StartsWith(Stunt, StringComparison.OrdinalIgnoreCase))
+        if (!MayConnect(name))
             return [];
         string prefix = track ? Track : Stunt;
         string piece = name[prefix.Length..].ToLowerInvariant();

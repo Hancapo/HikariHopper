@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Numerics;
@@ -310,6 +311,140 @@ public sealed class WorldMemoryTests
         readback.Unmap();
         readback.Destroy();
         return pixels;
+    }
+
+    // A longer array on every rent. A double return or a return to another pool fails the test.
+    private sealed class Loans<T> : ArrayPool<T>
+    {
+        private readonly ConcurrentDictionary<T[], byte> outNow = new();
+        internal int Count => outNow.Count;
+
+        public override T[] Rent(int minimumLength)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(minimumLength);
+            var array = new T[minimumLength + 7];
+            Assert.True(outNow.TryAdd(array, 0));
+            return array;
+        }
+
+        public override void Return(T[] array, bool clearArray = false) => Assert.True(outNow.TryRemove(array, out _));
+    }
+
+    private static WorldAsset PreparedTriangle(out Loans<WorldVertex> vertices, out Loans<uint> indices)
+    {
+        using var resource = new FiveFury.Resources.StreamingResource(TestDrawables.Triangle());
+        var drawable = resource.ReadYdr().Drawable;
+        var surfaces = new Loans<SurfaceVertex>();
+        vertices = new Loans<WorldVertex>();
+        indices = new Loans<uint>();
+        var layout = new WorldLayout(new WorldGeometryPool { Surfaces = surfaces, Vertices = vertices, Indices = indices });
+        var scene = GtaScene.Build([new SceneModel("triangle", drawable, Matrix4x4.Identity)], TextureLookup.None, viewer: false, upload: layout);
+        Assert.Equal(0, surfaces.Count);
+        Assert.Equal(1, vertices.Count);
+        Assert.Equal(1, indices.Count);
+        return GtaWorldAssets.From(new WorldAssetKey(1, 2), scene, [drawable], upload: layout);
+    }
+
+    [Theory]
+    [InlineData("finish")]
+    [InlineData("cancel")]
+    [InlineData("fail")]
+    public void A_streamed_layout_lasts_through_the_last_upload_step(string end)
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            WorldAsset asset = PreparedTriangle(out var vertices, out var indices);
+            var drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
+            WorldAsset owned = GtaWorldAssets.From(asset.Key, GtaScene.Build(drawable, []), [drawable]);
+            Assert.Equal(owned.Bytes, asset.Bytes);
+            Assert.Empty(asset.Scene.Vertices);
+            Assert.Empty(asset.Scene.Indices);
+            Assert.Null(asset.Scene.Editing);
+            Assert.True(renderer.AddWorldAsset(asset, new HashSet<WorldAssetKey>(), long.MaxValue));
+            renderer.ProcessWorldUploads(0);
+            Assert.True(renderer.HasPendingWorldUpload);
+            Assert.True(MemoryMarshal.AsBytes(owned.Layout.Vertices).SequenceEqual(MemoryMarshal.AsBytes(asset.Layout.Vertices)));
+            Assert.True(owned.Layout.Indices.SequenceEqual(asset.Layout.Indices));
+            if (end == "cancel")
+                renderer.CancelWorldUpload();
+            else if (end == "fail")
+            {
+                asset.Layout.Order[0] = -1;
+                Assert.Throws<ArgumentOutOfRangeException>(() => renderer.ProcessWorldUploads(long.MaxValue / 2));
+            }
+            else
+                renderer.ProcessWorldUploads(long.MaxValue / 2);
+            Assert.Equal(end == "finish", renderer.IsWorldReady(asset.Key));
+            Assert.False(renderer.HasPendingWorldUpload);
+            Assert.True(asset.Layout.Vertices.IsEmpty);
+            Assert.True(asset.Layout.Indices.IsEmpty);
+            renderer.CancelWorldUpload();
+            Assert.Equal(0, vertices.Count);
+            Assert.Equal(0, indices.Count);
+        }
+    }
+
+    [Fact]
+    public void Failure_renting_scene_indices_returns_the_vertices()
+    {
+        var vertices = new Loans<SurfaceVertex>();
+        var pool = new WorldGeometryPool { Surfaces = vertices, Indices = new Loans<uint>() };
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SceneGeometry(3, -1, pool));
+        Assert.Equal(0, vertices.Count);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_queued_layout_is_returned_on_forget_or_shutdown(bool forget)
+    {
+        var streamer = new WorldStreamer(new TwoPlaces(new WorldLodGraph([])));
+        WorldAsset asset = PreparedTriangle(out var vertices, out var indices);
+        Prepared(streamer).Enqueue(asset);
+        try
+        {
+            if (forget)
+            {
+                streamer.Forget(null, key => key == asset.Key);
+                Assert.True(asset.Layout.Vertices.IsEmpty);
+                Assert.True(asset.Layout.Indices.IsEmpty);
+            }
+        }
+        finally
+        {
+            streamer.Dispose();
+        }
+        Assert.True(SpinWait.SpinUntil(() => vertices.Count == 0 && indices.Count == 0, TimeSpan.FromSeconds(5)));
+
+        [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Field, Name = "prepared")]
+        static extern ref ConcurrentQueue<WorldAsset> Prepared(WorldStreamer owner);
+    }
+
+    [Fact]
+    public void Animation_and_cloth_keep_their_rest_vertices()
+    {
+        var drawable = ModelAnimationTests.Signs();
+        var scene = GtaScene.Build(drawable, []);
+        var moving = GtaWorldAssets.From(new WorldAssetKey(1, 2), scene, [drawable], animation: ModelAnimationTests.Clip());
+        var cloth = new DrawableScene
+        {
+            Box = scene.Box, Origin = scene.Origin, Vertices = scene.Vertices, Indices = scene.Indices,
+            Materials = scene.Materials, Parts = scene.Parts,
+            Cloth = new Rendering.Cloth.ClothSheet([Vector3.Zero, Vector3.UnitX, Vector3.UnitY], 1, [], [0, 1, 2]),
+        };
+        var hanging = GtaWorldAssets.From(new WorldAssetKey(2, 2), cloth, [drawable]);
+        foreach (WorldAsset asset in new[] { moving, hanging })
+        {
+            WorldVertex[] rest = asset.Layout.Rest;
+            asset.Layout.Release();
+            Assert.NotEmpty(rest);
+            Assert.Same(rest, asset.Layout.Rest);
+        }
+        Assert.NotNull(moving.Motion());
+        Assert.Throws<ArgumentException>(() => new WorldLayout().Pack(cloth, cloth.Vertices, cloth.Indices, rent: true));
+        Assert.Throws<ArgumentException>(() => GtaWorldAssets.From(moving.Key, scene, [drawable], animation: moving.Animation, upload: new WorldLayout()));
     }
 
     // Two places far apart, each with a model of its own, read as often as it's asked for.

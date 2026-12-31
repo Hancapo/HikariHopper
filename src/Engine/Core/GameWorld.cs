@@ -410,6 +410,9 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     /// <exception cref="NotSupportedException">An asset this can't read.</exception>
     public abstract WorldAsset LoadAsset(WorldAssetKey key);
 
+    // The streamer owns the prepared layout until it gives it to the viewport or drops it.
+    public virtual WorldAsset PrepareAsset(WorldAssetKey key) => LoadAsset(key);
+
     /// <summary>Every object the game's maps can place, by name; none for a game whose objects aren't listed yet.</summary>
     public virtual IReadOnlyList<WorldObject> Objects => [];
 

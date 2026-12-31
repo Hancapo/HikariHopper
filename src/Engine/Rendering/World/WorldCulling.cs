@@ -15,7 +15,9 @@ namespace HikariHopper.Rendering.World;
 /// </summary>
 internal sealed class WorldCullSet
 {
-    internal WorldLodNode[] Nodes = [];
+    private WorldLodNode[] nodes = [];
+    private int nodeCount;
+    internal ReadOnlySpan<WorldLodNode> Nodes => nodes.AsSpan(0, nodeCount);
 
     // Per node: its first entry and how many (a node without instances is one entry), and its prepared block.
     internal int[] First = [], Count = [];
@@ -74,8 +76,8 @@ internal sealed class WorldCullSet
             Func<WorldLodNode, int, Matrix4x4, Matrix4x4?>? moves = null, uint? tint = null)
         {
             int capacity = node.Instances.Count == 0 ? (node.Grass is null ? 1 : 0) : node.Instances.Count;
-            World = new Matrix4x4[capacity];
-            Normal = new Matrix4x4[capacity];
+            World = WorldPlacements.Allocate<Matrix4x4>(capacity);
+            Normal = WorldPlacements.Allocate<Matrix4x4>(capacity);
             X = new float[capacity];
             Y = new float[capacity];
             Z = new float[capacity];
@@ -187,16 +189,24 @@ internal sealed class WorldCullSet
 
     internal void Update(IReadOnlyList<WorldLodNode> coverage)
     {
-        if (Nodes.Length != coverage.Count)
+        if (nodes.Length < coverage.Count)
         {
-            Nodes = new WorldLodNode[coverage.Count];
-            First = new int[coverage.Count];
-            Count = new int[coverage.Count];
-            Passes = new WorldRenderPass[coverage.Count];
-            Blocks = new PreparedNode[coverage.Count];
-            Center = new Vector3[coverage.Count];
-            Radius = new float[coverage.Count];
+            int size = Math.Max(coverage.Count, checked(nodes.Length + nodes.Length / 2));
+            nodes = new WorldLodNode[size];
+            First = new int[size];
+            Count = new int[size];
+            Passes = new WorldRenderPass[size];
+            Blocks = new PreparedNode[size];
+            Center = new Vector3[size];
+            Radius = new float[size];
         }
+        else if (coverage.Count < nodeCount)
+        {
+            // Don't keep departed placements or their prepared matrices alive in the unused tail.
+            Array.Clear(nodes, coverage.Count, nodeCount - coverage.Count);
+            Array.Clear(Blocks, coverage.Count, nodeCount - coverage.Count);
+        }
+        nodeCount = coverage.Count;
         int capacity = 0;
         foreach (WorldLodNode node in coverage)
             capacity = checked(capacity + Math.Max(1, node.Instances.Count));
@@ -218,7 +228,7 @@ internal sealed class WorldCullSet
         for (int n = 0; n < Nodes.Length; n++)
         {
             WorldLodNode node = coverage[n];
-            Nodes[n] = node;
+            nodes[n] = node;
             Passes[n] = PassesOf(node, Look?.Invoke(node));
             if (prepared.TryGetValue(node, out PreparedNode? block) || nextPrepared.TryGetValue(node, out block))
                 nextPrepared[node] = Blocks[n] = block;
@@ -275,7 +285,7 @@ internal sealed class WorldCullSet
     /// Prepares a node again after one of its placements moved (<see cref="Moves"/> already says where) or looks otherwise: its block, and
     /// if it's covered, its entries' spheres and its own. The block, or null when it isn't covered.
     /// </summary>
-    internal PreparedNode? Move(WorldLodNode node) => Array.IndexOf(Nodes, node) is var n and >= 0 ? Move(n) : null;
+    internal PreparedNode? Move(WorldLodNode node) => Nodes.IndexOf(node) is var n and >= 0 ? Move(n) : null;
 
     /// <summary>Prepares the covered node at <paramref name="n"/> again (<see cref="Move(WorldLodNode)"/>).</summary>
     internal PreparedNode Move(int n)

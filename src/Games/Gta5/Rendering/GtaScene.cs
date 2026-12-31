@@ -6,7 +6,9 @@ using FiveFury.Drawables;
 using FiveFury.Textures;
 using HikariHopper.Textures;
 using HikariHopper.Games.Gta5.Textures;
+using HikariHopper.Games.Gta5.World;
 using HikariHopper.Rendering;
+using HikariHopper.Rendering.World;
 
 namespace HikariHopper.Games.Gta5.Rendering;
 
@@ -41,10 +43,12 @@ internal static class GtaScene
     /// as does one using another's (a fragment's wheel, its main drawable's). A fragment's collision is its physics',
     /// <paramref name="physics"/>, and its lights its own, <paramref name="fragmentLights"/>. The world's don't have what
     /// the model viewer alone draws over them. Those of a file of a known edition, <paramref name="target"/>, can be changed.
-    /// A world's follow their bones only when the game <paramref name="moves"/> them.
+    /// A world's follow their bones only when the game <paramref name="moves"/> them. For a streamed model,
+    /// <paramref name="upload"/> takes its geometry and the scene needs no editing data.
     /// </summary>
     public static DrawableScene Build(IReadOnlyList<SceneModel> models, TextureLookup lookup, FiveFury.Yft.PhysicsLod? physics = null,
-        IReadOnlyList<DrawableLight>? fragmentLights = null, bool viewer = true, FiveFury.GameTarget? target = null, bool moves = false)
+        IReadOnlyList<DrawableLight>? fragmentLights = null, bool viewer = true, FiveFury.GameTarget? target = null, bool moves = false,
+        WorldLayout? upload = null)
     {
         var own = new Dictionary<string, DictionaryTexture>(StringComparer.OrdinalIgnoreCase);
         foreach (TextureDictionary dictionary in models.Select(m => m.Drawable.TextureDictionary).OfType<TextureDictionary>())
@@ -56,6 +60,7 @@ internal static class GtaScene
             (reference.Name ?? reference.EmbeddedTexture?.Name) is { } key && (lookup.Override(key) ?? lookup.HighDefinition(key)) is { } replaced ? replaced
                 : Gta5Textures.Of(reference.EmbeddedTexture) ?? (reference.Name is { } name ? own.GetValueOrDefault(name) ?? lookup.Find(name) : null);
 
+        Func<TextureReference, DictionaryTexture?> resolve = Resolve;
         var diagnostics = new List<string>();
         var materials = new List<SurfaceMaterial>();
         var sources = new List<DrawableMaterial>();
@@ -76,16 +81,24 @@ internal static class GtaScene
             {
                 first = materials.Count;
                 firstMaterial.Add(entries, first);
-                materials.AddRange(entries.Select(material => SurfaceMaterial.From(material, Resolve)));
-                sources.AddRange(entries);
-                sourceLists.AddRange(entries.Select(_ => entries));
+                foreach (DrawableMaterial material in entries)
+                {
+                    materials.Add(SurfaceMaterial.From(material, resolve));
+                    if (upload is null)
+                    {
+                        sources.Add(material);
+                        sourceLists.Add(entries);
+                    }
+                }
             }
 
-            int best = Enumerable.Range(0, 4).Where(lod => drawable.Lods[(DrawableLod)lod].Models.Count > 0).DefaultIfEmpty(-1).First();
+            int best = -1;
             Matrix4x4[]? bones = drawable.Skeleton?.DeriveAbsoluteTransforms();
             for (int lod = 0; lod < 4; lod++)
             {
                 List<DrawableModel> level = drawable.Lods[(DrawableLod)lod].Models;
+                if (best < 0 && level.Count > 0)
+                    best = lod;
                 for (int m = 0; m < level.Count; m++)
                 {
                     DrawableModel model = level[m];
@@ -107,21 +120,26 @@ internal static class GtaScene
                 }
             }
         }
-        foreach (string texture in materials.SelectMany(m => m.MissingTextures).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
-            diagnostics.Add($"Texture not found: {texture}");
-        foreach (string shader in materials.Where(m => !m.Rebuilt && !m.Terrain && !m.Ped).Select(m => m.Shader).Distinct().Order())
-            diagnostics.Add($"Not rebuilt yet, drawn with the default material: {shader}");
-        foreach (string shader in materials.Where(m => !m.Rebuilt && m.Ped).Select(m => m.Shader).Distinct().Order())
-            diagnostics.Add($"Not rebuilt yet, drawn as the closest ped shader: {shader}");
-        foreach (string shader in materials.Where(m => !m.Rebuilt && m.Terrain).Select(m => m.Shader).Distinct().Order())
-            diagnostics.Add($"Not rebuilt yet, drawn as the closest terrain shader: {shader}");
+        if (materials.Exists(m => m.MissingTextures.Count > 0 || !m.Rebuilt))
+        {
+            foreach (string texture in materials.SelectMany(m => m.MissingTextures).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
+                diagnostics.Add($"Texture not found: {texture}");
+            foreach (string shader in materials.Where(m => !m.Rebuilt && !m.Terrain && !m.Ped).Select(m => m.Shader).Distinct().Order())
+                diagnostics.Add($"Not rebuilt yet, drawn with the default material: {shader}");
+            foreach (string shader in materials.Where(m => !m.Rebuilt && m.Ped).Select(m => m.Shader).Distinct().Order())
+                diagnostics.Add($"Not rebuilt yet, drawn as the closest ped shader: {shader}");
+            foreach (string shader in materials.Where(m => !m.Rebuilt && m.Terrain).Select(m => m.Shader).Distinct().Order())
+                diagnostics.Add($"Not rebuilt yet, drawn as the closest terrain shader: {shader}");
+        }
         if (skinned)
             diagnostics.Add("Skinned parts are shown in their bind pose.");
         diagnostics.AddRange(lookup.Diagnostics);
 
         Aabb3 box = Aabb3.Empty;
-        foreach (var (geometry, transform, _, _, _, _, _, _, _, _) in placed.Where(p => p.Primary))
+        foreach (var (geometry, transform, _, _, _, _, primary, _, _, _) in placed)
         {
+            if (!primary)
+                continue;
             var reader = new VertexReader(geometry.Vertices);
             for (int i = 0; i < geometry.Vertices.Count; i++)
             {
@@ -134,7 +152,7 @@ internal static class GtaScene
         // Every triangle list's indexes, as many as are read below.
         static int Corners(DrawableGeometry geometry, out int start)
         {
-            int length = geometry.Indices.Indices.Length;
+            int length = geometry.Indices.Count;
             start = (int)Math.Min(geometry.IndexBufferOffset, (uint)length);
             return Math.Min(geometry.IndexCount > 0 ? geometry.IndexCount : length, length - start) / 3 * 3;
         }
@@ -145,7 +163,9 @@ internal static class GtaScene
                 vertexTotal += item.Geometry.Vertices.Count;
                 indexTotal += Corners(item.Geometry, out _);
             }
-        var built = new SceneGeometry(vertexTotal, indexTotal);
+        // The connectors of a stunt piece still need the scene's triangles. Cloth keeps its rest vertices.
+        bool temporary = upload is not null && !GtaStuntConnectors.MayConnect(models[0].Name) && !models.Any(model => model.Cloth is not null);
+        using var built = new SceneGeometry(vertexTotal, indexTotal, temporary ? upload!.Pool : null);
         var parts = new List<SurfacePart>();
         var cloth = new GtaCloth(models, built);
         var bound = new List<(DrawableGeometry, SkeletonBinding, int, int)>();
@@ -159,14 +179,14 @@ internal static class GtaScene
             SurfaceMaterial surface = materials[material];
             for (int i = 0; i < source.Count; i++)
                 built.Add(reader.Read(i, transform, origin, surface));
-            ReadOnlySpan<ushort> from = geometry.Indices.Indices;
+            ReadOnlySpan<ushort> from = geometry.Indices.Values;
             int count = Corners(geometry, out int start);
             int geometryFirst = built.IndexCount;
             Span<uint> corners = built.AddIndices(count);
             for (int i = 0; i < count; i++)
                 corners[i] = from[start + i] < source.Count ? from[start + i] : 0u;
             bool hangs = cloth.Add(geometry, transform, origin, model, lod, material, baseVertex);
-            if (!hangs)
+            if (!hangs && (viewer || moves))
                 bound.Add((geometry, binding, model, baseVertex));
             // One part for the geometry, or one per part its triangles' bones belong to, in the order they first come,
             // their triangles laid out again in that order where the geometry's were.
@@ -187,22 +207,23 @@ internal static class GtaScene
                 if (length == 0)
                     continue;
                 (int used, Vector3 middle) = built.Used(first, length, baseVertex, source.Count);
-                geometries.Add(geometry);
+                if (upload is null)
+                    geometries.Add(geometry);
                 parts.Add(new SurfacePart(material, (uint)first, (uint)length, baseVertex, middle, model, lod, name, primary, used,
-                    DrawableScene.CountEdges(built.Indices(first, length)), passes, hangs));
+                    upload is null ? DrawableScene.CountEdges(built.Indices(first, length)) : 0, passes, hangs));
             }
         }
         var made = new DrawableScene
         {
             Box = box,
             Origin = origin,
-            Vertices = built.Vertices(),
-            Indices = built.AllIndices(),
+            Vertices = temporary ? [] : built.Vertices(),
+            Indices = temporary ? [] : built.AllIndices(),
             Parts = parts,
             Models = [.. models.Select(m => (m.Name, m.Group))],
             Variants = [.. models.Select(m => m.Variant)],
             EmbeddedTextures = viewer ? TextureSet.Gta5(own.Values, target ?? FiveFury.GameTarget.Legacy) : null,
-            TexturesNamed = index => sources[index].GetParameters().Where(value => value.Texture is not null)
+            TexturesNamed = upload is not null ? null : index => sources[index].GetParameters().Where(value => value.Texture is not null)
                 .Select(value => (DrawableScene.RoleOf(value.Name), value.Texture!.Name ?? value.Texture.EmbeddedTexture?.Name ?? "")),
             Overlays = viewer ? GtaOverlays.Build(models, physics, origin, box.IsEmpty ? 1 : box.Size.Length() / 2, fragmentLights, target) : DrawableOverlays.None,
             Lights = DrawableLights.Of(models, fragmentLights),
@@ -213,8 +234,13 @@ internal static class GtaScene
             Materials = materials,
             Diagnostics = diagnostics,
         };
+        if (upload is not null)
+        {
+            upload.Pack(made, built.Written, built.Indices(0, built.IndexCount), rent: temporary);
+            return made;
+        }
         made.Editing = new GtaSceneEditing(made, sources, sourceLists, geometries, () => Build(models, lookup, physics, fragmentLights, viewer, target),
-            (material, paint) => SurfaceMaterial.From(material, Resolve, paint));
+            (material, paint) => SurfaceMaterial.From(material, resolve, paint));
         return made;
     }
 
@@ -287,7 +313,7 @@ internal static class GtaScene
         public VertexReader(VertexBuffer buffer)
         {
             VertexLayout layout = buffer.Layout;
-            data = buffer.Data;
+            data = buffer.Bytes;
             stride = layout.Stride;
             VertexElement? Find(VertexSemantic semantic) => layout.TryFind(semantic, out VertexElement element) ? element : null;
             position = Find(VertexSemantic.Position);

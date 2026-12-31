@@ -1,6 +1,14 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace HikariHopper.Rendering.World;
+
+// Large batches stay for as long as the cut covers them. Avoid copying all their placements during a collection.
+internal static class WorldPlacements
+{
+    internal static T[] Allocate<T>(int count) where T : unmanaged =>
+        GC.AllocateArray<T>(count, pinned: (long)count * Unsafe.SizeOf<T>() >= 8192);
+}
 
 /// <summary>
 /// An asset's placements as World/world_instances.hlsl reads them, each its world matrix (from the asset's own vertices) and its
@@ -14,16 +22,20 @@ internal sealed class WorldInstanceBuffer
     /// <summary>The rows in use, gaps included.</summary>
     internal int Count { get; private set; }
 
-    /// <summary>Sets a row's world matrix and inverse transpose, growing the rows to reach it.</summary>
+    // A single placement for most models, thousands at a time for a grass batch.
+    internal void Reserve(int rows)
+    {
+        int length = checked(rows * 2);
+        if (length <= Matrices.Length)
+            return;
+        Matrix4x4[] grown = WorldPlacements.Allocate<Matrix4x4>(Math.Max(length, Matrices.Length * 2));
+        Matrices.CopyTo(grown, 0);
+        Matrices = grown;
+    }
+
     internal void Set(int row, in Matrix4x4 world, in Matrix4x4 normal)
     {
         int offset = row * 2;
-        if (offset + 2 > Matrices.Length)
-        {
-            Matrix4x4[] grown = Matrices;
-            Array.Resize(ref grown, Math.Max(32, Math.Max(offset + 2, Matrices.Length * 2)));
-            Matrices = grown;
-        }
         Matrices[offset] = world;
         Matrices[offset + 1] = normal;
         Count = Math.Max(Count, row + 1);
