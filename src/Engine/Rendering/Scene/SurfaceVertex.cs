@@ -18,9 +18,18 @@ namespace HikariHopper.Rendering;
 /// </param>
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 internal readonly record struct SurfaceVertex(Vector3 Position, Vector3 Normal, Vector4 Tangent, Vector2 Uv0, Vector2 Uv1, uint Colour0, uint Colour1,
-    Vector2 Uv2 = default)
+    Vector2 Uv2 = default) : Animation.IMovingVertex<SurfaceVertex>
 {
     public const int Size = 72;
+
+    public SurfaceVertex Placed(in SurfaceVertex rest, in Matrix4x4 by) => this with
+    {
+        Position = Vector3.Transform(rest.Position, by),
+        Normal = Vector3.TransformNormal(rest.Normal, by),
+        Tangent = new Vector4(Vector3.TransformNormal(rest.Tangent.AsVector3(), by), rest.Tangent.W),
+    };
+
+    public SurfaceVertex Shifted(in SurfaceVertex rest, in Animation.TextureShift shift) => this with { Uv0 = shift.Of(rest.Uv0) };
 
     /// <summary>A colour as four bytes, R first.</summary>
     public static uint Pack(Vector4 colour)

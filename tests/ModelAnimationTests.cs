@@ -48,8 +48,90 @@ public sealed class ModelAnimationTests
         return builder.Build(GameTarget.Legacy);
     }
 
+    // A square of each of two materials, on the post and on its arm.
+    internal static Drawable Signs()
+    {
+        var builder = new DrawableBuilder { Name = "post", Skeleton = Bones() };
+        for (int i = 0; i < 2; i++)
+        {
+            builder.Materials.Add(new DrawableMaterialInput { Name = $"sign {i}", Shader = "default" });
+            var mesh = new DrawableMeshInput([new(0, 0, 0), new(1, 0, 0), new(0, 1, 0), new(1, 1, 0)], [0, 1, 2, 2, 1, 3], $"sign {i}");
+            mesh.SetChannel(VertexSemantic.TexCoord0, [new(0, 0, 0, 0), new(1, 0, 0, 0), new(0, 1, 0, 0), new(1, 1, 0, 0)]);
+            var model = new DrawableModelInput { SkeletonBinding = new SkeletonBinding(0, 0, 0, (byte)i) };
+            model.Meshes.Add(mesh);
+            builder.Models.Add(model);
+        }
+        return builder.Build(GameTarget.Legacy);
+    }
+
+    // The first material's textures go a tenth down at each of eleven frames in a third of a second; with the arm, that slides too.
+    internal static byte[] Scroll(bool arm = false)
+    {
+        var animation = new Animation { FrameCount = 11, FramesPerChunk = 64, Duration = 10 / 30f };
+        animation.Tracks.Add(new(0, AnimationTrackId.ShaderSlideV, AnimationTrackFormat.Vector3));
+        var track = new SequenceTrack();
+        track.Channels.Add(new StaticFloatChannel(0, 0));
+        track.Channels.Add(new StaticFloatChannel(1, 1));
+        track.Channels.Add(new RawFloatChannel([.. Enumerable.Range(0, 11).Select(frame => frame / 10f)]) { ComponentIndex = 2 });
+        var sequence = new AnimationSequence(11);
+        sequence.Tracks.Add(track);
+        animation.Sequences.Add(sequence);
+        Ycd dictionary = arm ? Ycd.Read(Slide(), GameTarget.Legacy) : new Ycd(GameTarget.Legacy);
+        dictionary.AddClip("post_uv_0", animation);
+        dictionary.Clips[^1].Name = AnimationClipNames.UvHash("post", 0);
+        return dictionary.Write();
+    }
+
+    [Fact]
+    public void A_materials_textures_move_by_whole_frames_and_no_others()
+    {
+        SceneAnimation animation = Clip(Scroll());
+        Assert.Null(animation.Bones);
+        Assert.Equal((0, 10 / 30f), (Assert.Single(animation.Textures).Material, animation.Duration));
+        DrawableScene scene = GtaScene.Build(Signs(), []);
+        ModelMotion motion = Assert.IsType<ModelMotion>(ModelMotion.Of(scene, animation));
+        // Past the third frame, not yet the fourth.
+        Assert.True(motion.Advance(3.5f / 30));
+        Assert.Equal([(0, 4)], motion.Moved());
+        for (int i = 0; i < scene.Vertices.Length; i++)
+        {
+            Assert.Equal(scene.Vertices[i].Position, motion.Vertices[i].Position);
+            Assert.True(Vector2.Distance(scene.Vertices[i].Uv0 + (i < 4 ? new Vector2(0, .3f) : default), motion.Vertices[i].Uv0) < 1e-4f, $"{i}: {motion.Vertices[i].Uv0}");
+        }
+        Assert.False(motion.Advance(.3f / 30));
+        Assert.True(motion.Advance(.5f / 30));
+        // One that has the material's clip and no more isn't of another object's.
+        Assert.Null(ModelMotion.Of(GtaScene.Build(Signs(), []), new SceneAnimation(null, [.. animation.Textures.Select(clip => new Still(7))])));
+    }
+
+    private sealed class Still(int material) : TextureClip(material, 1)
+    {
+        public override TextureShift Sample(float seconds) => TextureShift.None;
+    }
+
+    [Fact]
+    public void Textures_go_on_as_the_bones_begin_again()
+    {
+        DrawableScene scene = GtaScene.Build(Signs(), []);
+        ModelMotion motion = Assert.IsType<ModelMotion>(ModelMotion.Of(scene, Clip(Scroll(arm: true))));
+        // The bones' clip says how long it is.
+        Assert.Equal(2, motion.Duration);
+        // Two seconds and a frame: the bones are a frame into their clip, the textures into their seventh turn.
+        for (int i = 0; i < 61; i++)
+            motion.Advance(1.0001f / 30);
+        Assert.InRange(motion.Time, .03f, .04f);
+        Assert.InRange(motion.Vertices[0].Uv0.Y - scene.Vertices[0].Uv0.Y, .09f, .11f);
+        Assert.InRange(motion.Vertices[4].Position.X - scene.Vertices[4].Position.X, .03f, .04f);
+        Assert.Equal(scene.Vertices[4].Uv0, motion.Vertices[4].Uv0);
+        // Gone to a moment, everything is as it is there.
+        motion.Time = .21f;
+        motion.Advance(0);
+        Assert.InRange(motion.Vertices[0].Uv0.Y - scene.Vertices[0].Uv0.Y, .55f, .65f);
+        Assert.InRange(motion.Vertices[4].Position.X - scene.Vertices[4].Position.X, .19f, .21f);
+    }
+
     // The arm slides two metres along X in two seconds.
-    private static byte[] Slide(string name = "post")
+    internal static byte[] Slide(string name = "post")
     {
         var animation = new Animation { FrameCount = 3, FramesPerChunk = 64, Duration = 2 };
         animation.Tracks.Add(new(77, AnimationTrackId.BoneTranslation, AnimationTrackFormat.Vector3));
@@ -65,16 +147,17 @@ public sealed class ModelAnimationTests
         return dictionary.Write();
     }
 
-    private static SceneClip Clip() => Assert.IsAssignableFrom<SceneClip>(GtaClip.Read(Slide(), GameTarget.Legacy, "post"));
+    internal static SceneAnimation Clip(byte[]? dictionary = null) => Assert.IsType<SceneAnimation>(GtaAnimation.Read(dictionary ?? Slide(), GameTarget.Legacy, new Hash32("post").Value));
 
     [Fact]
     public void An_objects_clip_is_the_one_of_its_name()
     {
-        SceneClip clip = Clip();
-        Assert.Equal(("post", 2f), (clip.Name, clip.Duration));
-        Assert.True(clip.Moves(77));
-        Assert.False(clip.Moves(78));
-        Assert.Null(GtaClip.Read(Slide(), GameTarget.Legacy, "another"));
+        SceneAnimation animation = Clip();
+        Assert.Equal(2, animation.Duration);
+        Assert.Empty(animation.Textures);
+        Assert.True(animation.Bones!.Moves(77));
+        Assert.False(animation.Bones.Moves(78));
+        Assert.Null(GtaAnimation.Read(Slide(), GameTarget.Legacy, new Hash32("another").Value));
     }
 
     [Fact]
@@ -207,8 +290,8 @@ public sealed class ModelAnimationTests
     public void A_model_with_an_animation_has_the_bar_to_play_it_and_one_without_doesnt()
     {
         byte[] ydr = new FiveFury.Ydr.Ydr(Post(), GameTarget.Legacy).Write();
-        var asked = new TaskCompletionSource<SceneClip?>();
-        var viewer = new Views.ModelViewer(new ModelFile("post.ydr", ydr) { GameClip = asked.Task });
+        var asked = new TaskCompletionSource<SceneAnimation?>();
+        var viewer = new Views.ModelViewer(new ModelFile("post.ydr", ydr) { GameAnimation = asked.Task });
         Wait(() => viewer.Reading.IsCompleted);
         Assert.False(viewer.PlaybackOverlay.IsWanted);
         // The game's tables can come later than the model.
@@ -236,7 +319,7 @@ public sealed class ModelAnimationTests
         viewer.Playback.SetSpeed(.5f);
         Assert.Equal(.5f, motion.Speed);
 
-        var still = new Views.ModelViewer(new ModelFile("post.ydr", ydr) { GameClip = Task.FromResult<SceneClip?>(null) });
+        var still = new Views.ModelViewer(new ModelFile("post.ydr", ydr) { GameAnimation = Task.FromResult<SceneAnimation?>(null) });
         Wait(() => still.Reading.IsCompleted && still.AnimationAdded.IsCompleted);
         Assert.False(still.PlaybackOverlay.IsWanted);
         Assert.False(still.Shortcut(' '));
@@ -246,7 +329,7 @@ public sealed class ModelAnimationTests
     public void Shown_again_with_more_textures_it_goes_on_from_where_it_was()
     {
         byte[] ydr = new FiveFury.Ydr.Ydr(Post(), GameTarget.Legacy).Write();
-        var viewer = new Views.ModelViewer(new ModelFile("post.ydr", ydr) { GameClip = Task.FromResult<SceneClip?>(Clip()) });
+        var viewer = new Views.ModelViewer(new ModelFile("post.ydr", ydr) { GameAnimation = Task.FromResult<SceneAnimation?>(Clip()) });
         Wait(() => viewer.Reading.IsCompleted && viewer.AnimationAdded.IsCompleted);
         ModelMotion before = viewer.Motion!;
         (before.Time, before.Playing, before.Speed) = (1.25f, false, 2);

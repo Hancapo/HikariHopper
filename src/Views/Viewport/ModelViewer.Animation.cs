@@ -7,7 +7,7 @@ namespace HikariHopper.Views;
 public partial class ModelViewer
 {
     private readonly ViewportOverlay playback;
-    private SceneClip? clip;
+    private SceneAnimation? animation;
     private ModelMotion? motion;
     private float bonesAt = float.NaN;
 
@@ -23,9 +23,9 @@ public partial class ModelViewer
     /// <summary>Done once the model moves, or has no animation.</summary>
     internal Task AnimationAdded { get; private set; } = Task.CompletedTask;
 
-    private async Task AddAnimation(Task<SceneClip?> asked)
+    private async Task AddAnimation(Task<SceneAnimation?> asked)
     {
-        SceneClip? found;
+        SceneAnimation? found;
         try
         {
             found = await asked;
@@ -40,17 +40,17 @@ public partial class ModelViewer
         await Task.Run(() => scene.Rig?.Value);
         if (closed || surfaces is not { } shown)
             return;
-        clip = found;
+        animation = found;
         Animate(shown);
     }
 
-    // The model shown moves as its clip has it, from where it was if it's shown again.
+    // The model shown moves as its animation has it, from where it was if it's shown again.
     private void Animate(DrawableScene scene)
     {
-        if (clip is null)
+        if (animation is null)
             return;
         ModelMotion? before = motion;
-        motion = ModelMotion.Of(scene, clip);
+        motion = ModelMotion.Of(scene, animation);
         if (motion is not null && before is not null)
             motion.Carry(before);
         Viewport.Animate(motion);

@@ -73,11 +73,9 @@ internal sealed class RigPose(RigBone[] bones)
     }
 }
 
-/// <summary>An animation of a model, as its game's library reads it.</summary>
-internal abstract class SceneClip(string name, float duration)
+/// <summary>A clip that moves a model's bones, as its game's library reads it.</summary>
+internal abstract class SceneClip(float duration)
 {
-    public string Name { get; } = name;
-
     /// <summary>In seconds.</summary>
     public float Duration { get; } = duration;
 
@@ -86,4 +84,51 @@ internal abstract class SceneClip(string name, float duration)
 
     /// <summary>Puts the bones it moves where it has them at <paramref name="seconds"/>, from 0 to its duration.</summary>
     public abstract void Sample(float seconds, RigPose pose);
+}
+
+/// <summary>A clip that moves a material's textures over the model, or shows them one after another.</summary>
+/// <param name="material">Which of the scene's materials.</param>
+internal abstract class TextureClip(int material, float duration)
+{
+    public int Material { get; } = material;
+
+    /// <summary>In seconds.</summary>
+    public float Duration { get; } = duration;
+
+    /// <summary>What each vertex's texture coordinates (u, v, 1) are taken by at <paramref name="seconds"/>, from 0 to its duration.</summary>
+    public abstract TextureShift Sample(float seconds);
+}
+
+/// <summary>Where texture coordinates (u, v, 1) go: each of the two, their product with its row.</summary>
+internal readonly record struct TextureShift(Vector3 U, Vector3 V)
+{
+    /// <summary>Leaves them as they are.</summary>
+    public static readonly TextureShift None = new(Vector3.UnitX, Vector3.UnitY);
+
+    public Vector2 Of(Vector2 uv) => new(U.X * uv.X + U.Y * uv.Y + U.Z, V.X * uv.X + V.Y * uv.Y + V.Z);
+}
+
+/// <summary>The paces a clip of bones is played at, and how far into it it begins, as a share of it: each placement's its own.</summary>
+internal readonly record struct ClipVariation(float MinRate, float MaxRate, float MinStart, float MaxStart)
+{
+    /// <summary>One's, by a number of its own from nought to one: its pace, and the seconds into a clip as long as <paramref name="duration"/> it begins at.</summary>
+    public (float Rate, float Start) At(float own, float duration) => (float.Lerp(MinRate, MaxRate, own), float.Lerp(MinStart, MaxStart, own) * duration);
+}
+
+/// <summary>How a game animates one of its models: what moves its bones, if anything does, and its materials' textures.</summary>
+internal sealed record SceneAnimation(SceneClip? Bones, IReadOnlyList<TextureClip> Textures)
+{
+    /// <summary>How its placements in a world differ in it; null where they all move at once.</summary>
+    public ClipVariation? Varies { get; init; }
+
+    /// <summary>What of it moves something of a scene's; null when nothing does.</summary>
+    public SceneAnimation? For(DrawableScene scene)
+    {
+        SceneClip? bones = Bones is { Duration: > 0 } && scene.Rig?.Value is { Runs.Length: > 0 } rig && rig.Bones.Any(bone => Bones.Moves(bone.Tag)) ? Bones : null;
+        TextureClip[] textures = [.. Textures.Where(clip => clip.Duration > 0 && scene.Parts.Any(part => part.Material == clip.Material))];
+        return bones is null && textures.Length == 0 ? null : this with { Bones = bones, Textures = textures };
+    }
+
+    /// <summary>How long it is, in seconds: its bones' clip, or else the longest of its textures'.</summary>
+    public float Duration => Bones?.Duration ?? Textures.Select(clip => clip.Duration).DefaultIfEmpty().Max();
 }
