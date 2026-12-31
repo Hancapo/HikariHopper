@@ -1072,6 +1072,8 @@ internal sealed unsafe partial class ViewportRenderer
                 int first = TakeGap(asset, block.Count);
                 var fade = worldFades.GetValueOrDefault(node);
                 asset.Slots.Add(node, new WorldSourceSlot { First = first, Count = block.Count, Reflected = block.Reflected, Fade = fade, Seen = seen });
+                asset.Sources.Reserve(first + block.Count);
+                asset.Placements.EnsureCapacity(first + block.Count);
                 while (asset.Placements.Count < first + block.Count)
                     asset.Placements.Add((null!, -1));
                 for (int i = 0; i < block.Count; i++)

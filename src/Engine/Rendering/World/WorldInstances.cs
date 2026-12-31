@@ -14,16 +14,20 @@ internal sealed class WorldInstanceBuffer
     /// <summary>The rows in use, gaps included.</summary>
     internal int Count { get; private set; }
 
-    /// <summary>Sets a row's world matrix and inverse transpose, growing the rows to reach it.</summary>
+    // A single placement for most models, thousands at a time for a grass batch.
+    internal void Reserve(int rows)
+    {
+        int length = checked(rows * 2);
+        if (length <= Matrices.Length)
+            return;
+        Matrix4x4[] grown = Matrices;
+        Array.Resize(ref grown, Math.Max(length, Matrices.Length * 2));
+        Matrices = grown;
+    }
+
     internal void Set(int row, in Matrix4x4 world, in Matrix4x4 normal)
     {
         int offset = row * 2;
-        if (offset + 2 > Matrices.Length)
-        {
-            Matrix4x4[] grown = Matrices;
-            Array.Resize(ref grown, Math.Max(32, Math.Max(offset + 2, Matrices.Length * 2)));
-            Matrices = grown;
-        }
         Matrices[offset] = world;
         Matrices[offset + 1] = normal;
         Count = Math.Max(Count, row + 1);
