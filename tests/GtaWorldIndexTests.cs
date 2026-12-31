@@ -140,15 +140,18 @@ public sealed class GtaWorldIndexTests : IDisposable
             lock (index.Gate)
                 plants = index.CreateGrass()!(grass, CancellationToken.None);
             Assert.InRange(plants.Instances.Count, 1, grass.Grass!.InstanceCount);
-            Assert.All(plants.Instances, plant => Assert.Equal(grass.Distance, plant.Grass!.Value.FadeEnd));
+            Assert.All(plants.Instances, plant => Assert.True(plant.Grass!.Value.FadeStart < plant.Grass!.Value.FadeEnd && plant.Grass!.Value.FadeEnd <= grass.Distance));
+            Assert.True(plants.Instances.Select(plant => plant.Grass!.Value.FadeEnd).Distinct().Count() > 1);
             Assert.True(grass.Distance <= GtaWorldCatalog.GrassReach);
             // The same from a map of the user's, by its fields as they are now, until it's taken out.
             byte[] field = index.ReadMap(grass.Id.Map)!;
             MapPart batch = new GtaMapFormat(FiveFury.GameTarget.Legacy).Read(field, index.FindObject).Parts.Where(part => part.Content == MapContent.GrassBatches).ElementAt(grass.Grass.BatchIndex);
             Assert.Equal(grass.Grass.InstanceCount, batch.Count);
+            float begins = (float)batch.Values[2];
             batch.Values = [batch.Values[0], 20f, .. batch.Values.Skip(2).Take(3), new Vector3(3, 3, 0), .. batch.Values.Skip(6)];
             WorldLodNode own = index.OpenGrass(field, batch, new WorldEntityId(1, 2))!;
-            Assert.Equal((grass.Asset, 20f, true, grass.Transform), (own.Asset, own.Distance, own.Placed, own.Transform));
+            Assert.Equal((grass.Asset, true, grass.Transform), (own.Asset, own.Placed, own.Transform));
+            Assert.Equal((begins + 20) * 1.6f, own.Distance, 2);
             lock (index.Gate)
                 own = index.CreateGrass()!(own, CancellationToken.None);
             Assert.Equal(plants.Instances.Count, own.Instances.Count);

@@ -39,6 +39,13 @@ public sealed class Rdr2WorldCatalogIntegrationTests(ITestOutputHelper output)
             // A road's ruts only bend its normals: they're drawn by how that changes the light, not by their colour.
             var road = catalog.Find(RedFury.Hashing.Jenkins.Hash("val_03_road_d_11"), 2).Last().Load(crypto, e => RedFury.Ydr.Ydr.FromEntry(e));
             Assert.All(road.Drawable.Materials, material => Assert.True(Rdr2SurfaceMaterial.From(material, _ => null).Modulates));
+            // Grass has how it moves and is tinted in its material, and where it takes its plant's colour on its vertices.
+            var meadow = catalog.Find(RedFury.Hashing.Jenkins.Hash("rdr_grass_med_aa"), 2).Last().Load(crypto, e => RedFury.Ydr.Ydr.FromEntry(e));
+            Rdr2Material grassy = Rdr2SurfaceMaterial.From(Assert.Single(meadow.Drawable.Materials), _ => null).Material;
+            float[] grassValues = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(grassy.Uniforms.AsSpan()).ToArray();
+            Assert.True(grassy is { Grass: true, DoubleSided: true, SubSampled: false });
+            Assert.Equal((.25f, .45f, .85f), (grassValues[9], grassValues[136], grassValues[127]));
+            Assert.True(grassValues[120] > 0 && grassValues[125] > grassValues[124]);
         }
         output.WriteLine($"Archetype shadow-only nodes: {world.Lod.Nodes.Count(n => (n.ArchetypeFlags & 0x800) != 0)}");
         var grassNodes = world.Lod.Nodes.Where(n => n.Grass is not null).ToArray();
