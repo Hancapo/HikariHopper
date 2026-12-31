@@ -86,6 +86,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Fixed tooltips never opening while the frame rate was unlocked and a 3D view was open. ([#567](https://github.com/Hancapo/HikariHopper/pull/567))
 - Fixed the menus not opening file and folder dialogs over a 3D view, such as Save as, Extract all textures and Open. ([#610](https://github.com/Hancapo/HikariHopper/pull/610))
 - Fixed keyboard shortcuts doing nothing after clicking a button over the world, until you clicked the world again. ([#647](https://github.com/Hancapo/HikariHopper/pull/647))
+- Fixed the world dropping to a few frames a second and leaving models out after flying over a lot of it. ([#705](https://github.com/Hancapo/HikariHopper/pull/705))
 
 #### GTA V
 

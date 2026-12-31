@@ -81,6 +81,9 @@ internal sealed unsafe class ShaderHeaps
     /// <summary>How many bind groups' ranges are taken now; for tests.</summary>
     internal int RangesTaken { get; private set; }
 
+    /// <summary>How many of the <see cref="ViewCount"/> descriptors are taken now.</summary>
+    internal uint Taken { get; private set; }
+
     /// <summary>A range of <paramref name="count"/> descriptors for a bind group; false while none is free.</summary>
     internal bool TryTake(uint count, out uint first, out VirtualAllocation range)
     {
@@ -89,17 +92,21 @@ internal sealed unsafe class ShaderHeaps
             bool taken = views.Allocate(new VirtualAllocationDescription(count), out range, out ulong offset).Success;
             first = (uint)offset;
             if (taken)
+            {
                 RangesTaken++;
+                Taken += count;
+            }
             return taken;
         }
     }
 
-    internal void Give(VirtualAllocation range)
+    internal void Give(VirtualAllocation range, uint count)
     {
         lock (views)
         {
             views.FreeAllocation(range);
             RangesTaken--;
+            Taken -= count;
         }
     }
 
@@ -251,9 +258,9 @@ public sealed class BindGroupLayout : GpuObject
 }
 
 /// <summary>A bind group's descriptors, freed once the GPU is done with them.</summary>
-internal sealed class BindGroupLife(ShaderHeaps heaps, VirtualAllocation range) : D3D12Life
+internal sealed class BindGroupLife(ShaderHeaps heaps, VirtualAllocation range, uint count) : D3D12Life
 {
-    private protected override void Free() => heaps.Give(range);
+    private protected override void Free() => heaps.Give(range, count);
 }
 
 public sealed class BindGroup : GpuObject
@@ -290,7 +297,7 @@ public sealed class BindGroup : GpuObject
         if (layout.Size > 0)
         {
             (First, VirtualAllocation range) = Take(device, heaps, layout.Size);
-            life = new BindGroupLife(heaps, range);
+            life = new BindGroupLife(heaps, range, layout.Size);
         }
         foreach ((uint binding, uint offset, uint count, BindingKind kind) in layout.Slots)
         {

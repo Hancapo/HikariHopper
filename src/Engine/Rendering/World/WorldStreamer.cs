@@ -700,8 +700,7 @@ internal sealed class WorldStreamer : IDisposable
                 wanted = [.. selected.Requested, .. ahead.Where(wantedKeys.Add)];
             }
         viewport.KeepWorldAssets(wanted, clock);
-        if (double.IsFinite(ReleaseAfter))
-            viewport.QueueWorldReleases(clock - ReleaseAfter);
+        viewport.QueueWorldReleases(clock - ReleaseAfter);
         lock (gate)
         {
             deferred.Update(wanted, wanted.Where(viewport.IsWorldReady), budget.Limit);

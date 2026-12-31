@@ -121,6 +121,9 @@ internal sealed unsafe partial class ViewportRenderer
         internal readonly List<WorldMesh> Meshes;
         internal readonly List<WorldDepthRun> DepthRuns;
         internal readonly List<object> Textures = [];
+
+        // The descriptors its materials take.
+        internal uint Descriptors;
         internal bool CastsShadows;
 
         // Whether it has an RDR2 cut-out drawn with sub-sampled alpha, which the frame then puts together
@@ -470,7 +473,8 @@ internal sealed unsafe partial class ViewportRenderer
     {
         if (worldAssets.ContainsKey(asset.Key) || pendingWorld?.Source.Key == asset.Key)
             return true;
-        if (pendingWorld is not null || asset.Bytes > budget)
+        // Nearly out of descriptors, it waits for those left behind to go, as it does for room in the budget.
+        if (pendingWorld is not null || asset.Bytes > budget || device.Heaps.Taken > WorldDescriptorsMost)
             return false;
         if (ProposedWorldBytes(asset) > budget)
             foreach (var pair in worldAssets.Where(p => !protectedAssets.Contains(p.Key)).OrderBy(p => p.Value.Used).ToArray())
@@ -517,24 +521,43 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     /// <summary>
+    /// The descriptors taken past which the assets left behind go without waiting (<see cref="QueueWorldReleases"/>), and
+    /// past which none is put up. The cut asks for up to 180,000 in GTA V's city, and thirty seconds' flight over it left
+    /// a million behind: every one there is, which no budget in bytes sees coming.
+    /// </summary>
+    internal uint WorldDescriptorsKept { get; set; } = ShaderHeaps.ViewCount / 2;
+
+    internal uint WorldDescriptorsMost { get; set; } = ShaderHeaps.ViewCount / 10 * 9;
+
+    /// <summary>
     /// Lines up the assets the cut hasn't asked for since <paramref name="before"/>, the longest left first, for
-    /// <see cref="ReleaseWorldAssets"/> to let go a few a frame; how many there are.
+    /// <see cref="ReleaseWorldAssets"/> to let go a few a frame; how many there are. Short of descriptors, those it has
+    /// asked for since but doesn't now are lined up after them, as many as it takes.
     /// </summary>
     public int QueueWorldReleases(double before)
     {
         worldLeft.Clear();
         worldLeftNext = 0;
-        worldLeftBefore = before;
+        long excess = (long)device.Heaps.Taken - WorldDescriptorsKept;
+        // What's lined up went unasked for before this: it stays if it's asked for from here on.
+        worldLeftBefore = excess > 0 ? Math.Max(before, worldWantedNow) : before;
         int behind = 0;
         foreach (WorldGpuAsset asset in worldAssets.Values)
         {
-            if (asset.Wanted < before)
+            if (asset.Wanted < worldLeftBefore)
                 worldLeft.Add(asset);
             if (asset.Wanted < worldWantedNow && asset.Slots.Count == 0 && !asset.Listed)
                 behind++;
         }
         WorldLeftBehind = behind;
         worldLeft.Sort(static (a, b) => a.Wanted.CompareTo(b.Wanted));
+        if (excess > 0)
+        {
+            int going = 0;
+            for (; going < worldLeft.Count && (excess > 0 || worldLeft[going].Wanted < before); going++)
+                excess -= worldLeft[going].Descriptors;
+            worldLeft.RemoveRange(going, worldLeft.Count - going);
+        }
         return worldLeft.Count;
     }
 
