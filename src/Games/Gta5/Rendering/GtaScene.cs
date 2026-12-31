@@ -6,7 +6,9 @@ using FiveFury.Drawables;
 using FiveFury.Textures;
 using HikariHopper.Textures;
 using HikariHopper.Games.Gta5.Textures;
+using HikariHopper.Games.Gta5.World;
 using HikariHopper.Rendering;
+using HikariHopper.Rendering.World;
 
 namespace HikariHopper.Games.Gta5.Rendering;
 
@@ -44,7 +46,8 @@ internal static class GtaScene
     /// A world's follow their bones only when the game <paramref name="moves"/> them.
     /// </summary>
     public static DrawableScene Build(IReadOnlyList<SceneModel> models, TextureLookup lookup, FiveFury.Yft.PhysicsLod? physics = null,
-        IReadOnlyList<DrawableLight>? fragmentLights = null, bool viewer = true, FiveFury.GameTarget? target = null, bool moves = false)
+        IReadOnlyList<DrawableLight>? fragmentLights = null, bool viewer = true, FiveFury.GameTarget? target = null, bool moves = false,
+        WorldLayout? upload = null)
     {
         var own = new Dictionary<string, DictionaryTexture>(StringComparer.OrdinalIgnoreCase);
         foreach (TextureDictionary dictionary in models.Select(m => m.Drawable.TextureDictionary).OfType<TextureDictionary>())
@@ -134,7 +137,7 @@ internal static class GtaScene
         // Every triangle list's indexes, as many as are read below.
         static int Corners(DrawableGeometry geometry, out int start)
         {
-            int length = geometry.Indices.Indices.Length;
+            int length = geometry.Indices.Count;
             start = (int)Math.Min(geometry.IndexBufferOffset, (uint)length);
             return Math.Min(geometry.IndexCount > 0 ? geometry.IndexCount : length, length - start) / 3 * 3;
         }
@@ -145,7 +148,9 @@ internal static class GtaScene
                 vertexTotal += item.Geometry.Vertices.Count;
                 indexTotal += Corners(item.Geometry, out _);
             }
-        var built = new SceneGeometry(vertexTotal, indexTotal);
+        // The connectors of a stunt piece still need the scene's triangles. Cloth keeps its rest vertices.
+        bool temporary = upload is not null && !GtaStuntConnectors.MayConnect(models[0].Name) && !models.Any(model => model.Cloth is not null);
+        using var built = new SceneGeometry(vertexTotal, indexTotal, temporary);
         var parts = new List<SurfacePart>();
         var cloth = new GtaCloth(models, built);
         var bound = new List<(DrawableGeometry, SkeletonBinding, int, int)>();
@@ -159,7 +164,7 @@ internal static class GtaScene
             SurfaceMaterial surface = materials[material];
             for (int i = 0; i < source.Count; i++)
                 built.Add(reader.Read(i, transform, origin, surface));
-            ReadOnlySpan<ushort> from = geometry.Indices.Indices;
+            ReadOnlySpan<ushort> from = geometry.Indices.Values;
             int count = Corners(geometry, out int start);
             int geometryFirst = built.IndexCount;
             Span<uint> corners = built.AddIndices(count);
@@ -189,20 +194,20 @@ internal static class GtaScene
                 (int used, Vector3 middle) = built.Used(first, length, baseVertex, source.Count);
                 geometries.Add(geometry);
                 parts.Add(new SurfacePart(material, (uint)first, (uint)length, baseVertex, middle, model, lod, name, primary, used,
-                    DrawableScene.CountEdges(built.Indices(first, length)), passes, hangs));
+                    upload is null ? DrawableScene.CountEdges(built.Indices(first, length)) : 0, passes, hangs));
             }
         }
         var made = new DrawableScene
         {
             Box = box,
             Origin = origin,
-            Vertices = built.Vertices(),
-            Indices = built.AllIndices(),
+            Vertices = temporary ? [] : built.Vertices(),
+            Indices = temporary ? [] : built.AllIndices(),
             Parts = parts,
             Models = [.. models.Select(m => (m.Name, m.Group))],
             Variants = [.. models.Select(m => m.Variant)],
             EmbeddedTextures = viewer ? TextureSet.Gta5(own.Values, target ?? FiveFury.GameTarget.Legacy) : null,
-            TexturesNamed = index => sources[index].GetParameters().Where(value => value.Texture is not null)
+            TexturesNamed = upload is not null ? null : index => sources[index].GetParameters().Where(value => value.Texture is not null)
                 .Select(value => (DrawableScene.RoleOf(value.Name), value.Texture!.Name ?? value.Texture.EmbeddedTexture?.Name ?? "")),
             Overlays = viewer ? GtaOverlays.Build(models, physics, origin, box.IsEmpty ? 1 : box.Size.Length() / 2, fragmentLights, target) : DrawableOverlays.None,
             Lights = DrawableLights.Of(models, fragmentLights),
@@ -213,6 +218,11 @@ internal static class GtaScene
             Materials = materials,
             Diagnostics = diagnostics,
         };
+        if (upload is not null)
+        {
+            upload.Pack(made, built.Written, built.Indices(0, built.IndexCount), rent: temporary);
+            return made;
+        }
         made.Editing = new GtaSceneEditing(made, sources, sourceLists, geometries, () => Build(models, lookup, physics, fragmentLights, viewer, target),
             (material, paint) => SurfaceMaterial.From(material, Resolve, paint));
         return made;
@@ -287,7 +297,7 @@ internal static class GtaScene
         public VertexReader(VertexBuffer buffer)
         {
             VertexLayout layout = buffer.Layout;
-            data = buffer.Data;
+            data = buffer.Bytes;
             stride = layout.Stride;
             VertexElement? Find(VertexSemantic semantic) => layout.TryFind(semantic, out VertexElement element) ? element : null;
             position = Find(VertexSemantic.Position);

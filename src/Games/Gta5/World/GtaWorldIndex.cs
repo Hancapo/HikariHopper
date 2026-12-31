@@ -341,7 +341,11 @@ internal sealed class GtaWorldIndex : WorldIndex
 
     public override GameModule Module => GameCatalog.Modules.OfType<global::HikariHopper.Games.Gta5.Gta5Game>().First();
 
-    public override WorldAsset LoadAsset(WorldAssetKey key)
+    public override WorldAsset LoadAsset(WorldAssetKey key) => LoadAsset(key, false);
+
+    public override WorldAsset PrepareAsset(WorldAssetKey key) => LoadAsset(key, true);
+
+    private WorldAsset LoadAsset(WorldAssetKey key, bool prepare)
     {
         // A quad of the open water.
         if (key.Extension == GtaWorldWater.Extension)
@@ -353,8 +357,17 @@ internal sealed class GtaWorldIndex : WorldIndex
             return quad;
         }
         SceneAnimation? animation = AnimationOf(key);
-        (DrawableScene scene, IReadOnlyList<SceneModel> models) = ReadModel(key, moves: animation?.Bones is not null);
-        return GtaWorldAssets.From(key, scene, models.Select(model => model.Drawable), TextureId, trees.Contains(key), models[0].Name, animation);
+        WorldLayout? upload = prepare && animation is null ? new WorldLayout() : null;
+        try
+        {
+            var (scene, models) = ReadModel(key, moves: animation?.Bones is not null, upload);
+            return GtaWorldAssets.From(key, scene, models.Select(model => model.Drawable), TextureId, trees.Contains(key), models[0].Name, animation, upload);
+        }
+        catch
+        {
+            upload?.Release();
+            throw;
+        }
     }
 
     // How the game animates a model by itself; none for one that stays still, or whose clips can't be read.
@@ -397,7 +410,8 @@ internal sealed class GtaWorldIndex : WorldIndex
     };
 
     // An archetype's drawables, and the scene they make with the textures the game binds them.
-    private (DrawableScene Scene, IReadOnlyList<SceneModel> Models) ReadModel(WorldAssetKey key, bool moves = false)
+    private (DrawableScene Scene, IReadOnlyList<SceneModel> Models) ReadModel(WorldAssetKey key, bool moves = false,
+        WorldLayout? upload = null)
     {
         GameFileType type = TypeOf(key.Extension) is { } known and not GameFileType.Ymap ? known
             : throw new NotSupportedException($"Unsupported world asset {key}.");
@@ -415,36 +429,38 @@ internal sealed class GtaWorldIndex : WorldIndex
                 lent = Lend(file);
                 name = Path.GetFileNameWithoutExtension(file.VirtualPath);
             }
-        Yft? fragment;
-        IReadOnlyList<SceneModel> models;
         try
         {
-            // Read for drawing only (FiveFury's transient mode): the decoded resource is lent from a pool and given back
-            // as it's parsed, instead of kept with what was read of it.
             ReadOnlySpan<byte> data = read ?? lent!.Value.Bytes.AsSpan(0, lent.Value.Length);
-            // A fragment's lights are its own (a lamp post's), not its drawables'.
-            fragment = type == GameFileType.Yft ? Yft.Read(data, mode: ResourceReadMode.Transient) : null;
-            models = type switch
-            {
-                GameFileType.Ydr => [new SceneModel(name, Ydr.Read(data, mode: ResourceReadMode.Transient).Drawable, Matrix4x4.Identity)],
-                GameFileType.Yft => [.. FragmentModels.Of(fragment!, name).Where(model => model.Variant != ModelVariant.Damaged)],
-                // One alone: a map's distant models are dozens to a dictionary, and reading them all for each was most of
-                // what flying allocated.
-                _ when key.Member != 0 => Ydd.ReadMember(data, new Hash32(key.Member)) is { } member
-                    ? [new SceneModel(GtaModelFormat.EntryName(key.Member, member.Name), member, Matrix4x4.Identity)] : [],
-                _ => [.. Ydd.Read(data, mode: ResourceReadMode.Transient).Drawables
-                    .Select(entry => new SceneModel(GtaModelFormat.EntryName(entry.Name.Value, entry.Drawable.Name), entry.Drawable, Matrix4x4.Identity))],
-            };
+            return BuildModel(key, type, name, project, data, moves, upload);
         }
         finally
         {
             if (lent is { } back)
                 ArrayPool<byte>.Shared.Return(back.Bytes);
         }
+    }
+
+    private (DrawableScene Scene, IReadOnlyList<SceneModel> Models) BuildModel(WorldAssetKey key, GameFileType type, string name,
+        GtaProjectAssets? project, ReadOnlySpan<byte> data, bool moves, WorldLayout? upload)
+    {
+        // Only the upload path finishes reading the geometry here. An editable scene can rebuild itself later.
+        using var resource = upload is null ? null : new FiveFury.Drawables.DrawableResource(data);
+        Yft? fragment = type == GameFileType.Yft ? resource?.ReadYft() ?? Yft.Read(data, mode: ResourceReadMode.Transient) : null;
+        IReadOnlyList<SceneModel> models = type switch
+        {
+            GameFileType.Ydr => [new SceneModel(name, (resource?.ReadYdr() ?? Ydr.Read(data, mode: ResourceReadMode.Transient)).Drawable, Matrix4x4.Identity)],
+            GameFileType.Yft => [.. FragmentModels.Of(fragment!, name).Where(model => model.Variant != ModelVariant.Damaged)],
+            // Read one alone: a map's distant models are dozens to a dictionary.
+            _ when key.Member != 0 => (resource is null ? Ydd.ReadMember(data, new Hash32(key.Member)) : resource.ReadMember(new Hash32(key.Member))) is { } member
+                ? [new SceneModel(GtaModelFormat.EntryName(key.Member, member.Name), member, Matrix4x4.Identity)] : [],
+            _ => [.. (resource?.ReadYdd() ?? Ydd.Read(data, mode: ResourceReadMode.Transient)).Drawables
+                .Select(entry => new SceneModel(GtaModelFormat.EntryName(entry.Name.Value, entry.Drawable.Name), entry.Drawable, Matrix4x4.Identity))],
+        };
         if (models.Count == 0)
             throw new FileNotFoundException($"Asset {key} has no such drawable.");
         DrawableScene scene = GtaScene.Build(models, new TextureLookup([.. Chain(key.TextureDictionary).Select(dictionary => Dictionary(dictionary, project)).OfType<IReadOnlyList<DictionaryTexture>>()], []),
-            fragmentLights: fragment?.Lights, viewer: false, moves: moves);
+            fragmentLights: fragment?.Lights, viewer: false, moves: moves, upload: upload);
         scene.Facts = new ObjectFacts(fragment?.Lights.Count ?? models.Sum(model => model.Drawable.Lights.Count),
             fragment?.PhysicsLods.Any(lod => lod?.CompositeBound is not null) == true || models.Any(model => model.Drawable.Bound is not null));
         // A water shader's drawables: the game's own water textures, and its fog map where the material has no fog texture.

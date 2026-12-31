@@ -278,15 +278,15 @@ internal sealed class WorldStreamer : IDisposable
         }
         if (next is not { } key)
             return false;
+        WorldAsset? asset = null;
         try
         {
-            WorldAsset asset;
             // The archives held open are the index's, for whichever streamer reads it.
             if (index.LoadsConcurrently)
-                asset = index.LoadAsset(key);
+                asset = index.PrepareAsset(key);
             else
                 lock (index.Gate)
-                    asset = index.LoadAsset(key);
+                    asset = index.PrepareAsset(key);
             if (asset.Bytes > LargestAsset)
                 throw new InvalidDataException($"Asset exceeds the world's upload budget ({asset.Bytes:N0} bytes).");
             lock (gate)
@@ -301,6 +301,7 @@ internal sealed class WorldStreamer : IDisposable
                 queued.Add(key);
                 preparedBytes += asset.Bytes;
                 prepared.Enqueue(asset);
+                asset = null;
             }
         }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or ArgumentException
@@ -313,6 +314,7 @@ internal sealed class WorldStreamer : IDisposable
         }
         finally
         {
+            asset?.Layout.Release();
             lock (gate)
             {
                 loading.Remove(key);
@@ -463,6 +465,7 @@ internal sealed class WorldStreamer : IDisposable
                 {
                     queued.Remove(asset.Key);
                     preparedBytes -= asset.Bytes;
+                    asset.Layout.Release();
                 }
                 else
                 {
@@ -892,19 +895,22 @@ internal sealed class WorldStreamer : IDisposable
         while (System.Diagnostics.Stopwatch.GetTimestamp() < until && prepared.TryDequeue(out WorldAsset? asset))
         {
             (taken ??= []).Add(asset);
-            if (wantedKeys.Contains(asset.Key))
+            try
             {
-                try
-                {
-                    // Nothing wanted is evicted for what the plan will ask for; for what the cut asks for now, the rest may go.
-                    if (!viewport.AddWorldAsset(asset, requestedKeys.Contains(asset.Key) ? requestedKeys : wantedKeys, budget.Limit))
-                        lock (gate)
-                            deferred.Add(asset.Key);
-                }
-                catch (Exception error) when (error is NotSupportedException or InvalidDataException or ArgumentException or HikariHopper.Gpu.GpuException)
-                {
-                    MarkFailed(asset.Key, error);
-                }
+                // Nothing wanted is evicted for what the plan will ask for; for what the cut asks for now, the rest may go.
+                if (wantedKeys.Contains(asset.Key) && !viewport.AddWorldAsset(asset, requestedKeys.Contains(asset.Key) ? requestedKeys : wantedKeys, budget.Limit))
+                    lock (gate)
+                        deferred.Add(asset.Key);
+            }
+            catch (Exception error) when (error is NotSupportedException or InvalidDataException or ArgumentException or HikariHopper.Gpu.GpuException)
+            {
+                MarkFailed(asset.Key, error);
+            }
+            finally
+            {
+                // Even an accepted key can be a duplicate of one already up.
+                if (!viewport.Uploading(asset))
+                    asset.Layout.Release();
             }
             if (viewport.HasPendingWorldUpload && !Step(viewport, uploadTicks))
                 break;
@@ -976,7 +982,8 @@ internal sealed class WorldStreamer : IDisposable
         stop.Cancel();
         _ = Task.WhenAll([.. workers, environment.Read]).ContinueWith(_ =>
         {
-            prepared.Clear();
+            while (prepared.TryDequeue(out WorldAsset? asset))
+                asset.Layout.Release();
             workAvailable.Dispose();
             stop.Dispose();
             if (held)

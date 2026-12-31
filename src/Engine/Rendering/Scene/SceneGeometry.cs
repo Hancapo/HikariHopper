@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Numerics;
 
 namespace HikariHopper.Rendering;
@@ -7,10 +8,39 @@ namespace HikariHopper.Rendering;
 /// is copied) as it fills, nor is copied once more when it's done. The worlds build hundreds of models a second, and
 /// lists that doubled as they filled, then were copied out, allocated most of what their building did.
 /// </summary>
-internal sealed class SceneGeometry(int vertices, int indices)
+internal sealed class SceneGeometry : IDisposable
 {
-    private SurfaceVertex[] vertices = vertices == 0 ? [] : new SurfaceVertex[vertices];
-    private uint[] indices = indices == 0 ? [] : new uint[indices];
+    private SurfaceVertex[] vertices;
+    private uint[] indices;
+    private readonly bool temporary;
+
+    public SceneGeometry(int vertexCount, int indexCount, bool temporary = false)
+    {
+        this.temporary = temporary;
+        vertices = temporary ? ArrayPool<SurfaceVertex>.Shared.Rent(vertexCount) : new SurfaceVertex[vertexCount];
+        try
+        {
+            indices = temporary ? ArrayPool<uint>.Shared.Rent(indexCount) : new uint[indexCount];
+        }
+        catch
+        {
+            if (temporary)
+                ArrayPool<SurfaceVertex>.Shared.Return(vertices);
+            throw;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (!temporary)
+            return;
+        ArrayPool<SurfaceVertex>.Shared.Return(vertices);
+        ArrayPool<uint>.Shared.Return(indices);
+        vertices = [];
+        indices = [];
+    }
+
+    public ReadOnlySpan<SurfaceVertex> Written => vertices.AsSpan(0, VertexCount);
 
     // A stamp a vertex at a time, for telling which of a geometry's vertices a part uses without a set.
     private int[] marks = [];
@@ -24,7 +54,7 @@ internal sealed class SceneGeometry(int vertices, int indices)
 
     public void Add(in SurfaceVertex vertex)
     {
-        if (VertexCount == vertices.Length)
+        if (!temporary && VertexCount == vertices.Length)
             Array.Resize(ref vertices, Math.Max(16, vertices.Length * 2));
         vertices[VertexCount++] = vertex;
     }
@@ -32,7 +62,7 @@ internal sealed class SceneGeometry(int vertices, int indices)
     /// <summary>Room for <paramref name="count"/> more indexes, at the end: they're the next ones.</summary>
     public Span<uint> AddIndices(int count)
     {
-        if (IndexCount + count > indices.Length)
+        if (!temporary && IndexCount + count > indices.Length)
             Array.Resize(ref indices, Math.Max(IndexCount + count, indices.Length * 2));
         Span<uint> added = indices.AsSpan(IndexCount, count);
         IndexCount += count;
@@ -68,8 +98,8 @@ internal sealed class SceneGeometry(int vertices, int indices)
     }
 
     /// <summary>The vertices: the array they were built in when it came out the size foreseen.</summary>
-    public SurfaceVertex[] Vertices() => VertexCount == vertices.Length ? vertices : vertices[..VertexCount];
+    public SurfaceVertex[] Vertices() => !temporary && VertexCount == vertices.Length ? vertices : Written.ToArray();
 
     /// <summary>The indexes, likewise.</summary>
-    public uint[] AllIndices() => IndexCount == indices.Length ? indices : indices[..IndexCount];
+    public uint[] AllIndices() => !temporary && IndexCount == indices.Length ? indices : indices.AsSpan(0, IndexCount).ToArray();
 }

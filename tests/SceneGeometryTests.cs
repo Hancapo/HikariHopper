@@ -49,7 +49,7 @@ public sealed class SceneGeometryTests
         DrawableScene scene = GtaScene.Build(drawable, []);
         SurfaceVertex[] own = scene.Vertices;
         WorldLayout layout = WorldLayout.Of(scene);
-        Assert.Equal(own.Select(vertex => vertex.Position + scene.Origin), layout.Vertices.Select(vertex => vertex.Position));
+        Assert.Equal(own.Select(vertex => vertex.Position + scene.Origin), layout.Rest.Select(vertex => vertex.Position));
         // The normal and tangent as near as half floats hold them, neither normalised: a tree's billboard keeps its
         // corner and size in its tangent.
         for (int v = 0; v < own.Length; v++)

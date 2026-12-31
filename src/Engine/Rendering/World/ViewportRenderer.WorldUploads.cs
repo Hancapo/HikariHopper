@@ -49,6 +49,8 @@ internal sealed unsafe partial class ViewportRenderer
     /// <summary>Whether an asset is on its way to the GPU.</summary>
     public bool HasPendingWorldUpload => pendingWorld is not null;
 
+    internal bool Uploading(WorldAsset asset) => ReferenceEquals(pendingWorld?.Source, asset);
+
     /// <summary>The asset on its way to the GPU.</summary>
     public WorldAssetKey? WorldUploadKey => pendingWorld?.Source.Key;
 
@@ -126,8 +128,8 @@ internal sealed unsafe partial class ViewportRenderer
                 pending.VertexBuffer ??= VertexPages.Allocate(((ulong)pending.Layout.Vertices.Length * WorldVertex.Size + 3) & ~3UL);
                 pending.IndexBuffer ??= IndexPages.Allocate((ulong)pending.Layout.Indices.Length * sizeof(uint));
                 WorldSlice vertexSlice = pending.VertexBuffer.Value, indexSlice = pending.IndexBuffer.Value;
-                ReadOnlySpan<byte> vertices = MemoryMarshal.AsBytes(pending.Layout.Vertices.AsSpan());
-                ReadOnlySpan<byte> indices = MemoryMarshal.AsBytes(pending.Layout.Indices.AsSpan());
+                ReadOnlySpan<byte> vertices = MemoryMarshal.AsBytes(pending.Layout.Vertices);
+                ReadOnlySpan<byte> indices = MemoryMarshal.AsBytes(pending.Layout.Indices);
                 // Whole vertices and indexes a chunk, as writes go in fours.
                 long vertexChunk = ChunkBytes / WorldVertex.Size * WorldVertex.Size;
                 while (pending.VertexOffset < vertices.Length && !Spent())
@@ -183,6 +185,7 @@ internal sealed unsafe partial class ViewportRenderer
         uploaded.Id = ++worldAssetIds;
         worldAssets.Add(pending.Source.Key, uploaded);
         pendingWorld = null;
+        pending.Layout.Release();
         WorldReadyRevision++;
         WorldMemoryRevision++;
         // One read ahead of the coverage isn't drawn yet: the world isn't culled again for it.
@@ -241,6 +244,7 @@ internal sealed unsafe partial class ViewportRenderer
         if (pendingWorld is not { } pending)
             return;
         pendingWorld = null;
+        pending.Layout.Release();
         WorldResidentRevision++;
         pending.GpuTexture?.Destroy();
         FreeSlice(VertexPages, pending.VertexBuffer);

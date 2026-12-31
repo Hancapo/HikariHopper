@@ -655,7 +655,7 @@ public sealed class WatchDogsGameTests : ExplorerTestBase
             node => node.Asset.Extension == 6, node => node.Asset.Extension == 7, node => node.Asset.Extension == 8])
         {
             Rendering.World.WorldAsset asset = index.LoadAsset(nodes.First(kind).Asset);
-            Assert.NotEmpty(asset.Layout.Vertices);
+            Assert.False(asset.Layout.Vertices.IsEmpty);
             var scene = asset.Scene;
             if (asset.Key.Extension is 7 or 8)
                 Assert.Contains(scene.Vertices, vertex => vertex.Uv2.X == 1 && vertex.Colour0 != uint.MaxValue);

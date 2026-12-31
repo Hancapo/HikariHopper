@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using HikariHopper.Rendering.Animation;
@@ -18,7 +19,7 @@ internal sealed class WorldAsset
     /// other assets, and what its game animates it with.
     /// </summary>
     internal WorldAsset(WorldAssetKey key, DrawableScene scene, float[] lodDistances, WorldLightBones lightBones,
-        Func<DictionaryTexture, WorldTextureId?>? identify = null, SceneAnimation? animation = null)
+        Func<DictionaryTexture, WorldTextureId?>? identify = null, SceneAnimation? animation = null, WorldLayout? upload = null)
     {
         Key = key;
         Scene = scene;
@@ -33,7 +34,9 @@ internal sealed class WorldAsset
             }
         if (LodMask == 0)
             LodMask = 1;
-        Layout = WorldLayout.Of(scene);
+        if (upload is not null && animation is not null)
+            throw new ArgumentException("Moving assets must keep their vertices.", nameof(upload));
+        Layout = upload ?? WorldLayout.Of(scene);
         Animation = Layout.Vertices.Length == 0 ? null : animation?.For(scene);
         (Spread, MovesWithin) = Animation?.Bones is null ? (0, CommonFury.Numerics.Aabb3.Empty) : Motion()!.Reach(scene.Origin);
         // The textures that go up with it: those its drawn surfaces bind, each by what it is.
@@ -78,7 +81,7 @@ internal sealed class WorldAsset
     public CommonFury.Numerics.Aabb3 MovesWithin { get; }
 
     /// <summary>Its vertices as its animation has them, for what draws it to write over its own; null for one that stays still.</summary>
-    public VertexMotion<WorldVertex>? Motion() => Animation is null ? null : new(Scene, Animation, Layout.Vertices, Vector3.Zero);
+    public VertexMotion<WorldVertex>? Motion() => Animation is null ? null : new(Scene, Animation, Layout.Rest, Vector3.Zero);
 
     /// <summary>
     /// Its parts and their materials; its vertices are <see cref="Layout"/>'s, moved there into the asset's own space
@@ -195,9 +198,30 @@ internal sealed class WorldLayout
     /// <summary>Each surface's part with its indexes where they're laid out, and its middle in the asset's space.</summary>
     public SurfacePart[] Placed { get; private set; } = [];
 
-    public WorldVertex[] Vertices { get; private set; } = [];
+    private WorldVertex[] vertices = [];
+    private uint[] indices = [];
+    private int vertexCount, indexCount;
+    private bool rented;
 
-    public uint[] Indices { get; private set; } = [];
+    public ReadOnlySpan<WorldVertex> Vertices => vertices.AsSpan(0, vertexCount);
+    public ReadOnlySpan<uint> Indices => indices.AsSpan(0, indexCount);
+
+    // Motion and cloth keep this array for as long as the model is up.
+    public WorldVertex[] Rest => !rented ? vertices : throw new InvalidOperationException("Upload vertices cannot be retained.");
+
+    public void Release()
+    {
+        if (!rented)
+            return;
+        rented = false;
+        vertexCount = indexCount = 0;
+        if (vertices.Length != 0)
+            ArrayPool<WorldVertex>.Shared.Return(vertices);
+        if (indices.Length != 0)
+            ArrayPool<uint>.Shared.Return(indices);
+        vertices = [];
+        indices = [];
+    }
 
     // Whether the world draws a material yet.
     // A GTA V decal that changes only the specular of what's under it (decal_spec_only: the wet rock along a river or
@@ -208,31 +232,37 @@ internal sealed class WorldLayout
     public static WorldLayout Of(DrawableScene scene)
     {
         var layout = new WorldLayout();
+        layout.Pack(scene, scene.Vertices, scene.Indices, false);
+        return layout;
+    }
+
+    internal void Pack(DrawableScene scene, ReadOnlySpan<SurfaceVertex> source, ReadOnlySpan<uint> corners, bool rent)
+    {
+        if (rent && scene.Cloth is not null)
+            throw new ArgumentException("Cloth must keep its vertices.", nameof(scene));
+        rented = rent;
         foreach (SurfacePart part in scene.Parts)
             if (part.IndexCount > 0 && scene.Materials[part.Material] is var material && Drawn(material))
-                layout.Kept.Add((part, material));
-        if (layout.Kept.Count == 0 || scene.Vertices.Length == 0)
-            return layout;
-        var kept = layout.Kept;
+                Kept.Add((part, material));
+        if (Kept.Count == 0 || source.IsEmpty)
+            return;
         static int Key(SceneMaterial material) => material.AlphaMode == AlphaMode.Opaque && !material.Decal ? 0 : 1;
-        layout.Order = [.. kept.Select((item, i) => i).OrderBy(i => kept[i].Part.Lod).ThenBy(i => Key(kept[i].Material))];
-        layout.Indices = new uint[kept.Sum(item => (long)item.Part.IndexCount)];
-        layout.Placed = new SurfacePart[kept.Count];
+        Order = [.. Enumerable.Range(0, Kept.Count).OrderBy(i => Kept[i].Part.Lod).ThenBy(i => Key(Kept[i].Material))];
+        indexCount = checked((int)Kept.Sum(item => (long)item.Part.IndexCount));
+        indices = rent ? ArrayPool<uint>.Shared.Rent(indexCount) : new uint[indexCount];
+        Placed = new SurfacePart[Kept.Count];
         uint next = 0;
-        foreach (int i in layout.Order)
+        foreach (int i in Order)
         {
-            SurfacePart part = kept[i].Part;
-            for (uint c = 0; c < part.IndexCount; c++)
-                layout.Indices[next + c] = scene.Indices[part.FirstIndex + c] + (uint)part.BaseVertex;
-            layout.Placed[i] = part with { FirstIndex = next, BaseVertex = 0, Center = part.Center + scene.Origin };
+            SurfacePart part = Kept[i].Part;
+            for (int c = 0; c < part.IndexCount; c++)
+                indices[next + c] = corners[(int)part.FirstIndex + c] + (uint)part.BaseVertex;
+            Placed[i] = part with { FirstIndex = next, BaseVertex = 0, Center = part.Center + scene.Origin };
             next += part.IndexCount;
         }
-        // Packed as the world keeps them (WorldVertex), moved into the asset's space: the scene's go once it's laid out.
-        SurfaceVertex[] vertices = scene.Vertices;
-        var packed = new WorldVertex[vertices.Length];
-        for (int v = 0; v < vertices.Length; v++)
-            packed[v] = new WorldVertex(vertices[v], scene.Origin);
-        layout.Vertices = packed;
-        return layout;
+        vertexCount = source.Length;
+        vertices = rent ? ArrayPool<WorldVertex>.Shared.Rent(vertexCount) : new WorldVertex[vertexCount];
+        for (int v = 0; v < vertexCount; v++)
+            vertices[v] = new WorldVertex(source[v], scene.Origin);
     }
 }

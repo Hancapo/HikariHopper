@@ -99,7 +99,7 @@ public sealed class Rdr2AnimationTests
             WorldAsset asset = Rdr2WorldAssets.Load(key, reads, new WorldMovingObject(hash, Jenkins.Hash(name[0] == 'a' ? "a_water_01_vfx" : name[0] == 'l' ? "l_14_cave_int" : Dictionary(name)), true, true));
             Assert.True(asset.Animation is not null, name);
             VertexMotion<WorldVertex> motion = asset.Motion()!;
-            WorldVertex[] rest = asset.Layout.Vertices;
+            WorldVertex[] rest = asset.Layout.Rest;
             float size = rest.Max(vertex => Vector3.Distance(vertex.Position, asset.Scene.Origin));
             Assert.True(motion.Pose((asset.Animation!.Bones?.Duration ?? 0) * .3f, .5f), name);
             Assert.NotEmpty(motion.Changed());

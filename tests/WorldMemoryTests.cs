@@ -312,6 +312,106 @@ public sealed class WorldMemoryTests
         return pixels;
     }
 
+    private static WorldAsset PreparedTriangle()
+    {
+        using var resource = new FiveFury.Drawables.DrawableResource(TestDrawables.Triangle());
+        var drawable = resource.ReadYdr().Drawable;
+        var layout = new WorldLayout();
+        var scene = GtaScene.Build([new SceneModel("triangle", drawable, Matrix4x4.Identity)], TextureLookup.None, viewer: false, upload: layout);
+        return GtaWorldAssets.From(new WorldAssetKey(1, 2), scene, [drawable], upload: layout);
+    }
+
+    [Theory]
+    [InlineData("finish")]
+    [InlineData("cancel")]
+    [InlineData("fail")]
+    public void A_streamed_layout_lasts_through_the_last_upload_step(string end)
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            WorldAsset asset = PreparedTriangle();
+            var drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
+            WorldAsset owned = GtaWorldAssets.From(asset.Key, GtaScene.Build(drawable, []), [drawable]);
+            Assert.Equal(owned.Bytes, asset.Bytes);
+            Assert.Empty(asset.Scene.Vertices);
+            Assert.Empty(asset.Scene.Indices);
+            Assert.Null(asset.Scene.Editing);
+            Assert.True(renderer.AddWorldAsset(asset, new HashSet<WorldAssetKey>(), long.MaxValue));
+            renderer.ProcessWorldUploads(0);
+            Assert.True(renderer.HasPendingWorldUpload);
+            Assert.True(MemoryMarshal.AsBytes(owned.Layout.Vertices).SequenceEqual(MemoryMarshal.AsBytes(asset.Layout.Vertices)));
+            Assert.True(owned.Layout.Indices.SequenceEqual(asset.Layout.Indices));
+            if (end == "cancel")
+                renderer.CancelWorldUpload();
+            else if (end == "fail")
+            {
+                asset.Layout.Order[0] = -1;
+                Assert.Throws<ArgumentOutOfRangeException>(() => renderer.ProcessWorldUploads(long.MaxValue / 2));
+            }
+            else
+                renderer.ProcessWorldUploads(long.MaxValue / 2);
+            Assert.Equal(end == "finish", renderer.IsWorldReady(asset.Key));
+            Assert.False(renderer.HasPendingWorldUpload);
+            Assert.True(asset.Layout.Vertices.IsEmpty);
+            Assert.True(asset.Layout.Indices.IsEmpty);
+            renderer.CancelWorldUpload();
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_queued_layout_is_returned_on_forget_or_shutdown(bool forget)
+    {
+        var streamer = new WorldStreamer(new TwoPlaces(new WorldLodGraph([])));
+        WorldAsset asset = PreparedTriangle();
+        Prepared(streamer).Enqueue(asset);
+        try
+        {
+            if (forget)
+            {
+                streamer.Forget(null, key => key == asset.Key);
+                Assert.True(asset.Layout.Vertices.IsEmpty);
+                Assert.True(asset.Layout.Indices.IsEmpty);
+            }
+        }
+        finally
+        {
+            streamer.Dispose();
+        }
+        Assert.True(SpinWait.SpinUntil(() => asset.Layout.Vertices.IsEmpty && asset.Layout.Indices.IsEmpty, TimeSpan.FromSeconds(5)));
+
+        [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Field, Name = "prepared")]
+        static extern ref ConcurrentQueue<WorldAsset> Prepared(WorldStreamer owner);
+    }
+
+    [Fact]
+    public void Animation_and_cloth_keep_their_rest_vertices()
+    {
+        var drawable = ModelAnimationTests.Signs();
+        var scene = GtaScene.Build(drawable, []);
+        var moving = GtaWorldAssets.From(new WorldAssetKey(1, 2), scene, [drawable], animation: ModelAnimationTests.Clip());
+        var cloth = new DrawableScene
+        {
+            Box = scene.Box, Origin = scene.Origin, Vertices = scene.Vertices, Indices = scene.Indices,
+            Materials = scene.Materials, Parts = scene.Parts,
+            Cloth = new Rendering.Cloth.ClothSheet([Vector3.Zero, Vector3.UnitX, Vector3.UnitY], 1, [], [0, 1, 2]),
+        };
+        var hanging = GtaWorldAssets.From(new WorldAssetKey(2, 2), cloth, [drawable]);
+        foreach (WorldAsset asset in new[] { moving, hanging })
+        {
+            WorldVertex[] rest = asset.Layout.Rest;
+            asset.Layout.Release();
+            Assert.NotEmpty(rest);
+            Assert.Same(rest, asset.Layout.Rest);
+        }
+        Assert.NotNull(moving.Motion());
+        Assert.Throws<ArgumentException>(() => new WorldLayout().Pack(cloth, cloth.Vertices, cloth.Indices, rent: true));
+        Assert.Throws<ArgumentException>(() => GtaWorldAssets.From(moving.Key, scene, [drawable], animation: moving.Animation, upload: new WorldLayout()));
+    }
+
     // Two places far apart, each with a model of its own, read as often as it's asked for.
     private sealed class TwoPlaces(WorldLodGraph lod) : WorldIndex(Path.GetTempPath(), 0, lod)
     {
