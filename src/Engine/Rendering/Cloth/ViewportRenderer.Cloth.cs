@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using HikariHopper.Core;
 using HikariHopper.Gpu;
 using HikariHopper.Rendering.Cloth;
@@ -8,43 +7,38 @@ using HikariHopper.Rendering.World;
 namespace HikariHopper.Rendering;
 
 // Cloths as they move (Cloth/ClothMotion.cs). The model viewer's is worked out each frame and its vertices written where
-// the model's are. In a world every placement in view with one, near enough to be seen moving, is drawn on its own: with
-// vertices of its own, as another asset with the rest of its asset's (WorldGpuAsset.Whole), so each hangs by where it
-// stands and every pass draws it as it does any other.
+// the model's are. In a world every placement in view with one, near enough to be seen moving, is drawn on its own
+// (World/ViewportRenderer.WorldCopies.cs), so each hangs by where it stands.
 internal sealed unsafe partial class ViewportRenderer
 {
     // How many placements move at once, and how many pixels tall one has to be to: smaller, it keeps its model's shape.
     private const int ClothCopies = 96;
     private const float ClothPixels = 12;
 
-    // How far one that only casts into the view moves, in metres, and how long one out of sight is kept, in seconds.
+    // How far one that only casts into the view moves, in metres.
     private const float ClothShadowReach = 40;
-    private const double ClothKept = 4;
 
     // How long a cloth just come into view has been in the wind for, in seconds, caught up over its first frames.
     private const float ClothBegun = 1.5f, ClothCaughtUp = .09f;
 
-    // An asset's cloth: its vertices as its model has them, from its origin, and the placements drawn on their own.
+    // An asset's cloth: its vertices as its model has them, from its origin.
     private sealed class WorldCloth(ClothSheet sheet, WorldVertex[] vertices, Vector3 origin)
     {
         internal readonly ClothSheet Sheet = sheet;
         internal readonly WorldVertex[] Vertices = vertices;
         internal readonly Vector3 Origin = origin;
-        internal readonly Dictionary<(WorldLodNode Node, int Instance), WorldClothCopy> Copies = new(SamePlacement.Instance);
     }
 
-    private sealed class WorldClothCopy(WorldCloth cloth, WorldGpuAsset drawn, bool sheltered)
+    private sealed class WorldClothCopy(WorldCloth cloth, WorldGpuAsset drawn, bool sheltered) : WorldCopy(drawn)
     {
         internal readonly WorldCloth Cloth = cloth;
-        internal readonly WorldGpuAsset Drawn = drawn;
         internal readonly ClothMotion Motion = new(cloth.Sheet);
 
         // Whether it's in an interior, out of the wind.
         internal readonly bool Sheltered = sheltered;
 
-        // Its place in its asset's storage, when it was last in view, and how much of its beginning is still to catch up.
+        // Its place in its asset's storage, and how much of its beginning is still to catch up.
         internal uint Row;
-        internal double Seen;
         internal float Begun = ClothBegun;
 
         // The vertices of its cloth as they are this frame, and whether they changed.
@@ -52,25 +46,10 @@ internal sealed unsafe partial class ViewportRenderer
         internal bool Changed;
     }
 
-    private sealed class SamePlacement : IEqualityComparer<(WorldLodNode Node, int Instance)>
-    {
-        internal static readonly SamePlacement Instance = new();
-
-        public bool Equals((WorldLodNode Node, int Instance) a, (WorldLodNode Node, int Instance) b) =>
-            ReferenceEquals(a.Node, b.Node) && a.Instance == b.Instance;
-
-        public int GetHashCode((WorldLodNode Node, int Instance) key) => HashCode.Combine(RuntimeHelpers.GetHashCode(key.Node), key.Instance);
-    }
-
-    // The buffers of the cloths' vertices, which are written each frame: apart from the assets', which are moved about to
-    // give their room back.
-    private WorldBufferPages? worldClothPages;
-
-    private readonly List<(WorldGpuAsset Asset, (WorldLodNode, int) Key, WorldClothCopy Copy)> clothCopies = [];
     private readonly List<WorldClothCopy> clothsMoving = [];
     private int clothCopiesListed;
 
-    // The cloths' clock, in seconds: the frames', so nothing moves in a picture drawn on its own.
+    // The cloths' clock and the animations', in seconds: the frames', so nothing moves in a picture drawn on its own.
     private double clothTime;
 
     private ClothMotion? modelCloth;
@@ -88,7 +67,7 @@ internal sealed unsafe partial class ViewportRenderer
     internal int WorldClothsMoving => clothsMoving.Count;
 
     /// <summary>The placements with vertices of their own for their cloth, those just out of view among them.</summary>
-    internal int WorldClothCopies => clothCopies.Count;
+    internal int WorldClothCopies => worldCopies.Count(held => held.Copy is WorldClothCopy);
 
     /// <summary>The model's cloth as it hangs now; none for a model without one that moves.</summary>
     internal ClothMotion? ModelCloth => modelCloth;
@@ -142,7 +121,7 @@ internal sealed unsafe partial class ViewportRenderer
     private WorldGpuAsset? ClothCopy(WorldGpuAsset asset, WorldLodNode node, int instance, uint row, float radius, float distance, bool casting)
     {
         WorldCloth cloth = asset.Cloth!;
-        cloth.Copies.TryGetValue((node, instance), out WorldClothCopy? copy);
+        var copy = asset.Copies!.GetValueOrDefault((node, instance)) as WorldClothCopy;
         if (copy is not { Drawn.Listed: true } || !ClothsMove)
         {
             float pixels = height * radius / (Math.Max(distance, .1f) * Camera.TanHalf);
@@ -150,21 +129,8 @@ internal sealed unsafe partial class ViewportRenderer
                 return null;
             if (copy is null)
             {
-                worldClothPages ??= new(device, BufferUsage.Vertex | BufferUsage.CopyDst, WorldPageBytes);
-                WorldSlice vertices = worldClothPages.Allocate((ulong)cloth.Vertices.Length * WorldVertex.Size);
-                queue.WriteBuffer(vertices.Buffer, vertices.Offset, (ReadOnlySpan<WorldVertex>)cloth.Vertices);
-                // One place in the view's list, and one in each cascade's.
-                var drawn = new WorldGpuAsset(asset)
-                {
-                    Vertices = vertices,
-                    Capacity = 1,
-                    ShadowCapacity = WorldShadowCascades.Count,
-                    Instances = worldClothPages.Allocate(sizeof(uint)),
-                    ShadowInstances = worldClothPages.Allocate(WorldShadowCascades.Count * sizeof(uint)),
-                };
-                copy = new WorldClothCopy(cloth, drawn, worldCull.Ambient?.Invoke(node) is not null);
-                cloth.Copies.Add((node, instance), copy);
-                clothCopies.Add((asset, (node, instance), copy));
+                copy = new WorldClothCopy(cloth, NewCopy(asset, cloth.Vertices), worldCull.Ambient?.Invoke(node) is not null);
+                Keep(asset, node, instance, copy);
             }
             clothCopiesListed++;
         }
@@ -172,26 +138,13 @@ internal sealed unsafe partial class ViewportRenderer
         return copy.Drawn;
     }
 
-    // The cloths of the placements in view, or casting into it, moved on by the frame, each on its own worker; those out
-    // of sight for a while let go.
+    // The cloths of the placements in view, or casting into it, moved on by the frame, each on its own worker.
     private void MoveWorldCloths()
     {
         clothsMoving.Clear();
-        for (int i = clothCopies.Count - 1; i >= 0; i--)
-        {
-            var (asset, key, copy) = clothCopies[i];
-            if (copy.Drawn.Listed)
-            {
-                copy.Seen = clothTime;
-                clothsMoving.Add(copy);
-            }
-            else if (clothTime - copy.Seen > ClothKept)
-            {
-                asset.Cloth!.Copies.Remove(key);
-                FreeClothCopy(copy);
-                clothCopies.RemoveAt(i);
-            }
-        }
+        foreach (var (_, _, held) in worldCopies)
+            if (held is WorldClothCopy { Drawn.Listed: true } listed)
+                clothsMoving.Add(listed);
         float seconds = FrameSeconds;
         if (clothsMoving.Count == 0 || seconds <= 0)
             return;
@@ -223,27 +176,5 @@ internal sealed unsafe partial class ViewportRenderer
                 for (int s = 0; s < copy.Written.Length; s++)
                     queue.WriteBuffer(copy.Drawn.Vertices!.Value.Buffer,
                         copy.Drawn.Vertices.Value.Offset + (ulong)copy.Cloth.Sheet.Surfaces[s].FirstVertex * WorldVertex.Size, (ReadOnlySpan<WorldVertex>)copy.Written[s]);
-    }
-
-    // An asset's placements drawn on their own go with it.
-    private void ForgetClothCopies(WorldGpuAsset asset)
-    {
-        if (asset.Cloth is not { Copies.Count: > 0 } cloth)
-            return;
-        foreach (WorldClothCopy copy in cloth.Copies.Values)
-        {
-            listedAssets.Remove(copy.Drawn);
-            FreeClothCopy(copy);
-        }
-        clothCopies.RemoveAll(held => ReferenceEquals(held.Asset, asset));
-        clothsMoving.RemoveAll(copy => ReferenceEquals(copy.Cloth, cloth));
-        cloth.Copies.Clear();
-    }
-
-    private void FreeClothCopy(WorldClothCopy copy)
-    {
-        FreeSlice(worldClothPages!, copy.Drawn.Vertices);
-        FreeSlice(worldClothPages!, copy.Drawn.Instances);
-        FreeSlice(worldClothPages!, copy.Drawn.ShadowInstances);
     }
 }

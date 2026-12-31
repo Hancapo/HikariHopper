@@ -142,6 +142,10 @@ internal sealed class LocalShadowMaps(int highLayers = LocalShadowMaps.HighLayer
         internal ulong Casters;
         internal long Checked = -1;
 
+        /// <summary>Whether something cast into it moves, and when it was drawn, on the animations' clock.</summary>
+        internal bool Moves;
+        internal double DrawnAt;
+
         /// <summary>How much of its shadow shows.</summary>
         internal float Strength;
 

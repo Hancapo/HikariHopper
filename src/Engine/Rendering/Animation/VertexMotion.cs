@@ -53,7 +53,7 @@ internal sealed class VertexMotion<T> where T : struct, IMovingVertex<T>
         slotMoved = new bool[slots.Length];
         shifts = new TextureShift[animation.Textures.Count];
         shifted = new bool[shifts.Length];
-        runs = rig?.Runs ?? [];
+        runs = rig is null ? [] : [.. rig.Runs.SelectMany(run => ByBone(run, rig.Influences))];
         boneShares = [.. runs.SelectMany((run, index) => Shares(index, run.FirstVertex, run.Count))];
         textureShares = [.. animation.Textures.SelectMany((clip, index) => Drawn(scene, clip.Material).SelectMany(range => Shares(index, range.First, range.Count)))];
         (boneWritten, textureWritten) = (new bool[boneShares.Length], new bool[textureShares.Length]);
@@ -74,6 +74,48 @@ internal sealed class VertexMotion<T> where T : struct, IMovingVertex<T>
 
     /// <summary>One of the same model and animation, at rest, for another moment of it.</summary>
     public VertexMotion<T> Another() => new(this);
+
+    // A run of skinned vertices in stretches: of those that follow one bone whole, as nearly all of a machine's do, moved
+    // together and only as it moves, and of what's left between them.
+    private static IEnumerable<RigRun> ByBone(RigRun run, RigInfluence[] influences)
+    {
+        if (run.Slot >= 0)
+        {
+            yield return run;
+            yield break;
+        }
+        int mixed = 0;
+        for (int at = 0, end; at < run.Count; at = end)
+        {
+            int slot = Only(influences[run.Influences + at]);
+            end = at + 1;
+            while (end < run.Count && Only(influences[run.Influences + end]) == slot)
+                end++;
+            if (slot < 0 || end - at < Stretch)
+                continue;
+            if (at > mixed)
+                yield return Mixed(mixed, at);
+            yield return new RigRun(run.FirstVertex + at, end - at, slot);
+            mixed = end;
+        }
+        if (run.Count > mixed)
+            yield return Mixed(mixed, run.Count);
+
+        RigRun Mixed(int first, int end) => new(run.FirstVertex + first, end - first, -1, run.Influences + first);
+
+        // The bone that alone moves a vertex; below nought when several do.
+        static int Only(in RigInfluence by)
+        {
+            int slot = -1;
+            foreach (var (own, weight) in (ReadOnlySpan<(int, float)>)[(by.A, by.Weights.X), (by.B, by.Weights.Y), (by.C, by.Weights.Z), (by.D, by.Weights.W)])
+                if (weight > 0 && (slot = slot < 0 || slot == own ? own : int.MaxValue) == int.MaxValue)
+                    return -1;
+            return slot;
+        }
+    }
+
+    // How many vertices in a row have to follow one bone to be moved by themselves.
+    private const int Stretch = 32;
 
     private static IEnumerable<(int Run, int First, int Count)> Shares(int run, int first, int count)
     {

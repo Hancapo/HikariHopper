@@ -211,18 +211,18 @@ internal sealed unsafe partial class ViewportRenderer
             {
                 if (localCasterDraws.Count >= most || localShadowPasses.Count + map.View.Faces > localShadowViewGroups.Length)
                     break;
-                bool due = turn == 0 ? !map.Drawn : map.Drawn && (turn == 1 ? map.Checked != worldCastersRevision : map.High != map.WantsHigh);
+                bool due = turn == 0 ? !map.Drawn : map.Drawn && (turn == 1 ? map.Checked != worldCastersRevision || map.Moves && Math.Abs(clothTime - map.DrawnAt) >= MovingLampShadow : map.High != map.WantsHigh);
                 if (!due)
                     continue;
-                ulong casters = GatherLocalCasters(map.View);
-                if (turn == 1 && casters == map.Casters)
+                ulong casters = GatherLocalCasters(map.View, out bool moves);
+                if (turn == 1 && casters == map.Casters && !moves)
                 {
-                    map.Checked = worldCastersRevision;
+                    (map.Checked, map.Moves) = (worldCastersRevision, false);
                     continue;
                 }
                 if (!localShadows.Take(map))
                     continue;
-                (map.Casters, map.Checked) = (casters, worldCastersRevision);
+                (map.Casters, map.Checked, map.Moves, map.DrawnAt) = (casters, worldCastersRevision, moves, clothTime);
                 for (int face = 0; face < map.Layers.Length; face++)
                     PlanLocalShadow(map, face);
             }
@@ -327,9 +327,11 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     // What casts into a light's maps, into localCasters by asset and level: the placements in its reach that cast shadows
-    // and are what it casts them of, but the grass, at their most detailed level that casts. A hash of them and where they stand.
-    private ulong GatherLocalCasters(in LocalShadowView view)
+    // and are what it casts them of, but the grass, at their most detailed level that casts. A hash of them and where they
+    // stand, and whether any moves as it stands there.
+    private ulong GatherLocalCasters(in LocalShadowView view, out bool moves)
     {
+        moves = false;
         localCasters.Clear();
         WorldCullSet set = worldCull;
         ulong hash = 14695981039346656037;
@@ -356,6 +358,7 @@ internal sealed unsafe partial class ViewportRenderer
                 var center = new Vector3(set.X[entry], set.Y[entry], set.Z[entry]);
                 if (!view.Reaches(center, set.R[entry]))
                     continue;
+                moves |= asset.MovesFor > 0 && ObjectsMove;
                 localCasters.Add(new LocalCaster(asset, level, (uint)(worldNodeRow[n] + i), center, set.R[entry]));
                 // Whatever order they're covered in.
                 hash += (ulong)(uint)HashCode.Combine(asset.Id, block.World[i]) * 1099511628211;

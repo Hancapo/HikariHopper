@@ -12,6 +12,9 @@ namespace HikariHopper.Rendering;
 // the view it was cast with, moved to the camera as it is now, so it stays right; slices that turned out of it only lose
 // distant shadow for three frames at most. Drawn faster than 90 times a second, a cascade the view hasn't turned out of
 // waits by the clock too (WorldShadowCascades.GoodFor), or an unlocked frame rate would cast hundreds a second. A cascade holding a placement moved in the session is cast in the frame it moves.
+//
+// With the camera still, a cascade is cast again only for what its game animates in it: the casters that stay still are cast once
+// into a map of their own, copied under those that move at each turn, which then costs what they alone do.
 internal sealed unsafe partial class ViewportRenderer
 {
     private readonly ShadowCascade[] shadowRendered = new ShadowCascade[WorldShadowCascades.Count];
@@ -24,6 +27,14 @@ internal sealed unsafe partial class ViewportRenderer
     private readonly bool[] cascadeListsValid = new bool[WorldShadowCascades.Count];
     private ShadowCascade[] worldCascades = new ShadowCascade[WorldShadowCascades.Count];
     private bool shadowsValid, worldShadowDirty = true;
+
+    // Each cascade's casters that stay still, once it's cast again for those that move alone; whether they're as the view
+    // has them now; whether nothing but what moves changed since the cascade was cast, and whether it hadn't when it's cast now.
+    private readonly HikariHopper.Gpu.Texture?[] shadowStill = new HikariHopper.Gpu.Texture?[WorldShadowCascades.Count];
+    private readonly TextureView?[] shadowStillViews = new TextureView?[WorldShadowCascades.Count];
+    private readonly bool[] shadowStillValid = new bool[WorldShadowCascades.Count];
+    private readonly bool[] shadowSame = new bool[WorldShadowCascades.Count];
+    private readonly bool[] shadowMovesAlone = new bool[WorldShadowCascades.Count];
     private long shadowSlot;
 
     // The frames' times added up, in seconds.
@@ -50,12 +61,19 @@ internal sealed unsafe partial class ViewportRenderer
         {
             shadowCastInto = shadowMap;
             shadowsValid = false;
+            ForgetStillShadows();
         }
         ShadowCascade[] fitted = WorldShadowCascades.Compute(eye, forward, Camera.TanHalf, Aspect, key.Direction, ShadowResolution);
-        if (worldShadowDirty)
+        bool dirty = worldShadowDirty;
+        if (dirty)
         {
             Array.Fill(shadowStale, true);
             worldShadowDirty = false;
+        }
+        if (dirty || !shadowsValid)
+        {
+            Array.Clear(shadowSame);
+            Array.Clear(shadowStillValid);
         }
         long slot = shadowSlot++;
         // A frame given no time (a picture's, a test's) comes long after the one before.
@@ -66,6 +84,7 @@ internal sealed unsafe partial class ViewportRenderer
         Span<float> depths = stackalloc float[WorldShadowCascades.Count];
         for (int c = 0; c < WorldShadowCascades.Count; c++)
         {
+            shadowStale[c] |= movingSpheres.Count > 0 && Moving(fitted[c], eye);
             shadowRenderNow[c] = !shadowsValid || shadowStale[c] && (WorldShadowCascades.Due(c, slot) && !Good(c) || Moved(fitted[c], eye));
             ShadowCascade sampled;
             if (shadowRenderNow[c])
@@ -74,6 +93,8 @@ internal sealed unsafe partial class ViewportRenderer
                 shadowRenderedOrigin[c] = eye;
                 shadowRenderedAt[c] = shadowClock;
                 shadowStale[c] = false;
+                shadowMovesAlone[c] = shadowSame[c];
+                shadowSame[c] = true;
                 sampled = fitted[c];
                 // Cast from the world itself: the cascade's view after the move to the camera it was fitted for.
                 Matrix4x4 cast = Matrix4x4.CreateTranslation(-eye) * fitted[c].ViewProjection;
@@ -125,20 +146,58 @@ internal sealed unsafe partial class ViewportRenderer
         {
             if (!shadowRenderNow[c])
                 continue;
+            CascadesCast++;
+            if (!shadowMovesAlone[c])
+            {
+                Cast(shadowLayers[c], LoadOp.Clear, ShadowPass + c, MovingShadowPass + c);
+                continue;
+            }
+            if (!shadowStillValid[c])
+            {
+                Cast(StillShadow(c), LoadOp.Clear, ShadowPass + c);
+                shadowStillValid[c] = true;
+            }
+            encoder.CopyTextureToTexture(
+                new TexelCopyTextureInfo { Texture = shadowStill[c]!, Aspect = TextureAspect.All },
+                new TexelCopyTextureInfo { Texture = shadowMap!, Origin = new Origin3D(0, 0, (uint)c), Aspect = TextureAspect.All },
+                new Extent3D((uint)ShadowResolution, (uint)ShadowResolution, 1));
+            Cast(shadowLayers[c], LoadOp.Load, MovingShadowPass + c);
+        }
+
+        void Cast(TextureView into, LoadOp load, params ReadOnlySpan<int> casters)
+        {
             RenderPassEncoder pass = encoder.BeginRenderPass(new RenderPassDescriptor
             {
                 ColorAttachments = [],
-                DepthStencilAttachment = new RenderPassDepthStencilAttachment
-                {
-                    View = shadowLayers[c],
-                    DepthLoadOp = LoadOp.Clear,
-                    DepthStoreOp = StoreOp.Store,
-                    DepthClearValue = 1,
-                },
+                DepthStencilAttachment = new RenderPassDepthStencilAttachment { View = into, DepthLoadOp = load, DepthStoreOp = StoreOp.Store, DepthClearValue = 1 },
             });
-            DrawWorldPass(pass, ShadowPass + c);
+            foreach (int which in casters)
+                DrawWorldPass(pass, which);
             pass.End();
-            CascadesCast++;
         }
+    }
+
+    // The map of a cascade's casters that stay still, made when it's first needed.
+    private TextureView StillShadow(int cascade)
+    {
+        HikariHopper.Gpu.Texture still = shadowStill[cascade] ??= device.CreateTexture(new TextureDescriptor
+        {
+            Usage = TextureUsage.RenderAttachment | TextureUsage.CopySrc,
+            Dimension = TextureDimension.D2,
+            Size = new Extent3D((uint)ShadowResolution, (uint)ShadowResolution, 1),
+            Format = DepthFormat,
+            MipLevelCount = 1,
+            SampleCount = 1,
+        });
+        return shadowStillViews[cascade] ??= still.CreateView();
+    }
+
+    private void ForgetStillShadows()
+    {
+        foreach (HikariHopper.Gpu.Texture? still in shadowStill)
+            still?.Destroy();
+        Array.Clear(shadowStill);
+        Array.Clear(shadowStillViews);
+        Array.Clear(shadowStillValid);
     }
 }

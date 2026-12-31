@@ -24,8 +24,14 @@ internal sealed record GtaArchetype(uint Name, WorldAssetKey Asset, Vector3 Cent
         // A tree by its flag, or by the special attribute the flag replaced, which the game still reads as one.
         ArchetypeFlags flags = archetype.SpecialAttribute == ArchetypeSpecialAttribute.TreeDeprecated ? archetype.Flags | ArchetypeFlags.IsTree : archetype.Flags;
         return new GtaArchetype(name, key, archetype.BoundingSphere.Center, archetype.BoundingSphere.Radius, archetype.LodDistance,
-            flags, archetype.AssetType, archetype.ClipDictionary.Value != 0 && (archetype.Flags & ArchetypeFlags.HasAnim) != 0, hours, source);
+            flags, archetype.AssetType, archetype.ClipDictionary.Value != 0 && (archetype.Flags & ArchetypeFlags.HasAnim) != 0, hours, source)
+        {
+            Moves = GtaMovingObject.Of(archetype),
+        };
     }
+
+    /// <summary>How the game animates it by itself; null for one that stays still.</summary>
+    public GtaMovingObject? Moves { get; init; }
 
     /// <summary>What an object listed is, which was made of one.</summary>
     public static GtaArchetype Of(WorldObject item) => new(item.Hash, item.Asset, item.Center, item.Radius, item.Distance, (ArchetypeFlags)item.Flags,

@@ -26,6 +26,9 @@ internal sealed class GtaProjectAssets : ProjectAssets
     /// <summary>Its interiors, by their names' hashes.</summary>
     internal IReadOnlyDictionary<uint, MloArchetypeDef> Interiors { get; private init; } = new Dictionary<uint, MloArchetypeDef>();
 
+    /// <summary>The models of its objects that the game animates by itself.</summary>
+    internal IReadOnlyDictionary<WorldAssetKey, GtaMovingObject> Moving { get; private init; } = new Dictionary<WorldAssetKey, GtaMovingObject>();
+
     private GtaProjectAssets(IReadOnlyList<WorldObject> objects, IReadOnlyDictionary<string, string> problems,
         Dictionary<(uint Hash, GameFileType Type), OwnFile> files, Dictionary<uint, string> names, Func<uint, uint[]?> chain)
         : base(objects, problems) => (this.files, this.names, this.chain) = (files, names, chain);
@@ -48,6 +51,9 @@ internal sealed class GtaProjectAssets : ProjectAssets
             return false;
         if (Version(key.Hash, type) is var (was, now) && was != now)
             return true;
+        GtaMovingObject? moved = before?.MovesOf(key), moves = after?.MovesOf(key);
+        if (moved != moves || moves is { } own && Version(own.Clips, GameFileType.Ycd) is var (old, young) && old != young)
+            return true;
         GtaProjectAssets? either = after ?? before;
         if (either is null || !HasTextures(before) && !HasTextures(after))
             return false;
@@ -58,6 +64,8 @@ internal sealed class GtaProjectAssets : ProjectAssets
         (int Was, int Now) Version(uint hash, GameFileType of) => (before?.File(hash, of)?.Version ?? 0, after?.File(hash, of)?.Version ?? 0);
         static bool HasTextures(GtaProjectAssets? assets) => assets?.files.Keys.Any(file => file.Type == GameFileType.Ytd) == true;
     }
+
+    private GtaMovingObject? MovesOf(WorldAssetKey key) => Moving.TryGetValue(key, out GtaMovingObject own) ? own : null;
 
     /// <summary>Reads a file of its as it now is, whoever has it open.</summary>
     internal static byte[] Read(OwnFile file) => Read(file.Path);
@@ -89,6 +97,7 @@ internal sealed class GtaProjectAssets : ProjectAssets
                 "ydd" => GameFileType.Ydd,
                 "ytd" => GameFileType.Ytd,
                 "ybn" => GameFileType.Ybn,
+                "ycd" => GameFileType.Ycd,
                 _ => null,
             };
             if (file.Kind == ProjectFileKind.Archetypes)
@@ -100,6 +109,7 @@ internal sealed class GtaProjectAssets : ProjectAssets
         }
         var objects = new Dictionary<uint, WorldObject>();
         var interiors = new Dictionary<uint, MloArchetypeDef>();
+        var moving = new Dictionary<WorldAssetKey, GtaMovingObject>();
         foreach (ProjectFile file in types)
         {
             Ytyp ytyp;
@@ -117,13 +127,16 @@ internal sealed class GtaProjectAssets : ProjectAssets
             // Of two that define one, the first stands.
             foreach (MloArchetypeDef interior in ytyp.Archetypes.OfType<MloArchetypeDef>())
                 interiors.TryAdd(interior.Name.Value, interior);
-            foreach (GtaArchetype archetype in ytyp.Archetypes.Select(value => GtaArchetype.Of(value, file.Path)).OfType<GtaArchetype>())
+            GtaArchetype[] archetypes = [.. ytyp.Archetypes.Select(value => GtaArchetype.Of(value, file.Path)).OfType<GtaArchetype>()];
+            foreach (var (model, moves) in GtaWorldCatalog.Moving(archetypes))
+                moving.TryAdd(model, moves);
+            foreach (GtaArchetype archetype in archetypes)
                 if (GtaWorldIndex.TypeOf(archetype.Asset.Extension) is { } type
                     && (files.ContainsKey((archetype.Asset.Hash, type)) || inGame(archetype.Asset.Hash, type)))
                     objects.TryAdd(archetype.Name, Seen(archetype.Object(names.GetValueOrDefault(archetype.Name) ?? nameOf(archetype.Name))));
         }
         // Many a mod's say nothing of how far they're seen from, leaving it to its maps: placed as they are, they'd never be seen.
         static WorldObject Seen(WorldObject item) => item.Distance > 0 ? item : item with { Distance = UnsaidDistance };
-        return new GtaProjectAssets([.. objects.Values.OrderBy(item => item.Name, StringComparer.Ordinal)], problems, files, names, chain) { Interiors = interiors };
+        return new GtaProjectAssets([.. objects.Values.OrderBy(item => item.Name, StringComparer.Ordinal)], problems, files, names, chain) { Interiors = interiors, Moving = moving };
     }
 }

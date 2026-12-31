@@ -584,7 +584,9 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
             if (!worldShadows)
                 SkipWorldShadows();
             UpdateWorldVisibility(worldCascades, worldShadows);
+            ForgetUnseenCopies();
             MoveWorldCloths();
+            MoveWorldAssets();
             if (worldShadows)
                 DrawWorldShadows(encoder);
             DrawLocalShadows(encoder);
@@ -892,6 +894,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         bloomUnfiltered?.Destroy();
         cornersBuffer?.Destroy();
         shadowMap?.Destroy();
+        ForgetStillShadows();
         DestroyLocalShadows();
         DestroyOcclusion();
         vertexBuffer?.Destroy();
