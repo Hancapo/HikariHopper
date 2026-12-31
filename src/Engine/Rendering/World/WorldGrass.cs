@@ -5,7 +5,21 @@ namespace HikariHopper.Rendering.World;
 /// <summary>Grass batch index; instances stay in the owning YMAP until requested.</summary>
 internal sealed record WorldGrassBatch(int BatchIndex, int InstanceCount, Vector3 ModelCenter, float ModelRadius);
 /// <summary>Static per-instance grass shader attributes; fade distances are in world units.</summary>
-internal readonly record struct WorldGrassAttributes(Vector3 Color, float AmbientOcclusion, float FadeStart, float FadeEnd);
+internal readonly record struct WorldGrassAttributes(Vector3 Color, float AmbientOcclusion, float FadeStart, float FadeEnd)
+{
+    // How much of a batch's fade each plant takes to shrink away, and how unevenly the plants share it: most go early.
+    private const float FadeRange = .25f, FadePower = 3;
+
+    /// <summary>
+    /// Where a plant begins to shrink and where it's gone, in a batch that thins out from one distance to another, from its
+    /// place and its number: the games' own scatter, so neighbours go one by one.
+    /// </summary>
+    internal static (float Start, float End) Fade(float x, float y, int number, float start, float end)
+    {
+        float share = MathF.Pow((MathF.Cos(MathF.Sin(x) + MathF.Sin(y) + number) + 1) / 2, FadePower) * (1 - FadeRange);
+        return (start + share * (end - start), start + (share + FadeRange) * (end - start));
+    }
+}
 
 /// <summary>Grass batches admitted for drawing and their expanded instances. The streamer holds its gate while using these.</summary>
 internal sealed class WorldGrass

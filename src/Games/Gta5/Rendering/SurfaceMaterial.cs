@@ -96,6 +96,9 @@ internal sealed class SurfaceMaterial : SceneMaterial
     /// <summary>Whether it is one of the cards the tree shaders turn to the camera (_camera_facing, _camera_aligned).</summary>
     public bool TreeCards => Tree == TreeProgram.Foliage && Uniforms[105] > 0;
 
+    /// <summary>A plant of the grass batches (grass_batch), drawn by Gta5/grass.hlsl.</summary>
+    public bool Grass { get; private init; }
+
     /// <summary>The fur grass's combo height maps (ComboHeightTexFur01, 23, 45, 67), two shells each.</summary>
     public DictionaryTexture?[] FurHeights { get; private init; } = new DictionaryTexture?[4];
 
@@ -268,6 +271,7 @@ internal sealed class SurfaceMaterial : SceneMaterial
     private static readonly HashSet<string> PedsHair = Family("ped_hair");
     private static readonly HashSet<string> ApproximatePeds = Family("ped_approximate");
     private static readonly HashSet<string> Furs = Family("fur");
+    private static readonly HashSet<string> Grasses = Family("grass");
     private static readonly HashSet<string> Cables = Family("cable");
     private static readonly HashSet<string> Trees = Family("tree");
     private static readonly HashSet<string> TreeLods = Family("tree_lod");
@@ -387,7 +391,7 @@ internal sealed class SurfaceMaterial : SceneMaterial
             Rebuilt = Textured.Contains(shader) || Vehicles.Contains(shader) || Terrains.Contains(shader) || Peds.Contains(shader)
                 || PedsDiffuse.Contains(shader) || PedsHair.Contains(shader) || Furs.Contains(shader) || Cables.Contains(shader)
                 || Glasses.Contains(shader) || MapGlasses.Contains(shader) || Trees.Contains(shader) || TreeLods.Contains(shader)
-                || TreeBillboards.Contains(shader) || DistanceMaps.Contains(shader),
+                || TreeBillboards.Contains(shader) || DistanceMaps.Contains(shader) || Grasses.Contains(shader),
             Vehicle = Vehicles.Contains(shader),
             Glass = Glasses.Contains(shader),
             MapGlass = MapGlasses.Contains(shader),
@@ -395,6 +399,7 @@ internal sealed class SurfaceMaterial : SceneMaterial
             Ped = Peds.Contains(shader) || PedsDiffuse.Contains(shader) || PedsHair.Contains(shader) || ApproximatePeds.Contains(shader),
             Fur = Furs.Contains(shader),
             Cable = Cables.Contains(shader),
+            Grass = Grasses.Contains(shader),
             Tree = Trees.Contains(shader) ? TreeProgram.Foliage : TreeLods.Contains(shader) ? TreeProgram.Lod
                 : TreeBillboards.Contains(shader) ? TreeProgram.Billboard : TreeProgram.None,
             FurHeights = Furs.Contains(shader) ? [.. new[] { "01", "23", "45", "67" }.Select(pair => Texture($"fur_height{pair}"))] : new DictionaryTexture?[4],
@@ -419,7 +424,7 @@ internal sealed class SurfaceMaterial : SceneMaterial
             NightOnly = Textured.Contains(shader) && Pattern(shader, "geometry_night") == "true",
             // The trees are always cut out, by their own alpha test.
             AlphaMode = Glasses.Contains(shader) || MapGlasses.Contains(shader) ? AlphaMode.Blend
-                : Trees.Contains(shader) || TreeLods.Contains(shader) || TreeBillboards.Contains(shader) ? AlphaMode.Mask : (material.RenderBucket & 7) switch
+                : Trees.Contains(shader) || TreeLods.Contains(shader) || TreeBillboards.Contains(shader) || Grasses.Contains(shader) ? AlphaMode.Mask : (material.RenderBucket & 7) switch
             {
                 1 => AlphaMode.Blend,
                 3 => AlphaMode.Mask,
@@ -541,6 +546,8 @@ internal sealed class SurfaceMaterial : SceneMaterial
             MapGlass(u);
         if (result.Tree != TreeProgram.None)
             TreeUniforms(u);
+        if (result.Grass)
+            GrassUniforms(u);
         // The decals the game writes only some of its G-buffer for: which (1 decal_normal_only, 2 distance_map, 3
         // decal_dirt), and distance_map's fillColor or decal_dirt's DirtDecalMask.
         u[120] = (float)result.DecalKind;
@@ -586,6 +593,17 @@ internal sealed class SurfaceMaterial : SceneMaterial
             // trees_lod2d's billboards (the drawables' LODs) take their placement's turn and scale as the game's do.
             v[115] = shader.Equals("trees_lod2d", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
             Fill(v[116..119], Constant("tree_lod2_normal", 0, 0, 1));
+        }
+
+        // The grass (Gta5/grass.hlsl): it writes no specular and shadows itself whole; its own alpha test, how much light
+        // comes through a blade, and uMovementParams, where the trees have theirs.
+        void GrassUniforms(Span<float> v)
+        {
+            (v[0], v[1], v[2]) = (.98f, 0, 0);
+            v[12] = Math.Clamp(Constant("grass_alpha_test", .25f)[0], .02f, .98f);
+            v[109] = 1;
+            v[110] = Constant("tree_shadow_falloff", .1f)[0];
+            Fill(v[112..116], Constant("grass_movement", .035f, .025f, .3f, .4f));
         }
 
         // The map's glass (Gta5/surface.hlsl's map_glass): which program (4 the megashader's forward glass, 5

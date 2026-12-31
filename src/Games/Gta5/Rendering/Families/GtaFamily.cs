@@ -211,6 +211,51 @@ internal sealed class GtaGlassPvFamily(ViewportRenderer renderer) : GtaFamily(re
 }
 
 /// <summary>
+/// GTA V's grass (Gta5/world_grass.hlsl): the plants of its batches, swaying and leaning in the wind and lit as leaves, cut
+/// out by their own alpha test and seen from both sides. They cast as the other cut-outs do, standing still.
+/// </summary>
+internal sealed class GtaGrassFamily(ViewportRenderer renderer) : GtaFamily(renderer)
+{
+    internal override string Name => "gta-grass-world";
+
+    protected override bool Draws(SurfaceMaterial material) => material.Grass;
+
+    internal override BindGroupLayout Layout => Surface.Layout;
+
+    internal override WorldMeshStyle Style(SurfaceMaterial material, bool tree) => new(AlphaMode.Mask, DoubleSided: true);
+
+    protected override AlphaMode Mode(SurfaceMaterial material) => AlphaMode.Mask;
+
+    protected override string WorldModule => "world/gta-grass";
+
+    internal override string WorldVertex => "vs_grass_world";
+
+    internal override string WorldFragment => "fs_grass";
+
+    // None of its own, but over what a cut-out behind it left.
+    internal override bool LeavesSubSampled => true;
+
+    internal override bool Occludable => true;
+
+    protected override (string Module, string Vertex, int[] Attributes)? MaskedCaster => ("world/gta-shadow-masked", "vs_gta_world_shadow_masked", [0, 2, 3, 4, 5, 7]);
+
+    protected override bool PicksThroughMaterial => true;
+
+    protected override void AssignWorld(WorldPipelineMaker pipeline) =>
+        Solid = Unculled = Blended = BlendedCulled = Decal = Modulated = pipeline(CullMode.None, blend: false);
+
+    protected override void AssignViewer()
+    {
+        GtaSurfaceFamily surface = Surface;
+        surface.CreateViewer();
+        Lazy<ShaderModule> shader = Renderer.LazyModule("gta5/grass");
+        ViewSolid = ViewDoubleSided = ViewBlended = ViewBlendedCulled = ViewModulated = ViewPipeline("grass", shader, CullMode.None, blend: false, subSampled: true);
+        ViewReflected = ViewDoubleSidedReflected = ViewBlendedReflected = ViewPipeline("grass", shader, CullMode.None, blend: false, reflected: true);
+        ViewMaskedShadow = surface.ViewMaskedShadow;
+    }
+}
+
+/// <summary>
 /// GTA V's fur grass (Gta5/world_fur.hlsl): a copy of each surface per shell, each with its own copy of the material's
 /// values saying which shell it is (the model viewer draws the shells as instances, which here are the placements),
 /// solid, seen from both sides, each shell cut out by its own pixels; the first shell alone casts, without its material.

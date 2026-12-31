@@ -98,7 +98,9 @@
     "tree_shadow_falloff": ["ShadowFalloff"],
     "tree_lod2_size": ["treeLod2Params"],
     "tree_lod2_normal": ["treeLod2Normal"],
-    "tree_shadow_facing": ["ShadowFacingOffset"]
+    "tree_shadow_facing": ["ShadowFacingOffset"],
+    "grass_movement": ["uMovementParams"],
+    "grass_alpha_test": ["gAlphaTest"]
   },
   "patterns": [
     { "contains": "diffspec", "detail_mask": "diffuse", "specular_source": "diffuse" },
@@ -196,6 +198,7 @@
     ],
     "tree_lod": ["trees_lod", "trees_lod_tnt"],
     "tree_lod2": ["trees_lod2", "trees_lod2d"],
+    "grass": ["grass_batch", "grass_batch_camera_aligned", "grass_batch_camera_facing"],
     "ped_approximate": [
       "ped_decal_medals", "ped_fur"
     ]

@@ -56,14 +56,15 @@ float2 instance_lod_fade(WorldInstance instance)
     return float2(instance.n0.w, instance.n1.w);
 }
 
-// A plant shrinks to nothing between its fade's start and end, from the camera at origin.
+// A plant shrinks to nothing between its fade's start and end, from the camera at origin: each its own, so a field thins
+// out with distance rather than ending.
 float grass_fade_from(WorldInstance instance, float3 origin)
 {
     if (!is_grass(instance)) {
         return 1.0;
     }
     float distance = length(instance.m3.xyz - origin);
-    return 1.0 - smoothstep(instance.n3.x, max(instance.n3.x + 0.01, instance.n3.y), distance);
+    return saturate((instance.n3.y - distance) / max(instance.n3.y - instance.n3.x, 0.01));
 }
 
 float2 instance_ambient_scales(WorldInstance instance);

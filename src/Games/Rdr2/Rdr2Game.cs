@@ -96,12 +96,12 @@ public sealed class Rdr2Game : GameModule
     // Its world's colour grading and exposure meter (Rendering/Rdr2Lighting.cs).
     internal override HikariHopper.Rendering.GameLighting CreateLighting(HikariHopper.Rendering.ViewportRenderer renderer) => new Rendering.Rdr2Lighting(renderer);
 
-    // Its world's surfaces (Rendering/Families): water before the rest.
+    // Its world's surfaces (Rendering/Families): water and grass before the rest.
     internal override WorldIndex? BuildWorld(string root, ArchiveKeys keys, WorldDlcLevel level, Action<WorldProgress> report,
         CancellationToken cancellation) => keys is Rdr2Keys rdr2 ? Rdr2WorldIndex.Build(root, rdr2.Crypto, report, cancellation) : null;
 
     internal override IEnumerable<HikariHopper.Rendering.MaterialFamily> CreateMaterialFamilies(HikariHopper.Rendering.ViewportRenderer renderer) =>
-        [new Rdr2WaterFamily(renderer), new Rdr2SurfaceFamily(renderer)];
+        [new Rdr2WaterFamily(renderer), new Rdr2GrassFamily(renderer), new Rdr2SurfaceFamily(renderer)];
 
     // A resource on disk: its RSC8 header, the version and unpacked size from its flags.
     internal override (string Format, int Version, long TotalSize)? ResourceHeader(ReadOnlySpan<byte> start)

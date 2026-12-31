@@ -69,6 +69,9 @@ internal sealed class Rdr2Material
     /// <summary>Its vertices say how far its parallax goes (Rdr2/parallax.hlsl): the terrain's in COLOR2, the others' in their third UV set.</summary>
     public bool Parallax { get; private set; }
 
+    /// <summary>A plant of the grass batches (grass_batch and its kin), drawn by Rdr2/grass.hlsl.</summary>
+    public bool Grass => Floats[139] > .5f;
+
     /// <summary>The _2lyr shaders, which read COLOR1 for how their two layers blend.</summary>
     public bool TwoLayers { get; private set; }
 
@@ -194,6 +197,19 @@ internal sealed class Rdr2Material
             float[]? tint = material.Parameter("gTintensity")?.FloatValues();
             f[136] = tint is { Length: > 0 } && float.IsFinite(tint[0]) ? Math.Clamp(tint[0], 0, 1) : 0;
             f[139] = 1;
+            // How it moves (Rdr2/grass.hlsl's), where water keeps its own.
+            void Set(int at, string name, params float[] fallback)
+            {
+                float[] values = material.Parameter(name)?.FloatValues() is { } own && own.Length >= fallback.Length && own.All(float.IsFinite) ? own : fallback;
+                for (int i = 0; i < fallback.Length; i++)
+                    m.Floats[at + i] = values[i];
+            }
+            Set(120, "gGrassMicroMovementSpeed", 1, 1);
+            Set(122, "gGrassMicroMovementScale", .2f, 1);
+            Set(124, "gWindMinMaxThreshholds", 1, 15);
+            Set(126, "gWindBendScaleVar", .05f);
+            Set(127, "useGlobalUpNormal", .8f);
+            Set(128, "roughnessVariationStrength", .2f);
         }
         string coverage = State("coverage", "");
         bool heightDecal = coverage == "HEIGHT_VERTEX";

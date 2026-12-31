@@ -95,7 +95,8 @@ internal sealed class WorldCullSet
                 {
                     WorldInstance instance = node.Instances[i];
                     (Matrix4x4 transform, Vector3 center, float radius) = Moved(instance.Transform, instance.Center, instance.Radius, node, i, moves);
-                    float reach = node.Distance + radius;
+                    // No farther than where a plant has shrunk away.
+                    float reach = MathF.Min(node.Distance, instance.Grass?.FadeEnd ?? node.Distance) + radius;
                     Add(transform, center, radius, reach * reach, instance.Grass, 0, i, scale: scale, morph: node.MorphWeights?[i]);
                 }
         }

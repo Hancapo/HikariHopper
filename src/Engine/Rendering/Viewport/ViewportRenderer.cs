@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using CommonFury.Numerics;
 using HikariHopper.Gpu;
+using HikariHopper.Rendering.Cloth;
 using HikariHopper.Rendering.World;
 using Buffer = HikariHopper.Gpu.Buffer;
 
@@ -20,7 +21,7 @@ namespace HikariHopper.Rendering;
 /// </remarks>
 internal sealed unsafe partial class ViewportRenderer : IDisposable
 {
-    internal const int SceneBytes = 288;
+    internal const int SceneBytes = 320;
     internal const TextureFormat DepthFormat = TextureFormat.Depth32Float;
 
     private readonly GpuDevice gpu;
@@ -838,6 +839,7 @@ internal sealed unsafe partial class ViewportRenderer : IDisposable
         vectors[12] = new Vector4(origin, 0);
         // The window's size, then the HDR target's, which the drawables are drawn at.
         vectors[13] = new Vector4(width, height, hdrWidth, hdrHeight);
+        (vectors[14], vectors[15]) = GroundWind.At(worldShown ? WorldWind : ClothWind.Heading * ClothWind.Breeze, clothTime);
         // Moved a part of a pixel for the temporal anti-aliasing, where the world has it.
         Matrix4x4 drawn = MoveForTemporal(sceneViewProjection, values);
         MemoryMarshal.Write(MemoryMarshal.AsBytes(values), in drawn);

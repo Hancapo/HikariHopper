@@ -64,6 +64,9 @@ internal sealed partial class Rdr2SurfaceFamily(ViewportRenderer renderer) : Rdr
 
     internal override bool Occludable => true;
 
+    // Nothing, over what grass behind it left there.
+    internal override bool LeavesSubSampled => true;
+
     protected override (string Module, string Vertex, int[] Attributes)? MaskedCaster => ("world/rdr2-shadow-masked", "vs_world_shadow_masked", [0, 3, 5]);
 
     protected override string PickModule => "world/rdr2-pick";
@@ -175,6 +178,51 @@ internal sealed partial class Rdr2SurfaceFamily(ViewportRenderer renderer) : Rdr
         }
         entries.Add(new BindGroupEntry { Binding = 26, Sampler = clampSampler! });
         return Renderer.MaterialBindGroup(new BindGroupDescriptor { Layout = materialLayout, Entries = [.. entries] });
+    }
+}
+
+/// <summary>
+/// RDR2's grass (Rdr2/world_grass.hlsl): the plants of its batches, bending in the wind, cut out by their own alpha and seen
+/// from both sides. They cast as the other cut-outs do, standing still.
+/// </summary>
+internal sealed class Rdr2GrassFamily(ViewportRenderer renderer) : Rdr2Family(renderer)
+{
+    internal override string Name => "rdr2-grass-world";
+
+    internal override bool Claims(Rdr2SurfaceMaterial material) => material.Material.Grass;
+
+    internal override bool ClaimsInViewer(Rdr2SurfaceMaterial material) => Supported && Claims(material);
+
+    protected override string WorldModule => "world/rdr2-grass";
+
+    internal override string WorldVertex => "vs_rdr2_grass_world";
+
+    internal override string WorldFragment => "fs_rdr2_grass_world";
+
+    internal override bool Occludable => true;
+
+    // That it sways, which the temporal anti-aliasing goes by.
+    internal override bool LeavesSubSampled => true;
+
+    protected override (string Module, string Vertex, int[] Attributes)? MaskedCaster => ("world/rdr2-shadow-masked", "vs_world_shadow_masked", [0, 3, 5]);
+
+    protected override string PickModule => "world/rdr2-pick";
+
+    protected override bool PicksThroughMaterial => true;
+
+    protected override void AssignWorld(WorldPipelineMaker pipeline) =>
+        Solid = Unculled = Blended = BlendedCulled = Decal = Modulated = pipeline(CullMode.None, blend: false);
+
+    internal override RenderPipeline ViewerSolid(Rdr2SurfaceMaterial material, AlphaMode mode, bool culled, bool reflected) => reflected ? ViewReflected! : ViewSolid!;
+
+    protected override void AssignViewer()
+    {
+        BindGroupLayout layout = Layout;
+        Lazy<ShaderModule> shader = Renderer.LazyModule("rdr2/grass");
+        RenderPipeline Make(bool reflected) => Renderer.ViewerSurfacePipeline("rdr2_grass", shader, layout, CullMode.None, blend: false, reflected);
+        ViewSolid = ViewDoubleSided = ViewBlended = ViewBlendedCulled = ViewModulated = Make(reflected: false);
+        ViewReflected = ViewDoubleSidedReflected = ViewBlendedReflected = Make(reflected: true);
+        ViewMaskedShadow = Surface.ViewMaskedShadow;
     }
 }
 

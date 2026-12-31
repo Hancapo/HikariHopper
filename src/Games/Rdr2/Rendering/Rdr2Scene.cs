@@ -425,7 +425,7 @@ internal static class Rdr2Scene
     /// MeshPreparation makes them: a missing normal is the faces' around it, a missing tangent runs along X, missing
     /// second and third UV sets are the first. The first colour is the one its material's program reads (COLOR1 for the
     /// terrain programs that take it, white when missing), the second's red the tint palette's coordinate (its blue, or
-    /// nothing without one) and the rest of it two layers' COLOR1, or how far parallax goes; river water's COLOR1 rides in the second and third UV sets, as RedFury's viewer has it.
+    /// nothing without one) and the rest of it two layers' COLOR1 or grass's, or how far parallax goes; river water's COLOR1 rides in the second and third UV sets, as RedFury's viewer has it.
     /// </summary>
     private static void Read(RedGeometry geometry, Vector3[] positions, Matrix4x4 transform, Vector3 origin, Rdr2Material? material,
         SceneGeometry into)
@@ -437,7 +437,10 @@ internal static class Rdr2Scene
         // These terrain programs read COLOR1, even where COLOR0 is there; without it, nothing painted: the lookup mask.
         if (material?.TerrainColour1 == true)
             colours = Decode(geometry, RedSemantic.Colour1) ?? new Vector4[positions.Length];
-        Vector4[]? layers = material?.TwoLayers == true ? Decode(geometry, RedSemantic.Colour1) : null;
+        Vector4[]? layers = material is { TwoLayers: true } or { Grass: true } ? Decode(geometry, RedSemantic.Colour1) : null;
+        // Without it, a plant's colour goes all over it.
+        if (material?.Grass == true)
+            layers ??= [.. Enumerable.Repeat(Vector4.One, positions.Length)];
         // How far parallax goes, where nothing's painted all the way: how little of it first, then how flat a view it stops at.
         Vector4[]? parallax = layers is null && material?.Parallax == true
             ? Decode(geometry, material.TerrainColour1 ? RedSemantic.Colour2 : RedSemantic.TexCoord2) : null;

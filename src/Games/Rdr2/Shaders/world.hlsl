@@ -1,8 +1,8 @@
 // Red Dead Redemption 2's world: each streamed asset's vertices drawn once per placement, as RedFury's vs_world does.
 // A placement's world matrix and its inverse transpose stay on the GPU for as long as it's covered; each frame only the
 // four-byte indexes of the placements in view move, read per instance. Positions go relative to the scene's origin, the
-// camera, so the world's large coordinates stay precise. Grass shrinks away with distance and carries its colour and
-// occlusion. Put after Scene/scene.hlsl, Scene/light.hlsl, Rdr2/light.hlsl,
+// camera, so the world's large coordinates stay precise. Grass has its own (Rdr2/world_grass.hlsl); what else is strewn with
+// it shrinks away with distance here. Put after Scene/scene.hlsl, Scene/light.hlsl, Rdr2/light.hlsl,
 // Rdr2/terrain_blending.hlsl, Rdr2/material.hlsl, Rdr2/vertex.hlsl and World/world_instances.hlsl.
 
 // A plant shrinks to nothing between its fade's start and end, from the camera.
@@ -30,9 +30,6 @@ MaterialVertexOutput vs_rdr2_world(Rdr2Vertex vertex, uint source_index : LOC8)
     instance_tint_row = instance_tint_row_of(instance);
     MaterialVertexOutput output = material_vertex(placed);
     output.relative_position = placed.position;
-    if (is_grass(instance)) {
-        output.grass_colour_ao = float4(instance.n0.w, instance.n1.w, instance.n2.w, instance.n3.w);
-    }
     output.lod_fade = instance_lod_fade(instance);
     output.room = instance_room(instance).w;
     output.position = mul(float4(placed.position, 1.0), scene.view_projection);
@@ -42,13 +39,15 @@ MaterialVertexOutput vs_rdr2_world(Rdr2Vertex vertex, uint source_index : LOC8)
 // What the world's surfaces write: the colour, then what its ambient occlusion takes back out (Scene/light.hlsl's occludable).
 struct Rdr2WorldTargets {
     float4 colour : SV_Target0;
+    // It stands still, whatever sways behind it.
+    float moving : SV_Target1;
     float4 ambient : SV_Target2;
     float4 normal : SV_Target3;
 };
 
 Rdr2WorldTargets MakeRdr2WorldTargets(float4 colour, float4 ambient, float4 normal)
 {
-    Rdr2WorldTargets value = { colour, ambient, normal };
+    Rdr2WorldTargets value = { colour, 0.0, ambient, normal };
     return value;
 }
 

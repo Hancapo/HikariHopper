@@ -144,10 +144,10 @@ public sealed class Gta5Game : GameModule
     // Its world's fog, water and lights' projected textures (Rendering/GtaLighting.cs).
     internal override HikariHopper.Rendering.GameLighting CreateLighting(HikariHopper.Rendering.ViewportRenderer renderer) => new Rendering.GtaLighting(renderer);
 
-    // Its world's surfaces (Rendering/Families): fur, water, terrain, cables and vertex-lit glass before the rest.
+    // Its world's surfaces (Rendering/Families): grass, fur, water, terrain, cables and vertex-lit glass before the rest.
     internal override IEnumerable<HikariHopper.Rendering.MaterialFamily> CreateMaterialFamilies(HikariHopper.Rendering.ViewportRenderer renderer) =>
     [
-        new GtaFurFamily(renderer), new GtaWaterFamily(renderer), new GtaTerrainFamily(renderer),
+        new GtaGrassFamily(renderer), new GtaFurFamily(renderer), new GtaWaterFamily(renderer), new GtaTerrainFamily(renderer),
         new GtaCableFamily(renderer), new GtaGlassPvFamily(renderer), new GtaSurfaceFamily(renderer),
     ];
 
