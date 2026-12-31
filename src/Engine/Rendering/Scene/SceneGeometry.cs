@@ -35,16 +35,19 @@ internal sealed class SceneGeometry : IDisposable
             return;
         pool.Surfaces.Return(vertices);
         pool.Indices.Return(indices);
+        if (marks.Length > 0)
+            pool.Indices.Return(marks);
         pool = null;
         vertices = [];
         indices = [];
+        marks = [];
     }
 
     public ReadOnlySpan<SurfaceVertex> Written => vertices.AsSpan(0, VertexCount);
 
     // A stamp a vertex at a time, for telling which of a geometry's vertices a part uses without a set.
-    private int[] marks = [];
-    private int stamp;
+    private uint[] marks = [];
+    private uint stamp;
 
     public int VertexCount { get; private set; }
 
@@ -79,8 +82,19 @@ internal sealed class SceneGeometry : IDisposable
     public (int Count, Vector3 Middle) Used(int first, int count, int baseVertex, int geometryVertices)
     {
         if (marks.Length < geometryVertices)
-            marks = new int[Math.Max(geometryVertices, marks.Length * 2)];
-        if (++stamp == int.MaxValue)
+        {
+            if (pool is null)
+                marks = new uint[Math.Max(geometryVertices, marks.Length * 2)];
+            else
+            {
+                uint[] next = pool.Indices.Rent(geometryVertices);
+                Array.Clear(next);
+                if (marks.Length > 0)
+                    pool.Indices.Return(marks);
+                marks = next;
+            }
+        }
+        if (++stamp == uint.MaxValue)
         {
             Array.Clear(marks);
             stamp = 1;
