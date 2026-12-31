@@ -8,7 +8,7 @@ using HikariHopper.Core;
 namespace HikariHopper.Games.Rdr2.Files;
 
 /// <summary>
-/// Where Red Dead Redemption 2 keeps its models' textures beyond the models themselves, after RedFury's
+/// Where Red Dead Redemption 2 keeps its models' textures beyond the models themselves, and their animations, after RedFury's
 /// RpfTextureCatalog: every texture dictionary in its RPFs by name hash, the archetypes' dictionaries (from its YTYPs),
 /// the dictionaries' parents (gtxd and the manifests' TXD relationships) and the high-definition ones the manifests bind
 /// to an asset. Each top-level RPF is read on a thread of its own, its YTYPs' bindings as it's read, and what it holds
@@ -16,8 +16,8 @@ namespace HikariHopper.Games.Rdr2.Files;
 /// </summary>
 internal sealed class Rdr2TextureIndex
 {
-    // The resource extension of texture dictionaries and of YTYPs in RPF8.
-    private const byte DictionaryExtension = 5, YtypExtension = 74;
+    // The resource extension of texture dictionaries, of clip dictionaries (.ycd) and of YTYPs in RPF8.
+    private const byte DictionaryExtension = 5, ClipExtension = 67, YtypExtension = 74;
 
     private static readonly ConcurrentDictionary<string, Rdr2TextureIndex> Shared = new(StringComparer.OrdinalIgnoreCase);
 
@@ -48,7 +48,7 @@ internal sealed class Rdr2TextureIndex
     }
 
     /// <summary>What a cache must be made with to be read.</summary>
-    private const string Version = "rdr2-textures-1";
+    private const string Version = "rdr2-textures-2";
 
     /// <summary>Where the index is cached: beside GTA V's texture tables, which the settings' cache size and deletion cover.</summary>
     internal string CachePath =>
@@ -117,21 +117,24 @@ internal sealed class Rdr2TextureIndex
     /// <summary>A dictionary in an RPF: its name hash, the entries leading to it from the RPF's root, its size.</summary>
     internal sealed record Held(uint Hash, int[] Indices, long Size);
 
-    /// <summary>A YTYP in an RPF, by name hash, and the dictionary each archetype or asset it declares uses.</summary>
-    internal sealed record Ytyp(uint Hash, (uint Asset, uint Dictionary)[] Bindings);
+    /// <summary>
+    /// A YTYP in an RPF, by name hash, the dictionary each archetype or asset it declares uses, and the clip dictionary each
+    /// object with one is animated from, by its model and its own name.
+    /// </summary>
+    internal sealed record Ytyp(uint Hash, (uint Asset, uint Dictionary)[] Bindings, (uint Asset, uint Name, uint Clips)[] Animated);
 
     /// <summary>
     /// What an RPF holds (<paramref name="Archive"/>, from the game folder) as it was at that size and time written: its
     /// dictionaries, YTYPs, dictionary parents (child, parent, in the order read) and high-definition bindings (the
-    /// asset, its kind, the dictionary).
+    /// asset, its kind, the dictionary), and its clip dictionaries.
     /// </summary>
     internal sealed record Part(string Archive, long Length, long Written, Held[] Dictionaries, Ytyp[] Ytyps,
-        (uint Child, uint Parent)[] Parents, (uint Asset, byte Kind, uint Dictionary)[] HighDefinition, bool Failed = false);
+        (uint Child, uint Parent)[] Parents, (uint Asset, byte Kind, uint Dictionary)[] HighDefinition, Held[] Clips, bool Failed = false);
 
     /// <summary>Reads what an RPF holds, its nested RPFs too; one that can't be read is a failed part.</summary>
     internal static Part Scan(string path, string archive, long length, long written, Rdr2Crypto crypto)
     {
-        var dictionaries = new List<Held>();
+        List<Held> dictionaries = [], clips = [];
         var ytyps = new List<Ytyp>();
         var parents = new List<(uint, uint)>();
         var high = new List<(uint, byte, uint)>();
@@ -139,11 +142,11 @@ internal sealed class Rdr2TextureIndex
         {
             using RpfArchive opened = RpfArchive.Open(path, crypto);
             Visit(opened.Entries, []);
-            return new Part(archive, length, written, [.. dictionaries], [.. ytyps], [.. parents], [.. high]);
+            return new Part(archive, length, written, [.. dictionaries], [.. ytyps], [.. parents], [.. high], [.. clips]);
         }
         catch (Exception error) when (Recoverable(error))
         {
-            return new Part(archive, length, written, [], [], [], [], Failed: true);
+            return new Part(archive, length, written, [], [], [], [], [], Failed: true);
         }
 
         void Visit(IEnumerable<RpfEntry> entries, int[] at)
@@ -159,12 +162,15 @@ internal sealed class Rdr2TextureIndex
                     {
                         if (record.ExtensionId == DictionaryExtension)
                             dictionaries.Add(new Held(record.NameHash, [.. at, entry.Index], (long)record.LogicalSize));
-                        else if (record.ExtensionId == YtypExtension)
-                            ytyps.Add(new Ytyp(record.NameHash, [.. RedFury.Ytyp.Ytyp.TextureBindingsFromResource(entry.ReadResource())
+                        else if (record.ExtensionId == ClipExtension)
+                            clips.Add(new Held(record.NameHash, [.. at, entry.Index], (long)record.LogicalSize));
+                        else if (record.ExtensionId == YtypExtension && RedFury.Ytyp.Ytyp.TextureBindingsFromResource(entry.ReadResource()) is var archetypes)
+                            ytyps.Add(new Ytyp(record.NameHash, [.. archetypes
                                 .SelectMany(binding => new[] { binding.ArchetypeHash, binding.AssetHash }
                                     .Where(asset => asset != 0 && binding.TextureDictionaryHash != 0)
                                     .Select(asset => (asset, binding.TextureDictionaryHash)))
-                                .Distinct()]));
+                                .Distinct()], [.. archetypes.Where(archetype => archetype.ClipDictionaryHash != 0)
+                                .Select(archetype => (archetype.AssetHash != 0 ? archetype.AssetHash : archetype.ArchetypeHash, archetype.ArchetypeHash, archetype.ClipDictionaryHash))]));
                         continue;
                     }
                     if (record.ExtensionId == 0)
@@ -213,13 +219,24 @@ internal sealed class Rdr2TextureIndex
         return index.DictionariesFor(asset, extension);
     }
 
+    /// <summary>
+    /// The clip dictionary a model's object is animated from: its RPF's path from the game folder, the entries leading to it,
+    /// and the object's name's hash, which its clip has; null for a model without one. Waits for the index.
+    /// </summary>
+    public async Task<(string Archive, int[] Indices, uint Name)?> ClipsFor(uint asset) => (await Loaded().ConfigureAwait(false)).ClipsFor(asset);
+
     /// <summary>The dictionaries for a model in RPFs read as <paramref name="mounted"/>, in mount order; for tests.</summary>
     internal static IReadOnlyList<(string Archive, int[] Indices, long Size, bool OwnHighDefinition)> DictionariesFor(Part[] mounted, uint asset, byte extension) =>
         new Index(mounted).DictionariesFor(asset, extension);
 
+    /// <inheritdoc cref="ClipsFor(uint)"/>
+    internal static (string Archive, int[] Indices, uint Name)? ClipsFor(Part[] mounted, uint asset) => new Index(mounted).ClipsFor(asset);
+
     /// <summary>The index read and merged in mount order.</summary>
     private sealed class Index
     {
+        private readonly Dictionary<uint, (string Archive, Held Held)> clips = [];
+        private readonly Dictionary<uint, (uint Name, uint Clips)> animated = [];
         private readonly Dictionary<uint, (string Archive, Held Held)> dictionaries = [];
         private readonly Dictionary<uint, uint> parents = [];
         private readonly Dictionary<(uint, byte), List<uint>> high = [];
@@ -232,6 +249,8 @@ internal sealed class Rdr2TextureIndex
                 // A later RPF's dictionary of a name overrides an earlier one's; so does its parent for a child.
                 foreach (Held held in part.Dictionaries)
                     dictionaries[held.Hash] = (part.Archive, held);
+                foreach (Held held in part.Clips)
+                    clips[held.Hash] = (part.Archive, held);
                 foreach (var (child, parent) in part.Parents)
                     parents[child] = parent;
                 foreach (var (asset, kind, dictionary) in part.HighDefinition)
@@ -249,6 +268,8 @@ internal sealed class Rdr2TextureIndex
                 {
                     if (!seen.Add(ytyp.Hash))
                         continue;
+                    foreach (var (asset, name, own) in ytyp.Animated)
+                        animated.TryAdd(asset, (name, own));
                     foreach (var (asset, dictionary) in ytyp.Bindings)
                     {
                         if (!archetypes.TryGetValue(asset, out List<uint>? values))
@@ -258,6 +279,9 @@ internal sealed class Rdr2TextureIndex
                     }
                 }
         }
+
+        public (string Archive, int[] Indices, uint Name)? ClipsFor(uint asset) =>
+            animated.TryGetValue(asset, out var own) && clips.TryGetValue(own.Clips, out var found) ? (found.Archive, found.Held.Indices, own.Name) : null;
 
         // A dictionary, then its parents; stopping at a cycle.
         private List<uint> Chain(uint child)
@@ -305,15 +329,8 @@ internal sealed class Rdr2TextureIndex
                 writer.Write(part.Archive);
                 writer.Write(part.Length);
                 writer.Write(part.Written);
-                writer.Write(part.Dictionaries.Length);
-                foreach (Held held in part.Dictionaries)
-                {
-                    writer.Write(held.Hash);
-                    writer.Write(held.Size);
-                    writer.Write((byte)held.Indices.Length);
-                    foreach (int index in held.Indices)
-                        writer.Write(index);
-                }
+                Write(part.Dictionaries);
+                Write(part.Clips);
                 writer.Write(part.Ytyps.Length);
                 foreach (Ytyp ytyp in part.Ytyps)
                 {
@@ -323,6 +340,13 @@ internal sealed class Rdr2TextureIndex
                     {
                         writer.Write(asset);
                         writer.Write(dictionary);
+                    }
+                    writer.Write(ytyp.Animated.Length);
+                    foreach (var (asset, name, clips) in ytyp.Animated)
+                    {
+                        writer.Write(asset);
+                        writer.Write(name);
+                        writer.Write(clips);
                     }
                 }
                 writer.Write(part.Parents.Length);
@@ -337,6 +361,19 @@ internal sealed class Rdr2TextureIndex
                     writer.Write(asset);
                     writer.Write(kind);
                     writer.Write(dictionary);
+                }
+            }
+
+            void Write(Held[] files)
+            {
+                writer.Write(files.Length);
+                foreach (Held held in files)
+                {
+                    writer.Write(held.Hash);
+                    writer.Write(held.Size);
+                    writer.Write((byte)held.Indices.Length);
+                    foreach (int index in held.Indices)
+                        writer.Write(index);
                 }
             }
         }
@@ -357,20 +394,25 @@ internal sealed class Rdr2TextureIndex
             int count = reader.ReadInt32();
             return count < 0 || count > most ? throw new InvalidDataException("Corrupt RDR2 texture index.") : count;
         }
-        for (int i = Count(100_000); i > 0; i--)
+        Held[] Files()
         {
-            string archive = reader.ReadString();
-            long length = reader.ReadInt64(), written = reader.ReadInt64();
-            var dictionaries = new Held[Count(10_000_000)];
-            for (int j = 0; j < dictionaries.Length; j++)
+            var files = new Held[Count(10_000_000)];
+            for (int j = 0; j < files.Length; j++)
             {
                 uint hash = reader.ReadUInt32();
                 long size = reader.ReadInt64();
                 var indices = new int[reader.ReadByte()];
                 for (int k = 0; k < indices.Length; k++)
                     indices[k] = reader.ReadInt32();
-                dictionaries[j] = new Held(hash, indices, size);
+                files[j] = new Held(hash, indices, size);
             }
+            return files;
+        }
+        for (int i = Count(100_000); i > 0; i--)
+        {
+            string archive = reader.ReadString();
+            long length = reader.ReadInt64(), written = reader.ReadInt64();
+            Held[] dictionaries = Files(), clips = Files();
             var ytyps = new Ytyp[Count(10_000_000)];
             for (int j = 0; j < ytyps.Length; j++)
             {
@@ -378,7 +420,10 @@ internal sealed class Rdr2TextureIndex
                 var bindings = new (uint, uint)[Count(10_000_000)];
                 for (int k = 0; k < bindings.Length; k++)
                     bindings[k] = (reader.ReadUInt32(), reader.ReadUInt32());
-                ytyps[j] = new Ytyp(hash, bindings);
+                var animated = new (uint, uint, uint)[Count(10_000_000)];
+                for (int k = 0; k < animated.Length; k++)
+                    animated[k] = (reader.ReadUInt32(), reader.ReadUInt32(), reader.ReadUInt32());
+                ytyps[j] = new Ytyp(hash, bindings, animated);
             }
             var parentEdges = new (uint, uint)[Count(10_000_000)];
             for (int j = 0; j < parentEdges.Length; j++)
@@ -386,13 +431,13 @@ internal sealed class Rdr2TextureIndex
             var high = new (uint, byte, uint)[Count(10_000_000)];
             for (int j = 0; j < high.Length; j++)
                 high[j] = (reader.ReadUInt32(), reader.ReadByte(), reader.ReadUInt32());
-            parts[archive.ToUpperInvariant()] = new Part(archive, length, written, dictionaries, ytyps, parentEdges, high);
+            parts[archive.ToUpperInvariant()] = new Part(archive, length, written, dictionaries, ytyps, parentEdges, high, clips);
         }
         return parts;
     }
 
     /// <summary>
-    /// A dictionary's bytes, as a standalone RSC8 resource: opened from its RPF through the entries leading to it.
+    /// A dictionary's bytes, of textures or clips, as a standalone RSC8 resource: opened from its RPF through the entries leading to it.
     /// </summary>
     public byte[] ReadDictionary(string archive, IReadOnlyList<int> indices)
     {

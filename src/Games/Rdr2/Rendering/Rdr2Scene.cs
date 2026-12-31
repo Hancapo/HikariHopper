@@ -172,12 +172,13 @@ internal static class Rdr2Scene
     /// <summary>
     /// One of the world's assets as a scene: its textures found by <paramref name="find"/> when the drawables don't carry
     /// them (the world's bindings, by hash), and nothing the model viewer alone shows (its skeleton's lines, its edges).
+    /// It follows its bones only when the game <paramref name="moves"/> them.
     /// </summary>
-    internal static DrawableScene BuildWorld(IReadOnlyList<Placed> models, Func<RedReference, DictionaryTexture?> find) =>
-        Build(models, find, TextureLookup.None, viewer: false);
+    internal static DrawableScene BuildWorld(IReadOnlyList<Placed> models, Func<RedReference, DictionaryTexture?> find, bool moves = false) =>
+        Build(models, find, TextureLookup.None, viewer: false, moves: moves);
 
     private static DrawableScene Build(IReadOnlyList<Placed> models, Func<RedReference, DictionaryTexture?> find, TextureLookup lookup, bool viewer,
-        Func<Vector3, IReadOnlyList<SceneCollision>>? collisions = null)
+        Func<Vector3, IReadOnlyList<SceneCollision>>? collisions = null, bool moves = false)
     {
         // Every drawable's own textures, for all of them: a fragment's extra drawables use its main drawable's materials,
         // and its textures, without a dictionary of their own.
@@ -290,6 +291,7 @@ internal static class Rdr2Scene
         // Room for every geometry's vertices and indexes; what's left out (a part not drawn here) is cut from the end.
         var built = new SceneGeometry(decoded.Sum(item => item.Positions.Length), decoded.Sum(item => item.Indices.Length / 3 * 3));
         var parts = new List<SurfacePart>();
+        var bound = new List<(RedGeometry, RedModel, int, int)>();
         for (int i = 0; i < placed.Count; i++)
         {
             var (geometry, transform, material, model, lod, group, primary, source) = placed[i];
@@ -310,6 +312,7 @@ internal static class Rdr2Scene
                 continue;
             int baseVertex = built.VertexCount;
             Read(geometry, positions, transform, origin, materials[material].Material, built);
+            bound.Add((geometry, source, model, baseVertex));
             foreach (var (name, piece) in split)
             {
                 int first = built.IndexCount;
@@ -329,6 +332,7 @@ internal static class Rdr2Scene
             Materials = materials,
             Models = [.. models.Select(m => (m.Name, (string?)null))],
             Variants = [.. models.Select(m => m.Variant)],
+            Rig = viewer ? new(() => Rdr2Animation.Rig(models, bound)) : moves ? new(Rdr2Animation.Rig(models, bound)) : null,
             Overlays = viewer ? Overlays(models) with { Collisions = collisions?.Invoke(origin) ?? [] } : DrawableOverlays.None,
             EmbeddedTextures = viewer ? new TextureSet(own.SelectMany(dictionary => dictionary.Textures).DistinctBy(texture => texture.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(Rdr2Textures.Of).OfType<DictionaryTexture>(), Textures.Rdr2TextureSource.Instance) : null,

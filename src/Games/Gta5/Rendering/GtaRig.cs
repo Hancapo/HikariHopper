@@ -18,23 +18,6 @@ internal static class GtaRig
         if (models.Count == 0 || models[0].Drawable.Skeleton is not { Bones.Count: > 0 } skeleton)
             return null;
         Matrix4x4[] rest = skeleton.DeriveAbsoluteTransforms();
-        var slots = new List<RigSlot>();
-        // A bone's slot for what is bound whole to it, which rests where the bone does; and for what is skinned, which the
-        // file keeps its own inverse for.
-        var rigid = new Dictionary<int, int>();
-        var skinned = new Dictionary<int, int>();
-        int Slot(Dictionary<int, int> of, int bone, Func<int, Matrix4x4?> inverse)
-        {
-            if (of.TryGetValue(bone, out int known))
-                return known;
-            int slot = -1;
-            if ((uint)bone < (uint)rest.Length && inverse(bone) is { } back)
-            {
-                slot = slots.Count;
-                slots.Add(new RigSlot(bone, back));
-            }
-            return of[bone] = slot;
-        }
         Matrix4x4? Back(int bone) => Matrix4x4.Invert(rest[bone], out Matrix4x4 back) ? back : null;
         Matrix4x4? Bind(int bone)
         {
@@ -46,8 +29,8 @@ internal static class GtaRig
             return back;
         }
 
-        var runs = new List<RigRun>();
-        var influences = new List<RigInfluence>();
+        // What is bound whole to a bone rests where the bone does; what is skinned, the file keeps an inverse of its own for.
+        var rig = new SceneRigBuilder(models[0].Name, [.. skeleton.Bones.Select(bone => new RigBone(bone.ParentIndex, bone.Tag, bone.Translation, bone.Rotation, bone.Scale))], Back, Bind);
         foreach (var (geometry, binding, index, first) in placed)
         {
             SceneModel model = models[index];
@@ -55,30 +38,24 @@ internal static class GtaRig
                 continue;
             if (model.Bone >= 0 || binding.HasSkin == 0)
             {
-                if (Slot(rigid, model.Bone >= 0 ? model.Bone : binding.BoneIndex, Back) is >= 0 and var slot)
-                    runs.Add(new RigRun(first, geometry.Vertices.Count, slot));
+                rig.Bound(model.Bone >= 0 ? model.Bone : binding.BoneIndex, first, geometry.Vertices.Count);
                 continue;
             }
             if (!geometry.Vertices.Layout.TryFind(VertexSemantic.BlendIndices, out VertexElement table) || !geometry.Vertices.Layout.TryFind(VertexSemantic.BlendWeights, out _))
                 continue;
-            runs.Add(new RigRun(first, geometry.Vertices.Count, -1, influences.Count));
             // Indices are kept as bytes, read back as they are or over 255.
             float scale = table.Format == VertexElementFormat.UNorm8x4 ? 255 : 1;
             int Of(float entry)
             {
                 int at = (int)MathF.Round(entry * scale);
-                int bone = geometry.BoneIndices.Count == 0 ? at : (uint)at < (uint)geometry.BoneIndices.Count ? geometry.BoneIndices[at] : 0;
-                return Math.Max(0, Slot(skinned, bone, Bind));
+                return geometry.BoneIndices.Count == 0 ? at : (uint)at < (uint)geometry.BoneIndices.Count ? geometry.BoneIndices[at] : 0;
             }
-            for (int i = 0; i < geometry.Vertices.Count; i++)
+            rig.Skinned(first, geometry.Vertices.Count, i =>
             {
-                Vector4 entries = geometry.Vertices.ReadElement(i, VertexSemantic.BlendIndices), weights = geometry.Vertices.ReadElement(i, VertexSemantic.BlendWeights);
-                float sum = weights.X + weights.Y + weights.Z + weights.W;
-                influences.Add(new RigInfluence(Of(entries.X), Of(entries.Y), Of(entries.Z), Of(entries.W), sum > 0 ? weights / sum : Vector4.UnitX));
-            }
+                Vector4 entries = geometry.Vertices.ReadElement(i, VertexSemantic.BlendIndices);
+                return (Of(entries.X), Of(entries.Y), Of(entries.Z), Of(entries.W), geometry.Vertices.ReadElement(i, VertexSemantic.BlendWeights));
+            });
         }
-        return runs.Count == 0 || slots.Count == 0 ? null : new SceneRig(models[0].Name,
-            [.. skeleton.Bones.Select(bone => new RigBone(bone.ParentIndex, bone.Tag, bone.Translation, bone.Rotation, bone.Scale))],
-            [.. slots], [.. runs], [.. influences]);
+        return rig.Build();
     }
 }

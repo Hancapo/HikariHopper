@@ -36,7 +36,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     private GtaWorldIndex(string root, int mapCount, WorldLodGraph lod, GameInstallation game, Dictionary<WorldEntityId, Vector2> ambients,
         Dictionary<WorldEntityId, (int Set, int Entity)> interiorEntities, GtaWorldWater water, VisualSettings? visuals, GameClouds? clouds,
         Rendering.TimecycleZones? zones, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> scales, IReadOnlyList<WorldLevel> levels,
-        IReadOnlyList<WorldObject> objects, GtaInteriors? rooms, IReadOnlyDictionary<WorldAssetKey, GtaMovingObject> moving, string fingerprint)
+        IReadOnlyList<WorldObject> objects, GtaInteriors? rooms, IReadOnlyDictionary<WorldAssetKey, WorldMovingObject> moving, string fingerprint)
         : base(root, mapCount, lod)
     {
         (Game, this.ambients, this.interiorEntities, this.water, this.visuals, this.clouds, TimecycleZones, this.scales, Levels, Objects, this.rooms, this.moving, Fingerprint) =
@@ -51,7 +51,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     private readonly HashSet<WorldAssetKey> trees = [];
 
     // The models of the objects the game animates by itself.
-    private readonly IReadOnlyDictionary<WorldAssetKey, GtaMovingObject> moving;
+    private readonly IReadOnlyDictionary<WorldAssetKey, WorldMovingObject> moving;
 
     // The ambient scales the maps give their entities whose archetypes take them, where they aren't left to the place.
     private readonly Dictionary<WorldEntityId, (byte Natural, byte Artificial)> scales;
@@ -337,7 +337,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     private SceneAnimation? AnimationOf(WorldAssetKey key)
     {
         GtaProjectAssets? project = Own;
-        if (project?.Moving.TryGetValue(key, out GtaMovingObject own) is not true && !moving.TryGetValue(key, out own))
+        if (project?.Moving.TryGetValue(key, out WorldMovingObject own) is not true && !moving.TryGetValue(key, out own))
             return null;
         try
         {
@@ -351,8 +351,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                         return null;
                     clips = file.ReadStandalone();
                 }
-            return GtaAnimation.Read(clips, Games.Gta5.Gta5Game.TargetOf(GameSettings.GameEditionForPath(Root)), own.Name) is { } all
-                ? all with { Bones = own.Bones ? all.Bones : null, Textures = own.Textures ? all.Textures : [] } : null;
+            return GtaAnimation.Read(clips, Games.Gta5.Gta5Game.TargetOf(GameSettings.GameEditionForPath(Root)), own.Name) is { } all ? own.Of(all) : null;
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {
@@ -1029,7 +1028,7 @@ internal static class GtaWorldCatalog
 {
     public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, Vector2> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
         TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales, WorldObject[] Objects,
-        (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) Rooms, Dictionary<WorldAssetKey, GtaMovingObject> Moving)
+        (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) Rooms, Dictionary<WorldAssetKey, WorldMovingObject> Moving)
         Load(GameFileSystem files, IReadOnlySet<Hash32> replaced, GameTimecycle? timecycle, Action<WorldProgress> report, CancellationToken cancellation)
     {
         var ambients = new Dictionary<WorldEntityId, Vector2>();
@@ -1157,9 +1156,9 @@ internal static class GtaWorldCatalog
     }
 
     /// <summary>The models of the archetypes the game animates by itself; the first's, where several have one.</summary>
-    internal static Dictionary<WorldAssetKey, GtaMovingObject> Moving(IEnumerable<GtaArchetype> archetypes)
+    internal static Dictionary<WorldAssetKey, WorldMovingObject> Moving(IEnumerable<GtaArchetype> archetypes)
     {
-        var moving = new Dictionary<WorldAssetKey, GtaMovingObject>();
+        var moving = new Dictionary<WorldAssetKey, WorldMovingObject>();
         foreach (GtaArchetype archetype in archetypes)
             if (archetype.Moves is { } own)
                 moving.TryAdd(archetype.Asset, own);
@@ -1462,7 +1461,7 @@ internal static class GtaWorldCache
     public static void Write(string path, string fingerprint, int maps, IReadOnlyList<WorldLodNode> nodes, IReadOnlyDictionary<WorldEntityId, Vector2> ambients,
         IReadOnlyDictionary<WorldEntityId, (int Set, int Entity)> interiors, IReadOnlyList<TimecycleBox> boxes,
         IReadOnlyDictionary<WorldEntityId, (byte Natural, byte Artificial)> scales, IReadOnlyList<WorldObject> objects,
-        (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) rooms = default, IReadOnlyDictionary<WorldAssetKey, GtaMovingObject>? moving = null)
+        (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) rooms = default, IReadOnlyDictionary<WorldAssetKey, WorldMovingObject>? moving = null)
     {
         string temporary = path + ".tmp";
         using (var writer = new BinaryWriter(File.Create(temporary)))
@@ -1616,7 +1615,7 @@ internal static class GtaWorldCache
                 Write(writer, t.Translation);
             }
             writer.Write(moving?.Count ?? 0);
-            foreach (var (model, own) in moving ?? new Dictionary<WorldAssetKey, GtaMovingObject>())
+            foreach (var (model, own) in moving ?? new Dictionary<WorldAssetKey, WorldMovingObject>())
             {
                 Write(writer, model);
                 writer.Write(own.Name);
@@ -1650,7 +1649,7 @@ internal static class GtaWorldCache
     /// <summary>The cached index; null when there's none for the game as it is, or it can't be read.</summary>
     public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, Vector2> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
         TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales, WorldObject[] Objects,
-        (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) Rooms, Dictionary<WorldAssetKey, GtaMovingObject> Moving)? Read(
+        (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) Rooms, Dictionary<WorldAssetKey, WorldMovingObject> Moving)? Read(
         string path, string fingerprint)
     {
         try
@@ -1764,9 +1763,9 @@ internal static class GtaWorldCache
                 Vector3 x = Read(reader), y = Read(reader), z = Read(reader), at = Read(reader);
                 placedInteriors[i] = new GtaPlacedInterior(shape, new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1));
             }
-            var moving = new Dictionary<WorldAssetKey, GtaMovingObject>();
+            var moving = new Dictionary<WorldAssetKey, WorldMovingObject>();
             for (int i = reader.ReadInt32(); i > 0; i--)
-                moving[ReadAsset(reader)] = new GtaMovingObject(reader.ReadUInt32(), reader.ReadUInt32(), reader.ReadBoolean(), reader.ReadBoolean());
+                moving[ReadAsset(reader)] = new WorldMovingObject(reader.ReadUInt32(), reader.ReadUInt32(), reader.ReadBoolean(), reader.ReadBoolean());
             return (maps, nodes, ambients, interiors, boxes, scales, objects, (shapes, placedInteriors), moving);
         }
         catch (Exception error) when (error is IOException or EndOfStreamException or UnauthorizedAccessException or ArgumentException or IndexOutOfRangeException)

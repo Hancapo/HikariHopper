@@ -42,6 +42,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 #### Red Dead Redemption 2
 
 - Furnished the world’s buildings: saloons, stores, hotels and homes have everything that’s in them, lit as rooms by their own lamps and what comes in through the windows. ([#628](https://github.com/Hancapo/HikariHopper/pull/628))
+- Played objects’ animations (.ycd), in the world and when you open their model: waterfalls run, and Strawberry’s water wheel, windmills, ceiling fans and factory engines turn. The 3D viewer has the same bar as in GTA V to pause them and drag through them. ([#695](https://github.com/Hancapo/HikariHopper/pull/695))
 
 #### The Witness
 
