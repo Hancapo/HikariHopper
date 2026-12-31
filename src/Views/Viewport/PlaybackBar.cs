@@ -93,10 +93,10 @@ internal sealed class PlaybackBar : Border
         set
         {
             motion = value;
-            Track.Duration = value?.Clip.Duration ?? 0;
-            length.Text = value is null ? "" : string.Create(CultureInfo.InvariantCulture, $" / {value.Clip.Duration:0.0} s");
+            Track.Duration = value?.Duration ?? 0;
+            length.Text = value is null ? "" : string.Create(CultureInfo.InvariantCulture, $" / {value.Duration:0.0} s");
             // As wide at its end as at its start: what's beside it stays where it is.
-            now.MinWidth = Width(string.Create(CultureInfo.InvariantCulture, $"{value?.Clip.Duration ?? 0:0.0}"));
+            now.MinWidth = Width(string.Create(CultureInfo.InvariantCulture, $"{value?.Duration ?? 0:0.0}"));
             Refresh();
         }
     }

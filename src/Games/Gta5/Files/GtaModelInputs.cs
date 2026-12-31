@@ -18,18 +18,18 @@ internal static class GtaModelInputs
         Dictionaries = Rendering.GtaModelFormat.Instance.IsDrawable(modelName) ? Dictionaries(game, modelName) : null,
         Holding = Holding(game, gamePath),
         Paints = modelName.EndsWith(".yft", StringComparison.OrdinalIgnoreCase) ? GameTextures.ForGame(game).PaintsFor(modelName) : null,
-        Clip = modelName.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase) || modelName.EndsWith(".yft", StringComparison.OrdinalIgnoreCase) ? ClipOf(game, modelName) : null,
+        Animation = modelName.EndsWith(".ydr", StringComparison.OrdinalIgnoreCase) || modelName.EndsWith(".yft", StringComparison.OrdinalIgnoreCase) ? AnimationOf(game, modelName) : null,
         Sky = SkyOf(game),
     };
 
-    /// <summary>The clip the game plays on an object, which its archetype names the dictionary of; none for one without, or that can't be read.</summary>
-    private static async Task<HikariHopper.Rendering.Animation.SceneClip?> ClipOf(LoadedGame game, string modelName)
+    /// <summary>How the game animates an object, whose archetype names the dictionary of its clips; none for one without, or that can't be read.</summary>
+    private static async Task<HikariHopper.Rendering.Animation.SceneAnimation?> AnimationOf(LoadedGame game, string modelName)
     {
         if (await GameTextures.ForGame(game).ClipsFor(modelName).ConfigureAwait(false) is not { } path)
             return null;
         try
         {
-            return Rendering.GtaClip.Read(GameFiles.Read(game, path), game.Target, Path.GetFileNameWithoutExtension(modelName));
+            return Rendering.GtaAnimation.Read(GameFiles.Read(game, path), game.Target, new CommonFury.Hashing.Hash32(Path.GetFileNameWithoutExtension(modelName)).Value);
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))
         {

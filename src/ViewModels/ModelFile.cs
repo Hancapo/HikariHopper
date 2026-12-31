@@ -43,7 +43,7 @@ public sealed record ModelFile(string Name, byte[] Data)
     internal Task<CarPaints?>? GamePaints { get; init; }
 
     /// <summary>The animation the game has for the model; none outside a game.</summary>
-    internal Task<Rendering.Animation.SceneClip?>? GameClip { get; init; }
+    internal Task<Rendering.Animation.SceneAnimation?>? GameAnimation { get; init; }
 
     /// <summary>Where the viewer saves the file once it is changed; none for one it can't save.</summary>
     internal SaveTarget? SaveTarget { get; init; }

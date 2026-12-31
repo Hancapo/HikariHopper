@@ -36,7 +36,7 @@ public sealed class GameTextures
     // streaming changes are run.
     // 9: a dictionary name in two archives at the same rank is the copy in the archive the game's level registers.
     // 10: the high-definition dictionaries the manifests bind to models and dictionaries, and each dictionary's +hi one.
-    private const int FormatVersion = 11;
+    private const int FormatVersion = 12;
 
     /// <summary>
     /// Where the RPFs the game doesn't mount itself start to rank: over every file of the game (its DLC packs rank from
@@ -257,7 +257,7 @@ public sealed class GameTextures
     }
 
     /// <summary>
-    /// The clip dictionary (.ycd) <paramref name="modelName"/>'s archetype animates its bones from, as a path from the game
+    /// The clip dictionary (.ycd) <paramref name="modelName"/>'s archetype animates its bones and textures from, as a path from the game
     /// folder, RPFs included; none when it has none, or the tables couldn't be made.
     /// </summary>
     public async Task<string?> ClipsFor(string modelName)
@@ -484,6 +484,9 @@ public sealed class GameTextures
                 .. high.Concat(order).Distinct().Where(hash => Files.ContainsKey(hash) && !ownHigh.Contains(hash)).Select(hash => Dictionary(hash))];
         }
 
+        private const FiveFury.Ytyp.ArchetypeFlags Animates =
+            FiveFury.Ytyp.ArchetypeFlags.HasAnim | FiveFury.Ytyp.ArchetypeFlags.HasUvAnim | FiveFury.Ytyp.ArchetypeFlags.AutostartAnim;
+
         private static readonly uint MapDetail = new Hash32("mapdetail").Value;
         private static readonly uint PedResident = new Hash32("comp_peds_generic").Value;
 
@@ -538,10 +541,10 @@ public sealed class GameTextures
                     tables.Models[model.Value] = declared;
                     dictionaries.UnionWith(declared);
                 }
-            // The objects whose archetypes animate their bones, and from where: each clip has its object's name.
+            // The objects whose archetypes animate their bones or their textures, and from where: each clip has its object's name.
             foreach (GameFileType type in new[] { GameFileType.Ydr, GameFileType.Yft })
                 foreach (Hash32 model in files.EnumerateFiles(type).Select(file => file.NameHash).Distinct())
-                    if (cache.AssetTextures.ForArchetype(model).FirstOrDefault(value => value.ModelType == type && (value.Flags & (FiveFury.Ytyp.ArchetypeFlags.HasAnim | FiveFury.Ytyp.ArchetypeFlags.AutostartAnim)) != 0) is { } moving
+                    if (cache.AssetTextures.ForArchetype(model).FirstOrDefault(value => value.ModelType == type && (value.Flags & Animates) != 0) is { } moving
                         && files.ResolveRegistered(moving.ClipDictionary, GameFileType.Ycd) is { } clips && GamePath(root, clips.SourcePath) is { } path)
                         tables.Clips[model.Value] = path;
             // A vehicle's mod parts, which no archetype names: the game streams them with the vehicle's dictionary, and

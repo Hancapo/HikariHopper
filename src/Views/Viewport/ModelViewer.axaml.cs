@@ -1788,7 +1788,7 @@ public partial class ModelViewer : UserControl
         ShowPaint();
         if (asked is not null && !paintedNow)
             PaintsAdded = PaintWhenReady(asked);
-        if (content?.Surfaces is not null && file.GameClip is { } moves)
+        if (content?.Surfaces is not null && file.GameAnimation is { } moves)
             AnimationAdded = AddAnimation(moves);
         if (started)
             StatusText.Text = Location;
