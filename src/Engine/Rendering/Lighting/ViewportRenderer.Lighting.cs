@@ -534,8 +534,8 @@ internal sealed unsafe partial class ViewportRenderer
         shadowMap?.Destroy();
         shadowMap = device.CreateTexture(new TextureDescriptor
         {
-            // Read back by the tests too.
-            Usage = TextureUsage.RenderAttachment | TextureUsage.TextureBinding | TextureUsage.CopySrc,
+            // Read back by the tests too; a world's casters that stay still are copied into it.
+            Usage = TextureUsage.RenderAttachment | TextureUsage.TextureBinding | TextureUsage.CopySrc | TextureUsage.CopyDst,
             Dimension = TextureDimension.D2,
             Size = new Extent3D((uint)ShadowResolution, (uint)ShadowResolution, ShadowCascades),
             Format = DepthFormat,

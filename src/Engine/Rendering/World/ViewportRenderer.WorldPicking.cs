@@ -350,8 +350,8 @@ internal sealed unsafe partial class ViewportRenderer
             int row = asset.Placements.FindIndex(slot.First, slot.Count, placement => placement.Instance == pick.Instance);
             if (row < 0)
                 continue;
-            // Its cloth as it hangs, when that moves.
-            if (asset.Cloth?.Copies.GetValueOrDefault((pick.Node, pick.Instance)) is { Drawn.Listed: true } copy)
+            // As it stands now, when it moves on its own.
+            if (asset.Copies?.GetValueOrDefault((pick.Node, pick.Instance)) is { Drawn.Listed: true } copy)
                 asset = copy.Drawn;
             Vector3 center = pick.Instance >= 0 ? pick.Node.Instances[pick.Instance].Center : pick.Node.Center;
             pickedDraws.Add((asset, asset.Level(Vector3.DistanceSquared(center, Camera.Eye), pick.Node.LevelReach), (uint)row));

@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using CommonFury.Numerics;
 using HikariHopper.Core;
+using HikariHopper.Rendering.Animation;
 using HikariHopper.Rendering.Cloth;
 using HikariHopper.Rendering.World;
 using HikariHopper.Gpu;
@@ -42,11 +43,15 @@ internal sealed unsafe partial class ViewportRenderer
             Placements = [];
             if (source.Scene.Cloth is { Moves: true } sheet && source.Layout.Vertices.Length > 0)
                 Cloth = new WorldCloth(sheet, source.Layout.Vertices, source.Scene.Origin);
+            (Motion, MovesFor, Spread) = (source.Motion(), source.Animation?.Bones?.Duration ?? 0, Math.Max(source.Spread, Cloth?.Sheet.Spread ?? 0));
+            MovesWithin = source.MovesWithin;
+            Varies = MovesFor > 0 ? source.Animation!.Varies : null;
+            Copies = Cloth is null && Varies is null ? null : new(SamePlacement.Instance);
         }
 
         /// <summary>
-        /// One placement of an asset drawn with vertices of its own, as its cloth hangs (ViewportRenderer.Cloth.cs): the
-        /// rest of what it draws with is the asset's.
+        /// One placement of an asset drawn with vertices of its own (ViewportRenderer.WorldCopies.cs): the rest of what it
+        /// draws with is the asset's.
         /// </summary>
         internal WorldGpuAsset(WorldGpuAsset whole)
         {
@@ -57,10 +62,31 @@ internal sealed unsafe partial class ViewportRenderer
                 whole.CastsShadows, whole.SubSampled, whole.Id);
         }
 
-        // The asset a placement drawn on its own is of; null for an asset. And an asset's cloth, if it moves, with the
-        // placements drawn on their own for it.
+        // The asset a placement drawn on its own is of; null for an asset. And an asset's cloth, if it moves, and its
+        // placements drawn on their own; null for one that has none.
         internal readonly WorldGpuAsset? Whole;
         internal readonly WorldCloth? Cloth;
+
+        // Its vertices as its game's animation has them, for how long its bones' clip is (nought for one that only moves its
+        // textures), and how far past its placements' spheres it or its cloth goes.
+        internal VertexMotion<WorldVertex>? Motion { get; init; }
+
+        internal float MovesFor { get; init; }
+
+        // When its vertices were last written as its game animates it; null for not yet.
+        internal double? PosedAt { get; set; }
+
+        internal float Spread { get; init; }
+
+        // The box what its bones move stays in, in its own space.
+        internal CommonFury.Numerics.Aabb3 MovesWithin { get; }
+
+        // How its placements' paces differ, for one whose aren't all the same; and a placement's own: how many seconds of
+        // the clip go by in one, and how far into it, in seconds, it began.
+        internal readonly ClipVariation? Varies;
+        internal (float Rate, float Start) Pace { get; init; } = (1, 0);
+
+        internal readonly Dictionary<(WorldLodNode Node, int Instance), WorldCopy>? Copies;
 
         internal readonly WorldAssetKey Key;
         internal readonly WorldConnector[] Connectors;
@@ -251,6 +277,9 @@ internal sealed unsafe partial class ViewportRenderer
     private WorldSelection worldSelection = new([], []);
     private WorldGpuAsset?[] worldNodeAsset = [];
     private bool[] worldNodeCasts = [];
+
+    // The covered nodes whose assets move and cast: listed for every cascade, which can cast them again at any time.
+    private readonly List<int> worldNodesMoving = [];
     // How far each covered node's cloth can blow out of its sphere; nought for most.
     private float[] worldNodeSpread = [];
     // Each covered node's first row in its asset's storage: its placements' rows follow, as its entries do.
@@ -654,6 +683,9 @@ internal sealed unsafe partial class ViewportRenderer
         set => worldCull.Ambient = value;
     }
 
+    /// <summary>What stands in for a placement from farthest, whose place the pace it moves at is by; itself without.</summary>
+    public Func<WorldLodNode, WorldLodNode>? WorldRoot { get; set; }
+
     /// <summary>Each placement's ambient scales, natural and artificial, taken as it's first prepared; whole without.</summary>
     public Func<WorldLodNode, Vector2>? WorldAmbientScale
     {
@@ -800,7 +832,7 @@ internal sealed unsafe partial class ViewportRenderer
         worldWaterDraws.Clear();
         worldRiverFoamDraws.Clear();
         worldShoreFoamDraws.Clear();
-        worldClothPages?.Clear();
+        worldCopyPages?.Clear();
         WorldWind = ClothWind.Heading * ClothWind.Breeze;
         worldPicks = [];
         WorldDrawnCount = 0;
@@ -859,7 +891,7 @@ internal sealed unsafe partial class ViewportRenderer
             listedAssets.Remove(asset);
         }
         ReleaseWorldMemory(asset.MemoryCost);
-        ForgetClothCopies(asset);
+        ForgetCopies(asset);
         // Its groups' descriptors go back with it: left to the finalizers, which wait for a collection, a long flight
         // used up every one the GPU has.
         asset.SourceGroup?.Dispose();
@@ -1200,6 +1232,7 @@ internal sealed unsafe partial class ViewportRenderer
             UpdateWorldSources();
         Vector3 eye = Camera.Eye, forward = Camera.Forward;
         var view = (eye, forward, Camera.TanHalf, width, height, key.Direction, shadows);
+        bool rest = !worldVisibilityDirty && worldView == view;
         // A cascade due without its casters' lists forces an update that culls it.
         for (int c = 0; c < WorldShadowCascades.Count; c++)
             if (shadows && shadowRenderNow[c] && !cascadeListsValid[c])
@@ -1224,12 +1257,15 @@ internal sealed unsafe partial class ViewportRenderer
                 worldNodeCasts = new bool[set.Nodes.Length];
                 worldNodeSpread = new float[set.Nodes.Length];
             }
+            worldNodesMoving.Clear();
             for (int n = 0; n < set.Nodes.Length; n++)
             {
                 WorldGpuAsset? resident = worldAssets.GetValueOrDefault(set.Nodes[n].Asset);
                 worldNodeAsset[n] = resident;
                 worldNodeCasts[n] = resident is { CastsShadows: true };
-                worldNodeSpread[n] = resident?.Cloth?.Sheet.Spread ?? 0;
+                worldNodeSpread[n] = resident?.Spread ?? 0;
+                if (resident is { CastsShadows: true, MovesFor: > 0 })
+                    worldNodesMoving.Add(n);
             }
             // Past the coverage's nodes, a bigger coverage's assets would stay in memory through this array once let go.
             Array.Clear(worldNodeAsset, set.Nodes.Length, worldNodeAsset.Length - set.Nodes.Length);
@@ -1239,10 +1275,11 @@ internal sealed unsafe partial class ViewportRenderer
         var frustum = new CameraFrustum(eye, forward, Camera.TanHalf, Aspect);
         // The camera's frustum and each cascade are volumes of their own, culled at once. Casters are culled against
         // their cascade's light volume, not the camera: what's behind or beside the view still shadows what's in it.
-        // Only the cascades rendered this frame are culled; the others hold no lists until they're due again.
+        // Only the cascades rendered this frame are culled; the others hold no lists until they're due again, unless the
+        // view is at rest: theirs are as good as they were. What moves is listed for them all.
         int volumes = shadows ? 1 + cascades.Length : 1;
         for (int c = 0; c < WorldShadowCascades.Count; c++)
-            cascadeListsValid[c] = shadows && shadowRenderNow[c];
+            cascadeListsValid[c] = shadows && (shadowRenderNow[c] || rest && cascadeListsValid[c]);
         // What's behind what the camera sees is worked out beside them, then taken out of the camera's.
         bool occluding = OcclusionCulling && hidingHeld >= 0;
         OcclusionView seen = OcclusionViewNow;
@@ -1256,7 +1293,11 @@ internal sealed unsafe partial class ViewportRenderer
             List<int> output = worldVisible[volume];
             output.Clear();
             if (volume > 0 && !cascadeListsValid[volume - 1])
+            {
+                foreach (int n in worldNodesMoving)
+                    Cast(n, cascades[volume - 1]);
                 return;
+            }
             for (int n = 0; n < set.Nodes.Length; n++)
             {
                 WorldLodNode node = set.Nodes[n];
@@ -1271,12 +1312,14 @@ internal sealed unsafe partial class ViewportRenderer
                         WorldCulling.Camera(set, set.First[n], set.Count[n], eye, frustum, output);
                 }
                 else
-                {
-                    ShadowCascade cascade = cascades[volume - 1];
-                    // What's fading out casts no longer: the models replacing it do.
-                    if (worldNodeCasts[n] && cascade.Intersects(set.Center[n] - eye, set.Radius[n]) && !worldFadingOut.ContainsKey(node))
-                        WorldCulling.Cascade(set, set.First[n], set.Count[n], eye, cascade, output);
-                }
+                    Cast(n, cascades[volume - 1]);
+            }
+
+            void Cast(int n, ShadowCascade cascade)
+            {
+                // What's fading out casts no longer: the models replacing it do.
+                if (worldNodeCasts[n] && worldNodeAsset[n]!.Capacity > 0 && set.Count[n] > 0 && cascade.Intersects(set.Center[n] - eye, set.Radius[n]) && !worldFadingOut.ContainsKey(set.Nodes[n]))
+                    WorldCulling.Cascade(set, set.First[n], set.Count[n], eye, cascade, output);
             }
         });
         if (occluding)
@@ -1295,7 +1338,7 @@ internal sealed unsafe partial class ViewportRenderer
             Array.Clear(asset.ShadowCount);
         }
         listedAssets.Clear();
-        clothCopiesListed = 0;
+        clothCopiesListed = motionCopiesListed = 0;
         Gather(worldVisible[0], -1);
         if (shadows)
             for (int c = 0; c < cascades.Length; c++)
@@ -1358,9 +1401,9 @@ internal sealed unsafe partial class ViewportRenderer
                 int node = set.Node[entry];
                 WorldGpuAsset asset = worldNodeAsset[node]!;
                 uint row = (uint)(worldNodeRow[node] + entry - set.First[node]);
-                if (asset.Cloth is not null)
-                    asset = ClothCopy(asset, set.Nodes[node], set.Instance[entry], row, set.R[entry],
-                        Vector3.Distance(new Vector3(set.X[entry], set.Y[entry], set.Z[entry]), eye), cascade >= 0) ?? asset;
+                if (asset.Copies is not null)
+                    asset = Copied(asset, set.Nodes[node], set.Instance[entry], row, set.R[entry],
+                        Vector3.Distance(new Vector3(set.X[entry], set.Y[entry], set.Z[entry]), eye), cascade >= 0);
                 if (!asset.Gathered)
                 {
                     asset.Gathered = true;

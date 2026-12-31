@@ -18,6 +18,7 @@ post/temporal-aa = Scene/scene.hlsl Post/temporal_aa.hlsl
 post/present = Post/present.hlsl
 
 world/shadow = World/world_instances.hlsl World/world_shadow.hlsl
+world/shadow-still = World/world_shadow_still.hlsl
 world/pick = Scene/scene.hlsl World/world_instances.hlsl World/world_pick.hlsl
 world/depth-tiles = World/world_depth_tiles.hlsl
 world/turn-dial = Scene/scene.hlsl World/turn_dial.hlsl

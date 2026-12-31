@@ -13,9 +13,9 @@ namespace HikariHopper.Rendering;
 // a draw's material from a list (Device.GroupsByDraw) draws the same one by one.
 internal sealed unsafe partial class ViewportRenderer
 {
-    // A pass's list of draws: the solid surfaces, the decals, then each cascade's casters.
-    private const int OpaquePass = 0, DecalPass = 1, ShadowPass = 2;
-    private const int WorldPassCount = ShadowPass + WorldShadowCascades.Count;
+    // A pass's list of draws: the solid surfaces, the decals, then each cascade's casters that stay still, and each one's that move.
+    private const int OpaquePass = 0, DecalPass = 1, ShadowPass = 2, MovingShadowPass = ShadowPass + WorldShadowCascades.Count;
+    private const int WorldPassCount = MovingShadowPass + WorldShadowCascades.Count;
 
     // One of an asset's draws in a kind of pass (every cascade's are the same): what it draws with, which of the asset's
     // levels of detail it is, and its command, but for the counts.
@@ -57,15 +57,19 @@ internal sealed unsafe partial class ViewportRenderer
     {
         if (pass < ShadowPass)
             return ((uint)asset.LodStart[level], (uint)asset.LodCount[level]);
-        int slot = (pass - ShadowPass) * WorldAsset.Lods + level;
+        int slot = CascadeOf(pass) * WorldAsset.Lods + level;
         return ((uint)asset.ShadowStart[slot], (uint)asset.ShadowCount[slot]);
     }
+
+    private static int CascadeOf(int pass) => (pass - ShadowPass) % WorldShadowCascades.Count;
 
     private static bool HasPassInstances(WorldGpuAsset asset, int pass)
     {
         if (pass < ShadowPass)
             return asset.Data.Count != 0;
-        int c = (pass - ShadowPass) * WorldAsset.Lods;
+        if (asset.MovesFor > 0 != pass >= MovingShadowPass)
+            return false;
+        int c = CascadeOf(pass) * WorldAsset.Lods;
         return (asset.ShadowCount[c] | asset.ShadowCount[c + 1] | asset.ShadowCount[c + 2] | asset.ShadowCount[c + 3]) != 0;
     }
 
@@ -75,8 +79,8 @@ internal sealed unsafe partial class ViewportRenderer
     {
         asset.Draws = null;
         worldVisibilityDirty |= asset.Listed;
-        if (asset.Cloth is { } cloth)
-            foreach (WorldClothCopy copy in cloth.Copies.Values)
+        if (asset.Copies is { } copies)
+            foreach (WorldCopy copy in copies.Values)
                 ForgetWorldDraws(copy.Drawn);
     }
 
@@ -139,8 +143,10 @@ internal sealed unsafe partial class ViewportRenderer
     private void ListWorldDraws()
     {
         worldRestless.Clear();
+        bool moving = false;
         foreach (WorldGpuAsset asset in listedAssets)
         {
+            moving |= asset.MovesFor > 0;
             if (asset.Draws is null)
                 WriteWorldDraws(asset);
             if (asset.Restless)
@@ -154,7 +160,10 @@ internal sealed unsafe partial class ViewportRenderer
             worldPipelineCounts = new int[worldPipelines.Count + 16];
         int total = 0;
         for (int pass = 0; pass < WorldPassCount; pass++)
-            total = ListPass(pass, total);
+            if (pass < MovingShadowPass || moving)
+                total = ListPass(pass, total);
+            else
+                worldRuns[pass].Clear();
         if (total == 0)
             return;
         if ((ulong)total > worldCommandCapacity)
@@ -407,7 +416,7 @@ internal sealed unsafe partial class ViewportRenderer
         if (worldInstanceLayout is null || listedAssets.Count == 0)
             return;
         bool shadow = which >= ShadowPass;
-        pass.SetBindGroup(0, shadow ? shadowGroups[which - ShadowPass] : sceneGroup);
+        pass.SetBindGroup(0, shadow ? shadowGroups[CascadeOf(which)] : sceneGroup);
         pass.SetBindGroup(2, shadow ? worldEmptyGroup! : lightGroup!);
         int drawn = 0;
         if (worldLists)
@@ -416,7 +425,7 @@ internal sealed unsafe partial class ViewportRenderer
                 return;
             foreach (Buffer page in VertexPages.All)
                 pass.Use(page, BufferUsage.Vertex);
-            if (worldClothPages is { } cloths)
+            if (worldCopyPages is { } cloths)
                 foreach (Buffer page in cloths.All)
                     pass.Use(page, BufferUsage.Vertex);
             foreach (Buffer page in IndexPages.All)

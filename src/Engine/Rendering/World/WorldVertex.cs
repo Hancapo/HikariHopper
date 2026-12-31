@@ -1,5 +1,7 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace HikariHopper.Rendering.World;
 
@@ -10,7 +12,7 @@ namespace HikariHopper.Rendering.World;
 /// 750 MB of GTA V's city.
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
-internal readonly struct WorldVertex
+internal readonly struct WorldVertex : Animation.IMovingVertex<WorldVertex>
 {
     public const int Size = 60;
 
@@ -36,6 +38,53 @@ internal readonly struct WorldVertex
         (normalX, normalY, normalZ) = ((Half)normal.X, (Half)normal.Y, (Half)normal.Z);
         (tangentX, tangentY, tangentZ) = ((Half)tangent.X, (Half)tangent.Y, (Half)tangent.Z);
     }
+
+    private WorldVertex(in WorldVertex vertex, Vector3 position, Vector128<ushort> normalAndTangent)
+    {
+        this = vertex;
+        this.position = position;
+        normalAndTangent.StoreUnsafe(ref Unsafe.As<Half, ushort>(ref normalX));
+    }
+
+    private WorldVertex(in WorldVertex vertex, Vector2 uv0)
+    {
+        this = vertex;
+        this.uv0 = uv0;
+    }
+
+    // An animated model's are all placed again each time it's posed, so their half floats are read and written four at once:
+    // one at a time, as Half converts, took most of it.
+    public WorldVertex Placed(in WorldVertex rest, in Matrix4x4 by)
+    {
+        (Vector4 x, Vector4 y, Vector4 z) = (by.X, by.Y, by.Z);
+        Vector4 at = x * rest.position.X + y * rest.position.Y + z * rest.position.Z + by.W;
+        Vector128<ushort> halves = Vector128.LoadUnsafe(in Unsafe.As<Half, ushort>(ref Unsafe.AsRef(in rest.normalX)));
+        Vector4 normal = Floats(Vector128.WidenLower(halves)), tangent = Floats(Vector128.WidenUpper(halves));
+        normal = x * normal.X + y * normal.Y + z * normal.Z;
+        tangent = (x * tangent.X + y * tangent.Y + z * tangent.Z) with { W = tangent.W };
+        return new(this, at.AsVector3(), Vector128.Narrow(Halves(normal), Halves(tangent)));
+    }
+
+    // A half float's bits are a float's thirteen places down, but for where their exponents begin: 2 to the 112th apart.
+    private const float HalfScale = 5.192296858534828e33f;
+
+    private static Vector4 Floats(Vector128<uint> halves)
+    {
+        Vector128<uint> size = ((halves & Vector128.Create(0x7fffu)) << 13), sign = (halves & Vector128.Create(0x8000u)) << 16;
+        return ((size.AsSingle() * HalfScale).AsUInt32() | sign).AsSingle().AsVector4();
+    }
+
+    // To the nearest.
+    private static Vector128<uint> Halves(Vector4 floats)
+    {
+        Vector128<uint> bits = floats.AsVector128().AsUInt32(), sign = bits & Vector128.Create(0x80000000u);
+        Vector128<uint> size = ((bits ^ sign).AsSingle() * (1 / HalfScale)).AsUInt32();
+        return (size + Vector128.Create(0x1000u)) >> 13 | sign >> 16;
+    }
+
+    public WorldVertex Shifted(in WorldVertex rest, in Animation.TextureShift shift) => new(this, shift.Of(rest.uv0));
+
+    public Vector2 Uv0 => uv0;
 
     /// <summary>The vertex elsewhere, facing another way, the rest of it as it is.</summary>
     public WorldVertex Moved(Vector3 position, Vector3 normal, Vector3 tangent) => new(this, position, normal, tangent);

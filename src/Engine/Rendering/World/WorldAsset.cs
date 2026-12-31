@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using HikariHopper.Rendering.Animation;
 using HikariHopper.Textures;
 
 namespace HikariHopper.Rendering.World;
@@ -13,11 +14,11 @@ internal sealed class WorldAsset
 {
     /// <summary>
     /// An asset made ready from its scene by its game: each level's switch distance
-    /// (unlimited where it's none), the bones its lights are on, and what its textures hold, the dictionaries' shared with
-    /// other assets.
+    /// (unlimited where it's none), the bones its lights are on, what its textures hold, the dictionaries' shared with
+    /// other assets, and what its game animates it with.
     /// </summary>
     internal WorldAsset(WorldAssetKey key, DrawableScene scene, float[] lodDistances, WorldLightBones lightBones,
-        Func<DictionaryTexture, WorldTextureId?>? identify = null)
+        Func<DictionaryTexture, WorldTextureId?>? identify = null, SceneAnimation? animation = null)
     {
         Key = key;
         Scene = scene;
@@ -33,6 +34,8 @@ internal sealed class WorldAsset
         if (LodMask == 0)
             LodMask = 1;
         Layout = WorldLayout.Of(scene);
+        Animation = Layout.Vertices.Length == 0 ? null : animation?.For(scene);
+        (Spread, MovesWithin) = Animation?.Bones is null ? (0, CommonFury.Numerics.Aabb3.Empty) : Motion()!.Reach(scene.Origin);
         // The textures that go up with it: those its drawn surfaces bind, each by what it is.
         var ids = new Dictionary<DictionaryTexture, object>(ReferenceEqualityComparer.Instance);
         foreach (var (_, material) in Layout.Kept)
@@ -64,6 +67,18 @@ internal sealed class WorldAsset
     /// in one pass, the back faces lit with the front's normals.
     /// </summary>
     public bool Tree { get; init; }
+
+    /// <summary>How its game animates it wherever it's placed, what of it moves something; null for most.</summary>
+    public SceneAnimation? Animation { get; }
+
+    /// <summary>How much farther than where it rests its animation takes it, at most, in metres.</summary>
+    public float Spread { get; }
+
+    /// <summary>The box what its bones move stays in, in its own space; empty for one whose bones stay still.</summary>
+    public CommonFury.Numerics.Aabb3 MovesWithin { get; }
+
+    /// <summary>Its vertices as its animation has them, for what draws it to write over its own; null for one that stays still.</summary>
+    public VertexMotion<WorldVertex>? Motion() => Animation is null ? null : new(Scene, Animation, Layout.Vertices, Vector3.Zero);
 
     /// <summary>
     /// Its parts and their materials; its vertices are <see cref="Layout"/>'s, moved there into the asset's own space

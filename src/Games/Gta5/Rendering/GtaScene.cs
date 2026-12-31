@@ -41,9 +41,10 @@ internal static class GtaScene
     /// as does one using another's (a fragment's wheel, its main drawable's). A fragment's collision is its physics',
     /// <paramref name="physics"/>, and its lights its own, <paramref name="fragmentLights"/>. The world's don't have what
     /// the model viewer alone draws over them. Those of a file of a known edition, <paramref name="target"/>, can be changed.
+    /// A world's follow their bones only when the game <paramref name="moves"/> them.
     /// </summary>
     public static DrawableScene Build(IReadOnlyList<SceneModel> models, TextureLookup lookup, FiveFury.Yft.PhysicsLod? physics = null,
-        IReadOnlyList<DrawableLight>? fragmentLights = null, bool viewer = true, FiveFury.GameTarget? target = null)
+        IReadOnlyList<DrawableLight>? fragmentLights = null, bool viewer = true, FiveFury.GameTarget? target = null, bool moves = false)
     {
         var own = new Dictionary<string, DictionaryTexture>(StringComparer.OrdinalIgnoreCase);
         foreach (TextureDictionary dictionary in models.Select(m => m.Drawable.TextureDictionary).OfType<TextureDictionary>())
@@ -208,7 +209,7 @@ internal static class GtaScene
             LightCoronas = DrawableLights.CoronasOf(models, fragmentLights),
             LightRules = DrawableLights.RulesOf(models, fragmentLights, lookup),
             Cloth = cloth.Sheet,
-            Rig = viewer ? new(() => GtaRig.Of(models, bound)) : null,
+            Rig = viewer ? new(() => GtaRig.Of(models, bound)) : moves ? new(GtaRig.Of(models, bound)) : null,
             Materials = materials,
             Diagnostics = diagnostics,
         };

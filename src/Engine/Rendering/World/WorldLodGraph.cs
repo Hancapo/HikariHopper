@@ -149,6 +149,23 @@ internal sealed class WorldLodGraph
                 yield return nodes[i];
     }
 
+    /// <summary>The placement that stands in for one from farthest: its parent's parent, as far as they go; itself without any.</summary>
+    public WorldLodNode RootOf(WorldLodNode node)
+    {
+        if (!byMap.Value.Runs.TryGetValue(node.Id.Map, out var runs))
+            return node;
+        foreach (var (first, end) in runs)
+            for (int i = first; i < end; i++)
+                if (nodes[i].Id == node.Id)
+                {
+                    // One that goes round in a circle ends.
+                    for (int step = 0; step < 16 && graph.Parents[i] >= 0; step++)
+                        i = graph.Parents[i];
+                    return nodes[i];
+                }
+        return node;
+    }
+
     /// <summary>Whether a map has placements that stand in for another map's from afar.</summary>
     public bool StandsIn(uint map) => byMap.Value.StandingIn.Contains(map);
 
