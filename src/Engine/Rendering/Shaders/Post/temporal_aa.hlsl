@@ -13,7 +13,8 @@
 //   - How much of it's kept: by the frame's time over the time the game gives it to settle, longer far away, and nearly
 //     all of it where the history and this frame's luminance differ a lot, which holds a flickering pixel still. Less
 //     while it moves, and where the history was of something at another distance; none past the frame's edge.
-// Water moves, so it settles sooner and isn't weighed; it marks its pixels in the HDR passes' second target.
+// Water moves, so it settles sooner and isn't weighed; it marks its pixels in the HDR passes' second target. So does grass,
+// which sways, less: it's only not held as still as the rest of the world.
 // Then fs_temporal_sharpen, from the history back into the HDR target: what the blending softened comes back, as far as the
 // pixels around leave room for it, so nothing rings. The history itself stays unsharpened.
 // Scene comes from Scene/scene.hlsl.
@@ -148,7 +149,10 @@ float4 fs_temporal(float4 position : SV_Position) : SV_Target0
 {
     int2 pixel = (int2)position.xy;
     float2 uv = position.xy * temporal.size.zw;
-    bool water = moving.Load(int3(pixel, 0)) > 0.5;
+    float marked = moving.Load(int3(pixel, 0));
+    bool water = marked > 0.5;
+    // Grass sways a little: what's kept for a view that stands still would smear it.
+    bool sways = !water && marked > 0.2;
     float exposure = exp2(frame_mean.Load<float>(1 * 4));
     // Water's colours count as they are.
     float weigh = (water ? 0.0 : exposure);
@@ -210,21 +214,22 @@ float4 fs_temporal(float4 position : SV_Position) : SV_Target0
         travelled = max(travelled, moved_by(uv, pixel_before(uv, then_away).xy));
     }
     float moves = saturate(travelled);
+    float unsteady = saturate(moves * 4.0 + (sways ? 1.0 : 0.0));
     kept = min(kept, lerp(1.0, temporal.weights[2].w, moves));
     if (!water) {
-        kept = max(kept, temporal.still.x * saturate(1.0 - moves * 4.0));
+        kept = max(kept, temporal.still.x * (1.0 - unsteady));
     }
 
     // The history clipped to this frame's pixels, towards their mean.
     float3 deviation = sqrt(abs(squares - mean * mean)) 
-        * (water ? temporal.variance.y : temporal.variance.x * lerp(temporal.still.y, 1.0, saturate(moves * 4.0)));
+        * (water ? temporal.variance.y : temporal.variance.x * lerp(temporal.still.y, 1.0, unsteady));
     float3 off = history - mean;
     float3 ratio = abs(off) / max(deviation, (float3)1.0e-7);
     float over = max(ratio.x, max(ratio.y, ratio.z));
     float3 clipped = (over > 1.0 ? mean + off / over : history);
     // A twig thinner than a pixel is missed by most of the frames: a still view lets go of it slowly, or it flickers.
     if (!water) {
-        clipped = lerp(history, clipped, lerp(temporal.still.z, 1.0, saturate(moves * 4.0)));
+        clipped = lerp(history, clipped, lerp(temporal.still.z, 1.0, unsteady));
     }
 
     // Of something else, seen through leaves as often as uncovered: half of it, which is within this frame's pixels by now.

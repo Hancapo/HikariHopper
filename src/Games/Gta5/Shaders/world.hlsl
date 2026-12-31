@@ -34,10 +34,10 @@ SurfaceOutput vs_surface_world(SurfaceInput original, uint source_index : LOC8)
         output.tint = tint.rgb;
         output.tint_alpha = tint.a;
     }
-    // A plant's colour over its diffuse, and its occlusion as its natural ambient (grass_batch's vertex colours are its
-    // wind's, not light).
+    // The stones strewn among the grass (normal_spec_batch): a batch's colour over their diffuse as far as the second
+    // vertex colour's red goes, and its occlusion as their natural ambient.
     if (is_grass(instance)) {
-        output.tint = float3(instance.n0.w, instance.n1.w, instance.n2.w);
+        output.tint = lerp((float3)1.0, float3(instance.n0.w, instance.n1.w, instance.n2.w), original.colour1.r);
         output.colour0 = float4(instance.n3.w, 0.0, 0.0, 1.0);
     }
     output.room = instance_room(instance);

@@ -176,7 +176,8 @@ public sealed class WorldCullingTests
         Assert.Equal(1, set.Count[1]);
         Assert.Equal(5, set.X[1]);
         Assert.Equal(1, set.R[1]);
-        Assert.Equal(101f * 101f, set.Reach2[1]);
+        // As far as it's drawn before it has shrunk away.
+        Assert.Equal(91f * 91f, set.Reach2[1]);
         Assert.Equal(grass.Transform, set.Pair(2));
         Assert.True(set.Pair(2).GetDeterminant() < 0);
         Assert.Equal(-.5f, set.Pair(3).M11);

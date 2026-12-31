@@ -5,6 +5,7 @@ gta5/shadow-masked = Gta5/trees.hlsl Scene/shadow.hlsl Gta5/shadow_masked.hlsl
 
 gta5/surface = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/trees.hlsl Gta5/surface.hlsl
 gta5/terrain = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/terrain.hlsl
+gta5/grass = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/trees.hlsl Gta5/surface.hlsl World/wind.hlsl Gta5/grass.hlsl
 gta5/fur = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/fur.hlsl
 gta5/cable = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/cable.hlsl
 gta5/glass-pv = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/trees.hlsl Gta5/surface.hlsl Gta5/glass_pv.hlsl
@@ -24,6 +25,7 @@ gta5/world-fog = Scene/scene.hlsl Scene/light.hlsl Gta5/fog.hlsl Gta5/world_fog.
 world/gta = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/trees.hlsl Gta5/surface.hlsl World/world_instances.hlsl Gta5/fog.hlsl Gta5/world_fog.hlsl Gta5/world.hlsl
 world/gta-terrain = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/terrain.hlsl World/world_instances.hlsl Gta5/fog.hlsl Gta5/world_fog.hlsl Gta5/world_terrain.hlsl
 world/gta-cable = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/cable.hlsl World/world_instances.hlsl Gta5/fog.hlsl Gta5/world_fog.hlsl Gta5/world_cable.hlsl
+world/gta-grass = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/trees.hlsl Gta5/surface.hlsl World/world_instances.hlsl World/wind.hlsl Gta5/grass.hlsl Gta5/world_grass.hlsl
 world/gta-fur = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/fur.hlsl World/world_instances.hlsl Gta5/world_fur.hlsl
 world/gta-glass-pv = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl Gta5/trees.hlsl Gta5/surface.hlsl Gta5/glass_pv.hlsl World/world_instances.hlsl Gta5/fog.hlsl Gta5/world_fog.hlsl Gta5/world_glass_pv.hlsl
 world/gta-water = Scene/scene.hlsl Scene/light.hlsl Gta5/lighting.hlsl World/water_common.hlsl World/world_instances.hlsl Gta5/fog.hlsl Gta5/world_fog.hlsl Gta5/water.hlsl

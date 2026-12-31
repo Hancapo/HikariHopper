@@ -55,16 +55,19 @@ internal static class Rdr2Grass
         var descriptor = node.Grass ?? throw new ArgumentException("Node is not grass.", nameof(node));
         var instances = new List<WorldInstance>(batch.Instances.Count);
         float fadeStart = float.IsFinite(batch.LodFadeStartDistance) && batch.LodFadeStartDistance > 0
-            ? Math.Min(batch.LodFadeStartDistance, node.Distance * .85f) : node.Distance * .7f;
+            ? Math.Min(batch.LodFadeStartDistance, node.Distance * .5f) : node.Distance * .3f;
+        int number = -1;
         foreach (var instance in batch.DecodeInstances())
         {
+            number++;
             if (instance.Scale <= .00001f) continue;
             var transform = Transform(instance, batch.OrientToTerrain);
             var center = Vector3.Transform(descriptor.ModelCenter, transform);
             var rows = new Matrix3x4(new(transform.M11, transform.M21, transform.M31, transform.M41),
                 new(transform.M12, transform.M22, transform.M32, transform.M42), new(transform.M13, transform.M23, transform.M33, transform.M43));
+            var (start, end) = WorldGrassAttributes.Fade(transform.M41, transform.M42, number, fadeStart, node.Distance);
             instances.Add(new(rows, center, descriptor.ModelRadius * instance.Scale)
-            { Grass = new(instance.Color, instance.AmbientOcclusion, fadeStart, node.Distance) });
+            { Grass = new(instance.Color, instance.AmbientOcclusion, start, end) });
         }
         return node with { Instances = instances.AsReadOnly() };
     }

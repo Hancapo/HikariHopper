@@ -72,7 +72,10 @@ internal abstract class MaterialFamily(ViewportRenderer renderer)
 
     internal virtual string BlendedFragment => WorldFragment;
 
-    /// <summary>Whether its solid surfaces leave their sub-sampled alpha.</summary>
+    /// <summary>
+    /// Whether its solid surfaces write the second target: their sub-sampled alpha, or whether they sway, for the temporal
+    /// anti-aliasing.
+    /// </summary>
     internal virtual bool LeavesSubSampled => false;
 
     /// <summary>

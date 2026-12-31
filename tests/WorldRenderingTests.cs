@@ -919,6 +919,9 @@ public sealed class WorldRenderingTests
             pass.SetPipeline(family.Solid!);
             pass.DrawList(storage, 0, 1);
             pass.End();
+            // What the tests before left goes first, or it would while these are counted.
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
             device.Poll(wait: true);
             device.WaitForFrees();
             int taken = device.Heaps.RangesTaken;

@@ -826,10 +826,10 @@ internal sealed class GtaWorldIndex : WorldIndex
 
     /// <summary>
     /// A grass batch's plants, read from its map and placed as GTA V's grass_batch vertex shader places them: at their
-    /// quantised place in the batch's bounds, scaled across the batch's scale range by their own, turned by one of
-    /// eight headings by their number (the game's eight instance matrices, here 45 degrees apart), and tilted towards
-    /// the ground's normal by the batch's orientToTerrain; with their colour and occlusion, fading out from 85% of the
-    /// batch's reach. Under <see cref="WorldIndex.Gate"/>.
+    /// quantised place in the batch's bounds, scaled across the batch's scale range by their own, a little more or less by
+    /// their number, turned by one of eight headings by it too (the game's eight instance matrices, 45 degrees apart), and
+    /// tilted towards the ground's normal by the batch's orientToTerrain; with their colour and occlusion, thinning out one by
+    /// one as far as the game's highest grass quality has them. Under <see cref="WorldIndex.Gate"/>.
     /// </summary>
     private WorldLodNode ExpandGrass(WorldLodNode node, CancellationToken cancellation)
     {
@@ -846,28 +846,32 @@ internal sealed class GtaWorldIndex : WorldIndex
             throw new InvalidDataException("Grass batch changed since indexing.");
         if (node.Placed)
             GtaMapParts.Give(batch, own.Values);
-        float fadeStart = float.IsFinite(batch.LodFadeStartDistance) && batch.LodFadeStartDistance > 0
-            ? Math.Min(batch.LodFadeStartDistance, node.Distance * .85f) : node.Distance * .7f;
+        (float fadeStart, float fadeEnd) = GtaWorldCatalog.GrassFade(batch, node.Distance);
         var instances = new List<WorldInstance>(batch.Instances.Count);
         for (int i = 0; i < batch.Instances.Count; i++)
         {
             cancellation.ThrowIfCancellationRequested();
             GrassInstance plant = batch.Instances[i];
-            float scale = batch.ScaleRange.X + (batch.ScaleRange.Y - batch.ScaleRange.X) * (plant.Scale / 255f);
+            float scale = batch.ScaleRange.X + (batch.ScaleRange.Y - batch.ScaleRange.X) * (plant.Scale / 255f)
+                + batch.ScaleRange.Y * batch.ScaleRange.Z * ((i & 7) * 2 / 7f - 1);
             if (!(scale > .00001f) || !float.IsFinite(scale))
                 continue;
             Vector3 normal = plant.Normal;
             var tilt = Quaternion.Normalize(new Quaternion(-normal.Y, normal.X, 0, 1 + normal.Z));
             tilt = Quaternion.Slerp(Quaternion.Identity, tilt, Math.Clamp(batch.OrientToTerrain, 0, 1));
+            Vector3 place = plant.Position(batch.Bounds);
             Matrix4x4 t = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationZ((i & 7) * MathF.PI / 4)
-                * Matrix4x4.CreateFromQuaternion(tilt) * Matrix4x4.CreateTranslation(plant.Position(batch.Bounds));
+                * Matrix4x4.CreateFromQuaternion(tilt) * Matrix4x4.CreateTranslation(place);
             if (!VectorMath.IsFinite(t))
                 continue;
             var rows = new Matrix3x4(new(t.M11, t.M21, t.M31, t.M41), new(t.M12, t.M22, t.M32, t.M42), new(t.M13, t.M23, t.M33, t.M43));
             var colour = new Vector3(plant.Color.R, plant.Color.G, plant.Color.B) / 255f;
+            (float start, float end) = WorldGrassAttributes.Fade(place.X, place.Y, i, fadeStart, fadeEnd);
+            // None is cut off where the batch ends.
+            end = Math.Min(end, node.Distance);
             instances.Add(new WorldInstance(rows, Vector3.Transform(descriptor.ModelCenter, t), descriptor.ModelRadius * scale)
             {
-                Grass = new WorldGrassAttributes(colour, plant.AmbientOcclusion / 255f, fadeStart, node.Distance),
+                Grass = new WorldGrassAttributes(colour, plant.AmbientOcclusion / 255f, Math.Min(start, end * .8f), end),
             });
         }
         return node with { Instances = instances.AsReadOnly() };
@@ -939,7 +943,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     };
 
     /// <summary>HikariHopper's GTA V world cache format: change it whenever what's cached changes.</summary>
-    private const string CacheVersion = "hh-gta-world-25";
+    private const string CacheVersion = "hh-gta-world-26";
 
     /// <summary>How many levels' caches are kept for a game: the ones read or made last.</summary>
     internal const int CachedLevels = 3;
@@ -1246,7 +1250,7 @@ internal static class GtaWorldCatalog
     /// <summary>A batch of grass as a node, of so many plants; null for one with nothing to draw.</summary>
     internal static WorldLodNode? Grass(GrassInstanceBatch batch, int at, int plants, GtaArchetype type, WorldEntityId id)
     {
-        float distance = Math.Min(batch.LodDistance > 0 ? batch.LodDistance : type.Distance, GrassReach);
+        float distance = Math.Min(GrassFade(batch, type.Distance).End, GrassReach);
         Vector3 range = batch.ScaleRange;
         float maxScale = Math.Max(Math.Abs(range.X), Math.Abs(range.Y)) + Math.Abs(range.Y * range.Z);
         Vector3 min = batch.Bounds.Minimum, max = batch.Bounds.Maximum;
@@ -1260,6 +1264,20 @@ internal static class GtaWorldCatalog
             TimeFlags = type.TimeFlags,
         };
     }
+
+    /// <summary>
+    /// Where a batch begins to thin out and where its last plant is gone, as far as the game's highest grass quality
+    /// stretches them; <paramref name="reach"/> for a batch that doesn't say how far it goes.
+    /// </summary>
+    internal static (float Start, float End) GrassFade(GrassInstanceBatch batch, float reach)
+    {
+        float length = batch.LodDistance > 0 ? batch.LodDistance * GrassQuality : reach;
+        float start = float.IsFinite(batch.LodFadeStartDistance) && batch.LodFadeStartDistance > 0 ? batch.LodFadeStartDistance * GrassQuality : length * .3f;
+        return (start, start + length);
+    }
+
+    // The game's lod scale for grass at its highest quality.
+    private const float GrassQuality = 1.6f;
 
     /// <summary>The longest a grass batch is drawn from, whatever it says (RedFury's near-field tier).</summary>
     internal const float GrassReach = 180;

@@ -26,6 +26,10 @@ struct Scene {
     float4 origin;
     // The viewport's width and height in pixels.
     float4 viewport;
+    // The wind over the ground, in metres a second, and the way it blows; how far its gusts have rolled, each its turn, and
+    // the seconds plants sway by (World/wind.hlsl).
+    float4 wind;
+    float4 wind_waves;
 };
 
 ConstantBuffer<Scene> scene : register(b0, space1);

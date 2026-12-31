@@ -72,7 +72,7 @@ internal sealed class WorldStreamer : IDisposable
     private const long LargestAsset = 384L * 1024 * 1024;
 
     // The plants expanded at once, nearest batches first.
-    private const int MaximumGrassInstances = 131072;
+    private const int MaximumGrassInstances = 262144;
 
     private readonly WorldIndex index;
     private readonly Func<WorldLodNode, Vector2?> ambient;

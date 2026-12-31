@@ -867,10 +867,6 @@ MaterialAlbedo material_albedo(MaterialVertexOutput input, float4 weights, float
     bool has_dirt = (material.flags.w & 32u) != 0u;
     float4 sampled_colour = sample_colour(input, weights, palette_tint);
     sampled_colour = apply_terrain_tint(input, sampled_colour, weights);
-    if (material.grass_settings.w > 0.5) {
-        sampled_colour = float4(sampled_colour.rgb * lerp((float3)1.0, input.grass_colour_ao.rgb, material.grass_settings.x)
-            * lerp(0.35, 1.0, clamp(input.grass_colour_ao.a, 0.0, 1.0)), sampled_colour.a);
-    }
     float3 vertex_tint = (float3)1.0;
     float dirt_mask = 0.0;
     if (vertex_colour_mode == 1u) {
@@ -1202,7 +1198,7 @@ float4 shade_material(MaterialVertexOutput input, bool front_facing)
     float open_reflection = 1.0;
     if (rdr2_ambient_mapped()) {
         // The game's: the ambient map's, by the material's occlusion and its vertices' together, squared.
-        if (!retail_terrain && !leaves && !far_tree && material.grass_settings.w < 0.5) {
+        if (!retail_terrain && !leaves && !far_tree) {
             ambient_visibility *= input.colour.r;
         }
         ambient_visibility *= ambient_visibility;
