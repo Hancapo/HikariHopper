@@ -10,6 +10,22 @@ namespace HikariHopper.Tests;
 [Collection(ExplorerCollection.Name)]
 public sealed class ThirdGameTests : ExplorerTestBase
 {
+    [Fact]
+    public void A_module_can_recognise_an_installation_without_a_fixed_executable()
+    {
+        File.WriteAllText(Path.Combine(Work, "other.bundle"), "other");
+        Assert.Equal("", GameSettings.GameEditionForPath(Work));
+        string file = Path.Combine(Work, "Sample-1.bundle");
+        File.WriteAllBytes(file, []);
+        Assert.Equal("", GameSettings.GameEditionForPath(Work));
+        File.WriteAllText(file, "first");
+        Assert.Equal("sample", GameSettings.GameEditionForPath(Work));
+        File.Move(file, Path.Combine(Work, "Sample-2.bundle"));
+        Assert.Equal("sample", RpfProvider.LoadGame(Work).Edition);
+        var group = GameCatalog.Launcher(id => id == "sample" ? Work : "", []).Single(g => g.Game.Id == "sample");
+        Assert.Equal(Work, Assert.Single(group.Entries).Path);
+    }
+
     [AvaloniaFact]
     public void Opening_a_model_finds_the_dictionary_named_by_its_game()
     {
