@@ -30,8 +30,15 @@ public abstract class GameModule
     public string Mark { get; }
 
     /// <summary>
-    /// What stops HikariHopper opening the installation of <paramref name="edition"/> at <paramref name="root"/>, which
-    /// holds its executable, as Settings says it; null when nothing does.
+    /// Recognises an installation in an existing folder. Settings calls this while editing a path, so keep it
+    /// inexpensive and leave detailed validation to <see cref="InstallationProblem"/>.
+    /// </summary>
+    public virtual bool IsInstallation(string root, GameEditionInfo edition) =>
+        File.Exists(Path.Combine(root, edition.Executable));
+
+    /// <summary>
+    /// What stops HikariHopper opening the recognised installation of <paramref name="edition"/> at
+    /// <paramref name="root"/>, as Settings says it; null when nothing does.
     /// </summary>
     public virtual string? InstallationProblem(string root, GameEditionInfo edition) => null;
 

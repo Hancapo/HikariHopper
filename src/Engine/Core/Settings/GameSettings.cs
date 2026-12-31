@@ -24,16 +24,25 @@ public static class GameSettings
     public static string BrowseTitle(string edition) => Info(edition).BrowseTitle;
 
     /// <summary>
-    /// The edition installed at <paramref name="value"/>, by the executable beside it, in the catalog's order (GTA V
-    /// Enhanced before Legacy); "" when it isn't a game's folder.
+    /// The first edition that recognises <paramref name="value"/> in catalog order (GTA V Enhanced before Legacy),
+    /// or "" when it isn't a game's folder.
     /// </summary>
     public static string GameEditionForPath(string? value)
     {
         if (string.IsNullOrEmpty(value) || !Directory.Exists(value))
             return "";
         foreach (GameEditionInfo edition in GameCatalog.Editions)
-            if (File.Exists(Path.Combine(value, edition.Executable)))
-                return edition.Id;
+        {
+            try
+            {
+                if (edition.Game.Module.IsInstallation(value, edition))
+                    return edition.Id;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                // A module may need to inspect a file that disappeared or cannot be read.
+            }
+        }
         return "";
     }
 
@@ -46,8 +55,8 @@ public static class GameSettings
     public static string ConfiguredGameRoot(string edition) => AppSettings.GetString(GameRootKey(edition));
 
     /// <summary>
-    /// What stops HikariHopper opening the installation of <paramref name="edition"/> at <paramref name="path"/>, which
-    /// holds its executable, as its game's module finds it; null when nothing does.
+    /// What stops HikariHopper opening the recognised installation of <paramref name="edition"/> at
+    /// <paramref name="path"/>, or null when nothing does.
     /// </summary>
     public static string? InstallationProblem(string path, string edition)
     {

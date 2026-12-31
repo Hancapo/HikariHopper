@@ -8,6 +8,10 @@ internal sealed partial class SampleGame() : GameModule(new SupportedGame("sampl
 {
     private sealed record Keys : ArchiveKeys;
 
+    public override bool IsInstallation(string root, GameEditionInfo edition) =>
+        base.IsInstallation(root, edition) || Directory.EnumerateFiles(root, "Sample-*.bundle")
+            .Any(path => new FileInfo(path).Length > 0);
+
     public override LoadedGame Load(string root, GameEditionInfo edition) => new(root, edition.Id, new Keys());
 
     public override ArchiveFormat Archives { get; } = new(".bundle", null, (path, keys) => new Bundle(path, keys));
