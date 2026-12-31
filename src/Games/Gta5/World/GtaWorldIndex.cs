@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Numerics;
 using CommonFury.Numerics;
 using FiveFury;
@@ -299,15 +298,6 @@ internal sealed class GtaWorldIndex : WorldIndex
     /// </summary>
     internal const long DictionaryBudget = 192L * 1024 * 1024;
 
-    // An entry's stored bytes, under Gate, into a buffer lent from the pool: parsed outside Gate (the reading threads
-    // parse at once), then given back.
-    private static (byte[] Bytes, int Length) Lend(GameFile file) => file.ReadStandalone(data =>
-    {
-        byte[] bytes = ArrayPool<byte>.Shared.Rent(data.Length);
-        data.CopyTo(bytes);
-        return (bytes, data.Length);
-    });
-
     /// <summary>The files of the mod open beside the world.</summary>
     private GtaProjectAssets? Own => Project as GtaProjectAssets;
 
@@ -415,7 +405,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     {
         GameFileType type = TypeOf(key.Extension) is { } known and not GameFileType.Ymap ? known
             : throw new NotSupportedException($"Unsupported world asset {key}.");
-        (byte[] Bytes, int Length)? lent = null;
+        StandaloneFile? lent = null;
         byte[]? read = null;
         string name;
         // The mod's own stands in for the game's of its name.
@@ -426,19 +416,11 @@ internal sealed class GtaWorldIndex : WorldIndex
             lock (Gate)
             {
                 GameFile file = Game.FileSystem.ResolveRegistered(new Hash32(key.Hash), type) ?? throw new FileNotFoundException($"Asset {key} not found.");
-                lent = Lend(file);
                 name = Path.GetFileNameWithoutExtension(file.VirtualPath);
+                lent = file.OpenStandalone();
             }
-        try
-        {
-            ReadOnlySpan<byte> data = read ?? lent!.Value.Bytes.AsSpan(0, lent.Value.Length);
-            return BuildModel(key, type, name, project, data, moves, upload);
-        }
-        finally
-        {
-            if (lent is { } back)
-                ArrayPool<byte>.Shared.Return(back.Bytes);
-        }
+        using (lent)
+            return BuildModel(key, type, name, project, read ?? lent!.Bytes, moves, upload);
     }
 
     private (DrawableScene Scene, IReadOnlyList<SceneModel> Models) BuildModel(WorldAssetKey key, GameFileType type, string name,
@@ -589,25 +571,18 @@ internal sealed class GtaWorldIndex : WorldIndex
     {
         try
         {
-            (byte[] Bytes, int Length)? lent = null;
+            StandaloneFile? lent = null;
             byte[]? mods = own is null ? null : GtaProjectAssets.Read(own);
             if (mods is null)
                 lock (Gate)
                     if (Game.FileSystem.ResolveRegistered(new Hash32(key.Hash), GameFileType.Ytd) is { } file)
-                        lent = Lend(file);
+                        lent = file.OpenStandalone();
             if (mods is null && lent is null)
                 return (null, 0);
             IReadOnlyList<DictionaryTexture> dictionary;
-            try
-            {
-                using var resource = new StreamingResource(mods ?? lent!.Value.Bytes.AsSpan(0, lent.Value.Length));
+            using (lent)
+            using (var resource = new StreamingResource(mods ?? lent!.Bytes))
                 dictionary = Gta5Textures.Of(resource.ReadYtd().Dictionary);
-            }
-            finally
-            {
-                if (lent is { } back)
-                    ArrayPool<byte>.Shared.Return(back.Bytes);
-            }
             foreach (DictionaryTexture texture in dictionary)
                 textureIds.AddOrUpdate(texture, new WorldTextureId(key.Hash, new Hash32(texture.Name.ToLowerInvariant()).Value, key.Version));
             return (dictionary, dictionary.Sum(texture => (long)texture.Data.Length));
