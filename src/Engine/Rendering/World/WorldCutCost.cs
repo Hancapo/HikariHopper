@@ -42,7 +42,7 @@ internal sealed class WorldCutCost(Func<WorldAssetKey, WorldMemoryCost> cost)
         if (asset.Count++ > 0) return;
         Bytes = checked(Bytes + asset.Cost.OwnedBytes);
         var items = asset.Cost.Shared;
-        for (int i = 0; i < items.Count; i++)
+        for (int i = 0; i < items.Length; i++)
         {
             var item = items[i];
             ref var entry = ref CollectionsMarshal.GetValueRefOrAddDefault(shared, item.Identity, out _);
@@ -60,7 +60,7 @@ internal sealed class WorldCutCost(Func<WorldAssetKey, WorldMemoryCost> cost)
         if (--asset.Count > 0) return;
         Bytes -= asset.Cost.OwnedBytes;
         var items = asset.Cost.Shared;
-        for (int i = 0; i < items.Count; i++)
+        for (int i = 0; i < items.Length; i++)
         {
             ref var entry = ref CollectionsMarshal.GetValueRefOrNullRef(shared, items[i].Identity);
             sharedLog.Add((items[i].Identity, entry));

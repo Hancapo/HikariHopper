@@ -46,9 +46,8 @@ internal sealed class WorldAsset
                 if (texture is not null && !ids.ContainsKey(texture))
                     ids.Add(texture, identify?.Invoke(texture) is { } named ? named : Contents.GetValue(texture, ContentOf));
         textureIds = ids;
-        WorldMemoryCost cost = Estimate(Layout, ids);
-        MemoryCost = new WorldMemoryCost(cost.OwnedBytes + lightBones.Bytes, cost.Shared);
-        Bytes = WorldMemoryCost.Total([MemoryCost]);
+        MemoryCost = Estimate(Layout, ids, lightBones.Bytes);
+        Bytes = MemoryCost.Bytes;
     }
 
     /// <summary>The drawable levels of detail an asset has at most.</summary>
@@ -161,10 +160,10 @@ internal sealed class WorldAsset
     // up, and only the few assets read ahead of the uploads hold that meanwhile. Geometry used to count twice and
     // textures three times, so the world was charged two and a half times what it held: GTA V's reached the limit and
     // evicted while holding 1.7 GB, and RDR2's stood at it in Valentine holding 1.5 GB, its plan turning detail away.
-    private static WorldMemoryCost Estimate(WorldLayout layout, Dictionary<DictionaryTexture, object> textures)
+    private static WorldMemoryCost Estimate(WorldLayout layout, Dictionary<DictionaryTexture, object> textures, long lightBytes)
     {
         long owned = (long)layout.Vertices.Length * WorldVertex.Size + (long)layout.Indices.Length * sizeof(uint)
-            + (long)layout.Kept.Select(kept => kept.Part.Material).Distinct().Count() * SceneMaterial.LargestUniformBytes + 1024;
+            + (long)layout.Kept.Select(kept => kept.Part.Material).Distinct().Count() * SceneMaterial.LargestUniformBytes + lightBytes + 1024;
         // Two of the objects it read can be one texture: the larger says what it takes.
         var shared = textures.GroupBy(texture => IdentityOf(texture.Value))
             .Select(group => new WorldSharedMemory(group.Key, group.Max(texture => (long)texture.Key.Data.Length)));

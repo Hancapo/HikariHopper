@@ -72,7 +72,7 @@ internal sealed class WorldStreamingBudget(long limit)
             return;
         footprints[key] = footprint;
         Revision++;
-        Observe(key, WorldMemoryCost.Total([footprint]));
+        Observe(key, footprint.Bytes);
     }
 
     private WorldMemoryCost Cost(WorldAssetKey key) =>

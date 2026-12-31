@@ -1,4 +1,4 @@
-using CommonFury;
+using System.Collections.Immutable;
 
 namespace HikariHopper.Rendering.World;
 
@@ -10,15 +10,27 @@ internal sealed class WorldMemoryCost
 {
     /// <summary>Bytes unique to one asset, including its conservative CPU/GPU geometry charge.</summary>
     public long OwnedBytes { get; }
-    public IReadOnlyList<WorldSharedMemory> Shared { get; }
+    public ImmutableArray<WorldSharedMemory> Shared { get; }
+
+    internal long Bytes
+    {
+        get
+        {
+            long total = OwnedBytes;
+            foreach (WorldSharedMemory item in Shared)
+                total = checked(total + item.Bytes);
+            return total;
+        }
+    }
+
     /// <summary>Copies a nonnegative footprint, rejecting inconsistent identities.</summary>
     public WorldMemoryCost(long ownedBytes, IEnumerable<WorldSharedMemory>? shared = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(ownedBytes);
-        var entries = (shared ?? []).ToArray();
-        if (entries.Any(e => e.Identity <= 0 || e.Bytes < 0) || entries.Select(e => e.Identity).Distinct().Count() != entries.Length)
+        OwnedBytes = ownedBytes;
+        Shared = shared?.ToImmutableArray() ?? [];
+        if (!Shared.IsEmpty && (Shared.Any(e => e.Identity <= 0 || e.Bytes < 0) || Shared.Select(e => e.Identity).Distinct().Count() != Shared.Length))
             throw new ArgumentException("Invalid shared memory identities or sizes.", nameof(shared));
-        OwnedBytes = ownedBytes; Shared = Array.AsReadOnly(entries);
     }
     /// <summary>Counts each shared allocation once and private storage once per supplied footprint.</summary>
     public static long Total(IEnumerable<WorldMemoryCost> costs)
