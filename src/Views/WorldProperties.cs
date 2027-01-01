@@ -9,12 +9,18 @@ using static HikariHopper.Views.InspectorParts;
 
 namespace HikariHopper.Views;
 
-/// <summary>What the Inspector shows with nothing selected: the world itself, and the weather it's in to choose.</summary>
+/// <summary>What the Inspector shows with nothing selected: the world itself: the weather it's in, and the maps left out of it to show.</summary>
 internal sealed class WorldProperties : DockPanel
 {
     private readonly TextBlock game = Line(Ui.Theme.MonoFont, Ui.Theme.SmallFontSize, Ui.Theme.TextDim);
 
+    private readonly TextBlock mapsHeading = Section("MAPS");
+
+    private readonly StackPanel maps = new();
+
     private IReadOnlyList<WorldWeather> weathers = [];
+
+    private IReadOnlyList<WorldMapGroup>? groups;
 
     public WorldProperties()
     {
@@ -26,7 +32,7 @@ internal sealed class WorldProperties : DockPanel
             [DockProperty] = Dock.Top, Height = HeaderHeight, Padding = HeaderPadding, BorderBrush = Ui.Theme.BorderHard, BorderThickness = new Thickness(0, 0, 0, 1),
             Child = Header("globe", Ui.Theme.InkMap, Line(Ui.Theme.MonoFont, Ui.Theme.FontSize, Ui.Theme.Text, FontWeight.Bold, "World"), game),
         });
-        Children.Add(Scroller(new StackPanel { Children = { Section("WEATHER"), Weather } }));
+        Children.Add(Scroller(new StackPanel { Children = { Section("WEATHER"), Weather, mapsHeading, maps } }));
     }
 
     /// <summary>Another weather is asked for.</summary>
@@ -41,8 +47,11 @@ internal sealed class WorldProperties : DockPanel
         Height = 28, FontSize = Ui.Theme.SmallFontSize, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 6, 0, 0), MaxDropDownHeight = 20 * ChoiceRow.RowHeight,
     };
 
-    /// <summary>Shows a game's weathers, and which of them the world is in.</summary>
-    public void Show(string edition, IReadOnlyList<WorldWeather> all, string? now)
+    /// <summary>The check boxes of the game's groups of maps, in their order.</summary>
+    internal IReadOnlyList<SquareCheckBox> Maps => [.. maps.Children.Cast<SquareCheckBox>()];
+
+    /// <summary>Shows a game's weathers, which of them the world is in, and its groups of maps (<see cref="WorldToolSettings.ShowsMaps"/>).</summary>
+    public void Show(string edition, IReadOnlyList<WorldWeather> all, string? now, IReadOnlyList<WorldMapGroup> mapGroups)
     {
         game.Text = edition;
         if (!ReferenceEquals(all, weathers))
@@ -50,6 +59,23 @@ internal sealed class WorldProperties : DockPanel
             weathers = all;
             Weather.ItemsSource = all.Select(weather => new FlatComboOption(weather.Name, weather.Id) { Picture = () => new WeatherIcon { IconName = weather.Icon, Width = 18, Height = 18 } }).ToArray();
         }
+        if (!ReferenceEquals(mapGroups, groups))
+        {
+            groups = mapGroups;
+            maps.Children.Clear();
+            maps.Children.AddRange(mapGroups.Select(CheckOf));
+            mapsHeading.IsVisible = mapGroups.Count > 0;
+        }
+        foreach (var (group, box) in mapGroups.Zip(Maps))
+            box.IsChecked = WorldToolSettings.ShowsMaps(group.Id);
         Weather.SelectedIndex = all.ToList().FindIndex(weather => string.Equals(weather.Id, now, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static SquareCheckBox CheckOf(WorldMapGroup group)
+    {
+        var box = new SquareCheckBox { Text = group.Name, Height = 26, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch };
+        ThemedToolTip.Set(box, group.Tip);
+        box.Click += (_, _) => WorldToolSettings.ShowMaps(group.Id, box.IsChecked == true);
+        return box;
     }
 }

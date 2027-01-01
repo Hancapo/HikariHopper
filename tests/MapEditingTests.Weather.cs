@@ -60,6 +60,32 @@ public sealed partial class MapEditingTests
     }
 
     [AvaloniaFact]
+    public void Maps_left_out_of_the_world_are_shown_by_their_check_boxes()
+    {
+        var wall = default(Wall)!;
+        WorldMapGroup[] groups = [new("scripts", "Show Script Maps", "Missions’"), new("island", "Show the Island", "Far")];
+        var (window, _, world) = Open(root => wall = new Wall(root, new Rendering.World.WorldLodGraph([]), Bench, Bin) { Skies = Skies, Groups = groups });
+        WorldToolSettings.Properties = true;
+        TestWait.Pump(50);
+        WorldProperties sheet = world.Properties.World;
+        Assert.Equal([("Show Script Maps", false), ("Show the Island", false)], sheet.Maps.Select(box => (box.Text, box.IsChecked == true)));
+        Assert.Empty(wall.ShownMaps);
+        Point at = sheet.Maps[1].TranslatePoint(new Point(8, 12), window)!.Value;
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        TestWait.Pump(50);
+        Assert.Equal(["island"], wall.ShownMaps);
+        // Kept, and for every world: changed elsewhere, the box follows.
+        Assert.True(WorldToolSettings.ShowsMaps("island"));
+        WorldToolSettings.ShowMaps("island", false);
+        WorldToolSettings.ShowMaps("scripts", true);
+        Assert.Equal([true, false], sheet.Maps.Select(box => box.IsChecked == true));
+        Assert.Equal(["scripts"], wall.ShownMaps);
+        WorldToolSettings.ShowMaps("scripts", false);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void A_world_without_weathers_says_what_to_pick()
     {
         var (window, _, world) = Open();

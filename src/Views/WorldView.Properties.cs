@@ -72,6 +72,9 @@ internal sealed partial class WorldView
         ShowProperties();
     }
 
+    // The groups of maps the settings say, in the world shown: every tab's, as they share it.
+    private static void ShowMapGroups(WorldIndex world) => world.ShowMaps(world.MapGroups.Select(group => group.Id).Where(WorldToolSettings.ShowsMaps));
+
     // ---------------- What's shown ----------------
 
     private void ShowProperties()
@@ -86,7 +89,7 @@ internal sealed partial class WorldView
             else if (carried is null && MapsPanel.PickedMap is { } picked && maps.Maps.Contains(picked) && SheetOf(picked) is { } sheet)
                 Properties.Show(picked, sheet);
             else if (carried is null && streamed is { Weathers.Count: > 0 } world)
-                Properties.Show(bridge?.GameEdition ?? "", world.Weathers, bridge?.WorldWeather ?? world.Weather?.Id);
+                Properties.Show(bridge?.GameEdition ?? "", world.Weathers, bridge?.WorldWeather ?? world.Weather?.Id, world.MapGroups);
             else
                 Properties.Show(null);
             return;

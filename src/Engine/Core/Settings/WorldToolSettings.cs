@@ -84,6 +84,13 @@ public static class WorldToolSettings
         set => Set(PropertiesKey, Properties ? 1 : 0, value ? 1 : 0);
     }
 
+    private const string MapGroupKey = "world/mapGroups";
+
+    /// <summary>Whether a group of maps left out of a game's world is shown, by its id (WorldMapGroup); off by default.</summary>
+    public static bool ShowsMaps(string group) => AppSettings.GetInt($"{MapGroupKey}/{group}", 0) != 0;
+
+    public static void ShowMaps(string group, bool shown) => Set($"{MapGroupKey}/{group}", ShowsMaps(group) ? 1 : 0, shown ? 1 : 0);
+
     // The folders kept: enough for the mods being worked on.
     private const int MostFolders = 6;
 

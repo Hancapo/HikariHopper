@@ -554,9 +554,31 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
 
     /// <summary>
     /// The game's maps that aren't there at an hour (0 through 23) and in a weather, by its name in the game's files (null
-    /// for the one the world starts in): those it loads by itself only at other hours or in other weathers.
+    /// for the one the world starts in): those it loads by itself only at other hours or in other weathers, and those of
+    /// the groups that aren't shown (<see cref="MapGroups"/>).
     /// </summary>
     public virtual IReadOnlySet<uint> ClosedMaps(int hour, string? weather) => FrozenSet<uint>.Empty;
+
+    /// <summary>The game's maps that are left out until they're asked for, in the groups they're asked for by.</summary>
+    public virtual IReadOnlyList<WorldMapGroup> MapGroups => [];
+
+    /// <summary>The groups shown, by what they're called in the settings; another set each time they change.</summary>
+    public IReadOnlySet<string> ShownMaps { get; private set; } = FrozenSet<string>.Empty;
+
+    /// <summary>Shows these of <see cref="MapGroups"/>, and no other.</summary>
+    public void ShowMaps(IEnumerable<string> groups)
+    {
+        FrozenSet<string> shown = groups.ToFrozenSet();
+        if (ShownMaps.SetEquals(shown))
+            return;
+        ShownMaps = shown;
+        MapsShown();
+    }
+
+    /// <summary>Other groups of maps are shown.</summary>
+    protected virtual void MapsShown()
+    {
+    }
 
     /// <summary>
     /// What the game draws around its world (its sky, and what it draws over it), which starts reading it from the game's
@@ -567,6 +589,11 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
     /// <summary>Whether a placement is inside an interior.</summary>
     public virtual bool IsInInterior(WorldLodNode node) => false;
 }
+
+/// <summary>Some of a game's maps, shown or left out together.</summary>
+/// <param name="Id">What the settings call it.</param>
+/// <param name="Name">What it shows, as the Inspector says it.</param>
+internal sealed record WorldMapGroup(string Id, string Name, string Tip);
 
 /// <summary>Where a world's index has got: its stage, as the loading screen says it, and how far, 0 to 1, when that's known.</summary>
 internal sealed partial record WorldProgress(string Stage, double? Fraction)

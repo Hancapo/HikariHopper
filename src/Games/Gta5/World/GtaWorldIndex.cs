@@ -36,17 +36,18 @@ internal sealed class GtaWorldIndex : WorldIndex
 {
     private GtaWorldIndex(string root, int mapCount, WorldLodGraph lod, GameInstallation game, Dictionary<WorldEntityId, Vector2> ambients,
         Dictionary<WorldEntityId, (int Set, int Entity)> interiorEntities, GtaWorldWater water, VisualSettings? visuals, GameClouds? clouds,
-        Rendering.TimecycleZones? zones, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> scales, IReadOnlyList<WorldLevel> levels,
-        IReadOnlyList<WorldObject> objects, GtaInteriors? rooms, IReadOnlyDictionary<WorldAssetKey, WorldMovingObject> moving,
-        IReadOnlyDictionary<uint, WorldMapSchedule> schedules, IReadOnlySet<uint> unused, string fingerprint, LoadedGame loaded)
+        GameTimecycle? timecycle, Rendering.TimecycleZones? zones, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> scales, IReadOnlyList<WorldLevel> levels,
+        IReadOnlyList<WorldObject> objects, (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) rooms, IReadOnlyDictionary<WorldAssetKey, WorldMovingObject> moving,
+        IReadOnlyDictionary<uint, WorldMapSchedule> schedules, IReadOnlyDictionary<uint, GtaMapGroup> unused, string fingerprint, LoadedGame loaded)
         : base(root, mapCount, lod)
     {
-        (Game, this.ambients, this.interiorEntities, this.water, this.visuals, this.clouds, TimecycleZones, this.scales, Levels, Objects, this.rooms, this.moving, Fingerprint) =
-            (game, ambients, interiorEntities, water, visuals, clouds, zones, scales, levels, objects, rooms, moving, fingerprint);
-        gameRooms = rooms;
+        (Game, this.ambients, this.interiorEntities, this.water, this.visuals, this.clouds, this.timecycle, TimecycleZones, this.scales, Levels, Objects, placedRooms, this.moving, Fingerprint) =
+            (game, ambients, interiorEntities, water, visuals, clouds, timecycle, zones, scales, levels, objects, rooms, moving, fingerprint);
         this.loaded = loaded;
         this.schedules = schedules;
         this.unused = unused;
+        MapGroups = [.. Groups.Where(group => unused.Values.Contains(group.Key)).Select(group => group.Value)];
+        PlaceRooms();
         weathers = GameWeather.Read(loaded);
         Weathers = [.. weathers.Select(weather => weather.Weather)];
         foreach (WorldLodNode node in lod.Nodes)
@@ -66,10 +67,37 @@ internal sealed class GtaWorldIndex : WorldIndex
     private readonly IReadOnlyDictionary<uint, WorldMapSchedule> schedules;
 
     // The maps only scripts load that the game hasn't as it starts (GtaScriptMaps): other versions of its places, missions'.
-    private readonly IReadOnlySet<uint> unused;
+    private readonly IReadOnlyDictionary<uint, GtaMapGroup> unused;
+
+    private static readonly Dictionary<GtaMapGroup, WorldMapGroup> Groups = new()
+    {
+        [GtaMapGroup.Script] = new("scripts", "Show Script Maps", "YMAPs loaded only by scripts and not on when the game starts, such as missions’ sets and other versions of a place"),
+        [GtaMapGroup.CayoPerico] = new("cayoPerico", "Show Cayo Perico", "In the same place as North Yankton: shown together, they overlap"),
+        [GtaMapGroup.NorthYankton] = new("northYankton", "Show North Yankton", "In the same place as Cayo Perico: shown together, they overlap"),
+    };
+
+    public override IReadOnlyList<WorldMapGroup> MapGroups { get; }
+
+    private bool IsLeftOut(uint map) => unused.TryGetValue(map, out GtaMapGroup group) && !ShownMaps.Contains(Groups[group].Id);
+
+    protected override void MapsShown() => PlaceRooms();
+
+    // The rooms of the interiors in the maps that are there: the others change nothing of the light.
+    private void PlaceRooms()
+    {
+        if (timecycle is null)
+            return;
+        gameRooms = new GtaInteriors(placedRooms.Shapes, [.. placedRooms.Placed.Where(interior => !IsLeftOut(interior.Map))], timecycle,
+            name => FloorOf(() => Game.FileSystem.ResolveRegistered(new Hash32(name), GameFileType.Ybn)?.ReadStandalone()));
+        ShowRooms();
+    }
+
+    // The timecycle, and every map's interiors, the left out ones' too.
+    private readonly GameTimecycle? timecycle;
+    private readonly (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) placedRooms;
 
     public override IReadOnlySet<uint> ClosedMaps(int hour, string? weather) =>
-        unused.Concat(WorldMapSchedule.Closed(schedules, hour, new Hash32((weather ?? GameClouds.Weather).ToLowerInvariant()).Value)).ToFrozenSet();
+        unused.Keys.Where(IsLeftOut).Concat(WorldMapSchedule.Closed(schedules, hour, new Hash32((weather ?? GameClouds.Weather).ToLowerInvariant()).Value)).ToFrozenSet();
 
     /// <summary>What a weather gives the world, read from the game's files; null for one it hasn't.</summary>
     internal GtaWeather? LoadWeather(string id)
@@ -152,7 +180,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     private GtaInteriors? rooms;
 
     // Those of the game's own maps.
-    private readonly GtaInteriors? gameRooms;
+    private GtaInteriors? gameRooms;
 
     // The game's visualsettings.dat, read with the index.
     private readonly VisualSettings? visuals;
@@ -629,8 +657,7 @@ internal sealed class GtaWorldIndex : WorldIndex
         lock (Gate)
         {
             foreach (Hash32 name in Game.FileSystem.EnumerateFiles(GameFileType.Ymap)
-                .Where(file => Path.GetFileName(file.VirtualPath).Contains("lodlights", StringComparison.OrdinalIgnoreCase) && !Game.ReplacedMaps.Contains(file.NameHash)
-                    && !unused.Contains(file.NameHash.Value))
+                .Where(file => Path.GetFileName(file.VirtualPath).Contains("lodlights", StringComparison.OrdinalIgnoreCase) && !Game.ReplacedMaps.Contains(file.NameHash))
                 .Select(file => file.NameHash).Distinct())
             {
                 try
@@ -963,7 +990,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     };
 
     /// <summary>HikariHopper's GTA V world cache format: change it whenever what's cached changes.</summary>
-    private const string CacheVersion = "hh-gta-world-28";
+    private const string CacheVersion = "hh-gta-world-29";
 
     /// <summary>How many levels' caches are kept for a game: the ones read or made last.</summary>
     internal const int CachedLevels = 3;
@@ -1038,13 +1065,10 @@ internal sealed class GtaWorldIndex : WorldIndex
             VisualSettings? visuals = GtaVisualSettings.Read(loaded);
             GameClouds? clouds = GameClouds.Read(loaded);
             report(new WorldProgress("Ready", 1));
-            // The maps that aren't there change nothing of the light either.
-            HashSet<uint> unused = catalog.Value.Unused;
-            Rendering.TimecycleZones? zones = timecycle is null ? null : new Rendering.TimecycleZones(timecycle, catalog.Value.Boxes.Where(box => !unused.Contains(box.Map)));
-            return new GtaWorldIndex(root, catalog.Value.Maps, lod!, game, catalog.Value.Ambients, catalog.Value.Interiors, water, visuals, clouds, zones,
+            return new GtaWorldIndex(root, catalog.Value.Maps, lod!, game, catalog.Value.Ambients, catalog.Value.Interiors, water, visuals, clouds, timecycle,
+                timecycle is null ? null : new Rendering.TimecycleZones(timecycle, catalog.Value.Boxes),
                 catalog.Value.Scales, GtaDlcLevels.From(GtaDlcLevels.LoadOrder(game)), catalog.Value.Objects,
-                timecycle is null ? null : new GtaInteriors(catalog.Value.Rooms.Shapes, [.. catalog.Value.Rooms.Placed.Where(interior => !unused.Contains(interior.Map))], timecycle, name => FloorOf(() => game.FileSystem.ResolveRegistered(new Hash32(name), GameFileType.Ybn)?.ReadStandalone())), catalog.Value.Moving,
-                catalog.Value.Schedules, unused, fingerprint, loaded);
+                catalog.Value.Rooms, catalog.Value.Moving, catalog.Value.Schedules, catalog.Value.Unused, fingerprint, loaded);
         }
         catch
         {
@@ -1083,7 +1107,7 @@ internal static class GtaWorldCatalog
     public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, Vector2> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
         TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales, WorldObject[] Objects,
         (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) Rooms, Dictionary<WorldAssetKey, WorldMovingObject> Moving,
-        Dictionary<uint, WorldMapSchedule> Schedules, HashSet<uint> Unused)
+        Dictionary<uint, WorldMapSchedule> Schedules, Dictionary<uint, GtaMapGroup> Unused)
         Load(GameFileSystem files, IReadOnlySet<Hash32> replaced, GameTimecycle? timecycle, bool online, Action<WorldProgress> report, CancellationToken cancellation)
     {
         var ambients = new Dictionary<WorldEntityId, Vector2>();
@@ -1136,8 +1160,7 @@ internal static class GtaWorldCatalog
         // The maps left out as an update's own replace them (the online updates' hei_, apa_ and lr_ maps, each with all
         // its area's again). Not the ones only scripts load, such as a mission's: those the game still has.
         var left = new HashSet<uint>();
-        // The maps only scripts load: the map over each, and the middle of it.
-        var scripted = new Dictionary<uint, (uint Parent, Vector3 Center)>();
+        var scripted = new Dictionary<uint, GtaScriptMap>();
         int read = 0;
         foreach ((GameFile file, Ymap? ymap) in Decoded(maps, data => Ymap.Read(data), cancellation))
         {
@@ -1153,11 +1176,11 @@ internal static class GtaWorldCatalog
             }
             read++;
             if ((ymap.Flags & CommonFury.Assets.YmapFlags.ManualStreamOnly) != 0)
-                scripted[map] = (parentMap, (ymap.StreamingExtents.Minimum + ymap.StreamingExtents.Maximum) / 2);
+                scripted[map] = new(parentMap, (ymap.StreamingExtents.Minimum + ymap.StreamingExtents.Maximum) / 2, GtaScriptMaps.PackOf(file.SourcePath));
             // Its timecycle modifier boxes, which the game adds as it loads the map (CMapData's timeCycleModifiers).
             foreach (TimeCycleModifier modifier in ymap.TimeCycleModifiers)
                 boxes.Add(new TimecycleBox(modifier.Name.Value, modifier.Bounds.Minimum, modifier.Bounds.Maximum, modifier.Percentage,
-                    modifier.Range, (int)modifier.StartHour, (int)modifier.EndHour, map));
+                    modifier.Range, (int)modifier.StartHour, (int)modifier.EndHour));
             var placedInteriors = new List<(MloInstanceDef Instance, WorldEntityId? Parent)>();
             // Each entity's place in its map, which a local LOD parent is found by.
             var indexes = new Dictionary<YmapEntity, int>(ReferenceEqualityComparer.Instance);
@@ -1213,7 +1236,7 @@ internal static class GtaWorldCatalog
         Dictionary<uint, WorldMapSchedule> schedules = Schedules(files, cancellation);
         GtaScriptMaps.ScheduleLods(schedules, scripted);
         // With the online updates it's the online game's start.
-        HashSet<uint> unused = GtaScriptMaps.AtStart(files, online) is { } start
+        Dictionary<uint, GtaMapGroup> unused = GtaScriptMaps.AtStart(files, online) is { } start
             ? GtaScriptMaps.Unused(start, scripted, schedules.Keys, nodes.Where(node => !interiorEntities.ContainsKey(node.Id))
                 .Select(node => (node.Id.Map, node.Instances.Count == 0 ? node.Transform.Translation : node.Center)))
             : [];
@@ -1567,7 +1590,7 @@ internal static class GtaWorldCache
         IReadOnlyDictionary<WorldEntityId, (int Set, int Entity)> interiors, IReadOnlyList<TimecycleBox> boxes,
         IReadOnlyDictionary<WorldEntityId, (byte Natural, byte Artificial)> scales, IReadOnlyList<WorldObject> objects,
         (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) rooms = default, IReadOnlyDictionary<WorldAssetKey, WorldMovingObject>? moving = null,
-        IReadOnlyDictionary<uint, WorldMapSchedule>? schedules = null, IReadOnlyCollection<uint>? unused = null)
+        IReadOnlyDictionary<uint, WorldMapSchedule>? schedules = null, IReadOnlyDictionary<uint, GtaMapGroup>? unused = null)
     {
         string temporary = path + ".tmp";
         using (var writer = new BinaryWriter(File.Create(temporary)))
@@ -1650,7 +1673,6 @@ internal static class GtaWorldCache
                 writer.Write(box.Range);
                 writer.Write(box.StartHour);
                 writer.Write(box.EndHour);
-                writer.Write(box.Map);
             }
             writer.Write(scales.Count);
             foreach (var (id, scale) in scales)
@@ -1742,8 +1764,11 @@ internal static class GtaWorldCache
                     writer.Write(weather);
             }
             writer.Write(unused?.Count ?? 0);
-            foreach (uint map in unused ?? [])
+            foreach (var (map, group) in unused ?? new Dictionary<uint, GtaMapGroup>())
+            {
                 writer.Write(map);
+                writer.Write((byte)group);
+            }
         }
         File.Move(temporary, path, overwrite: true);
     }
@@ -1771,7 +1796,7 @@ internal static class GtaWorldCache
     public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, Vector2> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
         TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales, WorldObject[] Objects,
         (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) Rooms, Dictionary<WorldAssetKey, WorldMovingObject> Moving,
-        Dictionary<uint, WorldMapSchedule> Schedules, HashSet<uint> Unused)? Read(
+        Dictionary<uint, WorldMapSchedule> Schedules, Dictionary<uint, GtaMapGroup> Unused)? Read(
         string path, string fingerprint)
     {
         try
@@ -1837,7 +1862,7 @@ internal static class GtaWorldCache
                 return null;
             var boxes = new TimecycleBox[boxCount];
             for (int i = 0; i < boxCount; i++)
-                boxes[i] = new TimecycleBox(reader.ReadUInt32(), Read(reader), Read(reader), reader.ReadSingle(), reader.ReadSingle(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadUInt32());
+                boxes[i] = new TimecycleBox(reader.ReadUInt32(), Read(reader), Read(reader), reader.ReadSingle(), reader.ReadSingle(), reader.ReadInt32(), reader.ReadInt32());
             int scaled = reader.ReadInt32();
             if (scaled is < 0 or > 50_000_000)
                 return null;
@@ -1897,9 +1922,9 @@ internal static class GtaWorldCache
                     weathers[weather] = reader.ReadUInt32();
                 schedules[map] = new WorldMapSchedule(hours, weathers);
             }
-            var unused = new HashSet<uint>();
+            var unused = new Dictionary<uint, GtaMapGroup>();
             for (int i = reader.ReadInt32(); i > 0; i--)
-                unused.Add(reader.ReadUInt32());
+                unused[reader.ReadUInt32()] = (GtaMapGroup)reader.ReadByte();
             return (maps, nodes, ambients, interiors, boxes, scales, objects, (shapes, placedInteriors), moving, schedules, unused);
         }
         catch (Exception error) when (error is IOException or EndOfStreamException or UnauthorizedAccessException or ArgumentException or IndexOutOfRangeException)

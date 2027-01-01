@@ -91,7 +91,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 #### GTA V
 
 - Fixed the world showing objects the game only has at other hours or in other weathers, such as open and shut market stalls in the same place. 45 of the game’s YMAPs now come and go with the hour and the weather. ([#720](https://github.com/Hancapo/HikariHopper/pull/720))
-- Fixed the world drawing every version of a place at once, such as O’Neil’s farm whole and burnt. Of the YMAPs only scripts load, it now shows those the game has on as it starts, read from its own script; Cayo Perico and North Yankton stay. ([#721](https://github.com/Hancapo/HikariHopper/pull/721))
+- Fixed the world drawing every version of a place at once, such as O’Neil’s farm whole and burnt. Of the YMAPs only scripts load, it now shows those the game has on as it starts, read from its own script. With nothing selected, the Inspector has a check box to show the others, and one each for Cayo Perico and North Yankton, which are in the same place. ([#721](https://github.com/Hancapo/HikariHopper/pull/721), [#722](https://github.com/Hancapo/HikariHopper/pull/722))
 - Fixed the sea turning white after the app stalls for a moment, and staying so for minutes at a high frame rate. ([#697](https://github.com/Hancapo/HikariHopper/pull/697))
 - Fixed interiors being too dark or tinted: their walls, floors and ceilings now take the light of the room and its lamps. The view’s exposure, fog and bloom follow the room you’re in, too. ([#590](https://github.com/Hancapo/HikariHopper/pull/590))
 - Fixed a crash in the shader parameters when clicking a value while typing in another. ([#608](https://github.com/Hancapo/HikariHopper/pull/608))

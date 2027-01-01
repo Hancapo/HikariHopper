@@ -649,6 +649,8 @@ internal sealed partial class WorldView : UserControl
         objects = WorldToolSettings.Objects;
         drawer.OpenHeight = WorldToolSettings.ObjectsHeight;
         Properties.Use(maps?.Edition.Game.Module.MapFormat(maps.Edition));
+        if (streamed is not null)
+            ShowMapGroups(streamed);
         ShowTools(slide: switched);
         if (!switched)
             return;
@@ -1062,6 +1064,8 @@ internal sealed partial class WorldView : UserControl
         takenPicks = [];
         grabbed = [];
         // What it may keep sized by the GPU's memory budget now: a smaller GPU keeps less than the 4 GB a large one does.
+        if (index is not null)
+            ShowMapGroups(index);
         if (index is not null)
             streamer = new WorldStreamer(index, WorldStreamer.ResidenceFor(Rendering.GpuDevice.Made?.Adapter.LocalMemoryBudget() ?? 0)) { Weather = bridge?.WorldWeather };
         ShowMapsOf(index is null ? null : bridge?.Maps);
