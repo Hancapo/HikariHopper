@@ -1,0 +1,75 @@
+# Working on HikariHopper
+
+A Windows desktop tool for modders, in C# with Avalonia. It should feel like a native program made by a careful developer, not a web page in a window.
+
+## Before any UI work
+
+1. **Look at what there is.** `src/HikariUI` holds the theme and every control and layout. See them all, live:
+
+   ```powershell
+   dotnet run --project tools/ControlGallery -c Release
+   ```
+
+   Or as one picture per page, in a folder that exists:
+
+   ```powershell
+   $env:HIKARI_TEST_PICTURES = "C:\pictures"
+   dotnet run --project tests -- --filter-class "*ControlGalleryTests"
+   ```
+
+2. **Find the nearest screen in the app and follow it:** its control, its sizes, its order.
+3. **Nothing fits? Show a mockup first.** A new control, layout or style is agreed on before it's built. Mock it with the real controls, beside a real screen, and offer options to pick from.
+
+## What to use
+
+| For | Use |
+| --- | --- |
+| A question or a dialog | `ModalSheet`, with its footer's buttons at the right, the one that acts last |
+| A page of settings | `SettingsCard` and `SettingsRow` |
+| An object's properties | `InspectorParts` and `InspectorFold` |
+| A button | `ChromeToolButton`: `Raised` is plain, `Primary` what the dialog is for, `Destructive` what can't be undone |
+| On or off | `OnOffSwitch` in settings, `SquareCheckBox` in lists and properties |
+| One of two or three | `SegmentedSwitch` |
+| One of more | `FlatComboBox`, or `PickerField` over a 3D view |
+| A number | `ScrubField`, or `WholeNumberField` for whole ones |
+| Text | `FlatTextField`, or `KeptTextField` when it's checked and kept with Enter |
+| A menu | `RetroMenu` |
+| An icon | `LucideIcon`, by name |
+
+Avalonia's own `Button`, `TextBox`, `ComboBox` and the like aren't used directly.
+
+## The look
+
+- **Wells and raised segments.** What is typed in or chosen from is sunken (`InsetBg`); what is pressed is raised (`ChromeRaised`). A dark one-pixel seam parts things.
+- **Everything from `Ui.Theme`:** colours, fonts, sizes and corners. No literal colour, font size or radius in a view.
+- **Colour means something.** Green is a selection or the main action, blue is what is on, red is an error or what can't be undone. Nothing is coloured to decorate.
+- **Two fonts.** Archivo for the interface; Space Mono for names, numbers, paths and keys.
+- **Dense.** Rows are 26 px, a dialog's buttons 28. Rare things are folded, and a fact is said once.
+
+## Rejected, not to be proposed again
+
+- Pills, fully round shapes and phone-style toggles.
+- Cards, tiles or banners that aren't the library's.
+- Dots, underlines or count badges to say a button is on: its raised or sunken state says it.
+- A box inside a box, as a list with its own frame inside a dropdown.
+- Keyboard shortcuts in tooltips. They go beside menu items and in Help > Keyboard shortcuts.
+
+## Words
+
+- Short, technical and impersonal. Never "you", a question or an aside.
+- Sentence case, with `…` on what opens a dialog. Small capitals only head a section.
+- A tooltip only where the name or the icon doesn't say it all.
+- What can't be used now is shown disabled, with why where it isn't plain.
+
+## Changing the library
+
+- `src/HikariUI` knows no game, no file and no part of the app. What needs one of those belongs in `src/Views`.
+- A new control goes in the gallery (`tools/ControlGallery/Pages`), in each of its forms; a test fails until it does.
+- Every control works from the keyboard and has an automation name.
+
+## Checking
+
+- Look at a picture of the change next to what was there before. That it lays out without errors doesn't mean it looks right.
+- Run the tests of what changed while working, and the whole suite once at the end.
+- Building and testing are in the [README](README.md); adding a game is in [ADDING_A_GAME.md](ADDING_A_GAME.md).
+- Commits follow Conventional Commits. Each change is a branch and a pull request of its own.
