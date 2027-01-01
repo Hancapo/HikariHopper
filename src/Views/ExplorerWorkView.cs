@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.ViewModels;
 
 namespace HikariHopper.Views;

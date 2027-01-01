@@ -1,56 +1,55 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:HikariHopper.ViewModels"
+             xmlns:h="using:Hikari"
              xmlns:v="using:HikariHopper.Views"
-             xmlns:c="using:HikariHopper.Views.Controls"
-             xmlns:ui="using:HikariHopper.Ui"
              x:Class="HikariHopper.Views.StatusBar"
              x:DataType="vm:ExplorerViewModel"
-             Height="{x:Static ui:Theme.ExplorerStatusHeight}">
+             Height="{x:Static h:Theme.ExplorerStatusHeight}">
   <!-- On the window's base under the panels: the game that is open, as its mark and name in a small well, the
        item count, the latest status message, and what is selected. -->
   <UserControl.Styles>
     <Style Selector="TextBlock">
-      <Setter Property="FontFamily" Value="{x:Static ui:Theme.MonoFont}" />
+      <Setter Property="FontFamily" Value="{x:Static h:Theme.MonoFont}" />
       <Setter Property="FontSize" Value="11" />
       <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextDim}" />
+      <Setter Property="Foreground" Value="{x:Static h:Theme.TextDim}" />
     </Style>
     <Style Selector="Border.divider">
       <Setter Property="Width" Value="1" />
       <Setter Property="Height" Value="14" />
       <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="Background" Value="{x:Static ui:Theme.BorderSoft}" />
+      <Setter Property="Background" Value="{x:Static h:Theme.BorderSoft}" />
     </Style>
   </UserControl.Styles>
   <DockPanel Margin="8,0,14,0">
     <!-- On the World side, at the end, where the model viewer's footer has it: the time of day the world is lit at, on a
          small dial of the day, which opens the dial above it. -->
     <Border Name="TimeWell" DockPanel.Dock="Right" Margin="14,0,-6,0" Padding="2" VerticalAlignment="Center" IsVisible="False"
-            Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}">
+            Background="{x:Static h:Theme.InsetBg}" CornerRadius="{x:Static h:Theme.ControlCorner}">
       <Panel>
-        <c:ChromeToolButton Name="TimeButton" Width="80" Height="18" Padding="14,0,10,0" Bordered="False" InWell="True"
-                            CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Time of day" />
+        <h:ChromeToolButton Name="TimeButton" Width="80" Height="18" Padding="14,0,10,0" Bordered="False" InWell="True"
+                            CornerRadius="{x:Static h:Theme.InnerCorner}" AutomationProperties.Name="Time of day" />
         <v:TimeDial Name="TimeGlyph" Compact="True" Width="13" Height="13" Margin="8,0,0,0" Focusable="False"
                     HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" />
-        <c:LucideIcon IconName="chevron-up" Width="9" Height="9" Margin="0,0,8,0" Weight="1.6"
+        <h:LucideIcon IconName="chevron-up" Width="9" Height="9" Margin="0,0,8,0" Weight="1.6"
                       HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False"
-                      Stroke="{x:Static ui:Theme.TextDim}" />
+                      Stroke="{x:Static h:Theme.TextDim}" />
       </Panel>
     </Border>
 
     <!-- On GTA V's World side, left of the time: the DLC level the world is shown at, which opens their menu above it. -->
     <Border Name="LevelWell" DockPanel.Dock="Right" Margin="14,0,0,0" Padding="2" VerticalAlignment="Center" IsVisible="False"
-            Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}">
+            Background="{x:Static h:Theme.InsetBg}" CornerRadius="{x:Static h:Theme.ControlCorner}">
       <Panel>
-        <c:ChromeToolButton Name="LevelButton" Height="18" Padding="27,0,21,0" Bordered="False" InWell="True"
-                            CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="DLC level" />
-        <c:LucideIcon IconName="layers" Width="12" Height="12" Margin="9,0,0,0" Weight="1.6"
+        <h:ChromeToolButton Name="LevelButton" Height="18" Padding="27,0,21,0" Bordered="False" InWell="True"
+                            CornerRadius="{x:Static h:Theme.InnerCorner}" AutomationProperties.Name="DLC level" />
+        <h:LucideIcon IconName="layers" Width="12" Height="12" Margin="9,0,0,0" Weight="1.6"
                       HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"
-                      Stroke="{x:Static ui:Theme.TextDim}" />
-        <c:LucideIcon IconName="chevron-up" Width="9" Height="9" Margin="0,0,8,0" Weight="1.6"
+                      Stroke="{x:Static h:Theme.TextDim}" />
+        <h:LucideIcon IconName="chevron-up" Width="9" Height="9" Margin="0,0,8,0" Weight="1.6"
                       HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False"
-                      Stroke="{x:Static ui:Theme.TextDim}" />
+                      Stroke="{x:Static h:Theme.TextDim}" />
       </Panel>
     </Border>
 
@@ -59,26 +58,26 @@
 
     <!-- While the search index is being built: how far it has got, left of the selection. -->
     <StackPanel Name="Indexing" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" Margin="14,0,0,0" IsVisible="{Binding SearchIndexing}">
-      <TextBlock Text="{Binding SearchIndexText}" Foreground="{x:Static ui:Theme.TextDim}" />
-      <c:ThinProgress Width="110" VerticalAlignment="Center" Value="{Binding SearchIndexProgress}" />
+      <TextBlock Text="{Binding SearchIndexText}" Foreground="{x:Static h:Theme.TextDim}" />
+      <h:ThinProgress Width="110" VerticalAlignment="Center" Value="{Binding SearchIndexProgress}" />
     </StackPanel>
 
     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="14">
       <!-- The game: its edition's mark, as on its tab, and its name, in a well of their own. -->
       <Border Name="Edition" Height="22" Padding="8,0" VerticalAlignment="Center"
-              Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}">
+              Background="{x:Static h:Theme.InsetBg}" CornerRadius="{x:Static h:Theme.ControlCorner}">
         <StackPanel Orientation="Horizontal" Spacing="7">
-          <c:EditionMark Name="EditionMark" Width="12" Height="12" VerticalAlignment="Center" />
-          <TextBlock Name="EditionText" Foreground="{x:Static ui:Theme.TextRow}" Text="{Binding GameEdition}" />
+          <v:EditionMark Name="EditionMark" Width="12" Height="12" VerticalAlignment="Center" />
+          <TextBlock Name="EditionText" Foreground="{x:Static h:Theme.TextRow}" Text="{Binding GameEdition}" />
         </StackPanel>
       </Border>
       <!-- For a game with a world: its tab's sides, Files and World, right after the game (F6 flips them). -->
-      <c:SegmentedSwitch Name="FaceSwitch" Height="22" VerticalAlignment="Center" IsVisible="False" />
+      <h:SegmentedSwitch Name="FaceSwitch" Height="22" VerticalAlignment="Center" IsVisible="False" />
       <!-- On the World side, after its sides: the toolbar's switch (T), raised in its well while the toolbar shows. -->
       <Border Name="ToolbarWell" Height="22" Padding="2" VerticalAlignment="Center" IsVisible="False"
-              Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}">
-        <c:ChromeToolButton Name="ToolbarButton" Width="28" Height="18" Bordered="False" InWell="True" IconKind="toolbar"
-                            IconSize="13" CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Toolbar" />
+              Background="{x:Static h:Theme.InsetBg}" CornerRadius="{x:Static h:Theme.ControlCorner}">
+        <h:ChromeToolButton Name="ToolbarButton" Width="28" Height="18" Bordered="False" InWell="True" IconKind="toolbar"
+                            IconSize="13" CornerRadius="{x:Static h:Theme.InnerCorner}" AutomationProperties.Name="Toolbar" />
       </Border>
       <Panel Name="Count">
         <TextBlock Name="ItemCountText" Text="{Binding VisibleCount, Converter={x:Static v:ViewConverters.ItemCount}}" />
@@ -89,7 +88,7 @@
     </StackPanel>
 
     <Panel Margin="14,0,0,0">
-      <TextBlock Name="StatusText" Foreground="{x:Static ui:Theme.TextFaint}" TextTrimming="CharacterEllipsis" Text="{Binding Status}" />
+      <TextBlock Name="StatusText" Foreground="{x:Static h:Theme.TextFaint}" TextTrimming="CharacterEllipsis" Text="{Binding Status}" />
       <!-- On the World side, in its place: what the last save of the user's maps did, or what stopped it. -->
       <TextBlock Name="MapsText" IsVisible="False" TextTrimming="CharacterEllipsis" Text="{Binding MapsNote}" />
     </Panel>

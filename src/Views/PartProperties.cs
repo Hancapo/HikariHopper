@@ -8,10 +8,10 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.Rendering;
-using HikariHopper.Views.Controls;
-using static HikariHopper.Views.InspectorParts;
+using static Hikari.InspectorParts;
 using static HikariHopper.Views.MapParts;
 
 namespace HikariHopper.Views;
@@ -29,8 +29,8 @@ internal sealed class PartProperties : DockPanel
     private const double ValueWidth = 164;
 
     private readonly Dictionary<MapContent, Sheet> sheets = [];
-    private readonly TextBlock title = Line(Ui.Theme.MonoFont, Ui.Theme.FontSize, Ui.Theme.Text, FontWeight.Bold);
-    private readonly TextBlock where = Line(Ui.Theme.MonoFont, Ui.Theme.SmallFontSize, Ui.Theme.TextDim);
+    private readonly TextBlock title = Line(Hikari.Theme.MonoFont, Hikari.Theme.FontSize, Hikari.Theme.Text, FontWeight.Bold);
+    private readonly TextBlock where = Line(Hikari.Theme.MonoFont, Hikari.Theme.SmallFontSize, Hikari.Theme.TextDim);
     private readonly LucideIcon icon;
     private readonly StackPanel body = new();
 
@@ -41,9 +41,9 @@ internal sealed class PartProperties : DockPanel
     {
         Frame = Button("Go to it", () => FrameRequested?.Invoke());
         Delete = Button("Delete", () => DeleteRequested?.Invoke());
-        DockPanel header = Header("box", Ui.Theme.TextDim, title, where, With(Frame, "focus"), With(Delete, "trash-2"));
+        DockPanel header = Header("box", Hikari.Theme.TextDim, title, where, With(Frame, "focus"), With(Delete, "trash-2"));
         icon = (LucideIcon)header.Children[0];
-        Children.Add(new Border { [DockProperty] = Dock.Top, Child = header, Height = HeaderHeight, Padding = HeaderPadding, BorderBrush = Ui.Theme.BorderHard, BorderThickness = new Thickness(0, 0, 0, 1) });
+        Children.Add(new Border { [DockProperty] = Dock.Top, Child = header, Height = HeaderHeight, Padding = HeaderPadding, BorderBrush = Hikari.Theme.BorderHard, BorderThickness = new Thickness(0, 0, 0, 1) });
         Children.Add(Scroller(body));
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
     }
@@ -165,7 +165,7 @@ internal sealed class PartProperties : DockPanel
                     for (int axis = 0; axis < 3; axis++)
                     {
                         int along = axis;
-                        ScrubField one = axes[axis] = Number(field, $"{field.Label} {field.Letters[axis]}", [(field.Letters[axis], field.Letters[0] == "X" ? ObjectProperties.AxisInks[axis] : Ui.Theme.TextDim)]);
+                        ScrubField one = axes[axis] = Number(field, $"{field.Label} {field.Letters[axis]}", [(field.Letters[axis], field.Letters[0] == "X" ? ObjectProperties.AxisInks[axis] : Hikari.Theme.TextDim)]);
                         Commit(one, value => Edit(at, before =>
                         {
                             Vector3 to = turns ? DegreesOf((Quaternion)before) : (Vector3)before;
@@ -200,7 +200,7 @@ internal sealed class PartProperties : DockPanel
                     sheet.Content.Children.Add(Row(field.Label, name, ValueWidth));
                     break;
                 case PartFieldKind.Choice:
-                    var choice = new FlatComboBox { Height = 26, FontSize = Ui.Theme.SmallFontSize, HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = field.Choices.Select(each => new FlatComboOption(each)).ToArray() };
+                    var choice = new FlatComboBox { Height = 26, FontSize = Hikari.Theme.SmallFontSize, HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = field.Choices.Select(each => new FlatComboOption(each)).ToArray() };
                     AutomationProperties.SetName(choice, field.Label);
                     choice.Activated += (_, index) => Edit(at, _ => (uint)index);
                     choice.DropDownClosed += (_, _) => Left?.Invoke();

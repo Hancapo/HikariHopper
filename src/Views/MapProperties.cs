@@ -7,9 +7,9 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.Core;
-using HikariHopper.Views.Controls;
-using static HikariHopper.Views.InspectorParts;
+using static Hikari.InspectorParts;
 using static HikariHopper.Views.MapParts;
 
 namespace HikariHopper.Views;
@@ -24,8 +24,8 @@ internal sealed class MapProperties : DockPanel
     // How wide a name's field is: they're long.
     private const double Wide = 200;
 
-    private readonly TextBlock title = Line(Ui.Theme.MonoFont, Ui.Theme.FontSize, Ui.Theme.Text, Avalonia.Media.FontWeight.Bold);
-    private readonly TextBlock content = Line(Ui.Theme.MonoFont, Ui.Theme.SmallFontSize, Ui.Theme.TextRow);
+    private readonly TextBlock title = Line(Hikari.Theme.MonoFont, Hikari.Theme.FontSize, Hikari.Theme.Text, Avalonia.Media.FontWeight.Bold);
+    private readonly TextBlock content = Line(Hikari.Theme.MonoFont, Hikari.Theme.SmallFontSize, Hikari.Theme.TextRow);
     private readonly TextBlock problem = Text("");
     private readonly LucideIcon eye;
     private readonly StackPanel flags = new() { Margin = new Thickness(0, 4, 0, 0) };
@@ -43,11 +43,11 @@ internal sealed class MapProperties : DockPanel
         Hide = Button("Hide", () => HideRequested?.Invoke());
         Panel hide = With(Hide, "eye");
         eye = (LucideIcon)hide.Children[1];
-        DockPanel header = Header("hh-ymap", Ui.Theme.InkMap, title, Line(Ui.Theme.MonoFont, Ui.Theme.SmallFontSize, Ui.Theme.TextDim, text: "Map Data"), With(Frame, "focus"), hide);
+        DockPanel header = Header("hh-ymap", Hikari.Theme.InkMap, title, Line(Hikari.Theme.MonoFont, Hikari.Theme.SmallFontSize, Hikari.Theme.TextDim, text: "Map Data"), With(Frame, "focus"), hide);
 
         Name = Kept("Name", name => Shown is { } shown ? NameProblem?.Invoke(shown.Map, name) : null);
         Name.Edited += name => Tell((map, _) => Renamed?.Invoke(map, name));
-        problem.Foreground = Ui.Theme.Error;
+        problem.Foreground = Hikari.Theme.Error;
         problem.Margin = new Thickness(0, 4, 0, 0);
         problem.IsVisible = false;
         Name.ProblemChanged += wrong => (problem.Text, problem.IsVisible) = (wrong ?? "", wrong is not null);
@@ -56,7 +56,7 @@ internal sealed class MapProperties : DockPanel
         ThemedToolTip.Set(Parent, "The map with the low-detail models of its entities.");
         Parent.Edited += name => Edit(values => values with { Parent = name.Length == 0 ? 0 : HashOf!(name) });
 
-        Recalculate = new ChromeToolButton { Text = "Recalculate", Bordered = false, Width = 84, Height = 22, FontSize = Ui.Theme.SmallFontSize, CornerRadius = Ui.Theme.InnerCorner, HorizontalAlignment = HorizontalAlignment.Right };
+        Recalculate = new ChromeToolButton { Text = "Recalculate", Bordered = false, Width = 84, Height = 22, FontSize = Hikari.Theme.SmallFontSize, CornerRadius = Hikari.Theme.InnerCorner, HorizontalAlignment = HorizontalAlignment.Right };
         ThemedToolTip.Set(Recalculate, "Works both out from what’s in the map, now and each time it’s saved.");
         AutomationProperties.SetName(Recalculate, "Recalculate the extents");
         Recalculate.Click += (_, _) => Edit(values => values with { Extents = MapExtents.Measured });
@@ -78,7 +78,7 @@ internal sealed class MapProperties : DockPanel
         blockFold = new InspectorFold("Block", said);
         physicsFold.Margin = new Thickness(0, 16, 0, 0);
 
-        Children.Add(new Border { [DockProperty] = Dock.Top, Child = header, Height = HeaderHeight, Padding = HeaderPadding, BorderBrush = Ui.Theme.BorderHard, BorderThickness = new Thickness(0, 0, 0, 1) });
+        Children.Add(new Border { [DockProperty] = Dock.Top, Child = header, Height = HeaderHeight, Padding = HeaderPadding, BorderBrush = Hikari.Theme.BorderHard, BorderThickness = new Thickness(0, 0, 0, 1) });
         Children.Add(Scroller(new StackPanel
         {
             Children =

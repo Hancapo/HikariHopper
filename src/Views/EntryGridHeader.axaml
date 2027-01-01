@@ -1,12 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:HikariHopper.ViewModels"
+             xmlns:h="using:Hikari"
              xmlns:v="using:HikariHopper.Views"
-             xmlns:ui="using:HikariHopper.Ui"
              x:Class="HikariHopper.Views.EntryGridHeader"
              x:DataType="vm:ExplorerViewModel"
-             Height="{x:Static ui:Theme.ListHeaderHeight}"
-             Background="{x:Static ui:Theme.ListHeaderBg}">
+             Height="{x:Static h:Theme.ListHeaderHeight}"
+             Background="{x:Static h:Theme.ListHeaderBg}">
   <!-- Port of EntryGridHeader.qml: compact sort buttons, styled like the details list's column header and
        starting where its NAME does. -->
   <Panel>

@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:h="using:Hikari"
              xmlns:v="using:HikariHopper.Views"
-             xmlns:ui="using:HikariHopper.Ui"
              x:Class="HikariHopper.Views.TextureImageDropArea"
              DragDrop.AllowDrop="True">
   <!-- Port of TextureImageDropArea.qml. The QML DropArea lies over the split view without taking
@@ -9,12 +9,12 @@
   <Panel>
     <ContentPresenter Name="Host" />
     <Border Name="Overlay" IsVisible="False" IsHitTestVisible="False"
-            Background="{x:Static ui:Theme.SelectionWash}" BorderBrush="{x:Static ui:Theme.SelectionRing}"
+            Background="{x:Static h:Theme.SelectionWash}" BorderBrush="{x:Static h:Theme.SelectionRing}"
             BorderThickness="1">
       <v:QtCenterPanel Margin="-1">
       <TextBlock Text="DROP IMAGES TO IMPORT"
-                 Foreground="{x:Static ui:Theme.Selection}" FontWeight="Bold"
-                 FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.FontSize}" />
+                 Foreground="{x:Static h:Theme.Selection}" FontWeight="Bold"
+                 FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.FontSize}" />
       </v:QtCenterPanel>
     </Border>
   </Panel>

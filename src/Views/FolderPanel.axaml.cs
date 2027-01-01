@@ -6,8 +6,8 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -24,7 +24,7 @@ public partial class FolderPanel : UserControl
     public const double PreferredWidth = 238;
 
     /// <summary>Rows sit this far inside the panel's left and right edges.</summary>
-    public static readonly Thickness RowInset = new(Ui.Theme.ListInset, 0);
+    public static readonly Thickness RowInset = new(Hikari.Theme.ListInset, 0);
 
     private readonly SmoothScrolling wheel;
     private ExplorerViewModel? bridge;
@@ -47,7 +47,7 @@ public partial class FolderPanel : UserControl
     internal ExplorerViewModel? Bridge => DataContext as ExplorerViewModel;
 
     /// <summary>How much of a row's right end the scrollbar covers; highlights stop short of it.</summary>
-    internal double ScrollbarOverlap => QuietScrollBar.Overlap(Scroller, Ui.Theme.ListInset);
+    internal double ScrollbarOverlap => QuietScrollBar.Overlap(Scroller, Hikari.Theme.ListInset);
 
     /// <summary>ListView.currentIndex.</summary>
     internal int CurrentIndex => Bridge?.TreeFocusIndex ?? -1;
@@ -83,7 +83,7 @@ public partial class FolderPanel : UserControl
     {
         int index = CurrentIndex;
         if (index >= 0)
-            wheel.EnsureVisible(index * Ui.Theme.RowHeight, (index + 1) * Ui.Theme.RowHeight);
+            wheel.EnsureVisible(index * Hikari.Theme.RowHeight, (index + 1) * Hikari.Theme.RowHeight);
     }
 
     private void RefreshRows()
@@ -163,8 +163,8 @@ public sealed class FolderRow : Panel
     private readonly FileGlyph glyph = new();
     private readonly TextBlock label = new()
     {
-        FontFamily = Ui.Theme.MonoFont,
-        FontSize = Ui.Theme.FontSize,
+        FontFamily = Hikari.Theme.MonoFont,
+        FontSize = Hikari.Theme.FontSize,
         TextTrimming = TextTrimming.CharacterEllipsis,
         VerticalAlignment = VerticalAlignment.Center,
     };
@@ -178,7 +178,7 @@ public sealed class FolderRow : Panel
 
     public FolderRow()
     {
-        Height = Ui.Theme.RowHeight;
+        Height = Hikari.Theme.RowHeight;
         Background = Brushes.Transparent;
         toggle = new ToggleTarget(this);
         Children.Add(new RowArt(this));
@@ -226,7 +226,7 @@ public sealed class FolderRow : Panel
         glyph.Kind = archive ? "archive" : "folder";
         label.Text = item?.Label ?? "";
         bool bold = item?.Kind == "root" || archive;
-        label.Foreground = IsSelected || bold ? Ui.Theme.Text : Ui.Theme.TextRow;
+        label.Foreground = IsSelected || bold ? Hikari.Theme.Text : Hikari.Theme.TextRow;
         label.FontWeight = bold ? FontWeight.Bold : FontWeight.Normal;
         toggle.Focusable = HasChildren;
         toggle.IsTabStop = HasChildren;
@@ -274,9 +274,9 @@ public sealed class FolderRow : Panel
     protected override Size MeasureOverride(Size availableSize)
     {
         glyph.Measure(availableSize);
-        label.Measure(new Size(LabelWidth(double.IsInfinity(availableSize.Width) ? 0 : availableSize.Width), Ui.Theme.RowHeight));
+        label.Measure(new Size(LabelWidth(double.IsInfinity(availableSize.Width) ? 0 : availableSize.Width), Hikari.Theme.RowHeight));
         toggle.Measure(availableSize);
-        return new Size(0, Ui.Theme.RowHeight);
+        return new Size(0, Hikari.Theme.RowHeight);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -298,15 +298,15 @@ public sealed class FolderRow : Panel
         var highlight = new Rect(0, 0, HighlightWidth(bounds.Width), bounds.Height);
         bool selected = IsSelected;
         bool focused = IsFocusedRow;
-        IBrush? fill = selected ? Ui.Theme.SelectionWash
-            : focused ? Ui.Theme.BorderSoft
-            : IsPointerOver ? Ui.Theme.HoverChrome
+        IBrush? fill = selected ? Hikari.Theme.SelectionWash
+            : focused ? Hikari.Theme.BorderSoft
+            : IsPointerOver ? Hikari.Theme.HoverChrome
             : null;
-        double radius = Ui.Theme.ItemRadius;
+        double radius = Hikari.Theme.ItemRadius;
         if (selected || focused)
         {
             // The ring sits inside the row, over its wash.
-            IBrush ring = selected ? Ui.Theme.SelectionRing : Ui.Theme.Border;
+            IBrush ring = selected ? Hikari.Theme.SelectionRing : Hikari.Theme.Border;
             context.DrawRectangle(fill, new Pen(ring, 1), highlight.Deflate(0.5), radius - 0.5, radius - 0.5);
         }
         else if (fill is not null)
@@ -319,13 +319,13 @@ public sealed class FolderRow : Panel
         {
             double x = 12 + level * Indent;
             for (double y = 0; y < bounds.Height; y += 3)
-                context.FillRectangle(Ui.Theme.Guide, new Rect(x, y, 1, 1));
+                context.FillRectangle(Hikari.Theme.Guide, new Rect(x, y, 1, 1));
         }
 
         if (!HasChildren)
             return;
         // A small chevron centred in the toggle cell: right while collapsed, down while expanded.
-        IBrush ink = toggleHovered ? Ui.Theme.Text : Ui.Theme.TextDim;
+        IBrush ink = toggleHovered ? Hikari.Theme.Text : Hikari.Theme.TextDim;
         const double size = 11;
         double left = RowLeft + (16 - size) / 2;
         double top = Math.Floor((bounds.Height - size) / 2);

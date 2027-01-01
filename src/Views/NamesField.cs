@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using HikariHopper.Views.Controls;
+using Hikari;
 
 namespace HikariHopper.Views;
 

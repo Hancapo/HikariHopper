@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.ViewModels;
 
 namespace HikariHopper.Views;
@@ -16,7 +17,7 @@ public partial class WorkspaceView : UserControl
     /// The 8px gutters around the floating panels, but for the bottom: the status bar's own height is the gap under
     /// them, so what it shows sits as far from the panels as from the window's edge, and the panels get the room.
     /// </summary>
-    public static readonly Thickness PanelMargin = new(Ui.Theme.PanelGutter, Ui.Theme.PanelGutter, Ui.Theme.PanelGutter, 0);
+    public static readonly Thickness PanelMargin = new(Hikari.Theme.PanelGutter, Hikari.Theme.PanelGutter, Hikari.Theme.PanelGutter, 0);
 
     private readonly ExplorerContextMenu contextMenu = new();
     private ExplorerViewModel? bridge;

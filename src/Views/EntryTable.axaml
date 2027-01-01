@@ -1,16 +1,15 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:HikariHopper.ViewModels"
+             xmlns:h="using:Hikari"
              xmlns:v="using:HikariHopper.Views"
-             xmlns:c="using:HikariHopper.Views.Controls"
-             xmlns:ui="using:HikariHopper.Ui"
              x:Class="HikariHopper.Views.EntryTable"
              x:DataType="vm:ExplorerViewModel"
              Background="Transparent">
   <!-- Port of EntryTable.qml: the details list. Rows sit 6px inside the panel and span it; the
        NAME column takes what TYPE (200), SIZE (120) and a 14px scrollbar lane leave. -->
   <DockPanel>
-    <Panel Name="HeaderRow" DockPanel.Dock="Top" Height="{x:Static ui:Theme.ListHeaderHeight}" Background="{x:Static ui:Theme.ListHeaderBg}">
+    <Panel Name="HeaderRow" DockPanel.Dock="Top" Height="{x:Static h:Theme.ListHeaderHeight}" Background="{x:Static h:Theme.ListHeaderBg}">
       <StackPanel Orientation="Horizontal">
         <v:EntryTableHeaderCell Name="NameHeader" Text="NAME" LeftPadding="16" Clicked="OnSortName" />
         <v:EntryTableHeaderCell Name="LocationHeader" Text="LOCATION" LeftPadding="8" IsVisible="False" Clicked="OnSortLocation" />
@@ -35,9 +34,9 @@
 
       <v:QtCenteredPanel>
       <StackPanel Name="EmptyState" Spacing="12">
-        <TextBlock Name="EmptyText" HorizontalAlignment="Center" IsHitTestVisible="False" Foreground="{x:Static ui:Theme.TextDim}"
-                   FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.FontSize}" />
-        <c:ChromeToolButton Name="OpenGameButton" HorizontalAlignment="Center" Width="190" Height="32" Primary="True"
+        <TextBlock Name="EmptyText" HorizontalAlignment="Center" IsHitTestVisible="False" Foreground="{x:Static h:Theme.TextDim}"
+                   FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.FontSize}" />
+        <h:ChromeToolButton Name="OpenGameButton" HorizontalAlignment="Center" Width="190" Height="32" Primary="True"
                             Text="OPEN CONFIGURED GAME" Click="OnOpenConfiguredGame" />
       </StackPanel>
       </v:QtCenteredPanel>

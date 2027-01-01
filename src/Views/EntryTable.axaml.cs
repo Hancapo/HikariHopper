@@ -7,8 +7,8 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Hikari;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -31,8 +31,8 @@ public partial class EntryTable : UserControl, IEntryItemsView
     public const double RowPaddingLeft = 10;
     public const double RowPaddingRight = 6;
 
-    /// <summary>Rows sit <see cref="Ui.Theme.ListInset"/> inside the panel's left and right edges.</summary>
-    public static readonly Thickness RowMargin = new(Ui.Theme.ListInset, 0);
+    /// <summary>Rows sit <see cref="Hikari.Theme.ListInset"/> inside the panel's left and right edges.</summary>
+    public static readonly Thickness RowMargin = new(Hikari.Theme.ListInset, 0);
 
     private readonly SmoothScrolling wheel;
     private readonly EntryPointerArea pointerArea;
@@ -55,7 +55,7 @@ public partial class EntryTable : UserControl, IEntryItemsView
         InitializeComponent();
         wheel = SmoothScrolling.Attach(Scroller);
         pointerArea = new EntryPointerArea(() => Bridge, () => EntryList, RequestContextMenu);
-        highlight = new ListHighlightTracker(Scroller, wheel, Ui.Theme.RowHeight);
+        highlight = new ListHighlightTracker(Scroller, wheel, Hikari.Theme.RowHeight);
         EntryList.Owner = this;
         ListArea.AddHandler(PointerPressedEvent, OnPointerPressed, handledEventsToo: false);
         ListArea.AddHandler(PointerMovedEvent, OnPointerMoved, handledEventsToo: false);
@@ -97,10 +97,10 @@ public partial class EntryTable : UserControl, IEntryItemsView
     /// <summary>The ListView's width: the whole panel, with the scrollbar floating over the trailing lane.</summary>
     internal double ListWidth => Math.Max(0, ListArea.Bounds.Width);
 
-    internal double RowWidth => Math.Max(0, ListWidth - 2 * Ui.Theme.ListInset);
+    internal double RowWidth => Math.Max(0, ListWidth - 2 * Hikari.Theme.ListInset);
 
     /// <summary>How much of a row's right end the scrollbar covers; the fill stops short of it.</summary>
-    internal double ScrollbarOverlap => QuietScrollBar.Overlap(Scroller, Ui.Theme.ListInset);
+    internal double ScrollbarOverlap => QuietScrollBar.Overlap(Scroller, Hikari.Theme.ListInset);
 
     internal Control FocusTarget => EntryList;
 
@@ -115,7 +115,7 @@ public partial class EntryTable : UserControl, IEntryItemsView
 
     Control IEntryItemsView.Header => HeaderRow;
 
-    void IEntryItemsView.ShowFirst(int index) => wheel.ScrollTo(index * Ui.Theme.RowHeight);
+    void IEntryItemsView.ShowFirst(int index) => wheel.ScrollTo(index * Hikari.Theme.RowHeight);
 
     IEnumerable<(int Index, Control Item, Control Glyph, IReadOnlyList<Control> Details)> IEntryItemsView.ShownItems()
     {
@@ -203,7 +203,7 @@ public partial class EntryTable : UserControl, IEntryItemsView
     private void UpdateColumns()
     {
         // The header has no inset, so its NAME cell also covers the row inset and padding.
-        NameHeader.Width = Ui.Theme.ListInset + RowPaddingLeft + NameWidth;
+        NameHeader.Width = Hikari.Theme.ListInset + RowPaddingLeft + NameWidth;
         LocationHeader.IsVisible = ShowsLocation;
         LocationHeader.Width = LocationWidth;
         foreach (Control container in EntryList.GetRealizedContainers())
@@ -271,12 +271,12 @@ public partial class EntryTable : UserControl, IEntryItemsView
     /// <summary><c>entryTable.indexAt(x - inset, y + contentY)</c> for a point in the list area.</summary>
     internal int RowAt(double x, double y)
     {
-        double contentX = x - Ui.Theme.ListInset;
+        double contentX = x - Hikari.Theme.ListInset;
         double contentY = y + Scroller.Offset.Y;
         int count = Bridge?.EntriesModel.Count ?? 0;
         if (contentX < 0 || contentX >= RowWidth || contentY < 0)
             return -1;
-        int row = (int)Math.Floor(contentY / Ui.Theme.RowHeight);
+        int row = (int)Math.Floor(contentY / Hikari.Theme.RowHeight);
         return row < count ? row : -1;
     }
 
@@ -293,9 +293,9 @@ public partial class EntryTable : UserControl, IEntryItemsView
         double top = Math.Min(origin.Y, pointer.Y);
         double bottom = Math.Max(origin.Y, pointer.Y);
         double height = ListArea.Bounds.Height;
-        double contentHeight = model.EntriesModel.Count * Ui.Theme.RowHeight;
+        double contentHeight = model.EntriesModel.Count * Hikari.Theme.RowHeight;
         double contentBottom = Math.Max(0, Math.Min(height, contentHeight - Scroller.Offset.Y));
-        double rowsLeft = Ui.Theme.ListInset;
+        double rowsLeft = Hikari.Theme.ListInset;
         if (left >= rowsLeft + RowWidth || right <= rowsLeft || top >= contentBottom)
         {
             model.UpdateMarqueeSelection(-1, -1);
@@ -540,16 +540,16 @@ public sealed class EntryRow : Panel
 {
     private readonly RowFill fill;
     private readonly FileGlyph glyph = new();
-    private readonly TextBlock name = Text(Ui.Theme.MonoFont, Ui.Theme.FontSize);
-    private readonly TextBlock location = Text(Ui.Theme.MonoFont, 11);
-    private readonly TextBlock type = Text(Ui.Theme.UiFont, Ui.Theme.FontSize);
-    private readonly TextBlock size = Text(Ui.Theme.MonoFont, Ui.Theme.FontSize);
+    private readonly TextBlock name = Text(Hikari.Theme.MonoFont, Hikari.Theme.FontSize);
+    private readonly TextBlock location = Text(Hikari.Theme.MonoFont, 11);
+    private readonly TextBlock type = Text(Hikari.Theme.UiFont, Hikari.Theme.FontSize);
+    private readonly TextBlock size = Text(Hikari.Theme.MonoFont, Hikari.Theme.FontSize);
     private EntryTable? owner;
     private EntryItem? item;
 
     public EntryRow()
     {
-        Height = Ui.Theme.RowHeight;
+        Height = Hikari.Theme.RowHeight;
         HorizontalAlignment = HorizontalAlignment.Left;
         // The whole row is the delegate's MouseArea, empty cells included.
         Background = Brushes.Transparent;
@@ -619,9 +619,9 @@ public sealed class EntryRow : Panel
         glyph.Kind = item.IsDirectory ? "folder" : item.Kind.Contains("Package", StringComparison.Ordinal) ? "archive" : "file";
         glyph.FileKind = item.Kind;
         glyph.Selected = selected;
-        name.Foreground = selected ? Ui.Theme.SelectionText : Ui.Theme.TextRow;
+        name.Foreground = selected ? Hikari.Theme.SelectionText : Hikari.Theme.TextRow;
         name.FontWeight = selected ? FontWeight.Bold : FontWeight.Normal;
-        IBrush mark = selected ? Ui.Theme.SelectionText : Ui.Theme.Brass;
+        IBrush mark = selected ? Hikari.Theme.SelectionText : Hikari.Theme.Brass;
         if (item.Record.NativeEntry is Core.Search.SearchHit hit)
         {
             EntryText.MarkSpans(name.Inlines!, item.Name, hit.Spans, mark);
@@ -648,9 +648,9 @@ public sealed class EntryRow : Panel
             }
         }
         type.Text = item.TypeText;
-        type.Foreground = selected ? Ui.Theme.SelectionInk : Ui.Theme.TextDim;
+        type.Foreground = selected ? Hikari.Theme.SelectionInk : Hikari.Theme.TextDim;
         size.Text = item.SizeText;
-        size.Foreground = selected ? Ui.Theme.SelectionInk : item.IsDirectory ? Ui.Theme.TextFaint : Ui.Theme.TextRow;
+        size.Foreground = selected ? Hikari.Theme.SelectionInk : item.IsDirectory ? Hikari.Theme.TextFaint : Hikari.Theme.TextRow;
         AutomationProperties.SetName(this, item.Name);
         InvalidateMeasure();
         fill.InvalidateVisual();
@@ -671,14 +671,14 @@ public sealed class EntryRow : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var unbounded = new Size(double.PositiveInfinity, Ui.Theme.RowHeight);
+        var unbounded = new Size(double.PositiveInfinity, Hikari.Theme.RowHeight);
         glyph.Measure(unbounded);
-        name.Measure(new Size(NameCellAvailable(), Ui.Theme.RowHeight));
-        location.Measure(new Size(Math.Max(0, LocationWidth - 8), Ui.Theme.RowHeight));
-        type.Measure(new Size(EntryTable.TypeWidth, Ui.Theme.RowHeight));
-        size.Measure(new Size(EntryTable.SizeWidth, Ui.Theme.RowHeight));
+        name.Measure(new Size(NameCellAvailable(), Hikari.Theme.RowHeight));
+        location.Measure(new Size(Math.Max(0, LocationWidth - 8), Hikari.Theme.RowHeight));
+        type.Measure(new Size(EntryTable.TypeWidth, Hikari.Theme.RowHeight));
+        size.Measure(new Size(EntryTable.SizeWidth, Hikari.Theme.RowHeight));
         fill.Measure(unbounded);
-        return new Size(owner?.RowWidth ?? 0, Ui.Theme.RowHeight);
+        return new Size(owner?.RowWidth ?? 0, Hikari.Theme.RowHeight);
     }
 
     /// <summary>The name cell after the glyph, less an 8px margin before TYPE.</summary>
@@ -718,12 +718,12 @@ public sealed class EntryRow : Panel
     {
         public override void Render(DrawingContext context)
         {
-            IBrush? brush = row.item?.Selected == true ? Ui.Theme.Selection
-                : row.IsPointerOver ? Ui.Theme.HoverBg
+            IBrush? brush = row.item?.Selected == true ? Hikari.Theme.Selection
+                : row.IsPointerOver ? Hikari.Theme.HoverBg
                 : null;
             double width = Math.Max(0, Bounds.Width - (row.owner?.ScrollbarOverlap ?? 0));
             if (brush is not null)
-                context.DrawRectangle(brush, null, new Rect(0, 0, width, Bounds.Height), Ui.Theme.ItemRadius, Ui.Theme.ItemRadius);
+                context.DrawRectangle(brush, null, new Rect(0, 0, width, Bounds.Height), Hikari.Theme.ItemRadius, Hikari.Theme.ItemRadius);
         }
     }
 }

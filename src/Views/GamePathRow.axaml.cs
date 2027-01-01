@@ -40,8 +40,8 @@ public partial class GamePathRow : UserControl
     {
         InitializeComponent();
         // The check sits after the name, on its baseline, smaller and in the same font.
-        StatusText.FontFamily = Ui.Theme.UiFont;
-        StatusText.FontSize = Ui.Theme.SmallFontSize + 1;
+        StatusText.FontFamily = Hikari.Theme.UiFont;
+        StatusText.FontSize = Hikari.Theme.SmallFontSize + 1;
         StatusText.FontWeight = Avalonia.Media.FontWeight.Normal;
         TitleText.Inlines!.Add(titleRun);
         TitleText.Inlines.Add(gap);
@@ -128,9 +128,9 @@ public partial class GamePathRow : UserControl
         titleRun.Text = Title;
         gap.Text = set ? "   " : "";
         StatusText.Text = set ? StatusMessage : "";
-        StatusText.Foreground = !set ? Ui.Theme.TextFaint : PathValid && Problem.Length == 0 ? Ui.Theme.Ok : Ui.Theme.Warning;
+        StatusText.Foreground = !set ? Hikari.Theme.TextFaint : PathValid && Problem.Length == 0 ? Hikari.Theme.Ok : Hikari.Theme.Warning;
         DetailText.Text = set ? GamePath : StatusMessage;
-        DetailText.Foreground = set ? Ui.Theme.TextRow : Ui.Theme.TextFaint;
+        DetailText.Foreground = set ? Hikari.Theme.TextRow : Hikari.Theme.TextFaint;
         ToolTip.SetTip(BrowseButton, BrowseLabel);
         ClearButton.IsEnabled = set;
         ToolTip.SetTip(DetailText, set ? GamePath : null);

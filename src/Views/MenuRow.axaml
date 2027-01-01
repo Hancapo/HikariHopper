@@ -1,173 +1,172 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:HikariHopper.ViewModels"
-             xmlns:c="using:HikariHopper.Views.Controls"
+             xmlns:h="using:Hikari"
              xmlns:v="using:HikariHopper.Views"
-             xmlns:ui="using:HikariHopper.Ui"
              x:Class="HikariHopper.Views.MenuRow"
              x:DataType="vm:ExplorerTabsViewModel"
-             Height="{x:Static ui:Theme.MenuHeight}" VerticalAlignment="Center">
+             Height="{x:Static h:Theme.MenuHeight}" VerticalAlignment="Center">
   <!-- Port of MenuRow.qml, shown in the window's title row. Its DataContext is the tabs; "bridge"
        is tabs.ActiveBridge. The gaps between the titles stay part of the draggable title area. -->
   <UserControl.Styles>
-    <Style Selector="c|MenuBarButton">
+    <Style Selector="h|MenuBarButton">
       <Setter Property="Padding" Value="10,0" />
       <Setter Property="FontSize" Value="13" />
     </Style>
   </UserControl.Styles>
   <UserControl.Resources>
-    <c:RetroMenu x:Key="FileMenu" x:DataType="vm:ExplorerTabsViewModel">
-      <c:RetroMenuItem Text="New tab" IconName="plus" ShortcutText="Ctrl+T" Triggered="OnNewTab" />
-      <c:RetroMenuSeparator />
+    <h:RetroMenu x:Key="FileMenu" x:DataType="vm:ExplorerTabsViewModel">
+      <h:RetroMenuItem Text="New tab" IconName="plus" ShortcutText="Ctrl+T" Triggered="OnNewTab" />
+      <h:RetroMenuSeparator />
       <!-- The games as the start page lists them, filled in from the catalog (MenuRow.RefreshGames). -->
-      <c:RetroMenuItem Tag="OpenGame" Text="Open game" IconName="gamepad-2" />
-      <c:RetroMenuItem Text="Open" IconName="folder-open">
-        <c:RetroMenuItem Text="Archive…" IconName="file-archive" ShortcutText="Ctrl+Shift+O" Triggered="OnOpenArchive" />
+      <h:RetroMenuItem Tag="OpenGame" Text="Open game" IconName="gamepad-2" />
+      <h:RetroMenuItem Text="Open" IconName="folder-open">
+        <h:RetroMenuItem Text="Archive…" IconName="file-archive" ShortcutText="Ctrl+Shift+O" Triggered="OnOpenArchive" />
         <!-- With the tab's game, or one asked for when it has none. -->
-        <c:RetroMenuItem Text="Folder…" IconName="folder" ShortcutText="Ctrl+Shift+D" Triggered="OnOpenFolder">
-          <c:RetroMenuItem.IsEnabled>
+        <h:RetroMenuItem Text="Folder…" IconName="folder" ShortcutText="Ctrl+Shift+D" Triggered="OnOpenFolder">
+          <h:RetroMenuItem.IsEnabled>
             <MultiBinding Converter="{x:Static BoolConverters.Or}">
               <Binding Path="ActiveBridge.HasGame" />
               <Binding Path="GamePathSettings.AnyPathValid" />
             </MultiBinding>
-          </c:RetroMenuItem.IsEnabled>
-        </c:RetroMenuItem>
-      </c:RetroMenuItem>
-      <c:RetroMenuItem Tag="OpenRecent" Text="Open recent" IconName="clock" />
-      <c:RetroMenuSeparator />
+          </h:RetroMenuItem.IsEnabled>
+        </h:RetroMenuItem>
+      </h:RetroMenuItem>
+      <h:RetroMenuItem Tag="OpenRecent" Text="Open recent" IconName="clock" />
+      <h:RetroMenuSeparator />
       <!-- On a texture dictionary's tab, the dictionary's commands in the folder's place. -->
-      <c:RetroMenuItem Text="Save" IconName="download" ShortcutText="Ctrl+S" IsVisible="{Binding ActiveBridge.IsTextureTab}"
+      <h:RetroMenuItem Text="Save" IconName="download" ShortcutText="Ctrl+S" IsVisible="{Binding ActiveBridge.IsTextureTab}"
                        IsEnabled="{Binding ActiveBridge.TextureViewer.CanSave}" Triggered="OnSaveTextures" />
-      <c:RetroMenuItem Text="Save as…" ShortcutText="Ctrl+Shift+S" IsVisible="{Binding ActiveBridge.IsTextureTab}"
+      <h:RetroMenuItem Text="Save as…" ShortcutText="Ctrl+Shift+S" IsVisible="{Binding ActiveBridge.IsTextureTab}"
                        IsEnabled="{Binding ActiveBridge.TextureViewer.CanSaveAs}" Triggered="OnSaveTexturesAs" />
-      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsTextureTab}" />
-      <c:RetroMenuItem Text="Import images…" IconName="folder-input" ShortcutText="Ctrl+I" IsVisible="{Binding ActiveBridge.IsTextureTab}"
+      <h:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsTextureTab}" />
+      <h:RetroMenuItem Text="Import images…" IconName="folder-input" ShortcutText="Ctrl+I" IsVisible="{Binding ActiveBridge.IsTextureTab}"
                        IsEnabled="{Binding ActiveBridge.TextureViewer.CanImportImages}" Triggered="OnImportImages" />
-      <c:RetroMenuItem Text="Extract all textures…" IconName="folder-output" IsVisible="{Binding ActiveBridge.IsTextureTab}"
+      <h:RetroMenuItem Text="Extract all textures…" IconName="folder-output" IsVisible="{Binding ActiveBridge.IsTextureTab}"
                        IsEnabled="{Binding ActiveBridge.TextureViewer.CanExtractAll}" Triggered="OnExtractTextures" />
       <!-- On a model's or a text's tab, its own: what its viewer has for them (MenuRow.RefreshViewerItems). -->
-      <c:RetroMenuItem Tag="Viewer:File" Text="Save" IconName="download" ShortcutText="Ctrl+S" IsVisible="{Binding ActiveBridge.HasViewer}" Triggered="OnViewerItem" />
-      <c:RetroMenuItem Tag="Viewer:File" Text="Save as…" ShortcutText="Ctrl+Shift+S" IsVisible="{Binding ActiveBridge.HasViewer}" Triggered="OnViewerItem" />
-      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsModelTab}" />
-      <c:RetroMenuItem Tag="Viewer:File" Text="Extract all textures…" IconName="folder-output" IsVisible="{Binding ActiveBridge.IsModelTab}" Triggered="OnViewerItem" />
-      <c:RetroMenuItem Text="Close archive or folder" IconName="folder-x" IsVisible="{Binding !ActiveBridge.IsFileTab}"
+      <h:RetroMenuItem Tag="Viewer:File" Text="Save" IconName="download" ShortcutText="Ctrl+S" IsVisible="{Binding ActiveBridge.HasViewer}" Triggered="OnViewerItem" />
+      <h:RetroMenuItem Tag="Viewer:File" Text="Save as…" ShortcutText="Ctrl+Shift+S" IsVisible="{Binding ActiveBridge.HasViewer}" Triggered="OnViewerItem" />
+      <h:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsModelTab}" />
+      <h:RetroMenuItem Tag="Viewer:File" Text="Extract all textures…" IconName="folder-output" IsVisible="{Binding ActiveBridge.IsModelTab}" Triggered="OnViewerItem" />
+      <h:RetroMenuItem Text="Close archive or folder" IconName="folder-x" IsVisible="{Binding !ActiveBridge.IsFileTab}"
                        IsEnabled="{Binding ActiveBridge.CanCloseArchiveOrFolder}" Triggered="OnCloseArchive" />
-      <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Exit" IconName="log-out" ShortcutText="Alt+F4" Triggered="OnExit" />
-    </c:RetroMenu>
+      <h:RetroMenuSeparator />
+      <h:RetroMenuItem Text="Exit" IconName="log-out" ShortcutText="Alt+F4" Triggered="OnExit" />
+    </h:RetroMenu>
 
     <!-- The files' items are left out while the tab shows its world: they act on the files, which aren't shown. -->
-    <c:RetroMenu x:Key="EditMenu" x:DataType="vm:ExplorerTabsViewModel">
+    <h:RetroMenu x:Key="EditMenu" x:DataType="vm:ExplorerTabsViewModel">
       <!-- On a texture dictionary's tab, the dictionary's commands instead of the files'. -->
-      <c:RetroMenuItem Tag="UndoTextures" Text="Undo" IconName="undo-2" ShortcutText="Ctrl+Z" IsVisible="{Binding ActiveBridge.IsTextureTab}"
+      <h:RetroMenuItem Tag="UndoTextures" Text="Undo" IconName="undo-2" ShortcutText="Ctrl+Z" IsVisible="{Binding ActiveBridge.IsTextureTab}"
                        IsEnabled="{Binding ActiveBridge.TextureViewer.CanUndo}" Triggered="OnUndoTextures" />
-      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsTextureTab}" />
-      <c:RetroMenuItem Text="Copy image" IconName="copy" ShortcutText="Ctrl+C" IsVisible="{Binding ActiveBridge.IsTextureTab}"
+      <h:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsTextureTab}" />
+      <h:RetroMenuItem Text="Copy image" IconName="copy" ShortcutText="Ctrl+C" IsVisible="{Binding ActiveBridge.IsTextureTab}"
                        IsEnabled="{Binding ActiveBridge.TextureViewer.CanEditSingle}" Triggered="OnCopyImage" />
-      <c:RetroMenuItem Text="Paste image…" IconName="clipboard-paste" ShortcutText="Ctrl+V" IsVisible="{Binding ActiveBridge.IsTextureTab}"
+      <h:RetroMenuItem Text="Paste image…" IconName="clipboard-paste" ShortcutText="Ctrl+V" IsVisible="{Binding ActiveBridge.IsTextureTab}"
                        IsEnabled="{Binding ActiveBridge.TextureViewer.CanPasteImage}" Triggered="OnPasteImage" />
-      <c:RetroMenuItem Text="Remove duplicates by name" IconName="copy-x" IsVisible="{Binding ActiveBridge.IsTextureTab}"
+      <h:RetroMenuItem Text="Remove duplicates by name" IconName="copy-x" IsVisible="{Binding ActiveBridge.IsTextureTab}"
                        IsEnabled="{Binding ActiveBridge.TextureViewer.CanRemoveDuplicates}" Triggered="OnRemoveDuplicates" />
-      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsTextureTab}" />
+      <h:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsTextureTab}" />
       <!-- While the tab shows its world, the changes made there. -->
-      <c:RetroMenuItem Tag="UndoWorld" Text="Undo" IconName="undo-2" ShortcutText="Ctrl+Z" IsVisible="{Binding ActiveBridge.InWorld}" Triggered="OnUndoWorld" />
-      <c:RetroMenuItem Tag="RedoWorld" Text="Redo" IconName="redo-2" ShortcutText="Ctrl+Y" IsVisible="{Binding ActiveBridge.InWorld}" Triggered="OnRedoWorld" />
-      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.InWorld}" />
+      <h:RetroMenuItem Tag="UndoWorld" Text="Undo" IconName="undo-2" ShortcutText="Ctrl+Z" IsVisible="{Binding ActiveBridge.InWorld}" Triggered="OnUndoWorld" />
+      <h:RetroMenuItem Tag="RedoWorld" Text="Redo" IconName="redo-2" ShortcutText="Ctrl+Y" IsVisible="{Binding ActiveBridge.InWorld}" Triggered="OnRedoWorld" />
+      <h:RetroMenuSeparator IsVisible="{Binding ActiveBridge.InWorld}" />
       <!-- On a model's or a text's tab, its changes. -->
-      <c:RetroMenuItem Tag="Viewer:Edit" Text="Undo" IconName="undo-2" ShortcutText="Ctrl+Z" IsVisible="{Binding ActiveBridge.HasViewer}" Triggered="OnViewerItem" />
-      <c:RetroMenuItem Tag="Viewer:Edit" Text="Redo" IconName="redo-2" ShortcutText="Ctrl+Y" IsVisible="{Binding ActiveBridge.HasViewer}" Triggered="OnViewerItem" />
-      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsTextTab}" />
-      <c:RetroMenuItem Tag="Viewer:Edit" Text="Cut" IconName="scissors" ShortcutText="Ctrl+X" IsVisible="{Binding ActiveBridge.IsTextTab}" Triggered="OnViewerItem" />
-      <c:RetroMenuItem Tag="Viewer:Edit" Text="Copy" IconName="copy" ShortcutText="Ctrl+C" IsVisible="{Binding ActiveBridge.IsTextTab}" Triggered="OnViewerItem" />
-      <c:RetroMenuItem Tag="Viewer:Edit" Text="Paste" IconName="clipboard-paste" ShortcutText="Ctrl+V" IsVisible="{Binding ActiveBridge.IsTextTab}" Triggered="OnViewerItem" />
-      <c:RetroMenuItem Tag="Viewer:Edit" Text="Select all" IconName="square-dashed-mouse-pointer" ShortcutText="Ctrl+A" IsVisible="{Binding ActiveBridge.IsTextTab}" Triggered="OnViewerItem" />
-      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsTextTab}" />
-      <c:RetroMenuItem Tag="Viewer:Edit" Text="Find…" IconName="search" ShortcutText="Ctrl+F" IsVisible="{Binding ActiveBridge.IsTextTab}" Triggered="OnViewerItem" />
-      <c:RetroMenuItem Tag="Viewer:Edit" Text="Find next" ShortcutText="F3" IsVisible="{Binding ActiveBridge.IsTextTab}" Triggered="OnViewerItem" />
-      <c:RetroMenuItem Tag="Viewer:Edit" Text="Find previous" ShortcutText="Shift+F3" IsVisible="{Binding ActiveBridge.IsTextTab}" Triggered="OnViewerItem" />
-      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsTextTab}" />
-      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsModelTab}" />
-      <c:RetroMenuItem Tag="Viewer:Edit" Text="Reset the picked shader's values" IsVisible="{Binding ActiveBridge.IsModelTab}" Triggered="OnViewerItem" />
-      <c:RetroMenuItem Tag="Viewer:Edit" Text="Reset every shader value" IsVisible="{Binding ActiveBridge.IsModelTab}" Triggered="OnViewerItem" />
-      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsModelTab}" />
-      <c:RetroMenuItem Text="Copy" IsVisible="{Binding ActiveBridge.FileItemsShown}" IconName="copy" ShortcutText="Ctrl+C"
+      <h:RetroMenuItem Tag="Viewer:Edit" Text="Undo" IconName="undo-2" ShortcutText="Ctrl+Z" IsVisible="{Binding ActiveBridge.HasViewer}" Triggered="OnViewerItem" />
+      <h:RetroMenuItem Tag="Viewer:Edit" Text="Redo" IconName="redo-2" ShortcutText="Ctrl+Y" IsVisible="{Binding ActiveBridge.HasViewer}" Triggered="OnViewerItem" />
+      <h:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsTextTab}" />
+      <h:RetroMenuItem Tag="Viewer:Edit" Text="Cut" IconName="scissors" ShortcutText="Ctrl+X" IsVisible="{Binding ActiveBridge.IsTextTab}" Triggered="OnViewerItem" />
+      <h:RetroMenuItem Tag="Viewer:Edit" Text="Copy" IconName="copy" ShortcutText="Ctrl+C" IsVisible="{Binding ActiveBridge.IsTextTab}" Triggered="OnViewerItem" />
+      <h:RetroMenuItem Tag="Viewer:Edit" Text="Paste" IconName="clipboard-paste" ShortcutText="Ctrl+V" IsVisible="{Binding ActiveBridge.IsTextTab}" Triggered="OnViewerItem" />
+      <h:RetroMenuItem Tag="Viewer:Edit" Text="Select all" IconName="square-dashed-mouse-pointer" ShortcutText="Ctrl+A" IsVisible="{Binding ActiveBridge.IsTextTab}" Triggered="OnViewerItem" />
+      <h:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsTextTab}" />
+      <h:RetroMenuItem Tag="Viewer:Edit" Text="Find…" IconName="search" ShortcutText="Ctrl+F" IsVisible="{Binding ActiveBridge.IsTextTab}" Triggered="OnViewerItem" />
+      <h:RetroMenuItem Tag="Viewer:Edit" Text="Find next" ShortcutText="F3" IsVisible="{Binding ActiveBridge.IsTextTab}" Triggered="OnViewerItem" />
+      <h:RetroMenuItem Tag="Viewer:Edit" Text="Find previous" ShortcutText="Shift+F3" IsVisible="{Binding ActiveBridge.IsTextTab}" Triggered="OnViewerItem" />
+      <h:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsTextTab}" />
+      <h:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsModelTab}" />
+      <h:RetroMenuItem Tag="Viewer:Edit" Text="Reset the picked shader's values" IsVisible="{Binding ActiveBridge.IsModelTab}" Triggered="OnViewerItem" />
+      <h:RetroMenuItem Tag="Viewer:Edit" Text="Reset every shader value" IsVisible="{Binding ActiveBridge.IsModelTab}" Triggered="OnViewerItem" />
+      <h:RetroMenuSeparator IsVisible="{Binding ActiveBridge.IsModelTab}" />
+      <h:RetroMenuItem Text="Copy" IsVisible="{Binding ActiveBridge.FileItemsShown}" IconName="copy" ShortcutText="Ctrl+C"
                        IsEnabled="{Binding ActiveBridge.HasSelection}" Triggered="OnCopy" />
-      <c:RetroMenuItem Text="Paste" IsVisible="{Binding ActiveBridge.FileItemsShown}" IconName="clipboard-paste" ShortcutText="Ctrl+V"
+      <h:RetroMenuItem Text="Paste" IsVisible="{Binding ActiveBridge.FileItemsShown}" IconName="clipboard-paste" ShortcutText="Ctrl+V"
                        IsEnabled="{Binding ActiveBridge.CanCreateHere}" Triggered="OnPaste" />
-      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.FileItemsShown}" />
-      <c:RetroMenuItem Text="Copy name" IsVisible="{Binding ActiveBridge.FileItemsShown}" IconName="type"
+      <h:RetroMenuSeparator IsVisible="{Binding ActiveBridge.FileItemsShown}" />
+      <h:RetroMenuItem Text="Copy name" IsVisible="{Binding ActiveBridge.FileItemsShown}" IconName="type"
                        IsEnabled="{Binding ActiveBridge.HasSelection}" Triggered="OnCopyName" />
-      <c:RetroMenuItem Text="Copy path" IsVisible="{Binding ActiveBridge.FileItemsShown}" IconName="link" ShortcutText="Ctrl+Shift+C"
+      <h:RetroMenuItem Text="Copy path" IsVisible="{Binding ActiveBridge.FileItemsShown}" IconName="link" ShortcutText="Ctrl+Shift+C"
                        IsEnabled="{Binding ActiveBridge.HasSelection}" Triggered="OnCopyPath" />
-      <c:RetroMenuItem Text="Delete" IsVisible="{Binding ActiveBridge.FileItemsShown}" IconName="trash-2" ShortcutText="Del" Triggered="OnDelete">
-        <c:RetroMenuItem.IsEnabled>
+      <h:RetroMenuItem Text="Delete" IsVisible="{Binding ActiveBridge.FileItemsShown}" IconName="trash-2" ShortcutText="Del" Triggered="OnDelete">
+        <h:RetroMenuItem.IsEnabled>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="ActiveBridge.SelectionDeletable" />
             <Binding Path="!ActiveBridge.EntryOperationBusy" />
           </MultiBinding>
-        </c:RetroMenuItem.IsEnabled>
-      </c:RetroMenuItem>
-      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.FileItemsShown}" />
-      <c:RetroMenuItem Text="Select all" IsVisible="{Binding ActiveBridge.FileItemsShown}" IconName="square-dashed-mouse-pointer" ShortcutText="Ctrl+A"
+        </h:RetroMenuItem.IsEnabled>
+      </h:RetroMenuItem>
+      <h:RetroMenuSeparator IsVisible="{Binding ActiveBridge.FileItemsShown}" />
+      <h:RetroMenuItem Text="Select all" IsVisible="{Binding ActiveBridge.FileItemsShown}" IconName="square-dashed-mouse-pointer" ShortcutText="Ctrl+A"
                        IsEnabled="{Binding ActiveBridge.VisibleCount, Converter={x:Static v:ViewConverters.IsPositive}}" Triggered="OnSelectAll" />
-      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.FileItemsShown}" />
-      <c:RetroMenuItem Text="Search current location…" IsVisible="{Binding ActiveBridge.FileItemsShown}" IconName="search" ShortcutText="F3"
+      <h:RetroMenuSeparator IsVisible="{Binding ActiveBridge.FileItemsShown}" />
+      <h:RetroMenuItem Text="Search current location…" IsVisible="{Binding ActiveBridge.FileItemsShown}" IconName="search" ShortcutText="F3"
                        IsEnabled="{Binding ActiveBridge.HasWorkspace}" Triggered="OnSearch" />
-      <c:RetroMenuSeparator IsVisible="{Binding ActiveBridge.FileItemsShown}" />
-      <c:RetroMenuItem Text="Settings…" IconName="settings" Triggered="OnSettings" />
-    </c:RetroMenu>
+      <h:RetroMenuSeparator IsVisible="{Binding ActiveBridge.FileItemsShown}" />
+      <h:RetroMenuItem Text="Settings…" IconName="settings" Triggered="OnSettings" />
+    </h:RetroMenu>
 
     <!-- How the files are shown, off while the tab shows its world. -->
-    <c:RetroMenu x:Key="ViewMenu" x:DataType="vm:ExplorerTabsViewModel">
-      <c:RetroMenuItem Text="List view" Checkable="True" AutoExclusive="True" Triggered="OnListView"
+    <h:RetroMenu x:Key="ViewMenu" x:DataType="vm:ExplorerTabsViewModel">
+      <h:RetroMenuItem Text="List view" Checkable="True" AutoExclusive="True" Triggered="OnListView"
                        IsChecked="{Binding ActiveBridge.ShownViewMode, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=list}"
                        IsEnabled="{Binding ActiveBridge.FilesShown, Mode=OneWay}" />
-      <c:RetroMenuItem Text="Grid view" Checkable="True" AutoExclusive="True" Triggered="OnGridView"
+      <h:RetroMenuItem Text="Grid view" Checkable="True" AutoExclusive="True" Triggered="OnGridView"
                        IsChecked="{Binding ActiveBridge.ShownViewMode, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=grid}">
-        <c:RetroMenuItem.IsEnabled>
+        <h:RetroMenuItem.IsEnabled>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="ActiveBridge.CanChooseViewMode" Mode="OneWay" />
             <Binding Path="ActiveBridge.FilesShown" Mode="OneWay" />
           </MultiBinding>
-        </c:RetroMenuItem.IsEnabled>
-      </c:RetroMenuItem>
-      <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Folders pane" Checkable="True" Toggled="OnFoldersToggled"
+        </h:RetroMenuItem.IsEnabled>
+      </h:RetroMenuItem>
+      <h:RetroMenuSeparator />
+      <h:RetroMenuItem Text="Folders pane" Checkable="True" Toggled="OnFoldersToggled"
                        IsChecked="{Binding ActiveBridge.FoldersVisible, Mode=OneWay}"
                        IsEnabled="{Binding !ActiveBridge.InWorld, Mode=OneWay}" />
-      <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="World" ShortcutText="F6" Checkable="True" Toggled="OnWorldToggled"
+      <h:RetroMenuSeparator />
+      <h:RetroMenuItem Text="World" ShortcutText="F6" Checkable="True" Toggled="OnWorldToggled"
                        IsChecked="{Binding ActiveBridge.InWorld, Mode=OneWay}" IsEnabled="{Binding ActiveBridge.HasWorld, Mode=OneWay}" />
-      <c:RetroMenuItem Text="Toolbar" ShortcutText="T" Checkable="True" Toggled="OnToolbarToggled"
+      <h:RetroMenuItem Text="Toolbar" ShortcutText="T" Checkable="True" Toggled="OnToolbarToggled"
                        IsEnabled="{Binding ActiveBridge.InWorld, Mode=OneWay}" />
-    </c:RetroMenu>
+    </h:RetroMenu>
 
-    <c:RetroMenu x:Key="GoMenu" x:DataType="vm:ExplorerTabsViewModel">
-      <c:RetroMenuItem Text="Back" IconName="arrow-left" ShortcutText="Alt+Left" IsEnabled="{Binding ActiveBridge.CanGoBack}" Triggered="OnBack" />
-      <c:RetroMenuItem Text="Forward" IconName="arrow-right" ShortcutText="Alt+Right" IsEnabled="{Binding ActiveBridge.CanGoForward}" Triggered="OnForward" />
-      <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="Up one level" IconName="arrow-up" ShortcutText="Backspace" IsEnabled="{Binding ActiveBridge.CanGoUp}" Triggered="OnUp" />
-    </c:RetroMenu>
+    <h:RetroMenu x:Key="GoMenu" x:DataType="vm:ExplorerTabsViewModel">
+      <h:RetroMenuItem Text="Back" IconName="arrow-left" ShortcutText="Alt+Left" IsEnabled="{Binding ActiveBridge.CanGoBack}" Triggered="OnBack" />
+      <h:RetroMenuItem Text="Forward" IconName="arrow-right" ShortcutText="Alt+Right" IsEnabled="{Binding ActiveBridge.CanGoForward}" Triggered="OnForward" />
+      <h:RetroMenuSeparator />
+      <h:RetroMenuItem Text="Up one level" IconName="arrow-up" ShortcutText="Backspace" IsEnabled="{Binding ActiveBridge.CanGoUp}" Triggered="OnUp" />
+    </h:RetroMenu>
 
-    <c:RetroMenu x:Key="ToolsMenu" x:DataType="vm:ExplorerTabsViewModel">
-      <c:RetroMenuItem Text="Hash Collider…" IconName="hash" Triggered="OnHashCollider" />
-    </c:RetroMenu>
+    <h:RetroMenu x:Key="ToolsMenu" x:DataType="vm:ExplorerTabsViewModel">
+      <h:RetroMenuItem Text="Hash Collider…" IconName="hash" Triggered="OnHashCollider" />
+    </h:RetroMenu>
 
-    <c:RetroMenu x:Key="HelpMenu" x:DataType="vm:ExplorerTabsViewModel">
-      <c:RetroMenuItem Text="Keyboard shortcuts" IconName="keyboard" Triggered="OnShortcuts" />
-      <c:RetroMenuItem Text="Check for updates…" IconName="refresh-cw" Triggered="OnCheckForUpdates" />
-      <c:RetroMenuItem Text="Open log folder" IconName="file-text" Triggered="OnOpenLogs" />
-      <c:RetroMenuSeparator />
-      <c:RetroMenuItem Text="About HikariHopper" IconName="info" Triggered="OnAbout" />
-    </c:RetroMenu>
+    <h:RetroMenu x:Key="HelpMenu" x:DataType="vm:ExplorerTabsViewModel">
+      <h:RetroMenuItem Text="Keyboard shortcuts" IconName="keyboard" Triggered="OnShortcuts" />
+      <h:RetroMenuItem Text="Check for updates…" IconName="refresh-cw" Triggered="OnCheckForUpdates" />
+      <h:RetroMenuItem Text="Open log folder" IconName="file-text" Triggered="OnOpenLogs" />
+      <h:RetroMenuSeparator />
+      <h:RetroMenuItem Text="About HikariHopper" IconName="info" Triggered="OnAbout" />
+    </h:RetroMenu>
   </UserControl.Resources>
 
   <StackPanel Orientation="Horizontal" Spacing="2">
-    <c:MenuBarButton Name="FileButton" Text="File" Click="OnMenuButton" />
-    <c:MenuBarButton Name="EditButton" Text="Edit" Click="OnMenuButton" />
-    <c:MenuBarButton Name="ViewButton" Text="View" Click="OnMenuButton" />
-    <c:MenuBarButton Name="GoButton" Text="Go" Click="OnMenuButton" />
-    <c:MenuBarButton Name="ToolsButton" Text="Tools" Click="OnMenuButton" />
-    <c:MenuBarButton Name="HelpButton" Text="Help" Click="OnMenuButton" />
+    <h:MenuBarButton Name="FileButton" Text="File" Click="OnMenuButton" />
+    <h:MenuBarButton Name="EditButton" Text="Edit" Click="OnMenuButton" />
+    <h:MenuBarButton Name="ViewButton" Text="View" Click="OnMenuButton" />
+    <h:MenuBarButton Name="GoButton" Text="Go" Click="OnMenuButton" />
+    <h:MenuBarButton Name="ToolsButton" Text="Tools" Click="OnMenuButton" />
+    <h:MenuBarButton Name="HelpButton" Text="Help" Click="OnMenuButton" />
   </StackPanel>
 </UserControl>

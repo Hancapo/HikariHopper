@@ -4,8 +4,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
+using Hikari;
 using HikariHopper.Core;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -80,5 +80,5 @@ internal sealed class TintBoxes : UniformGrid
         return box;
     }
 
-    private void Ring(Border box) => box.BorderBrush = Children.IndexOf(box) == selected ? Ui.Theme.Accent : box.IsPointerOver ? Ui.Theme.TextFaint : Brushes.Transparent;
+    private void Ring(Border box) => box.BorderBrush = Children.IndexOf(box) == selected ? Hikari.Theme.Accent : box.IsPointerOver ? Hikari.Theme.TextFaint : Brushes.Transparent;
 }

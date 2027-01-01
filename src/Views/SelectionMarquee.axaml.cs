@@ -31,7 +31,7 @@ public partial class SelectionMarquee : UserControl
         {
             double width = Bounds.Width;
             double height = Bounds.Height;
-            context.FillRectangle(Ui.Theme.MarqueeFill, new Rect(0, 0, width, height));
+            context.FillRectangle(Hikari.Theme.MarqueeFill, new Rect(0, 0, width, height));
 
             // Clipping is intentional here: the hatch must terminate exactly at the rubber-band edge
             // while its geometry changes under direct manipulation.
@@ -54,12 +54,12 @@ public partial class SelectionMarquee : UserControl
                             * Matrix.CreateRotation(Math.PI / 4)
                             * Matrix.CreateTranslation(center.X, center.Y);
                         using (context.PushTransform(rotation))
-                            context.FillRectangle(Ui.Theme.MarqueeHatch, new Rect(x, y, 1, lineLength));
+                            context.FillRectangle(Hikari.Theme.MarqueeHatch, new Rect(x, y, 1, lineLength));
                     }
                 }
             }
 
-            IBrush border = Ui.Theme.MarqueeBorder;
+            IBrush border = Hikari.Theme.MarqueeBorder;
             if (width >= 1 && height >= 1)
             {
                 context.FillRectangle(border, new Rect(0, 0, width, 1));

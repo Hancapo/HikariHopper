@@ -128,11 +128,11 @@ public sealed class GtaObjectFoldersTests
             Assert.Equal(group.Order(), GtaObjectFolders.Looks[group.Key].Inside.Keys.Order());
         Assert.Equal(GtaObjectFolders.Sources.Single(folder => folder.Folder == "Missions").Folders.Select(entry => entry.Name), GtaObjectFolders.Looks["Missions"].Inside.Keys);
         Assert.All(GtaObjectFolders.Looks.Values.SelectMany(look => look.Inside.Values.Append(look.Icon)),
-            name => Assert.True(HikariHopper.Views.Controls.LucideIcons.Paths.ContainsKey(name), name));
+            name => Assert.True(Hikari.LucideIcons.Paths.ContainsKey(name), name));
         // Every kind has one of its own, but what's left of a category; and none is for a kind there isn't.
         Dictionary<string, string> icons = GtaObjectFolders.KindIcons();
         Assert.Equal(GtaObjectCategories.Read().Names.SelectMany(name => name.Kinds).Where(kind => !kind.StartsWith("Other ", StringComparison.Ordinal)).Distinct().Order(), icons.Keys.Order());
-        Assert.All(icons.Values, name => Assert.NotEmpty(HikariHopper.Views.Controls.LucideIcons.Find(name) ?? []));
-        Assert.All(icons.Values, name => Assert.All(HikariHopper.Views.Controls.LucideIcons.Find(name)!, stroke => Avalonia.Media.Geometry.Parse(stroke)));
+        Assert.All(icons.Values, name => Assert.NotEmpty(Hikari.LucideIcons.Find(name) ?? []));
+        Assert.All(icons.Values, name => Assert.All(Hikari.LucideIcons.Find(name)!, stroke => Avalonia.Media.Geometry.Parse(stroke)));
     }
 }

@@ -2,8 +2,8 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Hikari;
 using HikariHopper.Core;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -23,7 +23,7 @@ internal sealed class WorldSnapOptions : StackPanel
         Number("Move", WorldToolSettings.MoveStep, .01f, " m");
         Number("Rotate", WorldToolSettings.RotateStep, 1, "°");
         Number("Scale", WorldToolSettings.ScaleStep, .01f, "");
-        Children.Add(new Border { Height = 1, Background = Ui.Theme.BorderHard, Margin = new Thickness(0, 4) });
+        Children.Add(new Border { Height = 1, Background = Hikari.Theme.BorderHard, Margin = new Thickness(0, 4) });
 
         Children.Add(Label("Placement"));
         var placement = new SegmentedSwitch { Height = 26, SelectedIndex = (int)WorldToolSettings.Placement };
@@ -80,8 +80,8 @@ internal sealed class WorldSnapOptions : StackPanel
 
     private static TextBlock Label(string label) => new()
     {
-        Text = label, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize,
-        Foreground = Ui.Theme.TextRow, VerticalAlignment = VerticalAlignment.Center,
+        Text = label, FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize,
+        Foreground = Hikari.Theme.TextRow, VerticalAlignment = VerticalAlignment.Center,
     };
 
     internal void FinishTyping()

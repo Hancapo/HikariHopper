@@ -31,7 +31,7 @@ public sealed class CsvTableView : Control
     public CsvTableView()
     {
         Focusable = true;
-        charWidth = TextViewerInk.CharWidth(Ui.Theme.FontSize);
+        charWidth = TextViewerInk.CharWidth(Hikari.Theme.FontSize);
     }
 
     /// <summary>The current row changed.</summary>
@@ -71,9 +71,9 @@ public sealed class CsvTableView : Control
     /// <summary>The records, not counting the header.</summary>
     public int RecordCount => Math.Max(0, (table?.Rows.Count ?? 0) - 1);
 
-    public double RowHeight => Ui.Theme.RowHeight;
+    public double RowHeight => Hikari.Theme.RowHeight;
 
-    public double HeaderHeight => Ui.Theme.ListHeaderHeight;
+    public double HeaderHeight => Hikari.Theme.ListHeaderHeight;
 
     public double NumberWidth => Math.Max(3, (RecordCount + 1).ToString().Length) * charWidth + 24;
 
@@ -148,8 +148,8 @@ public sealed class CsvTableView : Control
     {
         double viewport = Scroller?.Viewport.Width is > 0 and var width ? width : 800;
         // Room past the last row and column for the scroll bars, which float over the table.
-        return new Size(Math.Max(viewport, NumberWidth + widths.Sum() + 16 + Ui.Theme.ScrollbarWidth),
-            HeaderHeight + RecordCount * RowHeight + 8 + Ui.Theme.ScrollbarWidth);
+        return new Size(Math.Max(viewport, NumberWidth + widths.Sum() + 16 + Hikari.Theme.ScrollbarWidth),
+            HeaderHeight + RecordCount * RowHeight + 8 + Hikari.Theme.ScrollbarWidth);
     }
 
     public override void Render(DrawingContext context)
@@ -161,18 +161,18 @@ public sealed class CsvTableView : Control
             return;
         Vector offset = Scroller?.Offset ?? default;
         Size viewport = Scroller?.Viewport ?? Bounds.Size;
-        double size = Ui.Theme.FontSize;
+        double size = Hikari.Theme.FontSize;
         double numberWidth = NumberWidth;
         // A screen above and below the visible one too, so a scroll never uncovers blank rows before this is drawn.
         int first = Math.Max(1, 1 + (int)Math.Floor((offset.Y - viewport.Height) / RowHeight));
         int last = Math.Min(table.Rows.Count - 1, 1 + (int)Math.Ceiling((offset.Y + 2 * viewport.Height) / RowHeight));
-        double textTop = Math.Round((RowHeight - TextViewerInk.Text("0", size, Ui.Theme.Text).Height) / 2);
+        double textTop = Math.Round((RowHeight - TextViewerInk.Text("0", size, Hikari.Theme.Text).Height) / 2);
 
         for (int row = first; row <= last; row++)
         {
             double top = HeaderHeight + (row - 1) * RowHeight;
             if (row == current)
-                context.FillRectangle(Ui.Theme.HoverBg, new Rect(offset.X + 4, top + 1, viewport.Width - 8, RowHeight - 2), (float)Ui.Theme.ItemRadius);
+                context.FillRectangle(Hikari.Theme.HoverBg, new Rect(offset.X + 4, top + 1, viewport.Width - 8, RowHeight - 2), (float)Hikari.Theme.ItemRadius);
             double left = numberWidth;
             string[] fields = table.Rows[row];
             for (int column = 0; column < widths.Length; column++)
@@ -185,17 +185,17 @@ public sealed class CsvTableView : Control
         }
 
         // The row numbers stay at the left, the titles at the top.
-        context.FillRectangle(Ui.Theme.PanelBg, new Rect(offset.X, Math.Max(HeaderHeight, offset.Y - viewport.Height), numberWidth, 3 * viewport.Height));
+        context.FillRectangle(Hikari.Theme.PanelBg, new Rect(offset.X, Math.Max(HeaderHeight, offset.Y - viewport.Height), numberWidth, 3 * viewport.Height));
         for (int row = first; row <= last; row++)
         {
             double top = HeaderHeight + (row - 1) * RowHeight;
             if (row == current)
-                context.DrawRectangle(Ui.Theme.HoverBg, null, new RoundedRect(new Rect(offset.X + 4, top + 1, numberWidth - 4, RowHeight - 2), new CornerRadius(Ui.Theme.ItemRadius, 0, 0, Ui.Theme.ItemRadius)));
-            FormattedText number = TextViewerInk.Text(row.ToString(), Ui.Theme.SmallFontSize, row == current ? Ui.Theme.TextDim : Ui.Theme.TextFaint);
+                context.DrawRectangle(Hikari.Theme.HoverBg, null, new RoundedRect(new Rect(offset.X + 4, top + 1, numberWidth - 4, RowHeight - 2), new CornerRadius(Hikari.Theme.ItemRadius, 0, 0, Hikari.Theme.ItemRadius)));
+            FormattedText number = TextViewerInk.Text(row.ToString(), Hikari.Theme.SmallFontSize, row == current ? Hikari.Theme.TextDim : Hikari.Theme.TextFaint);
             context.DrawText(number, new Point(offset.X + numberWidth - 12 - number.WidthIncludingTrailingWhitespace, top + Math.Round((RowHeight - number.Height) / 2)));
         }
-        context.FillRectangle(Ui.Theme.ListHeaderBg, new Rect(offset.X, offset.Y, viewport.Width, HeaderHeight));
-        context.FillRectangle(Ui.Theme.BorderHard, new Rect(offset.X, offset.Y + HeaderHeight - 1, viewport.Width, 1));
+        context.FillRectangle(Hikari.Theme.ListHeaderBg, new Rect(offset.X, offset.Y, viewport.Width, HeaderHeight));
+        context.FillRectangle(Hikari.Theme.BorderHard, new Rect(offset.X, offset.Y + HeaderHeight - 1, viewport.Width, 1));
         double headerLeft = numberWidth;
         string[] titles = table.Rows[0];
         for (int column = 0; column < widths.Length; column++)
@@ -204,16 +204,16 @@ public sealed class CsvTableView : Control
             if (headerLeft + widths[column] >= offset.X && x <= viewport.Width)
             {
                 if (column > 0)
-                    context.FillRectangle(Ui.Theme.Guide, new Rect(headerLeft, offset.Y + (HeaderHeight - 14) / 2, 1, 14));
+                    context.FillRectangle(Hikari.Theme.Guide, new Rect(headerLeft, offset.Y + (HeaderHeight - 14) / 2, 1, 14));
                 string title = column < titles.Length ? titles[column].ToUpperInvariant() : "";
                 string shownTitle = Fit(title, widths[column]);
-                FormattedText text = TextViewerInk.Text(shownTitle, Ui.Theme.SmallFontSize, Ui.Theme.TextDim);
+                FormattedText text = TextViewerInk.Text(shownTitle, Hikari.Theme.SmallFontSize, Hikari.Theme.TextDim);
                 text.SetFontWeight(FontWeight.Bold);
                 // A match in a title is marked as in a cell, the current one washed.
                 int at = query.Length > 0 ? shownTitle.IndexOf(query, StringComparison.OrdinalIgnoreCase) : -1;
                 if (at >= 0)
                 {
-                    text.SetForegroundBrush(Ui.Theme.Brass, at, query.Length);
+                    text.SetForegroundBrush(Hikari.Theme.Brass, at, query.Length);
                     text.SetTextDecorations(TextViewerInk.Underline, at, query.Length);
                     if (currentMatch >= 0 && currentMatch < matches.Count && matches[currentMatch] == (0, column))
                         context.FillRectangle(TextViewerInk.MatchWash, new Rect(headerLeft + 4, offset.Y + 3, widths[column] - 8, HeaderHeight - 6), 2);
@@ -224,7 +224,7 @@ public sealed class CsvTableView : Control
             headerLeft += widths[column];
         }
         // The corner over the row numbers, so titles scrolling left pass under it.
-        context.FillRectangle(Ui.Theme.ListHeaderBg, new Rect(offset.X, offset.Y, numberWidth, HeaderHeight - 1));
+        context.FillRectangle(Hikari.Theme.ListHeaderBg, new Rect(offset.X, offset.Y, numberWidth, HeaderHeight - 1));
     }
 
     private void DrawCell(DrawingContext context, int row, int column, string value, double left, double top, double textTop, double size)
@@ -233,7 +233,7 @@ public sealed class CsvTableView : Control
         bool isCurrent = currentMatch >= 0 && currentMatch < matches.Count && matches[currentMatch] == (row, column);
         if (isCurrent)
             context.FillRectangle(TextViewerInk.MatchWash, new Rect(left + 4, top + 3, widths[column] - 8, RowHeight - 6), 2);
-        IBrush ink = numeric[column] ? TextViewerInk.Number : column == 0 ? Ui.Theme.Text : Ui.Theme.TextRow;
+        IBrush ink = numeric[column] ? TextViewerInk.Number : column == 0 ? Hikari.Theme.Text : Hikari.Theme.TextRow;
         string shown = Fit(value, widths[column]);
         FormattedText text = TextViewerInk.Text(shown, size, ink);
         if (isMatch)
@@ -241,7 +241,7 @@ public sealed class CsvTableView : Control
             int at = shown.IndexOf(query, StringComparison.OrdinalIgnoreCase);
             if (at >= 0)
             {
-                text.SetForegroundBrush(Ui.Theme.Brass, at, query.Length);
+                text.SetForegroundBrush(Hikari.Theme.Brass, at, query.Length);
                 text.SetTextDecorations(TextViewerInk.Underline, at, query.Length);
             }
         }

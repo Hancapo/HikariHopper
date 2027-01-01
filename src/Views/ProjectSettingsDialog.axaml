@@ -1,55 +1,54 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:c="using:HikariHopper.Views.Controls"
-             xmlns:ui="using:HikariHopper.Ui"
+             xmlns:h="using:Hikari"
              x:Class="HikariHopper.Views.ProjectSettingsDialog"
              Width="480">
   <UserControl.Styles>
     <Style Selector="TextBlock.name">
-      <Setter Property="FontFamily" Value="{x:Static ui:Theme.UiFont}" />
-      <Setter Property="FontSize" Value="{x:Static ui:Theme.FontSize}" />
-      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextDim}" />
+      <Setter Property="FontFamily" Value="{x:Static h:Theme.UiFont}" />
+      <Setter Property="FontSize" Value="{x:Static h:Theme.FontSize}" />
+      <Setter Property="Foreground" Value="{x:Static h:Theme.TextDim}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
   </UserControl.Styles>
   <!-- What the project's own file keeps: its name, the game and DLC level it's for, and its files from elsewhere. -->
-  <Border Background="{x:Static ui:Theme.AppBg}" BorderBrush="{x:Static ui:Theme.Border}" BorderThickness="1"
-          CornerRadius="{x:Static ui:Theme.SheetCorner}" BoxShadow="{x:Static ui:Theme.SheetShadow}">
-  <c:RoundedClip Radius="{x:Static ui:Theme.SheetInnerRadius}">
+  <Border Background="{x:Static h:Theme.AppBg}" BorderBrush="{x:Static h:Theme.Border}" BorderThickness="1"
+          CornerRadius="{x:Static h:Theme.SheetCorner}" BoxShadow="{x:Static h:Theme.SheetShadow}">
+  <h:RoundedClip Radius="{x:Static h:Theme.SheetInnerRadius}">
     <DockPanel>
-      <Panel DockPanel.Dock="Top" Height="{x:Static ui:Theme.SheetHeaderHeight}" Background="{x:Static ui:Theme.ChromeRaised}">
-        <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static ui:Theme.BorderHard}" />
-        <TextBlock Margin="16,0,44,0" VerticalAlignment="Center" Foreground="{x:Static ui:Theme.TextRow}" Text="PROJECT SETTINGS"
-                   FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.SmallFontSize}"
+      <Panel DockPanel.Dock="Top" Height="{x:Static h:Theme.SheetHeaderHeight}" Background="{x:Static h:Theme.ChromeRaised}">
+        <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static h:Theme.BorderHard}" />
+        <TextBlock Margin="16,0,44,0" VerticalAlignment="Center" Foreground="{x:Static h:Theme.TextRow}" Text="PROJECT SETTINGS"
+                   FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}"
                    FontWeight="Bold" LetterSpacing="1.2" />
-        <c:ChromeToolButton Name="CloseMark" Width="26" Height="26" Margin="0,0,8,0" HorizontalAlignment="Right"
-                            VerticalAlignment="Center" Bordered="False" CornerRadius="{x:Static ui:Theme.InnerCorner}"
+        <h:ChromeToolButton Name="CloseMark" Width="26" Height="26" Margin="0,0,8,0" HorizontalAlignment="Right"
+                            VerticalAlignment="Center" Bordered="False" CornerRadius="{x:Static h:Theme.InnerCorner}"
                             IconKind="close" IconSize="12" IconThickness="1.4" IsTabStop="False" AutomationProperties.Name="Cancel" />
       </Panel>
-      <Panel DockPanel.Dock="Bottom" Height="{x:Static ui:Theme.DialogFooterHeight}" Background="{x:Static ui:Theme.ChromeBg}">
-        <Border Height="1" VerticalAlignment="Top" Background="{x:Static ui:Theme.BorderHard}" />
+      <Panel DockPanel.Dock="Bottom" Height="{x:Static h:Theme.DialogFooterHeight}" Background="{x:Static h:Theme.ChromeBg}">
+        <Border Height="1" VerticalAlignment="Top" Background="{x:Static h:Theme.BorderHard}" />
         <DockPanel Margin="16,0,12,0">
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-            <c:ChromeToolButton Name="CancelButton" Width="88" Height="28" Raised="True" Text="Cancel" />
-            <c:ChromeToolButton Name="SaveButton" Width="88" Height="28" Primary="True" Text="Save" />
+            <h:ChromeToolButton Name="CancelButton" Width="88" Height="28" Raised="True" Text="Cancel" />
+            <h:ChromeToolButton Name="SaveButton" Width="88" Height="28" Primary="True" Text="Save" />
           </StackPanel>
-          <TextBlock Name="KeptText" VerticalAlignment="Center" Margin="0,0,12,0" TextTrimming="CharacterEllipsis" Foreground="{x:Static ui:Theme.TextDim}"
-                     FontFamily="{x:Static ui:Theme.UiFont}" FontSize="{x:Static ui:Theme.FontSize}" />
+          <TextBlock Name="KeptText" VerticalAlignment="Center" Margin="0,0,12,0" TextTrimming="CharacterEllipsis" Foreground="{x:Static h:Theme.TextDim}"
+                     FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.FontSize}" />
         </DockPanel>
       </Panel>
       <Grid Margin="16" ColumnDefinitions="112,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10">
         <TextBlock Classes="name" Text="Name" />
-        <c:FlatTextField Name="NameField" Grid.Column="1" Height="28" AutomationProperties.Name="Project name" />
+        <h:FlatTextField Name="NameField" Grid.Column="1" Height="28" AutomationProperties.Name="Project name" />
         <TextBlock Classes="name" Grid.Row="1" Text="Game" VerticalAlignment="Top" Margin="0,6,0,0" />
         <StackPanel Grid.Row="1" Grid.Column="1">
-        <c:FlatComboBox Name="GameCombo" IconName="gamepad-2" Height="28" HorizontalAlignment="Stretch" AutomationProperties.Name="Game" />
-        <TextBlock Name="GameNote" Margin="0,8,0,0" IsVisible="False" TextWrapping="Wrap" Foreground="{x:Static ui:Theme.Warning}"
-                   FontFamily="{x:Static ui:Theme.UiFont}" FontSize="{x:Static ui:Theme.FontSize}" />
+        <h:FlatComboBox Name="GameCombo" IconName="gamepad-2" Height="28" HorizontalAlignment="Stretch" AutomationProperties.Name="Game" />
+        <TextBlock Name="GameNote" Margin="0,8,0,0" IsVisible="False" TextWrapping="Wrap" Foreground="{x:Static h:Theme.Warning}"
+                   FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.FontSize}" />
         </StackPanel>
         <TextBlock Classes="name" Grid.Row="2" Text="DLC level" />
-        <c:FlatComboBox Name="LevelCombo" Grid.Row="2" Grid.Column="1" IconName="layers" Height="28" HorizontalAlignment="Stretch" AutomationProperties.Name="DLC level" />
+        <h:FlatComboBox Name="LevelCombo" Grid.Row="2" Grid.Column="1" IconName="layers" Height="28" HorizontalAlignment="Stretch" AutomationProperties.Name="DLC level" />
         <TextBlock Classes="name" Grid.Row="3" Text="From elsewhere" VerticalAlignment="Top" Margin="0,10,0,0" />
-        <Border Grid.Row="3" Grid.Column="1" Padding="4" Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}">
+        <Border Grid.Row="3" Grid.Column="1" Padding="4" Background="{x:Static h:Theme.InsetBg}" CornerRadius="{x:Static h:Theme.ControlCorner}">
           <StackPanel>
             <ScrollViewer Name="ListScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
               <StackPanel Name="FileRows" />
@@ -59,6 +58,6 @@
         </Border>
       </Grid>
     </DockPanel>
-  </c:RoundedClip>
+  </h:RoundedClip>
   </Border>
 </UserControl>

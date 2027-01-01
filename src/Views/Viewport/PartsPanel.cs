@@ -7,8 +7,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.Rendering;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -45,7 +45,7 @@ internal sealed class PartsPanel : UserControl
 
     public PartsPanel()
     {
-        Background = Ui.Theme.AppBg;
+        Background = Hikari.Theme.AppBg;
         Focusable = true;
         Filter.PlaceholderText = "Filter parts";
         Filter.LeadingIcon = "search";
@@ -74,11 +74,11 @@ internal sealed class PartsPanel : UserControl
         ModeRow.Children.Add(new TextBlock
         {
             Text = "SHOW",
-            FontFamily = Ui.Theme.MonoFont,
-            FontSize = Ui.Theme.CapsFontSize,
+            FontFamily = Hikari.Theme.MonoFont,
+            FontSize = Hikari.Theme.CapsFontSize,
             FontWeight = FontWeight.Bold,
             LetterSpacing = 1.2,
-            Foreground = Ui.Theme.TextFaint,
+            Foreground = Hikari.Theme.TextFaint,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(2, 0, 0, 0),
         });
@@ -127,7 +127,7 @@ internal sealed class PartsPanel : UserControl
         Height = 26,
         Bordered = false,
         InWell = true,
-        CornerRadius = Ui.Theme.InnerCorner,
+        CornerRadius = Hikari.Theme.InnerCorner,
         IconKind = icon,
         IconSize = 14,
         IconThickness = 1.5,
@@ -652,9 +652,9 @@ internal sealed class PartsPanel : UserControl
                 {
                     Text = "No parts match",
                     Margin = new Thickness(12, 8),
-                    FontFamily = Ui.Theme.UiFont,
-                    FontSize = Ui.Theme.FontSize,
-                    Foreground = Ui.Theme.TextFaint,
+                    FontFamily = Hikari.Theme.UiFont,
+                    FontSize = Hikari.Theme.FontSize,
+                    Foreground = Hikari.Theme.TextFaint,
                 });
         }
         else
@@ -688,19 +688,19 @@ internal sealed class PartsPanel : UserControl
             {
                 [DockPanel.DockProperty] = Dock.Right,
                 Text = count,
-                FontFamily = Ui.Theme.MonoFont,
-                FontSize = Ui.Theme.CapsFontSize,
-                Foreground = Ui.Theme.TextFaint,
+                FontFamily = Hikari.Theme.MonoFont,
+                FontSize = Hikari.Theme.CapsFontSize,
+                Foreground = Hikari.Theme.TextFaint,
                 VerticalAlignment = VerticalAlignment.Center,
             },
             new TextBlock
             {
                 Text = title.ToUpperInvariant(),
-                FontFamily = Ui.Theme.MonoFont,
-                FontSize = Ui.Theme.CapsFontSize,
+                FontFamily = Hikari.Theme.MonoFont,
+                FontSize = Hikari.Theme.CapsFontSize,
                 FontWeight = FontWeight.Bold,
                 LetterSpacing = 1.2,
-                Foreground = Ui.Theme.TextFaint,
+                Foreground = Hikari.Theme.TextFaint,
                 VerticalAlignment = VerticalAlignment.Center,
             },
         },
@@ -720,17 +720,17 @@ internal sealed class PartsPanel : UserControl
                 MinWidth = 26,
                 Height = 22,
                 Padding = new Thickness(6, 0),
-                CornerRadius = Ui.Theme.InnerCorner,
+                CornerRadius = Hikari.Theme.InnerCorner,
                 BorderThickness = new Thickness(1),
-                Background = on ? new ImmutableSolidColorBrush(Ui.Theme.WithAlpha(Ui.Theme.Accent.Color, .22)) : Ui.Theme.InsetBg,
-                BorderBrush = on ? Ui.Theme.Accent : Ui.Theme.BorderHard,
+                Background = on ? new ImmutableSolidColorBrush(Hikari.Theme.WithAlpha(Hikari.Theme.Accent.Color, .22)) : Hikari.Theme.InsetBg,
+                BorderBrush = on ? Hikari.Theme.Accent : Hikari.Theme.BorderHard,
                 Cursor = new Cursor(StandardCursorType.Hand),
                 Child = new TextBlock
                 {
                     Text = number.ToString(CultureInfo.InvariantCulture),
-                    FontFamily = Ui.Theme.MonoFont,
-                    FontSize = Ui.Theme.SmallFontSize,
-                    Foreground = on ? Ui.Theme.Text : Ui.Theme.TextFaint,
+                    FontFamily = Hikari.Theme.MonoFont,
+                    FontSize = Hikari.Theme.SmallFontSize,
+                    Foreground = on ? Hikari.Theme.Text : Hikari.Theme.TextFaint,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                 },
@@ -755,11 +755,11 @@ internal sealed class PartsPanel : UserControl
     // A row's badge: its kind's letter in its kind's ink.
     private static (string Letter, IImmutableSolidColorBrush Ink, string Kind) Badge(PartKind kind) => kind switch
     {
-        PartKind.Group => ("S", Ui.Theme.InkAsset, "Set of drawables"),
-        PartKind.Child => ("C", Ui.Theme.Brass, "Child model, bound to a bone"),
-        PartKind.Geometry => ("G", Ui.Theme.InkData, "Geometry"),
-        PartKind.State => ("F", Ui.Theme.Brass, "Fragment state, with what is drawn only in it"),
-        _ => ("D", Ui.Theme.Accent, "Drawable"),
+        PartKind.Group => ("S", Hikari.Theme.InkAsset, "Set of drawables"),
+        PartKind.Child => ("C", Hikari.Theme.Brass, "Child model, bound to a bone"),
+        PartKind.Geometry => ("G", Hikari.Theme.InkData, "Geometry"),
+        PartKind.State => ("F", Hikari.Theme.Brass, "Fragment state, with what is drawn only in it"),
+        _ => ("D", Hikari.Theme.Accent, "Drawable"),
     };
 
     private Control Row(PartNode node, bool open, IReadOnlyList<bool> lastAtDepth)
@@ -769,7 +769,7 @@ internal sealed class PartsPanel : UserControl
         bool focused = (IsKeyboardFocusWithin && !Filter.IsKeyboardFocusWithin) || menu is not null;
         bool strong = isSelected && focused;
         bool? state = parts?.State(node);
-        IBrush ink = strong ? Ui.Theme.SelectionInk : Ui.Theme.TextFaint;
+        IBrush ink = strong ? Hikari.Theme.SelectionInk : Hikari.Theme.TextFaint;
 
         var grid = new Grid
         {
@@ -786,12 +786,12 @@ internal sealed class PartsPanel : UserControl
             bool last = lastAtDepth[depth];
             if (!own && last)
                 continue;
-            var rule = new DottedRule { Width = 1, Height = own && last ? RowHeight / 2 : RowHeight, DotColor = Ui.Theme.Guide };
+            var rule = new DottedRule { Width = 1, Height = own && last ? RowHeight / 2 : RowHeight, DotColor = Hikari.Theme.Guide };
             Canvas.SetLeft(rule, 6 + depth * Indent + Indent / 2);
             guides.Children.Add(rule);
             if (own)
             {
-                var tick = new DottedRule { Horizontal = true, Width = Indent / 2 - 2, Height = 1, DotColor = Ui.Theme.Guide };
+                var tick = new DottedRule { Horizontal = true, Width = Indent / 2 - 2, Height = 1, DotColor = Hikari.Theme.Guide };
                 Canvas.SetLeft(tick, 6 + depth * Indent + Indent / 2 + 2);
                 Canvas.SetTop(tick, RowHeight / 2);
                 guides.Children.Add(tick);
@@ -828,7 +828,7 @@ internal sealed class PartsPanel : UserControl
             Width = 13,
             Height = 13,
             Weight = 1.6,
-            Stroke = strong ? Ui.Theme.SelectionInk : state == false ? Ui.Theme.TextFaint : Ui.Theme.TextDim,
+            Stroke = strong ? Hikari.Theme.SelectionInk : state == false ? Hikari.Theme.TextFaint : Hikari.Theme.TextDim,
             Opacity = state is null ? .5 : 1,
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -875,16 +875,16 @@ internal sealed class PartsPanel : UserControl
             Width = 14,
             Height = 14,
             CornerRadius = new CornerRadius(3),
-            Background = new ImmutableSolidColorBrush(Ui.Theme.WithAlpha(badgeInk.Color, strong ? .32 : .18)),
+            Background = new ImmutableSolidColorBrush(Hikari.Theme.WithAlpha(badgeInk.Color, strong ? .32 : .18)),
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
             Child = new TextBlock
             {
                 Text = letter,
-                FontFamily = Ui.Theme.MonoFont,
+                FontFamily = Hikari.Theme.MonoFont,
                 FontSize = 9,
                 FontWeight = FontWeight.Bold,
-                Foreground = strong ? Ui.Theme.SelectionText : badgeInk,
+                Foreground = strong ? Hikari.Theme.SelectionText : badgeInk,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
             },
@@ -896,9 +896,9 @@ internal sealed class PartsPanel : UserControl
         {
             Text = node.Name,
             Margin = new Thickness(4, 0, 0, 0),
-            FontFamily = Ui.Theme.UiFont,
-            FontSize = Ui.Theme.FontSize,
-            Foreground = strong ? (state == false ? Ui.Theme.SelectionFaint : Ui.Theme.SelectionText) : state == false ? Ui.Theme.TextFaint : Ui.Theme.TextRow,
+            FontFamily = Hikari.Theme.UiFont,
+            FontSize = Hikari.Theme.FontSize,
+            Foreground = strong ? (state == false ? Hikari.Theme.SelectionFaint : Hikari.Theme.SelectionText) : state == false ? Hikari.Theme.TextFaint : Hikari.Theme.TextRow,
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
@@ -907,9 +907,9 @@ internal sealed class PartsPanel : UserControl
         var triangles = new TextBlock
         {
             Text = Compact(node.Triangles),
-            FontFamily = Ui.Theme.MonoFont,
-            FontSize = Ui.Theme.SmallFontSize,
-            Foreground = strong ? Ui.Theme.SelectionFaint : Ui.Theme.TextFaint,
+            FontFamily = Hikari.Theme.MonoFont,
+            FontSize = Hikari.Theme.SmallFontSize,
+            Foreground = strong ? Hikari.Theme.SelectionFaint : Hikari.Theme.TextFaint,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(8, 0, 6, 0),
         };
@@ -919,12 +919,12 @@ internal sealed class PartsPanel : UserControl
             ? $"{node.Name}: {node.Triangles.ToString("N0", CultureInfo.InvariantCulture)}"
             : $"{node.Name}\n{kind} · {node.Triangles.ToString("N0", CultureInfo.InvariantCulture)} triangles");
 
-        IBrush rest = isSelected ? (focused ? Ui.Theme.Selection : Ui.Theme.SelectionWash) : Brushes.Transparent;
-        var row = new Border { CornerRadius = Ui.Theme.ItemCorner, Child = grid, Background = rest, Margin = new Thickness(4, 0, 4, 0) };
+        IBrush rest = isSelected ? (focused ? Hikari.Theme.Selection : Hikari.Theme.SelectionWash) : Brushes.Transparent;
+        var row = new Border { CornerRadius = Hikari.Theme.ItemCorner, Child = grid, Background = rest, Margin = new Thickness(4, 0, 4, 0) };
         row.PointerEntered += (_, _) =>
         {
             if (!isSelected)
-                row.Background = Ui.Theme.HoverBg;
+                row.Background = Hikari.Theme.HoverBg;
         };
         row.PointerExited += (_, _) => row.Background = rest;
         row.PointerPressed += (_, e) =>
@@ -966,7 +966,7 @@ internal sealed class PartsPanel : UserControl
         if (parts is null || nodes.Count == 0)
             return;
         bool allShown = nodes.All(node => parts.State(node) == true);
-        var items = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 200 };
+        var items = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = 200 };
         void Item(string icon, string text, string shortcut, Action action, bool enabled = true)
         {
             var row = new MenuRowItem(icon, text, shortcut) { IsEnabled = enabled };

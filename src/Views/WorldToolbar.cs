@@ -3,8 +3,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Hikari;
 using HikariHopper.Core;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -26,7 +26,7 @@ internal sealed class WorldToolbar : Border
 
     public WorldToolbar()
     {
-        Avalonia.Controls.Documents.TextElement.SetForeground(this, Ui.Theme.Text);
+        Avalonia.Controls.Documents.TextElement.SetForeground(this, Hikari.Theme.Text);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         Control held = Group(Orientation.Vertical,
             Tool(WorldTool.Select, "select", "Select"),
@@ -36,7 +36,7 @@ internal sealed class WorldToolbar : Border
         Place = Button("place", "Move with the pointer", () => MoveRequested?.Invoke());
         Place.Height = Place.Width;
         Tools = new StackPanel { Spacing = 6, Children = { held, Group(Orientation.Vertical, Place) } };
-        Avalonia.Controls.Documents.TextElement.SetForeground(Tools, Ui.Theme.Text);
+        Avalonia.Controls.Documents.TextElement.SetForeground(Tools, Hikari.Theme.Text);
         space = Button("globe", "World axes", () => WorldToolSettings.Local = !WorldToolSettings.Local);
         SpaceOptionsButton = Button("caretDown", "Orientation", () => spaceOptions!.Toggle());
         spaceOptions = new Dropdown(SpaceOptionsButton, Spaces, under: space);
@@ -141,7 +141,7 @@ internal sealed class WorldToolbar : Border
                 return;
             }
             // A click on the arrow may already have dismissed the window on pointer down.
-            if (Ui.MotionClock.Since(closedAt).TotalMilliseconds < 400 || TopLevel.GetTopLevel(button) is not Window overlay)
+            if (Hikari.MotionClock.Since(closedAt).TotalMilliseconds < 400 || TopLevel.GetTopLevel(button) is not Window overlay)
                 return;
             Control options = make();
             Window = DropdownWindow.OpenUnder(under ?? button, options, options is ChoiceFrame ? 3 : 4, left: under is not null);
@@ -154,7 +154,7 @@ internal sealed class WorldToolbar : Border
             {
                 overlay.PropertyChanged -= OverlayChanged;
                 Window = null;
-                closedAt = Ui.MotionClock.Timestamp;
+                closedAt = Hikari.MotionClock.Timestamp;
                 Set(button, false);
             };
 
@@ -225,16 +225,16 @@ internal sealed class WorldToolbar : Border
     {
         button.Sunken = on && button.IsEnabled;
         if (button.IsEnabled)
-            button.Foreground = on ? Ui.Theme.Text : Ui.Theme.TextDim;
+            button.Foreground = on ? Hikari.Theme.Text : Hikari.Theme.TextDim;
         else
             button.ClearValue(TemplatedControl.ForegroundProperty);
     }
 
     private static Control Group(Orientation orientation, params ChromeToolButton[] buttons)
     {
-        var strip = new StackPanel { Orientation = orientation, Spacing = 1, Background = Ui.Theme.BorderHard };
+        var strip = new StackPanel { Orientation = orientation, Spacing = 1, Background = Hikari.Theme.BorderHard };
         foreach (ChromeToolButton button in buttons)
             strip.Children.Add(button);
-        return new RoundedClip { Radius = Ui.Theme.ControlRadius, Child = strip };
+        return new RoundedClip { Radius = Hikari.Theme.ControlRadius, Child = strip };
     }
 }

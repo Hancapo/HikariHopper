@@ -112,7 +112,7 @@ public sealed class ChangelogTests
             """));
         Avalonia.Controls.Control[] all = [.. Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(dialog).OfType<Avalonia.Controls.Control>()];
         Assert.Equal([Gta5Game.Enhanced, Rdr2Game.Edition],
-            all.OfType<Views.Controls.EditionMark>().Select(mark => mark.Edition));
+            all.OfType<Views.EditionMark>().Select(mark => mark.Edition));
         Assert.Contains(all.OfType<Avalonia.Controls.TextBlock>(), text => text.Text == "Red Dead Redemption 2");
         // Each entry's row: the whole app's at the group's edge, a game's a step in.
         double Indent(string entry) => ((Avalonia.Controls.Grid)all.OfType<Avalonia.Controls.TextBlock>().Single(text => text.Text == entry).Parent!).Margin.Left;

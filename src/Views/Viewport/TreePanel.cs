@@ -9,8 +9,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Hikari;
 using HikariHopper.Rendering;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -44,7 +44,7 @@ internal abstract class TreePanel : UserControl
     private readonly HashSet<ScenePick> open = [];
     private readonly TextBlock none = new()
     {
-        Margin = new Thickness(12, 8), FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextFaint, IsVisible = false,
+        Margin = new Thickness(12, 8), FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, Foreground = Hikari.Theme.TextFaint, IsVisible = false,
     };
 
     private static readonly PropertiesHeight TreesHeight = new(304);
@@ -60,7 +60,7 @@ internal abstract class TreePanel : UserControl
         AutomationProperties.SetName(Filter, $"Filter {things}");
         ExpandButton = new ChromeToolButton
         {
-            Width = 26, Height = 26, Bordered = false, InWell = true, CornerRadius = Ui.Theme.InnerCorner, IconKind = "expand-all", IconSize = 14,
+            Width = 26, Height = 26, Bordered = false, InWell = true, CornerRadius = Hikari.Theme.InnerCorner, IconKind = "expand-all", IconSize = 14,
             IconThickness = 1.5, Focusable = false, Margin = new Thickness(6, 0, 0, 0),
         };
         ExpandButton.Click += (_, _) => ExpandAll(!AllExpanded);
@@ -428,27 +428,27 @@ internal sealed class TreeRow : Border
     private const double ChevronCell = 16;
 
     private readonly Guides guides = new() { Height = TreePanel.RowHeight - 2 };
-    private readonly LucideIcon chevron = new() { Width = 10, Height = 10, Weight = 1.8, Stroke = Ui.Theme.TextDim, IsHitTestVisible = false };
+    private readonly LucideIcon chevron = new() { Width = 10, Height = 10, Weight = 1.8, Stroke = Hikari.Theme.TextDim, IsHitTestVisible = false };
     private readonly LucideIcon icon = new() { Width = 13, Height = 13, Weight = 1.5, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center };
     private readonly Panel cell;
 
     private readonly TextBlock label = new()
     {
-        FontFamily = Ui.Theme.UiFont,
-        FontSize = Ui.Theme.FontSize,
+        FontFamily = Hikari.Theme.UiFont,
+        FontSize = Hikari.Theme.FontSize,
         TextTrimming = TextTrimming.CharacterEllipsis,
         VerticalAlignment = VerticalAlignment.Center,
         Margin = new Thickness(6, 0, 4, 0),
     };
 
-    private readonly LucideIcon eyeIcon = new() { Width = 13, Height = 13, Weight = 1.5, Stroke = Ui.Theme.TextDim, IsHitTestVisible = false };
+    private readonly LucideIcon eyeIcon = new() { Width = 13, Height = 13, Weight = 1.5, Stroke = Hikari.Theme.TextDim, IsHitTestVisible = false };
     private readonly Border eye;
 
     public TreeRow()
     {
         Height = TreePanel.RowHeight;
         BorderThickness = new Thickness(1);
-        CornerRadius = Ui.Theme.ItemCorner;
+        CornerRadius = Hikari.Theme.ItemCorner;
         cell = new Panel { Width = ChevronCell, Children = { chevron } };
         foreach (Control left in new Control[] { guides, cell, icon })
             DockPanel.SetDock(left, Dock.Left);
@@ -514,9 +514,9 @@ internal sealed class TreeRow : Border
         guides.Show(line, tree.Step);
         chevron.IsVisible = line.Open is not null;
         chevron.IconName = line.Open == true ? "chevron-down" : "chevron-right";
-        (string name, IBrush ink) = line.Item < 0 ? ("box", Ui.Theme.TextDim) : tree.IconOf(line);
+        (string name, IBrush ink) = line.Item < 0 ? ("box", Hikari.Theme.TextDim) : tree.IconOf(line);
         icon.IconName = name;
-        icon.Stroke = Marked ? Ui.Theme.Selection : line.Found ? ink : Ui.Theme.TextDim;
+        icon.Stroke = Marked ? Hikari.Theme.Selection : line.Found ? ink : Hikari.Theme.TextDim;
         // Its eye while the pointer is on it, or for as long as it's hidden.
         bool? shown = line.Item < 0 ? null : tree.ShownOf(line);
         eye.IsVisible = shown is not null && (IsPointerOver || shown == false);
@@ -524,9 +524,9 @@ internal sealed class TreeRow : Border
         ThemedToolTip.Set(eye, shown == false ? "Show" : "Hide");
         icon.Opacity = label.Opacity = shown == false && !Marked ? .5 : 1;
         label.Text = tree.NameOf(line);
-        label.Foreground = Marked ? Ui.Theme.Text : line.Found ? Ui.Theme.TextRow : Ui.Theme.TextFaint;
-        Background = Marked ? Ui.Theme.SelectionWash : IsPointerOver ? Ui.Theme.HoverBg : Brushes.Transparent;
-        BorderBrush = Marked ? Ui.Theme.SelectionRing : Brushes.Transparent;
+        label.Foreground = Marked ? Hikari.Theme.Text : line.Found ? Hikari.Theme.TextRow : Hikari.Theme.TextFaint;
+        Background = Marked ? Hikari.Theme.SelectionWash : IsPointerOver ? Hikari.Theme.HoverBg : Brushes.Transparent;
+        BorderBrush = Marked ? Hikari.Theme.SelectionRing : Brushes.Transparent;
         AutomationProperties.SetName(this, label.Text);
     }
 
@@ -559,10 +559,10 @@ internal sealed class TreeRow : Border
                 bool own = depth == line.Depth - 1, runs = depth >= 64 || (line.Runs & 1ul << depth) != 0;
                 if (own || runs)
                     for (double y = -1; y < (runs ? Bounds.Height + 1 : middle + 1); y += 3)
-                        context.FillRectangle(Ui.Theme.Guide, new Rect(x, y, 1, 1));
+                        context.FillRectangle(Hikari.Theme.Guide, new Rect(x, y, 1, 1));
                 if (own)
                     for (double at = x + 3; at < x + step - (line.Open is null ? 0 : 4); at += 3)
-                        context.FillRectangle(Ui.Theme.Guide, new Rect(at, middle, 1, 1));
+                        context.FillRectangle(Hikari.Theme.Guide, new Rect(at, middle, 1, 1));
             }
         }
     }

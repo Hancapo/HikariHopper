@@ -1,58 +1,57 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:c="using:HikariHopper.Views.Controls"
-             xmlns:ui="using:HikariHopper.Ui"
+             xmlns:h="using:Hikari"
              x:Class="HikariHopper.Views.ExplorerCreateDialog"
              Width="480">
   <UserControl.Styles>
     <!-- Its field labels, as the sheets' small-caps headings. -->
     <Style Selector="TextBlock.caps">
-      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextFaint}" />
-      <Setter Property="FontFamily" Value="{x:Static ui:Theme.MonoFont}" />
-      <Setter Property="FontSize" Value="{x:Static ui:Theme.CapsFontSize}" />
+      <Setter Property="Foreground" Value="{x:Static h:Theme.TextFaint}" />
+      <Setter Property="FontFamily" Value="{x:Static h:Theme.MonoFont}" />
+      <Setter Property="FontSize" Value="{x:Static h:Theme.CapsFontSize}" />
       <Setter Property="FontWeight" Value="Bold" />
       <Setter Property="LetterSpacing" Value="1.2" />
     </Style>
   </UserControl.Styles>
   <!-- Port of ExplorerCreateDialog.qml: a modal Qt Quick Dialog (header, content, footer) that
        names a new folder, texture dictionary or RPF. Hosted in a ModalOverlay. -->
-  <Border Background="{x:Static ui:Theme.AppBg}" BorderBrush="{x:Static ui:Theme.Border}" BorderThickness="1"
-          CornerRadius="{x:Static ui:Theme.SheetCorner}" BoxShadow="{x:Static ui:Theme.SheetShadow}">
-  <c:RoundedClip Radius="{x:Static ui:Theme.SheetInnerRadius}">
+  <Border Background="{x:Static h:Theme.AppBg}" BorderBrush="{x:Static h:Theme.Border}" BorderThickness="1"
+          CornerRadius="{x:Static h:Theme.SheetCorner}" BoxShadow="{x:Static h:Theme.SheetShadow}">
+  <h:RoundedClip Radius="{x:Static h:Theme.SheetInnerRadius}">
     <DockPanel>
-      <Panel DockPanel.Dock="Top" Height="{x:Static ui:Theme.SheetHeaderHeight}" Background="{x:Static ui:Theme.ChromeRaised}">
-        <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static ui:Theme.BorderHard}" />
-        <TextBlock Name="HeadingText" Margin="16,0,44,0" VerticalAlignment="Center" Foreground="{x:Static ui:Theme.TextRow}"
-                   FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.SmallFontSize}"
+      <Panel DockPanel.Dock="Top" Height="{x:Static h:Theme.SheetHeaderHeight}" Background="{x:Static h:Theme.ChromeRaised}">
+        <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static h:Theme.BorderHard}" />
+        <TextBlock Name="HeadingText" Margin="16,0,44,0" VerticalAlignment="Center" Foreground="{x:Static h:Theme.TextRow}"
+                   FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}"
                    FontWeight="Bold" LetterSpacing="1.2" TextTrimming="CharacterEllipsis" />
-        <c:ChromeToolButton Name="CloseMark" Width="26" Height="26" Margin="0,0,8,0" HorizontalAlignment="Right"
-                            VerticalAlignment="Center" Bordered="False" CornerRadius="{x:Static ui:Theme.InnerCorner}"
+        <h:ChromeToolButton Name="CloseMark" Width="26" Height="26" Margin="0,0,8,0" HorizontalAlignment="Right"
+                            VerticalAlignment="Center" Bordered="False" CornerRadius="{x:Static h:Theme.InnerCorner}"
                             IconKind="close" IconSize="12" IconThickness="1.4" IsTabStop="False" AutomationProperties.Name="Cancel" Click="OnCancel" />
       </Panel>
 
-      <Panel DockPanel.Dock="Bottom" Height="{x:Static ui:Theme.DialogFooterHeight}" Background="{x:Static ui:Theme.ChromeBg}">
-        <Border Height="1" VerticalAlignment="Top" Background="{x:Static ui:Theme.BorderHard}" />
+      <Panel DockPanel.Dock="Bottom" Height="{x:Static h:Theme.DialogFooterHeight}" Background="{x:Static h:Theme.ChromeBg}">
+        <Border Height="1" VerticalAlignment="Top" Background="{x:Static h:Theme.BorderHard}" />
         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,0"
                     HorizontalAlignment="Right" VerticalAlignment="Center">
-          <c:ChromeToolButton Width="88" Height="28" Raised="True" Text="Cancel" Click="OnCancel" />
-          <c:ChromeToolButton Name="ConfirmButton" Width="88" Height="28" Primary="True" Text="Create" Click="OnCreate" />
+          <h:ChromeToolButton Width="88" Height="28" Raised="True" Text="Cancel" Click="OnCancel" />
+          <h:ChromeToolButton Name="ConfirmButton" Width="88" Height="28" Primary="True" Text="Create" Click="OnCreate" />
         </StackPanel>
       </Panel>
 
-      <c:QtColumnLayout Spacing="6">
+      <h:QtColumnLayout Spacing="6">
         <TextBlock Margin="16,14,16,0" Text="NAME" Classes="caps" />
-        <c:FlatTextField Name="NameField" Margin="16,0" Height="32" AutomationProperties.Name="Entry name" />
-        <TextBlock Name="NameErrorText" Margin="16,0" Foreground="{x:Static ui:Theme.Error}" TextWrapping="Wrap"
-                   FontFamily="{x:Static ui:Theme.UiFont}" FontSize="{x:Static ui:Theme.FontSize}" />
+        <h:FlatTextField Name="NameField" Margin="16,0" Height="32" AutomationProperties.Name="Entry name" />
+        <TextBlock Name="NameErrorText" Margin="16,0" Foreground="{x:Static h:Theme.Error}" TextWrapping="Wrap"
+                   FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.FontSize}" />
         <TextBlock Name="SourceLabel" Margin="16,7,16,0" Text="SOURCE" Classes="caps" />
-        <Border Name="SourceBox" Margin="16,0" Height="30" Background="{x:Static ui:Theme.InsetBg}"
-                BorderBrush="{x:Static ui:Theme.BorderHard}" BorderThickness="1" CornerRadius="{x:Static ui:Theme.ControlCorner}">
-          <TextBlock Name="SourceText" Margin="8,0" VerticalAlignment="Center" Foreground="{x:Static ui:Theme.TextDim}"
-                     FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.SmallFontSize}" />
+        <Border Name="SourceBox" Margin="16,0" Height="30" Background="{x:Static h:Theme.InsetBg}"
+                BorderBrush="{x:Static h:Theme.BorderHard}" BorderThickness="1" CornerRadius="{x:Static h:Theme.ControlCorner}">
+          <TextBlock Name="SourceText" Margin="8,0" VerticalAlignment="Center" Foreground="{x:Static h:Theme.TextDim}"
+                     FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}" />
         </Border>
-        <Panel c:QtColumnLayout.FillHeight="True" />
-      </c:QtColumnLayout>
+        <Panel h:QtColumnLayout.FillHeight="True" />
+      </h:QtColumnLayout>
     </DockPanel>
-  </c:RoundedClip>
+  </h:RoundedClip>
   </Border>
 </UserControl>

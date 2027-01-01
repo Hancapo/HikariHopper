@@ -5,8 +5,8 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Hikari;
 using HikariHopper.Core;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -80,7 +80,7 @@ public partial class GameChoiceDialog : UserControl
         var row = new Border
         {
             Height = 36,
-            CornerRadius = Ui.Theme.InnerCorner,
+            CornerRadius = Hikari.Theme.InnerCorner,
             Background = Brushes.Transparent,
             Padding = new Thickness(10, 0),
             Child = new StackPanel
@@ -94,8 +94,8 @@ public partial class GameChoiceDialog : UserControl
                     new TextBlock
                     {
                         Text = edition.FullName,
-                        FontFamily = Ui.Theme.UiFont,
-                        FontSize = Ui.Theme.FontSize,
+                        FontFamily = Hikari.Theme.UiFont,
+                        FontSize = Hikari.Theme.FontSize,
                         VerticalAlignment = VerticalAlignment.Center,
                     },
                 },
@@ -123,10 +123,10 @@ public partial class GameChoiceDialog : UserControl
             Border row = rows[index];
             bool on = index == chosen;
             // The chosen row raised out of the well; another under the pointer a shade above it.
-            row.Background = on ? Ui.Theme.ChromeRaised : row.IsPointerOver ? Ui.Theme.HoverBg : Brushes.Transparent;
+            row.Background = on ? Hikari.Theme.ChromeRaised : row.IsPointerOver ? Hikari.Theme.HoverBg : Brushes.Transparent;
             if (row.Child is StackPanel { Children: [_, TextBlock text] })
             {
-                text.Foreground = on ? Ui.Theme.Text : Ui.Theme.TextDim;
+                text.Foreground = on ? Hikari.Theme.Text : Hikari.Theme.TextDim;
                 text.FontWeight = on ? FontWeight.Bold : FontWeight.Normal;
             }
         }

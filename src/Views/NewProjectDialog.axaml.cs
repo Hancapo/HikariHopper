@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.Infrastructure;
 
@@ -35,7 +36,7 @@ public partial class NewProjectDialog : UserControl, IModalContent
         CreateButton.Click += (_, _) => Create();
         KeyDown += (_, e) =>
         {
-            if (e.Key != Key.Enter || !CreateButton.IsEnabled || e.Source is Controls.ChromeToolButton)
+            if (e.Key != Key.Enter || !CreateButton.IsEnabled || e.Source is Hikari.ChromeToolButton)
                 return;
             e.Handled = true;
             Create();

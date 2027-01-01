@@ -1,6 +1,6 @@
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 

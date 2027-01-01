@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Hikari;
 using HikariHopper.Rendering;
 using HikariHopper.Textures;
 using HikariHopper.ViewModels;

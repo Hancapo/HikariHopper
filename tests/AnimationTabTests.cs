@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Hikari;
 using CommonFury.Hashing;
 using FiveFury;
 using HikariHopper.Games.Gta5.Files;
@@ -9,7 +10,6 @@ using HikariHopper.Games.Gta5.Rendering;
 using HikariHopper.Rendering.Animation;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Tests;
 

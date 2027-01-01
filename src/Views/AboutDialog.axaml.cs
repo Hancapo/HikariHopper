@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
-using HikariHopper.Views.Controls;
+using Hikari;
 
 namespace HikariHopper.Views;
 

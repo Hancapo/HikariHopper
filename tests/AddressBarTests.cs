@@ -1,3 +1,4 @@
+using Hikari;
 using FiveFury.Rpf;
 using Avalonia;
 using Avalonia.Controls;
@@ -6,7 +7,6 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Tests;
 

@@ -601,10 +601,10 @@ internal sealed partial class ViewportHost : NativeControlHost
     // How long after the camera last moved it's still on the move: a letter pressed then flies at once.
     private static readonly TimeSpan OnTheMove = TimeSpan.FromMilliseconds(350);
 
-    private bool JustFlew => flewAt != 0 && Ui.MotionClock.Since(flewAt) < OnTheMove;
+    private bool JustFlew => flewAt != 0 && Hikari.MotionClock.Since(flewAt) < OnTheMove;
 
     /// <summary>Whether a letter that's down isn't flying yet, as it may be a tap.</summary>
-    internal bool Waits(char key) => tapped == key && Ui.MotionClock.Since(tappedAt) < TapWait;
+    internal bool Waits(char key) => tapped == key && Hikari.MotionClock.Since(tappedAt) < TapWait;
 
     // Whether another letter that flies is down.
     private static bool WithAnother(char key) => "WASDQE".Any(other => other != key && Held(other));
@@ -877,7 +877,7 @@ internal sealed partial class ViewportHost : NativeControlHost
         if (forward != 0 || right != 0 || up != 0)
         {
             camera.Fly(forward, right, up, seconds, Held(0x10) ? Boost : 1);
-            flewAt = Ui.MotionClock.Timestamp;
+            flewAt = Hikari.MotionClock.Timestamp;
         }
     }
 
@@ -1243,7 +1243,7 @@ internal sealed partial class ViewportHost : NativeControlHost
                 {
                     // Dragging to look round, hurrying or on the move, it can only be to fly, and does at once.
                     tapped = key is 'W' or 'S' && (held || !looking) && !Held(0x10) && !JustFlew && !WithAnother(key) ? key : '\0';
-                    tappedAt = Ui.MotionClock.Timestamp;
+                    tappedAt = Hikari.MotionClock.Timestamp;
                 }
                 else
                     Dispatcher.UIThread.Post(() => ShortcutPressed?.Invoke(key));

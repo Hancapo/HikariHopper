@@ -4,9 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Hikari;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
-using T = HikariHopper.Ui.Theme;
+using T = Hikari.Theme;
 
 namespace HikariHopper.Gallery;
 
@@ -33,7 +33,7 @@ internal sealed class GalleryWindow : Window
         WindowDecorationsTheme = (ControlTheme)Application.Current!.FindResource("NoDrawnDecorations")!;
         Background = T.WindowBg;
         (FontFamily, FontSize, Foreground) = (T.UiFont, T.FontSize, T.Text);
-        Title = "HikariUI gallery";
+        Title = "Hikari gallery";
 
         TitleBar = new WindowTitleBar
         {

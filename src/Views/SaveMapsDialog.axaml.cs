@@ -2,10 +2,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.Infrastructure;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -165,9 +165,9 @@ public partial class SaveMapsDialog : UserControl, IModalContent
         var replaces = new TextBlock
         {
             Text = "Replaces a file",
-            FontFamily = Ui.Theme.UiFont,
-            FontSize = Ui.Theme.FontSize,
-            Foreground = Ui.Theme.Warning,
+            FontFamily = Hikari.Theme.UiFont,
+            FontSize = Hikari.Theme.FontSize,
+            Foreground = Hikari.Theme.Warning,
             Margin = new Thickness(0, 0, 8, 0),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
@@ -177,7 +177,7 @@ public partial class SaveMapsDialog : UserControl, IModalContent
         rows.Add((map, box, replaces));
         return new Border
         {
-            BorderBrush = Ui.Theme.BorderHard,
+            BorderBrush = Hikari.Theme.BorderHard,
             BorderThickness = new Thickness(0, rows.Count > 1 ? 1 : 0, 0, 0),
             Child = new Panel { Children = { box, replaces } },
         };

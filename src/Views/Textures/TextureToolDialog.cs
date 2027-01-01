@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using HikariHopper.Views.Controls;
+using Hikari;
 
 namespace HikariHopper.Views;
 
@@ -18,7 +18,7 @@ namespace HikariHopper.Views;
 public class TextureToolDialog : TextureModalDialog
 {
     public const double DialogWidth = 520;
-    public const double FooterHeight = Ui.Theme.DialogFooterHeight;
+    public const double FooterHeight = Hikari.Theme.DialogFooterHeight;
 
     public static readonly StyledProperty<string> HeadingProperty =
         AvaloniaProperty.Register<TextureToolDialog, string>(nameof(Heading), "");
@@ -142,7 +142,7 @@ public class TextureToolDialog : TextureModalDialog
             FitBody();
     }
 
-    private void UpdateHeight() => Height = Ui.Theme.SheetHeaderHeight + BodyHeight + FooterHeight;
+    private void UpdateHeight() => Height = Hikari.Theme.SheetHeaderHeight + BodyHeight + FooterHeight;
 
     /// <summary>
     /// Makes the body as tall as what is in it, at the dialog's width: for a dialog whose content comes and goes

@@ -9,9 +9,9 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.Core;
-using HikariHopper.Views.Controls;
-using static HikariHopper.Views.InspectorParts;
+using static Hikari.InspectorParts;
 using static HikariHopper.Views.MapParts;
 
 namespace HikariHopper.Views;
@@ -98,10 +98,10 @@ internal sealed class ObjectProperties : Border
     internal static IReadOnlyList<IBrush> AxisInks { get; } = [XInk, YInk, ZInk];
 
     private readonly Dictionary<ObjectField, ScrubField> fields = [];
-    private readonly TextBlock name = Line(Ui.Theme.MonoFont, Ui.Theme.FontSize, Ui.Theme.Text, FontWeight.Bold);
-    private readonly TextBlock where = Line(Ui.Theme.MonoFont, Ui.Theme.SmallFontSize, Ui.Theme.TextDim);
-    private readonly TextBlock level = Line(Ui.Theme.MonoFont, Ui.Theme.SmallFontSize, Ui.Theme.TextRow);
-    private readonly TextBlock parent = Line(Ui.Theme.MonoFont, Ui.Theme.SmallFontSize, Ui.Theme.TextRow);
+    private readonly TextBlock name = Line(Hikari.Theme.MonoFont, Hikari.Theme.FontSize, Hikari.Theme.Text, FontWeight.Bold);
+    private readonly TextBlock where = Line(Hikari.Theme.MonoFont, Hikari.Theme.SmallFontSize, Hikari.Theme.TextDim);
+    private readonly TextBlock level = Line(Hikari.Theme.MonoFont, Hikari.Theme.SmallFontSize, Hikari.Theme.TextRow);
+    private readonly TextBlock parent = Line(Hikari.Theme.MonoFont, Hikari.Theme.SmallFontSize, Hikari.Theme.TextRow);
     private readonly LucideIcon parentIcon = Icon("hh-low-detail", 13);
     private readonly Border parentWell;
     private readonly Control body, mapped, guidRow;
@@ -120,7 +120,7 @@ internal sealed class ObjectProperties : Border
     public ObjectProperties()
     {
         Width = PanelWidth;
-        Background = Ui.Theme.SidebarBg;
+        Background = Hikari.Theme.SidebarBg;
         ClipToBounds = true;
         AutomationProperties.SetName(this, "Inspector");
         Map.Left += () => Left?.Invoke();
@@ -134,9 +134,9 @@ internal sealed class ObjectProperties : Border
         {
             Height = HeaderHeight,
             Padding = HeaderPadding,
-            BorderBrush = Ui.Theme.BorderHard,
+            BorderBrush = Hikari.Theme.BorderHard,
             BorderThickness = new Thickness(0, 0, 0, 1),
-            Child = Header("box", Ui.Theme.InkModel, name, where, With(Frame, "focus"), With(Copy, "hh-duplicate"), With(Delete, "trash-2")),
+            Child = Header("box", Hikari.Theme.InkModel, name, where, With(Frame, "focus"), With(Copy, "hh-duplicate"), With(Delete, "trash-2")),
         };
         DockPanel.SetDock(header, Dock.Top);
 
@@ -159,7 +159,7 @@ internal sealed class ObjectProperties : Border
         (copyMark.HorizontalAlignment, copyMark.VerticalAlignment, copyMark.Margin) = (HorizontalAlignment.Right, VerticalAlignment.Center, new Thickness(0, 0, 2, 0));
         flagsFold = new InspectorFold("Flags", flagRows, new Panel { Width = FlagsWidth, Height = 26, VerticalAlignment = VerticalAlignment.Center, Cursor = new Cursor(StandardCursorType.Ibeam), Children = { FlagsValue, copyMark } });
 
-        Priority = new FlatComboBox { Height = 26, FontSize = Ui.Theme.SmallFontSize, HorizontalAlignment = HorizontalAlignment.Stretch };
+        Priority = new FlatComboBox { Height = 26, FontSize = Hikari.Theme.SmallFontSize, HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(Priority, "Priority");
         ThemedToolTip.Set(Priority, "The game can leave an optional object out, the low ones first. Only one with no low-detail parent can be optional.");
         Priority.Activated += (_, index) => ValuesEdited?.Invoke(values => values with { Priority = index });
@@ -340,7 +340,7 @@ internal sealed class ObjectProperties : Border
                 SetFlags(on, (place.Hidden | place.Only) & ~on);
             };
             var row = new Grid { Height = 26, Margin = new Thickness(0, 6, 0, 0), Background = Brushes.Transparent };
-            TextBlock label = Line(Ui.Theme.UiFont, Ui.Theme.FontSize, Ui.Theme.TextDim);
+            TextBlock label = Line(Hikari.Theme.UiFont, Hikari.Theme.FontSize, Hikari.Theme.TextDim);
             label.Text = place.Name;
             row.Children.Add(label);
             row.Children.Add(choice);
@@ -442,7 +442,7 @@ internal sealed class ObjectProperties : Border
         fields[ObjectField.ScaleXY].IsEnabled = fields[ObjectField.ScaleZ].IsEnabled = sheet.Scales;
         level.Text = sheet.Level.Length > 0 ? sheet.Level : "–";
         parent.Text = sheet.Parent ?? "None";
-        parent.Foreground = sheet.Parent is null ? Ui.Theme.TextFaint : Ui.Theme.TextRow;
+        parent.Foreground = sheet.Parent is null ? Hikari.Theme.TextFaint : Hikari.Theme.TextRow;
         parentIcon.IsVisible = sheet.Parent is not null;
         parentWell.Cursor = sheet.Parent is null ? null : new Cursor(StandardCursorType.Hand);
         ThemedToolTip.Set(parentWell, sheet.Parent is null ? "" : $"Select {sheet.Parent}");
@@ -514,13 +514,13 @@ internal sealed class ObjectProperties : Border
 
     private static Border Extension(string name)
     {
-        TextBlock text = Line(Ui.Theme.MonoFont, Ui.Theme.SmallFontSize, Ui.Theme.TextRow);
+        TextBlock text = Line(Hikari.Theme.MonoFont, Hikari.Theme.SmallFontSize, Hikari.Theme.TextRow);
         text.Text = name;
         LucideIcon mark = Icon("puzzle", 13);
         mark.Margin = new Thickness(0, 0, 8, 0);
         return new Border
         {
-            Tag = name, Height = 26, Padding = new Thickness(8, 0), CornerRadius = Ui.Theme.InnerCorner, Background = Ui.Theme.InsetBg,
+            Tag = name, Height = 26, Padding = new Thickness(8, 0), CornerRadius = Hikari.Theme.InnerCorner, Background = Hikari.Theme.InsetBg,
             Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { mark, text } },
         };
     }

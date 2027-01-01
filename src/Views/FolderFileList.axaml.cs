@@ -6,8 +6,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Hikari;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 using PathSegment = HikariHopper.ViewModels.PathSegment;
 
 namespace HikariHopper.Views;
@@ -109,7 +109,7 @@ public partial class FolderFileList : UserControl
     {
         int index = tab?.FolderFiles.ToList().FindIndex(item => string.Equals(item.Name, Current, StringComparison.OrdinalIgnoreCase)) ?? -1;
         if (index >= 0)
-            wheel.EnsureVisible(index * Ui.Theme.RowHeight, (index + 1) * Ui.Theme.RowHeight);
+            wheel.EnsureVisible(index * Hikari.Theme.RowHeight, (index + 1) * Hikari.Theme.RowHeight);
     }
 }
 
@@ -120,7 +120,7 @@ public sealed class FolderFileRow : Border
 
     private readonly TextBlock label = new()
     {
-        FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.FontSize, TextTrimming = Ui.Theme.NameTrimming,
+        FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.FontSize, TextTrimming = Hikari.Theme.NameTrimming,
         VerticalAlignment = VerticalAlignment.Center,
     };
 
@@ -128,8 +128,8 @@ public sealed class FolderFileRow : Border
 
     public FolderFileRow()
     {
-        Height = Ui.Theme.RowHeight;
-        CornerRadius = Ui.Theme.ItemCorner;
+        Height = Hikari.Theme.RowHeight;
+        CornerRadius = Hikari.Theme.ItemCorner;
         BorderThickness = new Thickness(1);
         Padding = new Thickness(8, 0);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
@@ -185,10 +185,10 @@ public sealed class FolderFileRow : Border
         glyph.FileKind = Core.RpfProvider.FileKind(name);
         // Its mark says its kind: the name alone, whole when pointed at.
         label.Text = List?.LabelOf(name) ?? Path.GetFileNameWithoutExtension(name);
-        label.Foreground = IsCurrent ? Ui.Theme.Text : Ui.Theme.TextRow;
+        label.Foreground = IsCurrent ? Hikari.Theme.Text : Hikari.Theme.TextRow;
         if (name.Length > 0)
             ThemedToolTip.Set(this, name);
-        Background = IsCurrent ? Ui.Theme.SelectionWash : IsPointerOver ? Ui.Theme.HoverChrome : Brushes.Transparent;
-        BorderBrush = IsCurrent ? Ui.Theme.SelectionRing : Brushes.Transparent;
+        Background = IsCurrent ? Hikari.Theme.SelectionWash : IsPointerOver ? Hikari.Theme.HoverChrome : Brushes.Transparent;
+        BorderBrush = IsCurrent ? Hikari.Theme.SelectionRing : Brushes.Transparent;
     }
 }

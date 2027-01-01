@@ -1,22 +1,22 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:v="using:HikariHopper.Views"
-        xmlns:ui="using:HikariHopper.Ui">
+        xmlns:h="using:Hikari"
+        xmlns:v="using:HikariHopper.Views">
   <!-- The repeated pieces of the texture tool dialogs' bodies. -->
 
   <!-- Text { color: textFaint; font.family: uiFont; font.pixelSize: fontSize } in a grid cell. -->
   <Style Selector=":is(v|TextureModalDialog) TextBlock.label">
-    <Setter Property="Foreground" Value="{x:Static ui:Theme.TextFaint}" />
-    <Setter Property="FontFamily" Value="{x:Static ui:Theme.UiFont}" />
-    <Setter Property="FontSize" Value="{x:Static ui:Theme.FontSize}" />
+    <Setter Property="Foreground" Value="{x:Static h:Theme.TextFaint}" />
+    <Setter Property="FontFamily" Value="{x:Static h:Theme.UiFont}" />
+    <Setter Property="FontSize" Value="{x:Static h:Theme.FontSize}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
 
   <!-- A sunken well for a toggle: on, the button sits raised in it. -->
   <Style Selector=":is(v|TextureModalDialog) Border.well">
-    <Setter Property="Background" Value="{x:Static ui:Theme.InsetBg}" />
-    <Setter Property="CornerRadius" Value="{x:Static ui:Theme.ControlCorner}" />
+    <Setter Property="Background" Value="{x:Static h:Theme.InsetBg}" />
+    <Setter Property="CornerRadius" Value="{x:Static h:Theme.ControlCorner}" />
     <Setter Property="Padding" Value="2" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -24,6 +24,6 @@
   <!-- Rectangle { Layout.preferredHeight: 1; color: border } -->
   <Style Selector=":is(v|TextureModalDialog) Border.rule">
     <Setter Property="Height" Value="1" />
-    <Setter Property="Background" Value="{x:Static ui:Theme.Border}" />
+    <Setter Property="Background" Value="{x:Static h:Theme.Border}" />
   </Style>
 </Styles>

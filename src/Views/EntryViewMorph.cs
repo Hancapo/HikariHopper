@@ -57,7 +57,7 @@ internal static class EntryViewMorph
     {
         Control? previous = host.Content as Control;
         // At once when Windows' animation effects are off.
-        if (Pace <= 0 || Ui.Motion.Reduced || previous is not IEntryItemsView old || previous.Bounds.Width < 1 || previous.Bounds.Height < 1)
+        if (Pace <= 0 || Hikari.Motion.Reduced || previous is not IEntryItemsView old || previous.Bounds.Width < 1 || previous.Bounds.Height < 1)
         {
             swap();
             return;

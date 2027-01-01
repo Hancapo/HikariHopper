@@ -34,8 +34,8 @@ public partial class ModelViewer
         foreach ((string key, string action) in new[] { ("Esc", "Folder"), ("PgUp PgDn", side is null ? "Other models" : "Other files") })
         {
             var hint = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
-            hint.Children.Add(new TextBlock { Text = key, FontFamily = Ui.Theme.MonoFont, FontSize = 11, Foreground = Ui.Theme.TextRow });
-            var says = new TextBlock { Text = action, FontFamily = Ui.Theme.MonoFont, FontSize = 11, Foreground = Ui.Theme.TextFaint };
+            hint.Children.Add(new TextBlock { Text = key, FontFamily = Hikari.Theme.MonoFont, FontSize = 11, Foreground = Hikari.Theme.TextRow });
+            var says = new TextBlock { Text = action, FontFamily = Hikari.Theme.MonoFont, FontSize = 11, Foreground = Hikari.Theme.TextFaint };
             hint.Children.Add(says);
             if (key == "Esc")
                 TextureLargeChanged += () => says.Text = TextureLarge ? "Model" : action;
@@ -53,7 +53,7 @@ public partial class ModelViewer
     /// <summary>Says something of the tab's in the status line.</summary>
     internal void Say(string message)
     {
-        StatusText.Foreground = Ui.Theme.TextFaint;
+        StatusText.Foreground = Hikari.Theme.TextFaint;
         StatusText.Text = message;
     }
 

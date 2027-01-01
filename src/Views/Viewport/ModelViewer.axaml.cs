@@ -1,12 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.Infrastructure;
 using HikariHopper.Rendering;
 using HikariHopper.Textures;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 using HikariHopper.Games.Gta5.Rendering;
 using HikariHopper.Games.Gta5.Textures;
 
@@ -63,8 +63,8 @@ public partial class ModelViewer : UserControl
         ToolsHolder.Children.Clear();
         partsTab = PartsTab.Over(Viewport);
         // Centred across the view's top.
-        toolStrip = new ViewportOverlay(Viewport, ToolStrip, left: null, top: Ui.Theme.ToolStripInset);
-        gizmo = new ViewportOverlay(Viewport, Gizmo, top: Ui.Theme.GizmoInset, right: Ui.Theme.GizmoInset + PartsTab.Width);
+        toolStrip = new ViewportOverlay(Viewport, ToolStrip, left: null, top: Hikari.Theme.ToolStripInset);
+        gizmo = new ViewportOverlay(Viewport, Gizmo, top: Hikari.Theme.GizmoInset, right: Hikari.Theme.GizmoInset + PartsTab.Width);
         playback = new ViewportOverlay(Viewport, Playback, left: PlaybackBar.Inset, bottom: PlaybackBar.Inset) { LeavesKeyboard = true };
         if (before is not null)
         {
@@ -82,7 +82,7 @@ public partial class ModelViewer : UserControl
         Viewport.CameraTurned += () => Gizmo.Basis = Viewport.CameraBasis;
         Gizmo.Basis = Viewport.CameraBasis;
         card = new ShaderValuesCard(shaderEdits);
-        shaderCard = new ViewportOverlay(Viewport, card, top: Ui.Theme.ToolStripInset);
+        shaderCard = new ViewportOverlay(Viewport, card, top: Hikari.Theme.ToolStripInset);
         // It points at the row it shows, and follows it as the rows scroll and the card grows.
         Parts.RowsMoved += () => PlaceCard();
         card.PropertyChanged += (_, e) =>
@@ -136,7 +136,7 @@ public partial class ModelViewer : UserControl
         Viewport.Failed += error =>
         {
             StatusText.Text = $"The 3D view couldn't start: {error.Message}";
-            StatusText.Foreground = Ui.Theme.Error;
+            StatusText.Foreground = Hikari.Theme.Error;
         };
         Viewport.EscapePressed += Escape;
         TimeButton.Text = TimeDial.Clock(Viewport.Hours);
@@ -265,7 +265,7 @@ public partial class ModelViewer : UserControl
     {
         if (e.Property != BoundsProperty)
             return;
-        card.Room = Viewport.Bounds.Height - CardTop - Ui.Theme.ToolStripInset;
+        card.Room = Viewport.Bounds.Height - CardTop - Hikari.Theme.ToolStripInset;
         PlaceCard();
         SizePlayback();
     }
@@ -303,7 +303,7 @@ public partial class ModelViewer : UserControl
         {
             button.Sunken = on && button.IsEnabled;
             if (button.IsEnabled)
-                button.Foreground = on ? Ui.Theme.Text : Ui.Theme.TextDim;
+                button.Foreground = on ? Hikari.Theme.Text : Hikari.Theme.TextDim;
             else
                 button.ClearValue(ForegroundProperty);
         }
@@ -797,7 +797,7 @@ public partial class ModelViewer : UserControl
     {
         if (!shaderCard.IsWanted && !force)
             return;
-        double inset = Ui.Theme.ToolStripInset, height = Viewport.Bounds.Height, first = CardTop;
+        double inset = Hikari.Theme.ToolStripInset, height = Viewport.Bounds.Height, first = CardTop;
         double left = Math.Max(0, Math.Round(Viewport.Bounds.Width - card.Width));
         // Its height as measured for what it shows now; laid out, it may still hold the last geometry's.
         double cardHeight = card.DesiredSize.Height > 0 ? card.DesiredSize.Height : card.Bounds.Height;
@@ -816,7 +816,7 @@ public partial class ModelViewer : UserControl
     }
 
     // The highest the card goes: under the axes, which are at the same edge.
-    private double CardTop => Ui.Theme.GizmoInset + AxesGizmo.Span + 6;
+    private double CardTop => Hikari.Theme.GizmoInset + AxesGizmo.Span + 6;
 
     /// <summary>Where the card is put, from the view's left and top, and where its notch points (none when it doesn't).</summary>
     internal (double? Left, double? Top, double? Notch) CardPlace => (shaderCard.Left, shaderCard.Top, card.PointedAt);
@@ -1063,7 +1063,7 @@ public partial class ModelViewer : UserControl
         }
         byte[] bytes = data;
         saving = true;
-        StatusText.Foreground = Ui.Theme.TextFaint;
+        StatusText.Foreground = Hikari.Theme.TextFaint;
         StatusText.Text = $"Saving {name}…";
         Saving = Finish();
         return await Saving;
@@ -1106,7 +1106,7 @@ public partial class ModelViewer : UserControl
         if (!TexturesShown.IsCompleted && !shaderEdits.HasUnsavedSplits)
         {
             saving = true;
-            StatusText.Foreground = Ui.Theme.TextFaint;
+            StatusText.Foreground = Hikari.Theme.TextFaint;
             StatusText.Text = $"Saving {name}…";
             Saving = AfterRead();
             return true;
@@ -1152,7 +1152,7 @@ public partial class ModelViewer : UserControl
             return null;
         }
         saving = true;
-        StatusText.Foreground = Ui.Theme.TextFaint;
+        StatusText.Foreground = Hikari.Theme.TextFaint;
         StatusText.Text = $"Saving {name}…";
         return Finish();
 
@@ -1210,7 +1210,7 @@ public partial class ModelViewer : UserControl
     private void ShowSaveFailure(string name, string message)
     {
         StatusText.Text = $"Couldn't save {name}: {message}";
-        StatusText.Foreground = Ui.Theme.Error;
+        StatusText.Foreground = Hikari.Theme.Error;
     }
 
     /// <summary>The file pickers Save as and Extract ask; the app's, unless a test gives its own.</summary>
@@ -1253,7 +1253,7 @@ public partial class ModelViewer : UserControl
         if (string.IsNullOrEmpty(folder) || closed)
             return false;
         int count;
-        StatusText.Foreground = Ui.Theme.TextFaint;
+        StatusText.Foreground = Hikari.Theme.TextFaint;
         StatusText.Text = "Extracting the textures…";
         try
         {
@@ -1264,10 +1264,10 @@ public partial class ModelViewer : UserControl
         {
             Logger.Warning(error, "Couldn't extract the textures of {File}", file.Name);
             StatusText.Text = $"Couldn't extract the textures: {error.Message}";
-            StatusText.Foreground = Ui.Theme.Error;
+            StatusText.Foreground = Hikari.Theme.Error;
             return false;
         }
-        StatusText.Foreground = Ui.Theme.TextFaint;
+        StatusText.Foreground = Hikari.Theme.TextFaint;
         StatusText.Text = count == 1 ? "Extracted 1 texture" : $"Extracted {count} textures";
         return true;
     }
@@ -1358,7 +1358,7 @@ public partial class ModelViewer : UserControl
 
     // The well brightens under the pointer, and while its dropdown is open.
     private void PaintPaintWell() =>
-        PaintWell.Background = PaintWell.IsPointerOver || paintDropdown is not null ? HoverWell : Ui.Theme.InsetBg;
+        PaintWell.Background = PaintWell.IsPointerOver || paintDropdown is not null ? HoverWell : Hikari.Theme.InsetBg;
 
     /// <summary>Paints the vehicle with the six slots' colour numbers <paramref name="indices"/>.</summary>
     internal void SetPaint(IReadOnlyList<int?> indices)
@@ -1402,7 +1402,7 @@ public partial class ModelViewer : UserControl
             return;
         }
         // The press on the well that just closed it, by taking the keyboard from it, doesn't open it again.
-        if (carPaints is null || Ui.MotionClock.Since(paintClosedAt).TotalMilliseconds < 400)
+        if (carPaints is null || Hikari.MotionClock.Since(paintClosedAt).TotalMilliseconds < 400)
             return;
         var panel = new PaintPanel(carPaints, paintIndices);
         panel.Changed += SetPaint;
@@ -1418,7 +1418,7 @@ public partial class ModelViewer : UserControl
             paintDropdown = null;
             PaintPanel = null;
             PreviewPaint(null);
-            paintClosedAt = Ui.MotionClock.Timestamp;
+            paintClosedAt = Hikari.MotionClock.Timestamp;
             PaintPaintWell();
         };
     }
@@ -1449,11 +1449,11 @@ public partial class ModelViewer : UserControl
     }
 
     // A dropdown's well under the pointer, as the app's comboboxes have it.
-    private static readonly Avalonia.Media.Immutable.ImmutableSolidColorBrush HoverWell = new(Ui.Theme.Lighter(Ui.Theme.InsetBg.Color, 1.35));
+    private static readonly Avalonia.Media.Immutable.ImmutableSolidColorBrush HoverWell = new(Hikari.Theme.Lighter(Hikari.Theme.InsetBg.Color, 1.35));
 
     // The well brightens under the pointer, and while its list is open, when it has one.
     private void PaintLevelWell() =>
-        LodWell.Background = LevelsChoosable && (LodWell.IsPointerOver || levelsDropdown is not null) ? HoverWell : Ui.Theme.InsetBg;
+        LodWell.Background = LevelsChoosable && (LodWell.IsPointerOver || levelsDropdown is not null) ? HoverWell : Hikari.Theme.InsetBg;
 
     /// <summary>Opens the list of the four levels above the footer, or closes it; a level the drawable lacks is faded.</summary>
     internal void ToggleLevels()
@@ -1463,7 +1463,7 @@ public partial class ModelViewer : UserControl
             levelsDropdown.Close();
             return;
         }
-        if (!LevelsChoosable || Ui.MotionClock.Since(levelsClosedAt).TotalMilliseconds < 400)
+        if (!LevelsChoosable || Hikari.MotionClock.Since(levelsClosedAt).TotalMilliseconds < 400)
             return;
         var rows = new StackPanel { MinWidth = 196 };
         var listed = new List<LevelRow>();
@@ -1477,7 +1477,7 @@ public partial class ModelViewer : UserControl
             listed.Add(row);
         }
         LevelRows = listed;
-        levelsDropdown = DropdownWindow.OpenAbove(LodWell, new Views.Controls.ChoiceFrame(rows), 3);
+        levelsDropdown = DropdownWindow.OpenAbove(LodWell, new Hikari.ChoiceFrame(rows), 3);
         if (levelsDropdown is null)
             return;
         // From the keyboard: the level shown marked to start with, Up and Down to another, Enter or Space to pick it.
@@ -1488,7 +1488,7 @@ public partial class ModelViewer : UserControl
         levelsDropdown.Closed += (_, _) =>
         {
             levelsDropdown = null;
-            levelsClosedAt = Ui.MotionClock.Timestamp;
+            levelsClosedAt = Hikari.MotionClock.Timestamp;
             LevelRows = [];
             PaintLevelWell();
         };
@@ -1538,17 +1538,17 @@ public partial class ModelViewer : UserControl
             Lod = lod;
             Available = available;
             this.current = current;
-            Height = Views.Controls.ChoiceRow.RowHeight;
-            BorderThickness = Views.Controls.ChoiceRow.Seam;
-            BorderBrush = Ui.Theme.BorderHard;
+            Height = Hikari.ChoiceRow.RowHeight;
+            BorderThickness = Hikari.ChoiceRow.Seam;
+            BorderBrush = Hikari.Theme.BorderHard;
             if (available)
                 Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
-            var key = new TextBlock { Text = (lod + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), Width = 22, Margin = new Thickness(9, 0, 0, 0), FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Foreground = current ? Ui.Theme.Text : Ui.Theme.TextFaint, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
-            var count = new TextBlock { Text = triangles, Margin = new Thickness(18, 0, 10, 0), FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Foreground = current ? Ui.Theme.Text : Ui.Theme.TextDim, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
-            name = new TextBlock { Text = PartVisibility.LevelName(lod), FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = current ? Ui.Theme.Text : Ui.Theme.TextRow, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+            var key = new TextBlock { Text = (lod + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), Width = 22, Margin = new Thickness(9, 0, 0, 0), FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, Foreground = current ? Hikari.Theme.Text : Hikari.Theme.TextFaint, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+            var count = new TextBlock { Text = triangles, Margin = new Thickness(18, 0, 10, 0), FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, Foreground = current ? Hikari.Theme.Text : Hikari.Theme.TextDim, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+            name = new TextBlock { Text = PartVisibility.LevelName(lod), FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, Foreground = current ? Hikari.Theme.Text : Hikari.Theme.TextRow, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
             DockPanel.SetDock(key, Dock.Left);
             DockPanel.SetDock(count, Dock.Right);
-            Child = new DockPanel { Opacity = available ? 1 : Views.Controls.ChromeToolButton.DisabledOpacity, Children = { key, count, name } };
+            Child = new DockPanel { Opacity = available ? 1 : Hikari.ChromeToolButton.DisabledOpacity, Children = { key, count, name } };
             Triangles = triangles;
             Paint();
             PointerEntered += (_, _) => Paint();
@@ -1576,7 +1576,7 @@ public partial class ModelViewer : UserControl
         }
 
         private void Paint() =>
-            Background = Views.Controls.ChoiceRow.Fill(current, highlighted || Available && IsPointerOver);
+            Background = Hikari.ChoiceRow.Fill(current, highlighted || Available && IsPointerOver);
 
         /// <summary>Its triangles as listed, or "none".</summary>
         public string Triangles { get; }
@@ -1739,7 +1739,7 @@ public partial class ModelViewer : UserControl
             return;
         }
         // The press on the button that just closed it, by taking the keyboard from it, doesn't open it again.
-        if (Ui.MotionClock.Since(timeClosedAt).TotalMilliseconds < 400)
+        if (Hikari.MotionClock.Since(timeClosedAt).TotalMilliseconds < 400)
             return;
         timeDropdown = DropdownWindow.OpenAbove(TimeWell, timeBody, 4, right: true);
         if (timeDropdown is null)
@@ -1749,7 +1749,7 @@ public partial class ModelViewer : UserControl
         timeDropdown.Closed += (_, _) =>
         {
             timeDropdown = null;
-            timeClosedAt = Ui.MotionClock.Timestamp;
+            timeClosedAt = Hikari.MotionClock.Timestamp;
             TimeButton.Sunken = false;
         };
     }

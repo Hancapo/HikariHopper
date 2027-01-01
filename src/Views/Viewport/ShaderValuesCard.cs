@@ -5,9 +5,9 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Hikari;
 using FiveFury.Drawables;
 using HikariHopper.Rendering;
-using HikariHopper.Views.Controls;
 using HikariHopper.Games.Gta5.Rendering;
 
 namespace HikariHopper.Views;
@@ -73,7 +73,7 @@ internal sealed class ShaderValuesCard : Border
             IconKind = "reset",
             IconSize = 13,
             IconThickness = 1.6,
-            CornerRadius = Ui.Theme.InnerCorner,
+            CornerRadius = Hikari.Theme.InnerCorner,
             VerticalAlignment = VerticalAlignment.Center,
         };
         resetAll.SetValue(ToolTip.ShowOnDisabledProperty, true);
@@ -87,8 +87,8 @@ internal sealed class ShaderValuesCard : Border
         DockPanel.SetDock(resetAll, Dock.Right);
         alsoOn = new TextBlock
         {
-            FontSize = Ui.Theme.SmallFontSize,
-            Foreground = Ui.Theme.TextFaint,
+            FontSize = Hikari.Theme.SmallFontSize,
+            Foreground = Hikari.Theme.TextFaint,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 5),
             IsVisible = false,
@@ -105,13 +105,13 @@ internal sealed class ShaderValuesCard : Border
         applyTo.RefreshSides();
         applyTo.SideRequested += (_, side) => applyTo.SelectedIndex = side;
         Avalonia.Automation.AutomationProperties.SetName(applyTo, "Apply to");
-        var applyLabel = new TextBlock { Text = "Apply to", FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center };
+        var applyLabel = new TextBlock { Text = "Apply to", FontSize = Hikari.Theme.FontSize, Foreground = Hikari.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(applyTo, Dock.Right);
         applyRow = new DockPanel { Margin = new Thickness(0, 0, 10, 0), IsVisible = false, Children = { applyTo, applyLabel } };
         // The foot: on a shared entry, what else the geometry is drawn on, and Apply to beside Reset all.
         var foot = new Border
         {
-            BorderBrush = Ui.Theme.BorderHard,
+            BorderBrush = Hikari.Theme.BorderHard,
             BorderThickness = new Thickness(0, 1, 0, 0),
             Padding = new Thickness(10, 6, 10, 6),
             Child = new StackPanel { Children = { alsoOn, new DockPanel { Children = { resetAll, applyRow } } } },
@@ -129,17 +129,17 @@ internal sealed class ShaderValuesCard : Border
             IconKind = "close",
             IconSize = 10,
             IconThickness = 1.4,
-            CornerRadius = Ui.Theme.InnerCorner,
+            CornerRadius = Hikari.Theme.InnerCorner,
         };
         close.Click += (_, _) => RequestClose();
         ThemedToolTip.Set(close, "Close");
         Avalonia.Automation.AutomationProperties.SetName(close, "Close the shader parameters");
         var face = new Border
         {
-            Background = Ui.Theme.ChromeBg,
-            BorderBrush = Ui.Theme.Border,
+            Background = Hikari.Theme.ChromeBg,
+            BorderBrush = Hikari.Theme.Border,
             BorderThickness = new Thickness(1),
-            CornerRadius = Ui.Theme.PanelCorner,
+            CornerRadius = Hikari.Theme.PanelCorner,
             ClipToBounds = true,
             Margin = new Thickness(0, 0, NotchWidth, 0),
             Child = new Panel { Children = { new DockPanel { Children = { foot, scroller } }, close } },
@@ -148,8 +148,8 @@ internal sealed class ShaderValuesCard : Border
         notch = new Avalonia.Controls.Shapes.Path
         {
             Data = Geometry.Parse($"M 0,0 L {NotchWidth},7 L 0,14"),
-            Fill = Ui.Theme.ChromeBg,
-            Stroke = Ui.Theme.Border,
+            Fill = Hikari.Theme.ChromeBg,
+            Stroke = Hikari.Theme.Border,
             StrokeThickness = 1,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
@@ -337,8 +337,8 @@ internal sealed class ShaderValuesCard : Border
             groups.Children.Add(new TextBlock
             {
                 Text = "This shader has no values to edit.",
-                FontSize = Ui.Theme.SmallFontSize,
-                Foreground = Ui.Theme.TextDim,
+                FontSize = Hikari.Theme.SmallFontSize,
+                Foreground = Hikari.Theme.TextDim,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(10, 8),
             });
@@ -356,21 +356,21 @@ internal sealed class ShaderValuesCard : Border
     // A group's heading: a chevron and its name; a click opens or folds it.
     private Control Heading(string group, bool rule)
     {
-        var chevron = new LucideIcon { IconName = "chevron-down", Width = 9, Height = 9, Weight = 1.8, Stroke = Ui.Theme.TextFaint, VerticalAlignment = VerticalAlignment.Center };
-        var name = new TextBlock { Text = group, FontSize = Ui.Theme.SmallFontSize, FontWeight = FontWeight.Medium, Foreground = Ui.Theme.TextFaint, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var chevron = new LucideIcon { IconName = "chevron-down", Width = 9, Height = 9, Weight = 1.8, Stroke = Hikari.Theme.TextFaint, VerticalAlignment = VerticalAlignment.Center };
+        var name = new TextBlock { Text = group, FontSize = Hikari.Theme.SmallFontSize, FontWeight = FontWeight.Medium, Foreground = Hikari.Theme.TextFaint, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(chevron, Dock.Left);
         var heading = new Border
         {
             Height = 24,
             Padding = new Thickness(10, 0),
             Background = Brushes.Transparent,
-            BorderBrush = Ui.Theme.BorderHard,
+            BorderBrush = Hikari.Theme.BorderHard,
             BorderThickness = new Thickness(0, rule ? 1 : 0, 0, 0),
             Cursor = new Cursor(StandardCursorType.Hand),
             Child = new DockPanel { Children = { chevron, name } },
         };
-        heading.PointerEntered += (_, _) => (name.Foreground, chevron.Stroke) = (Ui.Theme.TextRow, Ui.Theme.TextRow);
-        heading.PointerExited += (_, _) => (name.Foreground, chevron.Stroke) = (Ui.Theme.TextFaint, Ui.Theme.TextFaint);
+        heading.PointerEntered += (_, _) => (name.Foreground, chevron.Stroke) = (Hikari.Theme.TextRow, Hikari.Theme.TextRow);
+        heading.PointerExited += (_, _) => (name.Foreground, chevron.Stroke) = (Hikari.Theme.TextFaint, Hikari.Theme.TextFaint);
         heading.PointerReleased += (_, e) =>
         {
             if (e.InitialPressMouseButton == MouseButton.Left)
@@ -387,8 +387,8 @@ internal sealed class ShaderValuesCard : Border
         var label = new TextBlock
         {
             Text = value.Label,
-            FontSize = Ui.Theme.FontSize,
-            Foreground = Ui.Theme.TextRow,
+            FontSize = Hikari.Theme.FontSize,
+            Foreground = Hikari.Theme.TextRow,
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
@@ -401,8 +401,8 @@ internal sealed class ShaderValuesCard : Border
             IconKind = "reset",
             IconSize = 10,
             IconThickness = 1.7,
-            Foreground = Ui.Theme.Accent,
-            CornerRadius = Ui.Theme.InnerCorner,
+            Foreground = Hikari.Theme.Accent,
+            CornerRadius = Hikari.Theme.InnerCorner,
             VerticalAlignment = VerticalAlignment.Center,
             IsVisible = false,
         };
@@ -461,7 +461,7 @@ internal sealed class ShaderValuesCard : Border
         Control numbers = lines;
         if (colour)
         {
-            swatch = new Border { Width = SwatchWidth, Height = 19, CornerRadius = Ui.Theme.InnerCorner, BorderBrush = Ui.Theme.BorderHard, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Top };
+            swatch = new Border { Width = SwatchWidth, Height = 19, CornerRadius = Hikari.Theme.InnerCorner, BorderBrush = Hikari.Theme.BorderHard, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Top };
             numbers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Children = { swatch, lines } };
         }
         // A vehicle paint's colour is one of its paint slots, (2, n, n), which the game fills in.
@@ -496,12 +496,12 @@ internal sealed class ShaderValuesCard : Border
             grid.Children.Add(fields[i]);
             if (i > 0)
             {
-                var hairline = new Border { Width = 1, Background = Ui.Theme.BorderHard, HorizontalAlignment = HorizontalAlignment.Left, IsHitTestVisible = false };
+                var hairline = new Border { Width = 1, Background = Hikari.Theme.BorderHard, HorizontalAlignment = HorizontalAlignment.Left, IsHitTestVisible = false };
                 Grid.SetColumn(hairline, i);
                 grid.Children.Add(hairline);
             }
         }
-        return new Border { Width = width, Height = 19, Background = Ui.Theme.InsetBg, CornerRadius = Ui.Theme.InnerCorner, ClipToBounds = true, Child = grid };
+        return new Border { Width = width, Height = 19, Background = Hikari.Theme.InsetBg, CornerRadius = Hikari.Theme.InnerCorner, ClipToBounds = true, Child = grid };
     }
 
     /// <summary>
@@ -529,17 +529,17 @@ internal sealed class ShaderValuesCard : Border
     // A vehicle paint's slot, named: a click lists the slots, and "Own colour" makes it a colour of its own.
     private Border Slot(DrawableMaterial material, ShaderValue value)
     {
-        var shown = new TextBlock { FontSize = Ui.Theme.FontSize - 1, Foreground = Ui.Theme.TextRow, VerticalAlignment = VerticalAlignment.Center };
-        var number = new TextBlock { FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.TextFaint, VerticalAlignment = VerticalAlignment.Center };
-        var caret = new LucideIcon { IconName = "chevron-down", Width = 8, Height = 8, Weight = 1.7, Stroke = Ui.Theme.TextDim, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var shown = new TextBlock { FontSize = Hikari.Theme.FontSize - 1, Foreground = Hikari.Theme.TextRow, VerticalAlignment = VerticalAlignment.Center };
+        var number = new TextBlock { FontSize = Hikari.Theme.SmallFontSize, Foreground = Hikari.Theme.TextFaint, VerticalAlignment = VerticalAlignment.Center };
+        var caret = new LucideIcon { IconName = "chevron-down", Width = 8, Height = 8, Weight = 1.7, Stroke = Hikari.Theme.TextDim, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(caret, Dock.Right);
         DockPanel.SetDock(number, Dock.Right);
         var well = new Border
         {
             Height = 19,
             Padding = new Thickness(7, 0),
-            Background = Ui.Theme.InsetBg,
-            CornerRadius = Ui.Theme.InnerCorner,
+            Background = Hikari.Theme.InsetBg,
+            CornerRadius = Hikari.Theme.InnerCorner,
             Cursor = new Cursor(StandardCursorType.Hand),
             VerticalAlignment = VerticalAlignment.Top,
             Child = new DockPanel { Children = { caret, number, shown } },
@@ -642,7 +642,7 @@ internal sealed class ShaderValuesCard : Border
                     numbers.IsVisible = at is null;
             }
             row.Reset.IsVisible = changed;
-            IBrush ink = changed ? Ui.Theme.Text : Ui.Theme.TextRow;
+            IBrush ink = changed ? Hikari.Theme.Text : Hikari.Theme.TextRow;
             if (row.Label.Foreground != ink)
                 row.Label.Foreground = ink;
         }

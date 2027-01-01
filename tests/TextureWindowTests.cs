@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
+using Hikari;
 using FiveFury;
 using CommonFury.Textures;
 using FiveFury.Textures;
@@ -10,7 +11,6 @@ using HikariHopper.Textures;
 using Avalonia.VisualTree;
 using HikariHopper.Tests.Textures;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Tests;
 
@@ -44,7 +44,7 @@ public sealed class TextureWindowTests
         Assert.True(dialog.IsOpen);
         Assert.Equal(470, dialog.Bounds.Width);
         // In the sheets' card: their header and footer.
-        Assert.Equal(Ui.Theme.SheetHeaderHeight + 126 + Ui.Theme.DialogFooterHeight, dialog.Bounds.Height);
+        Assert.Equal(Hikari.Theme.SheetHeaderHeight + 126 + Hikari.Theme.DialogFooterHeight, dialog.Bounds.Height);
         harness.Key(Key.Escape);
         harness.Settle();
         Assert.False(dialog.IsOpen);
@@ -204,10 +204,10 @@ public sealed class TextureWindowTests
         Assert.Empty(Dots());
         Assert.True(model.RenameSelected("rock_detail"));
         harness.Settle();
-        Assert.Equal(Ui.Theme.BrassOnSelection, Assert.Single(Dots()).Background);
+        Assert.Equal(Hikari.Theme.BrassOnSelection, Assert.Single(Dots()).Background);
         model.SelectTexture(1);
         harness.Settle();
-        Assert.Equal(Ui.Theme.Brass, Assert.Single(Dots()).Background);
+        Assert.Equal(Hikari.Theme.Brass, Assert.Single(Dots()).Background);
 
         var dialog = (TextureFiltersDialog)harness.Window.OpenToolDialog(TextureTool.Filters);
         dialog.ChangesSwitch.Pick(1);
@@ -675,7 +675,7 @@ public sealed class TextureWindowTests
         harness.Click(point.X, point.Y);
         Assert.Equal("lock", button.IconKind);
         Assert.True(button.Sunken);
-        Assert.Equal(Ui.Theme.Brass, button.Foreground);
+        Assert.Equal(Hikari.Theme.Brass, button.Foreground);
         harness.Click(Row(1).X, Row(1).Y);
         harness.Settle();
         Assert.Equal(1, harness.ViewModel.SelectedIndex);
@@ -802,7 +802,7 @@ public sealed class TextureWindowTests
         harness.Settle();
         // As tall as what is in it: the header and footer around a body fitted to its content.
         Assert.InRange(dialog.BodyHeight, 150, 292);
-        Assert.Equal(new Size(520, Ui.Theme.SheetHeaderHeight + dialog.BodyHeight + Ui.Theme.DialogFooterHeight), dialog.Bounds.Size);
+        Assert.Equal(new Size(520, Hikari.Theme.SheetHeaderHeight + dialog.BodyHeight + Hikari.Theme.DialogFooterHeight), dialog.Bounds.Size);
         Assert.Equal(Math.Floor((1250 - 520) / 2.0 + 0.5), dialog.Bounds.X);
         Assert.Equal(Math.Floor((738 - dialog.Bounds.Height) / 2 + 0.5), dialog.Bounds.Y);
         Assert.Equal("CHANGE FORMAT", dialog.Heading);
@@ -1520,7 +1520,7 @@ public sealed class TextureWindowTests
         // The channel: the raised segment under the one shown, each letter in its own colour, full strength
         // when it is shown; a click on another channel shows it.
         Assert.Equal(0, toolbar.ChannelSwitch.SelectedIndex);
-        Assert.Equal(Ui.Theme.Text, toolbar.ChannelSwitch.InkOf(0));
+        Assert.Equal(Hikari.Theme.Text, toolbar.ChannelSwitch.InkOf(0));
         Assert.Equal(Avalonia.Media.Color.Parse("#B8E8837E"), Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(toolbar.ChannelSwitch.InkOf(1)).Color);
         double middle = toolbar.ChannelSwitch.Bounds.Height / 2;
         Point onRed = toolbar.ChannelSwitch.TranslatePoint(new Point(toolbar.ChannelSwitch.SideStart(1) + 8, middle), harness.Window)!.Value;
@@ -1621,7 +1621,7 @@ public sealed class TextureWindowTests
     {
         TextureWindowHarness harness = Opened();
         Size size = RetroMenuPlacement.MenuSize(harness.Window.Rail.ContextMenuPopup);
-        Assert.Equal(new Size(Ui.Theme.MenuWidth, 8 + 9 * Ui.Theme.MenuItemHeight + 2 * Ui.Theme.MenuSeparatorHeight), size);
+        Assert.Equal(new Size(Hikari.Theme.MenuWidth, 8 + 9 * Hikari.Theme.MenuItemHeight + 2 * Hikari.Theme.MenuSeparatorHeight), size);
     }
 
     [AvaloniaFact]

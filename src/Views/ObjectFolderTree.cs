@@ -10,8 +10,8 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Hikari;
 using HikariHopper.Core;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -281,19 +281,19 @@ internal sealed class ObjectFolderRow : Border
 {
     private const double ChevronCell = 20;
 
-    private readonly LucideIcon chevron = new() { Width = 11, Height = 11, Weight = 1.6, Stroke = Ui.Theme.TextDim, IsHitTestVisible = false };
+    private readonly LucideIcon chevron = new() { Width = 11, Height = 11, Weight = 1.6, Stroke = Hikari.Theme.TextDim, IsHitTestVisible = false };
 
     private readonly FileGlyph glyph = new() { Kind = "folder", Width = 16, Height = 16, IsHitTestVisible = false };
 
     // What its objects are for, in place of the folder's.
     private readonly LucideIcon icon = new() { Width = 16, Height = 16, Weight = 1.45, IsHitTestVisible = false };
 
-    private readonly LucideIcon star = new() { IconName = "star", Width = 14, Height = 14, Margin = new Thickness(1, 0), Weight = 1.5, Stroke = Ui.Theme.Brass, Filled = true, IsHitTestVisible = false };
+    private readonly LucideIcon star = new() { IconName = "star", Width = 14, Height = 14, Margin = new Thickness(1, 0), Weight = 1.5, Stroke = Hikari.Theme.Brass, Filled = true, IsHitTestVisible = false };
 
     private readonly TextBlock label = new()
     {
-        FontFamily = Ui.Theme.UiFont,
-        FontSize = Ui.Theme.FontSize,
+        FontFamily = Hikari.Theme.UiFont,
+        FontSize = Hikari.Theme.FontSize,
         TextTrimming = TextTrimming.CharacterEllipsis,
         VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
         Margin = new Thickness(7, 0, 8, 0),
@@ -301,9 +301,9 @@ internal sealed class ObjectFolderRow : Border
 
     private readonly TextBlock count = new()
     {
-        FontFamily = Ui.Theme.MonoFont,
-        FontSize = Ui.Theme.SmallFontSize,
-        Foreground = Ui.Theme.TextFaint,
+        FontFamily = Hikari.Theme.MonoFont,
+        FontSize = Hikari.Theme.SmallFontSize,
+        Foreground = Hikari.Theme.TextFaint,
         VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
         Margin = new Thickness(0, 0, 7, 0),
     };
@@ -314,7 +314,7 @@ internal sealed class ObjectFolderRow : Border
     {
         Height = ObjectFolderTree.RowHeight;
         BorderThickness = new Thickness(1);
-        CornerRadius = Ui.Theme.ItemCorner;
+        CornerRadius = Hikari.Theme.ItemCorner;
         cell = new Panel { Width = ChevronCell, Children = { chevron } };
         DockPanel.SetDock(cell, Dock.Left);
         DockPanel.SetDock(glyph, Dock.Left);
@@ -379,15 +379,15 @@ internal sealed class ObjectFolderRow : Border
         chevron.IconName = tree?.IsOpen(line) == true ? "chevron-down" : "chevron-right";
         cell.Margin = new Thickness(16 * line.Depth, 0, 0, 0);
         icon.IconName = line.Folder is null ? "hh-all" : line.Folder.Icon ?? "";
-        icon.Stroke = line.Folder is null ? Ui.Theme.TextDim : Ink(line.Folder.Colour);
+        icon.Stroke = line.Folder is null ? Hikari.Theme.TextDim : Ink(line.Folder.Colour);
         icon.IsVisible = !line.Favourites && icon.IconName.Length > 0;
         glyph.IsVisible = !line.Favourites && !icon.IsVisible;
         star.IsVisible = line.Favourites;
         Name(line.Folder is null && tree is { Words.Count: > 0 } ? "All results" : line.Name, tree?.Words ?? []);
-        label.Foreground = picked ? Ui.Theme.Text : Ui.Theme.TextRow;
+        label.Foreground = picked ? Hikari.Theme.Text : Hikari.Theme.TextRow;
         count.Text = line.Count.ToString("N0", CultureInfo.CurrentCulture);
-        Background = picked ? Ui.Theme.SelectionWash : IsPointerOver ? Ui.Theme.HoverChrome : Brushes.Transparent;
-        BorderBrush = picked ? Ui.Theme.SelectionRing : Brushes.Transparent;
+        Background = picked ? Hikari.Theme.SelectionWash : IsPointerOver ? Hikari.Theme.HoverChrome : Brushes.Transparent;
+        BorderBrush = picked ? Hikari.Theme.SelectionRing : Brushes.Transparent;
         AutomationProperties.SetName(this, line.Name);
     }
 
@@ -410,7 +410,7 @@ internal sealed class ObjectFolderRow : Border
                 continue;
             if (at > done)
                 runs.Add(new Run(name[done..at]));
-            runs.Add(new Run(name.Substring(at, length)) { Background = Ui.Theme.AccentMuted, Foreground = Ui.Theme.Text });
+            runs.Add(new Run(name.Substring(at, length)) { Background = Hikari.Theme.AccentMuted, Foreground = Hikari.Theme.Text });
             done = at + length;
         }
         if (done < name.Length)

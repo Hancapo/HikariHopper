@@ -2,10 +2,10 @@ using System.ComponentModel;
 using System.Globalization;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.Core.Search;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -108,7 +108,7 @@ public partial class SearchFiltersDialog : ModalSheet
             return;
         if (!Minimum.Invalid && !Maximum.Invalid)
         {
-            MatchCount.Foreground = Model.SearchError.Length > 0 ? Ui.Theme.Error : Ui.Theme.TextDim;
+            MatchCount.Foreground = Model.SearchError.Length > 0 ? Hikari.Theme.Error : Hikari.Theme.TextDim;
             MatchCount.Text = Model.SearchError.Length > 0 ? "Invalid regular expression"
                 : $"{counts.Matching:N0} of {counts.Total:N0} files{(Model.SearchIndexing ? "…" : "")}";
         }
@@ -159,13 +159,13 @@ public partial class SearchFiltersDialog : ModalSheet
         if (Minimum.Invalid || Maximum.Invalid)
         {
             ClearFilters.IsEnabled = true;
-            MatchCount.Foreground = Ui.Theme.Error;
+            MatchCount.Foreground = Hikari.Theme.Error;
             MatchCount.Text = inverted ? "Minimum exceeds maximum" : "Enter a valid size";
             return;
         }
         var filters = new SearchFilters(choices.Values.Where(choice => choice.Selected).Select(choice => choice.Extension), minimum, maximum);
         ClearFilters.IsEnabled = filters.Active;
-        MatchCount.Foreground = Ui.Theme.TextDim;
+        MatchCount.Foreground = Hikari.Theme.TextDim;
         MatchCount.Text = "Counting…";
         Model.ApplySearchFilters(filters);
     }

@@ -1,34 +1,33 @@
 <v:TextureToolDialog xmlns="https://github.com/avaloniaui"
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:h="using:Hikari"
                      xmlns:v="using:HikariHopper.Views"
-                     xmlns:c="using:HikariHopper.Views.Controls"
-                     xmlns:ui="using:HikariHopper.Ui"
                      x:Class="HikariHopper.Views.TexturePasteDialog"
                      Heading="PASTE IMAGE" ApplyLabel="Paste">
   <!-- Pastes the clipboard's image: the header says what is on it; then whether it replaces the selected texture or
        is a new one, a switch shown only when there is one to replace; and the texture it replaces, or the new one's
        name. A row's gap is its own top margin, so a row that is hidden takes none. -->
-  <c:QtColumnLayout Margin="12,12,12,13" Spacing="10">
+  <h:QtColumnLayout Margin="12,12,12,13" Spacing="10">
     <v:QtGrid ColumnDefinitions="16,10,*,Auto">
-      <c:LucideIcon Grid.Column="0" Width="16" Height="16" VerticalAlignment="Center" IconName="image"
-                    Stroke="{x:Static ui:Theme.InkAsset}" />
-      <TextBlock Grid.Column="2" Text="Clipboard image" Foreground="{x:Static ui:Theme.Text}" FontWeight="Bold"
-                 FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.FontSize}" VerticalAlignment="Center" />
-      <TextBlock Name="SizeText" Grid.Column="3" Margin="12,0,0,0" Foreground="{x:Static ui:Theme.TextDim}"
-                 FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.SmallFontSize}" VerticalAlignment="Center" />
+      <h:LucideIcon Grid.Column="0" Width="16" Height="16" VerticalAlignment="Center" IconName="image"
+                    Stroke="{x:Static h:Theme.InkAsset}" />
+      <TextBlock Grid.Column="2" Text="Clipboard image" Foreground="{x:Static h:Theme.Text}" FontWeight="Bold"
+                 FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.FontSize}" VerticalAlignment="Center" />
+      <TextBlock Name="SizeText" Grid.Column="3" Margin="12,0,0,0" Foreground="{x:Static h:Theme.TextDim}"
+                 FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}" VerticalAlignment="Center" />
     </v:QtGrid>
     <Border Classes="rule" />
     <v:QtGrid ColumnDefinitions="112,12,*" RowDefinitions="Auto,Auto">
       <TextBlock Name="ModeLabel" Classes="label" Margin="0,0,0,8" Text="Paste as" />
-      <c:SegmentedSwitch Name="ModeSwitch" Grid.Column="2" Margin="0,0,0,8" Height="28" HorizontalAlignment="Left"
+      <h:SegmentedSwitch Name="ModeSwitch" Grid.Column="2" Margin="0,0,0,8" Height="28" HorizontalAlignment="Left"
                          AutomationProperties.Name="Paste as" />
       <TextBlock Name="NameLabel" Classes="label" Grid.Row="1" Text="Name" />
-      <c:FlatTextField Name="NameField" Grid.Row="1" Grid.Column="2" Height="28" MaxLength="255"
+      <h:FlatTextField Name="NameField" Grid.Row="1" Grid.Column="2" Height="28" MaxLength="255"
                        AutomationProperties.Name="New texture name" />
       <TextBlock Name="TargetText" Grid.Row="1" Grid.Column="2" Height="28" Padding="0,6,0,0" IsVisible="False"
-                 Foreground="{x:Static ui:Theme.TextRow}" TextTrimming="CharacterEllipsis"
-                 FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.FontSize}" />
+                 Foreground="{x:Static h:Theme.TextRow}" TextTrimming="CharacterEllipsis"
+                 FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.FontSize}" />
     </v:QtGrid>
     <Panel Name="ErrorHost" Margin="124,-3,0,0" IsVisible="False" />
-  </c:QtColumnLayout>
+  </h:QtColumnLayout>
 </v:TextureToolDialog>

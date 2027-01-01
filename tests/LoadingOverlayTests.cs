@@ -7,8 +7,9 @@ using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.Views;
-using T = HikariHopper.Ui.Theme;
+using T = Hikari.Theme;
 
 namespace HikariHopper.Tests;
 
@@ -46,7 +47,7 @@ public sealed class LoadingOverlayTests
     [InlineData(true)]
     public void A_train_never_shown_asks_for_nothing(bool reduced)
     {
-        Ui.Motion.ReducedOverride = reduced;
+        Hikari.Motion.ReducedOverride = reduced;
         try
         {
             // As every tab's texture editor makes one up front, whose overlay may never show.
@@ -60,14 +61,14 @@ public sealed class LoadingOverlayTests
         }
         finally
         {
-            Ui.Motion.ReducedOverride = null;
+            Hikari.Motion.ReducedOverride = null;
         }
     }
 
     [AvaloniaFact]
     public void The_train_moves_only_while_the_overlay_runs_and_motion_is_on()
     {
-        Ui.Motion.ReducedOverride = false;
+        Hikari.Motion.ReducedOverride = false;
         try
         {
             var overlay = new LoadingOverlay { Title = "LOADING GAME", Detail = "Grand Theft Auto V" };
@@ -78,7 +79,7 @@ public sealed class LoadingOverlayTests
             overlay.IsRunning = false;
             Assert.False(overlay.Train.Animating);
             // With motion reduced it stands still, even while the overlay runs.
-            Ui.Motion.ReducedOverride = true;
+            Hikari.Motion.ReducedOverride = true;
             overlay.IsRunning = true;
             Assert.False(overlay.Train.Animating);
             Assert.True(overlay.Train.Watching);
@@ -88,14 +89,14 @@ public sealed class LoadingOverlayTests
         }
         finally
         {
-            Ui.Motion.ReducedOverride = null;
+            Hikari.Motion.ReducedOverride = null;
         }
     }
 
     [AvaloniaFact]
     public void The_train_moves_again_when_motion_comes_back_mid_load()
     {
-        Ui.Motion.ReducedOverride = false;
+        Hikari.Motion.ReducedOverride = false;
         try
         {
             var overlay = new LoadingOverlay { Title = "LOADING GAME", Detail = "Grand Theft Auto V" };
@@ -104,7 +105,7 @@ public sealed class LoadingOverlayTests
             Assert.True(overlay.Train.Animating);
             Assert.False(overlay.Train.Watching);
             // Animations turned off mid-load: the next frame stills it, and it waits for them to come back.
-            Ui.Motion.ReducedOverride = true;
+            Hikari.Motion.ReducedOverride = true;
             overlay.Train.InvalidateVisual();
             Pump();
             Assert.False(overlay.Train.Animating);
@@ -112,12 +113,12 @@ public sealed class LoadingOverlayTests
             overlay.Train.WatchMotion();
             Assert.False(overlay.Train.Animating);
             // Turned back on: the watcher's next look sets it going and stops looking.
-            Ui.Motion.ReducedOverride = false;
+            Hikari.Motion.ReducedOverride = false;
             overlay.Train.WatchMotion();
             Assert.True(overlay.Train.Animating);
             Assert.False(overlay.Train.Watching);
             // Once the load ends nothing is left ticking.
-            Ui.Motion.ReducedOverride = true;
+            Hikari.Motion.ReducedOverride = true;
             overlay.Train.InvalidateVisual();
             Pump();
             overlay.IsRunning = false;
@@ -127,7 +128,7 @@ public sealed class LoadingOverlayTests
         }
         finally
         {
-            Ui.Motion.ReducedOverride = null;
+            Hikari.Motion.ReducedOverride = null;
         }
     }
 

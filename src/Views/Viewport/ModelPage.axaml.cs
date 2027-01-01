@@ -4,8 +4,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -38,7 +38,7 @@ public partial class ModelPage : UserControl
         filesTab = FilesTab.Over(View);
         filesTab.IsWanted = true;
         // The debug overlay past it.
-        View.PerformanceOverlayLeft = FilesTab.Width + Ui.Theme.ToolStripInset;
+        View.PerformanceOverlayLeft = FilesTab.Width + Hikari.Theme.ToolStripInset;
         folderSide = new FolderListSide(tab, Sides, FolderFrame, FolderFiles, FolderHandle, FilesTab);
         // The view's corners are the panel's: on the right too, unless the parts are there.
         ViewerHost.PropertyChanged += (_, e) =>
@@ -63,7 +63,7 @@ public partial class ModelPage : UserControl
     internal ViewportOverlay FilesTabOverlay => filesTab;
     internal ViewportPanelTab FilesTab { get; } = new(Dock.Left, "Files", "folder");
 
-    private void RoundCorners() => View.RoundCorners(Ui.Theme.PanelRadius, left: true, right: ViewerHost.Bounds.Width < 1);
+    private void RoundCorners() => View.RoundCorners(Hikari.Theme.PanelRadius, left: true, right: ViewerHost.Bounds.Width < 1);
 
     /// <summary>Shows a model in place of the one before, which is let go; what the view draws stays until this one is read.</summary>
     /// <param name="side">What's beside it in place of its details.</param>

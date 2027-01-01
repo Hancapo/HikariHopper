@@ -95,9 +95,9 @@ public partial class EntryTableHeaderCell : UserControl
         if (Label is null)
             return;
         bool hovered = IsPointerOver;
-        Fill.Background = hovered || keyboardFocus ? Ui.Theme.HoverBg : null;
+        Fill.Background = hovered || keyboardFocus ? Hikari.Theme.HoverBg : null;
         Label.Text = Text;
-        Label.Foreground = SortActive || hovered ? Ui.Theme.TextRow : Ui.Theme.TextDim;
+        Label.Foreground = SortActive || hovered ? Hikari.Theme.TextRow : Hikari.Theme.TextDim;
         Caret.IsVisible = SortActive;
         Caret.Kind = SortAscending ? "caretUp" : "caretDown";
         ContentRow.Margin = new Thickness(LeftPadding, 0, RightPadding, 0);

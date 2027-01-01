@@ -11,9 +11,9 @@ using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.Rendering.World;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -71,8 +71,8 @@ internal sealed class ObjectShelf : Border
 
     public ObjectShelf()
     {
-        Background = Ui.Theme.SidebarBg;
-        BorderBrush = Ui.Theme.BorderHard;
+        Background = Hikari.Theme.SidebarBg;
+        BorderBrush = Hikari.Theme.BorderHard;
         ClipToBounds = true;
         Search = new FlatTextField
         {
@@ -89,9 +89,9 @@ internal sealed class ObjectShelf : Border
         forget.Click += (_, _) => Search.Text = "";
         count = new TextBlock
         {
-            FontFamily = Ui.Theme.MonoFont,
+            FontFamily = Hikari.Theme.MonoFont,
             FontSize = 11,
-            Foreground = Ui.Theme.TextFaint,
+            Foreground = Hikari.Theme.TextFaint,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 6, 0),
         };
@@ -99,7 +99,7 @@ internal sealed class ObjectShelf : Border
         {
             Height = 24,
             Raised = true,
-            CornerRadius = Ui.Theme.ControlCorner,
+            CornerRadius = Hikari.Theme.ControlCorner,
             IsVisible = false,
         };
         ThemedToolTip.Set(placeIn, "The map objects are placed in");
@@ -111,9 +111,9 @@ internal sealed class ObjectShelf : Border
             Children =
             {
                 placeIn,
-                new LucideIcon { IconName = "map", Width = 12, Height = 12, Margin = new Thickness(9, 0), Weight = 1.6, Stroke = Ui.Theme.TextDim,
+                new LucideIcon { IconName = "map", Width = 12, Height = 12, Margin = new Thickness(9, 0), Weight = 1.6, Stroke = Hikari.Theme.TextDim,
                     HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false },
-                new LucideIcon { IconName = "chevron-up", Width = 9, Height = 9, Margin = new Thickness(8, 0), Weight = 1.6, Stroke = Ui.Theme.TextDim,
+                new LucideIcon { IconName = "chevron-up", Width = 9, Height = 9, Margin = new Thickness(8, 0), Weight = 1.6, Stroke = Hikari.Theme.TextDim,
                     HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false },
             },
         };
@@ -124,7 +124,7 @@ internal sealed class ObjectShelf : Border
             IsVisible = false,
             Children =
             {
-                new TextBlock { Text = PlaceLabel, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock { Text = PlaceLabel, FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, Foreground = Hikari.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center },
                 chooser,
             },
         };
@@ -137,17 +137,17 @@ internal sealed class ObjectShelf : Border
         DockPanel.SetDock(field, Dock.Left);
         filtered = new TextBlock
         {
-            FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center,
+            FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, Foreground = Hikari.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(8, 0, 0, 0),
         };
-        clear = new ChromeToolButton { Text = "Clear", Bordered = false, Width = 44, Height = 24, CornerRadius = Ui.Theme.ControlCorner, Foreground = ObjectFilterButton.Ink, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
+        clear = new ChromeToolButton { Text = "Clear", Bordered = false, Width = 44, Height = 24, CornerRadius = Hikari.Theme.ControlCorner, Foreground = ObjectFilterButton.Ink, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
         AutomationProperties.SetName(clear, "Clear filters");
         clear.Click += (_, _) => Filters.Clear();
         DockPanel.SetDock(place, Dock.Right);
         DockPanel.SetDock(count, Dock.Left);
         DockPanel.SetDock(clear, Dock.Right);
         // Over the first picture's edge. With little room it's what's chosen that's cut short.
-        var said = new DockPanel { Margin = new Thickness(1 + Ui.Theme.ScrollbarWidth + 14, 0, 14, 0), HorizontalAlignment = HorizontalAlignment.Left, Children = { count, clear, filtered } };
+        var said = new DockPanel { Margin = new Thickness(1 + Hikari.Theme.ScrollbarWidth + 14, 0, 14, 0), HorizontalAlignment = HorizontalAlignment.Left, Children = { count, clear, filtered } };
         var top = new DockPanel { Height = 44, Margin = new Thickness(8, 0), Children = { field, place, said } };
         DockPanel.SetDock(top, Dock.Top);
         Folders = new ObjectFolderTree { Width = SideWidth, Margin = new Thickness(8, 0, 0, 6) };
@@ -155,7 +155,7 @@ internal sealed class ObjectShelf : Border
         Folders.Entered += EnterTiles;
         Folders.Left += () => Left?.Invoke();
         DockPanel.SetDock(Folders, Dock.Left);
-        var divider = new Border { Width = 1, Margin = new Thickness(8, 0, 0, 8), Background = Ui.Theme.BorderSoft };
+        var divider = new Border { Width = 1, Margin = new Thickness(8, 0, 0, 8), Background = Hikari.Theme.BorderSoft };
         DockPanel.SetDock(divider, Dock.Left);
         list = new ItemsControl
         {
@@ -163,7 +163,7 @@ internal sealed class ObjectShelf : Border
             FocusAdorner = null,
             Background = Brushes.Transparent,
             // As far from the divider as the scroll bar's gutter keeps it from the other edge.
-            Margin = new Thickness(Ui.Theme.ScrollbarWidth, 0, 0, 0),
+            Margin = new Thickness(Hikari.Theme.ScrollbarWidth, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Top,
             ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
             ItemTemplate = new FuncDataTemplate<ObjectTileRow>((_, _) => new ObjectTileStrip(), supportsRecycling: true),
@@ -181,12 +181,12 @@ internal sealed class ObjectShelf : Border
         scroller.SizeChanged += (_, _) => Wrap();
         none = new TextBlock
         {
-            FontFamily = Ui.Theme.UiFont,
-            FontSize = Ui.Theme.FontSize,
-            Foreground = Ui.Theme.TextDim,
+            FontFamily = Hikari.Theme.UiFont,
+            FontSize = Hikari.Theme.FontSize,
+            Foreground = Hikari.Theme.TextDim,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        unfilter = new ChromeToolButton { Text = "Clear filters", Width = 96, Height = 26, Raised = true, CornerRadius = Ui.Theme.ControlCorner, HorizontalAlignment = HorizontalAlignment.Center };
+        unfilter = new ChromeToolButton { Text = "Clear filters", Width = 96, Height = 26, Raised = true, CornerRadius = Hikari.Theme.ControlCorner, HorizontalAlignment = HorizontalAlignment.Center };
         unfilter.Click += (_, _) => Filters.Clear();
         nothing = new StackPanel { Spacing = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 30), IsVisible = false, Children = { none, unfilter } };
         Child = new DockPanel { Children = { top, Folders, divider, new Panel { Children = { scroller, nothing } } } };
@@ -478,7 +478,7 @@ internal sealed class ObjectShelf : Border
     // The objects found in rows as wide as the shelf, wrapped again as that many more or fewer fit.
     private void Wrap()
     {
-        int fit = Math.Max(1, (int)Math.Round((scroller.Bounds.Width - list.Margin.Left - Ui.Theme.ScrollbarWidth) / TileWidth));
+        int fit = Math.Max(1, (int)Math.Round((scroller.Bounds.Width - list.Margin.Left - Hikari.Theme.ScrollbarWidth) / TileWidth));
         if (fit == columns)
             return;
         // Captions can take several lines. Keep the first row that is mostly in sight at the top when reflowing.
@@ -717,12 +717,12 @@ internal sealed class ObjectTile : Border
     // What's behind the objects in their pictures, for a tile whose own isn't there yet.
     private static readonly IBrush Empty = new SolidColorBrush(Color.FromRgb(0x6C, 0x6E, 0x85)).ToImmutable();
 
-    private readonly ObjectPictureFrame picture = new() { CornerRadius = Ui.Theme.InnerCorner, Background = Empty };
+    private readonly ObjectPictureFrame picture = new() { CornerRadius = Hikari.Theme.InnerCorner, Background = Empty };
 
     private readonly TextBlock label = new()
     {
-        FontFamily = Ui.Theme.MonoFont,
-        FontSize = Ui.Theme.SmallFontSize,
+        FontFamily = Hikari.Theme.MonoFont,
+        FontSize = Hikari.Theme.SmallFontSize,
         TextWrapping = TextWrapping.Wrap,
         LineHeight = 12,
         MinHeight = 22,
@@ -734,7 +734,7 @@ internal sealed class ObjectTile : Border
         IconName = "box",
         Width = 22,
         Height = 22,
-        Stroke = Ui.Theme.TextDim,
+        Stroke = Hikari.Theme.TextDim,
         HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center,
         IsVisible = false,
@@ -753,7 +753,7 @@ internal sealed class ObjectTile : Border
     {
         Padding = new Thickness(5, 3);
         BorderThickness = new Thickness(1);
-        CornerRadius = Ui.Theme.ItemCorner;
+        CornerRadius = Hikari.Theme.ItemCorner;
         RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
         picture.Child = new Panel { Children = { missing, marks, star } };
         PointerClick.Attach(star, _ =>
@@ -837,9 +837,9 @@ internal sealed class ObjectTile : Border
     {
         ObjectShelf? shelf = Shelf;
         bool picked = Item is not null && ReferenceEquals(shelf?.Picked, Item);
-        label.Foreground = picked ? Ui.Theme.Text : Ui.Theme.TextRow;
-        Background = picked ? Ui.Theme.SelectionWash : IsPointerOver ? Ui.Theme.HoverChrome : Brushes.Transparent;
-        BorderBrush = picked ? Ui.Theme.SelectionRing : Brushes.Transparent;
+        label.Foreground = picked ? Hikari.Theme.Text : Hikari.Theme.TextRow;
+        Background = picked ? Hikari.Theme.SelectionWash : IsPointerOver ? Hikari.Theme.HoverChrome : Brushes.Transparent;
+        BorderBrush = picked ? Hikari.Theme.SelectionRing : Brushes.Transparent;
         (ObjectPicture? made, bool none, ObjectModelKind? kind, ObjectFacts? facts) = Item is not null && shelf is not null ? shelf.PictureOf(Item) : default;
         missing.IsVisible = none;
         marks.Show(kind, facts);
@@ -908,7 +908,7 @@ internal sealed class ObjectMarks : StackPanel
 /// <summary>One of <see cref="ObjectMarks"/>' icons, dark round its edge as the star is.</summary>
 internal sealed class ObjectMark : Panel
 {
-    private readonly LucideIcon edge = ObjectStar.Mark(3.4, ObjectStar.Edge), mark = ObjectStar.Mark(1.4, Ui.Theme.Text);
+    private readonly LucideIcon edge = ObjectStar.Mark(3.4, ObjectStar.Edge), mark = ObjectStar.Mark(1.4, Hikari.Theme.Text);
     private string says = "";
 
     public ObjectMark()
@@ -951,7 +951,7 @@ internal sealed class ObjectStar : Panel
     internal static readonly IBrush Edge = new SolidColorBrush(Color.FromArgb(0x70, 0x12, 0x13, 0x1E)).ToImmutable();
 
     private readonly LucideIcon edge = Mark(3.4, Edge);
-    private readonly LucideIcon mark = Mark(1.5, Ui.Theme.Text);
+    private readonly LucideIcon mark = Mark(1.5, Hikari.Theme.Text);
     private readonly ObjectStarRing ring = new() { IsVisible = false, IsHitTestVisible = false };
     private bool on;
 
@@ -1000,10 +1000,10 @@ internal sealed class ObjectStar : Panel
     /// <summary>Pops, once it's filled.</summary>
     public void Pop()
     {
-        if (!on || TopLevel.GetTopLevel(this) is not { } top || Ui.Motion.Reduced)
+        if (!on || TopLevel.GetTopLevel(this) is not { } top || Hikari.Motion.Reduced)
             return;
         int current = pop = ++pops;
-        long started = Ui.MotionClock.Timestamp;
+        long started = Hikari.MotionClock.Timestamp;
         ring.IsVisible = true;
         Draw(0);
         top.RequestAnimationFrame(Step);
@@ -1012,7 +1012,7 @@ internal sealed class ObjectStar : Panel
         {
             if (current != pop)
                 return;
-            double progress = Ui.MotionClock.Since(started) / PopDuration;
+            double progress = Hikari.MotionClock.Since(started) / PopDuration;
             if (progress >= 1)
             {
                 Rest();
@@ -1054,7 +1054,7 @@ internal sealed class ObjectStar : Panel
     private void Refresh()
     {
         mark.Filled = on;
-        mark.Stroke = on ? Ui.Theme.Brass : Ui.Theme.Text;
+        mark.Stroke = on ? Hikari.Theme.Brass : Hikari.Theme.Text;
         mark.Opacity = on || IsPointerOver ? 1 : .7;
         string says = on ? "Remove from favourites" : "Add to favourites";
         ThemedToolTip.Set(this, says);
@@ -1082,6 +1082,6 @@ internal sealed class ObjectStarRing : Control
     {
         double left = 1 - progress, radius = 13 - 9 * left * left * left;
         using (context.PushOpacity(left))
-            context.DrawEllipse(null, new Pen(Ui.Theme.Brass, .5 + 2.5 * left), new Rect(Bounds.Size).Center, radius, radius);
+            context.DrawEllipse(null, new Pen(Hikari.Theme.Brass, .5 + 2.5 * left), new Rect(Bounds.Size).Center, radius, radius);
     }
 }

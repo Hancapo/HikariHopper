@@ -4,8 +4,8 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Hikari;
 using HikariHopper.Rendering;
-using HikariHopper.Views.Controls;
 using HikariHopper.Games.Gta5.Rendering;
 
 namespace HikariHopper.Views;
@@ -30,8 +30,8 @@ internal sealed class PaintPanel : Border
     private static readonly IImmutableSolidColorBrush ChipEdge = new ImmutableSolidColorBrush(Color.FromArgb(33, 255, 255, 255));
     private static readonly Avalonia.Media.BoxShadow ChipBevel = Avalonia.Media.BoxShadow.Parse("inset 0 1 0 0 #29FFFFFF");
     // The picked colour's ring, and the one under the pointer: hugging the chip, its corners following the chip's.
-    private static readonly BoxShadows PickedRing = new(new Avalonia.Media.BoxShadow { Spread = 3, Color = Ui.Theme.Accent.Color }, [ChipBevel]);
-    private static readonly BoxShadows HoverRing = new(new Avalonia.Media.BoxShadow { Spread = 3, Color = Ui.Theme.Border.Color }, [ChipBevel]);
+    private static readonly BoxShadows PickedRing = new(new Avalonia.Media.BoxShadow { Spread = 3, Color = Hikari.Theme.Accent.Color }, [ChipBevel]);
+    private static readonly BoxShadows HoverRing = new(new Avalonia.Media.BoxShadow { Spread = 3, Color = Hikari.Theme.Border.Color }, [ChipBevel]);
     private static readonly BoxShadows NoRing = new(ChipBevel);
     private static readonly IImmutableSolidColorBrush Grey = new ImmutableSolidColorBrush(Color.FromRgb(150, 150, 150));
 
@@ -178,7 +178,7 @@ internal sealed class PaintPanel : Border
         if (paints.Combinations.Count > 0)
         {
             var head = new DockPanel();
-            var count = Small(Combination is { } at ? $"{at + 1} of {paints.Combinations.Count}" : "Your own", Ui.Theme.TextFaint);
+            var count = Small(Combination is { } at ? $"{at + 1} of {paints.Combinations.Count}" : "Your own", Hikari.Theme.TextFaint);
             DockPanel.SetDock(count, Dock.Right);
             head.Children.Add(count);
             head.Children.Add(Caps("COMBINATIONS"));
@@ -188,7 +188,7 @@ internal sealed class PaintPanel : Border
                 tiles.Children.Add(Tile(i, i == Combination));
             body.Children.Add(new Border
             {
-                Background = Ui.Theme.InsetBg, CornerRadius = Ui.Theme.ControlCorner, Padding = new Thickness(3),
+                Background = Hikari.Theme.InsetBg, CornerRadius = Hikari.Theme.ControlCorner, Padding = new Thickness(3),
                 HorizontalAlignment = HorizontalAlignment.Left, Width = Math.Min(TileColumns, paints.Combinations.Count) * TileSize + 6, Child = tiles,
             });
             body.Children.Add(new RetroMenuSeparator { Margin = new Thickness(-12, 2) });
@@ -227,10 +227,10 @@ internal sealed class PaintPanel : Border
         stripes.Children.Add(second);
         var tile = new Border
         {
-            Padding = new Thickness(3), CornerRadius = Ui.Theme.ItemCorner, Cursor = new Cursor(StandardCursorType.Hand),
-            Background = selected ? Ui.Theme.ChromeRaised : Brushes.Transparent,
-            BorderBrush = selected ? Ui.Theme.Accent : Brushes.Transparent, BorderThickness = new Thickness(1),
-            Child = new Border { CornerRadius = Ui.Theme.InnerCorner, ClipToBounds = true, BorderBrush = Edge, BorderThickness = new Thickness(1), Child = stripes },
+            Padding = new Thickness(3), CornerRadius = Hikari.Theme.ItemCorner, Cursor = new Cursor(StandardCursorType.Hand),
+            Background = selected ? Hikari.Theme.ChromeRaised : Brushes.Transparent,
+            BorderBrush = selected ? Hikari.Theme.Accent : Brushes.Transparent, BorderThickness = new Thickness(1),
+            Child = new Border { CornerRadius = Hikari.Theme.InnerCorner, ClipToBounds = true, BorderBrush = Edge, BorderThickness = new Thickness(1), Child = stripes },
         };
         string names = string.Join(", ", new[] { 0, 1, 2 }.Select(slot => slot < combo.Length ? paints.Colour(combo[slot])?.Name : null).OfType<string>().Distinct());
         Avalonia.Automation.AutomationProperties.SetName(tile, $"Combination {combination + 1}: {names}");
@@ -238,7 +238,7 @@ internal sealed class PaintPanel : Border
         tile.PointerEntered += (_, _) =>
         {
             if (!selected)
-                tile.Background = Ui.Theme.HoverChrome;
+                tile.Background = Hikari.Theme.HoverChrome;
             PreviewCombination(combination);
         };
         tile.PointerExited += (_, _) =>
@@ -261,32 +261,32 @@ internal sealed class PaintPanel : Border
     private Control SlotRow(int slot)
     {
         CarColour? colour = paints.Colour(indices[slot]);
-        var row = new DockPanel { Height = Ui.Theme.MenuItemHeight };
-        var chevron = new LucideIcon { IconName = "chevron-right", Width = 10, Height = 10, Weight = 1.7, Stroke = Ui.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center };
+        var row = new DockPanel { Height = Hikari.Theme.MenuItemHeight };
+        var chevron = new LucideIcon { IconName = "chevron-right", Width = 10, Height = 10, Weight = 1.7, Stroke = Hikari.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(chevron, Dock.Right);
         row.Children.Add(chevron);
-        var number = Small(colour?.Index.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "", Ui.Theme.TextFaint);
+        var number = Small(colour?.Index.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "", Hikari.Theme.TextFaint);
         number.Margin = new Thickness(0, 0, 8, 0);
         DockPanel.SetDock(number, Dock.Right);
         row.Children.Add(number);
-        var label = Text(VehiclePaint.Slots[slot], Ui.Theme.TextDim);
+        var label = Text(VehiclePaint.Slots[slot], Hikari.Theme.TextDim);
         label.Width = 86;
         DockPanel.SetDock(label, Dock.Left);
         row.Children.Add(label);
         Control swatch = Swatch(colour is null ? Grey : Brush(colour), 14);
         DockPanel.SetDock(swatch, Dock.Left);
         row.Children.Add(swatch);
-        TextBlock name = colour is null ? Text("The game's grey", Ui.Theme.TextFaint) : Text(colour.Name, Ui.Theme.Text);
+        TextBlock name = colour is null ? Text("The game's grey", Hikari.Theme.TextFaint) : Text(colour.Name, Hikari.Theme.Text);
         name.Margin = new Thickness(8, 0, 0, 0);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         row.Children.Add(name);
         var item = new Border
         {
-            CornerRadius = Ui.Theme.ItemCorner, Background = Brushes.Transparent, Padding = new Thickness(6, 0), Margin = new Thickness(4, 0),
+            CornerRadius = Hikari.Theme.ItemCorner, Background = Brushes.Transparent, Padding = new Thickness(6, 0), Margin = new Thickness(4, 0),
             Cursor = new Cursor(StandardCursorType.Hand), Child = row,
         };
         Avalonia.Automation.AutomationProperties.SetName(item, $"{VehiclePaint.Slots[slot]}: {colour?.Name ?? "not set"}");
-        item.PointerEntered += (_, _) => item.Background = Ui.Theme.HoverChrome;
+        item.PointerEntered += (_, _) => item.Background = Hikari.Theme.HoverChrome;
         item.PointerExited += (_, _) => item.Background = Brushes.Transparent;
         item.PointerPressed += (_, e) =>
         {
@@ -309,7 +309,7 @@ internal sealed class PaintPanel : Border
             Child = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 6,
-                Children = { new LucideIcon { IconName = "chevron-left", Width = 10, Height = 10, Weight = 1.7, Stroke = Ui.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center }, Caps(VehiclePaint.Slots[slot].ToUpperInvariant()) },
+                Children = { new LucideIcon { IconName = "chevron-left", Width = 10, Height = 10, Weight = 1.7, Stroke = Hikari.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center }, Caps(VehiclePaint.Slots[slot].ToUpperInvariant()) },
             },
         };
         Avalonia.Automation.AutomationProperties.SetName(back, "Back to the slots");
@@ -330,10 +330,10 @@ internal sealed class PaintPanel : Border
             hovered.Children.Clear();
             if (colour is null)
                 return;
-            var number = Small(colour.Index.ToString(System.Globalization.CultureInfo.InvariantCulture), Ui.Theme.TextFaint);
+            var number = Small(colour.Index.ToString(System.Globalization.CultureInfo.InvariantCulture), Hikari.Theme.TextFaint);
             DockPanel.SetDock(number, Dock.Right);
             hovered.Children.Add(number);
-            hovered.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Swatch(Brush(colour), 14), Text(colour.Name, Ui.Theme.Text) } });
+            hovered.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Swatch(Brush(colour), 14), Text(colour.Name, Hikari.Theme.Text) } });
         }
         void Fill()
         {
@@ -343,7 +343,7 @@ internal sealed class PaintPanel : Border
                 bool on = colour.Index == current?.Index;
                 var chip = new Border
                 {
-                    Width = ChipSize, Height = ChipSize, CornerRadius = Ui.Theme.ItemCorner, Background = Brush(colour),
+                    Width = ChipSize, Height = ChipSize, CornerRadius = Hikari.Theme.ItemCorner, Background = Brush(colour),
                     BorderBrush = ChipEdge, BorderThickness = new Thickness(1), BoxShadow = on ? PickedRing : NoRing,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 };
@@ -379,7 +379,7 @@ internal sealed class PaintPanel : Border
         }
         if (finishes.Count > 1)
         {
-            var switcher = new SegmentedSwitch { Height = Ui.Theme.ModelFooterControlHeight, HorizontalAlignment = HorizontalAlignment.Left };
+            var switcher = new SegmentedSwitch { Height = Hikari.Theme.ModelFooterControlHeight, HorizontalAlignment = HorizontalAlignment.Left };
             foreach (string name in finishes)
                 switcher.Sides.Add(new SwitchSide { Text = name, Width = Math.Ceiling(name.Length * 6.6 + 16), Label = name, ToolTip = $"{name} colours" });
             switcher.SelectedIndex = Math.Max(0, finishes.ToList().IndexOf(finish));
@@ -393,7 +393,7 @@ internal sealed class PaintPanel : Border
             body.Children.Add(switcher);
         }
         Fill();
-        body.Children.Add(new Border { Background = Ui.Theme.InsetBg, CornerRadius = Ui.Theme.ControlCorner, Padding = new Thickness(5), HorizontalAlignment = HorizontalAlignment.Left, Child = swatches });
+        body.Children.Add(new Border { Background = Hikari.Theme.InsetBg, CornerRadius = Hikari.Theme.ControlCorner, Padding = new Thickness(5), HorizontalAlignment = HorizontalAlignment.Left, Child = swatches });
         Name(current);
         body.Children.Add(hovered);
         return body;
@@ -404,23 +404,23 @@ internal sealed class PaintPanel : Border
 
     private static Control Swatch(IBrush fill, double size) => new Border
     {
-        Width = size, Height = size, CornerRadius = Ui.Theme.InnerCorner, Background = fill, BorderBrush = Edge, BorderThickness = new Thickness(1),
+        Width = size, Height = size, CornerRadius = Hikari.Theme.InnerCorner, Background = fill, BorderBrush = Edge, BorderThickness = new Thickness(1),
         VerticalAlignment = VerticalAlignment.Center,
     };
 
     private static TextBlock Text(string text, IBrush ink) => new()
     {
-        Text = text, Foreground = ink, FontSize = Ui.Theme.FontSize, FontFamily = Ui.Theme.UiFont, VerticalAlignment = VerticalAlignment.Center,
+        Text = text, Foreground = ink, FontSize = Hikari.Theme.FontSize, FontFamily = Hikari.Theme.UiFont, VerticalAlignment = VerticalAlignment.Center,
     };
 
     private static TextBlock Small(string text, IBrush ink) => new()
     {
-        Text = text, Foreground = ink, FontSize = Ui.Theme.SmallFontSize, FontFamily = Ui.Theme.MonoFont, VerticalAlignment = VerticalAlignment.Center,
+        Text = text, Foreground = ink, FontSize = Hikari.Theme.SmallFontSize, FontFamily = Hikari.Theme.MonoFont, VerticalAlignment = VerticalAlignment.Center,
     };
 
     private static TextBlock Caps(string text) => new()
     {
-        Text = text, Foreground = Ui.Theme.TextDim, FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, FontWeight = FontWeight.Bold,
+        Text = text, Foreground = Hikari.Theme.TextDim, FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, FontWeight = FontWeight.Bold,
         LetterSpacing = 1.2, VerticalAlignment = VerticalAlignment.Center,
     };
 }

@@ -1,8 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Hikari;
 using HikariHopper.Views;
-using T = HikariHopper.Ui.Theme;
+using T = Hikari.Theme;
 
 namespace HikariHopper.Gallery;
 

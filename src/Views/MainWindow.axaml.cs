@@ -1,10 +1,11 @@
 using Avalonia.Controls;
+using Hikari;
 
 namespace HikariHopper.Views;
 
 /// <summary>
 /// The main window: 1360x840, at least 940x580, centred on the screen's working area. It is a native window whose
-/// client area covers its frame (Avalonia's extended client area), with the shared <see cref="Controls.WindowTitleBar"/>
+/// client area covers its frame (Avalonia's extended client area), with the shared <see cref="Hikari.WindowTitleBar"/>
 /// as a 38px title row that carries the explorer's menus; Windows keeps the frame's resizing, rounded corners, snap
 /// layouts, taskbar minimizing and animations.
 /// </summary>

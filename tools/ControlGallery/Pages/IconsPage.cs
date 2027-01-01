@@ -4,11 +4,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
 using static HikariHopper.Gallery.Specimen;
-using T = HikariHopper.Ui.Theme;
+using T = Hikari.Theme;
 
 namespace HikariHopper.Gallery.Pages;
 

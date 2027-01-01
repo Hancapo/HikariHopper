@@ -7,8 +7,8 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Hikari;
 using HikariHopper.Rendering;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -27,8 +27,8 @@ internal sealed class ShapeProperties : DetailProperties
     private readonly StackPanel materials = new();
     private readonly List<(Control Row, PickerField Field)> materialRows = [];
     private readonly ScrubField[] position, rotation, size;
-    private readonly ScrubField mass = new([], "#,0.##", .5f) { Height = 22, CornerRadius = Ui.Theme.ControlCorner, Limits = (.01f, 1e7f) };
-    private readonly TextBlock bone = Line(BoneProperties.Ink, Ui.Theme.UiFont);
+    private readonly ScrubField mass = new([], "#,0.##", .5f) { Height = 22, CornerRadius = Hikari.Theme.ControlCorner, Limits = (.01f, 1e7f) };
+    private readonly TextBlock bone = Line(BoneProperties.Ink, Hikari.Theme.UiFont);
     private readonly Control positionRow, rotationRow, sizeRow, massRow, boneRow;
 
     private CollisionEditing? editing;
@@ -66,7 +66,7 @@ internal sealed class ShapeProperties : DetailProperties
         size = Three("Size", .01f, (.01f, 1e5f), (axis, to) => new ShapeEdit.Size(axis, to));
         mass.Edited += (to, continuing) => Edited?.Invoke(new ShapeEdit.Mass(to), Of(mass, continuing));
         mass.Ended += () => EditEnded?.Invoke();
-        TextBlock unit = Line(Ui.Theme.TextFaint, Ui.Theme.MonoFont, size: Ui.Theme.SmallFontSize);
+        TextBlock unit = Line(Hikari.Theme.TextFaint, Hikari.Theme.MonoFont, size: Hikari.Theme.SmallFontSize);
         (unit.Text, unit.HorizontalAlignment, unit.Margin, unit.IsHitTestVisible) = ("kg", HorizontalAlignment.Right, new Thickness(0, 0, 7, 0), false);
         (Control kindRow, kindIcon) = Lead("shape-mesh", "Shape", kind);
         Fill([
@@ -211,7 +211,7 @@ internal sealed class ShapeProperties : DetailProperties
     {
         var field = new ScrubField([("XYZ"[axis].ToString(), ObjectProperties.AxisInks[axis])], "0.###", step)
         {
-            Tight = true, Height = 22, CornerRadius = Ui.Theme.ControlCorner, Limits = limits, VerticalAlignment = VerticalAlignment.Center,
+            Tight = true, Height = 22, CornerRadius = Hikari.Theme.ControlCorner, Limits = limits, VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetName(field, $"{name} {"XYZ"[axis]}");
         field.Edited += (to, continuing) => Edited?.Invoke(edit(axis, limits is var (least, most) ? Math.Clamp(to, least, most) : to), Of(field, continuing));

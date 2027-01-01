@@ -15,7 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/HikariHopper.csproj" />
-    <ProjectReference Include="../../src/HikariUI/HikariUI.csproj" />
+    <ProjectReference Include="../../src/Hikari.Avalonia/Hikari.Avalonia.csproj" />
     <ProjectReference Include="../../src/Engine/HikariHopper.Engine.csproj" />
     <ProjectReference Include="../../src/Games/Gta5/HikariHopper.Gta5.csproj" />
     <ProjectReference Include="../../src/Games/Rdr2/HikariHopper.Rdr2.csproj" />

@@ -2,11 +2,11 @@ using System.Text;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
+using Hikari;
 using FiveFury;
 using HikariHopper.Core;
 using HikariHopper.Games.Gta5;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
 using Xunit;
 
 namespace HikariHopper.Tests;

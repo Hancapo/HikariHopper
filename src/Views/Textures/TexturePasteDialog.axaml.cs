@@ -1,5 +1,5 @@
 using Avalonia.Controls;
-using HikariHopper.Views.Controls;
+using Hikari;
 
 namespace HikariHopper.Views;
 
@@ -92,7 +92,7 @@ public partial class TexturePasteDialog : TextureToolDialog
         ErrorShown = error;
         ErrorHost.Children.Clear();
         if (error.Length > 0)
-            ErrorHost.Children.Add(TextureOutcome.Warning(error, Ui.Theme.Error));
+            ErrorHost.Children.Add(TextureOutcome.Warning(error, Hikari.Theme.Error));
         ErrorHost.IsVisible = error.Length > 0;
         ApplyEnabled = vm.PastePending && (replace ? vm.PasteCanReplace : error.Length == 0);
         FitBody();

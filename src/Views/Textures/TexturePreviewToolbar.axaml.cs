@@ -3,8 +3,8 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Hikari;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -75,9 +75,9 @@ public partial class TexturePreviewToolbar : UserControl
     {
         Rule.IsVisible = false;
         Fitted.Margin = default;
-        ChannelSwitch.Height = FilterSwitch.Height = FitSwitch.Height = Ui.Theme.ToolbarControlHeight;
+        ChannelSwitch.Height = FilterSwitch.Height = FitSwitch.Height = Hikari.Theme.ToolbarControlHeight;
         foreach (ChromeToolButton button in new[] { CheckerboardButton, ZoomOutButton, ZoomButton, ZoomInButton, ViewLockButton })
-            button.Height = Ui.Theme.ToolbarControlHeight - 4;
+            button.Height = Hikari.Theme.ToolbarControlHeight - 4;
     }
 
     public event EventHandler? FitRequested;
@@ -172,7 +172,7 @@ public partial class TexturePreviewToolbar : UserControl
         bool locked = viewModel is TextureViewerViewModel { ZoomPanLocked: true };
         ViewLockButton.Sunken = locked;
         ViewLockButton.IconKind = locked ? "lock" : "lock-open";
-        ViewLockButton.Foreground = locked ? Ui.Theme.Brass : Ui.Theme.TextDim;
+        ViewLockButton.Foreground = locked ? Hikari.Theme.Brass : Hikari.Theme.TextDim;
         string action = locked ? "Reset to Fit when switching textures" : "Keep zoom and pan when switching textures";
         AutomationProperties.SetName(ViewLockButton, action);
         ThemedToolTip.Set(ViewLockButton, action);
@@ -203,7 +203,7 @@ public partial class TexturePreviewToolbar : UserControl
     private static void SetSunken(ChromeToolButton button, bool sunken)
     {
         button.Sunken = sunken;
-        button.Foreground = sunken ? Ui.Theme.Text : Ui.Theme.TextDim;
+        button.Foreground = sunken ? Hikari.Theme.Text : Hikari.Theme.TextDim;
     }
 
     /// <summary>Label of a preset: "25%", "100%", "800%".</summary>
@@ -221,7 +221,7 @@ public partial class TexturePreviewToolbar : UserControl
     private RetroMenu BuildPresets()
     {
         // Only zooms: fitting has its own button beside the readout.
-        var menu = new RetroMenu { Width = 104 + 2 * Ui.Theme.MenuPadding };
+        var menu = new RetroMenu { Width = 104 + 2 * Hikari.Theme.MenuPadding };
         foreach (double scale in ZoomPresets)
         {
             var item = new RetroMenuItem { Text = PresetLabel(scale), Tag = scale, Checkable = true, MinWidth = 0 };

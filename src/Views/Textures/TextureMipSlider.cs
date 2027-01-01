@@ -96,20 +96,20 @@ public class TextureMipSlider : Control
         double backgroundX = SliderPadding;
         double backgroundY = SliderPadding + QtRaster.JsRound((availableHeight - 20) / 2);
         double track = Math.Max(0, available - ThumbWidth);
-        QtRaster.FillBordered(context, Ui.Theme.InsetBg, Ui.Theme.BorderHard,
+        QtRaster.FillBordered(context, Hikari.Theme.InsetBg, Hikari.Theme.BorderHard,
             backgroundX + ThumbWidth / 2, backgroundY + (20 - 3) / 2.0, track, 3);
-        QtRaster.Fill(context, Ui.Theme.TextDim, backgroundX + ThumbWidth / 2, backgroundY + (20 - 1) / 2.0,
+        QtRaster.Fill(context, Hikari.Theme.TextDim, backgroundX + ThumbWidth / 2, backgroundY + (20 - 1) / 2.0,
             QtRaster.JsRound(track * VisualPosition), 1);
         int ticks = TickCount;
         for (int index = 0; index < ticks; index++)
         {
             double x = QtRaster.JsRound(ThumbWidth / 2 + (ticks > 1 ? index * (available - ThumbWidth) / (ticks - 1) : 0));
-            QtRaster.Fill(context, Ui.Theme.Guide, backgroundX + x, backgroundY + (20 - 7) / 2.0, 1, 7);
+            QtRaster.Fill(context, Hikari.Theme.Guide, backgroundX + x, backgroundY + (20 - 7) / 2.0, 1, 7);
         }
         double handleX = QtRaster.JsRound(SliderPadding + VisualPosition * (available - ThumbWidth));
         double handleY = SliderPadding + QtRaster.JsRound((availableHeight - 16) / 2);
-        QtRaster.FillBordered(context, IsSliderPressed ? Ui.Theme.TextRow : Ui.Theme.ChromeRaised,
-            IsFocused ? Ui.Theme.TextDim : Ui.Theme.Border, handleX, handleY, ThumbWidth, 16);
+        QtRaster.FillBordered(context, IsSliderPressed ? Hikari.Theme.TextRow : Hikari.Theme.ChromeRaised,
+            IsFocused ? Hikari.Theme.TextDim : Hikari.Theme.Border, handleX, handleY, ThumbWidth, 16);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)

@@ -4,12 +4,12 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.Rendering;
 using HikariHopper.Rendering.World;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Tests;
 
@@ -112,7 +112,7 @@ public sealed class ObjectShelfTests : ExplorerTestBase
             Assert.Equal(26, button.Bounds.Height);
             Assert.Equal(open, button.IsChecked);
             Assert.Equal(open ? "chevron-down" : "chevron-up", button.Chevron);
-            Assert.Equal((open ? Ui.Theme.SidebarBg : Ui.Theme.WindowBg).Color, TestPixels.At(overlay, 0, 16));
+            Assert.Equal((open ? Hikari.Theme.SidebarBg : Hikari.Theme.WindowBg).Color, TestPixels.At(overlay, 0, 16));
             Assert.Equal(world.Viewport.PointToScreen(new Point(0, world.Viewport.Bounds.Height)),
                 button.PointToScreen(new Point(0, button.Bounds.Height)));
         }
@@ -181,7 +181,7 @@ public sealed class ObjectShelfTests : ExplorerTestBase
     public void It_slides_up_and_can_turn_round_halfway()
     {
         SidePanelSlide.Duration = TimeSpan.FromMilliseconds(400);
-        Ui.Motion.ReducedOverride = false;
+        Hikari.Motion.ReducedOverride = false;
         try
         {
             var (window, _, world) = Open(["prop_bench_01"], out _);
@@ -722,11 +722,11 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         // In the picture's top left corner; a click there only stars it.
         Point corner = Tile("prop_palm_01").Star.TranslatePoint(default, Tile("prop_palm_01"))!.Value;
         Assert.True(corner.X < 10 && corner.Y < 10);
-        Ui.Motion.ReducedOverride = true;
+        Hikari.Motion.ReducedOverride = true;
         Star("prop_palm_01");
         Assert.False(Tile("prop_palm_01").Star.Popping);
         // With animations on, it pops as it fills, and is at rest after; emptied, it only empties.
-        Ui.Motion.ReducedOverride = false;
+        Hikari.Motion.ReducedOverride = false;
         try
         {
             Star("prop_bench_02");

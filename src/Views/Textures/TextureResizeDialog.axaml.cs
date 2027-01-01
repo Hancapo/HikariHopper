@@ -1,8 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Hikari;
 using HikariHopper.Textures;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -64,7 +64,7 @@ public partial class TextureResizeDialog : TextureToolDialog
         foreach (ChromeToolButton quick in new[] { QuarterButton, HalfButton, DoubleButton, SnapButton })
         {
             quick.Height = 22;
-            quick.CornerRadius = Ui.Theme.InnerCorner;
+            quick.CornerRadius = Hikari.Theme.InnerCorner;
         }
         ThemedToolTip.Set(LockButton, "Lock aspect ratio");
         ThemedToolTip.Set(SnapButton, "Round the result to the nearest power of two");

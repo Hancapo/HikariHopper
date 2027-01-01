@@ -3,8 +3,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Hikari;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -20,7 +20,7 @@ internal sealed class TextureStage : UserControl
     {
         Focusable = true;
         FocusAdorner = null;
-        Background = Ui.Theme.AppBg;
+        Background = Hikari.Theme.AppBg;
         DataContext = textures;
         CloseButton.Click += (_, _) => CloseRequested?.Invoke();
         ThemedToolTip.Set(CloseButton, "Close");
@@ -30,7 +30,7 @@ internal sealed class TextureStage : UserControl
         DockPanel.SetDock(CloseButton, Dock.Left);
         var bar = new Border
         {
-            Height = Ui.Theme.TextureToolbarHeight, Background = Ui.Theme.ChromeBg,
+            Height = Hikari.Theme.TextureToolbarHeight, Background = Hikari.Theme.ChromeBg,
             Child = new DockPanel { Children = { CloseButton, tools } },
         };
         DockPanel.SetDock(bar, Dock.Top);
@@ -42,7 +42,7 @@ internal sealed class TextureStage : UserControl
 
     internal ChromeToolButton CloseButton { get; } = new()
     {
-        Width = 28, Height = 28, Margin = new Thickness(8, 0, 0, 0), Bordered = false, CornerRadius = Ui.Theme.ControlCorner, Focusable = false,
+        Width = 28, Height = 28, Margin = new Thickness(8, 0, 0, 0), Bordered = false, CornerRadius = Hikari.Theme.ControlCorner, Focusable = false,
         IconKind = "close", IconSize = 15, IconThickness = 1.7, VerticalAlignment = VerticalAlignment.Center,
     };
 

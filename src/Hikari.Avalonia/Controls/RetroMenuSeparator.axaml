@@ -1,0 +1,19 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:h="using:Hikari">
+  <!-- Port of RetroMenuSeparator.qml: menuSeparatorHeight tall, a quiet 1px rule at y 4 that
+       stops short of the rounded highlights. -->
+  <ControlTheme x:Key="{x:Type h:RetroMenuSeparator}" TargetType="h:RetroMenuSeparator">
+    <Setter Property="Height" Value="{x:Static h:Theme.MenuSeparatorHeight}" />
+    <Setter Property="MinWidth" Value="{x:Static h:Theme.MenuMinimumWidth}" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Margin="8,0">
+          <Border Height="1" Margin="0,4,0,0" VerticalAlignment="Top" Background="{x:Static h:Theme.Border}" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>

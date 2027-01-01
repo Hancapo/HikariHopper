@@ -8,8 +8,8 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using Hikari;
 using HikariHopper.Rendering.Animation;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -25,7 +25,7 @@ internal sealed class AnimationPanel : UserControl
     private readonly ItemsControl list;
     private readonly TextBlock none = new()
     {
-        Margin = new Thickness(12, 8), FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextFaint, TextWrapping = TextWrapping.Wrap, IsVisible = false,
+        Margin = new Thickness(12, 8), FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, Foreground = Hikari.Theme.TextFaint, TextWrapping = TextWrapping.Wrap, IsVisible = false,
     };
 
     private AnimationLine[] lines = [];
@@ -33,7 +33,7 @@ internal sealed class AnimationPanel : UserControl
 
     public AnimationPanel()
     {
-        Background = Ui.Theme.AppBg;
+        Background = Hikari.Theme.AppBg;
         AutomationProperties.SetName(this, "Objects");
         Filter = new FlatTextField { Height = 26, LeadingIcon = "search", Margin = new Thickness(8, 8, 8, 6) };
         DockPanel.SetDock(Filter, Dock.Top);
@@ -194,12 +194,12 @@ internal sealed class AnimationLine(string name, float seconds, AnimatedObject? 
 internal sealed class AnimationRow : Border
 {
     private readonly Image picture = new() { Stretch = Stretch.Uniform };
-    private readonly LucideIcon waiting = new() { IconName = "box", Width = 14, Height = 14, Weight = 1.5, Stroke = Ui.Theme.InkAsset };
+    private readonly LucideIcon waiting = new() { IconName = "box", Width = 14, Height = 14, Weight = 1.5, Stroke = Hikari.Theme.InkAsset };
     private readonly LucideIcon bones = Mark("bone", "Bone Animation"), textures = Mark("image", "UV Animation");
-    private readonly TextBlock name = new() { FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+    private readonly TextBlock name = new() { FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
     private readonly TextBlock length = new()
     {
-        FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.TextFaint, MinWidth = 44, TextAlignment = TextAlignment.Right,
+        FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, Foreground = Hikari.Theme.TextFaint, MinWidth = 44, TextAlignment = TextAlignment.Right,
         VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
     };
     private readonly Border well;
@@ -208,10 +208,10 @@ internal sealed class AnimationRow : Border
     {
         Padding = new Thickness(3, 0, 7, 0);
         BorderThickness = new Thickness(1);
-        CornerRadius = Ui.Theme.ItemCorner;
+        CornerRadius = Hikari.Theme.ItemCorner;
         well = new Border
         {
-            Width = 33, Height = 33, CornerRadius = Ui.Theme.InnerCorner, ClipToBounds = true, Background = Ui.Theme.SidebarBg, Margin = new Thickness(0, 0, 9, 0),
+            Width = 33, Height = 33, CornerRadius = Hikari.Theme.InnerCorner, ClipToBounds = true, Background = Hikari.Theme.SidebarBg, Margin = new Thickness(0, 0, 9, 0),
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Child = new Panel { Children = { waiting, picture } },
         };
         foreach (Control right in new Control[] { length, textures, bones })
@@ -229,7 +229,7 @@ internal sealed class AnimationRow : Border
 
     private static LucideIcon Mark(string icon, string says)
     {
-        var mark = new LucideIcon { IconName = icon, Width = 13, Height = 13, Weight = 1.4, Stroke = Ui.Theme.TextDim, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        var mark = new LucideIcon { IconName = icon, Width = 13, Height = 13, Weight = 1.4, Stroke = Hikari.Theme.TextDim, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
         ThemedToolTip.Set(mark, says);
         return mark;
     }
@@ -272,9 +272,9 @@ internal sealed class AnimationRow : Border
         waiting.IsVisible = line.Picture is null;
         bones.IsVisible = line.Item?.Animation.Bones is not null;
         textures.IsVisible = line.Item?.Animation.Textures.Count > 0;
-        name.Foreground = marked ? Ui.Theme.Text : Ui.Theme.TextRow;
-        Background = marked ? Ui.Theme.SelectionWash : item && IsPointerOver ? Ui.Theme.HoverBg : Brushes.Transparent;
-        BorderBrush = marked ? Ui.Theme.SelectionRing : Brushes.Transparent;
+        name.Foreground = marked ? Hikari.Theme.Text : Hikari.Theme.TextRow;
+        Background = marked ? Hikari.Theme.SelectionWash : item && IsPointerOver ? Hikari.Theme.HoverBg : Brushes.Transparent;
+        BorderBrush = marked ? Hikari.Theme.SelectionRing : Brushes.Transparent;
         AutomationProperties.SetName(this, line.Name);
     }
 }

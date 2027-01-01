@@ -6,9 +6,9 @@ using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -83,8 +83,8 @@ public partial class StartPage : UserControl
             {
                 Text = game.Title.ToUpperInvariant(),
                 Margin = new Thickness(12, 10, 12, 4),
-                Foreground = Ui.Theme.TextFaint,
-                FontFamily = Ui.Theme.MonoFont,
+                Foreground = Hikari.Theme.TextFaint,
+                FontFamily = Hikari.Theme.MonoFont,
                 FontSize = 9,
                 FontWeight = FontWeight.Bold,
                 LetterSpacing = 1.2,
@@ -127,7 +127,7 @@ public sealed class LauncherRow : Border
         this.activate = activate;
         Height = 40;
         Padding = new Thickness(12, 0);
-        CornerRadius = Ui.Theme.ItemCorner;
+        CornerRadius = Hikari.Theme.ItemCorner;
         Background = Brushes.Transparent;
         Focusable = true;
         Cursor = new Cursor(StandardCursorType.Hand);
@@ -139,8 +139,8 @@ public sealed class LauncherRow : Border
         var title = new TextBlock
         {
             Text = entry.Title,
-            Foreground = entry.SetUp ? Ui.Theme.Text : Ui.Theme.TextDim,
-            FontFamily = Ui.Theme.UiFont,
+            Foreground = entry.SetUp ? Hikari.Theme.Text : Hikari.Theme.TextDim,
+            FontFamily = Hikari.Theme.UiFont,
             FontSize = 13,
             FontWeight = entry.SetUp ? FontWeight.SemiBold : FontWeight.Normal,
             VerticalAlignment = VerticalAlignment.Center,
@@ -152,18 +152,18 @@ public sealed class LauncherRow : Border
             ? new TextBlock
             {
                 Text = entry.Path,
-                Foreground = Ui.Theme.TextFaint,
-                FontFamily = Ui.Theme.MonoFont,
-                FontSize = Ui.Theme.SmallFontSize,
+                Foreground = Hikari.Theme.TextFaint,
+                FontFamily = Hikari.Theme.MonoFont,
+                FontSize = Hikari.Theme.SmallFontSize,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.LeadingCharacterEllipsis,
             }
             : new TextBlock
             {
-                Inlines = [new Run("Add its installation in "), new Run("Settings…") { Foreground = Ui.Theme.Selection }],
-                Foreground = Ui.Theme.TextFaint,
-                FontFamily = Ui.Theme.UiFont,
-                FontSize = Ui.Theme.FontSize,
+                Inlines = [new Run("Add its installation in "), new Run("Settings…") { Foreground = Hikari.Theme.Selection }],
+                Foreground = Hikari.Theme.TextFaint,
+                FontFamily = Hikari.Theme.UiFont,
+                FontSize = Hikari.Theme.FontSize,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
             };
@@ -180,7 +180,7 @@ public sealed class LauncherRow : Border
                 Width = 30,
                 Height = 26,
                 VerticalAlignment = VerticalAlignment.Center,
-                CornerRadius = Ui.Theme.InnerCorner,
+                CornerRadius = Hikari.Theme.InnerCorner,
                 Focusable = true,
             };
             WorldButton.Click += (_, e) =>
@@ -249,7 +249,7 @@ public sealed class LauncherRow : Border
         RefreshBackground();
     }
 
-    private void RefreshBackground() => Background = Lit ? Ui.Theme.HoverBg : Brushes.Transparent;
+    private void RefreshBackground() => Background = Lit ? Hikari.Theme.HoverBg : Brushes.Transparent;
 
     protected override void OnKeyDown(KeyEventArgs e)
     {

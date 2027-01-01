@@ -3,10 +3,10 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Hikari;
 using FiveFury.Rpf;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Tests;
 
@@ -181,8 +181,8 @@ public sealed class SearchViewTests : ExplorerTestBase
         window.MouseDown(at, MouseButton.Left, RawInputModifiers.None);
         window.MouseUp(at, MouseButton.Left, RawInputModifiers.None);
         TestWait.Settle();
-        var menu = Assert.IsType<Views.Controls.RetroMenu>(navigation.ScopeMenu);
-        var items = menu.Items.OfType<Views.Controls.RetroMenuItem>().ToArray();
+        var menu = Assert.IsType<Hikari.RetroMenu>(navigation.ScopeMenu);
+        var items = menu.Items.OfType<Hikari.RetroMenuItem>().ToArray();
         // The names only, with icons; what each covers is a tooltip.
         Assert.Equal(["Folder", "This RPF", "Whole game"], items.Select(item => item.Text));
         Assert.Equal(["folder", "package", "house"], items.Select(item => item.IconName));

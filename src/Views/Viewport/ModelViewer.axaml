@@ -1,27 +1,26 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:h="using:Hikari"
              xmlns:v="using:HikariHopper.Views"
-             xmlns:c="using:HikariHopper.Views.Controls"
-             xmlns:ui="using:HikariHopper.Ui"
              x:Class="HikariHopper.Views.ModelViewer"
              Focusable="True"
-             FontFamily="{x:Static ui:Theme.UiFont}"
-             FontSize="{x:Static ui:Theme.FontSize}"
-             Foreground="{x:Static ui:Theme.Text}">
+             FontFamily="{x:Static h:Theme.UiFont}"
+             FontSize="{x:Static h:Theme.FontSize}"
+             Foreground="{x:Static h:Theme.Text}">
   <!-- A 3D file, to look at: the 3D viewport, with what is drawn over the model at its top, its parts on the right, and
        the footer: for a drawable its level of detail and counts, what the content holds or lacks, the camera, and the
        time of day. It is a part of the page of the file's own tab (ModelPage), which has the viewport and the footer. -->
-  <Panel Background="{x:Static ui:Theme.AppBg}">
+  <Panel Background="{x:Static h:Theme.AppBg}">
     <DockPanel>
       <!-- The footer. On the left, for a drawable: its level of detail, which opens a list of them upward, and the
            counts of what is drawn, behind a button. Then the status line. On the right: how fast the camera flies,
            while it does; whether it orbits or flies; and, for a drawable, the time of day it is lit at. -->
-      <Panel Name="Footer" DockPanel.Dock="Bottom" Height="{x:Static ui:Theme.ExplorerStatusHeight}">
+      <Panel Name="Footer" DockPanel.Dock="Bottom" Height="{x:Static h:Theme.ExplorerStatusHeight}">
         <Panel.Styles>
           <!-- The footer's wells and the buttons in them, as the texture viewer's toolbar's. -->
           <Style Selector="Border.well">
-            <Setter Property="Background" Value="{x:Static ui:Theme.InsetBg}" />
-            <Setter Property="CornerRadius" Value="{x:Static ui:Theme.ControlCorner}" />
+            <Setter Property="Background" Value="{x:Static h:Theme.InsetBg}" />
+            <Setter Property="CornerRadius" Value="{x:Static h:Theme.ControlCorner}" />
             <Setter Property="Padding" Value="2" />
             <Setter Property="VerticalAlignment" Value="Center" />
           </Style>
@@ -29,40 +28,40 @@
             <Setter Property="Orientation" Value="Horizontal" />
             <Setter Property="Spacing" Value="2" />
           </Style>
-          <Style Selector="c|ChromeToolButton.tool">
+          <Style Selector="h|ChromeToolButton.tool">
             <Setter Property="Height" Value="20" />
             <Setter Property="Width" Value="26" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Bordered" Value="False" />
             <Setter Property="InWell" Value="True" />
-            <Setter Property="CornerRadius" Value="{x:Static ui:Theme.InnerCorner}" />
+            <Setter Property="CornerRadius" Value="{x:Static h:Theme.InnerCorner}" />
             <Setter Property="IconSize" Value="14" />
             <Setter Property="IconThickness" Value="1.5" />
           </Style>
-          <Style Selector="c|LucideIcon.stat">
+          <Style Selector="h|LucideIcon.stat">
             <Setter Property="Width" Value="11" />
             <Setter Property="Height" Value="11" />
             <Setter Property="Weight" Value="1.7" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Stroke" Value="{x:Static ui:Theme.TextFaint}" />
+            <Setter Property="Stroke" Value="{x:Static h:Theme.TextFaint}" />
           </Style>
           <Style Selector="TextBlock.count">
-            <Setter Property="FontFamily" Value="{x:Static ui:Theme.MonoFont}" />
-            <Setter Property="FontSize" Value="{x:Static ui:Theme.SmallFontSize}" />
+            <Setter Property="FontFamily" Value="{x:Static h:Theme.MonoFont}" />
+            <Setter Property="FontSize" Value="{x:Static h:Theme.SmallFontSize}" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Foreground" Value="{x:Static ui:Theme.TextRow}" />
+            <Setter Property="Foreground" Value="{x:Static h:Theme.TextRow}" />
           </Style>
           <Style Selector="TextBlock.unit">
-            <Setter Property="FontFamily" Value="{x:Static ui:Theme.MonoFont}" />
-            <Setter Property="FontSize" Value="{x:Static ui:Theme.SmallFontSize}" />
+            <Setter Property="FontFamily" Value="{x:Static h:Theme.MonoFont}" />
+            <Setter Property="FontSize" Value="{x:Static h:Theme.SmallFontSize}" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Foreground" Value="{x:Static ui:Theme.TextFaint}" />
+            <Setter Property="Foreground" Value="{x:Static h:Theme.TextFaint}" />
           </Style>
           <Style Selector="TextBlock.status">
-            <Setter Property="FontFamily" Value="{x:Static ui:Theme.MonoFont}" />
-            <Setter Property="FontSize" Value="{x:Static ui:Theme.SmallFontSize}" />
+            <Setter Property="FontFamily" Value="{x:Static h:Theme.MonoFont}" />
+            <Setter Property="FontSize" Value="{x:Static h:Theme.SmallFontSize}" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Foreground" Value="{x:Static ui:Theme.TextDim}" />
+            <Setter Property="Foreground" Value="{x:Static h:Theme.TextDim}" />
           </Style>
         </Panel.Styles>
         <DockPanel Margin="8,0">
@@ -70,62 +69,62 @@
             <!-- The tab's keys. -->
             <StackPanel Name="Hints" Orientation="Horizontal" Spacing="14" Margin="0,0,6,0" VerticalAlignment="Center" />
             <StackPanel Name="SpeedStat" Orientation="Horizontal" Spacing="5" Background="Transparent" IsVisible="False">
-              <c:LucideIcon Classes="stat" IconName="gauge" />
+              <h:LucideIcon Classes="stat" IconName="gauge" />
               <TextBlock Name="SpeedText" Classes="status" />
             </StackPanel>
-            <c:SegmentedSwitch Name="CameraSwitch" Height="{x:Static ui:Theme.ModelFooterControlHeight}" VerticalAlignment="Center" />
+            <h:SegmentedSwitch Name="CameraSwitch" Height="{x:Static h:Theme.ModelFooterControlHeight}" VerticalAlignment="Center" />
             <!-- The time of day the model is lit at, on a small dial of the day, which opens the dial above it. -->
             <Border Name="TimeWell" Classes="well" IsVisible="False">
               <Panel>
-                <c:ChromeToolButton Name="TimeButton" Classes="tool" Width="80" Padding="14,0,10,0"
+                <h:ChromeToolButton Name="TimeButton" Classes="tool" Width="80" Padding="14,0,10,0"
                                     AutomationProperties.Name="Time of day" />
                 <v:TimeDial Name="TimeGlyph" Compact="True" Width="13" Height="13" Margin="8,0,0,0" Focusable="False"
                             HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" />
-                <c:LucideIcon IconName="chevron-up" Width="9" Height="9" Margin="0,0,8,0" Weight="1.6"
+                <h:LucideIcon IconName="chevron-up" Width="9" Height="9" Margin="0,0,8,0" Weight="1.6"
                               HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False"
-                              Stroke="{x:Static ui:Theme.TextDim}" />
+                              Stroke="{x:Static h:Theme.TextDim}" />
               </Panel>
             </Border>
           </StackPanel>
           <StackPanel Name="ModelTools" DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8" IsVisible="False">
             <!-- The level shown, led by a layers glyph as Paint is by its colours, with its triangles; a list of the four
                  above it, or the one level as plain text. -->
-            <Border Name="LodWell" Height="{x:Static ui:Theme.ModelFooterControlHeight}" Padding="8,0,8,0"
-                    VerticalAlignment="Center" Background="{x:Static ui:Theme.InsetBg}"
-                    CornerRadius="{x:Static ui:Theme.ControlCorner}" Focusable="True"
+            <Border Name="LodWell" Height="{x:Static h:Theme.ModelFooterControlHeight}" Padding="8,0,8,0"
+                    VerticalAlignment="Center" Background="{x:Static h:Theme.InsetBg}"
+                    CornerRadius="{x:Static h:Theme.ControlCorner}" Focusable="True"
                     AutomationProperties.Name="Level of detail">
               <StackPanel Orientation="Horizontal" Spacing="7">
-                <c:LucideIcon Name="LodGlyph" IconName="layers" Width="14" Height="14" Weight="1.6" VerticalAlignment="Center"
-                              Stroke="{x:Static ui:Theme.TextRow}" />
-                <TextBlock Name="LodText" Foreground="{x:Static ui:Theme.Text}" FontFamily="{x:Static ui:Theme.UiFont}"
-                           FontSize="{x:Static ui:Theme.FontSize}" VerticalAlignment="Center" />
+                <h:LucideIcon Name="LodGlyph" IconName="layers" Width="14" Height="14" Weight="1.6" VerticalAlignment="Center"
+                              Stroke="{x:Static h:Theme.TextRow}" />
+                <TextBlock Name="LodText" Foreground="{x:Static h:Theme.Text}" FontFamily="{x:Static h:Theme.UiFont}"
+                           FontSize="{x:Static h:Theme.FontSize}" VerticalAlignment="Center" />
                 <TextBlock Name="LodCount" Classes="unit" VerticalAlignment="Center" />
-                <c:LucideIcon Name="LodCaret" IconName="chevron-up" Width="9" Height="9" Margin="1,0,0,0"
-                              Weight="1.6" VerticalAlignment="Center" Stroke="{x:Static ui:Theme.TextDim}" />
+                <h:LucideIcon Name="LodCaret" IconName="chevron-up" Width="9" Height="9" Margin="1,0,0,0"
+                              Weight="1.6" VerticalAlignment="Center" Stroke="{x:Static h:Theme.TextDim}" />
               </StackPanel>
             </Border>
             <!-- A vehicle's paint, the game's colours for it: its primary over its secondary, which opens the paint above. -->
-            <Border Name="PaintWell" Height="{x:Static ui:Theme.ModelFooterControlHeight}" Padding="8,0,8,0" IsVisible="False"
-                    VerticalAlignment="Center" Background="{x:Static ui:Theme.InsetBg}"
-                    CornerRadius="{x:Static ui:Theme.ControlCorner}" Focusable="True" Cursor="Hand"
+            <Border Name="PaintWell" Height="{x:Static h:Theme.ModelFooterControlHeight}" Padding="8,0,8,0" IsVisible="False"
+                    VerticalAlignment="Center" Background="{x:Static h:Theme.InsetBg}"
+                    CornerRadius="{x:Static h:Theme.ControlCorner}" Focusable="True" Cursor="Hand"
                     AutomationProperties.Name="Paint">
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <Border CornerRadius="{x:Static ui:Theme.InnerCorner}" ClipToBounds="True" VerticalAlignment="Center"
+                <Border CornerRadius="{x:Static h:Theme.InnerCorner}" ClipToBounds="True" VerticalAlignment="Center"
                         BorderBrush="#2EFFFFFF" BorderThickness="1">
                   <Grid RowDefinitions="*,*" Width="14" Height="14">
                     <Border Name="PaintChipPrimary" Background="#969696" />
                     <Border Name="PaintChipSecondary" Grid.Row="1" Background="#969696" />
                   </Grid>
                 </Border>
-                <TextBlock Text="Paint" Foreground="{x:Static ui:Theme.Text}" FontSize="{x:Static ui:Theme.FontSize}" VerticalAlignment="Center" />
-                <c:LucideIcon IconName="chevron-up" Width="9" Height="9" Weight="1.6" VerticalAlignment="Center"
-                              Stroke="{x:Static ui:Theme.TextDim}" />
+                <TextBlock Text="Paint" Foreground="{x:Static h:Theme.Text}" FontSize="{x:Static h:Theme.FontSize}" VerticalAlignment="Center" />
+                <h:LucideIcon IconName="chevron-up" Width="9" Height="9" Weight="1.6" VerticalAlignment="Center"
+                              Stroke="{x:Static h:Theme.TextDim}" />
               </StackPanel>
             </Border>
-            <Border Width="1" Height="14" VerticalAlignment="Center" Background="{x:Static ui:Theme.Border}" />
+            <Border Width="1" Height="14" VerticalAlignment="Center" Background="{x:Static h:Theme.Border}" />
             <Border Classes="well">
               <StackPanel>
-                <c:ChromeToolButton Name="StatsButton" Classes="tool" IconKind="stats" AutomationProperties.Name="Mesh counts" />
+                <h:ChromeToolButton Name="StatsButton" Classes="tool" IconKind="stats" AutomationProperties.Name="Mesh counts" />
               </StackPanel>
             </Border>
             <!-- What is drawn: its triangles, vertices and edges, while the counts are on. -->
@@ -145,7 +144,7 @@
             </StackPanel>
           </StackPanel>
           <TextBlock Name="StatusText" Classes="status" Margin="12,0,8,0"
-                     Foreground="{x:Static ui:Theme.TextFaint}" TextTrimming="CharacterEllipsis" />
+                     Foreground="{x:Static h:Theme.TextFaint}" TextTrimming="CharacterEllipsis" />
         </DockPanel>
       </Panel>
 
@@ -156,9 +155,9 @@
         <v:DetailsPanel Name="Details" HorizontalAlignment="Left" />
       </Border>
       <!-- Its edge, while it's open: dragged, it resizes the panel. -->
-      <Panel Name="PartsHandle" DockPanel.Dock="Right" Width="{x:Static ui:Theme.PartsEdgeWidth}" IsVisible="False"
-             Background="{x:Static ui:Theme.AppBg}" Cursor="SizeWestEast">
-        <Border Width="1" HorizontalAlignment="Left" Background="{x:Static ui:Theme.BorderHard}" />
+      <Panel Name="PartsHandle" DockPanel.Dock="Right" Width="{x:Static h:Theme.PartsEdgeWidth}" IsVisible="False"
+             Background="{x:Static h:Theme.AppBg}" Cursor="SizeWestEast">
+        <Border Width="1" HorizontalAlignment="Left" Background="{x:Static h:Theme.BorderHard}" />
       </Panel>
 
       <!-- The 3D view, unless the page has it. -->
@@ -170,9 +169,9 @@
       <!-- The overlay toggles, joined into one rounded row with no panel behind them, as Blender's viewport
            buttons are: each a solid segment, the accent when on, its glyph faded when the model has nothing to
            show (its tooltip says so). -->
-      <Border Name="ToolStrip" TextElement.Foreground="{x:Static ui:Theme.Text}">
+      <Border Name="ToolStrip" TextElement.Foreground="{x:Static h:Theme.Text}">
         <Border.Styles>
-          <Style Selector="c|ChromeToolButton.tool">
+          <Style Selector="h|ChromeToolButton.tool">
             <Setter Property="Width" Value="30" />
             <Setter Property="Height" Value="26" />
             <Setter Property="Bordered" Value="False" />
@@ -183,14 +182,14 @@
             <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
           </Style>
         </Border.Styles>
-        <c:RoundedClip Radius="{x:Static ui:Theme.ControlRadius}">
-          <StackPanel Orientation="Horizontal" Spacing="1" Background="{x:Static ui:Theme.BorderHard}">
-            <c:ChromeToolButton Name="ShadowsButton" Classes="tool" IconKind="shadows" AutomationProperties.Name="Shadows" />
-            <c:ChromeToolButton Name="SkeletonButton" Classes="tool" IconKind="skeleton" AutomationProperties.Name="Skeleton" />
-            <c:ChromeToolButton Name="SolidButton" Classes="tool" IconKind="collision" AutomationProperties.Name="Collision" />
-            <c:ChromeToolButton Name="LightsButton" Classes="tool" IconKind="lights" AutomationProperties.Name="Lights" />
+        <h:RoundedClip Radius="{x:Static h:Theme.ControlRadius}">
+          <StackPanel Orientation="Horizontal" Spacing="1" Background="{x:Static h:Theme.BorderHard}">
+            <h:ChromeToolButton Name="ShadowsButton" Classes="tool" IconKind="shadows" AutomationProperties.Name="Shadows" />
+            <h:ChromeToolButton Name="SkeletonButton" Classes="tool" IconKind="skeleton" AutomationProperties.Name="Skeleton" />
+            <h:ChromeToolButton Name="SolidButton" Classes="tool" IconKind="collision" AutomationProperties.Name="Collision" />
+            <h:ChromeToolButton Name="LightsButton" Classes="tool" IconKind="lights" AutomationProperties.Name="Lights" />
           </StackPanel>
-        </c:RoundedClip>
+        </h:RoundedClip>
       </Border>
       <!-- The world's axes as the camera sees them, at the view's top right, beside the arrow: an axis clicked looks along it. -->
       <v:AxesGizmo Name="Gizmo" />

@@ -1,9 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:HikariHopper.ViewModels"
+             xmlns:h="using:Hikari"
              xmlns:v="using:HikariHopper.Views"
-             xmlns:c="using:HikariHopper.Views.Controls"
-             xmlns:ui="using:HikariHopper.Ui"
              x:Class="HikariHopper.Views.WorkspaceView"
              x:DataType="vm:ExplorerViewModel">
   <!-- Port of WorkspaceView.qml: navigation bar, the folders | entries split, and the status bar,
@@ -18,12 +17,12 @@
     <ContentControl Name="WorldHost" IsVisible="False" />
     <Grid Name="Split" Margin="{x:Static v:WorkspaceView.PanelMargin}" ColumnDefinitions="238,8,*">
       <Border Name="FoldersFrame" Grid.Column="0" ClipToBounds="True"
-              CornerRadius="{x:Static ui:Theme.PanelCorner}" Background="{x:Static ui:Theme.SidebarBg}">
+              CornerRadius="{x:Static h:Theme.PanelCorner}" Background="{x:Static h:Theme.SidebarBg}">
         <v:FolderPanel Name="Folders" />
       </Border>
-      <c:SplitViewHandle Name="Handle" Grid.Column="1" Margin="0" ShowsLineAtRest="False" />
+      <h:SplitViewHandle Name="Handle" Grid.Column="1" Margin="0" ShowsLineAtRest="False" />
       <Border Name="EntriesFrame" Grid.Column="2" ClipToBounds="True"
-              CornerRadius="{x:Static ui:Theme.PanelCorner}" Background="{x:Static ui:Theme.PanelBg}">
+              CornerRadius="{x:Static h:Theme.PanelCorner}" Background="{x:Static h:Theme.PanelBg}">
         <Panel Name="EntriesArea">
           <ContentControl Name="EntriesHost" />
           <v:ExternalFileDropArea Name="DropArea" />

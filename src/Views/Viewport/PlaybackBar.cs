@@ -6,8 +6,8 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Hikari;
 using HikariHopper.Rendering.Animation;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -23,7 +23,7 @@ internal sealed class PlaybackBar : Border
     /// <summary>The speeds it plays at, one as the game does.</summary>
     internal static readonly float[] Speeds = [.25f, .5f, 1, 2];
 
-    private readonly TextBlock now = Mono(Ui.Theme.Text), length = Mono(Ui.Theme.TextFaint);
+    private readonly TextBlock now = Mono(Hikari.Theme.Text), length = Mono(Hikari.Theme.TextFaint);
     private readonly ChromeToolButton speed;
     private ModelMotion? motion;
     private DropdownWindow? speeds;
@@ -32,19 +32,19 @@ internal sealed class PlaybackBar : Border
     public PlaybackBar()
     {
         Height = 38;
-        Background = Ui.Theme.SidebarBg;
+        Background = Hikari.Theme.SidebarBg;
         CornerRadius = new CornerRadius(7);
         Padding = new Thickness(8, 0);
-        PlayButton = new ChromeToolButton { Width = 24, Height = 24, IconSize = 13, IconThickness = 2, Primary = true, Bordered = false, CornerRadius = Ui.Theme.InnerCorner };
+        PlayButton = new ChromeToolButton { Width = 24, Height = 24, IconSize = 13, IconThickness = 2, Primary = true, Bordered = false, CornerRadius = Hikari.Theme.InnerCorner };
         PlayButton.Click += (_, _) => Toggle();
-        LoopButton = new ChromeToolButton { Width = 24, Height = 24, IconSize = 13, IconKind = "loop", InWell = true, Bordered = false, CornerRadius = Ui.Theme.InnerCorner };
+        LoopButton = new ChromeToolButton { Width = 24, Height = 24, IconSize = 13, IconKind = "loop", InWell = true, Bordered = false, CornerRadius = Hikari.Theme.InnerCorner };
         LoopButton.Click += (_, _) =>
         {
             if (motion is not null)
                 motion.Loops = !motion.Loops;
             Refresh();
         };
-        speed = new ChromeToolButton { Width = 40, Height = 24, FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Bordered = false, Foreground = Ui.Theme.Text, CornerRadius = Ui.Theme.InnerCorner };
+        speed = new ChromeToolButton { Width = 40, Height = 24, FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, Bordered = false, Foreground = Hikari.Theme.Text, CornerRadius = Hikari.Theme.InnerCorner };
         speed.Click += (_, _) => ToggleSpeeds();
         AutomationProperties.SetName(LoopButton, "Loop");
         AutomationProperties.SetName(speed, "Speed");
@@ -102,9 +102,9 @@ internal sealed class PlaybackBar : Border
     }
 
     private static double Width(string text) =>
-        new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(Ui.Theme.MonoFont), Ui.Theme.SmallFontSize, null).Width;
+        new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(Hikari.Theme.MonoFont), Hikari.Theme.SmallFontSize, null).Width;
 
-    private static TextBlock Mono(IBrush ink) => new() { FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Foreground = ink, TextAlignment = TextAlignment.Right };
+    private static TextBlock Mono(IBrush ink) => new() { FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, Foreground = ink, TextAlignment = TextAlignment.Right };
 
     /// <summary>Plays or pauses.</summary>
     public void Toggle()
@@ -153,7 +153,7 @@ internal sealed class PlaybackBar : Border
             return;
         }
         // The press that just closed it, by taking the keyboard from it, doesn't open it again.
-        if (motion is null || Ui.MotionClock.Since(speedsClosedAt).TotalMilliseconds < 400)
+        if (motion is null || Hikari.MotionClock.Since(speedsClosedAt).TotalMilliseconds < 400)
             return;
         var rows = new StackPanel { MinWidth = 64 };
         foreach (float each in Speeds.Reverse())
@@ -164,7 +164,7 @@ internal sealed class PlaybackBar : Border
         }
         speeds = DropdownWindow.OpenAbove(speed, new ChoiceFrame(rows), 10, right: true);
         if (speeds is not null)
-            speeds.Closed += (_, _) => (speeds, speedsClosedAt) = (null, Ui.MotionClock.Timestamp);
+            speeds.Closed += (_, _) => (speeds, speedsClosedAt) = (null, Hikari.MotionClock.Timestamp);
     }
 
     /// <summary>Closes what it has open, with the viewer.</summary>
@@ -178,7 +178,7 @@ internal sealed class PlaybackTrack : Control
     private const double Apart = 7;
     private const double Bar = 18, Head = 3;
 
-    private static readonly IBrush Fill = new SolidColorBrush(Ui.Theme.Selection.Color, .18);
+    private static readonly IBrush Fill = new SolidColorBrush(Hikari.Theme.Selection.Color, .18);
 
     private float duration, time;
 
@@ -238,15 +238,15 @@ internal sealed class PlaybackTrack : Control
         // The whole of it takes the pointer, not only what is drawn.
         context.FillRectangle(Brushes.Transparent, new Rect(size));
         double top = Math.Round((size.Height - Bar) / 2), at = At(time), pixel = 1 / Scale;
-        var bar = new RoundedRect(new Rect(0, top, size.Width, Bar), Ui.Theme.InnerCorner);
-        context.DrawRectangle(Ui.Theme.InsetBg, null, bar);
+        var bar = new RoundedRect(new Rect(0, top, size.Width, Bar), Hikari.Theme.InnerCorner);
+        context.DrawRectangle(Hikari.Theme.InsetBg, null, bar);
         using (context.PushClip(bar))
             context.FillRectangle(Fill, new Rect(0, top, at, Bar));
         if (duration > 0)
             for (int step = Step(duration, size.Width), second = step; second < duration; second += step)
-                context.FillRectangle(Ui.Theme.TextFaint, new Rect(At(second), top + Bar - 5, pixel, 5));
+                context.FillRectangle(Hikari.Theme.TextFaint, new Rect(At(second), top + Bar - 5, pixel, 5));
         double left = Math.Clamp(at - Head / 2, 0, Math.Max(0, size.Width - Head));
-        context.DrawRectangle(Ui.Theme.Selection, null, new Rect(left, 0, Head, size.Height), 1.5, 1.5);
+        context.DrawRectangle(Hikari.Theme.Selection, null, new Rect(left, 0, Head, size.Height), 1.5, 1.5);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)

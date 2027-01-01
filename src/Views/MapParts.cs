@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Layout;
+using Hikari;
 using HikariHopper.Core;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -13,7 +13,7 @@ internal static class MapParts
     {
         var box = new SquareCheckBox { Text = exact ? flag.Exact : flag.Name, Height = 26, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch };
         if (exact)
-            (box.FontFamily, box.FontSize) = (Ui.Theme.MonoFont, Ui.Theme.SmallFontSize);
+            (box.FontFamily, box.FontSize) = (Hikari.Theme.MonoFont, Hikari.Theme.SmallFontSize);
         if (flag.Tip.Length > 0)
             ThemedToolTip.Set(box, flag.Tip);
         return box;

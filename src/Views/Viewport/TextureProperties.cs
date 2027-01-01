@@ -6,9 +6,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -28,8 +28,8 @@ internal sealed class TextureProperties : DetailProperties
 
     private readonly TextureViewerViewModel textures;
     private readonly Image image = new() { Stretch = Stretch.Uniform };
-    private readonly TextBlock size = Line(Ui.Theme.TextRow, Ui.Theme.MonoFont), bytes = Note();
-    private readonly TextBlock format = Line(Ui.Theme.TextRow, Ui.Theme.MonoFont), mips = Note();
+    private readonly TextBlock size = Line(Hikari.Theme.TextRow, Hikari.Theme.MonoFont), bytes = Note();
+    private readonly TextBlock format = Line(Hikari.Theme.TextRow, Hikari.Theme.MonoFont), mips = Note();
     private readonly StackPanel uses = new();
     private readonly Border actions;
 
@@ -39,7 +39,7 @@ internal sealed class TextureProperties : DetailProperties
         Icon.IconName = "image";
         var picture = new Border
         {
-            Height = PictureHeight, Margin = new Thickness(0, 2, 0, 4), CornerRadius = Ui.Theme.ControlCorner, ClipToBounds = true, Cursor = new Cursor(StandardCursorType.Hand),
+            Height = PictureHeight, Margin = new Thickness(0, 2, 0, 4), CornerRadius = Hikari.Theme.ControlCorner, ClipToBounds = true, Cursor = new Cursor(StandardCursorType.Hand),
             Child = new Panel { Children = { new TextureCheckerboard { CellSize = 10 }, image } },
         };
         AutomationProperties.SetName(picture, "Open large");
@@ -51,7 +51,7 @@ internal sealed class TextureProperties : DetailProperties
         RemoveButton = Button("remove", "Remove", () => ToolRequested?.Invoke(TextureTool.Remove));
         actions = new Border
         {
-            Height = 32, Padding = new Thickness(2), Margin = new Thickness(0, 6, 0, 0), CornerRadius = Ui.Theme.ControlCorner, Background = Ui.Theme.InsetBg,
+            Height = 32, Padding = new Thickness(2), Margin = new Thickness(0, 6, 0, 0), CornerRadius = Hikari.Theme.ControlCorner, Background = Hikari.Theme.InsetBg,
             Child = new Avalonia.Controls.Primitives.UniformGrid { Rows = 1 },
         };
         Fill([
@@ -104,14 +104,14 @@ internal sealed class TextureProperties : DetailProperties
         uses.Children.Clear();
         if (found.Count == 0)
         {
-            TextBlock nothing = Line(Ui.Theme.TextFaint, Ui.Theme.UiFont);
+            TextBlock nothing = Line(Hikari.Theme.TextFaint, Hikari.Theme.UiFont);
             nothing.Text = "Nothing on the model";
             uses.Children.Add(Lead("boxes", "Used by", nothing).Row);
         }
         for (int i = 0; i < Math.Min(found.Count, MostUses); i++)
         {
             TextureUse use = found[i];
-            TextBlock shader = Line(Ui.Theme.Accent, Ui.Theme.UiFont), role = Note();
+            TextBlock shader = Line(Hikari.Theme.Accent, Hikari.Theme.UiFont), role = Note();
             (shader.Text, role.Text) = (use.Shader, use.Role);
             shader.Background = Brushes.Transparent;
             shader.HorizontalAlignment = HorizontalAlignment.Left;
@@ -124,7 +124,7 @@ internal sealed class TextureProperties : DetailProperties
         }
         if (found.Count > MostUses)
         {
-            TextBlock more = Line(Ui.Theme.TextFaint, Ui.Theme.UiFont);
+            TextBlock more = Line(Hikari.Theme.TextFaint, Hikari.Theme.UiFont);
             more.Text = string.Create(CultureInfo.InvariantCulture, $"and {found.Count - MostUses:N0} more");
             uses.Children.Add(Lead("", "", more).Row);
         }
@@ -167,7 +167,7 @@ internal sealed class TextureProperties : DetailProperties
         RemoveButton.IsEnabled = textures.CanRemove;
     }
 
-    private static TextBlock Note() => Line(Ui.Theme.TextFaint, Ui.Theme.MonoFont, size: Ui.Theme.SmallFontSize);
+    private static TextBlock Note() => Line(Hikari.Theme.TextFaint, Hikari.Theme.MonoFont, size: Hikari.Theme.SmallFontSize);
 
     private static DockPanel With(Control value, TextBlock note)
     {
@@ -181,7 +181,7 @@ internal sealed class TextureProperties : DetailProperties
     {
         var button = new ChromeToolButton
         {
-            Bordered = false, InWell = true, CornerRadius = Ui.Theme.InnerCorner, IconKind = icon, IconSize = 14, IconThickness = 1.5, Focusable = false,
+            Bordered = false, InWell = true, CornerRadius = Hikari.Theme.InnerCorner, IconKind = icon, IconSize = 14, IconThickness = 1.5, Focusable = false,
             HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
         };
         ThemedToolTip.Set(button, says);

@@ -74,8 +74,8 @@ internal sealed partial class WorldView
         dialSays = says;
         var label = new Border
         {
-            Background = Ui.Theme.InsetBg, BorderBrush = Ui.Theme.BorderHard, BorderThickness = new Thickness(1), CornerRadius = Ui.Theme.ControlCorner,
-            Padding = new Thickness(9, 4), Child = new TextBlock { Text = says.Item1, FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.Text },
+            Background = Hikari.Theme.InsetBg, BorderBrush = Hikari.Theme.BorderHard, BorderThickness = new Thickness(1), CornerRadius = Hikari.Theme.ControlCorner,
+            Padding = new Thickness(9, 4), Child = new TextBlock { Text = says.Item1, FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.FontSize, Foreground = Hikari.Theme.Text },
         };
         // The world is behind it, not a window's flat colour.
         TextOptions.SetTextRenderingMode(label, TextRenderingMode.Antialias);

@@ -154,7 +154,7 @@ public sealed class PartsPanelTests
         Assert.Equal([panel.Rows[1].Node], panel.Selection);
         Assert.NotNull(panel.Menu);
         // Its groups are parted as the app's other menus are.
-        Assert.Equal(1, panel.Menu.GetVisualDescendants().OfType<Views.Controls.RetroMenuSeparator>().Count());
+        Assert.Equal(1, panel.Menu.GetVisualDescendants().OfType<Hikari.RetroMenuSeparator>().Count());
         panel.Menu.Close();
         window.MouseUp(at, MouseButton.Right);
         window.Close();
@@ -188,15 +188,15 @@ public sealed class PartsPanelTests
             TestWait.Pump(100);
             panel.Select(panel.Rows[1].Node);
             panel.Select(panel.Rows[2].Node, KeyModifiers.Control);
-            Views.Controls.MenuRowItem Item(string text)
+            Hikari.MenuRowItem Item(string text)
             {
                 panel.OpenMenu(panel, new Point(20, 40));
                 Assert.NotNull(panel.Menu);
-                return panel.Menu.GetVisualDescendants().OfType<Views.Controls.MenuRowItem>().Single(item => item.Text == text);
+                return panel.Menu.GetVisualDescendants().OfType<Hikari.MenuRowItem>().Single(item => item.Text == text);
             }
             panel.OpenMenu(panel, new Point(20, 40));
             Assert.Equal(["Show only", "Hide", "Show all", "Frame", "Copy names"],
-                panel.Menu!.GetVisualDescendants().OfType<Views.Controls.MenuRowItem>().Select(item => item.Text));
+                panel.Menu!.GetVisualDescendants().OfType<Hikari.MenuRowItem>().Select(item => item.Text));
 
             Item("Hide").Trigger();
             Assert.Null(panel.Menu);

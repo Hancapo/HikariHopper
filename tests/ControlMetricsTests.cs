@@ -11,10 +11,10 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Hikari;
 using HikariHopper.Infrastructure;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
-using T = HikariHopper.Ui.Theme;
+using T = Hikari.Theme;
 using HikariHopper.Games.Gta5;
 
 namespace HikariHopper.Tests;

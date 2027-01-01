@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Hikari;
 
 namespace HikariHopper.Views;
 
@@ -121,12 +122,12 @@ public sealed class ListHighlightTracker
         peakVelocity = a * tp + velocity;
         peakDistance = 0.5 * a * tp * tp + velocity * tp;
         totalTime = tp + peakVelocity / decel;
-        started = Ui.MotionClock.Timestamp;
+        started = Hikari.MotionClock.Timestamp;
         if (!timer.IsEnabled)
             timer.Start();
     }
 
-    private double Elapsed => Ui.MotionClock.Since(started).TotalSeconds;
+    private double Elapsed => Hikari.MotionClock.Since(started).TotalSeconds;
 
     private double CurrentVelocity()
     {

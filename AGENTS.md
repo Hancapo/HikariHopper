@@ -4,7 +4,7 @@ A Windows desktop tool for modders, in C# with Avalonia. It should feel like a n
 
 ## Before any UI work
 
-1. **Look at what there is.** `src/HikariUI` holds the theme and every control and layout. See them all, live:
+1. **Look at what there is.** `src/Hikari.Avalonia` holds the theme and every control and layout. See them all, live:
 
    ```powershell
    dotnet run --project tools/ControlGallery -c Release
@@ -36,12 +36,14 @@ A Windows desktop tool for modders, in C# with Avalonia. It should feel like a n
 | A menu | `RetroMenu` |
 | An icon | `LucideIcon`, by name |
 
+All of it is in one namespace: `using Hikari;` in C#, `xmlns:h="using:Hikari"` in XAML. In C#, write `Hikari.Theme` in full: `Theme` alone is a property every control has.
+
 Avalonia's own `Button`, `TextBox`, `ComboBox` and the like aren't used directly.
 
 ## The look
 
 - **Wells and raised segments.** What is typed in or chosen from is sunken (`InsetBg`); what is pressed is raised (`ChromeRaised`). A dark one-pixel seam parts things.
-- **Everything from `Ui.Theme`:** colours, fonts, sizes and corners. No literal colour, font size or radius in a view.
+- **Everything from `Hikari.Theme`:** colours, fonts, sizes and corners. No literal colour, font size or radius in a view.
 - **Colour means something.** Green is a selection or the main action, blue is what is on, red is an error or what can't be undone. Nothing is coloured to decorate.
 - **Two fonts.** Archivo for the interface; Space Mono for names, numbers, paths and keys.
 - **Dense.** Rows are 26 px, a dialog's buttons 28. Rare things are folded, and a fact is said once.
@@ -63,7 +65,7 @@ Avalonia's own `Button`, `TextBox`, `ComboBox` and the like aren't used directly
 
 ## Changing the library
 
-- `src/HikariUI` knows no game, no file and no part of the app. What needs one of those belongs in `src/Views`.
+- `src/Hikari.Avalonia` knows no game, no file and no part of the app. What needs one of those belongs in `src/Views`.
 - A new control goes in the gallery (`tools/ControlGallery/Pages`), in each of its forms; a test fails until it does.
 - Every control works from the keyboard and has an automation name.
 

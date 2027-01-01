@@ -113,7 +113,7 @@ public sealed class AxesGizmo : Control
     public override void Render(DrawingContext context)
     {
         var centre = new Point(Span / 2, Span / 2);
-        context.DrawEllipse(new ImmutableSolidColorBrush(Ui.Theme.AppBg.Color, IsPointerOver ? .8 : .55), null, centre, Span / 2 - 2, Span / 2 - 2);
+        context.DrawEllipse(new ImmutableSolidColorBrush(Hikari.Theme.AppBg.Color, IsPointerOver ? .8 : .55), null, centre, Span / 2 - 2, Span / 2 - 2);
         // Furthest first, so the nearer arms and balls are drawn over them.
         foreach (int i in Enumerable.Range(0, Axes.Length).OrderByDescending(i => Place(Axes[i].Axis).Depth))
         {
@@ -122,11 +122,11 @@ public sealed class AxesGizmo : Control
             bool front = i < 3;
             IBrush fill = front ? ink : new ImmutableSolidColorBrush(ink.Color, .45);
             context.DrawLine(new Pen(fill, front ? 2.6 : 2, lineCap: PenLineCap.Round), centre, at);
-            context.DrawEllipse(fill, i == hovered ? new Pen(Ui.Theme.Text, 1.5) : null, at, Ball, Ball);
+            context.DrawEllipse(fill, i == hovered ? new Pen(Hikari.Theme.Text, 1.5) : null, at, Ball, Ball);
             if (label.Length > 0)
             {
                 var text = new FormattedText(label, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                    new Typeface(Ui.Theme.MonoFont, FontStyle.Normal, FontWeight.Bold), 9, Ui.Theme.BorderHard);
+                    new Typeface(Hikari.Theme.MonoFont, FontStyle.Normal, FontWeight.Bold), 9, Hikari.Theme.BorderHard);
                 context.DrawText(text, new Point(at.X - text.Width / 2, at.Y - text.Height / 2));
             }
         }

@@ -2,8 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Hikari;
 using HikariHopper.Core;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -115,9 +115,9 @@ public partial class UnsavedFilesDialog : UserControl, IModalContent
         var name = new TextBlock
         {
             Text = file.Name,
-            Foreground = Ui.Theme.Text,
-            FontFamily = Ui.Theme.UiFont,
-            FontSize = Ui.Theme.FontSize,
+            Foreground = Hikari.Theme.Text,
+            FontFamily = Hikari.Theme.UiFont,
+            FontSize = Hikari.Theme.FontSize,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -125,9 +125,9 @@ public partial class UnsavedFilesDialog : UserControl, IModalContent
         {
             Text = file.Where,
             Margin = new Thickness(12, 0, 0, 0),
-            Foreground = Ui.Theme.TextFaint,
-            FontFamily = Ui.Theme.MonoFont,
-            FontSize = Ui.Theme.SmallFontSize,
+            Foreground = Hikari.Theme.TextFaint,
+            FontFamily = Hikari.Theme.MonoFont,
+            FontSize = Hikari.Theme.SmallFontSize,
             VerticalAlignment = VerticalAlignment.Center,
         };
         Grid.SetColumn(name, 2);
@@ -139,7 +139,7 @@ public partial class UnsavedFilesDialog : UserControl, IModalContent
         return new Border
         {
             Height = RowHeight,
-            BorderBrush = Ui.Theme.BorderHard,
+            BorderBrush = Hikari.Theme.BorderHard,
             BorderThickness = new Thickness(0, seam ? 1 : 0, 0, 0),
             Child = row,
         };

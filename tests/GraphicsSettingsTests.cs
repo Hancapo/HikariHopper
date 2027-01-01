@@ -135,7 +135,7 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
         Assert.Equal(2, again.ReflectionSwitch.SelectedIndex);
 
         // A side clicked.
-        void Pick(Views.Controls.SegmentedSwitch switcher, int side)
+        void Pick(Hikari.SegmentedSwitch switcher, int side)
         {
             Avalonia.Point point = Avalonia.VisualExtensions.TranslatePoint(switcher,
                 new Avalonia.Point(switcher.SideStart(side) + 6, switcher.Bounds.Height / 2), window)!.Value;

@@ -1,8 +1,8 @@
+using Hikari;
 using HikariHopper.Core;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Infrastructure;
 

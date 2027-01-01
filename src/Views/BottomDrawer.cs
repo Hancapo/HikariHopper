@@ -102,7 +102,7 @@ internal sealed class BottomDrawer : Panel
             return;
         Shown = visible;
         TopLevel? top = TopLevel.GetTopLevel(this);
-        if (!animate || top is null || !IsEffectivelyVisible || Ui.Motion.Reduced || SidePanelSlide.Duration <= TimeSpan.Zero)
+        if (!animate || top is null || !IsEffectivelyVisible || Hikari.Motion.Reduced || SidePanelSlide.Duration <= TimeSpan.Zero)
         {
             Rest();
             return;
@@ -112,12 +112,12 @@ internal sealed class BottomDrawer : Panel
         // From wherever it is now, so a slide turned round halfway goes back smoothly.
         double from = share, to = visible ? 1 : 0;
         int current = slide = ++slides;
-        long started = Ui.MotionClock.Timestamp;
+        long started = Hikari.MotionClock.Timestamp;
         void Step(TimeSpan _)
         {
             if (current != slide)
                 return;
-            double progress = Math.Min(1, Ui.MotionClock.Since(started).TotalMilliseconds / SidePanelSlide.Duration.TotalMilliseconds);
+            double progress = Math.Min(1, Hikari.MotionClock.Since(started).TotalMilliseconds / SidePanelSlide.Duration.TotalMilliseconds);
             double left = 1 - progress;
             Set(from + (to - from) * (1 - left * left * left));
             // The 3D view above draws at its new size with every step: the slide's own work would keep its frames waiting.

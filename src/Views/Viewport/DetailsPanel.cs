@@ -2,9 +2,9 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Hikari;
 using HikariHopper.Rendering;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -28,7 +28,7 @@ internal sealed class DetailsPanel : UserControl
 
     public DetailsPanel()
     {
-        Background = Ui.Theme.AppBg;
+        Background = Hikari.Theme.AppBg;
         AutomationProperties.SetName(this, "Details");
         Textures = new TexturesPanel(TextureModel);
         Switch.Margin = new Thickness(Inset, Inset, Inset, 0);

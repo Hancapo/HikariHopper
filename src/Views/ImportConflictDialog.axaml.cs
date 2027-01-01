@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.ViewModels;
 

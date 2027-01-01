@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Hikari;
 using HikariHopper.ViewModels;
 using GameCatalog = HikariHopper.Core.GameCatalog;
 using HikariHopper.Views;
@@ -228,7 +229,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.Contains("Settings", string.Concat(lone.Detail.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(run => run.Text)));
         // The title and the games, and no buttons under them: an RPF archive opens from File › Open, Settings from Edit.
         Assert.Equal(2, start.Launcher.Children.Count);
-        Assert.Empty(start.Launcher.GetVisualDescendants().OfType<Views.Controls.ChromeToolButton>());
+        Assert.Empty(start.Launcher.GetVisualDescendants().OfType<Hikari.ChromeToolButton>());
         // A screen reader has the row as a button it can invoke, named for where it leads.
         var peer = Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(lone);
         Assert.Equal(Avalonia.Automation.Peers.AutomationControlType.Button, peer.GetAutomationControlType());
@@ -266,10 +267,10 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Pump();
         LauncherRow[] rows = [.. start.Rows.Where(row => row.Entry.SetUp)];
         Assert.Equal([("Enhanced", enhanced), ("Legacy", other), ("Standard", rdr2)], rows.Select(row => (row.Entry.Title, row.Entry.Path)));
-        Assert.Equal(Gta5Game.Enhanced, ((Views.Controls.EditionMark)rows[0].Mark).Shown.Id);
-        Assert.Equal(((Avalonia.Media.ISolidColorBrush)HikariHopper.Ui.Theme.Selection).Color, ((Avalonia.Media.ISolidColorBrush)((Views.Controls.EditionMark)rows[0].Mark).Fill).Color);
-        Assert.Equal(Gta5Game.Legacy, ((Views.Controls.EditionMark)rows[1].Mark).Shown.Id);
-        Assert.Equal(Rdr2Game.Edition, ((Views.Controls.EditionMark)rows[2].Mark).Shown.Id);
+        Assert.Equal(Gta5Game.Enhanced, ((Views.EditionMark)rows[0].Mark).Shown.Id);
+        Assert.Equal(((Avalonia.Media.ISolidColorBrush)Hikari.Theme.Selection).Color, ((Avalonia.Media.ISolidColorBrush)((Views.EditionMark)rows[0].Mark).Fill).Color);
+        Assert.Equal(Gta5Game.Legacy, ((Views.EditionMark)rows[1].Mark).Shown.Id);
+        Assert.Equal(Rdr2Game.Edition, ((Views.EditionMark)rows[2].Mark).Shown.Id);
         Assert.Equal(enhanced, rows[0].Detail.Text);
 
         // Clicking a row opens it, and the explorer and its tab strip come back.
@@ -295,7 +296,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     {
         Explorer ui = OpenExplorer(openGame: false);
         MenuRow menus = ui.Find<MenuRow>();
-        Views.Controls.RetroMenuItem logs = menus.MenuFor(menus.HelpButton).Items.OfType<Views.Controls.RetroMenuItem>()
+        Hikari.RetroMenuItem logs = menus.MenuFor(menus.HelpButton).Items.OfType<Hikari.RetroMenuItem>()
             .Single(item => item.Text == "Open log folder");
         string folder = Infrastructure.AppLog.Folder;
         Func<TopLevel?, DirectoryInfo, Task> open = SettingsDialog.OpenFolder;
@@ -324,15 +325,15 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Explorer ui = OpenExplorer();
         var menus = ui.Find<MenuRow>();
         var file = menus.MenuFor(menus.FileButton);
-        var recent = file.Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text == "Open recent");
-        Views.Controls.RetroMenuItem[] Open()
+        var recent = file.Items.OfType<Hikari.RetroMenuItem>().Single(item => item.Text == "Open recent");
+        Hikari.RetroMenuItem[] Open()
         {
             menus.Toggle(menus.FileButton);
             Pump();
             Assert.True(file.IsOpen);
             recent.IsSubMenuOpen = true;
             Pump();
-            return [.. recent.Items.OfType<Views.Controls.RetroMenuItem>()];
+            return [.. recent.Items.OfType<Hikari.RetroMenuItem>()];
         }
         Assert.Equal("No recent files", Assert.Single(Open()).Text);
         menus.Toggle(menus.FileButton);
@@ -368,30 +369,30 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     {
         Explorer ui = OpenExplorer(openGame: false);
         MenuRow menus = ui.Find<MenuRow>();
-        Views.Controls.RetroMenu file = menus.MenuFor(menus.FileButton);
-        void Trigger(Views.Controls.RetroMenuItem item) => item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        Hikari.RetroMenu file = menus.MenuFor(menus.FileButton);
+        void Trigger(Hikari.RetroMenuItem item) => item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
         List<string> Shown(ItemsControl menu) => [.. menu.Items.Select(item => item switch
         {
-            Views.Controls.RetroMenuSection section => "# " + section.Text,
-            Views.Controls.RetroMenuItem entry => $"{entry.Text}|{(entry.Mark as Views.Controls.EditionMark)?.Edition}|{(entry.Dimmed ? "dim" : "")}|{entry.ShortcutText}",
+            Hikari.RetroMenuSection section => "# " + section.Text,
+            Hikari.RetroMenuItem entry => $"{entry.Text}|{(entry.Mark as Views.EditionMark)?.Edition}|{(entry.Dimmed ? "dim" : "")}|{entry.ShortcutText}",
             _ => "-",
         })];
 
         // Open game and Open, each a submenu, where the three Open items were.
         Assert.Equal(["New tab", "-", "Open game", "Open", "Open recent", "-", "Close archive or folder", "-", "Exit"],
-            file.Items.Cast<Control>().Where(item => item.IsVisible).Select(item => (item as Views.Controls.RetroMenuItem)?.Text ?? "-"));
-        Views.Controls.RetroMenuItem open = file.Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text == "Open");
+            file.Items.Cast<Control>().Where(item => item.IsVisible).Select(item => (item as Hikari.RetroMenuItem)?.Text ?? "-"));
+        Hikari.RetroMenuItem open = file.Items.OfType<Hikari.RetroMenuItem>().Single(item => item.Text == "Open");
         Assert.Equal(["Archive…|||Ctrl+Shift+O", "Folder…|||Ctrl+Shift+D"], Shown(open));
 
         // Nothing set up: each game's heading over one dimmed row, which goes to Settings.
-        Assert.Same(menus.OpenGameItem, file.Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text == "Open game"));
+        Assert.Same(menus.OpenGameItem, file.Items.OfType<Hikari.RetroMenuItem>().Single(item => item.Text == "Open game"));
         string[] remaining = [.. GameCatalog.Games.Skip(2).SelectMany(game => new[]
         {
             "# " + game.Title.ToUpperInvariant(), $"Not set up|{game.Editions[^1].Id}|dim|Settings…",
         })];
         Assert.Equal(["# GRAND THEFT AUTO V", "Not set up|legacy|dim|Settings…", "# RED DEAD REDEMPTION 2", "Not set up|rdr2|dim|Settings…", .. remaining],
             Shown(menus.OpenGameItem));
-        Trigger(menus.OpenGameItem.Items.OfType<Views.Controls.RetroMenuItem>().First());
+        Trigger(menus.OpenGameItem.Items.OfType<Hikari.RetroMenuItem>().First());
         Pump();
         Assert.True(menus.Settings!.IsOpen);
         menus.Settings.Close();
@@ -429,7 +430,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Pump();
 
         // Choosing one opens it.
-        Trigger(menus.OpenGameItem.Items.OfType<Views.Controls.RetroMenuItem>().First());
+        Trigger(menus.OpenGameItem.Items.OfType<Hikari.RetroMenuItem>().First());
         Settle(ui.Bridge);
         Pump();
         Assert.Equal(Path.GetFullPath(enhanced).TrimEnd(Path.DirectorySeparatorChar), ui.Bridge.GamePath);
@@ -464,11 +465,11 @@ public sealed class ExplorerViewTests : ExplorerTestBase
             ui.Window.MouseUp(at, MouseButton.Right);
             Pump(60);
             Assert.NotNull(strip.TabMenu);
-            return [.. strip.TabMenu!.GetVisualDescendants().OfType<Views.Controls.MenuRowItem>().Select(item => (item.Text, item.Shortcut))];
+            return [.. strip.TabMenu!.GetVisualDescendants().OfType<Hikari.MenuRowItem>().Select(item => (item.Text, item.Shortcut))];
         }
         void Choose(string text)
         {
-            strip.TabMenu!.GetVisualDescendants().OfType<Views.Controls.MenuRowItem>().Single(item => item.Text == text).Trigger();
+            strip.TabMenu!.GetVisualDescendants().OfType<Hikari.MenuRowItem>().Single(item => item.Text == text).Trigger();
             Pump();
             Assert.Null(strip.TabMenu);
         }
@@ -488,10 +489,10 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         // With the start page's fade on, as in the app: a start page shown on the way would fade out over the copy.
         ExplorerScreen screen = ui.Find<ExplorerScreen>();
         GameLoadingView.FadeDuration = TimeSpan.FromMilliseconds(320);
-        Ui.Motion.ReducedOverride = false;
+        Hikari.Motion.ReducedOverride = false;
         try
         {
-            strip.TabMenu!.GetVisualDescendants().OfType<Views.Controls.MenuRowItem>().Single(item => item.Text == "Duplicate tab").Trigger();
+            strip.TabMenu!.GetVisualDescendants().OfType<Hikari.MenuRowItem>().Single(item => item.Text == "Duplicate tab").Trigger();
             Assert.Null(screen.Leaving);
             Assert.IsType<WorkspaceView>(screen.Page);
             Pump();
@@ -499,7 +500,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         finally
         {
             GameLoadingView.FadeDuration = TimeSpan.Zero;
-            Ui.Motion.ReducedOverride = null;
+            Hikari.Motion.ReducedOverride = null;
         }
         Settle(ui.Bridge);
         Assert.Equal(["x64", "update", "update", "mods"], Paths());
@@ -713,13 +714,13 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     {
         // Slowed down, so the morph caught midway is still midway on a busy machine; animated whatever Windows says.
         EntryViewMorph.Pace = 4;
-        Ui.Motion.ReducedOverride = false;
+        Hikari.Motion.ReducedOverride = false;
         using var restore = new Restore(TestMotion.Restore);
         Explorer ui = OpenExplorer(files: 80);
         ExplorerViewModel bridge = ui.Session.Tabs.ActiveBridge;
         WorkspaceView workspace = ui.Find<WorkspaceView>();
         EntryTable table = Assert.IsType<EntryTable>(workspace.EntriesView);
-        table.ScrollViewer.Offset = new Vector(0, 30 * Ui.Theme.RowHeight);
+        table.ScrollViewer.Offset = new Vector(0, 30 * Hikari.Theme.RowHeight);
         Pump();
 
         // The grid comes in where the list was: the row with the first item you could see, at the top.
@@ -727,7 +728,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Pump(20);
         EntryGrid grid = Assert.IsType<EntryGrid>(workspace.EntriesView);
         int columns = grid.ColumnsVisible;
-        Assert.Equal(Ui.Theme.GridContentInset + 30 / columns * Ui.Theme.GridCellHeight, grid.ScrollViewer.Offset.Y, 1);
+        Assert.Equal(Hikari.Theme.GridContentInset + 30 / columns * Hikari.Theme.GridCellHeight, grid.ScrollViewer.Offset.Y, 1);
         // The items glide from where they were, the old list fading out beneath as a picture of itself.
         EntryGridCell[] cells = [.. grid.RealizedCells().Where(cell => cell.Item is not null)];
         Assert.Contains(cells, cell => cell.RenderTransform is { } transform && !transform.Value.IsIdentity);
@@ -747,7 +748,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.Empty(workspace.EntriesArea.Children.OfType<Image>());
 
         // With Windows' animation effects off, the switch is at once.
-        Ui.Motion.ReducedOverride = true;
+        Hikari.Motion.ReducedOverride = true;
         bridge.SetViewMode("list");
         Pump(20);
         table = Assert.IsType<EntryTable>(workspace.EntriesView);
@@ -817,7 +818,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         var about = new AboutDialog();
         about.Present(menus);
         Pump();
-        about.FindControl<Views.Controls.ChromeToolButton>("ChangelogButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        about.FindControl<Hikari.ChromeToolButton>("ChangelogButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Pump();
         ChangelogDialog changelog = about.Changelog!;
         Assert.True(changelog.IsOpen);
@@ -844,7 +845,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         var about = new AboutDialog();
         about.Present(ui.Find<MenuRow>());
         Pump(250);
-        var licences = about.FindControl<Views.Controls.ChromeToolButton>("LicencesButton")!;
+        var licences = about.FindControl<Hikari.ChromeToolButton>("LicencesButton")!;
         string folder = AboutDialog.NoticesFolder;
         Action<TopLevel?, Uri> launch = AboutDialog.Launch;
         var opened = new List<Uri>();
@@ -979,7 +980,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
 
         // The title bar stays usable, so focus can land on it: a click on Maximize. Tab still comes back
         // into the modal, and Escape still closes it.
-        var maximize = ui.Window.GetVisualDescendants().OfType<Views.Controls.WindowControlButton>().Single(button => button.Name == "MaximizeButton");
+        var maximize = ui.Window.GetVisualDescendants().OfType<Hikari.WindowControlButton>().Single(button => button.Name == "MaximizeButton");
         Point onMaximize = maximize.TranslatePoint(new Point(maximize.Bounds.Width / 2, maximize.Bounds.Height / 2), ui.Window)!.Value;
         Click(ui.Window, onMaximize);
         maximize.Focus();
@@ -1139,7 +1140,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
 
         // The 12px scrollbar lane at each panel's right edge, beside the thumb: a highlighted row
         // shows there exactly what a plain row does.
-        Assert.Equal(HikariHopper.Ui.Theme.Selection.Color, Pixel(frame, 1336, (int)Row(0).Y));
+        Assert.Equal(Hikari.Theme.Selection.Color, Pixel(frame, 1336, (int)Row(0).Y));
         Assert.Equal(Pixel(frame, 1342, (int)Row(2).Y), Pixel(frame, 1342, (int)Row(0).Y));
         Assert.Equal(Pixel(frame, 236, treeRow + 3 * 26), Pixel(frame, 236, treeRow));
     }
@@ -1486,11 +1487,11 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Pump();
         Assert.Empty(row.GetVisualDescendants().OfType<Button>());
         Click(ui.Window, rightEdge, MouseButton.Right);
-        var menu = Assert.IsType<Views.Controls.RetroMenu>(panel.LocationMenu);
-        var rename = menu.Items.OfType<Views.Controls.RetroMenuItem>().Single(item => item.Text.StartsWith("Rename"));
+        var menu = Assert.IsType<Hikari.RetroMenu>(panel.LocationMenu);
+        var rename = menu.Items.OfType<Hikari.RetroMenuItem>().Single(item => item.Text.StartsWith("Rename"));
         rename.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
         Pump();
-        var field = Assert.Single(panel.BookmarkList.GetVisualDescendants().OfType<Views.Controls.FlatTextField>());
+        var field = Assert.Single(panel.BookmarkList.GetVisualDescendants().OfType<Hikari.FlatTextField>());
         field.Text = "Quick access";
         Key(ui.Window, PhysicalKey.Enter);
         Assert.Equal("Quick access", Assert.Single(model.Bookmarks).Label);
@@ -1502,11 +1503,11 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.Null(panel.LocationMenu);
         Bookmark().Focus();
         Key(ui.Window, PhysicalKey.F2);
-        field = Assert.Single(panel.BookmarkList.GetVisualDescendants().OfType<Views.Controls.FlatTextField>());
+        field = Assert.Single(panel.BookmarkList.GetVisualDescendants().OfType<Hikari.FlatTextField>());
         field.Text = "Cancel this";
         Key(ui.Window, PhysicalKey.Escape);
         Assert.Equal("Quick access", Assert.Single(model.Bookmarks).Label);
-        Assert.DoesNotContain(panel.BookmarkList.GetVisualDescendants(), v => v is Views.Controls.FlatTextField);
+        Assert.DoesNotContain(panel.BookmarkList.GetVisualDescendants(), v => v is Hikari.FlatTextField);
         Click(ui.Window, At(Bookmark()), MouseButton.Middle);
         Assert.Equal(2, ui.Tabs.Tabs.Count);
         Assert.Equal("folder01", model.CurrentPath);
@@ -1528,7 +1529,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         menus.Toggle(menus.GoButton);
         Pump();
         var go = menus.MenuFor(menus.GoButton);
-        Assert.Equal(["Back", "Forward", "Up one level"], go.Items.OfType<Views.Controls.RetroMenuItem>().Select(item => item.Text));
+        Assert.Equal(["Back", "Forward", "Up one level"], go.Items.OfType<Hikari.RetroMenuItem>().Select(item => item.Text));
         go.Close();
         Assert.Equal("folder01", Assert.Single(ui.Bridge.Bookmarks).Address);
     }
@@ -1543,7 +1544,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         string[] Shown()
         {
             menu.Refresh();
-            return [.. menu.Items.OfType<Views.Controls.RetroMenuItem>().Where(item => item.IsVisible).Select(item => item.IsEnabled ? item.Text : $"({item.Text})")];
+            return [.. menu.Items.OfType<Hikari.RetroMenuItem>().Where(item => item.IsVisible).Select(item => item.IsEnabled ? item.Text : $"({item.Text})")];
         }
 
         // An item: what you can do with it, and nothing about making something new.
@@ -1607,13 +1608,13 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Pump();
         ExplorerCreateDialog dialog = Assert.IsType<ExplorerCreateDialog>(workspace.CreateDialog);
         Assert.Equal("NEW FOLDER", dialog.Heading);
-        Assert.Equal(Ui.Theme.SheetHeaderHeight + 112 + Ui.Theme.DialogFooterHeight, dialog.Height);
+        Assert.Equal(Hikari.Theme.SheetHeaderHeight + 112 + Hikari.Theme.DialogFooterHeight, dialog.Height);
         Assert.Equal("New folder", dialog.Field.SelectedText);
 
         dialog.Field.Text = "bad:name";
         Pump();
         Assert.NotEqual("", dialog.NameError);
-        Assert.Equal(Ui.Theme.SheetHeaderHeight + 112 + 22 + Ui.Theme.DialogFooterHeight, dialog.Height);
+        Assert.Equal(Hikari.Theme.SheetHeaderHeight + 112 + 22 + Hikari.Theme.DialogFooterHeight, dialog.Height);
 
         dialog.Field.Text = "made";
         Pump();
@@ -1699,9 +1700,9 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         // The "…" mark lists the folded folders, outermost first, and goes to the one picked.
         Point mark = navigation.OverflowSegment.TranslatePoint(new Point(navigation.OverflowSegment.Bounds.Width / 2, 12), ui.Window)!.Value;
         Click(ui.Window, mark);
-        Views.Controls.RetroMenu menu = Assert.IsType<Views.Controls.RetroMenu>(navigation.OverflowMenu);
-        Assert.Equal(path.Take(hidden), menu.Items.OfType<Views.Controls.RetroMenuItem>().Select(item => item.Text));
-        menu.Items.OfType<Views.Controls.RetroMenuItem>().ElementAt(1).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        Hikari.RetroMenu menu = Assert.IsType<Hikari.RetroMenu>(navigation.OverflowMenu);
+        Assert.Equal(path.Take(hidden), menu.Items.OfType<Hikari.RetroMenuItem>().Select(item => item.Text));
+        menu.Items.OfType<Hikari.RetroMenuItem>().ElementAt(1).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
         Pump();
         Assert.Equal("x64/levels", ui.Bridge.CurrentPath.Replace('\\', '/'));
     }
@@ -1723,7 +1724,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.True(current.Bounds.Width > 40);
         // Shorter than the whole name would be, and trimmed with an ellipsis.
         var whole = new NavigationSegment();
-        whole.Set(name, false, Ui.Theme.Text);
+        whole.Set(name, false, Hikari.Theme.Text);
         whole.Measure(Size.Infinity);
         Assert.True(current.Bounds.Width < whole.DesiredSize.Width - 100, $"{current.Bounds.Width} vs {whole.DesiredSize.Width}");
         Assert.Equal(TextTrimming.CharacterEllipsis, current.GetVisualDescendants().OfType<TextBlock>().Single().TextTrimming);
@@ -1793,7 +1794,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         // It can be saved where it is, so the status has nothing to say yet.
         Assert.Equal("", viewer.StatusText.Text);
         // The app's own quiet scroll bars, both ways: the text can be wider than the view.
-        Views.Controls.QuietScrollBar[] bars = [.. viewer.TextScroller.GetVisualDescendants().OfType<Views.Controls.QuietScrollBar>()];
+        Hikari.QuietScrollBar[] bars = [.. viewer.TextScroller.GetVisualDescendants().OfType<Hikari.QuietScrollBar>()];
         Assert.Equal([Avalonia.Layout.Orientation.Vertical, Avalonia.Layout.Orientation.Horizontal], bars.Select(bar => bar.Orientation));
 
         // Ctrl+F, then typing finds; F3 steps through the matches.
@@ -1896,7 +1897,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Key(ui.Window, PhysicalKey.Backspace);
         Assert.Equal("a", ui.Bridge.SearchText);
         Assert.Equal("folder00", ui.Bridge.CurrentPath);
-        Assert.Equal("", search.GetValue(Views.Controls.FlatTextField.KeyCapProperty));
+        Assert.Equal("", search.GetValue(Hikari.FlatTextField.KeyCapProperty));
 
         // Escape ends the search and gives the focus up; then Backspace goes up.
         Key(ui.Window, PhysicalKey.Escape);
@@ -1923,7 +1924,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         var runs = name.Inlines!.OfType<Run>().ToList();
         Assert.Equal(["fi", "le00", "0.txt"], runs.Select(run => run.Text));
         Assert.Equal(FontWeight.Bold, runs[1].FontWeight);
-        Assert.Equal(HikariHopper.Ui.Theme.Brass, runs[1].Foreground);
+        Assert.Equal(Hikari.Theme.Brass, runs[1].Foreground);
         Assert.Equal(TextDecorations.Underline, runs[1].TextDecorations);
     }
 
@@ -2180,7 +2181,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     [AvaloniaFact]
     public void TheRailPatternDriftsOnInTheLoadingViewWhileAGameLoads()
     {
-        Ui.Motion.ReducedOverride = false;
+        Hikari.Motion.ReducedOverride = false;
         try
         {
             Explorer ui = OpenExplorer(openGame: false);
@@ -2204,7 +2205,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
             // the start page's stopped, with no dim over it; the start page's stands still behind it.
             TestWait.Until(() => loading.Revealed, "the loading view to show");
             Assert.True(loading.IsVisible);
-            Assert.Equal(Ui.Theme.WindowBg, loading.Background);
+            Assert.Equal(Hikari.Theme.WindowBg, loading.Background);
             Assert.True(loading.Pattern.Animating);
             Assert.False(pattern.Animating);
             // How far on from there, as the drift wraps after a repeat.
@@ -2224,7 +2225,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         }
         finally
         {
-            Ui.Motion.ReducedOverride = null;
+            Hikari.Motion.ReducedOverride = null;
         }
     }
 
@@ -2234,7 +2235,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     private (Explorer Ui, GameLoadingView Loading) LoadWithFade(bool motion, Exception? failure = null, int fade = 320, bool besideAGame = false)
     {
         GameLoadingView.FadeDuration = TimeSpan.FromMilliseconds(fade);
-        Ui.Motion.ReducedOverride = !motion;
+        Hikari.Motion.ReducedOverride = !motion;
         // Whatever loader a load before left behind, the first tab's game opens at once.
         ExplorerViewModel.GameLoader = FakeLoadedGame;
         Explorer ui = OpenExplorer(openGame: besideAGame);
@@ -2282,7 +2283,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         }
         finally
         {
-            Ui.Motion.ReducedOverride = null;
+            Hikari.Motion.ReducedOverride = null;
         }
     }
 
@@ -2292,7 +2293,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         try
         {
             GameLoadingView.FadeDuration = TimeSpan.FromMilliseconds(320);
-            Ui.Motion.ReducedOverride = false;
+            Hikari.Motion.ReducedOverride = false;
             Explorer ui = OpenExplorer(openGame: false);
             GameLoadingView loading = ui.Find<GameLoadingView>();
             TabStrip strip = ui.Find<TabStrip>();
@@ -2361,7 +2362,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         }
         finally
         {
-            Ui.Motion.ReducedOverride = null;
+            Hikari.Motion.ReducedOverride = null;
         }
     }
 
@@ -2391,7 +2392,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         }
         finally
         {
-            Ui.Motion.ReducedOverride = null;
+            Hikari.Motion.ReducedOverride = null;
         }
         try
         {
@@ -2406,7 +2407,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         }
         finally
         {
-            Ui.Motion.ReducedOverride = null;
+            Hikari.Motion.ReducedOverride = null;
         }
     }
 
@@ -2415,7 +2416,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     private (Explorer Ui, ExplorerScreen Screen) LoadQuickly(bool motion, int fade = 1500, bool besideAGame = false)
     {
         GameLoadingView.FadeDuration = TimeSpan.FromMilliseconds(fade);
-        Ui.Motion.ReducedOverride = !motion;
+        Hikari.Motion.ReducedOverride = !motion;
         ExplorerViewModel.GameLoader = FakeLoadedGame;
         Explorer ui = OpenExplorer(openGame: besideAGame);
         if (besideAGame)
@@ -2452,7 +2453,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         }
         finally
         {
-            Ui.Motion.ReducedOverride = null;
+            Hikari.Motion.ReducedOverride = null;
         }
     }
 
@@ -2468,7 +2469,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         }
         finally
         {
-            Ui.Motion.ReducedOverride = null;
+            Hikari.Motion.ReducedOverride = null;
         }
         try
         {
@@ -2481,7 +2482,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         }
         finally
         {
-            Ui.Motion.ReducedOverride = null;
+            Hikari.Motion.ReducedOverride = null;
         }
         try
         {
@@ -2492,7 +2493,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         }
         finally
         {
-            Ui.Motion.ReducedOverride = null;
+            Hikari.Motion.ReducedOverride = null;
         }
     }
 
@@ -2508,7 +2509,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         }
         finally
         {
-            Ui.Motion.ReducedOverride = null;
+            Hikari.Motion.ReducedOverride = null;
         }
     }
 
@@ -2525,7 +2526,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         }
         finally
         {
-            Ui.Motion.ReducedOverride = null;
+            Hikari.Motion.ReducedOverride = null;
         }
     }
 
@@ -2543,7 +2544,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         ui.Window.MouseMove(hover);
         Pump();
         using (var hovered = ui.Window.CaptureRenderedFrame()!)
-            Assert.Equal(HikariHopper.Ui.Theme.TabBg.Color, Pixel(hovered, (int)hover.X, (int)hover.Y - 8));
+            Assert.Equal(Hikari.Theme.TabBg.Color, Pixel(hovered, (int)hover.X, (int)hover.Y - 8));
         Click(ui.Window, tabs[0].TranslatePoint(new Point(30, 12), ui.Window)!.Value);
         Assert.Equal(0, ui.Tabs.ActiveIndex);
         Click(ui.Window, tabs[1].TranslatePoint(new Point(tabs[1].Bounds.Width - 14, 12), ui.Window)!.Value);
@@ -2758,8 +2759,8 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         // The V itself is drawn in its colour: solid where its arms meet, open between them above.
         using var frame = ui.Window.CaptureRenderedFrame()!;
         Point Inside(double x, double y) => tabs[1].EditionMark.TranslatePoint(new Point(x, y), ui.Window)!.Value;
-        Assert.Equal(HikariHopper.Ui.Theme.Selection.Color, Pixel(frame, (int)Inside(7.5, 10).X, (int)Inside(7.5, 10).Y));
-        Assert.NotEqual(HikariHopper.Ui.Theme.Selection.Color, Pixel(frame, (int)Inside(7.5, 4).X, (int)Inside(7.5, 4).Y));
+        Assert.Equal(Hikari.Theme.Selection.Color, Pixel(frame, (int)Inside(7.5, 10).X, (int)Inside(7.5, 10).Y));
+        Assert.NotEqual(Hikari.Theme.Selection.Color, Pixel(frame, (int)Inside(7.5, 4).X, (int)Inside(7.5, 4).Y));
     }
 
     [AvaloniaFact]
@@ -2779,7 +2780,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         TextBlock[] full = Cells("folder00");
         Assert.Equal(3, full.Length);
         Assert.Equal(("", "2 items"), (full[1].Text, full[2].Text));
-        Assert.Equal(HikariHopper.Ui.Theme.TextFaint, full[2].Foreground);
+        Assert.Equal(Hikari.Theme.TextFaint, full[2].Foreground);
         Assert.Equal("1 item", Cells("folder01")[2].Text);
         Assert.Equal(("", "Empty"), (Cells("folder02")[1].Text, Cells("folder02")[2].Text));
 
@@ -2787,7 +2788,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         EntryItem file = ui.Bridge.EntriesModel.First(item => item.Name == "file001.txt");
         TextBlock[] fileCells = Cells("file001.txt");
         Assert.Equal((file.Kind, file.SizeLabel), (fileCells[1].Text, fileCells[2].Text));
-        Assert.Equal(HikariHopper.Ui.Theme.TextRow, fileCells[2].Foreground);
+        Assert.Equal(Hikari.Theme.TextRow, fileCells[2].Foreground);
 
         // The grid cell says the same.
         ui.Bridge.SetViewMode("grid");
@@ -2809,10 +2810,10 @@ public sealed class ExplorerViewTests : ExplorerTestBase
             under!.GetSelfAndVisualAncestors().Select(visual => Avalonia.Controls.Chrome.WindowDecorationProperties.GetElementRole(visual)));
 
         MenuRow menus = ui.Find<MenuRow>();
-        Views.Controls.MenuBarButton file = menus.FileButton;
+        Hikari.MenuBarButton file = menus.FileButton;
         Point center = file.TranslatePoint(new Point(file.Bounds.Width / 2, file.Bounds.Height / 2), ui.Window)!.Value;
         Click(ui.Window, center);
-        Views.Controls.RetroMenu menu = menus.MenuFor(file);
+        Hikari.RetroMenu menu = menus.MenuFor(file);
         Assert.True(menu.IsOpen);
         Assert.True(file.MenuOpen);
         // The menu hangs from its title: its frame starts at the title's bottom-left corner and
@@ -2837,7 +2838,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
     {
         Explorer ui = OpenExplorer();
         MenuRow menus = ui.Find<MenuRow>();
-        Point CentreOf(Views.Controls.MenuBarButton title) =>
+        Point CentreOf(Hikari.MenuBarButton title) =>
             title.TranslatePoint(new Point(title.Bounds.Width / 2, title.Bounds.Height / 2), ui.Window)!.Value;
 
         // With no menu open, pointing at a title only lights it.
@@ -2848,7 +2849,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Click(ui.Window, CentreOf(menus.FileButton));
         Assert.True(menus.MenuFor(menus.FileButton).IsOpen);
         // Pointing at another title swaps the open menu for that one, one at a time.
-        foreach (Views.Controls.MenuBarButton title in new[] { menus.EditButton, menus.ViewButton, menus.GoButton, menus.ToolsButton, menus.HelpButton, menus.FileButton })
+        foreach (Hikari.MenuBarButton title in new[] { menus.EditButton, menus.ViewButton, menus.GoButton, menus.ToolsButton, menus.HelpButton, menus.FileButton })
         {
             ui.Window.MouseMove(CentreOf(title));
             Pump(20);
@@ -2871,7 +2872,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.True(status.Edition.IsVisible);
         Assert.Equal("GTA V Legacy", status.EditionText.Text);
         Assert.Equal(Gta5Game.Legacy, status.EditionMark.Edition);
-        Assert.Equal(HikariHopper.Ui.Theme.InsetBg, status.Edition.Background);
+        Assert.Equal(Hikari.Theme.InsetBg, status.Edition.Background);
         // The load confirmation only repeats the game's well.
         Assert.Equal("Loaded GTA V Legacy", ui.Bridge.Status);
         Assert.Equal("", status.VisibleStatus);
@@ -2883,7 +2884,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         string[] texts = status.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text ?? "").ToArray();
         Assert.DoesNotContain(texts, text => text.Contains("FiveFury") || text.Contains("Ctrl+O") || text.Contains("F3"));
         // No key hints, and no lamp.
-        Assert.Empty(status.GetVisualDescendants().OfType<Views.Controls.KeyCap>());
+        Assert.Empty(status.GetVisualDescendants().OfType<Hikari.KeyCap>());
         Assert.Empty(status.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>());
 
         // What is selected, on the right: how many and how big.

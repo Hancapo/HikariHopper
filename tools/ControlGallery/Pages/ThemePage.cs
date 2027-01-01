@@ -3,9 +3,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Hikari;
 using HikariHopper.Views;
 using static HikariHopper.Gallery.Specimen;
-using T = HikariHopper.Ui.Theme;
+using T = Hikari.Theme;
 
 namespace HikariHopper.Gallery.Pages;
 
@@ -14,7 +15,7 @@ internal static class ThemePage
 {
     public static IReadOnlyList<Specimen> Build() =>
     [
-        new("Colours", "The brushes of Ui.Theme, by name. Chrome and lists are steps of one blue-grey; the green marks a selection, the blue what is on.", Wide(Colours())),
+        new("Colours", "The brushes of Hikari.Theme, by name. Chrome and lists are steps of one blue-grey; the green marks a selection, the blue what is on.", Wide(Colours())),
         new("Letters", "Archivo for the interface, Space Mono for names, numbers and paths.",
             Row("UiFont", "FontSize, 12", InspectorParts.Line(T.UiFont, T.FontSize, T.Text, text: "The quick brown fox 0123456789")),
             Row("UiFont, small", "SmallFontSize, 10", InspectorParts.Line(T.UiFont, T.SmallFontSize, T.TextDim, text: "The quick brown fox 0123456789")),

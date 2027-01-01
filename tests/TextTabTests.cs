@@ -6,10 +6,10 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
 using Kit = HikariHopper.Tests.Textures.TextureTestKit;
 
 namespace HikariHopper.Tests;

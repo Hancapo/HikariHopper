@@ -4,13 +4,13 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Hikari;
 using FiveFury.Bounds;
 using FiveFury.Ybn;
 using FiveFury.Ynv;
 using HikariHopper.Core;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
 using Kit = HikariHopper.Tests.Textures.TextureTestKit;
 
 namespace HikariHopper.Tests;

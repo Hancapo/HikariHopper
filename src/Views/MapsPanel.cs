@@ -12,8 +12,8 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Hikari;
 using HikariHopper.Core;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -56,8 +56,8 @@ internal sealed class MapsPanel : Border
         Width = 9,
         Height = 9,
         Margin = new Thickness(18, 4, 0, 0),
-        Fill = Ui.Theme.Selection,
-        Stroke = Ui.Theme.ChromeRaised,
+        Fill = Hikari.Theme.Selection,
+        Stroke = Hikari.Theme.ChromeRaised,
         StrokeThickness = 1.5,
         HorizontalAlignment = HorizontalAlignment.Left,
         VerticalAlignment = VerticalAlignment.Top,
@@ -78,16 +78,16 @@ internal sealed class MapsPanel : Border
     public MapsPanel()
     {
         Width = PanelWidth;
-        Background = Ui.Theme.SidebarBg;
+        Background = Hikari.Theme.SidebarBg;
         ClipToBounds = true;
         Filter = new FlatTextField { Height = 28, LeadingIcon = "search", PlaceholderText = "Filter" };
         AutomationProperties.SetName(Filter, "Filter the maps' objects by name");
-        ProjectButton = new ChromeToolButton { Width = 46, Height = 28, Raised = true, CornerRadius = Ui.Theme.ControlCorner };
+        ProjectButton = new ChromeToolButton { Width = 46, Height = 28, Raised = true, CornerRadius = Hikari.Theme.ControlCorner };
         ThemedToolTip.Set(ProjectButton, "Project");
         AutomationProperties.SetName(ProjectButton, "Project");
         ProjectButton.Click += (_, _) => OpenProjectMenu();
-        var box = new LucideIcon { IconName = "package", Width = 15, Height = 15, Weight = 1.6, Margin = new Thickness(9, 0, 0, 0), Stroke = Ui.Theme.Text };
-        var arrow = new LucideIcon { IconName = "chevron-down", Width = 9, Height = 9, Weight = 1.6, Margin = new Thickness(0, 0, 8, 0), Stroke = Ui.Theme.TextDim, HorizontalAlignment = HorizontalAlignment.Right };
+        var box = new LucideIcon { IconName = "package", Width = 15, Height = 15, Weight = 1.6, Margin = new Thickness(9, 0, 0, 0), Stroke = Hikari.Theme.Text };
+        var arrow = new LucideIcon { IconName = "chevron-down", Width = 9, Height = 9, Weight = 1.6, Margin = new Thickness(0, 0, 8, 0), Stroke = Hikari.Theme.TextDim, HorizontalAlignment = HorizontalAlignment.Right };
         box.HorizontalAlignment = HorizontalAlignment.Left;
         box.VerticalAlignment = arrow.VerticalAlignment = VerticalAlignment.Center;
         box.IsHitTestVisible = arrow.IsHitTestVisible = false;
@@ -127,22 +127,22 @@ internal sealed class MapsPanel : Border
             Spacing = 4,
             Children =
             {
-                Said("Nothing in it yet", Ui.Theme.TextRow),
-                Said("Place an object from the Asset Browser: its map is saved in this folder.", Ui.Theme.TextDim),
+                Said("Nothing in it yet", Hikari.Theme.TextRow),
+                Said("Place an object from the Asset Browser: its map is saved in this folder.", Hikari.Theme.TextDim),
             },
         };
         problem = new Border
         {
             IsVisible = false,
             IsHitTestVisible = false,
-            Background = Ui.Theme.InsetBg,
-            BorderBrush = Ui.Theme.Error,
+            Background = Hikari.Theme.InsetBg,
+            BorderBrush = Hikari.Theme.Error,
             BorderThickness = new Thickness(1),
-            CornerRadius = Ui.Theme.ItemCorner,
+            CornerRadius = Hikari.Theme.ItemCorner,
             Padding = new Thickness(8, 4),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
-            Child = new TextBlock { FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.Text, TextWrapping = TextWrapping.Wrap },
+            Child = new TextBlock { FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.SmallFontSize, Foreground = Hikari.Theme.Text, TextWrapping = TextWrapping.Wrap },
         };
         scroller.ScrollChanged += (_, _) => PlaceProblem();
         Child = new DockPanel { Children = { top, new Panel { ClipToBounds = true, Children = { scroller, none, empty, problem } } } };
@@ -396,13 +396,13 @@ internal sealed class MapsPanel : Border
     /// <summary>The colour of a kind of file's icon: a model's is the same whichever file it's in.</summary>
     internal static IBrush InkOf(ProjectFileKind kind) => kind switch
     {
-        ProjectFileKind.Map => Ui.Theme.InkMap,
-        ProjectFileKind.Archetypes => Ui.Theme.InkArchetypes,
-        ProjectFileKind.Drawable or ProjectFileKind.DrawableDictionary or ProjectFileKind.Fragment => Ui.Theme.InkModel,
-        ProjectFileKind.Textures => Ui.Theme.InkTextures,
-        ProjectFileKind.Collision => Ui.Theme.InkCollision,
-        ProjectFileKind.Navmesh => Ui.Theme.InkNavmesh,
-        _ => Ui.Theme.TextDim,
+        ProjectFileKind.Map => Hikari.Theme.InkMap,
+        ProjectFileKind.Archetypes => Hikari.Theme.InkArchetypes,
+        ProjectFileKind.Drawable or ProjectFileKind.DrawableDictionary or ProjectFileKind.Fragment => Hikari.Theme.InkModel,
+        ProjectFileKind.Textures => Hikari.Theme.InkTextures,
+        ProjectFileKind.Collision => Hikari.Theme.InkCollision,
+        ProjectFileKind.Navmesh => Hikari.Theme.InkNavmesh,
+        _ => Hikari.Theme.TextDim,
     };
 
     /// <summary>What a kind of thing in a map is called, over those there are.</summary>
@@ -435,13 +435,13 @@ internal sealed class MapsPanel : Border
 
     internal static IBrush InkOf(MapContent content) => content switch
     {
-        MapContent.MloInstances => Ui.Theme.InkArchetypes,
-        MapContent.GrassBatches => Ui.Theme.InkMap,
-        MapContent.CarGenerators => Ui.Theme.InkCollision,
-        MapContent.LodLights or MapContent.DistantLodLights => Ui.Theme.InkLight,
-        MapContent.TimecycleModifiers => Ui.Theme.InkTextures,
-        MapContent.BoxOccluders or MapContent.OccludeModels => Ui.Theme.InkNavmesh,
-        _ => Ui.Theme.InkModel,
+        MapContent.MloInstances => Hikari.Theme.InkArchetypes,
+        MapContent.GrassBatches => Hikari.Theme.InkMap,
+        MapContent.CarGenerators => Hikari.Theme.InkCollision,
+        MapContent.LodLights or MapContent.DistantLodLights => Hikari.Theme.InkLight,
+        MapContent.TimecycleModifiers => Hikari.Theme.InkTextures,
+        MapContent.BoxOccluders or MapContent.OccludeModels => Hikari.Theme.InkNavmesh,
+        _ => Hikari.Theme.InkModel,
     };
 
     /// <summary>Whether a file opens in a tab, or is a map to open once more.</summary>
@@ -467,8 +467,8 @@ internal sealed class MapsPanel : Border
             if (folders.Length > 0)
                 none.Children.Add(new TextBlock
                 {
-                    Text = "RECENT", Margin = new Thickness(10, 6, 0, 6), FontFamily = Ui.Theme.MonoFont, FontSize = 9, FontWeight = FontWeight.Bold,
-                    LetterSpacing = 1.2, Foreground = Ui.Theme.TextDim,
+                    Text = "RECENT", Margin = new Thickness(10, 6, 0, 6), FontFamily = Hikari.Theme.MonoFont, FontSize = 9, FontWeight = FontWeight.Bold,
+                    LetterSpacing = 1.2, Foreground = Hikari.Theme.TextDim,
                 });
             foreach (string folder in folders)
             {
@@ -488,7 +488,7 @@ internal sealed class MapsPanel : Border
     }
 
     private static TextBlock Said(string text, IBrush ink) =>
-        new() { Text = text, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = ink, TextWrapping = TextWrapping.Wrap };
+        new() { Text = text, FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, Foreground = ink, TextWrapping = TextWrapping.Wrap };
 
     // The lines as the maps now are; those that stay keep their rows.
     private void Fill()
@@ -798,7 +798,7 @@ internal sealed class MapsPanel : Border
             return;
         }
         Project? project = all.Project;
-        var rows = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 210 };
+        var rows = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = 210 };
         if (project is not null)
         {
             rows.Children.Add(WorldView.MenuHeader(project.Name, ViewModels.MapSaving.Shorten(project.Folder, 40)));
@@ -811,7 +811,7 @@ internal sealed class MapsPanel : Border
         }
         Submenu("plus", "New file", () =>
         {
-            var kinds = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 210 };
+            var kinds = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = 210 };
             Row(IconOf(ProjectFileKind.Map), "Map Data", NewMap, all.Edition.Game.Module.MapFormat(all.Edition)?.Extension ?? "", into: kinds, ink: InkOf(ProjectFileKind.Map));
             // There's no editor of them yet.
             Row(IconOf(ProjectFileKind.Archetypes), "Archetype Definition", () => { }, ".ytyp", can: false, into: kinds, ink: InkOf(ProjectFileKind.Archetypes));
@@ -850,7 +850,7 @@ internal sealed class MapsPanel : Border
             string[] recent = [.. WorldToolSettings.Projects(all.Edition.Id).Where(folder => !string.Equals(folder, project?.Folder, StringComparison.OrdinalIgnoreCase))];
             Submenu("clock", "Open recent", () =>
             {
-                var submenu = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 180 };
+                var submenu = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = 180 };
                 // Where one is, only beside another of its name: a tooltip would be cut off at the menu's edge.
                 foreach (string folder in recent)
                     Row("package", Project.NameOf(folder), () => ProjectRequested?.Invoke(folder), recent.Count(other => Project.NameOf(other) == Project.NameOf(folder)) > 1
@@ -1040,15 +1040,15 @@ internal sealed class MapRow : LineRow
 {
     private const double ChevronCell = 20, Chevron = 10;
 
-    private readonly LucideIcon chevron = new() { Width = Chevron, Height = Chevron, Weight = 1.6, Stroke = Ui.Theme.TextDim, IsHitTestVisible = false };
+    private readonly LucideIcon chevron = new() { Width = Chevron, Height = Chevron, Weight = 1.6, Stroke = Hikari.Theme.TextDim, IsHitTestVisible = false };
 
     private readonly LucideIcon icon = new() { Width = 14, Height = 14, Weight = 1.6, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center };
 
     private readonly TextBlock label = new()
     {
-        FontFamily = Ui.Theme.MonoFont,
-        FontSize = Ui.Theme.SmallFontSize,
-        TextTrimming = Ui.Theme.NameTrimming,
+        FontFamily = Hikari.Theme.MonoFont,
+        FontSize = Hikari.Theme.SmallFontSize,
+        TextTrimming = Hikari.Theme.NameTrimming,
         VerticalAlignment = VerticalAlignment.Center,
         Margin = new Thickness(8, 0),
     };
@@ -1058,9 +1058,9 @@ internal sealed class MapRow : LineRow
     private readonly Border eyeCell = new() { Width = 21, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), IsVisible = false };
 
     // One from outside the project's folder.
-    private readonly LucideIcon link = new() { IconName = "link", Width = 12, Height = 12, Weight = 1.6, Stroke = Ui.Theme.TextDim, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false, IsHitTestVisible = false };
+    private readonly LucideIcon link = new() { IconName = "link", Width = 12, Height = 12, Weight = 1.6, Stroke = Hikari.Theme.TextDim, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false, IsHitTestVisible = false };
 
-    private readonly Ellipse dot = new() { Width = 6, Height = 6, Fill = Ui.Theme.Text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+    private readonly Ellipse dot = new() { Width = 6, Height = 6, Fill = Hikari.Theme.Text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
 
     private readonly Panel cell;
     private FlatTextField? name;
@@ -1069,7 +1069,7 @@ internal sealed class MapRow : LineRow
     {
         Height = MapsPanel.RowHeight;
         BorderThickness = new Thickness(1);
-        CornerRadius = Ui.Theme.ItemCorner;
+        CornerRadius = Hikari.Theme.ItemCorner;
         cell = new Panel { Width = ChevronCell, Children = { chevron } };
         DockPanel.SetDock(cell, Dock.Left);
         DockPanel.SetDock(icon, Dock.Left);
@@ -1131,22 +1131,22 @@ internal sealed class MapRow : LineRow
         eyeCell.IsVisible = map && !typing && (hidden || IsPointerOver);
         link.IsVisible = map && !typing && maps?.Maps?.Project?.IsOutside(line.Map.File) == true;
         eye.IconName = hidden ? "eye-off" : "eye";
-        eye.Stroke = Ui.Theme.TextDim;
+        eye.Stroke = Hikari.Theme.TextDim;
         AutomationProperties.SetName(eyeCell, hidden ? "Show" : "Hide");
         chevron.IconName = maps?.IsOpen(line) == true ? "chevron-down" : "chevron-right";
         // The chevron is in the middle of its cell, which begins before the indent.
         cell.Margin = new Thickness((maps?.IndentOf(line) ?? 0) + MapsPanel.Leaf - ChevronCell - BorderThickness.Left, 0, 0, 0);
         icon.IconName = map ? "hh-ymap" : "box";
-        icon.Stroke = map ? Ui.Theme.InkMap : Ui.Theme.InkModel;
+        icon.Stroke = map ? Hikari.Theme.InkMap : Hikari.Theme.InkModel;
         icon.Opacity = hidden ? .5 : 1;
         label.Text = map ? line.Map.Name : line.Object!.Item.Name;
-        label.Foreground = hidden && !picked ? Ui.Theme.TextDim : picked || map ? Ui.Theme.Text : Ui.Theme.TextRow;
+        label.Foreground = hidden && !picked ? Hikari.Theme.TextDim : picked || map ? Hikari.Theme.Text : Hikari.Theme.TextRow;
         dot.IsVisible = map && line.Map.Changed && !typing;
         AutomationProperties.SetName(this, label.Text);
         ShowName(typing);
         // While its name is typed, the row is the field.
-        Background = typing ? Ui.Theme.InsetBg : picked ? Ui.Theme.SelectionWash : IsPointerOver ? Ui.Theme.HoverChrome : Brushes.Transparent;
-        BorderBrush = typing ? name!.Invalid ? Ui.Theme.Error : Ui.Theme.Accent : picked ? Ui.Theme.SelectionRing : Brushes.Transparent;
+        Background = typing ? Hikari.Theme.InsetBg : picked ? Hikari.Theme.SelectionWash : IsPointerOver ? Hikari.Theme.HoverChrome : Brushes.Transparent;
+        BorderBrush = typing ? name!.Invalid ? Hikari.Theme.Error : Hikari.Theme.Accent : picked ? Hikari.Theme.SelectionRing : Brushes.Transparent;
     }
 
     // The field in the place of the name, its text just where that was, while it's typed.
@@ -1168,8 +1168,8 @@ internal sealed class MapRow : LineRow
             Height = 22,
             Margin = label.Margin,
             FontWeight = label.FontWeight,
-            FontFamily = Ui.Theme.MonoFont,
-            FontSize = Ui.Theme.SmallFontSize,
+            FontFamily = Hikari.Theme.MonoFont,
+            FontSize = Hikari.Theme.SmallFontSize,
             VerticalAlignment = VerticalAlignment.Center,
             Text = Line!.Map.Name,
         };

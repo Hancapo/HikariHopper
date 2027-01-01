@@ -5,7 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
-using HikariHopper.Ui;
+using Hikari;
 
 namespace HikariHopper.Tests;
 
