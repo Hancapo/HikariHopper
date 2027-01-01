@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.ViewModels;
 
 namespace HikariHopper.Views;
@@ -53,7 +54,7 @@ public partial class TextureEditor : UserControl
         // Its shortcuts tunnel down to the focused element, so focus lives inside the editor.
         Focusable = true;
         DataContext = viewModel;
-        SplitGrid.ColumnDefinitions[0].Width = new GridLength(Ui.Theme.TextureRailWidth);
+        SplitGrid.ColumnDefinitions[0].Width = new GridLength(Hikari.Theme.TextureRailWidth);
 
         viewModel.PropertyChanged += ViewModelChanged;
         dialogs = new TextureDialogs(viewModel, dialog => dialog.Open(DialogLayer));
@@ -126,7 +127,7 @@ public partial class TextureEditor : UserControl
             // A dialog takes its own.
             if (DialogLayer.HasDialogs)
                 return;
-            if (!Controls.RetroMenu.CloseLastOpen(window))
+            if (!Hikari.RetroMenu.CloseLastOpen(window))
                 Escape();
             e.Handled = true;
             return;

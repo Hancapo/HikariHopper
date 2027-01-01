@@ -2,9 +2,9 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia;
+using Hikari;
 using HikariHopper.Rendering;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Tests;
 

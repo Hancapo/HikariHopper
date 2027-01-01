@@ -23,18 +23,18 @@ internal sealed class WorldValuesStrip : Border
 
     private readonly TextBlock text = new()
     {
-        FontFamily = Ui.Theme.MonoFont,
-        FontSize = Ui.Theme.SmallFontSize,
+        FontFamily = Hikari.Theme.MonoFont,
+        FontSize = Hikari.Theme.SmallFontSize,
         VerticalAlignment = VerticalAlignment.Center,
-        Foreground = Ui.Theme.TextRow,
+        Foreground = Hikari.Theme.TextRow,
     };
 
     public WorldValuesStrip()
     {
-        Background = Ui.Theme.InsetBg;
-        BorderBrush = Ui.Theme.BorderHard;
+        Background = Hikari.Theme.InsetBg;
+        BorderBrush = Hikari.Theme.BorderHard;
         BorderThickness = new Thickness(1);
-        CornerRadius = Ui.Theme.ControlCorner;
+        CornerRadius = Hikari.Theme.ControlCorner;
         Padding = new Thickness(12, 5);
         Child = text;
     }
@@ -49,9 +49,9 @@ internal sealed class WorldValuesStrip : Border
     public void Show(string name, Matrix4x4 transform, bool several = false)
     {
         text.Inlines!.Clear();
-        Add(name, Ui.Theme.Text);
+        Add(name, Hikari.Theme.Text);
         Gap();
-        Add("|", Ui.Theme.BorderSoft);
+        Add("|", Hikari.Theme.BorderSoft);
         Gap();
         Matrix4x4.Decompose(transform, out Vector3 scale, out Quaternion rotation, out Vector3 position);
         WorldTool tool = WorldToolSettings.Tool;
@@ -62,23 +62,23 @@ internal sealed class WorldValuesStrip : Border
             WorldTool.Scale => ("Scale", scale, "0.00"),
             _ => ("Position", position, "0.00"),
         };
-        Add(label, Ui.Theme.TextDim);
+        Add(label, Hikari.Theme.TextDim);
         foreach ((string axis, float component, IBrush ink) in new[] { ("X", value.X, XInk), ("Y", value.Y, YInk), ("Z", value.Z, ZInk) })
         {
             Gap();
             Add(axis + " ", ink);
-            Add(component.ToString(format, CultureInfo.InvariantCulture), Ui.Theme.TextRow);
+            Add(component.ToString(format, CultureInfo.InvariantCulture), Hikari.Theme.TextRow);
         }
         if (tool == WorldTool.Select)
             return;
         Gap();
         // Scale is always along the placement's own axes.
-        Add(tool == WorldTool.Scale || WorldToolSettings.Local ? "Local" : "World", Ui.Theme.Selection);
+        Add(tool == WorldTool.Scale || WorldToolSettings.Local ? "Local" : "World", Hikari.Theme.Selection);
         if (WorldToolSettings.SnapStep(tool) is { } step)
         {
             Gap();
             string unit = tool switch { WorldTool.Rotate => "°", WorldTool.Move => " m", _ => "" };
-            Add("snap " + step.ToString("0.###", CultureInfo.InvariantCulture) + unit, Ui.Theme.TextDim);
+            Add("snap " + step.ToString("0.###", CultureInfo.InvariantCulture) + unit, Hikari.Theme.TextDim);
         }
     }
 

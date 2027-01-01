@@ -64,7 +64,7 @@ public sealed class Rdr2GameTests : ExplorerTestBase
         Assert.Equal("✓ RDR2.exe found", row.StatusMessage);
         row.Problem = GameSettings.InstallationProblem(fake, Rdr2Game.Edition)!;
         Assert.Equal("! RDR2.exe of an unknown version found · HikariHopper opens 1.0.1491.50", row.StatusMessage);
-        Assert.Equal(HikariHopper.Ui.Theme.Warning, row.StatusText.Foreground);
+        Assert.Equal(Hikari.Theme.Warning, row.StatusText.Foreground);
         Assert.Equal(Rdr2Game.Edition, row.Mark.Shown.Id);
     }
 

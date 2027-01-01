@@ -4,7 +4,7 @@ A Windows desktop tool for modders, in C# with Avalonia. It should feel like a n
 
 ## Before any UI work
 
-1. **Look at what there is.** `src/HikariUI` holds the theme and every control and layout. See them all, live:
+1. **Look at what there is.** `src/Hikari.Avalonia` holds the theme and every control and layout. See them all, live:
 
    ```powershell
    dotnet run --project tools/ControlGallery -c Release
@@ -63,7 +63,7 @@ Avalonia's own `Button`, `TextBox`, `ComboBox` and the like aren't used directly
 
 ## Changing the library
 
-- `src/HikariUI` knows no game, no file and no part of the app. What needs one of those belongs in `src/Views`.
+- `src/Hikari.Avalonia` knows no game, no file and no part of the app. What needs one of those belongs in `src/Views`.
 - A new control goes in the gallery (`tools/ControlGallery/Pages`), in each of its forms; a test fails until it does.
 - Every control works from the keyboard and has an automation name.
 

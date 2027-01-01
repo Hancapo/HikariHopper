@@ -5,7 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using HikariHopper.Core;
-using T = HikariHopper.Ui.Theme;
+using T = Hikari.Theme;
 
 namespace HikariHopper.Views;
 

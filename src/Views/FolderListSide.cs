@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using Avalonia.Controls;
+using Hikari;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 

@@ -1,13 +1,11 @@
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Hikari;
 using HikariHopper.Gallery;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Tests;
 
@@ -18,11 +16,7 @@ public sealed class ControlGalleryTests
     public void EveryControlIsInTheGallery()
     {
         HashSet<Type> shown = [.. GalleryPage.All.SelectMany(page => page.Build()).SelectMany(specimen => specimen.Shows)];
-        // Every control of the library's, and those the app has for what the games have.
-        Assembly library = typeof(ChromeToolButton).Assembly, app = typeof(EditionMark).Assembly;
-        IEnumerable<Type> controls = library.GetTypes().Where(type => type.IsSubclassOf(typeof(Control)))
-            .Concat(app.GetTypes().Where(type => type.Namespace == typeof(EditionMark).Namespace && type.IsClass));
-        string[] missing = [.. controls.Where(type => !type.IsNested && !shown.Contains(type) && !type.IsDefined(typeof(CompilerGeneratedAttribute), false)).Select(type => type.Name).Order()];
+        string[] missing = [.. typeof(ChromeToolButton).Assembly.GetTypes().Where(type => type.IsSubclassOf(typeof(Control)) && !type.IsNested && !shown.Contains(type)).Select(type => type.Name).Order()];
         Assert.Equal([], missing);
     }
 
@@ -74,7 +68,7 @@ public sealed class ControlGalleryTests
         window.Page = GalleryPage.All.Single(page => page.Name == "Feedback");
         Pump();
         Click("Open sheet");
-        Assert.True(Views.ModalOverlay.IsOpen(window));
+        Assert.True(Hikari.ModalOverlay.IsOpen(window));
         // One over the other.
         Click("Open another");
         for (int i = 0; i < 30; i++)

@@ -8,8 +8,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Styling;
+using Hikari;
 using HikariHopper.Core;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -20,7 +20,7 @@ namespace HikariHopper.Views;
 internal sealed class ObjectFilterButton : Panel
 {
     /// <summary>The accent for words: lighter than its marks, to be read as well as the text beside it.</summary>
-    internal static readonly IImmutableSolidColorBrush Ink = new ImmutableSolidColorBrush(Ui.Theme.Lighter(Ui.Theme.Accent.Color, 1.2));
+    internal static readonly IImmutableSolidColorBrush Ink = new ImmutableSolidColorBrush(Hikari.Theme.Lighter(Hikari.Theme.Accent.Color, 1.2));
 
     // A size's start, in metres.
     private static readonly double[] Starts = [0, .5, 2, 10, 50];
@@ -33,9 +33,9 @@ internal sealed class ObjectFilterButton : Panel
         (ObjectTraits.Hours, "clock", "Set hours", "set hours", "Only there at some hours"),
     ];
 
-    private readonly ChromeToolButton face = new() { Bordered = false, CornerRadius = Ui.Theme.InnerCorner };
+    private readonly ChromeToolButton face = new() { Bordered = false, CornerRadius = Hikari.Theme.InnerCorner };
     private readonly LucideIcon icon = new() { IconName = "list-filter", Width = 13, Height = 13, Weight = 1.5, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock number = new() { FontFamily = Ui.Theme.MonoFont, FontSize = 11, Foreground = Ink, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock number = new() { FontFamily = Hikari.Theme.MonoFont, FontSize = 11, Foreground = Ink, VerticalAlignment = VerticalAlignment.Center };
 
     private WorldIndex? world;
     private WorldObjectFolder? project;
@@ -98,7 +98,7 @@ internal sealed class ObjectFilterButton : Panel
         int used = Used;
         number.IsVisible = used > 0;
         number.Text = used.ToString(CultureInfo.CurrentCulture);
-        icon.Stroke = used > 0 ? Ink : window is not null ? Ui.Theme.Text : Ui.Theme.TextDim;
+        icon.Stroke = used > 0 ? Ink : window is not null ? Hikari.Theme.Text : Hikari.Theme.TextDim;
         Width = used > 0 ? 36 : 24;
         AutomationProperties.SetName(face, used > 0 ? $"Filters: {Says}" : "Filters");
     }
@@ -157,7 +157,7 @@ internal sealed class ObjectFilterButton : Panel
     /// <summary>How wide a button's text is.</summary>
     internal static double WidthOf(string text)
     {
-        var said = new TextBlock { Text = text, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize };
+        var said = new TextBlock { Text = text, FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize };
         said.Measure(Size.Infinity);
         return Math.Ceiling(said.DesiredSize.Width);
     }
@@ -171,7 +171,7 @@ internal sealed class ObjectFilterButton : Panel
             return;
         }
         // The click may be the one that closed them.
-        if (Ui.MotionClock.Since(closedAt).TotalMilliseconds < 400)
+        if (Hikari.MotionClock.Since(closedAt).TotalMilliseconds < 400)
             return;
         Panel = new ObjectFilterPanel(this);
         window = DropdownWindow.OpenUnder(Under ?? this, Panel, 4, left: true, tallest: Panel.Tallest);
@@ -184,7 +184,7 @@ internal sealed class ObjectFilterButton : Panel
         {
             window = null;
             Panel = null;
-            closedAt = Ui.MotionClock.Timestamp;
+            closedAt = Hikari.MotionClock.Timestamp;
             Refresh();
         };
         Refresh();
@@ -220,10 +220,10 @@ internal sealed class ObjectFilterPanel : StackPanel
     public ObjectFilterPanel(ObjectFilterButton owner)
     {
         this.owner = owner;
-        Margin = Ui.Theme.MenuInset;
+        Margin = Hikari.Theme.MenuInset;
         // As wide as the longest update's name asks for, so it isn't wider once they're shown.
         Width = 356;
-        clear = new ChromeToolButton { Text = "Clear all", Bordered = false, Width = 62, Height = 20, CornerRadius = Ui.Theme.InnerCorner, Foreground = ObjectFilterButton.Ink, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        clear = new ChromeToolButton { Text = "Clear all", Bordered = false, Width = 62, Height = 20, CornerRadius = Hikari.Theme.InnerCorner, Foreground = ObjectFilterButton.Ink, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         clear.Click += (_, _) => owner.Clear();
         Sizes = [.. Enumerable.Range(0, WorldObjectFilter.Sizes).Select(SizeSegment)];
         Traits = [.. ObjectFilterButton.Has.Select(TraitRow)];
@@ -232,7 +232,7 @@ internal sealed class ObjectFilterPanel : StackPanel
             new Panel { Height = 26, Children = { Heading("Size"), clear } },
             new Border
             {
-                Height = 26, Margin = new Thickness(6, 0, 6, 4), Padding = new Thickness(2), Background = Ui.Theme.InsetBg, CornerRadius = Ui.Theme.ControlCorner,
+                Height = 26, Margin = new Thickness(6, 0, 6, 4), Padding = new Thickness(2), Background = Hikari.Theme.InsetBg, CornerRadius = Hikari.Theme.ControlCorner,
                 Child = Cells(1, WorldObjectFilter.Sizes, Sizes),
             },
             Heading("Has"),
@@ -264,7 +264,7 @@ internal sealed class ObjectFilterPanel : StackPanel
 
     private static TextBlock Heading(string text) => new()
     {
-        Text = text, FontFamily = Ui.Theme.UiFont, FontSize = 11, Foreground = Ui.Theme.TextFaint, Height = 26, Padding = new Thickness(6, 6, 0, 0),
+        Text = text, FontFamily = Hikari.Theme.UiFont, FontSize = 11, Foreground = Hikari.Theme.TextFaint, Height = 26, Padding = new Thickness(6, 6, 0, 0),
     };
 
     private static UniformGrid Cells(int rows, int columns, IEnumerable<Control> cells)
@@ -394,9 +394,9 @@ internal sealed class ObjectFilterPanel : StackPanel
             bool on = filter.Size.Contains(i);
             Sizes[i].Sunken = on;
             // Rounded where those on begin and end.
-            double from = on && !filter.Size.Contains(i - 1) ? Ui.Theme.InnerCorner.TopLeft : 0, to = on && !filter.Size.Contains(i + 1) ? Ui.Theme.InnerCorner.TopLeft : 0;
-            Sizes[i].CornerRadius = on ? new CornerRadius(from, to, to, from) : Ui.Theme.InnerCorner;
-            Sizes[i].Foreground = on ? Ui.Theme.Text : sizes[i] == 0 ? Ui.Theme.TextFaint : Ui.Theme.TextRow;
+            double from = on && !filter.Size.Contains(i - 1) ? Hikari.Theme.InnerCorner.TopLeft : 0, to = on && !filter.Size.Contains(i + 1) ? Hikari.Theme.InnerCorner.TopLeft : 0;
+            Sizes[i].CornerRadius = on ? new CornerRadius(from, to, to, from) : Hikari.Theme.InnerCorner;
+            Sizes[i].Foreground = on ? Hikari.Theme.Text : sizes[i] == 0 ? Hikari.Theme.TextFaint : Hikari.Theme.TextRow;
             Sizes[i].TakeInk();
         }
 
@@ -427,7 +427,7 @@ internal sealed class ObjectFilterRow : Border
 
     private readonly TextBlock count = new()
     {
-        FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.TextFaint, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0),
+        FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, Foreground = Hikari.Theme.TextFaint, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0),
     };
 
     private readonly ChromeToolButton only = new() { Width = 38, Height = 20, Bordered = false, IsVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0) };
@@ -440,9 +440,9 @@ internal sealed class ObjectFilterRow : Border
         (Label, Inside, this.counts) = (name, inside, counts);
         count.IsVisible = counts;
         Height = RowHeight;
-        CornerRadius = Ui.Theme.InnerCorner;
+        CornerRadius = Hikari.Theme.InnerCorner;
         Background = Brushes.Transparent;
-        label = new TextBlock { Text = name, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextRow, VerticalAlignment = VerticalAlignment.Center };
+        label = new TextBlock { Text = name, FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, Foreground = Hikari.Theme.TextRow, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(box, name);
         AutomationProperties.SetName(only, $"Only {name}");
         var said = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { cell, box } };
@@ -453,7 +453,7 @@ internal sealed class ObjectFilterRow : Border
         if (inside)
             box.Margin = new Thickness(38, 0, 0, 0);
         if (icon is not null)
-            said.Children.Add(new LucideIcon { IconName = icon, Width = 14, Height = 14, Weight = 1.5, Stroke = ink is { } colour ? new SolidColorBrush(Color.FromUInt32(0xFF000000 | colour)).ToImmutable() : Ui.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center });
+            said.Children.Add(new LucideIcon { IconName = icon, Width = 14, Height = 14, Weight = 1.5, Stroke = ink is { } colour ? new SolidColorBrush(Color.FromUInt32(0xFF000000 | colour)).ToImmutable() : Hikari.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center });
         said.Children.Add(label);
         DockPanel.SetDock(count, Dock.Right);
         DockPanel.SetDock(only, Dock.Right);
@@ -472,7 +472,7 @@ internal sealed class ObjectFilterRow : Border
         };
     }
 
-    private readonly LucideIcon chevron = new() { IconName = "chevron-right", Width = 11, Height = 11, Weight = 1.6, Stroke = Ui.Theme.TextDim, IsHitTestVisible = false };
+    private readonly LucideIcon chevron = new() { IconName = "chevron-right", Width = 11, Height = 11, Weight = 1.6, Stroke = Hikari.Theme.TextDim, IsHitTestVisible = false };
 
     private readonly Panel cell = new() { Width = 18, Background = Brushes.Transparent, IsVisible = false };
 
@@ -531,7 +531,7 @@ internal sealed class ObjectFilterRow : Border
         box.IsChecked = on;
         only.Text = IsOnly?.Invoke() == true ? "All" : "Only";
         count.Text = objects.ToString("N0", CultureInfo.CurrentCulture);
-        label.Foreground = objects == 0 ? Ui.Theme.TextFaint : Ui.Theme.TextRow;
+        label.Foreground = objects == 0 ? Hikari.Theme.TextFaint : Hikari.Theme.TextRow;
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -539,7 +539,7 @@ internal sealed class ObjectFilterRow : Border
         base.OnPropertyChanged(change);
         if (change.Property != IsPointerOverProperty)
             return;
-        Background = IsPointerOver ? Ui.Theme.HoverChrome : Brushes.Transparent;
+        Background = IsPointerOver ? Hikari.Theme.HoverChrome : Brushes.Transparent;
         // In the count's place, so it doesn't take room from the name.
         only.IsVisible = IsPointerOver && Only is not null;
         count.IsVisible = counts && !only.IsVisible;

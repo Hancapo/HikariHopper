@@ -4,9 +4,9 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 

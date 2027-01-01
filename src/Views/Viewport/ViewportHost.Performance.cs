@@ -26,7 +26,7 @@ internal sealed partial class ViewportHost
     private int performanceTicks;
 
     /// <summary>How far in from the viewport's left the debug overlay sits, clear of the Files or Maps tab.</summary>
-    public double PerformanceOverlayLeft { get; set; } = Ui.Theme.ToolStripInset;
+    public double PerformanceOverlayLeft { get; set; } = Hikari.Theme.ToolStripInset;
 
     private void FollowDebugSettings()
     {
@@ -50,7 +50,7 @@ internal sealed partial class ViewportHost
         if (performance is null)
         {
             performancePanel = new PerformanceOverlay();
-            performance = new ViewportOverlay(this, performancePanel, left: PerformanceOverlayLeft, top: Ui.Theme.ToolStripInset);
+            performance = new ViewportOverlay(this, performancePanel, left: PerformanceOverlayLeft, top: Hikari.Theme.ToolStripInset);
             ReadPerformance();
         }
         performancePanel!.Refresh();

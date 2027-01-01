@@ -1,5 +1,6 @@
 using System.Numerics;
 using Avalonia.Headless.XUnit;
+using Hikari;
 using CommonFury.Numerics;
 using FiveFury;
 using FiveFury.Bounds;

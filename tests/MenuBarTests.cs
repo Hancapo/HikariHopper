@@ -3,8 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Hikari;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Tests;
 

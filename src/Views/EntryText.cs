@@ -30,7 +30,7 @@ public static class EntryText
         inlines.Clear();
         if (location.Length == 0)
         {
-            inlines.Add(new Run("Home") { Foreground = selected ? Ui.Theme.SelectionInk : Ui.Theme.TextFaint });
+            inlines.Add(new Run("Home") { Foreground = selected ? Hikari.Theme.SelectionInk : Hikari.Theme.TextFaint });
             return;
         }
         string[] parts = location.Split('/');
@@ -38,16 +38,16 @@ public static class EntryText
         {
             bool archive = ArchiveFormat.IsArchive(parts[index]);
             if (index > 0)
-                inlines.Add(Icon("chevron", selected ? Ui.Theme.SelectionInk : Ui.Theme.TextFaint, 9, 2, new Thickness(3, 0)));
+                inlines.Add(Icon("chevron", selected ? Hikari.Theme.SelectionInk : Hikari.Theme.TextFaint, 9, 2, new Thickness(3, 0)));
             if (archive)
-                inlines.Add(Icon("package", selected ? Ui.Theme.SelectionText : Ui.Theme.Accent, 11, 1.6, new Thickness(0, 0, 3, 0)));
+                inlines.Add(Icon("package", selected ? Hikari.Theme.SelectionText : Hikari.Theme.Accent, 11, 1.6, new Thickness(0, 0, 3, 0)));
             bool pack = index > 0 && string.Equals(parts[index - 1], "dlcpacks", StringComparison.OrdinalIgnoreCase);
-            IBrush ink = selected ? Ui.Theme.SelectionText : archive ? Ui.Theme.Accent : pack ? Ui.Theme.TextRow : Ui.Theme.TextDim;
+            IBrush ink = selected ? Hikari.Theme.SelectionText : archive ? Hikari.Theme.Accent : pack ? Hikari.Theme.TextRow : Hikari.Theme.TextDim;
             inlines.Add(new Run(parts[index]) { Foreground = ink });
         }
     }
 
-    private static InlineUIContainer Icon(string kind, IBrush ink, double size, double thickness, Thickness margin) => new(new Controls.ChromeIcon
+    private static InlineUIContainer Icon(string kind, IBrush ink, double size, double thickness, Thickness margin) => new(new Hikari.ChromeIcon
     {
         Kind = kind, Stroke = ink, Width = size, Height = size, Thickness = thickness, Margin = margin,
     })

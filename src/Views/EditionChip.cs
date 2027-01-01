@@ -2,8 +2,8 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Hikari;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -14,7 +14,7 @@ internal sealed class EditionChip : Border
 
     private readonly TextBlock name = new()
     {
-        FontFamily = Ui.Theme.MonoFont, FontSize = 11, Foreground = Ui.Theme.TextRow, VerticalAlignment = VerticalAlignment.Center,
+        FontFamily = Hikari.Theme.MonoFont, FontSize = 11, Foreground = Hikari.Theme.TextRow, VerticalAlignment = VerticalAlignment.Center,
     };
 
     private ExplorerViewModel? tab;
@@ -25,8 +25,8 @@ internal sealed class EditionChip : Border
         Margin = new Thickness(8, 0, 0, 0);
         Padding = new Thickness(8, 0);
         VerticalAlignment = VerticalAlignment.Center;
-        Background = Ui.Theme.InsetBg;
-        CornerRadius = Ui.Theme.ControlCorner;
+        Background = Hikari.Theme.InsetBg;
+        CornerRadius = Hikari.Theme.ControlCorner;
         Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { mark, name } };
     }
 

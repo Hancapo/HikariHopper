@@ -429,7 +429,7 @@ public sealed class UpdateTests : ExplorerTestBase, IDisposable
 
     private static void Click(UpdateSheet sheet, string text)
     {
-        var button = sheet.Footer!.GetSelfAndLogicalDescendants().OfType<Views.Controls.ChromeToolButton>()
+        var button = sheet.Footer!.GetSelfAndLogicalDescendants().OfType<Hikari.ChromeToolButton>()
             .Single(candidate => candidate.Text == text);
         button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
     }

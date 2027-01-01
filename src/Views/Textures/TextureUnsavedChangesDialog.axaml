@@ -1,45 +1,44 @@
 <v:TextureModalDialog xmlns="https://github.com/avaloniaui"
                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                      xmlns:h="using:Hikari"
                       xmlns:v="using:HikariHopper.Views"
-                      xmlns:c="using:HikariHopper.Views.Controls"
-                      xmlns:ui="using:HikariHopper.Ui"
                       x:Class="HikariHopper.Views.TextureUnsavedChangesDialog"
                       Width="470">
   <!-- Port of TextureUnsavedChangesDialog.qml: header, a 126px body with the file glyph and the
        question, and Cancel / Don't save / Save. -->
-  <Border Background="{x:Static ui:Theme.AppBg}" BorderBrush="{x:Static ui:Theme.Border}" BorderThickness="1"
-          CornerRadius="{x:Static ui:Theme.SheetCorner}" BoxShadow="{x:Static ui:Theme.SheetShadow}">
-  <c:RoundedClip Radius="{x:Static ui:Theme.SheetInnerRadius}">
+  <Border Background="{x:Static h:Theme.AppBg}" BorderBrush="{x:Static h:Theme.Border}" BorderThickness="1"
+          CornerRadius="{x:Static h:Theme.SheetCorner}" BoxShadow="{x:Static h:Theme.SheetShadow}">
+  <h:RoundedClip Radius="{x:Static h:Theme.SheetInnerRadius}">
     <DockPanel>
-      <Panel DockPanel.Dock="Top" Height="{x:Static ui:Theme.SheetHeaderHeight}" Background="{x:Static ui:Theme.ChromeRaised}">
-        <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static ui:Theme.BorderHard}" />
-        <TextBlock Text="UNSAVED CHANGES" Margin="16,0,44,0" VerticalAlignment="Center" Foreground="{x:Static ui:Theme.TextRow}"
-                   FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.SmallFontSize}"
+      <Panel DockPanel.Dock="Top" Height="{x:Static h:Theme.SheetHeaderHeight}" Background="{x:Static h:Theme.ChromeRaised}">
+        <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static h:Theme.BorderHard}" />
+        <TextBlock Text="UNSAVED CHANGES" Margin="16,0,44,0" VerticalAlignment="Center" Foreground="{x:Static h:Theme.TextRow}"
+                   FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}"
                    FontWeight="Bold" LetterSpacing="1.2" TextTrimming="CharacterEllipsis" />
-        <c:ChromeToolButton Name="CloseMark" Width="26" Height="26" Margin="0,0,8,0" HorizontalAlignment="Right"
-                            VerticalAlignment="Center" Bordered="False" CornerRadius="{x:Static ui:Theme.InnerCorner}"
+        <h:ChromeToolButton Name="CloseMark" Width="26" Height="26" Margin="0,0,8,0" HorizontalAlignment="Right"
+                            VerticalAlignment="Center" Bordered="False" CornerRadius="{x:Static h:Theme.InnerCorner}"
                             IconKind="close" IconSize="12" IconThickness="1.4" IsTabStop="False" AutomationProperties.Name="Cancel" />
       </Panel>
-      <Panel DockPanel.Dock="Bottom" Height="{x:Static ui:Theme.DialogFooterHeight}" Background="{x:Static ui:Theme.ChromeBg}">
-        <Border Height="1" VerticalAlignment="Top" Background="{x:Static ui:Theme.BorderHard}" />
+      <Panel DockPanel.Dock="Bottom" Height="{x:Static h:Theme.DialogFooterHeight}" Background="{x:Static h:Theme.ChromeBg}">
+        <Border Height="1" VerticalAlignment="Top" Background="{x:Static h:Theme.BorderHard}" />
         <StackPanel Margin="0,0,12,0" Orientation="Horizontal" Spacing="6"
                     HorizontalAlignment="Right" VerticalAlignment="Center">
-          <c:ChromeToolButton Name="CancelButton" Width="88" Height="28" Raised="True" Text="Cancel" />
-          <c:ChromeToolButton Name="DiscardButton" Width="106" Height="28" Raised="True" Text="Don't save" />
-          <c:ChromeToolButton Name="SaveButton" Width="88" Height="28" Primary="True" Text="Save" />
+          <h:ChromeToolButton Name="CancelButton" Width="88" Height="28" Raised="True" Text="Cancel" />
+          <h:ChromeToolButton Name="DiscardButton" Width="106" Height="28" Raised="True" Text="Don't save" />
+          <h:ChromeToolButton Name="SaveButton" Width="88" Height="28" Primary="True" Text="Save" />
         </StackPanel>
       </Panel>
       <v:QtGrid ColumnDefinitions="16,24,12,*,16">
-        <c:LucideIcon Grid.Column="1" Width="24" Height="24" VerticalAlignment="Center" IconName="file"
-                      Stroke="{x:Static ui:Theme.InkAsset}" />
+        <h:LucideIcon Grid.Column="1" Width="24" Height="24" VerticalAlignment="Center" IconName="file"
+                      Stroke="{x:Static h:Theme.InkAsset}" />
         <StackPanel Grid.Column="3" Spacing="6" VerticalAlignment="Center">
-          <TextBlock Name="QuestionText" Foreground="{x:Static ui:Theme.Text}" FontWeight="Bold"
-                     FontFamily="{x:Static ui:Theme.UiFont}" FontSize="{x:Static ui:Theme.FontSize}" />
-          <TextBlock Text="Your changes have not been saved." Foreground="{x:Static ui:Theme.TextDim}" TextWrapping="Wrap"
-                     FontFamily="{x:Static ui:Theme.UiFont}" FontSize="{x:Static ui:Theme.FontSize}" />
+          <TextBlock Name="QuestionText" Foreground="{x:Static h:Theme.Text}" FontWeight="Bold"
+                     FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.FontSize}" />
+          <TextBlock Text="Your changes have not been saved." Foreground="{x:Static h:Theme.TextDim}" TextWrapping="Wrap"
+                     FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.FontSize}" />
         </StackPanel>
       </v:QtGrid>
     </DockPanel>
-  </c:RoundedClip>
+  </h:RoundedClip>
   </Border>
 </v:TextureModalDialog>

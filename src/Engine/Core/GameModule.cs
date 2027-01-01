@@ -24,7 +24,7 @@ public abstract class GameModule
     public SupportedGame Game { get; }
 
     /// <summary>
-    /// Its mark, beside its name on the start page and on its tabs (Views/Controls/EditionMark): its numeral, as path
+    /// Its mark, beside its name on the start page and on its tabs (Views/EditionMark): its numeral, as path
     /// data in a 16-unit square, drawn in each edition's <see cref="GameEditionInfo.MarkColour"/>.
     /// </summary>
     public string Mark { get; }

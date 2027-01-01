@@ -24,12 +24,12 @@ public partial class EntryGridCell : UserControl
     public EntryGridCell()
     {
         InitializeComponent();
-        double inset = Ui.Theme.GridCellInset;
-        Fill.Width = Ui.Theme.GridCellWidth - 2 * inset;
-        Fill.Height = Ui.Theme.GridCellHeight - 2 * inset;
-        Canvas.SetLeft(Glyph, (Ui.Theme.GridCellWidth - Ui.Theme.GridGlyphSize) / 2);
+        double inset = Hikari.Theme.GridCellInset;
+        Fill.Width = Hikari.Theme.GridCellWidth - 2 * inset;
+        Fill.Height = Hikari.Theme.GridCellHeight - 2 * inset;
+        Canvas.SetLeft(Glyph, (Hikari.Theme.GridCellWidth - Hikari.Theme.GridGlyphSize) / 2);
         NameText.Width = NameWidth;
-        SizeText.Width = Ui.Theme.GridCellWidth - 16;
+        SizeText.Width = Hikari.Theme.GridCellWidth - 16;
     }
 
     public EntryItem? Item => item;
@@ -73,7 +73,7 @@ public partial class EntryGridCell : UserControl
     }
 
     private void RefreshFill() =>
-        Fill.Background = item?.Selected == true ? Ui.Theme.Selection : IsPointerOver ? Ui.Theme.HoverBg : null;
+        Fill.Background = item?.Selected == true ? Hikari.Theme.Selection : IsPointerOver ? Hikari.Theme.HoverBg : null;
 
     internal void Refresh()
     {
@@ -84,10 +84,10 @@ public partial class EntryGridCell : UserControl
         Glyph.Kind = item.IsDirectory ? "folder" : item.Kind.Contains("Package", StringComparison.Ordinal) ? "archive" : "file";
         Glyph.FileKind = item.Kind;
         Glyph.Selected = selected;
-        NameText.Foreground = selected ? Ui.Theme.SelectionText : Ui.Theme.TextRow;
-        WrapName(NameText.Inlines!, item.Name, owner?.Bridge?.SearchQuery, selected ? Ui.Theme.SelectionText : Ui.Theme.Brass);
+        NameText.Foreground = selected ? Hikari.Theme.SelectionText : Hikari.Theme.TextRow;
+        WrapName(NameText.Inlines!, item.Name, owner?.Bridge?.SearchQuery, selected ? Hikari.Theme.SelectionText : Hikari.Theme.Brass);
         SizeText.Text = item.SizeText;
-        SizeText.Foreground = selected ? Ui.Theme.SelectionInk : Ui.Theme.TextFaint;
+        SizeText.Foreground = selected ? Hikari.Theme.SelectionInk : Hikari.Theme.TextFaint;
         AutomationProperties.SetName(this, item.Name);
     }
 
@@ -158,8 +158,8 @@ public partial class EntryGridCell : UserControl
     {
         if (advance is { } known)
             return known;
-        var typeface = new Typeface(Ui.Theme.MonoFont);
-        using var layout = new TextLayout("0000000000", typeface, Ui.Theme.SmallFontSize, Brushes.Black);
+        var typeface = new Typeface(Hikari.Theme.MonoFont);
+        using var layout = new TextLayout("0000000000", typeface, Hikari.Theme.SmallFontSize, Brushes.Black);
         double value = layout.WidthIncludingTrailingWhitespace / 10;
         advance = value > 0 ? value : 6;
         return advance.Value;

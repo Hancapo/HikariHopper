@@ -10,7 +10,7 @@ public partial class TextureUnsavedChangesDialog : TextureModalDialog
     public TextureUnsavedChangesDialog()
     {
         InitializeComponent();
-        Height = Ui.Theme.SheetHeaderHeight + 126 + Ui.Theme.DialogFooterHeight;
+        Height = Hikari.Theme.SheetHeaderHeight + 126 + Hikari.Theme.DialogFooterHeight;
         CancelButton.Click += (_, _) => Reject();
         CloseMark.Click += (_, _) => Reject();
         DiscardButton.Click += (_, _) =>

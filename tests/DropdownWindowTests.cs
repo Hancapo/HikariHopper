@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using HikariHopper.Views.Controls;
+using Hikari;
 
 namespace HikariHopper.Tests;
 

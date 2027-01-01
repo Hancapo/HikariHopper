@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.ViewModels;
 

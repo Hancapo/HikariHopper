@@ -1,3 +1,4 @@
+using Hikari;
 using HikariHopper.Rendering;
 using HikariHopper.Rendering.Animation;
 

@@ -16,8 +16,8 @@
     <PackageReference Include="System.IO.Hashing" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The theme's colours, which the 3D views draw with too: one file, compiled into HikariUI and into this. -->
-    <Compile Include="../HikariUI/ThemeColours.cs" Link="Rendering/Viewport/ThemeColours.cs" />
+    <!-- The theme's colours, which the 3D views draw with too: one file, compiled into Hikari.Avalonia and into this. -->
+    <Compile Include="../Hikari.Avalonia/ThemeColours.cs" Link="Rendering/Viewport/ThemeColours.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Shader manifests and renderer data. The shader bytecode is embedded by ShaderPack.targets. -->

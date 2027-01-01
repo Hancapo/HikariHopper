@@ -43,7 +43,7 @@ public partial class TextureRenameDialog : TextureToolDialog
         NameField.Invalid = ErrorShown.Length > 0;
         ErrorHost.Children.Clear();
         if (ErrorShown.Length > 0)
-            ErrorHost.Children.Add(TextureOutcome.Warning(ErrorShown, Ui.Theme.Error));
+            ErrorHost.Children.Add(TextureOutcome.Warning(ErrorShown, Hikari.Theme.Error));
         ErrorHost.IsVisible = ErrorShown.Length > 0;
         FitBody();
     }

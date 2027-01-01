@@ -4,22 +4,23 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Hikari;
 using HikariHopper.ViewModels;
 
 namespace HikariHopper.Views;
 
 /// <summary>
 /// The icon field (port of <c>EntryGrid.qml</c>); its DataContext is the active tab's view model.
-/// GridView geometry: <see cref="Ui.Theme.GridCellWidth"/>×<see cref="Ui.Theme.GridCellHeight"/> cells
-/// after a <see cref="Ui.Theme.GridContentInset"/> margin, as many columns as fit. A press on a selected cell or on a
+/// GridView geometry: <see cref="Hikari.Theme.GridCellWidth"/>×<see cref="Hikari.Theme.GridCellHeight"/> cells
+/// after a <see cref="Hikari.Theme.GridContentInset"/> margin, as many columns as fit. A press on a selected cell or on a
 /// cell's icon or name takes the entry; one on the rest of an unselected cell, between the cells or anywhere with Alt
 /// held draws a box, and on a cell, a click that never became a box selects it.
 /// </summary>
 public partial class EntryGrid : UserControl, IEntryItemsView
 {
-    private const double Inset = Ui.Theme.GridContentInset;
-    private const double CellWidth = Ui.Theme.GridCellWidth;
-    private const double CellHeight = Ui.Theme.GridCellHeight;
+    private const double Inset = Hikari.Theme.GridContentInset;
+    private const double CellWidth = Hikari.Theme.GridCellWidth;
+    private const double CellHeight = Hikari.Theme.GridCellHeight;
 
     private readonly SmoothScrolling wheel;
     private readonly EntryPointerArea pointerArea;
@@ -58,7 +59,7 @@ public partial class EntryGrid : UserControl, IEntryItemsView
     internal ExplorerViewModel? Bridge => DataContext as ExplorerViewModel;
 
     /// <summary>The GridView's width (the panel minus the scrollbar gutter).</summary>
-    internal double ViewWidth => Math.Max(0, GridArea.Bounds.Width - Ui.Theme.ScrollbarWidth);
+    internal double ViewWidth => Math.Max(0, GridArea.Bounds.Width - Hikari.Theme.ScrollbarWidth);
 
     /// <summary><c>columnsVisible</c>.</summary>
     public int ColumnsVisible => Math.Max(1, (int)Math.Floor((ViewWidth - 2 * Inset) / CellWidth));
@@ -424,7 +425,7 @@ public sealed class EntryGridRow : Panel
 
     public EntryGridRow()
     {
-        Height = Ui.Theme.GridCellHeight;
+        Height = Hikari.Theme.GridCellHeight;
         HorizontalAlignment = HorizontalAlignment.Left;
     }
 
@@ -450,23 +451,23 @@ public sealed class EntryGridRow : Panel
                 : null;
             cells[column].Attach(grid, item, index);
         }
-        Width = Ui.Theme.GridContentInset + columns * Ui.Theme.GridCellWidth;
+        Width = Hikari.Theme.GridContentInset + columns * Hikari.Theme.GridCellWidth;
         InvalidateArrange();
     }
 
     protected override Size MeasureOverride(Size availableSize)
     {
         foreach (EntryGridCell cell in cells)
-            cell.Measure(new Size(Ui.Theme.GridCellWidth, Ui.Theme.GridCellHeight));
-        return new Size(Width, Ui.Theme.GridCellHeight);
+            cell.Measure(new Size(Hikari.Theme.GridCellWidth, Hikari.Theme.GridCellHeight));
+        return new Size(Width, Hikari.Theme.GridCellHeight);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
         for (int column = 0; column < cells.Count; column++)
         {
-            cells[column].Arrange(new Rect(Ui.Theme.GridContentInset + column * Ui.Theme.GridCellWidth, 0,
-                Ui.Theme.GridCellWidth, Ui.Theme.GridCellHeight));
+            cells[column].Arrange(new Rect(Hikari.Theme.GridContentInset + column * Hikari.Theme.GridCellWidth, 0,
+                Hikari.Theme.GridCellWidth, Hikari.Theme.GridCellHeight));
         }
         return finalSize;
     }

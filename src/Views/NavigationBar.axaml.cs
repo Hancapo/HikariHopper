@@ -7,8 +7,8 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Hikari;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 using PathSegment = HikariHopper.ViewModels.PathSegment;
 
 namespace HikariHopper.Views;
@@ -53,7 +53,7 @@ public partial class NavigationBar : UserControl
             {
                 if (e.NameScope.Find<TextBlock>("PART_Text") is { } text)
                 {
-                    text.FontFamily = Ui.Theme.MonoFont;
+                    text.FontFamily = Hikari.Theme.MonoFont;
                     text.FontSize = 13;
                     text.FontWeight = FontWeight.Bold;
                 }
@@ -105,7 +105,7 @@ public partial class NavigationBar : UserControl
     // Esc with a menu open closes the menu, and only that.
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        if (!e.Handled && e.Key == Key.Escape && sender is TopLevel window && Controls.RetroMenu.CloseLastOpen(window))
+        if (!e.Handled && e.Key == Key.Escape && sender is TopLevel window && Hikari.RetroMenu.CloseLastOpen(window))
             e.Handled = true;
     }
 
@@ -231,7 +231,7 @@ public partial class NavigationBar : UserControl
         if (BookmarkButton.IconKind == icon && ToolTip.GetTip(BookmarkButton) is not null)
             return;
         BookmarkButton.IconKind = icon;
-        BookmarkButton.Foreground = saved ? Ui.Theme.Brass : Ui.Theme.TextDim;
+        BookmarkButton.Foreground = saved ? Hikari.Theme.Brass : Hikari.Theme.TextDim;
         string action = saved ? "Remove bookmark" : "Bookmark this location";
         AutomationProperties.SetName(BookmarkButton, action);
         ThemedToolTip.Set(BookmarkButton, action);
@@ -247,15 +247,15 @@ public partial class NavigationBar : UserControl
         // home mark alone, which goes back to the root, and the location you are in reads brightest.
         RootSegment.IsVisible = true;
         if (hasWorkspace)
-            RootSegment.SetHome(parts.Count == 0 ? Ui.Theme.Text : Ui.Theme.TextDim,
+            RootSegment.SetHome(parts.Count == 0 ? Hikari.Theme.Text : Hikari.Theme.TextDim,
                 model!.RootTitle, named: parts.Count == 0);
         else
-            RootSegment.Set("Select a game folder", false, Ui.Theme.TextDim);
+            RootSegment.Set("Select a game folder", false, Hikari.Theme.TextDim);
 
         Segments.Children.Clear();
         // The overflow mark: the leading segments that don't fit, as a menu.
         var overflow = OverflowSegment = new NavigationSegment();
-        overflow.Set("…", false, Ui.Theme.TextDim);
+        overflow.Set("…", false, Hikari.Theme.TextDim);
         AutomationProperties.SetName(overflow, "Earlier folders");
         PointerClick.Attach(overflow, _ => OpenOverflow(overflow));
         Segments.Children.Add(Row(overflow));
@@ -265,7 +265,7 @@ public partial class NavigationBar : UserControl
             bool last = index == parts.Count - 1;
             var segment = new NavigationSegment();
             segment.Set(part.Label, part.Archive,
-                part.Archive ? Ui.Theme.Accent : last ? Ui.Theme.Text : Ui.Theme.TextDim);
+                part.Archive ? Hikari.Theme.Accent : last ? Hikari.Theme.Text : Hikari.Theme.TextDim);
             PointerClick.Attach(segment, _ => Bridge?.NavigateTree(part.Target));
             // The current folder is the one segment that can be cut short: its whole name is a hover away.
             if (last)
@@ -281,7 +281,7 @@ public partial class NavigationBar : UserControl
         row.Children.Add(new ChromeIcon
         {
             Kind = "chevron",
-            Stroke = Ui.Theme.TextFaint,
+            Stroke = Hikari.Theme.TextFaint,
             Thickness = 2,
             Width = 12,
             Height = 12,
@@ -523,7 +523,7 @@ public partial class NavigationBar : UserControl
         ScopeButton.Text = name;
         // The button keeps a fixed size of its own (as the status bar's DLC level does): as wide as the name, between
         // the icon and the chevron.
-        var label = new TextBlock { Text = name, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize };
+        var label = new TextBlock { Text = name, FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize };
         label.Measure(Size.Infinity);
         ScopeButton.Width = Math.Ceiling(label.DesiredSize.Width) + ScopeButton.Padding.Left + ScopeButton.Padding.Right;
         ThemedToolTip.Set(ScopeButton, $"{name}: {covers}");
@@ -544,7 +544,7 @@ public partial class NavigationBar : UserControl
         SubfoldersToggle.IsVisible = folder;
         SubfoldersToggle.Raised = model.SearchSubfolders && folder;
         SearchFiltersButton.Raised = model.Filters.Active;
-        SearchFiltersButton.Foreground = model.Filters.Active ? Ui.Theme.Brass : Ui.Theme.TextDim;
+        SearchFiltersButton.Foreground = model.Filters.Active ? Hikari.Theme.Brass : Hikari.Theme.TextDim;
         FitTrailingSpace();
     }
 
@@ -585,7 +585,7 @@ public partial class NavigationBar : UserControl
         if (Bridge is not { HasWorkspace: true } model)
             return;
         // The names only; what each covers is its tooltip.
-        var menu = new RetroMenu { Width = 150 + 2 * Ui.Theme.MenuPadding };
+        var menu = new RetroMenu { Width = 150 + 2 * Hikari.Theme.MenuPadding };
         ViewModels.SearchScope shown = ShownScope;
         foreach (var (scope, icon, name, covers) in Scopes)
         {
@@ -641,7 +641,7 @@ public sealed class NavigationSegment : Border
     private readonly ChromeIcon package = new()
     {
         Kind = "package",
-        Stroke = Ui.Theme.Accent,
+        Stroke = Hikari.Theme.Accent,
         Width = 13,
         Height = 13,
         VerticalAlignment = VerticalAlignment.Center,
@@ -657,8 +657,8 @@ public sealed class NavigationSegment : Border
     };
     private readonly TextBlock label = new()
     {
-        FontFamily = Ui.Theme.MonoFont,
-        FontSize = Ui.Theme.FontSize,
+        FontFamily = Hikari.Theme.MonoFont,
+        FontSize = Hikari.Theme.FontSize,
         VerticalAlignment = VerticalAlignment.Center,
         TextTrimming = TextTrimming.CharacterEllipsis,
     };
@@ -666,7 +666,7 @@ public sealed class NavigationSegment : Border
     public NavigationSegment()
     {
         Height = 24;
-        CornerRadius = Ui.Theme.InnerCorner;
+        CornerRadius = Hikari.Theme.InnerCorner;
         VerticalAlignment = VerticalAlignment.Center;
         Background = Brushes.Transparent;
         Padding = new Thickness(7, 0);
@@ -720,6 +720,6 @@ public sealed class NavigationSegment : Border
     {
         base.OnPropertyChanged(change);
         if (change.Property == IsPointerOverProperty)
-            Background = IsPointerOver ? Ui.Theme.HoverChrome : Brushes.Transparent;
+            Background = IsPointerOver ? Hikari.Theme.HoverChrome : Brushes.Transparent;
     }
 }

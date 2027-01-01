@@ -1,6 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
-using HikariHopper.Views.Controls;
+using Hikari;
 
 namespace HikariHopper.Views;
 
@@ -11,7 +11,7 @@ namespace HikariHopper.Views;
 /// </summary>
 internal static class RetroMenuPlacement
 {
-    private const double MenuVerticalPadding = 2 * Ui.Theme.MenuPadding;
+    private const double MenuVerticalPadding = 2 * Hikari.Theme.MenuPadding;
 
     /// <summary>Opens <paramref name="menu"/> at <paramref name="point"/> in <paramref name="relativeTo"/>'s coordinates.</summary>
     public static void Open(RetroMenu menu, Visual relativeTo, Point point)
@@ -34,13 +34,13 @@ internal static class RetroMenuPlacement
                 continue;
             height += item switch
             {
-                RetroMenuSeparator => Ui.Theme.MenuSeparatorHeight,
-                RetroMenuSection => Ui.Theme.MenuSectionHeight,
+                RetroMenuSeparator => Hikari.Theme.MenuSeparatorHeight,
+                RetroMenuSection => Hikari.Theme.MenuSectionHeight,
                 Control control when !double.IsNaN(control.Height) => control.Height,
-                _ => Ui.Theme.MenuItemHeight,
+                _ => Hikari.Theme.MenuItemHeight,
             };
         }
-        double width = double.IsNaN(menu.Width) ? Ui.Theme.MenuWidth : menu.Width;
+        double width = double.IsNaN(menu.Width) ? Hikari.Theme.MenuWidth : menu.Width;
         return new Size(width, height);
     }
 }

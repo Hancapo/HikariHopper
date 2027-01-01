@@ -10,8 +10,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Hikari;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -32,7 +32,7 @@ internal sealed class TexturesPanel : UserControl
     private readonly ItemsControl list;
     private readonly TextBlock none = new()
     {
-        Margin = new Thickness(12, 8), FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextFaint, TextWrapping = TextWrapping.Wrap, IsVisible = false,
+        Margin = new Thickness(12, 8), FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, Foreground = Hikari.Theme.TextFaint, TextWrapping = TextWrapping.Wrap, IsVisible = false,
     };
 
     private DropdownWindow? menu;
@@ -46,7 +46,7 @@ internal sealed class TexturesPanel : UserControl
         AutomationProperties.SetName(Filter, "Filter textures");
         AddButton = new ChromeToolButton
         {
-            Width = 26, Height = 26, Bordered = false, InWell = true, CornerRadius = Ui.Theme.InnerCorner, IconKind = "plus", IconSize = 14,
+            Width = 26, Height = 26, Bordered = false, InWell = true, CornerRadius = Hikari.Theme.InnerCorner, IconKind = "plus", IconSize = 14,
             IconThickness = 1.5, Focusable = false, Margin = new Thickness(6, 0, 0, 0),
         };
         ThemedToolTip.Set(AddButton, "Add textures from images");
@@ -242,7 +242,7 @@ internal sealed class TexturesPanel : UserControl
     internal void OpenMenu(Point at)
     {
         menu?.Close();
-        var items = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 220 };
+        var items = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = 220 };
         void Item(string icon, string text, string shortcut, Action action, bool enabled)
         {
             var row = new MenuRowItem(icon, text, shortcut) { IsEnabled = enabled };
@@ -354,10 +354,10 @@ internal sealed class TexturesPanel : UserControl
 internal sealed class TextureRow : Border
 {
     private readonly Image picture = new() { Stretch = Stretch.Uniform };
-    private readonly LucideIcon waiting = new() { IconName = "image", Width = 14, Height = 14, Weight = 1.5, Stroke = Ui.Theme.InkAsset };
-    private readonly TextBlock name = new() { FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock size = Small(Ui.Theme.TextDim), format = Small(Ui.Theme.TextFaint);
-    private readonly Border modified = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = Ui.Theme.Brass, Margin = new Thickness(6, 0, 1, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly LucideIcon waiting = new() { IconName = "image", Width = 14, Height = 14, Weight = 1.5, Stroke = Hikari.Theme.InkAsset };
+    private readonly TextBlock name = new() { FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock size = Small(Hikari.Theme.TextDim), format = Small(Hikari.Theme.TextFaint);
+    private readonly Border modified = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = Hikari.Theme.Brass, Margin = new Thickness(6, 0, 1, 0), VerticalAlignment = VerticalAlignment.Center };
     private TextureItem? shown;
 
     public TextureRow()
@@ -365,12 +365,12 @@ internal sealed class TextureRow : Border
         Height = TexturesPanel.RowHeight;
         Padding = new Thickness(4, 0, 7, 0);
         BorderThickness = new Thickness(1);
-        CornerRadius = Ui.Theme.ItemCorner;
+        CornerRadius = Hikari.Theme.ItemCorner;
         ThemedToolTip.Set(modified, "Unsaved changes");
         format.HorizontalAlignment = HorizontalAlignment.Right;
         var well = new Border
         {
-            Width = 33, Height = 33, CornerRadius = Ui.Theme.InnerCorner, ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),
+            Width = 33, Height = 33, CornerRadius = Hikari.Theme.InnerCorner, ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),
             Child = new Panel { Children = { new TextureCheckerboard { CellSize = 6 }, picture, waiting } },
         };
         DockPanel.SetDock(well, Dock.Left);
@@ -400,7 +400,7 @@ internal sealed class TextureRow : Border
         };
     }
 
-    private static TextBlock Small(IBrush ink) => new() { FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Foreground = ink };
+    private static TextBlock Small(IBrush ink) => new() { FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, Foreground = ink };
 
     /// <summary>What it says; for tests.</summary>
     internal (string Name, string Size, string Format, bool Modified) Said => (name.Text ?? "", size.Text ?? "", format.Text ?? "", modified.IsVisible);
@@ -436,9 +436,9 @@ internal sealed class TextureRow : Border
         picture.Source = item.Thumbnail;
         waiting.IsVisible = item.Thumbnail is null;
         modified.IsVisible = item.Modified;
-        name.Foreground = Marked ? Ui.Theme.Text : Ui.Theme.TextRow;
-        Background = Marked ? Ui.Theme.SelectionWash : IsPointerOver ? Ui.Theme.HoverBg : Brushes.Transparent;
-        BorderBrush = Marked ? Ui.Theme.SelectionRing : Brushes.Transparent;
+        name.Foreground = Marked ? Hikari.Theme.Text : Hikari.Theme.TextRow;
+        Background = Marked ? Hikari.Theme.SelectionWash : IsPointerOver ? Hikari.Theme.HoverBg : Brushes.Transparent;
+        BorderBrush = Marked ? Hikari.Theme.SelectionRing : Brushes.Transparent;
         AutomationProperties.SetName(this, item.Name);
     }
 }

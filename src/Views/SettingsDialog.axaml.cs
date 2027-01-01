@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.Versioning;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.ViewModels;
 using HikariHopper.Games.Gta5.Files;
@@ -39,7 +40,7 @@ public partial class SettingsDialog : ModalSheet
         BuildCamera();
         KeepPlacingSwitch.Toggled += (_, _) => WorldToolSettings.KeepPlacing = KeepPlacingSwitch.IsOn;
         foreach (string names in new[] { "Original", "Friendly" })
-            FlagNamesSwitch.Sides.Add(new Controls.SwitchSide { Text = names, Width = 82, Label = names });
+            FlagNamesSwitch.Sides.Add(new Hikari.SwitchSide { Text = names, Width = 82, Label = names });
         FlagNamesSwitch.RefreshSides();
         FlagNamesSwitch.SideRequested += (_, side) =>
         {
@@ -152,7 +153,7 @@ public partial class SettingsDialog : ModalSheet
     /// then it says Done, In use when a file couldn't go, or Failed, for a moment; and its row is back, whatever
     /// happened.
     /// </summary>
-    private async Task RunCache(Controls.ChromeToolButton pressed, Controls.ChromeToolButton other, string doing, Func<Task<bool>> job)
+    private async Task RunCache(Hikari.ChromeToolButton pressed, Hikari.ChromeToolButton other, string doing, Func<Task<bool>> job)
     {
         string label = pressed.Text;
         pressed.IsEnabled = other.IsEnabled = false;
@@ -233,9 +234,9 @@ public partial class SettingsDialog : ModalSheet
         AntialiasingSwitch.Toggled += (_, _) => GraphicsSettings.Antialiasing = AntialiasingSwitch.IsOn;
         BloomSwitch.Toggled += (_, _) => GraphicsSettings.Bloom = BloomSwitch.IsOn;
         AmbientOcclusionSwitch.Toggled += (_, _) => GraphicsSettings.AmbientOcclusion = AmbientOcclusionSwitch.IsOn;
-        ShadowSwitch.Sides.Add(new Controls.SwitchSide { Text = "Off", Width = 44, Label = "No shadows" });
+        ShadowSwitch.Sides.Add(new Hikari.SwitchSide { Text = "Off", Width = 44, Label = "No shadows" });
         foreach ((string name, int resolution) in new[] { "Medium", "High", "Ultra" }.Zip(GraphicsSettings.ShadowResolutions))
-            ShadowSwitch.Sides.Add(new Controls.SwitchSide
+            ShadowSwitch.Sides.Add(new Hikari.SwitchSide
             {
                 Text = name,
                 Width = name.Length * 8 + 16,
@@ -251,7 +252,7 @@ public partial class SettingsDialog : ModalSheet
             RefreshGraphics();
         };
         foreach (int scale in GraphicsSettings.RenderScales)
-            ScaleSwitch.Sides.Add(new Controls.SwitchSide
+            ScaleSwitch.Sides.Add(new Hikari.SwitchSide
             {
                 Text = $"{scale}%",
                 Width = scale >= 100 ? 50 : 44,
@@ -264,14 +265,14 @@ public partial class SettingsDialog : ModalSheet
             GraphicsSettings.RenderScale = GraphicsSettings.RenderScales[side];
             RefreshGraphics();
         };
-        FrameRateSwitch.Sides.Add(new Controls.SwitchSide
+        FrameRateSwitch.Sides.Add(new Hikari.SwitchSide
         {
             Text = "Display",
             Width = 72,
             Label = "The display's frame rate",
             ToolTip = "Display: in step with the display's refresh, or a whole fraction of it when frames take longer",
         });
-        FrameRateSwitch.Sides.Add(new Controls.SwitchSide
+        FrameRateSwitch.Sides.Add(new Hikari.SwitchSide
         {
             Text = "Unlocked",
             Width = 80,
@@ -285,7 +286,7 @@ public partial class SettingsDialog : ModalSheet
             RefreshGraphics();
         };
         foreach ((string name, int width) in new[] { "Low", "Medium", "High" }.Zip(GraphicsSettings.ReflectionWidths))
-            ReflectionSwitch.Sides.Add(new Controls.SwitchSide
+            ReflectionSwitch.Sides.Add(new Hikari.SwitchSide
             {
                 Text = name,
                 Width = name.Length * 8 + 16,
@@ -299,7 +300,7 @@ public partial class SettingsDialog : ModalSheet
             RefreshGraphics();
         };
         foreach (int anisotropy in GraphicsSettings.Anisotropies)
-            FilteringSwitch.Sides.Add(new Controls.SwitchSide
+            FilteringSwitch.Sides.Add(new Hikari.SwitchSide
             {
                 Text = anisotropy == 1 ? "Trilinear" : $"{anisotropy}×",
                 Width = anisotropy == 1 ? 72 : 40,
@@ -347,8 +348,8 @@ public partial class SettingsDialog : ModalSheet
         BoostRow.Actions = CameraBoost = Slider("Speed with Shift", "×", (1, 20), value => CameraSettings.Boost = value);
         FieldOfViewRow.Actions = CameraFieldOfView = Slider("Field of view", "°", (20, 110), value => CameraSettings.FieldOfView = value, "0");
         SensitivityRow.Actions = CameraSensitivity = Slider("Mouse sensitivity", "%", (10, 300), value => CameraSettings.Sensitivity = value, "0");
-        LookSwitch.Sides.Add(new Controls.SwitchSide { Text = "Dragging", Width = 82, Label = "Dragging", ToolTip = "Hold a mouse button to look around" });
-        LookSwitch.Sides.Add(new Controls.SwitchSide
+        LookSwitch.Sides.Add(new Hikari.SwitchSide { Text = "Dragging", Width = 82, Label = "Dragging", ToolTip = "Hold a mouse button to look around" });
+        LookSwitch.Sides.Add(new Hikari.SwitchSide
         {
             Text = "Always",
             Width = 82,

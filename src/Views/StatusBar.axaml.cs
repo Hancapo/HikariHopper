@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Avalonia.Controls;
+using Hikari;
 using HikariHopper.ViewModels;
 
 namespace HikariHopper.Views;
@@ -12,8 +13,8 @@ public partial class StatusBar : UserControl
     public StatusBar()
     {
         InitializeComponent();
-        FaceSwitch.Sides.Add(new Controls.SwitchSide { Icon = "folder", Width = 28, IconSize = 13, Label = "Files", ToolTip = "Files" });
-        FaceSwitch.Sides.Add(new Controls.SwitchSide { Icon = "globe", Width = 28, IconSize = 13, Label = "World", ToolTip = "World" });
+        FaceSwitch.Sides.Add(new Hikari.SwitchSide { Icon = "folder", Width = 28, IconSize = 13, Label = "Files", ToolTip = "Files" });
+        FaceSwitch.Sides.Add(new Hikari.SwitchSide { Icon = "globe", Width = 28, IconSize = 13, Label = "World", ToolTip = "World" });
         FaceSwitch.RefreshSides();
         FaceSwitch.SideRequested += (_, index) =>
         {
@@ -25,29 +26,29 @@ public partial class StatusBar : UserControl
         Avalonia.Automation.AutomationProperties.SetName(FaceSwitch, "Files or world");
         // The World side's time of day, on a dial of the day above its button, as the model viewer has it.
         TimeButton.Click += (_, _) => ToggleTime();
-        Controls.ThemedToolTip.Set(TimeButton, "Time of day");
+        Hikari.ThemedToolTip.Set(TimeButton, "Time of day");
         Dial.Moved += hours => Bridge?.SetWorldHours(hours);
         timeBody = new Border { Padding = new Avalonia.Thickness(12, 10, 12, 12), Child = Dial };
         Avalonia.Automation.AutomationProperties.SetName(Dial, "Time of day");
         // The World side's toolbar, shown or hidden for every tab.
         ToolbarButton.Click += (_, _) => Core.WorldToolSettings.Toolbar = !Core.WorldToolSettings.Toolbar;
-        Controls.ThemedToolTip.Set(ToolbarButton, "Toolbar");
+        Hikari.ThemedToolTip.Set(ToolbarButton, "Toolbar");
         AttachedToVisualTree += (_, _) => Core.WorldToolSettings.Changed += Refresh;
         DetachedFromVisualTree += (_, _) => Core.WorldToolSettings.Changed -= Refresh;
         // GTA V's DLC level, in a menu above its button.
         LevelButton.Click += (_, _) => ToggleLevels();
-        Controls.ThemedToolTip.Set(LevelButton, "DLC level");
+        Hikari.ThemedToolTip.Set(LevelButton, "DLC level");
         Refresh();
     }
 
     // How many of the levels' menu rows show at once; the rest scroll.
     private const int LevelRows = 11;
 
-    private Controls.DropdownWindow? levelDropdown;
+    private Hikari.DropdownWindow? levelDropdown;
     private long levelClosedAt;
 
     /// <summary>The DLC levels' menu, while it's open.</summary>
-    internal Controls.DropdownWindow? LevelMenu => levelDropdown;
+    internal Hikari.DropdownWindow? LevelMenu => levelDropdown;
 
     /// <summary>
     /// Opens the DLC levels' menu above their button (mockup A), or closes it: the base game, then each update in the
@@ -61,14 +62,14 @@ public partial class StatusBar : UserControl
             levelDropdown.Close();
             return;
         }
-        if (Ui.MotionClock.Since(levelClosedAt).TotalMilliseconds < 400 || Bridge is not { } model || model.WorldLevels.Count == 0)
+        if (Hikari.MotionClock.Since(levelClosedAt).TotalMilliseconds < 400 || Bridge is not { } model || model.WorldLevels.Count == 0)
             return;
         var rows = new StackPanel();
-        Controls.ChoiceRow? current = null;
+        Hikari.ChoiceRow? current = null;
         foreach (Core.WorldLevel level in model.WorldLevels)
         {
             bool shown = level == model.WorldLevel;
-            var row = new Controls.ChoiceRow(level.Name, shown, level.Folder);
+            var row = new Hikari.ChoiceRow(level.Name, shown, level.Folder);
             row.Triggered += () =>
             {
                 levelDropdown?.Close();
@@ -82,26 +83,26 @@ public partial class StatusBar : UserControl
         {
             // The app's own scrollbar, in its gutter beside the rows.
             Theme = Avalonia.Application.Current?.FindResource("QuietScrollViewer") as Avalonia.Styling.ControlTheme,
-            Background = Ui.Theme.ChromeRaised,
+            Background = Hikari.Theme.ChromeRaised,
             // A size of its own, its rows' and the gutter's: the list is placed above the button by the size it
             // measures before it's shown, and a scroll viewer not yet shown measures none of its rows.
-            Width = Math.Max(300, MeasuredWidth(rows) + Ui.Theme.ScrollbarWidth),
-            Height = Math.Min(model.WorldLevels.Count, LevelRows) * Controls.ChoiceRow.RowHeight,
+            Width = Math.Max(300, MeasuredWidth(rows) + Hikari.Theme.ScrollbarWidth),
+            Height = Math.Min(model.WorldLevels.Count, LevelRows) * Hikari.ChoiceRow.RowHeight,
             Content = rows,
         };
-        levelDropdown = Controls.DropdownWindow.OpenAbove(LevelWell, new Controls.ChoiceFrame(body), 3, right: true);
+        levelDropdown = Hikari.DropdownWindow.OpenAbove(LevelWell, new Hikari.ChoiceFrame(body), 3, right: true);
         if (levelDropdown is null)
             return;
         LevelButton.Sunken = true;
         // The level shown in the middle of the rows, once they're laid out.
         if (current is not null)
             Avalonia.Threading.Dispatcher.UIThread.Post(() => current.BringIntoView(
-                new Avalonia.Rect(0, -(LevelRows / 2) * Controls.ChoiceRow.RowHeight, current.Bounds.Width, LevelRows * Controls.ChoiceRow.RowHeight)),
+                new Avalonia.Rect(0, -(LevelRows / 2) * Hikari.ChoiceRow.RowHeight, current.Bounds.Width, LevelRows * Hikari.ChoiceRow.RowHeight)),
                 Avalonia.Threading.DispatcherPriority.Loaded);
         levelDropdown.Closed += (_, _) =>
         {
             levelDropdown = null;
-            levelClosedAt = Ui.MotionClock.Timestamp;
+            levelClosedAt = Hikari.MotionClock.Timestamp;
             LevelButton.Sunken = false;
         };
     }
@@ -110,7 +111,7 @@ public partial class StatusBar : UserControl
     internal TimeDial Dial { get; } = new() { Width = 152, Height = 152 };
 
     private readonly Control timeBody;
-    private Controls.DropdownWindow? timeDropdown;
+    private Hikari.DropdownWindow? timeDropdown;
     private long timeClosedAt;
 
     /// <summary>Whether the time of day's dropdown is open.</summary>
@@ -128,9 +129,9 @@ public partial class StatusBar : UserControl
             return;
         }
         // The press on the button that just closed it, by taking the keyboard from it, doesn't open it again.
-        if (Ui.MotionClock.Since(timeClosedAt).TotalMilliseconds < 400)
+        if (Hikari.MotionClock.Since(timeClosedAt).TotalMilliseconds < 400)
             return;
-        timeDropdown = Controls.DropdownWindow.OpenAbove(TimeWell, timeBody, 4, right: true);
+        timeDropdown = Hikari.DropdownWindow.OpenAbove(TimeWell, timeBody, 4, right: true);
         if (timeDropdown is null)
             return;
         TimeButton.Sunken = true;
@@ -138,7 +139,7 @@ public partial class StatusBar : UserControl
         timeDropdown.Closed += (_, _) =>
         {
             timeDropdown = null;
-            timeClosedAt = Ui.MotionClock.Timestamp;
+            timeClosedAt = Hikari.MotionClock.Timestamp;
             TimeButton.Sunken = false;
         };
     }
@@ -202,7 +203,7 @@ public partial class StatusBar : UserControl
         TimeWell.IsVisible = world;
         ToolbarWell.IsVisible = world;
         ToolbarButton.Raised = Core.WorldToolSettings.Toolbar;
-        ToolbarButton.Foreground = Core.WorldToolSettings.Toolbar ? Ui.Theme.Text : Ui.Theme.TextDim;
+        ToolbarButton.Foreground = Core.WorldToolSettings.Toolbar ? Hikari.Theme.Text : Hikari.Theme.TextDim;
         if (!world)
             timeDropdown?.Close();
         // The DLC level, for a world that has them (GTA V's), once its first index found them.
@@ -224,14 +225,14 @@ public partial class StatusBar : UserControl
         MapsText.IsVisible = world && note.Length > 0;
         if (world)
             StatusDivider.IsVisible = MapsText.IsVisible;
-        MapsText.Foreground = Bridge?.MapsFailed == true ? Ui.Theme.Error : Ui.Theme.TextRow;
-        Controls.ThemedToolTip.Set(MapsText, note);
+        MapsText.Foreground = Bridge?.MapsFailed == true ? Hikari.Theme.Error : Hikari.Theme.TextRow;
+        Hikari.ThemedToolTip.Set(MapsText, note);
     }
 
     // A button's fixed size of its own: as wide as its text, between the icon and the chevron.
-    private static double WidthOf(Controls.ChromeToolButton button)
+    private static double WidthOf(Hikari.ChromeToolButton button)
     {
-        var text = new TextBlock { Text = button.Text, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize };
+        var text = new TextBlock { Text = button.Text, FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize };
         text.Measure(Avalonia.Size.Infinity);
         return Math.Ceiling(text.DesiredSize.Width) + button.Padding.Left + button.Padding.Right;
     }

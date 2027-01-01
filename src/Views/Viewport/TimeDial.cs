@@ -105,34 +105,34 @@ public sealed class TimeDial : Control
         if (!Compact)
             context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
         double radius = Radius, ring = Ring;
-        context.DrawEllipse(null, new Pen(Ui.Theme.InsetBg, ring), centre, radius, radius);
+        context.DrawEllipse(null, new Pen(Hikari.Theme.InsetBg, ring), centre, radius, radius);
         DrawArc(context, Sunrise, Sunset, new ImmutableSolidColorBrush(Day.Color, Compact ? .8 : .6), ring);
         DrawArc(context, Sunset, Sunrise + 24, new ImmutableSolidColorBrush(Night.Color, Compact ? .9 : .7), ring);
         if (!Compact)
         {
             // Marks every three hours across the ring, and the horizon's two, longer, where day and night meet.
-            var cut = new Pen(Ui.Theme.AppBg, 1.4);
+            var cut = new Pen(Hikari.Theme.AppBg, 1.4);
             for (int hour = 0; hour < 24; hour += 3)
                 Radial(context, cut, hour, radius - ring / 2, radius + ring / 2);
-            var horizon = new Pen(new ImmutableSolidColorBrush(Ui.Theme.TextFaint.Color, .7), 1, new DashStyle([2, 2], 0));
+            var horizon = new Pen(new ImmutableSolidColorBrush(Hikari.Theme.TextFaint.Color, .7), 1, new DashStyle([2, 2], 0));
             Radial(context, horizon, Sunrise, radius - ring * 2.2, radius + ring * 1.4);
             Radial(context, horizon, Sunset, radius - ring * 2.2, radius + ring * 1.4);
             Label(context, "12", 0, -(radius + ring + 7));
             Label(context, "00", 0, radius + ring + 7);
             Label(context, "06", -(radius + ring + 9), 0);
             Label(context, "18", radius + ring + 9, 0);
-            FormattedText time = TextViewerInk.Text(Clock(Hours), 17, Ui.Theme.Text);
+            FormattedText time = TextViewerInk.Text(Clock(Hours), 17, Hikari.Theme.Text);
             context.DrawText(time, new Point(centre.X - time.Width / 2, centre.Y - time.Height / 2 - 6));
             var part = new FormattedText(PartOfDay(Hours), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                new Typeface(Ui.Theme.UiFont), Ui.Theme.SmallFontSize, Ui.Theme.TextDim);
+                new Typeface(Hikari.Theme.UiFont), Hikari.Theme.SmallFontSize, Hikari.Theme.TextDim);
             context.DrawText(part, new Point(centre.X - part.Width / 2, centre.Y + 9));
         }
         bool sun = DayCycle.Evaluate(Hours).Sun;
         double handle = Compact ? ring * .95 : ring * .9;
-        context.DrawEllipse(sun ? Day : Moon, new Pen(Compact ? Ui.Theme.InsetBg : Ui.Theme.AppBg, Compact ? 1 : 2.5),
+        context.DrawEllipse(sun ? Day : Moon, new Pen(Compact ? Hikari.Theme.InsetBg : Hikari.Theme.AppBg, Compact ? 1 : 2.5),
             HandleAt(Hours), handle, handle);
         if (IsFocused && !Compact)
-            context.DrawEllipse(null, new Pen(Ui.Theme.TextDim, 1), HandleAt(Hours), handle + 3, handle + 3);
+            context.DrawEllipse(null, new Pen(Hikari.Theme.TextDim, 1), HandleAt(Hours), handle + 3, handle + 3);
     }
 
     // An arc of the ring from one hour round to a later one.
@@ -164,7 +164,7 @@ public sealed class TimeDial : Control
 
     private void Label(DrawingContext context, string text, double dx, double dy)
     {
-        FormattedText label = TextViewerInk.Text(text, 9, Ui.Theme.TextFaint);
+        FormattedText label = TextViewerInk.Text(text, 9, Hikari.Theme.TextFaint);
         context.DrawText(label, new Point(Centre.X + dx - label.Width / 2, Centre.Y + dy - label.Height / 2));
     }
 

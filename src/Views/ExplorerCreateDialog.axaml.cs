@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Hikari;
 using HikariHopper.ViewModels;
 
 namespace HikariHopper.Views;
@@ -126,7 +127,7 @@ public partial class ExplorerCreateDialog : UserControl
         NameErrorText.Text = nameError;
         NameErrorText.IsVisible = nameError.Length > 0;
         NameField.Invalid = nameError.Length > 0;
-        Height = Ui.Theme.SheetHeaderHeight + (HasSource ? 164 : 112) + (nameError.Length == 0 ? 0 : 22) + Ui.Theme.DialogFooterHeight;
+        Height = Hikari.Theme.SheetHeaderHeight + (HasSource ? 164 : 112) + (nameError.Length == 0 ? 0 : 22) + Hikari.Theme.DialogFooterHeight;
         RefreshConfirm();
     }
 
@@ -138,7 +139,7 @@ public partial class ExplorerCreateDialog : UserControl
         SourceBox.IsVisible = HasSource;
         double width = SourceBox.Bounds.Width - 18;
         SourceText.Text = width > 0
-            ? QtElide.Middle(sourcePath, Ui.Theme.MonoFont, Ui.Theme.SmallFontSize, width)
+            ? QtElide.Middle(sourcePath, Hikari.Theme.MonoFont, Hikari.Theme.SmallFontSize, width)
             : sourcePath;
     }
 

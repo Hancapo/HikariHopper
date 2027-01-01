@@ -2,6 +2,7 @@ using System.Numerics;
 using Avalonia.Headless;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
+using Hikari;
 using CommonFury.Numerics;
 using FiveFury.Bounds;
 using FiveFury.Ybn;
@@ -160,7 +161,7 @@ public sealed class ViewportTests
         Assert.Equal(withoutLadder.Segments.Count, mesh.Segments.Count);
         ViewportVertex[] shapes = [.. mesh.Vertices.Skip(withoutLadder.Vertices.Count)];
         Assert.Contains(shapes, vertex => (vertex.Colour & 0xFFFFFF) == (ladder.Colour & 0xFFFFFF));
-        Assert.Contains(shapes, vertex => (vertex.Colour & 0xFFFFFF) == (ViewportMesh.Pack(ThemeColours.ChromeBg) & 0xFFFFFF));
+        Assert.Contains(shapes, vertex => (vertex.Colour & 0xFFFFFF) == (ViewportMesh.Pack(Rendering.ThemeColours.ChromeBg) & 0xFFFFFF));
         // Straight up, as a ladder goes, and pointing both ways: its colour reaches near both ends but no further.
         Vector3[] link = [.. shapes.Where(vertex => (vertex.Colour & 0xFFFFFF) == (ladder.Colour & 0xFFFFFF)).Select(vertex => vertex.Position + mesh.Origin)];
         Assert.All(link, point => Assert.InRange(point.X, 1011.7f, 1012.3f));
@@ -180,7 +181,7 @@ public sealed class ViewportTests
         MeshMark entry = Assert.Single(mesh.Marks);
         Assert.Equal("Cover point, low", entry.Name);
         Vector3[] panel = [.. mesh.Vertices.Where(v => (v.Colour & 0xFFFFFF) == (entry.Colour & 0xFFFFFF)).Select(v => v.Position + mesh.Origin)];
-        Vector3[] puck = [.. mesh.Vertices.Where(v => (v.Colour & 0xFFFFFF) == (ViewportMesh.Pack(ThemeColours.ChromeBg) & 0xFFFFFF)).Select(v => v.Position + mesh.Origin)];
+        Vector3[] puck = [.. mesh.Vertices.Where(v => (v.Colour & 0xFFFFFF) == (ViewportMesh.Pack(Rendering.ThemeColours.ChromeBg) & 0xFFFFFF)).Select(v => v.Position + mesh.Origin)];
         // The puck is where the ped stands; the panel stands in front of it, the way it faces, as wide as a ped.
         Assert.All(puck, point => Assert.True(new Vector2(point.X - foot.X, point.Y - foot.Y).Length() < 0.2f));
         Assert.All(panel, point => Assert.InRange(point.Y, 2000.25f, 2000.4f));
@@ -428,12 +429,12 @@ public sealed class ModelViewerTests : ExplorerTestBase
         // In the middle of the footer, 8 px from its side.
         var well = new Avalonia.Rect(Avalonia.VisualExtensions.TranslatePoint(viewer.LodWell, default, viewer.Footer)!.Value, viewer.LodWell.Bounds.Size);
         Assert.Equal(8, well.Left);
-        Assert.Equal(Ui.Theme.ExplorerStatusHeight, viewer.Footer.Bounds.Height);
+        Assert.Equal(Hikari.Theme.ExplorerStatusHeight, viewer.Footer.Bounds.Height);
         Assert.Equal(viewer.Footer.Bounds.Height - well.Bottom, well.Top);
         // The glyph, the level in the app's font, and its triangles after it; with one level, no arrow.
         double X(Avalonia.Controls.Control part) => Avalonia.VisualExtensions.TranslatePoint(part, default, viewer.LodWell)!.Value.X;
         Assert.True(X(viewer.LodGlyph) < X(viewer.LodText) && X(viewer.LodText) < X(viewer.LodCount));
-        Assert.Equal(Ui.Theme.UiFont, viewer.LodText.FontFamily);
+        Assert.Equal(Hikari.Theme.UiFont, viewer.LodText.FontFamily);
         Assert.False(viewer.LodCaret.IsVisible);
         window.Close();
     }
@@ -447,7 +448,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         Settle(viewer);
         // Of the model, the footer has its level of detail and the counts' button; its state is in the
         // parts panel. One level: shown as it is, with its triangles, and no list to open.
-        Assert.Equal([viewer.StatsButton], viewer.ModelTools.GetLogicalDescendants().OfType<Views.Controls.ChromeToolButton>());
+        Assert.Equal([viewer.StatsButton], viewer.ModelTools.GetLogicalDescendants().OfType<Hikari.ChromeToolButton>());
         Assert.Equal(("High", "1"), (viewer.LodText.Text, viewer.LodCount.Text));
         Assert.False(viewer.LodCaret.IsVisible);
         viewer.ToggleLevels();
@@ -463,7 +464,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         // collision and lights.
         Assert.True(viewer.ToolStripOverlay.IsWanted);
         Assert.True(viewer.PartsTabOverlay.IsWanted);
-        Views.Controls.ChromeToolButton[] strip = [.. viewer.ToolStrip.GetLogicalDescendants().OfType<Views.Controls.ChromeToolButton>()];
+        Hikari.ChromeToolButton[] strip = [.. viewer.ToolStrip.GetLogicalDescendants().OfType<Hikari.ChromeToolButton>()];
         Assert.Equal([viewer.ShadowsButton, viewer.SkeletonButton, viewer.SolidButton, viewer.LightsButton], strip);
         Assert.DoesNotContain(viewer.SkeletonButton, viewer.GetLogicalDescendants());
         // The counts: one triangle, three corners, three edges, beside their button while it's on; the next viewer
@@ -640,7 +641,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         Assert.False(tools.ShowActivated);
         Assert.False(tab.ShowActivated);
 
-        Views.Controls.ChromeToolButton[] strip = [viewer.ShadowsButton, viewer.SkeletonButton, viewer.SolidButton, viewer.LightsButton];
+        Hikari.ChromeToolButton[] strip = [viewer.ShadowsButton, viewer.SkeletonButton, viewer.SolidButton, viewer.LightsButton];
         Assert.All(strip, button => Assert.Equal(new Avalonia.Size(30, 26), button.Bounds.Size));
         // Windows keeps a window about 39 px tall at least, taller than the row: the row keeps its own height at the
         // window's top, its rounded ends on its buttons, and nothing of it stretches into the rest.
@@ -664,16 +665,16 @@ public sealed class ModelViewerTests : ExplorerTestBase
         Assert.True(viewer.SolidButton.IsEnabled);
         Assert.False(viewer.LightsButton.IsEnabled);
         Assert.True(Avalonia.Controls.ToolTip.GetShowOnDisabled(viewer.LightsButton));
-        double Glyph(Views.Controls.ChromeToolButton button) => button.GetVisualDescendants().OfType<Views.Controls.ChromeIcon>().Single().Opacity;
+        double Glyph(Hikari.ChromeToolButton button) => button.GetVisualDescendants().OfType<Hikari.ChromeIcon>().Single().Opacity;
         Assert.Equal(1, Glyph(viewer.SolidButton));
-        Assert.Equal(Views.Controls.ChromeToolButton.DisabledOpacity, Glyph(viewer.LightsButton));
+        Assert.Equal(Hikari.ChromeToolButton.DisabledOpacity, Glyph(viewer.LightsButton));
         Avalonia.Controls.ToolTip.SetIsOpen(viewer.LightsButton, true);
-        Assert.Equal("No lights", Views.Controls.WindowToolTip.ShownText);
+        Assert.Equal("No lights", Hikari.WindowToolTip.ShownText);
         // A disabled tool gets no pointer events of its own, so the strip's window tells when the pointer leaves it.
         tools.MouseMove(Avalonia.VisualExtensions.TranslatePoint(viewer.LightsButton, new Avalonia.Point(13, 13), tools)!.Value);
-        Assert.Equal("No lights", Views.Controls.WindowToolTip.ShownText);
+        Assert.Equal("No lights", Hikari.WindowToolTip.ShownText);
         tools.MouseMove(Avalonia.VisualExtensions.TranslatePoint(viewer.SolidButton, new Avalonia.Point(13, 13), tools)!.Value);
-        Assert.Null(Views.Controls.WindowToolTip.ShownText);
+        Assert.Null(Hikari.WindowToolTip.ShownText);
         // The arrow on the viewport's right edge, at its top; the row a little down from the top, centred across it.
         void Centred()
         {
@@ -689,14 +690,14 @@ public sealed class ModelViewerTests : ExplorerTestBase
             Assert.Equal(26, arrow.Width);
             Assert.Equal(edge.X / scale + viewer.Viewport.Bounds.Width, arrow.Right, 0.5);
             Assert.Equal(edge.Y / scale, arrow.Y, 0.5);
-            Assert.Equal(edge.Y / scale + Ui.Theme.ToolStripInset, well.Y, 0.5);
+            Assert.Equal(edge.Y / scale + Hikari.Theme.ToolStripInset, well.Y, 0.5);
             Assert.Equal(middle, well.Center.X, 1.0);
             // Apart: the arrow takes nothing from the row.
             Assert.True(arrow.X > well.Right);
             // The axes in the top right corner, beside the arrow.
             Avalonia.Rect axes = On(viewer.Gizmo);
-            Assert.Equal(arrow.Left - Ui.Theme.GizmoInset, axes.Right, 0.5);
-            Assert.Equal(edge.Y / scale + Ui.Theme.GizmoInset, axes.Y, 0.5);
+            Assert.Equal(arrow.Left - Hikari.Theme.GizmoInset, axes.Right, 0.5);
+            Assert.Equal(edge.Y / scale + Hikari.Theme.GizmoInset, axes.Y, 0.5);
         }
         Centred();
         // It follows the viewport: opening the parts panel moves the viewport's edge, and the tools with it.
@@ -920,7 +921,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         // In the viewer: drawn in a window of its own, in place of the in-window tooltip the viewport would cover.
         Avalonia.Controls.ToolTip.SetIsOpen(viewer.StatsButton, true);
         Assert.False(Avalonia.Controls.ToolTip.GetIsOpen(viewer.StatsButton));
-        Assert.Equal("Triangles, vertices and edges drawn", Views.Controls.WindowToolTip.ShownText);
+        Assert.Equal("Triangles, vertices and edges drawn", Hikari.WindowToolTip.ShownText);
         Assert.Contains(window.OwnedWindows, owned => owned.Content is Avalonia.Controls.Border);
         // Held at its own size in the window's corner: Windows keeps such a window at least 39 pixels high, which
         // stretched a one-line tooltip.
@@ -928,35 +929,35 @@ public sealed class ModelViewerTests : ExplorerTestBase
         Assert.Equal((Avalonia.Layout.HorizontalAlignment.Left, Avalonia.Layout.VerticalAlignment.Top), (body.HorizontalAlignment, body.VerticalAlignment));
         // A tooltip that changes, as the parts arrow's does when it's pressed, closes it.
         Avalonia.Controls.ToolTip.SetTip(viewer.StatsButton, "Changed");
-        Assert.Null(Views.Controls.WindowToolTip.ShownText);
+        Assert.Null(Hikari.WindowToolTip.ShownText);
         // So does the viewer going.
         Avalonia.Controls.ToolTip.SetIsOpen(viewer.TimeButton, true);
-        Assert.Equal("Time of day", Views.Controls.WindowToolTip.ShownText);
+        Assert.Equal("Time of day", Hikari.WindowToolTip.ShownText);
         window.ExplorerScreenHost.Content = null;
         viewer.Discard();
         TestWait.Settle();
-        Assert.Null(Views.Controls.WindowToolTip.ShownText);
+        Assert.Null(Hikari.WindowToolTip.ShownText);
 
         // So are the rest of the app's, which can reach over a viewport too.
         var outside = new Avalonia.Controls.Button();
-        Views.Controls.ThemedToolTip.Set(outside, "Elsewhere");
+        Hikari.ThemedToolTip.Set(outside, "Elsewhere");
         window.ExplorerScreenHost.Content = outside;
         TestWait.Settle();
         Avalonia.Controls.ToolTip.SetIsOpen(outside, true);
         Assert.False(Avalonia.Controls.ToolTip.GetIsOpen(outside));
-        Assert.Equal("Elsewhere", Views.Controls.WindowToolTip.ShownText);
+        Assert.Equal("Elsewhere", Hikari.WindowToolTip.ShownText);
         window.Close();
     }
 
     [Fact]
     public void A_window_tooltip_reads_text_tips_only()
     {
-        Assert.Equal("a", Views.Controls.WindowToolTip.TextOf("a"));
-        Assert.Equal("b", Views.Controls.WindowToolTip.TextOf(new Avalonia.Controls.TextBlock { Text = "b" }));
-        Assert.Equal("c", Views.Controls.WindowToolTip.TextOf(new Avalonia.Controls.ToolTip { Content = "c" }));
-        Assert.Equal("d", Views.Controls.WindowToolTip.TextOf(new Avalonia.Controls.ToolTip { Content = new Avalonia.Controls.TextBlock { Text = "d" } }));
-        Assert.Null(Views.Controls.WindowToolTip.TextOf(new Avalonia.Controls.Border()));
-        Assert.Null(Views.Controls.WindowToolTip.TextOf(null));
+        Assert.Equal("a", Hikari.WindowToolTip.TextOf("a"));
+        Assert.Equal("b", Hikari.WindowToolTip.TextOf(new Avalonia.Controls.TextBlock { Text = "b" }));
+        Assert.Equal("c", Hikari.WindowToolTip.TextOf(new Avalonia.Controls.ToolTip { Content = "c" }));
+        Assert.Equal("d", Hikari.WindowToolTip.TextOf(new Avalonia.Controls.ToolTip { Content = new Avalonia.Controls.TextBlock { Text = "d" } }));
+        Assert.Null(Hikari.WindowToolTip.TextOf(new Avalonia.Controls.Border()));
+        Assert.Null(Hikari.WindowToolTip.TextOf(null));
     }
 
     [AvaloniaFact]
@@ -1019,7 +1020,7 @@ public sealed class ModelViewerTests : ExplorerTestBase
         Assert.True(viewer.LevelsOpen);
         Assert.Equal([(0, true, "1"), (1, true, "1"), (2, false, "none"), (3, false, "none")],
             viewer.LevelRows.Select(row => (row.Lod, row.Available, row.Triangles)));
-        Avalonia.Controls.Window list = Assert.Single(window.OwnedWindows.OfType<Views.Controls.DropdownWindow>());
+        Avalonia.Controls.Window list = Assert.Single(window.OwnedWindows.OfType<Hikari.DropdownWindow>());
         Assert.True(Avalonia.VisualExtensions.PointToScreen(viewer.LodWell, default).Y > list.Position.Y);
         viewer.LevelRows[2].Trigger();
         Assert.Equal(1, viewer.Visibility!.Lod);

@@ -38,7 +38,7 @@ public readonly record struct TextMatch(int Line, int Column, int Length);
 /// </remarks>
 public sealed class TextLinesView : Control
 {
-    private const double BaseFontSize = Ui.Theme.FontSize;
+    private const double BaseFontSize = Hikari.Theme.FontSize;
     private const double BaseLineHeight = 20;
     private const double TextPadding = 10;
 
@@ -318,12 +318,12 @@ public sealed class TextLinesView : Control
             }
             rowStarts[lines] = row;
             // Room under the last line for the scroll bar, which floats over the content.
-            return new Size(viewport, row * LineHeight + 2 * TextPadding + Ui.Theme.ScrollbarWidth);
+            return new Size(viewport, row * LineHeight + 2 * TextPadding + Hikari.Theme.ScrollbarWidth);
         }
         columnsPerRow = int.MaxValue;
         rowStarts = [];
         return new Size(Math.Max(viewport, GutterWidth + maxColumns * charWidth + 2 * TextPadding + 40),
-            lines * LineHeight + 2 * TextPadding + Ui.Theme.ScrollbarWidth);
+            lines * LineHeight + 2 * TextPadding + Hikari.Theme.ScrollbarWidth);
     }
 
     public override void Render(DrawingContext context)
@@ -348,7 +348,7 @@ public sealed class TextLinesView : Control
         drawnBottom = offset.Y + 2 * viewport.Height;
         (TextPosition selStart, TextPosition selEnd) = Selection;
         // The type's own line box, centred on the row.
-        double textBaseline = Math.Round((lineHeight - TextViewerInk.Text("0", size, Ui.Theme.Text).Height) / 2);
+        double textBaseline = Math.Round((lineHeight - TextViewerInk.Text("0", size, Hikari.Theme.Text).Height) / 2);
 
         for (int row = firstRow; row <= lastRow; row++)
         {
@@ -365,7 +365,7 @@ public sealed class TextLinesView : Control
 
             // The caret's line, across the whole view.
             if (line == caret.Line)
-                context.FillRectangle(Ui.Theme.HoverBg, new Rect(Math.Max(0, offset.X - viewport.Width), top, 3 * viewport.Width, lineHeight));
+                context.FillRectangle(Hikari.Theme.HoverBg, new Rect(Math.Max(0, offset.X - viewport.Width), top, 3 * viewport.Width, lineHeight));
 
             // The selection, then the matches, under the text.
             if (HasSelection && line >= selStart.Line && line <= selEnd.Line)
@@ -392,20 +392,20 @@ public sealed class TextLinesView : Control
 
             // The caret, while the view has focus.
             if (IsFocused && caretShown && line == caret.Line && caret.Column >= from && (caret.Column < to || caret.Column == to && (to == text.Length || !wrap)))
-                context.FillRectangle(Ui.Theme.Text, new Rect(Math.Round(lineLeft + (caret.Column - from) * charWidth), top + 3, 1, lineHeight - 6));
+                context.FillRectangle(Hikari.Theme.Text, new Rect(Math.Round(lineLeft + (caret.Column - from) * charWidth), top + 3, 1, lineHeight - 6));
         }
 
         // The gutter, kept at the left edge however far the text has scrolled.
         double gutterTop = Math.Max(0, offset.Y - viewport.Height);
         double gutterHeight = 3 * viewport.Height;
-        context.FillRectangle(Ui.Theme.PanelBg, new Rect(offset.X, gutterTop, gutter, gutterHeight));
-        context.FillRectangle(Ui.Theme.BorderSoft, new Rect(offset.X + gutter - 1, gutterTop, 1, gutterHeight));
+        context.FillRectangle(Hikari.Theme.PanelBg, new Rect(offset.X, gutterTop, gutter, gutterHeight));
+        context.FillRectangle(Hikari.Theme.BorderSoft, new Rect(offset.X + gutter - 1, gutterTop, 1, gutterHeight));
         for (int row = firstRow; row <= lastRow; row++)
         {
             (int line, int chunk) = LineOfRow(row);
             if (chunk != 0)
                 continue;
-            FormattedText number = TextViewerInk.Text((line + 1).ToString(), size, line == caret.Line ? Ui.Theme.TextDim : Ui.Theme.TextFaint);
+            FormattedText number = TextViewerInk.Text((line + 1).ToString(), size, line == caret.Line ? Hikari.Theme.TextDim : Hikari.Theme.TextFaint);
             context.DrawText(number, new Point(offset.X + gutter - 14 - number.WidthIncludingTrailingWhitespace, TextPadding + row * lineHeight + textBaseline));
         }
     }
@@ -933,7 +933,7 @@ public sealed class TextLinesView : Control
         if (shaped.Count > 2048)
             shaped.Clear();
         string text = document!.Lines[line];
-        FormattedText formatted = TextViewerInk.Text(text[from..to], size, Ui.Theme.TextRow);
+        FormattedText formatted = TextViewerInk.Text(text[from..to], size, Hikari.Theme.TextRow);
         List<TextSpan> lineSpans = SpansOf(line);
         for (int index = FirstSpanEndingAfter(lineSpans, from); index < lineSpans.Count && lineSpans[index].Start < to; index++)
         {
@@ -948,7 +948,7 @@ public sealed class TextLinesView : Control
             int a = Math.Max(match.Column, from), b = Math.Min(match.Column + match.Length, to);
             if (b <= a)
                 continue;
-            formatted.SetForegroundBrush(Ui.Theme.Brass, a - from, b - a);
+            formatted.SetForegroundBrush(Hikari.Theme.Brass, a - from, b - a);
             formatted.SetTextDecorations(TextViewerInk.Underline, a - from, b - a);
         }
         shaped[(line, from, to)] = formatted;

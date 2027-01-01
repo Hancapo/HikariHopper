@@ -17,25 +17,25 @@ internal static class TextViewerInk
     public static readonly IBrush SelectionWash = new SolidColorBrush(Color.Parse("#203152"));
     public static readonly TextDecorationCollection Underline = TextDecorations.Underline;
 
-    public static Typeface Typeface { get; } = new(Ui.Theme.MonoFont);
+    public static Typeface Typeface { get; } = new(Hikari.Theme.MonoFont);
 
     /// <summary>The zoom steps, as scales of the 12px type on 20px lines.</summary>
     public static IReadOnlyList<double> Zooms { get; } = [0.75, 0.85, 1, 1.15, 1.3, 1.5, 1.75, 2];
 
     public static IBrush Of(TextKind kind) => kind switch
     {
-        TextKind.Tag => Ui.Theme.InkData,
-        TextKind.Attribute or TextKind.Key => Ui.Theme.Brass,
-        TextKind.String => Ui.Theme.Ok,
+        TextKind.Tag => Hikari.Theme.InkData,
+        TextKind.Attribute or TextKind.Key => Hikari.Theme.Brass,
+        TextKind.String => Hikari.Theme.Ok,
         TextKind.Number => Number,
-        TextKind.Literal => Ui.Theme.InkCode,
-        TextKind.Punctuation or TextKind.Comment => Ui.Theme.TextFaint,
-        _ => Ui.Theme.TextRow,
+        TextKind.Literal => Hikari.Theme.InkCode,
+        TextKind.Punctuation or TextKind.Comment => Hikari.Theme.TextFaint,
+        _ => Hikari.Theme.TextRow,
     };
 
     public static FormattedText Text(string text, double size, IBrush ink) =>
         new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface, size, ink);
 
     /// <summary>The advance of one character of the mono face at <paramref name="size"/>.</summary>
-    public static double CharWidth(double size) => Text("0000000000", size, Ui.Theme.Text).WidthIncludingTrailingWhitespace / 10;
+    public static double CharWidth(double size) => Text("0000000000", size, Hikari.Theme.Text).WidthIncludingTrailingWhitespace / 10;
 }

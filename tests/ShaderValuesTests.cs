@@ -178,11 +178,11 @@ public sealed class ShaderValuesTests
     [Fact]
     public void A_fields_drag_steps_by_a_hundredth_and_typing_keeps_a_number()
     {
-        Assert.Equal(.01f, Views.ScrubField.Step(1, fine: false), 5);
-        Assert.Equal(1f, Views.ScrubField.Step(100, fine: false), 5);
-        Assert.Equal(.0001f, Views.ScrubField.Step(0, fine: true), 6);
-        Assert.Equal("0.125", Views.ScrubField.Format(.125f));
-        Assert.Equal("100", Views.ScrubField.Format(100));
+        Assert.Equal(.01f, Hikari.ScrubField.Step(1, fine: false), 5);
+        Assert.Equal(1f, Hikari.ScrubField.Step(100, fine: false), 5);
+        Assert.Equal(.0001f, Hikari.ScrubField.Step(0, fine: true), 6);
+        Assert.Equal("0.125", Hikari.ScrubField.Format(.125f));
+        Assert.Equal("100", Hikari.ScrubField.Format(100));
     }
 
     [Fact]
@@ -194,10 +194,10 @@ public sealed class ShaderValuesTests
         Assert.Equal((0f, 50f), Views.ShaderValuesCard.RangeOf(25));
         Assert.Equal((0f, 500f), Views.ShaderValuesCard.RangeOf(180));
         Assert.Equal((-5f, 5f), Views.ShaderValuesCard.RangeOf(-2));
-        Assert.Equal(".23", Views.ScrubField.Short(.2314f));
-        Assert.Equal("-.5", Views.ScrubField.Short(-.5f));
-        Assert.Equal(".001", Views.ScrubField.Short(.001f));
-        Assert.Equal("180", Views.ScrubField.Short(180));
+        Assert.Equal(".23", Hikari.ScrubField.Short(.2314f));
+        Assert.Equal("-.5", Hikari.ScrubField.Short(-.5f));
+        Assert.Equal(".001", Hikari.ScrubField.Short(.001f));
+        Assert.Equal("180", Hikari.ScrubField.Short(180));
         // Debug values aren't listed; colours are marked so.
         DrawableMaterial paint = Material("vehicle_paint3");
         Assert.True(Assert.Single(ShaderEdits.ValuesOf(paint), value => value.Name == "matDiffuseColor").Colour);
@@ -246,7 +246,7 @@ public sealed class ShaderValuesTests
     [AvaloniaFact]
     public void Typing_in_a_field_keeps_a_number_and_drops_anything_else()
     {
-        var field = new Views.ScrubField { Value = 1 };
+        var field = new Hikari.ScrubField { Value = 1 };
         var told = new List<float>();
         field.Edited += (value, _) => told.Add(value);
         field.StartTyping();
@@ -269,7 +269,7 @@ public sealed class ShaderValuesTests
         // Shown to four decimals, these would change from a click.
         foreach (float exact in new[] { 1 / 3f, .03125f, .00001f })
         {
-            var field = new Views.ScrubField { Value = exact };
+            var field = new Hikari.ScrubField { Value = exact };
             var told = new List<float>();
             field.Edited += (value, _) => told.Add(value);
             field.StartTyping();
@@ -279,7 +279,7 @@ public sealed class ShaderValuesTests
         }
 
         // Typed over with the text it shows, it takes what was typed: 0.00001, shown as 0, typed as 0.
-        var typed = new Views.ScrubField { Value = .00001f };
+        var typed = new Hikari.ScrubField { Value = .00001f };
         var window = new Avalonia.Controls.Window { Width = 200, Height = 60, Content = typed };
         window.Show();
         var kept = new List<float>();
@@ -297,7 +297,7 @@ public sealed class ShaderValuesTests
         Views.ModelViewer viewer = Open(Triangle());
         viewer.PickAt(new Vector3(.2f, .2f, 3), -Vector3.UnitZ);
         Assert.True(viewer.OpenShaderValues());
-        Views.ScrubField bump = viewer.Card.Field("bumpiness")!;
+        Hikari.ScrubField bump = viewer.Card.Field("bumpiness")!;
         bump.StartTyping();
         bump.Editor!.Text = "0.33333334";
         bump.FinishTyping(keep: true);
@@ -319,7 +319,7 @@ public sealed class ShaderValuesTests
         var window = new Avalonia.Controls.Window { Width = 320, Height = 600, Content = card };
         window.Show();
         TestWait.Pump(20);
-        Views.ScrubField[] fields = [.. card.GetVisualDescendants().OfType<Views.ScrubField>().Where(field => field.IsEffectivelyVisible).Take(2)];
+        Hikari.ScrubField[] fields = [.. card.GetVisualDescendants().OfType<Hikari.ScrubField>().Where(field => field.IsEffectivelyVisible).Take(2)];
         int ended = 0;
         // The keyboard given back to the main window closes whatever is typed in the card's.
         card.TypingEnded += () =>
@@ -338,7 +338,7 @@ public sealed class ShaderValuesTests
         window.Close();
 
         // Nor does a field closed as it takes the focus fail.
-        Views.ScrubField first = new() { Value = 1 }, second = new() { Value = 2 };
+        Hikari.ScrubField first = new() { Value = 1 }, second = new() { Value = 2 };
         window = new Avalonia.Controls.Window { Width = 200, Height = 90, Content = new Avalonia.Controls.StackPanel { Children = { first, second } } };
         window.Show();
         first.TypingEnded += () => second.FinishTyping(keep: true);
@@ -373,7 +373,7 @@ public sealed class ShaderValuesTests
         Assert.Same(viewer.Surfaces!.Gta().Sources[0], viewer.Card.Material);
         Assert.Equal("tri", viewer.Card.Title);
         Assert.Contains("Specular", viewer.Card.Groups);
-        Views.ScrubField intensity = viewer.Card.Field("specularIntensityMult")!;
+        Hikari.ScrubField intensity = viewer.Card.Field("specularIntensityMult")!;
         float before = intensity.Value;
         Assert.Equal(before, viewer.Surfaces.Materials[0].Gta().Uniforms[2]);
 
@@ -460,7 +460,7 @@ public sealed class ShaderValuesTests
         // With the panel closed there's no row to come from: under the axes, no notch.
         viewer.SetPartsShown(false);
         TestWait.Pump(300);
-        Assert.Equal((viewer.Viewport.Bounds.Width - viewer.Card.Width, Ui.Theme.GizmoInset + Views.AxesGizmo.Span + 6, (double?)null), viewer.CardPlace);
+        Assert.Equal((viewer.Viewport.Bounds.Width - viewer.Card.Width, Hikari.Theme.GizmoInset + Views.AxesGizmo.Span + 6, (double?)null), viewer.CardPlace);
         Assert.True(viewer.CardPlace.Top > viewer.PartsTab.Height);
         window.Close();
     }
@@ -494,7 +494,7 @@ public sealed class ShaderValuesTests
         };
         Assert.True(viewer.OpenShaderValues());
         TestWait.Pump(100);
-        Assert.Equal((viewer.Viewport.Bounds.Width - viewer.Card.Width, Ui.Theme.GizmoInset + Views.AxesGizmo.Span + 6, (double?)null), viewer.CardPlace);
+        Assert.Equal((viewer.Viewport.Bounds.Width - viewer.Card.Width, Hikari.Theme.GizmoInset + Views.AxesGizmo.Span + 6, (double?)null), viewer.CardPlace);
         Assert.NotEqual(atRow, viewer.CardOverlay.Window.Position);
         Assert.Equal(viewer.CardOverlay.Window.Position, shownAt);
         window.Close();
@@ -509,20 +509,20 @@ public sealed class ShaderValuesTests
         var clock = System.Diagnostics.Stopwatch.StartNew();
         while (!viewer.Reading.IsCompleted && clock.ElapsedMilliseconds < 10_000)
             TestWait.Pump(10);
-        Views.Controls.MenuRowItem[] Items()
+        Hikari.MenuRowItem[] Items()
         {
             viewer.Parts.OpenMenu(viewer.Parts, new Point(20, 40));
             Assert.NotNull(viewer.Parts.Menu);
-            return [.. Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(viewer.Parts.Menu).OfType<Views.Controls.MenuRowItem>()];
+            return [.. Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(viewer.Parts.Menu).OfType<Hikari.MenuRowItem>()];
         }
 
         // A geometry picked: the menu's first item, in a group of its own, opens its shader values.
         Assert.True(viewer.PickAt(new Vector3(.2f, .2f, 3), -Vector3.UnitZ));
-        Views.Controls.MenuRowItem[] items = Items();
+        Hikari.MenuRowItem[] items = Items();
         Assert.Equal(["Shader parameters…", "Show only", "Hide", "Show all", "Frame", "Copy name"], items.Select(item => item.Text));
         Assert.True(items[0].IsEnabled);
         // Its groups are parted as the app's other menus are.
-        Assert.Equal(2, Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(viewer.Parts.Menu!).OfType<Views.Controls.RetroMenuSeparator>().Count());
+        Assert.Equal(2, Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(viewer.Parts.Menu!).OfType<Hikari.RetroMenuSeparator>().Count());
         items[0].Trigger();
         Assert.Null(viewer.Parts.Menu);
         Assert.True(viewer.ShaderValuesOpen);
@@ -556,11 +556,11 @@ public sealed class ShaderValuesTests
 
         // The one geometry picked, but its shader (vertex colour only) has no values: the item is there, faded and off.
         viewer.Parts.OpenMenu(viewer.Parts, new Point(20, 40));
-        Views.Controls.MenuRowItem item = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(viewer.Parts.Menu!)
-            .OfType<Views.Controls.MenuRowItem>().First();
+        Hikari.MenuRowItem item = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(viewer.Parts.Menu!)
+            .OfType<Hikari.MenuRowItem>().First();
         Assert.Equal("Shader parameters…", item.Text);
         Assert.False(item.IsEnabled);
-        Assert.Equal(Views.Controls.ChromeToolButton.DisabledOpacity, item.Opacity);
+        Assert.Equal(Hikari.ChromeToolButton.DisabledOpacity, item.Opacity);
         item.Trigger();
         Assert.NotNull(viewer.Parts.Menu);
         viewer.Parts.Menu!.Close();
@@ -603,7 +603,7 @@ public sealed class ShaderValuesTests
         Views.ModelViewer viewer = Open(Triangle());
         viewer.PickAt(new Vector3(.2f, .2f, 3), -Vector3.UnitZ);
         Assert.True(viewer.OpenShaderValues());
-        Views.ScrubField bump = viewer.Card.Field("bumpiness")!;
+        Hikari.ScrubField bump = viewer.Card.Field("bumpiness")!;
         float before = bump.Value;
         bump.StartTyping();
         bump.Editor!.Text = "2.5";

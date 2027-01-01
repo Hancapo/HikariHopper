@@ -4,7 +4,7 @@ using Avalonia.Animation.Easings;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Threading;
-using HikariHopper.Ui;
+using Hikari;
 using HikariHopper.ViewModels;
 
 namespace HikariHopper.Views;

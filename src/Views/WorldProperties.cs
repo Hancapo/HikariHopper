@@ -3,16 +3,16 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Hikari;
 using HikariHopper.Core;
-using HikariHopper.Views.Controls;
-using static HikariHopper.Views.InspectorParts;
+using static Hikari.InspectorParts;
 
 namespace HikariHopper.Views;
 
 /// <summary>What the Inspector shows with nothing selected: the world itself: the weather it's in, and the maps left out of it to show.</summary>
 internal sealed class WorldProperties : DockPanel
 {
-    private readonly TextBlock game = Line(Ui.Theme.MonoFont, Ui.Theme.SmallFontSize, Ui.Theme.TextDim);
+    private readonly TextBlock game = Line(Hikari.Theme.MonoFont, Hikari.Theme.SmallFontSize, Hikari.Theme.TextDim);
 
     private readonly TextBlock mapsHeading = Section("MAPS");
 
@@ -29,8 +29,8 @@ internal sealed class WorldProperties : DockPanel
         Weather.DropDownClosed += (_, _) => Left?.Invoke();
         Children.Add(new Border
         {
-            [DockProperty] = Dock.Top, Height = HeaderHeight, Padding = HeaderPadding, BorderBrush = Ui.Theme.BorderHard, BorderThickness = new Thickness(0, 0, 0, 1),
-            Child = Header("globe", Ui.Theme.InkMap, Line(Ui.Theme.MonoFont, Ui.Theme.FontSize, Ui.Theme.Text, FontWeight.Bold, "World"), game),
+            [DockProperty] = Dock.Top, Height = HeaderHeight, Padding = HeaderPadding, BorderBrush = Hikari.Theme.BorderHard, BorderThickness = new Thickness(0, 0, 0, 1),
+            Child = Header("globe", Hikari.Theme.InkMap, Line(Hikari.Theme.MonoFont, Hikari.Theme.FontSize, Hikari.Theme.Text, FontWeight.Bold, "World"), game),
         });
         Children.Add(Scroller(new StackPanel { Children = { Section("WEATHER"), Weather, mapsHeading, maps } }));
     }
@@ -44,7 +44,7 @@ internal sealed class WorldProperties : DockPanel
     /// <summary>The weathers, each with its picture. All of them show at once: seventeen, in the game's own file.</summary>
     internal FlatComboBox Weather { get; } = new()
     {
-        Height = 28, FontSize = Ui.Theme.SmallFontSize, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 6, 0, 0), MaxDropDownHeight = 20 * ChoiceRow.RowHeight,
+        Height = 28, FontSize = Hikari.Theme.SmallFontSize, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 6, 0, 0), MaxDropDownHeight = 20 * ChoiceRow.RowHeight,
     };
 
     /// <summary>The check boxes of the game's groups of maps, in their order.</summary>

@@ -17,7 +17,7 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
-        Views.Controls.WindowToolTip.Attach();
+        Hikari.WindowToolTip.Attach();
     }
 
     public override void OnFrameworkInitializationCompleted()

@@ -1,55 +1,54 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:HikariHopper.ViewModels"
+             xmlns:h="using:Hikari"
              xmlns:v="using:HikariHopper.Views"
-             xmlns:c="using:HikariHopper.Views.Controls"
-             xmlns:ui="using:HikariHopper.Ui"
              x:Class="HikariHopper.Views.NavigationBar"
              x:DataType="vm:ExplorerViewModel"
-             Height="{x:Static ui:Theme.NavigationHeight}"
-             Background="{x:Static ui:Theme.NavigationBg}">
+             Height="{x:Static h:Theme.NavigationHeight}"
+             Background="{x:Static h:Theme.NavigationBg}">
   <!-- Port of NavigationBar.qml. The active tab flows into this toolbar from above. -->
   <UserControl.Styles>
     <!-- A sunken group: buttons sit inside it 2px apart, their corners stepped down to stay parallel. -->
     <Style Selector="Border.well">
-      <Setter Property="Height" Value="{x:Static ui:Theme.ToolbarControlHeight}" />
+      <Setter Property="Height" Value="{x:Static h:Theme.ToolbarControlHeight}" />
       <Setter Property="Padding" Value="2" />
       <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="CornerRadius" Value="{x:Static ui:Theme.ControlCorner}" />
-      <Setter Property="Background" Value="{x:Static ui:Theme.InsetBg}" />
+      <Setter Property="CornerRadius" Value="{x:Static h:Theme.ControlCorner}" />
+      <Setter Property="Background" Value="{x:Static h:Theme.InsetBg}" />
     </Style>
-    <Style Selector="c|ChromeToolButton.segment">
+    <Style Selector="h|ChromeToolButton.segment">
       <Setter Property="Width" Value="30" />
       <Setter Property="Height" Value="26" />
       <Setter Property="Bordered" Value="False" />
       <Setter Property="InWell" Value="True" />
-      <Setter Property="CornerRadius" Value="{x:Static ui:Theme.InnerCorner}" />
+      <Setter Property="CornerRadius" Value="{x:Static h:Theme.InnerCorner}" />
       <Setter Property="IconThickness" Value="1.5" />
     </Style>
-    <Style Selector="c|ChromeToolButton.nav">
-      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextRow}" />
+    <Style Selector="h|ChromeToolButton.nav">
+      <Setter Property="Foreground" Value="{x:Static h:Theme.TextRow}" />
     </Style>
-    <Style Selector="c|ChromeToolButton.nav:disabled">
-      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextFaint}" />
+    <Style Selector="h|ChromeToolButton.nav:disabled">
+      <Setter Property="Foreground" Value="{x:Static h:Theme.TextFaint}" />
     </Style>
     <Style Selector="TextBlock.segment">
-      <Setter Property="FontFamily" Value="{x:Static ui:Theme.MonoFont}" />
-      <Setter Property="FontSize" Value="{x:Static ui:Theme.FontSize}" />
+      <Setter Property="FontFamily" Value="{x:Static h:Theme.MonoFont}" />
+      <Setter Property="FontSize" Value="{x:Static h:Theme.FontSize}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
   </UserControl.Styles>
   <Panel>
-    <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static ui:Theme.BorderHard}" />
+    <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static h:Theme.BorderHard}" />
 
     <!-- 8px between the parts, each part's own left margin, so the view switch's gap goes with it when it slides away. -->
     <Grid Margin="10,0" ColumnDefinitions="Auto,*,Auto,Auto">
       <Border Grid.Column="0" Classes="well">
         <StackPanel Orientation="Horizontal" Spacing="2">
-          <c:ChromeToolButton Classes="segment nav" Name="BackButton" IconKind="back" IsEnabled="{Binding CanGoBack}"
+          <h:ChromeToolButton Classes="segment nav" Name="BackButton" IconKind="back" IsEnabled="{Binding CanGoBack}"
                               AutomationProperties.Name="Back" Click="OnBack" />
-          <c:ChromeToolButton Classes="segment nav" Name="ForwardButton" IconKind="forward" IsEnabled="{Binding CanGoForward}"
+          <h:ChromeToolButton Classes="segment nav" Name="ForwardButton" IconKind="forward" IsEnabled="{Binding CanGoForward}"
                               AutomationProperties.Name="Forward" Click="OnForward" />
-          <c:ChromeToolButton Name="UpButton" Classes="segment nav" IconKind="up" IconSize="15" IsEnabled="{Binding CanGoUp}"
+          <h:ChromeToolButton Name="UpButton" Classes="segment nav" IconKind="up" IconSize="15" IsEnabled="{Binding CanGoUp}"
                               AutomationProperties.Name="Up one level" Click="OnUp" />
         </StackPanel>
       </Border>
@@ -57,15 +56,15 @@
       <!-- Address bar: just the path. It reads as separate clickable segments, and the segment
            that is an archive carries the blue package mark — the one place the UI says you have
            crossed into a container. -->
-      <Border Name="AddressBar" Grid.Column="1" Margin="8,0,0,0" Height="{x:Static ui:Theme.ToolbarControlHeight}" VerticalAlignment="Center"
-              ClipToBounds="True" CornerRadius="{x:Static ui:Theme.ControlCorner}" Background="{x:Static ui:Theme.InsetBg}"
+      <Border Name="AddressBar" Grid.Column="1" Margin="8,0,0,0" Height="{x:Static h:Theme.ToolbarControlHeight}" VerticalAlignment="Center"
+              ClipToBounds="True" CornerRadius="{x:Static h:Theme.ControlCorner}" Background="{x:Static h:Theme.InsetBg}"
               AutomationProperties.Name="Current game or archive path">
         <DockPanel Margin="3,0,2,0">
-          <c:ChromeToolButton DockPanel.Dock="Right" Width="26" Height="24" Bordered="False" IconKind="refresh" IconSize="14" IconThickness="1.5"
-                              CornerRadius="{x:Static ui:Theme.InnerCorner}"
+          <h:ChromeToolButton DockPanel.Dock="Right" Width="26" Height="24" Bordered="False" IconKind="refresh" IconSize="14" IconThickness="1.5"
+                              CornerRadius="{x:Static h:Theme.InnerCorner}"
                               IsEnabled="{Binding HasWorkspace}" AutomationProperties.Name="Refresh" Click="OnRefresh" />
-          <c:ChromeToolButton Name="BookmarkButton" DockPanel.Dock="Right" Width="26" Height="24" Bordered="False"
-                              CornerRadius="{x:Static ui:Theme.InnerCorner}" IconKind="bookmark" IconSize="16" IconThickness="1.6" />
+          <h:ChromeToolButton Name="BookmarkButton" DockPanel.Dock="Right" Width="26" Height="24" Bordered="False"
+                              CornerRadius="{x:Static h:Theme.InnerCorner}" IconKind="bookmark" IconSize="16" IconThickness="1.6" />
           <DockPanel>
             <!-- Root segment: the game, or a standalone archive. -->
             <v:NavigationSegment Name="RootSegment" DockPanel.Dock="Left" Margin="0,0,2,0" />
@@ -76,20 +75,20 @@
       </Border>
 
       <!-- On the World side, in the address bar's and the search's places: where the world's camera is. -->
-      <Border Name="CoordinatesBar" Grid.Column="1" Margin="8,0,0,0" Height="{x:Static ui:Theme.ToolbarControlHeight}" VerticalAlignment="Center"
-              IsVisible="False" CornerRadius="{x:Static ui:Theme.ControlCorner}" Background="{x:Static ui:Theme.InsetBg}"
+      <Border Name="CoordinatesBar" Grid.Column="1" Margin="8,0,0,0" Height="{x:Static h:Theme.ToolbarControlHeight}" VerticalAlignment="Center"
+              IsVisible="False" CornerRadius="{x:Static h:Theme.ControlCorner}" Background="{x:Static h:Theme.InsetBg}"
               AutomationProperties.Name="Camera coordinates">
         <StackPanel Orientation="Horizontal" Spacing="9" Margin="11,0">
-          <c:ChromeIcon Kind="pin" Width="14" Height="14" Thickness="1.5" Stroke="{x:Static ui:Theme.TextDim}" VerticalAlignment="Center" />
-          <TextBlock Name="CoordinatesText" VerticalAlignment="Center" Foreground="{x:Static ui:Theme.Text}"
-                     FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.FontSize}" Text="{Binding WorldCoordinates}" />
+          <h:ChromeIcon Kind="pin" Width="14" Height="14" Thickness="1.5" Stroke="{x:Static h:Theme.TextDim}" VerticalAlignment="Center" />
+          <TextBlock Name="CoordinatesText" VerticalAlignment="Center" Foreground="{x:Static h:Theme.Text}"
+                     FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.FontSize}" Text="{Binding WorldCoordinates}" />
         </StackPanel>
       </Border>
 
       <!-- The address as text, in the address bar's place while it is edited: a click on the bar's empty part,
            Ctrl+L or Alt+D. Enter goes to what was typed or pasted; Esc, or clicking away, puts the path back. -->
-      <c:FlatTextField Name="AddressField" Grid.Column="1" Margin="8,0,0,0" Height="{x:Static ui:Theme.ToolbarControlHeight}" VerticalAlignment="Center"
-                       FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.FontSize}" IsVisible="False"
+      <h:FlatTextField Name="AddressField" Grid.Column="1" Margin="8,0,0,0" Height="{x:Static h:Theme.ToolbarControlHeight}" VerticalAlignment="Center"
+                       FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.FontSize}" IsVisible="False"
                        AutomationProperties.Name="Address" />
 
       <!-- Search mode, in the address bar's and the folder search's place: where to search, and the query with how
@@ -97,29 +96,29 @@
 
       <DockPanel Name="SearchRow" Grid.Column="1" Grid.ColumnSpan="2" Margin="8,0,0,0" IsVisible="False" VerticalAlignment="Center">
         <Panel>
-          <c:FlatTextField Name="QueryField" Height="{x:Static ui:Theme.ToolbarControlHeight}" VerticalAlignment="Center"
-                           FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.FontSize}"
-                           LeadingIcon="search" LeadingColor="{x:Static ui:Theme.Brass}" TrailingSpace="154"
+          <h:FlatTextField Name="QueryField" Height="{x:Static h:Theme.ToolbarControlHeight}" VerticalAlignment="Center"
+                           FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.FontSize}"
+                           LeadingIcon="search" LeadingColor="{x:Static h:Theme.Brass}" TrailingSpace="154"
                            PlaceholderText="Search by name: text, *.ydr, or a regular expression" AutomationProperties.Name="Search the game" />
           <TextBlock Name="QueryError" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,170,0" IsHitTestVisible="False"
-                     Foreground="{x:Static ui:Theme.Error}" FontFamily="{x:Static ui:Theme.UiFont}" FontSize="11" />
+                     Foreground="{x:Static h:Theme.Error}" FontFamily="{x:Static h:Theme.UiFont}" FontSize="11" />
           <StackPanel Name="SearchTools" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0">
-            <c:ChromeToolButton Name="CaseToggle" Width="28" Height="24" Bordered="False" Text="Aa" CornerRadius="{x:Static ui:Theme.InnerCorner}"
+            <h:ChromeToolButton Name="CaseToggle" Width="28" Height="24" Bordered="False" Text="Aa" CornerRadius="{x:Static h:Theme.InnerCorner}"
                                 AutomationProperties.Name="Match case" Click="OnCaseToggle" />
-            <c:ChromeToolButton Name="WildcardToggle" Width="28" Height="24" Bordered="False" Text="*" CornerRadius="{x:Static ui:Theme.InnerCorner}"
+            <h:ChromeToolButton Name="WildcardToggle" Width="28" Height="24" Bordered="False" Text="*" CornerRadius="{x:Static h:Theme.InnerCorner}"
                                 AutomationProperties.Name="Wildcards" Click="OnWildcardToggle" />
-            <c:ChromeToolButton Name="RegexToggle" Width="28" Height="24" Bordered="False" Text=".*" CornerRadius="{x:Static ui:Theme.InnerCorner}"
+            <h:ChromeToolButton Name="RegexToggle" Width="28" Height="24" Bordered="False" Text=".*" CornerRadius="{x:Static h:Theme.InnerCorner}"
                                 AutomationProperties.Name="Regular expression" Click="OnRegexToggle" />
-            <c:ChromeToolButton Name="SubfoldersToggle" Width="28" Height="24" Bordered="False" IconKind="subfolders" IconSize="14" IconThickness="1.6"
-                                CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Include subfolders" Click="OnSubfoldersToggle" />
-            <c:ChromeToolButton Name="SearchFiltersButton" Width="28" Height="24" Bordered="False" IconKind="funnel" IconSize="15" IconThickness="1.7"
-                                CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Filter search results" Click="OnSearchFilters" />
+            <h:ChromeToolButton Name="SubfoldersToggle" Width="28" Height="24" Bordered="False" IconKind="subfolders" IconSize="14" IconThickness="1.6"
+                                CornerRadius="{x:Static h:Theme.InnerCorner}" AutomationProperties.Name="Include subfolders" Click="OnSubfoldersToggle" />
+            <h:ChromeToolButton Name="SearchFiltersButton" Width="28" Height="24" Bordered="False" IconKind="funnel" IconSize="15" IconThickness="1.7"
+                                CornerRadius="{x:Static h:Theme.InnerCorner}" AutomationProperties.Name="Filter search results" Click="OnSearchFilters" />
             <!-- How the text is read, then where it is looked for. -->
-            <Border Width="1" Height="14" Margin="2,0" VerticalAlignment="Center" Background="{x:Static ui:Theme.Border}" />
+            <Border Width="1" Height="14" Margin="2,0" VerticalAlignment="Center" Background="{x:Static h:Theme.Border}" />
             <Panel Name="SearchScopeSlot" VerticalAlignment="Center" />
             <!-- The way out of the search, as Esc is. -->
-            <c:ChromeToolButton Name="EndSearchButton" Width="26" Height="24" Margin="2,0,0,0" Bordered="False" IconKind="close" IconSize="14"
-                                IconThickness="1.6" CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Leave search"
+            <h:ChromeToolButton Name="EndSearchButton" Width="26" Height="24" Margin="2,0,0,0" Bordered="False" IconKind="close" IconSize="14"
+                                IconThickness="1.6" CornerRadius="{x:Static h:Theme.InnerCorner}" AutomationProperties.Name="Leave search"
                                 Click="OnEndSearch" />
           </StackPanel>
         </Panel>
@@ -129,21 +128,21 @@
            with the scopes' menu, here and in the search row's box: one control, moved between the two. Folder filters
            the folder shown; the others search. -->
       <Panel Name="SearchBox" Grid.Column="2" Width="300" Margin="8,0,0,0" VerticalAlignment="Center">
-        <c:FlatTextField Name="SearchField" Height="{x:Static ui:Theme.ToolbarControlHeight}"
-                         VerticalAlignment="Center" FontFamily="{x:Static ui:Theme.UiFont}" FontSize="{x:Static ui:Theme.FontSize}" TrailingSpace="84"
+        <h:FlatTextField Name="SearchField" Height="{x:Static h:Theme.ToolbarControlHeight}"
+                         VerticalAlignment="Center" FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.FontSize}" TrailingSpace="84"
                          IsEnabled="{Binding HasWorkspace}" PlaceholderText="Search this folder" LeadingIcon="search"
                          AutomationProperties.Name="Search current entries" />
         <Panel Name="ScopeSlot" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0">
           <Border Name="ScopeWell" VerticalAlignment="Center">
             <Panel>
-              <c:ChromeToolButton Name="ScopeButton" Height="24" Padding="28,0,28,0" Bordered="False" Raised="True"
-                                  CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Where to search" Click="OnScopeClick" />
-              <c:LucideIcon Name="ScopeIcon" IconName="folder" Width="13" Height="13" Margin="9,0,0,0" Weight="1.6"
+              <h:ChromeToolButton Name="ScopeButton" Height="24" Padding="28,0,28,0" Bordered="False" Raised="True"
+                                  CornerRadius="{x:Static h:Theme.InnerCorner}" AutomationProperties.Name="Where to search" Click="OnScopeClick" />
+              <h:LucideIcon Name="ScopeIcon" IconName="folder" Width="13" Height="13" Margin="9,0,0,0" Weight="1.6"
                             HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"
-                            Stroke="{x:Static ui:Theme.TextRow}" />
-              <c:LucideIcon IconName="chevron-down" Width="9" Height="9" Margin="0,0,8,0" Weight="1.6"
+                            Stroke="{x:Static h:Theme.TextRow}" />
+              <h:LucideIcon IconName="chevron-down" Width="9" Height="9" Margin="0,0,8,0" Weight="1.6"
                             HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False"
-                            Stroke="{x:Static ui:Theme.TextDim}" />
+                            Stroke="{x:Static h:Theme.TextDim}" />
             </Panel>
           </Border>
         </Panel>
@@ -157,15 +156,15 @@
             <DoubleTransition Property="Width" Duration="0:0:0.22" Easing="CubicEaseOut" />
           </Transitions>
         </Panel.Transitions>
-        <c:SegmentedSwitch Name="ViewModeSwitch" HorizontalAlignment="Right" Margin="8,0,0,0" Height="{x:Static ui:Theme.ToolbarControlHeight}">
-          <c:SegmentedSwitch.Transitions>
+        <h:SegmentedSwitch Name="ViewModeSwitch" HorizontalAlignment="Right" Margin="8,0,0,0" Height="{x:Static h:Theme.ToolbarControlHeight}">
+          <h:SegmentedSwitch.Transitions>
             <Transitions>
               <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut" />
             </Transitions>
-          </c:SegmentedSwitch.Transitions>
-          <c:SwitchSide Icon="list" Width="30" IconSize="16" Label="List view" />
-          <c:SwitchSide Icon="grid" Width="30" IconSize="15" Label="Grid view" />
-        </c:SegmentedSwitch>
+          </h:SegmentedSwitch.Transitions>
+          <h:SwitchSide Icon="list" Width="30" IconSize="16" Label="List view" />
+          <h:SwitchSide Icon="grid" Width="30" IconSize="15" Label="Grid view" />
+        </h:SegmentedSwitch>
       </Panel>
     </Grid>
   </Panel>

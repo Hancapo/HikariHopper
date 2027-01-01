@@ -5,7 +5,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using HikariHopper.Views.Controls;
+using Hikari;
 
 namespace HikariHopper.Views;
 
@@ -17,8 +17,8 @@ internal abstract class DetailProperties : UserControl
 {
     private const double LabelWidth = 56, LeadWidth = 76, LeadHeight = 30;
 
-    protected LucideIcon Icon { get; } = new() { Width = 14, Height = 14, Weight = 1.6, Stroke = Ui.Theme.Selection, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
-    private readonly TextBlock name = Line(Ui.Theme.Text, Ui.Theme.UiFont, FontWeight.Bold);
+    protected LucideIcon Icon { get; } = new() { Width = 14, Height = 14, Weight = 1.6, Stroke = Hikari.Theme.Selection, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
+    private readonly TextBlock name = Line(Hikari.Theme.Text, Hikari.Theme.UiFont, FontWeight.Bold);
     private readonly StackPanel rows = new() { Margin = new Thickness(10, 0, 8, 8) };
     private readonly Control body;
     private readonly TextBlock none;
@@ -27,7 +27,7 @@ internal abstract class DetailProperties : UserControl
     {
         ClipToBounds = true;
         AutomationProperties.SetName(this, about);
-        Copy = new ChromeToolButton { Width = 24, Height = 24, Bordered = false, InWell = true, CornerRadius = Ui.Theme.InnerCorner, IconKind = "copy", IconSize = 13, IconThickness = 1.5, Focusable = false };
+        Copy = new ChromeToolButton { Width = 24, Height = 24, Bordered = false, InWell = true, CornerRadius = Hikari.Theme.InnerCorner, IconKind = "copy", IconSize = 13, IconThickness = 1.5, Focusable = false };
         ThemedToolTip.Set(Copy, "Copy name");
         AutomationProperties.SetName(Copy, "Copy name");
         Copy.Click += (_, _) => CopyRequested?.Invoke();
@@ -39,7 +39,7 @@ internal abstract class DetailProperties : UserControl
         body = scroller;
         none = new TextBlock
         {
-            Text = howTo, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.TextDim, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, 6),
+            Text = howTo, FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, Foreground = Hikari.Theme.TextDim, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, 6),
         };
         Content = new Panel { Children = { body, none } };
     }
@@ -68,7 +68,7 @@ internal abstract class DetailProperties : UserControl
     }
 
     /// <summary>The three values <see cref="Axes"/> shows.</summary>
-    protected static TextBlock[] Values() => [.. Enumerable.Range(0, 3).Select(_ => Line(Ui.Theme.TextRow, Ui.Theme.MonoFont, size: Ui.Theme.SmallFontSize))];
+    protected static TextBlock[] Values() => [.. Enumerable.Range(0, 3).Select(_ => Line(Hikari.Theme.TextRow, Hikari.Theme.MonoFont, size: Hikari.Theme.SmallFontSize))];
 
     protected static void Put(TextBlock[] into, Vector3 value, string format)
     {
@@ -89,14 +89,14 @@ internal abstract class DetailProperties : UserControl
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 4 };
         for (int i = 0; i < 3; i++)
         {
-            TextBlock letter = Line(ObjectProperties.AxisInks[i], Ui.Theme.MonoFont, size: Ui.Theme.SmallFontSize);
+            TextBlock letter = Line(ObjectProperties.AxisInks[i], Hikari.Theme.MonoFont, size: Hikari.Theme.SmallFontSize);
             letter.Text = "XYZ"[i].ToString();
             letter.TextTrimming = TextTrimming.None;
             DockPanel.SetDock(letter, Dock.Left);
             values[i].HorizontalAlignment = HorizontalAlignment.Right;
             var well = new Border
             {
-                Height = 22, Padding = new Thickness(5, 0), CornerRadius = Ui.Theme.ControlCorner, Background = Ui.Theme.InsetBg, VerticalAlignment = VerticalAlignment.Center,
+                Height = 22, Padding = new Thickness(5, 0), CornerRadius = Hikari.Theme.ControlCorner, Background = Hikari.Theme.InsetBg, VerticalAlignment = VerticalAlignment.Center,
                 Child = new DockPanel { Children = { letter, values[i] } },
             };
             Grid.SetColumn(well, i);
@@ -108,7 +108,7 @@ internal abstract class DetailProperties : UserControl
     protected static Grid Row(string label, Control value, double height = 22)
     {
         var grid = new Grid { ColumnDefinitions = [new ColumnDefinition(LabelWidth, GridUnitType.Pixel), new ColumnDefinition(1, GridUnitType.Star)], Height = height, Background = Brushes.Transparent };
-        TextBlock about = Line(Ui.Theme.TextDim, Ui.Theme.UiFont);
+        TextBlock about = Line(Hikari.Theme.TextDim, Hikari.Theme.UiFont);
         about.Text = label;
         if (double.IsNaN(height))
         {
@@ -124,8 +124,8 @@ internal abstract class DetailProperties : UserControl
     // A row: its icon and what it's called, dim, and its value.
     protected static (Control Row, LucideIcon Icon) Lead(string icon, string label, Control value)
     {
-        var mark = new LucideIcon { Width = 14, Height = 14, Weight = 1.5, IconName = icon, Stroke = Ui.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
-        TextBlock about = Line(Ui.Theme.TextDim, Ui.Theme.UiFont);
+        var mark = new LucideIcon { Width = 14, Height = 14, Weight = 1.5, IconName = icon, Stroke = Hikari.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
+        TextBlock about = Line(Hikari.Theme.TextDim, Hikari.Theme.UiFont);
         about.Text = label;
         DockPanel.SetDock(mark, Dock.Left);
         var grid = new Grid { ColumnDefinitions = [new ColumnDefinition(LeadWidth, GridUnitType.Pixel), new ColumnDefinition(1, GridUnitType.Star)], Height = LeadHeight, Background = Brushes.Transparent };
@@ -137,7 +137,7 @@ internal abstract class DetailProperties : UserControl
 
     protected static TextBlock Section(string text)
     {
-        TextBlock line = Line(Ui.Theme.TextDim, Ui.Theme.MonoFont, FontWeight.Bold, Ui.Theme.CapsFontSize);
+        TextBlock line = Line(Hikari.Theme.TextDim, Hikari.Theme.MonoFont, FontWeight.Bold, Hikari.Theme.CapsFontSize);
         line.Text = text;
         line.LetterSpacing = 1.2;
         line.Margin = new Thickness(0, 10, 0, 4);
@@ -146,6 +146,6 @@ internal abstract class DetailProperties : UserControl
 
     protected static TextBlock Line(IBrush ink, FontFamily font, FontWeight weight = FontWeight.Normal, double? size = null) => new()
     {
-        FontFamily = font, FontSize = size ?? Ui.Theme.FontSize, Foreground = ink, FontWeight = weight, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+        FontFamily = font, FontSize = size ?? Hikari.Theme.FontSize, Foreground = ink, FontWeight = weight, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
     };
 }

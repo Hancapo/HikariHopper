@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Hikari;
 using HikariHopper.Views;
 
 namespace HikariHopper.Tests;

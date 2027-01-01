@@ -1,8 +1,8 @@
 using System.ComponentModel;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Hikari;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 using PathSegment = HikariHopper.ViewModels.PathSegment;
 
 namespace HikariHopper.Views;
@@ -61,13 +61,13 @@ public partial class FileTabBar : UserControl
         Segments.Children.Clear();
         if (tab is null)
             return;
-        RootSegment.SetHome(Ui.Theme.TextDim, tab.RootTitle, named: false);
+        RootSegment.SetHome(Hikari.Theme.TextDim, tab.RootTitle, named: false);
         // Saved as another file somewhere else, it is in no folder the tab can show: its path is said whole.
         bool elsewhere = tab.FilePath.Length > 0 && !tab.FileInFolder;
         RootSegment.IsVisible = !elsewhere;
         IReadOnlyList<PathSegment> folders = elsewhere ? [] : tab.NavigationPathSegments;
         var overflow = new NavigationSegment();
-        overflow.Set("…", false, Ui.Theme.TextDim);
+        overflow.Set("…", false, Hikari.Theme.TextDim);
         AutomationProperties.SetName(overflow, "Earlier folders");
         PointerClick.Attach(overflow, _ => OpenOverflow(overflow));
         Segments.Children.Add(NavigationBar.Row(overflow));
@@ -75,12 +75,12 @@ public partial class FileTabBar : UserControl
         {
             int depth = index + 1;
             var segment = new NavigationSegment();
-            segment.Set(folders[index].Label, folders[index].Archive, folders[index].Archive ? Ui.Theme.Accent : Ui.Theme.TextDim);
+            segment.Set(folders[index].Label, folders[index].Archive, folders[index].Archive ? Hikari.Theme.Accent : Hikari.Theme.TextDim);
             PointerClick.Attach(segment, _ => tab?.ShowFolder(tab.FolderAddress(depth)));
             Segments.Children.Add(NavigationBar.Row(segment));
         }
         var file = new NavigationSegment();
-        file.Set(elsewhere ? tab.FilePath : tab.TabTitle, false, Ui.Theme.Text);
+        file.Set(elsewhere ? tab.FilePath : tab.TabTitle, false, Hikari.Theme.Text);
         ThemedToolTip.Set(file, tab.FilePath);
         Segments.Children.Add(NavigationBar.Row(file));
     }

@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:HikariHopper.ViewModels"
+             xmlns:h="using:Hikari"
              xmlns:v="using:HikariHopper.Views"
-             xmlns:ui="using:HikariHopper.Ui"
              x:Class="HikariHopper.Views.EntryGrid"
              x:DataType="vm:ExplorerViewModel"
              Background="Transparent">
@@ -26,8 +26,8 @@
 
       <v:QtCenteredPanel IsHitTestVisible="False">
       <TextBlock Name="EmptyText"
-                 Text="This folder is empty" Foreground="{x:Static ui:Theme.TextDim}"
-                 FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.FontSize}" />
+                 Text="This folder is empty" Foreground="{x:Static h:Theme.TextDim}"
+                 FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.FontSize}" />
       </v:QtCenteredPanel>
 
       <Canvas Name="MarqueeLayer" Margin="0,0,12,0" IsHitTestVisible="False">

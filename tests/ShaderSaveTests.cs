@@ -33,7 +33,7 @@ public sealed class ShaderSaveTests
     // The triangle's bumpiness, typed on the card.
     private static void Bump(Views.ModelViewer viewer, string value)
     {
-        Views.ScrubField field = viewer.Card.Field("bumpiness")!;
+        Hikari.ScrubField field = viewer.Card.Field("bumpiness")!;
         field.StartTyping();
         field.Editor!.Text = value;
         field.FinishTyping(keep: true);

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Hikari;
 using HikariHopper.ViewModels;
 
 namespace HikariHopper.Views;
@@ -22,7 +23,7 @@ public partial class DeleteEntriesDialog : UserControl
     {
         this.bridge = bridge;
         InitializeComponent();
-        Height = Ui.Theme.SheetHeaderHeight + 64 + Ui.Theme.DialogFooterHeight;
+        Height = Hikari.Theme.SheetHeaderHeight + 64 + Hikari.Theme.DialogFooterHeight;
         Refresh();
     }
 

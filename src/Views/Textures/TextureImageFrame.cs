@@ -83,7 +83,7 @@ public class TextureImageFrame : Control
             var destination = new Rect(frame.X - EdgeNudge, frame.Y - EdgeNudge, frame.Width, frame.Height);
             context.Custom(new ImageOperation(new Rect(Bounds.Size), skImage, snapped, destination, Filtered));
         }
-        QtRaster.FillBordered(context, null, Ui.Theme.Border, frame.X, frame.Y, frame.Width, frame.Height);
+        QtRaster.FillBordered(context, null, Hikari.Theme.Border, frame.X, frame.Y, frame.Width, frame.Height);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Hikari;
 using CommonFury.Numerics;
 using FiveFury;
 using FiveFury.Ymap;
@@ -18,7 +19,6 @@ using HikariHopper.Rendering;
 using HikariHopper.Rendering.World;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Tests;
 
@@ -1092,9 +1092,9 @@ public sealed partial class MapEditingTests : ExplorerTestBase
         {
             Point outer = world.MapsPanel.TranslatePoint(default, window)!.Value;
             Point view = world.Viewport.TranslatePoint(default, window)!.Value;
-            Assert.Equal(Ui.Theme.WindowBg.Color, TestPixels.At(frame, (int)outer.X, (int)outer.Y));
-            Assert.Equal(Ui.Theme.SidebarBg.Color, TestPixels.At(frame, (int)view.X - 1, (int)view.Y));
-            Assert.Equal(Ui.Theme.SidebarBg.Color, TestPixels.At(frame, (int)(view.X + world.Viewport.Bounds.Width), (int)view.Y));
+            Assert.Equal(Hikari.Theme.WindowBg.Color, TestPixels.At(frame, (int)outer.X, (int)outer.Y));
+            Assert.Equal(Hikari.Theme.SidebarBg.Color, TestPixels.At(frame, (int)view.X - 1, (int)view.Y));
+            Assert.Equal(Hikari.Theme.SidebarBg.Color, TestPixels.At(frame, (int)(view.X + world.Viewport.Bounds.Width), (int)view.Y));
         }
         Assert.Equal(world.MapsPanel.PointToScreen(new Point(world.MapsPanel.Bounds.Width, world.MapsPanel.Bounds.Height)),
             world.Shelf.PointToScreen(new Point(0, world.Shelf.Bounds.Height)));
@@ -1114,7 +1114,7 @@ public sealed partial class MapEditingTests : ExplorerTestBase
         window.Height = window.MinHeight;
         world.Shortcut('O');
         Check();
-        Assert.True(maps.Bounds.Height + Ui.Theme.ViewportTabThickness <= world.Viewport.Bounds.Height);
+        Assert.True(maps.Bounds.Height + Hikari.Theme.ViewportTabThickness <= world.Viewport.Bounds.Height);
         Assert.True(properties.Bounds.Height <= world.Viewport.Bounds.Height);
         tab.ShowFiles();
         TestWait.Pump(50);
@@ -1135,7 +1135,7 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             void Check(bool left, bool right)
             {
                 TestWait.Pump(50);
-                Assert.Equal((float)Ui.Theme.PanelRadius, renderer.Corners.Radius);
+                Assert.Equal((float)Hikari.Theme.PanelRadius, renderer.Corners.Radius);
                 Assert.Equal((left, right), (renderer.Corners.Left, renderer.Corners.Right));
             }
             world.Shortcut('M');
@@ -1566,15 +1566,15 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             Assert.True(field.IsKeyboardFocusWithin);
             // The row is the field, with the name where it stood, and nothing after it.
             Assert.Equal(stood, Written(field.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().Single()));
-            Assert.Equal((Ui.Theme.InsetBg, Ui.Theme.Accent, false), (row.Background, row.BorderBrush, row.Dotted));
+            Assert.Equal((Hikari.Theme.InsetBg, Hikari.Theme.Accent, false), (row.Background, row.BorderBrush, row.Dotted));
             Assert.Null(world.MapsPanel.ProblemSaid);
             field.Text = "a-b";
             Assert.True(field.Invalid);
-            Assert.Equal((Ui.Theme.Error, "Use a to z, 0 to 9 and _ only"), (row.BorderBrush, world.MapsPanel.ProblemSaid));
+            Assert.Equal((Hikari.Theme.Error, "Use a to z, 0 to 9 and _ only"), (row.BorderBrush, world.MapsPanel.ProblemSaid));
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             Assert.Equal("new_map", map.Name);
             field.Text = "Legion bench";
-            Assert.Equal((Ui.Theme.Accent, null), (row.BorderBrush, world.MapsPanel.ProblemSaid));
+            Assert.Equal((Hikari.Theme.Accent, null), (row.BorderBrush, world.MapsPanel.ProblemSaid));
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             Assert.Equal("legion_bench", map.Name);
             Assert.Null(row.Field);
@@ -1837,13 +1837,13 @@ public sealed partial class MapEditingTests : ExplorerTestBase
         public NoKeys()
         {
             ViewportHost.KeyHeld = _ => false;
-            Ui.MotionClock.Hold();
+            Hikari.MotionClock.Hold();
         }
 
         public void Dispose()
         {
             ViewportHost.KeyHeld = before;
-            Ui.MotionClock.Release();
+            Hikari.MotionClock.Release();
         }
     }
 
@@ -1886,13 +1886,13 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             // A tap waits to fly; held past one, it flies and picks no tool.
             Handle(host, 0, down, 'S', 1);
             Assert.True(host.Waits('S'));
-            Ui.MotionClock.Skip(ViewportHost.TapWait);
+            Hikari.MotionClock.Skip(ViewportHost.TapWait);
             Assert.False(host.Waits('S'));
             Assert.Equal("", Told((up, 'S')));
             // Let go of as soon as it began to fly, the camera stays where it took it and no tool is picked.
             Vector3 eye = renderer.Camera.Eye;
             Handle(host, 0, down, 'S', 1);
-            Ui.MotionClock.Skip(ViewportHost.TapWait);
+            Hikari.MotionClock.Skip(ViewportHost.TapWait);
             Assert.False(host.Waits('S'));
             renderer.Camera.Fly(-1, 0, 0, .05f);
             Vector3 flown = renderer.Camera.Eye;
@@ -1902,14 +1902,14 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             // Another that flies pressed after it: it was to fly.
             Assert.Equal("", Told((down, 'W'), (down, 'D'), (up, 'D'), (up, 'W')));
             // Just after flying it flies at once, however soon it's let go of.
-            FlewAt(host) = Ui.MotionClock.Timestamp;
+            FlewAt(host) = Hikari.MotionClock.Timestamp;
             Handle(host, 0, down, 'S', 1);
             Assert.False(host.Waits('S'));
             renderer.Camera.Fly(-1, 0, 0, .05f);
             flown = renderer.Camera.Eye;
             Assert.Equal("", Told((up, 'S')));
             Assert.Equal(flown, renderer.Camera.Eye);
-            Ui.MotionClock.Skip(TimeSpan.FromSeconds(1));
+            Hikari.MotionClock.Skip(TimeSpan.FromSeconds(1));
             Assert.Equal("W", Told((down, 'W'), (up, 'W')));
             // The rest only fly.
             Assert.Equal("", Told((down, 'A'), (up, 'A'), (down, 'E'), (up, 'E')));

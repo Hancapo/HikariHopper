@@ -3,8 +3,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Hikari;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -161,11 +161,11 @@ public partial class TextureRail : UserControl
         bool searching = viewModel.TextureSearch.Length > 0;
         SortButton.Sunken = SortMenu is not null || viewModel.SortBy != TextureSort.Dictionary;
         ClearButton.IsVisible = searching;
-        SearchField.LeadingColor = searching ? Ui.Theme.Brass : Ui.Theme.TextFaint;
+        SearchField.LeadingColor = searching ? Hikari.Theme.Brass : Hikari.Theme.TextFaint;
         SearchField.TrailingSpace = searching ? ClearButton.Width : 0;
         bool filtered = viewModel.Filters != default;
         FiltersButton.Sunken = filtered;
-        FiltersButton.Foreground = filtered ? Ui.Theme.Brass : Ui.Theme.TextDim;
+        FiltersButton.Foreground = filtered ? Hikari.Theme.Brass : Hikari.Theme.TextDim;
         NoResults.IsVisible = viewModel.Filtering && viewModel.VisibleTextures.Count == 0 && !viewModel.ReadingAlpha;
         if (NoResults.IsVisible)
         {
@@ -229,7 +229,7 @@ public partial class TextureRail : UserControl
         if (scrollable == Scrollable)
             return;
         Scrollable = scrollable;
-        List.Margin = new Thickness(0, 0, scrollable ? Ui.Theme.ScrollbarWidth : 0, 0);
+        List.Margin = new Thickness(0, 0, scrollable ? Hikari.Theme.ScrollbarWidth : 0, 0);
         List.Classes.Set("scrollable", scrollable);
     }
 
@@ -347,6 +347,6 @@ internal sealed class TextureName : TextBlock
         base.OnPropertyChanged(change);
         if ((change.Property == DataContextProperty || change.Property == QueryProperty || change.Property == ForegroundProperty)
             && DataContext is TextureItem item)
-            EntryText.MarkMatch(Inlines!, item.Name, Query?.Trim(), item.TextureSelected ? Ui.Theme.SelectionText : Ui.Theme.Brass);
+            EntryText.MarkMatch(Inlines!, item.Name, Query?.Trim(), item.TextureSelected ? Hikari.Theme.SelectionText : Hikari.Theme.Brass);
     }
 }

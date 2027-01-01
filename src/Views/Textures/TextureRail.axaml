@@ -1,67 +1,66 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:h="using:Hikari"
              xmlns:v="using:HikariHopper.Views"
-             xmlns:c="using:HikariHopper.Views.Controls"
              xmlns:vm="using:HikariHopper.ViewModels"
-             xmlns:ui="using:HikariHopper.Ui"
              x:Class="HikariHopper.Views.TextureRail"
              x:DataType="vm:TextureViewerViewModel"
-             Background="{x:Static ui:Theme.PanelBg}">
+             Background="{x:Static h:Theme.PanelBg}">
   <!-- Port of TextureRail.qml: a virtualized list of 62px texture rows with a checkerboarded
        thumbnail, the name, the dimensions and size / format / mip count. The quiet scrollbar sits
        over the right edge; rows give up its 12px while the list can scroll. -->
   <UserControl.Styles>
     <Style Selector="Panel.row">
-      <Setter Property="Height" Value="{x:Static ui:Theme.TextureRowHeight}" />
+      <Setter Property="Height" Value="{x:Static h:Theme.TextureRowHeight}" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Panel.row:pointerover">
-      <Setter Property="Background" Value="{x:Static ui:Theme.HoverBg}" />
+      <Setter Property="Background" Value="{x:Static h:Theme.HoverBg}" />
     </Style>
     <Style Selector="Panel.row.selected">
-      <Setter Property="Background" Value="{x:Static ui:Theme.Selection}" />
+      <Setter Property="Background" Value="{x:Static h:Theme.Selection}" />
     </Style>
     <Style Selector="Panel.row TextBlock">
-      <Setter Property="FontFamily" Value="{x:Static ui:Theme.MonoFont}" />
-      <Setter Property="FontSize" Value="{x:Static ui:Theme.SmallFontSize}" />
-      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextFaint}" />
+      <Setter Property="FontFamily" Value="{x:Static h:Theme.MonoFont}" />
+      <Setter Property="FontSize" Value="{x:Static h:Theme.SmallFontSize}" />
+      <Setter Property="Foreground" Value="{x:Static h:Theme.TextFaint}" />
       <Setter Property="HorizontalAlignment" Value="Left" />
       <Setter Property="VerticalAlignment" Value="Top" />
     </Style>
     <Style Selector="Panel.row TextBlock.name">
-      <Setter Property="FontSize" Value="{x:Static ui:Theme.FontSize}" />
-      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextRow}" />
+      <Setter Property="FontSize" Value="{x:Static h:Theme.FontSize}" />
+      <Setter Property="Foreground" Value="{x:Static h:Theme.TextRow}" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
     <Style Selector="Panel.row TextBlock.dimensions">
-      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextDim}" />
+      <Setter Property="Foreground" Value="{x:Static h:Theme.TextDim}" />
     </Style>
     <Style Selector="Panel.row.selected TextBlock">
-      <Setter Property="Foreground" Value="{x:Static ui:Theme.SelectionInk}" />
+      <Setter Property="Foreground" Value="{x:Static h:Theme.SelectionInk}" />
     </Style>
     <Style Selector="Panel.row.selected TextBlock.name">
-      <Setter Property="Foreground" Value="{x:Static ui:Theme.SelectionText}" />
+      <Setter Property="Foreground" Value="{x:Static h:Theme.SelectionText}" />
       <Setter Property="FontWeight" Value="Bold" />
     </Style>
     <Style Selector="Panel.row Border.thumbnail">
-      <Setter Property="BorderBrush" Value="{x:Static ui:Theme.Border}" />
+      <Setter Property="BorderBrush" Value="{x:Static h:Theme.Border}" />
     </Style>
     <Style Selector="Panel.row.selected Border.thumbnail">
-      <Setter Property="BorderBrush" Value="{x:Static ui:Theme.SelectionInk}" />
+      <Setter Property="BorderBrush" Value="{x:Static h:Theme.SelectionInk}" />
     </Style>
     <Style Selector="Panel.row Border.modified">
-      <Setter Property="Background" Value="{x:Static ui:Theme.Brass}" />
+      <Setter Property="Background" Value="{x:Static h:Theme.Brass}" />
     </Style>
     <Style Selector="Panel.row.selected Border.modified">
-      <Setter Property="Background" Value="{x:Static ui:Theme.BrassOnSelection}" />
+      <Setter Property="Background" Value="{x:Static h:Theme.BrassOnSelection}" />
     </Style>
-    <Style Selector="Panel.row c|LucideIcon">
-      <Setter Property="Stroke" Value="{x:Static ui:Theme.InkAsset}" />
+    <Style Selector="Panel.row h|LucideIcon">
+      <Setter Property="Stroke" Value="{x:Static h:Theme.InkAsset}" />
     </Style>
-    <Style Selector="Panel.row.selected c|LucideIcon">
-      <Setter Property="Stroke" Value="{x:Static ui:Theme.SelectionInk}" />
+    <Style Selector="Panel.row.selected h|LucideIcon">
+      <Setter Property="Stroke" Value="{x:Static h:Theme.SelectionInk}" />
     </Style>
     <Style Selector="Panel.row StackPanel.info">
       <Setter Property="Margin" Value="0,33,12,0" />
@@ -71,26 +70,26 @@
     </Style>
   </UserControl.Styles>
   <DockPanel>
-    <DockPanel DockPanel.Dock="Top" Background="{x:Static ui:Theme.ChromeBg}">
+    <DockPanel DockPanel.Dock="Top" Background="{x:Static h:Theme.ChromeBg}">
     <!-- On a file's own tab: shows and hides the folder's other files. -->
-    <c:ChromeToolButton Name="FolderButton" DockPanel.Dock="Left" Margin="8,0,0,0" Width="26" Height="26"
-                        VerticalAlignment="Center" Bordered="False" InWell="True" CornerRadius="{x:Static ui:Theme.InnerCorner}"
+    <h:ChromeToolButton Name="FolderButton" DockPanel.Dock="Left" Margin="8,0,0,0" Width="26" Height="26"
+                        VerticalAlignment="Center" Bordered="False" InWell="True" CornerRadius="{x:Static h:Theme.InnerCorner}"
                         IconKind="parts" IconSize="15" IconThickness="1.7" />
-    <Grid ColumnDefinitions="*,Auto,Auto" Height="{x:Static ui:Theme.TextureToolbarHeight}" Background="{x:Static ui:Theme.ChromeBg}">
-      <Border Grid.ColumnSpan="3" Height="1" VerticalAlignment="Bottom" Background="{x:Static ui:Theme.BorderHard}" />
-      <c:FlatTextField Name="SearchField" Margin="8,0,6,0" Height="26"
+    <Grid ColumnDefinitions="*,Auto,Auto" Height="{x:Static h:Theme.TextureToolbarHeight}" Background="{x:Static h:Theme.ChromeBg}">
+      <Border Grid.ColumnSpan="3" Height="1" VerticalAlignment="Bottom" Background="{x:Static h:Theme.BorderHard}" />
+      <h:FlatTextField Name="SearchField" Margin="8,0,6,0" Height="26"
                        VerticalAlignment="Center" LeadingIcon="search"
                        Text="{Binding TextureSearch, Mode=TwoWay}" PlaceholderText="Search by name"
                        AutomationProperties.Name="Search textures by name" />
-      <c:ChromeToolButton Name="ClearButton" Margin="0,0,9,0" Width="22" Height="22" Bordered="False"
+      <h:ChromeToolButton Name="ClearButton" Margin="0,0,9,0" Width="22" Height="22" Bordered="False"
                           HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="False"
                           IconKind="close" IconSize="12" AutomationProperties.Name="Clear texture search" />
-      <c:ChromeToolButton Name="FiltersButton" Grid.Column="1" Margin="0,0,4,0" Width="26" Height="26"
-                          VerticalAlignment="Center" Bordered="False" InWell="True" CornerRadius="{x:Static ui:Theme.InnerCorner}"
+      <h:ChromeToolButton Name="FiltersButton" Grid.Column="1" Margin="0,0,4,0" Width="26" Height="26"
+                          VerticalAlignment="Center" Bordered="False" InWell="True" CornerRadius="{x:Static h:Theme.InnerCorner}"
                           IconKind="funnel" IconSize="15" IconThickness="1.7" AutomationProperties.Name="Texture filters"
                           IsEnabled="{Binding !OperationBusy}" />
-      <c:ChromeToolButton Name="SortButton" Grid.Column="2" Margin="0,0,8,0" Width="26" Height="26"
-                          VerticalAlignment="Center" Bordered="False" InWell="True" CornerRadius="{x:Static ui:Theme.InnerCorner}"
+      <h:ChromeToolButton Name="SortButton" Grid.Column="2" Margin="0,0,8,0" Width="26" Height="26"
+                          VerticalAlignment="Center" Bordered="False" InWell="True" CornerRadius="{x:Static h:Theme.InnerCorner}"
                           IconKind="sort" IconSize="15" IconThickness="1.7" AutomationProperties.Name="Sort textures" />
     </Grid>
     </DockPanel>
@@ -111,14 +110,14 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:TextureItem">
               <Panel Classes="row" Classes.selected="{Binding TextureSelected}">
-                <Border Classes="thumbnail" Margin="7,6,0,0" Width="{x:Static ui:Theme.TextureThumbnailSize}"
-                        Height="{x:Static ui:Theme.TextureThumbnailSize}" HorizontalAlignment="Left" VerticalAlignment="Top"
-                        Background="{x:Static ui:Theme.InsetBg}" BackgroundSizing="InnerBorderEdge" BorderThickness="1">
+                <Border Classes="thumbnail" Margin="7,6,0,0" Width="{x:Static h:Theme.TextureThumbnailSize}"
+                        Height="{x:Static h:Theme.TextureThumbnailSize}" HorizontalAlignment="Left" VerticalAlignment="Top"
+                        Background="{x:Static h:Theme.InsetBg}" BackgroundSizing="InnerBorderEdge" BorderThickness="1">
                   <Panel>
                     <v:TextureCheckerboard CellSize="8" />
                     <Image Source="{Binding Thumbnail}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="LowQuality"
                            IsVisible="{Binding ThumbnailUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <c:LucideIcon IconName="image" Width="18" Height="18"
+                    <h:LucideIcon IconName="image" Width="18" Height="18"
                                   IsVisible="{Binding ThumbnailUrl, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
                   </Panel>
                 </Border>
@@ -142,10 +141,10 @@
         </ItemsControl>
       </ScrollViewer>
       <StackPanel Name="NoResults" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
-        <c:LucideIcon IconName="search" Stroke="{x:Static ui:Theme.TextFaint}" Width="22" Height="22" HorizontalAlignment="Center" />
-        <TextBlock Name="NoResultsTitle" Text="No matching textures" Foreground="{x:Static ui:Theme.Text}" HorizontalAlignment="Center" />
-        <TextBlock Name="NoResultsHint" Foreground="{x:Static ui:Theme.TextDim}" />
-        <c:ChromeToolButton Name="ClearEmptySearch" Text="Clear search" Width="108" Height="28" HorizontalAlignment="Center" />
+        <h:LucideIcon IconName="search" Stroke="{x:Static h:Theme.TextFaint}" Width="22" Height="22" HorizontalAlignment="Center" />
+        <TextBlock Name="NoResultsTitle" Text="No matching textures" Foreground="{x:Static h:Theme.Text}" HorizontalAlignment="Center" />
+        <TextBlock Name="NoResultsHint" Foreground="{x:Static h:Theme.TextDim}" />
+        <h:ChromeToolButton Name="ClearEmptySearch" Text="Clear search" Width="108" Height="28" HorizontalAlignment="Center" />
       </StackPanel>
     </Panel>
   </DockPanel>

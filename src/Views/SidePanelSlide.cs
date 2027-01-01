@@ -52,19 +52,19 @@ internal sealed class SidePanelSlide(Grid split, Control frame, Control panel, C
         double fromGutter = frame.IsVisible ? gutter.ActualWidth : 0;
         double fromOpacity = frame.IsVisible ? frame.Opacity : 0;
         double toWidth = visible ? Width : 0;
-        double toGutter = visible ? Ui.Theme.PanelGutter : 0;
+        double toGutter = visible ? Hikari.Theme.PanelGutter : 0;
         frame.IsVisible = true;
         handle.IsVisible = false;
         column.MinWidth = 0;
         panel.Width = Width;
         panel.HorizontalAlignment = HorizontalAlignment.Left;
         int current = slide = ++slides;
-        long started = Ui.MotionClock.Timestamp;
+        long started = Hikari.MotionClock.Timestamp;
         void Step(TimeSpan _)
         {
             if (current != slide)
                 return;
-            double progress = Math.Min(1, Ui.MotionClock.Since(started).TotalMilliseconds / Duration.TotalMilliseconds);
+            double progress = Math.Min(1, Hikari.MotionClock.Since(started).TotalMilliseconds / Duration.TotalMilliseconds);
             double eased = progress < 0.5 ? 4 * progress * progress * progress : 1 - Math.Pow(-2 * progress + 2, 3) / 2;
             double shown = fromWidth + (toWidth - fromWidth) * eased;
             column.Width = new GridLength(shown);
@@ -96,7 +96,7 @@ internal sealed class SidePanelSlide(Grid split, Control frame, Control panel, C
         frame.Opacity = 1;
         panel.Width = double.NaN;
         panel.HorizontalAlignment = HorizontalAlignment.Stretch;
-        split.ColumnDefinitions[1].Width = new GridLength(visible ? Ui.Theme.PanelGutter : 0);
+        split.ColumnDefinitions[1].Width = new GridLength(visible ? Hikari.Theme.PanelGutter : 0);
         column.MinWidth = visible ? minimumWidth : 0;
         column.Width = new GridLength(visible ? Width : 0);
     }

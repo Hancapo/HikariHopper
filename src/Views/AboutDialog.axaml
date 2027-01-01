@@ -1,8 +1,7 @@
-<v:ModalSheet xmlns="https://github.com/avaloniaui"
+<h:ModalSheet xmlns="https://github.com/avaloniaui"
               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:h="using:Hikari"
               xmlns:v="using:HikariHopper.Views"
-              xmlns:c="using:HikariHopper.Views.Controls"
-              xmlns:ui="using:HikariHopper.Ui"
               x:Class="HikariHopper.Views.AboutDialog"
               x:DataType="v:AboutDialog"
               WindowShare="0.4,0.55" MinSize="440,380" MaxSize="540,460"
@@ -17,23 +16,23 @@
     <Image Name="Wordmark" Height="26" Margin="0,14,0,0" HorizontalAlignment="Center" Stretch="Uniform"
            Source="avares://HikariHopper/Assets/Branding/wordmark-on-dark.png" RenderOptions.BitmapInterpolationMode="HighQuality" />
     <TextBlock Margin="0,8,0,0" HorizontalAlignment="Center" Text="A modding toolkit for games"
-               Foreground="{x:Static ui:Theme.TextDim}" FontFamily="{x:Static ui:Theme.UiFont}" FontSize="{x:Static ui:Theme.FontSize}" />
+               Foreground="{x:Static h:Theme.TextDim}" FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.FontSize}" />
     <Border Margin="0,14,0,0" HorizontalAlignment="Center" Padding="10,4"
-            Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}">
+            Background="{x:Static h:Theme.InsetBg}" CornerRadius="{x:Static h:Theme.ControlCorner}">
       <StackPanel Orientation="Horizontal">
-        <TextBlock Text="Version " Foreground="{x:Static ui:Theme.TextRow}"
-                   FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.SmallFontSize}" />
-        <TextBlock Name="VersionText" Text="{x:Static v:StartPage.AppVersion}" Foreground="{x:Static ui:Theme.TextRow}"
-                   FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.SmallFontSize}" />
+        <TextBlock Text="Version " Foreground="{x:Static h:Theme.TextRow}"
+                   FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}" />
+        <TextBlock Name="VersionText" Text="{x:Static v:StartPage.AppVersion}" Foreground="{x:Static h:Theme.TextRow}"
+                   FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}" />
       </StackPanel>
     </Border>
     <StackPanel Margin="0,22,0,0" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-      <c:ChromeToolButton Name="GitHubButton" Width="104" Height="28" Raised="True" Text="GitHub"
+      <h:ChromeToolButton Name="GitHubButton" Width="104" Height="28" Raised="True" Text="GitHub"
                           AutomationProperties.Name="Open HikariHopper on GitHub" />
-      <c:ChromeToolButton Name="ChangelogButton" Width="104" Height="28" Raised="True" Text="Changelog"
+      <h:ChromeToolButton Name="ChangelogButton" Width="104" Height="28" Raised="True" Text="Changelog"
                           AutomationProperties.Name="Open the changelog" />
-      <c:ChromeToolButton Name="LicencesButton" Width="104" Height="28" Raised="True" Text="Licences"
+      <h:ChromeToolButton Name="LicencesButton" Width="104" Height="28" Raised="True" Text="Licences"
                           AutomationProperties.Name="Open the third-party notices" />
     </StackPanel>
   </StackPanel>
-</v:ModalSheet>
+</h:ModalSheet>

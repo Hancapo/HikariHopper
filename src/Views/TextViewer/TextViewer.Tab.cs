@@ -17,13 +17,13 @@ public partial class TextViewer
     internal TextViewer(TextFile file, ExplorerViewModel fileTab, TextViewer? before = null) : this(file)
     {
         this.fileTab = fileTab;
-        Card.CornerRadius = Ui.Theme.PanelCorner;
+        Card.CornerRadius = Hikari.Theme.PanelCorner;
         Card.BoxShadow = default;
-        CardClip.Radius = Ui.Theme.PanelRadius;
+        CardClip.Radius = Hikari.Theme.PanelRadius;
         Header.IsVisible = MenuHolder.IsVisible = CardOutline.IsVisible = false;
         FooterEdge.IsVisible = FooterSeam.IsVisible = false;
         FilesWell.IsVisible = true;
-        Footer.Height = Ui.Theme.ExplorerStatusHeight;
+        Footer.Height = Hikari.Theme.ExplorerStatusHeight;
         Footer.Background = null;
         FooterRow.Margin = default;
         if (before is null)

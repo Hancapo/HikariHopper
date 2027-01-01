@@ -83,7 +83,7 @@ public sealed class ShaderApplyToTests
         return (At(.2f), At(2.2f));
     }
 
-    private static void Type(Views.ScrubField field, string value)
+    private static void Type(Hikari.ScrubField field, string value)
     {
         field.StartTyping();
         field.Editor!.Text = value;
@@ -112,7 +112,7 @@ public sealed class ShaderApplyToTests
         PickLeft(viewer);
         DrawableMaterial shared = viewer.Card.Material!;
         viewer.Card.ApplyToOne = true;
-        Views.ScrubField field = viewer.Card.Field("bumpiness")!;
+        Hikari.ScrubField field = viewer.Card.Field("bumpiness")!;
 
         // A drag: its first step makes the copy, and the rest of it goes on in the same field, on the copy.
         field.BeginDrag();
@@ -173,7 +173,7 @@ public sealed class ShaderApplyToTests
         Views.ModelViewer viewer = Open(Pair());
         PickLeft(viewer);
         viewer.Card.ApplyToOne = true;
-        Views.ScrubField field = viewer.Card.Field("bumpiness")!;
+        Hikari.ScrubField field = viewer.Card.Field("bumpiness")!;
         field.StartTyping();
         field.Editor!.Text = "3";
         // Picking the right ends the typing: the left gets an entry of its own with it, the right keeps the shared one.

@@ -2,10 +2,10 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.Infrastructure;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -136,14 +136,14 @@ public partial class ProjectSettingsDialog : UserControl, IModalContent
         FileRows.Children.Clear();
         foreach (string path in outside)
         {
-            var name = new TextBlock { Text = Path.GetFileName(path), FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.TextRow, VerticalAlignment = VerticalAlignment.Center };
+            var name = new TextBlock { Text = Path.GetFileName(path), FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, Foreground = Hikari.Theme.TextRow, VerticalAlignment = VerticalAlignment.Center };
             var place = new TextBlock
             {
                 Text = Path.GetDirectoryName(path) is { Length: > 0 } folder ? MapSaving.Shorten(folder, 30) : "",
-                FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Foreground = Ui.Theme.TextFaint, Margin = new Thickness(12, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center,
+                FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, Foreground = Hikari.Theme.TextFaint, Margin = new Thickness(12, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center,
             };
-            var icon = new LucideIcon { IconName = "link", Width = 13, Height = 13, Weight = 1.6, Stroke = Ui.Theme.TextDim, Margin = new Thickness(9, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center };
-            var gone = new ChromeToolButton { Width = 24, Height = 24, Bordered = false, IconKind = "close", IconSize = 10, IconThickness = 1.4, CornerRadius = Ui.Theme.InnerCorner, VerticalAlignment = VerticalAlignment.Center };
+            var icon = new LucideIcon { IconName = "link", Width = 13, Height = 13, Weight = 1.6, Stroke = Hikari.Theme.TextDim, Margin = new Thickness(9, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center };
+            var gone = new ChromeToolButton { Width = 24, Height = 24, Bordered = false, IconKind = "close", IconSize = 10, IconThickness = 1.4, CornerRadius = Hikari.Theme.InnerCorner, VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetName(gone, $"Take {Path.GetFileName(path)} out");
             gone.Click += (_, _) => Remove(path);
             DockPanel.SetDock(icon, Dock.Left);

@@ -4,7 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using HikariHopper.Views.Controls;
+using Hikari;
 
 namespace HikariHopper.Tests;
 
@@ -38,7 +38,7 @@ public sealed class SwitchTests
             window.MouseUp(point, MouseButton.Left);
             TestWait.Settle();
         }
-        double r = Ui.Theme.InnerRadius;
+        double r = Hikari.Theme.InnerRadius;
 
         // One well holding every side. The raised segment is as wide as the side in use, and rounded only
         // where it reaches an end of the well: straight wherever it meets a neighbour.

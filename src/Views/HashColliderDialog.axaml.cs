@@ -4,10 +4,10 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.Infrastructure;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -561,13 +561,13 @@ public partial class HashColliderDialog : ModalSheet, IModalContent
 
     private void UpdateNote()
     {
-        SettingsNote.Foreground = Ui.Theme.TextDim;
+        SettingsNote.Foreground = Hikari.Theme.TextDim;
         SettingsNote.Text = Wide && Generate.IsVisible && Generate.IsChecked == true ? "64-bit strings can take very long to find." : "";
     }
 
     private void Complain(string problem)
     {
-        SettingsNote.Foreground = Ui.Theme.Error;
+        SettingsNote.Foreground = Hikari.Theme.Error;
         SettingsNote.Text = problem;
     }
 

@@ -3,11 +3,11 @@ using System.Numerics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.Rendering;
 using HikariHopper.Rendering.World;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -835,7 +835,7 @@ internal sealed partial class WorldView
             chooser?.Close();
             return;
         }
-        var rows = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 200 };
+        var rows = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = 200 };
         foreach (EditedMap map in all.Maps)
             Row(ReferenceEquals(map, all.Current) ? "check" : "", map.Name, () => all.Current = map);
         rows.Children.Add(new RetroMenuSeparator());

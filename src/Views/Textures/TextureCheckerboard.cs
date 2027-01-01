@@ -29,7 +29,7 @@ public class TextureCheckerboard : Control
     {
         var bounds = new Rect(Bounds.Size);
         int cell = CellSize;
-        context.FillRectangle(Ui.Theme.ChromeBg, bounds);
+        context.FillRectangle(Hikari.Theme.ChromeBg, bounds);
         if (cell <= 0)
             return;
         using (context.PushClip(bounds))
@@ -51,7 +51,7 @@ public class TextureCheckerboard : Control
                     }
                 }
             }
-            context.DrawGeometry(Ui.Theme.AppBg, null, cells);
+            context.DrawGeometry(Hikari.Theme.AppBg, null, cells);
         }
     }
 }

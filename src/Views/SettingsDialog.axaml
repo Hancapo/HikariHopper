@@ -1,8 +1,7 @@
-<v:ModalSheet xmlns="https://github.com/avaloniaui"
+<h:ModalSheet xmlns="https://github.com/avaloniaui"
               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:h="using:Hikari"
               xmlns:v="using:HikariHopper.Views"
-              xmlns:c="using:HikariHopper.Views.Controls"
-              xmlns:ui="using:HikariHopper.Ui"
               x:Class="HikariHopper.Views.SettingsDialog"
               x:DataType="v:SettingsDialog"
               WindowShare="0.6,0.74" MinSize="700,460" MaxSize="880,640"
@@ -13,27 +12,27 @@
        page: its settings as rows on cards, a control at the right of each. The sidebar says which group it is, so
        the page has no title; a row's second line is only for what it holds now (a folder, a count). The page and the
        sidebar both start 16 px down, the page 16 px in from it and from the sheet's side. -->
-  <v:ModalSheet.Styles>
+  <h:ModalSheet.Styles>
     <Style Selector="TextBlock.section">
-      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextFaint}" />
-      <Setter Property="FontFamily" Value="{x:Static ui:Theme.MonoFont}" />
+      <Setter Property="Foreground" Value="{x:Static h:Theme.TextFaint}" />
+      <Setter Property="FontFamily" Value="{x:Static h:Theme.MonoFont}" />
       <Setter Property="FontSize" Value="9" />
       <Setter Property="FontWeight" Value="Bold" />
       <Setter Property="LetterSpacing" Value="1.2" />
     </Style>
-  </v:ModalSheet.Styles>
+  </h:ModalSheet.Styles>
   <Grid ColumnDefinitions="Auto,*">
-    <Border Name="Sidebar" Width="192" Padding="12,16" Background="{x:Static ui:Theme.InsetBg}"
-            BorderBrush="{x:Static ui:Theme.BorderHard}" BorderThickness="0,0,1,0">
+    <Border Name="Sidebar" Width="192" Padding="12,16" Background="{x:Static h:Theme.InsetBg}"
+            BorderBrush="{x:Static h:Theme.BorderHard}" BorderThickness="0,0,1,0">
       <StackPanel Spacing="2">
-        <v:SettingsGroupRow Name="GamesGroup" Label="Games" Icon="box" Selected="True" />
-        <v:SettingsGroupRow Name="DisplayGroup" Label="Display" Icon="monitor" />
-        <v:SettingsGroupRow Name="GraphicsGroup" Label="Graphics" Icon="sparkles" />
-        <v:SettingsGroupRow Name="WorldGroup" Label="World" Icon="globe" />
-        <v:SettingsGroupRow Name="StartupGroup" Label="Startup" Icon="zap" />
-        <v:SettingsGroupRow Name="UpdatesGroup" Label="Updates" Icon="download" />
-        <v:SettingsGroupRow Name="CacheGroup" Label="Cache" Icon="database" />
-        <v:SettingsGroupRow Name="DebugGroup" Label="Debug" Icon="bug" />
+        <h:SettingsGroupRow Name="GamesGroup" Label="Games" Icon="box" Selected="True" />
+        <h:SettingsGroupRow Name="DisplayGroup" Label="Display" Icon="monitor" />
+        <h:SettingsGroupRow Name="GraphicsGroup" Label="Graphics" Icon="sparkles" />
+        <h:SettingsGroupRow Name="WorldGroup" Label="World" Icon="globe" />
+        <h:SettingsGroupRow Name="StartupGroup" Label="Startup" Icon="zap" />
+        <h:SettingsGroupRow Name="UpdatesGroup" Label="Updates" Icon="download" />
+        <h:SettingsGroupRow Name="CacheGroup" Label="Cache" Icon="database" />
+        <h:SettingsGroupRow Name="DebugGroup" Label="Debug" Icon="bug" />
       </StackPanel>
     </Border>
 
@@ -47,151 +46,151 @@
         <!-- What the 3D views draw on and how often, the same in every viewer. -->
         <StackPanel Name="DisplayPage" IsVisible="False">
           <TextBlock Classes="section" Text="OUTPUT" Margin="0,2,0,8" />
-          <v:SettingsCard>
-            <v:SettingsRow Title="Graphics card">
+          <h:SettingsCard>
+            <h:SettingsRow Title="Graphics card">
               <StackPanel VerticalAlignment="Center" HorizontalAlignment="Right">
                 <TextBlock Name="AdapterText" HorizontalAlignment="Right" FontSize="12"
-                           Foreground="{x:Static ui:Theme.TextDim}" />
+                           Foreground="{x:Static h:Theme.TextDim}" />
                 <TextBlock Name="BackendText" HorizontalAlignment="Right" FontSize="10"
-                           Foreground="{x:Static ui:Theme.TextFaint}" />
+                           Foreground="{x:Static h:Theme.TextFaint}" />
               </StackPanel>
-            </v:SettingsRow>
-            <v:SettingsRow Title="Render scale">
-              <c:SegmentedSwitch Name="ScaleSwitch" Height="26" />
-            </v:SettingsRow>
-            <v:SettingsRow Title="Frame rate">
-              <c:SegmentedSwitch Name="FrameRateSwitch" Height="26" />
-            </v:SettingsRow>
-          </v:SettingsCard>
+            </h:SettingsRow>
+            <h:SettingsRow Title="Render scale">
+              <h:SegmentedSwitch Name="ScaleSwitch" Height="26" />
+            </h:SettingsRow>
+            <h:SettingsRow Title="Frame rate">
+              <h:SegmentedSwitch Name="FrameRateSwitch" Height="26" />
+            </h:SettingsRow>
+          </h:SettingsCard>
         </StackPanel>
 
         <!-- How the 3D views draw, the same in every viewer. -->
         <StackPanel Name="GraphicsPage" IsVisible="False">
           <TextBlock Classes="section" Text="IMAGE" Margin="0,2,0,8" />
-          <v:SettingsCard>
-            <v:SettingsRow Title="Anti-aliasing">
-              <c:OnOffSwitch Name="AntialiasingSwitch" />
-            </v:SettingsRow>
-            <v:SettingsRow Title="Bloom">
-              <c:OnOffSwitch Name="BloomSwitch" />
-            </v:SettingsRow>
-            <v:SettingsRow Title="Ambient occlusion">
-              <c:OnOffSwitch Name="AmbientOcclusionSwitch" />
-            </v:SettingsRow>
-          </v:SettingsCard>
+          <h:SettingsCard>
+            <h:SettingsRow Title="Anti-aliasing">
+              <h:OnOffSwitch Name="AntialiasingSwitch" />
+            </h:SettingsRow>
+            <h:SettingsRow Title="Bloom">
+              <h:OnOffSwitch Name="BloomSwitch" />
+            </h:SettingsRow>
+            <h:SettingsRow Title="Ambient occlusion">
+              <h:OnOffSwitch Name="AmbientOcclusionSwitch" />
+            </h:SettingsRow>
+          </h:SettingsCard>
           <TextBlock Classes="section" Text="LIGHTING" Margin="0,22,0,8" />
-          <v:SettingsCard>
-            <v:SettingsRow Title="Shadows">
-              <c:SegmentedSwitch Name="ShadowSwitch" Height="26" />
-            </v:SettingsRow>
-            <v:SettingsRow Title="Reflections">
-              <c:SegmentedSwitch Name="ReflectionSwitch" Height="26" />
-            </v:SettingsRow>
-          </v:SettingsCard>
+          <h:SettingsCard>
+            <h:SettingsRow Title="Shadows">
+              <h:SegmentedSwitch Name="ShadowSwitch" Height="26" />
+            </h:SettingsRow>
+            <h:SettingsRow Title="Reflections">
+              <h:SegmentedSwitch Name="ReflectionSwitch" Height="26" />
+            </h:SettingsRow>
+          </h:SettingsCard>
           <TextBlock Classes="section" Text="TEXTURES" Margin="0,22,0,8" />
-          <v:SettingsCard>
-            <v:SettingsRow Title="Texture filtering">
-              <c:SegmentedSwitch Name="FilteringSwitch" Height="26" />
-            </v:SettingsRow>
-          </v:SettingsCard>
+          <h:SettingsCard>
+            <h:SettingsRow Title="Texture filtering">
+              <h:SegmentedSwitch Name="FilteringSwitch" Height="26" />
+            </h:SettingsRow>
+          </h:SettingsCard>
         </StackPanel>
 
         <!-- The 3D views' debug overlay, the same in every viewer: whether it's shown, then what it shows, dimmed while
              it isn't. -->
         <StackPanel Name="DebugPage" IsVisible="False">
           <TextBlock Classes="section" Text="OVERLAY" Margin="0,2,0,8" />
-          <v:SettingsCard>
-            <v:SettingsRow Title="Performance overlay" Detail="Over every 3D view">
-              <c:OnOffSwitch Name="OverlaySwitch" />
-            </v:SettingsRow>
-          </v:SettingsCard>
+          <h:SettingsCard>
+            <h:SettingsRow Title="Performance overlay" Detail="Over every 3D view">
+              <h:OnOffSwitch Name="OverlaySwitch" />
+            </h:SettingsRow>
+          </h:SettingsCard>
           <TextBlock Classes="section" Text="SHOWS" Margin="0,22,0,8" />
-          <v:SettingsCard Name="OverlayItems">
-            <v:SettingsRow Title="Frame rate and frame time">
-              <c:OnOffSwitch Name="OverlayFramesSwitch" />
-            </v:SettingsRow>
-            <v:SettingsRow Title="GPU and CPU usage">
-              <c:OnOffSwitch Name="OverlayUsageSwitch" />
-            </v:SettingsRow>
-            <v:SettingsRow Title="Video memory">
-              <c:OnOffSwitch Name="OverlayMemorySwitch" />
-            </v:SettingsRow>
-            <v:SettingsRow Title="Camera rotation">
-              <c:OnOffSwitch Name="OverlayCameraSwitch" />
-            </v:SettingsRow>
-          </v:SettingsCard>
+          <h:SettingsCard Name="OverlayItems">
+            <h:SettingsRow Title="Frame rate and frame time">
+              <h:OnOffSwitch Name="OverlayFramesSwitch" />
+            </h:SettingsRow>
+            <h:SettingsRow Title="GPU and CPU usage">
+              <h:OnOffSwitch Name="OverlayUsageSwitch" />
+            </h:SettingsRow>
+            <h:SettingsRow Title="Video memory">
+              <h:OnOffSwitch Name="OverlayMemorySwitch" />
+            </h:SettingsRow>
+            <h:SettingsRow Title="Camera rotation">
+              <h:OnOffSwitch Name="OverlayCameraSwitch" />
+            </h:SettingsRow>
+          </h:SettingsCard>
         </StackPanel>
 
         <StackPanel Name="WorldPage" IsVisible="False">
           <TextBlock Classes="section" Text="CAMERA" Margin="0,2,0,8" />
-          <v:SettingsCard>
-            <v:SettingsRow Name="SpeedRow" Title="Speed" Detail="The wheel changes it too" />
-            <v:SettingsRow Name="BoostRow" Title="Speed with Shift" />
-            <v:SettingsRow Name="FieldOfViewRow" Title="Field of view" />
-            <v:SettingsRow Name="SensitivityRow" Title="Mouse sensitivity" />
-            <v:SettingsRow Title="Look around">
-              <c:SegmentedSwitch Name="LookSwitch" Height="26" />
-            </v:SettingsRow>
-          </v:SettingsCard>
+          <h:SettingsCard>
+            <h:SettingsRow Name="SpeedRow" Title="Speed" Detail="The wheel changes it too" />
+            <h:SettingsRow Name="BoostRow" Title="Speed with Shift" />
+            <h:SettingsRow Name="FieldOfViewRow" Title="Field of view" />
+            <h:SettingsRow Name="SensitivityRow" Title="Mouse sensitivity" />
+            <h:SettingsRow Title="Look around">
+              <h:SegmentedSwitch Name="LookSwitch" Height="26" />
+            </h:SettingsRow>
+          </h:SettingsCard>
           <TextBlock Classes="section" Text="OBJECT PLACEMENT" Margin="0,22,0,8" />
-          <v:SettingsCard>
-            <v:SettingsRow Title="Keep placing copies" Detail="When off, the Move tool is ready to drag the object you just placed. When on, click to place another copy or press Esc to stop.">
-              <c:OnOffSwitch Name="KeepPlacingSwitch" />
-            </v:SettingsRow>
-          </v:SettingsCard>
+          <h:SettingsCard>
+            <h:SettingsRow Title="Keep placing copies" Detail="When off, the Move tool is ready to drag the object you just placed. When on, click to place another copy or press Esc to stop.">
+              <h:OnOffSwitch Name="KeepPlacingSwitch" />
+            </h:SettingsRow>
+          </h:SettingsCard>
           <TextBlock Classes="section" Text="INSPECTOR" Margin="0,22,0,8" />
-          <v:SettingsCard>
-            <v:SettingsRow Title="Flag names" Detail="IS_FIXED, or “Fixed in place”">
-              <c:SegmentedSwitch Name="FlagNamesSwitch" Height="26" />
-            </v:SettingsRow>
-          </v:SettingsCard>
+          <h:SettingsCard>
+            <h:SettingsRow Title="Flag names" Detail="IS_FIXED, or “Fixed in place”">
+              <h:SegmentedSwitch Name="FlagNamesSwitch" Height="26" />
+            </h:SettingsRow>
+          </h:SettingsCard>
         </StackPanel>
 
         <StackPanel Name="StartupPage" IsVisible="False">
-          <v:SettingsCard>
-            <v:SettingsRow Title="Open the last game">
-              <c:OnOffSwitch Name="OpenLastGame" />
-            </v:SettingsRow>
-            <v:SettingsRow Name="RecentRow" Title="Recent games on the start page">
-              <c:ChromeToolButton Name="ClearRecents" Width="88" Height="28" Raised="True" Text="Clear list" />
-            </v:SettingsRow>
-          </v:SettingsCard>
+          <h:SettingsCard>
+            <h:SettingsRow Title="Open the last game">
+              <h:OnOffSwitch Name="OpenLastGame" />
+            </h:SettingsRow>
+            <h:SettingsRow Name="RecentRow" Title="Recent games on the start page">
+              <h:ChromeToolButton Name="ClearRecents" Width="88" Height="28" Raised="True" Text="Clear list" />
+            </h:SettingsRow>
+          </h:SettingsCard>
         </StackPanel>
 
         <StackPanel Name="UpdatesPage" IsVisible="False">
-          <v:SettingsCard>
-            <v:SettingsRow Name="VersionRow">
-              <c:ChromeToolButton Name="CheckNow" Width="104" Height="28" Raised="True" Text="Check now" />
-            </v:SettingsRow>
-            <v:SettingsRow Title="Check for updates at startup">
-              <c:OnOffSwitch Name="CheckForUpdates" />
-            </v:SettingsRow>
-          </v:SettingsCard>
+          <h:SettingsCard>
+            <h:SettingsRow Name="VersionRow">
+              <h:ChromeToolButton Name="CheckNow" Width="104" Height="28" Raised="True" Text="Check now" />
+            </h:SettingsRow>
+            <h:SettingsRow Title="Check for updates at startup">
+              <h:OnOffSwitch Name="CheckForUpdates" />
+            </h:SettingsRow>
+          </h:SettingsCard>
         </StackPanel>
 
         <StackPanel Name="CachePage" IsVisible="False">
-          <v:SettingsCard>
-            <v:SettingsRow Name="TexturesRow" Title="Texture index">
+          <h:SettingsCard>
+            <h:SettingsRow Name="TexturesRow" Title="Texture index">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <c:ChromeToolButton Name="RebuildTextures" Width="96" Height="28" Raised="True" Text="Rebuild" />
-                <c:ChromeToolButton Name="DeleteTextures" Width="96" Height="28" Raised="True" Text="Delete" />
+                <h:ChromeToolButton Name="RebuildTextures" Width="96" Height="28" Raised="True" Text="Rebuild" />
+                <h:ChromeToolButton Name="DeleteTextures" Width="96" Height="28" Raised="True" Text="Delete" />
               </StackPanel>
-            </v:SettingsRow>
-            <v:SettingsRow Name="SearchRow" Title="Search index">
+            </h:SettingsRow>
+            <h:SettingsRow Name="SearchRow" Title="Search index">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <c:ChromeToolButton Name="RebuildSearch" Width="96" Height="28" Raised="True" Text="Rebuild" />
-                <c:ChromeToolButton Name="DeleteSearch" Width="96" Height="28" Raised="True" Text="Delete" />
+                <h:ChromeToolButton Name="RebuildSearch" Width="96" Height="28" Raised="True" Text="Rebuild" />
+                <h:ChromeToolButton Name="DeleteSearch" Width="96" Height="28" Raised="True" Text="Delete" />
               </StackPanel>
-            </v:SettingsRow>
-          </v:SettingsCard>
+            </h:SettingsRow>
+          </h:SettingsCard>
           <DockPanel Margin="2,8,0,0">
-            <c:ChromeToolButton Name="OpenCacheFolder" DockPanel.Dock="Right" Width="96" Height="28" Bordered="False" Text="Open folder" />
-            <TextBlock Name="CacheFolderText" VerticalAlignment="Center" Foreground="{x:Static ui:Theme.TextFaint}"
-                       FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.SmallFontSize}"
+            <h:ChromeToolButton Name="OpenCacheFolder" DockPanel.Dock="Right" Width="96" Height="28" Bordered="False" Text="Open folder" />
+            <TextBlock Name="CacheFolderText" VerticalAlignment="Center" Foreground="{x:Static h:Theme.TextFaint}"
+                       FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}"
                        TextTrimming="LeadingCharacterEllipsis" />
           </DockPanel>
         </StackPanel>
       </Panel>
     </ScrollViewer>
   </Grid>
-</v:ModalSheet>
+</h:ModalSheet>

@@ -1,50 +1,49 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:c="using:HikariHopper.Views.Controls"
-             xmlns:ui="using:HikariHopper.Ui"
+             xmlns:h="using:Hikari"
              x:Class="HikariHopper.Views.NewProjectDialog"
              Width="440">
   <UserControl.Styles>
     <Style Selector="TextBlock.name">
-      <Setter Property="FontFamily" Value="{x:Static ui:Theme.UiFont}" />
-      <Setter Property="FontSize" Value="{x:Static ui:Theme.FontSize}" />
-      <Setter Property="Foreground" Value="{x:Static ui:Theme.TextDim}" />
+      <Setter Property="FontFamily" Value="{x:Static h:Theme.UiFont}" />
+      <Setter Property="FontSize" Value="{x:Static h:Theme.FontSize}" />
+      <Setter Property="Foreground" Value="{x:Static h:Theme.TextDim}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
   </UserControl.Styles>
   <!-- What a project's folder is called, and where it's made. -->
-  <Border Background="{x:Static ui:Theme.AppBg}" BorderBrush="{x:Static ui:Theme.Border}" BorderThickness="1"
-          CornerRadius="{x:Static ui:Theme.SheetCorner}" BoxShadow="{x:Static ui:Theme.SheetShadow}">
-  <c:RoundedClip Radius="{x:Static ui:Theme.SheetInnerRadius}">
+  <Border Background="{x:Static h:Theme.AppBg}" BorderBrush="{x:Static h:Theme.Border}" BorderThickness="1"
+          CornerRadius="{x:Static h:Theme.SheetCorner}" BoxShadow="{x:Static h:Theme.SheetShadow}">
+  <h:RoundedClip Radius="{x:Static h:Theme.SheetInnerRadius}">
     <DockPanel>
-      <Panel DockPanel.Dock="Top" Height="{x:Static ui:Theme.SheetHeaderHeight}" Background="{x:Static ui:Theme.ChromeRaised}">
-        <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static ui:Theme.BorderHard}" />
-        <TextBlock Margin="16,0,44,0" VerticalAlignment="Center" Foreground="{x:Static ui:Theme.TextRow}" Text="NEW PROJECT"
-                   FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.SmallFontSize}"
+      <Panel DockPanel.Dock="Top" Height="{x:Static h:Theme.SheetHeaderHeight}" Background="{x:Static h:Theme.ChromeRaised}">
+        <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static h:Theme.BorderHard}" />
+        <TextBlock Margin="16,0,44,0" VerticalAlignment="Center" Foreground="{x:Static h:Theme.TextRow}" Text="NEW PROJECT"
+                   FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}"
                    FontWeight="Bold" LetterSpacing="1.2" />
-        <c:ChromeToolButton Name="CloseMark" Width="26" Height="26" Margin="0,0,8,0" HorizontalAlignment="Right"
-                            VerticalAlignment="Center" Bordered="False" CornerRadius="{x:Static ui:Theme.InnerCorner}"
+        <h:ChromeToolButton Name="CloseMark" Width="26" Height="26" Margin="0,0,8,0" HorizontalAlignment="Right"
+                            VerticalAlignment="Center" Bordered="False" CornerRadius="{x:Static h:Theme.InnerCorner}"
                             IconKind="close" IconSize="12" IconThickness="1.4" IsTabStop="False" AutomationProperties.Name="Cancel" />
       </Panel>
-      <Panel DockPanel.Dock="Bottom" Height="{x:Static ui:Theme.DialogFooterHeight}" Background="{x:Static ui:Theme.ChromeBg}">
-        <Border Height="1" VerticalAlignment="Top" Background="{x:Static ui:Theme.BorderHard}" />
+      <Panel DockPanel.Dock="Bottom" Height="{x:Static h:Theme.DialogFooterHeight}" Background="{x:Static h:Theme.ChromeBg}">
+        <Border Height="1" VerticalAlignment="Top" Background="{x:Static h:Theme.BorderHard}" />
         <StackPanel Margin="16,0,12,0" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-          <c:ChromeToolButton Name="CancelButton" Width="88" Height="28" Raised="True" Text="Cancel" />
-          <c:ChromeToolButton Name="CreateButton" Width="88" Height="28" Primary="True" Text="Create" />
+          <h:ChromeToolButton Name="CancelButton" Width="88" Height="28" Raised="True" Text="Cancel" />
+          <h:ChromeToolButton Name="CreateButton" Width="88" Height="28" Primary="True" Text="Create" />
         </StackPanel>
       </Panel>
       <Grid Margin="16" ColumnDefinitions="80,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
         <TextBlock Classes="name" Text="Name" />
-        <c:FlatTextField Name="NameField" Grid.Column="1" Height="28" AutomationProperties.Name="Project name" />
+        <h:FlatTextField Name="NameField" Grid.Column="1" Height="28" AutomationProperties.Name="Project name" />
         <TextBlock Classes="name" Grid.Row="1" Text="Location" />
         <DockPanel Grid.Row="1" Grid.Column="1">
-          <c:ChromeToolButton Name="BrowseButton" DockPanel.Dock="Right" Width="84" Height="28" Margin="6,0,0,0" Raised="True" Text="Browse…" />
-          <c:FlatTextField Name="PlaceField" Height="28" AutomationProperties.Name="Location" />
+          <h:ChromeToolButton Name="BrowseButton" DockPanel.Dock="Right" Width="84" Height="28" Margin="6,0,0,0" Raised="True" Text="Browse…" />
+          <h:FlatTextField Name="PlaceField" Height="28" AutomationProperties.Name="Location" />
         </DockPanel>
-        <TextBlock Name="WrongText" Grid.Row="2" Grid.Column="1" IsVisible="False" TextWrapping="Wrap" Foreground="{x:Static ui:Theme.Error}"
-                   FontFamily="{x:Static ui:Theme.UiFont}" FontSize="{x:Static ui:Theme.FontSize}" />
+        <TextBlock Name="WrongText" Grid.Row="2" Grid.Column="1" IsVisible="False" TextWrapping="Wrap" Foreground="{x:Static h:Theme.Error}"
+                   FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.FontSize}" />
       </Grid>
     </DockPanel>
-  </c:RoundedClip>
+  </h:RoundedClip>
   </Border>
 </UserControl>

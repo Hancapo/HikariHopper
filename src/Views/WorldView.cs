@@ -3,8 +3,8 @@ using System.Numerics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.Core;
-using HikariHopper.Views.Controls;
 using HikariHopper.Rendering.World;
 using HikariHopper.ViewModels;
 
@@ -60,7 +60,7 @@ internal sealed partial class WorldView : UserControl
     // How fast the camera flies, and whether that's still to be saved; shown for a moment as the wheel changes it.
     private float flySpeed = CameraSettings.Speed;
     private bool speedChanged;
-    private readonly TextBlock speedText = new() { FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.Text };
+    private readonly TextBlock speedText = new() { FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.FontSize, Foreground = Hikari.Theme.Text };
     private readonly ViewportOverlay speedOverlay;
     private readonly DispatcherTimer speedShown;
 
@@ -85,7 +85,7 @@ internal sealed partial class WorldView : UserControl
 
     public WorldView()
     {
-        Viewport = new ViewportHost { FreeCamera = true, World = true, PerformanceOverlayLeft = mapsTab.Width + Ui.Theme.ToolStripInset };
+        Viewport = new ViewportHost { FreeCamera = true, World = true, PerformanceOverlayLeft = mapsTab.Width + Hikari.Theme.ToolStripInset };
         // Settings and the other sheets open over it in a pane of their own, so it keeps drawing under them.
         ModalOverlay.SetKeepsDrawing(Viewport, true);
         Viewport.Drawing += (renderer, seconds) =>
@@ -140,18 +140,18 @@ internal sealed partial class WorldView : UserControl
         BrowserOverlay = browserTab.Over(Viewport);
         MapsOverlay = mapsTab.Over(Viewport);
         PropertiesOverlay = propertiesTab.Over(Viewport);
-        toolbarOverlay = new ViewportOverlay(Viewport, Toolbar, left: null, top: Ui.Theme.ToolStripInset);
-        toolsOverlay = new ViewportOverlay(Viewport, Toolbar.Tools, left: Ui.Theme.ToolStripInset);
+        toolbarOverlay = new ViewportOverlay(Viewport, Toolbar, left: null, top: Hikari.Theme.ToolStripInset);
+        toolsOverlay = new ViewportOverlay(Viewport, Toolbar.Tools, left: Hikari.Theme.ToolStripInset);
         speedOverlay = new ViewportOverlay(Viewport, new Border
         {
-            Background = Ui.Theme.InsetBg, BorderBrush = Ui.Theme.BorderHard, BorderThickness = new Thickness(1), CornerRadius = Ui.Theme.ControlCorner,
+            Background = Hikari.Theme.InsetBg, BorderBrush = Hikari.Theme.BorderHard, BorderThickness = new Thickness(1), CornerRadius = Hikari.Theme.ControlCorner,
             Padding = new Thickness(12, 6), IsHitTestVisible = false, Child = speedText,
-        }, left: null, bottom: Ui.Theme.ToolStripInset);
+        }, left: null, bottom: Hikari.Theme.ToolStripInset);
         speedShown = new DispatcherTimer { Interval = SpeedShown };
         speedShown.Tick += (_, _) => HideSpeed();
         crosshair = new ViewportOverlay(Viewport, Crosshair(), left: null);
         Viewport.LookHeldChanged += () => Dispatcher.UIThread.Post(() => crosshair.IsWanted = Viewport.LookHeld);
-        stripOverlay = new ViewportOverlay(Viewport, Strip, left: null, bottom: Ui.Theme.ToolStripInset) { BottomLeftTab = BrowserOverlay };
+        stripOverlay = new ViewportOverlay(Viewport, Strip, left: null, bottom: Hikari.Theme.ToolStripInset) { BottomLeftTab = BrowserOverlay };
         foreach (ViewportOverlay buttons in new[] { toolbarOverlay, toolsOverlay, BrowserOverlay, MapsOverlay, PropertiesOverlay })
             buttons.LeavesKeyboard = true;
         Viewport.ShortcutPressed += Shortcut;
@@ -160,7 +160,7 @@ internal sealed partial class WorldView : UserControl
         Cover = new Panel
         {
             IsVisible = false,
-            Background = Ui.Theme.WindowBg,
+            Background = Hikari.Theme.WindowBg,
             Children =
             {
                 Pattern,
@@ -171,7 +171,7 @@ internal sealed partial class WorldView : UserControl
                     HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
                     VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
                     IsHitTestVisible = false,
-                    Background = Ui.Theme.RailPatternClearing,
+                    Background = Hikari.Theme.RailPatternClearing,
                 },
                 Loading,
             },
@@ -191,7 +191,7 @@ internal sealed partial class WorldView : UserControl
         var frame = new RoundedClip
         {
             Margin = WorkspaceView.PanelMargin,
-            Radius = Ui.Theme.PanelRadius,
+            Radius = Hikari.Theme.PanelRadius,
             Child = new DockPanel { Children = { MapsPanel, Properties, drawer, Viewport } },
         };
         Content = new Panel { Children = { frame, Cover } };
@@ -201,10 +201,10 @@ internal sealed partial class WorldView : UserControl
             // The native view draws its own exposed corners. With the drawer up, the side tabs
             // cover the top corners and the view meets the drawer along a straight edge.
             bool fullHeight = drawer.Bounds.Height == 0;
-            Viewport.RoundCorners(Ui.Theme.PanelRadius, left: fullHeight && !MapsPanel.IsVisible,
+            Viewport.RoundCorners(Hikari.Theme.PanelRadius, left: fullHeight && !MapsPanel.IsVisible,
                 right: fullHeight && !Properties.IsVisible);
         };
-        Background = Ui.Theme.WindowBg;
+        Background = Hikari.Theme.WindowBg;
         Viewport.Started += _ =>
         {
             if (viewFailure is not null)
@@ -237,7 +237,7 @@ internal sealed partial class WorldView : UserControl
         {
             top = TopLevel.GetTopLevel(this);
             ModalOverlay.StackChanged += OnCoversChanged;
-            Controls.RetroMenu.OpenMenusChanged += OnMenusChanged;
+            Hikari.RetroMenu.OpenMenusChanged += OnMenusChanged;
             WorldToolSettings.Changed += OnToolsChanged;
             CameraSettings.Changed += ApplyCamera;
             ApplyCamera();
@@ -252,7 +252,7 @@ internal sealed partial class WorldView : UserControl
         DetachedFromVisualTree += (_, _) =>
         {
             ModalOverlay.StackChanged -= OnCoversChanged;
-            Controls.RetroMenu.OpenMenusChanged -= OnMenusChanged;
+            Hikari.RetroMenu.OpenMenusChanged -= OnMenusChanged;
             WorldToolSettings.Changed -= OnToolsChanged;
             CameraSettings.Changed -= ApplyCamera;
             BrowserOverlay.Hide();
@@ -305,7 +305,7 @@ internal sealed partial class WorldView : UserControl
     {
         (flySpeed, speedChanged) = (speed, true);
         speedText.Text = speed.ToString(speed < 10 ? "0.#" : "0", System.Globalization.CultureInfo.InvariantCulture) + " m/s";
-        speedOverlay.MoveFromFoot(Ui.Theme.ToolStripInset + (stripOverlay.IsWanted ? Strip.Bounds.Height + Ui.Theme.ToolStripInset : 0));
+        speedOverlay.MoveFromFoot(Hikari.Theme.ToolStripInset + (stripOverlay.IsWanted ? Strip.Bounds.Height + Hikari.Theme.ToolStripInset : 0));
         speedOverlay.IsWanted = true;
         speedShown.Stop();
         speedShown.Start();
@@ -533,7 +533,7 @@ internal sealed partial class WorldView : UserControl
             rows.Children.Add(row);
             DropdownWindow.Cascade(rows, row, () =>
             {
-                var body = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 150 };
+                var body = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = 150 };
                 fill(new MenuItems(body, close));
                 return body;
             });
@@ -555,7 +555,7 @@ internal sealed partial class WorldView : UserControl
     private void OpenMenu(Control over, Point at, string name, string detail, Action<MenuItems> fill)
     {
         menu?.Close();
-        var items = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 220, Children = { MenuHeader(name, detail) } };
+        var items = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = 220, Children = { MenuHeader(name, detail) } };
         var rows = new MenuItems(items, () => menu?.Close());
         rows.Separator();
         fill(rows);
@@ -574,17 +574,17 @@ internal sealed partial class WorldView : UserControl
             new TextBlock
             {
                 Text = name,
-                FontFamily = Ui.Theme.UiFont,
-                FontSize = Ui.Theme.FontSize,
+                FontFamily = Hikari.Theme.UiFont,
+                FontSize = Hikari.Theme.FontSize,
                 FontWeight = Avalonia.Media.FontWeight.SemiBold,
-                Foreground = Ui.Theme.Text,
+                Foreground = Hikari.Theme.Text,
             },
             new TextBlock
             {
                 Text = detail,
-                FontFamily = Ui.Theme.MonoFont,
-                FontSize = Ui.Theme.SmallFontSize,
-                Foreground = Ui.Theme.TextDim,
+                FontFamily = Hikari.Theme.MonoFont,
+                FontSize = Hikari.Theme.SmallFontSize,
+                Foreground = Hikari.Theme.TextDim,
             },
         },
     };
@@ -757,14 +757,14 @@ internal sealed partial class WorldView : UserControl
 
     private void FitSideTabs()
     {
-        double room = Viewport.Bounds.Height - Ui.Theme.ToolStripInset;
+        double room = Viewport.Bounds.Height - Hikari.Theme.ToolStripInset;
         if (BrowserOverlay.IsWanted)
             room -= browserTab.Height;
         if (stripOverlay.IsWanted)
-            room -= Strip.Bounds.Height + Ui.Theme.ToolStripInset;
+            room -= Strip.Bounds.Height + Hikari.Theme.ToolStripInset;
         // The tools are in the middle of the left edge, which the Maps tab is at the top of.
         Toolbar.Tools.Measure(Size.Infinity);
-        double above = (Viewport.Bounds.Height - Toolbar.Tools.DesiredSize.Height) / 2 - Ui.Theme.ToolStripInset;
+        double above = (Viewport.Bounds.Height - Toolbar.Tools.DesiredSize.Height) / 2 - Hikari.Theme.ToolStripInset;
         mapsTab.FitHeight(toolsOverlay.IsWanted ? Math.Min(room, above) : room);
         propertiesTab.FitHeight(room);
     }
@@ -923,7 +923,7 @@ internal sealed partial class WorldView : UserControl
     }
 
     // The colour of what's selected.
-    private static readonly uint PickedInk = Rendering.ViewportMesh.Pack(Ui.Theme.Selection.Color.R, Ui.Theme.Selection.Color.G, Ui.Theme.Selection.Color.B);
+    private static readonly uint PickedInk = Rendering.ViewportMesh.Pack(Hikari.Theme.Selection.Color.R, Hikari.Theme.Selection.Color.G, Hikari.Theme.Selection.Color.B);
 
     // What's dragged goes with what the gizmo stood over: one placement to where that is, several round their middle.
     private void DragTo(Matrix4x4 to, bool scales, Rendering.ViewportRenderer renderer) =>
@@ -1072,7 +1072,7 @@ internal sealed partial class WorldView : UserControl
     }
 
     /// <summary>Whether something the main window draws covers the viewport now: a dialog, a menu, the loading cover.</summary>
-    internal bool Covered => aside || top is not null && (ModalOverlay.IsDrawnIn(top) || Controls.RetroMenu.AnyOpenOver(top)) || bridge?.GameLoading == true;
+    internal bool Covered => aside || top is not null && (ModalOverlay.IsDrawnIn(top) || Hikari.RetroMenu.AnyOpenOver(top)) || bridge?.GameLoading == true;
 
     private bool aside;
 

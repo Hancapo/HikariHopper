@@ -1,0 +1,83 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:h="using:Hikari">
+  <!-- The popup sits just under the well, as wide as it, at most ten rows tall: its rows edge to edge with a seam
+       between them, as ChoiceFrame has them. -->
+  <ControlTheme x:Key="{x:Type h:FlatComboBox}" TargetType="h:FlatComboBox">
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="FontFamily" Value="{x:Static h:Theme.MonoFont}" />
+    <Setter Property="FontSize" Value="{x:Static h:Theme.FontSize}" />
+    <Setter Property="MaxDropDownHeight" Value="271" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <StackPanel />
+      </ItemsPanelTemplate>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Border Name="PART_Background" BorderThickness="1" CornerRadius="{x:Static h:Theme.ControlCorner}" />
+          <DockPanel>
+            <h:ChromeIcon Name="PART_Caret" DockPanel.Dock="Right" Kind="caretDown" Thickness="1.6" Width="14" Height="14" Margin="0,0,8,0"
+                          VerticalAlignment="Center" />
+            <!-- The selected option's note, if it has one: what it costs, say. -->
+            <TextBlock Name="PART_DisplayNote" DockPanel.Dock="Right" Margin="8,0,10,0" Text="{TemplateBinding CurrentNote}"
+                       Foreground="{x:Static h:Theme.TextFaint}"
+                       FontFamily="{TemplateBinding FontFamily}" FontSize="{x:Static h:Theme.SmallFontSize}"
+                       IsVisible="{TemplateBinding CurrentNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       VerticalAlignment="Center" />
+            <h:LucideIcon DockPanel.Dock="Left" Width="14" Height="14" Margin="10,0,-2,0" Weight="1.6" VerticalAlignment="Center"
+                          IconName="{TemplateBinding IconName}" Stroke="{x:Static h:Theme.TextDim}"
+                          IsVisible="{TemplateBinding IconName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <ContentPresenter Name="PART_Picture" DockPanel.Dock="Left" Margin="9,0,-1,0" VerticalAlignment="Center" IsVisible="False" />
+            <TextBlock Name="PART_Display" Margin="10,0,0,0"
+                       FontFamily="{TemplateBinding FontFamily}" FontSize="{TemplateBinding FontSize}"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+          <Popup Name="PART_Popup"
+                 IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                 Placement="BottomEdgeAlignedLeft"
+                 VerticalOffset="3"
+                 IsLightDismissEnabled="True"
+                 InheritsTransform="True">
+            <Border Name="PART_PopupFrame" MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                    Background="{x:Static h:Theme.BorderHard}" CornerRadius="{x:Static h:Theme.ControlCorner}"
+                    Padding="1,1,1,0">
+              <h:RoundedClip Radius="{x:Static h:Theme.InnerRadius}">
+                <ScrollViewer Theme="{StaticResource BareScrollViewer}" VerticalScrollBarVisibility="Hidden"
+                              HorizontalScrollBarVisibility="Disabled">
+                  <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                </ScrollViewer>
+              </h:RoundedClip>
+            </Border>
+          </Popup>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type h:FlatComboBoxItem}" TargetType="h:FlatComboBoxItem">
+    <Setter Property="Height" Value="{x:Static h:ChoiceRow.RowHeight}" />
+    <Setter Property="Padding" Value="9,0" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="PART_Background" BorderBrush="{x:Static h:Theme.BorderHard}" BorderThickness="{x:Static h:ChoiceRow.Seam}">
+          <DockPanel Margin="{TemplateBinding Padding}">
+            <TextBlock Name="PART_Note" DockPanel.Dock="Right" Margin="8,0,0,0" Text="{TemplateBinding Note}"
+                       Foreground="{x:Static h:Theme.TextDim}"
+                       FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}"
+                       VerticalAlignment="Center" />
+            <ContentPresenter DockPanel.Dock="Left" Margin="0,0,9,0" VerticalAlignment="Center" Content="{TemplateBinding Picture}"
+                              IsVisible="{TemplateBinding Picture, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Name="PART_Label" Text="{TemplateBinding Label}"
+                       FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{TemplateBinding FontSize}"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>

@@ -75,7 +75,7 @@ internal sealed record HashDictionary(string Name, Func<IEnumerable<string>> Wor
     public bool Custom => FilePath != null;
     public string Label => !Custom && Name == "Japanese" ? "Japanese (romaji)" : Name;
     public string Icon => Custom ? "file-text" : HashSearch.Mark(Name).Icon;
-    public IBrush Ink => Custom ? Ui.Theme.TextDim : HashSearch.Mark(Name).Ink;
+    public IBrush Ink => Custom ? Hikari.Theme.TextDim : HashSearch.Mark(Name).Ink;
     public bool Missing => FilePath != null && !File.Exists(FilePath);
 
     // Store the paths in search order. Built-ins can be disabled, but always come after the user's files.
@@ -111,18 +111,18 @@ internal static class HashSearch
     /// <summary>The icon and ink of where a name comes from: a built-in list, a way of guessing, or else a file.</summary>
     internal static (string Icon, IBrush Ink) Mark(string source) => source switch
     {
-        "Shader names" => ("palette", Ui.Theme.InkTextures),
-        "Technical terms" => ("wrench", Ui.Theme.InkArchetypes),
-        "Vehicle textures" => ("car-front", Ui.Theme.InkModel),
-        "Ambient audio" => ("audio-waveform", Ui.Theme.InkMap),
-        "Common words" => ("hh-common-words", Ui.Theme.InkLight),
-        "English" or "Spanish" or "Portuguese" or "Italian" or "Japanese" => ("hh-" + source.ToLowerInvariant(), Ui.Theme.InkNavmesh),
-        "File index" => ("database", Ui.Theme.InkArchetypes),
-        "Combined" => ("puzzle", Ui.Theme.InkModel),
-        "Inferred" => ("sparkles", Ui.Theme.InkLight),
-        "Collision" => ("shuffle", Ui.Theme.TextDim),
-        "JOAAT" or "Murmur64" => ("hash", Ui.Theme.TextDim),
-        _ => ("file-text", Ui.Theme.TextDim)
+        "Shader names" => ("palette", Hikari.Theme.InkTextures),
+        "Technical terms" => ("wrench", Hikari.Theme.InkArchetypes),
+        "Vehicle textures" => ("car-front", Hikari.Theme.InkModel),
+        "Ambient audio" => ("audio-waveform", Hikari.Theme.InkMap),
+        "Common words" => ("hh-common-words", Hikari.Theme.InkLight),
+        "English" or "Spanish" or "Portuguese" or "Italian" or "Japanese" => ("hh-" + source.ToLowerInvariant(), Hikari.Theme.InkNavmesh),
+        "File index" => ("database", Hikari.Theme.InkArchetypes),
+        "Combined" => ("puzzle", Hikari.Theme.InkModel),
+        "Inferred" => ("sparkles", Hikari.Theme.InkLight),
+        "Collision" => ("shuffle", Hikari.Theme.TextDim),
+        "JOAAT" or "Murmur64" => ("hash", Hikari.Theme.TextDim),
+        _ => ("file-text", Hikari.Theme.TextDim)
     };
 
     private static readonly UTF8Encoding Utf8 = new(false, true);

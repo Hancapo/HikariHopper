@@ -4,11 +4,11 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.Textures;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
 using Kit = HikariHopper.Tests.Textures.TextureTestKit;
 
 namespace HikariHopper.Tests;
@@ -111,7 +111,7 @@ public sealed class ClosePromptTests : ExplorerTestBase
         Assert.Equal("Save them before HikariHopper closes?", prompt.QuestionText.Text);
         // Two tabs: each says which it is in.
         Assert.Equal([("handling.meta", "Text editor · tab 2"), ("vehicles.ytd", "Texture editor · tab 1")], Rows(prompt));
-        Assert.Equal([Ui.Theme.InkData, Ui.Theme.InkAsset],
+        Assert.Equal([Hikari.Theme.InkData, Hikari.Theme.InkAsset],
             prompt.FileRows.Children.Cast<Border>().Select(row => ((Grid)row.Child!).Children.OfType<LucideIcon>().Single().Stroke));
 
         // Closing again while it asks asks nothing more.

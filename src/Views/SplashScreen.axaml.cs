@@ -47,8 +47,8 @@ public partial class SplashScreen : Window
         double scale = screen.Scaling;
         double screenWidth = screen.Bounds.Width / scale;
         double screenHeight = screen.Bounds.Height / scale;
-        double x = screen.Bounds.X / scale + Math.Round((screenWidth - Ui.Theme.SplashWidth) / 2, MidpointRounding.AwayFromZero);
-        double y = screen.Bounds.Y / scale + Math.Round((screenHeight - Ui.Theme.SplashHeight) / 2, MidpointRounding.AwayFromZero);
+        double x = screen.Bounds.X / scale + Math.Round((screenWidth - Hikari.Theme.SplashWidth) / 2, MidpointRounding.AwayFromZero);
+        double y = screen.Bounds.Y / scale + Math.Round((screenHeight - Hikari.Theme.SplashHeight) / 2, MidpointRounding.AwayFromZero);
         Position = new PixelPoint((int)Math.Round(x * scale), (int)Math.Round(y * scale));
     }
 }
@@ -61,7 +61,7 @@ public sealed class SplashLivery : Control
 {
     private static readonly Geometry Green = Polygon((350, 0), (530, 0), (720, 376), (540, 376));
     private static readonly Geometry Navy = Polygon((394, 0), (486, 0), (676, 376), (584, 376));
-    private static readonly Pen Piping = new(Ui.Theme.BorderAccent, 1);
+    private static readonly Pen Piping = new(Hikari.Theme.BorderAccent, 1);
 
     public SplashLivery()
     {
@@ -71,8 +71,8 @@ public sealed class SplashLivery : Control
 
     public override void Render(DrawingContext context)
     {
-        context.DrawGeometry(Ui.Theme.Selection, null, Green);
-        context.DrawGeometry(Ui.Theme.WindowChrome, null, Navy);
+        context.DrawGeometry(Hikari.Theme.Selection, null, Green);
+        context.DrawGeometry(Hikari.Theme.WindowChrome, null, Navy);
         context.DrawLine(Piping, new Point(350, 0), new Point(540, 376));
     }
 

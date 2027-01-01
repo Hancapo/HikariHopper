@@ -3,8 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Threading;
-using HikariHopper.Ui;
-using T = HikariHopper.Ui.Theme;
+using Hikari;
+using T = Hikari.Theme;
 
 namespace HikariHopper.Views;
 

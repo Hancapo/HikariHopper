@@ -2,8 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Hikari;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -15,7 +15,7 @@ public partial class HashBatchList : UserControl
         AvaloniaProperty.Register<HashBatchList, double>(nameof(HashWidth), NarrowHash);
 
     public static readonly StyledProperty<double> HeaderWidthProperty =
-        AvaloniaProperty.Register<HashBatchList, double>(nameof(HeaderWidth), NarrowHash + Ui.Theme.ListInset);
+        AvaloniaProperty.Register<HashBatchList, double>(nameof(HeaderWidth), NarrowHash + Hikari.Theme.ListInset);
 
     /// <summary>The ink of a count that opens the other names.</summary>
     public static readonly IImmutableSolidColorBrush MoreInk = ObjectFilterButton.Ink;
@@ -135,7 +135,7 @@ public partial class HashBatchList : UserControl
     private void Fit()
     {
         HashWidth = entries.Any(entry => entry.Target > uint.MaxValue) ? WideHash : NarrowHash;
-        HeaderWidth = HashWidth + Ui.Theme.ListInset;
+        HeaderWidth = HashWidth + Hikari.Theme.ListInset;
     }
 
     private void Sort(EntryTableHeaderCell header)

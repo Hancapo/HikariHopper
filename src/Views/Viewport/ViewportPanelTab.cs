@@ -3,14 +3,14 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
-using HikariHopper.Views.Controls;
+using Hikari;
 
 namespace HikariHopper.Views;
 
 /// <summary>A panel toggle flush against its edge of the viewport. The chevron indicates the next move.</summary>
 internal sealed class ViewportPanelTab : ToggleButton
 {
-    private const double Thickness = Ui.Theme.ViewportTabThickness;
+    private const double Thickness = Hikari.Theme.ViewportTabThickness;
     private const double PaddingAlongEdge = 7;
     private const double IconSize = 14;
     private const double ChevronSize = 12;
@@ -53,13 +53,13 @@ internal sealed class ViewportPanelTab : ToggleButton
         _ => IsChecked == true ? "chevron-right" : "chevron-left",
     };
 
-    private FormattedText Caption() => TextViewerInk.Text(title, Ui.Theme.FontSize, IsPointerOver ? Ui.Theme.Selection : Ui.Theme.Text);
+    private FormattedText Caption() => TextViewerInk.Text(title, Hikari.Theme.FontSize, IsPointerOver ? Hikari.Theme.Selection : Hikari.Theme.Text);
 
     public override void Render(DrawingContext context)
     {
         bool side = edge != Dock.Bottom;
         double body = (side ? Height : Width) - TabStripTab.FootRadius;
-        var fill = IsPressed ? Ui.Theme.HoverChrome : IsChecked == true ? Ui.Theme.SidebarBg : Ui.Theme.WindowBg;
+        var fill = IsPressed ? Hikari.Theme.HoverChrome : IsChecked == true ? Hikari.Theme.SidebarBg : Hikari.Theme.WindowBg;
         // Both sides read from the top down. Mirror only the outline and keep the icons upright.
         Matrix down = new(0, 1, -1, 0, Thickness, 0);
         Matrix direction = side ? down : Matrix.Identity;
@@ -71,8 +71,8 @@ internal sealed class ViewportPanelTab : ToggleButton
             using (context.PushTransform(direction))
                 context.DrawText(caption, new Point(TitleStart, Math.Round((Thickness - caption.Height) / 2)));
         }
-        DrawIcon(icon, PaddingAlongEdge, Ui.Theme.Selection, 1.4, IconSize);
-        DrawIcon(Chevron, body - ChevronInset, IsPointerOver ? Ui.Theme.Selection : Ui.Theme.TextRow, 1.5, ChevronSize);
+        DrawIcon(icon, PaddingAlongEdge, Hikari.Theme.Selection, 1.4, IconSize);
+        DrawIcon(Chevron, body - ChevronInset, IsPointerOver ? Hikari.Theme.Selection : Hikari.Theme.TextRow, 1.5, ChevronSize);
 
         void DrawIcon(string name, double offset, IBrush ink, double weight, double size)
         {

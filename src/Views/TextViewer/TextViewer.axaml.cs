@@ -3,10 +3,10 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.Infrastructure;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -244,7 +244,7 @@ public partial class TextViewer : UserControl, IModalContent
         Lines.Wrap = wrap;
         TextScroller.HorizontalScrollBarVisibility = wrap ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
         WrapButton.Sunken = wrap;
-        WrapButton.Foreground = wrap ? Ui.Theme.Text : Ui.Theme.TextDim;
+        WrapButton.Foreground = wrap ? Hikari.Theme.Text : Hikari.Theme.TextDim;
     }
 
     public void SetZoom(int step)
@@ -375,7 +375,7 @@ public partial class TextViewer : UserControl, IModalContent
         FindWell.IsVisible = any;
         MatchText.IsVisible = any;
         MatchText.Text = count == 0 ? "No matches" : $"{currentMatch + 1:N0} of {count:N0}{(count >= MaxMatches ? "+" : "")}";
-        MatchText.Foreground = count == 0 ? Ui.Theme.Warning : Ui.Theme.TextDim;
+        MatchText.Foreground = count == 0 ? Hikari.Theme.Warning : Hikari.Theme.TextDim;
         PreviousButton.IsEnabled = NextButton.IsEnabled = count > 0;
         // Looking again after an edit leaves what the status says (a save, or why it failed) alone.
         if (select)
@@ -388,7 +388,7 @@ public partial class TextViewer : UserControl, IModalContent
 
     private void ShowStatus(string text)
     {
-        StatusText.Foreground = Ui.Theme.TextFaint;
+        StatusText.Foreground = Hikari.Theme.TextFaint;
         StatusText.Text = text;
     }
 
@@ -396,7 +396,7 @@ public partial class TextViewer : UserControl, IModalContent
     {
         bool hasText = !string.IsNullOrEmpty(FindField.Text);
         FindField.KeyCap = FindField.IsKeyboardFocusWithin || hasText ? "Esc" : "Ctrl+F";
-        FindField.LeadingColor = hasText ? Ui.Theme.Brass : Ui.Theme.TextFaint;
+        FindField.LeadingColor = hasText ? Hikari.Theme.Brass : Hikari.Theme.TextFaint;
     }
 
     private void RefreshCaret()
@@ -560,13 +560,13 @@ public partial class TextViewer : UserControl, IModalContent
     private void ShowSaveFailure(string name, string message)
     {
         StatusText.Text = $"Couldn't save {name}: {message}";
-        StatusText.Foreground = Ui.Theme.Error;
+        StatusText.Foreground = Hikari.Theme.Error;
     }
 
     /// <summary>Right-click: cut, copy (what is selected, or the whole file) and paste, or select everything.</summary>
     private RetroMenu BuildMenu()
     {
-        var menu = new RetroMenu { Width = 200 + 2 * Ui.Theme.MenuPadding };
+        var menu = new RetroMenu { Width = 200 + 2 * Hikari.Theme.MenuPadding };
         var cut = new RetroMenuItem { Text = "Cut", ShortcutText = "Ctrl+X", MinWidth = 0 };
         cut.Triggered += (_, _) => Cut();
         var copy = new RetroMenuItem { Text = "Copy", ShortcutText = "Ctrl+C", MinWidth = 0 };

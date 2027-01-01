@@ -1,8 +1,8 @@
+using Hikari;
 using CommonFury.Textures;
 using HikariHopper.Core;
 using HikariHopper.Textures;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 

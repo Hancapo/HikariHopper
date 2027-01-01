@@ -6,11 +6,11 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.Rendering.World;
 using HikariHopper.ViewModels;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
 using HikariHopper.Games.Gta5;
 using HikariHopper.Games.Rdr2;
 
@@ -354,7 +354,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.True(world.ToolsOverlay.IsShown);
         PixelPoint corner = world.Viewport.PointToScreen(default);
         PixelPoint column = world.ToolsOverlay.Window!.Position;
-        Assert.Equal(corner.X + Ui.Theme.ToolStripInset, column.X);
+        Assert.Equal(corner.X + Hikari.Theme.ToolStripInset, column.X);
         Assert.Equal(corner.Y + (world.Viewport.Bounds.Height - world.Toolbar.Tools.Bounds.Height) / 2, column.Y, 1.0);
         Assert.True(world.Toolbar.Tools.Bounds.Height > world.Toolbar.Tools.Bounds.Width);
         // Nothing picked: no strip, nothing to move, nothing to undo.
@@ -513,7 +513,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
 
         // A title-bar menu over it opens as a window of its own, drawn over the viewport, which keeps drawing.
         MenuRow menus = Find<MenuRow>(window);
-        HikariHopper.Views.Controls.RetroMenu view = menus.MenuFor(menus.ViewButton);
+        Hikari.RetroMenu view = menus.MenuFor(menus.ViewButton);
         menus.Toggle(menus.ViewButton);
         TestWait.Pump(50);
         Assert.NotNull(menus.OpenWindow);
@@ -522,7 +522,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.False(world.Covered);
         Assert.True(world.Viewport.IsVisible);
         // Pointing at another title opens its menu in the first's place.
-        HikariHopper.Views.Controls.DropdownWindow first = menus.OpenWindow!;
+        Hikari.DropdownWindow first = menus.OpenWindow!;
         menus.Toggle(menus.GoButton);
         TestWait.Pump(50);
         Assert.False(first.IsVisible);
@@ -536,8 +536,8 @@ public sealed class WorldFaceTests : ExplorerTestBase
         // One of its items closes it, after doing what it does: Back, to the files.
         menus.Toggle(menus.GoButton);
         TestWait.Pump(50);
-        HikariHopper.Views.Controls.RetroMenuItem back = menus.MenuFor(menus.GoButton).Items
-            .OfType<HikariHopper.Views.Controls.RetroMenuItem>().Single(item => item.Text == "Back");
+        Hikari.RetroMenuItem back = menus.MenuFor(menus.GoButton).Items
+            .OfType<Hikari.RetroMenuItem>().Single(item => item.Text == "Back");
         back.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.MenuItem.ClickEvent));
         TestWait.Pump(200);
         Assert.Null(menus.OpenWindow);
@@ -548,7 +548,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         TestWait.Pump(100);
         menus.Toggle(menus.ViewButton);
         TestWait.Pump(50);
-        HikariHopper.Views.Controls.DropdownWindow open = menus.OpenWindow!;
+        Hikari.DropdownWindow open = menus.OpenWindow!;
         // The press closes it, so its release has nowhere to go.
         open.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
         TestWait.Pump(200);
@@ -600,9 +600,9 @@ public sealed class WorldFaceTests : ExplorerTestBase
 
         // Over the world: the title opens its menu as a window of its own, and a click on Back goes back to the files.
         Click(window, menus.GoButton);
-        HikariHopper.Views.Controls.DropdownWindow open = Assert.IsType<HikariHopper.Views.Controls.DropdownWindow>(menus.OpenWindow);
-        HikariHopper.Views.Controls.RetroMenuItem back = menus.MenuFor(menus.GoButton).Items
-            .OfType<HikariHopper.Views.Controls.RetroMenuItem>().Single(item => item.Text == "Back");
+        Hikari.DropdownWindow open = Assert.IsType<Hikari.DropdownWindow>(menus.OpenWindow);
+        Hikari.RetroMenuItem back = menus.MenuFor(menus.GoButton).Items
+            .OfType<Hikari.RetroMenuItem>().Single(item => item.Text == "Back");
         Assert.True(back.IsEffectivelyEnabled);
         Click(open, back);
         TestWait.Pump(200);
@@ -613,8 +613,8 @@ public sealed class WorldFaceTests : ExplorerTestBase
         // to the world.
         Click(window, menus.GoButton);
         Assert.True(menus.MenuFor(menus.GoButton).IsOpen);
-        HikariHopper.Views.Controls.RetroMenuItem forward = menus.MenuFor(menus.GoButton).Items
-            .OfType<HikariHopper.Views.Controls.RetroMenuItem>().Single(item => item.Text == "Forward");
+        Hikari.RetroMenuItem forward = menus.MenuFor(menus.GoButton).Items
+            .OfType<Hikari.RetroMenuItem>().Single(item => item.Text == "Forward");
         Click(window, forward);
         TestWait.Pump(200);
         Assert.True(tab.InWorld);
@@ -629,8 +629,8 @@ public sealed class WorldFaceTests : ExplorerTestBase
         var (window, session) = OpenWindow();
         ExplorerViewModel tab = session.Tabs.ActiveBridge;
         MenuRow menus = Find<MenuRow>(window);
-        HikariHopper.Views.Controls.RetroMenuItem Item(HikariHopper.Views.Controls.MenuBarButton title, string text) => menus.MenuFor(title).Items
-            .OfType<HikariHopper.Views.Controls.RetroMenuItem>().Single(item => item.IsVisible && item.Text == text);
+        Hikari.RetroMenuItem Item(Hikari.MenuBarButton title, string text) => menus.MenuFor(title).Items
+            .OfType<Hikari.RetroMenuItem>().Single(item => item.IsVisible && item.Text == text);
         string[] edit = ["Copy", "Copy name", "Copy path", "Select all", "Search current location…"];
         string[] view = ["List view", "Folders pane"];
         // The files, all selected: their items are on.
@@ -646,7 +646,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
         TestWait.Pump(100);
         Assert.True(tab.HasSelection);
         Assert.Equal(["Undo", "Redo", "-", "Settings…"], menus.MenuFor(menus.EditButton).Items.Cast<Control>().Where(item => item.IsVisible)
-            .Select(item => (item as HikariHopper.Views.Controls.RetroMenuItem)?.Text ?? "-"));
+            .Select(item => (item as Hikari.RetroMenuItem)?.Text ?? "-"));
         Assert.All([.. view, "Grid view"], text => Assert.False(Item(menus.ViewButton, text).IsEnabled, text));
         Assert.True(Item(menus.EditButton, "Settings…").IsEnabled);
         Assert.True(Item(menus.ViewButton, "World").IsEnabled);
@@ -878,7 +878,7 @@ public sealed class WorldFaceTests : ExplorerTestBase
             new WorldFile("x64/val_02__strm_0.ymap", 3), new System.Numerics.Vector3(-306.42f, 771.15f, 120.61f));
         world.OpenMenu(placement, new Avalonia.Point(200, 150));
         // Where it was asked for in the view, which is beside the project's panel.
-        Assert.Equal(world.Viewport.PointToScreen(new Avalonia.Point(200 - Ui.Theme.MenuShadowMargin.Left, 150 - Ui.Theme.MenuShadowMargin.Top)), world.Menu!.Position);
+        Assert.Equal(world.Viewport.PointToScreen(new Avalonia.Point(200 - Hikari.Theme.MenuShadowMargin.Left, 150 - Hikari.Theme.MenuShadowMargin.Top)), world.Menu!.Position);
         TestWait.Pump(50);
         Assert.NotNull(world.Menu);
         List<TextBlock> texts = [.. world.Menu!.GetVisualDescendants().OfType<TextBlock>()];
@@ -1029,17 +1029,17 @@ public sealed class WorldFaceTests : ExplorerTestBase
         Assert.NotNull(status.LevelMenu);
         Assert.True(status.LevelButton.Sunken);
         // Above its button, the whole menu, rows and all.
-        HikariHopper.Views.Controls.DropdownWindow menu = status.LevelMenu!;
+        Hikari.DropdownWindow menu = status.LevelMenu!;
         double scale = window.RenderScaling;
         PixelPoint well = status.LevelWell.PointToScreen(new Point(0, 0));
-        double bottom = menu.Position.Y + (menu.ClientSize.Height - Ui.Theme.MenuShadowMargin.Bottom) * scale;
+        double bottom = menu.Position.Y + (menu.ClientSize.Height - Hikari.Theme.MenuShadowMargin.Bottom) * scale;
         Assert.True(bottom <= well.Y, $"menu {menu.Position.Y} to {bottom}, well at {well.Y}");
         // Its right edge on the well's, so it covers nothing beside it (the time of day).
-        double right = menu.Position.X + (menu.ClientSize.Width - Ui.Theme.MenuShadowMargin.Right) * scale;
+        double right = menu.Position.X + (menu.ClientSize.Width - Hikari.Theme.MenuShadowMargin.Right) * scale;
         double wellRight = well.X + status.LevelWell.Bounds.Width * scale;
         Assert.True(Math.Abs(right - wellRight) <= 1, $"menu's right edge at {right}, well's at {wellRight}");
-        Assert.True(menu.ClientSize.Height > 4 * Ui.Theme.MenuItemHeight, $"menu {menu.ClientSize.Height} tall");
-        HikariHopper.Views.Controls.ChoiceRow[] rows = [.. status.LevelMenu!.GetVisualDescendants().OfType<HikariHopper.Views.Controls.ChoiceRow>()];
+        Assert.True(menu.ClientSize.Height > 4 * Hikari.Theme.MenuItemHeight, $"menu {menu.ClientSize.Height} tall");
+        Hikari.ChoiceRow[] rows = [.. status.LevelMenu!.GetVisualDescendants().OfType<Hikari.ChoiceRow>()];
         Assert.Equal(["Base game", "Beach Bum", "Further Adventures in Finance and Felony", "The Cayo Perico Heist"], rows.Select(row => row.Text));
         Assert.Equal(["", "mpbeach", "mpexecutive", "mpheist4"], rows.Select(row => row.Note));
         Assert.Equal([true, false, false, false], rows.Select(row => row.Chosen));
@@ -1082,12 +1082,12 @@ public sealed class WorldFaceTests : ExplorerTestBase
         StatusBar status = Find<StatusBar>(window);
         status.ToggleLevels();
         TestWait.Pump(100);
-        HikariHopper.Views.Controls.DropdownWindow menu = status.LevelMenu!;
+        Hikari.DropdownWindow menu = status.LevelMenu!;
         ScrollViewer scroller = menu.GetVisualDescendants().OfType<ScrollViewer>().Single();
-        HikariHopper.Views.Controls.QuietScrollBar bar = scroller.GetVisualDescendants().OfType<HikariHopper.Views.Controls.QuietScrollBar>().Single();
+        Hikari.QuietScrollBar bar = scroller.GetVisualDescendants().OfType<Hikari.QuietScrollBar>().Single();
         // Scrolled to the level shown, which is in view.
         Assert.True(scroller.Offset.Y > 0, $"offset {scroller.Offset.Y}");
-        HikariHopper.Views.Controls.ChoiceRow shown = menu.GetVisualDescendants().OfType<HikariHopper.Views.Controls.ChoiceRow>().Single(row => row.Note == "mpsmuggler");
+        Hikari.ChoiceRow shown = menu.GetVisualDescendants().OfType<Hikari.ChoiceRow>().Single(row => row.Note == "mpsmuggler");
         double top = shown.TranslatePoint(new Point(0, 0), scroller)!.Value.Y;
         Assert.InRange(top, 0, scroller.Bounds.Height - shown.Bounds.Height);
         // Its thumb dragged to the bottom shows the oldest levels.

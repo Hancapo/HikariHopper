@@ -1,10 +1,10 @@
 using System.Globalization;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Hikari;
 using HikariHopper.Views;
-using HikariHopper.Views.Controls;
 using static HikariHopper.Gallery.Specimen;
-using T = HikariHopper.Ui.Theme;
+using T = Hikari.Theme;
 
 namespace HikariHopper.Gallery.Pages;
 

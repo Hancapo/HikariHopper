@@ -33,10 +33,10 @@ internal sealed class PropertiesSplit : DockPanel
             {
                 Children =
                 {
-                    new Border { Height = 1, Background = Ui.Theme.BorderHard, VerticalAlignment = VerticalAlignment.Center },
+                    new Border { Height = 1, Background = Hikari.Theme.BorderHard, VerticalAlignment = VerticalAlignment.Center },
                     new Border
                     {
-                        Width = 24, Height = 3, CornerRadius = new CornerRadius(1.5), Background = Ui.Theme.TextFaint,
+                        Width = 24, Height = 3, CornerRadius = new CornerRadius(1.5), Background = Hikari.Theme.TextFaint,
                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                     },
                 },

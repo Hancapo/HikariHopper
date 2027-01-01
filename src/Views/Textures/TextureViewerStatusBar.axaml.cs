@@ -1,8 +1,8 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Hikari;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -20,7 +20,7 @@ public partial class TextureViewerStatusBar : UserControl
         ResetSort.Click += (_, _) => viewModel?.SortTextures(TextureSort.Dictionary);
         ThemedToolTip.Set(ResetSort, "Restore dictionary order");
         // statusHintInset, then the row's 14px spacing before the trailing statusHintInset spacer.
-        Hints.Margin = new Thickness(Ui.Theme.StatusHintInset, 0, 14 + Ui.Theme.StatusHintInset, 0);
+        Hints.Margin = new Thickness(Hikari.Theme.StatusHintInset, 0, 14 + Hikari.Theme.StatusHintInset, 0);
     }
 
     /// <summary>The tab whose game and messages it shows.</summary>
@@ -84,6 +84,6 @@ public partial class TextureViewerStatusBar : UserControl
         EditionMark.Edition = Tab?.GameEditionId ?? "";
         StatusText.Text = showStatus ? viewModel.Status
             : Tab is not null && StatusBar.StatusWorthShowing(Tab.Status, edition) ? Tab.Status : "";
-        StatusText.Foreground = viewModel.Error.Length == 0 ? Ui.Theme.TextFaint : Ui.Theme.Error;
+        StatusText.Foreground = viewModel.Error.Length == 0 ? Hikari.Theme.TextFaint : Hikari.Theme.Error;
     }
 }

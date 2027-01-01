@@ -1,5 +1,6 @@
-<v:ModalSheet xmlns="https://github.com/avaloniaui"
+<h:ModalSheet xmlns="https://github.com/avaloniaui"
               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:h="using:Hikari"
               xmlns:v="using:HikariHopper.Views"
               x:Class="HikariHopper.Views.ShortcutsDialog"
               WindowShare="0.76,0.9" MinSize="440,320" MaxSize="1040,800" FitsContent="True"
@@ -11,4 +12,4 @@
       <v:ShortcutColumns Name="Columns" />
     </Border>
   </ScrollViewer>
-</v:ModalSheet>
+</h:ModalSheet>

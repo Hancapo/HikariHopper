@@ -56,7 +56,7 @@ public partial class TextureViewport : UserControl
     public TextureViewport()
     {
         InitializeComponent();
-        Checkerboard.CellSize = (int)Ui.Theme.TextureCheckerCellSize;
+        Checkerboard.CellSize = (int)Hikari.Theme.TextureCheckerCellSize;
         AddHandler(PointerPressedEvent, PressTunnel, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Refresh();
     }
@@ -346,7 +346,7 @@ public partial class TextureViewport : UserControl
         ImageFrame.Filtered = FilteredPreview;
         MessageText.IsVisible = !holding && (viewModel is null || viewModel.PreviewLoading || viewModel.SelectedIndex < 0);
         MessageText.Text = viewModel is null ? "" : viewModel.PreviewLoading ? "Decoding texture…" : viewModel.Status;
-        MessageText.Foreground = viewModel is null || viewModel.Error.Length == 0 ? Ui.Theme.TextFaint : Ui.Theme.Error;
+        MessageText.Foreground = viewModel is null || viewModel.Error.Length == 0 ? Hikari.Theme.TextFaint : Hikari.Theme.Error;
         // The panning cursor shows only while a drag is active.
         if (!hasSelection && dragActive)
             EndDrag();

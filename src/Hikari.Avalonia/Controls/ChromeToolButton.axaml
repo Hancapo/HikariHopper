@@ -1,0 +1,24 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:h="using:Hikari">
+  <!-- Port of ChromeToolButton.qml. States are computed in ChromeToolButton.cs, which mirrors
+       the QML binding expressions part by part. -->
+  <ControlTheme x:Key="{x:Type h:ChromeToolButton}" TargetType="h:ChromeToolButton">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="{x:Static h:Theme.ItemCorner}" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Border Name="PART_Background" BorderBrush="{x:Static h:Theme.BorderHard}" CornerRadius="{TemplateBinding CornerRadius}" />
+          <Border Name="PART_Bevel" Height="1" Margin="1,1,1,0" VerticalAlignment="Top" />
+          <h:ChromeIcon Name="PART_Icon" Kind="{TemplateBinding IconKind}"
+                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <TextBlock Name="PART_Text" Text="{TemplateBinding Text}"
+                     FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.FontSize}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>

@@ -3,8 +3,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -102,7 +102,7 @@ public partial class FolderPanel
             return;
         var field = new FlatTextField
         {
-            Text = bookmark.Label, FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.FontSize,
+            Text = bookmark.Label, FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.FontSize,
             Height = 24, MaxLength = 128, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
         };
         AutomationProperties.SetName(field, "Bookmark name");

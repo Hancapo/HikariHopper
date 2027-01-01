@@ -1,8 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:h="using:Hikari"
              xmlns:v="using:HikariHopper.Views"
-             xmlns:c="using:HikariHopper.Views.Controls"
-             xmlns:ui="using:HikariHopper.Ui"
              x:Class="HikariHopper.Views.GamePathRow"
              x:DataType="v:GamePathRow">
   <!-- One installation in Settings, a row of its game's card: the edition's mark, centred on the row, and its name,
@@ -10,23 +9,23 @@
        button that chooses it and a mark that clears it, off while there is nothing to clear, so every row's well is
        as wide and lines up. -->
   <Grid Margin="14,11,12,11" ColumnDefinitions="Auto,*,Auto">
-    <c:EditionMark Name="Mark" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center" />
+    <v:EditionMark Name="Mark" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center" />
     <StackPanel Grid.Column="1" VerticalAlignment="Center">
       <!-- Both lines have a set height: the check after the name would otherwise make the first a pixel taller once a
            folder is set, and the card would move. -->
-      <TextBlock Name="TitleText" Foreground="{x:Static ui:Theme.Text}" LineHeight="17"
-                 FontFamily="{x:Static ui:Theme.UiFont}" FontSize="13" FontWeight="SemiBold"
+      <TextBlock Name="TitleText" Foreground="{x:Static h:Theme.Text}" LineHeight="17"
+                 FontFamily="{x:Static h:Theme.UiFont}" FontSize="13" FontWeight="SemiBold"
                  TextTrimming="CharacterEllipsis" />
       <!-- Trimmed from the start: a long folder keeps its last folders, which name the game. -->
       <TextBlock Name="DetailText" Margin="0,3,0,0" LineHeight="15" TextTrimming="LeadingCharacterEllipsis"
-                 FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.SmallFontSize}" />
+                 FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}" />
     </StackPanel>
     <Border Name="ButtonWell" Grid.Column="2" Margin="16,0,0,0" Padding="2" VerticalAlignment="Center"
-            Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}">
+            Background="{x:Static h:Theme.InsetBg}" CornerRadius="{x:Static h:Theme.ControlCorner}">
       <StackPanel Orientation="Horizontal" Spacing="2">
-        <c:ChromeToolButton Name="BrowseButton" Width="30" Height="24" Raised="True" CornerRadius="{x:Static ui:Theme.InnerCorner}"
+        <h:ChromeToolButton Name="BrowseButton" Width="30" Height="24" Raised="True" CornerRadius="{x:Static h:Theme.InnerCorner}"
                             IconKind="folder" IconSize="14" IconThickness="1.5" />
-        <c:ChromeToolButton Name="ClearButton" Width="26" Height="24" Bordered="False" CornerRadius="{x:Static ui:Theme.InnerCorner}"
+        <h:ChromeToolButton Name="ClearButton" Width="26" Height="24" Bordered="False" CornerRadius="{x:Static h:Theme.InnerCorner}"
                             IconKind="close" IconSize="11" IconThickness="1.4" />
       </StackPanel>
     </Border>

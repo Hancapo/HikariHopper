@@ -1,9 +1,9 @@
+using Hikari;
 using CommonFury.Hashing;
 using HikariHopper.Core;
 using HikariHopper.Games.Gta5.Files;
 using HikariHopper.Games.Gta5.Rendering;
 using HikariHopper.Rendering;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Tests;
 
@@ -24,7 +24,7 @@ public sealed class WorldWeatherTests
         IReadOnlyList<GameWeather> weathers = GameWeather.Parse($"<Contents><WeatherGpuFx>{Item("RAINSTORM_DROP")}</WeatherGpuFx><WeatherTypes>{string.Concat(own.Select(name => Item(name)))}{mods}</WeatherTypes></Contents>");
         Assert.Equal([.. own, "ACID_RAIN", "hail_storm"], weathers.Select(weather => weather.Weather.Id));
         Assert.Equal(("Extra Sunny", "w_extrasunny.xml"), (weathers[0].Weather.Name, weathers[0].Timecycle));
-        Assert.All(weathers, weather => Assert.True(WeatherIcon.Has(weather.Weather.Icon), weather.Weather.Id));
+        Assert.All(weathers, weather => Assert.True(Views.WeatherIcon.Has(weather.Weather.Icon), weather.Weather.Id));
         Assert.Equal(own.Length, weathers.Take(own.Length).Select(weather => weather.Weather.Icon).Distinct().Count());
         // A mod's own: named as it's written, with a picture of what falls in it.
         Assert.Equal([("Acid Rain", "rain"), ("Hail Storm", "thunder")], weathers.Skip(own.Length).Select(weather => (weather.Weather.Name, weather.Weather.Icon)));

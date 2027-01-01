@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.Core;
 using HikariHopper.ViewModels;
 
@@ -77,7 +78,7 @@ public partial class ImageViewer : UserControl, IModalContent
     private void Refresh()
     {
         StatusText.Text = image.Status;
-        StatusText.Foreground = image.Error.Length > 0 ? Ui.Theme.Error : Ui.Theme.TextFaint;
+        StatusText.Foreground = image.Error.Length > 0 ? Hikari.Theme.Error : Hikari.Theme.TextFaint;
         Facts.IsVisible = FactsSeam.IsVisible = image.SelectedIndex >= 0;
         DimensionsText.Text = $"{image.Width} × {image.Height}";
         MipsText.Text = image.MipCount == 1 ? "1 MIP" : $"{image.MipCount} MIPS";

@@ -15,8 +15,8 @@ using Avalonia.Media.Transformation;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Hikari;
 using HikariHopper.ViewModels;
-using HikariHopper.Views.Controls;
 using HikariHopper.Core;
 
 namespace HikariHopper.Views;
@@ -199,7 +199,7 @@ public partial class TabStrip : UserControl
         tabMenu?.Close();
         if (Tabs is not { } owner || owner.Tabs.IndexOf(tab) is not (var index and >= 0))
             return;
-        var items = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = Ui.Theme.MenuMinimumWidth };
+        var items = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = Hikari.Theme.MenuMinimumWidth };
         void Item(string icon, string text, string shortcut, Action<int> action)
         {
             var row = new MenuRowItem(icon, text, shortcut);
@@ -436,7 +436,7 @@ public partial class TabStrip : UserControl
         drag = null;
         if (ended is not { Moving: true })
             return false;
-        double width = TabItems.ContainerFromIndex(ended.From)?.Bounds.Width ?? Ui.Theme.TabWidth;
+        double width = TabItems.ContainerFromIndex(ended.From)?.Bounds.Width ?? Hikari.Theme.TabWidth;
         double residual = ended.Offset - (ended.Target - ended.From) * width;
         // Every tab is already drawn where it ends up, so the move itself shows nothing new.
         foreach (Control container in TabItems.GetRealizedContainers())
@@ -488,12 +488,12 @@ public partial class TabStrip : UserControl
 }
 
 /// <summary>
-/// One tab of <see cref="TabStrip"/> (the QML delegate), <see cref="Ui.Theme.TabWidth"/> wide: a
+/// One tab of <see cref="TabStrip"/> (the QML delegate), <see cref="Hikari.Theme.TabWidth"/> wide: a
 /// 15px glyph, the mono title (elided) and a 20px close mark pinned to the right; clicking
 /// anywhere left of the close mark activates the tab.
 /// </summary>
 /// <remarks>
-/// Every tab has the same shape, the way a browser draws them: <see cref="Ui.Theme.TabHeight"/>
+/// Every tab has the same shape, the way a browser draws them: <see cref="Hikari.Theme.TabHeight"/>
 /// tall on the strip's floor with 8px top corners and a foot that curves out 8px into the toolbar
 /// on both sides. The active tab fills it with the toolbar's colour and sits on top; a hovered
 /// tab fills it a shade lighter beneath the active one; the rest are bare, with a 1px divider
@@ -505,21 +505,21 @@ public sealed class TabStripTab : Decorator
         AvaloniaProperty.Register<TabStripTab, ExplorerViewModel?>(nameof(Tab));
 
     /// <summary>A filled tab's foot curves out this far on each side.</summary>
-    public const double FootRadius = Ui.Theme.TabRadius;
+    public const double FootRadius = Hikari.Theme.TabRadius;
 
     private readonly FileGlyph glyph = new() { Width = 15, Height = 15, VerticalAlignment = VerticalAlignment.Center };
     private readonly EditionMark edition = new() { Width = 15, Height = 15, VerticalAlignment = VerticalAlignment.Center };
     private readonly ChromeIcon searchMark = new()
     {
-        Kind = "search", Stroke = Ui.Theme.Brass, Width = 14, Height = 14, Thickness = 1.8,
+        Kind = "search", Stroke = Hikari.Theme.Brass, Width = 14, Height = 14, Thickness = 1.8,
         VerticalAlignment = VerticalAlignment.Center, IsVisible = false,
     };
-    private readonly TextBlock tip = new() { FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = Ui.Theme.Text };
+    private readonly TextBlock tip = new() { FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, Foreground = Hikari.Theme.Text };
     private readonly TextBlock title = new()
     {
-        FontFamily = Ui.Theme.MonoFont,
-        FontSize = Ui.Theme.FontSize,
-        TextTrimming = Ui.Theme.NameTrimming,
+        FontFamily = Hikari.Theme.MonoFont,
+        FontSize = Hikari.Theme.FontSize,
+        TextTrimming = Hikari.Theme.NameTrimming,
         VerticalAlignment = VerticalAlignment.Center,
     };
     private readonly ChromeToolButton close = new()
@@ -528,7 +528,7 @@ public sealed class TabStripTab : Decorator
         Height = 20,
         VerticalAlignment = VerticalAlignment.Center,
         Bordered = false,
-        CornerRadius = Ui.Theme.InnerCorner,
+        CornerRadius = Hikari.Theme.InnerCorner,
         IconKind = "close",
         IconSize = 12,
         IconThickness = 1.4,
@@ -623,7 +623,7 @@ public sealed class TabStripTab : Decorator
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var size = new Size(Ui.Theme.TabWidth, Ui.Theme.TabHeight);
+        var size = new Size(Hikari.Theme.TabWidth, Hikari.Theme.TabHeight);
         base.MeasureOverride(size);
         return size;
     }
@@ -683,17 +683,17 @@ public sealed class TabStripTab : Decorator
         glyph.FileKind = file ? Core.RpfProvider.FileKind(text) : "";
         RefreshTip();
         title.Text = text;
-        title.Foreground = active || hovered ? Ui.Theme.Text : Ui.Theme.TextDim;
+        title.Foreground = active || hovered ? Hikari.Theme.Text : Hikari.Theme.TextDim;
         bool temporary = Tab?.IsTemporary == true;
         title.FontWeight = active && !temporary ? FontWeight.Bold : FontWeight.Normal;
         title.FontStyle = temporary ? FontStyle.Italic : FontStyle.Normal;
         unsaved.IsVisible = Tab is { } tab && (tab.FileModified || tab.MapsUnsaved > 0) && !hovered;
-        unsaved.Fill = active ? Ui.Theme.Text : Ui.Theme.TextDim;
+        unsaved.Fill = active ? Hikari.Theme.Text : Hikari.Theme.TextDim;
         close.Opacity = unsaved.IsVisible ? 0 : 1;
         if (active || hovered)
             close.ClearValue(TemplatedControl.ForegroundProperty);
         else
-            close.Foreground = Ui.Theme.TextFaint;
+            close.Foreground = Hikari.Theme.TextFaint;
         AutomationProperties.SetName(close, $"Close {text}");
         InvalidateMeasure();
         InvalidateVisual();
@@ -709,10 +709,10 @@ public sealed class TabStripTab : Decorator
             ToolTip.SetTip(clickArea, new ToolTip
             {
                 Content = tip,
-                Background = Ui.Theme.ChromeRaised,
-                BorderBrush = Ui.Theme.Border,
+                Background = Hikari.Theme.ChromeRaised,
+                BorderBrush = Hikari.Theme.Border,
                 BorderThickness = new Thickness(1),
-                CornerRadius = Ui.Theme.ControlCorner,
+                CornerRadius = Hikari.Theme.ControlCorner,
                 Padding = new Thickness(8, 5),
                 MaxWidth = 640,
             });
@@ -726,23 +726,23 @@ public sealed class TabStripTab : Decorator
         double h = Bounds.Height;
         if (Active || IsPointerOver)
         {
-            DrawTab(context, w, h, Active ? Ui.Theme.ChromeBg : Ui.Theme.TabBg, Active);
+            DrawTab(context, w, h, Active ? Hikari.Theme.ChromeBg : Hikari.Theme.TabBg, Active);
         }
         else if (divider)
         {
-            context.FillRectangle(Ui.Theme.BorderSoft, new Rect(-1, Math.Floor(h / 2) - 8, 1, 16));
+            context.FillRectangle(Hikari.Theme.BorderSoft, new Rect(-1, Math.Floor(h / 2) - 8, 1, 16));
         }
         // A folder held over it: washed in the accent, outlined in it.
         if (dropTarget)
-            context.DrawGeometry(Ui.Theme.AccentWash, DropPen, TopShape(w, h));
+            context.DrawGeometry(Hikari.Theme.AccentWash, DropPen, TopShape(w, h));
     }
 
     /// <summary>
     /// A filled tab's outline: rounded top corners and a foot that curves out into the toolbar on
     /// both sides, extending <see cref="FootRadius"/> beyond the tab's bounds.
     /// </summary>
-    private static readonly Pen BevelPen = new(Ui.Theme.Bevel, 1);
-    private static readonly Pen DropPen = new(Ui.Theme.BorderAccent, 1);
+    private static readonly Pen BevelPen = new(Hikari.Theme.Bevel, 1);
+    private static readonly Pen DropPen = new(Hikari.Theme.BorderAccent, 1);
 
     // A tab against the viewport's left edge has only the right corner and foot.
     internal static void DrawTab(DrawingContext context, double width, double height, IBrush fill, bool bevel, bool flushLeft = false)

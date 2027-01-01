@@ -1,7 +1,7 @@
 using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
-using HikariHopper.Ui;
+using Hikari;
 
 namespace HikariHopper.Tests;
 

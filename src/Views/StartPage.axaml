@@ -1,12 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:HikariHopper.ViewModels"
+             xmlns:h="using:Hikari"
              xmlns:v="using:HikariHopper.Views"
-             xmlns:c="using:HikariHopper.Views.Controls"
-             xmlns:ui="using:HikariHopper.Ui"
              x:Class="HikariHopper.Views.StartPage"
              x:DataType="vm:ExplorerViewModel"
-             Background="{x:Static ui:Theme.WindowBg}">
+             Background="{x:Static h:Theme.WindowBg}">
   <!-- The launcher of a tab with nothing open. None of the explorer's chrome: no path bar, no
        search, no column header, no status line, only the games to open, grouped by game. An RPF
        archive or a folder opens from File › Open, and Settings from Edit. -->
@@ -15,17 +14,17 @@
     <v:RailPattern Name="Pattern" IsRunning="{Binding !GameLoading}" />
     <!-- A soft clearing behind the launcher, so no icon runs under its text. -->
     <Border Name="PatternClearing" Width="880" Height="400" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
-            Background="{x:Static ui:Theme.RailPatternClearing}" />
+            Background="{x:Static h:Theme.RailPatternClearing}" />
     <v:StartPickerHost Name="PickerHost">
       <StackPanel Name="Launcher" Spacing="14">
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <TextBlock Text="HikariHopper" Foreground="{x:Static ui:Theme.Text}" VerticalAlignment="Bottom"
-                     FontFamily="{x:Static ui:Theme.UiFont}" FontSize="17" FontWeight="SemiBold" />
-          <TextBlock Name="VersionText" Margin="0,0,0,2" Foreground="{x:Static ui:Theme.TextFaint}" VerticalAlignment="Bottom"
-                     FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.SmallFontSize}" />
+          <TextBlock Text="HikariHopper" Foreground="{x:Static h:Theme.Text}" VerticalAlignment="Bottom"
+                     FontFamily="{x:Static h:Theme.UiFont}" FontSize="17" FontWeight="SemiBold" />
+          <TextBlock Name="VersionText" Margin="0,0,0,2" Foreground="{x:Static h:Theme.TextFaint}" VerticalAlignment="Bottom"
+                     FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}" />
         </StackPanel>
 
-        <Border Background="{x:Static ui:Theme.PanelBg}" CornerRadius="{x:Static ui:Theme.PanelCorner}" Padding="4,2,4,4">
+        <Border Background="{x:Static h:Theme.PanelBg}" CornerRadius="{x:Static h:Theme.PanelCorner}" Padding="4,2,4,4">
           <StackPanel Name="Groups" />
         </Border>
       </StackPanel>

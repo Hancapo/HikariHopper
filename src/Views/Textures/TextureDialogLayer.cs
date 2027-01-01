@@ -19,7 +19,7 @@ public class TextureDialogLayer : Panel
 
     internal void Add(TextureModalDialog dialog)
     {
-        var dimmer = new Border { Background = Ui.Theme.ModalDim };
+        var dimmer = new Border { Background = Hikari.Theme.ModalDim };
         // The modal background takes every pointer event, so nothing underneath reacts.
         dimmer.PointerPressed += (_, e) => e.Handled = true;
         dimmer.PointerReleased += (_, e) => e.Handled = true;

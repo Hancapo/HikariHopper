@@ -48,21 +48,21 @@ public sealed class ViewerMenuTests
 
     private static void Bump(Views.ModelViewer viewer, string value)
     {
-        Views.ScrubField field = viewer.Card.Field("bumpiness")!;
+        Hikari.ScrubField field = viewer.Card.Field("bumpiness")!;
         field.StartTyping();
         field.Editor!.Text = value;
         field.FinishTyping(keep: true);
         viewer.FlushEdits();
     }
 
-    private static bool Enabled(Views.Controls.ViewerMenuRow menus, string title, string text) =>
+    private static bool Enabled(Hikari.ViewerMenuRow menus, string title, string text) =>
         menus.ItemsOf(title).Single(item => item.Text == text).Enabled;
 
     [AvaloniaFact]
     public void The_3d_viewer_has_file_and_edit_menus_whose_items_say_when_they_can_be_used()
     {
         Views.ModelViewer viewer = Open(Textured(), new SaveTarget(_ => { }));
-        Views.Controls.ViewerMenuRow menus = viewer.Menus;
+        Hikari.ViewerMenuRow menus = viewer.Menus;
         Assert.Equal(["File", "Edit"], menus.Titles);
         Assert.Equal(["Save", "Save as…", "-", "Extract all textures…"],
             menus.ItemsOf("File").Select(item => item.Text));

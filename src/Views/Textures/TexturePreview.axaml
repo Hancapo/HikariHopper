@@ -1,9 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:h="using:Hikari"
              xmlns:v="using:HikariHopper.Views"
-             xmlns:ui="using:HikariHopper.Ui"
              x:Class="HikariHopper.Views.TexturePreview"
-             Background="{x:Static ui:Theme.AppBg}">
+             Background="{x:Static h:Theme.AppBg}">
   <!-- Port of TexturePreview.qml: toolbar, viewport and mip bar stacked; owns the transparency
        grid and filtering toggles. -->
   <DockPanel Name="Parts">

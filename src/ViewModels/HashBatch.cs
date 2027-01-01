@@ -29,9 +29,9 @@ internal sealed class HashEntry(ulong target) : ObservableObject
 
     public string Icon => Found ? Names[0].Icon : "";
 
-    public IBrush Ink => Found ? Names[0].Ink : Ui.Theme.TextDim;
+    public IBrush Ink => Found ? Names[0].Ink : Hikari.Theme.TextDim;
 
-    public IBrush HashInk => Note.Length > 0 ? Ui.Theme.TextFaint : Ui.Theme.TextRow;
+    public IBrush HashInk => Note.Length > 0 ? Hikari.Theme.TextFaint : Hikari.Theme.TextRow;
 
     public bool HasMore => Names.Count > 1;
 

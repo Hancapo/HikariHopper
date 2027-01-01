@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Hikari;
 using HikariHopper.Views;
 
 namespace HikariHopper.Tests;
@@ -19,11 +20,11 @@ internal static class TestMotion
         ModalOverlay.OpenDuration = TimeSpan.Zero;
         ModalOverlay.CloseDuration = TimeSpan.Zero;
         TabStrip.SlideDuration = TimeSpan.Zero;
-        Views.Controls.SegmentedSwitch.SlideDuration = TimeSpan.Zero;
+        Hikari.SegmentedSwitch.SlideDuration = TimeSpan.Zero;
         SidePanelSlide.Duration = TimeSpan.Zero;
         EntryViewMorph.Pace = 0;
         ModelViewer.SettleTime = TimeSpan.Zero;
         // And Windows' own setting for animations doesn't change what a test sees.
-        Ui.Motion.ReducedOverride = true;
+        Hikari.Motion.ReducedOverride = true;
     }
 }

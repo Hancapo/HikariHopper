@@ -15,9 +15,9 @@
          workstation collector's young collections, on one thread, held the UI thread's frames up behind them. The
          server collector's heaps grow and shrink with the work (DATAS), so it doesn't hold more memory for it. -->
     <ServerGarbageCollection>true</ServerGarbageCollection>
-    <!-- The UI library, the engine and the games are projects of their own (src/HikariUI, src/Engine, src/Games/<Game>),
+    <!-- The UI library, the engine and the games are projects of their own (src/Hikari.Avalonia, src/Engine, src/Games/<Game>),
          which this one references. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);Engine/**;Games/**;HikariUI/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Engine/**;Games/**;Hikari.Avalonia/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets/**" Exclude="Assets/Branding/*.svg;Assets/Branding/hikarihopper-*.png;Assets/Hashing/**" />
@@ -52,7 +52,7 @@
   </ItemGroup>
   <!-- The UI library, the engine and every game, compiled into the one executable. -->
   <ItemGroup>
-    <ProjectReference Include="HikariUI/HikariUI.csproj" />
+    <ProjectReference Include="Hikari.Avalonia/Hikari.Avalonia.csproj" />
     <ProjectReference Include="Engine/HikariHopper.Engine.csproj" />
     <ProjectReference Include="Games/Gta5/HikariHopper.Gta5.csproj" />
     <ProjectReference Include="Games/Rdr2/HikariHopper.Rdr2.csproj" />

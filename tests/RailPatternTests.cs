@@ -56,7 +56,7 @@ public sealed class RailPatternTests
     [AvaloniaFact]
     public void It_drifts_up_its_rows_while_shown_and_stops_when_it_should()
     {
-        Ui.Motion.ReducedOverride = false;
+        Hikari.Motion.ReducedOverride = false;
         try
         {
             var pattern = new RailPattern();
@@ -87,13 +87,13 @@ public sealed class RailPatternTests
             Assert.InRange(From(stopped), double.Epsilon, RailPattern.Speed);
 
             // Animations turned off while it drifts: within half a second it stands still where it is, and waits for them.
-            Ui.Motion.ReducedOverride = true;
+            Hikari.Motion.ReducedOverride = true;
             TestWait.Until(() => !pattern.Animating, "the drift to stop with motion reduced", 2000);
             Assert.True(pattern.Watching);
             double still = pattern.Offset;
             TestWait.Pump(200);
             Assert.Equal(still, pattern.Offset);
-            Ui.Motion.ReducedOverride = false;
+            Hikari.Motion.ReducedOverride = false;
             pattern.WatchMotion();
             Assert.True(pattern.Animating);
 
@@ -105,7 +105,7 @@ public sealed class RailPatternTests
         }
         finally
         {
-            Ui.Motion.ReducedOverride = null;
+            Hikari.Motion.ReducedOverride = null;
         }
     }
 }

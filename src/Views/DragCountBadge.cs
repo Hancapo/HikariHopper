@@ -6,7 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
-using HikariHopper.Views.Controls;
+using Hikari;
 
 namespace HikariHopper.Views;
 
@@ -54,14 +54,14 @@ internal static class DragCountBadge
                     Height = 36,
                     HorizontalAlignment = HorizontalAlignment.Left,
                     VerticalAlignment = VerticalAlignment.Top,
-                    Background = Ui.Theme.ChromeRaised,
-                    BorderBrush = Ui.Theme.Border,
+                    Background = Hikari.Theme.ChromeRaised,
+                    BorderBrush = Hikari.Theme.Border,
                     BorderThickness = new Thickness(1),
-                    CornerRadius = Ui.Theme.ControlCorner,
+                    CornerRadius = Hikari.Theme.ControlCorner,
                     Child = new LucideIcon
                     {
                         IconName = IconFor(folders, files),
-                        Stroke = blocked ? Ui.Theme.TextDim : Ui.Theme.Text,
+                        Stroke = blocked ? Hikari.Theme.TextDim : Hikari.Theme.Text,
                         Width = 20,
                         Height = 20,
                         HorizontalAlignment = HorizontalAlignment.Center,
@@ -76,17 +76,17 @@ internal static class DragCountBadge
                     HorizontalAlignment = HorizontalAlignment.Right,
                     VerticalAlignment = VerticalAlignment.Bottom,
                     Padding = new Thickness(5, 0),
-                    Background = blocked ? Ui.Theme.Border : Ui.Theme.Selection,
-                    BorderBrush = Ui.Theme.WindowBg,
+                    Background = blocked ? Hikari.Theme.Border : Hikari.Theme.Selection,
+                    BorderBrush = Hikari.Theme.WindowBg,
                     BorderThickness = new Thickness(1.5),
                     CornerRadius = new CornerRadius(9),
                     Child = new TextBlock
                     {
                         Text = (folders + files).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                        FontFamily = Ui.Theme.UiFont,
-                        FontSize = Ui.Theme.SmallFontSize,
+                        FontFamily = Hikari.Theme.UiFont,
+                        FontSize = Hikari.Theme.SmallFontSize,
                         FontWeight = FontWeight.Bold,
-                        Foreground = blocked ? Ui.Theme.Text : Ui.Theme.SelectionText,
+                        Foreground = blocked ? Hikari.Theme.Text : Hikari.Theme.SelectionText,
                         HorizontalAlignment = HorizontalAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center,
                     },

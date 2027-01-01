@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using Hikari;
 using HikariHopper.ViewModels;
 
 namespace HikariHopper.Views;

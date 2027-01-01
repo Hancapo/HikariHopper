@@ -179,7 +179,7 @@ internal sealed class ViewportOverlay
         double width = Math.Max(content.DesiredSize.Width, content.Bounds.Width);
         double x = right is { } fromRight ? viewport.Bounds.Width - width - fromRight : left ?? Math.Round((viewport.Bounds.Width - width) / 2);
         double y = bottom is { } fromBottom ? viewport.Bounds.Height - height - fromBottom : top ?? Math.Round((viewport.Bounds.Height - height) / 2);
-        if (BottomLeftTab is { IsWanted: true } tab && x < tab.content.DesiredSize.Width + Ui.Theme.ToolStripInset)
+        if (BottomLeftTab is { IsWanted: true } tab && x < tab.content.DesiredSize.Width + Hikari.Theme.ToolStripInset)
             y -= tab.content.DesiredSize.Height;
         corner = viewport.PointToScreen(default);
         window.Position = viewport.PointToScreen(new Point(x, y));

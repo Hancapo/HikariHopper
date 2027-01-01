@@ -7,8 +7,8 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Hikari;
 using HikariHopper.Rendering;
-using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
 
@@ -21,9 +21,9 @@ internal sealed class BoneProperties : DetailProperties
     /// <summary>The colour of a bone's icon: the bones' own on the model.</summary>
     internal static readonly IImmutableSolidColorBrush Ink = new ImmutableSolidColorBrush(Color.FromRgb((byte)BoneShapes.Colour, (byte)(BoneShapes.Colour >> 8), (byte)(BoneShapes.Colour >> 16)));
 
-    private readonly TextBlock tag = Line(Ui.Theme.TextRow, Ui.Theme.MonoFont);
-    private readonly TextBlock index = Line(Ui.Theme.TextRow, Ui.Theme.MonoFont);
-    private readonly TextBlock parent = Line(Ui.Theme.TextRow, Ui.Theme.UiFont);
+    private readonly TextBlock tag = Line(Hikari.Theme.TextRow, Hikari.Theme.MonoFont);
+    private readonly TextBlock index = Line(Hikari.Theme.TextRow, Hikari.Theme.MonoFont);
+    private readonly TextBlock parent = Line(Hikari.Theme.TextRow, Hikari.Theme.UiFont);
     private readonly Grid tagRow;
     private readonly TextBlock[][] placement = [Values(), Values(), Values()];
     private readonly Freedom[] freedoms = [new("°"), new(" m"), new("×")];
@@ -86,7 +86,7 @@ internal sealed class BoneProperties : DetailProperties
         index.Text = bone.Index.ToString(CultureInfo.InvariantCulture);
         int above = skeleton!.Above(at);
         parent.Text = above >= 0 ? skeleton.Bones[above].Name : "None";
-        parent.Foreground = above >= 0 ? Ink : Ui.Theme.TextFaint;
+        parent.Foreground = above >= 0 ? Ink : Hikari.Theme.TextFaint;
         parent.Cursor = above >= 0 ? new Cursor(StandardCursorType.Hand) : null;
         Put(placement[0], bone.Position, "0.###");
         Put(placement[1], EulerAngles.Of(bone.Rotation), "0.#");
@@ -102,7 +102,7 @@ internal sealed class BoneProperties : DetailProperties
     {
         private readonly string unit;
         private readonly Border[] chips;
-        private readonly TextBlock beside = Line(Ui.Theme.TextRow, Ui.Theme.MonoFont, size: Ui.Theme.SmallFontSize);
+        private readonly TextBlock beside = Line(Hikari.Theme.TextRow, Hikari.Theme.MonoFont, size: Hikari.Theme.SmallFontSize);
         private readonly StackPanel ranges = new() { Spacing = 2 };
 
         public Freedom(string unit)
@@ -110,10 +110,10 @@ internal sealed class BoneProperties : DetailProperties
             this.unit = unit;
             chips = [.. "XYZ".Select(letter =>
             {
-                TextBlock text = Line(Ui.Theme.TextFaint, Ui.Theme.MonoFont, size: Ui.Theme.SmallFontSize);
+                TextBlock text = Line(Hikari.Theme.TextFaint, Hikari.Theme.MonoFont, size: Hikari.Theme.SmallFontSize);
                 text.Text = letter.ToString();
                 text.HorizontalAlignment = HorizontalAlignment.Center;
-                return new Border { Width = 22, Height = 18, CornerRadius = Ui.Theme.InnerCorner, Child = text };
+                return new Border { Width = 22, Height = 18, CornerRadius = Hikari.Theme.InnerCorner, Child = text };
             })];
             beside.Margin = new Thickness(5, 0, 0, 0);
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, Height = 22 };
@@ -130,8 +130,8 @@ internal sealed class BoneProperties : DetailProperties
             for (int i = 0; i < 3; i++)
             {
                 bool lit = Has(i);
-                chips[i].Background = lit ? Ui.Theme.ChromeRaised : Brushes.Transparent;
-                ((TextBlock)chips[i].Child!).Foreground = lit ? Ui.Theme.Text : Ui.Theme.TextFaint;
+                chips[i].Background = lit ? Hikari.Theme.ChromeRaised : Brushes.Transparent;
+                ((TextBlock)chips[i].Child!).Foreground = lit ? Hikari.Theme.Text : Hikari.Theme.TextFaint;
             }
             string axes = string.Concat(Enumerable.Range(0, 3).Where(Has).Select(i => "XYZ"[i]));
             ranges.Children.Clear();
@@ -146,7 +146,7 @@ internal sealed class BoneProperties : DetailProperties
                     for (int i = 0, at = 0; i < 3; i++)
                         if (Has(i))
                         {
-                            TextBlock letter = Line(ObjectProperties.AxisInks[i], Ui.Theme.MonoFont, size: Ui.Theme.SmallFontSize), range = Line(Ui.Theme.TextRow, Ui.Theme.MonoFont, size: Ui.Theme.SmallFontSize);
+                            TextBlock letter = Line(ObjectProperties.AxisInks[i], Hikari.Theme.MonoFont, size: Hikari.Theme.SmallFontSize), range = Line(Hikari.Theme.TextRow, Hikari.Theme.MonoFont, size: Hikari.Theme.SmallFontSize);
                             (letter.Text, letter.Width, range.Text) = ("XYZ"[i].ToString(), 14, said[at++]);
                             ranges.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), Children = { letter, range } });
                         }

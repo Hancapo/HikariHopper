@@ -33,7 +33,7 @@ public partial class ExplorerScreen : UserControl
 
     /// <summary>
     /// The File/Edit/View/Go/Help bar. The window shows it in its title row
-    /// (<see cref="Controls.WindowTitleBar.LeadingContent"/>); it acts on these tabs.
+    /// (<see cref="Hikari.WindowTitleBar.LeadingContent"/>); it acts on these tabs.
     /// </summary>
     public MenuRow Menu { get; } = new();
 
@@ -170,7 +170,7 @@ public partial class ExplorerScreen : UserControl
             {
                 // Opened from the start page too quickly for the loading view to show, which would have faded out over
                 // the workspace: the start page fades out over it instead, rather than vanish.
-                if (opened && PageHost.Content is StartPage start && !LoadingView.IsVisible && !Ui.Motion.Reduced
+                if (opened && PageHost.Content is StartPage start && !LoadingView.IsVisible && !Hikari.Motion.Reduced
                     && GameLoadingView.FadeDuration > TimeSpan.Zero && TopLevel.GetTopLevel(this) is { } top)
                 {
                     PageHost.Content = null;
