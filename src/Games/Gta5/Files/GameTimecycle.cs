@@ -13,7 +13,7 @@ namespace HikariHopper.Games.Gta5.Files;
 /// hash, its corners in the world, its strength in percent, the range it fades out over around it, and the hours it's in
 /// force (none where the start and end are the same).
 /// </summary>
-internal readonly record struct TimecycleBox(uint Name, Vector3 Min, Vector3 Max, float Percentage, float Range, int StartHour, int EndHour);
+internal readonly record struct TimecycleBox(uint Name, Vector3 Min, Vector3 Max, float Percentage, float Range, int StartHour, int EndHour, uint Map = 0);
 
 /// <summary>
 /// GTA V's timecycle, as the game has it in its archives: clear weather's (w_extrasunny.xml: each of its regions, GLOBAL
