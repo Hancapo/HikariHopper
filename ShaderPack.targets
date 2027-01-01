@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <ShaderCompilerRoot>$(MSBuildThisFileDirectory)tools/ShaderCompiler/</ShaderCompilerRoot>
-    <ShaderCompiler>$(ShaderCompilerRoot)bin/$(Configuration)/net10.0/ShaderCompiler.dll</ShaderCompiler>
+    <ShaderCompiler>$(ShaderCompilerRoot)bin/$(Configuration)/net11.0/ShaderCompiler.dll</ShaderCompiler>
     <ShaderBindings>$(MSBuildThisFileDirectory)src/Engine/Rendering/Shaders/Bindings.hlsli</ShaderBindings>
   </PropertyGroup>
   <ItemGroup>
