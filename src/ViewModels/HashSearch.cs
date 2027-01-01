@@ -10,6 +10,10 @@ using HikariHopper.Core.Search;
 
 namespace HikariHopper.ViewModels;
 
+/// <summary>The cases to try a word in. First only raises the first letter and leaves the rest as it was.</summary>
+[Flags]
+internal enum WordCases { None, AsIs = 1, Lower = 2, First = 4, Upper = 8 }
+
 internal sealed record HashOptions(int MaxBytes = 64, int MaxResults = HashOptions.DefaultResults, bool Collisions = false)
 {
     internal const int DefaultResults = 5;
@@ -20,6 +24,12 @@ internal sealed record HashOptions(int MaxBytes = 64, int MaxResults = HashOptio
     public int MaxWords { get; init; } = 3;
     public string Prefixes { get; init; } = "";
     public string Suffixes { get; init; } = "";
+    public bool PrefixOptional { get; init; }
+    public bool SuffixOptional { get; init; }
+
+    /// <summary>How the first word of a name and the ones after it are written. Only used when case matters.</summary>
+    public WordCases FirstWord { get; init; } = WordCases.AsIs;
+    public WordCases NextWords { get; init; } = WordCases.AsIs;
     public string Separators { get; init; } = "_";
     public bool AlsoJoined { get; init; }
     public bool CaseSensitive { get; init; }
@@ -47,10 +57,10 @@ internal sealed record HashOptions(int MaxBytes = 64, int MaxResults = HashOptio
         }
     }
 
-    public HashQuery Query(IReadOnlyCollection<ulong> targets, string[]? words = null, string? mask = null,
+    public HashQuery Query(IReadOnlyCollection<ulong> targets, string[][]? dictionaries = null, string? mask = null,
         string[]? prefixes = null, string[]? suffixes = null, int patternRounds = 0) => new()
     {
-        Targets = [.. targets], Dictionaries = words == null ? [] : [words], Mask = mask,
+        Targets = [.. targets], Dictionaries = dictionaries ?? [], Mask = mask,
         // The limit is for each hash and counts what is shown, so the caller does the counting.
         MinLength = MinBytes, MaxLength = MaxBytes, MaxResults = int.MaxValue, CaseSensitive = CaseSensitive,
         Prefixes = prefixes ?? [], Suffixes = suffixes ?? [], Alphabet = AllowedAlphabet, PatternRounds = patternRounds
@@ -216,7 +226,7 @@ internal static class HashSearch
             int capacity = Math.Min(batchSize, remaining / sourcesLeft--);
             foreach (string[] batch in Filter(names, options.MaxBytes, allowed, sample, capacity, token).Chunk(batchSize))
             {
-                var query = options.Query(left.Left, batch);
+                var query = options.Query(left.Left, [batch]);
                 await foreach (HashMatch hit in engine.SearchAsync(query, token, control))
                 {
                     if (left.Take(hit))
@@ -258,7 +268,7 @@ internal static class HashSearch
             .Where(name => name.AsSpan().IndexOfAny("_./\\-0123456789") >= 0).Take(batchSize).ToArray();
         if (examples.Length > 0)
         {
-            var patterns = options.Query(left.Left, examples, patternRounds: 1);
+            var patterns = options.Query(left.Left, [examples], patternRounds: 1);
             await foreach (HashMatch hit in engine.SearchAsync(patterns, token, control))
             {
                 if (allowed(hit.Name) && left.Take(hit))
