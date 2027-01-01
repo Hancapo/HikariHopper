@@ -9,11 +9,11 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Serilog" Version="4.4.0" />
+    <PackageReference Include="Serilog" Version="4.4.2" />
     <!-- Texture images are read with Skia (TextureImport), the one the app's Avalonia draws with. -->
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <!-- XxHash3, which tells the world's textures apart by their content (WorldAsset). -->
-    <PackageReference Include="System.IO.Hashing" Version="10.0.0" />
+    <PackageReference Include="System.IO.Hashing" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup>
     <!-- Shader manifests and renderer data. The shader bytecode is embedded by ShaderPack.targets. -->
