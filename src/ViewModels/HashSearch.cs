@@ -1,7 +1,9 @@
+using System.Buffers;
 using System.Globalization;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Text;
+using Avalonia.Media;
 using CommonFury.Hashing;
 using HikariHopper.Core;
 using HikariHopper.Core.Search;
@@ -11,7 +13,48 @@ namespace HikariHopper.ViewModels;
 internal sealed record HashOptions(int MaxBytes = 64, int MaxResults = HashOptions.DefaultResults, bool Collisions = false)
 {
     internal const int DefaultResults = 5;
+    internal const string DefaultAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789_";
+    public HashMode Mode { get; init; }
+    public int MinBytes { get; init; } = 1;
+    public int MinWords { get; init; } = 1;
+    public int MaxWords { get; init; } = 3;
+    public string Prefixes { get; init; } = "";
+    public string Suffixes { get; init; } = "";
+    public string Separators { get; init; } = "_";
+    public bool AlsoJoined { get; init; }
+    public bool CaseSensitive { get; init; }
+    public string Alphabet { get; init; } = DefaultAlphabet;
     public IReadOnlyList<HashDictionary> Dictionaries { get; init; } = HashSearch.BuiltIns();
+
+    /// <summary>Characters no searched word or guessed name may have. The prefixes, suffixes and separators typed in are kept.</summary>
+    public string Exclude { get; init; } = "";
+
+    /// <summary>Whether a text is free of the excluded characters, in either case unless case matters.</summary>
+    public Func<string, bool> Allowed()
+    {
+        if (Exclude.Length == 0)
+            return _ => true;
+        var excluded = SearchValues.Create(CaseSensitive ? Exclude : Exclude.ToLowerInvariant() + Exclude.ToUpperInvariant());
+        return text => text.AsSpan().IndexOfAny(excluded) < 0;
+    }
+
+    public string AllowedAlphabet
+    {
+        get
+        {
+            var allowed = Allowed();
+            return string.Concat(Alphabet.Where(letter => allowed(letter.ToString())));
+        }
+    }
+
+    public HashQuery Query(IReadOnlyCollection<ulong> targets, string[]? words = null, string? mask = null,
+        string prefix = "", string suffix = "", int patternRounds = 0) => new()
+    {
+        Targets = [.. targets], Dictionaries = words == null ? [] : [words], Mask = mask,
+        // The limit is for each hash and counts what is shown, so the caller does the counting.
+        MinLength = MinBytes, MaxLength = MaxBytes, MaxResults = int.MaxValue, CaseSensitive = CaseSensitive,
+        Prefix = prefix, Suffix = suffix, Alphabet = AllowedAlphabet, PatternRounds = patternRounds
+    };
 }
 
 internal sealed record HashDictionary(string Name, Func<IEnumerable<string>> Words, string? FilePath = null)
@@ -21,6 +64,8 @@ internal sealed record HashDictionary(string Name, Func<IEnumerable<string>> Wor
     public bool Enabled { get; set; } = true;
     public bool Custom => FilePath != null;
     public string Label => !Custom && Name == "Japanese" ? "Japanese (romaji)" : Name;
+    public string Icon => Custom ? "file-text" : HashSearch.Mark(Name).Icon;
+    public IBrush Ink => Custom ? Ui.Theme.TextDim : HashSearch.Mark(Name).Ink;
     public bool Missing => FilePath != null && !File.Exists(FilePath);
 
     // Store the paths in search order. Built-ins can be disabled, but always come after the user's files.
@@ -45,10 +90,31 @@ internal sealed record HashDictionary(string Name, Func<IEnumerable<string>> Wor
     }
 }
 
-internal sealed record HashResult(string Value, string Source);
+internal sealed record HashResult(string Value, string Source)
+{
+    public string Icon => HashSearch.Mark(Source).Icon;
+    public IBrush Ink => HashSearch.Mark(Source).Ink;
+}
 
 internal static class HashSearch
 {
+    /// <summary>The icon and ink of where a name comes from: a built-in list, a way of guessing, or else a file.</summary>
+    internal static (string Icon, IBrush Ink) Mark(string source) => source switch
+    {
+        "Shader names" => ("palette", Ui.Theme.InkTextures),
+        "Technical terms" => ("wrench", Ui.Theme.InkArchetypes),
+        "Vehicle textures" => ("car-front", Ui.Theme.InkModel),
+        "Ambient audio" => ("audio-waveform", Ui.Theme.InkMap),
+        "Common words" => ("hh-common-words", Ui.Theme.InkLight),
+        "English" or "Spanish" or "Portuguese" or "Italian" or "Japanese" => ("hh-" + source.ToLowerInvariant(), Ui.Theme.InkNavmesh),
+        "File index" => ("database", Ui.Theme.InkArchetypes),
+        "Combined" => ("puzzle", Ui.Theme.InkModel),
+        "Inferred" => ("sparkles", Ui.Theme.InkLight),
+        "Collision" => ("shuffle", Ui.Theme.TextDim),
+        "JOAAT" or "Murmur64" => ("hash", Ui.Theme.TextDim),
+        _ => ("file-text", Ui.Theme.TextDim)
+    };
+
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
     // Quoting a name forces the text path even when the name itself looks like a number.
@@ -82,12 +148,12 @@ internal static class HashSearch
         throw new FormatException(wide ? "Enter a valid 64-bit hash." : "Enter a valid 32-bit hash.");
     }
 
-    internal static string HashName(string name, bool wide)
+    internal static string HashName(string name, bool wide, bool caseSensitive = false)
     {
         // Use the collider's literal slash and quote rules. Only the 64-bit mode folds non-ASCII letters.
         if (wide)
-            return $"0x{MurmurHash3.Hash64(Utf8.GetBytes(name.ToLowerInvariant())):X16}";
-        string folded = string.Create(name.Length, name, static (span, value) =>
+            return $"0x{MurmurHash3.Hash64(Utf8.GetBytes(caseSensitive ? name : name.ToLowerInvariant())):X16}";
+        string folded = caseSensitive ? name : string.Create(name.Length, name, static (span, value) =>
         {
             for (int i = 0; i < value.Length; i++)
                 span[i] = value[i] is >= 'A' and <= 'Z' ? char.ToLowerInvariant(value[i]) : value[i];
@@ -96,7 +162,7 @@ internal static class HashSearch
     }
 
     internal static async IAsyncEnumerable<HashResult> Run(string text, bool wide, HashOptions options, string root,
-        [EnumeratorCancellation] CancellationToken token)
+        [EnumeratorCancellation] CancellationToken token, HashSearchControl? control = null)
     {
         token.ThrowIfCancellationRequested();
         text = text.Trim();
@@ -105,12 +171,38 @@ internal static class HashSearch
             string name = text.Length >= 2 && text[0] == '"' && text[^1] == '"' ? text[1..^1] : text;
             if (name.Length == 0 || name.Contains('\0'))
                 throw new FormatException("Enter a hash or name.");
-            yield return new(HashName(name, wide), wide ? "Murmur64" : "JOAAT");
+            yield return new(HashName(name, wide, options.CaseSensitive), wide ? "Murmur64" : "JOAAT");
             yield break;
         }
 
+        await foreach (var (_, hit) in Find([target], wide, options, root, token, control))
+            yield return hit;
+    }
+
+    /// <summary>Looks for the names of several hashes in one search, each up to the result limit.</summary>
+    internal static async IAsyncEnumerable<(ulong Target, HashResult Name)> Find(IReadOnlyCollection<ulong> targets, bool wide,
+        HashOptions options, string root, [EnumeratorCancellation] CancellationToken token, HashSearchControl? control = null)
+    {
         using var engine = new HashCollider(wide ? ColliderAlgorithm.Murmur64 : ColliderAlgorithm.Joaat);
-        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var left = new HashTargets(targets, options.MaxResults);
+        if (options.Mode != HashMode.Automatic)
+        {
+            foreach (var query in HashSearchPlan.Queries(left.Left, options, wide, token, control))
+            {
+                control?.Checkpoint();
+                await foreach (HashMatch hit in engine.SearchAsync(query, token, control))
+                {
+                    control?.Checkpoint();
+                    if (left.Take(hit))
+                        yield return (hit.Hash, new(hit.Name, options.Mode == HashMode.Words ? "Combined" : "Collision"));
+                    if (left.Done)
+                        yield break;
+                }
+            }
+            yield break;
+        }
+
+        var allowed = options.Allowed();
         // Retain a sample per vocabulary, not a second copy of the entire game index.
         const int batchSize = 65536;
         var samples = new List<IReadOnlyList<string>>();
@@ -118,20 +210,18 @@ internal static class HashSearch
         int sourcesLeft = options.Dictionaries.Count(list => list.Enabled) + (root.Length == 0 ? 0 : 1);
         foreach (var (source, names) in Dictionaries(root, options.Dictionaries))
         {
+            control?.Checkpoint();
             var sample = new List<string>();
             // Reserve room for later languages and give unused space from short lists to the rest.
             int capacity = Math.Min(batchSize, remaining / sourcesLeft--);
-            foreach (string[] batch in Filter(names, options.MaxBytes, sample, capacity, token).Chunk(batchSize))
+            foreach (string[] batch in Filter(names, options.MaxBytes, allowed, sample, capacity, token).Chunk(batchSize))
             {
-                var query = new HashQuery
+                var query = options.Query(left.Left, batch);
+                await foreach (HashMatch hit in engine.SearchAsync(query, token, control))
                 {
-                    Targets = [target], Dictionaries = [batch], MaxLength = options.MaxBytes, MaxResults = options.MaxResults
-                };
-                await foreach (HashMatch hit in engine.SearchAsync(query, token))
-                {
-                    if (seen.Add(hit.Name))
-                        yield return new(hit.Name, source);
-                    if (seen.Count >= options.MaxResults)
+                    if (left.Take(hit))
+                        yield return (hit.Hash, new(hit.Name, source));
+                    if (left.Done)
                         yield break;
                 }
             }
@@ -143,44 +233,66 @@ internal static class HashSearch
         }
 
         // Keep a direct lookup concise unless the user explicitly requests more alternatives.
-        if (seen.Count != 0 && (wide || options.MaxResults <= HashOptions.DefaultResults))
+        if (wide || options.MaxResults <= HashOptions.DefaultResults)
+            left.DropNamed();
+        if (left.Done)
             yield break;
+
+        // A list of individual ASCII symbols already defines an alphabet, not a list of names.
+        if (samples.Count > 0 && samples.All(group => group.All(word => word.Length == 1 && char.IsAscii(word[0]))))
+        {
+            var letters = options with { Alphabet = string.Concat(samples.SelectMany(group => group).Distinct()) };
+            if (letters.AllowedAlphabet.Length == 0)
+                yield break;
+            await foreach (HashMatch hit in engine.SearchAsync(letters.Query(left.Left), token, control))
+            {
+                if (left.Take(hit))
+                    yield return (hit.Hash, new(hit.Name, "Combined"));
+                if (left.Done)
+                    yield break;
+            }
+            yield break;
+        }
 
         var examples = samples.SelectMany(group => group)
             .Where(name => name.AsSpan().IndexOfAny("_./\\-0123456789") >= 0).Take(batchSize).ToArray();
         if (examples.Length > 0)
         {
-            var patterns = new HashQuery
+            var patterns = options.Query(left.Left, examples, patternRounds: 1);
+            await foreach (HashMatch hit in engine.SearchAsync(patterns, token, control))
             {
-                Targets = [target], Dictionaries = [examples], PatternRounds = 1,
-                MaxLength = options.MaxBytes, MaxResults = options.MaxResults
-            };
-            await foreach (HashMatch hit in engine.SearchAsync(patterns, token))
-            {
-                if (seen.Add(hit.Name))
-                    yield return new(hit.Name, "Inferred");
-                if (seen.Count >= options.MaxResults)
+                if (allowed(hit.Name) && left.Take(hit))
+                    yield return (hit.Hash, new(hit.Name, "Inferred"));
+                if (left.Done)
                     yield break;
             }
         }
 
         // The same spelling can be found by several masks. Count it once across the entire search.
-        foreach (var query in HashNameParts.Queries(samples, target, wide, options, token))
+        foreach (var query in HashNameParts.Queries(samples, left.Left, wide, options, token))
         {
-            await foreach (HashMatch hit in engine.SearchAsync(query, token))
+            await foreach (HashMatch hit in engine.SearchAsync(query, token, control))
             {
-                if (seen.Add(hit.Name))
-                    yield return new(hit.Name, "Combined");
-                if (seen.Count >= options.MaxResults)
+                if (allowed(hit.Name) && left.Take(hit))
+                    yield return (hit.Hash, new(hit.Name, "Combined"));
+                if (left.Done)
                     yield break;
             }
         }
 
-        if (seen.Count != 0 || !options.Collisions)
+        left.DropNamed();
+        if (left.Done || !options.Collisions)
             yield break;
-        var generate = new HashQuery { Targets = [target], MaxLength = options.MaxBytes, MaxResults = options.MaxResults };
-        await foreach (HashMatch hit in engine.SearchAsync(generate, token))
-            yield return new(hit.Name, "Collision");
+        var generate = (options with { Alphabet = HashOptions.DefaultAlphabet }).Query(left.Left);
+        if (generate.Alphabet.Length == 0)
+            yield break;
+        await foreach (HashMatch hit in engine.SearchAsync(generate, token, control))
+        {
+            if (left.Take(hit))
+                yield return (hit.Hash, new(hit.Name, "Collision"));
+            if (left.Done)
+                yield break;
+        }
     }
 
     // Share the word data across searches. Each settings draft gets its own checkboxes.
@@ -188,6 +300,7 @@ internal static class HashSearch
     [
         Cached("Shader names", () => GameCatalog.Modules.SelectMany(game => game.ShaderIdentifiers).Distinct(StringComparer.OrdinalIgnoreCase)),
         Cached("Technical terms", () => TechnicalNames().Distinct(StringComparer.Ordinal)),
+        Cached("Vehicle textures", () => WordList("VehicleTextures")),
         Cached("Ambient audio", () => WordList("AmbientAudio")),
         Cached("Common words", () => WordList("CommonWords")),
         Cached("English", () => WordList("English").Concat(WordList("EnglishForms"))),
@@ -240,8 +353,8 @@ internal static class HashSearch
         }
     }
 
-    private static IEnumerable<string> Filter(IEnumerable<string> names, int maxBytes, List<string> sample,
-        int capacity, CancellationToken token)
+    private static IEnumerable<string> Filter(IEnumerable<string> names, int maxBytes, Func<string, bool> allowed,
+        List<string> sample, int capacity, CancellationToken token)
     {
         foreach (string word in names)
         {
@@ -252,7 +365,7 @@ internal static class HashSearch
             int bytes = Utf8.GetByteCount(name);
             if (sample.Count < capacity && bytes <= 4096)
                 sample.Add(name);
-            if (bytes <= maxBytes)
+            if (bytes <= maxBytes && allowed(name))
                 yield return name;
         }
     }

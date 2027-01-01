@@ -5,7 +5,7 @@
               xmlns:v="using:HikariHopper.Views"
               xmlns:vm="using:HikariHopper.ViewModels"
               x:Class="HikariHopper.Views.HashColliderDialog"
-              Heading="HASH COLLIDER" MinSize="580,424" MaxSize="680,460" WindowShare="0.5,0.5" BodyMargin="16">
+              Heading="HASH COLLIDER" MinSize="720,500" MaxSize="860,600" WindowShare="0.5,0.5" BodyMargin="16">
   <v:ModalSheet.Styles>
     <Style Selector="Panel.dictionary:pointerover">
       <Setter Property="Background" Value="{x:Static ui:Theme.HoverBg}" />
@@ -14,11 +14,20 @@
       <Setter Property="Foreground" Value="{x:Static ui:Theme.TextDim}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <!-- A row's actions show only on the row in use, so a long list reads as names. -->
+    <Style Selector="Panel.result :is(Control).action">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Panel.result:pointerover :is(Control).action, Panel.result:focus-within :is(Control).action">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
   </v:ModalSheet.Styles>
   <v:ModalSheet.Footer>
     <Panel>
       <DockPanel Name="SearchActions">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+          <c:ChromeToolButton Name="Pause" Text="Pause" Raised="True" Width="80" Height="28" IsVisible="False" />
+          <c:ChromeToolButton Name="ClearBatch" Text="Clear" Raised="True" Width="80" Height="28" IsVisible="False" />
           <c:ChromeToolButton Name="CopyAll" Text="Copy all" Raised="True" Width="88" Height="28" IsEnabled="False" />
           <c:ChromeToolButton Name="Dismiss" Text="Close" Raised="True" Width="88" Height="28" />
         </StackPanel>
@@ -29,98 +38,169 @@
       </DockPanel>
       <DockPanel Name="SettingsActions" IsVisible="False">
         <c:ChromeToolButton Name="Defaults" DockPanel.Dock="Left" Text="Restore defaults" Raised="True" Width="116" Height="28" />
-        <c:ChromeToolButton Name="Cancel" HorizontalAlignment="Right" Text="Cancel" Raised="True" Width="88" Height="28" />
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+          <c:ChromeToolButton Name="Cancel" Text="Cancel" Raised="True" Width="88" Height="28" />
+          <c:ChromeToolButton Name="Apply" Text="Apply" Raised="True" Width="88" Height="28" />
+        </StackPanel>
+        <TextBlock Name="SettingsNote" Margin="14,0" Classes="label" TextTrimming="CharacterEllipsis" />
       </DockPanel>
     </Panel>
   </v:ModalSheet.Footer>
   <Grid RowDefinitions="28,*" RowSpacing="10">
     <Grid ColumnDefinitions="*,110,88" ColumnSpacing="8">
       <Panel>
-        <c:FlatTextField Name="Entry" LeadingIcon="search" LeadingColor="{x:Static ui:Theme.Brass}" TrailingSpace="32"
+        <c:FlatTextField Name="Entry" LeadingIcon="search" LeadingColor="{x:Static ui:Theme.Brass}" TrailingSpace="60"
                          FontFamily="{x:Static ui:Theme.MonoFont}" FontSize="{x:Static ui:Theme.FontSize}"
                          PlaceholderText="Hash or name" AutomationProperties.Name="Hash or name" MaxLength="4096" />
+        <c:ChromeToolButton Name="AddHash" Width="28" Height="24" Margin="0,0,31,0" HorizontalAlignment="Right"
+                            Bordered="False" HoverFill="False" IconKind="plus" IconSize="16" IconThickness="1.6" IsEnabled="False"
+                            AutomationProperties.Name="Add to list" />
         <c:ChromeToolButton Name="Gear" Width="28" Height="24" Margin="0,0,3,0" HorizontalAlignment="Right"
-                            Bordered="False" InWell="True" IconKind="settings" IconSize="15" IconThickness="1.6"
-                            CornerRadius="{x:Static ui:Theme.InnerCorner}" AutomationProperties.Name="Search settings" />
+                            Bordered="False" HoverFill="False" IconKind="settings" IconSize="15" IconThickness="1.6"
+                            AutomationProperties.Name="Search settings" />
       </Panel>
       <c:FlatComboBox Grid.Column="1" Name="Algorithm" HorizontalAlignment="Stretch" AutomationProperties.Name="Algorithm" />
       <c:ChromeToolButton Grid.Column="2" Name="RunButton" Text="Search" Primary="True" />
-      <c:ChromeToolButton Grid.Column="2" Name="Apply" Text="Apply" Primary="True" IsVisible="False" />
     </Grid>
     <Border Name="SearchPane" Grid.Row="1" Background="{x:Static ui:Theme.InsetBg}" BorderBrush="{x:Static ui:Theme.BorderHard}" BorderThickness="1"
             CornerRadius="{x:Static ui:Theme.ControlCorner}" ClipToBounds="True">
-      <DockPanel>
-        <Grid Name="Headers" DockPanel.Dock="Top" ColumnDefinitions="*,160,42"
-              Height="{x:Static ui:Theme.ListHeaderHeight}" Background="{x:Static ui:Theme.ListHeaderBg}">
-          <v:EntryTableHeaderCell Name="ValueHeader" Text="VALUE" LeftPadding="16" />
-          <v:EntryTableHeaderCell Name="SourceHeader" Grid.Column="1" Text="SOURCE" LeftPadding="12" />
+      <Panel>
+        <v:HashBatchList Name="Batch" IsVisible="False" />
+        <DockPanel Name="Single">
+          <Grid Name="Headers" DockPanel.Dock="Top" ColumnDefinitions="*,146,66"
+                Height="{x:Static ui:Theme.ListHeaderHeight}" Background="{x:Static ui:Theme.ListHeaderBg}">
+            <v:EntryTableHeaderCell Name="ValueHeader" Text="VALUE" LeftPadding="16" />
+            <v:EntryTableHeaderCell Name="SourceHeader" Grid.Column="1" Text="SOURCE" LeftPadding="12" />
+          </Grid>
+          <Panel Margin="0,4">
+            <StackPanel Margin="16,0" Spacing="12" VerticalAlignment="Center">
+              <c:LucideIcon IconName="hash" Width="32" Height="32" Weight="1.5" Stroke="{x:Static ui:Theme.Guide}" HorizontalAlignment="Center"
+                            IsVisible="{Binding #Hint.IsVisible}" />
+              <TextBlock Name="Hint" Foreground="{x:Static ui:Theme.TextDim}" HorizontalAlignment="Center" TextAlignment="Center"
+                         TextWrapping="Wrap" FontFamily="{x:Static ui:Theme.MonoFont}" />
+              <TextBlock Name="ListHint" Classes="label" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                         Text="For multiple hashes, paste a list or add each one with +." />
+            </StackPanel>
+            <ScrollViewer Name="ResultsScroll" Theme="{StaticResource QuietOverlayScrollViewer}" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl Name="Results" Margin="{x:Static v:EntryTable.RowMargin}" AutomationProperties.Name="Search results">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:HashResult">
+                    <Panel Classes="result" Background="Transparent" Height="{x:Static ui:Theme.RowHeight}">
+                      <c:ChromeToolButton Bordered="False" Margin="0,0,31,0" Click="CopyRow" AutomationProperties.Name="{Binding Value, StringFormat='Copy {0}'}"
+                                          Sunken="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}" />
+                      <Grid ColumnDefinitions="*,146,60" IsHitTestVisible="False">
+                        <TextBlock Margin="10,0,8,0" Text="{Binding Value}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   FontFamily="{x:Static ui:Theme.MonoFont}" Foreground="{x:Static ui:Theme.TextRow}" />
+                        <c:LucideIcon Grid.Column="1" Margin="12,0,0,0" IconName="{Binding Icon}" Stroke="{Binding Ink}" Width="14" Height="14"
+                                      Weight="1.5" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Margin="33,0,0,0" Text="{Binding Source}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                   Foreground="{x:Static ui:Theme.TextDim}" />
+                        <c:ChromeIcon Classes="action" Grid.Column="2" Margin="0,0,29,0" Kind="copy" Width="13" Height="13" Thickness="1.5" VerticalAlignment="Center" />
+                      </Grid>
+                      <c:ChromeToolButton Classes="action" Bordered="False" IconKind="close" IconSize="12" Width="24" Height="24" Margin="0,0,6,0"
+                                          HorizontalAlignment="Right" Click="DiscardRow" AutomationProperties.Name="Discard result" />
+                    </Panel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Panel>
+        </DockPanel>
+      </Panel>
+    </Border>
+    <!-- How to search on the left, what every mode shares first so it stays put when the mode changes; the lists on the right. -->
+    <Grid Name="SettingsPane" Grid.Row="1" IsVisible="False" ColumnDefinitions="352,*" ColumnSpacing="16">
+      <StackPanel Spacing="8">
+        <c:SegmentedSwitch Name="Mode" Margin="0,0,0,4" AutomationProperties.Name="Search mode">
+          <c:SwitchSide Icon="automatic" Text="Automatic" Label="Automatic" ToolTip="Look up whole names, then try likely variations" Width="116" />
+          <c:SwitchSide Icon="words" Text="Words" Label="Words" ToolTip="Join every word of the selected dictionaries" Width="116" />
+          <c:SwitchSide Icon="characters" Text="Characters" Label="Characters" ToolTip="Build strings from a set of characters" Width="116" />
+        </c:SegmentedSwitch>
+        <Grid ColumnDefinitions="90,*,Auto,*,104" ColumnSpacing="6" Height="28">
+          <TextBlock Classes="label" Text="Length (bytes)" />
+          <c:FlatTextField Name="MinBytes" Grid.Column="1" MaxLength="4" FontFamily="{x:Static ui:Theme.MonoFont}"
+                           AutomationProperties.Name="Min length in bytes" />
+          <TextBlock Name="RangeTo" Grid.Column="2" Classes="label" Text="to" />
+          <c:FlatTextField Name="MaxBytes" Grid.Column="3" MaxLength="4" FontFamily="{x:Static ui:Theme.MonoFont}"
+                           AutomationProperties.Name="Max length in bytes" />
+          <c:SquareCheckBox Name="Exact" Grid.Column="4" Text="Exact" />
         </Grid>
-        <Panel Margin="0,4">
-          <TextBlock Name="Hint" Margin="16,0" Foreground="{x:Static ui:Theme.TextDim}" VerticalAlignment="Center"
-                     HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" FontFamily="{x:Static ui:Theme.MonoFont}" />
-          <ScrollViewer Name="ResultsScroll" Theme="{StaticResource QuietOverlayScrollViewer}" HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl Name="Results" Margin="{x:Static v:EntryTable.RowMargin}" AutomationProperties.Name="Search results">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
+        <Grid ColumnDefinitions="90,*,104" ColumnSpacing="6" Height="28">
+          <TextBlock Classes="label" Text="Max results" />
+          <c:FlatTextField Name="MaxResults" Grid.Column="1" MaxLength="10" PlaceholderText="Unlimited"
+                           FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Max results" />
+          <c:SquareCheckBox Name="MatchCase" Grid.Column="2" Text="Match case" />
+        </Grid>
+        <Grid ColumnDefinitions="90,*" ColumnSpacing="6" Height="28">
+          <TextBlock Classes="label" Text="Exclude" />
+          <c:FlatTextField Name="Exclude" Grid.Column="1" PlaceholderText="Characters to avoid, like #.0"
+                           FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Characters to exclude" />
+        </Grid>
+        <Border Height="1" Margin="0,4" Background="{x:Static ui:Theme.BorderSoft}" />
+        <c:SquareCheckBox Name="Generate" Height="28" Padding="0" Text="Generate random strings if nothing matches" />
+        <Grid Name="WordFields" ColumnDefinitions="90,*,Auto,*,104" ColumnSpacing="6" RowDefinitions="28,28" RowSpacing="8">
+          <TextBlock Classes="label" Text="Word count" />
+          <c:FlatTextField Name="MinWords" Grid.Column="1" MaxLength="3" FontFamily="{x:Static ui:Theme.MonoFont}"
+                           AutomationProperties.Name="First word count" />
+          <TextBlock Grid.Column="2" Classes="label" Text="to" />
+          <c:FlatTextField Name="MaxWords" Grid.Column="3" MaxLength="3" FontFamily="{x:Static ui:Theme.MonoFont}"
+                           AutomationProperties.Name="Last word count" />
+          <TextBlock Grid.Row="1" Classes="label" Text="Separators" />
+          <c:FlatTextField Name="Separators" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" PlaceholderText="None"
+                           FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Word separators" />
+          <c:SquareCheckBox Name="AlsoJoined" Grid.Row="1" Grid.Column="4" Text="Optional" />
+        </Grid>
+        <Grid Name="CharacterFields" ColumnDefinitions="90,*" ColumnSpacing="6" Height="28">
+          <TextBlock Classes="label" Text="Characters" />
+          <c:FlatTextField Name="Alphabet" Grid.Column="1" FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Characters" />
+        </Grid>
+        <Grid Name="AffixFields" ColumnDefinitions="90,*" ColumnSpacing="6" RowDefinitions="28,28" RowSpacing="8">
+          <TextBlock Classes="label" Text="Prefixes" />
+          <c:FlatTextField Name="Prefixes" Grid.Column="1" PlaceholderText="veh_, prop_"
+                           FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Prefixes" />
+          <TextBlock Grid.Row="1" Classes="label" Text="Suffixes" />
+          <c:FlatTextField Name="Suffixes" Grid.Row="1" Grid.Column="1" PlaceholderText="_spec, _diff"
+                           FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Suffixes" />
+        </Grid>
+      </StackPanel>
+      <Border Name="ListsPanel" Grid.Column="1" Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}"
+              BorderThickness="1" BorderBrush="{x:Static ui:Theme.BorderHard}" ClipToBounds="True">
+        <DockPanel>
+          <Panel DockPanel.Dock="Top" Height="{x:Static ui:Theme.ListHeaderHeight}" Background="{x:Static ui:Theme.ListHeaderBg}">
+            <c:LucideIcon IconName="library" Width="14" Height="14" Weight="1.5" Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" />
+            <TextBlock Classes="label" Text="DICTIONARIES" Margin="33,0,36,0" FontFamily="{x:Static ui:Theme.MonoFont}"
+                       FontSize="{x:Static ui:Theme.SmallFontSize}" FontWeight="Bold" LetterSpacing="1.2" />
+            <c:ChromeToolButton Name="Browse" Width="24" Height="24" Margin="0,0,6,0" HorizontalAlignment="Right" Bordered="False"
+                                IconKind="plus" IconSize="14" AutomationProperties.Name="Add dictionaries" />
+          </Panel>
+          <ScrollViewer Name="DictionaryScroll" Margin="0,4" Theme="{StaticResource QuietOverlayScrollViewer}"
+                        HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl Name="DictionaryList" AutomationProperties.Name="Dictionaries">
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:HashResult">
-                  <Panel Height="{x:Static ui:Theme.RowHeight}">
-                    <c:ChromeToolButton Bordered="False" Click="CopyRow" AutomationProperties.Name="{Binding Value, StringFormat='Copy {0}'}"
-                                        Sunken="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}" />
-                    <Grid ColumnDefinitions="*,160,36" IsHitTestVisible="False">
-                      <TextBlock Margin="10,0,8,0" Text="{Binding Value}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                 FontFamily="{x:Static ui:Theme.MonoFont}" Foreground="{x:Static ui:Theme.TextRow}" />
-                      <TextBlock Grid.Column="1" Margin="12,0,0,0" Text="{Binding Source}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                 Foreground="{x:Static ui:Theme.TextDim}" />
-                      <c:ChromeIcon Grid.Column="2" Kind="copy" Width="13" Height="13" Thickness="1.5" VerticalAlignment="Center" />
-                    </Grid>
+                <DataTemplate x:DataType="vm:HashDictionary">
+                  <Panel Classes="dictionary" Height="{x:Static ui:Theme.RowHeight}">
+                    <c:SquareCheckBox Padding="9,0" IsChecked="{Binding Enabled, Mode=TwoWay}" AutomationProperties.Name="{Binding Label}" />
+                    <DockPanel Margin="33,0,36,0" IsHitTestVisible="False">
+                      <c:LucideIcon IconName="{Binding Icon}" Stroke="{Binding Ink}" Width="14" Height="14" Weight="1.5" Margin="0,0,8,0"
+                                    VerticalAlignment="Center" />
+                      <TextBlock DockPanel.Dock="Right" Classes="label" Text="Missing" IsVisible="{Binding Missing}" Margin="8,0,0,0"
+                                 FontSize="{x:Static ui:Theme.SmallFontSize}" />
+                      <TextBlock Text="{Binding Label}" Foreground="{x:Static ui:Theme.TextRow}" VerticalAlignment="Center"
+                                 TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <c:ChromeToolButton IsVisible="{Binding Custom}" Width="24" Height="24" HorizontalAlignment="Right" Margin="0,0,6,0"
+                                        Bordered="False" IconKind="close" IconSize="12" Click="RemoveDictionary"
+                                        AutomationProperties.Name="{Binding FilePath, StringFormat='Remove {0}'}" />
                   </Panel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ScrollViewer>
-        </Panel>
-      </DockPanel>
-    </Border>
-    <Grid Name="SettingsPane" Grid.Row="1" IsVisible="False" ColumnDefinitions="116,*" RowDefinitions="28,28,*,24,Auto" RowSpacing="8">
-      <TextBlock Classes="label" Text="Max length" />
-      <c:FlatTextField Grid.Column="1" Name="MaxBytes" KeyCap="bytes" MaxLength="5"
-                       FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Max length in bytes" />
-      <TextBlock Grid.Row="1" Classes="label" Text="Max results" />
-      <c:FlatTextField Grid.Row="1" Grid.Column="1" Name="MaxResults" MaxLength="5"
-                       FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Max results" />
-      <StackPanel Grid.Row="2" Spacing="10" Margin="0,6,0,0">
-        <TextBlock Classes="label" Text="Dictionaries" />
-        <c:ChromeToolButton Name="Browse" Width="88" Height="28" HorizontalAlignment="Left" Raised="True" Text="Add…"
-                            AutomationProperties.Name="Add dictionaries" />
-      </StackPanel>
-      <Border Grid.Row="2" Grid.Column="1" Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}"
-              BorderThickness="1" BorderBrush="{x:Static ui:Theme.BorderHard}">
-        <ScrollViewer Name="DictionaryScroll" Margin="0,2" Theme="{StaticResource QuietOverlayScrollViewer}"
-                      HorizontalScrollBarVisibility="Disabled">
-          <ItemsControl Name="DictionaryList" AutomationProperties.Name="Dictionaries">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:HashDictionary">
-                <Panel Classes="dictionary" Height="{x:Static ui:Theme.RowHeight}">
-                  <c:SquareCheckBox Padding="9,0" IsChecked="{Binding Enabled, Mode=TwoWay}" AutomationProperties.Name="{Binding Label}" />
-                  <TextBlock Text="{Binding Label}" Foreground="{x:Static ui:Theme.TextRow}" Margin="33,0,82,0"
-                             IsHitTestVisible="False" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Classes="label" Text="Built-in" IsVisible="{Binding !Custom}" Margin="0,0,13,0"
-                             IsHitTestVisible="False" HorizontalAlignment="Right" FontSize="{x:Static ui:Theme.SmallFontSize}" />
-                  <TextBlock Classes="label" Text="Missing" IsVisible="{Binding Missing}" Margin="0,0,34,0"
-                             IsHitTestVisible="False" HorizontalAlignment="Right" FontSize="{x:Static ui:Theme.SmallFontSize}" />
-                  <c:ChromeToolButton IsVisible="{Binding Custom}" Width="24" Height="24" HorizontalAlignment="Right" Margin="0,0,6,0"
-                                      Bordered="False" IconKind="close" IconSize="12" Click="RemoveDictionary"
-                                      AutomationProperties.Name="{Binding FilePath, StringFormat='Remove {0}'}" />
-                </Panel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
+        </DockPanel>
       </Border>
-      <c:SquareCheckBox Grid.Row="3" Padding="0" Grid.Column="1" Name="Generate" Text="Generate arbitrary collisions if no name matches" />
-      <TextBlock Grid.Row="4" Grid.Column="1" Classes="label" Name="SettingsNote" TextWrapping="Wrap" />
     </Grid>
   </Grid>
 </v:ModalSheet>
