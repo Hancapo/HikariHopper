@@ -185,7 +185,7 @@ internal sealed partial class WorldView
         if (streamed is not null)
             maps?.Furnish(streamed);
         var (shown, hidden, looks) = maps?.Drawn() ?? ([], [], []);
-        streamer?.SetPlaced(shown, carried?.Node, hidden, looks);
+        streamer?.SetPlaced(shown, carried?.Node, hidden, looks, maps?.Maps.Where(map => !map.Hidden).Select(map => map.Game).OfType<uint>().ToHashSet());
         // Those that look otherwise than they did are drawn so where they stand.
         Viewport.Renderer?.RefreshWorldPlacements([.. looks.Where(entry => !placedLooks.TryGetValue(entry.Key, out var was) || was != entry.Value).Select(entry => entry.Key),
             .. placedLooks.Keys.Where(node => !looks.ContainsKey(node))]);

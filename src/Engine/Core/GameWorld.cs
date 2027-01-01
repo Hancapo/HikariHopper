@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -550,6 +551,12 @@ internal abstract class WorldIndex(string root, int mapCount, WorldLodGraph lod)
 
     /// <summary>The one of them it's shown in to begin with.</summary>
     public virtual WorldWeather? Weather => null;
+
+    /// <summary>
+    /// The game's maps that aren't there at an hour (0 through 23) and in a weather, by its name in the game's files (null
+    /// for the one the world starts in): those it loads by itself only at other hours or in other weathers.
+    /// </summary>
+    public virtual IReadOnlySet<uint> ClosedMaps(int hour, string? weather) => FrozenSet<uint>.Empty;
 
     /// <summary>
     /// What the game draws around its world (its sky, and what it draws over it), which starts reading it from the game's

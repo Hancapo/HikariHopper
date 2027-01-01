@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.Numerics;
 using HikariHopper.Core;
 
@@ -89,6 +90,11 @@ internal sealed class WorldStreamer : IDisposable
     private readonly WorldStreamingBudget budget;
     private readonly List<string> diagnostics = [];
     private readonly WorldTimeFilter timeFilter = new();
+    // The game's maps that aren't there, and the hour and weather that's for; and the ones the last plan and cut left out.
+    private IReadOnlySet<uint>? closed, plannedClosed, selectedClosed;
+    private (int Hour, string? Weather) closedFor;
+    // The game's maps the user has open, there at any hour.
+    private IReadOnlySet<uint> open = FrozenSet<uint>.Empty;
     private readonly Task[] workers;
 
     // What the game draws around the world, read as the streaming starts.
@@ -435,12 +441,15 @@ internal sealed class WorldStreamer : IDisposable
     /// The objects the user placed or moved, and where each stands now: drawn with the world's cut wherever they're near
     /// enough, though the world's index has none of them, or has them elsewhere. <paramref name="hidden"/> are the
     /// index's own that aren't drawn: moved, taken away, or in a map another is shown in place of.
-    /// <see cref="Carried"/> is the one being placed, drawn wherever it is. Told whole each
-    /// time they change.
+    /// <see cref="Carried"/> is the one being placed, drawn wherever it is. <paramref name="open"/> are the game's maps
+    /// being edited, which stay whatever the hour and the weather. Told whole each time they change.
     /// </summary>
     public void SetPlaced(IReadOnlyList<ShownObject> objects, WorldLodNode? carried, IReadOnlySet<WorldEntityId>? hidden = null,
-        IReadOnlyDictionary<WorldLodNode, ObjectLook>? looks = null)
+        IReadOnlyDictionary<WorldLodNode, ObjectLook>? looks = null, IReadOnlySet<uint>? open = null)
     {
+        open ??= FrozenSet<uint>.Empty;
+        if (!this.open.SetEquals(open))
+            (this.open, closed) = (open, null);
         this.looks = looks is { Count: > 0 } ? looks : null;
         this.hidden = hidden is { Count: > 0 } ? hidden : null;
         placed = [.. objects.Select(entry => new Placed(entry.Node, Standing(entry.Node, entry.At) with { Distance = entry.Distance ?? entry.Node.Distance }))];
@@ -558,7 +567,7 @@ internal sealed class WorldStreamer : IDisposable
     // from the assets ready, the costs and what failed as they were when it began, which is what it's compared with
     // when it's taken up. One at a time, as Select keeps state of its own between selections, and so does the filter.
     private readonly record struct Selection(WorldSelection Selected, bool Pressure, bool PendingSwitches, Vector3 Eye, long Revision,
-        IReadOnlySet<WorldEntityId> Plan, long Ready, int Failures, int Hour, long GrassRevision, long PlacedRevision);
+        IReadOnlySet<WorldEntityId> Plan, long Ready, int Failures, int Hour, IReadOnlySet<uint>? Closed, long GrassRevision, long PlacedRevision);
 
     private Task<Selection>? selecting;
     private bool discardSelection, pendingSwitches, selectionTick;
@@ -584,6 +593,7 @@ internal sealed class WorldStreamer : IDisposable
         Placed[] own = placed;
         WorldLodNode? carried = Carried;
         IReadOnlySet<WorldEntityId>? left = hidden;
+        IReadOnlySet<uint>? shut = closed;
         long ownRevision = placedRevision;
         selecting = Task.Run(() =>
         {
@@ -601,11 +611,12 @@ internal sealed class WorldStreamer : IDisposable
             }
             // Time archetypes out of their hours are left out; those that mustn't switch in view wait until they're out of it.
             filter.Hour = hour;
+            filter.Closed = shut;
             filter.InView = (center, radius) => new CameraFrustum(eye, forward, tanHalf, aspect).IsVisible(center, radius);
             filter.BeginSelection();
             WorldSelection result = graph.Select(eye, readyKeys.Contains, null, Admit, unavailable.Contains, chosen, MaxRefinementGroups, filter.IsActive);
             result = WithPlaced(result, own, carried, left, eye, readyKeys.Contains, filter.IsActive);
-            return new Selection(result, pressure, filter.HasPendingSwitches, eye, revision, chosen, ready, failures, hour, grass, ownRevision);
+            return new Selection(result, pressure, filter.HasPendingSwitches, eye, revision, chosen, ready, failures, hour, shut, grass, ownRevision);
         });
     }
 
@@ -614,6 +625,14 @@ internal sealed class WorldStreamer : IDisposable
         WorldLodGraph graph = index.Lod;
         Vector3 eye = viewport.Camera.Eye;
         bool selectionChanged, planned;
+        // The maps the game has only at some hours or in some weathers.
+        if (closed is null || closedFor != (hour, Weather))
+        {
+            closedFor = (hour, Weather);
+            closed = index.ClosedMaps(hour, Weather);
+            if (closed.Overlaps(open))
+                closed = closed.Except(open).ToFrozenSet();
+        }
         lock (gate)
         {
             // Only when an asset's cost changed: an upload, or its placements' storage growing.
@@ -630,7 +649,8 @@ internal sealed class WorldStreamer : IDisposable
                 planning = null;
             }
             bool planBegun = selectionTick && planning is null
-                && (plannedPosition != eye || plannedRevision != budget.Revision || plannedFailures != failed.Count || plannedHour != hour);
+                && (plannedPosition != eye || plannedRevision != budget.Revision || plannedFailures != failed.Count || plannedHour != hour
+                    || !ReferenceEquals(plannedClosed, closed));
             if (planBegun)
             {
                 // No plan is running, so none reads the copy made for the last one: it's filled again.
@@ -640,8 +660,9 @@ internal sealed class WorldStreamer : IDisposable
                 plannedRevision = budget.Revision;
                 plannedFailures = failed.Count;
                 plannedHour = hour;
+                IReadOnlySet<uint>? shut = plannedClosed = closed;
                 // The plan reads the graph's metadata alone; only Select changes its state.
-                planning = Task.Run(() => costs.Plan(graph, eye, unavailable.Contains, hour));
+                planning = Task.Run(() => costs.Plan(graph, eye, unavailable.Contains, hour, shut));
             }
             long ready = viewport.WorldReadyRevision;
             // The selection made in the background, taken up: what follows works with it from now. One begun for another
@@ -667,6 +688,7 @@ internal sealed class WorldStreamer : IDisposable
                     selectedReady = done.Ready;
                     selectedFailures = done.Failures;
                     selectedHour = done.Hour;
+                    selectedClosed = done.Closed;
                     selectedGrassRevision = done.GrassRevision;
                     selectedPlacedRevision = done.PlacedRevision;
                     selectionChanged = true;
@@ -674,7 +696,7 @@ internal sealed class WorldStreamer : IDisposable
             }
             bool due = selectionPending || selectedPosition != eye || selectedRevision != budget.Revision
                 || !ReferenceEquals(selectedPlan, plan) || selectedFailures != failed.Count || selectedReady != ready
-                || selectedHour != hour || pendingSwitches || selectedGrassRevision != grassRevision || selectedPlacedRevision != placedRevision;
+                || selectedHour != hour || !ReferenceEquals(selectedClosed, closed) || pendingSwitches || selectedGrassRevision != grassRevision || selectedPlacedRevision != placedRevision;
             // Not beside the plan begun for the same place, which it waits for.
             if (due && selecting is null && (planned || selectionTick && !planBegun))
                 StartSelection(viewport, graph, eye, hour, ready);
