@@ -45,6 +45,8 @@ public sealed class GtaWorldIndexTests : IDisposable
             int doubled = downtown.GroupBy(node => (node.Asset, Vector3.Round(node.Center * 8))).Sum(same => same.Count() - 1);
             Assert.True(downtown.Length > 1000 && doubled < downtown.Length / 100, $"{doubled} of {downtown.Length} placed twice");
             Assert.Contains(index.Lod.Nodes, node => index.NameOf(node.Id.Map) == "farmint");
+            // The newest update's LOD lights, in place of the base game's.
+            Assert.True(index.LoadCoronas()!.LodLights.Count > 50_000, $"{index.LoadCoronas()!.LodLights.Count} LOD lights");
             // The maps its manifests give hours or weathers: a market hut open by day and shut by night, and the airport's
             // in the rain.
             Assert.Equal((false, true, true), Gone(12, null));
