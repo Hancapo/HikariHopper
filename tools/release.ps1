@@ -42,7 +42,7 @@ $warnings = $log | Select-String 'warning IL\d+' | Where-Object { $_.Line -notma
 if ($warnings) { $warnings | Write-Host; throw 'The AOT compiler reported warnings; any of them can fail at runtime' }
 # Third-party notices are shown in the app instead; debug symbols aren't shipped, but kept beside the release
 # (artifacts\HikariHopper-<version>-symbols), to read the crash dumps a user sends (the log folder's dumps).
-Remove-Item (Join-Path $build 'licenses') -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $build 'licenses'), (Join-Path $build 'Textures') -Recurse -Force -ErrorAction SilentlyContinue
 $symbols = Join-Path $Output "HikariHopper-$version-symbols"
 if (Test-Path $symbols) { Remove-Item $symbols -Recurse -Force }
 New-Item -ItemType Directory -Force $symbols | Out-Null
