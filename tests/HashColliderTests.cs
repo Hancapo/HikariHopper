@@ -917,7 +917,7 @@ public sealed class HashColliderTests : ExplorerTestBase
     }
 
     [AvaloniaFact]
-    public void WordCasesNeedMatchCaseAndAtLeastOneForEachWord()
+    public void ChoosingAWordCaseMatchesCaseAndEachWordNeedsOne()
     {
         var owner = new Window { Width = 1100, Height = 720 };
         owner.Show();
@@ -931,9 +931,15 @@ public sealed class HashColliderTests : ExplorerTestBase
             Assert.True(tool.PrefixOptional.IsEffectivelyVisible);
             tool.Mode.SelectedIndex = (int)HashMode.Words;
             Assert.True(tool.CaseFields.IsVisible && tool.FirstWordAsIs.IsChecked == true && tool.NextWordsAsIs.IsChecked == true);
-            Assert.False(tool.FirstWordUpper.IsEnabled || tool.NextWordsUpper.IsEnabled);
+            tool.FirstWordUpper.IsChecked = true;
+            Assert.True(tool.MatchCase.IsChecked);
+            // Off, there is no case to choose, so what was chosen goes.
+            tool.MatchCase.IsChecked = false;
+            Assert.True(tool.FirstWordAsIs.IsChecked == true && tool.FirstWordUpper.IsChecked == false);
+            Assert.False(tool.MatchCase.IsChecked);
+            // On by itself, words are matched as written.
             tool.MatchCase.IsChecked = true;
-            Assert.True(tool.FirstWordUpper.IsEnabled && tool.NextWordsUpper.IsEnabled);
+            Assert.True(tool.FirstWordAsIs.IsChecked == true && tool.NextWordsAsIs.IsChecked == true);
 
             tool.NextWordsAsIs.IsChecked = false;
             Click(tool.Apply);
