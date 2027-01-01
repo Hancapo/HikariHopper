@@ -6,7 +6,7 @@ namespace Hikari;
 
 /// <summary>
 /// Shared design tokens, ported one-to-one from the former <c>theme/Theme.qml</c> singleton.
-/// Views reference these through <c>{x:Static ui:Theme.Name}</c>; never inline a literal
+/// Views reference these through <c>{x:Static h:Theme.Name}</c>; never inline a literal
 /// colour or metric that already has a token here.
 /// </summary>
 public static class Theme
