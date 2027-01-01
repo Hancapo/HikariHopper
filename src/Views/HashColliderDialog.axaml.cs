@@ -81,6 +81,7 @@ public partial class HashColliderDialog : ModalSheet, IModalContent
         ThemedToolTip.Set(Browse, "Add text files with one name per line");
         SmoothScrolling.Attach(ResultsScroll);
         SmoothScrolling.Attach(DictionaryScroll);
+        SmoothScrolling.Attach(OptionsScroll);
         DictionaryList.ItemsSource = dictionaries;
         ClearResults();
         ValueHeader.Clicked += (_, _) => Sort(ValueHeader);
@@ -518,6 +519,7 @@ public partial class HashColliderDialog : ModalSheet, IModalContent
         foreach (var list in settings.Dictionaries)
             dictionaries.Add(list with { });
         DictionaryScroll.ScrollToHome();
+        OptionsScroll.ScrollToHome();
         UpdateMode();
     }
 

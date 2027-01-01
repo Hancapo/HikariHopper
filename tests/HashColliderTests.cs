@@ -957,6 +957,11 @@ public sealed class HashColliderTests : ExplorerTestBase
             TestWait.Pump(240);
             double bottom = tool.SuffixOptional.TranslatePoint(new(0, tool.SuffixOptional.Bounds.Height), owner)!.Value.Y;
             Assert.True(bottom <= tool.Defaults.TranslatePoint(default, owner)!.Value.Y, $"{bottom}");
+            Assert.Equal(tool.OptionsScroll.Viewport.Height, tool.OptionsScroll.Extent.Height);
+            // In the smallest window they scroll instead of running under the buttons.
+            (owner.Width, owner.Height) = (940, 580);
+            TestWait.Pump(240);
+            Assert.True(tool.OptionsScroll.Extent.Height > tool.OptionsScroll.Viewport.Height);
             Click(tool.Defaults);
             Assert.False(tool.MatchCase.IsChecked == true || tool.SuffixOptional.IsChecked == true);
         }

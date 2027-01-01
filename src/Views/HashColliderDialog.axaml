@@ -116,73 +116,77 @@
     </Border>
     <!-- How to search on the left, what every mode shares first so it stays put when the mode changes; the lists on the right. -->
     <Grid Name="SettingsPane" Grid.Row="1" IsVisible="False" ColumnDefinitions="352,*" ColumnSpacing="16">
-      <StackPanel Spacing="8">
-        <c:SegmentedSwitch Name="Mode" Margin="0,0,0,4" AutomationProperties.Name="Search mode">
-          <c:SwitchSide Icon="automatic" Text="Automatic" Label="Automatic" ToolTip="Look up whole names, then try likely variations" Width="116" />
-          <c:SwitchSide Icon="words" Text="Words" Label="Words" ToolTip="Join every word of the selected dictionaries" Width="116" />
-          <c:SwitchSide Icon="characters" Text="Characters" Label="Characters" ToolTip="Build strings from a set of characters" Width="116" />
-        </c:SegmentedSwitch>
-        <Grid ColumnDefinitions="90,*,Auto,*,104" ColumnSpacing="6" Height="28">
-          <TextBlock Classes="label" Text="Length (bytes)" />
-          <c:FlatTextField Name="MinBytes" Grid.Column="1" MaxLength="4" FontFamily="{x:Static ui:Theme.MonoFont}"
-                           AutomationProperties.Name="Min length in bytes" />
-          <TextBlock Name="RangeTo" Grid.Column="2" Classes="label" Text="to" />
-          <c:FlatTextField Name="MaxBytes" Grid.Column="3" MaxLength="4" FontFamily="{x:Static ui:Theme.MonoFont}"
-                           AutomationProperties.Name="Max length in bytes" />
-          <c:SquareCheckBox Name="Exact" Grid.Column="4" Text="Exact" />
-        </Grid>
-        <Grid ColumnDefinitions="90,*,104" ColumnSpacing="6" Height="28">
-          <TextBlock Classes="label" Text="Max results" />
-          <c:FlatTextField Name="MaxResults" Grid.Column="1" MaxLength="10" PlaceholderText="Unlimited"
-                           FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Max results" />
-          <c:SquareCheckBox Name="MatchCase" Grid.Column="2" Text="Match case" />
-        </Grid>
-        <Grid ColumnDefinitions="90,*" ColumnSpacing="6" Height="28">
-          <TextBlock Classes="label" Text="Exclude" />
-          <c:FlatTextField Name="Exclude" Grid.Column="1" PlaceholderText="Characters to avoid, like #.0"
-                           FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Characters to exclude" />
-        </Grid>
-        <Border Height="1" Margin="0,4" Background="{x:Static ui:Theme.BorderSoft}" />
-        <c:SquareCheckBox Name="Generate" Height="28" Padding="0" Text="Generate random strings if nothing matches" />
-        <Grid Name="WordFields" ColumnDefinitions="90,*,Auto,*,104" ColumnSpacing="6" RowDefinitions="28,28" RowSpacing="8">
-          <TextBlock Classes="label" Text="Word count" />
-          <c:FlatTextField Name="MinWords" Grid.Column="1" MaxLength="3" FontFamily="{x:Static ui:Theme.MonoFont}"
-                           AutomationProperties.Name="First word count" />
-          <TextBlock Grid.Column="2" Classes="label" Text="to" />
-          <c:FlatTextField Name="MaxWords" Grid.Column="3" MaxLength="3" FontFamily="{x:Static ui:Theme.MonoFont}"
-                           AutomationProperties.Name="Last word count" />
-          <TextBlock Grid.Row="1" Classes="label" Text="Separators" />
-          <c:FlatTextField Name="Separators" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" PlaceholderText="None"
-                           FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Word separators" />
-          <c:SquareCheckBox Name="AlsoJoined" Grid.Row="1" Grid.Column="4" Text="Optional" />
-        </Grid>
-        <Grid Name="CaseFields" ColumnDefinitions="90,*,*,*,*" RowDefinitions="28,28" RowSpacing="8">
-          <TextBlock Grid.Row="0" Classes="label" Text="First word" />
-          <c:SquareCheckBox Name="FirstWordAsIs" Grid.Row="0" Grid.Column="1" Classes="case" Text="As is" AutomationProperties.Name="First word as in the dictionary" />
-          <c:SquareCheckBox Name="FirstWordLower" Grid.Row="0" Grid.Column="2" Classes="case" Text="abc" AutomationProperties.Name="First word in lower case" />
-          <c:SquareCheckBox Name="FirstWordFirst" Grid.Row="0" Grid.Column="3" Classes="case" Text="Abc" AutomationProperties.Name="First word with a capital first letter" />
-          <c:SquareCheckBox Name="FirstWordUpper" Grid.Row="0" Grid.Column="4" Classes="case" Text="ABC" AutomationProperties.Name="First word in upper case" />
-          <TextBlock Grid.Row="1" Classes="label" Text="Next words" />
-          <c:SquareCheckBox Name="NextWordsAsIs" Grid.Row="1" Grid.Column="1" Classes="case" Text="As is" AutomationProperties.Name="Next words as in the dictionary" />
-          <c:SquareCheckBox Name="NextWordsLower" Grid.Row="1" Grid.Column="2" Classes="case" Text="abc" AutomationProperties.Name="Next words in lower case" />
-          <c:SquareCheckBox Name="NextWordsFirst" Grid.Row="1" Grid.Column="3" Classes="case" Text="Abc" AutomationProperties.Name="Next words with a capital first letter" />
-          <c:SquareCheckBox Name="NextWordsUpper" Grid.Row="1" Grid.Column="4" Classes="case" Text="ABC" AutomationProperties.Name="Next words in upper case" />
-        </Grid>
-        <Grid Name="CharacterFields" ColumnDefinitions="90,*" ColumnSpacing="6" Height="28">
-          <TextBlock Classes="label" Text="Characters" />
-          <c:FlatTextField Name="Alphabet" Grid.Column="1" FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Characters" />
-        </Grid>
-        <Grid Name="AffixFields" ColumnDefinitions="90,*,104" ColumnSpacing="6" RowDefinitions="28,28" RowSpacing="8">
-          <TextBlock Classes="label" Text="Prefixes" />
-          <c:FlatTextField Name="Prefixes" Grid.Column="1" PlaceholderText="veh_, prop_"
-                           FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Prefixes" />
-          <c:SquareCheckBox Name="PrefixOptional" Grid.Column="2" Text="Optional" AutomationProperties.Name="Prefix optional" />
-          <TextBlock Grid.Row="1" Classes="label" Text="Suffixes" />
-          <c:FlatTextField Name="Suffixes" Grid.Row="1" Grid.Column="1" PlaceholderText="_spec, _diff"
-                           FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Suffixes" />
-          <c:SquareCheckBox Name="SuffixOptional" Grid.Row="1" Grid.Column="2" Text="Optional" AutomationProperties.Name="Suffix optional" />
-        </Grid>
-      </StackPanel>
+      <!-- It scrolls only when the window is too short for it, its bar in the gap between the columns. -->
+      <ScrollViewer Name="OptionsScroll" Margin="0,0,-12,0" Theme="{StaticResource QuietOverlayScrollViewer}"
+                    HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="8" Margin="0,0,12,0">
+          <c:SegmentedSwitch Name="Mode" Margin="0,0,0,4" AutomationProperties.Name="Search mode">
+            <c:SwitchSide Icon="automatic" Text="Automatic" Label="Automatic" ToolTip="Look up whole names, then try likely variations" Width="116" />
+            <c:SwitchSide Icon="words" Text="Words" Label="Words" ToolTip="Join every word of the selected dictionaries" Width="116" />
+            <c:SwitchSide Icon="characters" Text="Characters" Label="Characters" ToolTip="Build strings from a set of characters" Width="116" />
+          </c:SegmentedSwitch>
+          <Grid ColumnDefinitions="90,*,Auto,*,104" ColumnSpacing="6" Height="28">
+            <TextBlock Classes="label" Text="Length (bytes)" />
+            <c:FlatTextField Name="MinBytes" Grid.Column="1" MaxLength="4" FontFamily="{x:Static ui:Theme.MonoFont}"
+                             AutomationProperties.Name="Min length in bytes" />
+            <TextBlock Name="RangeTo" Grid.Column="2" Classes="label" Text="to" />
+            <c:FlatTextField Name="MaxBytes" Grid.Column="3" MaxLength="4" FontFamily="{x:Static ui:Theme.MonoFont}"
+                             AutomationProperties.Name="Max length in bytes" />
+            <c:SquareCheckBox Name="Exact" Grid.Column="4" Text="Exact" />
+          </Grid>
+          <Grid ColumnDefinitions="90,*,104" ColumnSpacing="6" Height="28">
+            <TextBlock Classes="label" Text="Max results" />
+            <c:FlatTextField Name="MaxResults" Grid.Column="1" MaxLength="10" PlaceholderText="Unlimited"
+                             FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Max results" />
+            <c:SquareCheckBox Name="MatchCase" Grid.Column="2" Text="Match case" />
+          </Grid>
+          <Grid ColumnDefinitions="90,*" ColumnSpacing="6" Height="28">
+            <TextBlock Classes="label" Text="Exclude" />
+            <c:FlatTextField Name="Exclude" Grid.Column="1" PlaceholderText="Characters to avoid, like #.0"
+                             FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Characters to exclude" />
+          </Grid>
+          <Border Height="1" Margin="0,4" Background="{x:Static ui:Theme.BorderSoft}" />
+          <c:SquareCheckBox Name="Generate" Height="28" Padding="0" Text="Generate random strings if nothing matches" />
+          <Grid Name="WordFields" ColumnDefinitions="90,*,Auto,*,104" ColumnSpacing="6" RowDefinitions="28,28" RowSpacing="8">
+            <TextBlock Classes="label" Text="Word count" />
+            <c:FlatTextField Name="MinWords" Grid.Column="1" MaxLength="3" FontFamily="{x:Static ui:Theme.MonoFont}"
+                             AutomationProperties.Name="First word count" />
+            <TextBlock Grid.Column="2" Classes="label" Text="to" />
+            <c:FlatTextField Name="MaxWords" Grid.Column="3" MaxLength="3" FontFamily="{x:Static ui:Theme.MonoFont}"
+                             AutomationProperties.Name="Last word count" />
+            <TextBlock Grid.Row="1" Classes="label" Text="Separators" />
+            <c:FlatTextField Name="Separators" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" PlaceholderText="None"
+                             FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Word separators" />
+            <c:SquareCheckBox Name="AlsoJoined" Grid.Row="1" Grid.Column="4" Text="Optional" />
+          </Grid>
+          <Grid Name="CaseFields" ColumnDefinitions="90,*,*,*,*" RowDefinitions="28,28" RowSpacing="8">
+            <TextBlock Grid.Row="0" Classes="label" Text="First word" />
+            <c:SquareCheckBox Name="FirstWordAsIs" Grid.Row="0" Grid.Column="1" Classes="case" Text="As is" AutomationProperties.Name="First word as in the dictionary" />
+            <c:SquareCheckBox Name="FirstWordLower" Grid.Row="0" Grid.Column="2" Classes="case" Text="abc" AutomationProperties.Name="First word in lower case" />
+            <c:SquareCheckBox Name="FirstWordFirst" Grid.Row="0" Grid.Column="3" Classes="case" Text="Abc" AutomationProperties.Name="First word with a capital first letter" />
+            <c:SquareCheckBox Name="FirstWordUpper" Grid.Row="0" Grid.Column="4" Classes="case" Text="ABC" AutomationProperties.Name="First word in upper case" />
+            <TextBlock Grid.Row="1" Classes="label" Text="Next words" />
+            <c:SquareCheckBox Name="NextWordsAsIs" Grid.Row="1" Grid.Column="1" Classes="case" Text="As is" AutomationProperties.Name="Next words as in the dictionary" />
+            <c:SquareCheckBox Name="NextWordsLower" Grid.Row="1" Grid.Column="2" Classes="case" Text="abc" AutomationProperties.Name="Next words in lower case" />
+            <c:SquareCheckBox Name="NextWordsFirst" Grid.Row="1" Grid.Column="3" Classes="case" Text="Abc" AutomationProperties.Name="Next words with a capital first letter" />
+            <c:SquareCheckBox Name="NextWordsUpper" Grid.Row="1" Grid.Column="4" Classes="case" Text="ABC" AutomationProperties.Name="Next words in upper case" />
+          </Grid>
+          <Grid Name="CharacterFields" ColumnDefinitions="90,*" ColumnSpacing="6" Height="28">
+            <TextBlock Classes="label" Text="Characters" />
+            <c:FlatTextField Name="Alphabet" Grid.Column="1" FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Characters" />
+          </Grid>
+          <Grid Name="AffixFields" ColumnDefinitions="90,*,104" ColumnSpacing="6" RowDefinitions="28,28" RowSpacing="8">
+            <TextBlock Classes="label" Text="Prefixes" />
+            <c:FlatTextField Name="Prefixes" Grid.Column="1" PlaceholderText="veh_, prop_"
+                             FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Prefixes" />
+            <c:SquareCheckBox Name="PrefixOptional" Grid.Column="2" Text="Optional" AutomationProperties.Name="Prefix optional" />
+            <TextBlock Grid.Row="1" Classes="label" Text="Suffixes" />
+            <c:FlatTextField Name="Suffixes" Grid.Row="1" Grid.Column="1" PlaceholderText="_spec, _diff"
+                             FontFamily="{x:Static ui:Theme.MonoFont}" AutomationProperties.Name="Suffixes" />
+            <c:SquareCheckBox Name="SuffixOptional" Grid.Row="1" Grid.Column="2" Text="Optional" AutomationProperties.Name="Suffix optional" />
+          </Grid>
+        </StackPanel>
+      </ScrollViewer>
       <Border Name="ListsPanel" Grid.Column="1" Background="{x:Static ui:Theme.InsetBg}" CornerRadius="{x:Static ui:Theme.ControlCorner}"
               BorderThickness="1" BorderBrush="{x:Static ui:Theme.BorderHard}" ClipToBounds="True">
         <DockPanel>
