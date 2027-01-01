@@ -1122,7 +1122,7 @@ internal sealed class PartsPanel : UserControl
             Cursor = new Cursor(StandardCursorType.Hand);
             icon = new LucideIcon { IconName = iconName, Width = 14, Height = 14, Weight = 1.6, Margin = new Thickness(9, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
             key = new TextBlock { Text = shortcut, FontFamily = Ui.Theme.MonoFont, FontSize = Ui.Theme.SmallFontSize, Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            label = new TextBlock { Text = text, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, VerticalAlignment = VerticalAlignment.Center };
+            label = new TextBlock { Text = text, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             DockPanel.SetDock(key, Dock.Right);
             Child = new Panel { Children = { icon, new DockPanel { Margin = new Thickness(32, 0, opens ? 26 : 10, 0), Children = { key, label } } } };
             if (opens)
