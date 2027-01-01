@@ -44,6 +44,9 @@ internal sealed class MapsPanel : Border
     private readonly HashSet<PanelLine> folded = [new KindLine(ProjectFileKind.Other)];
     // What the panel says with nothing in it: of no project, or of an empty one.
     private readonly StackPanel none, empty;
+
+    // Whose projects are listed while none is open.
+    private MapEdits? offered;
     // What's wrong with the name being typed, under its row and over those after it.
     private readonly Border problem;
     private readonly ScrollViewer scroller;
@@ -114,9 +117,8 @@ internal sealed class MapsPanel : Border
         wheel = SmoothScrolling.Attach(scroller);
         none = new StackPanel
         {
-            // In line with the row over it.
-            Margin = new Thickness(8, 0),
-            Children = { OpenFolder },
+            // Its rows in line with the list's.
+            Margin = new Thickness(6, 2),
         };
         empty = new StackPanel
         {
@@ -129,7 +131,6 @@ internal sealed class MapsPanel : Border
                 Said("Place an object from the Asset Browser: its map is saved in this folder.", Ui.Theme.TextDim),
             },
         };
-        OpenFolder.Click += (_, _) => ProjectRequested?.Invoke(null);
         problem = new Border
         {
             IsVisible = false,
@@ -145,6 +146,11 @@ internal sealed class MapsPanel : Border
         };
         scroller.ScrollChanged += (_, _) => PlaceProblem();
         Child = new DockPanel { Children = { top, new Panel { ClipToBounds = true, Children = { scroller, none, empty, problem } } } };
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty)
+                ListRecent(Filter.Text?.Trim() ?? "");
+        };
         Filter.PropertyChanged += (_, e) =>
         {
             if (e.Property == TextBox.TextProperty)
@@ -232,16 +238,8 @@ internal sealed class MapsPanel : Border
     /// <summary>Whether the project's button says something isn't saved.</summary>
     internal bool Dotted => unsaved.IsVisible;
 
-    /// <summary>What opens a mod's folder, with none open.</summary>
-    internal ChromeToolButton OpenFolder { get; } = new()
-    {
-        Text = "Open project…",
-        Primary = true,
-        Height = 28,
-        Width = 124,
-        HorizontalAlignment = HorizontalAlignment.Left,
-        CornerRadius = Ui.Theme.ControlCorner,
-    };
+    /// <summary>The last projects, a click from opening while there's none; empty with none to offer.</summary>
+    internal IReadOnlyList<PartsPanel.MenuRowItem> Recent => none.IsVisible ? [.. none.Children.OfType<PartsPanel.MenuRowItem>().Where(row => row.IsVisible)] : [];
 
     /// <summary>The maps' and their objects' lines shown, from the top.</summary>
     internal IReadOnlyList<MapLine> Lines => [.. lines.OfType<MapLine>()];
@@ -453,6 +451,42 @@ internal sealed class MapsPanel : Border
     internal static string PlaceIn(Project project, ProjectFile file) =>
         System.IO.Path.GetRelativePath(project.Folder, System.IO.Path.GetDirectoryName(file.Path)!) is var place and not "." ? $"in {ViewModels.MapSaving.Shorten(place, 50)}" : $"in {project.FolderName}";
 
+    // The folders are looked for once each time the list is to show, not at every key of the filter.
+    private void ListRecent(string filter)
+    {
+        if (!none.IsVisible || !IsVisible)
+        {
+            offered = null;
+            return;
+        }
+        if (!ReferenceEquals(offered, maps))
+        {
+            offered = maps;
+            none.Children.Clear();
+            string[] folders = [.. WorldToolSettings.Projects(maps!.Edition.Id)];
+            if (folders.Length > 0)
+                none.Children.Add(new TextBlock
+                {
+                    Text = "RECENT", Margin = new Thickness(10, 6, 0, 6), FontFamily = Ui.Theme.MonoFont, FontSize = 9, FontWeight = FontWeight.Bold,
+                    LetterSpacing = 1.2, Foreground = Ui.Theme.TextDim,
+                });
+            foreach (string folder in folders)
+            {
+                // Beside another of its name, the folder it's in too.
+                string name = Project.NameOf(folder);
+                bool twin = folders.Count(other => Project.NameOf(other) == name) > 1;
+                var row = new PartsPanel.MenuRowItem("package", name, twin ? System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(folder)) ?? "" : "");
+                ThemedToolTip.Set(row, folder);
+                row.Triggered += () => ProjectRequested?.Invoke(folder);
+                none.Children.Add(row);
+            }
+        }
+        foreach (PartsPanel.MenuRowItem row in none.Children.OfType<PartsPanel.MenuRowItem>())
+            row.IsVisible = row.Text.Contains(filter, StringComparison.OrdinalIgnoreCase);
+        if (none.Children is [TextBlock heading, ..])
+            heading.IsVisible = Recent.Count > 0;
+    }
+
     private static TextBlock Said(string text, IBrush ink) =>
         new() { Text = text, FontFamily = Ui.Theme.UiFont, FontSize = Ui.Theme.FontSize, Foreground = ink, TextWrapping = TextWrapping.Wrap };
 
@@ -514,7 +548,8 @@ internal sealed class MapsPanel : Border
         if (chosen.Any(placed => placed.Map is not { } map || maps?.Maps.Contains(map) != true))
             Choose([.. chosen.Where(placed => placed.Map is { } map && maps?.Maps.Contains(map) == true)]);
         bool nothing = maps is null or { Maps.Count: 0 };
-        none.IsVisible = nothing && maps?.Project is null;
+        none.IsVisible = nothing && maps is { Project: null };
+        ListRecent(filter);
         empty.IsVisible = nothing && maps?.Project is { Files.Count: 0 };
         unsaved.IsVisible = maps is { Unsaved: > 0 };
         Refresh();

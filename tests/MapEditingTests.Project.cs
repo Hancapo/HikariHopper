@@ -61,10 +61,14 @@ public sealed partial class MapEditingTests
         FileOf(mod, @".git\config.ymap");
         string manifest = FileOf(mod, "fxmanifest.lua", "fx_version 'cerulean'"u8.ToArray());
 
-        // With nothing open it offers to; a map made before stays, and is saved into the project.
+        // With nothing open and none before, the panel is empty and the menu opens one; a map made before stays, and is saved into the project.
         Assert.True(world.MapsPanel.Invites);
+        Assert.Empty(world.MapsPanel.Recent);
         Dialogs.Folders.Enqueue(mod);
-        world.MapsPanel.OpenFolder.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        world.MapsPanel.ProjectButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        PartsPanel.MenuRowItem? OpenRow() => world.MapsPanel.ProjectMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().FirstOrDefault(row => row.Text == "Open project…");
+        TestWait.Until(() => OpenRow() is not null, "the menu's rows");
+        OpenRow()!.Trigger();
         TestWait.Until(() => maps.Project?.Problems.Count == 1 && maps.Failed, "the project opened");
         Assert.StartsWith("Couldn't open broken: ", maps.Note);
         Assert.Equal((mod, "beach_club", stream), (maps.Project!.Folder, maps.Project.Name, maps.Project.MapsFolder));
@@ -149,6 +153,17 @@ public sealed partial class MapEditingTests
         Assert.Null(maps.Project);
         Assert.Empty(maps.Maps);
         Assert.True(world.MapsPanel.Invites);
+        // It's among the last ones, which the filter goes through; a click opens it.
+        Assert.Equal(["beach_club"], world.MapsPanel.Recent.Select(row => row.Text));
+        world.MapsPanel.Filter.Text = "pier";
+        Assert.Empty(world.MapsPanel.Recent);
+        world.MapsPanel.Filter.Text = "";
+        Assert.Single(world.MapsPanel.Recent).Trigger();
+        TestWait.Until(() => maps.Project?.Folder == mod && maps.Maps.Count > 0, "it opened from the panel");
+        TestWait.Pump(100);
+        Assert.Empty(world.MapsPanel.Recent);
+        closing = world.CloseProject();
+        TestWait.Until(() => closing.IsCompleted, "it closed again");
         // With none, all of them are.
         maps.New();
         maps.New();
