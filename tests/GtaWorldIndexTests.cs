@@ -40,7 +40,7 @@ public sealed class GtaWorldIndexTests : IDisposable
         {
             if (index.Game.ReplacedMaps.Count == 0)
                 Assert.Skip("The game has no online updates installed.");
-            // Everything around the police station is there once, and what only scripts load is still there.
+            // Everything around the police station is there once. What only scripts load is still in the index.
             WorldLodNode[] downtown = [.. index.Lod.Nodes.Where(node => node.Instances.Count == 0 && Vector3.Distance(node.Center, new Vector3(440, -980, 30)) < 150)];
             int doubled = downtown.GroupBy(node => (node.Asset, Vector3.Round(node.Center * 8))).Sum(same => same.Count() - 1);
             Assert.True(downtown.Length > 1000 && doubled < downtown.Length / 100, $"{doubled} of {downtown.Length} placed twice");
@@ -50,10 +50,22 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.Equal((false, true, true), Gone(12, null));
             Assert.Equal((true, false, true), Gone(0, null));
             Assert.Equal((false, true, false), Gone(12, "RAIN"));
+            // A LOD map's with the maps under it.
+            Assert.Equal((false, true), Lods(12));
+            Assert.Equal((true, false), Lods(0));
+            // Of what only scripts load, what's on as the online game starts: O'Neil's farm whole and not burnt, no office in
+            // the Maze Bank, the hills' mansions as they were. Cayo Perico, which nothing else is around, is there.
+            Assert.All(new[] { "farm", "farm_lod", "farmint_cap", "apa_ch2_04_mansion_original", "h4_islandx_mansion", "h4_beach_lod", "prologue01" }, name => Assert.False(Off(name), name));
+            Assert.All(new[] { "farm_burnt", "farm_burnt_lod", "farmint", "ex_dt1_11_office_01a" }, name => Assert.True(Off(name), name));
+            bool Off(string name) => index.ClosedMaps(12, null).Contains(new CommonFury.Hashing.Hash32(name).Value);
+            (bool Day, bool Night) Lods(int hour)
+            {
+                IReadOnlySet<uint> closed = index.ClosedMaps(hour, null);
+                return (closed.Contains(new CommonFury.Hashing.Hash32("vb_29_day_lod").Value), closed.Contains(new CommonFury.Hashing.Hash32("vb_29_night_lod").Value));
+            }
             (bool Open, bool Shut, bool Rain) Gone(int hour, string? weather)
             {
                 IReadOnlySet<uint> closed = index.ClosedMaps(hour, weather);
-                Assert.All(closed, map => Assert.Contains(index.Lod.Nodes, node => node.Id.Map == map));
                 bool Has(string name) => closed.Contains(new CommonFury.Hashing.Hash32(name).Value);
                 return (Has("hut05_open"), Has("hut05_closed"), Has("ap1_04_rain"));
             }
@@ -331,7 +343,9 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.Equal(index.Lod.Nodes[^1].Transform, cached.Lod.Nodes[^1].Transform);
             Assert.Equal(index.Lod.Nodes[^1].Parent, cached.Lod.Nodes[^1].Parent);
             Assert.Equal(index.Objects, cached.Objects);
-            Assert.NotEmpty(index.ClosedMaps(0, null));
+            // The story starts with Josh's house as it is.
+            Assert.Contains(new CommonFury.Hashing.Hash32("bh1_47_joshhse_burnt").Value, index.ClosedMaps(0, null));
+            Assert.DoesNotContain(new CommonFury.Hashing.Hash32("bh1_47_joshhse_unburnt").Value, index.ClosedMaps(0, null));
             Assert.Equal(index.ClosedMaps(0, null).Order(), cached.ClosedMaps(0, null).Order());
             Assert.Equal(index.ClosedMaps(12, "RAIN").Order(), cached.ClosedMaps(12, "RAIN").Order());
             Assert.Equal(index.TimecycleZones!.ModifierBoxes, cached.TimecycleZones!.ModifierBoxes);

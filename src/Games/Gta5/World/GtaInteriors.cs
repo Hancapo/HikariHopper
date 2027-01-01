@@ -111,8 +111,8 @@ internal sealed record GtaInteriorShape(uint Name, Vector3 Min, Vector3 Max, Gta
     }
 }
 
-/// <summary>An interior placed in the world: its shape's place among the shapes, and where it stands.</summary>
-internal readonly record struct GtaPlacedInterior(int Shape, Matrix4x4 Transform);
+/// <summary>An interior placed in the world: its shape's place among the shapes, where it stands, and the map that places it.</summary>
+internal readonly record struct GtaPlacedInterior(int Shape, Matrix4x4 Transform, uint Map = 0);
 
 /// <summary>
 /// The interiors of GTA V's world, and what the one the camera is in, or looks into, does to the whole view, as the game
