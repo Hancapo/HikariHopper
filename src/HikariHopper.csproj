@@ -32,6 +32,11 @@
          streaming threads read and build hundreds of megabytes of those a second, which kept the large object heap's
          background collections running and held the UI thread's own allocations, and so its frames, up behind them. -->
     <RuntimeHostConfigurationOption Include="System.GC.LOHThreshold" Value="4194304" />
+    <!-- At most 3 MB of young objects a core (the GC's own limit is 200), so it collects a little every second or two of
+         flying instead of a lot every ten: a collection stops every thread for as long as it takes to move what's still
+         used, and the longest frames were those, 20 to 70 ms. Much less than this costs more in all, as each has a fixed
+         cost of some 3 ms, and there are as many more of them the fewer the cores. -->
+    <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="3145728" />
   </ItemGroup>
   <ItemGroup>
     <!-- The native linker records only the PDB's file name (MSVC's %_PDB%), not this machine's path to it. -->
