@@ -75,18 +75,35 @@ for building short phrases of up to four words. **Apply** saves the file paths, 
 across restarts. Missing files stay listed and are skipped until they return. Removing a custom list
 leaves its file on disk.
 
-**Source** identifies the first list that matched. If no known name matches, the tool tries nearby numbers
-and prefix or suffix substitutions learned from the names it searched. **Inferred** marks these candidates.
-**Combined** marks names built from words, adjacent parts, abbreviations, separators and
-digits. For example, a list containing only `ar_birds_song_sparrow_day` can produce `ar_birds_#song_sparrow`.
-These searches sample up to 65,536 entries per list and 131,072 in total. Smaller vocabularies allow
-more combinations. The default length limit is 64 UTF-8 bytes.
+Paste several hashes, or type each one and press **+**, to name them in one search. Each gets a row with its
+likeliest name, and **+4** opens the other candidates. Lines, commas and spaces all separate hashes, and `0x`
+is optional. **Max results** counts for each hash.
+**Copy all** gives a `0xB779A091 = adder` line for every hash with a name. Names marked **Combined** are guesses:
+with 32-bit hashes, almost any hash matches some combination of words.
 
-Direct matches take priority. Raising **Max results** above five for JOAAT also searches for alternatives
-to known names and tries larger four-word combinations. The limit is a maximum of 500 distinct names.
-Short length limits, small dictionaries and 64-bit hashes can yield fewer results.
-Arbitrary strings marked **Collision** are opt-in and
-only appear when the other searches come up empty. A matching hash alone does not establish the original name.
+The gear offers three search modes.
+
+- **Automatic** checks whole names first. It then tries nearby numbers and substitutions (**Inferred**)
+  and joins fragments, abbreviations and digits (**Combined**). These guesses sample up to 65,536 names
+  per list and 131,072 in total. Raising **Max results** above five for JOAAT also looks for alternatives
+  to known names. With only individual ASCII characters as input, HH uses them as an alphabet.
+- **Words** uses all eligible words from the enabled lists, including words from different
+  files. Choose a starting and ending count from 1 to 64. Narrow the lists before trying many words.
+  The number of candidates grows exponentially. Set both counts to 1, prefix to `verus_` and suffix
+  to `_spec` to search for a single missing word in `verus_lifeguard_spec` (`0x55F187E9`).
+  Separate alternatives with commas. For example, `_,-` tries underscores and hyphens in any order.
+  **Optional** lets each gap omit the separator. Clear the field to join words directly.
+- **Characters** builds strings from the ASCII characters you specify. Set the minimum length to 10
+  to skip shorter strings. Prefixes and suffixes count toward the length in both directed modes.
+
+**Exclude** takes characters to avoid, written together (`#.0123456789`). Words and guessed names containing any
+of them are skipped. Prefixes, suffixes and separators you typed are kept.
+
+Lengths are UTF-8 bytes, including separators. **Exact** uses the maximum as the required length.
+**Match case** preserves the original spelling for both hashing and searching. Leave **Max results**
+empty to run until the patterns finish or you stop the search. Results use memory as they accumulate.
+**Pause** keeps your position in the current search. The × on a result removes it from the current list
+and from **Copy all**. Matching hashes alone do not establish original names.
 
 Name searches use DirectCompute on Windows with Shader Model 6.0. Murmur64 also requires 64-bit shader
 arithmetic. Generating arbitrary 64-bit collisions can take a very long time. Press **Esc** to stop a

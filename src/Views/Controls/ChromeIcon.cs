@@ -97,6 +97,9 @@ public class ChromeIcon : Control
         ["extract"] = "download",
         ["remove"] = "trash-2",
         ["textures"] = "book-image",
+        ["automatic"] = "sparkles",
+        ["words"] = "puzzle",
+        ["characters"] = "type",
     };
 
     static ChromeIcon()

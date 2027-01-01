@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -67,14 +68,12 @@ public sealed class HashColliderTests : ExplorerTestBase
             Assert.Equal(bounds, first.Bounds);
             Assert.Equal(resultsArea, first.SettingsPane.Bounds);
             Assert.True(first.Entry.IsEffectivelyVisible);
-            Assert.True(first.Entry.IsReadOnly);
             Assert.Equal("ADDER", first.Entry.Text);
             Assert.Single(owner.GetVisualDescendants().OfType<ModalOverlay>());
             Click(first.Gear);
             Assert.True(first.SearchPane.IsVisible);
-            Assert.False(first.Entry.IsReadOnly);
             Assert.Equal("0xB779A091", Assert.Single(Rows(first)).Value);
-            var row = first.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext is HashResult);
+            var row = first.GetVisualDescendants().OfType<Button>().Single(b => b is ChromeToolButton { IconKind.Length: 0, DataContext: HashResult });
             Click(row);
             Assert.Equal("0xB779A091", Clipboard.Text);
             Assert.Empty(owner.OwnedWindows);
@@ -115,7 +114,7 @@ public sealed class HashColliderTests : ExplorerTestBase
             Click(tool.Gear);
             Assert.True(tool.SettingsPane.IsVisible);
             Assert.True(ModalOverlay.IsOpen(owner));
-            Assert.Equal(["Shader names", "Technical terms", "Ambient audio", "Common words", "English",
+            Assert.Equal(["Shader names", "Technical terms", "Vehicle textures", "Ambient audio", "Common words", "English",
                 "Spanish", "Portuguese", "Italian", "Japanese"], Lists(tool).Select(x => x.Name));
             tool.DictionaryScroll.ScrollToEnd();
             TestWait.Pump(240);
@@ -135,7 +134,7 @@ public sealed class HashColliderTests : ExplorerTestBase
                 .Single(b => b.DataContext is HashDictionary { Name: "English" });
             english.IsChecked = false;
             Assert.False(Lists(tool).Single(list => list.Name == "English").Enabled);
-            tool.MaxResults.Text = "501";
+            tool.MaxResults.Text = "0";
             Click(tool.Apply);
             Assert.True(tool.MaxResults.Invalid);
             owner.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
@@ -238,7 +237,7 @@ public sealed class HashColliderTests : ExplorerTestBase
             Click(tool.Browse);
             TestWait.Pump(240);
             Capture(owner, "settings");
-            Click(tool.Apply);
+            Click(tool.RunButton);
             Wait(tool);
             HashResult[] results = Rows(tool);
             Assert.Equal(new HashResult("adder", "vehicles.txt"), Assert.Single(results));
@@ -263,9 +262,9 @@ public sealed class HashColliderTests : ExplorerTestBase
                 .Single(b => b.DataContext is HashDictionary { Name: "vehicles.txt" });
             vehicles.IsChecked = false;
             tool.Generate.IsChecked = true;
-            Click(tool.Apply);
+            Click(tool.RunButton);
             Wait(tool);
-            Assert.Equal(new HashResult("adder", "English"), Assert.Single(Rows(tool)));
+            Assert.Equal(new HashResult("adder", "Vehicle textures"), Assert.Single(Rows(tool)));
             tool.Algorithm.SelectedIndex = 1;
             tool.Algorithm.SelectedIndex = 0;
             Click(tool.Gear);
@@ -383,7 +382,7 @@ public sealed class HashColliderTests : ExplorerTestBase
             tool.Entry.Text = "F810CDD3";
             Click(tool.Gear);
             tool.MaxResults.Text = "500";
-            Click(tool.Apply);
+            Click(tool.RunButton);
             Wait(tool);
             var rows = Rows(tool);
             Assert.Equal(500, rows.Length);
@@ -408,7 +407,7 @@ public sealed class HashColliderTests : ExplorerTestBase
             Wait(tool);
             var withKnownName = Rows(tool);
             Assert.Equal(500, withKnownName.Length);
-            Assert.Equal(new HashResult("adder", "English"), withKnownName[0]);
+            Assert.Equal(new HashResult("adder", "Vehicle textures"), withKnownName[0]);
             Assert.Equal(500, withKnownName.Select(hit => hit.Value).Distinct().Count());
             Assert.All(withKnownName, hit => Assert.Equal(0xB779A091u, Jenkins.HashCaseSensitive(hit.Value)));
         }
@@ -519,6 +518,378 @@ public sealed class HashColliderTests : ExplorerTestBase
     }
 
     [Fact]
+    public async Task CharacterModeCanReturnMoreThanFiveHundredDistinctNames()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var options = new HashOptions(9, 1200) { Mode = HashMode.Characters, MinBytes = 9 };
+        try
+        {
+            var hits = await HashSearch.Run("55F187E9", false, options, "", token).ToListAsync(token);
+            Assert.Equal(1200, hits.Select(hit => hit.Value).Distinct().Count());
+            Assert.All(hits, hit =>
+            {
+                Assert.Equal(9, hit.Value.Length);
+                Assert.Equal(0x55F187E9u, Jenkins.HashCaseSensitive(hit.Value));
+            });
+        }
+        catch (PlatformNotSupportedException error)
+        {
+            Assert.Skip(error.Message);
+        }
+    }
+
+    [AvaloniaFact]
+    public void VehicleNameAndDirectedSearchInTheSameSheet()
+    {
+        TestGpu.Device();
+        var owner = new MainWindow { Width = 990, Height = 620 };
+        new ExplorerSession().Attach(owner);
+        owner.Show();
+        TestWait.Settle();
+        var tool = new HashColliderDialog();
+        tool.Open(owner, "");
+        try
+        {
+            const string expected = "verus_lifeguard_spec";
+            Assert.DoesNotContain(expected, HashSearch.BuiltIns().SelectMany(list => list.Words()));
+            Assert.All(Lists(tool).Select(list => list.Icon).Concat(["puzzle", "sparkles", "shuffle", "hash", "database", "file-text"]),
+                icon => Assert.NotNull(LucideIcons.Find(icon)));
+            TestWait.Pump(240);
+            Capture(owner, "empty");
+            tool.Entry.Text = "0x55F187E9";
+            Click(tool.RunButton);
+            Wait(tool);
+            Assert.Equal(expected, Rows(tool).First().Value);
+            TestWait.Pump(240);
+            Capture(owner, "vehicle");
+            var middle = tool.ResultsScroll.TranslatePoint(new(200, 40), owner)!.Value;
+            owner.MouseMove(middle, RawInputModifiers.None);
+            TestWait.Pump(240);
+            Capture(owner, "row-hover");
+            owner.MouseMove(new(5, 300), RawInputModifiers.None);
+            Click(tool.Gear);
+            tool.Mode.SelectedIndex = (int)HashMode.Words;
+            tool.MinWords.Text = tool.MaxWords.Text = "1";
+            tool.MaxBytes.Text = "20";
+            tool.Exact.IsChecked = true;
+            tool.Prefixes.Text = "verus_";
+            tool.Suffixes.Text = "_spec";
+            tool.MaxResults.Text = "";
+            Assert.True(tool.WordFields.IsVisible && tool.AffixFields.IsVisible && tool.ListsPanel.IsEnabled);
+            Assert.False(tool.Generate.IsVisible || tool.CharacterFields.IsVisible);
+            TestWait.Pump(240);
+            Capture(owner, "word-options");
+            // Apply keeps the settings and the results that were there; only Search runs them.
+            string[] before = [.. Rows(tool).Select(row => row.Value)];
+            Click(tool.Apply);
+            Assert.False(tool.SettingsPane.IsVisible);
+            Assert.True(tool.SearchTask.IsCompleted);
+            Assert.Equal(before, Rows(tool).Select(row => row.Value));
+            Click(tool.Gear);
+            Assert.Equal("verus_", tool.Prefixes.Text);
+            Click(tool.RunButton);
+            Wait(tool);
+            Assert.Equal(expected, Assert.Single(Rows(tool)).Value);
+            Click(tool.GetVisualDescendants().OfType<ChromeToolButton>()
+                .Single(b => b is { DataContext: HashResult, IconKind: "close" }));
+            Assert.Empty(Rows(tool));
+            Assert.False(tool.CopyAll.IsEnabled);
+            Click(tool.Gear);
+            tool.Mode.SelectedIndex = (int)HashMode.Characters;
+            tool.Exact.IsChecked = false;
+            tool.MinBytes.Text = "10";
+            tool.MaxBytes.Text = "12";
+            tool.MaxResults.Text = "9999999";
+            tool.Prefixes.Text = tool.Suffixes.Text = "";
+            Assert.True(tool.CharacterFields.IsVisible);
+            Assert.False(tool.WordFields.IsVisible || tool.ListsPanel.IsEnabled);
+            tool.MinBytes.Text = "13";
+            Click(tool.RunButton);
+            Assert.True(tool.SettingsPane.IsVisible && tool.MinBytes.Invalid);
+            TestWait.Pump(240);
+            Capture(owner, "invalid");
+            tool.MinBytes.Text = "10";
+            tool.Exclude.Text = tool.Alphabet.Text;
+            Click(tool.Apply);
+            Assert.True(tool.SettingsPane.IsVisible && tool.Exclude.Invalid);
+            tool.Exclude.Text = "0123456789";
+            TestWait.Pump(240);
+            Assert.False(tool.MinBytes.Invalid);
+            Assert.Empty(tool.SettingsNote.Text!);
+            Capture(owner, "character-options");
+            Click(tool.RunButton);
+            Click(tool.Pause);
+            var sameTask = tool.SearchTask;
+            Assert.Equal("Resume", tool.Pause.Text);
+            TestWait.Pump(200);
+            Capture(owner, "paused");
+            Assert.False(sameTask.IsCompleted);
+            Click(tool.Pause);
+            Assert.Same(sameTask, tool.SearchTask);
+            Click(tool.Pause);
+            Click(tool.RunButton);
+            Wait(tool);
+            Assert.Equal("Stopped", tool.Status.Text);
+        }
+        finally
+        {
+            tool.Close();
+            owner.Close();
+        }
+    }
+
+    [Fact]
+    public void ListsReadHashesHoweverTheyAreWritten()
+    {
+        static ulong[] Read(string text, bool wide = false) => [.. HashList.Parse(text, wide).Hashes];
+        Assert.Equal([0xB779A091, 0x55F187E9, 0xEA54CCD7], Read("0xB779A091\r\n55F187E9\n\nhash_EA54CCD7\n0xb779a091"));
+        Assert.Equal([0xB779A091, 0x55F187E9, 0xB779A092], Read("B779A091, 0x55F187E9; 3078201490"));
+        // Eight digits are one more bare hash among others, and a decimal number otherwise.
+        Assert.Equal([0xB779A091, 0x13720608], Read("B779A091\n13720608"));
+        Assert.Equal([0xB779A091, 13720608UL], Read("0xB779A091\n13720608"));
+        Assert.Equal([0xB779A091, 0x55F187E9], Read("1) 0xB779A091 = adder\n2) 0x55F187E9 = ?"));
+        Assert.Equal([0xB779A091, 0xCBD8A7B341BD9B02], Read("0xB779A091\nCBD8A7B341BD9B02"));
+        Assert.Equal((1, 2), (HashList.Parse("names\n0xB779A091\nadder", false).Hashes.Count, HashList.Parse("names\n0xB779A091\nadder", false).Skipped));
+        Assert.Empty(Read("hola mundo"));
+    }
+
+    [Fact]
+    public async Task OneSearchNamesEveryHashUpToItsOwnLimit()
+    {
+        var token = TestContext.Current.CancellationToken;
+        string[] names = ["adder", "ar_birds_#crow", "hi_my_name_is", "verus_lifeguard_spec"];
+        try
+        {
+            foreach (bool wide in new[] { false, true })
+            {
+                var targets = names.Take(wide ? 2 : 4).ToDictionary(name => { HashSearch.TryTarget(HashSearch.HashName(name, wide), wide, out ulong hash); return hash; });
+                var found = (await HashSearch.Find([.. targets.Keys, 1UL], wide, new(), "", token).ToListAsync(token)).ToLookup(hit => hit.Target, hit => hit.Name);
+                foreach (var (target, name) in targets)
+                {
+                    Assert.Contains(name, found[target].Select(hit => hit.Value));
+                    Assert.InRange(found[target].Count(), 1, HashOptions.DefaultResults);
+                    Assert.All(found[target], hit => Assert.Equal(HashSearch.HashName(name, wide), HashSearch.HashName(hit.Value, wide)));
+                }
+                // A known name is enough for its own hash, and doesn't stop the search for the others.
+                Assert.Equal("adder", Assert.Single(found[targets.Keys.First()]).Value);
+            }
+            var words = new HashOptions { Mode = HashMode.Words, MinWords = 2, MaxWords = 2, Dictionaries = [new("words", () => ["red", "blue", "door"])] };
+            HashSearch.TryTarget(HashSearch.HashName("red_door", false), false, out ulong red);
+            HashSearch.TryTarget(HashSearch.HashName("blue_door", false), false, out ulong blue);
+            var pairs = await HashSearch.Find([red, blue], false, words, "", token).ToListAsync(token);
+            Assert.Equal([(blue, "blue_door"), (red, "red_door")], pairs.Select(hit => (hit.Target, hit.Name.Value)).OrderBy(hit => hit.Value));
+        }
+        catch (PlatformNotSupportedException error)
+        {
+            Assert.Skip(error.Message);
+        }
+    }
+
+    [AvaloniaFact]
+    public void PastedHashesBecomeAListInTheSameTable()
+    {
+        TestGpu.Device();
+        var owner = new MainWindow { Width = 990, Height = 620 };
+        new ExplorerSession().Attach(owner);
+        owner.Show();
+        TestWait.Settle();
+        var tool = new HashColliderDialog();
+        tool.Open(owner, "");
+        void Paste(string text)
+        {
+            Clipboard.SetTextAsync(text);
+            tool.Entry.Paste();
+            TestWait.Settle();
+        }
+        ChromeToolButton Button(object row, string name) => tool.Batch.GetVisualDescendants().OfType<ChromeToolButton>()
+            .Single(b => b.DataContext == row && Avalonia.Automation.AutomationProperties.GetName(b)!.StartsWith(name));
+        try
+        {
+            // One at a time: + starts the list, Enter goes on with it, and an empty field searches.
+            Assert.True(tool.ListHint.IsVisible);
+            Assert.False(tool.AddHash.IsEnabled);
+            tool.Entry.Text = "not a hash";
+            Assert.False(tool.AddHash.IsEnabled);
+            tool.Entry.Text = "B779A091";
+            TestWait.Pump(240);
+            Capture(owner, "add-first");
+            Click(tool.AddHash);
+            Assert.Equal("1 hash", tool.Count.Text);
+            void Enter()
+            {
+                tool.Entry.Focus();
+                owner.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                TestWait.Settle();
+            }
+            tool.Entry.Text = "13FC6E08";
+            Enter();
+            Assert.Equal("2 hashes", tool.Count.Text);
+            Assert.True(tool.SearchTask.IsCompleted);
+            Assert.Empty(tool.Entry.Text!);
+            Enter();
+            Wait(tool);
+            Assert.Equal(["adder", "ar_birds_#crow"], tool.Batch.Entries.Select(entry => entry.Name));
+            Click(tool.ClearBatch);
+            TestWait.Settle();
+
+            // One hash is a search like any other.
+            Paste("0xB779A091\n");
+            Assert.Equal("0xB779A091", tool.Entry.Text);
+            Assert.False(tool.Batch.IsVisible);
+            // More make a list, after the one already there.
+            tool.Entry.CaretIndex = tool.Entry.Text!.Length;
+            Paste("0x55F187E9\nEA54CCD7\nnothing here\n13FC6E08\nhash_F810CDD3");
+            Assert.True(tool.Batch.IsVisible);
+            Assert.False(tool.Single.IsVisible);
+            Assert.Empty(tool.Entry.Text!);
+            Assert.Equal(["0xB779A091", "0x55F187E9", "0xEA54CCD7", "0x13FC6E08", "0xF810CDD3"], tool.Batch.Entries.Select(entry => entry.Hash));
+            Assert.Equal("5 hashes", tool.Count.Text);
+            Assert.Equal("1 line had no hash", tool.Status.Text);
+            Assert.False(tool.CopyAll.IsEnabled);
+            TestWait.Pump(240);
+            Capture(owner, "list-pasted");
+            Paste("0x55F187E9 0xCBD8A7B341BD9B02");
+            Assert.Equal(6, tool.Batch.Entries.Count);
+
+            Click(tool.RunButton);
+            Wait(tool);
+            var entries = tool.Batch.Entries;
+            Assert.Equal(["adder", "verus_lifeguard_spec", "ar_birds_#song_sparrow", "ar_birds_#crow", "hi_my_name_is"], entries.Take(5).Select(entry => entry.Name));
+            Assert.Equal("Needs Murmur64", entries[5].Note);
+            Assert.Equal("5 of 6 found", tool.Count.Text);
+            Assert.All(entries, entry => Assert.InRange(entry.Names.Count, 0, HashOptions.DefaultResults));
+            var second = entries[1];
+            Assert.True(second.HasMore);
+            int rows = tool.Batch.Rows.ItemCount;
+            Click(Button(second, "Other names"));
+            TestWait.Settle();
+            Assert.Equal(rows + second.Names.Count - 1, tool.Batch.Rows.ItemCount);
+            TestWait.Pump(240);
+            Capture(owner, "list-found");
+            Click(Button(second, "Copy"));
+            Assert.Equal("verus_lifeguard_spec", Clipboard.Text);
+            Click(tool.CopyAll);
+            Assert.Equal(string.Join(Environment.NewLine, entries.Take(5).Select(entry => $"{entry.Hash} = {entry.Name}")), Clipboard.Text);
+            Assert.StartsWith("0xB779A091 = adder", Clipboard.Text);
+
+            // Alternatives can be discarded, and a hash goes with the names open under it.
+            var other = tool.Batch.Rows.Items.OfType<HashAlternative>().First();
+            Click(Button(other, "Discard"));
+            Assert.DoesNotContain(other.Result, second.Names);
+            Click(Button(second, "Remove"));
+            Assert.Equal(5, tool.Batch.Rows.ItemCount);
+            tool.Algorithm.SelectedIndex = 1;
+            Assert.Equal(5, tool.Batch.Entries.Count);
+            Assert.DoesNotContain(tool.Batch.Entries, entry => entry.Found);
+            Click(tool.ClearBatch);
+            TestWait.Settle();
+            Assert.True(tool.Single.IsVisible);
+            Assert.Equal("0 results", tool.Count.Text);
+            // Typed in a row, they are a list too.
+            tool.Algorithm.SelectedIndex = 0;
+            tool.Entry.Text = "B779A091 3B9F21C4";
+            tool.Mode.SelectedIndex = 0;
+            Click(tool.RunButton);
+            Wait(tool);
+            Assert.Equal("adder", tool.Batch.Entries[0].Name);
+            Assert.Equal(2, tool.Batch.Entries.Count);
+        }
+        finally
+        {
+            tool.Close();
+            owner.Close();
+        }
+    }
+
+    [Fact]
+    public async Task ExcludedCharactersStayOutOfEveryMode()
+    {
+        var token = TestContext.Current.CancellationToken;
+        async Task<string[]> Find(string name, HashOptions options) =>
+            [.. (await HashSearch.Run(HashSearch.HashName(name, false, options.CaseSensitive), false, options, "", token).ToListAsync(token)).Select(hit => hit.Value)];
+        try
+        {
+            // Known, inferred and combined names. A name cut into parts still lends the parts that are allowed.
+            var automatic = new HashOptions { Dictionaries = [new("names", () => ["wheel_02", "red2_door", "blue_lamp"])] };
+            Assert.Equal(["wheel_02"], await Find("wheel_02", automatic));
+            Assert.Empty(await Find("wheel_02", automatic with { Exclude = "2" }));
+            Assert.Equal(["wheel_03"], await Find("wheel_03", automatic));
+            Assert.Empty(await Find("wheel_03", automatic with { Exclude = "3" }));
+            Assert.Contains("blue_door", await Find("blue_door", automatic with { Exclude = "0123456789#" }));
+            Assert.Empty(await Find("blue_door", automatic with { Exclude = "_" }));
+            // What is left out doesn't use up the limit.
+            var many = await Find("hi_my_name_is", new HashOptions(MaxResults: 100) { Exclude = "#.-0123456789" });
+            Assert.Equal(100, many.Length);
+            Assert.DoesNotContain(many, name => name.AsSpan().IndexOfAny("#.-0123456789") >= 0);
+
+            // Typed affixes and separators are kept.
+            var words = new HashOptions
+            {
+                Mode = HashMode.Words, MinWords = 2, MaxWords = 2, Prefixes = "x_", Exclude = "_Z",
+                Dictionaries = [new("words", () => ["red", "door", "zinc", "big_door"])]
+            };
+            Assert.Equal(["x_red_door"], await Find("x_red_door", words));
+            Assert.Empty(await Find("x_red_zinc", words));
+            Assert.Equal(["x_red_zinc"], await Find("x_red_zinc", words with { CaseSensitive = true }));
+            Assert.Empty(await Find("x_red_big_door", words));
+
+            var letters = new HashOptions { Mode = HashMode.Characters, Alphabet = "abc", MinBytes = 5, MaxBytes = 5 };
+            Assert.Equal(["abcab"], await Find("abcab", letters));
+            Assert.Empty(await Find("abcab", letters with { Exclude = "C" }));
+        }
+        catch (PlatformNotSupportedException error)
+        {
+            Assert.Skip(error.Message);
+        }
+    }
+
+    [Fact]
+    public async Task WordRangesUseEveryEnabledWordAndEverySeparatorPosition()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var words = new HashOptions(MaxResults: int.MaxValue)
+        {
+            Mode = HashMode.Words, Prefixes = "xx_,veh_", Suffixes = "_diff,_spec", Separators = "_,-",
+            AlsoJoined = true, CaseSensitive = true, MinWords = 3, MaxWords = 3,
+            Dictionaries = [new("a", () => ["My", "Vehicle"]), new("b", () => ["Part"])]
+        };
+        try
+        {
+            foreach (bool wide in new[] { false, true })
+            foreach (string name in new[] { "veh_My-Vehicle_Part_spec", "veh_MyVehicle-Part_spec" })
+            {
+                var hash = HashSearch.HashName(name, wide, true);
+                var hits = await HashSearch.Run(hash, wide, words, "", token).ToListAsync(token);
+                Assert.Equal(name, Assert.Single(hits).Value);
+                Assert.Empty(await HashSearch.Run(hash, wide, words with { CaseSensitive = false }, "", token).ToListAsync(token));
+            }
+            var alphabet = new HashOptions(MaxResults: 10)
+            {
+                Mode = HashMode.Words, Separators = "_,-", AlsoJoined = true, MinWords = 10, MaxWords = 10, MinBytes = 10, MaxBytes = 10,
+                Dictionaries = [new("letters", () => ["a","b"])]
+            };
+            string target = HashSearch.HashName("abbbaabbba", false);
+            Assert.Equal(string.Concat(Enumerable.Repeat("?w", 10)), Assert.Single(HashSearchPlan.Queries([1UL], alphabet, false, token)).Mask);
+            Assert.Equal("abbbaabbba", Assert.Single(await HashSearch.Run(target, false, alphabet, "", token).ToListAsync(token)).Value);
+            var chars = alphabet with { Mode = HashMode.Characters, Alphabet = "ab" };
+            Assert.Equal("abbbaabbba", Assert.Single(await HashSearch.Run(target, false, chars, "", token).ToListAsync(token)).Value);
+            var automatic = alphabet with { Mode = HashMode.Automatic };
+            Assert.Equal("abbbaabbba", Assert.Single(await HashSearch.Run(target, false, automatic, "", token).ToListAsync(token)).Value);
+            var longList = new HashOptions
+            {
+                Mode = HashMode.Words, MinWords = 2, MaxWords = 2, Prefixes = "verus_",
+                Dictionaries = [new("large", () => Enumerable.Range(0, 70000).Select(i => $"item{i}").Append("lifeguard")), new("textures", () => ["spec"])]
+            };
+            var names = await HashSearch.Run("55F187E9", false, longList, "", token).ToListAsync(token);
+            Assert.Contains(new HashResult("verus_lifeguard_spec", "Combined"), names);
+        }
+        catch (PlatformNotSupportedException error)
+        {
+            Assert.Skip(error.Message);
+        }
+    }
+
+    [Fact]
     public void JapaneseContainsOnlyRomanizedWords()
     {
         var japanese = HashSearch.BuiltIns().Single(list => list.Name == "Japanese");
@@ -565,7 +936,7 @@ public sealed class HashColliderTests : ExplorerTestBase
         var options = new HashOptions();
         foreach (var (name, source, wide) in new[]
         {
-            ("adder", "English", false),
+            ("adder", "Vehicle textures", false),
             ("hello", "Common words", true),
             ("skel_l_forearm", "Technical terms", false),
             ("finitialdriveforce", "Technical terms", false),

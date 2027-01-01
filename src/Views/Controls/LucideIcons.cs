@@ -63,6 +63,13 @@ public static class LucideIcons
         ["hh-dictionary"] = ["M12 2 19 5.6v6.6L12 15.8 5 12.2V5.6Z", "M5 5.6 12 9.2l7-3.6M12 9.2v6.6", "M4 16.2 12 20.2l8-4"],
         // What a project's files are.
         ["hh-ymap"] = ["M12 10.6 21.5 15.6 12 20.8 2.5 15.6Z", "M12 15.4C9.3 12.4 8 10.3 8 8.2a4 4 0 0 1 8 0c0 2.1-1.3 4.2-4 7.2Z", "M12 8.2h.01"],
+        // The Hash Collider's word lists: a language by a letter of its own, everyday words by a speech bubble.
+        ["hh-english"] = ["M5 21 12 4l7 17", "M7.5 15h9"],
+        ["hh-spanish"] = ["M6 21V10l12 11V10", "M7.5 5.5c1.5-2 3-2 4.5-1s3 1 4.5-1"],
+        ["hh-portuguese"] = ["M17.5 5.7a7 7 0 1 0 0 8.6", "M12 17v2c3 0 3 3.5-1.5 3"],
+        ["hh-italian"] = ["M17 10H7v11h10", "M7 15.5h8", "m9 3 4.5 3"],
+        ["hh-japanese"] = ["M12 9a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z", "M7 4h10"],
+        ["hh-common-words"] = ["M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z", "M8 8.5h8", "M8 12.5h5"],
         ["hh-ytyp"] = ["M8.5 3 14 5.9v6.2L8.5 15 3 12.1V5.9Z", "M3 5.9 8.5 8.8 14 5.9M8.5 8.8V15", "M17.5 6H21M17.5 10.5H21M3 18.5h18"],
         ["hh-ytd"] = ["M7.5 3H21v13H7.5Z", "M7.5 13.2l4-4 3.6 3.6 2.2-2.2L21 14.2", "M3 7.5V21h14"],
         ["hh-ybn"] = ["M12 2.5 20.5 7v10L12 21.5 3.5 17V7Z", "M3.5 7 12 11.5 20.5 7M12 11.5v10", "M3.5 17 12 11.5 20.5 17M3.5 7 12 2.5"],

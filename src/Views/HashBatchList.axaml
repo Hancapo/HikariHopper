@@ -1,0 +1,81 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:HikariHopper.Views.Controls"
+             xmlns:ui="using:HikariHopper.Ui"
+             xmlns:v="using:HikariHopper.Views"
+             xmlns:vm="using:HikariHopper.ViewModels"
+             x:Class="HikariHopper.Views.HashBatchList">
+  <!-- A row per hash with its likeliest name; the others open under it. The sheet's own styles show a row's actions. -->
+  <DockPanel>
+    <Grid Name="Headers" DockPanel.Dock="Top" ColumnDefinitions="Auto,*,146,66"
+          Height="{x:Static ui:Theme.ListHeaderHeight}" Background="{x:Static ui:Theme.ListHeaderBg}">
+      <v:EntryTableHeaderCell Name="HashHeader" Text="HASH" LeftPadding="16" Width="{Binding $parent[v:HashBatchList].HeaderWidth}" />
+      <v:EntryTableHeaderCell Name="NameHeader" Grid.Column="1" Text="NAME" LeftPadding="12" />
+      <v:EntryTableHeaderCell Name="SourceHeader" Grid.Column="2" Text="SOURCE" LeftPadding="12" />
+    </Grid>
+    <ScrollViewer Name="Scroller" Margin="0,4" Theme="{StaticResource QuietOverlayScrollViewer}" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl Name="Rows" Margin="{x:Static v:EntryTable.RowMargin}" AutomationProperties.Name="Hashes">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.DataTemplates>
+          <DataTemplate x:DataType="vm:HashEntry">
+            <Panel Classes="result" Background="Transparent" Height="{x:Static ui:Theme.RowHeight}">
+              <c:ChromeToolButton Bordered="False" Margin="0,0,31,0" Click="CopyRow" AutomationProperties.Name="{Binding Hash, StringFormat='Copy {0}'}"
+                                  Sunken="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}" />
+              <Grid ColumnDefinitions="Auto,*,146,60">
+                <Panel Width="{Binding $parent[v:HashBatchList].HashWidth}" IsHitTestVisible="False">
+                  <TextBlock Margin="10,0,0,0" Text="{Binding Hash}" VerticalAlignment="Center" FontFamily="{x:Static ui:Theme.MonoFont}"
+                             Foreground="{Binding HashInk}" />
+                </Panel>
+                <Grid Grid.Column="1" Margin="12,0,4,0" ColumnDefinitions="*,Auto" HorizontalAlignment="Left">
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"
+                             FontFamily="{x:Static ui:Theme.MonoFont}" Foreground="{x:Static ui:Theme.TextRow}" />
+                  <Panel Grid.Column="1" Margin="4,0,0,0" IsVisible="{Binding HasMore}">
+                    <c:ChromeToolButton Bordered="False" Height="20" MinWidth="40" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                        Click="ToggleMore" CornerRadius="{x:Static ui:Theme.InnerCorner}"
+                                        AutomationProperties.Name="{Binding Hash, StringFormat='Other names of {0}'}" />
+                    <StackPanel Orientation="Horizontal" Spacing="3" Margin="6,0" HorizontalAlignment="Center" IsHitTestVisible="False">
+                      <TextBlock Text="{Binding More}" VerticalAlignment="Center" FontFamily="{x:Static ui:Theme.MonoFont}"
+                                 FontSize="{x:Static ui:Theme.SmallFontSize}" Foreground="{x:Static v:HashBatchList.MoreInk}" />
+                      <c:LucideIcon IconName="{Binding Chevron}" Stroke="{x:Static v:HashBatchList.MoreInk}" Width="12" Height="12" Weight="1.5"
+                                    VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Panel>
+                </Grid>
+                <TextBlock Grid.Column="1" Margin="12,0,0,0" Text="{Binding Note}" VerticalAlignment="Center" IsHitTestVisible="False"
+                           Foreground="{x:Static ui:Theme.TextFaint}" />
+                <c:LucideIcon Grid.Column="2" Margin="12,0,0,0" IconName="{Binding Icon}" Stroke="{Binding Ink}" Width="14" Height="14"
+                              Weight="1.5" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" />
+                <TextBlock Grid.Column="2" Margin="33,0,0,0" Text="{Binding Source}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           Foreground="{x:Static ui:Theme.TextDim}" IsHitTestVisible="False" />
+                <c:ChromeIcon Classes="action" Grid.Column="3" Margin="0,0,29,0" Kind="copy" Width="13" Height="13" Thickness="1.5"
+                              VerticalAlignment="Center" IsHitTestVisible="False" />
+              </Grid>
+              <c:ChromeToolButton Classes="action" Bordered="False" IconKind="close" IconSize="12" Width="24" Height="24" Margin="0,0,6,0"
+                                  HorizontalAlignment="Right" Click="RemoveRow" AutomationProperties.Name="Remove hash" />
+            </Panel>
+          </DataTemplate>
+          <DataTemplate x:DataType="vm:HashAlternative">
+            <Panel Classes="result" Background="Transparent" Height="{x:Static ui:Theme.RowHeight}">
+              <c:ChromeToolButton Bordered="False" Margin="0,0,31,0" Click="CopyRow" AutomationProperties.Name="{Binding Result.Value, StringFormat='Copy {0}'}"
+                                  Sunken="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}" />
+              <Grid ColumnDefinitions="Auto,*,146,60" IsHitTestVisible="False">
+                <Panel Width="{Binding $parent[v:HashBatchList].HashWidth}" />
+                <TextBlock Grid.Column="1" Margin="12,0,8,0" Text="{Binding Result.Value}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           FontFamily="{x:Static ui:Theme.MonoFont}" Foreground="{x:Static ui:Theme.TextDim}" />
+                <c:LucideIcon Grid.Column="2" Margin="12,0,0,0" IconName="{Binding Result.Icon}" Stroke="{Binding Result.Ink}" Width="14" Height="14"
+                              Weight="1.5" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Margin="33,0,0,0" Text="{Binding Result.Source}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           Foreground="{x:Static ui:Theme.TextDim}" />
+                <c:ChromeIcon Classes="action" Grid.Column="3" Margin="0,0,29,0" Kind="copy" Width="13" Height="13" Thickness="1.5" VerticalAlignment="Center" />
+              </Grid>
+              <c:ChromeToolButton Classes="action" Bordered="False" IconKind="close" IconSize="12" Width="24" Height="24" Margin="0,0,6,0"
+                                  HorizontalAlignment="Right" Click="RemoveRow" AutomationProperties.Name="Discard name" />
+            </Panel>
+          </DataTemplate>
+        </ItemsControl.DataTemplates>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>
