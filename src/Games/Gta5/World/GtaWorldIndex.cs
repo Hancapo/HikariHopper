@@ -642,9 +642,9 @@ internal sealed class GtaWorldIndex : WorldIndex
 
     /// <summary>
     /// What the coronas are drawn with, as the game loads it: graphics.ytd's "corona" and "flare_animorphic",
-    /// visualsettings.dat's settings, the LOD lights of lodlights.rpf's maps (each lodlights_* map with
-    /// the distlodlights_* map it names as its parent, as the game pairs them) and the world height map
-    /// (heightmap.dat); and the distant LOD lights of the medium and large distlodlights_* maps, with graphics.ytd's
+    /// visualsettings.dat's settings, the LOD lights of the maps that are there (each lodlights_* map with
+    /// the distlodlights_* map it names as its parent, as the game pairs them; the maps only scripts load too) and the
+    /// world height map (heightmap.dat); and the distant LOD lights of the medium and large distlodlights_* maps, with graphics.ytd's
     /// "distant_light" and "waternoise" they're drawn with; and the traffic's distant lights' roads (distantlights_hd.dat).
     /// </summary>
     internal GtaCoronaData? LoadCoronas()
@@ -657,27 +657,25 @@ internal sealed class GtaWorldIndex : WorldIndex
         lock (Gate)
         {
             foreach (Hash32 name in Game.FileSystem.EnumerateFiles(GameFileType.Ymap)
-                .Where(file => Path.GetFileName(file.VirtualPath).Contains("lodlights", StringComparison.OrdinalIgnoreCase) && !Game.ReplacedMaps.Contains(file.NameHash))
+                .Where(file => Path.GetFileName(file.VirtualPath).Contains("lodlights", StringComparison.OrdinalIgnoreCase))
                 .Select(file => file.NameHash).Distinct())
             {
-                try
+                // An update's maps replace only those the game loads by itself.
+                if (IsLeftOut(name.Value) || Map(name) is not { } ymap
+                    || Game.ReplacedMaps.Contains(name) && (ymap.Flags & CommonFury.Assets.YmapFlags.ManualStreamOnly) == 0)
+                    continue;
+                if (ymap.DistantLights.Lights.Count > 0)
                 {
-                    if (Game.FileSystem.ResolveRegistered(name, GameFileType.Ymap) is not { } file)
-                        continue;
-                    Ymap ymap = Ymap.Read(file.ReadStandalone());
-                    if (ymap.DistantLights.Lights.Count > 0)
-                    {
-                        distant[file.NameHash.Value] = ymap;
-                        distant.TryAdd(ymap.Name.Value, ymap);
-                    }
-                    if (ymap.LodLights.Lights.Count > 0)
-                        lod.Add(ymap);
+                    distant[name.Value] = ymap;
+                    distant.TryAdd(ymap.Name.Value, ymap);
                 }
-                catch (Exception error) when (error is IOException or InvalidDataException or EndOfStreamException or ArgumentException or NotSupportedException
-                    or OverflowException)
-                {
-                }
+                if (ymap.LodLights.Lights.Count > 0)
+                    lod.Add(ymap);
             }
+            // The distant lights of the maps only scripts load aren't named as the others' are.
+            foreach (Hash32 parent in lod.Select(map => map.Parent).Distinct())
+                if (!distant.ContainsKey(parent.Value) && !IsLeftOut(parent.Value) && Map(parent) is { DistantLights.Lights.Count: > 0 } ymap)
+                    distant[parent.Value] = ymap;
             try
             {
                 if (Game.FileSystem.ResolveRegistered(new Hash32("heightmap"), GameFileType.Heightmap) is { } file)
@@ -702,6 +700,19 @@ internal sealed class GtaWorldIndex : WorldIndex
         }
         return new GtaCoronaData(Named("corona"), Named("flare_animorphic"), GtaCoronaVisuals.From(visuals), GtaLodLights.From(pairs), heightMap,
             GtaDistantLights.From(distant.Values.Distinct()), Named("distant_light"), Named("waternoise"), traffic);
+
+        Ymap? Map(Hash32 name)
+        {
+            try
+            {
+                return Game.FileSystem.ResolveRegistered(name, GameFileType.Ymap) is { } file ? Ymap.Read(file.ReadStandalone()) : null;
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or EndOfStreamException or ArgumentException or NotSupportedException
+                or OverflowException)
+            {
+                return null;
+            }
+        }
     }
 
     /// <summary>

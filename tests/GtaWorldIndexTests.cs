@@ -46,7 +46,8 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.True(downtown.Length > 1000 && doubled < downtown.Length / 100, $"{doubled} of {downtown.Length} placed twice");
             Assert.Contains(index.Lod.Nodes, node => index.NameOf(node.Id.Map) == "farmint");
             // The newest update's LOD lights, in place of the base game's.
-            Assert.True(index.LoadCoronas()!.LodLights.Count > 50_000, $"{index.LoadCoronas()!.LodLights.Count} LOD lights");
+            int lights = LodLights();
+            Assert.True(lights > 50_000, $"{lights} LOD lights");
             // The maps its manifests give hours or weathers: a market hut open by day and shut by night, and the airport's
             // in the rain.
             Assert.Equal((false, true, true), Gone(12, null));
@@ -62,11 +63,18 @@ public sealed class GtaWorldIndexTests : IDisposable
             // Each group asked for is there, and no other.
             Assert.Equal(["Show Script Maps", "Show Cayo Perico", "Show North Yankton"], index.MapGroups.Select(group => group.Name));
             index.ShowMaps(["cayoPerico"]);
+            Assert.Equal(lights + 793, LodLights());
             Assert.Equal([true, false, false, true], new[] { "farm_burnt", "h4_islandx_mansion", "island_lodlights", "prologue01" }.Select(Off));
+            // North Yankton's lights are on the update's list of the maps it replaces, which doesn't go for a script's.
+            index.ShowMaps(["northYankton"]);
+            Assert.Equal(lights + 230, LodLights());
             index.ShowMaps(["scripts", "northYankton"]);
+            Assert.True(LodLights() > lights + 230 + 500);
             Assert.Equal([false, true, false], new[] { "farm_burnt", "h4_islandx_mansion", "prologue01" }.Select(Off));
             index.ShowMaps([]);
             Assert.True(Off("prologue01"));
+            Assert.Equal(lights, LodLights());
+            int LodLights() => index.LoadCoronas()!.LodLights.Count;
             bool Off(string name) => index.ClosedMaps(12, null).Contains(new CommonFury.Hashing.Hash32(name).Value);
             (bool Day, bool Night) Lods(int hour)
             {
