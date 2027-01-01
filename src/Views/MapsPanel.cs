@@ -114,13 +114,9 @@ internal sealed class MapsPanel : Border
         wheel = SmoothScrolling.Attach(scroller);
         none = new StackPanel
         {
-            Margin = new Thickness(14, 10),
-            Spacing = 4,
-            Children =
-            {
-                Said("No project open", Ui.Theme.TextDim),
-                OpenFolder,
-            },
+            // In line with the row over it.
+            Margin = new Thickness(8, 0),
+            Children = { OpenFolder },
         };
         empty = new StackPanel
         {
@@ -243,7 +239,6 @@ internal sealed class MapsPanel : Border
         Primary = true,
         Height = 28,
         Width = 124,
-        Margin = new Thickness(0, 8, 0, 0),
         HorizontalAlignment = HorizontalAlignment.Left,
         CornerRadius = Ui.Theme.ControlCorner,
     };
