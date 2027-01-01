@@ -18,7 +18,10 @@ internal sealed class GtaWorldEnvironment : WorldEnvironment
     private readonly Task<GtaCloudHats?> cloudHats;
     // What the lights' coronas are drawn with; and what they were last made for: the cut's lights with coronas and where
     // its lights are, the camera and the hour.
-    private readonly Task<GtaCoronaData?> coronas;
+    private Task<GtaCoronaData?> coronas;
+    // Those of the maps shown now, while they're read, and the groups of maps the last ones asked for are of.
+    private Task<GtaCoronaData?>? coronasNext;
+    private IReadOnlySet<string> coronasOf;
     private IReadOnlyList<WorldCoronaLight> coronaLights = [];
     private IReadOnlyList<Vector3> coronaScene = [];
     private Vector3 coronaEye = new(float.NaN);
@@ -50,12 +53,13 @@ internal sealed class GtaWorldEnvironment : WorldEnvironment
         sky = Task.Run(index.LoadSky);
         lensFlare = Task.Run(index.LoadLensFlare);
         cloudHats = Task.Run(index.LoadCloudHats);
+        coronasOf = index.ShownMaps;
         coronas = Task.Run(index.LoadCoronas);
     }
 
     public override bool Reading => !sky.IsCompleted || !lensFlare.IsCompleted || !cloudHats.IsCompleted || Asked is { IsCompleted: false };
 
-    public override Task Read => Task.WhenAll([sky, lensFlare, cloudHats, coronas, .. weathers.Values]);
+    public override Task Read => Task.WhenAll([sky, lensFlare, cloudHats, coronas, coronasNext ?? Task.CompletedTask, .. weathers.Values]);
 
     public override string? Weather
     {
@@ -88,9 +92,24 @@ internal sealed class GtaWorldEnvironment : WorldEnvironment
         if (lensFlare.IsCompletedSuccessfully && lensFlare.Result is { } flare && !passes.HasWorldLensFlare)
             passes.ShowWorldLensFlare(flare);
         ShowWeather(passes, viewport);
+        ReadCoronasAgain();
         bool bindAgain = UpdateCoronas(passes, viewport, hours);
         UpdateLodLights(viewport, hours);
         return bindAgain;
+    }
+
+    // The LOD lights again when other groups of maps are shown: until theirs are read, the ones before stay.
+    private void ReadCoronasAgain()
+    {
+        if (!ReferenceEquals(coronasOf, index.ShownMaps))
+        {
+            coronasOf = index.ShownMaps;
+            coronasNext = (coronasNext ?? coronas).ContinueWith(_ => index.LoadCoronas(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        }
+        if (coronasNext is not { IsCompleted: true } read)
+            return;
+        (coronas, coronasNext, coronasShown) = (read, null, false);
+        lodEye = new(float.NaN);
     }
 
     // The weather asked for once it's read, whole: until then the one before stays. Its light is taken with the camera's
