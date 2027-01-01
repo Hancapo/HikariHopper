@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Every control of the app's own, live, each in the forms the app uses it in: dotnet run in this folder.
+       It shows the app's controls themselves, so it's built from the app and its assembly opens its internals to it. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>HikariHopper.Gallery</RootNamespace>
+    <AssemblyName>ControlGallery</AssemblyName>
+    <ApplicationIcon>../../src/Assets/Branding/HikariHopper.ico</ApplicationIcon>
+    <ApplicationManifest>../../src/app.manifest</ApplicationManifest>
+    <UsesDogsFury>true</UsesDogsFury>
+    <UsesWitfury>true</UsesWitfury>
+    <IsPackable>false</IsPackable>
+    <IsPublishable>false</IsPublishable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/HikariHopper.csproj" />
+    <ProjectReference Include="../../src/Engine/HikariHopper.Engine.csproj" />
+    <ProjectReference Include="../../src/Games/Gta5/HikariHopper.Gta5.csproj" />
+    <ProjectReference Include="../../src/Games/Rdr2/HikariHopper.Rdr2.csproj" />
+    <ProjectReference Include="../../src/Games/WatchDogs/HikariHopper.WatchDogs.csproj" />
+    <ProjectReference Include="../../src/Games/Witness/HikariHopper.Witness.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="HikariHopper.Tests" />
+  </ItemGroup>
+  <Import Project="../../GameLibraries.props" />
+  <!-- Games kept in a repository of their own, if the build names one. -->
+  <Import Project="../../PrivateGames.props" />
+</Project>

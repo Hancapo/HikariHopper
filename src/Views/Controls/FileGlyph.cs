@@ -27,7 +27,7 @@ public class FileGlyph : Control
         AvaloniaProperty.Register<FileGlyph, bool>(nameof(Selected));
 
     // Backend kind -> (Lucide name, family)
-    private static readonly Dictionary<string, (string Icon, string Family)> ByFileKind = new()
+    internal static readonly Dictionary<string, (string Icon, string Family)> ByFileKind = new()
     {
         ["RPF Package"] = ("package", "container"),
         ["Application"] = ("app-window", "code"),

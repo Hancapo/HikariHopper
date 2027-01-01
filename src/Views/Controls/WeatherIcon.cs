@@ -63,6 +63,9 @@ internal sealed class WeatherIcon : Control
         set => SetValue(IconNameProperty, value);
     }
 
+    /// <summary>Every weather there's a picture of.</summary>
+    internal static IEnumerable<string> Names => Pictures.Keys;
+
     /// <summary>Whether there's a picture of this name.</summary>
     internal static bool Has(string name) => Pictures.ContainsKey(name);
 
