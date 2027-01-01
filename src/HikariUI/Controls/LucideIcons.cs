@@ -20,7 +20,7 @@ public static class LucideIcons
     // What the Asset Browser marks its kinds of object with: hundreds, so read from a file the first time one's drawn.
     private static readonly Lazy<Dictionary<string, string[]>> Objects = new(() =>
     {
-        using Stream file = typeof(LucideIcons).Assembly.GetManifestResourceStream("HikariHopper.object-icons.txt")!;
+        using Stream file = typeof(LucideIcons).Assembly.GetManifestResourceStream("HikariUI.object-icons.txt")!;
         using var reader = new StreamReader(file);
         var icons = new Dictionary<string, string[]>(StringComparer.Ordinal);
         while (reader.ReadLine() is { } line)

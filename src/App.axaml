@@ -1,9 +1,9 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:HikariHopper.Views.Controls"
              x:Class="HikariHopper.App"
              RequestedThemeVariant="Dark">
-  <!-- Fluent is only the base for controls nobody has ported yet; every HikariHopper control
-       below replaces its template entirely with the QML one. -->
+  <!-- Fluent is only the base; HikariUI's theme, below, replaces the template of each of the app's controls entirely. -->
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://HikariHopper/Views/Textures/TextureDialogStyles.axaml" />
@@ -11,31 +11,15 @@
     <Style Selector=":is(Window)">
       <Setter Property="Icon" Value="/Assets/Branding/HikariHopper.ico" />
     </Style>
+    <!-- The app icon's small design (no eye, no far ear), at 64px for high-DPI screens. -->
+    <Style Selector="c|WindowTitleBar">
+      <Setter Property="EmblemSource" Value="avares://HikariHopper/Assets/Branding/emblem.png" />
+    </Style>
   </Application.Styles>
   <Application.Resources>
     <ResourceDictionary>
-      <!-- Windows that draw their own title bar over the native frame (ExtendClientAreaToDecorationsHint) use this
-           as their WindowDecorationsTheme: Avalonia draws none of its own decorations over theirs. -->
-      <ControlTheme x:Key="NoDrawnDecorations" TargetType="WindowDrawnDecorations">
-        <Setter Property="Template">
-          <WindowDrawnDecorationsTemplate>
-            <WindowDrawnDecorationsContent />
-          </WindowDrawnDecorationsTemplate>
-        </Setter>
-      </ControlTheme>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceInclude Source="avares://HikariHopper/Views/Controls/FlatTextField.axaml" />
-        <ResourceInclude Source="avares://HikariHopper/Views/Controls/ChromeToolButton.axaml" />
-        <ResourceInclude Source="avares://HikariHopper/Views/Controls/WindowControlButton.axaml" />
-        <ResourceInclude Source="avares://HikariHopper/Views/Controls/MenuBarButton.axaml" />
-        <ResourceInclude Source="avares://HikariHopper/Views/Controls/SquareCheckBox.axaml" />
-        <ResourceInclude Source="avares://HikariHopper/Views/Controls/FlatComboBox.axaml" />
-        <ResourceInclude Source="avares://HikariHopper/Views/Controls/QuietScrollBar.axaml" />
-        <ResourceInclude Source="avares://HikariHopper/Views/Controls/RetroMenu.axaml" />
-        <ResourceInclude Source="avares://HikariHopper/Views/Controls/RetroMenuSection.axaml" />
-        <ResourceInclude Source="avares://HikariHopper/Views/Controls/RetroMenuSeparator.axaml" />
-        <ResourceInclude Source="avares://HikariHopper/Views/Controls/SplitViewHandle.axaml" />
-        <ResourceInclude Source="avares://HikariHopper/Views/ModalSheet.axaml" />
+        <ResourceInclude Source="avares://HikariUI/HikariTheme.axaml" />
         <ResourceInclude Source="avares://HikariHopper/Views/Textures/TextureToolDialog.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>

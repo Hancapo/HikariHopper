@@ -18,7 +18,7 @@ public static class Theme
     // Every grey below is derived from the navy's hue; none of them is neutral.
 
     // Surfaces, darkest to lightest.
-    public static IImmutableSolidColorBrush WindowBg { get; } = Hex(Rendering.ThemeColours.WindowBg);      // the base the panels float on, a step below them
+    public static IImmutableSolidColorBrush WindowBg { get; } = Hex(ThemeColours.WindowBg);      // the base the panels float on, a step below them
     public static IImmutableSolidColorBrush RailPatternInk { get; } = Hex("#202235"); // the start page's railway pattern, just above the base
 
     /// <summary>A soft clearing in the railway pattern, so none of it runs under what stands over it.</summary>
@@ -31,13 +31,13 @@ public static class Theme
             new GradientStop(Color.Parse("#00121322"), 1),
         },
     }.ToImmutable();
-    public static IImmutableSolidColorBrush WindowChrome { get; } = Hex(Rendering.ThemeColours.WindowChrome);  // hard seams and sunken wells
+    public static IImmutableSolidColorBrush WindowChrome { get; } = Hex(ThemeColours.WindowChrome);  // hard seams and sunken wells
     public static IImmutableSolidColorBrush AppBg { get; } = Hex("#1E1F30");         // the list canvas
     public static IImmutableSolidColorBrush PanelBg { get; } = Hex("#1E1F30");
     public static IImmutableSolidColorBrush TabActive { get; } = Hex("#1E1F30");     // active tab merges into the canvas
     public static IImmutableSolidColorBrush TabStripBg { get; } = Hex("#121322");    // the strip the tabs hang from: the base, so tabs stand out
     public static IImmutableSolidColorBrush ListHeaderBg { get; } = Hex("#2A2C44");  // column titles over the list canvas, a step above it
-    public static IImmutableSolidColorBrush ChromeBg { get; } = Hex(Rendering.ThemeColours.ChromeBg);      // menu, toolbars, headers, status
+    public static IImmutableSolidColorBrush ChromeBg { get; } = Hex(ThemeColours.ChromeBg);      // menu, toolbars, headers, status
     public static IImmutableSolidColorBrush SidebarBg { get; } = Hex("#2C2D43");
     public static IImmutableSolidColorBrush NavigationBg { get; } = Hex("#2C2D43");
     public static IImmutableSolidColorBrush InsetBg { get; } = Hex("#161623");       // sunken fields, below the chrome and the list alike
@@ -49,20 +49,20 @@ public static class Theme
     // Lines. BorderHard is the dark seam every panel sits behind, Border is the
     // visible rule, Guide is the dotted tree guide.
     public static IImmutableSolidColorBrush BorderHard { get; } = Hex("#1B1C2C");
-    public static IImmutableSolidColorBrush Border { get; } = Hex(Rendering.ThemeColours.Border);
+    public static IImmutableSolidColorBrush Border { get; } = Hex(ThemeColours.Border);
     public static IImmutableSolidColorBrush BorderSoft { get; } = Hex("#33354C");
     public static IImmutableSolidColorBrush Guide { get; } = Hex("#4A4C68");
     public static IImmutableSolidColorBrush Bevel { get; } = Rgba(1, 0.984, 1, 0.07);  // 1px highlight on a top edge
 
     // Ink.
     public static IImmutableSolidColorBrush Text { get; } = Hex("#FFFBFF");
-    public static IImmutableSolidColorBrush TextRow { get; } = Hex(Rendering.ThemeColours.TextRow);       // unselected row text
+    public static IImmutableSolidColorBrush TextRow { get; } = Hex(ThemeColours.TextRow);       // unselected row text
     public static IImmutableSolidColorBrush TextDim { get; } = Hex("#A8AABF");       // 4.5:1 on every surface, hovered buttons included
-    public static IImmutableSolidColorBrush TextFaint { get; } = Hex(Rendering.ThemeColours.TextFaint);     // 4.5:1 on the list, fields, chrome and hovered rows
+    public static IImmutableSolidColorBrush TextFaint { get; } = Hex(ThemeColours.TextFaint);     // 4.5:1 on the list, fields, chrome and hovered rows
 
     // Blue: what a package is, plus the piping on the window frame and the
     // active tab. Deliberately never the selection.
-    public static IImmutableSolidColorBrush Accent { get; } = Hex(Rendering.ThemeColours.Accent);     // 3:1 as a mark on raised and hovered chrome
+    public static IImmutableSolidColorBrush Accent { get; } = Hex(ThemeColours.Accent);     // 3:1 as a mark on raised and hovered chrome
     public static IImmutableSolidColorBrush BorderAccent { get; } = Hex("#5E8BD0");
     public static IImmutableSolidColorBrush AccentWash { get; } = Rgba(0.369, 0.545, 0.816, 0.30);
     public static IImmutableSolidColorBrush AccentMuted { get; } = Rgba(0.369, 0.545, 0.816, 0.55);
@@ -97,8 +97,8 @@ public static class Theme
     // blue is the only state colour ever painted on an icon and it must stay
     // unmistakable. All clear 4.8:1 on both the list canvas and the sidebar.
     public static IImmutableSolidColorBrush InkCode { get; } = Hex("#C98C79");   // exe, dll, asi   — hue 14
-    public static IImmutableSolidColorBrush InkAsset { get; } = Hex(Rendering.ThemeColours.InkAsset);  // textures, models, audio, maps — hue 141
-    public static IImmutableSolidColorBrush InkData { get; } = Hex(Rendering.ThemeColours.InkData);   // metadata, xml, text — hue 303
+    public static IImmutableSolidColorBrush InkAsset { get; } = Hex(ThemeColours.InkAsset);  // textures, models, audio, maps — hue 141
+    public static IImmutableSolidColorBrush InkData { get; } = Hex(ThemeColours.InkData);   // metadata, xml, text — hue 303
 
     // The files of a project, each kind its own: they're told apart in one list, where the others above would be one.
     public static IImmutableSolidColorBrush InkMap { get; } = Hex("#9AD27E");
@@ -110,17 +110,17 @@ public static class Theme
     public static IImmutableSolidColorBrush InkLight { get; } = Hex("#E8D88A");
 
     // Brass: the app emblem, and search matches.
-    public static IImmutableSolidColorBrush Brass { get; } = Hex(Rendering.ThemeColours.Brass);
+    public static IImmutableSolidColorBrush Brass { get; } = Hex(ThemeColours.Brass);
     public static IImmutableSolidColorBrush BrassOnSelection { get; } = Hex("#A26207");
 
     // Kept for archive-parsing failures surfaced in the status bar. Outside the
     // character palette on purpose — nothing else in the UI should be red.
-    public static IImmutableSolidColorBrush Error { get; } = Hex(Rendering.ThemeColours.Error);
+    public static IImmutableSolidColorBrush Error { get; } = Hex(ThemeColours.Error);
     public static IImmutableSolidColorBrush Warning { get; } = Hex("#E0A458");   // something to fix, not a failure
-    public static IImmutableSolidColorBrush Ok { get; } = Hex(Rendering.ThemeColours.Ok);        // a check that passed
+    public static IImmutableSolidColorBrush Ok { get; } = Hex(ThemeColours.Ok);        // a check that passed
 
-    public static FontFamily UiFont { get; } = new("avares://HikariHopper/Assets/Fonts#Archivo");
-    public static FontFamily MonoFont { get; } = new("avares://HikariHopper/Assets/Fonts#Space Mono");
+    public static FontFamily UiFont { get; } = new("avares://HikariUI/Assets/Fonts#Archivo");
+    public static FontFamily MonoFont { get; } = new("avares://HikariUI/Assets/Fonts#Space Mono");
 
     /// <summary>A file's name with no room for it: cut in the middle, as names that start alike differ at their ends.</summary>
     public static TextTrimming NameTrimming { get; } = TextTrimming.PrefixCharacterEllipsis;

@@ -588,8 +588,8 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             // Its menu opens the map, folded.
             renderer.PickWorld(Pick(3));
             world.OpenMenu(new WorldPlacement("prop_bin", "area", null, null, default), new Avalonia.Point(10, 10), Pick(3));
-            PartsPanel.MenuRowItem[] items = [];
-            TestWait.Until(() => (items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()]).Length > 0, "the menu's rows");
+            MenuRowItem[] items = [];
+            TestWait.Until(() => (items = [.. world.Menu!.GetVisualDescendants().OfType<MenuRowItem>()]).Length > 0, "the menu's rows");
             Assert.Equal("Open model, Edit YMAP, Duplicate, Delete, Copy, Show in Files", string.Join(", ", items.Select(item => item.Text)));
             items.Single(item => item.Text == "Edit YMAP").Trigger();
             TestWait.Pump(50);
@@ -637,8 +637,8 @@ public sealed partial class MapEditingTests : ExplorerTestBase
                 maps.Close(open);
             Dialogs.OpenFiles.Enqueue([file]);
             world.MapsPanel.ProjectButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            PartsPanel.MenuRowItem[] adds = [];
-            TestWait.Until(() => (adds = [.. world.MapsPanel.ProjectMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()]).Length > 0, "the menu's rows");
+            MenuRowItem[] adds = [];
+            TestWait.Until(() => (adds = [.. world.MapsPanel.ProjectMenu!.GetVisualDescendants().OfType<MenuRowItem>()]).Length > 0, "the menu's rows");
             Assert.Equal([("New project…", true), ("Open project…", true), ("Open recent", false), ("New file", true), ("Open files…", true), ("Save all", false), ("Save to folder…", false), ("Close all", false)], adds.Select(item => (item.Text, item.IsEnabled)));
             adds[4].Trigger();
             TestWait.Until(() => maps.Maps.Count == 1, "the map opened");
@@ -1604,12 +1604,12 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             // Saved from the project's menu, to a folder picked there: closed, nothing is.
             Assert.True(world.MapsPanel.Dotted);
             Assert.False(status.MapsText.IsVisible);
-            PartsPanel.MenuRowItem Row(string text)
+            MenuRowItem Row(string text)
             {
                 if (world.MapsPanel.ProjectMenu is null)
                     Press(world.MapsPanel.ProjectButton);
-                PartsPanel.MenuRowItem? row = null;
-                TestWait.Until(() => (row = world.MapsPanel.ProjectMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().FirstOrDefault(item => item.Text == text)) is not null, text);
+                MenuRowItem? row = null;
+                TestWait.Until(() => (row = world.MapsPanel.ProjectMenu!.GetVisualDescendants().OfType<MenuRowItem>().FirstOrDefault(item => item.Text == text)) is not null, text);
                 return row!;
             }
             Assert.Equal((true, "1 changed"), (Row("Save all").IsEnabled, Row("Save all").Shortcut));
@@ -1815,8 +1815,8 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             Click(placed[0]);
             Click(placed[3], KeyModifiers.Control);
             world.OpenMenu(new Avalonia.Point(10, 10));
-            PartsPanel.MenuRowItem[] items = [];
-            TestWait.Until(() => (items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()]).Length > 0, "the menu's rows");
+            MenuRowItem[] items = [];
+            TestWait.Until(() => (items = [.. world.Menu!.GetVisualDescendants().OfType<MenuRowItem>()]).Length > 0, "the menu's rows");
             Assert.Equal("Duplicate, Delete, Copy names", string.Join(", ", items.Select(item => item.Text)));
             Assert.Contains("in 2 maps", world.Menu!.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
             items[1].Trigger();

@@ -49,7 +49,7 @@ internal sealed class NamesField : StackPanel
 
     private Panel Field(int at)
     {
-        KeptTextField field = InspectorParts.Kept(label, InspectorParts.NameWrong);
+        KeptTextField field = InspectorParts.Kept(label, MapParts.NameWrong);
         field.PlaceholderText = "Add…";
         field.TrailingSpace = 18;
         field.Edited += name =>

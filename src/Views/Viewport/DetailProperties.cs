@@ -34,7 +34,7 @@ internal abstract class DetailProperties : UserControl
         DockPanel.SetDock(Copy, Dock.Right);
         DockPanel.SetDock(Icon, Dock.Left);
         rows.Children.Add(new DockPanel { Height = 24, Children = { Icon, Copy, name } });
-        var scroller = TreePanel.Quiet(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = rows });
+        var scroller = QuietScrollBar.In(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = rows });
         SmoothScrolling.Attach(scroller);
         body = scroller;
         none = new TextBlock

@@ -188,15 +188,15 @@ public sealed class PartsPanelTests
             TestWait.Pump(100);
             panel.Select(panel.Rows[1].Node);
             panel.Select(panel.Rows[2].Node, KeyModifiers.Control);
-            Views.PartsPanel.MenuRowItem Item(string text)
+            Views.Controls.MenuRowItem Item(string text)
             {
                 panel.OpenMenu(panel, new Point(20, 40));
                 Assert.NotNull(panel.Menu);
-                return panel.Menu.GetVisualDescendants().OfType<Views.PartsPanel.MenuRowItem>().Single(item => item.Text == text);
+                return panel.Menu.GetVisualDescendants().OfType<Views.Controls.MenuRowItem>().Single(item => item.Text == text);
             }
             panel.OpenMenu(panel, new Point(20, 40));
             Assert.Equal(["Show only", "Hide", "Show all", "Frame", "Copy names"],
-                panel.Menu!.GetVisualDescendants().OfType<Views.PartsPanel.MenuRowItem>().Select(item => item.Text));
+                panel.Menu!.GetVisualDescendants().OfType<Views.Controls.MenuRowItem>().Select(item => item.Text));
 
             Item("Hide").Trigger();
             Assert.Null(panel.Menu);

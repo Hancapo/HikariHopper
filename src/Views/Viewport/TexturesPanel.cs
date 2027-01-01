@@ -64,7 +64,7 @@ internal sealed class TexturesPanel : UserControl
             ItemTemplate = new FuncDataTemplate<TextureItem>((_, _) => new TextureRow(), supportsRecycling: true),
         };
         AutomationProperties.SetName(list, "Textures");
-        var scroller = TreePanel.Quiet(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = list });
+        var scroller = QuietScrollBar.In(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = list });
         SmoothScrolling.Attach(scroller);
         Properties = new TextureProperties(textures);
         split = new PropertiesSplit(tools, new Panel { Children = { scroller, none } }, Properties, Height);
@@ -245,7 +245,7 @@ internal sealed class TexturesPanel : UserControl
         var items = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = 220 };
         void Item(string icon, string text, string shortcut, Action action, bool enabled)
         {
-            var row = new PartsPanel.MenuRowItem(icon, text, shortcut) { IsEnabled = enabled };
+            var row = new MenuRowItem(icon, text, shortcut) { IsEnabled = enabled };
             row.Triggered += () =>
             {
                 menu?.Close();

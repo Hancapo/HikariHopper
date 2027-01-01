@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using HikariHopper.Core;
 using HikariHopper.Views.Controls;
 using static HikariHopper.Views.InspectorParts;
+using static HikariHopper.Views.MapParts;
 
 namespace HikariHopper.Views;
 

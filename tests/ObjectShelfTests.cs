@@ -644,7 +644,7 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         window.MouseDown(At(bench), MouseButton.Right);
         window.MouseUp(At(bench), MouseButton.Right);
         TestWait.Pump(50);
-        List<PartsPanel.MenuRowItem> items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
+        List<MenuRowItem> items = [.. world.Menu!.GetVisualDescendants().OfType<MenuRowItem>()];
         Assert.Equal(["Open model", "Show model in Files", "Add to favourites", "Copy name"], items.Select(item => item.Text));
         Assert.All(items, item => Assert.True(item.IsEnabled));
         items[3].Trigger();
@@ -653,7 +653,7 @@ public sealed class ObjectShelfTests : ExplorerTestBase
         TestWait.Until(() => shelf.PictureOf(broken.Item!).None, "the picture it can't have", 20_000);
         shelf.OpenMenu(broken.Item!, new Point(10, 10));
         TestWait.Pump(50);
-        items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
+        items = [.. world.Menu!.GetVisualDescendants().OfType<MenuRowItem>()];
         Assert.Equal([false, false, true, true], items.Select(item => item.IsEnabled));
         window.Close();
     }

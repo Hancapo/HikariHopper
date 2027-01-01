@@ -19,6 +19,8 @@ internal static class LayoutPage
             Row("Title and Detail", "The line under the title says what the setting does, or what it holds now", new OnOffSwitch { IsOn = true })),
         new([typeof(SettingsGroupRow)], "A page's name in a sidebar: the one chosen is raised.",
             Wide(Groups())),
+        new([typeof(SettingsPanelHeader)], "A panel's name, in a strip over it.",
+            Wide(new SettingsPanelHeader { Label = "FOLDERS" })),
         new([typeof(InspectorFold), typeof(InspectorParts)], "A section that folds, and the labelled rows the Inspector's sheets are made of.",
             Wide(Inspector())),
         new([typeof(SplitViewHandle)], "The line between two panels, dragged to share the room out. Its line is a pixel, what takes the pointer eight.",

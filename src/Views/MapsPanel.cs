@@ -239,7 +239,7 @@ internal sealed class MapsPanel : Border
     internal bool Dotted => unsaved.IsVisible;
 
     /// <summary>The last projects, a click from opening while there's none; empty with none to offer.</summary>
-    internal IReadOnlyList<PartsPanel.MenuRowItem> Recent => none.IsVisible ? [.. none.Children.OfType<PartsPanel.MenuRowItem>().Where(row => row.IsVisible)] : [];
+    internal IReadOnlyList<MenuRowItem> Recent => none.IsVisible ? [.. none.Children.OfType<MenuRowItem>().Where(row => row.IsVisible)] : [];
 
     /// <summary>The maps' and their objects' lines shown, from the top.</summary>
     internal IReadOnlyList<MapLine> Lines => [.. lines.OfType<MapLine>()];
@@ -475,13 +475,13 @@ internal sealed class MapsPanel : Border
                 // Beside another of its name, the folder it's in too.
                 string name = Project.NameOf(folder);
                 bool twin = folders.Count(other => Project.NameOf(other) == name) > 1;
-                var row = new PartsPanel.MenuRowItem("package", name, twin ? System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(folder)) ?? "" : "");
+                var row = new MenuRowItem("package", name, twin ? System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(folder)) ?? "" : "");
                 ThemedToolTip.Set(row, folder);
                 row.Triggered += () => ProjectRequested?.Invoke(folder);
                 none.Children.Add(row);
             }
         }
-        foreach (PartsPanel.MenuRowItem row in none.Children.OfType<PartsPanel.MenuRowItem>())
+        foreach (MenuRowItem row in none.Children.OfType<MenuRowItem>())
             row.IsVisible = row.Text.Contains(filter, StringComparison.OrdinalIgnoreCase);
         if (none.Children is [TextBlock heading, ..])
             heading.IsVisible = Recent.Count > 0;
@@ -861,14 +861,14 @@ internal sealed class MapsPanel : Border
 
         void Submenu(string icon, string text, Func<Control> body, bool can = true)
         {
-            var row = new PartsPanel.MenuRowItem(icon, text, "", opens: true) { IsEnabled = can };
+            var row = new MenuRowItem(icon, text, "", opens: true) { IsEnabled = can };
             rows.Children.Add(row);
             DropdownWindow.Cascade(rows, row, body);
         }
 
         void Row(string icon, string text, Action action, string note = "", bool can = true, StackPanel? into = null, IBrush? ink = null)
         {
-            var row = new PartsPanel.MenuRowItem(icon, text, note, ink: ink) { IsEnabled = can };
+            var row = new MenuRowItem(icon, text, note, ink: ink) { IsEnabled = can };
             row.Triggered += () =>
             {
                 ProjectMenu?.Close();

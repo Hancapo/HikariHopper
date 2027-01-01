@@ -529,7 +529,7 @@ internal sealed partial class WorldView : UserControl
         // One with rows of its own, beside it.
         public void Submenu(string icon, string text, Action<MenuItems> fill, bool enabled = true)
         {
-            var row = new PartsPanel.MenuRowItem(icon, text, "", opens: true) { IsEnabled = enabled };
+            var row = new MenuRowItem(icon, text, "", opens: true) { IsEnabled = enabled };
             rows.Children.Add(row);
             DropdownWindow.Cascade(rows, row, () =>
             {
@@ -541,7 +541,7 @@ internal sealed partial class WorldView : UserControl
 
         public void Item(string icon, string text, Action action, bool enabled = true, string key = "", Avalonia.Media.IBrush? ink = null)
         {
-            var row = new PartsPanel.MenuRowItem(icon, text, key, ink: ink) { IsEnabled = enabled };
+            var row = new MenuRowItem(icon, text, key, ink: ink) { IsEnabled = enabled };
             row.Triggered += () =>
             {
                 close();

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 
 namespace HikariHopper.Views.Controls;
 
@@ -41,6 +42,10 @@ public partial class WindowTitleBar : UserControl
     /// <summary>Content placed right after the emblem, such as a menu bar.</summary>
     public static readonly StyledProperty<object?> LeadingContentProperty =
         AvaloniaProperty.Register<WindowTitleBar, object?>(nameof(LeadingContent));
+
+    /// <summary>The app's emblem; the app's styles set it for every bar.</summary>
+    public static readonly StyledProperty<IImage?> EmblemSourceProperty =
+        AvaloniaProperty.Register<WindowTitleBar, IImage?>(nameof(EmblemSource));
 
     /// <summary>12 for the compact bars; the explorer's taller row wears a 16px emblem with rounded corners.</summary>
     public static readonly StyledProperty<double> EmblemSizeProperty =
@@ -112,6 +117,12 @@ public partial class WindowTitleBar : UserControl
     {
         get => GetValue(LeadingContentProperty);
         set => SetValue(LeadingContentProperty, value);
+    }
+
+    public IImage? EmblemSource
+    {
+        get => GetValue(EmblemSourceProperty);
+        set => SetValue(EmblemSourceProperty, value);
     }
 
     public double EmblemSize
