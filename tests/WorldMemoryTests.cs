@@ -454,6 +454,9 @@ public sealed class WorldMemoryTests
 
         public override GameModule Module => GameCatalog.Modules[0];
 
+        // Map 9 is there by day.
+        public override IReadOnlySet<uint> ClosedMaps(int hour, string? weather) => new HashSet<uint>(hour is >= 6 and < 20 ? [] : [9u]);
+
         public override WorldAsset LoadAsset(WorldAssetKey key)
         {
             Reads.AddOrUpdate(key, 1, (_, count) => count + 1);
@@ -514,6 +517,42 @@ public sealed class WorldMemoryTests
             Go(here);
             Frames(() => renderer.IsWorldReady(near.Asset), "the model here again");
             Assert.Equal(2, index.Reads[near.Asset]);
+            renderer.Dispose();
+            target.Destroy();
+        }
+    }
+
+    [Fact]
+    public void A_map_there_by_day_is_neither_read_nor_drawn_at_night_unless_the_user_has_it_open()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            var (renderer, target, view) = Scene(gpu);
+            WorldLodNode street = new(new WorldEntityId(1, 0), null, new WorldAssetKey(1, 2), Matrix4x4.Identity, Vector3.Zero, 1, 100, 0, 0),
+                stall = new(new WorldEntityId(9, 0), null, new WorldAssetKey(2, 2), Matrix4x4.CreateTranslation(1, 0, 0), Vector3.UnitX, 1, 100, 0, 0);
+            var index = new TwoPlaces(new WorldLodGraph([street, stall]));
+            using var streamer = new WorldStreamer(index);
+            renderer.Camera.Place(new Vector3(0, -5, 1), -MathF.PI / 2, 0);
+            void At(float hour, int drawn, string what)
+            {
+                var clock = Stopwatch.StartNew();
+                while (!renderer.IsWorldReady(street.Asset) || renderer.WorldDrawnCount != drawn)
+                {
+                    Assert.True(clock.Elapsed < TimeSpan.FromSeconds(20), $"{renderer.WorldDrawnCount} drawn, not {drawn}: {what}.");
+                    streamer.Update(renderer, .1f, hour);
+                    renderer.RenderTo(view);
+                    Thread.Sleep(2);
+                }
+            }
+            At(23, 1, "the street alone at night");
+            Assert.False(index.Reads.ContainsKey(stall.Asset));
+            At(13, 2, "the stall too by day");
+            At(23, 1, "gone again at night");
+            streamer.SetPlaced([], null, open: new HashSet<uint> { 9 });
+            At(23, 2, "its map open at night");
+            streamer.SetPlaced([], null);
+            At(23, 1, "and closed");
             renderer.Dispose();
             target.Destroy();
         }

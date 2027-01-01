@@ -1,4 +1,7 @@
 using System.Numerics;
+using CommonFury.Hashing;
+using FiveFury.Ymf;
+using HikariHopper.Games.Gta5.World;
 using HikariHopper.Rendering.World;
 
 namespace HikariHopper.Tests;
@@ -29,6 +32,45 @@ public sealed class WorldTimeFilterTests
         Assert.DoesNotContain(graph.Plan(Vector3.Zero, keys => keys.Count(), 100, active: n => WorldTimeFilter.ActiveAt(n, 12)), id => id == root.Id);
         Assert.Contains(root.Id, graph.Plan(Vector3.Zero, keys => keys.Count(), 100, active: n => WorldTimeFilter.ActiveAt(n, 22)));
         Assert.True(WorldTimeFilter.ActiveAt(day, 3));
+    }
+
+    [Fact]
+    public void A_map_the_game_hasn_t_now_is_gone_whole_even_in_view_and_what_the_user_places_stays()
+    {
+        WorldLodNode stall = Node(1, 0, null), lamp = Node(1, 1, null, 0, Night), street = Node(2, 0, null), own = Node(1, 2, null) with { Placed = true };
+        var graph = new WorldLodGraph([stall, lamp, street, own]);
+        var filter = new WorldTimeFilter { Hour = 23, InView = (_, _) => true };
+        WorldEntityId[] Shown()
+        {
+            filter.BeginSelection();
+            return [.. graph.Select(Vector3.Zero, _ => true, active: filter.IsActive).Coverage.Select(node => node.Id).Order(Comparer<WorldEntityId>.Create((a, b) => (a.Map, a.Index).CompareTo((b.Map, b.Index))))];
+        }
+        Assert.Equal([stall.Id, lamp.Id, own.Id, street.Id], Shown());
+        filter.Closed = new HashSet<uint> { 1 };
+        Assert.Equal([own.Id, street.Id], Shown());
+        Assert.False(filter.HasPendingSwitches);
+        Assert.False(WorldTimeFilter.ActiveAt(stall, 23, filter.Closed));
+        Assert.True(WorldTimeFilter.ActiveAt(own, 23, filter.Closed));
+        Assert.True(WorldTimeFilter.ActiveAt(street, 23, filter.Closed));
+    }
+
+    [Theory]
+    // A stall by day, in dry weathers; one by day whatever the weather; a tent for the rain at any hour.
+    [InlineData(MapDataGroupFlags.TimeDependent | MapDataGroupFlags.WeatherDependent, 0x0FFFC0u, 12, "CLEAR", true)]
+    [InlineData(MapDataGroupFlags.TimeDependent | MapDataGroupFlags.WeatherDependent, 0x0FFFC0u, 12, "RAIN", false)]
+    [InlineData(MapDataGroupFlags.TimeDependent | MapDataGroupFlags.WeatherDependent, 0x0FFFC0u, 23, "CLEAR", false)]
+    [InlineData(MapDataGroupFlags.TimeDependent, 0x0FFFC0u, 6, "RAIN", true)]
+    [InlineData(MapDataGroupFlags.TimeDependent, 0x0FFFC0u, 5, "CLEAR", false)]
+    [InlineData(MapDataGroupFlags.WeatherDependent, 0u, 3, "CLEAR", true)]
+    [InlineData(MapDataGroupFlags.WeatherDependent, 0u, 3, "RAIN", false)]
+    public void A_manifest_s_maps_are_there_at_their_hours_and_in_their_weathers(MapDataGroupFlags flags, uint hours, int hour, string weather, bool there)
+    {
+        var group = new MapDataGroup { Flags = flags, HoursOnOff = hours, WeatherTypes = { new Hash32("clear"), new Hash32("clouds") } };
+        WorldMapSchedule schedule = GtaWorldCatalog.ScheduleOf(group)!;
+        uint now = new Hash32(weather.ToLowerInvariant()).Value;
+        Assert.Equal(there, schedule.OpenAt(hour, now));
+        Assert.Equal(there ? [] : [7u], WorldMapSchedule.Closed(new Dictionary<uint, WorldMapSchedule> { [7] = schedule }, hour, now));
+        Assert.Null(GtaWorldCatalog.ScheduleOf(new MapDataGroup { HoursOnOff = hours }));
     }
 
     [Fact]

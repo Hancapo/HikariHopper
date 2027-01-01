@@ -36,11 +36,11 @@ internal sealed class WorldStreamingBudget(long limit)
     /// Run on a snapshot only: it reads nothing the loader changes.
     /// </summary>
     internal WorldPlan Plan(WorldLodGraph graph, System.Numerics.Vector3 eye, Func<WorldAssetKey, bool> unavailable,
-        int? hour = null)
+        int? hour = null, IReadOnlySet<uint>? closed = null)
     {
         // Each asset's cost, kept as a running total over the cut while it's refined (RedFury's per-asset Plan): pricing
         // the whole cut at every step allocated most of what the world allocated while flying.
-        return graph.Plan(eye, cut ??= new WorldCutCost(Cost), Target, unavailable, hour is { } h ? node => WorldTimeFilter.ActiveAt(node, h) : null);
+        return graph.Plan(eye, cut ??= new WorldCutCost(Cost), Target, unavailable, hour is { } h ? node => WorldTimeFilter.ActiveAt(node, h, closed) : null);
     }
 
     /// <summary>

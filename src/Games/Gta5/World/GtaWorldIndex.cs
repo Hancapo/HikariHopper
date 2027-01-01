@@ -7,6 +7,7 @@ using CommonFury.Hashing;
 using FiveFury.Numerics;
 using FiveFury.Resources;
 using FiveFury.Ymap;
+using FiveFury.Ymf;
 using FiveFury.Textures;
 using FiveFury.Ydd;
 using FiveFury.Ydr;
@@ -35,13 +36,15 @@ internal sealed class GtaWorldIndex : WorldIndex
     private GtaWorldIndex(string root, int mapCount, WorldLodGraph lod, GameInstallation game, Dictionary<WorldEntityId, Vector2> ambients,
         Dictionary<WorldEntityId, (int Set, int Entity)> interiorEntities, GtaWorldWater water, VisualSettings? visuals, GameClouds? clouds,
         Rendering.TimecycleZones? zones, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> scales, IReadOnlyList<WorldLevel> levels,
-        IReadOnlyList<WorldObject> objects, GtaInteriors? rooms, IReadOnlyDictionary<WorldAssetKey, WorldMovingObject> moving, string fingerprint, LoadedGame loaded)
+        IReadOnlyList<WorldObject> objects, GtaInteriors? rooms, IReadOnlyDictionary<WorldAssetKey, WorldMovingObject> moving,
+        IReadOnlyDictionary<uint, WorldMapSchedule> schedules, string fingerprint, LoadedGame loaded)
         : base(root, mapCount, lod)
     {
         (Game, this.ambients, this.interiorEntities, this.water, this.visuals, this.clouds, TimecycleZones, this.scales, Levels, Objects, this.rooms, this.moving, Fingerprint) =
             (game, ambients, interiorEntities, water, visuals, clouds, zones, scales, levels, objects, rooms, moving, fingerprint);
         gameRooms = rooms;
         this.loaded = loaded;
+        this.schedules = schedules;
         weathers = GameWeather.Read(loaded);
         Weathers = [.. weathers.Select(weather => weather.Weather)];
         foreach (WorldLodNode node in lod.Nodes)
@@ -56,6 +59,12 @@ internal sealed class GtaWorldIndex : WorldIndex
     public override IReadOnlyList<WorldWeather> Weathers { get; }
 
     public override WorldWeather? Weather => Weathers.FirstOrDefault(weather => string.Equals(weather.Id, GameClouds.Weather, StringComparison.OrdinalIgnoreCase));
+
+    // The maps the game has only at some hours or in some weathers, such as the beach's stalls by day.
+    private readonly IReadOnlyDictionary<uint, WorldMapSchedule> schedules;
+
+    public override IReadOnlySet<uint> ClosedMaps(int hour, string? weather) =>
+        WorldMapSchedule.Closed(schedules, hour, new Hash32((weather ?? GameClouds.Weather).ToLowerInvariant()).Value);
 
     /// <summary>What a weather gives the world, read from the game's files; null for one it hasn't.</summary>
     internal GtaWeather? LoadWeather(string id)
@@ -948,7 +957,7 @@ internal sealed class GtaWorldIndex : WorldIndex
     };
 
     /// <summary>HikariHopper's GTA V world cache format: change it whenever what's cached changes.</summary>
-    private const string CacheVersion = "hh-gta-world-26";
+    private const string CacheVersion = "hh-gta-world-27";
 
     /// <summary>How many levels' caches are kept for a game: the ones read or made last.</summary>
     internal const int CachedLevels = 3;
@@ -1013,7 +1022,7 @@ internal sealed class GtaWorldIndex : WorldIndex
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
                     GtaWorldCache.Write(cache, fingerprint, catalog.Value.Maps, catalog.Value.Nodes, catalog.Value.Ambients, catalog.Value.Interiors,
-                        catalog.Value.Boxes, catalog.Value.Scales, catalog.Value.Objects, catalog.Value.Rooms, catalog.Value.Moving);
+                        catalog.Value.Boxes, catalog.Value.Scales, catalog.Value.Objects, catalog.Value.Rooms, catalog.Value.Moving, catalog.Value.Schedules);
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
@@ -1026,7 +1035,8 @@ internal sealed class GtaWorldIndex : WorldIndex
             Rendering.TimecycleZones? zones = timecycle is null ? null : new Rendering.TimecycleZones(timecycle, catalog.Value.Boxes);
             return new GtaWorldIndex(root, catalog.Value.Maps, lod!, game, catalog.Value.Ambients, catalog.Value.Interiors, water, visuals, clouds, zones,
                 catalog.Value.Scales, GtaDlcLevels.From(GtaDlcLevels.LoadOrder(game)), catalog.Value.Objects,
-                timecycle is null ? null : new GtaInteriors(catalog.Value.Rooms.Shapes, catalog.Value.Rooms.Placed, timecycle, name => FloorOf(() => game.FileSystem.ResolveRegistered(new Hash32(name), GameFileType.Ybn)?.ReadStandalone())), catalog.Value.Moving, fingerprint, loaded);
+                timecycle is null ? null : new GtaInteriors(catalog.Value.Rooms.Shapes, catalog.Value.Rooms.Placed, timecycle, name => FloorOf(() => game.FileSystem.ResolveRegistered(new Hash32(name), GameFileType.Ybn)?.ReadStandalone())), catalog.Value.Moving,
+                catalog.Value.Schedules, fingerprint, loaded);
         }
         catch
         {
@@ -1064,7 +1074,8 @@ internal static class GtaWorldCatalog
 {
     public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, Vector2> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
         TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales, WorldObject[] Objects,
-        (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) Rooms, Dictionary<WorldAssetKey, WorldMovingObject> Moving)
+        (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) Rooms, Dictionary<WorldAssetKey, WorldMovingObject> Moving,
+        Dictionary<uint, WorldMapSchedule> Schedules)
         Load(GameFileSystem files, IReadOnlySet<Hash32> replaced, GameTimecycle? timecycle, Action<WorldProgress> report, CancellationToken cancellation)
     {
         var ambients = new Dictionary<WorldEntityId, Vector2>();
@@ -1188,7 +1199,31 @@ internal static class GtaWorldCatalog
         if (nodes.Count == 0)
             throw new InvalidDataException("No readable world placements were found in the game's maps.");
         return (read, [.. nodes], ambients, interiorEntities, [.. boxes], scales, Placeable(files, archetypes), ([.. shapes], [.. placedRooms]),
-            Moving(archetypes.Values));
+            Moving(archetypes.Values), Schedules(files, cancellation));
+    }
+
+    /// <summary>
+    /// The maps the game loads and lets go by itself as the hour and the weather change, as its manifests list them
+    /// (CMapDataGroup): their files say only scripts load them. The first manifest to list a map counts, as in the game.
+    /// </summary>
+    private static Dictionary<uint, WorldMapSchedule> Schedules(GameFileSystem files, CancellationToken cancellation)
+    {
+        var schedules = new Dictionary<uint, WorldMapSchedule>();
+        foreach ((_, Ymf? manifest) in Decoded([.. files.EnumerateFiles(GameFileType.Ymf)], data => Ymf.Read(data), cancellation))
+            foreach (MapDataGroup group in manifest?.MapDataGroups ?? [])
+                if (ScheduleOf(group) is { } schedule)
+                    schedules.TryAdd(group.Name.Value, schedule);
+        return schedules;
+    }
+
+    /// <summary>When a manifest's group of maps is there; null for one neither the hour nor the weather changes.</summary>
+    internal static WorldMapSchedule? ScheduleOf(MapDataGroup group)
+    {
+        bool timed = (group.Flags & MapDataGroupFlags.TimeDependent) != 0, weathered = (group.Flags & MapDataGroupFlags.WeatherDependent) != 0;
+        return timed || weathered
+            ? new WorldMapSchedule(timed ? group.HoursOnOff & WorldTimeFlags.AllHours : WorldTimeFlags.AllHours,
+                weathered ? [.. group.WeatherTypes.Select(weather => weather.Value)] : null)
+            : null;
     }
 
     /// <summary>The models of the archetypes the game animates by itself; the first's, where several have one.</summary>
@@ -1239,7 +1274,8 @@ internal static class GtaWorldCatalog
                 {
                     decoded[i] = read(files[start + i].ReadStandalone());
                 }
-                catch (Exception error) when (error is IOException or InvalidDataException or ArgumentException or NotSupportedException or OverflowException)
+                catch (Exception error) when (error is IOException or InvalidDataException or ArgumentException or NotSupportedException or OverflowException
+                    or InvalidOperationException)
                 {
                     decoded[i] = null;
                 }
@@ -1511,7 +1547,8 @@ internal static class GtaWorldCache
     public static void Write(string path, string fingerprint, int maps, IReadOnlyList<WorldLodNode> nodes, IReadOnlyDictionary<WorldEntityId, Vector2> ambients,
         IReadOnlyDictionary<WorldEntityId, (int Set, int Entity)> interiors, IReadOnlyList<TimecycleBox> boxes,
         IReadOnlyDictionary<WorldEntityId, (byte Natural, byte Artificial)> scales, IReadOnlyList<WorldObject> objects,
-        (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) rooms = default, IReadOnlyDictionary<WorldAssetKey, WorldMovingObject>? moving = null)
+        (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) rooms = default, IReadOnlyDictionary<WorldAssetKey, WorldMovingObject>? moving = null,
+        IReadOnlyDictionary<uint, WorldMapSchedule>? schedules = null)
     {
         string temporary = path + ".tmp";
         using (var writer = new BinaryWriter(File.Create(temporary)))
@@ -1673,6 +1710,16 @@ internal static class GtaWorldCache
                 writer.Write(own.Bones);
                 writer.Write(own.Textures);
             }
+            writer.Write(schedules?.Count ?? 0);
+            foreach (var (map, schedule) in schedules ?? new Dictionary<uint, WorldMapSchedule>())
+            {
+                writer.Write(map);
+                writer.Write(schedule.Hours);
+                // Less than none for one there in any weather.
+                writer.Write(schedule.Weathers?.Count ?? -1);
+                foreach (uint weather in schedule.Weathers ?? [])
+                    writer.Write(weather);
+            }
         }
         File.Move(temporary, path, overwrite: true);
     }
@@ -1699,7 +1746,8 @@ internal static class GtaWorldCache
     /// <summary>The cached index; null when there's none for the game as it is, or it can't be read.</summary>
     public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, Vector2> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
         TimecycleBox[] Boxes, Dictionary<WorldEntityId, (byte Natural, byte Artificial)> Scales, WorldObject[] Objects,
-        (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) Rooms, Dictionary<WorldAssetKey, WorldMovingObject> Moving)? Read(
+        (GtaInteriorShape[] Shapes, GtaPlacedInterior[] Placed) Rooms, Dictionary<WorldAssetKey, WorldMovingObject> Moving,
+        Dictionary<uint, WorldMapSchedule> Schedules)? Read(
         string path, string fingerprint)
     {
         try
@@ -1816,7 +1864,16 @@ internal static class GtaWorldCache
             var moving = new Dictionary<WorldAssetKey, WorldMovingObject>();
             for (int i = reader.ReadInt32(); i > 0; i--)
                 moving[ReadAsset(reader)] = new WorldMovingObject(reader.ReadUInt32(), reader.ReadUInt32(), reader.ReadBoolean(), reader.ReadBoolean());
-            return (maps, nodes, ambients, interiors, boxes, scales, objects, (shapes, placedInteriors), moving);
+            var schedules = new Dictionary<uint, WorldMapSchedule>();
+            for (int i = reader.ReadInt32(); i > 0; i--)
+            {
+                uint map = reader.ReadUInt32(), hours = reader.ReadUInt32();
+                uint[]? weathers = reader.ReadInt32() is >= 0 and var listed ? new uint[listed] : null;
+                for (int weather = 0; weather < weathers?.Length; weather++)
+                    weathers[weather] = reader.ReadUInt32();
+                schedules[map] = new WorldMapSchedule(hours, weathers);
+            }
+            return (maps, nodes, ambients, interiors, boxes, scales, objects, (shapes, placedInteriors), moving, schedules);
         }
         catch (Exception error) when (error is IOException or EndOfStreamException or UnauthorizedAccessException or ArgumentException or IndexOutOfRangeException)
         {

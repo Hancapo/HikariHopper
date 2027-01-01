@@ -45,6 +45,18 @@ public sealed class GtaWorldIndexTests : IDisposable
             int doubled = downtown.GroupBy(node => (node.Asset, Vector3.Round(node.Center * 8))).Sum(same => same.Count() - 1);
             Assert.True(downtown.Length > 1000 && doubled < downtown.Length / 100, $"{doubled} of {downtown.Length} placed twice");
             Assert.Contains(index.Lod.Nodes, node => index.NameOf(node.Id.Map) == "farmint");
+            // The maps its manifests give hours or weathers: a market hut open by day and shut by night, and the airport's
+            // in the rain.
+            Assert.Equal((false, true, true), Gone(12, null));
+            Assert.Equal((true, false, true), Gone(0, null));
+            Assert.Equal((false, true, false), Gone(12, "RAIN"));
+            (bool Open, bool Shut, bool Rain) Gone(int hour, string? weather)
+            {
+                IReadOnlySet<uint> closed = index.ClosedMaps(hour, weather);
+                Assert.All(closed, map => Assert.Contains(index.Lod.Nodes, node => node.Id.Map == map));
+                bool Has(string name) => closed.Contains(new CommonFury.Hashing.Hash32(name).Value);
+                return (Has("hut05_open"), Has("hut05_closed"), Has("ap1_04_rain"));
+            }
         }
         finally
         {
@@ -319,6 +331,9 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.Equal(index.Lod.Nodes[^1].Transform, cached.Lod.Nodes[^1].Transform);
             Assert.Equal(index.Lod.Nodes[^1].Parent, cached.Lod.Nodes[^1].Parent);
             Assert.Equal(index.Objects, cached.Objects);
+            Assert.NotEmpty(index.ClosedMaps(0, null));
+            Assert.Equal(index.ClosedMaps(0, null).Order(), cached.ClosedMaps(0, null).Order());
+            Assert.Equal(index.ClosedMaps(12, "RAIN").Order(), cached.ClosedMaps(12, "RAIN").Order());
             Assert.Equal(index.TimecycleZones!.ModifierBoxes, cached.TimecycleZones!.ModifierBoxes);
             TestContext.Current.SendDiagnosticMessage($"GTA world: {index.MapCount} maps, {index.Lod.Nodes.Count} placements, made in {made.Elapsed.TotalSeconds:0.0} s, read back in {read.Elapsed.TotalSeconds:0.0} s");
         }
