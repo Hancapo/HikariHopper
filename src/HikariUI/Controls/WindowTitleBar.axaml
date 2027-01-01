@@ -17,7 +17,7 @@
         <DockPanel Name="TitleRow" Margin="9,0,8,0">
           <!-- The app icon, from its small design (no eye, no far ear) at 64px for high-DPI screens. -->
           <Image Name="Emblem" DockPanel.Dock="Left" Width="12" Height="12" VerticalAlignment="Center"
-                 Source="avares://HikariHopper/Assets/Branding/emblem.png" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                 Source="{Binding EmblemSource, RelativeSource={RelativeSource AncestorType=c:WindowTitleBar}}" RenderOptions.BitmapInterpolationMode="HighQuality" />
           <!-- The menus take their own clicks, over the caption. -->
           <ContentPresenter Name="LeadingHost" DockPanel.Dock="Left" VerticalAlignment="Stretch"
                             WindowDecorationProperties.ElementRole="User"

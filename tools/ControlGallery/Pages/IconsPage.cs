@@ -87,7 +87,7 @@ internal static class IconsPage
                 Find();
         };
         Find();
-        ScrollViewer scroller = TreePanel.Quiet(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = list, Height = 300, Margin = new Thickness(0, 12, 0, 0) });
+        ScrollViewer scroller = QuietScrollBar.In(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = list, Height = 300, Margin = new Thickness(0, 12, 0, 0) });
         SmoothScrolling.Attach(scroller);
         // As many across as there's room for.
         scroller.SizeChanged += (_, e) =>

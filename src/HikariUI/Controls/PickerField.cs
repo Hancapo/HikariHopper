@@ -10,8 +10,8 @@ using Avalonia.Media.Immutable;
 
 namespace HikariHopper.Views.Controls;
 
-/// <summary>One of the things a <see cref="PickerField"/> lists.</summary>
-internal sealed record PickerOption(string Text, string? Icon = null);
+/// <summary>One of the things a <see cref="PickerField"/> lists: its name, its icon and that icon's colour, the rows' own for none.</summary>
+internal sealed record PickerOption(string Text, string? Icon = null, IBrush? Ink = null);
 
 /// <summary>
 /// A well with what's chosen, that opens the list to choose from in a window of its own (<see cref="DropdownWindow"/>),
@@ -176,7 +176,7 @@ internal sealed class PickerList : UserControl
             ItemsSource = shown, ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
             ItemTemplate = new FuncDataTemplate<PickerOption>((_, _) => new Row(this), supportsRecycling: true),
         };
-        var scroller = TreePanel.Quiet(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = list });
+        var scroller = QuietScrollBar.In(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = list });
         wheel = SmoothScrolling.Attach(scroller);
         var body = new DockPanel();
         if (options.Count > Few)
@@ -306,7 +306,7 @@ internal sealed class PickerList : UserControl
             bool chosen = option.Text == owner.chosen, pointed = ReferenceEquals(owner.at, option);
             icon.IsVisible = option.Icon is not null;
             icon.IconName = option.Icon ?? "";
-            icon.Stroke = chosen ? Ui.Theme.Text : ShapeProperties.Ink;
+            icon.Stroke = chosen ? Ui.Theme.Text : option.Ink ?? Ui.Theme.TextDim;
             text.Text = option.Text;
             text.Foreground = chosen || pointed ? Ui.Theme.Text : Ui.Theme.TextRow;
             Background = ChoiceRow.Fill(chosen, pointed);

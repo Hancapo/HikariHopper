@@ -845,7 +845,7 @@ internal sealed partial class WorldView
             chooser.Closed += (_, _) => chooser = null;
         void Row(string icon, string text, Action action)
         {
-            var row = new PartsPanel.MenuRowItem(icon, text, "");
+            var row = new MenuRowItem(icon, text, "");
             row.Triggered += () =>
             {
                 chooser?.Close();

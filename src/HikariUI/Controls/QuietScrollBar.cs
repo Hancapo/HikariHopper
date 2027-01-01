@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 
 namespace HikariHopper.Views.Controls;
 
@@ -71,6 +72,14 @@ public class QuietScrollBar : ScrollBar
     /// </summary>
     public static double Overlap(ScrollViewer viewer, double inset) =>
         viewer.Extent.Height > viewer.Viewport.Height ? Math.Max(0, Ui.Theme.ScrollbarWidth - inset) : 0;
+
+    /// <summary>Gives a scroller this bar, over what it scrolls.</summary>
+    internal static ScrollViewer In(ScrollViewer scroller)
+    {
+        if (Application.Current?.TryGetResource("QuietOverlayScrollViewer", null, out object? theme) == true)
+            scroller.Theme = (ControlTheme)theme!;
+        return scroller;
+    }
 
     private bool Horizontal => Orientation == Orientation.Horizontal;
 

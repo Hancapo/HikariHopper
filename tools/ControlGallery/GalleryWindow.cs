@@ -62,7 +62,7 @@ internal sealed class GalleryWindow : Window
         var foot = new Border { Height = T.StatusHeight, Padding = new Thickness(12, 0), Background = T.ChromeBg, BorderBrush = T.BorderHard, BorderThickness = new Thickness(0, 1, 0, 0), Child = said };
         DockPanel.SetDock(foot, Dock.Bottom);
 
-        ScrollViewer scroller = TreePanel.Quiet(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = shown });
+        ScrollViewer scroller = QuietScrollBar.In(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = shown });
         wheel = SmoothScrolling.Attach(scroller);
         // What a modal blurs and dims; the title bar stays live, as the app's does.
         var body = new DockPanel { Background = T.PanelBg, Children = { foot, sidebar, scroller } };

@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -16,11 +18,11 @@ public sealed class ControlGalleryTests
     public void EveryControlIsInTheGallery()
     {
         HashSet<Type> shown = [.. GalleryPage.All.SelectMany(page => page.Build()).SelectMany(specimen => specimen.Shows)];
-        string[] missing = [.. typeof(ChromeToolButton).Assembly.GetTypes()
-            .Where(type => type.Namespace == typeof(ChromeToolButton).Namespace && !type.IsNested && type.IsClass && !shown.Contains(type)
-                && !type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false)
-                && !type.IsSubclassOf(typeof(Avalonia.Automation.Peers.AutomationPeer)))
-            .Select(type => type.Name).Order()];
+        // Every control of the library's, and those the app has for what the games have.
+        Assembly library = typeof(ChromeToolButton).Assembly, app = typeof(EditionMark).Assembly;
+        IEnumerable<Type> controls = library.GetTypes().Where(type => type.IsSubclassOf(typeof(Control)))
+            .Concat(app.GetTypes().Where(type => type.Namespace == typeof(EditionMark).Namespace && type.IsClass));
+        string[] missing = [.. controls.Where(type => !type.IsNested && !shown.Contains(type) && !type.IsDefined(typeof(CompilerGeneratedAttribute), false)).Select(type => type.Name).Order()];
         Assert.Equal([], missing);
     }
 

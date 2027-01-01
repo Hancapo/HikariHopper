@@ -66,7 +66,7 @@ public sealed partial class MapEditingTests
         Assert.Empty(world.MapsPanel.Recent);
         Dialogs.Folders.Enqueue(mod);
         world.MapsPanel.ProjectButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        PartsPanel.MenuRowItem? OpenRow() => world.MapsPanel.ProjectMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().FirstOrDefault(row => row.Text == "Open project…");
+        Views.Controls.MenuRowItem? OpenRow() => world.MapsPanel.ProjectMenu!.GetVisualDescendants().OfType<Views.Controls.MenuRowItem>().FirstOrDefault(row => row.Text == "Open project…");
         TestWait.Until(() => OpenRow() is not null, "the menu's rows");
         OpenRow()!.Trigger();
         TestWait.Until(() => maps.Project?.Problems.Count == 1 && maps.Failed, "the project opened");
@@ -175,7 +175,7 @@ public sealed partial class MapEditingTests
         // The menu has it to open again.
         world.MapsPanel.ProjectButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         HikariHopper.Views.Controls.DropdownWindow menu = world.MapsPanel.ProjectMenu!;
-        PartsPanel.MenuRowItem? Row(HikariHopper.Views.Controls.DropdownWindow? of, string text) => of?.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().FirstOrDefault(row => row.Text == text);
+        Views.Controls.MenuRowItem? Row(HikariHopper.Views.Controls.DropdownWindow? of, string text) => of?.GetVisualDescendants().OfType<Views.Controls.MenuRowItem>().FirstOrDefault(row => row.Text == text);
         TestWait.Until(() => Row(menu, "Open recent") is not null, "the menu's rows");
         Assert.Null(Row(menu, "beach_club"));
         Row(menu, "Open recent")!.Trigger();
@@ -196,7 +196,7 @@ public sealed partial class MapEditingTests
         menu = world.MapsPanel.ProjectMenu!;
         TestWait.Until(() => Row(menu, "New file") is not null, "the menu's rows");
         Assert.Equal(["New file", "Add files…", "Show in Explorer", "Save all", "Save to folder…", "Project settings…", "Close project", "New project…", "Open project…", "Open recent"],
-            menu.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().Select(row => row.Text));
+            menu.GetVisualDescendants().OfType<Views.Controls.MenuRowItem>().Select(row => row.Text));
         Row(menu, "New file")!.Trigger();
         TestWait.Until(() => Row(menu.Beside, "Map Data") is not null, "the kinds of file");
         Assert.Equal((".ymap", false), (Row(menu.Beside, "Map Data")!.Shortcut, Row(menu.Beside, "Archetype Definition")!.IsEnabled));

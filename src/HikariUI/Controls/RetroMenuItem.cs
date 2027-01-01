@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Interactivity;
@@ -31,9 +32,9 @@ public class RetroMenuItem : MenuItem
     public static readonly StyledProperty<string> IconNameProperty =
         AvaloniaProperty.Register<RetroMenuItem, string>(nameof(IconName), "");
 
-    /// <summary>A game edition whose mark the item shows where an icon goes (Controls/EditionMark); "" for none.</summary>
-    public static readonly StyledProperty<string> EditionProperty =
-        AvaloniaProperty.Register<RetroMenuItem, string>(nameof(Edition), "");
+    /// <summary>A mark of its own, 14 by 14, that the item shows where an icon goes; none for an icon or nothing.</summary>
+    public static readonly StyledProperty<Control?> MarkProperty =
+        AvaloniaProperty.Register<RetroMenuItem, Control?>(nameof(Mark));
 
     /// <summary>Dimmed, though it can be chosen: a game that isn't set up, which goes to Settings.</summary>
     public static readonly StyledProperty<bool> DimmedProperty =
@@ -49,7 +50,7 @@ public class RetroMenuItem : MenuItem
     private Control? indicator;
     private ChromeIcon? check;
     private LucideIcon? icon;
-    private EditionMark? editionMark;
+    private ContentPresenter? markHost;
     private ChromeIcon? arrow;
     private TextBlock? label;
     private TextBlock? shortcut;
@@ -77,10 +78,10 @@ public class RetroMenuItem : MenuItem
         set => SetValue(ShortcutTextProperty, value);
     }
 
-    public string Edition
+    public Control? Mark
     {
-        get => GetValue(EditionProperty);
-        set => SetValue(EditionProperty, value);
+        get => GetValue(MarkProperty);
+        set => SetValue(MarkProperty, value);
     }
 
     public bool Dimmed
@@ -117,7 +118,7 @@ public class RetroMenuItem : MenuItem
         indicator = e.NameScope.Find<Control>("PART_Indicator");
         check = e.NameScope.Find<ChromeIcon>("PART_Check");
         icon = e.NameScope.Find<LucideIcon>("PART_Icon");
-        editionMark = e.NameScope.Find<EditionMark>("PART_Mark");
+        markHost = e.NameScope.Find<ContentPresenter>("PART_Mark");
         arrow = e.NameScope.Find<ChromeIcon>("PART_Arrow");
         label = e.NameScope.Find<TextBlock>("PART_Text");
         shortcut = e.NameScope.Find<TextBlock>("PART_Shortcut");
@@ -160,7 +161,7 @@ public class RetroMenuItem : MenuItem
         if (change.Property == IsSelectedProperty || change.Property == IsCheckedProperty
             || change.Property == IsEffectivelyEnabledProperty || change.Property == CheckableProperty
             || change.Property == IconNameProperty || change.Property == ShortcutTextProperty
-            || change.Property == EditionProperty || change.Property == DimmedProperty
+            || change.Property == MarkProperty || change.Property == DimmedProperty
             || change.Property == ItemCountProperty)
             Refresh();
     }
@@ -226,15 +227,15 @@ public class RetroMenuItem : MenuItem
         bool enabled = IsEffectivelyEnabled;
         IBrush mark = highlighted ? Ui.Theme.Text : Ui.Theme.TextDim;
         background.Background = highlighted ? Ui.Theme.HoverChrome : Brushes.Transparent;
-        indicator.IsVisible = Checkable || IconName.Length > 0 || Edition.Length > 0;
+        indicator.IsVisible = Checkable || IconName.Length > 0 || Mark is not null;
         check.IsVisible = IsChecked;
         check.Stroke = mark;
         icon.IsVisible = !Checkable && IconName.Length > 0;
         icon.Stroke = mark;
-        if (editionMark is not null)
+        if (markHost is not null)
         {
-            editionMark.IsVisible = !Checkable && IconName.Length == 0 && Edition.Length > 0;
-            editionMark.Opacity = Dimmed ? 0.45 : 1;
+            markHost.IsVisible = !Checkable && IconName.Length == 0 && Mark is not null;
+            markHost.Opacity = Dimmed ? 0.45 : 1;
         }
         arrow.IsVisible = HasSubMenu;
         arrow.Stroke = mark;

@@ -47,7 +47,7 @@ internal sealed class AnimationPanel : UserControl
             ItemTemplate = new FuncDataTemplate<AnimationLine>((_, _) => new AnimationRow(), supportsRecycling: true),
         };
         AutomationProperties.SetName(list, "Objects");
-        var scroller = TreePanel.Quiet(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = list });
+        var scroller = QuietScrollBar.In(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = list });
         SmoothScrolling.Attach(scroller);
         Content = new DockPanel { Children = { Filter, new Panel { Children = { scroller, none } } } };
         Filter.PropertyChanged += (_, e) =>

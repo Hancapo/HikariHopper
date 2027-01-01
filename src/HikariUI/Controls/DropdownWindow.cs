@@ -143,7 +143,7 @@ internal sealed class DropdownWindow : Window
     /// Has a row of a menu's open a submenu beside it, as the app's menus do: at once with a click, or as the pointer rests
     /// on it; it closes as the pointer rests on another of the <paramref name="rows"/>, which can have one too.
     /// </summary>
-    public static void Cascade(Control rows, PartsPanel.MenuRowItem row, Func<Control> body)
+    public static void Cascade(Control rows, MenuRowItem row, Func<Control> body)
     {
         bool open = false;
         var rest = new Avalonia.Threading.DispatcherTimer();
@@ -175,7 +175,7 @@ internal sealed class DropdownWindow : Window
         }
     }
 
-    private void OpenBeside(PartsPanel.MenuRowItem row, Control submenu)
+    private void OpenBeside(MenuRowItem row, Control submenu)
     {
         const double Gap = RetroMenuItem.SubmenuGap;
         // The keyboard stays with this one, which would close without it.

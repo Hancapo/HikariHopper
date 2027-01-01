@@ -202,7 +202,7 @@ public partial class TabStrip : UserControl
         var items = new StackPanel { Margin = Ui.Theme.MenuInset, MinWidth = Ui.Theme.MenuMinimumWidth };
         void Item(string icon, string text, string shortcut, Action<int> action)
         {
-            var row = new PartsPanel.MenuRowItem(icon, text, shortcut);
+            var row = new MenuRowItem(icon, text, shortcut);
             row.Triggered += () =>
             {
                 tabMenu?.Close();

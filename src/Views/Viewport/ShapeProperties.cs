@@ -137,7 +137,7 @@ internal sealed class ShapeProperties : DetailProperties
         if (edits != editing)
         {
             materialOptions = edits is null ? [] : [.. edits.Materials.Select(name => new PickerOption(name))];
-            kindOptions = edits is null ? [] : [.. edits.Kinds.Select(each => new PickerOption(each.ToString(), CollisionPanel.IconOf(each)))];
+            kindOptions = edits is null ? [] : [.. edits.Kinds.Select(each => new PickerOption(each.ToString(), CollisionPanel.IconOf(each), Ink))];
             editing = edits;
         }
         bool group = shape.Kind == ShapeKind.Group;

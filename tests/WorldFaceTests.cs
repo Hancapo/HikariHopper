@@ -884,16 +884,16 @@ public sealed class WorldFaceTests : ExplorerTestBase
         List<TextBlock> texts = [.. world.Menu!.GetVisualDescendants().OfType<TextBlock>()];
         Assert.Equal("val_bank", texts[0].Text);
         Assert.Equal("val_02__strm_0.ymap", texts[1].Text);
-        List<PartsPanel.MenuRowItem> items = [.. world.Menu.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
+        List<MenuRowItem> items = [.. world.Menu.GetVisualDescendants().OfType<MenuRowItem>()];
         Assert.Equal(["Open model", "Copy", "Show in Files"], items.Select(item => item.Text));
         // Its model wasn't found: what needs it is off.
         Assert.False(items[0].IsEnabled);
-        List<PartsPanel.MenuRowItem> Under(string text)
+        List<MenuRowItem> Under(string text)
         {
-            items = [.. world.Menu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
+            items = [.. world.Menu!.GetVisualDescendants().OfType<MenuRowItem>()];
             items.Single(item => item.Text == text).Trigger();
             TestWait.Pump(50);
-            return [.. world.Menu!.Beside!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>()];
+            return [.. world.Menu!.Beside!.GetVisualDescendants().OfType<MenuRowItem>()];
         }
         Assert.Equal([("Model", false, ""), ("Map Data", true, ".ymap")], Under("Show in Files").Select(item => (item.Text, item.IsEnabled, item.Shortcut)));
 

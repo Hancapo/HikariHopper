@@ -15,17 +15,15 @@
          workstation collector's young collections, on one thread, held the UI thread's frames up behind them. The
          server collector's heaps grow and shrink with the work (DATAS), so it doesn't hold more memory for it. -->
     <ServerGarbageCollection>true</ServerGarbageCollection>
-    <!-- The engine and the games are projects of their own (src/Engine, src/Games/<Game>), which this one references. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);Engine/**;Games/**</DefaultItemExcludes>
+    <!-- The UI library, the engine and the games are projects of their own (src/HikariUI, src/Engine, src/Games/<Game>),
+         which this one references. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Engine/**;Games/**;HikariUI/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
-    <AvaloniaResource Include="Assets/**" Exclude="Assets/Fonts/Source/**;Assets/Branding/*.svg;Assets/Branding/hikarihopper-*.png;Assets/object-icons.txt;Assets/Hashing/**" />
-    <EmbeddedResource Include="Assets/object-icons.txt" LogicalName="HikariHopper.object-icons.txt" />
+    <AvaloniaResource Include="Assets/**" Exclude="Assets/Branding/*.svg;Assets/Branding/hikarihopper-*.png;Assets/Hashing/**" />
     <EmbeddedResource Include="Assets/Hashing/*.br" LogicalName="Hashing.%(Filename).br" />
     <!-- The repo's changelog, for About's changelog sheet: the same file, so the app always shows its own. -->
     <AvaloniaResource Include="../CHANGELOG.md" Link="Assets/CHANGELOG.md" />
-    <!-- Source of the static Archivo instances; regenerate them with tools/make_archivo_instances.py. -->
-    <None Include="Assets/Fonts/Source/**" />
   </ItemGroup>
   <ItemGroup>
     <!-- Arrays up to 4 MB (the most the GC takes) are allocated young rather than in the large object heap: the worlds'
@@ -52,8 +50,9 @@
     <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
     <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
-  <!-- The engine and every game, compiled into the one executable. -->
+  <!-- The UI library, the engine and every game, compiled into the one executable. -->
   <ItemGroup>
+    <ProjectReference Include="HikariUI/HikariUI.csproj" />
     <ProjectReference Include="Engine/HikariHopper.Engine.csproj" />
     <ProjectReference Include="Games/Gta5/HikariHopper.Gta5.csproj" />
     <ProjectReference Include="Games/Rdr2/HikariHopper.Rdr2.csproj" />

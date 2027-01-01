@@ -1,8 +1,12 @@
+#if HIKARI_UI
+namespace HikariHopper.Ui;
+#else
 namespace HikariHopper.Rendering;
+#endif
 
 /// <summary>
-/// The app's theme colours the 3D views draw with, as sRGB "#RRGGBB": the app's theme (Ui.Theme) makes its brushes from
-/// these, so the views and the window match without this project knowing the UI.
+/// The theme's colours the 3D views draw with too, as sRGB "#RRGGBB": <c>Ui.Theme</c> makes its brushes from these. The
+/// engine compiles this file as its own, so the views and the window match without either project knowing the other.
 /// </summary>
 internal static class ThemeColours
 {

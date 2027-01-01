@@ -5,7 +5,6 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
-using HikariHopper.Core;
 using HikariHopper.Views.Controls;
 
 namespace HikariHopper.Views;
@@ -31,17 +30,6 @@ internal static class InspectorParts
         {
             Children = { mark, can, new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), Children = { name, where } } },
         };
-    }
-
-    /// <summary>A flag's check box, by the game's own name for it or by what it does.</summary>
-    internal static SquareCheckBox CheckOf(MapFlag flag, bool exact)
-    {
-        var box = new SquareCheckBox { Text = exact ? flag.Exact : flag.Name, Height = 26, Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch };
-        if (exact)
-            (box.FontFamily, box.FontSize) = (Ui.Theme.MonoFont, Ui.Theme.SmallFontSize);
-        if (flag.Tip.Length > 0)
-            ThemedToolTip.Set(box, flag.Tip);
-        return box;
     }
 
     /// <summary>What scrolls under the header.</summary>
@@ -92,10 +80,6 @@ internal static class InspectorParts
         field.Edited += edited;
         return field;
     }
-
-    // Names as the game's files have them; one that isn't known, by its hash.
-    internal static string? NameWrong(string name) =>
-        name.All(letter => char.IsAsciiLetterOrDigit(letter) || letter is '_' or '-' or '@' or '+' or '.' or '!') ? null : "It can’t have this name";
 
     internal static KeptTextField Kept(string label, Func<string, string?>? check = null)
     {

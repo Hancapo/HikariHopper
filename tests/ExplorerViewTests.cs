@@ -373,7 +373,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         List<string> Shown(ItemsControl menu) => [.. menu.Items.Select(item => item switch
         {
             Views.Controls.RetroMenuSection section => "# " + section.Text,
-            Views.Controls.RetroMenuItem entry => $"{entry.Text}|{entry.Edition}|{(entry.Dimmed ? "dim" : "")}|{entry.ShortcutText}",
+            Views.Controls.RetroMenuItem entry => $"{entry.Text}|{(entry.Mark as Views.Controls.EditionMark)?.Edition}|{(entry.Dimmed ? "dim" : "")}|{entry.ShortcutText}",
             _ => "-",
         })];
 
@@ -464,11 +464,11 @@ public sealed class ExplorerViewTests : ExplorerTestBase
             ui.Window.MouseUp(at, MouseButton.Right);
             Pump(60);
             Assert.NotNull(strip.TabMenu);
-            return [.. strip.TabMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().Select(item => (item.Text, item.Shortcut))];
+            return [.. strip.TabMenu!.GetVisualDescendants().OfType<Views.Controls.MenuRowItem>().Select(item => (item.Text, item.Shortcut))];
         }
         void Choose(string text)
         {
-            strip.TabMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().Single(item => item.Text == text).Trigger();
+            strip.TabMenu!.GetVisualDescendants().OfType<Views.Controls.MenuRowItem>().Single(item => item.Text == text).Trigger();
             Pump();
             Assert.Null(strip.TabMenu);
         }
@@ -491,7 +491,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Ui.Motion.ReducedOverride = false;
         try
         {
-            strip.TabMenu!.GetVisualDescendants().OfType<PartsPanel.MenuRowItem>().Single(item => item.Text == "Duplicate tab").Trigger();
+            strip.TabMenu!.GetVisualDescendants().OfType<Views.Controls.MenuRowItem>().Single(item => item.Text == "Duplicate tab").Trigger();
             Assert.Null(screen.Leaving);
             Assert.IsType<WorkspaceView>(screen.Page);
             Pump();

@@ -171,7 +171,7 @@ public partial class MenuRow : UserControl
                 var item = new RetroMenuItem
                 {
                     Text = entry.Title,
-                    Edition = entry.Edition.Length > 0 ? entry.Edition : game.Editions[^1].Id,
+                    Mark = new EditionMark { Edition = entry.Edition.Length > 0 ? entry.Edition : game.Editions[^1].Id },
                     Dimmed = !entry.SetUp,
                     ShortcutText = !entry.SetUp ? "Settings…"
                         : configured.Length > 0 && SamePath(entry.Path, configured) ? "Ctrl+O" : "",

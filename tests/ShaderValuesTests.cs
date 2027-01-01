@@ -509,16 +509,16 @@ public sealed class ShaderValuesTests
         var clock = System.Diagnostics.Stopwatch.StartNew();
         while (!viewer.Reading.IsCompleted && clock.ElapsedMilliseconds < 10_000)
             TestWait.Pump(10);
-        Views.PartsPanel.MenuRowItem[] Items()
+        Views.Controls.MenuRowItem[] Items()
         {
             viewer.Parts.OpenMenu(viewer.Parts, new Point(20, 40));
             Assert.NotNull(viewer.Parts.Menu);
-            return [.. Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(viewer.Parts.Menu).OfType<Views.PartsPanel.MenuRowItem>()];
+            return [.. Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(viewer.Parts.Menu).OfType<Views.Controls.MenuRowItem>()];
         }
 
         // A geometry picked: the menu's first item, in a group of its own, opens its shader values.
         Assert.True(viewer.PickAt(new Vector3(.2f, .2f, 3), -Vector3.UnitZ));
-        Views.PartsPanel.MenuRowItem[] items = Items();
+        Views.Controls.MenuRowItem[] items = Items();
         Assert.Equal(["Shader parameters…", "Show only", "Hide", "Show all", "Frame", "Copy name"], items.Select(item => item.Text));
         Assert.True(items[0].IsEnabled);
         // Its groups are parted as the app's other menus are.
@@ -556,8 +556,8 @@ public sealed class ShaderValuesTests
 
         // The one geometry picked, but its shader (vertex colour only) has no values: the item is there, faded and off.
         viewer.Parts.OpenMenu(viewer.Parts, new Point(20, 40));
-        Views.PartsPanel.MenuRowItem item = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(viewer.Parts.Menu!)
-            .OfType<Views.PartsPanel.MenuRowItem>().First();
+        Views.Controls.MenuRowItem item = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(viewer.Parts.Menu!)
+            .OfType<Views.Controls.MenuRowItem>().First();
         Assert.Equal("Shader parameters…", item.Text);
         Assert.False(item.IsEnabled);
         Assert.Equal(Views.Controls.ChromeToolButton.DisabledOpacity, item.Opacity);

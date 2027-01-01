@@ -54,7 +54,7 @@
                           HorizontalAlignment="Center" VerticalAlignment="Center" />
             <c:LucideIcon Name="PART_Icon" IconName="{TemplateBinding IconName}" Weight="1.6" Width="14" Height="14"
                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-            <c:EditionMark Name="PART_Mark" Edition="{TemplateBinding Edition}" Width="14" Height="14"
+            <ContentPresenter Name="PART_Mark" Content="{TemplateBinding Mark}" Width="14" Height="14"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Panel>
           <DockPanel Name="PART_Content" Margin="32,0,10,0">

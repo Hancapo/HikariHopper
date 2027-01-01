@@ -47,7 +47,7 @@ public partial class ProjectSettingsDialog : UserControl, IModalContent
         Choose(LevelCombo, named, settings.Level);
         GameCombo.Activated += (_, _) => Refresh();
         ListScroller.MaxHeight = VisibleRows * RowHeight;
-        var add = new PartsPanel.MenuRowItem("plus", "Add files…", "");
+        var add = new MenuRowItem("plus", "Add files…", "");
         add.Triggered += () => _ = Add();
         AddSlot.Children.Add(add);
         CancelButton.Click += (_, _) => Close();

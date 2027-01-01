@@ -77,7 +77,7 @@ internal abstract class TreePanel : UserControl
             ItemTemplate = new FuncDataTemplate<TreeLine>((_, _) => new TreeRow(), supportsRecycling: true),
         };
         AutomationProperties.SetName(list, char.ToUpperInvariant(things[0]) + things[1..]);
-        var scroller = Quiet(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = list });
+        var scroller = QuietScrollBar.In(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = list });
         wheel = SmoothScrolling.Attach(scroller);
 
         Content = split = new PropertiesSplit(tools, new Panel { Children = { scroller, none } }, properties, TreesHeight);
@@ -419,14 +419,6 @@ internal abstract class TreePanel : UserControl
             split.Fit();
         if (change.Property == BoundsProperty)
             Fit();
-    }
-
-    // The app's quiet scroller, its bar over what it scrolls.
-    internal static ScrollViewer Quiet(ScrollViewer scroller)
-    {
-        if (Application.Current?.TryGetResource("QuietOverlayScrollViewer", null, out object? theme) == true)
-            scroller.Theme = (ControlTheme)theme!;
-        return scroller;
     }
 }
 
