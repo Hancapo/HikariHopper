@@ -1882,25 +1882,29 @@ public sealed partial class MapEditingTests : ExplorerTestBase
             // A tap waits to fly; held past one, it flies and picks no tool.
             Handle(host, 0, down, 'S', 1);
             Assert.True(host.Waits('S'));
-            Ui.MotionClock.Skip(ViewportHost.Tap);
+            Ui.MotionClock.Skip(ViewportHost.TapWait);
             Assert.False(host.Waits('S'));
             Assert.Equal("", Told((up, 'S')));
-            // Let go of soon after it began to fly it's still a tap, and the camera goes back.
+            // Let go of as soon as it began to fly, the camera stays where it took it and no tool is picked.
             Vector3 eye = renderer.Camera.Eye;
             Handle(host, 0, down, 'S', 1);
             Ui.MotionClock.Skip(ViewportHost.TapWait);
             Assert.False(host.Waits('S'));
             renderer.Camera.Fly(-1, 0, 0, .05f);
-            Assert.NotEqual(eye, renderer.Camera.Eye);
-            Assert.Equal("S", Told((up, 'S')));
-            Assert.True(Vector3.Distance(eye, renderer.Camera.Eye) < 1e-3f);
+            Vector3 flown = renderer.Camera.Eye;
+            Assert.NotEqual(eye, flown);
+            Assert.Equal("", Told((up, 'S')));
+            Assert.Equal(flown, renderer.Camera.Eye);
             // Another that flies pressed after it: it was to fly.
             Assert.Equal("", Told((down, 'W'), (down, 'D'), (up, 'D'), (up, 'W')));
-            // Just after flying it doesn't wait, but is a tap if it's one.
+            // Just after flying it flies at once, however soon it's let go of.
             FlewAt(host) = Ui.MotionClock.Timestamp;
             Handle(host, 0, down, 'S', 1);
             Assert.False(host.Waits('S'));
-            Assert.Equal("S", Told((up, 'S')));
+            renderer.Camera.Fly(-1, 0, 0, .05f);
+            flown = renderer.Camera.Eye;
+            Assert.Equal("", Told((up, 'S')));
+            Assert.Equal(flown, renderer.Camera.Eye);
             Ui.MotionClock.Skip(TimeSpan.FromSeconds(1));
             Assert.Equal("W", Told((down, 'W'), (up, 'W')));
             // The rest only fly.
