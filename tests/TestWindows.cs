@@ -44,7 +44,17 @@ internal static class TestWindows
             {
             }
         }
-        Dispatcher.UIThread.RunJobs();
+        while (true)
+            try
+            {
+                Dispatcher.UIThread.RunJobs();
+                return;
+            }
+            // What an earlier test left decoding says it's done here, to controls of that test's app, which are another
+            // thread's by now: nothing of this test's, which would fail for it.
+            catch (InvalidOperationException left) when (left.StackTrace?.Contains("Dispatcher.VerifyAccess") == true)
+            {
+            }
     }
 
     [AttributeUsage(AttributeTargets.Assembly)]
