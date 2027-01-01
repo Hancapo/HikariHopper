@@ -64,6 +64,7 @@
   <Import Project="../GameLibraries.props" />
   <ItemGroup>
     <InternalsVisibleTo Include="HikariHopper.Tests" />
+    <InternalsVisibleTo Include="ControlGallery" />
   </ItemGroup>
   <ItemGroup>
     <!-- tools/release.ps1 sets HikariHopperRelease=true; every other build (debug runs, local publishes) is a dev build. -->

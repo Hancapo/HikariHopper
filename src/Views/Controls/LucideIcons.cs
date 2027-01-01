@@ -32,6 +32,9 @@ public static class LucideIcons
     /// <summary>An icon's strokes, of <see cref="Paths"/> or of those kinds of object have; none if there's no such icon.</summary>
     public static IReadOnlyList<string>? Find(string name) => Paths.TryGetValue(name, out var paths) ? paths : Objects.Value.GetValueOrDefault(name);
 
+    /// <summary>Every icon's name, those of the kinds of object last.</summary>
+    internal static IEnumerable<string> Names => Paths.Keys.Concat(Objects.Value.Keys);
+
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> Paths { get; } = new Dictionary<string, IReadOnlyList<string>>
     {
         ["app-window"] = ["M 4.0 4.0 h 16.0 a 2.0 2.0 0 0 1 2.0 2.0 v 12.0 a 2.0 2.0 0 0 1 -2.0 2.0 h -16.0 a 2.0 2.0 0 0 1 -2.0 -2.0 v -12.0 a 2.0 2.0 0 0 1 2.0 -2.0 Z", "M10 4v4", "M2 8h20", "M6 4v4"],

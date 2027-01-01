@@ -158,6 +158,12 @@ dotnet build HikariHopper.slnx -c Release
 dotnet run --project src -c Release
 ```
 
+The app's own controls are shown live, in every form, by the control gallery:
+
+```powershell
+dotnet run --project tools/ControlGallery -c Release
+```
+
 To add support for another title, follow [Adding a game](ADDING_A_GAME.md) for a working example and integration tests.
 
 ## Tests

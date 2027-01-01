@@ -1,0 +1,128 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Styling;
+using HikariHopper.Views;
+using HikariHopper.Views.Controls;
+using static HikariHopper.Gallery.Specimen;
+using T = HikariHopper.Ui.Theme;
+
+namespace HikariHopper.Gallery.Pages;
+
+internal static class LayoutPage
+{
+    public static IReadOnlyList<Specimen> Build() =>
+    [
+        new([typeof(SettingsCard), typeof(SettingsRow)], "A group of settings on one card, a seam between each two. This gallery's own cards are these.",
+            Row("Title and Detail", "The line under the title says what the setting does, or what it holds now", new OnOffSwitch { IsOn = true })),
+        new([typeof(SettingsGroupRow)], "A page's name in a sidebar: the one chosen is raised.",
+            Wide(Groups())),
+        new([typeof(InspectorFold), typeof(InspectorParts)], "A section that folds, and the labelled rows the Inspector's sheets are made of.",
+            Wide(Inspector())),
+        new([typeof(SplitViewHandle)], "The line between two panels, dragged to share the room out. Its line is a pixel, what takes the pointer eight.",
+            Row("ShowsLineAtRest", "", Split(true)),
+            Row("Only when pointed at", "Between panels a gutter already parts", Split(false))),
+        new([typeof(QuietScrollBar), typeof(SmoothScrolling)], "A thin bar that widens under the pointer, and the wheel's glide, which springs back at either end.",
+            Row("Vertical", "", Scroller("QuietScrollViewer", viewer => SmoothScrolling.Attach(viewer))),
+            Row("Both", "", Scroller("QuietBothScrollViewer", viewer => SmoothScrolling.Attach(viewer), 420))),
+        new([typeof(FlickScrolling)], "Dragging the content itself, which goes on by itself when let go of.",
+            Row("Attach", "", Scroller("QuietScrollViewer", viewer => FlickScrolling.Attach(viewer)))),
+        new([typeof(DottedRule)], "A line of dots on whole pixels.",
+            Row("Horizontal", "", new DottedRule { Horizontal = true, Width = 200, VerticalAlignment = VerticalAlignment.Center }),
+            Row("DotSize, Gap and DotColor", "", new DottedRule { Horizontal = true, Width = 200, Height = 2, DotSize = 2, Gap = 4, DotColor = T.Accent, VerticalAlignment = VerticalAlignment.Center }),
+            Row("Vertical", "", new DottedRule { Height = 40 })),
+        new([typeof(RoundedClip)], "Cuts what's in it to round corners, which a border's own don't do.",
+            Row("Radius", "0, 6 and 20", Clip(0), Clip(6), Clip(20))),
+        new([typeof(QtColumnLayout), typeof(QtTextMetrics)], "A column whose rows shrink together when they don't fit, and where one can take the room left. QtTextMetrics is the line height text fields are measured with.",
+            Row("Spacing and FillHeight", "The middle one fills", Column(110)),
+            Row("With less room", "", Column(64))),
+    ];
+
+    private static StackPanel Groups()
+    {
+        var rows = new StackPanel { Spacing = 2 };
+        foreach (var (name, icon, note) in ((string, string, string)[])[("Games", "box", ""), ("Display", "monitor", ""), ("World", "globe", "soon")])
+        {
+            var row = new SettingsGroupRow { Label = name, Icon = icon, Note = note, Selected = name == "Games", Available = note.Length == 0 };
+            row.Chosen += (_, _) =>
+            {
+                foreach (SettingsGroupRow each in rows.Children.OfType<SettingsGroupRow>())
+                    each.Selected = each == row;
+                Events.Say($"SettingsGroupRow.Chosen  {name}");
+            };
+            rows.Children.Add(row);
+        }
+        return new StackPanel { Children = { new Border { Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(8), Background = T.InsetBg, CornerRadius = T.ControlCorner, Child = rows } } };
+    }
+
+    private static StackPanel Inspector()
+    {
+        var name = InspectorParts.Kept("Name");
+        name.Value = "prop_bench_01a";
+        name.Edited += typed => name.Value = typed;
+        var place = InspectorParts.Fields([.. Enumerable.Range(0, 3).Select(axis => new ScrubField([("XYZ"[axis..(axis + 1)], ObjectProperties.AxisInks[axis])], "0.00", .05f) { Height = 26, Value = axis * 12.5f })]);
+        foreach (ScrubField field in place.Children.OfType<ScrubField>())
+            field.Edited += (value, _) => field.Value = value;
+        return new StackPanel
+        {
+            Width = 320, HorizontalAlignment = HorizontalAlignment.Left,
+            Children =
+            {
+                new InspectorFold("Placement", new StackPanel { Children = { InspectorParts.Row("Name", name, 200), InspectorParts.Caption("Position"), place } }) { IsOpen = true, Note = "3 values" },
+                new InspectorFold("Flags", new StackPanel { Children = { new SquareCheckBox { Text = "Casts shadows", IsChecked = true }, new SquareCheckBox { Text = "Static" } } }) { Note = "1 on" },
+            },
+        };
+    }
+
+    private static Border Split(bool line)
+    {
+        static Border Side(string text) => new() { Background = T.PanelBg, Child = new TextBlock { Text = text, Foreground = T.TextDim, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+        var grid = new Grid { Width = 320, Height = 70, ColumnDefinitions = new ColumnDefinitions { new(1, GridUnitType.Star) { MinWidth = 60 }, new(GridLength.Auto), new(1, GridUnitType.Star) { MinWidth = 60 } } };
+        Border left = Side("Left"), right = Side("Right");
+        var handle = new SplitViewHandle { ShowsLineAtRest = line };
+        Grid.SetColumn(right, 2);
+        Grid.SetColumn(handle, 1);
+        // Over both, as what takes the pointer hangs over them.
+        grid.Children.AddRange([left, right, handle]);
+        return new Border { CornerRadius = T.ControlCorner, ClipToBounds = true, Child = grid };
+    }
+
+    private static Border Scroller(string theme, Action<ScrollViewer> attach, double width = double.NaN)
+    {
+        var lines = new StackPanel { Width = width, Background = Brushes.Transparent, Margin = new Thickness(10, 6) };
+        for (int i = 1; i <= 30; i++)
+            lines.Children.Add(InspectorParts.Line(T.MonoFont, T.SmallFontSize, T.TextDim, text: $"{i:00}  common/data/levels/gta5/example_{i:00}.ymap"));
+        var viewer = new ScrollViewer
+        {
+            Theme = (ControlTheme)Application.Current!.FindResource(theme)!, Content = lines,
+            HorizontalScrollBarVisibility = double.IsNaN(width) ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto,
+        };
+        attach(viewer);
+        return new Border { Width = 320, Height = 120, Background = T.InsetBg, CornerRadius = T.ControlCorner, Child = viewer };
+    }
+
+    private static RoundedClip Clip(double radius) => new()
+    {
+        Radius = radius, Width = 72, Height = 48,
+        Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Children = { new Border { Background = T.Accent }, new Border { Background = T.Brass, [Grid.ColumnProperty] = 1 } } },
+    };
+
+    private static Border Column(double height)
+    {
+        static Border Bar(string text, IBrush fill) => new()
+        {
+            Height = 24, Background = fill, CornerRadius = T.InnerCorner,
+            Child = new TextBlock { Text = text, FontSize = T.SmallFontSize, Foreground = T.TextRow, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+        };
+        Border middle = Bar("FillHeight", T.HoverChrome);
+        middle.Height = double.NaN;
+        QtColumnLayout.SetFillHeight(middle, true);
+        return new Border
+        {
+            Width = 200, Height = height, Padding = new Thickness(4), Background = T.InsetBg, CornerRadius = T.ControlCorner,
+            Child = new QtColumnLayout { Spacing = 4, Children = { Bar("24", T.ChromeRaised), middle, Bar("24", T.ChromeRaised) } },
+        };
+    }
+}

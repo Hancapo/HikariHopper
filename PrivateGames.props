@@ -14,7 +14,7 @@
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'HikariHopper.Engine'">
     <InternalsVisibleTo Include="@(PrivateGame->'%(Filename)')" />
   </ItemGroup>
-  <ItemGroup Condition="'$(MSBuildProjectName)' == 'HikariHopper' or '$(MSBuildProjectName)' == 'HikariHopper.Tests'">
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'HikariHopper' or '$(MSBuildProjectName)' == 'HikariHopper.Tests' or '$(MSBuildProjectName)' == 'ControlGallery'">
     <ProjectReference Include="@(PrivateGame)" />
   </ItemGroup>
   <ItemGroup Condition="'$(PrivateGamesRoot)' != '' and '$(MSBuildProjectName)' == 'HikariHopper'">
