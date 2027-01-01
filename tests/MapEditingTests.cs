@@ -678,6 +678,10 @@ public sealed partial class MapEditingTests : ExplorerTestBase
 
         public IReadOnlyList<WorldWeather> Skies { get; init; } = [];
 
+        public override IReadOnlyList<WorldMapGroup> MapGroups => Groups;
+
+        public IReadOnlyList<WorldMapGroup> Groups { get; init; } = [];
+
         public Dictionary<uint, byte[]> Maps { get; } = [];
 
         public override GameModule Module => GameCatalog.Modules[0];

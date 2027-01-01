@@ -402,11 +402,11 @@ internal sealed class ObjectProperties : Border
         (Part.IsVisible, none.IsVisible) = (true, false);
     }
 
-    /// <summary>Shows the world itself, in one of its weathers.</summary>
-    public void Show(string edition, IReadOnlyList<WorldWeather> weathers, string? now)
+    /// <summary>Shows the world itself, in one of its weathers, with the groups of maps left out of it.</summary>
+    public void Show(string edition, IReadOnlyList<WorldWeather> weathers, string? now, IReadOnlyList<WorldMapGroup> maps)
     {
         Show(null);
-        World.Show(edition, weathers, now);
+        World.Show(edition, weathers, now, maps);
         (World.IsVisible, none.IsVisible) = (true, false);
     }
 

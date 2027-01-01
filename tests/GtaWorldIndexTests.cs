@@ -54,9 +54,17 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.Equal((false, true), Lods(12));
             Assert.Equal((true, false), Lods(0));
             // Of what only scripts load, what's on as the online game starts: O'Neil's farm whole and not burnt, no office in
-            // the Maze Bank, the hills' mansions as they were. Cayo Perico, which nothing else is around, is there.
-            Assert.All(new[] { "farm", "farm_lod", "farmint_cap", "apa_ch2_04_mansion_original", "h4_islandx_mansion", "h4_beach_lod", "prologue01" }, name => Assert.False(Off(name), name));
-            Assert.All(new[] { "farm_burnt", "farm_burnt_lod", "farmint", "ex_dt1_11_office_01a" }, name => Assert.True(Off(name), name));
+            // the Maze Bank, the hills' mansions as they were. Neither are Cayo Perico nor North Yankton.
+            Assert.All(new[] { "farm", "farm_lod", "farmint_cap", "apa_ch2_04_mansion_original" }, name => Assert.False(Off(name), name));
+            Assert.All(new[] { "farm_burnt", "farm_burnt_lod", "farmint", "ex_dt1_11_office_01a", "h4_islandx_mansion", "h4_beach_lod", "island_lodlights", "prologue01", "prologue_lodlights" }, name => Assert.True(Off(name), name));
+            // Each group asked for is there, and no other.
+            Assert.Equal(["Show Script Maps", "Show Cayo Perico", "Show North Yankton"], index.MapGroups.Select(group => group.Name));
+            index.ShowMaps(["cayoPerico"]);
+            Assert.Equal([true, false, false, true], new[] { "farm_burnt", "h4_islandx_mansion", "island_lodlights", "prologue01" }.Select(Off));
+            index.ShowMaps(["scripts", "northYankton"]);
+            Assert.Equal([false, true, false], new[] { "farm_burnt", "h4_islandx_mansion", "prologue01" }.Select(Off));
+            index.ShowMaps([]);
+            Assert.True(Off("prologue01"));
             bool Off(string name) => index.ClosedMaps(12, null).Contains(new CommonFury.Hashing.Hash32(name).Value);
             (bool Day, bool Night) Lods(int hour)
             {
@@ -343,7 +351,9 @@ public sealed class GtaWorldIndexTests : IDisposable
             Assert.Equal(index.Lod.Nodes[^1].Transform, cached.Lod.Nodes[^1].Transform);
             Assert.Equal(index.Lod.Nodes[^1].Parent, cached.Lod.Nodes[^1].Parent);
             Assert.Equal(index.Objects, cached.Objects);
-            // The story starts with Josh's house as it is.
+            // The base game has no Cayo Perico to show. The story starts with Josh's house as it is.
+            Assert.Equal(["Show Script Maps", "Show North Yankton"], index.MapGroups.Select(group => group.Name));
+            Assert.Equal(index.MapGroups, cached.MapGroups);
             Assert.Contains(new CommonFury.Hashing.Hash32("bh1_47_joshhse_burnt").Value, index.ClosedMaps(0, null));
             Assert.DoesNotContain(new CommonFury.Hashing.Hash32("bh1_47_joshhse_unburnt").Value, index.ClosedMaps(0, null));
             Assert.Equal(index.ClosedMaps(0, null).Order(), cached.ClosedMaps(0, null).Order());

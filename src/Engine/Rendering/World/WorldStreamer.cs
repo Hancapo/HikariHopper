@@ -92,7 +92,7 @@ internal sealed class WorldStreamer : IDisposable
     private readonly WorldTimeFilter timeFilter = new();
     // The game's maps that aren't there, and the hour and weather that's for; and the ones the last plan and cut left out.
     private IReadOnlySet<uint>? closed, plannedClosed, selectedClosed;
-    private (int Hour, string? Weather) closedFor;
+    private (int Hour, string? Weather, IReadOnlySet<string> Shown) closedFor;
     // The game's maps the user has open, there at any hour.
     private IReadOnlySet<uint> open = FrozenSet<uint>.Empty;
     private readonly Task[] workers;
@@ -625,10 +625,10 @@ internal sealed class WorldStreamer : IDisposable
         WorldLodGraph graph = index.Lod;
         Vector3 eye = viewport.Camera.Eye;
         bool selectionChanged, planned;
-        // The maps the game has only at some hours or in some weathers.
-        if (closed is null || closedFor != (hour, Weather))
+        // The maps the game has only at some hours or in some weathers, and the ones left out until they're asked for.
+        if (closed is null || closedFor != (hour, Weather, index.ShownMaps))
         {
-            closedFor = (hour, Weather);
+            closedFor = (hour, Weather, index.ShownMaps);
             closed = index.ClosedMaps(hour, Weather);
             if (closed.Overlaps(open))
                 closed = closed.Except(open).ToFrozenSet();

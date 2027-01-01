@@ -6,6 +6,18 @@ using HikariHopper.Rendering.World;
 
 namespace HikariHopper.Games.Gta5.World;
 
+/// <summary>What a map only scripts load is of, when the game hasn't it on as it starts.</summary>
+internal enum GtaMapGroup : byte
+{
+    /// <summary>A mission's, or another version of a place.</summary>
+    Script,
+    CayoPerico,
+    NorthYankton,
+}
+
+/// <summary>A map only scripts load: the map over it, its middle, and the DLC pack it's from; null for one of the base game's.</summary>
+internal readonly record struct GtaScriptMap(uint Parent, Vector3 Center, string? Pack);
+
 /// <summary>
 /// The maps only scripts load that the game has on as it starts: of each place that changes along the story, the version
 /// it starts in, and for the online game its updates' too. Read from the script that sets them, by running its functions,
@@ -18,9 +30,19 @@ internal static class GtaScriptMaps
     // A map named only by the function that gives each place's maps, and one only by the one for the online updates'.
     private const string PlaceMap = "TRV1_Trail_start", OnlineMap = "hei_carrier_int1";
 
+    private const string CayoPericoPack = "mpheist4";
+
     // What the first gives of a place, in slots: whether it's maps that change there, and their names, as it starts (and
     // another beside it) and once it's been destroyed.
     private const int PlaceSize = 128, PlaceKind = 3, StartMap = 9, StartMapToo = 34, ChangedMap = 17;
+
+    /// <summary>The DLC pack a file is from, by where it is in the game; null for one of the base game's.</summary>
+    public static string? PackOf(string source)
+    {
+        string[] parts = source.Split('/', '\\');
+        int packs = Array.FindIndex(parts, part => part.Equals("dlcpacks", StringComparison.OrdinalIgnoreCase) || part.Equals("dlc_patch", StringComparison.OrdinalIgnoreCase));
+        return packs >= 0 && packs + 1 < parts.Length ? parts[packs + 1].ToLowerInvariant() : null;
+    }
 
     /// <summary>The maps' hashes; null where the script can't be read, or isn't as it's known.</summary>
     public static HashSet<uint>? AtStart(GameFileSystem files, bool online)
@@ -67,13 +89,13 @@ internal static class GtaScriptMaps
 
     /// <summary>
     /// The maps only scripts load that aren't there as the game starts, of all of them: neither on then (nor the LOD maps
-    /// over one that is), nor there at some hours or in some weathers (<paramref name="timed"/>). Those of a place the
-    /// scripts bring whole, as Cayo Perico and North Yankton, are left in: around them there's more of theirs than of the
-    /// maps that are always there, so they're in the place of nothing.
+    /// over one that is), nor there at some hours or in some weathers (<paramref name="timed"/>). Cayo Perico and North
+    /// Yankton, which scripts bring whole, are told apart: around them there's more of theirs than of the maps that are
+    /// always there. They're in the same place, one of a DLC pack and the other of the base game.
     /// </summary>
-    /// <param name="scripted">Each map only scripts load: the map over it, and its middle, for one that places nothing.</param>
+    /// <param name="scripted">Each map only scripts load.</param>
     /// <param name="placed">Everything any map places, and where.</param>
-    public static HashSet<uint> Unused(IReadOnlySet<uint> start, IReadOnlyDictionary<uint, (uint Parent, Vector3 Center)> scripted,
+    public static Dictionary<uint, GtaMapGroup> Unused(IReadOnlySet<uint> start, IReadOnlyDictionary<uint, GtaScriptMap> scripted,
         IReadOnlyCollection<uint> timed, IEnumerable<(uint Map, Vector3 At)> placed)
     {
         const float Square = 1000;
@@ -106,16 +128,21 @@ internal static class GtaScriptMaps
                     around += balance.GetValueOrDefault((square.X + x, square.Y + y));
             return around > 0;
         }
-        unused.RemoveWhere(map => squares.TryGetValue(map, out var within)
-            ? within.Where(square => Theirs(square.Key)).Sum(square => square.Value) * 2 > within.Values.Sum() : Theirs(SquareOf(scripted[map].Center)));
-        return unused;
+        bool Apart(uint map) => squares.TryGetValue(map, out var within)
+            ? within.Where(square => Theirs(square.Key)).Sum(square => square.Value) * 2 > within.Values.Sum() : Theirs(SquareOf(scripted[map].Center));
+        return unused.ToDictionary(map => map, map => !Apart(map) ? GtaMapGroup.Script : scripted[map].Pack switch
+        {
+            null => GtaMapGroup.NorthYankton,
+            CayoPericoPack => GtaMapGroup.CayoPerico,
+            _ => GtaMapGroup.Script,
+        });
     }
 
     /// <summary>
     /// Gives the LOD maps over the maps there only at some hours or in some weathers the times of those under them: the
     /// manifests list only the near ones.
     /// </summary>
-    public static void ScheduleLods(Dictionary<uint, WorldMapSchedule> schedules, IReadOnlyDictionary<uint, (uint Parent, Vector3 Center)> scripted)
+    public static void ScheduleLods(Dictionary<uint, WorldMapSchedule> schedules, IReadOnlyDictionary<uint, GtaScriptMap> scripted)
     {
         var lods = new Dictionary<uint, WorldMapSchedule>();
         foreach (var (near, schedule) in schedules)
