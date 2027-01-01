@@ -844,6 +844,37 @@ public sealed class HashColliderTests : ExplorerTestBase
     }
 
     [Fact]
+    public async Task NoPrefixWaitsForAnotherToBeExhausted()
+    {
+        var token = TestContext.Current.CancellationToken;
+        // Up to 64 characters, so a search that took the prefixes in turn would never leave the first.
+        var letters = new HashOptions(MaxResults: int.MaxValue)
+        {
+            Mode = HashMode.Characters, Prefixes = "veh_, prop_", Suffixes = "_a, _b", Alphabet = "abc"
+        };
+        var words = letters with
+        {
+            Mode = HashMode.Words, Separators = "", MinWords = 1, MaxWords = 64,
+            Dictionaries = [new("letters", () => ["a", "b", "c"])]
+        };
+        try
+        {
+            foreach (bool wide in new[] { false, true })
+            foreach (var options in new[] { letters, words })
+            {
+                string hash = HashSearch.HashName("prop_cab_b", wide);
+                var hit = await HashSearch.Run(hash, wide, options, "", token).FirstAsync(name => name.Value == "prop_cab_b", token);
+                Assert.Equal(options.Mode == HashMode.Words ? "Combined" : "Collision", hit.Source);
+            }
+            Assert.Equal(64, HashSearchPlan.Queries([1UL], words with { MaxBytes = 70 }, false, token).Count());
+        }
+        catch (PlatformNotSupportedException error)
+        {
+            Assert.Skip(error.Message);
+        }
+    }
+
+    [Fact]
     public async Task WordRangesUseEveryEnabledWordAndEverySeparatorPosition()
     {
         var token = TestContext.Current.CancellationToken;

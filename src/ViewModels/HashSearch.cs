@@ -48,12 +48,12 @@ internal sealed record HashOptions(int MaxBytes = 64, int MaxResults = HashOptio
     }
 
     public HashQuery Query(IReadOnlyCollection<ulong> targets, string[]? words = null, string? mask = null,
-        string prefix = "", string suffix = "", int patternRounds = 0) => new()
+        string[]? prefixes = null, string[]? suffixes = null, int patternRounds = 0) => new()
     {
         Targets = [.. targets], Dictionaries = words == null ? [] : [words], Mask = mask,
         // The limit is for each hash and counts what is shown, so the caller does the counting.
         MinLength = MinBytes, MaxLength = MaxBytes, MaxResults = int.MaxValue, CaseSensitive = CaseSensitive,
-        Prefix = prefix, Suffix = suffix, Alphabet = AllowedAlphabet, PatternRounds = patternRounds
+        Prefixes = prefixes ?? [], Suffixes = suffixes ?? [], Alphabet = AllowedAlphabet, PatternRounds = patternRounds
     };
 }
 
