@@ -37,8 +37,8 @@ internal static class HashSearchPlan
     {
         int Bytes(string text) => Encoding.UTF8.GetByteCount(wide && !options.CaseSensitive ? text.ToLowerInvariant() : text);
         // One query tries all the affixes side by side, so none waits for another to be exhausted.
-        var prefixes = Affixes(options.Prefixes);
-        var suffixes = Affixes(options.Suffixes);
+        var prefixes = Affixes(options.Prefixes, options.PrefixOptional);
+        var suffixes = Affixes(options.Suffixes, options.SuffixOptional);
         if (options.Mode == HashMode.Characters)
         {
             yield return options.Query(targets, prefixes: prefixes, suffixes: suffixes);
@@ -47,7 +47,6 @@ internal static class HashSearchPlan
 
         // A user-specified word range is exhaustive. No file index or automatic sampling.
         var allowed = options.Allowed();
-        int shortest = int.MaxValue, longest = 0;
         var words = new HashSet<string>(StringComparer.Ordinal);
         foreach (var list in options.Dictionaries)
         {
@@ -57,17 +56,14 @@ internal static class HashSearchPlan
             {
                 token.ThrowIfCancellationRequested();
                 string word = raw.Trim();
-                int bytes = Bytes(word);
-                if (bytes == 0 || bytes > options.MaxBytes || word.Contains('\0') || !allowed(word))
-                    continue;
-                words.Add(word);
-                shortest = Math.Min(shortest, bytes);
-                longest = Math.Max(longest, bytes);
+                if (word.Length > 0 && !word.Contains('\0'))
+                    words.Add(word);
             }
         }
-        if (words.Count == 0)
+        var first = Vocabulary(options.FirstWord);
+        var next = options.NextWords == options.FirstWord || !options.CaseSensitive ? first : Vocabulary(options.NextWords);
+        if (first.Words.Length == 0 || next.Words.Length == 0 && options.MinWords > 1)
             throw new InvalidOperationException("No usable words in the selected dictionaries.");
-        string[] vocabulary = [.. words];
         var separators = Parts(options.Separators);
         if (options.AlsoJoined && !separators.Contains(""))
             separators = [.. separators, ""];
@@ -77,16 +73,37 @@ internal static class HashSearchPlan
         var gaps = separators.Select(text => (Mask: text.Replace("?", "??") + "?w", Bytes: Bytes(text))).ToArray();
         int minGap = gaps.Min(g => g.Bytes), maxGap = gaps.Max(g => g.Bytes);
         int minAffixes = prefixes.Min(Bytes) + suffixes.Min(Bytes), maxAffixes = prefixes.Max(Bytes) + suffixes.Max(Bytes);
-        for (int count = options.MinWords; count <= Math.Min(options.MaxWords, options.MaxBytes); count++)
+        int maxWords = next.Words.Length == 0 ? 1 : Math.Min(options.MaxWords, options.MaxBytes);
+        for (int count = options.MinWords; count <= maxWords; count++)
         {
-            int min = options.MinBytes - maxAffixes - count * longest;
-            int max = options.MaxBytes - minAffixes - count * shortest;
+            int min = options.MinBytes - maxAffixes - first.Longest - (count - 1) * next.Longest;
+            int max = options.MaxBytes - minAffixes - first.Shortest - (count - 1) * next.Shortest;
+            string[][] dictionaries = ReferenceEquals(first.Words, next.Words) || count == 1 ? [first.Words]
+                : [first.Words, .. Enumerable.Repeat(next.Words, count - 1)];
             foreach (string mask in Masks("?w", count - 1, min, max))
             {
                 if (control != null)
                     control.WordCount = count;
-                yield return options.Query(targets, vocabulary, mask, prefixes, suffixes);
+                yield return options.Query(targets, dictionaries, mask, prefixes, suffixes);
             }
+        }
+
+        // The words in every case asked for. What is too long or excluded depends on how each ends up written.
+        (string[] Words, int Shortest, int Longest) Vocabulary(WordCases cases)
+        {
+            int shortest = int.MaxValue, longest = 0;
+            var usable = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string word in words)
+            foreach (string form in options.CaseSensitive ? Forms(word, cases) : [word])
+            {
+                token.ThrowIfCancellationRequested();
+                int bytes = Bytes(form);
+                if (bytes > options.MaxBytes || !allowed(form) || !usable.Add(form))
+                    continue;
+                shortest = Math.Min(shortest, bytes);
+                longest = Math.Max(longest, bytes);
+            }
+            return ([.. usable], shortest, longest);
         }
 
         IEnumerable<string> Masks(string mask, int left, int min, int max)
@@ -108,5 +125,18 @@ internal static class HashSearchPlan
     private static string[] Parts(string text) => [.. text.Split(',').Distinct(StringComparer.Ordinal)];
 
     // "veh_, prop_" is two prefixes, not one that starts with a space. Only a separator can be a space.
-    private static string[] Affixes(string text) => [.. text.Split(',', StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal)];
+    private static string[] Affixes(string text, bool optional) =>
+        [.. text.Split(',', StringSplitOptions.TrimEntries).Concat(optional ? [""] : []).Distinct(StringComparer.Ordinal)];
+
+    private static IEnumerable<string> Forms(string word, WordCases cases)
+    {
+        if (cases.HasFlag(WordCases.AsIs))
+            yield return word;
+        if (cases.HasFlag(WordCases.Lower))
+            yield return word.ToLowerInvariant();
+        if (cases.HasFlag(WordCases.First))
+            yield return char.ToUpperInvariant(word[0]) + word[1..];
+        if (cases.HasFlag(WordCases.Upper))
+            yield return word.ToUpperInvariant();
+    }
 }

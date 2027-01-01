@@ -24,6 +24,10 @@ public partial class HashColliderDialog : ModalSheet, IModalContent
     private bool Batched => Batch.Entries.Count > 0;
     private bool Wide => Algorithm.SelectedIndex == 1;
 
+    // Each row's boxes, in the order of the flags they stand for.
+    private SquareCheckBox[] FirstWordCases => [FirstWordAsIs, FirstWordLower, FirstWordFirst, FirstWordUpper];
+    private SquareCheckBox[] NextWordsCases => [NextWordsAsIs, NextWordsLower, NextWordsFirst, NextWordsUpper];
+
     public HashColliderDialog()
     {
         InitializeComponent();
@@ -36,6 +40,16 @@ public partial class HashColliderDialog : ModalSheet, IModalContent
                 UpdateMode();
         };
         Generate.IsCheckedChanged += (_, _) => UpdateNote();
+        MatchCase.IsCheckedChanged += (_, _) => UpdateCases();
+        foreach (var boxes in new[] { FirstWordCases, NextWordsCases })
+        {
+            string[] tips = ["Case as written in the dictionary", "All lower case", "First letter in upper case, the rest as written", "All upper case"];
+            foreach (var (box, tip) in boxes.Zip(tips))
+            {
+                ThemedToolTip.Set(box, tip);
+                box.IsCheckedChanged += (_, _) => UpdateNote();
+            }
+        }
         Exact.IsCheckedChanged += (_, _) =>
         {
             bool exact = Exact.IsChecked == true;
@@ -58,6 +72,9 @@ public partial class HashColliderDialog : ModalSheet, IModalContent
         ThemedToolTip.Set(Exact, "Only strings of this length, prefixes and suffixes included");
         ThemedToolTip.Set(AlsoJoined, "Also try joining words without a separator");
         ThemedToolTip.Set(Separators, "Separate alternatives with commas");
+        ThemedToolTip.Set(MatchCase, "Distinguish upper and lower case. Required to choose the case of words.");
+        ThemedToolTip.Set(PrefixOptional, "Also try names without a prefix");
+        ThemedToolTip.Set(SuffixOptional, "Also try names without a suffix");
         ThemedToolTip.Set(Prefixes, "Separate alternatives with commas");
         ThemedToolTip.Set(Suffixes, "Separate alternatives with commas");
         ThemedToolTip.Set(Exclude, "Skip names and words with any of these characters. Prefixes, suffixes and separators are not affected.");
@@ -484,6 +501,14 @@ public partial class HashColliderDialog : ModalSheet, IModalContent
         Alphabet.Text = settings.Alphabet;
         Alphabet.CaretIndex = 0;
         AlsoJoined.IsChecked = settings.AlsoJoined;
+        PrefixOptional.IsChecked = settings.PrefixOptional;
+        SuffixOptional.IsChecked = settings.SuffixOptional;
+        for (int i = 0; i < 4; i++)
+        {
+            FirstWordCases[i].IsChecked = settings.FirstWord.HasFlag((WordCases)(1 << i));
+            NextWordsCases[i].IsChecked = settings.NextWords.HasFlag((WordCases)(1 << i));
+        }
+        UpdateCases();
         Exclude.Text = settings.Exclude;
         MinBytes.Invalid = Exclude.Invalid = MinWords.Invalid = MaxWords.Invalid = Alphabet.Invalid = false;
         MaxBytes.Invalid = MaxResults.Invalid = false;
@@ -501,13 +526,24 @@ public partial class HashColliderDialog : ModalSheet, IModalContent
         var mode = (HashMode)Mode.SelectedIndex;
         Generate.IsVisible = mode == HashMode.Automatic;
         AffixFields.IsVisible = !Generate.IsVisible;
-        WordFields.IsVisible = mode == HashMode.Words;
+        WordFields.IsVisible = CaseFields.IsVisible = mode == HashMode.Words;
         CharacterFields.IsVisible = mode == HashMode.Characters;
         // Still there, so the sheet keeps its shape; characters just don't come from a list.
         ListsPanel.IsEnabled = mode != HashMode.Characters;
         ListsPanel.Opacity = ListsPanel.IsEnabled ? 1 : 0.4;
         UpdateNote();
     }
+
+    // Without matching case, every word is hashed in lower case.
+    private void UpdateCases()
+    {
+        foreach (var box in (SquareCheckBox[])[.. FirstWordCases, .. NextWordsCases])
+            box.IsEnabled = MatchCase.IsChecked == true;
+        UpdateNote();
+    }
+
+    private static WordCases Cases(SquareCheckBox[] boxes) =>
+        (WordCases)boxes.Select((box, i) => box.IsChecked == true ? 1 << i : 0).Sum();
 
     private void UpdateNote()
     {
@@ -585,6 +621,13 @@ public partial class HashColliderDialog : ModalSheet, IModalContent
             Complain("Enter a word count from 1 to 64.");
             return false;
         }
+        WordCases firstWord = Cases(FirstWordCases), nextWords = Cases(NextWordsCases);
+        if (mode == HashMode.Words && MatchCase.IsChecked == true
+            && (firstWord == WordCases.None || end > 1 && nextWords == WordCases.None))
+        {
+            Complain($"Select at least one case for the {(firstWord == WordCases.None ? "first word" : "next words")}.");
+            return false;
+        }
         string alphabet = Alphabet.Text ?? "";
         Alphabet.Invalid = mode == HashMode.Characters && (alphabet.Length == 0 || !alphabet.All(char.IsAscii));
         if (Alphabet.Invalid)
@@ -620,6 +663,8 @@ public partial class HashColliderDialog : ModalSheet, IModalContent
         {
             Dictionaries = [.. dictionaries], Mode = mode, MinBytes = min, CaseSensitive = matchCase, Exclude = exclude,
             MinWords = start, MaxWords = end, Alphabet = alphabet, AlsoJoined = AlsoJoined.IsChecked == true,
+            FirstWord = firstWord, NextWords = nextWords,
+            PrefixOptional = PrefixOptional.IsChecked == true, SuffixOptional = SuffixOptional.IsChecked == true,
             Prefixes = Prefixes.Text ?? "", Suffixes = Suffixes.Text ?? "", Separators = Separators.Text ?? ""
         };
         return true;

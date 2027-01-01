@@ -19,7 +19,7 @@ internal static class HashNameParts
                 continue;
             string[] usable = options.Exclude.Length == 0 ? words : [.. words.Where(allowed)];
             if (usable.Length > 0)
-                yield return options.Query(targets, usable, mask);
+                yield return options.Query(targets, [usable], mask);
         }
     }
 

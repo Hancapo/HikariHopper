@@ -875,6 +875,99 @@ public sealed class HashColliderTests : ExplorerTestBase
     }
 
     [Fact]
+    public async Task WordsAreTriedInEveryCaseAskedForAndAffixesCanBeLeftOut()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var options = new HashOptions(MaxResults: int.MaxValue)
+        {
+            Mode = HashMode.Words, CaseSensitive = true, Separators = "", MinWords = 1, MaxWords = 3, Prefixes = "f", Suffixes = "_s",
+            PrefixOptional = true, SuffixOptional = true, Dictionaries = [new("words", () => ["handling", "subData"])],
+            FirstWord = WordCases.Lower | WordCases.First | WordCases.Upper, NextWords = WordCases.First
+        };
+        string[] found = ["fhandling", "fHandling", "fHANDLING", "handling", "Handling_s", "fHandlingSubData", "subdataHandlingSubData_s"];
+        // The first word isn't tried as written, nor the next ones in lower case.
+        string[] missed = ["fsubData", "fHandlingsubData", "fhandlinghandling", "fHandlingHANDLING"];
+        async Task<HashSet<string>> Find(bool wide, HashOptions settings)
+        {
+            ulong[] targets = [.. found.Concat(missed).Select(name => Convert.ToUInt64(HashSearch.HashName(name, wide, settings.CaseSensitive), 16))];
+            return [.. (await HashSearch.Find(targets, wide, settings, "", token).ToListAsync(token)).Select(hit => hit.Name.Value)];
+        }
+        try
+        {
+            foreach (bool wide in new[] { false, true })
+            {
+                var names = await Find(wide, options);
+                Assert.Superset(found.ToHashSet(), names);
+                Assert.DoesNotContain(names, missed.Contains);
+                names = await Find(wide, options with { FirstWord = WordCases.AsIs, NextWords = WordCases.AsIs });
+                Assert.Superset(new HashSet<string> { "fsubData", "handling" }, names);
+                Assert.DoesNotContain("fHandling", names);
+                // Without matching case, the choice of cases changes nothing.
+                Assert.Contains("fhandlingsubdata", await Find(wide, options with { CaseSensitive = false, FirstWord = WordCases.None }));
+                Assert.DoesNotContain("handling", await Find(wide, options with { PrefixOptional = false }));
+            }
+            // What is excluded is judged as each word ends up written.
+            Assert.DoesNotContain("fHandling", await Find(false, options with { Exclude = "H" }));
+            Assert.Contains("fhandling", await Find(false, options with { Exclude = "H" }));
+        }
+        catch (PlatformNotSupportedException error)
+        {
+            Assert.Skip(error.Message);
+        }
+    }
+
+    [AvaloniaFact]
+    public void WordCasesNeedMatchCaseAndAtLeastOneForEachWord()
+    {
+        var owner = new Window { Width = 1100, Height = 720 };
+        owner.Show();
+        var tool = new HashColliderDialog();
+        try
+        {
+            tool.Open(owner, "");
+            Click(tool.Gear);
+            tool.Mode.SelectedIndex = (int)HashMode.Characters;
+            Assert.False(tool.CaseFields.IsVisible);
+            Assert.True(tool.PrefixOptional.IsEffectivelyVisible);
+            tool.Mode.SelectedIndex = (int)HashMode.Words;
+            Assert.True(tool.CaseFields.IsVisible && tool.FirstWordAsIs.IsChecked == true && tool.NextWordsAsIs.IsChecked == true);
+            Assert.False(tool.FirstWordUpper.IsEnabled || tool.NextWordsUpper.IsEnabled);
+            tool.MatchCase.IsChecked = true;
+            Assert.True(tool.FirstWordUpper.IsEnabled && tool.NextWordsUpper.IsEnabled);
+
+            tool.NextWordsAsIs.IsChecked = false;
+            Click(tool.Apply);
+            Assert.True(tool.SettingsPane.IsVisible);
+            Assert.Equal("Select at least one case for the next words.", tool.SettingsNote.Text);
+            // One word has no next ones to choose a case for.
+            tool.MaxWords.Text = "1";
+            Click(tool.Apply);
+            Assert.False(tool.SettingsPane.IsVisible);
+
+            Click(tool.Gear);
+            tool.MaxWords.Text = "2";
+            tool.NextWordsFirst.IsChecked = tool.FirstWordUpper.IsChecked = tool.SuffixOptional.IsChecked = true;
+            Assert.Empty(tool.SettingsNote.Text!);
+            Click(tool.Apply);
+            Click(tool.Gear);
+            Assert.True(tool.FirstWordAsIs.IsChecked == true && tool.FirstWordUpper.IsChecked == true && tool.NextWordsFirst.IsChecked == true);
+            Assert.False(tool.NextWordsAsIs.IsChecked == true || tool.FirstWordLower.IsChecked == true || tool.PrefixOptional.IsChecked == true);
+            Assert.True(tool.SuffixOptional.IsChecked);
+            // The last row stays clear of the buttons under it.
+            TestWait.Pump(240);
+            double bottom = tool.SuffixOptional.TranslatePoint(new(0, tool.SuffixOptional.Bounds.Height), owner)!.Value.Y;
+            Assert.True(bottom <= tool.Defaults.TranslatePoint(default, owner)!.Value.Y, $"{bottom}");
+            Click(tool.Defaults);
+            Assert.False(tool.MatchCase.IsChecked == true || tool.SuffixOptional.IsChecked == true);
+        }
+        finally
+        {
+            tool.Close();
+            owner.Close();
+        }
+    }
+
+    [Fact]
     public async Task WordRangesUseEveryEnabledWordAndEverySeparatorPosition()
     {
         var token = TestContext.Current.CancellationToken;
