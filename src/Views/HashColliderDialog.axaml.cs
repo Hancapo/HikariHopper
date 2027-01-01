@@ -40,14 +40,25 @@ public partial class HashColliderDialog : ModalSheet, IModalContent
                 UpdateMode();
         };
         Generate.IsCheckedChanged += (_, _) => UpdateNote();
-        MatchCase.IsCheckedChanged += (_, _) => UpdateCases();
+        MatchCase.IsCheckedChanged += (_, _) =>
+        {
+            // Without matching case every name is hashed in lower case, so no case is left to choose.
+            if (!choosingCases && MatchCase.IsChecked != true)
+                ShowCases(false, WordCases.AsIs, WordCases.AsIs);
+            UpdateNote();
+        };
         foreach (var boxes in new[] { FirstWordCases, NextWordsCases })
         {
             string[] tips = ["Case as written in the dictionary", "All lower case", "First letter in upper case, the rest as written", "All upper case"];
             foreach (var (box, tip) in boxes.Zip(tips))
             {
                 ThemedToolTip.Set(box, tip);
-                box.IsCheckedChanged += (_, _) => UpdateNote();
+                box.IsCheckedChanged += (_, _) =>
+                {
+                    if (!choosingCases && (Cases(FirstWordCases), Cases(NextWordsCases)) != (WordCases.AsIs, WordCases.AsIs))
+                        MatchCase.IsChecked = true;
+                    UpdateNote();
+                };
             }
         }
         Exact.IsCheckedChanged += (_, _) =>
@@ -72,7 +83,7 @@ public partial class HashColliderDialog : ModalSheet, IModalContent
         ThemedToolTip.Set(Exact, "Only strings of this length, prefixes and suffixes included");
         ThemedToolTip.Set(AlsoJoined, "Also try joining words without a separator");
         ThemedToolTip.Set(Separators, "Separate alternatives with commas");
-        ThemedToolTip.Set(MatchCase, "Distinguish upper and lower case. Required to choose the case of words.");
+        ThemedToolTip.Set(MatchCase, "Distinguish upper and lower case. Otherwise, names are hashed in lower case.");
         ThemedToolTip.Set(PrefixOptional, "Also try names without a prefix");
         ThemedToolTip.Set(SuffixOptional, "Also try names without a suffix");
         ThemedToolTip.Set(Prefixes, "Separate alternatives with commas");
@@ -492,7 +503,6 @@ public partial class HashColliderDialog : ModalSheet, IModalContent
         MinBytes.Text = settings.MinBytes.ToString(CultureInfo.InvariantCulture);
         MaxResults.Text = settings.MaxResults == int.MaxValue ? "" : settings.MaxResults.ToString(CultureInfo.InvariantCulture);
         Exact.IsChecked = settings.MinBytes == settings.MaxBytes;
-        MatchCase.IsChecked = settings.CaseSensitive;
         Mode.SelectedIndex = (int)settings.Mode;
         MinWords.Text = settings.MinWords.ToString(CultureInfo.InvariantCulture);
         MaxWords.Text = settings.MaxWords.ToString(CultureInfo.InvariantCulture);
@@ -504,12 +514,7 @@ public partial class HashColliderDialog : ModalSheet, IModalContent
         AlsoJoined.IsChecked = settings.AlsoJoined;
         PrefixOptional.IsChecked = settings.PrefixOptional;
         SuffixOptional.IsChecked = settings.SuffixOptional;
-        for (int i = 0; i < 4; i++)
-        {
-            FirstWordCases[i].IsChecked = settings.FirstWord.HasFlag((WordCases)(1 << i));
-            NextWordsCases[i].IsChecked = settings.NextWords.HasFlag((WordCases)(1 << i));
-        }
-        UpdateCases();
+        ShowCases(settings.CaseSensitive, settings.FirstWord, settings.NextWords);
         Exclude.Text = settings.Exclude;
         MinBytes.Invalid = Exclude.Invalid = MinWords.Invalid = MaxWords.Invalid = Alphabet.Invalid = false;
         MaxBytes.Invalid = MaxResults.Invalid = false;
@@ -536,12 +541,19 @@ public partial class HashColliderDialog : ModalSheet, IModalContent
         UpdateNote();
     }
 
-    // Without matching case, every word is hashed in lower case.
-    private void UpdateCases()
+    // Set together, as choosing a case also turns Match case on, and turning that off clears the cases.
+    private bool choosingCases;
+
+    private void ShowCases(bool matchCase, WordCases firstWord, WordCases nextWords)
     {
-        foreach (var box in (SquareCheckBox[])[.. FirstWordCases, .. NextWordsCases])
-            box.IsEnabled = MatchCase.IsChecked == true;
-        UpdateNote();
+        choosingCases = true;
+        MatchCase.IsChecked = matchCase;
+        for (int i = 0; i < 4; i++)
+        {
+            FirstWordCases[i].IsChecked = firstWord.HasFlag((WordCases)(1 << i));
+            NextWordsCases[i].IsChecked = nextWords.HasFlag((WordCases)(1 << i));
+        }
+        choosingCases = false;
     }
 
     private static WordCases Cases(SquareCheckBox[] boxes) =>
