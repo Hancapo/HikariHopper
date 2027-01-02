@@ -11,6 +11,12 @@ internal sealed record FileTabRequest(TabLocation File, bool Keep)
     public bool Unreadable { get; set; }
 }
 
+/// <summary>A file changed in its tab and not saved.</summary>
+/// <param name="Source">Its path, as its viewer saves to it: an RPF's entry after "::".</param>
+/// <param name="Change">Which change it's at: another after each.</param>
+/// <param name="Write">Its bytes as it's now; null when it can't be written.</param>
+internal sealed record FileEdit(string Source, object Change, Func<Task<byte[]?>> Write);
+
 /// <summary>The kinds of file a tab shows, in the order the list beside it offers them.</summary>
 public enum TabFileKind
 {
@@ -75,6 +81,21 @@ public sealed partial class ExplorerViewModel
 
     /// <summary>The name of the file shown, "" with none.</summary>
     public string FileName => !IsFileTab ? "" : IsTextureTab ? TextureViewer.SourceName : viewedName;
+
+    /// <summary>What's changed in the tab's file and not saved; null while nothing is.</summary>
+    internal FileEdit? Edit => !FileModified || FileSource.Length == 0 ? null : IsTextureTab ? TextureViewer.Edit
+        : IsModelTab && ViewerEdit?.Invoke() is { } own ? new FileEdit(FileSource, own.Change, own.Write) : null;
+
+    /// <summary>What's changed in the model its viewer shows; null once that is closed.</summary>
+    internal Func<(object Change, Func<Task<byte[]?>> Write)?>? ViewerEdit { get; set; }
+
+    /// <summary>What's changed and not saved in every tab beside this one.</summary>
+    internal Func<IReadOnlyList<FileEdit>>? EditsOpen { get; set; }
+
+    /// <summary>A file's tab beside this one closed: what was changed in it is no longer in <see cref="EditsOpen"/>.</summary>
+    internal event Action? EditsDropped;
+
+    internal void DropEdits() => EditsDropped?.Invoke();
 
     private string FileSource => IsTextureTab ? TextureViewer.SourcePath : viewedSource;
 

@@ -181,6 +181,8 @@ internal sealed unsafe partial class ViewportRenderer
         foreach (object id in uploaded.Textures)
             if (worldTextures.TryGetValue(id, out WorldTexture? texture))
                 texture.Users++;
+        // In the place of what it was, in the same frame.
+        RemoveWorldAsset(pending.Source.Key);
         ForgetUnused(pending.Adopted);
         uploaded.Used = worldClock;
         // Asked for until the streamer says otherwise: it's up because the cut wanted it.

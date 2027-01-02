@@ -47,6 +47,7 @@ public partial class ModelViewer : UserControl
     internal ModelViewer(ModelFile file, ExplorerViewModel? fileTab = null, ViewportHost? viewport = null, ModelViewer? before = null, Control? side = null)
     {
         this.fileTab = fileTab;
+        fileTab?.ViewerEdit = () => closed ? null : ((this, changes), WriteChanged);
         this.side = side;
         InitializeComponent();
         PartsTab = side is null ? new(Dock.Right, "Details", "boxes") : new(Dock.Right, "Objects", "box");
@@ -961,9 +962,39 @@ public partial class ModelViewer : UserControl
     private string documentName;
     private SaveTarget? saveTarget;
 
+    // Counts what's been changed in the file, or undone.
+    private int changes;
+
+    /// <summary>
+    /// The file as it's changed, without saving it; null when nothing is, or it can't be written. As a save does, it waits
+    /// for textures being read into the drawable.
+    /// </summary>
+    internal async Task<byte[]?> WriteChanged()
+    {
+        if (!TexturesShown.IsCompleted && !shaderEdits.HasUnsavedSplits)
+            await TexturesShown;
+        if (closed || !Dirty || surfaces?.Saving is not { } writing)
+            return null;
+        EndCollisionDrag();
+        int written = changes;
+        try
+        {
+            if (modelTextures is { } given)
+                writing.PutTextures?.Invoke(given, renames);
+            return await Task.Run(() => writing.Write(System.IO.Compression.CompressionLevel.NoCompression));
+        }
+        // Changed while it was being written, it can fail in any way: it's written again for that change.
+        catch (Exception error) when (OperationErrors.IsExpected(error) || changes != written)
+        {
+            Logger.Warning(error, "Couldn't write {File} as it's changed", documentName);
+            return null;
+        }
+    }
+
     // The tab is marked while the file has unsaved changes.
     private void ShowModified()
     {
+        changes++;
         if (!closed)
             fileTab?.SetFileModified(Dirty);
     }
@@ -1142,7 +1173,7 @@ public partial class ModelViewer : UserControl
         {
             if (modelTextures is { } given)
                 writing.PutTextures?.Invoke(given, renames);
-            bytes = writing.Write();
+            bytes = writing.Write(System.IO.Compression.CompressionLevel.SmallestSize);
             target.Prepare?.Invoke();
         }
         catch (Exception error) when (OperationErrors.IsExpected(error))

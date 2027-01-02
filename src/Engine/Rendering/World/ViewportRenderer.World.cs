@@ -341,7 +341,8 @@ internal sealed unsafe partial class ViewportRenderer
     {
         into.Clear();
         foreach (WorldAssetKey key in worldAssets.Keys)
-            into.Add(key);
+            if (!worldOutdated.Contains(key))
+                into.Add(key);
         if (pendingWorld is { } pending)
             into.Add(pending.Source.Key);
     }
@@ -471,7 +472,7 @@ internal sealed unsafe partial class ViewportRenderer
     /// <exception cref="NotSupportedException">The GPU can't bind as many textures as one of the asset's materials reads (MaterialFamily.Supported).</exception>
     public bool AddWorldAsset(WorldAsset asset, IReadOnlySet<WorldAssetKey> protectedAssets, long budget)
     {
-        if (worldAssets.ContainsKey(asset.Key) || pendingWorld?.Source.Key == asset.Key)
+        if (worldAssets.ContainsKey(asset.Key) && !worldOutdated.Contains(asset.Key) || pendingWorld?.Source.Key == asset.Key)
             return true;
         // Nearly out of descriptors, it waits for those left behind to go, as it does for room in the budget.
         if (pendingWorld is not null || asset.Bytes > budget || device.Heaps.Taken > WorldDescriptorsMost)
@@ -483,6 +484,9 @@ internal sealed unsafe partial class ViewportRenderer
                 if (ProposedWorldBytes(asset) <= budget)
                     break;
             }
+        // With no room for both, the one it takes the place of goes first.
+        if (ProposedWorldBytes(asset) > budget && worldOutdated.Contains(asset.Key))
+            RemoveWorldAsset(asset.Key);
         if (ProposedWorldBytes(asset) > budget)
             return false;
         if (asset.Layout.Kept.Exists(kept => !FamilyOf(kept.Material).Supported))
@@ -823,15 +827,29 @@ internal sealed unsafe partial class ViewportRenderer
     }
 
     /// <summary>
-    /// Lets go of the assets that are other than they were, drawn or not, and of the one on its way up if it's one: what
-    /// stands in for them from afar is drawn until they're read again.
+    /// Lets go of the assets that are other than they were, and of the one on its way up if it's one. Those drawn stay as they
+    /// were until they're up again (<see cref="DropOutdatedWorldAssets"/>).
     /// </summary>
     public void ForgetWorldAssets(Func<WorldAssetKey, bool> changed)
     {
         if (WorldUploadKey is { } uploading && changed(uploading))
             CancelWorldUpload();
         foreach (WorldAssetKey key in worldAssets.Keys.Where(changed).ToArray())
-            RemoveWorldAsset(key);
+            if (worldAssets[key] is { Slots.Count: 0, Listed: false })
+                RemoveWorldAsset(key);
+            else if (worldOutdated.Add(key))
+                WorldResidentRevision++;
+    }
+
+    // Those drawn as they were until they're up as they are now: nothing is gone from the view meanwhile.
+    private readonly HashSet<WorldAssetKey> worldOutdated = [];
+
+    /// <summary>Lets go of those drawn as they were that can't be had as they are now.</summary>
+    public void DropOutdatedWorldAssets(IReadOnlySet<WorldAssetKey> failed)
+    {
+        if (worldOutdated.Count > 0)
+            foreach (WorldAssetKey key in worldOutdated.Where(failed.Contains).ToArray())
+                RemoveWorldAsset(key);
     }
 
     /// <summary>Lets go of every asset: another world, or none.</summary>
@@ -910,6 +928,7 @@ internal sealed unsafe partial class ViewportRenderer
     {
         if (!worldAssets.Remove(key, out WorldGpuAsset? asset))
             return;
+        worldOutdated.Remove(key);
         WorldResidentRevision++;
         WorldReadyRevision++;
         // One with no rows in the coverage drawn, and in no view's lists, changes nothing that's drawn: letting go of

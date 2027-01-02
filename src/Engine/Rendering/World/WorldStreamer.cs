@@ -781,6 +781,7 @@ internal sealed class WorldStreamer : IDisposable
     // Under the lock: what the viewport holds, for the workers, copied only when it changed.
     private void SyncResident(ViewportRenderer viewport)
     {
+        viewport.DropOutdatedWorldAssets(failed);
         if (residentRevision == viewport.WorldResidentRevision)
             return;
         residentRevision = viewport.WorldResidentRevision;

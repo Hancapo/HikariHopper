@@ -24,6 +24,28 @@ public sealed partial class TextureViewerViewModel
         TextureDirectory.ExportDds(one, folder);
     };
 
+    /// <summary>What's changed in the dictionary and not saved; null while nothing is, or it's being read.</summary>
+    internal FileEdit? Edit
+    {
+        get
+        {
+            if (dictionary is not { } snapshot || !Modified)
+                return null;
+            return new FileEdit(sourcePath, (session, revision), () => Task.Run(() =>
+            {
+                try
+                {
+                    return YtdSaving.SerializeQuickly(snapshot);
+                }
+                catch (Exception error) when (OperationErrors.IsExpected(error))
+                {
+                    Logger.Warning(error, "Couldn't write a texture dictionary as it's changed");
+                    return null;
+                }
+            }));
+        }
+    }
+
     /// <summary>Saves into the source: through the archive saver for RPF entries, otherwise to the loose file.</summary>
     public bool SaveYtd()
     {

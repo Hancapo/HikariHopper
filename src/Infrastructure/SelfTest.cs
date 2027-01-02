@@ -86,7 +86,7 @@ public static class SelfTest
             byte[] pixels = texture.Data.ToArray();
             pixels[0] ^= 0xFF;
             DictionaryTexture edited = texture.With(new TextureSurface(texture.Width, texture.Height, texture.Format, texture.MipCount, pixels, texture.Shape));
-            byte[] saved = ModelContent.Read(Name, ydr, overrides: [edited, .. textures.Skip(1)]).Surfaces!.Saving!.Write();
+            byte[] saved = ModelContent.Read(Name, ydr, overrides: [edited, .. textures.Skip(1)]).Surfaces!.Saving!.Write(System.IO.Compression.CompressionLevel.NoCompression);
             if (!ModelContent.EmbeddedTextures(Name, saved).Single(item => item.Name == texture.Name).Data.SequenceEqual(pixels))
                 throw new InvalidDataException("The edited texture did not read back");
         });

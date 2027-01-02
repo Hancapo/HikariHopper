@@ -4,11 +4,13 @@ using Avalonia.Headless.XUnit;
 using CommonFury.Hashing;
 using CommonFury.Numerics;
 using FiveFury;
+using FiveFury.Assets;
 using FiveFury.Ytyp;
 using HikariHopper.Core;
 using HikariHopper.Games.Gta5.World;
 using HikariHopper.Rendering;
 using HikariHopper.Rendering.World;
+using HikariHopper.ViewModels;
 using HikariHopper.Views;
 using Xunit;
 
@@ -107,6 +109,96 @@ public sealed partial class MapEditingTests
         Assert.Null(index.FindObject(Kiosk.Hash));
         TestWait.Until(() => world.Shelf.Found.Count == 2, "the shelf without it");
         Assert.DoesNotContain(world.Shelf.Folders.Lines, line => line.Name == "beach");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void What_is_changed_in_a_projects_files_is_in_the_world_before_its_saved()
+    {
+        var (window, tab, world) = Open(root => GameWorldOf(root, GameTarget.Legacy));
+        WorldIndex index = tab.WorldIndex!;
+        ExplorerTabsViewModel tabs = session!.Tabs;
+        string mod = Directory.CreateDirectory(Path.Combine(tab.Provider.GamePath, "..", "beach")).FullName;
+        string model = FileOf(mod, "kiosk.ydr", ShaderValuesTests.Triangle());
+        string signs = FileOf(mod, "kiosk_txd.ytd", Textures.TextureTestKit.Bytes(Textures.TextureTestKit.Dictionary("sign")));
+        FileOf(mod, "beach.ytyp", Types(Archetype("kiosk")));
+        Assert.True(Finished(world.OpenProject(mod)));
+        TestWait.Until(() => index.Project is GtaProjectAssets { Objects.Count: 1 }, "its files");
+        GtaProjectAssets.OwnFile Own(string name, GameFileType type) => ((GtaProjectAssets)index.Project!).File(new Hash32(name).Value, type)!;
+        GtaProjectAssets.OwnFile Model() => Own("kiosk", GameFileType.Ydr);
+        GtaProjectAssets.OwnFile Signs() => Own("kiosk_txd", GameFileType.Ytd);
+        int worldTab = tabs.Tabs.ToList().IndexOf(tab);
+        ExplorerViewModel Show(string file)
+        {
+            if (tabs.Tabs.FirstOrDefault(each => each.FilePath == file) is { } open)
+                tabs.ActivateTab(tabs.Tabs.ToList().IndexOf(open));
+            else
+                Assert.Null(tab.OpenProjectFile(file, mod));
+            TestWait.Pump(50);
+            return tabs.ActiveBridge;
+        }
+        void Back()
+        {
+            tabs.ActivateTab(worldTab);
+            TestWait.Pump(50);
+        }
+        int modelWas = Model().Version, signsWere = Signs().Version;
+
+        // Textures: in the world once it's shown again, with the file as it was; each change is another.
+        ExplorerViewModel textures = Show(signs);
+        Textures.TextureTestKit.Settle(textures.TextureViewer);
+        Assert.True(textures.TextureViewer.RenameSelected("tuned"));
+        Textures.TextureTestKit.Settle(textures.TextureViewer);
+        byte[] saved = File.ReadAllBytes(signs);
+        Back();
+        TestWait.Until(() => Signs().Version != signsWere, "the textures as they're changed");
+        Assert.Equal("tuned", Assert.Single(FiveFury.Ytd.Ytd.Read(GtaProjectAssets.Read(Signs())).Textures).Name);
+        Assert.Equal(saved, File.ReadAllBytes(signs));
+        Assert.Equal(modelWas, Model().Version);
+        Assert.True(textures.FileModified);
+        // Nothing changed since: nothing is read again.
+        ProjectAssets same = index.Project!;
+        Show(signs);
+        Back();
+        TestWait.Pump(100);
+        Assert.Same(same, index.Project);
+
+        // A model's values.
+        Show(model);
+        ModelViewer viewer = Assert.Single(session.ModelViewers).Viewer;
+        TestWait.Until(() => viewer.Reading.IsCompleted, "the model");
+        viewer.PickAt(new Vector3(.2f, .2f, 3), -Vector3.UnitZ);
+        Assert.True(viewer.OpenShaderValues());
+        ShaderSaveTests.Bump(viewer, "2.5");
+        Back();
+        TestWait.Until(() => Model().Version != modelWas, "the model as it's changed");
+        Assert.Equal(2.5f, ShaderSaveTests.BumpinessOf(GtaProjectAssets.Read(Model())));
+        Assert.True(viewer.Dirty);
+        Assert.NotEqual(signsWere, Signs().Version);
+
+        // Undone, the file's own are back; saved, it's the file that has them.
+        Show(signs);
+        textures.TextureViewer.Undo();
+        Textures.TextureTestKit.Settle(textures.TextureViewer);
+        Back();
+        TestWait.Until(() => Signs().Version == signsWere, "the textures undone");
+
+        // Closed from the world without saving, too.
+        Show(signs);
+        Assert.True(textures.TextureViewer.RenameSelected("tuned"));
+        Textures.TextureTestKit.Settle(textures.TextureViewer);
+        Back();
+        TestWait.Until(() => Signs().Version != signsWere, "the textures changed again");
+        tabs.CloseTab(tabs.Tabs.ToList().IndexOf(textures));
+        TestWait.Until(() => session.UnsavedPrompt is not null, "the question about them");
+        session.UnsavedPrompt!.DiscardButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        TestWait.Until(() => Signs().Version == signsWere, "the textures of the file whose tab closed");
+        Show(model);
+        Assert.True(viewer.Command('S'));
+        Assert.True(Finished(viewer.Saving));
+        Back();
+        TestWait.Until(() => Model() is { Edited: null } now && now.Version != modelWas, "the model saved");
+        Assert.Equal(2.5f, ShaderSaveTests.BumpinessOf(GtaProjectAssets.Read(Model())));
         window.Close();
     }
 
@@ -279,9 +371,19 @@ public sealed partial class MapEditingTests
             }
             Frames(() => renderer.IsWorldReady(first) && renderer.IsWorldReady(second) && renderer.WorldDrawnCount == 2, "both");
             streamer.Forget(renderer, key => key == first);
-            Assert.Equal((false, true), (renderer.IsWorldReady(first), renderer.IsWorldReady(second)));
-            Frames(() => renderer.IsWorldReady(first) && renderer.WorldDrawnCount == 2, "the first again");
+            // Both are drawn all along, the first as it was until it's read.
+            long shown = renderer.WorldReadyRevision;
+            Frames(() =>
+            {
+                Assert.True(renderer.IsWorldReady(first) && renderer.IsWorldReady(second));
+                Assert.Equal(2, renderer.WorldDrawnCount);
+                return renderer.WorldReadyRevision != shown;
+            }, "the first again");
             Assert.Equal((2, 1), (world.Loads[first], world.Loads[second]));
+            // One that can't be read any more isn't left as it was.
+            world.Broken = first;
+            streamer.Forget(renderer, key => key == first);
+            Frames(() => !renderer.IsWorldReady(first) && renderer.WorldDrawnCount == 1, "the first gone");
         }
     }
 

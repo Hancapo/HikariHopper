@@ -59,7 +59,7 @@ internal sealed partial class WorldView
 
     /// <summary>
     /// Has the world draw with the project's own models and textures, and know the objects it defines; read again where
-    /// they changed, off this thread. What's drawn of the ones that did goes until it's read again.
+    /// they changed, off this thread. What's drawn of the ones that did stays as it was until then.
     /// </summary>
     private async Task UseAssets()
     {
@@ -72,8 +72,11 @@ internal sealed partial class WorldView
             while (streamed is { } index)
             {
                 Project? project = maps?.Project;
+                await ReadEdits(project);
+                if (!ReferenceEquals(streamed, index) || !ReferenceEquals(maps?.Project, project))
+                    continue;
                 ProjectFile[] files = [.. (project?.Files ?? []).Where(file => (file.Extension == "ycd" || file.Kind is ProjectFileKind.Archetypes or ProjectFileKind.Drawable or ProjectFileKind.DrawableDictionary or ProjectFileKind.Fragment or ProjectFileKind.Textures or ProjectFileKind.Collision)
-                    && !project!.IsElsewhere(file.Path))];
+                    && !project!.IsElsewhere(file.Path)).Select(file => edited.TryGetValue(file.Path, out var edit) ? file with { Edited = edit.Data, Stamp = edit.Stamp } : file)];
                 // What they're called can change without them.
                 string names = string.Join('|', files.Select(file => project!.MapName(file)));
                 if (ReferenceEquals(used.Index, index) && ReferenceEquals(used.Project, project) && files.SequenceEqual(used.Files) && names == used.Names)
@@ -91,10 +94,33 @@ internal sealed partial class WorldView
             }
             // Without a world, none is held on to.
             used = (null, null, [], null);
+            edited.Clear();
         }
         finally
         {
             usingAssets = false;
+        }
+    }
+
+    // The project's files changed in their tabs and not saved, as they were last written for the world: by their paths,
+    // each with the change it was at.
+    private readonly Dictionary<string, (object Change, byte[] Data, (long, DateTime) Stamp)> edited = new(StringComparer.OrdinalIgnoreCase);
+    private long editsRead;
+
+    // Writes again those changed since. One that can't be written is in the world as its file has it.
+    private async Task ReadEdits(Project? project)
+    {
+        FileEdit[] open = project is null ? [] : [.. (bridge?.EditsOpen?.Invoke() ?? []).Where(edit => project.Has(edit.Source))];
+        foreach (string gone in edited.Keys.Except(open.Select(edit => edit.Source), StringComparer.OrdinalIgnoreCase).ToArray())
+            edited.Remove(gone);
+        foreach (FileEdit edit in open)
+        {
+            if (edited.TryGetValue(edit.Source, out var known) && known.Change.Equals(edit.Change))
+                continue;
+            edited.Remove(edit.Source);
+            // Its stamp is no file's: each change is told from the one before, and from the file.
+            if (await edit.Write() is { } data)
+                edited[edit.Source] = (edit.Change, data, (data.Length, new DateTime(++editsRead)));
         }
     }
 

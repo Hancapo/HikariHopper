@@ -31,7 +31,7 @@ public sealed class ShaderSaveTests
     }
 
     // The triangle's bumpiness, typed on the card.
-    private static void Bump(Views.ModelViewer viewer, string value)
+    internal static void Bump(Views.ModelViewer viewer, string value)
     {
         Hikari.ScrubField field = viewer.Card.Field("bumpiness")!;
         field.StartTyping();
@@ -40,7 +40,7 @@ public sealed class ShaderSaveTests
         viewer.FlushEdits();
     }
 
-    private static float BumpinessOf(byte[] ydr) =>
+    internal static float BumpinessOf(byte[] ydr) =>
         ShaderEdits.Current(FiveFury.Ydr.Ydr.Read(ydr).Drawable.Materials[0], "bumpiness")[0];
 
     [AvaloniaFact]
