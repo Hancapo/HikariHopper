@@ -211,7 +211,9 @@ public sealed class DisplayPacerTests
             Thread.Sleep(1);
         // Most of the way to the next tick.
         Thread.Sleep(70);
+        Assert.InRange(pacer.Left, 0, .035);
         pacer.Restart();
+        Assert.InRange(pacer.Left, .08, .1);
         long again = Stopwatch.GetTimestamp(), before = last;
         while (Volatile.Read(ref last) == before)
             Thread.Sleep(1);
