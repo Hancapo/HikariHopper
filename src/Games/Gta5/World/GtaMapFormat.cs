@@ -1,4 +1,5 @@
 using System.Numerics;
+using CommonFury;
 using CommonFury.Assets;
 using CommonFury.Hashing;
 using CommonFury.Numerics;
@@ -41,24 +42,25 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
 
     public override GameEditionInfo? EditionOf(string file)
     {
-        // The versions of a resource that each edition has for its own.
-        (uint Legacy, uint[] Enhanced) versions = Path.GetExtension(file).ToLowerInvariant() switch
-        {
-            ".ydr" => (165, [154, 159]),
-            ".ydd" => (165, [159]),
-            ".yft" => (162, [171]),
-            ".ytd" => (13, [5]),
-            _ => (0, []),
-        };
-        if (versions.Legacy == 0)
+        string extension = Path.GetExtension(file).ToLowerInvariant();
+        if (!Converts(extension))
             return null;
         Span<byte> start = stackalloc byte[ResourceHeader.ByteSize];
         using (FileStream stream = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1))
-            if (stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) < start.Length || BitConverter.ToUInt32(start) != ResourceHeader.Magic)
+            if (stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) < start.Length)
                 return null;
-        uint version = ResourceHeader.Read(start).Version;
-        return version == versions.Legacy ? GameCatalog.Edition(Gta5Game.Legacy) : versions.Enhanced.Contains(version) ? GameCatalog.Edition(Gta5Game.Enhanced) : null;
+        return GtaConversion.TargetOf(extension, start) is { } own ? GameCatalog.Edition(Gta5Game.EditionOf(own)) : null;
     }
+
+    public override GameEditionInfo? ConvertsTo(GameEditionInfo edition) =>
+        GameCatalog.Edition(Gta5Game.EditionOf(Gta5Game.TargetOf(edition.Id) == GameTarget.Legacy ? GameTarget.Enhanced : GameTarget.Legacy));
+
+    public override bool Converts(string extension) => GtaConversion.Differs(extension);
+
+    public override byte[]? Convert(string name, byte[] data, GameEditionInfo to) => GtaConversion.Convert(name, data, Gta5Game.TargetOf(to.Id));
+
+    public override string ProblemIn(Exception error) =>
+        error is ValidationException { Report: var report } && report.Diagnostics.FirstOrDefault(issue => issue.Severity == DiagnosticSeverity.Error) is { } first ? first.Message : error.Message;
 
     public override uint NewFlags => (uint)(YmapEntityFlags.LightsCastStaticShadows | YmapEntityFlags.LightsCastDynamicShadows);
 

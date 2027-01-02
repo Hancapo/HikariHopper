@@ -30,8 +30,8 @@ internal sealed class GtaModelFormat : RageModelFormat
     {
     }
 
-    // An edge more than two triangles share is left without neighbours, as the game has open ones.
-    private static readonly AssetRepairOptions Exported = new() { AmbiguousEdges = FiveFury.Bounds.AmbiguousEdgePolicy.LeaveBoundary };
+    /// <summary>How a model that was exported badly is put right: an edge more than two triangles share is left without neighbours, as the game has open ones.</summary>
+    internal static readonly AssetRepairOptions Exported = new() { AmbiguousEdges = FiveFury.Bounds.AmbiguousEdgePolicy.LeaveBoundary };
 
     public override uint Magic => FiveFury.Resources.ResourceHeader.Magic;
 
