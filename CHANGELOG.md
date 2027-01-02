@@ -129,7 +129,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Made worlds draw up to 3× faster in RDR2, 1.5× in Watch Dogs and 1.3× in GTA V, by leaving out what’s hidden behind walls and hills. Streets gain the most, wide views the least. ([#595](https://github.com/Hancapo/HikariHopper/pull/595))
 - Made moving through worlds up to 2.2× faster in Watch Dogs, 1.9× in GTA V and 1.5× in RDR2, with fewer hitches while flying. ([#596](https://github.com/Hancapo/HikariHopper/pull/596))
 - Made Optimize 12× faster for textures. ([#725](https://github.com/Hancapo/HikariHopper/pull/725), [#727](https://github.com/Hancapo/HikariHopper/pull/727))
-- Made RDR2’s world draw up to 1.4× faster and Optimize 2× faster for BC1 and BC3 textures, by using the processor’s AVX2 instructions, which the app now requires. ([#751](https://github.com/Hancapo/HikariHopper/pull/751))
+- Made RDR2’s world draw up to 1.4× faster and Optimize 2× faster for BC1 and BC3 textures, by using the processor’s AVX2 instructions, which the app now requires. ([#751](https://github.com/Hancapo/HikariHopper/pull/751), [#754](https://github.com/Hancapo/HikariHopper/pull/754))
 - Made worlds draw about 1.15× faster in GTA V and 1.08× in RDR2 while the camera moves, by working out what’s hidden on several cores at once. ([#752](https://github.com/Hancapo/HikariHopper/pull/752))
 - Made the app 8 MB smaller on disk, and lighter in memory, by packing its shaders 6× tighter and unpacking only those of the games you open. ([#750](https://github.com/Hancapo/HikariHopper/pull/750))
 - Sped up switching levels of detail and counting visible triangles, vertices and edges in the model viewer. ([#587](https://github.com/Hancapo/HikariHopper/pull/587))
