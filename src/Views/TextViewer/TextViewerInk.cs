@@ -11,10 +11,11 @@ namespace HikariHopper.Views;
 /// </summary>
 internal static class TextViewerInk
 {
-    public static readonly IBrush Number = new SolidColorBrush(Color.Parse("#7FAEEE"));
-    public static readonly IBrush MatchWash = new SolidColorBrush(Color.Parse("#4DD0A94C"));
-    // A deep blue of its own, not a wash of the accent: every ink keeps 4.5:1 on it, on the current line too.
+    public static readonly IBrush Number = Hikari.Theme.ChannelBlue;
+    public static readonly IBrush MatchWash = new SolidColorBrush(Hikari.Theme.WithAlpha(Hikari.Theme.Brass.Color, .302));
+#pragma warning disable HK002 // a deep blue, not a wash of the accent: every ink keeps 4.5:1 on it, on the current line too
     public static readonly IBrush SelectionWash = new SolidColorBrush(Color.Parse("#203152"));
+#pragma warning restore HK002
     public static readonly TextDecorationCollection Underline = TextDecorations.Underline;
 
     public static Typeface Typeface { get; } = new(Hikari.Theme.MonoFont);

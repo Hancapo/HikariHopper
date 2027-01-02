@@ -159,7 +159,7 @@ public partial class EntryGridCell : UserControl
         if (advance is { } known)
             return known;
         var typeface = new Typeface(Hikari.Theme.MonoFont);
-        using var layout = new TextLayout("0000000000", typeface, Hikari.Theme.SmallFontSize, Brushes.Black);
+        using var layout = new TextLayout("0000000000", typeface, Hikari.Theme.SmallFontSize, Hikari.Theme.Text);
         double value = layout.WidthIncludingTrailingWhitespace / 10;
         advance = value > 0 ? value : 6;
         return advance.Value;

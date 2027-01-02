@@ -33,7 +33,7 @@ internal sealed class WorldToolbar : Border
             Tool(WorldTool.Rotate, "rotate", "Rotate"),
             Tool(WorldTool.Scale, "scale", "Scale"));
         Place = Button("place", "Move with the pointer", () => MoveRequested?.Invoke());
-        Place.Height = 30;
+        Place.Height = Hikari.Theme.ToolbarControlHeight;
         Tools = new StackPanel { Spacing = 6, Children = { held, Strip(Orientation.Vertical, Place) } };
         space = Button("globe", "World axes", () => WorldToolSettings.Local = !WorldToolSettings.Local);
         SpaceOptionsButton = Button("caretDown", "Orientation", () => spaceOptions!.Toggle());
@@ -183,7 +183,7 @@ internal sealed class WorldToolbar : Border
     {
         ChromeToolButton button = Button(icon, tip, () => WorldToolSettings.Tool = tool);
         // As tall as it's wide, in a column.
-        button.Height = 30;
+        button.Height = Hikari.Theme.ToolbarControlHeight;
         tools[tool] = button;
         return button;
     }

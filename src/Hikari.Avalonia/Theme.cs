@@ -117,6 +117,19 @@ public static class Theme
     /// <summary>X, Y and Z's, in that order.</summary>
     public static IReadOnlyList<IBrush> AxisInks { get; } = [AxisX, AxisY, AxisZ];
 
+    // A picture's channels: on their letters, and numbers in text wear the blue.
+    public static IImmutableSolidColorBrush ChannelRed { get; } = Hex("#E8837E");
+    public static IImmutableSolidColorBrush ChannelGreen { get; } = Hex("#98D684");
+    public static IImmutableSolidColorBrush ChannelBlue { get; } = Hex("#7FAEEE");
+    public static IImmutableSolidColorBrush ChannelAlpha { get; } = Hex("#C6C8DA");
+    public static IImmutableSolidColorBrush ChannelRedDim { get; } = Hex("#B8E8837E");
+    public static IImmutableSolidColorBrush ChannelGreenDim { get; } = Hex("#B898D684");
+    public static IImmutableSolidColorBrush ChannelBlueDim { get; } = Hex("#B87FAEEE");
+    public static IImmutableSolidColorBrush ChannelAlphaDim { get; } = Hex("#B8C6C8DA");
+
+    /// <summary>The edge of a colour that's shown to be seen as it is, whatever it is.</summary>
+    public static IImmutableSolidColorBrush SwatchEdge { get; } = Hex("#2EFFFFFF");
+
     // Brass: the app emblem, and search matches.
     public static IImmutableSolidColorBrush Brass { get; } = Hex(ThemeColours.Brass);
     public static IImmutableSolidColorBrush BrassOnSelection { get; } = Hex("#A26207");
@@ -141,12 +154,14 @@ public static class Theme
     public const double ItemRadius = 4;        // rows, menu titles, tabs on hover, buttons
     public const double InnerRadius = 4;       // a button inside a group or a field, menu highlights
     public const double KeyCapRadius = 3;      // key caps, check boxes, scrollbar thumbs
+    public const double MarkRadius = 2;        // a square of colour in a row, a thin bar
     public static readonly CornerRadius PanelCorner = new(PanelRadius);
     public static readonly CornerRadius TabCorner = new(TabRadius);
     public static readonly CornerRadius ControlCorner = new(ControlRadius);
     public static readonly CornerRadius ItemCorner = new(ItemRadius);
     public static readonly CornerRadius InnerCorner = new(InnerRadius);
     public static readonly CornerRadius KeyCapCorner = new(KeyCapRadius);
+    public static readonly CornerRadius MarkCorner = new(MarkRadius);
     public static readonly Thickness MenuInset = new(MenuPadding);
 
     public const double WindowTitleHeight = 30;
@@ -184,6 +199,9 @@ public static class Theme
     /// <summary>A button inside a row, a field or a heading.</summary>
     public const double SmallButtonHeight = 20;
 
+    /// <summary>A button in a toolbar, a bar of a view or a title strip.</summary>
+    public const double BarButtonHeight = 24;
+
     /// <summary>A dialog's footer, with its buttons: the sheets' and the confirmation and tool dialogs'.</summary>
     public const double DialogFooterHeight = 48;
 
@@ -218,6 +236,10 @@ public static class Theme
     public const double ScrollbarMinThumbLength = 28;
     public const double FontSize = 12;
     public const double SmallFontSize = 10;
+    public const double BadgeFontSize = 9;     // the letter or the count in a mark
+    public const double NoteFontSize = 11;     // status bars, key hints, what goes with a larger line
+    public const double TitleFontSize = 13;    // the menus' titles, the name of a game or a path
+    public const double HeadingFontSize = 14;  // what a whole sheet is about
 
     // Texture dictionary viewer metrics. Its rows are taller only because the
     // thumbnail is the primary recognition aid rather than an entry glyph.

@@ -61,9 +61,9 @@ internal sealed class TintBoxes : UniformGrid
         }
         var box = new Border
         {
-            Height = 32, BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(6), Padding = new Thickness(1.5), Background = Brushes.Transparent,
+            Height = 32, BorderThickness = new Thickness(1.5), CornerRadius = Hikari.Theme.PanelCorner, Padding = new Thickness(1.5), Background = Brushes.Transparent,
             Cursor = new Cursor(StandardCursorType.Hand),
-            Child = new Border { CornerRadius = new CornerRadius(3), ClipToBounds = true, Child = bands },
+            Child = new Border { CornerRadius = Hikari.Theme.KeyCapCorner, ClipToBounds = true, Child = bands },
         };
         AutomationProperties.SetName(box, $"Tint {tint.Value}");
         ThemedToolTip.Set(box, $"Tint {tint.Value}");

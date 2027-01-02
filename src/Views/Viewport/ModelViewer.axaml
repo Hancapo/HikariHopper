@@ -89,10 +89,10 @@
                     AutomationProperties.Name="Paint">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Border CornerRadius="{x:Static h:Theme.InnerCorner}" ClipToBounds="True" VerticalAlignment="Center"
-                        BorderBrush="#2EFFFFFF" BorderThickness="1">
+                        BorderBrush="{x:Static h:Theme.SwatchEdge}" BorderThickness="1">
                   <Grid RowDefinitions="*,*" Width="14" Height="14">
-                    <Border Name="PaintChipPrimary" Background="#969696" />
-                    <Border Name="PaintChipSecondary" Grid.Row="1" Background="#969696" />
+                    <Border Name="PaintChipPrimary" />
+                    <Border Name="PaintChipSecondary" Grid.Row="1" />
                   </Grid>
                 </Border>
                 <TextBlock Text="Paint" Foreground="{x:Static h:Theme.Text}" FontSize="{x:Static h:Theme.FontSize}" VerticalAlignment="Center" />

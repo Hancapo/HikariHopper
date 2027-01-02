@@ -109,7 +109,7 @@ public sealed class ChangelogDialog : ModalSheet
         var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 0, 0, 10) };
         title.Children.Add(new TextBlock
         {
-            Text = release.Version, Foreground = T.Text, FontFamily = T.MonoFont, FontSize = 14, FontWeight = FontWeight.Bold,
+            Text = release.Version, Foreground = T.Text, FontFamily = T.MonoFont, FontSize = T.HeadingFontSize, FontWeight = FontWeight.Bold,
             VerticalAlignment = VerticalAlignment.Center,
         });
         if (release.Date.Length > 0)

@@ -20,7 +20,9 @@ namespace HikariHopper.Views;
 internal sealed class ShapeProperties : DetailProperties
 {
     /// <summary>The colour of a shape's icon.</summary>
+#pragma warning disable HK002 // a kind of its own among the parts and the bones
     internal static readonly IImmutableSolidColorBrush Ink = new ImmutableSolidColorBrush(Color.FromRgb(224, 164, 88));
+#pragma warning restore HK002
 
     private readonly LucideIcon kindIcon;
     private readonly ChromeToolButton eye;

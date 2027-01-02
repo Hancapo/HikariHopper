@@ -84,12 +84,12 @@ public sealed class TextureOutcome : StackPanel
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("13,7,*") };
         row.Children.Add(new Border
         {
-            Width = 13, Height = 13, CornerRadius = new CornerRadius(3), VerticalAlignment = VerticalAlignment.Top,
+            Width = 13, Height = 13, CornerRadius = T.KeyCapCorner, VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 1, 0, 0),
             Background = new ImmutableSolidColorBrush(T.WithAlpha(ink.Color, .18)),
             Child = new TextBlock
             {
-                Text = "!", Foreground = ink, FontFamily = T.MonoFont, FontSize = 9, FontWeight = FontWeight.Bold,
+                Text = "!", Foreground = ink, FontFamily = T.MonoFont, FontSize = T.BadgeFontSize, FontWeight = FontWeight.Bold,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             },
         });
@@ -121,7 +121,7 @@ public sealed class TextureOutcome : StackPanel
                 new TextBlock
                 {
                     Text = count.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    FontFamily = T.MonoFont, FontSize = 13, Foreground = count > 0 ? T.Text : T.TextFaint,
+                    FontFamily = T.MonoFont, FontSize = T.TitleFontSize, Foreground = count > 0 ? T.Text : T.TextFaint,
                 },
                 new TextBlock
                 {
@@ -148,7 +148,7 @@ public sealed class TextureOutcome : StackPanel
         {
             Value = new TextBlock
             {
-                FontFamily = T.MonoFont, FontSize = 13, Foreground = outlined ? T.Text : T.TextDim,
+                FontFamily = T.MonoFont, FontSize = T.TitleFontSize, Foreground = outlined ? T.Text : T.TextDim,
                 TextTrimming = TextTrimming.CharacterEllipsis,
             };
             Memory = new TextBlock
@@ -156,8 +156,8 @@ public sealed class TextureOutcome : StackPanel
                 FontFamily = T.MonoFont, FontSize = T.SmallFontSize, Foreground = T.TextFaint,
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
             };
-            well = new Border { CornerRadius = new CornerRadius(2), Background = T.Border, Opacity = .45 };
-            Fill = new Border { CornerRadius = new CornerRadius(2), Background = T.TextDim, HorizontalAlignment = HorizontalAlignment.Stretch };
+            well = new Border { CornerRadius = T.MarkCorner, Background = T.Border, Opacity = .45 };
+            Fill = new Border { CornerRadius = T.MarkCorner, Background = T.TextDim, HorizontalAlignment = HorizontalAlignment.Stretch };
             track.Children.Add(well);
             track.Children.Add(Fill);
             var memory = new DockPanel { Margin = new Thickness(0, 7, 0, 0) };

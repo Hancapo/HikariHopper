@@ -15,7 +15,7 @@
                FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}"
                TextAlignment="Center" />
     <TextBlock Name="SizeText" Canvas.Left="8" Canvas.Top="92"
-               FontFamily="{x:Static h:Theme.MonoFont}" FontSize="9"
+               FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.BadgeFontSize}"
                TextAlignment="Center" TextTrimming="CharacterEllipsis" />
   </Canvas>
 </UserControl>

@@ -59,6 +59,11 @@
     <ProjectReference Include="Games/WatchDogs/HikariHopper.WatchDogs.csproj" />
     <ProjectReference Include="Games/Witness/HikariHopper.Witness.csproj" />
   </ItemGroup>
+  <!-- Fails the build where a view leaves the UI library (AGENTS.md). -->
+  <ItemGroup>
+    <ProjectReference Include="../tools/Hikari.Analyzers/Hikari.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" Private="false"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishSingleFile;PublishReadyToRun;PublishTrimmed" />
+  </ItemGroup>
   <!-- FiveFury (GTA V), RedFury (RDR2) and the CommonFury they share, which the app's views read too. -->
   <Import Project="../GameLibraries.props" />
   <ItemGroup>

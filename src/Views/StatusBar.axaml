@@ -11,7 +11,7 @@
   <UserControl.Styles>
     <Style Selector="TextBlock">
       <Setter Property="FontFamily" Value="{x:Static h:Theme.MonoFont}" />
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontSize" Value="{x:Static h:Theme.NoteFontSize}" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Foreground" Value="{x:Static h:Theme.TextDim}" />
     </Style>

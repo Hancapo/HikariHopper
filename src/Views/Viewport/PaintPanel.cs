@@ -25,15 +25,19 @@ internal sealed class PaintPanel : Border
     private const double SwatchCell = 25.5;
     private const double ChipSize = 21;
 
-    private static readonly IImmutableSolidColorBrush Edge = new ImmutableSolidColorBrush(Color.FromArgb(46, 255, 255, 255));
     // A chip's edge, and a faint light along its top, so the darkest colours stand off the well.
+#pragma warning disable HK002 // fainter than the theme's: the bevel is over it
     private static readonly IImmutableSolidColorBrush ChipEdge = new ImmutableSolidColorBrush(Color.FromArgb(33, 255, 255, 255));
+#pragma warning restore HK002
     private static readonly Avalonia.Media.BoxShadow ChipBevel = Avalonia.Media.BoxShadow.Parse("inset 0 1 0 0 #29FFFFFF");
     // The picked colour's ring, and the one under the pointer: hugging the chip, its corners following the chip's.
     private static readonly BoxShadows PickedRing = new(new Avalonia.Media.BoxShadow { Spread = 3, Color = Hikari.Theme.Accent.Color }, [ChipBevel]);
     private static readonly BoxShadows HoverRing = new(new Avalonia.Media.BoxShadow { Spread = 3, Color = Hikari.Theme.Border.Color }, [ChipBevel]);
     private static readonly BoxShadows NoRing = new(ChipBevel);
-    private static readonly IImmutableSolidColorBrush Grey = new ImmutableSolidColorBrush(Color.FromRgb(150, 150, 150));
+    /// <summary>The paint of a part that has none.</summary>
+#pragma warning disable HK002 // a paint, not a colour of the interface
+    internal static readonly IImmutableSolidColorBrush Grey = new ImmutableSolidColorBrush(Color.FromRgb(150, 150, 150));
+#pragma warning restore HK002
 
     private readonly CarPaints paints;
     private readonly int?[] indices;
@@ -230,7 +234,7 @@ internal sealed class PaintPanel : Border
             Padding = new Thickness(3), CornerRadius = Hikari.Theme.ItemCorner, Cursor = new Cursor(StandardCursorType.Hand),
             Background = selected ? Hikari.Theme.ChromeRaised : Brushes.Transparent,
             BorderBrush = selected ? Hikari.Theme.Accent : Brushes.Transparent, BorderThickness = new Thickness(1),
-            Child = new Border { CornerRadius = Hikari.Theme.InnerCorner, ClipToBounds = true, BorderBrush = Edge, BorderThickness = new Thickness(1), Child = stripes },
+            Child = new Border { CornerRadius = Hikari.Theme.InnerCorner, ClipToBounds = true, BorderBrush = Hikari.Theme.SwatchEdge, BorderThickness = new Thickness(1), Child = stripes },
         };
         string names = string.Join(", ", new[] { 0, 1, 2 }.Select(slot => slot < combo.Length ? paints.Colour(combo[slot])?.Name : null).OfType<string>().Distinct());
         Avalonia.Automation.AutomationProperties.SetName(tile, $"Combination {combination + 1}: {names}");
@@ -404,7 +408,7 @@ internal sealed class PaintPanel : Border
 
     private static Control Swatch(IBrush fill, double size) => new Border
     {
-        Width = size, Height = size, CornerRadius = Hikari.Theme.InnerCorner, Background = fill, BorderBrush = Edge, BorderThickness = new Thickness(1),
+        Width = size, Height = size, CornerRadius = Hikari.Theme.InnerCorner, Background = fill, BorderBrush = Hikari.Theme.SwatchEdge, BorderThickness = new Thickness(1),
         VerticalAlignment = VerticalAlignment.Center,
     };
 

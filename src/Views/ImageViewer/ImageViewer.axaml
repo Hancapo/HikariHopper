@@ -37,7 +37,7 @@
               <TextBlock Name="TitleText" VerticalAlignment="Center" FontSize="{x:Static h:Theme.SmallFontSize}"
                          TextTrimming="CharacterEllipsis" />
             </StackPanel>
-            <h:ChromeToolButton Name="CloseMark" Width="24" Height="22" Margin="0,0,6,0"
+            <h:ChromeToolButton Name="CloseMark" Width="24" Height="{x:Static h:Theme.BarButtonHeight}" Margin="0,0,6,0"
                                 HorizontalAlignment="Right" VerticalAlignment="Center" Bordered="False"
                                 CornerRadius="{x:Static h:Theme.InnerCorner}" IconKind="close" IconSize="11" IconThickness="1.4"
                                 AutomationProperties.Name="Close the image viewer" />

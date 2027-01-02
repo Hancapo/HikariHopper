@@ -8,5 +8,6 @@
   <Project Path="src/Games/Witness/HikariHopper.Witness.csproj" />
   <Project Path="tests/HikariHopper.Tests.csproj" />
   <Project Path="tools/ControlGallery/ControlGallery.csproj" />
+  <Project Path="tools/Hikari.Analyzers/Hikari.Analyzers.csproj" />
   <Project Path="tools/ShaderCompiler/ShaderCompiler.csproj" />
 </Solution>

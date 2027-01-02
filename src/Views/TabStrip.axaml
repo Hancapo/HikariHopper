@@ -30,7 +30,7 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </ScrollViewer>
-    <h:ChromeToolButton Name="NewTabButton" Grid.Column="1" Width="26" Height="26" Margin="2,0,0,3"
+    <h:ChromeToolButton Name="NewTabButton" Grid.Column="1" Width="26" Height="{x:Static h:Theme.ButtonHeight}" Margin="2,0,0,3"
                         VerticalAlignment="Bottom" Bordered="False" IconKind="plus" IconSize="15" IconThickness="1.5"
                         AutomationProperties.Name="New explorer tab" Click="OnNewTab" />
   </Grid>

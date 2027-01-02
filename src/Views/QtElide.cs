@@ -39,7 +39,7 @@ public static class QtElide
 
     internal static double Measure(string text, Typeface typeface, double size)
     {
-        using var layout = new TextLayout(text, typeface, size, Brushes.Black);
+        using var layout = new TextLayout(text, typeface, size, Hikari.Theme.Text);
         return layout.WidthIncludingTrailingWhitespace;
     }
 }

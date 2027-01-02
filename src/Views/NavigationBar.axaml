@@ -42,10 +42,10 @@
               ClipToBounds="True" CornerRadius="{x:Static h:Theme.ControlCorner}" Background="{x:Static h:Theme.InsetBg}"
               AutomationProperties.Name="Current game or archive path">
         <DockPanel Margin="3,0,2,0">
-          <h:ChromeToolButton DockPanel.Dock="Right" Width="26" Height="24" Bordered="False" IconKind="refresh" IconSize="14" IconThickness="1.5"
+          <h:ChromeToolButton DockPanel.Dock="Right" Width="26" Height="{x:Static h:Theme.BarButtonHeight}" Bordered="False" IconKind="refresh" IconSize="14" IconThickness="1.5"
                               CornerRadius="{x:Static h:Theme.InnerCorner}"
                               IsEnabled="{Binding HasWorkspace}" AutomationProperties.Name="Refresh" Click="OnRefresh" />
-          <h:ChromeToolButton Name="BookmarkButton" DockPanel.Dock="Right" Width="26" Height="24" Bordered="False"
+          <h:ChromeToolButton Name="BookmarkButton" DockPanel.Dock="Right" Width="26" Height="{x:Static h:Theme.BarButtonHeight}" Bordered="False"
                               CornerRadius="{x:Static h:Theme.InnerCorner}" IconKind="bookmark" IconSize="16" IconThickness="1.6" />
           <DockPanel>
             <!-- Root segment: the game, or a standalone archive. -->
@@ -83,23 +83,23 @@
                            LeadingIcon="search" LeadingColor="{x:Static h:Theme.Brass}" TrailingSpace="154"
                            PlaceholderText="Search by name: text, *.ydr, or a regular expression" AutomationProperties.Name="Search the game" />
           <TextBlock Name="QueryError" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,170,0" IsHitTestVisible="False"
-                     Foreground="{x:Static h:Theme.Error}" FontFamily="{x:Static h:Theme.UiFont}" FontSize="11" />
+                     Foreground="{x:Static h:Theme.Error}" FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.NoteFontSize}" />
           <StackPanel Name="SearchTools" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0">
-            <h:ChromeToolButton Name="CaseToggle" Width="28" Height="24" Bordered="False" Text="Aa" CornerRadius="{x:Static h:Theme.InnerCorner}"
+            <h:ChromeToolButton Name="CaseToggle" Width="28" Height="{x:Static h:Theme.BarButtonHeight}" Bordered="False" Text="Aa" CornerRadius="{x:Static h:Theme.InnerCorner}"
                                 AutomationProperties.Name="Match case" Click="OnCaseToggle" />
-            <h:ChromeToolButton Name="WildcardToggle" Width="28" Height="24" Bordered="False" Text="*" CornerRadius="{x:Static h:Theme.InnerCorner}"
+            <h:ChromeToolButton Name="WildcardToggle" Width="28" Height="{x:Static h:Theme.BarButtonHeight}" Bordered="False" Text="*" CornerRadius="{x:Static h:Theme.InnerCorner}"
                                 AutomationProperties.Name="Wildcards" Click="OnWildcardToggle" />
-            <h:ChromeToolButton Name="RegexToggle" Width="28" Height="24" Bordered="False" Text=".*" CornerRadius="{x:Static h:Theme.InnerCorner}"
+            <h:ChromeToolButton Name="RegexToggle" Width="28" Height="{x:Static h:Theme.BarButtonHeight}" Bordered="False" Text=".*" CornerRadius="{x:Static h:Theme.InnerCorner}"
                                 AutomationProperties.Name="Regular expression" Click="OnRegexToggle" />
-            <h:ChromeToolButton Name="SubfoldersToggle" Width="28" Height="24" Bordered="False" IconKind="subfolders" IconSize="14" IconThickness="1.6"
+            <h:ChromeToolButton Name="SubfoldersToggle" Width="28" Height="{x:Static h:Theme.BarButtonHeight}" Bordered="False" IconKind="subfolders" IconSize="14" IconThickness="1.6"
                                 CornerRadius="{x:Static h:Theme.InnerCorner}" AutomationProperties.Name="Include subfolders" Click="OnSubfoldersToggle" />
-            <h:ChromeToolButton Name="SearchFiltersButton" Width="28" Height="24" Bordered="False" IconKind="funnel" IconSize="15" IconThickness="1.7"
+            <h:ChromeToolButton Name="SearchFiltersButton" Width="28" Height="{x:Static h:Theme.BarButtonHeight}" Bordered="False" IconKind="funnel" IconSize="15" IconThickness="1.7"
                                 CornerRadius="{x:Static h:Theme.InnerCorner}" AutomationProperties.Name="Filter search results" Click="OnSearchFilters" />
             <!-- How the text is read, then where it is looked for. -->
             <Border Width="1" Height="14" Margin="2,0" VerticalAlignment="Center" Background="{x:Static h:Theme.Border}" />
             <Panel Name="SearchScopeSlot" VerticalAlignment="Center" />
             <!-- The way out of the search, as Esc is. -->
-            <h:ChromeToolButton Name="EndSearchButton" Width="26" Height="24" Margin="2,0,0,0" Bordered="False" IconKind="close" IconSize="14"
+            <h:ChromeToolButton Name="EndSearchButton" Width="26" Height="{x:Static h:Theme.BarButtonHeight}" Margin="2,0,0,0" Bordered="False" IconKind="close" IconSize="14"
                                 IconThickness="1.6" CornerRadius="{x:Static h:Theme.InnerCorner}" AutomationProperties.Name="Leave search"
                                 Click="OnEndSearch" />
           </StackPanel>
@@ -117,7 +117,7 @@
         <Panel Name="ScopeSlot" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0">
           <Border Name="ScopeWell" VerticalAlignment="Center">
             <Panel>
-              <h:ChromeToolButton Name="ScopeButton" Height="24" Padding="28,0,28,0" Bordered="False" Raised="True"
+              <h:ChromeToolButton Name="ScopeButton" Height="{x:Static h:Theme.BarButtonHeight}" Padding="28,0,28,0" Bordered="False" Raised="True"
                                   CornerRadius="{x:Static h:Theme.InnerCorner}" AutomationProperties.Name="Where to search" Click="OnScopeClick" />
               <h:LucideIcon Name="ScopeIcon" IconName="folder" Width="13" Height="13" Margin="9,0,0,0" Weight="1.6"
                             HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"

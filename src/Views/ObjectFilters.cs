@@ -35,7 +35,7 @@ internal sealed class ObjectFilterButton : Panel
 
     private readonly ChromeToolButton face = new() { Bordered = false, CornerRadius = Hikari.Theme.InnerCorner };
     private readonly LucideIcon icon = new() { IconName = "list-filter", Width = 13, Height = 13, Weight = 1.5, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock number = new() { FontFamily = Hikari.Theme.MonoFont, FontSize = 11, Foreground = Ink, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock number = new() { FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.NoteFontSize, Foreground = Ink, VerticalAlignment = VerticalAlignment.Center };
 
     private WorldIndex? world;
     private WorldObjectFolder? project;
@@ -264,7 +264,7 @@ internal sealed class ObjectFilterPanel : StackPanel
 
     private static TextBlock Heading(string text) => new()
     {
-        Text = text, FontFamily = Hikari.Theme.UiFont, FontSize = 11, Foreground = Hikari.Theme.TextFaint, Height = 26, Padding = new Thickness(6, 6, 0, 0),
+        Text = text, FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.NoteFontSize, Foreground = Hikari.Theme.TextFaint, Height = 26, Padding = new Thickness(6, 6, 0, 0),
     };
 
     private static UniformGrid Cells(int rows, int columns, IEnumerable<Control> cells)

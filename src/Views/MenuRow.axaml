@@ -11,7 +11,7 @@
   <UserControl.Styles>
     <Style Selector="h|MenuBarButton">
       <Setter Property="Padding" Value="10,0" />
-      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontSize" Value="{x:Static h:Theme.TitleFontSize}" />
     </Style>
   </UserControl.Styles>
   <UserControl.Resources>

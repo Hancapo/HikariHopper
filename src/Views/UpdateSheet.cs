@@ -162,7 +162,9 @@ public sealed class UpdateSheet : ModalSheet
         var text = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, [Grid.ColumnProperty] = 1 };
         text.Children.Add(new TextBlock
         {
+#pragma warning disable HK003 // the app's own name, larger than any title in it
             Text = "HikariHopper", Foreground = T.Text, FontFamily = T.UiFont, FontSize = 15, FontWeight = FontWeight.Bold,
+#pragma warning restore HK003
         });
         // The versions in sunken chips: the one running, and the one it goes to.
         var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 8, 0, 0) };

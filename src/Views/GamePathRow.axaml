@@ -14,7 +14,7 @@
       <!-- Both lines have a set height: the check after the name would otherwise make the first a pixel taller once a
            folder is set, and the card would move. -->
       <TextBlock Name="TitleText" Foreground="{x:Static h:Theme.Text}" LineHeight="17"
-                 FontFamily="{x:Static h:Theme.UiFont}" FontSize="13" FontWeight="SemiBold"
+                 FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.TitleFontSize}" FontWeight="SemiBold"
                  TextTrimming="CharacterEllipsis" />
       <!-- Trimmed from the start: a long folder keeps its last folders, which name the game. -->
       <TextBlock Name="DetailText" Margin="0,3,0,0" LineHeight="15" TextTrimming="LeadingCharacterEllipsis"
@@ -23,9 +23,9 @@
     <Border Name="ButtonWell" Grid.Column="2" Margin="16,0,0,0" Padding="2" VerticalAlignment="Center"
             Background="{x:Static h:Theme.InsetBg}" CornerRadius="{x:Static h:Theme.ControlCorner}">
       <StackPanel Orientation="Horizontal" Spacing="2">
-        <h:ChromeToolButton Name="BrowseButton" Width="30" Height="24" Raised="True" CornerRadius="{x:Static h:Theme.InnerCorner}"
+        <h:ChromeToolButton Name="BrowseButton" Width="30" Height="{x:Static h:Theme.BarButtonHeight}" Raised="True" CornerRadius="{x:Static h:Theme.InnerCorner}"
                             IconKind="folder" IconSize="14" IconThickness="1.5" />
-        <h:ChromeToolButton Name="ClearButton" Width="26" Height="24" Bordered="False" CornerRadius="{x:Static h:Theme.InnerCorner}"
+        <h:ChromeToolButton Name="ClearButton" Width="26" Height="{x:Static h:Theme.BarButtonHeight}" Bordered="False" CornerRadius="{x:Static h:Theme.InnerCorner}"
                             IconKind="close" IconSize="11" IconThickness="1.4" />
       </StackPanel>
     </Border>

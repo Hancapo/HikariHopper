@@ -29,7 +29,7 @@ internal sealed class PerformanceOverlay : Control
     private const double Pad = 12, Inner = 206, Line = 20, GraphHeight = 40, BarWidth = 84, Label = 58;
     private static readonly Typeface Mono = new(Hikari.Theme.MonoFont);
     private static readonly Typeface MonoBold = new(Hikari.Theme.MonoFont, FontStyle.Normal, FontWeight.Bold);
-    private static readonly IBrush Panel = new SolidColorBrush(Hikari.Theme.WithAlpha(Color.Parse("#161623"), .86));
+    private static readonly IBrush Panel = new SolidColorBrush(Hikari.Theme.WithAlpha(Hikari.Theme.InsetBg.Color, .86));
     private static readonly IPen GraphPen = new Pen(Hikari.Theme.Ok, 1.5, lineJoin: PenLineJoin.Round);
     private static readonly IPen TargetPen = new Pen(Hikari.Theme.Border, 1, new DashStyle([3, 3], 0));
 

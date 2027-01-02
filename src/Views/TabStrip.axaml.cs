@@ -522,7 +522,7 @@ public sealed class TabStripTab : Decorator
     private readonly ChromeToolButton close = new()
     {
         Width = 20,
-        Height = 20,
+        Height = Hikari.Theme.SmallButtonHeight,
         VerticalAlignment = VerticalAlignment.Center,
         Bordered = false,
         CornerRadius = Hikari.Theme.InnerCorner,
