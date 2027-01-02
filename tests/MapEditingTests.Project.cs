@@ -195,7 +195,7 @@ public sealed partial class MapEditingTests
         world.MapsPanel.ProjectButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         menu = world.MapsPanel.ProjectMenu!;
         TestWait.Until(() => Row(menu, "New file") is not null, "the menu's rows");
-        Assert.Equal(["New file", "Add files…", "Show in Explorer", "Save all", "Save to folder…", "Project settings…", "Close project", "New project…", "Open project…", "Open folder…", "Open recent"],
+        Assert.Equal(["New file", "Add files…", "Show in Explorer", "Save all", "Save to folder…", "Project settings…", "Convert to Enhanced…", "Close project", "New project…", "Open project…", "Open folder…", "Open recent"],
             menu.GetVisualDescendants().OfType<Hikari.MenuRowItem>().Select(row => row.Text));
         Row(menu, "New file")!.Trigger();
         TestWait.Until(() => Row(menu.Beside, "Map Data") is not null, "the kinds of file");

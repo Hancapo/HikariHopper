@@ -38,6 +38,19 @@ internal abstract class MapFormat
     /// <exception cref="UnauthorizedAccessException">It can't be read.</exception>
     public virtual GameEditionInfo? EditionOf(string file) => null;
 
+    /// <summary>The edition a mod for <paramref name="edition"/> can be made for instead; null where there's none.</summary>
+    public virtual GameEditionInfo? ConvertsTo(GameEditionInfo edition) => null;
+
+    /// <summary>Whether files of an extension, in lower case and with the dot, aren't the same for each edition.</summary>
+    public virtual bool Converts(string extension) => false;
+
+    /// <summary>A file that isn't the same for each edition, made for one of them; null for one that's for it already.</summary>
+    /// <exception cref="Exception">It can't be: <see cref="ProblemIn"/> says why.</exception>
+    public virtual byte[]? Convert(string name, byte[] data, GameEditionInfo to) => null;
+
+    /// <summary>What's wrong with a file that couldn't be converted, in a few words.</summary>
+    public virtual string ProblemIn(Exception error) => error.Message;
+
     /// <summary>
     /// The file of a map as it now is. One opened from a file keeps everything in it but what was changed, and the edition
     /// of the game it's for; any other is for this one.

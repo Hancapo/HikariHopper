@@ -217,6 +217,9 @@ internal sealed class MapsPanel : Border
     /// <summary>Asks for the project's settings.</summary>
     public event Action? SettingsRequested;
 
+    /// <summary>The project is to be made for the other edition of its game.</summary>
+    public event Action? ConvertRequested;
+
     /// <summary>Asks for a file of the project's to be opened.</summary>
     public event Action<ProjectFile>? FileRequested;
 
@@ -838,6 +841,7 @@ internal sealed class MapsPanel : Border
         {
             rows.Separator();
             rows.Item("settings", "Project settings…", () => SettingsRequested?.Invoke());
+            AddConverting(rows, all);
             if (Closable.Count > 0)
                 rows.Item("copy-x", "Close files outside the project", () => CloseAllRequested?.Invoke());
             rows.Item("x", "Close project", () => CloseProjectRequested?.Invoke());
@@ -878,6 +882,13 @@ internal sealed class MapsPanel : Border
         int changed = all.Unsaved + all.Files.Count;
         rows.Item("save", "Save all", () => _ = SaveMapsDialog.Save(this, all, direct: true), changed > 0 ? $"{changed} changed" : "", changed > 0);
         rows.Item("folder-output", "Save to folder…", () => _ = SaveMapsDialog.Save(this, all, direct: false), enabled: all.Unsaved > 0);
+    }
+
+    /// <summary>What makes the project for the other edition of its game, where there's one.</summary>
+    internal void AddConverting(MenuRows rows, MapEdits all)
+    {
+        if (all.Project is { } project && all.Edition.Game.Module.MapFormat(all.Edition)?.ConvertsTo(project.EditionIn(all.Edition)) is { } other)
+            rows.Item("arrow-right-left", $"Convert to {other.Title}…", () => ConvertRequested?.Invoke());
     }
 
     /// <summary>Makes a map, its name ready to be typed over.</summary>

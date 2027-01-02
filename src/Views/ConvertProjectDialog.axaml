@@ -1,0 +1,30 @@
+<h:DialogSheet xmlns="https://github.com/avaloniaui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:h="using:Hikari"
+               x:Class="HikariHopper.Views.ConvertProjectDialog">
+  <!-- Where a project goes that's made for the other edition, how far it is, and then the files it's without. -->
+  <h:DialogSheet.Buttons>
+    <h:ChromeToolButton Name="CancelButton" Raised="True" Text="Cancel" />
+    <h:ChromeToolButton Name="ConvertButton" Primary="True" Text="Convert" />
+  </h:DialogSheet.Buttons>
+  <Panel>
+    <StackPanel Name="Asked" Spacing="8">
+      <DockPanel>
+        <h:ChromeToolButton Name="BrowseButton" DockPanel.Dock="Right" Width="84" Height="{x:Static h:Theme.ButtonHeight}" Margin="6,0,0,0" Raised="True" Text="Browse…" />
+        <h:FlatTextField Name="PlaceField" Height="{x:Static h:Theme.ButtonHeight}" AutomationProperties.Name="Folder of the converted project" />
+      </DockPanel>
+      <h:ThinProgress Name="Progress" IsVisible="False" AutomationProperties.Name="Converted" />
+      <TextBlock Name="WrongText" IsVisible="False" TextWrapping="Wrap" Foreground="{x:Static h:Theme.Error}"
+                 FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.FontSize}" />
+    </StackPanel>
+    <StackPanel Name="Left" IsVisible="False" Spacing="8">
+      <TextBlock Name="LeftText" TextWrapping="Wrap" Foreground="{x:Static h:Theme.Text}"
+                 FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.FontSize}" />
+      <Border Padding="4" Background="{x:Static h:Theme.InsetBg}" CornerRadius="{x:Static h:Theme.ControlCorner}">
+        <ScrollViewer Name="ListScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <StackPanel Name="LeftRows" />
+        </ScrollViewer>
+      </Border>
+    </StackPanel>
+  </Panel>
+</h:DialogSheet>

@@ -35,6 +35,7 @@ internal sealed partial class WorldView
         MapsPanel.RootMenuRequested += OpenRootMenu;
         MapsPanel.AddFilesRequested += () => _ = AddProjectFiles();
         MapsPanel.SettingsRequested += () => _ = EditProject();
+        MapsPanel.ConvertRequested += () => _ = ConvertProject();
         MapsPanel.RevealRequested += path => Reveal(path, select: false);
     }
 
@@ -383,6 +384,22 @@ internal sealed partial class WorldView
             ShowLevelOf(project);
     }
 
+    /// <summary>Makes the project for the other edition of its game in another folder, and opens it there; this one stays as it is.</summary>
+    internal async Task ConvertProject()
+    {
+        if (maps is not { Project: { } project } all || all.Edition.Game.Module.MapFormat(all.Edition) is not { } format)
+            return;
+        GameEditionInfo from = project.EditionIn(all.Edition);
+        if (format.ConvertsTo(from) is not { } to)
+            return;
+        // It's made from the files: what isn't saved is asked about first.
+        if (!await LetGo(all, all.Maps, "the project is converted", all.Files) || !ReferenceEquals(all.Project, project))
+            return;
+        await project.Refresh();
+        if (await ConvertProjectDialog.Ask(this, project, project.SettingsIn(all.Edition, bridge?.WorldLevel?.Level), from, to, format) is { } folder && ReferenceEquals(maps, all))
+            await OpenProject(folder);
+    }
+
     private async Task<bool> SaveProject(MapEdits all, Project project, ProjectSettings settings)
     {
         try
@@ -597,6 +614,7 @@ internal sealed partial class WorldView
             items.Item("chevrons-down-up", "Collapse all", MapsPanel.CollapseAll);
             items.Separator();
             items.Item("settings", "Project settings…", () => _ = EditProject());
+            MapsPanel.AddConverting(items, all);
             items.Item("x", "Close project", () => _ = CloseProject());
         });
     }

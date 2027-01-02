@@ -252,7 +252,7 @@ public sealed partial class MapEditingTests
         }
         Hikari.MenuRowItem Row(Project? of, string text) => Rows(of).Single(row => row.Text == text);
 
-        Assert.Equal(["Go to it", "Hide maps", "New file", "Add files…", "Save all", "Save to folder…", "Show in Explorer", "Copy path", "Collapse all", "Project settings…", "Close project"],
+        Assert.Equal(["Go to it", "Hide maps", "New file", "Add files…", "Save all", "Save to folder…", "Show in Explorer", "Copy path", "Collapse all", "Project settings…", "Convert to Enhanced…", "Close project"],
             Rows(maps.Project).Select(row => row.Text));
         // Its maps hidden and shown together, and not the others; and the other way round.
         Row(maps.Project, "Hide maps").Trigger();

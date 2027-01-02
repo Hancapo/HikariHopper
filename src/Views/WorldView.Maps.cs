@@ -835,11 +835,13 @@ internal sealed partial class WorldView
         });
     }
 
-    // Whether maps can be closed: those with something not saved are asked about, and saved if that's the answer.
-    private async Task<bool> LetGo(MapEdits all, IReadOnlyList<EditedMap> closing, string because)
+    // Whether maps can be closed: those with something not saved are asked about, and saved if that's the answer; with them,
+    // the project's files changed in tabs of their own, where those count too.
+    private async Task<bool> LetGo(MapEdits all, IReadOnlyList<EditedMap> closing, string because, IReadOnlyList<UnsavedProjectFile>? open = null)
     {
         string extension = all.Edition.Game.Module.MapFormat(all.Edition)?.Extension ?? "";
-        UnsavedFile[] files = [.. closing.Where(map => map.Changed).Select(map => new UnsavedFile(map.Name + extension, "World", bridge, () => MapSaving.Save(all, map), () => { }))];
+        UnsavedFile[] files = [.. closing.Where(map => map.Changed).Select(map => new UnsavedFile(map.Name + extension, "World", bridge, () => MapSaving.Save(all, map), () => { })),
+            .. (open ?? []).Select(file => new UnsavedFile(ProjectFile.LeafOf(file.File.Path), file.FromGame ? "From the game" : "", bridge, file.Save, file.Show))];
         if (files.Length == 0 || this.FindAncestorOfType<ExplorerScreen>() is not { } anchor)
             return true;
         var prompt = new UnsavedFilesDialog(files, because);
