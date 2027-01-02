@@ -59,6 +59,7 @@ Avalonia's own `Button`, `TextBox`, `ComboBox` and the like aren't used directly
 - **Everything from `Hikari.Theme`:** colours, fonts, sizes and corners. No literal colour, font size or radius in a view.
 - **Colour means something.** Green is a selection or the main action, blue is what is on, red is an error or what can't be undone. Nothing is coloured to decorate.
 - **Two fonts.** Archivo for the interface; Space Mono for names, numbers, paths and keys.
+- **Panels beside a view.** On `SidebarBg`, with rows of 24 px (`PanelRowHeight`) and names in Space Mono at `SmallFontSize`. What is picked has `SelectionWash` and `SelectionRing`, what is pointed at `HoverChrome`.
 - **Dense.** Rows are 26 px, and so are fields and the buttons in panels and beside fields (`ButtonHeight`). A dialog's footer and Settings have buttons of 28 (`DialogButtonHeight`); inside a row, a field or a heading they're 20 (`SmallButtonHeight`). In a bar they're as tall as it lets them. Rare things are folded, and a fact is said once.
 - **No label a field doesn't need.** What's in it, its placeholder or its icon says what it is: a name field holds a name. A label is for what those can't say ("Quality"). The automation name always says it.
 

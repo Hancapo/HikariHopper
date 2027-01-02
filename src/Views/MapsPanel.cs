@@ -27,7 +27,7 @@ namespace HikariHopper.Views;
 internal sealed class MapsPanel : Border
 {
     internal const double PanelWidth = 250;
-    internal const double RowHeight = 24;
+    internal const double RowHeight = Hikari.Theme.PanelRowHeight;
 
     /// <summary>How far in from its indent a row's icon is, past the chevron it has or not.</summary>
     internal const double Leaf = 16;

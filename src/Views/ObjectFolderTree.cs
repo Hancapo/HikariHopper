@@ -42,7 +42,7 @@ internal sealed record ObjectFolderLine(WorldObjectFolder? Folder, ObjectFolderL
 /// </summary>
 internal sealed class ObjectFolderTree : ScrollViewer
 {
-    internal const double RowHeight = 24;
+    internal const double RowHeight = Hikari.Theme.PanelRowHeight;
 
     private readonly ItemsControl list;
     private readonly SmoothScrolling wheel;

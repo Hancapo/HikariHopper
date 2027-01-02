@@ -133,7 +133,7 @@
       </Border>
       <!-- Its edge, while it's open: dragged, it resizes the panel. -->
       <Panel Name="PartsHandle" DockPanel.Dock="Right" Width="{x:Static h:Theme.PartsEdgeWidth}" IsVisible="False"
-             Background="{x:Static h:Theme.AppBg}" Cursor="SizeWestEast">
+             Background="{x:Static h:Theme.SidebarBg}" Cursor="SizeWestEast">
         <Border Width="1" HorizontalAlignment="Left" Background="{x:Static h:Theme.BorderHard}" />
       </Panel>
 

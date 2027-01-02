@@ -20,7 +20,7 @@ namespace HikariHopper.Views;
 /// </summary>
 internal sealed class AnimationPanel : UserControl
 {
-    internal const double ObjectHeight = 41, ClipHeight = 25;
+    internal const double ObjectHeight = 41, ClipHeight = Hikari.Theme.PanelRowHeight;
 
     private readonly FilterBar bar = new("Filter") { Margin = new Thickness(8, 8, 8, 6) };
     private readonly PanelList list = new("Objects", () => new AnimationRow());
@@ -30,7 +30,7 @@ internal sealed class AnimationPanel : UserControl
 
     public AnimationPanel()
     {
-        Background = Hikari.Theme.AppBg;
+        Background = Hikari.Theme.SidebarBg;
         AutomationProperties.SetName(this, "Objects");
         // The scroll bar is over the lengths at the right otherwise.
         list.Items.Margin = new Thickness(4, 0, 10, 0);
@@ -170,10 +170,10 @@ internal sealed class AnimationRow : Border
     private readonly Image picture = new() { Stretch = Stretch.Uniform };
     private readonly LucideIcon waiting = new() { IconName = "box", Width = 14, Height = 14, Weight = 1.5, Stroke = Hikari.Theme.InkAsset };
     private readonly LucideIcon bones = Mark("bone", "Bone Animation"), textures = Mark("image", "UV Animation");
-    private readonly TextBlock name = new() { FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+    private readonly TextBlock name = new() { FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
     private readonly TextBlock length = new()
     {
-        FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, Foreground = Hikari.Theme.TextFaint, MinWidth = 44, TextAlignment = TextAlignment.Right,
+        FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, Foreground = Hikari.Theme.TextDim, MinWidth = 44, TextAlignment = TextAlignment.Right,
         VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
     };
     private readonly Border well;
@@ -185,7 +185,7 @@ internal sealed class AnimationRow : Border
         CornerRadius = Hikari.Theme.ItemCorner;
         well = new Border
         {
-            Width = 33, Height = 33, CornerRadius = Hikari.Theme.InnerCorner, ClipToBounds = true, Background = Hikari.Theme.SidebarBg, Margin = new Thickness(0, 0, 9, 0),
+            Width = 33, Height = 33, CornerRadius = Hikari.Theme.InnerCorner, ClipToBounds = true, Background = Hikari.Theme.InsetBg, Margin = new Thickness(0, 0, 9, 0),
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Child = new Panel { Children = { waiting, picture } },
         };
         foreach (Control right in new Control[] { length, textures, bones })
@@ -247,7 +247,7 @@ internal sealed class AnimationRow : Border
         bones.IsVisible = line.Item?.Animation.Bones is not null;
         textures.IsVisible = line.Item?.Animation.Textures.Count > 0;
         name.Foreground = marked ? Hikari.Theme.Text : Hikari.Theme.TextRow;
-        Background = marked ? Hikari.Theme.SelectionWash : item && IsPointerOver ? Hikari.Theme.HoverBg : Brushes.Transparent;
+        Background = marked ? Hikari.Theme.SelectionWash : item && IsPointerOver ? Hikari.Theme.HoverChrome : Brushes.Transparent;
         BorderBrush = marked ? Hikari.Theme.SelectionRing : Brushes.Transparent;
         AutomationProperties.SetName(this, line.Name);
     }

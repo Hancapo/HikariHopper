@@ -1,6 +1,7 @@
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Avalonia;
 using Hikari;
 using HikariHopper.Rendering;
@@ -29,6 +30,28 @@ public sealed class CollisionPanelTests
         Assert.Equal(["chassis", "door", "Box 1", "Box 2", "window", "wheel", "chassis_dummy"], panel.Rows.Select(row => row.Text));
         Assert.Equal([null, null, null, null, null, null, "eye-off"], panel.Rows.Select(row => row.Eye));
         Assert.Equal([new ScenePick(0, 6)], panel.Hidden);
+    }
+
+    [AvaloniaFact]
+    public void The_picked_shapes_name_has_what_it_is_in_an_eye_and_a_button_that_goes_to_it()
+    {
+        (CollisionPanel panel, _) = Show();
+        int framed = 0;
+        panel.FrameRequested += () => framed++;
+        panel.Pick(Line(panel, "Box 1").Pick);
+        InspectorSheet sheet = panel.Properties.Sheet;
+        Assert.Equal(("Box 1", "in door"), (sheet.Title, sheet.Where));
+        ChromeToolButton[] tools = [.. sheet.GetVisualDescendants().OfType<ChromeToolButton>()];
+        string[] Names() => [.. tools.Select(tool => Avalonia.Automation.AutomationProperties.GetName(tool)!)];
+        Assert.Equal(["Go to it", "Hide"], Names());
+        tools[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Assert.Equal(1, framed);
+        tools[1].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Assert.False(panel.ShownOf(Line(panel, "Box 1")));
+        Assert.Equal("Show", Names()[1]);
+        // The tree's own eye tells it too.
+        panel.ClickEye(Line(panel, "Box 1"), alone: false);
+        Assert.Equal("Hide", Names()[1]);
     }
 
     [AvaloniaFact]

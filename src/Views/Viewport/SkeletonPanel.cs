@@ -14,7 +14,7 @@ internal sealed class SkeletonPanel : TreePanel
     private SkeletonPanel(BoneProperties properties) : base("bones", properties)
     {
         Properties = properties;
-        properties.CopyRequested += CopyName;
+        properties.FrameRequested += Frame;
         properties.ParentRequested += () =>
         {
             if (Picked is { } pick && Skeletons[pick.Tree].Above(pick.Item) is >= 0 and var above)
