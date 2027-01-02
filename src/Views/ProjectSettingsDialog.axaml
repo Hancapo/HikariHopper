@@ -9,11 +9,11 @@
     <h:ChromeToolButton Name="SaveButton" Primary="True" Text="Save" />
   </h:DialogSheet.Buttons>
   <StackPanel Spacing="8">
-    <h:FlatTextField Name="NameField" Height="28" AutomationProperties.Name="Project name" />
-    <h:FlatComboBox Name="GameCombo" IconName="gamepad-2" Height="28" HorizontalAlignment="Stretch" AutomationProperties.Name="Game" />
+    <h:FlatTextField Name="NameField" Height="26" AutomationProperties.Name="Project name" />
+    <h:FlatComboBox Name="GameCombo" IconName="gamepad-2" HorizontalAlignment="Stretch" AutomationProperties.Name="Game" />
     <TextBlock Name="GameNote" IsVisible="False" TextWrapping="Wrap" Foreground="{x:Static h:Theme.Warning}"
                FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.FontSize}" />
-    <h:FlatComboBox Name="LevelCombo" IconName="layers" Height="28" HorizontalAlignment="Stretch" AutomationProperties.Name="DLC level" />
+    <h:FlatComboBox Name="LevelCombo" IconName="layers" HorizontalAlignment="Stretch" AutomationProperties.Name="DLC level" />
     <Border Padding="4" Background="{x:Static h:Theme.InsetBg}" CornerRadius="{x:Static h:Theme.ControlCorner}">
       <StackPanel>
         <ScrollViewer Name="ListScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">

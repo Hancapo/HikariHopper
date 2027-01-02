@@ -237,8 +237,8 @@ public class FlatComboBox : ComboBox
         bool open = IsDropDownOpen;
         background.Background = IsPointerOver && !open ? HoverWell : Hikari.Theme.InsetBg;
         background.BorderBrush = IsFocused || open
-            ? Hikari.Theme.Accent
-            : IsPointerOver ? Hikari.Theme.Border : Hikari.Theme.BorderHard;
+            ? Hikari.Theme.BorderAccent
+            : Brushes.Transparent;
         display.Text = DisplayText;
         display.Foreground = CurrentSupported ? Hikari.Theme.Text : Hikari.Theme.TextFaint;
         caret.Stroke = IsPointerOver || open ? Hikari.Theme.Text : Hikari.Theme.TextDim;

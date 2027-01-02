@@ -14,7 +14,7 @@
       <TextBlock Classes="label" Text="Format" />
       <h:FlatComboBox Name="FormatCombo" Grid.Column="2" />
       <TextBlock Name="QualityLabel" Classes="label" Grid.Row="1" Margin="0,8,0,0" Text="Quality" />
-      <h:SegmentedSwitch Name="QualitySwitch" Grid.Row="1" Grid.Column="2" Margin="0,8,0,0" Height="28"
+      <h:SegmentedSwitch Name="QualitySwitch" Grid.Row="1" Grid.Column="2" Margin="0,8,0,0" Height="26"
                          HorizontalAlignment="Left" AutomationProperties.Name="Quality" />
       <TextBlock Classes="label" Grid.Row="2" Margin="0,8,0,0" Text="Mipmaps" />
       <v:TextureMipChainCombo Name="MipCombo" Grid.Row="2" Grid.Column="2" Margin="0,8,0,0" />

@@ -14,6 +14,6 @@
         <StackPanel Name="MapRows" />
       </ScrollViewer>
     </Border>
-    <h:FlatComboBox Name="FolderCombo" IconName="folder" Height="28" HorizontalAlignment="Stretch" AutomationProperties.Name="Folder to save to" />
+    <h:FlatComboBox Name="FolderCombo" IconName="folder" HorizontalAlignment="Stretch" AutomationProperties.Name="Folder to save to" />
   </StackPanel>
 </h:DialogSheet>

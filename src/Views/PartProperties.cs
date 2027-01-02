@@ -188,7 +188,7 @@ internal sealed class PartProperties : InspectorSheet
                     sheet.Content.Children.Add(Row(field.Label, name, ValueWidth));
                     break;
                 case PartFieldKind.Choice:
-                    var choice = new FlatComboBox { Height = 26, FontSize = Hikari.Theme.SmallFontSize, HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = field.Choices.Select(each => new FlatComboOption(each)).ToArray() };
+                    var choice = new FlatComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = field.Choices.Select(each => new FlatComboOption(each)).ToArray() };
                     AutomationProperties.SetName(choice, field.Label);
                     choice.Activated += (_, index) => Edit(at, _ => (uint)index);
                     choice.DropDownClosed += (_, _) => Left?.Invoke();

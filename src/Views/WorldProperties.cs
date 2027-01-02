@@ -37,7 +37,7 @@ internal sealed class WorldProperties : InspectorSheet
     /// <summary>The weathers, each with its picture. All of them show at once: seventeen, in the game's own file.</summary>
     internal FlatComboBox Weather { get; } = new()
     {
-        Height = 28, FontSize = Hikari.Theme.SmallFontSize, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 6, 0, 0), MaxDropDownHeight = 20 * ChoiceRow.RowHeight,
+        HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 6, 0, 0), MaxDropDownHeight = 20 * ChoiceRow.RowHeight,
     };
 
     /// <summary>The check boxes of the game's groups of maps, in their order.</summary>
