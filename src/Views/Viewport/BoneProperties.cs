@@ -28,9 +28,9 @@ internal sealed class BoneProperties : DetailProperties
     private readonly TextBlock[][] placement = [Values(), Values(), Values()];
     private readonly Freedom[] freedoms = [new("°"), new(" m"), new("×")];
 
-    public BoneProperties() : base("Bone", "Click a bone, here or on the model, to see its properties.")
+    public BoneProperties() : base("Bone", "Click a bone, here or on the model, to see its properties.", "bone", Ink)
     {
-        Icon.IconName = "bone";
+        Tool("focus", "Go to it", () => FrameRequested?.Invoke());
         parent.Background = Brushes.Transparent;
         parent.HorizontalAlignment = HorizontalAlignment.Left;
         parent.PointerPressed += (_, e) =>
@@ -46,9 +46,9 @@ internal sealed class BoneProperties : DetailProperties
             Row("Index", index),
             Row("Parent", parent),
             Section("PLACEMENT"),
-            About(Row("Position", Axes(placement[0]), 26), "Where it is from the bone it hangs from, in metres"),
-            About(Row("Rotation", Axes(placement[1]), 26), "How it's turned from the bone it hangs from, in degrees: about X first, then Y, then Z"),
-            Row("Scale", Axes(placement[2]), 26),
+            About(Row("Position", Axes(placement[0]), 30), "Where it is from the bone it hangs from, in metres"),
+            About(Row("Rotation", Axes(placement[1]), 30), "How it's turned from the bone it hangs from, in degrees: about X first, then Y, then Z"),
+            Row("Scale", Axes(placement[2]), 30),
             Section("CAN MOVE"),
             Row("Rotate", freedoms[0], double.NaN),
             Row("Slide", freedoms[1], double.NaN),
@@ -56,6 +56,9 @@ internal sealed class BoneProperties : DetailProperties
         ]);
         Show(null, 0);
     }
+
+    /// <summary>Asks for the camera to be turned to it.</summary>
+    public event Action? FrameRequested;
 
     /// <summary>The bone's parent was clicked.</summary>
     public event Action? ParentRequested;

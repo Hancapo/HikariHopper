@@ -23,11 +23,12 @@ internal sealed class ShapeProperties : DetailProperties
     internal static readonly IImmutableSolidColorBrush Ink = new ImmutableSolidColorBrush(Color.FromRgb(224, 164, 88));
 
     private readonly LucideIcon kindIcon;
+    private readonly ChromeToolButton eye;
     private readonly PickerField kind = new();
     private readonly StackPanel materials = new();
     private readonly List<(Control Row, PickerField Field)> materialRows = [];
     private readonly ScrubField[] position, rotation, size;
-    private readonly ScrubField mass = new([], "#,0.##", .5f) { Height = 22, CornerRadius = Hikari.Theme.ControlCorner, Limits = (.01f, 1e7f) };
+    private readonly ScrubField mass = new([], "#,0.##", .5f, " kg") { Height = Hikari.Theme.ButtonHeight, CornerRadius = Hikari.Theme.ControlCorner, Limits = (.01f, 1e7f) };
     private readonly TextBlock bone = Line(BoneProperties.Ink, Hikari.Theme.UiFont);
     private readonly Control positionRow, rotationRow, sizeRow, massRow, boneRow;
 
@@ -39,8 +40,10 @@ internal sealed class ShapeProperties : DetailProperties
     private PickerField? hovered;
     private string? pointed;
 
-    public ShapeProperties() : base("Shape", "Click a shape, here or on the model, to see its properties.")
+    public ShapeProperties() : base("Shape", "Click a shape, here or on the model, to see its properties.", "shape-mesh", Ink)
     {
+        Tool("focus", "Go to it", () => FrameRequested?.Invoke());
+        eye = Tool("eye", "Hide", () => EyeRequested?.Invoke());
         AutomationProperties.SetName(mass, "Mass");
         bone.Background = Brushes.Transparent;
         bone.HorizontalAlignment = HorizontalAlignment.Left;
@@ -66,19 +69,23 @@ internal sealed class ShapeProperties : DetailProperties
         size = Three("Size", .01f, (.01f, 1e5f), (axis, to) => new ShapeEdit.Size(axis, to));
         mass.Edited += (to, continuing) => Edited?.Invoke(new ShapeEdit.Mass(to), Of(mass, continuing));
         mass.Ended += () => EditEnded?.Invoke();
-        TextBlock unit = Line(Hikari.Theme.TextFaint, Hikari.Theme.MonoFont, size: Hikari.Theme.SmallFontSize);
-        (unit.Text, unit.HorizontalAlignment, unit.Margin, unit.IsHitTestVisible) = ("kg", HorizontalAlignment.Right, new Thickness(0, 0, 7, 0), false);
         (Control kindRow, kindIcon) = Lead("shape-mesh", "Shape", kind);
         Fill([
             kindRow, materials,
             positionRow = About(Lead("move", "Position", Side(position)).Row, "Where the file puts it in the model, in metres"),
             rotationRow = About(Lead("rotate-cw", "Rotation", Side(rotation)).Row, "How the file turns it, in degrees: about X first, then Y, then Z"),
             sizeRow = About(Lead("scale-3d", "Size", Side(size)).Row, "The box around it before it's turned, in metres"),
-            massRow = Lead("mass", "Mass", new Panel { VerticalAlignment = VerticalAlignment.Center, Children = { mass, unit } }).Row,
+            massRow = Lead("mass", "Mass", mass).Row,
             boneRow = Lead("bone", "Bone", bone).Row,
         ]);
         Show(null, null);
     }
+
+    /// <summary>Asks for the camera to be turned to it.</summary>
+    public event Action? FrameRequested;
+
+    /// <summary>Asks for it to be hidden, or shown again.</summary>
+    public event Action? EyeRequested;
 
     /// <summary>The bone was clicked.</summary>
     public event Action? BoneRequested;
@@ -99,7 +106,7 @@ internal sealed class ShapeProperties : DetailProperties
     internal string? Pointed => pointed;
 
     /// <summary>What it says of the shape, its mass and its bone; for tests.</summary>
-    internal (string Kind, string? Mass, string? Bone) Said => (kind.Text, massRow.IsVisible ? mass.Text + " kg" : null, boneRow.IsVisible ? bone.Text : null);
+    internal (string Kind, string? Mass, string? Bone) Said => (kind.Text, massRow.IsVisible ? mass.Text : null, boneRow.IsVisible ? bone.Text : null);
 
     /// <summary>Position, rotation and size as shown, X, Y and Z of each; for tests.</summary>
     internal IReadOnlyList<string[]> Placement => [.. new[] { (positionRow, position), (rotationRow, rotation), (sizeRow, size) }
@@ -115,7 +122,8 @@ internal sealed class ShapeProperties : DetailProperties
     internal void GoToBone() => BoneRequested?.Invoke();
 
     /// <summary>Shows a shape, to change with <paramref name="edits"/> if it can be; none says how to pick one.</summary>
-    public void Show(SceneShape? shape, CollisionEditing? edits)
+    /// <param name="where">What it's in, by its name.</param>
+    public void Show(SceneShape? shape, CollisionEditing? edits, string where = "")
     {
         if (shape?.Slot != Shape?.Slot || shape is null)
         {
@@ -125,7 +133,7 @@ internal sealed class ShapeProperties : DetailProperties
                 field.Close();
         }
         Shape = shape;
-        Present(shape?.Name);
+        Present(shape?.Name, where);
         if (shape is null)
         {
             hovered = null;
@@ -141,7 +149,8 @@ internal sealed class ShapeProperties : DetailProperties
             editing = edits;
         }
         bool group = shape.Kind == ShapeKind.Group;
-        Icon.IconName = kindIcon.IconName = CollisionPanel.IconOf(shape.Kind);
+        kindIcon.IconName = CollisionPanel.IconOf(shape.Kind);
+        Sheet.Mark(kindIcon.IconName, Ink);
         kind.Text = group || shape.Kind == ShapeKind.Other ? shape.Says : shape.Kind.ToString();
         kind.Options = kindOptions;
         ThemedToolTip.Set(kind, shape.Kind == ShapeKind.Mesh ? shape.Says : "");
@@ -171,6 +180,13 @@ internal sealed class ShapeProperties : DetailProperties
         bone.Text = shape.Bone?.Name;
         boneRow.IsVisible = shape.Bone is not null;
         Point();
+    }
+
+    /// <summary>Whether it's drawn, for its eye; null for one that never is.</summary>
+    public void ShowDrawn(bool? drawn)
+    {
+        eye.IsEnabled = drawn is not null;
+        InspectorSheet.Retool(eye, drawn == false ? "eye-off" : "eye", drawn == false ? "Show" : "Hide");
     }
 
     // A material's list: under the first, the rest have no label.
@@ -211,7 +227,7 @@ internal sealed class ShapeProperties : DetailProperties
     {
         var field = new ScrubField([("XYZ"[axis].ToString(), Hikari.Theme.AxisInks[axis])], "0.###", step)
         {
-            Tight = true, Height = 22, CornerRadius = Hikari.Theme.ControlCorner, Limits = limits, VerticalAlignment = VerticalAlignment.Center,
+            Tight = true, Height = Hikari.Theme.ButtonHeight, CornerRadius = Hikari.Theme.ControlCorner, Limits = limits, VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetName(field, $"{name} {"XYZ"[axis]}");
         field.Edited += (to, continuing) => Edited?.Invoke(edit(axis, limits is var (least, most) ? Math.Clamp(to, least, most) : to), Of(field, continuing));

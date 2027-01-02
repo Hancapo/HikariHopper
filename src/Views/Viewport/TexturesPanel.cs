@@ -23,7 +23,7 @@ internal sealed class TexturesPanel : UserControl
 {
     internal const double RowHeight = 45;
 
-    private static readonly PropertiesHeight Height = new(336);
+    private static readonly PropertiesHeight Height = new(366);
 
     private readonly TextureViewerViewModel textures;
     private readonly TextureDialogs dialogs;
@@ -310,8 +310,8 @@ internal sealed class TextureRow : Border
 {
     private readonly Image picture = new() { Stretch = Stretch.Uniform };
     private readonly LucideIcon waiting = new() { IconName = "image", Width = 14, Height = 14, Weight = 1.5, Stroke = Hikari.Theme.InkAsset };
-    private readonly TextBlock name = new() { FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock size = Small(Hikari.Theme.TextDim), format = Small(Hikari.Theme.TextFaint);
+    private readonly TextBlock name = new() { FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock size = Small(Hikari.Theme.TextDim), format = Small(Hikari.Theme.TextDim);
     private readonly Border modified = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = Hikari.Theme.Brass, Margin = new Thickness(6, 0, 1, 0), VerticalAlignment = VerticalAlignment.Center };
     private TextureItem? shown;
 
@@ -392,7 +392,7 @@ internal sealed class TextureRow : Border
         waiting.IsVisible = item.Thumbnail is null;
         modified.IsVisible = item.Modified;
         name.Foreground = Marked ? Hikari.Theme.Text : Hikari.Theme.TextRow;
-        Background = Marked ? Hikari.Theme.SelectionWash : IsPointerOver ? Hikari.Theme.HoverBg : Brushes.Transparent;
+        Background = Marked ? Hikari.Theme.SelectionWash : IsPointerOver ? Hikari.Theme.HoverChrome : Brushes.Transparent;
         BorderBrush = Marked ? Hikari.Theme.SelectionRing : Brushes.Transparent;
         AutomationProperties.SetName(this, item.Name);
     }

@@ -19,7 +19,12 @@ internal sealed class CollisionPanel : TreePanel
     private CollisionPanel(ShapeProperties properties) : base("shapes", properties)
     {
         Properties = properties;
-        properties.CopyRequested += CopyName;
+        properties.FrameRequested += Frame;
+        properties.EyeRequested += () =>
+        {
+            if (Picked is { } pick)
+                ClickEye(pick, alone: false);
+        };
         properties.BoneRequested += () =>
         {
             if (PickedShape?.Bone is { } bone)
@@ -95,7 +100,19 @@ internal sealed class CollisionPanel : TreePanel
     protected override bool Matches(SceneTree tree, int item, string filter) => tree.NameOf(item).Contains(filter, StringComparison.OrdinalIgnoreCase)
         || ((SceneCollision)tree).Shapes[item] is { Kind: not ShapeKind.Group } shape && shape.Surfaces.Any(surface => surface.Name.Contains(filter, StringComparison.OrdinalIgnoreCase));
 
-    protected override void ShowProperties(SceneTree? tree, int item) => Properties.Show((tree as SceneCollision)?.Shapes[item], (tree as SceneCollision)?.Editing);
+    protected override void ShowProperties(SceneTree? tree, int item)
+    {
+        var collision = tree as SceneCollision;
+        string over = collision?.Above(item) is >= 0 and var above ? collision.NameOf(above) : collision?.Name ?? "";
+        Properties.Show(collision?.Shapes[item], collision?.Editing, over.Length > 0 ? $"in {over}" : "");
+        ShowEye();
+    }
+
+    private void ShowEye()
+    {
+        if (Picked is { } pick)
+            Properties.ShowDrawn(ShownOf(pick));
+    }
 
     internal override (string Icon, IBrush Ink) IconOf(TreeLine line) => (IconOf(Collisions[line.Tree].Shapes[line.Item].Kind), ShapeProperties.Ink);
 
@@ -111,13 +128,17 @@ internal sealed class CollisionPanel : TreePanel
     };
 
     // A group shows while any of its shapes does.
-    internal override bool? ShownOf(TreeLine line) => Drawn(line.Pick) is { Length: > 0 } drawn ? drawn.Any(each => !hidden.Contains(each)) : null;
+    internal override bool? ShownOf(TreeLine line) => ShownOf(line.Pick);
+
+    private bool? ShownOf(ScenePick pick) => Drawn(pick) is { Length: > 0 } drawn ? drawn.Any(each => !hidden.Contains(each)) : null;
 
     private ScenePick[] Drawn(ScenePick pick) => [.. Collisions[pick.Tree].Drawn(pick.Item).Select(item => pick with { Item = item })];
 
-    internal override void ClickEye(TreeLine line, bool alone)
+    internal override void ClickEye(TreeLine line, bool alone) => ClickEye(line.Pick, alone);
+
+    private void ClickEye(ScenePick pick, bool alone)
     {
-        ScenePick[] drawn = Drawn(line.Pick);
+        ScenePick[] drawn = Drawn(pick);
         if (alone)
         {
             hidden.Clear();
@@ -125,19 +146,20 @@ internal sealed class CollisionPanel : TreePanel
                 hidden.UnionWith(Enumerable.Range(0, Collisions[c].Count).Select(item => new ScenePick(c, item)));
             hidden.ExceptWith(drawn);
         }
-        else if (ShownOf(line) == true)
+        else if (ShownOf(pick) == true)
             hidden.UnionWith(drawn);
         else
             hidden.ExceptWith(drawn);
         Refresh();
+        ShowEye();
         HiddenChanged?.Invoke();
     }
 
     internal override bool HandleKey(Key key, KeyModifiers keys)
     {
-        if (key != Key.Space || keys != KeyModifiers.None || Picked is not { } pick || Lines.FirstOrDefault(line => line.Pick == pick) is not { } line)
+        if (key != Key.Space || keys != KeyModifiers.None || Picked is not { } pick)
             return base.HandleKey(key, keys);
-        ClickEye(line, alone: false);
+        ClickEye(pick, alone: false);
         return true;
     }
 }

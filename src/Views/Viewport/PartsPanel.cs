@@ -24,7 +24,7 @@ namespace HikariHopper.Views;
 /// </summary>
 internal sealed class PartsPanel : UserControl
 {
-    private const double RowHeight = 22;
+    private const double RowHeight = Hikari.Theme.PanelRowHeight;
     private const double Indent = 14;
 
     private readonly FilterBar bar = new("Filter parts") { Margin = default };
@@ -46,7 +46,7 @@ internal sealed class PartsPanel : UserControl
 
     public PartsPanel()
     {
-        Background = Hikari.Theme.AppBg;
+        Background = Hikari.Theme.SidebarBg;
         Focusable = true;
         ExpandButton = bar.Tool("expand-all", "Expand all", () => ExpandAll(!AllExpanded));
         ShowAllButton = bar.Tool("show-all", "Show all", ShowAll);
@@ -98,8 +98,6 @@ internal sealed class PartsPanel : UserControl
         {
             Children = { tools, QuietScrollBar.In(new ScrollViewer { Content = rows, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }) },
         };
-        GotFocus += (_, _) => RefreshLater();
-        LostFocus += (_, _) => RefreshLater();
     }
 
     /// <summary>Raised when the user shows or hides parts.</summary>
@@ -534,26 +532,6 @@ internal sealed class PartsPanel : UserControl
     private bool Matches(PartNode node, string filter) =>
         node.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) || node.Children.Any(child => Matches(child, filter));
 
-    private bool refreshPending;
-
-    /// <summary>
-    /// Draws the rows again once the input pending has been handled, for what only changes their look: the keyboard
-    /// coming or going, the menu closing. A click on a row while the menu was open gave the window back the keyboard,
-    /// whose rows, drawn again at once, weren't yet where the click is tested against (that is done on what was last
-    /// rendered): it fell through them to the list, and picked nothing and opened no menu.
-    /// </summary>
-    private void RefreshLater()
-    {
-        if (refreshPending)
-            return;
-        refreshPending = true;
-        Dispatcher.UIThread.Post(() =>
-        {
-            refreshPending = false;
-            Refresh();
-        }, DispatcherPriority.Background);
-    }
-
     /// <summary>Lists the rows again, after the level, the filter or what is shown or selected changed.</summary>
     public void Refresh()
     {
@@ -715,11 +693,7 @@ internal sealed class PartsPanel : UserControl
     private Control Row(PartNode node, bool open, IReadOnlyList<bool> lastAtDepth)
     {
         bool isSelected = selected.Contains(node.Key);
-        // Its menu, open, takes the window's focus, but the rows it acts on stay marked as they were.
-        bool focused = (IsKeyboardFocusWithin && !Filter.IsKeyboardFocusWithin) || menu is not null;
-        bool strong = isSelected && focused;
         bool? state = parts?.State(node);
-        IBrush ink = strong ? Hikari.Theme.SelectionInk : Hikari.Theme.TextFaint;
 
         var grid = new Grid
         {
@@ -757,7 +731,7 @@ internal sealed class PartsPanel : UserControl
                 Width = 10,
                 Height = 10,
                 Weight = 1.8,
-                Stroke = ink,
+                Stroke = Hikari.Theme.TextDim,
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Center,
             };
@@ -778,7 +752,7 @@ internal sealed class PartsPanel : UserControl
             Width = 13,
             Height = 13,
             Weight = 1.6,
-            Stroke = strong ? Hikari.Theme.SelectionInk : state == false ? Hikari.Theme.TextFaint : Hikari.Theme.TextDim,
+            Stroke = state == false ? Hikari.Theme.TextFaint : Hikari.Theme.TextDim,
             Opacity = state is null ? .5 : 1,
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -825,7 +799,7 @@ internal sealed class PartsPanel : UserControl
             Width = 14,
             Height = 14,
             CornerRadius = new CornerRadius(3),
-            Background = new ImmutableSolidColorBrush(Hikari.Theme.WithAlpha(badgeInk.Color, strong ? .32 : .18)),
+            Background = new ImmutableSolidColorBrush(Hikari.Theme.WithAlpha(badgeInk.Color, .18)),
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
             Child = new TextBlock
@@ -834,7 +808,7 @@ internal sealed class PartsPanel : UserControl
                 FontFamily = Hikari.Theme.MonoFont,
                 FontSize = 9,
                 FontWeight = FontWeight.Bold,
-                Foreground = strong ? Hikari.Theme.SelectionText : badgeInk,
+                Foreground = badgeInk,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
             },
@@ -846,9 +820,9 @@ internal sealed class PartsPanel : UserControl
         {
             Text = node.Name,
             Margin = new Thickness(4, 0, 0, 0),
-            FontFamily = Hikari.Theme.UiFont,
-            FontSize = Hikari.Theme.FontSize,
-            Foreground = strong ? (state == false ? Hikari.Theme.SelectionFaint : Hikari.Theme.SelectionText) : state == false ? Hikari.Theme.TextFaint : Hikari.Theme.TextRow,
+            FontFamily = Hikari.Theme.MonoFont,
+            FontSize = Hikari.Theme.SmallFontSize,
+            Foreground = state == false ? Hikari.Theme.TextFaint : isSelected ? Hikari.Theme.Text : Hikari.Theme.TextRow,
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
@@ -859,7 +833,7 @@ internal sealed class PartsPanel : UserControl
             Text = Compact(node.Triangles),
             FontFamily = Hikari.Theme.MonoFont,
             FontSize = Hikari.Theme.SmallFontSize,
-            Foreground = strong ? Hikari.Theme.SelectionFaint : Hikari.Theme.TextFaint,
+            Foreground = Hikari.Theme.TextDim,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(8, 0, 6, 0),
         };
@@ -869,12 +843,14 @@ internal sealed class PartsPanel : UserControl
             ? $"{node.Name}: {node.Triangles.ToString("N0", CultureInfo.InvariantCulture)}"
             : $"{node.Name}\n{kind} · {node.Triangles.ToString("N0", CultureInfo.InvariantCulture)} triangles");
 
-        IBrush rest = isSelected ? (focused ? Hikari.Theme.Selection : Hikari.Theme.SelectionWash) : Brushes.Transparent;
-        var row = new Border { CornerRadius = Hikari.Theme.ItemCorner, Child = grid, Background = rest, Margin = new Thickness(4, 0, 4, 0) };
+        IBrush rest = isSelected ? Hikari.Theme.SelectionWash : Brushes.Transparent;
+        // The ring is over the row, so what's in it stays where it is.
+        var ring = new Border { CornerRadius = Hikari.Theme.ItemCorner, BorderThickness = new Thickness(1), BorderBrush = Hikari.Theme.SelectionRing, IsVisible = isSelected, IsHitTestVisible = false };
+        var row = new Border { CornerRadius = Hikari.Theme.ItemCorner, Child = new Panel { Children = { grid, ring } }, Background = rest, Margin = new Thickness(4, 0, 4, 0) };
         row.PointerEntered += (_, _) =>
         {
             if (!isSelected)
-                row.Background = Hikari.Theme.HoverBg;
+                row.Background = Hikari.Theme.HoverChrome;
         };
         row.PointerExited += (_, _) => row.Background = rest;
         row.PointerPressed += (_, e) =>
@@ -935,12 +911,7 @@ internal sealed class PartsPanel : UserControl
         items.Item("copy", nodes.Count == 1 ? "Copy name" : "Copy names", () => _ = CopyNames(), "Ctrl+C");
         menu = DropdownWindow.OpenAt(anchor, at, items);
         if (menu is not null)
-            menu.Closed += (_, _) =>
-            {
-                menu = null;
-                RefreshLater();
-            };
-        Refresh();
+            menu.Closed += (_, _) => menu = null;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

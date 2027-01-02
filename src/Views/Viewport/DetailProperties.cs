@@ -10,55 +10,48 @@ using Hikari;
 namespace HikariHopper.Views;
 
 /// <summary>
-/// The properties of what's picked in a model's tree, to read: its icon and name, a button that copies the name, and
-/// rows under them; or, with nothing picked, how to pick something.
+/// The properties of what's picked in a model's tree, under the tree: an <see cref="InspectorSheet"/>, its rows on a line
+/// each, as they share the panel; or, with nothing picked, how to pick something.
 /// </summary>
 internal abstract class DetailProperties : UserControl
 {
     private const double LabelWidth = 56, LeadWidth = 76, LeadHeight = 30;
 
-    protected LucideIcon Icon { get; } = new() { Width = 14, Height = 14, Weight = 1.6, Stroke = Hikari.Theme.Selection, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
-    private readonly TextBlock name = Line(Hikari.Theme.Text, Hikari.Theme.UiFont, FontWeight.Bold);
-    private readonly StackPanel rows = new() { Margin = new Thickness(10, 0, 8, 8) };
-    private readonly Control body;
     private readonly TextBlock none;
 
-    protected DetailProperties(string about, string howTo)
+    protected DetailProperties(string about, string howTo, string icon, IBrush ink)
     {
         ClipToBounds = true;
         AutomationProperties.SetName(this, about);
-        Copy = new ChromeToolButton { Width = 24, Height = Hikari.Theme.SmallButtonHeight, Bordered = false, InWell = true, CornerRadius = Hikari.Theme.InnerCorner, IconKind = "copy", IconSize = 13, IconThickness = 1.5, Focusable = false };
-        ThemedToolTip.Set(Copy, "Copy name");
-        AutomationProperties.SetName(Copy, "Copy name");
-        Copy.Click += (_, _) => CopyRequested?.Invoke();
-        DockPanel.SetDock(Copy, Dock.Right);
-        DockPanel.SetDock(Icon, Dock.Left);
-        rows.Children.Add(new DockPanel { Height = 24, Children = { Icon, Copy, name } });
-        var scroller = QuietScrollBar.In(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = rows });
-        SmoothScrolling.Attach(scroller);
-        body = scroller;
+        Sheet = new InspectorSheet(icon, ink);
+        Sheet.Body.Children.Add(new Border { Height = 8 });
         none = new TextBlock
         {
-            Text = howTo, FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, Foreground = Hikari.Theme.TextDim, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, 6),
+            Text = howTo, FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, Foreground = Hikari.Theme.TextDim, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 8),
         };
-        Content = new Panel { Children = { body, none } };
+        Content = new Panel { Children = { Sheet, none } };
     }
 
-    /// <summary>The button that copies the name was clicked.</summary>
-    public event Action? CopyRequested;
+    /// <summary>Its name, what can be done to it, and its rows.</summary>
+    internal InspectorSheet Sheet { get; }
 
-    internal ChromeToolButton Copy { get; }
+    /// <summary>Adds a button of what can be done to it. It leaves the keyboard in the tree.</summary>
+    protected ChromeToolButton Tool(string icon, string says, Action click)
+    {
+        ChromeToolButton button = Sheet.Tool(icon, says, click);
+        button.Focusable = false;
+        return button;
+    }
 
     /// <summary>The rows under the name.</summary>
-    protected void Fill(IEnumerable<Control> under) => rows.Children.AddRange(under);
+    protected void Fill(IEnumerable<Control> under) => Sheet.Body.Children.AddRange(under);
 
-    /// <summary>Shows what's picked by its name; null when nothing is.</summary>
-    protected void Present(string? picked)
+    /// <summary>Shows what's picked by its name, and what it's in; null when nothing is.</summary>
+    protected void Present(string? picked, string where = "")
     {
-        body.IsVisible = picked is not null;
+        Sheet.IsVisible = picked is not null;
         none.IsVisible = picked is null;
-        name.Text = picked ?? "";
-        ThemedToolTip.Set(name, picked ?? "");
+        (Sheet.Title, Sheet.Where) = (picked ?? "", where);
     }
 
     protected static Control About(Control row, string says)
@@ -96,7 +89,7 @@ internal abstract class DetailProperties : UserControl
             values[i].HorizontalAlignment = HorizontalAlignment.Right;
             var well = new Border
             {
-                Height = 22, Padding = new Thickness(5, 0), CornerRadius = Hikari.Theme.ControlCorner, Background = Hikari.Theme.InsetBg, VerticalAlignment = VerticalAlignment.Center,
+                Height = Hikari.Theme.ButtonHeight, Padding = new Thickness(5, 0), CornerRadius = Hikari.Theme.ControlCorner, Background = Hikari.Theme.InsetBg, VerticalAlignment = VerticalAlignment.Center,
                 Child = new DockPanel { Children = { letter, values[i] } },
             };
             Grid.SetColumn(well, i);

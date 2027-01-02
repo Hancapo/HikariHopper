@@ -208,6 +208,10 @@ public static class Theme
     public const double GridContentInset = 10;
     public const double GridGlyphSize = 34;
     public const double RowHeight = 26;
+
+    /// <summary>A row of a tree or a list in a panel beside a view.</summary>
+    public const double PanelRowHeight = 24;
+
     public const double ScrollbarWidth = 12;
     public const double ScrollbarIdleThumbWidth = 4;
     public const double ScrollbarActiveThumbWidth = 8;

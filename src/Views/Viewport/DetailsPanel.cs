@@ -28,7 +28,7 @@ internal sealed class DetailsPanel : UserControl
 
     public DetailsPanel()
     {
-        Background = Hikari.Theme.AppBg;
+        Background = Hikari.Theme.SidebarBg;
         AutomationProperties.SetName(this, "Details");
         Textures = new TexturesPanel(TextureModel);
         Switch.Margin = new Thickness(Inset, Inset, Inset, 0);

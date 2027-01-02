@@ -29,7 +29,7 @@ internal sealed record TreeLine(int Tree, int Item, int Depth, bool? Open, ulong
 /// </summary>
 internal abstract class TreePanel : UserControl
 {
-    internal const double RowHeight = 22;
+    internal const double RowHeight = Hikari.Theme.PanelRowHeight;
 
     // Up to this many are all listed at first; of more, only the first levels.
     private const int AllOpen = 80;
@@ -43,7 +43,7 @@ internal abstract class TreePanel : UserControl
     private readonly HashSet<ScenePick> open = [];
     private readonly string nothing;
 
-    private static readonly PropertiesHeight TreesHeight = new(304);
+    private static readonly PropertiesHeight TreesHeight = new(334);
     private readonly PropertiesSplit split;
 
     private IReadOnlyList<SceneTree> trees = [];
@@ -77,6 +77,9 @@ internal abstract class TreePanel : UserControl
 
     /// <summary>Lists them all, or only those that hang from none.</summary>
     internal ChromeToolButton ExpandButton { get; }
+
+    /// <summary>Asks for the camera to be turned to the one picked, as Enter does.</summary>
+    protected void Frame() => FrameRequested?.Invoke();
 
     /// <summary>The line dragged to give the tree or the properties more room.</summary>
     internal Border Divider => split.Divider;
@@ -400,8 +403,8 @@ internal sealed class TreeRow : Border
 
     private readonly TextBlock label = new()
     {
-        FontFamily = Hikari.Theme.UiFont,
-        FontSize = Hikari.Theme.FontSize,
+        FontFamily = Hikari.Theme.MonoFont,
+        FontSize = Hikari.Theme.SmallFontSize,
         TextTrimming = TextTrimming.CharacterEllipsis,
         VerticalAlignment = VerticalAlignment.Center,
         Margin = new Thickness(6, 0, 4, 0),
@@ -491,7 +494,7 @@ internal sealed class TreeRow : Border
         icon.Opacity = label.Opacity = shown == false && !Marked ? .5 : 1;
         label.Text = tree.NameOf(line);
         label.Foreground = Marked ? Hikari.Theme.Text : line.Found ? Hikari.Theme.TextRow : Hikari.Theme.TextFaint;
-        Background = Marked ? Hikari.Theme.SelectionWash : IsPointerOver ? Hikari.Theme.HoverBg : Brushes.Transparent;
+        Background = Marked ? Hikari.Theme.SelectionWash : IsPointerOver ? Hikari.Theme.HoverChrome : Brushes.Transparent;
         BorderBrush = Marked ? Hikari.Theme.SelectionRing : Brushes.Transparent;
         AutomationProperties.SetName(this, label.Text);
     }

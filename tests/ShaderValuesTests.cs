@@ -571,7 +571,7 @@ public sealed class ShaderValuesTests
     }
 
     [AvaloniaFact]
-    public void The_rows_stay_as_they_are_while_the_keyboard_comes_and_goes_until_input_is_handled()
+    public void The_rows_stay_as_they_are_while_the_keyboard_comes_and_goes()
     {
         var viewer = new Views.ModelViewer(new ModelFile("tri.ydr", Triangle()));
         var window = new Avalonia.Controls.Window { Width = 1000, Height = 700, Content = viewer };
@@ -582,18 +582,17 @@ public sealed class ShaderValuesTests
         viewer.SetPartsShown(true);
         TestWait.Pump(100);
         Avalonia.Controls.Control[] Rows() => [.. Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(viewer.Parts)
-            .OfType<Avalonia.Controls.Border>().Where(border => border.Child is Avalonia.Controls.Grid { ColumnDefinitions.Count: 6 })];
+            .OfType<Avalonia.Controls.Border>().Where(border => border.Child is Avalonia.Controls.Panel { Children: [Avalonia.Controls.Grid { ColumnDefinitions.Count: 6 }, ..] })];
         Avalonia.Controls.Control[] before = Rows();
         Assert.NotEmpty(before);
 
         // A click that gives the panel the keyboard (one on a row while its menu is open, which closes the menu) is
         // tested against the rows last rendered: drawn again at once, they weren't there for it, and it picked nothing.
-        // They're drawn again once the input pending is handled, with the selection's look for the keyboard there.
         viewer.Parts.Focus();
         Assert.True(viewer.Parts.IsKeyboardFocusWithin);
         Assert.Equal(before, Rows());
         TestWait.Pump(50);
-        Assert.NotEqual(before, Rows());
+        Assert.Equal(before, Rows());
         window.Close();
     }
 

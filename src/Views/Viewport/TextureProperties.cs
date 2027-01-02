@@ -33,10 +33,10 @@ internal sealed class TextureProperties : DetailProperties
     private readonly StackPanel uses = new();
     private readonly Border actions;
 
-    public TextureProperties(TextureViewerViewModel textures) : base("Texture", "Click a texture to see what uses it on the model. Double-click it to see it large.")
+    public TextureProperties(TextureViewerViewModel textures) : base("Texture", "Click a texture to see what uses it on the model. Double-click it to see it large.", "image", Hikari.Theme.InkAsset)
     {
         this.textures = textures;
-        Icon.IconName = "image";
+        Tool("copy", "Copy name", () => CopyRequested?.Invoke());
         var picture = new Border
         {
             Height = PictureHeight, Margin = new Thickness(0, 2, 0, 4), CornerRadius = Hikari.Theme.ControlCorner, ClipToBounds = true, Cursor = new Cursor(StandardCursorType.Hand),
@@ -65,6 +65,9 @@ internal sealed class TextureProperties : DetailProperties
         ShowUses([]);
         Show();
     }
+
+    /// <summary>Asks for its name to be copied.</summary>
+    public event Action? CopyRequested;
 
     /// <summary>Asks for it to be shown large.</summary>
     public event Action? LargeRequested;
@@ -119,7 +122,7 @@ internal sealed class TextureProperties : DetailProperties
             ThemedToolTip.Set(shader, use.Parts.Count == 1 ? "Go to the part drawn with it" : string.Create(CultureInfo.InvariantCulture, $"Go to the {use.Parts.Count:N0} parts drawn with it"));
             PointerClick.Attach(shader, _ => UseRequested?.Invoke(use));
             Control row = Lead(i == 0 ? "boxes" : "", i == 0 ? "Used by" : "", With(shader, role)).Row;
-            row.Height = i == 0 ? 30 : 24;
+            row.Height = i == 0 ? 30 : Hikari.Theme.PanelRowHeight;
             uses.Children.Add(row);
         }
         if (found.Count > MostUses)
@@ -167,7 +170,7 @@ internal sealed class TextureProperties : DetailProperties
         RemoveButton.IsEnabled = textures.CanRemove;
     }
 
-    private static TextBlock Note() => Line(Hikari.Theme.TextFaint, Hikari.Theme.MonoFont, size: Hikari.Theme.SmallFontSize);
+    private static TextBlock Note() => Line(Hikari.Theme.TextDim, Hikari.Theme.MonoFont, size: Hikari.Theme.SmallFontSize);
 
     private static DockPanel With(Control value, TextBlock note)
     {
