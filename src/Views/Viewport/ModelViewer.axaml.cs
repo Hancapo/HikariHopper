@@ -47,7 +47,7 @@ public partial class ModelViewer : UserControl
     internal ModelViewer(ModelFile file, ExplorerViewModel? fileTab = null, ViewportHost? viewport = null, ModelViewer? before = null, Control? side = null)
     {
         this.fileTab = fileTab;
-        fileTab?.ViewerEdit = () => closed ? null : ((this, changes), WriteChanged);
+        fileTab?.ViewerEdit = () => closed ? null : ((this, changes), WriteChanged, SaveBeforeClosing);
         this.side = side;
         InitializeComponent();
         PartsTab = side is null ? new(Dock.Right, "Details", "boxes") : new(Dock.Right, "Objects", "box");
@@ -1000,7 +1000,7 @@ public partial class ModelViewer : UserControl
     }
 
     /// <summary>Whether the file can be saved where it lives: it was opened from one, and can be written again.</summary>
-    internal bool CanSave => saveTarget is not null && surfaces?.Saving is not null;
+    internal bool CanSave => (saveTarget is not null || fileTab?.CopyToProject is not null) && surfaces?.Saving is not null;
 
     /// <summary>Whether shader values, embedded textures or collisions are changed and not saved, in a file that can be saved: what closing asks about.</summary>
     internal bool HasUnsavedChanges => Dirty && CanSave;
@@ -1025,13 +1025,34 @@ public partial class ModelViewer : UserControl
     /// <summary>
     /// Saves the shader values changed (Ctrl+S): the whole file is written again from what was read, as it is now, and
     /// put where it lives, into its RPF or over the loose file, off the UI thread. False when nothing is changed, a
-    /// save is under way, or the file can't be saved.
+    /// save is under way, or the file can't be saved. One of a game's with a project open is saved as a copy in the
+    /// project, which it then is (<see cref="Core.MapEdits.CopyOf"/>).
     /// </summary>
     internal bool Save()
     {
-        if (saving || !Dirty || saveTarget is not { } target)
+        if (saving || !Dirty)
             return false;
-        return SaveTo(target, documentName, null);
+        if (fileTab?.CopyToProject is { } copy)
+        {
+            if (copy.Problem is not { } problem)
+                return SaveToFile(copy.File, $"{documentName} to {copy.Project.Name}");
+            ShowSaveFailure(documentName, problem);
+            return false;
+        }
+        return saveTarget is { } target && SaveTo(target, documentName, null);
+    }
+
+    // Saves the drawable as a loose file, which it is from then on: Save saves there, and the title says so.
+    private bool SaveToFile(string destination, string said)
+    {
+        var target = new SaveTarget(bytes => CommonFury.IO.AtomicFile.Write(destination, bytes));
+        return SaveTo(target, said, () =>
+        {
+            saveTarget = target;
+            documentName = Path.GetFileName(destination);
+            fileTab?.FileSavedAs(destination);
+            ShowModified();
+        });
     }
 
     /// <summary>
@@ -1059,17 +1080,7 @@ public partial class ModelViewer : UserControl
             ShowSaveFailure(name, "a file of that name is already there. Pick it in Save as to replace it");
             return false;
         }
-        var target = new SaveTarget(bytes => CommonFury.IO.AtomicFile.Write(destination, bytes));
-        if (!SaveTo(target, name, () =>
-            {
-                // From now on it is that file: Save saves there, and the title says so.
-                saveTarget = target;
-                documentName = name;
-                fileTab?.FileSavedAs(destination);
-                ShowModified();
-            }))
-            return false;
-        return await Saving;
+        return SaveToFile(destination, name) && await Saving;
     }
 
     /// <summary>

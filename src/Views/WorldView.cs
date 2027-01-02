@@ -109,7 +109,7 @@ internal sealed partial class WorldView : UserControl
                 Redo();
             else if (key == 'D' && !shift)
                 Duplicate(Picks);
-            else if (key == 'S' && bridge is { MapsUnsaved: > 0 })
+            else if (key == 'S' && bridge is { WorldUnsaved: > 0 })
                 _ = SaveMapsDialog.Save(this, maps, direct: true);
         };
         Viewport.Failed += error =>
@@ -1052,8 +1052,11 @@ internal sealed partial class WorldView : UserControl
 
     private void OnEditsDropped()
     {
-        if (!aside && watched is not null)
-            _ = UseAssets();
+        if (aside || watched is not { } project)
+            return;
+        // What's no longer being changed may be in a file now, which the folder's watcher would take a moment to tell.
+        HashSet<string> open = new((bridge?.EditsOpen?.Invoke() ?? []).Select(edit => edit.Source), StringComparer.OrdinalIgnoreCase);
+        _ = edited.Keys.All(open.Contains) ? UseAssets() : ReadProject();
     }
 
     // Settled: nothing over the viewport is closing, which is shown at once.

@@ -72,25 +72,27 @@ internal sealed partial class WorldView
             while (streamed is { } index)
             {
                 Project? project = maps?.Project;
-                await ReadEdits(project);
+                IReadOnlyList<ProjectFile> games = await ReadEdits(maps, project);
                 if (!ReferenceEquals(streamed, index) || !ReferenceEquals(maps?.Project, project))
                     continue;
                 ProjectFile[] files = [.. (project?.Files ?? []).Where(file => (file.Extension == "ycd" || file.Kind is ProjectFileKind.Archetypes or ProjectFileKind.Drawable or ProjectFileKind.DrawableDictionary or ProjectFileKind.Fragment or ProjectFileKind.Textures or ProjectFileKind.Collision)
-                    && !project!.IsElsewhere(file.Path)).Select(file => edited.TryGetValue(file.Path, out var edit) ? file with { Edited = edit.Data, Stamp = edit.Stamp } : file)];
+                    && !project!.IsElsewhere(file.Path)).Select(file => edited.TryGetValue(file.Path, out var edit) ? file with { Edited = edit.Data, Stamp = edit.Stamp } : file), .. games];
                 // What they're called can change without them.
-                string names = string.Join('|', files.Select(file => project!.MapName(file)));
+                string names = string.Join('|', files.Select(NameOf));
                 if (ReferenceEquals(used.Index, index) && ReferenceEquals(used.Project, project) && files.SequenceEqual(used.Files) && names == used.Names)
                     return;
                 ProjectAssets? assets = null;
                 if (files.Length > 0)
                 {
-                    (string, ProjectFile)[] named = [.. files.Select(file => (project!.MapName(file), file))];
+                    (string, ProjectFile)[] named = [.. files.Select(file => (NameOf(file), file))];
                     assets = await Task.Run(() => index.ReadProject(named));
                     if (!ReferenceEquals(streamed, index) || !ReferenceEquals(maps?.Project, project))
                         continue;
                 }
                 used = (index, project, files, names);
                 Use(index, project, assets);
+
+                string NameOf(ProjectFile file) => games.Contains(file) ? file.Name.ToLowerInvariant() : project!.MapName(file);
             }
             // Without a world, none is held on to.
             used = (null, null, [], null);
@@ -107,10 +109,16 @@ internal sealed partial class WorldView
     private readonly Dictionary<string, (object Change, byte[] Data, (long, DateTime) Stamp)> edited = new(StringComparer.OrdinalIgnoreCase);
     private long editsRead;
 
-    // Writes again those changed since. One that can't be written is in the world as its file has it.
-    private async Task ReadEdits(Project? project)
+    // Writes again those changed since, and gives the game's: they're in the world as the project's copies of them would
+    // be, but for one it has already. One that can't be written is in the world as its file has it.
+    private async Task<IReadOnlyList<ProjectFile>> ReadEdits(MapEdits? all, Project? project)
     {
-        FileEdit[] open = project is null ? [] : [.. (bridge?.EditsOpen?.Invoke() ?? []).Where(edit => project.Has(edit.Source))];
+        (FileEdit Edit, ProjectFile? Game)[] found = project is null ? [] : [.. (bridge?.EditsOpen?.Invoke() ?? [])
+            .Select(edit => (edit, project.Has(edit.Source) ? null : all!.CopyFor(edit.Source) is { Problem: null } copy ? copy.Source : null))
+            .Where(each => each.Item2 is not null || project.Has(each.edit.Source))];
+        all?.SetFiles([.. found.Select(each => new UnsavedProjectFile(each.Game ?? project!.Files.FirstOrDefault(file => string.Equals(file.Path, each.Edit.Source, StringComparison.OrdinalIgnoreCase))
+            ?? new ProjectFile(each.Edit.Source, ProjectFileKind.Other), each.Game is not null, each.Edit.Save, each.Edit.Show))]);
+        FileEdit[] open = [.. found.Select(each => each.Edit)];
         foreach (string gone in edited.Keys.Except(open.Select(edit => edit.Source), StringComparer.OrdinalIgnoreCase).ToArray())
             edited.Remove(gone);
         foreach (FileEdit edit in open)
@@ -122,6 +130,8 @@ internal sealed partial class WorldView
             if (await edit.Write() is { } data)
                 edited[edit.Source] = (edit.Change, data, (data.Length, new DateTime(++editsRead)));
         }
+        return [.. found.Where(each => each.Game is not null && edited.ContainsKey(each.Edit.Source))
+            .Select(each => each.Game! with { Edited = edited[each.Edit.Source].Data, Stamp = edited[each.Edit.Source].Stamp })];
     }
 
     private void Use(WorldIndex index, Project? project, ProjectAssets? assets)
@@ -479,6 +489,11 @@ internal sealed partial class WorldView
     {
         if (maps is not { Project: { } project } all)
             return;
+        if (all.Files.FirstOrDefault(own => own.FromGame && own.File.Path == file.Path) is { } open)
+        {
+            open.Show();
+            return;
+        }
         if (project.IsElsewhere(file.Path))
         {
             all.Say($"{Path.GetFileName(file.Path)} isn't opened: it's on another computer than the project", failed: true);
@@ -500,10 +515,11 @@ internal sealed partial class WorldView
     {
         if (maps is not { Project: { } project } || bridge is not { } model)
             return;
-        OpenMenu(MapsPanel, at, Path.GetFileName(file.Path), MapsPanel.PlaceIn(project, file), items =>
+        bool game = !project.Has(file.Path);
+        OpenMenu(MapsPanel, at, ProjectFile.LeafOf(file.Path), game ? "from the game" : MapsPanel.PlaceIn(project, file), items =>
         {
             items.Item("arrow-right-to-line", "Open", () => OpenProjectFile(file), enabled: MapsPanel.CanOpen(file));
-            items.Item("external-link", "Show in Explorer", () => Reveal(file.Path, select: true), enabled: !project.IsElsewhere(file.Path));
+            items.Item("external-link", "Show in Explorer", () => Reveal(file.Path, select: true), enabled: !game && !project.IsElsewhere(file.Path));
             items.Item("copy", "Copy path", () => model.CopyWorldText(file.Path, "path"));
             if (file.Outside)
             {

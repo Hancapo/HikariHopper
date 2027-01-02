@@ -5,7 +5,7 @@ namespace HikariHopper.ViewModels;
 /// <summary>The maps the user makes in a tab's world: every tab of the installation has the same ones.</summary>
 public sealed partial class ExplorerViewModel
 {
-    private static readonly string[] MapProperties = [nameof(MapsUnsaved), nameof(MapsNote), nameof(MapsFailed)];
+    private static readonly string[] MapProperties = [nameof(MapsUnsaved), nameof(WorldUnsaved), nameof(MapsNote), nameof(MapsFailed)];
 
     private MapEdits? maps;
 
@@ -14,6 +14,9 @@ public sealed partial class ExplorerViewModel
 
     /// <summary>How many of them have something not saved.</summary>
     public int MapsUnsaved => maps?.Unsaved ?? 0;
+
+    /// <summary>How many maps, and files of the project open, have something not saved: what the world's Save all saves.</summary>
+    public int WorldUnsaved => maps is { } all ? all.Unsaved + all.Files.Count : 0;
 
     /// <summary>What the last save of them did, or what stopped it.</summary>
     public string MapsNote => maps?.Note ?? "";

@@ -15,7 +15,12 @@ internal sealed record FileTabRequest(TabLocation File, bool Keep)
 /// <param name="Source">Its path, as its viewer saves to it: an RPF's entry after "::".</param>
 /// <param name="Change">Which change it's at: another after each.</param>
 /// <param name="Write">Its bytes as it's now; null when it can't be written.</param>
-internal sealed record FileEdit(string Source, object Change, Func<Task<byte[]?>> Write);
+/// <param name="Save">Saves it as its own tab does; whether it is.</param>
+internal sealed record FileEdit(string Source, object Change, Func<Task<byte[]?>> Write, Func<Task<bool>> Save)
+{
+    /// <summary>Shows its tab.</summary>
+    public Action Show { get; init; } = () => { };
+}
 
 /// <summary>The kinds of file a tab shows, in the order the list beside it offers them.</summary>
 public enum TabFileKind
@@ -83,21 +88,27 @@ public sealed partial class ExplorerViewModel
     public string FileName => !IsFileTab ? "" : IsTextureTab ? TextureViewer.SourceName : viewedName;
 
     /// <summary>What's changed in the tab's file and not saved; null while nothing is.</summary>
-    internal FileEdit? Edit => !FileModified || FileSource.Length == 0 ? null : IsTextureTab ? TextureViewer.Edit
-        : IsModelTab && ViewerEdit?.Invoke() is { } own ? new FileEdit(FileSource, own.Change, own.Write) : null;
+    internal FileEdit? Edit => !FileModified || FileSource.Length == 0 ? null : IsTextureTab ? TextureViewer.Edit is { } textures ? textures with { Source = WholeSource } : null
+        : IsModelTab && ViewerEdit?.Invoke() is { } own ? new FileEdit(WholeSource, own.Change, own.Write, own.Save) : null;
 
     /// <summary>What's changed in the model its viewer shows; null once that is closed.</summary>
-    internal Func<(object Change, Func<Task<byte[]?>> Write)?>? ViewerEdit { get; set; }
+    internal Func<(object Change, Func<Task<byte[]?>> Write, Func<Task<bool>> Save)?>? ViewerEdit { get; set; }
+
+    /// <summary>Where saving the textures or the model shown goes, when they're the game's and a project is open (<see cref="MapEdits.CopyOf"/>).</summary>
+    internal ProjectCopy? CopyToProject => IsTextureTab || IsModelTab ? MapEdits.CopyOf(WholeSource) : null;
 
     /// <summary>What's changed and not saved in every tab beside this one.</summary>
     internal Func<IReadOnlyList<FileEdit>>? EditsOpen { get; set; }
 
-    /// <summary>A file's tab beside this one closed: what was changed in it is no longer in <see cref="EditsOpen"/>.</summary>
+    /// <summary>A file's tab closed, or saved what was changed in it, which is no longer in <see cref="EditsOpen"/>.</summary>
     internal event Action? EditsDropped;
 
     internal void DropEdits() => EditsDropped?.Invoke();
 
     private string FileSource => IsTextureTab ? TextureViewer.SourcePath : viewedSource;
+
+    // One in an archive of the game's is named from the game's folder.
+    private string WholeSource => FileSource is { Length: > 0 } source ? Path.Combine(GamePath, source) : "";
 
     /// <summary>A workspace on its Files side: what the files' own commands need.</summary>
     public bool FilesShown => HasWorkspace && !InWorld && !IsFileTab;

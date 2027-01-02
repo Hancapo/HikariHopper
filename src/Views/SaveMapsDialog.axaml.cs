@@ -71,10 +71,17 @@ public partial class SaveMapsDialog : DialogSheet
     internal bool Replaces(string map) => rows.Single(row => row.Map.Name == map).Replaces.IsVisible;
 
     /// <summary>
-    /// Saves the maps changed: with <paramref name="direct"/>, at once if they all have files; else as it's answered
-    /// here. True once what was asked for is saved.
+    /// Saves the maps changed: with <paramref name="direct"/>, at once if they all have files, after the project's other
+    /// files changed; else as it's answered here. True once what was asked for is saved.
     /// </summary>
-    internal static Task<bool> Save(Control anchor, MapEdits? maps, bool direct)
+    internal static async Task<bool> Save(Control anchor, MapEdits? maps, bool direct)
+    {
+        if (direct && maps is { Files.Count: > 0 } && !await MapSaving.SaveFiles(maps))
+            return false;
+        return await SaveMaps(anchor, maps, direct);
+    }
+
+    private static Task<bool> SaveMaps(Control anchor, MapEdits? maps, bool direct)
     {
         EditedMap[] changed = [.. maps?.Maps.Where(map => map.Changed) ?? []];
         if (maps is null || changed.Length == 0)

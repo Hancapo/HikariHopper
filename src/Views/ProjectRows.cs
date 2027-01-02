@@ -136,6 +136,7 @@ internal sealed class FileRow : LineRow
     private readonly LucideIcon icon = new() { Width = 13, Height = 13, Weight = 1.6, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock label = new() { FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, TextTrimming = Hikari.Theme.NameTrimming, Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly LucideIcon link = new() { IconName = "link", Width = 12, Height = 12, Weight = 1.6, Stroke = Hikari.Theme.TextDim, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+    private readonly Avalonia.Controls.Shapes.Ellipse dot = new() { Width = 6, Height = 6, Fill = Hikari.Theme.Text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
     private readonly TextBlock extension = new() { FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, Foreground = Hikari.Theme.TextFaint, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
 
     public FileRow()
@@ -146,7 +147,9 @@ internal sealed class FileRow : LineRow
         DockPanel.SetDock(icon, Dock.Left);
         DockPanel.SetDock(extension, Dock.Right);
         DockPanel.SetDock(link, Dock.Right);
-        Child = new DockPanel { Children = { icon, extension, link, label } };
+        DockPanel.SetDock(dot, Dock.Right);
+        Child = new DockPanel { Children = { icon, extension, link, dot, label } };
+        ThemedToolTip.Set(dot, "Not saved");
         PointerPressed += (_, e) =>
         {
             if (Line is not { } line || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
@@ -165,6 +168,9 @@ internal sealed class FileRow : LineRow
 
     public FileLine? Line => DataContext as FileLine;
 
+    /// <summary>Whether it's marked as not saved.</summary>
+    internal bool Dotted => dot.IsVisible;
+
     internal override void Refresh()
     {
         if (Line is not { File: { } file } line)
@@ -179,8 +185,10 @@ internal sealed class FileRow : LineRow
         label.Foreground = !opens || problem is not null ? Hikari.Theme.TextDim : picked ? Hikari.Theme.Text : Hikari.Theme.TextRow;
         extension.Text = file.Kind == ProjectFileKind.Other ? file.Extension : "";
         link.IsVisible = file.Outside;
-        Tip(problem is not null ? $"Couldn’t open it: {problem}" : opens ? "" : file.Kind == ProjectFileKind.Archetypes ? "Archetype definitions can’t be edited here yet" : "HikariHopper doesn’t open these files");
-        AutomationProperties.SetName(this, Path.GetFileName(file.Path));
+        UnsavedProjectFile? changed = panel?.Maps?.Files.FirstOrDefault(own => string.Equals(own.File.Path, file.Path, StringComparison.OrdinalIgnoreCase));
+        dot.IsVisible = changed is not null;
+        Tip(changed is { FromGame: true } ? "The game’s: saving puts a copy in the project" : problem is not null ? $"Couldn’t open it: {problem}" : opens ? "" : file.Kind == ProjectFileKind.Archetypes ? "Archetype definitions can’t be edited here yet" : "HikariHopper doesn’t open these files");
+        AutomationProperties.SetName(this, ProjectFile.LeafOf(file.Path));
         Background = picked ? Hikari.Theme.SelectionWash : IsPointerOver ? Hikari.Theme.HoverChrome : Brushes.Transparent;
         BorderBrush = picked ? Hikari.Theme.SelectionRing : Brushes.Transparent;
     }

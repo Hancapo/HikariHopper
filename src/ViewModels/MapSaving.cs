@@ -82,6 +82,40 @@ internal static class MapSaving
         return await Save(edits, [(map, file)]);
     }
 
+    /// <summary>
+    /// Saves the files of the project changed in tabs of their own, each as its tab does: the game's as a copy in the
+    /// project. True once they all are; of the first that isn't, the note says why.
+    /// </summary>
+    public static async Task<bool> SaveFiles(MapEdits edits)
+    {
+        if (savingFiles || edits.Project is not { } project)
+            return false;
+        savingFiles = true;
+        try
+        {
+            UnsavedProjectFile[] files = [.. edits.Files];
+            foreach (UnsavedProjectFile file in files)
+            {
+                string name = ProjectFile.LeafOf(file.File.Path);
+                string? problem = file.FromGame ? edits.CopyFor(file.File.Path)?.Problem : null;
+                if (problem is null && await file.Save())
+                    continue;
+                edits.Say($"Couldn’t save {name}{(problem is null ? "" : $": {problem}")}", failed: true);
+                if (problem is null)
+                    file.Show();
+                return false;
+            }
+            edits.Say($"Saved {(files.Length == 1 ? ProjectFile.LeafOf(files[0].File.Path) : $"{files.Length} files")} to {project.Name}", failed: false);
+            return true;
+        }
+        finally
+        {
+            savingFiles = false;
+        }
+    }
+
+    private static bool savingFiles;
+
     /// <summary>Saves maps to these files, over what's there.</summary>
     public static async Task<bool> Save(MapEdits edits, IReadOnlyList<(EditedMap Map, string File)> maps)
     {

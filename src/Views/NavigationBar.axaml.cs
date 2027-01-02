@@ -80,7 +80,7 @@ public partial class NavigationBar : UserControl
             new WindowShortcut("Ctrl+L", () => FilesShown, BeginAddressEdit),
             new WindowShortcut("Ctrl+D", () => !EditingAddress && Bridge?.CanBookmark == true, ToggleBookmark),
             new WindowShortcut("Alt+D", () => FilesShown, BeginAddressEdit),
-            new WindowShortcut("Ctrl+S", () => Bridge is { InWorld: true, MapsUnsaved: > 0 }, () => _ = SaveMapsDialog.Save(this, Bridge!.Maps, direct: true)),
+            new WindowShortcut("Ctrl+S", () => Bridge is { InWorld: true, WorldUnsaved: > 0 }, () => _ = SaveMapsDialog.Save(this, Bridge!.Maps, direct: true)),
             new WindowShortcut("Alt+Left", () => Bridge?.GoBack()),
             new WindowShortcut("Alt+Right", () => Bridge?.GoForward()),
             new WindowShortcut("Back", () => Bridge?.InWorld != true, () => Bridge?.GoUp()));

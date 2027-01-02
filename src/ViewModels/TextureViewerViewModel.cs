@@ -188,7 +188,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
 
     public string UndoLabel => undoStack.Count > 0 ? undoStack[^1].Label : "";
 
-    public bool CanSaveSource => sourceSaver is not null || sourcePath.Length > 0 && !sourcePath.Contains("::", StringComparison.Ordinal);
+    public bool CanSaveSource => sourceSaver is not null || CopyToProject?.Invoke() is not null || sourcePath.Length > 0 && !sourcePath.Contains("::", StringComparison.Ordinal);
 
     /// <summary>The formats offered by the Change format dialog.</summary>
     public IReadOnlyList<TextureFormatOption> FormatOptions { get; }

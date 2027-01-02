@@ -24,6 +24,9 @@ public sealed partial class TextureViewerViewModel
         TextureDirectory.ExportDds(one, folder);
     };
 
+    /// <summary>Where saving goes when the dictionary is a game's and a project is open (<see cref="MapEdits.CopyOf"/>).</summary>
+    internal Func<ProjectCopy?>? CopyToProject { get; init; }
+
     /// <summary>What's changed in the dictionary and not saved; null while nothing is, or it's being read.</summary>
     internal FileEdit? Edit
     {
@@ -42,22 +45,32 @@ public sealed partial class TextureViewerViewModel
                     Logger.Warning(error, "Couldn't write a texture dictionary as it's changed");
                     return null;
                 }
-            }));
+            }), SaveDocument);
         }
     }
 
-    /// <summary>Saves into the source: through the archive saver for RPF entries, otherwise to the loose file.</summary>
+    /// <summary>
+    /// Saves into the source: through the archive saver for RPF entries, otherwise to the loose file. One of a game's with
+    /// a project open is saved as a copy in the project, which is then the source (<see cref="MapEdits.CopyOf"/>).
+    /// </summary>
     public bool SaveYtd()
     {
         if (dictionary is null || OperationBusy)
             return false;
         TextureSet snapshot = dictionary;
+        Action<string, byte[]> write = WriteFile;
+        if (CopyToProject?.Invoke() is { } copy)
+        {
+            if (copy.Problem is not { } problem)
+                return StartSave($"{sourceName} to {copy.Project.Name}", () => write(copy.File, YtdSaving.Serialize(snapshot)), sourceUpdate: (copy.File, Path.GetFileName(copy.File)));
+            SetStatus($"Could not save {sourceName}: {problem}");
+            return false;
+        }
         if (sourceSaver is { } saver)
             return StartSave(sourceName, () => saver(YtdSaving.Serialize(snapshot)), prepare: sourcePrepare, rootPath: sourceRootPath);
         if (!CanSaveSource)
             return false;
         string destination = sourcePath;
-        Action<string, byte[]> write = WriteFile;
         return StartSave(Path.GetFileName(destination), () => write(destination, YtdSaving.Serialize(snapshot)));
     }
 

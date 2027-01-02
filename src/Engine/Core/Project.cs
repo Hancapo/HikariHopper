@@ -27,10 +27,13 @@ internal sealed record ProjectFile(string Path, ProjectFileKind Kind, bool Outsi
     public byte[]? Edited { get; init; }
 
     /// <summary>Its name, without the extension.</summary>
-    public string Name { get; } = System.IO.Path.GetFileNameWithoutExtension(Path) is { Length: > 0 } name ? name : System.IO.Path.GetFileName(Path);
+    public string Name { get; } = System.IO.Path.GetFileNameWithoutExtension(LeafOf(Path)) is { Length: > 0 } name ? name : LeafOf(Path);
 
     /// <summary>Its extension, in lower case and without the dot.</summary>
     public string Extension { get; } = System.IO.Path.GetFileNameWithoutExtension(Path).Length > 0 ? System.IO.Path.GetExtension(Path).TrimStart('.').ToLowerInvariant() : "";
+
+    /// <summary>A file's whole name, also of one at the top of an archive ("props.rpf::sign.ytd").</summary>
+    internal static string LeafOf(string path) => System.IO.Path.GetFileName(path.LastIndexOf("::", StringComparison.Ordinal) is var at and >= 0 ? path[(at + 2)..] : path);
 }
 
 /// <summary>
@@ -196,10 +199,14 @@ internal sealed class Project : IDisposable
     public bool IsInside(string? file) => file is not null && file.StartsWith(Path.EndsInDirectorySeparator(Folder) ? Folder : Folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Where a new map goes: beside most of the others, or in the folder a FiveM resource has for them, or at its root.</summary>
-    public string MapsFolder =>
-        Files.Where(file => file is { Kind: ProjectFileKind.Map, Outside: false }).GroupBy(file => Path.GetDirectoryName(file.Path)!, StringComparer.OrdinalIgnoreCase)
-            .OrderByDescending(group => group.Count()).ThenBy(group => group.Key.Length).FirstOrDefault()?.Key
-        ?? (Path.Combine(Folder, "stream") is var stream && Directory.Exists(stream) ? stream : Folder);
+    public string MapsFolder => MostOf(ProjectFileKind.Map) ?? (Path.Combine(Folder, "stream") is var stream && Directory.Exists(stream) ? stream : Folder);
+
+    /// <summary>Where a new file of a kind goes: beside most of the others, or with the maps.</summary>
+    public string FolderOf(ProjectFileKind kind) => MostOf(kind) ?? MapsFolder;
+
+    private string? MostOf(ProjectFileKind kind) =>
+        Files.Where(file => file.Kind == kind && !file.Outside).GroupBy(file => Path.GetDirectoryName(file.Path)!, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(group => group.Count()).ThenBy(group => group.Key.Length).FirstOrDefault()?.Key;
 
     public void Dispose()
     {

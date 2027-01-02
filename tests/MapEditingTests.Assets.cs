@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using CommonFury.Hashing;
 using CommonFury.Numerics;
 using FiveFury;
@@ -199,6 +200,87 @@ public sealed partial class MapEditingTests
         Back();
         TestWait.Until(() => Model() is { Edited: null } now && now.Version != modelWas, "the model saved");
         Assert.Equal(2.5f, ShaderSaveTests.BumpinessOf(GtaProjectAssets.Read(Model())));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void What_is_changed_in_the_games_files_is_in_the_world_and_saved_as_a_copy_in_the_project()
+    {
+        var (window, tab, world) = Open(root => GameWorldOf(root, GameTarget.Legacy));
+        WorldIndex index = tab.WorldIndex!;
+        MapEdits maps = tab.Maps!;
+        ExplorerTabsViewModel tabs = session!.Tabs;
+        string game = tab.Provider.GamePath, rpf = Path.Combine(game, "props.rpf");
+        SaveArchive(rpf, ("kiosk.ydr", ShaderValuesTests.Triangle()), ("kiosk_txd.ytd", Textures.TextureTestKit.Bytes(Textures.TextureTestKit.Dictionary("sign"))),
+            ("other.ytd", Textures.TextureTestKit.Bytes(Textures.TextureTestKit.Dictionary("other"))));
+        byte[] archive = File.ReadAllBytes(rpf);
+        string mod = Directory.CreateDirectory(Path.Combine(game, "..", "beach")).FullName, stream = Directory.CreateDirectory(Path.Combine(mod, "stream")).FullName;
+        string taken = FileOf(stream, "other.ytd", Textures.TextureTestKit.Bytes(Textures.TextureTestKit.Dictionary("mine")));
+        int worldTab = tabs.Tabs.ToList().IndexOf(tab);
+        void Back()
+        {
+            tabs.ActivateTab(worldTab);
+            TestWait.Pump(50);
+        }
+        ExplorerViewModel Edit(string name)
+        {
+            tab.OpenProjectFile(Path.Combine(rpf, name), "");
+            TestWait.Pump(50);
+            ExplorerViewModel opened = tabs.ActiveBridge;
+            Assert.Equal(name, opened.FileName);
+            Textures.TextureTestKit.Settle(opened.TextureViewer);
+            Assert.True(opened.TextureViewer.RenameSelected("tuned"));
+            Textures.TextureTestKit.Settle(opened.TextureViewer);
+            return opened;
+        }
+        GtaProjectAssets.OwnFile? Own(string name, GameFileType type) => (index.Project as GtaProjectAssets)?.File(new Hash32(name).Value, type);
+
+        // With no project they're the game's alone.
+        ExplorerViewModel signs = Edit("kiosk_txd.ytd");
+        Back();
+        Assert.Null(index.Project);
+        Assert.Empty(maps.Files);
+        Assert.True(Finished(world.OpenProject(mod)));
+        TestWait.Until(() => Own("kiosk_txd", GameFileType.Ytd) is not null, "the textures in the world");
+        UnsavedProjectFile listed = Assert.Single(maps.Files);
+        Assert.Equal(("kiosk_txd", true, 1), (listed.File.Name, listed.FromGame, tab.WorldUnsaved));
+        FileRow? Row() => world.MapsPanel.GetVisualDescendants().OfType<FileRow>().FirstOrDefault(each => each.Line?.File.Name == "kiosk_txd");
+        TestWait.Until(() => Row() is { Dotted: true } && world.MapsPanel.Dotted, "its row");
+
+        // Saved with the project: a copy of it there, which its tab then has; the archive is as it was.
+        Assert.True(Finished(SaveMapsDialog.Save(world, maps, direct: true)));
+        string copy = Path.Combine(stream, "kiosk_txd.ytd");
+        Assert.Equal("tuned", Assert.Single(FiveFury.Ytd.Ytd.Read(File.ReadAllBytes(copy)).Textures).Name);
+        Assert.Equal((copy, false), (signs.FilePath, signs.FileModified));
+        Assert.Equal("Saved kiosk_txd.ytd to beach", maps.Note);
+        TestWait.Until(() => Own("kiosk_txd", GameFileType.Ytd) is { Edited: null }, "the copy in the world");
+        Assert.Equal(copy, Own("kiosk_txd", GameFileType.Ytd)!.Path);
+        Assert.Empty(maps.Files);
+
+        // A model, saved from its own tab.
+        Assert.Null(tab.OpenProjectFile(Path.Combine(rpf, "kiosk.ydr"), ""));
+        TestWait.Until(() => session.ModelViewers.Any(), "the model's tab");
+        ModelViewer viewer = session.ModelViewers.Single().Viewer;
+        TestWait.Until(() => viewer.Reading.IsCompleted, "the model");
+        viewer.PickAt(new Vector3(.2f, .2f, 3), -Vector3.UnitZ);
+        Assert.True(viewer.OpenShaderValues());
+        ShaderSaveTests.Bump(viewer, "2.5");
+        Assert.True(viewer.Command('S'));
+        Assert.True(Finished(viewer.Saving));
+        Assert.Equal(2.5f, ShaderSaveTests.BumpinessOf(File.ReadAllBytes(Path.Combine(stream, "kiosk.ydr"))));
+        Assert.Equal(("kiosk.ydr", false), (viewer.DocumentName, viewer.Dirty));
+
+        // One the project has its own of isn't shown, and doesn't take its place.
+        byte[] mine = File.ReadAllBytes(taken);
+        ExplorerViewModel other = Edit("other.ytd");
+        Assert.False(other.TextureViewer.SaveYtd());
+        Assert.Equal("Could not save other.ytd: beach already has one of that name", other.TextureViewer.Status);
+        Back();
+        TestWait.Until(() => Own("kiosk", GameFileType.Ydr) is not null, "the model's copy");
+        Assert.Equal(taken, Own("other", GameFileType.Ytd)!.Path);
+        Assert.Empty(maps.Files);
+        Assert.Equal(mine, File.ReadAllBytes(taken));
+        Assert.Equal(archive, File.ReadAllBytes(rpf));
         window.Close();
     }
 
