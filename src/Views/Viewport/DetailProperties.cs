@@ -135,14 +135,7 @@ internal abstract class DetailProperties : UserControl
         return (grid, mark);
     }
 
-    protected static TextBlock Section(string text)
-    {
-        TextBlock line = Line(Hikari.Theme.TextDim, Hikari.Theme.MonoFont, FontWeight.Bold, Hikari.Theme.CapsFontSize);
-        line.Text = text;
-        line.LetterSpacing = 1.2;
-        line.Margin = new Thickness(0, 10, 0, 4);
-        return line;
-    }
+    protected static SectionHeading Section(string text) => new() { Text = text, Foreground = Hikari.Theme.TextDim, Margin = new Thickness(0, 10, 0, 4) };
 
     protected static TextBlock Line(IBrush ink, FontFamily font, FontWeight weight = FontWeight.Normal, double? size = null) => new()
     {

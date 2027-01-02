@@ -27,7 +27,9 @@ A Windows desktop tool for modders, in C# with Avalonia. It should feel like a n
 | A question | `QuestionSheet`: an icon, the question, and what comes of it where that isn't plain |
 | A few fields to fill in | `DialogSheet`, with its buttons at the right, the one that acts last |
 | What is read or looked through | `ModalSheet` |
-| A page of settings | `SettingsCard` and `SettingsRow` |
+| A page of settings | `SettingsPage`, with a `SettingsSection` for each thing they're about and a `SettingsRow` for each setting |
+| Several pages in a sheet | `SideRail` at its left |
+| A section's name | `SectionHeading` |
 | An object's properties | `InspectorParts` and `InspectorFold` |
 | A button | `ChromeToolButton`: `Raised` is plain, `Primary` what the dialog is for, `Destructive` what can't be undone |
 | On or off | `OnOffSwitch` in settings, `SquareCheckBox` in lists and properties |

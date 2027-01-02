@@ -16,7 +16,7 @@ namespace HikariHopper.Gallery;
 /// </summary>
 internal sealed class GalleryWindow : Window
 {
-    private readonly List<SettingsGroupRow> groups = [];
+    private readonly SideRail rail;
     private readonly Dictionary<GalleryPage, IReadOnlyList<Specimen>> built = [];
     private readonly StackPanel shown = new() { Margin = new Thickness(24, 20, 24 - T.ScrollbarWidth, 4) };
     private readonly TextBlock none = InspectorParts.Text("No control has this name");
@@ -48,16 +48,14 @@ internal sealed class GalleryWindow : Window
             if (e.Property == TextBox.TextProperty)
                 Refresh();
         };
-        var rail = new StackPanel { Spacing = 2, Children = { Search } };
+        rail = new SideRail { Width = 216, Top = Search };
         foreach (GalleryPage page in GalleryPage.All)
         {
             var group = new SettingsGroupRow { Label = page.Name, Icon = page.Icon };
             group.Chosen += (_, _) => Page = page;
-            groups.Add(group);
-            rail.Children.Add(group);
+            rail.Rows.Add(group);
         }
-        var sidebar = new Border { Width = 216, Padding = new Thickness(12, 16), Background = T.InsetBg, BorderBrush = T.BorderHard, BorderThickness = new Thickness(0, 0, 1, 0), Child = rail };
-        DockPanel.SetDock(sidebar, Dock.Left);
+        DockPanel.SetDock(rail, Dock.Left);
 
         var foot = new Border { Height = T.StatusHeight, Padding = new Thickness(12, 0), Background = T.ChromeBg, BorderBrush = T.BorderHard, BorderThickness = new Thickness(0, 1, 0, 0), Child = said };
         DockPanel.SetDock(foot, Dock.Bottom);
@@ -65,7 +63,7 @@ internal sealed class GalleryWindow : Window
         ScrollViewer scroller = QuietScrollBar.In(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = shown });
         wheel = SmoothScrolling.Attach(scroller);
         // What a modal blurs and dims; the title bar stays live, as the app's does.
-        var body = new DockPanel { Background = T.PanelBg, Children = { foot, sidebar, scroller } };
+        var body = new DockPanel { Background = T.PanelBg, Children = { foot, rail, scroller } };
         ModalOverlay.SetIsBackdrop(body, true);
         Content = new DockPanel { Children = { TitleBar, body } };
         Refresh();
@@ -128,8 +126,7 @@ internal sealed class GalleryWindow : Window
     private void Refresh()
     {
         string typed = Search.Text?.Trim() ?? "";
-        for (int i = 0; i < groups.Count; i++)
-            groups[i].Selected = typed.Length == 0 && GalleryPage.All[i] == Page;
+        rail.Selected = typed.Length == 0 ? rail.Rows[GalleryPage.All.ToList().IndexOf(Page)] : null;
         shown.Children.Clear();
         shown.Children.AddRange(typed.Length == 0 ? Of(Page) : GalleryPage.All.SelectMany(Of).Where(specimen => specimen.Matches(typed)));
         if (shown.Children.Count == 0)

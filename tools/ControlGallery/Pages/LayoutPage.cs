@@ -17,8 +17,12 @@ internal static class LayoutPage
     [
         new([typeof(SettingsCard), typeof(SettingsRow)], "A group of settings on one card, a seam between each two. This gallery's own cards are these.",
             Row("Title and Detail", "The line under the title says what the setting does, or what it holds now", new OnOffSwitch { IsOn = true })),
-        new([typeof(SettingsGroupRow)], "A page's name in a sidebar: the one chosen is raised.",
-            Wide(Groups())),
+        new([typeof(SettingsPage), typeof(SettingsSection)], "A page of settings: a section for each thing they're about, its card under its name. Where there's only one, it has none.",
+            Wide(Page())),
+        new([typeof(SideRail), typeof(SettingsGroupRow)], "The pages of a sheet or a window, down its left side: the one shown is raised.",
+            Wide(Rail())),
+        new([typeof(SectionHeading)], "What heads a section, in small capitals. Over what it names, never beside a field.",
+            Row("Text", "", new SectionHeading { Text = "LIGHTING" })),
         new([typeof(SettingsPanelHeader)], "A panel's name, in a strip over it.",
             Wide(new SettingsPanelHeader { Label = "FOLDERS" })),
         new([typeof(InspectorFold), typeof(InspectorParts)], "A section that folds, and the labelled rows the Inspector's sheets are made of.",
@@ -42,21 +46,36 @@ internal static class LayoutPage
             Row("With less room", "", Column(64))),
     ];
 
-    private static StackPanel Groups()
+    private static SettingsPage Page() => new()
     {
-        var rows = new StackPanel { Spacing = 2 };
-        foreach (var (name, icon, note) in ((string, string, string)[])[("Games", "box", ""), ("Display", "monitor", ""), ("World", "globe", "soon")])
+        Children =
         {
-            var row = new SettingsGroupRow { Label = name, Icon = icon, Note = note, Selected = name == "Games", Available = note.Length == 0 };
-            row.Chosen += (_, _) =>
+            new SettingsSection
             {
-                foreach (SettingsGroupRow each in rows.Children.OfType<SettingsGroupRow>())
-                    each.Selected = each == row;
-                Events.Say($"SettingsGroupRow.Chosen  {name}");
-            };
-            rows.Children.Add(row);
-        }
-        return new StackPanel { Children = { new Border { Width = 200, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(8), Background = T.InsetBg, CornerRadius = T.ControlCorner, Child = rows } } };
+                Heading = "IMAGE",
+                Rows = { new SettingsRow { Title = "Anti-aliasing", Actions = new OnOffSwitch { IsOn = true } }, new SettingsRow { Title = "Bloom", Actions = new OnOffSwitch() } },
+            },
+            new SettingsSection { Heading = "LIGHTING", Rows = { new SettingsRow { Title = "Shadows", Detail = "From the sun and the lamps", Actions = new OnOffSwitch { IsOn = true } } } },
+        },
+    };
+
+    private static SideRail Rail()
+    {
+        var rail = new SideRail
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Rows =
+            {
+                new SettingsGroupRow { Label = "Games", Icon = "box", Selected = true }, new SettingsGroupRow { Label = "Display", Icon = "monitor" },
+                new SettingsGroupRow { Label = "World", Icon = "globe", Note = "soon", Available = false },
+            },
+        };
+        rail.Chosen += row =>
+        {
+            rail.Selected = row;
+            Events.Say($"SideRail.Chosen  {row.Label}");
+        };
+        return rail;
     }
 
     private static StackPanel Inspector()

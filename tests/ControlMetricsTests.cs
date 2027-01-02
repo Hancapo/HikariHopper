@@ -501,7 +501,7 @@ public sealed class ControlMetricsTests
         Assert.Equal(settings.Bounds.Height - T.DialogFooterHeight - 1, At(settings.Sidebar).Y + settings.Sidebar.Bounds.Height, 0.5);
         Assert.Equal(16, At(settings.GamesGroup).Y - At(settings.Sidebar).Y, 0.5);
         // The page's cards, 16 px from the sidebar and from the sheet's side.
-        Control card = settings.GameRows.Children.OfType<SettingsCard>().First();
+        Control card = settings.GamesPage.Children.OfType<SettingsSection>().First().Card;
         Assert.Equal(16, At(card).X - (At(settings.Sidebar).X + settings.Sidebar.Bounds.Width), 0.5);
         Assert.Equal(16, settings.Bounds.Width - 1 - (At(card).X + card.Bounds.Width), 0.5);
         window.Close();

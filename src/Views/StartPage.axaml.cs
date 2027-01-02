@@ -79,16 +79,7 @@ public partial class StartPage : UserControl
         Groups.Children.Clear();
         foreach ((SupportedGame game, IReadOnlyList<LauncherEntry> entries) in Entries)
         {
-            Groups.Children.Add(new TextBlock
-            {
-                Text = game.Title.ToUpperInvariant(),
-                Margin = new Thickness(12, 10, 12, 4),
-                Foreground = Hikari.Theme.TextFaint,
-                FontFamily = Hikari.Theme.MonoFont,
-                FontSize = 9,
-                FontWeight = FontWeight.Bold,
-                LetterSpacing = 1.2,
-            });
+            Groups.Children.Add(new SectionHeading { Text = game.Title.ToUpperInvariant(), Margin = new Thickness(12, 10, 12, 4) });
             foreach (LauncherEntry entry in entries)
                 Groups.Children.Add(new LauncherRow(entry, Activate, OpenWorld));
         }
