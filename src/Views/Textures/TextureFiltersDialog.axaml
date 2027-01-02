@@ -8,7 +8,7 @@
     <Grid ColumnDefinitions="*,Auto">
       <TextBlock Name="MatchCount" VerticalAlignment="Center" Foreground="{x:Static h:Theme.TextDim}"
                  FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}" />
-      <h:ChromeToolButton Name="ClearFilters" Grid.Column="1" Width="104" Height="28" Raised="True" Text="Clear filters" />
+      <h:ChromeToolButton Name="ClearFilters" Grid.Column="1" Width="104" Height="{x:Static h:Theme.DialogButtonHeight}" Raised="True" Text="Clear filters" />
     </Grid>
   </v:TextureToolDialog.Footer>
   <Grid Margin="16" ColumnDefinitions="108,8,*" RowDefinitions="26,10,26,10,26,10,26,10,26">

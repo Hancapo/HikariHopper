@@ -63,6 +63,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Made every menu look and work the same: what can’t be used is faded, icon included, and the arrow keys and Enter work in the menus of the world, the Details panel and the tabs too. ([#742](https://github.com/Hancapo/HikariHopper/pull/742))
 - Gave every dropdown the same font, height and arrow, in the dialogs, the Inspector and the Details panel. Those of a collision’s shape and materials now open from the keyboard too. ([#743](https://github.com/Hancapo/HikariHopper/pull/743))
 - Made the section names easier to read, with the same font, size and colour in Settings, the dialogs, the menus and the panels. ([#744](https://github.com/Hancapo/HikariHopper/pull/744))
+- Lined up the buttons with the fields beside them in the dialogs and the panels, where they came in six heights. ([#745](https://github.com/Hancapo/HikariHopper/pull/745))
 - Separated the orientation of the world’s move, rotate and scale handles from snapping, with an arrow of its own to choose World or Local. ([#646](https://github.com/Hancapo/HikariHopper/pull/646))
 - Showed the commit a dev build was made from, such as “dev f8159a25”, where it used to give the last release’s number. ([#702](https://github.com/Hancapo/HikariHopper/pull/702))
 

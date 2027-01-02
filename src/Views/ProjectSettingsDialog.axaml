@@ -9,7 +9,7 @@
     <h:ChromeToolButton Name="SaveButton" Primary="True" Text="Save" />
   </h:DialogSheet.Buttons>
   <StackPanel Spacing="8">
-    <h:FlatTextField Name="NameField" Height="26" AutomationProperties.Name="Project name" />
+    <h:FlatTextField Name="NameField" Height="{x:Static h:Theme.ButtonHeight}" AutomationProperties.Name="Project name" />
     <h:FlatComboBox Name="GameCombo" IconName="gamepad-2" HorizontalAlignment="Stretch" AutomationProperties.Name="Game" />
     <TextBlock Name="GameNote" IsVisible="False" TextWrapping="Wrap" Foreground="{x:Static h:Theme.Warning}"
                FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.FontSize}" />

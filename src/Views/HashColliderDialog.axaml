@@ -25,10 +25,10 @@
     <Panel>
       <DockPanel Name="SearchActions">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-          <h:ChromeToolButton Name="Pause" Text="Pause" Raised="True" Width="80" Height="28" IsVisible="False" />
-          <h:ChromeToolButton Name="ClearBatch" Text="Clear" Raised="True" Width="80" Height="28" IsVisible="False" />
-          <h:ChromeToolButton Name="CopyAll" Text="Copy all" Raised="True" Width="88" Height="28" IsEnabled="False" />
-          <h:ChromeToolButton Name="Dismiss" Text="Close" Raised="True" Width="88" Height="28" />
+          <h:ChromeToolButton Name="Pause" Text="Pause" Raised="True" Width="80" Height="{x:Static h:Theme.DialogButtonHeight}" IsVisible="False" />
+          <h:ChromeToolButton Name="ClearBatch" Text="Clear" Raised="True" Width="80" Height="{x:Static h:Theme.DialogButtonHeight}" IsVisible="False" />
+          <h:ChromeToolButton Name="CopyAll" Text="Copy all" Raised="True" Width="88" Height="{x:Static h:Theme.DialogButtonHeight}" IsEnabled="False" />
+          <h:ChromeToolButton Name="Dismiss" Text="Close" Raised="True" Width="88" Height="{x:Static h:Theme.DialogButtonHeight}" />
         </StackPanel>
         <TextBlock Name="CopyNote" DockPanel.Dock="Right" Margin="0,0,12,0" Classes="label" />
         <TextBlock Name="Count" DockPanel.Dock="Left" Classes="label" FontSize="{x:Static h:Theme.SmallFontSize}"
@@ -36,25 +36,25 @@
         <TextBlock Name="Status" Margin="14,0" Classes="label" TextTrimming="CharacterEllipsis" />
       </DockPanel>
       <DockPanel Name="SettingsActions" IsVisible="False">
-        <h:ChromeToolButton Name="Defaults" DockPanel.Dock="Left" Text="Restore defaults" Raised="True" Width="116" Height="28" />
+        <h:ChromeToolButton Name="Defaults" DockPanel.Dock="Left" Text="Restore defaults" Raised="True" Width="116" Height="{x:Static h:Theme.DialogButtonHeight}" />
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-          <h:ChromeToolButton Name="Cancel" Text="Cancel" Raised="True" Width="88" Height="28" />
-          <h:ChromeToolButton Name="Apply" Text="Apply" Raised="True" Width="88" Height="28" />
+          <h:ChromeToolButton Name="Cancel" Text="Cancel" Raised="True" Width="88" Height="{x:Static h:Theme.DialogButtonHeight}" />
+          <h:ChromeToolButton Name="Apply" Text="Apply" Raised="True" Width="88" Height="{x:Static h:Theme.DialogButtonHeight}" />
         </StackPanel>
         <TextBlock Name="SettingsNote" Margin="14,0" Classes="label" TextTrimming="CharacterEllipsis" />
       </DockPanel>
     </Panel>
   </h:ModalSheet.Footer>
-  <Grid RowDefinitions="28,*" RowSpacing="10">
+  <Grid RowDefinitions="26,*" RowSpacing="10">
     <Grid ColumnDefinitions="*,110,88" ColumnSpacing="8">
       <Panel>
         <h:FlatTextField Name="Entry" LeadingIcon="search" LeadingColor="{x:Static h:Theme.Brass}" TrailingSpace="60"
                          FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.FontSize}"
                          PlaceholderText="Hash or name" AutomationProperties.Name="Hash or name" MaxLength="4096" />
-        <h:ChromeToolButton Name="AddHash" Width="28" Height="24" Margin="0,0,31,0" HorizontalAlignment="Right"
+        <h:ChromeToolButton Name="AddHash" Width="28" Height="{x:Static h:Theme.SmallButtonHeight}" Margin="0,0,31,0" HorizontalAlignment="Right"
                             Bordered="False" HoverFill="False" IconKind="plus" IconSize="16" IconThickness="1.6" IsEnabled="False"
                             AutomationProperties.Name="Add to list" />
-        <h:ChromeToolButton Name="Gear" Width="28" Height="24" Margin="0,0,3,0" HorizontalAlignment="Right"
+        <h:ChromeToolButton Name="Gear" Width="28" Height="{x:Static h:Theme.SmallButtonHeight}" Margin="0,0,3,0" HorizontalAlignment="Right"
                             Bordered="False" HoverFill="False" IconKind="settings" IconSize="15" IconThickness="1.6"
                             AutomationProperties.Name="Search settings" />
       </Panel>
@@ -99,7 +99,7 @@
                                    Foreground="{x:Static h:Theme.TextDim}" />
                         <h:ChromeIcon Classes="action" Grid.Column="2" Margin="0,0,29,0" Kind="copy" Width="13" Height="13" Thickness="1.5" VerticalAlignment="Center" />
                       </Grid>
-                      <h:ChromeToolButton Classes="action" Bordered="False" IconKind="close" IconSize="12" Width="24" Height="24" Margin="0,0,6,0"
+                      <h:ChromeToolButton Classes="action" Bordered="False" IconKind="close" IconSize="12" Width="24" Height="{x:Static h:Theme.SmallButtonHeight}" Margin="0,0,6,0"
                                           HorizontalAlignment="Right" Click="DiscardRow" AutomationProperties.Name="Discard result" />
                     </Panel>
                   </DataTemplate>
@@ -121,7 +121,7 @@
             <h:SwitchSide Icon="words" Text="Words" Label="Words" ToolTip="Join every word of the selected dictionaries" Width="116" />
             <h:SwitchSide Icon="characters" Text="Characters" Label="Characters" ToolTip="Build strings from a set of characters" Width="116" />
           </h:SegmentedSwitch>
-          <Grid ColumnDefinitions="90,*,Auto,*,104" ColumnSpacing="6" Height="28">
+          <Grid ColumnDefinitions="90,*,Auto,*,104" ColumnSpacing="6" Height="26">
             <TextBlock Classes="label" Text="Length (bytes)" />
             <h:FlatTextField Name="MinBytes" Grid.Column="1" MaxLength="4" FontFamily="{x:Static h:Theme.MonoFont}"
                              AutomationProperties.Name="Min length in bytes" />
@@ -130,22 +130,22 @@
                              AutomationProperties.Name="Max length in bytes" />
             <h:SquareCheckBox Name="Exact" Grid.Column="4" Text="Exact" />
           </Grid>
-          <Grid ColumnDefinitions="90,*,104" ColumnSpacing="6" Height="28">
+          <Grid ColumnDefinitions="90,*,104" ColumnSpacing="6" Height="26">
             <TextBlock Classes="label" Text="Max results" />
             <h:FlatTextField Name="MaxResults" Grid.Column="1" MaxLength="10" PlaceholderText="Unlimited"
                              FontFamily="{x:Static h:Theme.MonoFont}" AutomationProperties.Name="Max results" />
           </Grid>
-          <Grid ColumnDefinitions="90,*" ColumnSpacing="6" Height="28">
+          <Grid ColumnDefinitions="90,*" ColumnSpacing="6" Height="26">
             <TextBlock Classes="label" Text="Exclude" />
             <h:FlatTextField Name="Exclude" Grid.Column="1" PlaceholderText="Characters to avoid, like #.0"
                              FontFamily="{x:Static h:Theme.MonoFont}" AutomationProperties.Name="Characters to exclude" />
           </Grid>
           <Border Height="1" Margin="0,4" Background="{x:Static h:Theme.BorderSoft}" />
-          <Grid ColumnDefinitions="90,*" Height="28">
+          <Grid ColumnDefinitions="90,*" Height="26">
             <TextBlock Classes="label" Text="Letter case" />
             <h:SquareCheckBox Name="MatchCase" Grid.Column="1" Text="Match case" />
           </Grid>
-          <Grid Name="CaseFields" ColumnDefinitions="90,*,*,*,*" RowDefinitions="28,28" RowSpacing="8">
+          <Grid Name="CaseFields" ColumnDefinitions="90,*,*,*,*" RowDefinitions="26,26" RowSpacing="8">
             <TextBlock Grid.Row="0" Classes="label" Text="First word" />
             <h:SquareCheckBox Name="FirstWordAsIs" Grid.Row="0" Grid.Column="1" Text="As is" AutomationProperties.Name="First word as in the dictionary" />
             <h:SquareCheckBox Name="FirstWordLower" Grid.Row="0" Grid.Column="2" Text="abc" AutomationProperties.Name="First word in lower case" />
@@ -157,8 +157,8 @@
             <h:SquareCheckBox Name="NextWordsFirst" Grid.Row="1" Grid.Column="3" Text="Abc" AutomationProperties.Name="Next words with a capital first letter" />
             <h:SquareCheckBox Name="NextWordsUpper" Grid.Row="1" Grid.Column="4" Text="ABC" AutomationProperties.Name="Next words in upper case" />
           </Grid>
-          <h:SquareCheckBox Name="Generate" Height="28" Padding="0" Text="Generate random strings if nothing matches" />
-          <Grid Name="WordFields" ColumnDefinitions="90,*,Auto,*,104" ColumnSpacing="6" RowDefinitions="28,28" RowSpacing="8">
+          <h:SquareCheckBox Name="Generate" Height="26" Padding="0" Text="Generate random strings if nothing matches" />
+          <Grid Name="WordFields" ColumnDefinitions="90,*,Auto,*,104" ColumnSpacing="6" RowDefinitions="26,26" RowSpacing="8">
             <TextBlock Classes="label" Text="Word count" />
             <h:FlatTextField Name="MinWords" Grid.Column="1" MaxLength="3" FontFamily="{x:Static h:Theme.MonoFont}"
                              AutomationProperties.Name="First word count" />
@@ -170,11 +170,11 @@
                              FontFamily="{x:Static h:Theme.MonoFont}" AutomationProperties.Name="Word separators" />
             <h:SquareCheckBox Name="AlsoJoined" Grid.Row="1" Grid.Column="4" Text="Optional" />
           </Grid>
-          <Grid Name="CharacterFields" ColumnDefinitions="90,*" ColumnSpacing="6" Height="28">
+          <Grid Name="CharacterFields" ColumnDefinitions="90,*" ColumnSpacing="6" Height="26">
             <TextBlock Classes="label" Text="Characters" />
             <h:FlatTextField Name="Alphabet" Grid.Column="1" FontFamily="{x:Static h:Theme.MonoFont}" AutomationProperties.Name="Characters" />
           </Grid>
-          <Grid Name="AffixFields" ColumnDefinitions="90,*,104" ColumnSpacing="6" RowDefinitions="28,28" RowSpacing="8">
+          <Grid Name="AffixFields" ColumnDefinitions="90,*,104" ColumnSpacing="6" RowDefinitions="26,26" RowSpacing="8">
             <TextBlock Classes="label" Text="Prefixes" />
             <h:FlatTextField Name="Prefixes" Grid.Column="1" PlaceholderText="veh_, prop_"
                              FontFamily="{x:Static h:Theme.MonoFont}" AutomationProperties.Name="Prefixes" />
@@ -192,7 +192,7 @@
           <Panel DockPanel.Dock="Top" Height="{x:Static h:Theme.ListHeaderHeight}" Background="{x:Static h:Theme.ListHeaderBg}">
             <h:LucideIcon IconName="library" Width="14" Height="14" Weight="1.5" Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" />
             <h:SectionHeading Text="DICTIONARIES" Margin="33,0,36,0" VerticalAlignment="Center" />
-            <h:ChromeToolButton Name="Browse" Width="24" Height="24" Margin="0,0,6,0" HorizontalAlignment="Right" Bordered="False"
+            <h:ChromeToolButton Name="Browse" Width="24" Height="{x:Static h:Theme.SmallButtonHeight}" Margin="0,0,6,0" HorizontalAlignment="Right" Bordered="False"
                                 IconKind="plus" IconSize="14" AutomationProperties.Name="Add dictionaries" />
           </Panel>
           <ScrollViewer Name="DictionaryScroll" Margin="0,4" Theme="{StaticResource QuietOverlayScrollViewer}"
@@ -210,7 +210,7 @@
                       <TextBlock Text="{Binding Label}" Foreground="{x:Static h:Theme.TextRow}" VerticalAlignment="Center"
                                  TextTrimming="CharacterEllipsis" />
                     </DockPanel>
-                    <h:ChromeToolButton IsVisible="{Binding Custom}" Width="24" Height="24" HorizontalAlignment="Right" Margin="0,0,6,0"
+                    <h:ChromeToolButton IsVisible="{Binding Custom}" Width="24" Height="{x:Static h:Theme.SmallButtonHeight}" HorizontalAlignment="Right" Margin="0,0,6,0"
                                         Bordered="False" IconKind="close" IconSize="12" Click="RemoveDictionary"
                                         AutomationProperties.Name="{Binding FilePath, StringFormat='Remove {0}'}" />
                   </Panel>

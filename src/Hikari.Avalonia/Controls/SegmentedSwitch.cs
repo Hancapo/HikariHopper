@@ -108,7 +108,7 @@ public sealed class SegmentedSwitch : Control
     {
         Focusable = true;
         Cursor = new Cursor(StandardCursorType.Hand);
-        Height = 28;
+        Height = Hikari.Theme.ButtonHeight;
         VerticalAlignment = VerticalAlignment.Center;
         // It is as wide as its well; a stretched one would take clicks far from it.
         HorizontalAlignment = HorizontalAlignment.Left;

@@ -80,7 +80,7 @@ public sealed class TextureWindowTests
         Assert.True(rename.ApplyButton!.Primary);
         Assert.False(rename.ApplyButton.Destructive);
         // Its field is as tall as the dropdowns of the other tools.
-        Assert.Equal(28, rename.NameField.Bounds.Height);
+        Assert.Equal(26, rename.NameField.Bounds.Height);
     }
 
     [AvaloniaFact]

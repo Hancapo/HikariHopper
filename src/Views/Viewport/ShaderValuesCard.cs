@@ -68,7 +68,7 @@ internal sealed class ShaderValuesCard : Border
         resetAll = new ChromeToolButton
         {
             Width = 24,
-            Height = 22,
+            Height = Hikari.Theme.SmallButtonHeight,
             Bordered = false,
             IconKind = "reset",
             IconSize = 13,
@@ -121,7 +121,7 @@ internal sealed class ShaderValuesCard : Border
         var close = new ChromeToolButton
         {
             Width = 20,
-            Height = 20,
+            Height = Hikari.Theme.SmallButtonHeight,
             Margin = new Thickness(0, 2, 6, 0),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
@@ -396,7 +396,7 @@ internal sealed class ShaderValuesCard : Border
         var reset = new ChromeToolButton
         {
             Width = 16,
-            Height = 16,
+            Height = Hikari.Theme.SmallButtonHeight,
             Bordered = false,
             IconKind = "reset",
             IconSize = 10,

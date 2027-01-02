@@ -80,9 +80,9 @@ internal sealed class MapsPanel : Border
         Width = PanelWidth;
         Background = Hikari.Theme.SidebarBg;
         ClipToBounds = true;
-        Filter = new FlatTextField { Height = 28, LeadingIcon = "search", PlaceholderText = "Filter" };
+        Filter = new FlatTextField { Height = Hikari.Theme.ButtonHeight, LeadingIcon = "search", PlaceholderText = "Filter" };
         AutomationProperties.SetName(Filter, "Filter the maps' objects by name");
-        ProjectButton = new ChromeToolButton { Width = 46, Height = 28, Raised = true, CornerRadius = Hikari.Theme.ControlCorner };
+        ProjectButton = new ChromeToolButton { Width = 46, Height = Hikari.Theme.ButtonHeight, Raised = true, CornerRadius = Hikari.Theme.ControlCorner };
         ThemedToolTip.Set(ProjectButton, "Project");
         AutomationProperties.SetName(ProjectButton, "Project");
         ProjectButton.Click += (_, _) => OpenProjectMenu();

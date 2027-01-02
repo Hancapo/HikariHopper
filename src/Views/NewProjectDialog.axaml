@@ -9,10 +9,10 @@
     <h:ChromeToolButton Name="CreateButton" Primary="True" Text="Create" />
   </h:DialogSheet.Buttons>
   <StackPanel Spacing="8">
-    <h:FlatTextField Name="NameField" Height="28" AutomationProperties.Name="Project name" />
+    <h:FlatTextField Name="NameField" Height="{x:Static h:Theme.ButtonHeight}" AutomationProperties.Name="Project name" />
     <DockPanel>
-      <h:ChromeToolButton Name="BrowseButton" DockPanel.Dock="Right" Width="84" Height="28" Margin="6,0,0,0" Raised="True" Text="Browse…" />
-      <h:FlatTextField Name="PlaceField" Height="28" AutomationProperties.Name="Location" />
+      <h:ChromeToolButton Name="BrowseButton" DockPanel.Dock="Right" Width="84" Height="{x:Static h:Theme.ButtonHeight}" Margin="6,0,0,0" Raised="True" Text="Browse…" />
+      <h:FlatTextField Name="PlaceField" Height="{x:Static h:Theme.ButtonHeight}" AutomationProperties.Name="Location" />
     </DockPanel>
     <TextBlock Name="WrongText" IsVisible="False" TextWrapping="Wrap" Foreground="{x:Static h:Theme.Error}"
                FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.FontSize}" />

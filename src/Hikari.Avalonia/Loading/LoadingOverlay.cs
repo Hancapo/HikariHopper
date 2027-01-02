@@ -86,7 +86,7 @@ public sealed class LoadingOverlay : UserControl
         Raised = true,
         Text = "Cancel",
         Width = 88,
-        Height = 28,
+        Height = Hikari.Theme.DialogButtonHeight,
         HorizontalAlignment = HorizontalAlignment.Center,
         Margin = new Thickness(0, 14, 0, 0),
         IsVisible = false,

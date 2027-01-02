@@ -53,11 +53,11 @@ public sealed class TextureUnsavedChangesDialog : TextureModalDialog
 
     internal QuestionBody Words { get; } = new();
 
-    internal ChromeToolButton CancelButton { get; } = new() { Text = "Cancel", Raised = true, Width = DialogSheet.ButtonWidth, Height = DialogSheet.ButtonHeight };
+    internal ChromeToolButton CancelButton { get; } = new() { Text = "Cancel", Raised = true, Width = DialogSheet.ButtonWidth, Height = Hikari.Theme.DialogButtonHeight };
 
-    internal ChromeToolButton DiscardButton { get; } = new() { Text = "Don't save", Raised = true, Width = DialogSheet.ButtonWidth, Height = DialogSheet.ButtonHeight };
+    internal ChromeToolButton DiscardButton { get; } = new() { Text = "Don't save", Raised = true, Width = DialogSheet.ButtonWidth, Height = Hikari.Theme.DialogButtonHeight };
 
-    internal ChromeToolButton SaveButton { get; } = new() { Text = "Save", Primary = true, Width = DialogSheet.ButtonWidth, Height = DialogSheet.ButtonHeight };
+    internal ChromeToolButton SaveButton { get; } = new() { Text = "Save", Primary = true, Width = DialogSheet.ButtonWidth, Height = Hikari.Theme.DialogButtonHeight };
 
     protected override void OnViewModelChanged(string? property)
     {

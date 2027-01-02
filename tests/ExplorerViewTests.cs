@@ -1613,7 +1613,7 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.Equal("NEW FOLDER", dialog.Heading);
         // As tall as what it holds, a name and no more, and its edge.
         Size plain = dialog.Bounds.Size;
-        Assert.Equal(new Size(Hikari.Theme.DialogWidth, Hikari.Theme.SheetHeaderHeight + 16 + 28 + 16 + Hikari.Theme.DialogFooterHeight + 2), plain);
+        Assert.Equal(new Size(Hikari.Theme.DialogWidth, Hikari.Theme.SheetHeaderHeight + 16 + Hikari.Theme.ButtonHeight + 16 + Hikari.Theme.DialogFooterHeight + 2), plain);
         Assert.Equal("New folder", dialog.Field.SelectedText);
 
         dialog.Field.Text = "bad:name";

@@ -45,7 +45,7 @@ internal sealed class ObjectFilterButton : Panel
 
     public ObjectFilterButton()
     {
-        Height = 22;
+        Height = Hikari.Theme.SmallButtonHeight;
         ThemedToolTip.Set(face, "Show only objects of some sizes, with lights or collision, or from some places");
         face.Click += (_, _) => Toggle();
         Children.AddRange([face, new StackPanel
@@ -223,7 +223,7 @@ internal sealed class ObjectFilterPanel : StackPanel
         Margin = Hikari.Theme.MenuInset;
         // As wide as the longest update's name asks for, so it isn't wider once they're shown.
         Width = 356;
-        clear = new ChromeToolButton { Text = "Clear all", Bordered = false, Width = 62, Height = 20, CornerRadius = Hikari.Theme.InnerCorner, Foreground = ObjectFilterButton.Ink, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        clear = new ChromeToolButton { Text = "Clear all", Bordered = false, Width = 62, Height = Hikari.Theme.SmallButtonHeight, CornerRadius = Hikari.Theme.InnerCorner, Foreground = ObjectFilterButton.Ink, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         clear.Click += (_, _) => owner.Clear();
         Sizes = [.. Enumerable.Range(0, WorldObjectFilter.Sizes).Select(SizeSegment)];
         Traits = [.. ObjectFilterButton.Has.Select(TraitRow)];
@@ -430,7 +430,7 @@ internal sealed class ObjectFilterRow : Border
         FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, Foreground = Hikari.Theme.TextFaint, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0),
     };
 
-    private readonly ChromeToolButton only = new() { Width = 38, Height = 20, Bordered = false, IsVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0) };
+    private readonly ChromeToolButton only = new() { Width = 38, Height = Hikari.Theme.SmallButtonHeight, Bordered = false, IsVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0) };
 
     private readonly TextBlock label;
     private readonly bool counts;

@@ -102,7 +102,7 @@ internal static class FeedbackPage
         {
             Heading = "UNSAVED CHANGES", CloseLabel = "Cancel", Width = T.DialogWidth, HorizontalAlignment = HorizontalAlignment.Left,
             Content = new Border { Padding = new Thickness(16), Child = new QuestionBody { Icon = "file", Ink = T.InkAsset, Question = "Save changes to “adder.ytd”?" } },
-            Footer = new ChromeToolButton { Text = "Save", Primary = true, Width = DialogSheet.ButtonWidth, Height = DialogSheet.ButtonHeight, HorizontalAlignment = HorizontalAlignment.Right },
+            Footer = new ChromeToolButton { Text = "Save", Primary = true, Width = DialogSheet.ButtonWidth, Height = Hikari.Theme.DialogButtonHeight, HorizontalAlignment = HorizontalAlignment.Right },
         };
         frame.CloseRequested += () => Events.Say("SheetFrame.CloseRequested");
         return frame;

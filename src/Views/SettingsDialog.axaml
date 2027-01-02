@@ -129,7 +129,7 @@
               <h:OnOffSwitch Name="OpenLastGame" />
             </h:SettingsRow>
             <h:SettingsRow Name="RecentRow" Title="Recent games on the start page">
-              <h:ChromeToolButton Name="ClearRecents" Width="88" Height="28" Raised="True" Text="Clear list" />
+              <h:ChromeToolButton Name="ClearRecents" Width="88" Height="{x:Static h:Theme.DialogButtonHeight}" Raised="True" Text="Clear list" />
             </h:SettingsRow>
           </h:SettingsSection>
         </h:SettingsPage>
@@ -137,7 +137,7 @@
         <h:SettingsPage Name="UpdatesPage" IsVisible="False">
           <h:SettingsSection>
             <h:SettingsRow Name="VersionRow">
-              <h:ChromeToolButton Name="CheckNow" Width="104" Height="28" Raised="True" Text="Check now" />
+              <h:ChromeToolButton Name="CheckNow" Width="104" Height="{x:Static h:Theme.DialogButtonHeight}" Raised="True" Text="Check now" />
             </h:SettingsRow>
             <h:SettingsRow Title="Check for updates at startup">
               <h:OnOffSwitch Name="CheckForUpdates" />
@@ -149,19 +149,19 @@
           <h:SettingsSection>
             <h:SettingsRow Name="TexturesRow" Title="Texture index">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <h:ChromeToolButton Name="RebuildTextures" Width="96" Height="28" Raised="True" Text="Rebuild" />
-                <h:ChromeToolButton Name="DeleteTextures" Width="96" Height="28" Raised="True" Text="Delete" />
+                <h:ChromeToolButton Name="RebuildTextures" Width="96" Height="{x:Static h:Theme.DialogButtonHeight}" Raised="True" Text="Rebuild" />
+                <h:ChromeToolButton Name="DeleteTextures" Width="96" Height="{x:Static h:Theme.DialogButtonHeight}" Raised="True" Text="Delete" />
               </StackPanel>
             </h:SettingsRow>
             <h:SettingsRow Name="SearchRow" Title="Search index">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <h:ChromeToolButton Name="RebuildSearch" Width="96" Height="28" Raised="True" Text="Rebuild" />
-                <h:ChromeToolButton Name="DeleteSearch" Width="96" Height="28" Raised="True" Text="Delete" />
+                <h:ChromeToolButton Name="RebuildSearch" Width="96" Height="{x:Static h:Theme.DialogButtonHeight}" Raised="True" Text="Rebuild" />
+                <h:ChromeToolButton Name="DeleteSearch" Width="96" Height="{x:Static h:Theme.DialogButtonHeight}" Raised="True" Text="Delete" />
               </StackPanel>
             </h:SettingsRow>
           </h:SettingsSection>
           <DockPanel Margin="2,8,0,0">
-            <h:ChromeToolButton Name="OpenCacheFolder" DockPanel.Dock="Right" Width="96" Height="28" Bordered="False" Text="Open folder" />
+            <h:ChromeToolButton Name="OpenCacheFolder" DockPanel.Dock="Right" Width="96" Height="{x:Static h:Theme.DialogButtonHeight}" Bordered="False" Text="Open folder" />
             <TextBlock Name="CacheFolderText" VerticalAlignment="Center" Foreground="{x:Static h:Theme.TextFaint}"
                        FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}"
                        TextTrimming="LeadingCharacterEllipsis" />

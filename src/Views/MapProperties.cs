@@ -51,7 +51,7 @@ internal sealed class MapProperties : InspectorSheet
         ThemedToolTip.Set(Parent, "The map with the low-detail models of its entities.");
         Parent.Edited += name => Edit(values => values with { Parent = name.Length == 0 ? 0 : HashOf!(name) });
 
-        Recalculate = new ChromeToolButton { Text = "Recalculate", Bordered = false, Width = 84, Height = 22, FontSize = Hikari.Theme.SmallFontSize, CornerRadius = Hikari.Theme.InnerCorner, HorizontalAlignment = HorizontalAlignment.Right };
+        Recalculate = new ChromeToolButton { Text = "Recalculate", Bordered = false, Width = 84, Height = Hikari.Theme.SmallButtonHeight, FontSize = Hikari.Theme.SmallFontSize, CornerRadius = Hikari.Theme.InnerCorner, HorizontalAlignment = HorizontalAlignment.Right };
         ThemedToolTip.Set(Recalculate, "Works both out from what’s in the map, now and each time it’s saved.");
         AutomationProperties.SetName(Recalculate, "Recalculate the extents");
         Recalculate.Click += (_, _) => Edit(values => values with { Extents = MapExtents.Measured });
