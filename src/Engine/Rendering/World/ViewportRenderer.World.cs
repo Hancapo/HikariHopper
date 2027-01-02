@@ -1254,6 +1254,60 @@ internal sealed unsafe partial class ViewportRenderer
 
     private readonly WorldNearFirst nearFirst = new();
 
+    // How many bands of the view the depth of the last frames is carried over in (WorldOcclusion).
+    private const int HidingBands = 4;
+
+    // About how many placements a core takes at a time: few, as those in view, which take longest, are mostly together.
+    private const int CameraRun = 8192, MostCameraRuns = 64;
+
+    // What each run has in view, put together in order.
+    private List<int>[] cameraRuns = [];
+
+    // The placements the camera sees: the nodes in runs of about as many placements each, across the cores.
+    private void CullToCamera(Vector3 eye, CameraFrustum frustum, WorldOcclusion? hidden)
+    {
+        WorldCullSet set = worldCull;
+        int count = set.Nodes.Length, entries = count == 0 ? 0 : set.First[count - 1] + set.Count[count - 1];
+        int runs = Math.Clamp(entries / CameraRun, 1, MostCameraRuns);
+        if (cameraRuns.Length < runs)
+            cameraRuns = [.. cameraRuns, .. Enumerable.Range(0, runs - cameraRuns.Length).Select(_ => new List<int>())];
+        List<int> visible = worldVisible[0];
+        visible.Clear();
+        QuietWait.For(runs, run =>
+        {
+            List<int> output = run == 0 ? visible : cameraRuns[run];
+            output.Clear();
+            for (int n = NodeAt(run), end = NodeAt(run + 1); n < end; n++)
+            {
+                if (worldNodeAsset[n] is not { Capacity: > 0 } || set.Count[n] == 0)
+                    continue;
+                if (worldNodeSpread[n] > 0)
+                    WorldCulling.Camera(set, n, worldNodeSpread[n], eye, frustum, output, hidden);
+                else if (frustum.IsVisible(set.Center[n], set.Radius[n]))
+                    WorldCulling.Camera(set, set.First[n], set.Count[n], eye, frustum, output, hidden);
+            }
+        });
+        for (int run = 1; run < runs; run++)
+            visible.AddRange(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(cameraRuns[run]));
+
+        // The first node of a run: the first to start at or past its share of the placements.
+        int NodeAt(int run)
+        {
+            if (run == runs)
+                return count;
+            int share = (int)((long)entries * run / runs), low = 0, high = count;
+            while (low < high)
+            {
+                int middle = (low + high) / 2;
+                if (set.First[middle] < share)
+                    low = middle + 1;
+                else
+                    high = middle;
+            }
+            return low;
+        }
+    }
+
     // Which covered placements the camera and each due cascade see, by asset and level of detail: only when the view,
     // the coverage, the assets or the cascades changed.
     private void UpdateWorldVisibility(ShadowCascade[] cascades, bool shadows)
@@ -1304,47 +1358,35 @@ internal sealed unsafe partial class ViewportRenderer
             worldCastersRevision++;
         }
         var frustum = new CameraFrustum(eye, forward, Camera.TanHalf, Aspect);
-        // The camera's frustum and each cascade are volumes of their own, culled at once. Casters are culled against
+        // Each cascade is a volume of its own, culled at once. Casters are culled against
         // their cascade's light volume, not the camera: what's behind or beside the view still shadows what's in it.
         // Only the cascades rendered this frame are culled; the others hold no lists until they're due again, unless the
         // view is at rest: theirs are as good as they were. What moves is listed for them all.
-        int volumes = shadows ? 1 + cascades.Length : 1;
+        int casting = shadows ? cascades.Length : 0;
         for (int c = 0; c < WorldShadowCascades.Count; c++)
             cascadeListsValid[c] = shadows && (shadowRenderNow[c] || rest && cascadeListsValid[c]);
-        // What's behind what the camera sees is worked out beside them, then taken out of the camera's.
+        // What the last frames' depth says is hidden from here is worked out beside them, a band of the view at a time.
         bool occluding = OcclusionCulling && hidingHeld >= 0;
-        OcclusionView seen = OcclusionViewNow;
-        QuietWait.For(occluding ? volumes + 1 : volumes, volume =>
+        int bands = occluding && hiding.Begin(OcclusionViewNow) ? HidingBands : 0;
+        QuietWait.For(bands + casting, job =>
         {
-            if (volume == volumes)
+            if (job < bands)
             {
-                hiding.Project(seen);
+                hiding.Carry(job, bands);
                 return;
             }
-            List<int> output = worldVisible[volume];
+            int c = job - bands;
+            List<int> output = worldVisible[1 + c];
             output.Clear();
-            if (volume > 0 && !cascadeListsValid[volume - 1])
+            if (!cascadeListsValid[c])
             {
                 foreach (int n in worldNodesMoving)
-                    Cast(n, cascades[volume - 1]);
+                    Cast(n, cascades[c]);
                 return;
             }
             for (int n = 0; n < set.Nodes.Length; n++)
-            {
-                WorldLodNode node = set.Nodes[n];
-                WorldGpuAsset? asset = worldNodeAsset[n];
-                if (asset is null || asset.Capacity == 0 || set.Count[n] == 0)
-                    continue;
-                if (volume == 0)
-                {
-                    if (worldNodeSpread[n] > 0)
-                        WorldCulling.Camera(set, n, worldNodeSpread[n], eye, frustum, output);
-                    else if (frustum.IsVisible(set.Center[n], set.Radius[n]))
-                        WorldCulling.Camera(set, set.First[n], set.Count[n], eye, frustum, output);
-                }
-                else
-                    Cast(n, cascades[volume - 1]);
-            }
+                if (worldNodeAsset[n] is not null)
+                    Cast(n, cascades[c]);
 
             void Cast(int n, ShadowCascade cascade)
             {
@@ -1354,8 +1396,9 @@ internal sealed unsafe partial class ViewportRenderer
             }
         });
         if (occluding)
-            hiding.Cull(set, worldVisible[0], worldNodeSpread);
+            hiding.Finish();
         hidingCulledWith = occluding ? hidingHeld : -1;
+        CullToCamera(eye, frustum, occluding ? hiding : null);
         nearFirst.Order(set, worldVisible[0], eye);
         // Only the assets listed last time hold ranges.
         foreach (WorldGpuAsset asset in listedAssets)
@@ -1427,20 +1470,35 @@ internal sealed unsafe partial class ViewportRenderer
         void Gather(List<int> entries, int cascade)
         {
             gatheredAssets.Clear();
+            // A batch's placements mostly follow one another: what they share is looked up once.
+            int last = -1, firstRow = 0;
+            float reach = 0;
+            WorldGpuAsset shared = null!;
             foreach (int entry in entries)
             {
                 int node = set.Node[entry];
-                WorldGpuAsset asset = worldNodeAsset[node]!;
-                uint row = (uint)(worldNodeRow[node] + entry - set.First[node]);
+                bool another = node != last;
+                if (another)
+                {
+                    last = node;
+                    shared = worldNodeAsset[node]!;
+                    firstRow = worldNodeRow[node] - set.First[node];
+                    reach = set.Nodes[node].LevelReach;
+                }
+                WorldGpuAsset asset = shared;
+                uint row = (uint)(firstRow + entry);
                 if (asset.Copies is not null)
+                {
                     asset = Copied(asset, set.Nodes[node], set.Instance[entry], row, set.R[entry],
                         Vector3.Distance(new Vector3(set.X[entry], set.Y[entry], set.Z[entry]), eye), cascade >= 0);
-                if (!asset.Gathered)
+                    another = true;
+                }
+                if (another && !asset.Gathered)
                 {
                     asset.Gathered = true;
                     gatheredAssets.Add(asset);
                 }
-                if (!asset.Listed)
+                if (another && !asset.Listed)
                 {
                     asset.Listed = true;
                     listedAssets.Add(asset);
@@ -1448,7 +1506,6 @@ internal sealed unsafe partial class ViewportRenderer
                 float x = set.X[entry] - eye.X, y = set.Y[entry] - eye.Y, z = set.Z[entry] - eye.Z;
                 float distance2 = x * x + y * y + z * z;
                 // A cascade's casters at the level the shadow takes, which isn't always the one in view.
-                float reach = set.Nodes[node].LevelReach;
                 asset.Buckets[cascade < 0 ? asset.Level(distance2, reach) : asset.ShadowLevel(distance2, reach)].Add(row);
             }
             foreach (WorldGpuAsset asset in gatheredAssets)
@@ -1470,8 +1527,7 @@ internal sealed unsafe partial class ViewportRenderer
                 WorldInstanceIndices bucket = asset.Buckets[level];
                 start[offset + level] = destination.Count;
                 count[offset + level] = bucket.Count;
-                for (int i = 0; i < bucket.Count; i++)
-                    destination.Add(bucket.Values[i]);
+                destination.Add(bucket.Values.AsSpan(0, bucket.Count));
                 bucket.Begin();
             }
         }

@@ -87,6 +87,20 @@ internal sealed class WorldInstanceIndices
         Count++;
     }
 
+    internal void Add(ReadOnlySpan<uint> sources)
+    {
+        int count = checked(Count + sources.Length);
+        if (count > Values.Length)
+            Reserve(Math.Max(16, Math.Max(count, Values.Length * 2)));
+        Span<uint> to = Values.AsSpan(Count, sources.Length);
+        if (count > written && sources.Length > 0 || !sources.SequenceEqual(to))
+        {
+            sources.CopyTo(to);
+            Changed = true;
+        }
+        Count = count;
+    }
+
     /// <summary>The values up to the count are on the GPU now.</summary>
     internal void Written() => written = Math.Max(written, Count);
 

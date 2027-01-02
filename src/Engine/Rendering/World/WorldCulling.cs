@@ -328,11 +328,14 @@ internal sealed class WorldCullSet
     }
 }
 
-/// <summary>Sphere culling of placements, eight lanes at a time where AVX is there (RedFury's, copied).</summary>
+/// <summary>Sphere culling of placements, eight at a time (RedFury's, copied).</summary>
 internal static class WorldCulling
 {
-    /// <summary>Adds the entries of [first, first + count) inside the camera's frustum and within their node's draw reach.</summary>
-    internal static void Camera(WorldCullSet set, int first, int count, Vector3 eye, in CameraFrustum frustum, List<int> output)
+    /// <summary>
+    /// Adds the entries of [first, first + count) inside the camera's frustum and within their node's draw reach, but for
+    /// those <paramref name="hiding"/> has behind what the camera sees.
+    /// </summary>
+    internal static void Camera(WorldCullSet set, int first, int count, Vector3 eye, in CameraFrustum frustum, List<int> output, WorldOcclusion? hiding = null)
     {
         int end = first + count;
         while (first < end)
@@ -340,7 +343,7 @@ internal static class WorldCulling
             int node = set.Node[first];
             int next = Math.Min(end, set.First[node] + set.Count[node]);
             if ((set.Passes[node] & WorldRenderPass.Main) != 0)
-                CameraRange(set, first, next - first, eye, frustum, output);
+                CameraRange(set, first, next - first, eye, frustum, output, hiding);
             first = next;
         }
     }
@@ -349,19 +352,19 @@ internal static class WorldCulling
     /// As the other, for a node's own entries when what they place can reach <paramref name="spread"/> out of their spheres
     /// (a flag, blown to another side than its model has it).
     /// </summary>
-    internal static void Camera(WorldCullSet set, int node, float spread, Vector3 eye, in CameraFrustum frustum, List<int> output)
+    internal static void Camera(WorldCullSet set, int node, float spread, Vector3 eye, in CameraFrustum frustum, List<int> output, WorldOcclusion? hiding = null)
     {
         if ((set.Passes[node] & WorldRenderPass.Main) == 0)
             return;
         for (int i = set.First[node], end = i + set.Count[node]; i < end; i++)
         {
             var center = new Vector3(set.X[i], set.Y[i], set.Z[i]);
-            if (Vector3.DistanceSquared(eye, center) <= set.Reach2[i] && frustum.IsVisible(center, set.R[i] + spread))
+            if (Vector3.DistanceSquared(eye, center) <= set.Reach2[i] && frustum.IsVisible(center, set.R[i] + spread) && hiding?.Hides(center, set.R[i] + spread) != true)
                 output.Add(i);
         }
     }
 
-    private static void CameraRange(WorldCullSet set, int first, int count, Vector3 eye, in CameraFrustum frustum, List<int> output)
+    private static void CameraRange(WorldCullSet set, int first, int count, Vector3 eye, in CameraFrustum frustum, List<int> output, WorldOcclusion? hiding)
     {
         int i = first, end = first + count;
         if (Vector256.IsHardwareAccelerated && count >= Vector256<float>.Count)
@@ -390,19 +393,21 @@ internal static class WorldCulling
                 var dz = Load(set.Z, i) - ez;
                 var r = Load(set.R, i);
                 var z = dx * fx + dy * fy + dz * fz;
-                var depth = Vector256.Max(z, Vector256<float>.Zero);
+                var depth = Vector256.MaxNative(z, Vector256<float>.Zero);
                 var mask = Vector256.LessThanOrEqual(dx * dx + dy * dy + dz * dz, Load(set.Reach2, i))
                     & Vector256.GreaterThanOrEqual(z, -r)
                     & Vector256.LessThanOrEqual(z, far + r)
                     & Vector256.LessThanOrEqual(Vector256.Abs(dx * rx + dy * ry + dz * rz), depth * horizontal + r * horizontalRadius)
                     & Vector256.LessThanOrEqual(Vector256.Abs(dx * ux + dy * uy + dz * uz), depth * vertical + r * verticalRadius);
+                if (hiding is not null && mask != Vector256<float>.Zero)
+                    mask = Vector256.AndNot(mask, hiding.Hides(dx, dy, dz, r, mask));
                 Emit(mask.ExtractMostSignificantBits(), i, output);
             }
         }
         for (; i < end; i++)
         {
             var center = new Vector3(set.X[i], set.Y[i], set.Z[i]);
-            if (Vector3.DistanceSquared(eye, center) <= set.Reach2[i] && frustum.IsVisible(center, set.R[i]))
+            if (Vector3.DistanceSquared(eye, center) <= set.Reach2[i] && frustum.IsVisible(center, set.R[i]) && hiding?.Hides(center, set.R[i]) != true)
                 output.Add(i);
         }
     }

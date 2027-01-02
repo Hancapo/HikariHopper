@@ -86,16 +86,50 @@ public sealed class WorldOcclusionTests
     }
 
     [Fact]
+    public void A_frame_carried_over_in_bands_hides_the_same_as_in_one()
+    {
+        var random = new Random(7);
+        var depths = new float[Across * Down];
+        for (int i = 0; i < depths.Length; i++)
+            depths[i] = i < Across * 6 ? 0 : Near / (5 + 100 * random.NextSingle());
+        WorldOcclusion whole = new(), bands = new();
+        whole.Take(depths, Near, Across, Down, At(Vector3.Zero));
+        bands.Take(depths, Near, Across, Down, At(Vector3.Zero));
+        OcclusionView now = At(new Vector3(.4f, 1, .1f), .05f);
+        whole.Project(now);
+        Assert.True(bands.Begin(now));
+        for (int band = 4; band >= 0; band--)
+            bands.Carry(band, 5);
+        bands.Finish();
+        int hidden = 0;
+        for (int i = 0; i < 20000; i++)
+        {
+            float along = 2 + random.NextSingle() * 150;
+            var center = new Vector3((random.NextSingle() * 2 - 1) * along, along, (random.NextSingle() - .5f) * along);
+            float radius = .1f + MathF.Pow(random.NextSingle(), 4) * 30;
+            bool hides = whole.Hides(center, radius);
+            hidden += hides ? 1 : 0;
+            Assert.Equal(hides, bands.Hides(center, radius));
+        }
+        Assert.InRange(hidden, 100, 19900);
+    }
+
+    [Fact]
     public void The_entries_left_keep_their_order_and_are_drawn_nearest_first()
     {
-        const int count = 5000;
-        var set = new WorldCullSet { X = new float[count], Y = new float[count], Z = new float[count], R = new float[count] };
+        // Not a whole number of vectors.
+        const int count = 5003;
+        var instances = new WorldInstance[count];
         for (int i = 0; i < count; i++)
-            (set.Y[i], set.R[i]) = (i % 2 == 0 ? 5 : 20 + i, .5f);
+        {
+            var center = new Vector3(0, i % 2 == 0 ? 5 : 20 + i, 0);
+            instances[i] = new(new(new(1, 0, 0, center.X), new(0, 1, 0, center.Y), new(0, 0, 1, center.Z)), center, .5f);
+        }
+        var set = new WorldCullSet([new WorldLodNode(new(1, 0), null, new WorldAssetKey(1, 2), Matrix4x4.Identity, Vector3.Zero, 10000, 20000, 0, 0) { Instances = instances }]);
         WorldOcclusion occlusion = Wall();
         occlusion.Project(At(Vector3.Zero));
-        List<int> entries = [.. Enumerable.Range(0, count)];
-        occlusion.Cull(set, entries);
+        List<int> entries = [];
+        WorldCulling.Camera(set, 0, count, Vector3.Zero, new CameraFrustum(Vector3.Zero, Vector3.UnitY, .5f, 2), entries, occlusion);
         Assert.Equal(Enumerable.Range(0, count).Where(i => i % 2 == 0), entries);
 
         for (int i = 0; i < count; i++)
