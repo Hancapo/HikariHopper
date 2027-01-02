@@ -10,6 +10,12 @@ A Windows desktop tool for modders, in C# with Avalonia. It should feel like a n
    dotnet run --project tools/ControlGallery -c Release
    ```
 
+   Or in words, all of them or those for something: what each is for, its forms and the files that use it.
+
+   ```powershell
+   dotnet run --project tools/ControlGallery -- --list menu
+   ```
+
    Or as one picture per page, in a folder that exists:
 
    ```powershell

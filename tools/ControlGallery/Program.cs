@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -14,12 +16,23 @@ internal static class Program
         GameModules.Register();
         // As the app itself starts (HikariHopper.Program.BuildAvaloniaApp), so menus and lists behave alike.
         DefaultMenuInteractionHandler.MenuShowDelay = TimeSpan.FromMilliseconds(225);
-        return AppBuilder.Configure<GalleryApp>()
+        AppBuilder app = AppBuilder.Configure<GalleryApp>()
             .UsePlatformDetect()
             .With(new Win32PlatformOptions { OverlayPopups = true })
-            .LogToTrace()
-            .StartWithClassicDesktopLifetime(args);
+            .LogToTrace();
+        if (args is not ["--list", ..])
+            return app.StartWithClassicDesktopLifetime(args);
+        // In words, in the terminal it's run from: an app with windows has none of its own.
+        app.SetupWithoutStarting();
+        if (!Console.IsOutputRedirected)
+            AttachConsole(-1);
+        using var terminal = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
+        terminal.WriteLine(ControlIndex.Of(string.Join(' ', args[1..])));
+        return 0;
     }
+
+    [DllImport("kernel32.dll")]
+    private static extern int AttachConsole(int process);
 }
 
 /// <summary>The app, its themes and its tooltips, with the gallery's window in place of its own: no session, no settings.</summary>

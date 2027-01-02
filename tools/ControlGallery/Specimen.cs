@@ -20,7 +20,7 @@ internal sealed class Specimen : StackPanel
 
     public Specimen(string name, string said, params Control[] rows)
     {
-        Title = name;
+        (Title, Said, Forms) = (name, said, [.. rows.OfType<SettingsRow>()]);
         Spacing = 6;
         Margin = new Thickness(0, 0, 0, 22);
         Heading.Children.Add(InspectorParts.Line(T.MonoFont, 14, T.Text, Avalonia.Media.FontWeight.Bold, name));
@@ -34,6 +34,12 @@ internal sealed class Specimen : StackPanel
     }
 
     public string Title { get; }
+
+    /// <summary>What it's for.</summary>
+    public string Said { get; }
+
+    /// <summary>Its forms, those with a name.</summary>
+    public IReadOnlyList<SettingsRow> Forms { get; }
 
     public IReadOnlyList<Type> Shows { get; } = [];
 
