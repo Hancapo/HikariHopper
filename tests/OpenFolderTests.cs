@@ -316,12 +316,12 @@ public sealed class OpenFolderTests : ExplorerTestBase
         Assert.True(strip.DropFolders(tabs, [folder], tabs.Tabs[2]));
         TestWait.Pump(50);
         GameChoiceDialog asking = FolderOpening.Asking!;
-        Assert.Equal(2, asking.GameRows.Count);
+        Assert.Equal(2, asking.Games.Rows.Count);
         // Enhanced first, as the start page lists them: chosen to begin with.
-        Assert.Equal(0, asking.ChosenIndex);
-        asking.Choose(1);
-        Assert.Equal(1, asking.ChosenIndex);
-        asking.Choose(0);
+        Assert.Equal(0, asking.Games.Chosen);
+        asking.Games.Chosen = 1;
+        Assert.Equal(1, asking.Games.Chosen);
+        asking.Games.Chosen = 0;
         asking.Answer();
         Settle(tabs);
         Assert.Equal(4, tabs.Tabs.Count);

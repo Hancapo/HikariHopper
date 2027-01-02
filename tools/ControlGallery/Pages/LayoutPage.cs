@@ -27,6 +27,10 @@ internal static class LayoutPage
             Wide(new SettingsPanelHeader { Label = "FOLDERS" })),
         new([typeof(InspectorSheet), typeof(InspectorFold), typeof(InspectorParts)], "What the Inspector shows of one thing: its name and what can be done to it, over labelled rows and sections that fold.",
             Wide(Inspector())),
+        new([typeof(PanelList), typeof(FilterBar), typeof(PropertiesSplit)], "A list in a panel: a field over it that narrows it, rows made only as they come in sight, and under it, where there's something to say of the one picked, its properties.",
+            Wide(Listed())),
+        new([typeof(BottomDrawer)], "A panel that slides up from the foot of a view, whose top edge is dragged.",
+            Wide(Drawer())),
         new([typeof(SplitViewHandle)], "The line between two panels, dragged to share the room out. Its line is a pixel, what takes the pointer eight.",
             Row("ShowsLineAtRest", "", Split(true)),
             Row("Only when pointed at", "Between panels a gutter already parts", Split(false))),
@@ -100,6 +104,46 @@ internal static class LayoutPage
         ]);
         return new Border { Width = 296, HorizontalAlignment = HorizontalAlignment.Left, Background = T.SidebarBg, CornerRadius = T.ControlCorner, BorderBrush = T.BorderHard, BorderThickness = new Thickness(1), Child = sheet };
     }
+
+    private static Border Listed()
+    {
+        string[] names = [.. Enumerable.Range(1, 400).Select(each => $"prop_bench_{each:000}")];
+        TextBlock picked = InspectorParts.Line(T.MonoFont, T.FontSize, T.Text, FontWeight.Bold, names[0]);
+        var list = new PanelList("Objects", () =>
+        {
+            TextBlock name = InspectorParts.Line(T.MonoFont, T.SmallFontSize, T.TextRow);
+            var row = new Border { Height = 22, Padding = new Thickness(8, 0), CornerRadius = T.ItemCorner, Background = Brushes.Transparent, Child = name };
+            row.DataContextChanged += (_, _) => name.Text = row.DataContext as string;
+            row.PointerPressed += (_, _) => picked.Text = name.Text;
+            return row;
+        }) { Source = names };
+        var bar = new FilterBar("Filter objects");
+        bar.Typed += typed =>
+        {
+            string[] found = [.. names.Where(name => name.Contains(typed.Trim(), StringComparison.OrdinalIgnoreCase))];
+            (list.Source, list.None) = (found, found.Length == 0 ? "No objects match" : "");
+        };
+        bar.Tool("plus", "Add objects", () => Events.Say("FilterBar.Tool  Add objects"));
+        picked.Margin = new Thickness(12, 2);
+        picked.VerticalAlignment = VerticalAlignment.Top;
+        return new Border
+        {
+            Width = 296, Height = 300, HorizontalAlignment = HorizontalAlignment.Left, Background = T.AppBg, CornerRadius = T.ControlCorner, ClipToBounds = true,
+            Child = new PropertiesSplit(bar, list, picked, new PropertiesHeight(80)),
+        };
+    }
+
+    private static Border Drawer()
+    {
+        var drawer = new BottomDrawer(new Border { Background = T.SidebarBg, BorderBrush = T.BorderHard, BorderThickness = new Thickness(0, 1, 0, 0), Child = Middle("The drawer") }, 70);
+        var open = new ChromeToolButton { Text = "Open or shut", Raised = true, Width = 104, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        open.Click += (_, _) => drawer.Show(!drawer.Shown, animate: true);
+        drawer.Show(true, animate: false);
+        DockPanel.SetDock(drawer, Dock.Bottom);
+        return new Border { Height = 200, Background = T.AppBg, CornerRadius = T.ControlCorner, ClipToBounds = true, Child = new DockPanel { Children = { drawer, open } } };
+    }
+
+    private static TextBlock Middle(string text) => new() { Text = text, Foreground = T.TextDim, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
 
     private static Border Split(bool line)
     {

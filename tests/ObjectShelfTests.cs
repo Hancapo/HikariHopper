@@ -180,7 +180,7 @@ public sealed class ObjectShelfTests : ExplorerTestBase
     [AvaloniaFact]
     public void It_slides_up_and_can_turn_round_halfway()
     {
-        SidePanelSlide.Duration = TimeSpan.FromMilliseconds(400);
+        Hikari.Motion.Slide = TimeSpan.FromMilliseconds(400);
         Hikari.Motion.ReducedOverride = false;
         try
         {

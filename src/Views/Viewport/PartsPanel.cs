@@ -27,6 +27,7 @@ internal sealed class PartsPanel : UserControl
     private const double RowHeight = 22;
     private const double Indent = 14;
 
+    private readonly FilterBar bar = new("Filter parts") { Margin = default };
     private readonly StackPanel rows = new();
     private readonly HashSet<string> expanded = [];
     private readonly HashSet<string> swept = [];
@@ -47,38 +48,28 @@ internal sealed class PartsPanel : UserControl
     {
         Background = Hikari.Theme.AppBg;
         Focusable = true;
-        Filter.PlaceholderText = "Filter parts";
-        Filter.LeadingIcon = "search";
-        Filter.Height = 26;
-        Filter.PropertyChanged += (_, e) =>
+        ExpandButton = bar.Tool("expand-all", "Expand all", () => ExpandAll(!AllExpanded));
+        ShowAllButton = bar.Tool("show-all", "Show all", ShowAll);
+        bar.Typed += _ => Refresh();
+        bar.Entered += () =>
         {
-            if (e.Property == TextBox.TextProperty)
-                Refresh();
+            if (Rows.Count == 0)
+                return;
+            Focus();
+            Select(Rows[0].Node);
         };
-        Filter.KeyDown += OnFilterKeyDown;
-        AutomationProperties.SetName(Filter, "Filter parts");
-        ExpandButton.Click += (_, _) => ExpandAll(!AllExpanded);
-        ShowAllButton.Click += (_, _) => ShowAll();
-        ThemedToolTip.Set(ShowAllButton, "Show all");
-        AutomationProperties.SetName(ShowAllButton, "Show all");
         ModeSwitch.Sides.Add(new SwitchSide { Text = "One", Width = 38, Label = "One of each", ToolTip = "One drawable of each kind at a time" });
         ModeSwitch.Sides.Add(new SwitchSide { Text = "All", Width = 34, Label = "All", ToolTip = "Every drawable, one over another" });
         ModeSwitch.SelectedIndex = 0;
         ModeSwitch.VerticalAlignment = VerticalAlignment.Center;
         ModeSwitch.HorizontalAlignment = HorizontalAlignment.Right;
         ModeSwitch.SideRequested += (_, index) => SetOneAtATime(index == 0);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(6, 0, 0, 0), Children = { ExpandButton, ShowAllButton } };
         // A drawable dictionary's row under the filter: one drawable of each kind shown, or all of them.
         ModeRow.Margin = new Thickness(0, 6, 0, 0);
         ModeRow.IsVisible = false;
         ModeRow.Children.Add(new SectionHeading { Text = "SHOW", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) });
         ModeRow.Children.Add(ModeSwitch);
-        DockPanel.SetDock(buttons, Dock.Right);
-        var tools = new Border
-        {
-            Padding = new Thickness(8, 6, 8, 2),
-            Child = new StackPanel { Children = { new DockPanel { Children = { buttons, Filter } }, ModeRow } },
-        };
+        var tools = new Border { Padding = new Thickness(8, 6, 8, 2), Child = new StackPanel { Children = { bar, ModeRow } } };
         DockPanel.SetDock(tools, Dock.Top);
 
         // The rows move under what points at one of them (the shader card) as they scroll or are laid out again.
@@ -105,32 +96,10 @@ internal sealed class PartsPanel : UserControl
         rows.PointerCaptureLost += (_, _) => EndSweep();
         Content = new DockPanel
         {
-            Children = { tools, Scroller(rows) },
+            Children = { tools, QuietScrollBar.In(new ScrollViewer { Content = rows, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }) },
         };
         GotFocus += (_, _) => RefreshLater();
         LostFocus += (_, _) => RefreshLater();
-    }
-
-    private static ChromeToolButton ToolButton(string icon) => new()
-    {
-        Width = 26,
-        Height = 26,
-        Bordered = false,
-        InWell = true,
-        CornerRadius = Hikari.Theme.InnerCorner,
-        IconKind = icon,
-        IconSize = 14,
-        IconThickness = 1.5,
-        Focusable = false,
-    };
-
-    // The app's quiet scroller, its bar over the rows while it's used.
-    private static ScrollViewer Scroller(Control rows)
-    {
-        var scroller = new ScrollViewer { Content = rows, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
-        if (Application.Current?.TryFindResource("QuietOverlayScrollViewer", out object? theme) == true && theme is Avalonia.Styling.ControlTheme quiet)
-            scroller.Theme = quiet;
-        return scroller;
     }
 
     /// <summary>Raised when the user shows or hides parts.</summary>
@@ -202,13 +171,13 @@ internal sealed class PartsPanel : UserControl
     public event Action<IReadOnlyList<PartNode>>? FrameRequested;
 
     /// <summary>The filter over the rows, by name.</summary>
-    internal FlatTextField Filter { get; } = new();
+    internal FlatTextField Filter => bar.Field;
 
     /// <summary>Opens every row, or closes them all when they're all open.</summary>
-    internal ChromeToolButton ExpandButton { get; } = ToolButton("expand-all");
+    internal ChromeToolButton ExpandButton { get; }
 
     /// <summary>Shows every part.</summary>
-    internal ChromeToolButton ShowAllButton { get; } = ToolButton("show-all");
+    internal ChromeToolButton ShowAllButton { get; }
 
     /// <summary>A drawable dictionary's switch: one drawable of each section shown at a time, or all of them.</summary>
     internal SegmentedSwitch ModeSwitch { get; } = new();
@@ -982,21 +951,6 @@ internal sealed class PartsPanel : UserControl
                 RefreshLater();
             };
         Refresh();
-    }
-
-    private void OnFilterKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape && !string.IsNullOrEmpty(Filter.Text))
-        {
-            Filter.Text = "";
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Down && Rows.Count > 0)
-        {
-            Focus();
-            Select(Rows[0].Node);
-            e.Handled = true;
-        }
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

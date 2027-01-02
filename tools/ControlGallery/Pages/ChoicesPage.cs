@@ -27,6 +27,8 @@ internal static class ChoicesPage
             Row("Names", "", Combo("", new("Nearest"), new("Bilinear"), new("Trilinear"), new("Anisotropic"))),
             Row("IconName and notes", "With one that isn't supported here", Combo("image", new("BC1", Note: "4 bpp"), new("BC3", Note: "8 bpp"), new("BC7", Note: "8 bpp"), new("ASTC", Supported: false, Note: "no"))),
             Row("Pictures", "A picture before each name", Combo("", [.. Weathers.Select(name => new FlatComboOption(Capital(name)) { Picture = () => new WeatherIcon { IconName = name, Width = 18, Height = 18 } })]))),
+        new([typeof(ChoiceWell)], "A few things to choose one of in a dialog, all in sight. Arrows go through them; Enter or a double click says it's that one.",
+            Wide(Games())),
         new([typeof(PickerField), typeof(PickerOption), typeof(PickerList)], "As a combo box, with its list in a window of its own, so it can be over a 3D view. More than a dozen to choose from are searched.",
             Row("A few, with icons", "", Picker("Box", "", new("Box", "box"), new("Sphere", "globe"), new("Mesh", "triangle-dashed"))),
             Row("Many", "", Picker("Material 07", "40", [.. Enumerable.Range(1, 40).Select(number => new PickerOption($"Material {number:00}"))])),
@@ -106,5 +108,14 @@ internal static class ChoicesPage
         }
         Fill("Every texture");
         return new ChoiceFrame(rows) { Width = 260, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+    }
+
+    private static ChoiceWell Games()
+    {
+        (string Name, string Icon)[] choices = [("Everything", "layers"), ("Only what's selected", "box"), ("Only what's in sight", "eye")];
+        var well = new ChoiceWell([.. choices.Select(each => (each.Name, (Control?)InspectorParts.Icon(each.Icon, 15)))]) { Width = 408, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+        well.Picked += index => Events.Say($"ChoiceWell.Picked  {index}");
+        well.Accepted += () => Events.Say("ChoiceWell.Accepted");
+        return well;
     }
 }

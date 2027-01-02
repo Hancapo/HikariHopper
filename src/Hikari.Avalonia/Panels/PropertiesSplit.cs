@@ -4,7 +4,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 
-namespace HikariHopper.Views;
+namespace Hikari;
 
 /// <summary>How tall the properties are, as they were last left, in every list that shares it.</summary>
 internal sealed class PropertiesHeight(double height)
