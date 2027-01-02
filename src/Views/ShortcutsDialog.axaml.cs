@@ -131,11 +131,7 @@ public partial class ShortcutsDialog : ModalSheet
     private static Control Group(ShortcutGroup group)
     {
         var panel = new StackPanel();
-        panel.Children.Add(new TextBlock
-        {
-            Text = group.Name, Foreground = T.TextFaint, FontFamily = T.MonoFont, FontSize = 9,
-            FontWeight = FontWeight.Bold, LetterSpacing = 1.2, Margin = new Thickness(0, 0, 0, 6),
-        });
+        panel.Children.Add(new SectionHeading { Text = group.Name, Margin = new Thickness(0, 0, 0, 6) });
         foreach (ShortcutEntry entry in group.Keys)
         {
             var row = new Grid { Height = ShortcutColumns.RowHeight, ColumnDefinitions = new ColumnDefinitions("120,*"), ColumnSpacing = 12 };

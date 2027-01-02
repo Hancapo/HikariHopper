@@ -71,17 +71,7 @@ internal sealed class PartsPanel : UserControl
         // A drawable dictionary's row under the filter: one drawable of each kind shown, or all of them.
         ModeRow.Margin = new Thickness(0, 6, 0, 0);
         ModeRow.IsVisible = false;
-        ModeRow.Children.Add(new TextBlock
-        {
-            Text = "SHOW",
-            FontFamily = Hikari.Theme.MonoFont,
-            FontSize = Hikari.Theme.CapsFontSize,
-            FontWeight = FontWeight.Bold,
-            LetterSpacing = 1.2,
-            Foreground = Hikari.Theme.TextFaint,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(2, 0, 0, 0),
-        });
+        ModeRow.Children.Add(new SectionHeading { Text = "SHOW", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) });
         ModeRow.Children.Add(ModeSwitch);
         DockPanel.SetDock(buttons, Dock.Right);
         var tools = new Border
@@ -693,16 +683,7 @@ internal sealed class PartsPanel : UserControl
                 Foreground = Hikari.Theme.TextFaint,
                 VerticalAlignment = VerticalAlignment.Center,
             },
-            new TextBlock
-            {
-                Text = title.ToUpperInvariant(),
-                FontFamily = Hikari.Theme.MonoFont,
-                FontSize = Hikari.Theme.CapsFontSize,
-                FontWeight = FontWeight.Bold,
-                LetterSpacing = 1.2,
-                Foreground = Hikari.Theme.TextFaint,
-                VerticalAlignment = VerticalAlignment.Center,
-            },
+            new SectionHeading { Text = title.ToUpperInvariant(), VerticalAlignment = VerticalAlignment.Center },
         },
     };
 

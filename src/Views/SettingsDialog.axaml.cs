@@ -58,8 +58,7 @@ public partial class SettingsDialog : ModalSheet
                 await check(this);
             RefreshUpdates();
         };
-        foreach (SettingsGroupRow group in Groups)
-            group.Chosen += (_, _) => ShowGroup(group);
+        Sidebar.Chosen += ShowGroup;
         GamePaths.PathsChanged += (_, _) => RefreshGameRows();
         WireCache();
         tabs.PropertyChanged += OnTabsChanged;
@@ -82,16 +81,15 @@ public partial class SettingsDialog : ModalSheet
     }
 
     /// <summary>The rail's groups, top to bottom.</summary>
-    internal IReadOnlyList<SettingsGroupRow> Groups => [GamesGroup, DisplayGroup, GraphicsGroup, WorldGroup, StartupGroup, UpdatesGroup, CacheGroup, DebugGroup];
+    internal IReadOnlyList<SettingsGroupRow> Groups => Sidebar.Rows;
 
     /// <summary>The group shown, by its label.</summary>
-    internal string Group => Groups.First(group => group.Selected).Label;
+    internal string Group => Sidebar.Selected!.Label;
 
     /// <summary>Shows <paramref name="group"/>'s page and marks it in the rail.</summary>
     internal void ShowGroup(SettingsGroupRow group)
     {
-        foreach (SettingsGroupRow each in Groups)
-            each.Selected = each == group;
+        Sidebar.Selected = group;
         GamesPage.IsVisible = group == GamesGroup;
         DisplayPage.IsVisible = group == DisplayGroup;
         GraphicsPage.IsVisible = group == GraphicsGroup;
@@ -186,7 +184,7 @@ public partial class SettingsDialog : ModalSheet
 
     /// <summary>The installation rows, in catalogue order.</summary>
     internal IReadOnlyList<GamePathRow> Rows =>
-        [.. GameRows.Children.OfType<SettingsCard>().SelectMany(card => card.Rows.OfType<GamePathRow>())];
+        [.. GamesPage.Children.OfType<SettingsSection>().SelectMany(section => section.Rows.OfType<GamePathRow>())];
 
     protected override void OnPresented() => Refresh();
 
@@ -201,14 +199,8 @@ public partial class SettingsDialog : ModalSheet
         // A card per game, under its name.
         foreach (SupportedGame game in GameCatalog.Games)
         {
-            GameRows.Children.Add(new TextBlock
-            {
-                Text = game.Title.ToUpperInvariant(),
-                Margin = new Avalonia.Thickness(2, GameRows.Children.Count == 0 ? 2 : 22, 0, 10),
-                Classes = { "section" },
-            });
-            var card = new SettingsCard();
-            GameRows.Children.Add(card);
+            var section = new SettingsSection { Heading = game.Title.ToUpperInvariant() };
+            GamesPage.Children.Add(section);
             foreach (GameEditionInfo edition in game.Editions)
             {
                 var row = new GamePathRow
@@ -221,7 +213,7 @@ public partial class SettingsDialog : ModalSheet
                 string id = edition.Id;
                 row.PathCommitted += (_, path) => GamePaths.SetPath(id, path);
                 row.BrowseRequested += async (_, _) => await GamePaths.Browse(id);
-                card.Rows.Add(row);
+                section.Rows.Add(row);
             }
         }
         RefreshGameRows();
@@ -401,7 +393,7 @@ public partial class SettingsDialog : ModalSheet
         OverlayMemorySwitch.IsOn = DebugSettings.Memory;
         OverlayCameraSwitch.IsOn = DebugSettings.Camera;
         OverlayItems.IsEnabled = DebugSettings.Overlay;
-        OverlayItems.Opacity = DebugSettings.Overlay ? 1 : .5;
+        OverlayItems.Card.Opacity = DebugSettings.Overlay ? 1 : .5;
     }
 
     private void RefreshGraphics()

@@ -71,11 +71,7 @@ public sealed class PropertiesDialog : ModalSheet
     private static Control Section(PropertySection section)
     {
         var panel = new StackPanel();
-        panel.Children.Add(new TextBlock
-        {
-            Text = section.Heading, Foreground = T.TextFaint, FontFamily = T.MonoFont, FontSize = 9,
-            FontWeight = FontWeight.Bold, LetterSpacing = 1.2, Margin = new Thickness(0, 0, 0, 8),
-        });
+        panel.Children.Add(new SectionHeading { Text = section.Heading, Margin = new Thickness(0, 0, 0, 8) });
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("112,*") };
         for (int index = 0; index < section.Rows.Count; index++)
         {

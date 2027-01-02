@@ -134,11 +134,7 @@ public sealed class ChangelogDialog : ModalSheet
     {
         foreach (ChangelogGroup group in release.Groups)
         {
-            panel.Children.Add(new TextBlock
-            {
-                Text = group.Name.ToUpperInvariant(), Foreground = T.TextFaint, FontFamily = T.MonoFont, FontSize = 9,
-                FontWeight = FontWeight.Bold, LetterSpacing = 1.2, Margin = new Thickness(0, 6, 0, 6),
-            });
+            panel.Children.Add(new SectionHeading { Text = group.Name.ToUpperInvariant(), Margin = new Thickness(0, 6, 0, 6) });
             AddEntries(panel, group.Entries, 0);
             foreach (ChangelogGroup game in group.Games)
             {

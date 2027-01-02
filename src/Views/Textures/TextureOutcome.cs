@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Hikari;
 using Avalonia.Media.Immutable;
 using HikariHopper.Core;
 using T = Hikari.Theme;
@@ -116,11 +117,7 @@ public sealed class TextureOutcome : StackPanel
         {
             Children =
             {
-                new TextBlock
-                {
-                    Text = caption, Foreground = T.TextFaint, FontFamily = T.MonoFont, FontSize = T.CapsFontSize,
-                    FontWeight = FontWeight.Bold, LetterSpacing = 1.3, Margin = new Thickness(0, 0, 0, 6),
-                },
+                new SectionHeading { Text = caption, Margin = new Thickness(0, 0, 0, 6) },
                 new TextBlock
                 {
                     Text = count.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -178,11 +175,7 @@ public sealed class TextureOutcome : StackPanel
                 {
                     Children =
                     {
-                        new TextBlock
-                        {
-                            Text = caption, Foreground = T.TextFaint, FontFamily = T.MonoFont, FontSize = T.CapsFontSize,
-                            FontWeight = FontWeight.Bold, LetterSpacing = 1.3, Margin = new Thickness(0, 0, 0, 6),
-                        },
+                        new SectionHeading { Text = caption, Margin = new Thickness(0, 0, 0, 6) },
                         Value,
                         memory,
                     },
