@@ -61,6 +61,17 @@ public sealed partial class MapEditingTests
         Assert.Equal(before.Keys.Order(), Contents(mod).Keys.Order());
         Assert.All(before, pair => Assert.Equal(pair.Value, Contents(mod)[pair.Key]));
 
+        // A copy of the game's saved into it is for its edition; one over a file, for that file's; elsewhere, as it is.
+        byte[] game = new Ytd(was).Write();
+        foreach ((string file, GameTarget target) in new[] { (Path.Combine(made, "new.ytd"), other), (Path.Combine(made, "signs.ytd"), other), (Path.Combine(mod, "signs.ytd"), was) })
+        {
+            MapEdits.WriteFile(file, game);
+            Assert.Equal(target, Ytd.Read(File.ReadAllBytes(file)).Target);
+        }
+        MapEdits.WriteFile(Path.Combine(made, "new.ytd"), new Ytd(other).Write());
+        Assert.Equal(other, Ytd.Read(File.ReadAllBytes(Path.Combine(made, "new.ytd"))).Target);
+        File.Delete(Path.Combine(made, "new.ytd"));
+
         // And back, beside them: what can't be read is left out, and said.
         FileOf(made, "broken.ydr", "FXAP and more than a header"u8.ToArray());
         converting = world.ConvertProject();

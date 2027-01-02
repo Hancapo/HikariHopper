@@ -11,7 +11,7 @@ namespace HikariHopper.ViewModels;
 public sealed partial class TextureViewerViewModel
 {
     /// <summary>Writes bytes to a loose file atomically (Python <c>atomic_write_bytes</c>); replaceable by tests.</summary>
-    internal Action<string, byte[]> WriteFile { get; set; } = (path, data) => AtomicFile.Write(path, data);
+    internal Action<string, byte[]> WriteFile { get; set; } = MapEdits.WriteFile;
 
     /// <summary>
     /// Writes one texture of an extract to a DDS file in a folder: through the library's export, so each keeps its

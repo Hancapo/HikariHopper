@@ -572,7 +572,7 @@ public sealed partial class ExplorerViewModel
                 ViewerSaving(false);
                 FileSaved(new EntryCreationTarget(ArchivePath: target.RootPath), success, name);
             });
-        return new SaveTarget(bytes => CommonFury.IO.AtomicFile.Write(source, bytes),
+        return new SaveTarget(bytes => MapEdits.WriteFile(source, bytes),
             Finished: success => FileSaved(new EntryCreationTarget(Directory: Path.GetDirectoryName(source)), success, name));
     }
 

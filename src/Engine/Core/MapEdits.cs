@@ -195,7 +195,8 @@ internal sealed class MapEdits
     /// <summary>What a map without a name of its own is called.</summary>
     internal const string DefaultName = "new_map";
 
-    private static readonly Dictionary<string, MapEdits> Shared = new(StringComparer.OrdinalIgnoreCase);
+    // Looked through as files are saved too, on other threads.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, MapEdits> Shared = new(StringComparer.OrdinalIgnoreCase);
 
     internal MapEdits(GameEditionInfo edition)
     {
@@ -258,6 +259,20 @@ internal sealed class MapEdits
         string name = ProjectFile.LeafOf(source), file = Path.Combine(project.FolderOf(known), name);
         bool taken = File.Exists(file) || project.Files.Any(own => own.Kind == known && string.Equals(project.MapName(own), Path.GetFileNameWithoutExtension(name), StringComparison.OrdinalIgnoreCase));
         return new ProjectCopy(project, new ProjectFile(source, known), file, taken ? $"{project.Name} already has one of that name" : null);
+    }
+
+    /// <summary>
+    /// Writes a texture dictionary or a model where it's saved. In a project it's made for the edition of the file it takes
+    /// the place of, or of the project for a new one: a copy of the game's can be from the other.
+    /// </summary>
+    /// <exception cref="IOException">It can't be written.</exception>
+    public static void WriteFile(string path, byte[] data)
+    {
+        if (All.FirstOrDefault(edits => edits.Project?.Has(path) == true) is { Project: { } project } edits && edits.Edition.Game.Module.MapFormat(edits.Edition) is { } format
+            && format.Converts(Path.GetExtension(path).ToLowerInvariant())
+            && ((File.Exists(path) ? format.EditionOf(path) : null) ?? project.EditionIn(edits.Edition)) is var edition)
+            data = format.Convert(Path.GetFileName(path), data, edition) ?? data;
+        CommonFury.IO.AtomicFile.Write(path, data);
     }
 
     /// <summary>The project's files changed in tabs of their own and not saved, and the game's it's to have a copy of.</summary>

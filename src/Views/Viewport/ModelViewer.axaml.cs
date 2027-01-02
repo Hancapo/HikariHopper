@@ -1067,7 +1067,7 @@ public partial class ModelViewer : UserControl
     // Saves the drawable as a loose file, which it is from then on: Save saves there, and the title says so.
     private bool SaveToFile(string destination, string said)
     {
-        var target = new SaveTarget(bytes => CommonFury.IO.AtomicFile.Write(destination, bytes));
+        var target = new SaveTarget(bytes => Core.MapEdits.WriteFile(destination, bytes));
         return SaveTo(target, said, () =>
         {
             saveTarget = target;
