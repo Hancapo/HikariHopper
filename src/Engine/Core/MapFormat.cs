@@ -33,8 +33,14 @@ internal abstract class MapFormat
     /// <summary>What a map says of itself as it now is; null where its file doesn't say anything.</summary>
     public virtual MapSheet? Describe(EditedMap map) => null;
 
+    /// <summary>The edition of the game a mod's file is made for; null when it doesn't say, or is the same for all.</summary>
+    /// <exception cref="IOException">It can't be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">It can't be read.</exception>
+    public virtual GameEditionInfo? EditionOf(string file) => null;
+
     /// <summary>
-    /// The file of a map as it now is. One opened from a file keeps everything in it but what was changed.
+    /// The file of a map as it now is. One opened from a file keeps everything in it but what was changed, and the edition
+    /// of the game it's for; any other is for this one.
     /// </summary>
     /// <exception cref="InvalidDataException">Something in it can't be written.</exception>
     public abstract byte[] Write(EditedMap map);

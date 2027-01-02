@@ -102,6 +102,9 @@ internal sealed class EditedMap
     /// <summary>What it was opened from, as it was then; null for a new one.</summary>
     public byte[]? Data { get; internal init; }
 
+    /// <summary>Whether it was opened from a file of the user's: one of the game's isn't, nor a new one, once saved either.</summary>
+    public bool FromFile { get; internal init; }
+
     /// <summary>Whether it's kept out of the world for now, as if it weren't open; changing it shows it.</summary>
     public bool Hidden { get; internal set; }
 
@@ -608,6 +611,7 @@ internal sealed class MapEdits
             Data = data,
             Game = game,
             File = file,
+            FromFile = file is not null,
             Entities = Math.Max(contents.Count, here?.Count ?? 0),
             KeepsOrder = game is not null && index.Lod.StandsIn(hash),
             // The world has those of the game's own.

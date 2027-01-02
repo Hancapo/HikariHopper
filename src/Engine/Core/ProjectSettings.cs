@@ -43,11 +43,14 @@ internal sealed record ProjectSettings
     /// <summary>What an edition of a game is called here: "gta5-enhanced".</summary>
     public static string KeyOf(GameEditionInfo edition) => edition.Id == edition.Game.Id ? edition.Id : $"{edition.Game.Id}-{edition.Id}";
 
-    /// <summary>Whether a project for <paramref name="game"/> can be opened in an edition.</summary>
-    public static bool IsFor(string? game, GameEditionInfo edition) => game is null || string.Equals(game, KeyOf(edition), StringComparison.OrdinalIgnoreCase);
+    /// <summary>The edition called <paramref name="game"/> here (<see cref="KeyOf"/>); null for none this version knows.</summary>
+    public static GameEditionInfo? EditionOf(string? game) => GameCatalog.Editions.FirstOrDefault(edition => string.Equals(KeyOf(edition), game, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether a project for <paramref name="game"/> can be opened in an edition: in any of its game's, which show each other's files.</summary>
+    public static bool IsFor(string? game, GameEditionInfo edition) => game is null || EditionOf(game)?.Game.Id == edition.Game.Id;
 
     /// <summary>What a game is called to the user, by its name here.</summary>
-    public static string NameOf(string game) => GameCatalog.Editions.FirstOrDefault(edition => string.Equals(KeyOf(edition), game, StringComparison.OrdinalIgnoreCase))?.ShortName ?? game;
+    public static string NameOf(string game) => EditionOf(game)?.ShortName ?? game;
 
     /// <summary>Reads a project's file.</summary>
     /// <exception cref="InvalidDataException">It isn't one, or a later version of HikariHopper made it.</exception>
