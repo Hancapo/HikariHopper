@@ -27,7 +27,7 @@ internal abstract class DetailProperties : UserControl
     {
         ClipToBounds = true;
         AutomationProperties.SetName(this, about);
-        Copy = new ChromeToolButton { Width = 24, Height = 24, Bordered = false, InWell = true, CornerRadius = Hikari.Theme.InnerCorner, IconKind = "copy", IconSize = 13, IconThickness = 1.5, Focusable = false };
+        Copy = new ChromeToolButton { Width = 24, Height = Hikari.Theme.SmallButtonHeight, Bordered = false, InWell = true, CornerRadius = Hikari.Theme.InnerCorner, IconKind = "copy", IconSize = 13, IconThickness = 1.5, Focusable = false };
         ThemedToolTip.Set(Copy, "Copy name");
         AutomationProperties.SetName(Copy, "Copy name");
         Copy.Click += (_, _) => CopyRequested?.Invoke();

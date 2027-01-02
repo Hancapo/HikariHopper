@@ -36,8 +36,8 @@
       <StackPanel Name="EmptyState" Spacing="12">
         <TextBlock Name="EmptyText" HorizontalAlignment="Center" IsHitTestVisible="False" Foreground="{x:Static h:Theme.TextDim}"
                    FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.FontSize}" />
-        <h:ChromeToolButton Name="OpenGameButton" HorizontalAlignment="Center" Width="190" Height="32" Primary="True"
-                            Text="OPEN CONFIGURED GAME" Click="OnOpenConfiguredGame" />
+        <h:ChromeToolButton Name="OpenGameButton" HorizontalAlignment="Center" Width="190" Height="{x:Static h:Theme.DialogButtonHeight}" Primary="True"
+                            Text="Open configured game" Click="OnOpenConfiguredGame" />
       </StackPanel>
       </v:QtCenteredPanel>
 

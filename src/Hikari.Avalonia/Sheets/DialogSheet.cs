@@ -19,7 +19,7 @@ namespace Hikari;
 public class DialogSheet : ModalSheet
 {
     /// <summary>A button's size: a longer name has a width of its own.</summary>
-    public const double ButtonWidth = 88, ButtonHeight = 28;
+    public const double ButtonWidth = 88;
 
     private readonly StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
     private readonly Fitted body = new();
@@ -38,7 +38,7 @@ public class DialogSheet : ModalSheet
                 if (double.IsNaN(button.Width))
                     button.Width = ButtonWidth;
                 if (double.IsNaN(button.Height))
-                    button.Height = ButtonHeight;
+                    button.Height = Hikari.Theme.DialogButtonHeight;
             }
         };
         Footer = buttons;

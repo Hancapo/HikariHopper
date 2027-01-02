@@ -77,14 +77,14 @@ internal sealed class ObjectShelf : Border
         Search = new FlatTextField
         {
             Width = SideWidth,
-            Height = 28,
+            Height = Hikari.Theme.ButtonHeight,
             HorizontalAlignment = HorizontalAlignment.Left,
             LeadingIcon = "search",
             PlaceholderText = "Search objects",
             TrailingSpace = 14,
         };
         AutomationProperties.SetName(Search, "Search objects and categories");
-        forget = new ChromeToolButton { IconKind = "close", IconSize = 11, Bordered = false, Width = 20, Height = 20, IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
+        forget = new ChromeToolButton { IconKind = "close", IconSize = 11, Bordered = false, Width = 20, Height = Hikari.Theme.SmallButtonHeight, IsVisible = false, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(forget, "Clear search");
         forget.Click += (_, _) => Search.Text = "";
         count = new TextBlock
@@ -97,7 +97,7 @@ internal sealed class ObjectShelf : Border
         };
         placeIn = new ChromeToolButton
         {
-            Height = 24,
+            Height = Hikari.Theme.ButtonHeight,
             Raised = true,
             CornerRadius = Hikari.Theme.ControlCorner,
             IsVisible = false,
@@ -140,7 +140,7 @@ internal sealed class ObjectShelf : Border
             FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, Foreground = Hikari.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(8, 0, 0, 0),
         };
-        clear = new ChromeToolButton { Text = "Clear", Bordered = false, Width = 44, Height = 24, CornerRadius = Hikari.Theme.ControlCorner, Foreground = ObjectFilterButton.Ink, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
+        clear = new ChromeToolButton { Text = "Clear", Bordered = false, Width = 44, Height = Hikari.Theme.SmallButtonHeight, CornerRadius = Hikari.Theme.InnerCorner, Foreground = ObjectFilterButton.Ink, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
         AutomationProperties.SetName(clear, "Clear filters");
         clear.Click += (_, _) => Filters.Clear();
         DockPanel.SetDock(place, Dock.Right);
@@ -186,7 +186,7 @@ internal sealed class ObjectShelf : Border
             Foreground = Hikari.Theme.TextDim,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        unfilter = new ChromeToolButton { Text = "Clear filters", Width = 96, Height = 26, Raised = true, CornerRadius = Hikari.Theme.ControlCorner, HorizontalAlignment = HorizontalAlignment.Center };
+        unfilter = new ChromeToolButton { Text = "Clear filters", Width = 96, Height = Hikari.Theme.ButtonHeight, Raised = true, CornerRadius = Hikari.Theme.ControlCorner, HorizontalAlignment = HorizontalAlignment.Center };
         unfilter.Click += (_, _) => Filters.Clear();
         nothing = new StackPanel { Spacing = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 30), IsVisible = false, Children = { none, unfilter } };
         Child = new DockPanel { Children = { top, Folders, divider, new Panel { Children = { scroller, nothing } } } };

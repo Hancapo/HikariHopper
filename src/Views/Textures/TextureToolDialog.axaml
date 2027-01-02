@@ -13,8 +13,8 @@
               <StackPanel Orientation="Horizontal" Spacing="6"
                           IsVisible="{TemplateBinding Footer, Converter={x:Static ObjectConverters.IsNull}}"
                           HorizontalAlignment="Right" VerticalAlignment="Center">
-                <h:ChromeToolButton Name="PART_CancelButton" Width="88" Height="28" Raised="True" Text="Cancel" />
-                <h:ChromeToolButton Name="PART_ApplyButton" Width="88" Height="28" Primary="True"
+                <h:ChromeToolButton Name="PART_CancelButton" Width="88" Height="{x:Static h:Theme.DialogButtonHeight}" Raised="True" Text="Cancel" />
+                <h:ChromeToolButton Name="PART_ApplyButton" Width="88" Height="{x:Static h:Theme.DialogButtonHeight}" Primary="True"
                                     Text="{TemplateBinding ApplyLabel}" />
               </StackPanel>
             </Panel>

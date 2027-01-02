@@ -8,10 +8,10 @@
     <h:ChromeToolButton Name="ConfirmButton" Primary="True" Text="Create" />
   </h:DialogSheet.Buttons>
   <StackPanel Spacing="8">
-    <h:FlatTextField Name="NameField" Height="28" AutomationProperties.Name="Entry name" />
+    <h:FlatTextField Name="NameField" Height="{x:Static h:Theme.ButtonHeight}" AutomationProperties.Name="Entry name" />
     <TextBlock Name="NameErrorText" TextWrapping="Wrap" Foreground="{x:Static h:Theme.Error}"
                FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.FontSize}" />
-    <Border Name="SourceBox" Height="28" Padding="10,0" Background="{x:Static h:Theme.InsetBg}"
+    <Border Name="SourceBox" Height="{x:Static h:Theme.ButtonHeight}" Padding="10,0" Background="{x:Static h:Theme.InsetBg}"
             BorderBrush="{x:Static h:Theme.BorderHard}" BorderThickness="1" CornerRadius="{x:Static h:Theme.ControlCorner}">
       <DockPanel>
         <h:LucideIcon Name="SourceIcon" DockPanel.Dock="Left" Width="14" Height="14" Weight="1.6" Margin="0,0,8,0" VerticalAlignment="Center" />

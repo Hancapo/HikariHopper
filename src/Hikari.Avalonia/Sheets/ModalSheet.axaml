@@ -18,7 +18,7 @@
                          FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.SmallFontSize}"
                          HorizontalAlignment="Left" VerticalAlignment="Center"
                          IsVisible="{TemplateBinding Footer, Converter={x:Static ObjectConverters.IsNull}}" />
-              <h:ChromeToolButton Name="PART_CloseButton" Width="88" Height="28"
+              <h:ChromeToolButton Name="PART_CloseButton" Width="88" Height="{x:Static h:Theme.DialogButtonHeight}"
                                   HorizontalAlignment="Right" VerticalAlignment="Center"
                                   Raised="True" Text="Close"
                                   IsVisible="{TemplateBinding Footer, Converter={x:Static ObjectConverters.IsNull}}" />

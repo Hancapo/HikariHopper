@@ -175,6 +175,15 @@ public static class Theme
     public static readonly BoxShadows SheetShadow = BoxShadows.Parse("0 16 44 -14 #80080812, 0 2 6 -2 #40080812");
     public const double SheetHeaderHeight = 40;
 
+    /// <summary>A button of a dialog's footer or of Settings, or the one thing an empty page offers.</summary>
+    public const double DialogButtonHeight = 28;
+
+    /// <summary>A button in a panel or beside a field, and the field: as tall as a row.</summary>
+    public const double ButtonHeight = 26;
+
+    /// <summary>A button inside a row, a field or a heading.</summary>
+    public const double SmallButtonHeight = 20;
+
     /// <summary>A dialog's footer, with its buttons: the sheets' and the confirmation and tool dialogs'.</summary>
     public const double DialogFooterHeight = 48;
 

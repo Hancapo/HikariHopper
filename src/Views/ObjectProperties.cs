@@ -136,7 +136,7 @@ internal sealed class ObjectProperties : Border
             ValuesEdited?.Invoke(values => values with { Flags = number & ~known.Kept | values.Flags & known.Kept }));
         FlagsValue.TrailingSpace = 18;
         ChromeToolButton copyFlags = Button("Copy", () => _ = Infrastructure.AppServices.Clipboard.SetTextAsync(FlagsValue.Text ?? ""));
-        (copyFlags.Width, copyFlags.Height) = (22, 22);
+        (copyFlags.Width, copyFlags.Height) = (22, Hikari.Theme.SmallButtonHeight);
         Panel copyMark = With(copyFlags, "copy");
         ((LucideIcon)copyMark.Children[1]).Width = ((LucideIcon)copyMark.Children[1]).Height = 13;
         (copyMark.HorizontalAlignment, copyMark.VerticalAlignment, copyMark.Margin) = (HorizontalAlignment.Right, VerticalAlignment.Center, new Thickness(0, 0, 2, 0));

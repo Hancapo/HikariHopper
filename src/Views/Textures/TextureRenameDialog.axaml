@@ -7,7 +7,7 @@
   <!-- Renames the selected texture: the field holds its name, so there is no header to say it again. What is wrong
        with a name shows under the field while it is typed. -->
   <h:QtColumnLayout Margin="16" Spacing="8">
-    <h:FlatTextField Name="NameField" Height="28" MaxLength="255" AutomationProperties.Name="Texture name" />
+    <h:FlatTextField Name="NameField" Height="{x:Static h:Theme.ButtonHeight}" MaxLength="255" AutomationProperties.Name="Texture name" />
     <Panel Name="ErrorHost" IsVisible="False" />
   </h:QtColumnLayout>
 </v:TextureToolDialog>

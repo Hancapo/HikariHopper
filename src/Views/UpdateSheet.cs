@@ -76,7 +76,7 @@ public sealed class UpdateSheet : ModalSheet
         string detail = $"{released}{Megabytes(size)} download";
         Detail = note ?? detail;
         Content = Available(version, next, detail);
-        var update = new ChromeToolButton { Width = 150, Height = 28, Primary = true, Text = "Update and restart" };
+        var update = new ChromeToolButton { Width = 150, Height = T.DialogButtonHeight, Primary = true, Text = "Update and restart" };
         update.Click += (_, _) => UpdateRequested?.Invoke(this, EventArgs.Empty);
         var later = Button("Later", raised: true);
         later.Click += (_, _) => Close();
@@ -191,7 +191,7 @@ public sealed class UpdateSheet : ModalSheet
     }
 
     private static ChromeToolButton Button(string text, bool raised) =>
-        new() { Height = 28, Width = raised ? 88 : 128, Raised = raised, Bordered = raised, Text = text };
+        new() { Height = T.DialogButtonHeight, Width = raised ? 88 : 128, Raised = raised, Bordered = raised, Text = text };
 
     private static Border Chip(string text, IBrush ink) => new()
     {

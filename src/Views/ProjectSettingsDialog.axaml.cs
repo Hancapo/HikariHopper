@@ -127,7 +127,7 @@ public partial class ProjectSettingsDialog : DialogSheet
                 FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, Foreground = Hikari.Theme.TextFaint, Margin = new Thickness(12, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center,
             };
             var icon = new LucideIcon { IconName = "link", Width = 13, Height = 13, Weight = 1.6, Stroke = Hikari.Theme.TextDim, Margin = new Thickness(9, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center };
-            var gone = new ChromeToolButton { Width = 24, Height = 24, Bordered = false, IconKind = "close", IconSize = 10, IconThickness = 1.4, CornerRadius = Hikari.Theme.InnerCorner, VerticalAlignment = VerticalAlignment.Center };
+            var gone = new ChromeToolButton { Width = 24, Height = Hikari.Theme.SmallButtonHeight, Bordered = false, IconKind = "close", IconSize = 10, IconThickness = 1.4, CornerRadius = Hikari.Theme.InnerCorner, VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetName(gone, $"Take {Path.GetFileName(path)} out");
             gone.Click += (_, _) => Remove(path);
             DockPanel.SetDock(icon, Dock.Left);

@@ -81,7 +81,7 @@
                        VerticalAlignment="Center" LeadingIcon="search"
                        Text="{Binding TextureSearch, Mode=TwoWay}" PlaceholderText="Search by name"
                        AutomationProperties.Name="Search textures by name" />
-      <h:ChromeToolButton Name="ClearButton" Margin="0,0,9,0" Width="22" Height="22" Bordered="False"
+      <h:ChromeToolButton Name="ClearButton" Margin="0,0,9,0" Width="22" Height="{x:Static h:Theme.SmallButtonHeight}" Bordered="False"
                           HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="False"
                           IconKind="close" IconSize="12" AutomationProperties.Name="Clear texture search" />
       <h:ChromeToolButton Name="FiltersButton" Grid.Column="1" Margin="0,0,4,0" Width="26" Height="26"
@@ -144,7 +144,7 @@
         <h:LucideIcon IconName="search" Stroke="{x:Static h:Theme.TextFaint}" Width="22" Height="22" HorizontalAlignment="Center" />
         <TextBlock Name="NoResultsTitle" Text="No matching textures" Foreground="{x:Static h:Theme.Text}" HorizontalAlignment="Center" />
         <TextBlock Name="NoResultsHint" Foreground="{x:Static h:Theme.TextDim}" />
-        <h:ChromeToolButton Name="ClearEmptySearch" Text="Clear search" Width="108" Height="28" HorizontalAlignment="Center" />
+        <h:ChromeToolButton Name="ClearEmptySearch" Text="Clear search" Width="108" Height="{x:Static h:Theme.ButtonHeight}" HorizontalAlignment="Center" />
       </StackPanel>
     </Panel>
   </DockPanel>

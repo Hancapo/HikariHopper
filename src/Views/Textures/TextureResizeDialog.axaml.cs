@@ -63,7 +63,7 @@ public partial class TextureResizeDialog : TextureToolDialog
             };
         foreach (ChromeToolButton quick in new[] { QuarterButton, HalfButton, DoubleButton, SnapButton })
         {
-            quick.Height = 22;
+            quick.Height = Hikari.Theme.SmallButtonHeight;
             quick.CornerRadius = Hikari.Theme.InnerCorner;
         }
         ThemedToolTip.Set(LockButton, "Lock aspect ratio");

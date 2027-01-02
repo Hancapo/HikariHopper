@@ -27,11 +27,11 @@
       </StackPanel>
     </Border>
     <StackPanel Margin="0,22,0,0" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-      <h:ChromeToolButton Name="GitHubButton" Width="104" Height="28" Raised="True" Text="GitHub"
+      <h:ChromeToolButton Name="GitHubButton" Width="104" Height="{x:Static h:Theme.DialogButtonHeight}" Raised="True" Text="GitHub"
                           AutomationProperties.Name="Open HikariHopper on GitHub" />
-      <h:ChromeToolButton Name="ChangelogButton" Width="104" Height="28" Raised="True" Text="Changelog"
+      <h:ChromeToolButton Name="ChangelogButton" Width="104" Height="{x:Static h:Theme.DialogButtonHeight}" Raised="True" Text="Changelog"
                           AutomationProperties.Name="Open the changelog" />
-      <h:ChromeToolButton Name="LicencesButton" Width="104" Height="28" Raised="True" Text="Licences"
+      <h:ChromeToolButton Name="LicencesButton" Width="104" Height="{x:Static h:Theme.DialogButtonHeight}" Raised="True" Text="Licences"
                           AutomationProperties.Name="Open the third-party notices" />
     </StackPanel>
   </StackPanel>

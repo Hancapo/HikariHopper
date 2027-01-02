@@ -109,7 +109,7 @@ internal static class InspectorParts
 
     internal static ChromeToolButton Button(string tip, Action click)
     {
-        var button = new ChromeToolButton { Width = 28, Height = 28, Bordered = false, CornerRadius = Hikari.Theme.ControlCorner };
+        var button = new ChromeToolButton { Width = Hikari.Theme.ButtonHeight, Height = Hikari.Theme.ButtonHeight, Bordered = false, CornerRadius = Hikari.Theme.ControlCorner };
         ThemedToolTip.Set(button, tip);
         AutomationProperties.SetName(button, tip);
         button.Click += (_, _) => click();

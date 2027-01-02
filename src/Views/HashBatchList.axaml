@@ -31,7 +31,7 @@
                   <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"
                              FontFamily="{x:Static h:Theme.MonoFont}" Foreground="{x:Static h:Theme.TextRow}" />
                   <Panel Grid.Column="1" Margin="4,0,0,0" IsVisible="{Binding HasMore}">
-                    <h:ChromeToolButton Bordered="False" Height="20" MinWidth="40" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                    <h:ChromeToolButton Bordered="False" Height="{x:Static h:Theme.SmallButtonHeight}" MinWidth="40" HorizontalAlignment="Stretch" VerticalAlignment="Center"
                                         Click="ToggleMore" CornerRadius="{x:Static h:Theme.InnerCorner}"
                                         AutomationProperties.Name="{Binding Hash, StringFormat='Other names of {0}'}" />
                     <StackPanel Orientation="Horizontal" Spacing="3" Margin="6,0" HorizontalAlignment="Center" IsHitTestVisible="False">
@@ -51,7 +51,7 @@
                 <h:ChromeIcon Classes="action" Grid.Column="3" Margin="0,0,29,0" Kind="copy" Width="13" Height="13" Thickness="1.5"
                               VerticalAlignment="Center" IsHitTestVisible="False" />
               </Grid>
-              <h:ChromeToolButton Classes="action" Bordered="False" IconKind="close" IconSize="12" Width="24" Height="24" Margin="0,0,6,0"
+              <h:ChromeToolButton Classes="action" Bordered="False" IconKind="close" IconSize="12" Width="24" Height="{x:Static h:Theme.SmallButtonHeight}" Margin="0,0,6,0"
                                   HorizontalAlignment="Right" Click="RemoveRow" AutomationProperties.Name="Remove hash" />
             </Panel>
           </DataTemplate>
@@ -69,7 +69,7 @@
                            Foreground="{x:Static h:Theme.TextDim}" />
                 <h:ChromeIcon Classes="action" Grid.Column="3" Margin="0,0,29,0" Kind="copy" Width="13" Height="13" Thickness="1.5" VerticalAlignment="Center" />
               </Grid>
-              <h:ChromeToolButton Classes="action" Bordered="False" IconKind="close" IconSize="12" Width="24" Height="24" Margin="0,0,6,0"
+              <h:ChromeToolButton Classes="action" Bordered="False" IconKind="close" IconSize="12" Width="24" Height="{x:Static h:Theme.SmallButtonHeight}" Margin="0,0,6,0"
                                   HorizontalAlignment="Right" Click="RemoveRow" AutomationProperties.Name="Discard name" />
             </Panel>
           </DataTemplate>

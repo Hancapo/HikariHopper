@@ -19,12 +19,12 @@
     <Border Classes="rule" />
     <v:QtGrid ColumnDefinitions="112,12,*" RowDefinitions="Auto,Auto">
       <TextBlock Name="ModeLabel" Classes="label" Margin="0,0,0,8" Text="Paste as" />
-      <h:SegmentedSwitch Name="ModeSwitch" Grid.Column="2" Margin="0,0,0,8" Height="28" HorizontalAlignment="Left"
+      <h:SegmentedSwitch Name="ModeSwitch" Grid.Column="2" Margin="0,0,0,8" Height="{x:Static h:Theme.ButtonHeight}" HorizontalAlignment="Left"
                          AutomationProperties.Name="Paste as" />
       <TextBlock Name="NameLabel" Classes="label" Grid.Row="1" Text="Name" />
-      <h:FlatTextField Name="NameField" Grid.Row="1" Grid.Column="2" Height="28" MaxLength="255"
+      <h:FlatTextField Name="NameField" Grid.Row="1" Grid.Column="2" Height="{x:Static h:Theme.ButtonHeight}" MaxLength="255"
                        AutomationProperties.Name="New texture name" />
-      <TextBlock Name="TargetText" Grid.Row="1" Grid.Column="2" Height="28" Padding="0,6,0,0" IsVisible="False"
+      <TextBlock Name="TargetText" Grid.Row="1" Grid.Column="2" Height="{x:Static h:Theme.ButtonHeight}" Padding="0,5,0,0" IsVisible="False"
                  Foreground="{x:Static h:Theme.TextRow}" TextTrimming="CharacterEllipsis"
                  FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.FontSize}" />
     </v:QtGrid>
