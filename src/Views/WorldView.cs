@@ -88,9 +88,11 @@ internal sealed partial class WorldView : UserControl
         Viewport = new ViewportHost { FreeCamera = true, World = true, PerformanceOverlayLeft = mapsTab.Width + Hikari.Theme.ToolStripInset };
         // Settings and the other sheets open over it in a pane of their own, so it keeps drawing under them.
         ModalOverlay.SetKeepsDrawing(Viewport, true);
+        Viewport.Streaming = renderer => Stream(renderer, betweenFrames: true);
+        Viewport.StreamRoom = () => streamer?.Room ?? 0;
         Viewport.Drawing += (renderer, seconds) =>
         {
-            streamer?.Update(renderer, seconds, bridge?.WorldHours ?? Rendering.DayCycle.DefaultHours);
+            Stream(renderer, betweenFrames: false);
             CarryAlong(renderer);
             DrawGizmo(renderer);
             DrawDial(renderer, seconds);
@@ -1013,9 +1015,22 @@ internal sealed partial class WorldView : UserControl
         if (index is not null)
             ShowMapGroups(index);
         if (index is not null)
-            streamer = new WorldStreamer(index, WorldStreamer.ResidenceFor(Rendering.GpuDevice.Made?.Adapter.LocalMemoryBudget() ?? 0)) { Weather = bridge?.WorldWeather };
+            streamer = new WorldStreamer(index, WorldStreamer.ResidenceFor(Rendering.GpuDevice.Made?.Adapter.LocalMemoryBudget() ?? 0)) { Weather = bridge?.WorldWeather, Progressed = Viewport.RequestStreaming };
         ShowMapsOf(index is null ? null : bridge?.Maps);
     }
+
+    // The world's streaming, with each frame and between them; whether it can go on at once. Its time is its own: as much
+    // as has gone by since it was last here, or little after a pause.
+    private bool Stream(Rendering.ViewportRenderer renderer, bool betweenFrames)
+    {
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        float seconds = streamedAt == 0 ? 0 : (float)Math.Min(System.Diagnostics.Stopwatch.GetElapsedTime(streamedAt, now).TotalSeconds, .25);
+        streamedAt = now;
+        streamer?.Update(renderer, seconds, bridge?.WorldHours ?? Rendering.DayCycle.DefaultHours, betweenFrames ? ViewportHost.StreamStep : 0);
+        return streamer?.CanGoOn == true;
+    }
+
+    private long streamedAt;
 
     /// <summary>Whether something the main window draws covers the viewport now: a dialog, a menu, the loading cover.</summary>
     internal bool Covered => aside || top is not null && (ModalOverlay.IsDrawnIn(top) || Hikari.RetroMenu.AnyOpenOver(top)) || bridge?.GameLoading == true;

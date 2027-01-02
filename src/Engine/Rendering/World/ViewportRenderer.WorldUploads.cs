@@ -160,6 +160,9 @@ internal sealed unsafe partial class ViewportRenderer
         }
     }
 
+    /// <summary>Has the GPU do what has been written so far, rather than with the next frame.</summary>
+    internal void FlushWorldUploads() => queue.Submit();
+
     // All of it up: its materials and surfaces, and it's drawn from now on.
     private void FinishWorldUpload(PendingWorldUpload pending)
     {

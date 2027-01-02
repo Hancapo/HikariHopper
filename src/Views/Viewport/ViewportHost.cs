@@ -47,6 +47,10 @@ internal sealed partial class ViewportHost : NativeControlHost
 
     // Whether a vertical blank went by while a frame was drawn.
     private volatile bool blankWhileDrawing;
+
+    // Whether a frame is asked for and not drawn yet: its paint comes after every other message, so what streams between
+    // frames would go on in front of it.
+    private volatile bool frameDue;
     private bool stopped;
     private bool dragging;
     private int mouseX;
@@ -745,10 +749,15 @@ internal sealed partial class ViewportHost : NativeControlHost
         if (drawing)
         {
             blankWhileDrawing = true;
-            return;
+            // Unless it ended just now, having looked before this was told: the blank would be lost, and its frame with it.
+            if (drawing)
+                return;
         }
         if (!chained || ChainLapsed(Volatile.Read(ref chainedAt), Stopwatch.GetTimestamp()))
+        {
+            frameDue = true;
             InvalidateRect(hwnd, 0, 0);
+        }
     }
 
     /// <summary>
@@ -775,7 +784,7 @@ internal sealed partial class ViewportHost : NativeControlHost
         if (Thread.CurrentThread.Priority != ThreadPriority.AboveNormal)
             Thread.CurrentThread.Priority = ThreadPriority.AboveNormal;
         long start = Stopwatch.GetTimestamp();
-        blankWhileDrawing = false;
+        blankWhileDrawing = frameDue = false;
         drawing = true;
         bool drew = false, waits = false, chains = Chains;
         try
@@ -852,7 +861,72 @@ internal sealed partial class ViewportHost : NativeControlHost
             pacer!.Restart();
         if (chained)
             AskForNext();
+        else if (drew)
+            RequestStreaming();
     }
+
+    /// <summary>
+    /// Brings in more of what's drawn, in the time a frame leaves before the next; whether there's more of it now. Given
+    /// <see cref="StreamStep"/> at a time, so input is answered in between.
+    /// </summary>
+    public Func<ViewportRenderer, bool>? Streaming { get; set; }
+
+    /// <summary>What <see cref="Streaming"/> takes at a time, in seconds, more or less.</summary>
+    internal const double StreamStep = .0015;
+
+    /// <summary>What has to be left before the next frame for the next step to begin, in seconds: a frame that waited for it would go out late.</summary>
+    public Func<double>? StreamRoom { get; set; }
+
+    private int streamingAsked;
+
+    /// <summary>There's more to bring in: done at once, if the next frame is far enough away. From any thread.</summary>
+    public void RequestStreaming()
+    {
+        if (Streaming is not null && !stopped && Interlocked.Exchange(ref streamingAsked, 1) == 0 && !PostMessageW(hwnd, StreamMessage, 0, 0))
+            Volatile.Write(ref streamingAsked, 0);
+    }
+
+    // A step of what comes in, then another while there's time and more to do. Frames drawn one after another leave
+    // none: they bring in their part themselves.
+    private void StreamBetweenFrames()
+    {
+        Volatile.Write(ref streamingAsked, 0);
+        if (stopped || drawing || frameDue || chained || Chains || renderer is not { } drawn || pacer is not { } paced || lastFrame == 0 || !IsEffectivelyVisible
+            || paced.Left < (StreamRoom?.Invoke() ?? 0))
+            return;
+        // Nothing of this draws a frame: a paint that arrives meanwhile would, in the middle of it.
+        drawing = true;
+        bool more = false;
+        try
+        {
+            more = Streaming?.Invoke(drawn) == true;
+        }
+        catch (Exception error) when (Rendering.GpuDevice.IsFailure(error))
+        {
+            Fail(error);
+        }
+        finally
+        {
+            drawing = false;
+        }
+        // A tick that came during it asked for no frame.
+        if (blankWhileDrawing)
+        {
+            blankWhileDrawing = false;
+            // Much later than the tick, the frame counts as one out of turn: the next would follow it at once otherwise.
+            if (paced.CurrentLimit > 0 && paced.Left < paced.Target * .75)
+                paced.Restart();
+            frameDue = true;
+            InvalidateRect(hwnd, 0, 0);
+        }
+        // From another thread, so that input waiting for this one comes first.
+        else if (more)
+            ThreadPool.UnsafeQueueUserWorkItem(static host => host.RequestStreaming(), this, preferLocal: false);
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PostMessageW(nint window, uint message, nint wParam, nint lParam);
 
     // Asks for the next frame as one ends. Windows gives a window its timers only when nothing is to be painted, so
     // frames asking for the next one after another left the app's timers (tooltips opening, among others) never
@@ -1069,6 +1143,8 @@ internal sealed partial class ViewportHost : NativeControlHost
     }
 
     private const uint Paint = 0x000F;
+    // The app's own, to this window: more may be brought in before the next frame.
+    private const uint StreamMessage = 0x8000 + 0x48;
     private const uint MouseMove = 0x0200;
     private const uint LeftDown = 0x0201;
     private const uint LeftUp = 0x0202;
@@ -1090,6 +1166,11 @@ internal sealed partial class ViewportHost : NativeControlHost
     /// <summary>Handles a message, or returns null to leave it to the window's own procedure.</summary>
     private nint? Handle(nint window, uint message, nuint wParam, nint lParam)
     {
+        if (message == StreamMessage)
+        {
+            StreamBetweenFrames();
+            return 0;
+        }
         if (message == Paint && renderer is not null && !stopped)
         {
             // Validated first, so a failing frame can't repaint forever. A paint arriving while a frame is drawn

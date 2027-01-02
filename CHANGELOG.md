@@ -125,6 +125,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 ### Performance
 
 - Made worlds show all their detail 2 to 3 times sooner when you go somewhere new, and keep up better when you fly fast. ([#593](https://github.com/Hancapo/HikariHopper/pull/593))
+- Made worlds load their detail about 3× sooner at the display’s refresh rate, and as soon with a frame rate limit or in the background, where it took up to 14× longer. They load between frames now, not as part of them. ([#749](https://github.com/Hancapo/HikariHopper/pull/749))
 - Made worlds draw up to 3× faster in RDR2, 1.5× in Watch Dogs and 1.3× in GTA V, by leaving out what’s hidden behind walls and hills. Streets gain the most, wide views the least. ([#595](https://github.com/Hancapo/HikariHopper/pull/595))
 - Made moving through worlds up to 2.2× faster in Watch Dogs, 1.9× in GTA V and 1.5× in RDR2, with fewer hitches while flying. ([#596](https://github.com/Hancapo/HikariHopper/pull/596))
 - Made Optimize 12× faster for textures. ([#725](https://github.com/Hancapo/HikariHopper/pull/725), [#727](https://github.com/Hancapo/HikariHopper/pull/727))

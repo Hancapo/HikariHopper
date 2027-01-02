@@ -284,4 +284,33 @@ public sealed partial class MapEditingTests
             Assert.Equal((2, 1), (world.Loads[first], world.Loads[second]));
         }
     }
+
+    [Fact]
+    public void The_world_comes_in_between_frames_however_far_apart_they_are()
+    {
+        GpuDevice gpu = TestGpu.Device();
+        lock (gpu.Gate)
+        {
+            using var renderer = new ViewportRenderer(gpu);
+            HikariHopper.Gpu.TextureView view = Target(gpu, renderer).CreateView();
+            WorldLodNode[] nodes = [.. Enumerable.Range(0, 40).Select(i => new WorldLodNode(new WorldEntityId(1, i), null, new WorldAssetKey((uint)i + 1, 2),
+                At(i % 8, 10, 0), new Vector3(i % 8, 10, 0), 5, 1000, 0, 0))];
+            int told = 0;
+            using var streamer = new WorldStreamer(new Wall(Path.GetTempPath(), new WorldLodGraph(nodes))) { Progressed = () => Interlocked.Increment(ref told) };
+            // One frame, then none: the rest is done in the time before the next.
+            streamer.Update(renderer, .1f, 13);
+            renderer.RenderTo(view);
+            var clock = Stopwatch.StartNew();
+            while (!nodes.All(node => renderer.IsWorldReady(node.Asset)) || streamer.Busy || streamer.CanGoOn)
+            {
+                Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), "Timed out waiting for the world between two frames.");
+                streamer.Update(renderer, .1f, 13, spare: .0015);
+                Thread.Sleep(1);
+            }
+            // Each asset read, and each cut and plan made, was told.
+            Assert.True(Volatile.Read(ref told) >= nodes.Length, $"Told {told} times.");
+            renderer.RenderTo(view);
+            Assert.Equal(nodes.Length, renderer.WorldDrawnCount);
+        }
+    }
 }

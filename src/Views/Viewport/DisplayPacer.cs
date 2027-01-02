@@ -32,6 +32,8 @@ internal sealed partial class DisplayPacer : IDisposable
     // A tick asked for out of turn (Retry), and when the count between ticks starts over (Restart; a Stopwatch timestamp).
     private volatile bool retry;
     private long restart;
+    // When the last tick was, or what stands for it: what the next is timed from (a Stopwatch timestamp).
+    private long tickedAt;
 
     /// <param name="window">The window whose monitor it keeps in step with, wherever that goes.</param>
     /// <param name="tick">A frame is due; on the pacer's thread.</param>
@@ -73,6 +75,9 @@ internal sealed partial class DisplayPacer : IDisposable
     /// <summary>The time between ticks as they're meant to be, in seconds; 0 when Windows doesn't say how fast the display is.</summary>
     public double Target => TickPlan.For(RefreshPeriod, CurrentLimit, divisor.Value).Seconds;
 
+    /// <summary>How long until the next tick, in seconds: none or less when it's due.</summary>
+    public double Left => Target - Stopwatch.GetElapsedTime(Math.Max(Volatile.Read(ref tickedAt), Volatile.Read(ref restart))).TotalSeconds;
+
     /// <summary>A frame begins now, out of turn: the next tick comes a whole time after it, so no two frames go out close together.</summary>
     public void Restart() => Interlocked.Exchange(ref restart, Stopwatch.GetTimestamp());
 
@@ -111,7 +116,7 @@ internal sealed partial class DisplayPacer : IDisposable
             {
                 Volatile.Write(ref refreshPeriod, blank.RefreshPeriod);
                 if (Interlocked.Exchange(ref restart, 0) is > 0 and long again)
-                    previous = again;
+                    Volatile.Write(ref tickedAt, previous = again);
                 // Every so many blanks: one sooner than its slot, by more than half a refresh, isn't the tick's.
                 if (previous != 0 && blank.RefreshPeriod > 0 && !retry
                     && Stopwatch.GetElapsedTime(previous).TotalSeconds < blank.RefreshPeriod * (plan.Refreshes - .5))
@@ -123,6 +128,7 @@ internal sealed partial class DisplayPacer : IDisposable
                 if (interval is > .001 and < .1)
                     Volatile.Write(ref period, period * .9 + interval * .1);
                 previous = now;
+                Volatile.Write(ref tickedAt, now);
             }
             else
             {
@@ -140,7 +146,7 @@ internal sealed partial class DisplayPacer : IDisposable
     {
         long now = Stopwatch.GetTimestamp();
         if (Interlocked.Exchange(ref restart, 0) is > 0 and long again)
-            previous = again;
+            Volatile.Write(ref tickedAt, previous = again);
         // A frame that had no room tries again soon, its slot still the same.
         if (retry)
         {
@@ -166,6 +172,7 @@ internal sealed partial class DisplayPacer : IDisposable
             return false;
         // The next is timed from when this one was due, so lateness doesn't add up; from now after a pause.
         previous = Stopwatch.GetTimestamp() - due > slot ? Stopwatch.GetTimestamp() : due;
+        Volatile.Write(ref tickedAt, previous);
         return true;
     }
 
@@ -187,9 +194,9 @@ internal sealed partial class DisplayPacer : IDisposable
     }
 
     /// <summary>
-    /// How many refreshes a tick is (1 to <see cref="Max"/>), from the frames seen: how many, how many ran past their
-    /// slot, since when, and since when all were short enough for a faster rate. Its clock is the frames' timestamps,
-    /// so tests give their own.
+    /// How many refreshes a tick is (1 to <see cref="Max"/>, or one more than a limit has), from the frames seen: how
+    /// many, how many ran past their slot, since when, and since when all were short enough for a faster rate. Its clock
+    /// is the frames' timestamps, so tests give their own.
     /// </summary>
     internal sealed class TickDivisor
     {
@@ -221,7 +228,7 @@ internal sealed partial class DisplayPacer : IDisposable
             windowFrames++;
             if (seconds > slot)
                 windowLate++;
-            if (windowLate >= Math.Max(3, windowFrames / 20) && current < least - 1 + Max)
+            if (windowLate >= Math.Max(3, windowFrames / 20) && current < Math.Max(Max, least + 1))
             {
                 value = current + 1;
                 (windowStart, fastSince) = (0, 0);

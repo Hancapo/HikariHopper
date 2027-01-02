@@ -237,6 +237,21 @@ internal sealed class WorldStreamer : IDisposable
         }
     }
 
+    /// <summary>Whether there's something to do now, with nothing to wait for: uploads, or a cut or a plan that's ready.</summary>
+    public bool CanGoOn => uploadPending || applying is not null || !prepared.IsEmpty || selecting?.IsCompleted == true || planning?.IsCompleted == true;
+
+    /// <summary>
+    /// How long what's next can take, in seconds, for it to begin between two frames: a cut is applied whole, over
+    /// thousands of placements, and one that ran into the next frame would hold it back. Short of it, it's the frame's to do.
+    /// </summary>
+    public double Room => applying is not null ? .0055 : selecting?.IsCompleted == true || planning?.IsCompleted == true || binding?.IsCompleted == true ? .005 : .004;
+
+    /// <summary>Told, from any thread, when there's something more to do (<see cref="CanGoOn"/>): an asset read, a cut or a plan made.</summary>
+    public Action? Progressed { get; init; }
+
+    // What the uploads may take between frames (0 with one), and what they have since the last.
+    private long spareTicks, spentTicks;
+
     /// <summary>What couldn't be read, and why: an asset and its message, at most 512 of them.</summary>
     public IReadOnlyList<string> Diagnostics
     {
@@ -309,6 +324,7 @@ internal sealed class WorldStreamer : IDisposable
                 prepared.Enqueue(asset);
                 asset = null;
             }
+            Progressed?.Invoke();
         }
         catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or ArgumentException
             or OverflowException or IndexOutOfRangeException)
@@ -377,8 +393,15 @@ internal sealed class WorldStreamer : IDisposable
     /// GPU when there's one.
     /// </summary>
     /// <param name="hours">The time of day, which time archetypes (lights on at night, say) follow.</param>
-    public void Update(ViewportRenderer viewport, float seconds, float hours)
+    /// <param name="spare">
+    /// Between two frames, the seconds there are for uploads; 0 with a frame, which takes the time it may. What was done
+    /// since the last frame is taken off that: frames far apart bring in as much as frames close together, without one
+    /// of them waiting for it.
+    /// </param>
+    public void Update(ViewportRenderer viewport, float seconds, float hours, double spare = 0)
     {
+        spareTicks = (long)(spare * System.Diagnostics.Stopwatch.Frequency);
+        long began = System.Diagnostics.Stopwatch.GetTimestamp();
         ambientHours = hours;
         if (!ReferenceEquals(renderer, viewport))
         {
@@ -424,8 +447,13 @@ internal sealed class WorldStreamer : IDisposable
             selectionTick = tick;
             UpdateSelection(viewport, elapsed, Math.Clamp((int)hours, 0, 23));
         }
-        UploadPrepared(viewport);
+        // Between frames, what has already taken the time there was leaves the uploads to the next time.
+        if (spareTicks == 0 || System.Diagnostics.Stopwatch.GetTimestamp() - began < spareTicks)
+            UploadPrepared(viewport);
         uploadPending = viewport.HasPendingWorldUpload;
+        // To the GPU now, which has nothing else to do, and not all of it at once with the next frame.
+        if (spareTicks > 0)
+            viewport.FlushWorldUploads();
         // What the cut left behind long enough ago, a few a frame.
         viewport.ReleaseWorldAssets(ReleaseTicks);
         // And, once the camera rests with nothing coming in and all of them gone, the pages they left half empty are
@@ -595,7 +623,7 @@ internal sealed class WorldStreamer : IDisposable
         IReadOnlySet<WorldEntityId>? left = hidden;
         IReadOnlySet<uint>? shut = closed;
         long ownRevision = placedRevision;
-        selecting = Task.Run(() =>
+        selecting = Told(Task.Run(() =>
         {
             // The whole cut near the camera stays, not only what's in view.
             costs.Pin(shown.Where(readyKeys.Contains));
@@ -617,7 +645,15 @@ internal sealed class WorldStreamer : IDisposable
             WorldSelection result = graph.Select(eye, readyKeys.Contains, null, Admit, unavailable.Contains, chosen, MaxRefinementGroups, filter.IsActive);
             result = WithPlaced(result, own, carried, left, eye, readyKeys.Contains, filter.IsActive);
             return new Selection(result, pressure, filter.HasPendingSwitches, eye, revision, chosen, ready, failures, hour, shut, grass, ownRevision);
-        });
+        }));
+    }
+
+    // Work in the background whose end is told: once it reads as ended, or what's told would find nothing to take up.
+    private Task<T> Told<T>(Task<T> work)
+    {
+        if (Progressed is { } tell)
+            work.ContinueWith(_ => tell(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        return work;
     }
 
     private void UpdateSelection(ViewportRenderer viewport, float elapsed, int hour)
@@ -662,7 +698,7 @@ internal sealed class WorldStreamer : IDisposable
                 plannedHour = hour;
                 IReadOnlySet<uint>? shut = plannedClosed = closed;
                 // The plan reads the graph's metadata alone; only Select changes its state.
-                planning = Task.Run(() => costs.Plan(graph, eye, unavailable.Contains, hour, shut));
+                planning = Told(Task.Run(() => costs.Plan(graph, eye, unavailable.Contains, hour, shut)));
             }
             long ready = viewport.WorldReadyRevision;
             // The selection made in the background, taken up: what follows works with it from now. One begun for another
@@ -900,19 +936,41 @@ internal sealed class WorldStreamer : IDisposable
     // to the workers once, after.
     private void UploadPrepared(ViewportRenderer viewport)
     {
-        Vector3 eye = viewport.Camera.Eye;
-        cameraStill = eye == uploadEye;
-        long uploadTicks = !cameraStill ? MovingUploadTicks : prepared.Count >= ManyPrepared ? BehindUploadTicks : FrameUploadTicks;
-        uploadEye = eye;
+        long uploadTicks = spareTicks;
+        // The camera moves from a frame to the next, not between them.
+        if (uploadTicks == 0)
+        {
+            Vector3 eye = viewport.Camera.Eye;
+            cameraStill = eye == uploadEye;
+            uploadEye = eye;
+            uploadTicks = (!cameraStill ? MovingUploadTicks : prepared.Count >= ManyPrepared ? BehindUploadTicks : FrameUploadTicks) - spentTicks;
+            spentTicks = 0;
+        }
         if (viewport.WorldUploadKey is { } uploading && !wantedKeys.Contains(uploading))
         {
             viewport.CancelWorldUpload();
             lock (gate)
                 SyncResident(viewport);
         }
+        if (uploadTicks <= 0)
+            return;
+        long began = System.Diagnostics.Stopwatch.GetTimestamp(), until = began + uploadTicks;
+        try
+        {
+            UploadUntil(viewport, uploadTicks, until);
+        }
+        finally
+        {
+            if (spareTicks > 0)
+                spentTicks += System.Diagnostics.Stopwatch.GetTimestamp() - began;
+        }
+    }
+
+    // The one on its way up, and the next ones read, until then.
+    private void UploadUntil(ViewportRenderer viewport, long uploadTicks, long until)
+    {
         if (viewport.HasPendingWorldUpload && !Step(viewport, uploadTicks))
             return;
-        long until = System.Diagnostics.Stopwatch.GetTimestamp() + uploadTicks;
         List<WorldAsset>? taken = null;
         while (System.Diagnostics.Stopwatch.GetTimestamp() < until && prepared.TryDequeue(out WorldAsset? asset))
         {
