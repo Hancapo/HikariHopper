@@ -148,6 +148,8 @@ public sealed class Rdr2ModelTests
             viewer.Textures.SelectTexture(row);
             return viewer.Details.Textures.Properties.Uses.Any(use => use.Role.Length > 0 && use.Parts.Count > 0) && viewer.Viewport.Picked.Count > 0;
         });
+        // The tab is kept for the next model: back to the one the other tests begin with.
+        viewer.Details.Show(Views.DetailsTab.Parts);
     }
 
     [Fact]

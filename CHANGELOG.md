@@ -143,6 +143,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 #### Red Dead Redemption 2
 
 - Made the world show all its detail about 5× sooner when you go somewhere new. It uses more memory while you travel. ([#594](https://github.com/Hancapo/HikariHopper/pull/594))
+- Made the world show half its detail in half the time when you go somewhere new, by decrypting and unpacking the game’s files about 5× faster. ([#753](https://github.com/Hancapo/HikariHopper/pull/753))
 
 ## [0.5.1] - 2026-12-25
 
