@@ -4,6 +4,7 @@ using CommonFury.Hashing;
 using CommonFury.Numerics;
 using FiveFury;
 using FiveFury.Extensions;
+using FiveFury.Resources;
 using FiveFury.Ymap;
 using HikariHopper.Core;
 using GtaMath = FiveFury.Numerics.GtaMath;
@@ -37,6 +38,27 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
         ".ymf" => ProjectFileKind.Manifest,
         _ => base.KindOf(extension),
     };
+
+    public override GameEditionInfo? EditionOf(string file)
+    {
+        // The versions of a resource that each edition has for its own.
+        (uint Legacy, uint[] Enhanced) versions = Path.GetExtension(file).ToLowerInvariant() switch
+        {
+            ".ydr" => (165, [154, 159]),
+            ".ydd" => (165, [159]),
+            ".yft" => (162, [171]),
+            ".ytd" => (13, [5]),
+            _ => (0, []),
+        };
+        if (versions.Legacy == 0)
+            return null;
+        Span<byte> start = stackalloc byte[ResourceHeader.ByteSize];
+        using (FileStream stream = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1))
+            if (stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) < start.Length || BitConverter.ToUInt32(start) != ResourceHeader.Magic)
+                return null;
+        uint version = ResourceHeader.Read(start).Version;
+        return version == versions.Legacy ? GameCatalog.Edition(Gta5Game.Legacy) : versions.Enhanced.Contains(version) ? GameCatalog.Edition(Gta5Game.Enhanced) : null;
+    }
 
     public override uint NewFlags => (uint)(YmapEntityFlags.LightsCastStaticShadows | YmapEntityFlags.LightsCastDynamicShadows);
 
@@ -115,7 +137,8 @@ internal sealed class GtaMapFormat(GameTarget target) : MapFormat
     {
         try
         {
-            return Made(map).Write(target);
+            Ymap ymap = Made(map);
+            return ymap.Write(map.FromFile ? ymap.SourceTarget ?? target : target);
         }
         catch (InvalidOperationException error)
         {

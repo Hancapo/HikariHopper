@@ -34,6 +34,13 @@ internal static class MapSaving
     public static string FileIn(MapEdits edits, EditedMap map, string folder) =>
         Path.Combine(folder, Path.GetFileName(map.File) is { Length: > 0 } own ? own : map.Name + ExtensionOf(edits));
 
+    // How a map saved there is written: for the edition the project is for, which the one it's open in needn't be.
+    private static MapFormat FormatOf(MapEdits edits, string file)
+    {
+        GameEditionInfo edition = edits.Project is { } project && project.Has(file) ? project.EditionIn(edits.Edition) : edits.Edition;
+        return edition.Game.Module.MapFormat(edition)!;
+    }
+
     private static string ExtensionOf(MapEdits edits) => edits.Edition.Game.Module.MapFormat(edits.Edition)?.Extension ?? "";
 
     /// <summary>
@@ -119,7 +126,7 @@ internal static class MapSaving
     /// <summary>Saves maps to these files, over what's there.</summary>
     public static async Task<bool> Save(MapEdits edits, IReadOnlyList<(EditedMap Map, string File)> maps)
     {
-        if (saving || edits.Edition.Game.Module.MapFormat(edits.Edition) is not { } format)
+        if (saving || ExtensionOf(edits).Length == 0)
             return false;
         if (maps.Count == 0)
             return true;
@@ -140,7 +147,7 @@ internal static class MapSaving
                 try
                 {
                     // Made here, as the map can change while it's written.
-                    byte[] made = format.Write(map);
+                    byte[] made = FormatOf(edits, file).Write(map);
                     long revision = edits.Revision;
                     await Task.Run(() =>
                     {

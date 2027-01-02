@@ -56,6 +56,9 @@ internal sealed record WorldLevel(WorldDlcLevel Level, string Name, string Folde
         _ => level.PackName!,
     };
 
+    /// <summary>Whether a level kept by <see cref="Key"/> in another edition of the game is this one: its pack's folder can have the edition's own ending.</summary>
+    public bool IsOf(string key) => Folder.Length > 0 && (string.Equals(key, Folder, StringComparison.OrdinalIgnoreCase) || key.StartsWith(Folder + "_", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>A level kept by <see cref="Key"/>; the base game for none, the world's level until another is picked.</summary>
     public static WorldDlcLevel Parse(string? key) => key switch
     {

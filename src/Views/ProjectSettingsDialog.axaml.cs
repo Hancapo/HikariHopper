@@ -94,8 +94,11 @@ public partial class ProjectSettingsDialog : DialogSheet
 
     private void Refresh()
     {
-        GameNote.IsVisible = !ProjectSettings.IsFor(GameCombo.CurrentValue as string, edition);
-        GameNote.Text = $"It closes here once saved: open it from {GameCombo.DisplayText}.";
+        string? game = GameCombo.CurrentValue as string;
+        bool closes = !ProjectSettings.IsFor(game, edition);
+        GameEditionInfo? files = project?.FilesEdition;
+        GameNote.IsVisible = closes || files is not null && game is not null && game != ProjectSettings.KeyOf(files);
+        GameNote.Text = closes ? $"It closes here once saved: open it from {GameCombo.DisplayText}." : $"Its models and textures are for {files?.ShortName}.";
     }
 
     internal async Task Add()

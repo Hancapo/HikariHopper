@@ -93,6 +93,12 @@ internal sealed class Project : IDisposable
     /// <summary>What its own file says; nothing without one.</summary>
     public ProjectSettings Settings { get; private set; } = new();
 
+    /// <summary>The edition of the game its models and textures are made for; null without any, or with some for each.</summary>
+    public GameEditionInfo? FilesEdition { get; private set; }
+
+    /// <summary>The edition of the game its new files are for: its files', or the one it says, or <paramref name="shown"/>, the one it's open in.</summary>
+    public GameEditionInfo EditionIn(GameEditionInfo shown) => FilesEdition ?? ProjectSettings.EditionOf(Settings.Game) ?? shown;
+
     /// <summary>Its own file, there or as it would be made.</summary>
     public string SettingsFile { get; private set; } = "";
 
@@ -136,14 +142,14 @@ internal sealed class Project : IDisposable
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Serilog.Log.Warning(error, "Couldn't read the project's folder");
-            now = new(new(), SettingsFile, false, []);
+            now = new(new(), SettingsFile, false, [], null);
         }
         catch (InvalidDataException error)
         {
             Serilog.Log.Warning(error, "Couldn't read the project's own file");
             return false;
         }
-        if (now.Files.SequenceEqual(Files) && now.Settings.Same(Settings) && now.HasSettings == HasSettings)
+        if (now.Files.SequenceEqual(Files) && now.Edition == FilesEdition && now.Settings.Same(Settings) && now.HasSettings == HasSettings)
             return false;
         Take(now);
         return true;
@@ -162,7 +168,7 @@ internal sealed class Project : IDisposable
 
     /// <summary>Its settings to change: for the first time, for the game and the DLC level it's open in.</summary>
     public ProjectSettings SettingsIn(GameEditionInfo edition, WorldDlcLevel? level) =>
-        HasSettings ? Settings : Settings with { Game = ProjectSettings.KeyOf(edition), Level = level is null ? null : WorldLevel.Key(level) };
+        HasSettings ? Settings : Settings with { Game = ProjectSettings.KeyOf(EditionIn(edition)), Level = level is null ? null : WorldLevel.Key(level) };
 
     /// <summary>A file's path as its settings keep it: from its folder, or whole on another drive.</summary>
     public string Relative(string file) => Path.GetRelativePath(Folder, file).Replace('\\', '/');
@@ -171,11 +177,11 @@ internal sealed class Project : IDisposable
     public string MapName(ProjectFile file) => (Settings.Replaces.GetValueOrDefault(Relative(file.Path)) ?? file.Name).ToLowerInvariant();
 
     // What was read of the folder.
-    private sealed record Contents(ProjectSettings Settings, string SettingsFile, bool HasSettings, IReadOnlyList<ProjectFile> Files);
+    private sealed record Contents(ProjectSettings Settings, string SettingsFile, bool HasSettings, IReadOnlyList<ProjectFile> Files, GameEditionInfo? Edition);
 
     private void Take(Contents contents)
     {
-        (Settings, SettingsFile, HasSettings, Files) = contents;
+        (Settings, SettingsFile, HasSettings, Files, FilesEdition) = contents;
         foreach (string gone in Problems.Where(pair => pair.Value is Missing or Elsewhere || Files.All(file => !string.Equals(file.Path, pair.Key, StringComparison.OrdinalIgnoreCase))).Select(pair => pair.Key).ToArray())
             Problems.Remove(gone);
         foreach (ProjectFile file in Files)
@@ -243,6 +249,33 @@ internal sealed class Project : IDisposable
     // What a save is written to first.
     private static bool IsTemporary(string name) => name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase);
 
+    // How many files are asked which edition they're for: a mod is for one, and the folder is read again with each change.
+    private const int MostAsked = 200;
+
+    private static GameEditionInfo? EditionOf(IEnumerable<ProjectFile> files, MapFormat format)
+    {
+        GameEditionInfo? found = null;
+        foreach (ProjectFile file in files.Where(file => !file.Outside && file.Kind is ProjectFileKind.Drawable or ProjectFileKind.DrawableDictionary or ProjectFileKind.Fragment or ProjectFileKind.Textures).Take(MostAsked))
+        {
+            GameEditionInfo? edition;
+            try
+            {
+                edition = format.EditionOf(file.Path);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // Being written, or not ours to read: the others say.
+                continue;
+            }
+            if (edition is null)
+                continue;
+            if (found is not null && found != edition)
+                return null;
+            found = edition;
+        }
+        return found;
+    }
+
     private static Contents Read(string folder, MapFormat format, string? chosen)
     {
         string name = Path.GetFileName(folder) is { Length: > 0 } own ? own : "project";
@@ -284,7 +317,11 @@ internal sealed class Project : IDisposable
                 files.Add(Of(path, StampOf(path)) with { Outside = true });
         files.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind)
             : StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name) is var name and not 0 ? name : StringComparer.OrdinalIgnoreCase.Compare(a.Path, b.Path));
-        return new Contents(settings, kept ?? Path.Combine(folder, name + ProjectSettings.Extension), kept is not null, files);
+        GameEditionInfo? edition = EditionOf(files, format);
+        // What its files are for counts over what it says: it was said by where the folder was opened first.
+        if (edition is not null && settings.Game is not null && ProjectSettings.IsFor(settings.Game, edition))
+            settings = settings with { Game = ProjectSettings.KeyOf(edition) };
+        return new Contents(settings, kept ?? Path.Combine(folder, name + ProjectSettings.Extension), kept is not null, files, edition);
 
         ProjectFile Of(string path, (long, DateTime) stamp)
         {

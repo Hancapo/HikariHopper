@@ -41,7 +41,9 @@ public sealed partial class MapEditingTests
                 Assert.Throws<InvalidDataException>(() => Of(broken));
 
             GameEditionInfo legacy = GameCatalog.Edition(Gta5Game.Legacy)!, enhanced = GameCatalog.Edition(Gta5Game.Enhanced)!;
-            Assert.Equal(("gta5-legacy", true, false, true), (ProjectSettings.KeyOf(legacy), ProjectSettings.IsFor("gta5-legacy", legacy), ProjectSettings.IsFor("gta5-legacy", enhanced), ProjectSettings.IsFor(null, enhanced)));
+            // A project opens in either edition of its game.
+            Assert.Equal(("gta5-legacy", true, true, true), (ProjectSettings.KeyOf(legacy), ProjectSettings.IsFor("gta5-legacy", legacy), ProjectSettings.IsFor("gta5-legacy", enhanced), ProjectSettings.IsFor(null, enhanced)));
+            Assert.Equal((false, false), (ProjectSettings.IsFor("rdr2", enhanced), ProjectSettings.IsFor("chess", legacy)));
             Assert.Equal(("mod", "mod/stream"), (Project.NameOf(@"C:\mods\mod"), Project.NameOf(@"C:\mods\mod\stream")));
             Assert.Equal(("GTA V Legacy", "chess"), (ProjectSettings.NameOf("gta5-legacy"), ProjectSettings.NameOf("chess")));
         }
@@ -106,15 +108,18 @@ public sealed partial class MapEditingTests
         TestWait.Until(() => maps.Project.Problems.Count == 2, "what's wrong with them");
         Assert.Equal(["it's on another computer than the project", "it isn't there"], maps.Project.Problems.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value).Order().Reverse());
 
-        // For another game it closes here, and doesn't open again.
+        // For the other edition it stays open; one for another game isn't opened.
         editing = world.EditProject();
         sheet = Sheet();
         sheet.GameCombo.SelectedIndex = ((IEnumerable<FlatComboOption>)sheet.GameCombo.ItemsSource!).ToList().FindIndex(option => other.Equals(option.Value));
         sheet.SaveButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        TestWait.Until(() => editing.IsCompleted, "the project closed");
-        Assert.Equal((true, 0), (maps.Project is null, maps.Maps.Count));
+        TestWait.Until(() => editing.IsCompleted, "the edition saved");
+        Assert.Equal((other, other), (maps.Project?.Settings.Game, ProjectSettings.Read(own).Game));
+        Finished(world.CloseProject().ContinueWith(_ => true));
+        Assert.Empty(maps.Maps);
+        File.WriteAllBytes(own, (ProjectSettings.Read(own) with { Game = "rdr2" }).Write());
         Assert.False(Finished(world.OpenProject(mod)));
-        Assert.Equal($"Del Perro Pier is for {ProjectSettings.NameOf(other)}: open it there", maps.Note);
+        Assert.Equal($"Del Perro Pier is for {ProjectSettings.NameOf("rdr2")}: open it there", maps.Note);
 
         // One damaged isn't opened, nor written over.
         File.WriteAllText(own, "<<<<<<< HEAD");
@@ -129,6 +134,56 @@ public sealed partial class MapEditingTests
             TestWait.Until(() => (found = window.OwnedWindows.Prepend(window).SelectMany(each => each.GetVisualDescendants()).OfType<ProjectSettingsDialog>().LastOrDefault(each => each.IsOpen)) is not null, "the settings");
             return found!;
         }
+    }
+
+    [AvaloniaFact]
+    public void A_project_for_the_other_edition_opens_and_its_maps_stay_for_it()
+    {
+        var (window, tab, world) = Open(root => GameWorldOf(root, GameTarget.Legacy));
+        MapEdits maps = tab.Maps!;
+        GameTarget here = Gta5Game.TargetOf(maps.Edition.Id), other = here == GameTarget.Legacy ? GameTarget.Enhanced : GameTarget.Legacy;
+        string otherKey = ProjectSettings.KeyOf(GameCatalog.Edition(Gta5Game.EditionOf(other))!);
+        string mod = Directory.CreateDirectory(Path.Combine(tab.Provider.GamePath, "..", "other")).FullName, own = Path.Combine(mod, "other.hhproj");
+        FileOf(mod, "signs.ytd", new FiveFury.Ytd.Ytd(other).Write());
+        string MadeFor(string name, GameTarget target) => FileOf(mod, name, FiveFury.Ymap.Ymap.Read(MapOf(1, 2)).Write(target));
+        string pier = MadeFor("pier.ymap", other), old = MadeFor("old.ymap", here);
+        GameTarget? EditionOf(string file) => FiveFury.Ymap.Ymap.Read(File.ReadAllBytes(file)).SourceTarget;
+        bool Save(EditedMap map, string file) => Finished(HikariHopper.ViewModels.MapSaving.Save(maps, [(map, file)]));
+
+        // It says it's for the edition it was opened in first: its textures say otherwise.
+        FileOf(mod, "other.hhproj", new ProjectSettings { Game = ProjectSettings.KeyOf(maps.Edition) }.Write());
+        Assert.True(Finished(world.OpenProject(mod)));
+        TestWait.Until(() => maps.Maps.Count == 2, "its maps");
+        Assert.Equal((otherKey, Gta5Game.EditionOf(other)), (maps.Project!.Settings.Game, maps.Project.EditionIn(maps.Edition).Id));
+
+        // Each map stays for the edition it was for.
+        foreach ((string file, GameTarget target) in new[] { (pier, other), (old, here) })
+        {
+            EditedMap map = maps.Maps.Single(each => each.File == file);
+            maps.Move(map.Objects[0], At(5, 5, 0));
+            Assert.True(Save(map, file));
+            Assert.Equal(target, EditionOf(file));
+        }
+        // A new one, and a copy of the game's, are for the project's, however many times they're saved.
+        EditedMap made = maps.New("made"), area = world.OpenGameMap(Number("area"))!;
+        Put(maps, made, Bench, At(1, 0, 0));
+        for (int times = 0; times < 2; times++)
+            foreach (EditedMap map in new[] { made, area })
+            {
+                maps.Move(map.Objects[0], At(3 + times, 3, 0));
+                string file = Path.Combine(mod, map.Name + ".ymap");
+                Assert.True(Save(map, file));
+                Assert.Equal(other, EditionOf(file));
+            }
+        // Outside the project they're for the game open.
+        string outside = Path.GetFullPath(Path.Combine(mod, "..", "outside.ymap"));
+        Assert.True(Save(made, outside));
+        Assert.Equal(here, EditionOf(outside));
+
+        // With some for each it's for the one it says.
+        FileOf(mod, "more.ytd", new FiveFury.Ytd.Ytd(here).Write());
+        TestWait.Until(() => maps.Project!.FilesEdition is null, "the folder read again");
+        window.Close();
     }
 
     [AvaloniaFact]

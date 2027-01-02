@@ -311,7 +311,11 @@ internal sealed partial class WorldView
     {
         if (project.Settings.Level is not { } key || bridge is not { } model || model.WorldLevels.Count == 0 || model.WorldLevel is { } shown && IsAt(shown))
             return false;
-        if (model.WorldLevels.FirstOrDefault(IsAt) is not { } level)
+        // By its pack in the other edition, where this one has none of that name.
+        WorldLevel? level = model.WorldLevels.FirstOrDefault(IsAt) ?? model.WorldLevels.FirstOrDefault(each => each.IsOf(key));
+        if (level is not null && level.Level == model.WorldLevel?.Level)
+            return false;
+        if (level is null)
         {
             unsaid = $"{project.Name} is made for a DLC level this game doesn't have: {key}";
             return false;
