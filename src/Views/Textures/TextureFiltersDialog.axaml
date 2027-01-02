@@ -3,7 +3,7 @@
                      xmlns:h="using:Hikari"
                      xmlns:v="using:HikariHopper.Views"
                      x:Class="HikariHopper.Views.TextureFiltersDialog"
-                     Heading="FILTER TEXTURES" Width="462" BodyHeight="214">
+                     Heading="FILTER TEXTURES" Width="462" BodyHeight="204">
   <v:TextureToolDialog.Footer>
     <Grid ColumnDefinitions="*,Auto">
       <TextBlock Name="MatchCount" VerticalAlignment="Center" Foreground="{x:Static h:Theme.TextDim}"
@@ -11,7 +11,7 @@
       <h:ChromeToolButton Name="ClearFilters" Grid.Column="1" Width="104" Height="28" Raised="True" Text="Clear filters" />
     </Grid>
   </v:TextureToolDialog.Footer>
-  <Grid Margin="16" ColumnDefinitions="108,8,*" RowDefinitions="28,10,28,10,28,10,28,10,28">
+  <Grid Margin="16" ColumnDefinitions="108,8,*" RowDefinitions="26,10,26,10,26,10,26,10,26">
     <TextBlock Classes="label" Text="Format" />
     <h:FlatComboBox Name="FormatCombo" Grid.Column="2" AutomationProperties.Name="Format" />
     <TextBlock Classes="label" Grid.Row="2" Text="Resolution" />

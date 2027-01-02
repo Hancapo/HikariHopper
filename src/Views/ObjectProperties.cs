@@ -142,7 +142,7 @@ internal sealed class ObjectProperties : Border
         (copyMark.HorizontalAlignment, copyMark.VerticalAlignment, copyMark.Margin) = (HorizontalAlignment.Right, VerticalAlignment.Center, new Thickness(0, 0, 2, 0));
         flagsFold = new InspectorFold("Flags", flagRows, new Panel { Width = FlagsWidth, Height = 26, VerticalAlignment = VerticalAlignment.Center, Cursor = new Cursor(StandardCursorType.Ibeam), Children = { FlagsValue, copyMark } });
 
-        Priority = new FlatComboBox { Height = 26, FontSize = Hikari.Theme.SmallFontSize, HorizontalAlignment = HorizontalAlignment.Stretch };
+        Priority = new FlatComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(Priority, "Priority");
         ThemedToolTip.Set(Priority, "The game can leave an optional object out, the low ones first. Only one with no low-detail parent can be optional.");
         Priority.Activated += (_, index) => ValuesEdited?.Invoke(values => values with { Priority = index });

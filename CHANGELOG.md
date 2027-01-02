@@ -61,6 +61,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Gave the lists you choose from a cleaner look across the app: rows from edge to edge, lined up with their field, with the current choice lit. ([#644](https://github.com/Hancapo/HikariHopper/pull/644))
 - Gave every dialog the same look and button order, with an icon on those that ask something and no labels where a field speaks for itself. Delete now says whether files go to the Recycle Bin or are removed from their archive. ([#736](https://github.com/Hancapo/HikariHopper/pull/736))
 - Made every menu look and work the same: what can’t be used is faded, icon included, and the arrow keys and Enter work in the menus of the world, the Details panel and the tabs too. ([#742](https://github.com/Hancapo/HikariHopper/pull/742))
+- Gave every dropdown the same font, height and arrow, in the dialogs, the Inspector and the Details panel. Those of a collision’s shape and materials now open from the keyboard too. ([#743](https://github.com/Hancapo/HikariHopper/pull/743))
 - Separated the orientation of the world’s move, rotate and scale handles from snapping, with an arrow of its own to choose World or Local. ([#646](https://github.com/Hancapo/HikariHopper/pull/646))
 - Showed the commit a dev build was made from, such as “dev f8159a25”, where it used to give the last release’s number. ([#702](https://github.com/Hancapo/HikariHopper/pull/702))
 

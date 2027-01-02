@@ -15,8 +15,8 @@ internal sealed record PickerOption(string Text, string? Icon = null, IBrush? In
 
 /// <summary>
 /// A well with what's chosen, that opens the list to choose from in a window of its own (<see cref="DropdownWindow"/>),
-/// so it's drawn over the 3D view: a few with their icons, or many with a field to search them. One to look at has no
-/// arrow and doesn't open.
+/// so it's drawn over the 3D view: a few with their icons, or many with a field to search them. It looks as a
+/// <see cref="FlatComboBox"/> does, and Enter, Space, Down and F4 open it. One to look at has no arrow and doesn't open.
 /// </summary>
 internal sealed class PickerField : Border
 {
@@ -35,6 +35,7 @@ internal sealed class PickerField : Border
         BorderThickness = new Thickness(1);
         CornerRadius = Hikari.Theme.ControlCorner;
         VerticalAlignment = VerticalAlignment.Center;
+        FocusAdorner = null;
         DockPanel.SetDock(arrow, Dock.Right);
         DockPanel.SetDock(note, Dock.Right);
         Child = new DockPanel { Children = { arrow, note, text } };
@@ -45,12 +46,22 @@ internal sealed class PickerField : Border
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
                 return;
             e.Handled = true;
+            Focus();
             // The press on an open one has just closed its list.
             if (dropdown is null && Hikari.MotionClock.Since(closedAt).TotalMilliseconds > 300)
                 Open();
             else
                 dropdown?.Close();
         };
+        KeyDown += (_, e) =>
+        {
+            if (Options.Count == 0 || IsOpen || e.Key is not (Key.Enter or Key.Space or Key.Down or Key.F4))
+                return;
+            e.Handled = true;
+            Open();
+        };
+        GotFocus += (_, _) => Paint();
+        LostFocus += (_, _) => Paint();
         Paint();
     }
 
@@ -138,10 +149,11 @@ internal sealed class PickerField : Border
     {
         bool opens = Options.Count > 0;
         arrow.IsVisible = opens;
+        Focusable = opens;
         arrow.Stroke = opens && (IsPointerOver || IsOpen) ? Hikari.Theme.Text : Hikari.Theme.TextDim;
         Cursor = opens ? new Cursor(StandardCursorType.Hand) : null;
         Background = opens && IsPointerOver && !IsOpen ? HoverWell : Hikari.Theme.InsetBg;
-        BorderBrush = IsOpen ? Hikari.Theme.BorderAccent : Brushes.Transparent;
+        BorderBrush = IsOpen || IsFocused ? Hikari.Theme.BorderAccent : Brushes.Transparent;
     }
 }
 
