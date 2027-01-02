@@ -14,6 +14,8 @@
     <!-- AVX2, FMA and F16C, which the app requires of a processor. Unless told so, the AOT compiler makes code for older
          ones, with Vector256 off: the worlds' culling and the texture encoders ran without it, and in releases alone. -->
     <IlcInstructionSet>x86-64-v3</IlcInstructionSet>
+    <!-- Native/Start.c, which says so on a CPU without them. -->
+    <EntryPointSymbol>HikariStart</EntryPointSymbol>
     <!-- The garbage collector works on every core: the worlds' streaming threads allocate some 200 MB a second, and the
          workstation collector's young collections, on one thread, held the UI thread's frames up behind them. The
          server collector's heaps grow and shrink with the work (DATAS), so it doesn't hold more memory for it. -->
@@ -77,6 +79,18 @@
     <!-- tools/release.ps1 sets HikariHopperRelease=true; every other build (debug runs, local publishes) is a dev build. -->
     <AssemblyMetadata Include="HikariHopperRelease" Value="$(HikariHopperRelease)" />
   </ItemGroup>
+  <!-- The native build's entry point, compiled with the tools its linker is from: found by then, and not linked yet. -->
+  <Target Name="CompileStart" AfterTargets="SetupOSSpecificProps">
+    <PropertyGroup>
+      <StartObject>$(NativeIntermediateOutputPath)Start.obj</StartObject>
+    </PropertyGroup>
+    <MakeDir Directories="$(NativeIntermediateOutputPath)" />
+    <Exec Command="&quot;$(CppCompiler)&quot; /nologo /c /O1 /W4 /WX /GS- /Zl &quot;/Fo$(StartObject)&quot; &quot;$(MSBuildThisFileDirectory)Native\Start.c&quot;" StandardOutputImportance="low" />
+    <ItemGroup>
+      <LinkerArg Include="&quot;$(StartObject)&quot;" />
+      <NativeLibrary Include="$(StartObject)" />
+    </ItemGroup>
+  </Target>
   <!-- Games kept in a repository of their own, if the build names one. -->
   <Import Project="../PrivateGames.props" />
 </Project>
