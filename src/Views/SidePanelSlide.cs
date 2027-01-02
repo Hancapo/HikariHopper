@@ -10,9 +10,6 @@ namespace HikariHopper.Views;
 /// </summary>
 internal sealed class SidePanelSlide(Grid split, Control frame, Control panel, Control handle, double minimumWidth)
 {
-    /// <summary>How long the panel takes to slide shut or open.</summary>
-    internal static TimeSpan Duration { get; set; } = TimeSpan.FromMilliseconds(260);
-
     // Counts the slides, so a newer one stops an older one's frames; 0 at rest.
     private int slide;
     private int slides;
@@ -42,7 +39,7 @@ internal sealed class SidePanelSlide(Grid split, Control frame, Control panel, C
         Width = width ?? Width;
         Shown = visible;
         TopLevel? top = TopLevel.GetTopLevel(split);
-        if (!animate || top is null || !split.IsEffectivelyVisible || Duration <= TimeSpan.Zero)
+        if (!animate || top is null || !split.IsEffectivelyVisible || Hikari.Motion.Slide <= TimeSpan.Zero)
         {
             Rest(visible);
             return;
@@ -64,7 +61,7 @@ internal sealed class SidePanelSlide(Grid split, Control frame, Control panel, C
         {
             if (current != slide)
                 return;
-            double progress = Math.Min(1, Hikari.MotionClock.Since(started).TotalMilliseconds / Duration.TotalMilliseconds);
+            double progress = Math.Min(1, Hikari.MotionClock.Since(started).TotalMilliseconds / Hikari.Motion.Slide.TotalMilliseconds);
             double eased = progress < 0.5 ? 4 * progress * progress * progress : 1 - Math.Pow(-2 * progress + 2, 3) / 2;
             double shown = fromWidth + (toWidth - fromWidth) * eased;
             column.Width = new GridLength(shown);

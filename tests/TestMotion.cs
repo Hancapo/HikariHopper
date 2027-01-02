@@ -21,7 +21,7 @@ internal static class TestMotion
         ModalOverlay.CloseDuration = TimeSpan.Zero;
         TabStrip.SlideDuration = TimeSpan.Zero;
         Hikari.SegmentedSwitch.SlideDuration = TimeSpan.Zero;
-        SidePanelSlide.Duration = TimeSpan.Zero;
+        Hikari.Motion.Slide = TimeSpan.Zero;
         EntryViewMorph.Pace = 0;
         ModelViewer.SettleTime = TimeSpan.Zero;
         // And Windows' own setting for animations doesn't change what a test sees.

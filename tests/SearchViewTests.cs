@@ -309,8 +309,8 @@ public sealed class SearchViewTests : ExplorerTestBase
     public async Task TheFolderPanelSlidesShutForResultsAndOpenAfter()
     {
         // Slowed down, so the slide caught midway is still midway on a busy machine.
-        TimeSpan speed = SidePanelSlide.Duration;
-        SidePanelSlide.Duration = TimeSpan.FromMilliseconds(1200);
+        TimeSpan speed = Hikari.Motion.Slide;
+        Hikari.Motion.Slide = TimeSpan.FromMilliseconds(1200);
         try
         {
             var (window, bridge, navigation, workspace) = Open();
@@ -344,7 +344,7 @@ public sealed class SearchViewTests : ExplorerTestBase
         }
         finally
         {
-            SidePanelSlide.Duration = speed;
+            Hikari.Motion.Slide = speed;
         }
     }
 

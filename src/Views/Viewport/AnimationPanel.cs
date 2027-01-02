@@ -22,11 +22,8 @@ internal sealed class AnimationPanel : UserControl
 {
     internal const double ObjectHeight = 41, ClipHeight = 25;
 
-    private readonly ItemsControl list;
-    private readonly TextBlock none = new()
-    {
-        Margin = new Thickness(12, 8), FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, Foreground = Hikari.Theme.TextFaint, TextWrapping = TextWrapping.Wrap, IsVisible = false,
-    };
+    private readonly FilterBar bar = new("Filter") { Margin = new Thickness(8, 8, 8, 6) };
+    private readonly PanelList list = new("Objects", () => new AnimationRow());
 
     private AnimationLine[] lines = [];
     private IReadOnlyList<AnimationLine> shown = [];
@@ -35,43 +32,22 @@ internal sealed class AnimationPanel : UserControl
     {
         Background = Hikari.Theme.AppBg;
         AutomationProperties.SetName(this, "Objects");
-        Filter = new FlatTextField { Height = 26, LeadingIcon = "search", Margin = new Thickness(8, 8, 8, 6) };
-        DockPanel.SetDock(Filter, Dock.Top);
-        list = new ItemsControl
+        // The scroll bar is over the lengths at the right otherwise.
+        list.Items.Margin = new Thickness(4, 0, 10, 0);
+        DockPanel.SetDock(bar, Dock.Top);
+        Content = new DockPanel { Children = { bar, list } };
+        bar.Typed += _ => Find();
+        bar.Entered += () =>
         {
-            Focusable = true,
-            FocusAdorner = null,
-            Background = Brushes.Transparent,
-            Margin = new Thickness(4, 0, 10, 0),
-            ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
-            ItemTemplate = new FuncDataTemplate<AnimationLine>((_, _) => new AnimationRow(), supportsRecycling: true),
-        };
-        AutomationProperties.SetName(list, "Objects");
-        var scroller = QuietScrollBar.In(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = list });
-        SmoothScrolling.Attach(scroller);
-        Content = new DockPanel { Children = { Filter, new Panel { Children = { scroller, none } } } };
-        Filter.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == TextBox.TextProperty)
-                Find();
-        };
-        Filter.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape && Filter.Text is { Length: > 0 })
-                Filter.Text = "";
-            else if (e.Key == Key.Down && shown.Count > 0)
-            {
-                list.Focus();
-                Pick(shown.Contains(Picked) ? Picked : shown[0]);
-            }
-            else
+            if (shown.Count == 0)
                 return;
-            e.Handled = true;
+            list.Items.Focus();
+            Pick(shown.Contains(Picked) ? Picked : shown[0]);
         };
         Show(null);
     }
 
-    internal FlatTextField Filter { get; }
+    internal FlatTextField Filter => bar.Field;
 
     /// <summary>The object played; none for a dictionary without.</summary>
     public AnimationLine? Picked { get; private set; }
@@ -86,8 +62,7 @@ internal sealed class AnimationPanel : UserControl
     internal IReadOnlyList<AnimationLine> Lines => shown;
 
     /// <summary>The rows drawn; for tests.</summary>
-    internal IEnumerable<AnimationRow> Rows => list.GetRealizedContainers().OrderBy(list.IndexFromContainer).OfType<ContentPresenter>()
-        .Select(place => place.Child).OfType<AnimationRow>();
+    internal IEnumerable<AnimationRow> Rows => list.Rows.OfType<AnimationRow>();
 
     /// <summary>Lists what a dictionary animates; nothing while it's read.</summary>
     public void Show(AnimationContents? contents)
@@ -97,7 +72,7 @@ internal sealed class AnimationPanel : UserControl
             : contents.Objects.Count > 0 ? [.. contents.Objects.Select(item => new AnimationLine(item.Name, item.Animation.Duration, item))]
             : [.. contents.Clips.Select(clip => new AnimationLine(clip.Name, clip.Seconds, null))];
         string kind = contents is { Objects.Count: 0 } ? "clip" : "object";
-        Filter.PlaceholderText = lines.Length == 0 ? "Filter" : $"Filter {lines.Length.ToString("N0", CultureInfo.InvariantCulture)} {kind}{(lines.Length == 1 ? "" : "s")}";
+        bar.Says = lines.Length == 0 ? "Filter" : $"Filter {lines.Length.ToString("N0", CultureInfo.InvariantCulture)} {kind}{(lines.Length == 1 ? "" : "s")}";
         Filter.Text = "";
         Find();
     }
@@ -106,9 +81,8 @@ internal sealed class AnimationPanel : UserControl
     {
         string text = (Filter.Text ?? "").Trim();
         shown = text.Length == 0 ? lines : [.. lines.Where(line => line.Name.Contains(text, StringComparison.OrdinalIgnoreCase))];
-        list.ItemsSource = shown;
-        none.IsVisible = shown.Count == 0 && lines.Length > 0;
-        none.Text = "Nothing matches";
+        list.Source = shown;
+        list.None = shown.Count == 0 && lines.Length > 0 ? "Nothing matches" : "";
     }
 
     /// <summary>Plays an object, as a click on its row does.</summary>
@@ -120,7 +94,7 @@ internal sealed class AnimationPanel : UserControl
         foreach (AnimationRow row in Rows)
             row.Refresh();
         if (shown.ToList().IndexOf(line) is >= 0 and var at)
-            list.ScrollIntoView(at);
+            list.Items.ScrollIntoView(at);
         ObjectPicked?.Invoke(item);
     }
 
@@ -137,7 +111,7 @@ internal sealed class AnimationPanel : UserControl
 
     internal void Click(AnimationLine line, bool twice)
     {
-        list.Focus();
+        list.Items.Focus();
         if (!twice)
             Pick(line);
         else if (line.Item is { } item)

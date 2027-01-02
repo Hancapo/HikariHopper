@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 
-namespace HikariHopper.Views;
+namespace Hikari;
 
 /// <summary>
 /// A panel that slides up from the foot of the view it's in, and back: what's above it takes or gives back its room. Its
@@ -102,7 +102,7 @@ internal sealed class BottomDrawer : Panel
             return;
         Shown = visible;
         TopLevel? top = TopLevel.GetTopLevel(this);
-        if (!animate || top is null || !IsEffectivelyVisible || Hikari.Motion.Reduced || SidePanelSlide.Duration <= TimeSpan.Zero)
+        if (!animate || top is null || !IsEffectivelyVisible || Motion.Reduced || Motion.Slide <= TimeSpan.Zero)
         {
             Rest();
             return;
@@ -112,12 +112,12 @@ internal sealed class BottomDrawer : Panel
         // From wherever it is now, so a slide turned round halfway goes back smoothly.
         double from = share, to = visible ? 1 : 0;
         int current = slide = ++slides;
-        long started = Hikari.MotionClock.Timestamp;
+        long started = MotionClock.Timestamp;
         void Step(TimeSpan _)
         {
             if (current != slide)
                 return;
-            double progress = Math.Min(1, Hikari.MotionClock.Since(started).TotalMilliseconds / SidePanelSlide.Duration.TotalMilliseconds);
+            double progress = Math.Min(1, MotionClock.Since(started).TotalMilliseconds / Motion.Slide.TotalMilliseconds);
             double left = 1 - progress;
             Set(from + (to - from) * (1 - left * left * left));
             // The 3D view above draws at its new size with every step: the slide's own work would keep its frames waiting.

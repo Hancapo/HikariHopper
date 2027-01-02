@@ -448,8 +448,8 @@ public sealed class FileTabTests : ExplorerTestBase
         window.CaptureRenderedFrame()?.Dispose();
         TextureEditor editor = Editor;
         double width = editor.FolderFrame.Bounds.Width;
-        TimeSpan speed = SidePanelSlide.Duration;
-        SidePanelSlide.Duration = TimeSpan.FromMilliseconds(1200);
+        TimeSpan speed = Hikari.Motion.Slide;
+        Hikari.Motion.Slide = TimeSpan.FromMilliseconds(1200);
         try
         {
             Active.SetFoldersVisible(false);
@@ -467,7 +467,7 @@ public sealed class FileTabTests : ExplorerTestBase
         }
         finally
         {
-            SidePanelSlide.Duration = speed;
+            Hikari.Motion.Slide = speed;
         }
     }
 

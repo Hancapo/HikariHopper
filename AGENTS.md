@@ -30,12 +30,14 @@ A Windows desktop tool for modders, in C# with Avalonia. It should feel like a n
 | A page of settings | `SettingsPage`, with a `SettingsSection` for each thing they're about and a `SettingsRow` for each setting |
 | Several pages in a sheet | `SideRail` at its left |
 | A section's name | `SectionHeading` |
+| A list in a panel | `PanelList`, with a `FilterBar` over it, and a `PropertiesSplit` when what's picked has properties |
+| A panel at the foot of a view | `BottomDrawer` |
 | An object's properties | `InspectorSheet`, filled with `InspectorParts` and `InspectorFold`s |
 | A button | `ChromeToolButton`: `Raised` is plain, `Primary` what the dialog is for, `Destructive` what can't be undone |
 | A toolbar's buttons | `ToolWell` for each group, 8 px apart; `ToolStrip` over a 3D view |
 | On or off | `OnOffSwitch` in settings, `SquareCheckBox` in lists and properties |
 | One of two or three | `SegmentedSwitch` |
-| One of more | `FlatComboBox`, or `PickerField` over a 3D view |
+| One of more | `FlatComboBox`, or `PickerField` over a 3D view; `ChoiceWell` when a dialog is for that |
 | A number | `ScrubField`, or `WholeNumberField` for whole ones |
 | Text | `FlatTextField`, or `KeptTextField` when it's checked and kept with Enter |
 | A menu | `RetroMenu` |

@@ -29,11 +29,7 @@ internal sealed class TexturesPanel : UserControl
     private readonly TextureDialogs dialogs;
     private readonly TextureImageDropArea drop;
     private readonly PropertiesSplit split;
-    private readonly ItemsControl list;
-    private readonly TextBlock none = new()
-    {
-        Margin = new Thickness(12, 8), FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, Foreground = Hikari.Theme.TextFaint, TextWrapping = TextWrapping.Wrap, IsVisible = false,
-    };
+    private readonly PanelList list;
 
     private DropdownWindow? menu;
     private string[] told = [];
@@ -42,61 +38,31 @@ internal sealed class TexturesPanel : UserControl
     {
         this.textures = textures;
         dialogs = new TextureDialogs(textures, dialog => dialog.Open(this));
-        Filter = new FlatTextField { Height = 26, LeadingIcon = "search", PlaceholderText = "Filter textures" };
-        AutomationProperties.SetName(Filter, "Filter textures");
-        AddButton = new ChromeToolButton
-        {
-            Width = 26, Height = 26, Bordered = false, InWell = true, CornerRadius = Hikari.Theme.InnerCorner, IconKind = "plus", IconSize = 14,
-            IconThickness = 1.5, Focusable = false, Margin = new Thickness(6, 0, 0, 0),
-        };
-        ThemedToolTip.Set(AddButton, "Add textures from images");
-        AutomationProperties.SetName(AddButton, "Add textures");
-        AddButton.Click += (_, _) => _ = textures.ImportImagesFromFiles();
-        DockPanel.SetDock(AddButton, Dock.Right);
-        var tools = new DockPanel { Margin = new Thickness(8, 6, 8, 6), Children = { AddButton, Filter } };
-        list = new ItemsControl
-        {
-            Focusable = true,
-            FocusAdorner = null,
-            Background = Brushes.Transparent,
-            Margin = new Thickness(4, 0),
-            ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
-            ItemTemplate = new FuncDataTemplate<TextureItem>((_, _) => new TextureRow(), supportsRecycling: true),
-        };
-        AutomationProperties.SetName(list, "Textures");
-        var scroller = QuietScrollBar.In(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = list });
-        SmoothScrolling.Attach(scroller);
+        var bar = new FilterBar("Filter textures");
+        Filter = bar.Field;
+        AddButton = bar.Tool("plus", "Add textures from images", () => _ = textures.ImportImagesFromFiles());
+        list = new PanelList("Textures", () => new TextureRow());
         Properties = new TextureProperties(textures);
-        split = new PropertiesSplit(tools, new Panel { Children = { scroller, none } }, Properties, Height);
+        split = new PropertiesSplit(bar, list, Properties, Height);
         var work = new LoadingOverlay { IsVisible = false };
         _ = new TextureWork(work, textures);
         drop = new TextureImageDropArea { DataContext = textures, Body = split };
         Content = new Panel { Children = { drop, work } };
 
-        Filter.PropertyChanged += (_, e) =>
+        bar.Typed += typed => textures.TextureSearch = typed;
+        bar.Entered += () =>
         {
-            if (e.Property == TextBox.TextProperty)
-                textures.TextureSearch = Filter.Text ?? "";
-        };
-        Filter.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape && Filter.Text is { Length: > 0 })
-                Filter.Text = "";
-            else if (e.Key == Key.Down && textures.VisibleTextures.Count > 0)
-            {
-                list.Focus();
-                textures.SelectResult(0);
-            }
-            else
+            if (textures.VisibleTextures.Count == 0)
                 return;
-            e.Handled = true;
+            list.Items.Focus();
+            textures.SelectResult(0);
         };
-        scroller.AddHandler(PointerPressedEvent, (_, e) =>
+        list.Scroller.AddHandler(PointerPressedEvent, (_, e) =>
         {
             // On the empty room under the rows: nothing picked.
             if (e.Handled || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
                 return;
-            list.Focus();
+            list.Items.Focus();
             textures.SelectNothing();
         });
         Properties.CopyRequested += CopyName;
@@ -138,11 +104,10 @@ internal sealed class TexturesPanel : UserControl
     internal DropdownWindow? Menu => menu;
 
     /// <summary>What it says in place of the list.</summary>
-    internal string None => none.IsVisible ? none.Text ?? "" : "";
+    internal string None => list.None;
 
     /// <summary>The rows drawn; for tests.</summary>
-    internal IEnumerable<TextureRow> Rows => list.GetRealizedContainers().OrderBy(list.IndexFromContainer).OfType<ContentPresenter>()
-        .Select(place => place.Child).OfType<TextureRow>();
+    internal IEnumerable<TextureRow> Rows => list.Rows.OfType<TextureRow>();
 
     /// <summary>Whether the model has textures here, or can be given some.</summary>
     public bool Available => textures.HasDocument && (textures.TextureCount > 0 || !textures.ReadOnly);
@@ -182,8 +147,8 @@ internal sealed class TexturesPanel : UserControl
 
     private void ShowList()
     {
-        if (!ReferenceEquals(list.ItemsSource, textures.VisibleTextures))
-            list.ItemsSource = textures.VisibleTextures;
+        if (!ReferenceEquals(list.Source, textures.VisibleTextures))
+            list.Source = textures.VisibleTextures;
         ShowState();
     }
 
@@ -194,7 +159,7 @@ internal sealed class TexturesPanel : UserControl
             return;
         told = now;
         if (textures.CurrentResult is >= 0 and var at)
-            list.ScrollIntoView(at);
+            list.Items.ScrollIntoView(at);
         ShowUses();
         PickChanged?.Invoke();
     }
@@ -205,8 +170,8 @@ internal sealed class TexturesPanel : UserControl
         AddButton.IsEnabled = textures.CanImportImages;
         drop.DropEnabled = textures.CanImportImages && !dialogs.Any;
         split.PropertiesShown = textures.TextureCount > 0;
-        none.IsVisible = textures.VisibleTextures.Count == 0;
-        none.Text = textures.TextureCount > 0 ? "No textures match"
+        list.None = textures.VisibleTextures.Count > 0 ? ""
+            : textures.TextureCount > 0 ? "No textures match"
             : "This model has no textures of its own. Drop images here, or press +, to add some.";
     }
 
@@ -223,7 +188,7 @@ internal sealed class TexturesPanel : UserControl
     /// <summary>A click on a row, its second, or with the other button.</summary>
     internal void Click(TextureItem item, KeyModifiers keys, bool twice)
     {
-        list.Focus();
+        list.Items.Focus();
         if (!twice)
             textures.SelectTexture(textures.TexturesModel.IndexOf(item), keys);
         else if (textures.HasSelection)
@@ -233,7 +198,7 @@ internal sealed class TexturesPanel : UserControl
     /// <summary>The menu of the picked ones: of a row's own, when it isn't one of them.</summary>
     internal void OpenMenu(TextureItem item, Point at)
     {
-        list.Focus();
+        list.Items.Focus();
         textures.SelectContextTexture(textures.TexturesModel.IndexOf(item));
         // Once what the new pick sets off has run, so a window it shows can't take the keyboard from it.
         Dispatcher.UIThread.Post(() => OpenMenu(at), DispatcherPriority.Background);

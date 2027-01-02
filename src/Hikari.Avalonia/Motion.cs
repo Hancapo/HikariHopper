@@ -16,6 +16,9 @@ public static class Motion
     /// <summary>Whether animations are turned off; read each time, so a change in Windows applies at once.</summary>
     public static bool Reduced => ReducedOverride ?? (OperatingSystem.IsWindows() && !ClientAreaAnimation());
 
+    /// <summary>How long a panel takes to slide in or out.</summary>
+    internal static TimeSpan Slide { get; set; } = TimeSpan.FromMilliseconds(260);
+
     private static bool ClientAreaAnimation() =>
         SystemParametersInfo(GetClientAreaAnimation, 0, out int enabled, 0) == 0 || enabled != 0;
 

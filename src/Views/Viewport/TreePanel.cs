@@ -38,14 +38,10 @@ internal abstract class TreePanel : UserControl
     // The room each level is set in by, less where the tree goes deep: a hand's bones are a dozen levels down.
     private const double WidestStep = 14, NarrowestStep = 6, NameRoom = 160;
 
-    private readonly ItemsControl list;
-    private readonly SmoothScrolling wheel;
+    private readonly PanelList list;
     private readonly AvaloniaList<TreeLine> lines = [];
     private readonly HashSet<ScenePick> open = [];
-    private readonly TextBlock none = new()
-    {
-        Margin = new Thickness(12, 8), FontFamily = Hikari.Theme.UiFont, FontSize = Hikari.Theme.FontSize, Foreground = Hikari.Theme.TextFaint, IsVisible = false,
-    };
+    private readonly string nothing;
 
     private static readonly PropertiesHeight TreesHeight = new(304);
     private readonly PropertiesSplit split;
@@ -55,48 +51,19 @@ internal abstract class TreePanel : UserControl
     /// <param name="things">What it lists, in lower case: "bones".</param>
     protected TreePanel(string things, Control properties)
     {
-        none.Text = $"No {things} match";
-        Filter = new FlatTextField { Height = 26, LeadingIcon = "search", PlaceholderText = $"Filter {things}" };
-        AutomationProperties.SetName(Filter, $"Filter {things}");
-        ExpandButton = new ChromeToolButton
+        nothing = $"No {things} match";
+        var bar = new FilterBar($"Filter {things}");
+        Filter = bar.Field;
+        ExpandButton = bar.Tool("expand-all", "Expand all", () => ExpandAll(!AllExpanded));
+        list = new PanelList(char.ToUpperInvariant(things[0]) + things[1..], () => new TreeRow()) { Source = lines };
+        Content = split = new PropertiesSplit(bar, list, properties, TreesHeight);
+        bar.Typed += _ => Fill();
+        bar.Entered += () =>
         {
-            Width = 26, Height = 26, Bordered = false, InWell = true, CornerRadius = Hikari.Theme.InnerCorner, IconKind = "expand-all", IconSize = 14,
-            IconThickness = 1.5, Focusable = false, Margin = new Thickness(6, 0, 0, 0),
-        };
-        ExpandButton.Click += (_, _) => ExpandAll(!AllExpanded);
-        DockPanel.SetDock(ExpandButton, Dock.Right);
-        var tools = new DockPanel { Margin = new Thickness(8, 6, 8, 6), Children = { ExpandButton, Filter } };
-        list = new ItemsControl
-        {
-            Focusable = true,
-            FocusAdorner = null,
-            Background = Brushes.Transparent,
-            Margin = new Thickness(4, 0),
-            ItemsSource = lines,
-            ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
-            ItemTemplate = new FuncDataTemplate<TreeLine>((_, _) => new TreeRow(), supportsRecycling: true),
-        };
-        AutomationProperties.SetName(list, char.ToUpperInvariant(things[0]) + things[1..]);
-        var scroller = QuietScrollBar.In(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = list });
-        wheel = SmoothScrolling.Attach(scroller);
-
-        Content = split = new PropertiesSplit(tools, new Panel { Children = { scroller, none } }, properties, TreesHeight);
-        Filter.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == TextBox.TextProperty)
-                Fill();
-        };
-        Filter.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape && Filter.Text is { Length: > 0 })
-                Filter.Text = "";
-            else if (e.Key == Key.Down && lines.FirstOrDefault(line => line.Found) is { } first)
+            if (lines.FirstOrDefault(line => line.Found) is { } first)
                 Click(first, chevron: false, twice: false);
-            else
-                return;
-            e.Handled = true;
         };
-        list.KeyDown += (_, e) => e.Handled = e.Handled || HandleKey(e.Key, e.KeyModifiers);
+        list.Items.KeyDown += (_, e) => e.Handled = e.Handled || HandleKey(e.Key, e.KeyModifiers);
         Fill();
     }
 
@@ -118,8 +85,7 @@ internal abstract class TreePanel : UserControl
     internal IReadOnlyList<TreeLine> Lines => lines;
 
     /// <summary>The rows drawn; for tests.</summary>
-    internal IEnumerable<TreeRow> Rows => list.GetRealizedContainers().OrderBy(list.IndexFromContainer).OfType<ContentPresenter>()
-        .Select(place => place.Child).OfType<TreeRow>();
+    internal IEnumerable<TreeRow> Rows => list.Rows.OfType<TreeRow>();
 
     /// <summary>How far in each level is set.</summary>
     internal double Step { get; private set; } = WidestStep;
@@ -206,7 +172,7 @@ internal abstract class TreePanel : UserControl
         Picked = pick;
         int at = pick is null ? -1 : IndexOf(pick.Value);
         if (at >= 0)
-            wheel.EnsureVisible(at * RowHeight, (at + 1) * RowHeight);
+            list.EnsureVisible(at * RowHeight, (at + 1) * RowHeight);
         Refresh();
         if (!changed)
             return;
@@ -275,7 +241,7 @@ internal abstract class TreePanel : UserControl
             if (now.Count - foot > top)
                 lines.InsertRange(top, now[top..(now.Count - foot)]);
         }
-        none.IsVisible = lines.Count == 0 && filter.Length > 0;
+        list.None = lines.Count == 0 && filter.Length > 0 ? nothing : "";
         bool all = AllExpanded;
         ExpandButton.IconKind = all ? "collapse-all" : "expand-all";
         ExpandButton.IsEnabled = filter.Length == 0;
@@ -344,7 +310,7 @@ internal abstract class TreePanel : UserControl
     /// <summary>A click on a line, on its chevron, or its second.</summary>
     internal void Click(TreeLine line, bool chevron, bool twice)
     {
-        list.Focus();
+        list.Items.Focus();
         if (chevron || line.Item < 0)
         {
             Toggle(line);
