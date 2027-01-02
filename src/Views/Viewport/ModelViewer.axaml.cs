@@ -101,6 +101,8 @@ public partial class ModelViewer : UserControl
         // The parts panel's menu offers the picked geometry's shader values, for a drawable.
         Parts.ShaderValues = () => surfaces is null ? null : EditableMaterial() is not null;
         Parts.ShaderValuesRequested += () => OpenShaderValues();
+        Parts.MaterialTextures = MaterialTextures;
+        Parts.TextureRequested += name => _ = OpenTexture(name);
         Parts.CloseShaderValues = () =>
         {
             if (!cardOpen)
@@ -206,6 +208,11 @@ public partial class ModelViewer : UserControl
         Parts.Changed += ShowParts;
         Parts.SelectionChanged += ShowPicked;
         Viewport.Clicked += (from, direction) => PickAt(from, direction);
+        Viewport.PixelClicked += (x, y, right, _) =>
+        {
+            if (right)
+                OpenMenuAt(x, y);
+        };
         Parts.FrameRequested += FrameParts;
         Details.TabPicked += () =>
         {
@@ -646,6 +653,21 @@ public partial class ModelViewer : UserControl
             return true;
         Parts.ClearSelection();
         return false;
+    }
+
+    /// <summary>
+    /// The parts' menu at a pixel of the view, where a right click was: for the geometry there, picked unless it's among
+    /// those that are, or with none there for those.
+    /// </summary>
+    internal void OpenMenuAt(int x, int y)
+    {
+        if (visibility is null || side is not null || tab != DetailsTab.Parts || Viewport.Renderer is not { } renderer)
+            return;
+        double scale = TopLevel.GetTopLevel(Viewport)?.RenderScaling ?? 1;
+        (System.Numerics.Vector3 from, System.Numerics.Vector3 direction) = renderer.Camera.Ray(x, y, (float)(Viewport.Bounds.Width * scale), (float)(Viewport.Bounds.Height * scale));
+        if (visibility.PartAt(from, direction, VertexNow) is int part && !Parts.Selection.Any(node => node.Parts.Contains(part)))
+            PickAt(from, direction);
+        Parts.OpenMenu(Viewport, new Point(x / scale, y / scale));
     }
 
     // What is selected in the parts panel is outlined on the model: a drawable's geometries under the rows; on the

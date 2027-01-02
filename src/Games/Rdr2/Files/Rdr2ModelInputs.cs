@@ -64,7 +64,10 @@ internal static class Rdr2ModelInputs
             return new HikariHopper.Rendering.NearbyDictionary($"{dictionary.Archive}[{inside}]", dictionary.Size,
                 () => index.ReadDictionary(dictionary.Archive, dictionary.Indices),
                 HikariHopper.Rendering.NearbyDictionary.KeyFor(Path.Combine(index.Root, dictionary.Archive), inside))
-            { OwnHighDefinition = dictionary.OwnHighDefinition };
+            {
+                OwnHighDefinition = dictionary.OwnHighDefinition,
+                Where = () => World.Rdr2WorldFiles.Locate(index.Root, Path.Combine(index.Root, dictionary.Archive), dictionary.Indices, index.Crypto) is { } file ? Path.Combine([index.Root, .. file.Path.Split('/')]) : null,
+            };
         })];
     }
 }

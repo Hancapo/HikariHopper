@@ -465,6 +465,7 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
     private void ResetDocument()
     {
         modelChanged = null;
+        wantedName = "";
         ReadOnly = false;
         pendingImageImport = null;
         pendingPaste = null;
@@ -526,9 +527,11 @@ public sealed partial class TextureViewerViewModel : ObservableObject, ITextureP
             EmitStateChanged();
             return;
         }
-        selectedIndex = 0;
-        selectedRows = [0];
-        selectionAnchor = 0;
+        int first = Math.Max(0, IndexOf(wantedName));
+        wantedName = "";
+        selectedIndex = first;
+        selectedRows = [first];
+        selectionAnchor = first;
         ApplyModelSelection();
         previewLoading = true;
         SetStatus($"Loaded {TexturesModel.Count} textures");

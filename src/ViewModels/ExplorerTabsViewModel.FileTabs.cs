@@ -35,6 +35,7 @@ public sealed partial class ExplorerTabsViewModel
         {
             if (request.Keep)
                 open.IsTemporary = false;
+            open.TextureViewer.SelectNamed(request.Texture);
             ActivateTab(tabs.IndexOf(open));
             return;
         }
@@ -69,6 +70,7 @@ public sealed partial class ExplorerTabsViewModel
             source.ShowStatus(reason);
             return;
         }
+        tab.TextureViewer.SelectNamed(request.Texture);
         if (request.Keep)
             tab.IsTemporary = false;
         tab.OpenedFrom = folder.IsFileTab ? null : folder;

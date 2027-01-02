@@ -38,6 +38,9 @@ internal sealed class Rdr2TextureIndex
     /// <summary>The game folder.</summary>
     public string Root => root;
 
+    /// <summary>What its archives are read with.</summary>
+    internal Rdr2Crypto Crypto => crypto;
+
     /// <summary>Starts reading the index in the background; does nothing while that runs or once it's done.</summary>
     public Task Load() => Loaded();
 

@@ -9,6 +9,9 @@ internal sealed record FileTabRequest(TabLocation File, bool Keep)
 {
     /// <summary>Set when the file couldn't be shown: gone, too large, or not what its name says.</summary>
     public bool Unreadable { get; set; }
+
+    /// <summary>The texture to pick in it, for a texture dictionary; empty for none.</summary>
+    public string Texture { get; init; } = "";
 }
 
 /// <summary>A file changed in its tab and not saved.</summary>
@@ -215,6 +218,30 @@ public sealed partial class ExplorerViewModel
     {
         if (!EntryOperationBusy)
             RequestFileTab(PathOf(name), keep);
+    }
+
+    /// <summary>The texture dictionaries of the project open for the game the tab's file is opened in.</summary>
+    internal IReadOnlyList<string> ProjectDictionaries => OwnProject is { } project
+        ? [.. project.Files.Where(file => file.Kind == ProjectFileKind.Textures && !project.IsElsewhere(file.Path)).Select(file => file.Path)] : [];
+
+    private Project? OwnProject => GamePath.Length == 0 ? null : MapEdits.All.FirstOrDefault(edits => SameFolder(edits.Root, GamePath))?.Project;
+
+    private static bool SameFolder(string a, string b) => a.Length > 0 && string.Equals(a, Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Opens a texture dictionary in a tab of its own beside this one, which stays, with a texture of it picked. What
+    /// stopped it; null once it's open.
+    /// </summary>
+    internal string? OpenTexture(string dictionary, string texture)
+    {
+        IsTemporary = false;
+        // In the folder it's found in: the tab's, the game's own, or the project's.
+        string folder = Within(FolderPath) ? FolderPath : Within(GamePath) ? "" : OwnProject is { } project && Within(project.Folder) ? project.Folder : FolderPath;
+        var request = new FileTabRequest(new TabLocation(GamePath, folder, dictionary, OpenFile: true), Keep: false) { Texture = texture };
+        FileTabRequested?.Invoke(this, request);
+        return request.Unreadable ? Status : null;
+
+        bool Within(string root) => root.Length > 0 && dictionary.StartsWith(Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>The folder's next file of the kind shown, or with -1 the one before; at the end, the first again.</summary>

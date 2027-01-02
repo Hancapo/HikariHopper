@@ -16,6 +16,9 @@ internal sealed record NearbyDictionary(string Name, long Size, Func<byte[]> Rea
     /// </summary>
     public bool OwnHighDefinition { get; init; }
 
+    /// <summary>Says its full path, RPFs as folders, to open it: worked out when asked for, off the UI thread. Null when it can't.</summary>
+    public Func<string?>? Where { get; init; }
+
     /// <summary>
     /// What names a dictionary's contents: the file it lives in (a root RPF, or the dictionary itself when loose) with
     /// that file's size and write time, and its path inside it; none when the file isn't there.
