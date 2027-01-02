@@ -599,14 +599,21 @@ public sealed class PipelineLayout : GpuObject
     }
 }
 
-/// <summary>DXIL compiled by tools/ShaderCompiler and embedded in each project by ShaderPack.targets.</summary>
+/// <summary>
+/// DXIL compiled by tools/ShaderCompiler and embedded in each project by ShaderPack.targets. What each pack has is read at
+/// once; its code is unpacked when the first shader of it is asked for, so a game that isn't opened takes no memory.
+/// </summary>
 internal static class ShaderPack
 {
     private static readonly Lazy<Dictionary<string, PackedModule>> Modules = new(Load);
 
-    internal sealed class PackedModule
+    internal sealed class PackedModule(Lazy<byte[]> code)
     {
-        internal Dictionary<(string Entry, bool Heap), byte[]> Entries { get; } = [];
+        // Where each entry point's code is in its pack's.
+        internal Dictionary<(string Entry, bool Heap), System.Range> Entries { get; } = [];
+
+        internal ReadOnlyMemory<byte>? Find(string entry, bool heap) =>
+            Entries.TryGetValue((entry, heap), out System.Range place) ? code.Value.AsMemory(place) : default(ReadOnlyMemory<byte>?);
     }
 
     internal static PackedModule? Find(string name) => Modules.Value.GetValueOrDefault(name);
@@ -622,32 +629,48 @@ internal static class ShaderPack
             foreach (string name in assembly.GetManifestResourceNames())
                 if (name.EndsWith(".Shaders.dxil.pack", StringComparison.Ordinal))
                 {
-                    using Stream stream = assembly.GetManifestResourceStream(name)!;
-                    Read(stream, modules);
+                    Read(() => assembly.GetManifestResourceStream(name)!, modules);
                 }
         }
         return modules;
     }
 
-    private static void Read(Stream stream, Dictionary<string, PackedModule> modules)
+    /// <summary>Adds a pack's modules, opening it again for their code.</summary>
+    internal static void Read(Func<Stream> open, Dictionary<string, PackedModule> modules)
     {
-        using var reader = new BinaryReader(stream, Encoding.UTF8);
-        if (reader.ReadUInt32() != 0x58444848 || reader.ReadInt32() != 3)
+        using var reader = new BinaryReader(open(), Encoding.UTF8);
+        if (reader.ReadUInt32() != 0x58444848 || reader.ReadInt32() != 4)
             throw new GpuException("Unsupported shader pack version.");
+        long codeAt = 0;
+        var code = new Lazy<byte[]>(() => Unpack(open, codeAt));
         int count = reader.ReadInt32();
         for (int i = 0; i < count; i++)
         {
             string name = reader.ReadString();
-            var module = new PackedModule();
+            var module = new PackedModule(code);
             int entries = reader.ReadInt32();
             for (int e = 0; e < entries; e++)
             {
                 string entry = reader.ReadString();
                 bool heap = reader.ReadBoolean();
-                module.Entries.Add((entry, heap), reader.ReadBytes(reader.ReadInt32()));
+                int at = reader.ReadInt32();
+                module.Entries.Add((entry, heap), at..(at + reader.ReadInt32()));
             }
             modules.Add(name, module);
         }
+        codeAt = reader.BaseStream.Position;
+    }
+
+    private static byte[] Unpack(Func<Stream> open, long at)
+    {
+        using Stream stream = open();
+        stream.Position = at;
+        Span<byte> length = stackalloc byte[sizeof(int)];
+        stream.ReadExactly(length);
+        var code = new byte[System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(length)];
+        using var unpacked = new System.IO.Compression.BrotliStream(stream, System.IO.Compression.CompressionMode.Decompress);
+        unpacked.ReadExactly(code);
+        return code;
     }
 }
 
@@ -665,7 +688,7 @@ public sealed class ShaderModule : GpuObject
 
     internal string Label { get; }
 
-    internal byte[]? Find(string prefix, string? entry, bool heap = false)
+    internal ReadOnlyMemory<byte>? Find(string prefix, string? entry, bool heap = false)
     {
         if (packed is null)
             return null;
@@ -683,7 +706,7 @@ public sealed class ShaderModule : GpuObject
         }
         if (entry is null || !entry.StartsWith(prefix, StringComparison.Ordinal))
             return null;
-        return packed.Entries.GetValueOrDefault((entry, heap));
+        return packed.Find(entry, heap);
     }
 
     private protected override void Release()
@@ -805,8 +828,8 @@ public sealed class RenderPipeline : GpuObject
         Layout = descriptor.Layout ?? throw new GpuException("A render pipeline needs a layout.");
         VertexState vertex = descriptor.Vertex;
         FragmentState? fragment = descriptor.Fragment;
-        byte[]? vertexCode = vertex.Module.Find("vs_", vertex.EntryPoint, Layout.ByDraw);
-        byte[]? fragmentCode = fragment is { } f ? f.Module.Find("fs_", f.EntryPoint, heap: Layout.ByDraw) : null;
+        ReadOnlyMemory<byte>? vertexCode = vertex.Module.Find("vs_", vertex.EntryPoint, Layout.ByDraw);
+        ReadOnlyMemory<byte>? fragmentCode = fragment is { } f ? f.Module.Find("fs_", f.EntryPoint, heap: Layout.ByDraw) : null;
         string label = descriptor.Label ?? $"{vertex.Module.Label} {vertex.EntryPoint}";
         if (vertexCode is null || (fragment is not null && fragmentCode is null))
         {
@@ -882,7 +905,7 @@ public sealed class RenderPipeline : GpuObject
         var description = new GraphicsPipelineStateDescription
         {
             RootSignature = Layout.Native,
-            VertexShader = vertexCode,
+            VertexShader = vertexCode.Value,
             PixelShader = fragmentCode ?? ReadOnlyMemory<byte>.Empty,
             BlendState = blend,
             SampleMask = descriptor.Multisample.Mask,
@@ -947,7 +970,7 @@ public sealed class ComputePipeline : GpuObject
         Layout = descriptor.Layout ?? throw new GpuException("A compute pipeline needs a layout.");
         ComputeState compute = descriptor.Compute;
         string label = descriptor.Label ?? $"{compute.Module.Label} {compute.EntryPoint}";
-        byte[]? code = compute.Module.Find("cs_", compute.EntryPoint);
+        ReadOnlyMemory<byte>? code = compute.Module.Find("cs_", compute.EntryPoint);
         if (code is null)
         {
             device.Error(ErrorType.Validation, $"The pipeline {label} has no compiled shader for {compute.EntryPoint}.");
@@ -955,7 +978,7 @@ public sealed class ComputePipeline : GpuObject
         }
         try
         {
-            State = device.Native.CreateComputePipelineState(new ComputePipelineStateDescription { RootSignature = Layout.Native, ComputeShader = code });
+            State = device.Native.CreateComputePipelineState(new ComputePipelineStateDescription { RootSignature = Layout.Native, ComputeShader = code.Value });
             State.Name = label;
             Life = new ComLife(State);
         }
