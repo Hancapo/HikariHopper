@@ -7,7 +7,7 @@
   <!-- Pastes the clipboard's image: the header says what is on it; then whether it replaces the selected texture or
        is a new one, a switch shown only when there is one to replace; and the texture it replaces, or the new one's
        name. A row's gap is its own top margin, so a row that is hidden takes none. -->
-  <h:QtColumnLayout Margin="12,12,12,13" Spacing="10">
+  <h:QtColumnLayout Margin="16,12,16,13" Spacing="10">
     <v:QtGrid ColumnDefinitions="16,10,*,Auto">
       <h:LucideIcon Grid.Column="0" Width="16" Height="16" VerticalAlignment="Center" IconName="image"
                     Stroke="{x:Static h:Theme.InkAsset}" />

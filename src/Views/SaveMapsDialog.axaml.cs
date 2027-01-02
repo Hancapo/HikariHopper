@@ -14,7 +14,7 @@ namespace HikariHopper.Views;
 /// picked. Maps that have files in different folders go back to them until another is chosen for all. One that would take
 /// the place of a file that isn't its own says so.
 /// </summary>
-public partial class SaveMapsDialog : UserControl, IModalContent
+public partial class SaveMapsDialog : DialogSheet
 {
     private const double RowHeight = 32;
     private const int VisibleRows = 8;
@@ -27,7 +27,6 @@ public partial class SaveMapsDialog : UserControl, IModalContent
     private readonly List<(EditedMap Map, SquareCheckBox Box, TextBlock Replaces)> rows = [];
     private readonly List<string> folders;
     private readonly TaskCompletionSource<bool> done = new();
-    private ModalOverlay? overlay;
 
     // The folder chosen for all of them; none while each has its own.
     private string? folder;
@@ -62,11 +61,8 @@ public partial class SaveMapsDialog : UserControl, IModalContent
         Fill();
         FolderCombo.Activated += (_, _) => _ = Choose(FolderCombo.CurrentValue as string);
         CancelButton.Click += (_, _) => Close();
-        CloseMark.Click += (_, _) => Close();
         SaveButton.Click += (_, _) => _ = Save();
     }
-
-    public bool IsOpen => overlay?.IsShown == true;
 
     /// <summary>The check boxes, by the maps' names; for tests.</summary>
     internal SquareCheckBox BoxOf(string map) => rows.Single(row => row.Map.Name == map).Box;
@@ -89,21 +85,14 @@ public partial class SaveMapsDialog : UserControl, IModalContent
         if (TopLevel.GetTopLevel(anchor) is not { } top || ModalOverlay.IsOpen(top))
             return Task.FromResult(false);
         var dialog = new SaveMapsDialog(maps, changed);
-        dialog.overlay = ModalOverlay.Show(anchor, dialog);
-        if (dialog.overlay is null)
-            return Task.FromResult(false);
-        dialog.overlay.Closed += (_, _) =>
+        dialog.Closed += (_, _) =>
         {
-            dialog.overlay = null;
             if (!dialog.answered)
                 dialog.done.TrySetResult(false);
         };
-        return dialog.done.Task;
+        dialog.Present(anchor);
+        return dialog.IsOpen ? dialog.done.Task : Task.FromResult(false);
     }
-
-    void IModalContent.RequestClose() => Close();
-
-    private void Close() => overlay?.Close();
 
     // The folder each goes to: the one chosen, or its own, or the last used.
     private string? FolderOf(EditedMap map) => folder ?? MapSaving.FolderOf(map) ?? folders.FirstOrDefault();

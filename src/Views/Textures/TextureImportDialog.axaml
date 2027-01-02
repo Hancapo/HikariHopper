@@ -6,7 +6,7 @@
                      Heading="IMPORT IMAGES" ApplyLabel="Import">
   <!-- Confirms an import whose images' names clash with textures: which are new and which replace one, side by side
        by name, and a line when files share a name. -->
-  <h:QtColumnLayout Margin="12,12,12,13" Spacing="9">
+  <h:QtColumnLayout Margin="16,12,16,13" Spacing="9">
     <Grid Name="Cells" ColumnDefinitions="*,8,*" />
     <StackPanel Name="Notes" Spacing="5" IsVisible="False" />
   </h:QtColumnLayout>

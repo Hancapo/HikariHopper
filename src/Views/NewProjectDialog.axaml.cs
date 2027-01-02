@@ -8,10 +8,9 @@ using HikariHopper.Infrastructure;
 namespace HikariHopper.Views;
 
 /// <summary>Asks what a new project's folder is called and where it goes. It makes nothing: who asked does.</summary>
-public partial class NewProjectDialog : UserControl, IModalContent
+public partial class NewProjectDialog : DialogSheet
 {
     private readonly TaskCompletionSource<string?> done = new();
-    private ModalOverlay? overlay;
 
     /// <summary>An empty one, for the XAML loader and previews.</summary>
     public NewProjectDialog() : this("")
@@ -32,7 +31,6 @@ public partial class NewProjectDialog : UserControl, IModalContent
             };
         BrowseButton.Click += (_, _) => _ = Browse();
         CancelButton.Click += (_, _) => Close();
-        CloseMark.Click += (_, _) => Close();
         CreateButton.Click += (_, _) => Create();
         KeyDown += (_, e) =>
         {
@@ -44,8 +42,6 @@ public partial class NewProjectDialog : UserControl, IModalContent
         Refresh();
     }
 
-    public bool IsOpen => overlay?.IsShown == true;
-
     /// <summary>What's said to be wrong; empty for nothing.</summary>
     internal string Wrong => WrongText.IsVisible ? WrongText.Text ?? "" : "";
 
@@ -55,21 +51,13 @@ public partial class NewProjectDialog : UserControl, IModalContent
         if (TopLevel.GetTopLevel(anchor) is not { } top || ModalOverlay.IsOpen(top))
             return Task.FromResult<string?>(null);
         var dialog = new NewProjectDialog(place);
-        dialog.overlay = ModalOverlay.Show(anchor, dialog);
-        if (dialog.overlay is null)
+        dialog.Closed += (_, _) => dialog.done.TrySetResult(null);
+        dialog.Present(anchor);
+        if (!dialog.IsOpen)
             return Task.FromResult<string?>(null);
-        dialog.overlay.Closed += (_, _) =>
-        {
-            dialog.overlay = null;
-            dialog.done.TrySetResult(null);
-        };
         Dispatcher.UIThread.Post(() => dialog.NameField.Focus(NavigationMethod.Pointer), DispatcherPriority.Loaded);
         return dialog.done.Task;
     }
-
-    void IModalContent.RequestClose() => Close();
-
-    private void Close() => overlay?.Close();
 
     private void Create()
     {

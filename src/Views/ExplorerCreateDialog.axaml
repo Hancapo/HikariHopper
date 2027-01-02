@@ -1,57 +1,23 @@
-<UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:h="using:Hikari"
-             x:Class="HikariHopper.Views.ExplorerCreateDialog"
-             Width="480">
-  <UserControl.Styles>
-    <!-- Its field labels, as the sheets' small-caps headings. -->
-    <Style Selector="TextBlock.caps">
-      <Setter Property="Foreground" Value="{x:Static h:Theme.TextFaint}" />
-      <Setter Property="FontFamily" Value="{x:Static h:Theme.MonoFont}" />
-      <Setter Property="FontSize" Value="{x:Static h:Theme.CapsFontSize}" />
-      <Setter Property="FontWeight" Value="Bold" />
-      <Setter Property="LetterSpacing" Value="1.2" />
-    </Style>
-  </UserControl.Styles>
-  <!-- Port of ExplorerCreateDialog.qml: a modal Qt Quick Dialog (header, content, footer) that
-       names a new folder, texture dictionary or RPF. Hosted in a ModalOverlay. -->
-  <Border Background="{x:Static h:Theme.AppBg}" BorderBrush="{x:Static h:Theme.Border}" BorderThickness="1"
-          CornerRadius="{x:Static h:Theme.SheetCorner}" BoxShadow="{x:Static h:Theme.SheetShadow}">
-  <h:RoundedClip Radius="{x:Static h:Theme.SheetInnerRadius}">
-    <DockPanel>
-      <Panel DockPanel.Dock="Top" Height="{x:Static h:Theme.SheetHeaderHeight}" Background="{x:Static h:Theme.ChromeRaised}">
-        <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static h:Theme.BorderHard}" />
-        <TextBlock Name="HeadingText" Margin="16,0,44,0" VerticalAlignment="Center" Foreground="{x:Static h:Theme.TextRow}"
-                   FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}"
-                   FontWeight="Bold" LetterSpacing="1.2" TextTrimming="CharacterEllipsis" />
-        <h:ChromeToolButton Name="CloseMark" Width="26" Height="26" Margin="0,0,8,0" HorizontalAlignment="Right"
-                            VerticalAlignment="Center" Bordered="False" CornerRadius="{x:Static h:Theme.InnerCorner}"
-                            IconKind="close" IconSize="12" IconThickness="1.4" IsTabStop="False" AutomationProperties.Name="Cancel" Click="OnCancel" />
-      </Panel>
-
-      <Panel DockPanel.Dock="Bottom" Height="{x:Static h:Theme.DialogFooterHeight}" Background="{x:Static h:Theme.ChromeBg}">
-        <Border Height="1" VerticalAlignment="Top" Background="{x:Static h:Theme.BorderHard}" />
-        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,0"
-                    HorizontalAlignment="Right" VerticalAlignment="Center">
-          <h:ChromeToolButton Width="88" Height="28" Raised="True" Text="Cancel" Click="OnCancel" />
-          <h:ChromeToolButton Name="ConfirmButton" Width="88" Height="28" Primary="True" Text="Create" Click="OnCreate" />
-        </StackPanel>
-      </Panel>
-
-      <h:QtColumnLayout Spacing="6">
-        <TextBlock Margin="16,14,16,0" Text="NAME" Classes="caps" />
-        <h:FlatTextField Name="NameField" Margin="16,0" Height="32" AutomationProperties.Name="Entry name" />
-        <TextBlock Name="NameErrorText" Margin="16,0" Foreground="{x:Static h:Theme.Error}" TextWrapping="Wrap"
-                   FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.FontSize}" />
-        <TextBlock Name="SourceLabel" Margin="16,7,16,0" Text="SOURCE" Classes="caps" />
-        <Border Name="SourceBox" Margin="16,0" Height="30" Background="{x:Static h:Theme.InsetBg}"
-                BorderBrush="{x:Static h:Theme.BorderHard}" BorderThickness="1" CornerRadius="{x:Static h:Theme.ControlCorner}">
-          <TextBlock Name="SourceText" Margin="8,0" VerticalAlignment="Center" Foreground="{x:Static h:Theme.TextDim}"
-                     FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}" />
-        </Border>
-        <Panel h:QtColumnLayout.FillHeight="True" />
-      </h:QtColumnLayout>
-    </DockPanel>
-  </h:RoundedClip>
-  </Border>
-</UserControl>
+<h:DialogSheet xmlns="https://github.com/avaloniaui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:h="using:Hikari"
+               x:Class="HikariHopper.Views.ExplorerCreateDialog">
+  <!-- The name of what is made or renamed, and under it what an archive is made from. -->
+  <h:DialogSheet.Buttons>
+    <h:ChromeToolButton Name="CancelButton" Raised="True" Text="Cancel" />
+    <h:ChromeToolButton Name="ConfirmButton" Primary="True" Text="Create" />
+  </h:DialogSheet.Buttons>
+  <StackPanel Spacing="8">
+    <h:FlatTextField Name="NameField" Height="28" AutomationProperties.Name="Entry name" />
+    <TextBlock Name="NameErrorText" TextWrapping="Wrap" Foreground="{x:Static h:Theme.Error}"
+               FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.FontSize}" />
+    <Border Name="SourceBox" Height="28" Padding="10,0" Background="{x:Static h:Theme.InsetBg}"
+            BorderBrush="{x:Static h:Theme.BorderHard}" BorderThickness="1" CornerRadius="{x:Static h:Theme.ControlCorner}">
+      <DockPanel>
+        <h:LucideIcon Name="SourceIcon" DockPanel.Dock="Left" Width="14" Height="14" Weight="1.6" Margin="0,0,8,0" VerticalAlignment="Center" />
+        <TextBlock Name="SourceText" VerticalAlignment="Center" Foreground="{x:Static h:Theme.TextDim}"
+                   FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}" />
+      </DockPanel>
+    </Border>
+  </StackPanel>
+</h:DialogSheet>

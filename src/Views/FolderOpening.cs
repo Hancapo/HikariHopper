@@ -22,8 +22,7 @@ internal static class FolderOpening
         string? game = with is { HasGame: true } ? with.GamePath : null;
         if (tabs.OpenFolders(folders, game, after) is not { } games)
             return;
-        string name = folders.Count == 1 ? Path.GetFileName(Path.TrimEndingDirectorySeparator(folders[0])) : $"{folders.Count} folders";
-        var dialog = new GameChoiceDialog(name, games);
+        var dialog = new GameChoiceDialog([.. folders.Select(folder => Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)))], games);
         dialog.Chosen += (_, root) => tabs.OpenFolders(folders, root, after);
         Asking = dialog;
         dialog.DetachedFromVisualTree += (_, _) =>
@@ -31,7 +30,7 @@ internal static class FolderOpening
             if (Asking == dialog)
                 Asking = null;
         };
-        dialog.Open(anchor);
+        dialog.Present(anchor);
     }
 
     /// <summary>File › Open › Folder…: a folder picked, then opened after the active tab with its game, or the one asked for.</summary>

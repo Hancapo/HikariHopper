@@ -91,7 +91,7 @@ public sealed partial class MapEditingTests
         // Its settings: a name, and a file taken out, which stays where it is.
         Task editing = world.EditProject();
         ProjectSettingsDialog sheet = Sheet();
-        Assert.Equal(("Kept in pier.hhproj", here, false), (sheet.KeptText.Text, sheet.GameCombo.CurrentValue, sheet.GameNote.IsVisible));
+        Assert.Equal((here, false), (sheet.GameCombo.CurrentValue, sheet.GameNote.IsVisible));
         sheet.NameField.Text = "Del Perro Pier";
         sheet.Remove("../shared/extra.ymap");
         sheet.SaveButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));

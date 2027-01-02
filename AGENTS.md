@@ -24,7 +24,9 @@ A Windows desktop tool for modders, in C# with Avalonia. It should feel like a n
 
 | For | Use |
 | --- | --- |
-| A question or a dialog | `ModalSheet`, with its footer's buttons at the right, the one that acts last |
+| A question | `QuestionSheet`: an icon, the question, and what comes of it where that isn't plain |
+| A few fields to fill in | `DialogSheet`, with its buttons at the right, the one that acts last |
+| What is read or looked through | `ModalSheet` |
 | A page of settings | `SettingsCard` and `SettingsRow` |
 | An object's properties | `InspectorParts` and `InspectorFold` |
 | A button | `ChromeToolButton`: `Raised` is plain, `Primary` what the dialog is for, `Destructive` what can't be undone |
@@ -47,6 +49,7 @@ Avalonia's own `Button`, `TextBox`, `ComboBox` and the like aren't used directly
 - **Colour means something.** Green is a selection or the main action, blue is what is on, red is an error or what can't be undone. Nothing is coloured to decorate.
 - **Two fonts.** Archivo for the interface; Space Mono for names, numbers, paths and keys.
 - **Dense.** Rows are 26 px, a dialog's buttons 28. Rare things are folded, and a fact is said once.
+- **No label a field doesn't need.** What's in it, its placeholder or its icon says what it is: a name field holds a name. A label is for what those can't say ("Quality"). The automation name always says it.
 
 ## Rejected, not to be proposed again
 

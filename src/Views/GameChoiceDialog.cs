@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Hikari;
@@ -12,30 +11,30 @@ namespace HikariHopper.Views;
 
 /// <summary>
 /// Asks which game a folder opens with, when there's no game to go by: one row per game set up, the first chosen.
-/// A click picks a row, a double-click or Enter opens with it, Up and Down move between them. <see cref="Open"/> shows
-/// it; it closes itself once answered.
+/// A click picks a row, a double-click or Enter opens with it, Up and Down move between them. It closes itself once
+/// answered.
 /// </summary>
-public partial class GameChoiceDialog : UserControl
+public sealed class GameChoiceDialog : QuestionSheet
 {
     private readonly IReadOnlyList<(GameEditionInfo Edition, string Root)> games;
     private readonly List<Border> rows = [];
-    private ModalOverlay? overlay;
     private int chosen;
 
-    public GameChoiceDialog() : this("", [])
-    {
-    }
-
-    /// <param name="folder">What the header names: the folder's name, or how many there are.</param>
+    /// <param name="folders">The folders it opens, by name.</param>
     /// <param name="games">The games to choose from, with their folders.</param>
-    public GameChoiceDialog(string folder, IReadOnlyList<(GameEditionInfo Edition, string Root)> games)
+    public GameChoiceDialog(IReadOnlyList<string> folders, IReadOnlyList<(GameEditionInfo Edition, string Root)> games)
     {
         this.games = games;
-        InitializeComponent();
-        FolderText.Text = folder;
+        Heading = "GAME TO USE";
+        Words.Icon = "gamepad-2";
+        Words.Question = folders.Count == 1 ? $"“{folders[0]}” doesn't say which game it is for." : $"{folders.Count} folders don't say which game they are for.";
         for (int index = 0; index < games.Count; index++)
             rows.Add(Row(index, games[index].Edition));
-        Rows.Children.AddRange(rows);
+        var list = new StackPanel();
+        list.Children.AddRange(rows);
+        Words.About = QuestionBody.Well(list, FileRows.Most * FileRows.Height);
+        Add(new ChromeToolButton { Text = "Cancel", Raised = true }, Close);
+        Add(new ChromeToolButton { Text = "Open", Primary = true }, Answer);
         Focusable = true;
         KeyDown += OnKeyDown;
         Refresh();
@@ -50,13 +49,7 @@ public partial class GameChoiceDialog : UserControl
     /// <summary>The rows, one per game, for tests.</summary>
     internal IReadOnlyList<Border> GameRows => rows;
 
-    public void Open(Control anchor)
-    {
-        overlay = ModalOverlay.Show(anchor, this);
-        Focus();
-    }
-
-    public void Close() => overlay?.Close();
+    protected override void OnPresented() => Focus();
 
     /// <summary>Picks a row, without opening.</summary>
     public void Choose(int index)
@@ -79,10 +72,10 @@ public partial class GameChoiceDialog : UserControl
     {
         var row = new Border
         {
-            Height = 36,
+            Height = FileRows.Height,
             CornerRadius = Hikari.Theme.InnerCorner,
             Background = Brushes.Transparent,
-            Padding = new Thickness(10, 0),
+            Padding = new Thickness(8, 0),
             Child = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
@@ -150,8 +143,4 @@ public partial class GameChoiceDialog : UserControl
                 break;
         }
     }
-
-    private void OnCancel(object? sender, RoutedEventArgs e) => Close();
-
-    private void OnOpen(object? sender, RoutedEventArgs e) => Answer();
 }

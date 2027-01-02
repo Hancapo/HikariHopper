@@ -510,7 +510,7 @@ public sealed class TextEditingTests : ExplorerTestBase
         // Ctrl+W asks; Cancel stays, and the text has the keyboard again.
         Key(window, PhysicalKey.W, RawInputModifiers.Control);
         Assert.NotNull(viewer.UnsavedDialog);
-        Assert.Equal("Save changes to notes.txt?", viewer.UnsavedDialog!.QuestionText.Text);
+        Assert.Equal("Save changes to “notes.txt”?", viewer.UnsavedDialog!.Words.Question);
         Assert.True(viewer.IsOpen);
         Click(viewer.UnsavedDialog.CancelButton);
         Pump(50);

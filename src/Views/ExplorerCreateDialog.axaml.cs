@@ -11,10 +11,9 @@ namespace HikariHopper.Views;
 /// Names a new folder, texture dictionary or RPF (port of <c>ExplorerCreateDialog.qml</c>). Open it
 /// with <see cref="Begin"/>; it closes itself when the creation starts or is cancelled.
 /// </summary>
-public partial class ExplorerCreateDialog : UserControl
+public partial class ExplorerCreateDialog : DialogSheet
 {
     private readonly ExplorerViewModel bridge;
-    private ModalOverlay? overlay;
     private string creationKind = "";
     private string sourcePath = "";
     private string nameError = "";
@@ -41,10 +40,10 @@ public partial class ExplorerCreateDialog : UserControl
             e.Handled = true;
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         SourceBox.SizeChanged += (_, _) => RefreshSource();
+        CancelButton.Click += (_, _) => Close();
+        ConfirmButton.Click += (_, _) => Submit();
+        Closed += (_, _) => bridge.PropertyChanged -= OnBridgePropertyChanged;
     }
-
-    /// <summary>QML <c>closed</c>.</summary>
-    public event EventHandler? Closed;
 
     public string SourcePath => sourcePath;
 
@@ -55,7 +54,7 @@ public partial class ExplorerCreateDialog : UserControl
     /// <summary><c>ytd</c>, <c>entry</c> (folders) or <c>rpf</c>.</summary>
     public string NameKind => creationKind == "ytd" ? "ytd" : creationKind == "folder" ? "entry" : "rpf";
 
-    public string Heading => creationKind switch
+    private string HeadingOf => creationKind switch
     {
         "folder" => "NEW FOLDER",
         "ytd" => "NEW TEXTURE DICTIONARY",
@@ -73,20 +72,13 @@ public partial class ExplorerCreateDialog : UserControl
     {
         creationKind = kind;
         sourcePath = source;
-        HeadingText.Text = Heading;
+        Heading = HeadingOf;
         ConfirmButton.Text = kind == "rename" ? "Rename" : "Create";
         NameField.Text = suggestedName;
         UpdateNameValidation();
         RefreshSource();
         bridge.PropertyChanged += OnBridgePropertyChanged;
-        overlay = ModalOverlay.Show(anchor, this);
-        if (overlay is null)
-            return;
-        overlay.Closed += (_, _) =>
-        {
-            bridge.PropertyChanged -= OnBridgePropertyChanged;
-            Closed?.Invoke(this, EventArgs.Empty);
-        };
+        Present(anchor);
         // onOpened (once the popup is laid out): nameField.forceActiveFocus(); nameField.selectAll(). A rename picks
         // the name without its extension, as Windows Explorer does.
         SelectName();
@@ -112,9 +104,6 @@ public partial class ExplorerCreateDialog : UserControl
         }
     }
 
-    /// <summary>QML <c>reject()</c> / <c>accept()</c>.</summary>
-    public void Close() => overlay?.Close();
-
     private void OnBridgePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ExplorerViewModel.EntryOperationBusy))
@@ -127,7 +116,6 @@ public partial class ExplorerCreateDialog : UserControl
         NameErrorText.Text = nameError;
         NameErrorText.IsVisible = nameError.Length > 0;
         NameField.Invalid = nameError.Length > 0;
-        Height = Hikari.Theme.SheetHeaderHeight + (HasSource ? 164 : 112) + (nameError.Length == 0 ? 0 : 22) + Hikari.Theme.DialogFooterHeight;
         RefreshConfirm();
     }
 
@@ -135,9 +123,10 @@ public partial class ExplorerCreateDialog : UserControl
 
     private void RefreshSource()
     {
-        SourceLabel.IsVisible = HasSource;
         SourceBox.IsVisible = HasSource;
-        double width = SourceBox.Bounds.Width - 18;
+        SourceIcon.IconName = creationKind == "zip-rpf" ? "file-archive" : "folder";
+        // Its well's sides and its icon.
+        double width = SourceBox.Bounds.Width - 44;
         SourceText.Text = width > 0
             ? QtElide.Middle(sourcePath, Hikari.Theme.MonoFont, Hikari.Theme.SmallFontSize, width)
             : sourcePath;
@@ -163,8 +152,4 @@ public partial class ExplorerCreateDialog : UserControl
         if (started)
             Close();
     }
-
-    private void OnCancel(object? sender, RoutedEventArgs e) => Close();
-
-    private void OnCreate(object? sender, RoutedEventArgs e) => Submit();
 }

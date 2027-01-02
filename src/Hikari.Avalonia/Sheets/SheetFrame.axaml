@@ -1,0 +1,35 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:h="using:Hikari">
+  <ControlTheme x:Key="{x:Type h:SheetFrame}" TargetType="h:SheetFrame">
+    <Setter Property="Background" Value="{x:Static h:Theme.AppBg}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" BorderBrush="{x:Static h:Theme.Border}" BorderThickness="1"
+                CornerRadius="{x:Static h:Theme.SheetCorner}" BoxShadow="{x:Static h:Theme.SheetShadow}">
+          <!-- An exact rounded clip: the header and footer have backgrounds of their own. -->
+          <h:RoundedClip Radius="{x:Static h:Theme.SheetInnerRadius}">
+            <DockPanel>
+              <Panel DockPanel.Dock="Top" Height="{x:Static h:Theme.SheetHeaderHeight}" Background="{x:Static h:Theme.ChromeRaised}">
+                <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static h:Theme.BorderHard}" />
+                <TextBlock Name="PART_Heading" Margin="16,0,44,0" Text="{TemplateBinding Heading}"
+                           Foreground="{x:Static h:Theme.TextRow}"
+                           FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}"
+                           FontWeight="Bold" LetterSpacing="1.2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <h:ChromeToolButton Name="PART_CloseMark" Width="26" Height="26" Margin="0,0,8,0"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center" Bordered="False" IsTabStop="False"
+                                    CornerRadius="{x:Static h:Theme.InnerCorner}" IconKind="close" IconSize="12" IconThickness="1.4"
+                                    AutomationProperties.Name="{TemplateBinding CloseLabel}" />
+              </Panel>
+              <Panel DockPanel.Dock="Bottom" Height="{x:Static h:Theme.DialogFooterHeight}" Background="{x:Static h:Theme.ChromeBg}">
+                <Border Height="1" VerticalAlignment="Top" Background="{x:Static h:Theme.BorderHard}" />
+                <ContentPresenter Margin="16,0,12,0" Content="{TemplateBinding Footer}" VerticalAlignment="Center" />
+              </Panel>
+              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" />
+            </DockPanel>
+          </h:RoundedClip>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>

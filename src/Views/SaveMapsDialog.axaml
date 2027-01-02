@@ -1,39 +1,19 @@
-<UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:h="using:Hikari"
-             x:Class="HikariHopper.Views.SaveMapsDialog"
-             Width="420">
+<h:DialogSheet xmlns="https://github.com/avaloniaui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:h="using:Hikari"
+               x:Class="HikariHopper.Views.SaveMapsDialog"
+               Heading="SAVE MAPS">
   <!-- Which of the maps changed to save, in a sunken list, and the folder they go to. -->
-  <Border Background="{x:Static h:Theme.AppBg}" BorderBrush="{x:Static h:Theme.Border}" BorderThickness="1"
-          CornerRadius="{x:Static h:Theme.SheetCorner}" BoxShadow="{x:Static h:Theme.SheetShadow}">
-  <h:RoundedClip Radius="{x:Static h:Theme.SheetInnerRadius}">
-    <DockPanel>
-      <Panel DockPanel.Dock="Top" Height="{x:Static h:Theme.SheetHeaderHeight}" Background="{x:Static h:Theme.ChromeRaised}">
-        <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static h:Theme.BorderHard}" />
-        <TextBlock Margin="16,0,44,0" VerticalAlignment="Center" Foreground="{x:Static h:Theme.TextRow}" Text="SAVE MAPS"
-                   FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}"
-                   FontWeight="Bold" LetterSpacing="1.2" />
-        <h:ChromeToolButton Name="CloseMark" Width="26" Height="26" Margin="0,0,8,0" HorizontalAlignment="Right"
-                            VerticalAlignment="Center" Bordered="False" CornerRadius="{x:Static h:Theme.InnerCorner}"
-                            IconKind="close" IconSize="12" IconThickness="1.4" IsTabStop="False" AutomationProperties.Name="Cancel" />
-      </Panel>
-      <Panel DockPanel.Dock="Bottom" Height="{x:Static h:Theme.DialogFooterHeight}" Background="{x:Static h:Theme.ChromeBg}">
-        <Border Height="1" VerticalAlignment="Top" Background="{x:Static h:Theme.BorderHard}" />
-        <StackPanel Margin="0,0,12,0" Orientation="Horizontal" Spacing="6"
-                    HorizontalAlignment="Right" VerticalAlignment="Center">
-          <h:ChromeToolButton Name="CancelButton" Width="88" Height="28" Raised="True" Text="Cancel" />
-          <h:ChromeToolButton Name="SaveButton" Width="88" Height="28" Primary="True" Text="Save" />
-        </StackPanel>
-      </Panel>
-      <StackPanel Margin="16" Spacing="10">
-        <Border Padding="4" Background="{x:Static h:Theme.InsetBg}" CornerRadius="{x:Static h:Theme.ControlCorner}">
-          <ScrollViewer Name="ListScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-            <StackPanel Name="MapRows" />
-          </ScrollViewer>
-        </Border>
-        <h:FlatComboBox Name="FolderCombo" IconName="folder" Height="28" HorizontalAlignment="Stretch" AutomationProperties.Name="Folder to save to" />
-      </StackPanel>
-    </DockPanel>
-  </h:RoundedClip>
-  </Border>
-</UserControl>
+  <h:DialogSheet.Buttons>
+    <h:ChromeToolButton Name="CancelButton" Raised="True" Text="Cancel" />
+    <h:ChromeToolButton Name="SaveButton" Primary="True" Text="Save" />
+  </h:DialogSheet.Buttons>
+  <StackPanel Spacing="8">
+    <Border Padding="4" Background="{x:Static h:Theme.InsetBg}" CornerRadius="{x:Static h:Theme.ControlCorner}">
+      <ScrollViewer Name="ListScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Name="MapRows" />
+      </ScrollViewer>
+    </Border>
+    <h:FlatComboBox Name="FolderCombo" IconName="folder" Height="28" HorizontalAlignment="Stretch" AutomationProperties.Name="Folder to save to" />
+  </StackPanel>
+</h:DialogSheet>

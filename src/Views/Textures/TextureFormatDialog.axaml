@@ -7,7 +7,7 @@
   <!-- Converts the selection to another storage format: the format, with what it costs and keeps beside each; how
        hard it is compressed, for the formats that are; and its mipmaps. Then what it is now beside what it would be.
        A row's gap is its own top margin, so a row that is hidden takes none. -->
-  <h:QtColumnLayout Margin="12,12,12,13" Spacing="10">
+  <h:QtColumnLayout Margin="16,12,16,13" Spacing="10">
     <v:TextureDialogSummary Name="Summary" Fact="Format" />
     <Border Classes="rule" />
     <v:QtGrid ColumnDefinitions="112,12,*" RowDefinitions="Auto,Auto,Auto">

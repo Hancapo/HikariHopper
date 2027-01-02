@@ -42,9 +42,8 @@ public sealed class TextureWindowTests
         harness.Open("other.ytd", other);
         TextureUnsavedChangesDialog dialog = Assert.IsType<TextureUnsavedChangesDialog>(harness.Window.UnsavedDialog);
         Assert.True(dialog.IsOpen);
-        Assert.Equal(470, dialog.Bounds.Width);
-        // In the sheets' card: their header and footer.
-        Assert.Equal(Hikari.Theme.SheetHeaderHeight + 126 + Hikari.Theme.DialogFooterHeight, dialog.Bounds.Height);
+        // In the sheets' frame, as tall as its question: an icon of 24 with 16 around it, and the edge.
+        Assert.Equal(new Size(Hikari.Theme.DialogWidth, Hikari.Theme.SheetHeaderHeight + 56 + Hikari.Theme.DialogFooterHeight + 2), dialog.Bounds.Size);
         harness.Key(Key.Escape);
         harness.Settle();
         Assert.False(dialog.IsOpen);
@@ -52,7 +51,7 @@ public sealed class TextureWindowTests
         Assert.Null(harness.ViewModel.PendingChange);
 
         harness.Open("other.ytd", other);
-        harness.Window.UnsavedDialog!.FindControl<ChromeToolButton>("DiscardButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        harness.Window.UnsavedDialog!.DiscardButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         harness.Settle();
         Assert.Equal("other.ytd", harness.ViewModel.SourceName);
     }
