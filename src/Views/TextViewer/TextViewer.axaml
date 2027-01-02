@@ -13,28 +13,6 @@
        toolbar's wells (find on the left; the table / text switch, wrapping, zoom and copy on the
        right), the text or the table, and the status bar. On the file's own tab (TextPage), the toolbar and the
        text alone. -->
-  <UserControl.Styles>
-    <Style Selector="Border.well">
-      <Setter Property="Background" Value="{x:Static h:Theme.InsetBg}" />
-      <Setter Property="CornerRadius" Value="{x:Static h:Theme.ControlCorner}" />
-      <Setter Property="Padding" Value="2" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Border.well > StackPanel">
-      <Setter Property="Orientation" Value="Horizontal" />
-      <Setter Property="Spacing" Value="2" />
-    </Style>
-    <Style Selector="h|ChromeToolButton.tool">
-      <Setter Property="Height" Value="24" />
-      <Setter Property="MinWidth" Value="26" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="Bordered" Value="False" />
-      <Setter Property="InWell" Value="True" />
-      <Setter Property="CornerRadius" Value="{x:Static h:Theme.InnerCorner}" />
-      <Setter Property="IconSize" Value="14" />
-      <Setter Property="IconThickness" Value="1.5" />
-    </Style>
-  </UserControl.Styles>
   <Border Name="Card" Background="{x:Static h:Theme.AppBg}"
           CornerRadius="{x:Static h:Theme.SheetCorner}" BoxShadow="{x:Static h:Theme.SheetShadow}">
     <h:RoundedClip Name="CardClip" Radius="{x:Static h:Theme.SheetRadius}">
@@ -60,20 +38,16 @@
             <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static h:Theme.BorderHard}" />
             <StackPanel Margin="8,0,0,0" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
               <!-- On the file's own tab: shows and hides the folder's files. -->
-              <Border Name="FilesWell" Classes="well" IsVisible="False">
-                <Panel Name="FilesHolder" />
-              </Border>
+              <h:ToolWell Name="FilesWell" IsVisible="False" />
               <h:FlatTextField Name="FindField" Width="260" Height="28" VerticalAlignment="Center"
                                FontSize="{x:Static h:Theme.FontSize}" PlaceholderText="Find in file"
                                LeadingIcon="search" KeyCap="Ctrl+F" AutomationProperties.Name="Find in file" />
               <TextBlock Name="MatchText" VerticalAlignment="Center" FontFamily="{x:Static h:Theme.MonoFont}"
                          FontSize="{x:Static h:Theme.SmallFontSize}" Foreground="{x:Static h:Theme.TextDim}" />
-              <Border Name="FindWell" Classes="well" IsVisible="False">
-                <StackPanel>
-                  <h:ChromeToolButton Name="PreviousButton" Classes="tool" IconKind="caretUp" AutomationProperties.Name="Previous match" />
-                  <h:ChromeToolButton Name="NextButton" Classes="tool" IconKind="caretDown" AutomationProperties.Name="Next match" />
-                </StackPanel>
-              </Border>
+              <h:ToolWell Name="FindWell" IsVisible="False">
+                <h:ChromeToolButton Name="PreviousButton" IconKind="caretUp" AutomationProperties.Name="Previous match" />
+                <h:ChromeToolButton Name="NextButton" IconKind="caretDown" AutomationProperties.Name="Next match" />
+              </h:ToolWell>
             </StackPanel>
             <StackPanel Margin="0,0,8,0" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
               <!-- CSV only: as a table or as text. -->
@@ -81,23 +55,17 @@
                 <h:SwitchSide Icon="text" Label="As text" />
                 <h:SwitchSide Icon="table" Label="As a table" />
               </h:SegmentedSwitch>
-              <Border Name="WrapWell" Classes="well">
-                <StackPanel>
-                  <h:ChromeToolButton Name="WrapButton" Classes="tool" Width="28" IconKind="wrap" AutomationProperties.Name="Wrap long lines" />
-                </StackPanel>
-              </Border>
-              <Border Classes="well">
-                <StackPanel>
-                  <h:ChromeToolButton Name="ZoomOutButton" Classes="tool" Width="26" IconKind="minus" AutomationProperties.Name="Smaller text" />
-                  <h:ChromeToolButton Name="ZoomButton" Classes="tool" Width="52" AutomationProperties.Name="Actual text size" />
-                  <h:ChromeToolButton Name="ZoomInButton" Classes="tool" Width="26" IconKind="plus" AutomationProperties.Name="Larger text" />
-                </StackPanel>
-              </Border>
-              <Border Classes="well">
-                <StackPanel>
-                  <h:ChromeToolButton Name="CopyButton" Classes="tool" Width="64" Text="Copy" AutomationProperties.Name="Copy" />
-                </StackPanel>
-              </Border>
+              <h:ToolWell Name="WrapWell">
+                <h:ChromeToolButton Name="WrapButton" Width="28" IconKind="wrap" AutomationProperties.Name="Wrap long lines" />
+              </h:ToolWell>
+              <h:ToolWell>
+                <h:ChromeToolButton Name="ZoomOutButton" Width="26" IconKind="minus" AutomationProperties.Name="Smaller text" />
+                <h:ChromeToolButton Name="ZoomButton" Width="52" AutomationProperties.Name="Actual text size" />
+                <h:ChromeToolButton Name="ZoomInButton" Width="26" IconKind="plus" AutomationProperties.Name="Larger text" />
+              </h:ToolWell>
+              <h:ToolWell>
+                <h:ChromeToolButton Name="CopyButton" Width="64" Text="Copy" AutomationProperties.Name="Copy" />
+              </h:ToolWell>
             </StackPanel>
           </Panel>
 

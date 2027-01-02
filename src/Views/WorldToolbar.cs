@@ -26,25 +26,23 @@ internal sealed class WorldToolbar : Border
 
     public WorldToolbar()
     {
-        Avalonia.Controls.Documents.TextElement.SetForeground(this, Hikari.Theme.Text);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        Control held = Group(Orientation.Vertical,
+        Control held = Strip(Orientation.Vertical,
             Tool(WorldTool.Select, "select", "Select"),
             Tool(WorldTool.Move, "move", "Move"),
             Tool(WorldTool.Rotate, "rotate", "Rotate"),
             Tool(WorldTool.Scale, "scale", "Scale"));
         Place = Button("place", "Move with the pointer", () => MoveRequested?.Invoke());
-        Place.Height = Place.Width;
-        Tools = new StackPanel { Spacing = 6, Children = { held, Group(Orientation.Vertical, Place) } };
-        Avalonia.Controls.Documents.TextElement.SetForeground(Tools, Hikari.Theme.Text);
+        Place.Height = 30;
+        Tools = new StackPanel { Spacing = 6, Children = { held, Strip(Orientation.Vertical, Place) } };
         space = Button("globe", "World axes", () => WorldToolSettings.Local = !WorldToolSettings.Local);
         SpaceOptionsButton = Button("caretDown", "Orientation", () => spaceOptions!.Toggle());
         spaceOptions = new Dropdown(SpaceOptionsButton, Spaces, under: space);
-        row.Children.Add(Group(Orientation.Horizontal, space, SpaceOptionsButton));
+        row.Children.Add(Strip(Orientation.Horizontal, space, SpaceOptionsButton));
         snap = Button("snap", "Snap to steps", () => WorldToolSettings.Snap = !WorldToolSettings.Snap);
         OptionsButton = Button("caretDown", "Snap and placement options", () => snapOptions!.Toggle());
         snapOptions = new Dropdown(OptionsButton, () => new WorldSnapOptions());
-        row.Children.Add(Group(Orientation.Horizontal, snap, OptionsButton));
+        row.Children.Add(Strip(Orientation.Horizontal, snap, OptionsButton));
         Child = row;
         AttachedToVisualTree += (_, _) =>
         {
@@ -185,33 +183,20 @@ internal sealed class WorldToolbar : Border
     {
         ChromeToolButton button = Button(icon, tip, () => WorldToolSettings.Tool = tool);
         // As tall as it's wide, in a column.
-        button.Height = button.Width;
+        button.Height = 30;
         tools[tool] = button;
         return button;
     }
 
     private ChromeToolButton Button(string icon, string tip, Action click)
     {
-        var button = new ChromeToolButton
-        {
-            Width = 30,
-            Height = 26,
-            Bordered = false,
-            Segment = true,
-            CornerRadius = new CornerRadius(0),
-            IconKind = icon,
-            IconSize = 14,
-            IconThickness = 1.5,
-        };
-        ToolTip.SetShowOnDisabled(button, true);
-        ThemedToolTip.Set(button, tip);
-        AutomationProperties.SetName(button, tip);
-        button.Click += (_, _) =>
+        ChromeToolButton button = null!;
+        button = ToolStrip.Tool(icon, tip, () =>
         {
             // The toolbar doesn't take focus, so its other buttons won't deactivate a dropdown.
             CloseDropdowns(but: button);
             click();
-        };
+        });
         button.PropertyChanged += (_, e) =>
         {
             if (e.Property == IsEnabledProperty)
@@ -230,11 +215,10 @@ internal sealed class WorldToolbar : Border
             button.ClearValue(TemplatedControl.ForegroundProperty);
     }
 
-    private static Control Group(Orientation orientation, params ChromeToolButton[] buttons)
+    private static ToolStrip Strip(Orientation orientation, params ChromeToolButton[] buttons)
     {
-        var strip = new StackPanel { Orientation = orientation, Spacing = 1, Background = Hikari.Theme.BorderHard };
-        foreach (ChromeToolButton button in buttons)
-            strip.Children.Add(button);
-        return new RoundedClip { Radius = Hikari.Theme.ControlRadius, Child = strip };
+        var strip = new ToolStrip { Orientation = orientation };
+        strip.Tools.AddRange(buttons);
+        return strip;
     }
 }

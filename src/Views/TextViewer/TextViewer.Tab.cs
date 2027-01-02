@@ -1,4 +1,5 @@
 using Avalonia;
+using Hikari;
 using Avalonia.Controls;
 using HikariHopper.ViewModels;
 
@@ -33,7 +34,7 @@ public partial class TextViewer
     }
 
     /// <summary>Where the tab's button that shows the folder's files goes.</summary>
-    internal Panel FilesHost => FilesHolder;
+    internal ToolWell FilesHost => FilesWell;
 
     /// <summary>The status bar, for the page to have along the window's base.</summary>
     internal Control DetachFooter()

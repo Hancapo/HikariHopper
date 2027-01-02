@@ -7,28 +7,6 @@
   <!-- The bar above the texture preview, in the navigation bar's segmented wells: what you see
        (the channels, each letter in its own colour), the transparency grid toggle, the Smooth /
        Pixels switch, and how big (the Fit / 1:1 switch, and zoom out / the zoom, which opens presets / in). -->
-  <UserControl.Styles>
-    <Style Selector="Border.well">
-      <Setter Property="Background" Value="{x:Static h:Theme.InsetBg}" />
-      <Setter Property="CornerRadius" Value="{x:Static h:Theme.ControlCorner}" />
-      <Setter Property="Padding" Value="2" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Border.well > StackPanel">
-      <Setter Property="Orientation" Value="Horizontal" />
-      <Setter Property="Spacing" Value="2" />
-    </Style>
-    <Style Selector="h|ChromeToolButton">
-      <Setter Property="Height" Value="24" />
-      <Setter Property="MinWidth" Value="26" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="Bordered" Value="False" />
-      <Setter Property="InWell" Value="True" />
-      <Setter Property="CornerRadius" Value="{x:Static h:Theme.InnerCorner}" />
-      <Setter Property="IconSize" Value="14" />
-      <Setter Property="IconThickness" Value="1.5" />
-    </Style>
-  </UserControl.Styles>
   <Panel>
     <Border Name="Rule" Height="1" VerticalAlignment="Bottom" Background="{x:Static h:Theme.BorderHard}" />
     <Viewbox Name="Fitted" Margin="8,0" HorizontalAlignment="Right" VerticalAlignment="Center" StretchDirection="DownOnly">
@@ -42,12 +20,10 @@
           <h:SwitchSide Text="A" Width="26" Label="Alpha channel" Ink="#C6C8DA" DimInk="#B8C6C8DA" />
         </h:SegmentedSwitch>
         <!-- A toggle of its own: the transparency grid is on or off. -->
-        <Border Classes="well">
-          <StackPanel>
-            <h:ChromeToolButton Name="CheckerboardButton" Width="28" IconKind="checkerboard"
-                                AutomationProperties.Name="Transparency grid" />
-          </StackPanel>
-        </Border>
+        <h:ToolWell>
+          <h:ChromeToolButton Name="CheckerboardButton" Width="28" IconKind="checkerboard"
+                              AutomationProperties.Name="Transparency grid" />
+        </h:ToolWell>
         <!-- Smooth or Pixels, and Fit or actual size: switches too. -->
         <h:SegmentedSwitch Name="FilterSwitch">
           <h:SwitchSide Icon="smooth" Label="Smooth" />
@@ -57,22 +33,20 @@
           <h:SwitchSide Text="Fit" Width="38" Label="Fit the texture" ToolTip="Fit to the view" />
           <h:SwitchSide Text="1:1" Width="34" Label="Actual size" ToolTip="Actual size" />
         </h:SegmentedSwitch>
-        <Border Classes="well">
-          <StackPanel>
-            <h:ChromeToolButton Name="ZoomOutButton" Width="26" IconKind="minus" AutomationProperties.Name="Zoom out" />
-            <Panel>
-              <h:ChromeToolButton Name="ZoomButton" Width="68" Padding="0,0,10,0"
-                                  AutomationProperties.Name="Zoom presets" />
-              <h:LucideIcon IconName="chevron-down" Width="9" Height="9" Margin="0,0,8,0" Weight="1.6"
-                            HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False"
-                            Stroke="{x:Static h:Theme.TextDim}" />
-            </Panel>
-            <h:ChromeToolButton Name="ZoomInButton" Width="26" IconKind="plus" AutomationProperties.Name="Zoom in" />
-          </StackPanel>
-        </Border>
-        <Border Name="ViewLockWell" Classes="well" IsVisible="False">
+        <h:ToolWell>
+          <h:ChromeToolButton Name="ZoomOutButton" Width="26" IconKind="minus" AutomationProperties.Name="Zoom out" />
+          <Panel>
+            <h:ChromeToolButton Name="ZoomButton" Width="68" Padding="0,0,10,0"
+                                AutomationProperties.Name="Zoom presets" />
+            <h:LucideIcon IconName="chevron-down" Width="9" Height="9" Margin="0,0,8,0" Weight="1.6"
+                          HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False"
+                          Stroke="{x:Static h:Theme.TextDim}" />
+          </Panel>
+          <h:ChromeToolButton Name="ZoomInButton" Width="26" IconKind="plus" AutomationProperties.Name="Zoom in" />
+        </h:ToolWell>
+        <h:ToolWell Name="ViewLockWell" IsVisible="False">
           <h:ChromeToolButton Name="ViewLockButton" Width="28" IconKind="lock-open" IconSize="17" IconThickness="1.9" />
-        </Border>
+        </h:ToolWell>
       </StackPanel>
     </Viewbox>
   </Panel>

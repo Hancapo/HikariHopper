@@ -15,11 +15,10 @@
       <v:QtGrid Grid.Column="2" ColumnDefinitions="*,6,Auto,6,*,8,Auto">
         <h:FlatTextField Name="WidthField" Grid.Column="0" Height="28" VerticalAlignment="Center"
                          AutomationProperties.Name="Width" />
-        <Border Grid.Column="2" Classes="well">
-          <h:ChromeToolButton Name="LockButton" Width="24" Height="24" Bordered="False" InWell="True"
-                              CornerRadius="{x:Static h:Theme.InnerCorner}" IconKind="link" IconSize="13" IconThickness="1.7"
+        <h:ToolWell Grid.Column="2">
+          <h:ChromeToolButton Name="LockButton" Width="24" MinWidth="24" IconKind="link" IconSize="13" IconThickness="1.7"
                               AutomationProperties.Name="Lock aspect ratio" />
-        </Border>
+        </h:ToolWell>
         <h:FlatTextField Name="HeightField" Grid.Column="4" Height="28" VerticalAlignment="Center"
                          AutomationProperties.Name="Height" />
         <h:SegmentedSwitch Name="UnitSwitch" Grid.Column="6" Height="28" VerticalAlignment="Center"

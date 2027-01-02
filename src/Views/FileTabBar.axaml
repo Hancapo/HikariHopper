@@ -8,30 +8,21 @@
   <!-- The toolbar of a file's tab, in the navigation bar's place and shape: the ways back to the folder, the file's path,
        whose folders go to them, and a dictionary's preview's tools where a folder has its search. -->
   <UserControl.Styles>
-    <Style Selector="h|ChromeToolButton.segment">
-      <Setter Property="Width" Value="30" />
-      <Setter Property="Height" Value="26" />
-      <Setter Property="Bordered" Value="False" />
-      <Setter Property="InWell" Value="True" />
-      <Setter Property="CornerRadius" Value="{x:Static h:Theme.InnerCorner}" />
-      <Setter Property="IconThickness" Value="1.5" />
+    <Style Selector="h|ChromeToolButton.nav">
       <Setter Property="Foreground" Value="{x:Static h:Theme.TextRow}" />
     </Style>
-    <Style Selector="h|ChromeToolButton.segment:disabled">
+    <Style Selector="h|ChromeToolButton.nav:disabled">
       <Setter Property="Foreground" Value="{x:Static h:Theme.TextFaint}" />
     </Style>
   </UserControl.Styles>
   <Panel>
     <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static h:Theme.BorderHard}" />
     <Grid Margin="10,0" ColumnDefinitions="Auto,*,Auto">
-      <Border Height="{x:Static h:Theme.ToolbarControlHeight}" Padding="2" VerticalAlignment="Center"
-              CornerRadius="{x:Static h:Theme.ControlCorner}" Background="{x:Static h:Theme.InsetBg}">
-        <StackPanel Orientation="Horizontal" Spacing="2">
-          <h:ChromeToolButton Name="BackButton" Classes="segment" IconKind="back" AutomationProperties.Name="Back to the folder" />
-          <h:ChromeToolButton Classes="segment" IconKind="forward" IsEnabled="False" AutomationProperties.Name="Forward" />
-          <h:ChromeToolButton Name="UpButton" Classes="segment" IconKind="up" IconSize="15" AutomationProperties.Name="Open the folder" />
-        </StackPanel>
-      </Border>
+      <h:ToolWell ToolHeight="26" IconSize="16">
+        <h:ChromeToolButton Name="BackButton" Classes="nav" Width="30" IconKind="back" AutomationProperties.Name="Back to the folder" />
+        <h:ChromeToolButton Classes="nav" Width="30" IconKind="forward" IsEnabled="False" AutomationProperties.Name="Forward" />
+        <h:ChromeToolButton Name="UpButton" Classes="nav" Width="30" IconKind="up" IconSize="15" AutomationProperties.Name="Open the folder" />
+      </h:ToolWell>
       <Border Name="AddressBar" Grid.Column="1" Margin="8,0" Height="{x:Static h:Theme.ToolbarControlHeight}" VerticalAlignment="Center"
               ClipToBounds="True" CornerRadius="{x:Static h:Theme.ControlCorner}" Background="{x:Static h:Theme.InsetBg}"
               AutomationProperties.Name="File path">
