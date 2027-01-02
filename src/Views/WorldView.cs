@@ -454,9 +454,9 @@ internal sealed partial class WorldView : UserControl
         OpenMenu(Viewport, at, placement.Name, placement.Detail, items =>
         {
             WorldFile? file = placement.Model, map = placement.Map;
-            items.Item("box", "Open model", () => OpenModel(model, file!), file is not null);
+            items.Item("box", "Open model", () => OpenModel(model, file!), enabled: file is not null);
             if (picked is not null && CanOpenMap(picked))
-                items.Item(MapIcon, "Edit YMAP", () => OpenGameMap(picked.Node.Id.Map), maps!.FindGame(picked.Node.Id.Map) is null, ink: MapInk);
+                items.Item(MapIcon, "Edit YMAP", () => OpenGameMap(picked.Node.Id.Map), enabled: maps!.FindGame(picked.Node.Id.Map) is null, ink: MapInk);
             items.Separator();
             if (picked is not null && (Own().Length > 0 || CanOpenMap(picked)))
             {
@@ -474,8 +474,8 @@ internal sealed partial class WorldView : UserControl
             else
                 items.Submenu("folder", "Show in Files", files =>
                 {
-                    files.Item("box", "Model", () => model.ShowWorldFile(file!), file is not null, Path.GetExtension(file?.Path) ?? "");
-                    files.Item(MapIcon, MapsPanel.NameOf(ProjectFileKind.Map), () => model.ShowWorldFile(map!), map is not null, Path.GetExtension(map?.Path) ?? "", MapInk);
+                    files.Item("box", "Model", () => model.ShowWorldFile(file!), Path.GetExtension(file?.Path) ?? "", file is not null);
+                    files.Item(MapIcon, MapsPanel.NameOf(ProjectFileKind.Map), () => model.ShowWorldFile(map!), Path.GetExtension(map?.Path) ?? "", map is not null, MapInk);
                 }, file is not null || map is not null);
         });
     }
@@ -498,13 +498,13 @@ internal sealed partial class WorldView : UserControl
             maps?.Say(problem, failed: true);
     }
 
-    private void AddModelItems(MenuItems items, ExplorerViewModel model, WorldFile? file)
+    private void AddModelItems(MenuRows items, ExplorerViewModel model, WorldFile? file)
     {
-        items.Item("box", "Open model", () => OpenModel(model, file!), file is not null);
+        items.Item("box", "Open model", () => OpenModel(model, file!), enabled: file is not null);
         if (file is { Loose: true })
             items.Item("external-link", "Show model in Explorer", () => Reveal(file.Path, select: true));
         else
-            items.Item("folder", "Show model in Files", () => model.ShowWorldFile(file!), file is not null);
+            items.Item("folder", "Show model in Files", () => model.ShowWorldFile(file!), enabled: file is not null);
     }
 
     private void OpenObjectMenu(WorldObject item, Point at)
@@ -521,73 +521,17 @@ internal sealed partial class WorldView : UserControl
         });
     }
 
-    // What a menu's rows are added with.
-    private sealed class MenuItems(StackPanel rows, Action close)
-    {
-        public void Separator() => rows.Children.Add(new RetroMenuSeparator());
-
-        // One with rows of its own, beside it.
-        public void Submenu(string icon, string text, Action<MenuItems> fill, bool enabled = true)
-        {
-            var row = new MenuRowItem(icon, text, "", opens: true) { IsEnabled = enabled };
-            rows.Children.Add(row);
-            DropdownWindow.Cascade(rows, row, () =>
-            {
-                var body = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = 150 };
-                fill(new MenuItems(body, close));
-                return body;
-            });
-        }
-
-        public void Item(string icon, string text, Action action, bool enabled = true, string key = "", Avalonia.Media.IBrush? ink = null)
-        {
-            var row = new MenuRowItem(icon, text, key, ink: ink) { IsEnabled = enabled };
-            row.Triggered += () =>
-            {
-                close();
-                action();
-            };
-            rows.Children.Add(row);
-        }
-    }
-
     // A menu over the view at a point of a control: what it's for, its name over a line of its own, then its rows.
-    private void OpenMenu(Control over, Point at, string name, string detail, Action<MenuItems> fill)
+    private void OpenMenu(Control over, Point at, string name, string detail, Action<MenuRows> fill)
     {
         menu?.Close();
-        var items = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = 220, Children = { MenuHeader(name, detail) } };
-        var rows = new MenuItems(items, () => menu?.Close());
-        rows.Separator();
+        var rows = new MenuRows(220);
+        rows.Heading(name, detail);
         fill(rows);
-        menu = DropdownWindow.OpenAt(over, at, items);
+        menu = DropdownWindow.OpenAt(over, at, rows);
         if (menu is not null)
             menu.Closed += (_, _) => menu = null;
     }
-
-    /// <summary>What a menu is for, over its rows: a name, and a line about it.</summary>
-    internal static Control MenuHeader(string name, string detail) => new StackPanel
-    {
-        Margin = new Thickness(10, 6, 10, 6),
-        Spacing = 2,
-        Children =
-        {
-            new TextBlock
-            {
-                Text = name,
-                FontFamily = Hikari.Theme.UiFont,
-                FontSize = Hikari.Theme.FontSize,
-                FontWeight = Avalonia.Media.FontWeight.SemiBold,
-                Foreground = Hikari.Theme.Text,
-            },
-            new TextBlock
-            {
-                Text = detail,
-                FontFamily = Hikari.Theme.MonoFont,
-                FontSize = Hikari.Theme.SmallFontSize,
-                Foreground = Hikari.Theme.TextDim,
-            },
-        },
-    };
 
     /// <summary>What streams the world in, once its index is ready; none before, or without a world.</summary>
     internal WorldStreamer? Streamer => streamer;

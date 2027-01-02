@@ -916,33 +916,23 @@ internal sealed class PartsPanel : UserControl
         if (parts is null || nodes.Count == 0)
             return;
         bool allShown = nodes.All(node => parts.State(node) == true);
-        var items = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = 200 };
-        void Item(string icon, string text, string shortcut, Action action, bool enabled = true)
-        {
-            var row = new MenuRowItem(icon, text, shortcut) { IsEnabled = enabled };
-            row.Triggered += () =>
-            {
-                menu?.Close();
-                action();
-            };
-            items.Children.Add(row);
-        }
+        var items = new MenuRows(200);
         // First, the shader values of the one geometry picked; there but off for anything else picked, and for a shader
         // with none to edit.
         if (ShaderValues?.Invoke() is { } canShow)
         {
-            Item("palette", "Shader parameters…", "M", () => ShaderValuesRequested?.Invoke(), enabled: canShow);
-            items.Children.Add(new RetroMenuSeparator());
+            items.Item("palette", "Shader parameters…", () => ShaderValuesRequested?.Invoke(), "M", canShow);
+            items.Separator();
         }
-        Item("eye", "Show only", "Alt+click", () => ShowOnly(nodes));
+        items.Item("eye", "Show only", () => ShowOnly(nodes), "Alt+click");
         if (allShown)
-            Item("eye-off", "Hide", "Del", () => SetShown(nodes, false));
+            items.Item("eye-off", "Hide", () => SetShown(nodes, false), "Del");
         else
-            Item("eye", "Show", "Space", () => SetShown(nodes, true));
-        Item("eye", "Show all", "", ShowAll);
-        items.Children.Add(new RetroMenuSeparator());
-        Item("focus", "Frame", "Enter", FrameSelection);
-        Item("copy", nodes.Count == 1 ? "Copy name" : "Copy names", "Ctrl+C", () => _ = CopyNames());
+            items.Item("eye", "Show", () => SetShown(nodes, true), "Space");
+        items.Item("eye", "Show all", ShowAll);
+        items.Separator();
+        items.Item("focus", "Frame", FrameSelection, "Enter");
+        items.Item("copy", nodes.Count == 1 ? "Copy name" : "Copy names", () => _ = CopyNames(), "Ctrl+C");
         menu = DropdownWindow.OpenAt(anchor, at, items);
         if (menu is not null)
             menu.Closed += (_, _) =>

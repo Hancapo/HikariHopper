@@ -239,10 +239,12 @@ public class RetroMenuItem : MenuItem
         }
         arrow.IsVisible = HasSubMenu;
         arrow.Stroke = mark;
-        label.Foreground = !enabled ? Hikari.Theme.TextFaint : highlighted ? Hikari.Theme.Text : Dimmed ? Hikari.Theme.TextDim : Hikari.Theme.TextRow;
+        label.Foreground = highlighted ? Hikari.Theme.Text : Dimmed ? Hikari.Theme.TextDim : Hikari.Theme.TextRow;
         shortcut.IsVisible = ShortcutText.Length > 0;
         // Dim, not faint: the menu is a raised surface, where faint ink is too light to read at this size.
-        shortcut.Foreground = enabled ? Hikari.Theme.TextDim : Hikari.Theme.TextFaint;
+        shortcut.Foreground = Hikari.Theme.TextDim;
+        // Off, all of it is faded, as the app's buttons that can't be used are.
+        indicator.Opacity = content.Opacity = arrow.Opacity = enabled ? 1 : ChromeToolButton.DisabledOpacity;
         content.Margin = new Thickness(RowContent is null ? 32 : 8, 0, HasSubMenu ? 26 : 10, 0);
     }
 }

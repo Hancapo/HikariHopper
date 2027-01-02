@@ -770,10 +770,10 @@ internal sealed partial class WorldView
         }
         OpenMenu(MapsPanel, at, map.Name, map.File ?? (map.Game is not null ? "One of the game's" : "Not saved yet"), items =>
         {
-            items.Item("save", "Save", () => _ = MapSaving.Save(all, map), map.Changed);
+            items.Item("save", "Save", () => _ = MapSaving.Save(all, map), enabled: map.Changed);
             items.Item("folder", "Save as…", () => _ = MapSaving.SaveAs(all, map));
             items.Separator();
-            items.Item("pencil", "Rename", () => MapsPanel.Rename(map), map.Game is null);
+            items.Item("pencil", "Rename", () => MapsPanel.Rename(map), enabled: map.Game is null);
             items.Item(map.Hidden ? "eye" : "eye-off", map.Hidden ? "Show" : "Hide", () => all.Hide(map, !map.Hidden));
             if (File.Exists(map.File))
                 items.Item("external-link", "Show in Explorer", () => Reveal(map.File, select: true));
@@ -835,23 +835,13 @@ internal sealed partial class WorldView
             chooser?.Close();
             return;
         }
-        var rows = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = 200 };
+        var rows = new MenuRows(200);
         foreach (EditedMap map in all.Maps)
-            Row(ReferenceEquals(map, all.Current) ? "check" : "", map.Name, () => all.Current = map);
-        rows.Children.Add(new RetroMenuSeparator());
-        Row("plus", "New map", MapsPanel.NewMap);
+            rows.Item(ReferenceEquals(map, all.Current) ? "check" : "", map.Name, () => all.Current = map);
+        rows.Separator();
+        rows.Item("plus", "New map", MapsPanel.NewMap);
         chooser = DropdownWindow.OpenAbove(button, rows, 4, right: true);
         if (chooser is not null)
             chooser.Closed += (_, _) => chooser = null;
-        void Row(string icon, string text, Action action)
-        {
-            var row = new MenuRowItem(icon, text, "");
-            row.Triggered += () =>
-            {
-                chooser?.Close();
-                action();
-            };
-            rows.Children.Add(row);
-        }
     }
 }

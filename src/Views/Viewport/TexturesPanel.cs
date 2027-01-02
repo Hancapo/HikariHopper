@@ -207,37 +207,27 @@ internal sealed class TexturesPanel : UserControl
     internal void OpenMenu(Point at)
     {
         menu?.Close();
-        var items = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = 220 };
-        void Item(string icon, string text, string shortcut, Action action, bool enabled)
-        {
-            var row = new MenuRowItem(icon, text, shortcut) { IsEnabled = enabled };
-            row.Triggered += () =>
-            {
-                menu?.Close();
-                action();
-            };
-            items.Children.Add(row);
-        }
-        Item("maximize-2", "Open large", "Enter", () => LargeRequested?.Invoke(), textures.HasSelection);
-        items.Children.Add(new RetroMenuSeparator());
-        Item("copy", "Copy image", "Ctrl+C", () => textures.CopySelectedImage(), textures.CanCopyImage);
+        var items = new MenuRows(220);
+        items.Item("maximize-2", "Open large", () => LargeRequested?.Invoke(), "Enter", textures.HasSelection);
+        items.Separator();
+        items.Item("copy", "Copy image", () => textures.CopySelectedImage(), "Ctrl+C", textures.CanCopyImage);
         if (!textures.ReadOnly)
         {
-            Item("clipboard", "Paste…", "Ctrl+V", () => _ = textures.RequestPasteImage(), textures.CanPasteImage);
-            Item("image-plus", "Replace from image…", "", () => _ = textures.ReplaceSelectedFromImage(), textures.CanEditSingle);
-            items.Children.Add(new RetroMenuSeparator());
-            Item("scaling", "Resize…", "", () => dialogs.Open(TextureTool.Resize), textures.CanEditSelection);
-            Item("scaling", "Resize to power of 2…", "", () => dialogs.Open(TextureTool.PowerOfTwo), textures.CanResizeToPowerOfTwo);
-            Item("layers", "Recalculate mipmaps…", "", () => dialogs.Open(TextureTool.Mipmaps), textures.CanEditSelection);
-            Item("file-cog", "Change format…", "", () => dialogs.Open(TextureTool.Format), textures.CanEditSelection);
-            Item("zap", "Optimize compression", "", () => textures.OptimizeSelectedCompression(), textures.CanOptimizeSelection);
-            items.Children.Add(new RetroMenuSeparator());
+            items.Item("clipboard", "Paste…", () => _ = textures.RequestPasteImage(), "Ctrl+V", textures.CanPasteImage);
+            items.Item("image-plus", "Replace from image…", () => _ = textures.ReplaceSelectedFromImage(), enabled: textures.CanEditSingle);
+            items.Separator();
+            items.Item("scaling", "Resize…", () => dialogs.Open(TextureTool.Resize), enabled: textures.CanEditSelection);
+            items.Item("scaling", "Resize to power of 2…", () => dialogs.Open(TextureTool.PowerOfTwo), enabled: textures.CanResizeToPowerOfTwo);
+            items.Item("layers", "Recalculate mipmaps…", () => dialogs.Open(TextureTool.Mipmaps), enabled: textures.CanEditSelection);
+            items.Item("file-cog", "Change format…", () => dialogs.Open(TextureTool.Format), enabled: textures.CanEditSelection);
+            items.Item("zap", "Optimize compression", () => textures.OptimizeSelectedCompression(), enabled: textures.CanOptimizeSelection);
+            items.Separator();
         }
-        Item("download", "Extract DDS…", "Ctrl+E", () => _ = textures.ExtractSelected(), textures.CanExtractSelection);
+        items.Item("download", "Extract DDS…", () => _ = textures.ExtractSelected(), "Ctrl+E", textures.CanExtractSelection);
         if (!textures.ReadOnly)
         {
-            Item("pencil", "Rename…", "F2", () => dialogs.Open(TextureTool.Rename), textures.CanEditSingle);
-            Item("trash-2", "Remove", "Del", () => dialogs.Open(TextureTool.Remove), textures.CanRemove);
+            items.Item("pencil", "Rename…", () => dialogs.Open(TextureTool.Rename), "F2", textures.CanEditSingle);
+            items.Item("trash-2", "Remove", () => dialogs.Open(TextureTool.Remove), "Del", textures.CanRemove);
         }
         DropdownWindow? opened = menu = DropdownWindow.OpenAt(this, at, items);
         if (opened is not null)
