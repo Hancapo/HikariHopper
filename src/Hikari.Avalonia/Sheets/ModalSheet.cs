@@ -52,6 +52,10 @@ public class ModalSheet : ContentControl, IModalContent
         AvaloniaProperty.Register<ModalSheet, bool>(nameof(FitsContent));
 
     private ModalOverlay? overlay;
+    private SheetFrame? frame;
+
+    /// <summary>Its close mark; none before it's drawn.</summary>
+    internal ChromeToolButton? CloseMark => frame?.CloseMark;
 
     /// <summary>How tall the sheet is with all of its content showing, as last measured; 0 before it is.</summary>
     internal double FittedHeight { get; set; }
@@ -139,7 +143,10 @@ public class ModalSheet : ContentControl, IModalContent
 
     public void Close() => overlay?.Close();
 
-    void IModalContent.RequestClose() => Close();
+    void IModalContent.RequestClose() => Cancel();
+
+    /// <summary>The close mark or Escape: closes it, unless it has more to say about it.</summary>
+    protected virtual void Cancel() => Close();
 
     /// <summary>Called each time the sheet is shown, to refresh what it displays.</summary>
     protected virtual void OnPresented()
@@ -151,7 +158,7 @@ public class ModalSheet : ContentControl, IModalContent
         base.OnApplyTemplate(e);
         if (e.NameScope.Find<ChromeToolButton>("PART_CloseButton") is { } close)
             close.Click += (_, _) => Close();
-        if (e.NameScope.Find<ChromeToolButton>("PART_CloseMark") is { } mark)
-            mark.Click += (_, _) => Close();
+        frame = e.NameScope.Find<SheetFrame>("PART_Frame");
+        frame?.CloseRequested += Cancel;
     }
 }

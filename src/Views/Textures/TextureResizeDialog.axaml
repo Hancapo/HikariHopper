@@ -7,7 +7,7 @@
   <!-- Resizes the selection. One Size row: the width and the height with the aspect lock between them, and at its end
        whether they are pixels or percent; under it, the sizes asked for most often. Then how it is resampled and what
        mipmaps it gets, and what it is now beside what it would be. -->
-  <h:QtColumnLayout Margin="12,12,12,13" Spacing="10">
+  <h:QtColumnLayout Margin="16,12,16,13" Spacing="10">
     <v:TextureDialogSummary Name="Summary" Fact="Size" />
     <Border Classes="rule" />
     <v:QtGrid Name="OptionsGrid" ColumnDefinitions="112,12,*" RowDefinitions="Auto,6,Auto,8,Auto,8,Auto">

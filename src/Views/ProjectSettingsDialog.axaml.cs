@@ -13,7 +13,7 @@ namespace HikariHopper.Views;
 /// What a project's own file keeps, to change: its name, the game and the DLC level it's for, and its files from outside
 /// its folder. Nothing is written until Save, and then by who asked.
 /// </summary>
-public partial class ProjectSettingsDialog : UserControl, IModalContent
+public partial class ProjectSettingsDialog : DialogSheet
 {
     private const double RowHeight = 28;
     private const int VisibleRows = 6;
@@ -23,7 +23,6 @@ public partial class ProjectSettingsDialog : UserControl, IModalContent
     private readonly ProjectSettings settings;
     private readonly List<string> outside;
     private readonly TaskCompletionSource<ProjectSettings?> done = new();
-    private ModalOverlay? overlay;
 
     /// <summary>An empty one, for the XAML loader and previews.</summary>
     public ProjectSettingsDialog() : this(null, new(), GameCatalog.Editions[0], [])
@@ -37,21 +36,18 @@ public partial class ProjectSettingsDialog : UserControl, IModalContent
         InitializeComponent();
         NameField.Text = settings.Name ?? "";
         NameField.PlaceholderText = project?.FolderName ?? "";
-        KeptText.Text = $"Kept in {Path.GetFileName(project?.SettingsFile)}";
-        ThemedToolTip.Set(KeptText, project?.SettingsFile ?? "");
 
         // The editions whose maps are made here; a game this version doesn't know stays as it is.
-        List<FlatComboOption> games = [new("Any"), .. GameCatalog.Editions.Where(each => each.Game.Module.MapFormat(each) is not null).Select(each => new FlatComboOption(each.ShortName, ProjectSettings.KeyOf(each)))];
+        List<FlatComboOption> games = [new("Any game"), .. GameCatalog.Editions.Where(each => each.Game.Module.MapFormat(each) is not null).Select(each => new FlatComboOption(each.ShortName, ProjectSettings.KeyOf(each)))];
         Choose(GameCombo, games, settings.Game);
-        List<FlatComboOption> named = [new("Whichever is shown"), .. levels.Select(level => new FlatComboOption(level.Name, WorldLevel.Key(level.Level)))];
+        List<FlatComboOption> named = [new("Any DLC level"), .. levels.Select(level => new FlatComboOption(level.Name, WorldLevel.Key(level.Level)))];
         Choose(LevelCombo, named, settings.Level);
         GameCombo.Activated += (_, _) => Refresh();
         ListScroller.MaxHeight = VisibleRows * RowHeight;
-        var add = new MenuRowItem("plus", "Add files…", "");
+        var add = new MenuRowItem("plus", "Add files from elsewhere…", "");
         add.Triggered += () => _ = Add();
         AddSlot.Children.Add(add);
         CancelButton.Click += (_, _) => Close();
-        CloseMark.Click += (_, _) => Close();
         SaveButton.Click += (_, _) =>
         {
             done.TrySetResult(Edited);
@@ -73,8 +69,6 @@ public partial class ProjectSettingsDialog : UserControl, IModalContent
         box.SelectedIndex = at;
     }
 
-    public bool IsOpen => overlay?.IsShown == true;
-
     /// <summary>The settings as they'd be saved.</summary>
     internal ProjectSettings Edited => settings with
     {
@@ -93,20 +87,10 @@ public partial class ProjectSettingsDialog : UserControl, IModalContent
         if (TopLevel.GetTopLevel(anchor) is not { } top || ModalOverlay.IsOpen(top))
             return Task.FromResult<ProjectSettings?>(null);
         var dialog = new ProjectSettingsDialog(project, settings, edition, levels);
-        dialog.overlay = ModalOverlay.Show(anchor, dialog);
-        if (dialog.overlay is null)
-            return Task.FromResult<ProjectSettings?>(null);
-        dialog.overlay.Closed += (_, _) =>
-        {
-            dialog.overlay = null;
-            dialog.done.TrySetResult(null);
-        };
-        return dialog.done.Task;
+        dialog.Closed += (_, _) => dialog.done.TrySetResult(null);
+        dialog.Present(anchor);
+        return dialog.IsOpen ? dialog.done.Task : Task.FromResult<ProjectSettings?>(null);
     }
-
-    void IModalContent.RequestClose() => Close();
-
-    private void Close() => overlay?.Close();
 
     private void Refresh()
     {

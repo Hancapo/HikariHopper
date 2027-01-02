@@ -79,7 +79,7 @@ public sealed class ClosePromptTests : ExplorerTestBase
     private static void Click(ChromeToolButton button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     private static List<(string Name, string Where)> Rows(UnsavedFilesDialog prompt) =>
-        [.. prompt.FileRows.Children.Cast<Border>().Select(row => ((Grid)row.Child!).Children.OfType<TextBlock>().ToList())
+        [.. prompt.Rows.Children.Cast<Border>().Select(row => ((Grid)row.Child!).Children.OfType<TextBlock>().ToList())
             .Select(texts => (texts[0].Text ?? "", texts[1].Text ?? ""))];
 
     [AvaloniaFact]
@@ -107,12 +107,12 @@ public sealed class ClosePromptTests : ExplorerTestBase
         explorer.Window.Close();
         UnsavedFilesDialog prompt = Prompt(explorer);
         Assert.False(explorer.Closed);
-        Assert.Equal("2 FILES HAVE UNSAVED CHANGES", prompt.HeadingText.Text);
-        Assert.Equal("Save them before HikariHopper closes?", prompt.QuestionText.Text);
+        Assert.Equal("UNSAVED CHANGES", prompt.Heading);
+        Assert.Equal("Save 2 files before HikariHopper closes?", prompt.Words.Question);
         // Two tabs: each says which it is in.
         Assert.Equal([("handling.meta", "Text editor · tab 2"), ("vehicles.ytd", "Texture editor · tab 1")], Rows(prompt));
         Assert.Equal([Hikari.Theme.InkData, Hikari.Theme.InkAsset],
-            prompt.FileRows.Children.Cast<Border>().Select(row => ((Grid)row.Child!).Children.OfType<LucideIcon>().Single().Stroke));
+            prompt.Rows.Children.Cast<Border>().Select(row => ((Grid)row.Child!).Children.OfType<LucideIcon>().Single().Stroke));
 
         // Closing again while it asks asks nothing more.
         explorer.Window.Close();
@@ -291,8 +291,8 @@ public sealed class ClosePromptTests : ExplorerTestBase
 
         tabs.CloseTab(2);
         UnsavedFilesDialog prompt = Prompt(explorer);
-        Assert.Equal("1 FILE HAS UNSAVED CHANGES", prompt.HeadingText.Text);
-        Assert.Equal("Save it before the tab closes?", prompt.QuestionText.Text);
+        Assert.Equal("UNSAVED CHANGES", prompt.Heading);
+        Assert.Equal("Save 1 file before the tab closes?", prompt.Words.Question);
         Assert.Equal([("vehicles.ytd", "Texture editor · tab 3")], Rows(prompt));
         Click(prompt.CancelButton);
         TestWait.Until(() => explorer.Session.UnsavedPrompt is null, "the prompt to go");

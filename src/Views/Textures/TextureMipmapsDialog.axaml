@@ -6,7 +6,7 @@
                      Heading="MIPMAPS">
   <!-- Makes the selection's mip chain again: how far down it goes (or not at all) and how it is resampled, the two
        rows Resize ends with. Then the chain it has now beside the one it would have. -->
-  <h:QtColumnLayout Margin="12,12,12,13" Spacing="10">
+  <h:QtColumnLayout Margin="16,12,16,13" Spacing="10">
     <v:TextureDialogSummary Name="Summary" Fact="Mips" />
     <Border Classes="rule" />
     <v:QtGrid ColumnDefinitions="112,12,*" RowDefinitions="Auto,8,Auto">

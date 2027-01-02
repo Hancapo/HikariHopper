@@ -2,30 +2,15 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:h="using:Hikari"
                     xmlns:v="using:HikariHopper.Views">
-  <!-- Port of TextureToolDialog.qml: a rounded card with header, body and footer, its hard
-       border drawn over all three. -->
+  <!-- A sheet's frame around a texture tool, with Cancel and the button that applies it unless it has a footer of its own. -->
   <ControlTheme x:Key="{x:Type v:TextureToolDialog}" TargetType="v:TextureToolDialog">
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="{x:Static h:Theme.AppBg}" BorderBrush="{x:Static h:Theme.Border}" BorderThickness="1"
-                CornerRadius="{x:Static h:Theme.SheetCorner}" BoxShadow="{x:Static h:Theme.SheetShadow}">
-        <h:RoundedClip Radius="{x:Static h:Theme.SheetInnerRadius}">
-          <DockPanel>
-            <Panel DockPanel.Dock="Top" Height="{x:Static h:Theme.SheetHeaderHeight}" Background="{x:Static h:Theme.ChromeRaised}">
-              <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static h:Theme.BorderHard}" />
-              <TextBlock Margin="16,0,44,0" VerticalAlignment="Center" Text="{TemplateBinding Heading}"
-                         Foreground="{x:Static h:Theme.TextRow}" FontWeight="Bold" LetterSpacing="1.2"
-                         FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}"
-                         TextTrimming="CharacterEllipsis" />
-              <h:ChromeToolButton Name="PART_CloseMark" Width="26" Height="26" Margin="0,0,8,0" HorizontalAlignment="Right"
-                                  VerticalAlignment="Center" Bordered="False" CornerRadius="{x:Static h:Theme.InnerCorner}"
-                                  IconKind="close" IconSize="12" IconThickness="1.4" IsTabStop="False"
-                                  AutomationProperties.Name="Close" />
-            </Panel>
-            <Panel DockPanel.Dock="Bottom" Height="{x:Static h:Theme.DialogFooterHeight}" Background="{x:Static h:Theme.ChromeBg}">
-              <Border Height="1" VerticalAlignment="Top" Background="{x:Static h:Theme.BorderHard}" />
-              <ContentPresenter Margin="16,0,12,0" Content="{TemplateBinding Footer}" VerticalAlignment="Center" />
-              <StackPanel Margin="0,0,12,0" Orientation="Horizontal" Spacing="6"
+        <h:SheetFrame Name="PART_Frame" Heading="{TemplateBinding Heading}" CloseLabel="Cancel">
+          <h:SheetFrame.Footer>
+            <Panel>
+              <ContentPresenter Content="{TemplateBinding Footer}" VerticalAlignment="Center" />
+              <StackPanel Orientation="Horizontal" Spacing="6"
                           IsVisible="{TemplateBinding Footer, Converter={x:Static ObjectConverters.IsNull}}"
                           HorizontalAlignment="Right" VerticalAlignment="Center">
                 <h:ChromeToolButton Name="PART_CancelButton" Width="88" Height="28" Raised="True" Text="Cancel" />
@@ -33,11 +18,10 @@
                                     Text="{TemplateBinding ApplyLabel}" />
               </StackPanel>
             </Panel>
-            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
-                              AutomationProperties.Name="{TemplateBinding Heading}" />
-          </DockPanel>
-        </h:RoundedClip>
-        </Border>
+          </h:SheetFrame.Footer>
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                            AutomationProperties.Name="{TemplateBinding Heading}" />
+        </h:SheetFrame>
       </ControlTemplate>
     </Setter>
   </ControlTheme>

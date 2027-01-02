@@ -6,7 +6,7 @@
                      ApplyLabel="Remove" Destructive="True">
   <!-- Confirms removing the selected textures: the heading asks, the names say which, and the outcome what the
        dictionary holds now beside what it would. -->
-  <h:QtColumnLayout Margin="12,12,12,13" Spacing="9">
+  <h:QtColumnLayout Margin="16,12,16,13" Spacing="9">
     <TextBlock Name="NamesText" Foreground="{x:Static h:Theme.TextRow}" TextWrapping="Wrap"
                FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}" />
     <v:TextureOutcome Name="Outcome" />

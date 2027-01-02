@@ -241,7 +241,7 @@ public partial class WorkspaceView : UserControl
             if (importDialog == dialog)
                 importDialog = null;
         });
-        dialog.Open(this);
+        dialog.Present(this);
     }
 
     /// <summary>The open dialog asking about a drop's names already here, if any.</summary>
@@ -259,6 +259,6 @@ public partial class WorkspaceView : UserControl
             if (deleteDialog == dialog)
                 deleteDialog = null;
         });
-        dialog.Open(this);
+        dialog.Present(this);
     }
 }

@@ -2060,7 +2060,7 @@ public sealed partial class MapEditingTests : ExplorerTestBase
         UnsavedFile file = Assert.Single(session.UnsavedPrompt!.Files);
         Assert.Equal("park.ymap", file.Name);
         MapEdits maps = tab.Maps;
-        session.UnsavedPrompt.FindControl<ChromeToolButton>("DiscardButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        session.UnsavedPrompt.DiscardButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         TestWait.Until(() => session.Tabs.Tabs.Count == 1 && !session.Tabs.Tabs.Contains(tab), "the tab closed");
         // Let go of, it isn't asked about again.
         Assert.Empty(maps.Maps);

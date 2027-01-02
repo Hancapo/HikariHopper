@@ -39,6 +39,18 @@ public sealed partial class ExplorerViewModel
 
     public int SelectionCount => selectedRows.Count;
 
+    /// <summary>Whether what's selected is in archives, where nothing deleted can be had back; null for some in and some out of them.</summary>
+    internal bool? SelectionInArchives
+    {
+        get
+        {
+            if (!SearchShowsLocation)
+                return Provider.InArchive;
+            bool[] found = [.. SelectedHits().Select(hit => PlaceOf(hit).InArchive).Distinct()];
+            return found is [var all] ? all : null;
+        }
+    }
+
     public bool SelectionDeletable => SelectedEntries().Count > 0 && Provider.ArchiveWritable;
 
     /// <summary>Selects one row; Ctrl toggles it, Shift extends from the anchor (both: adds the range).</summary>

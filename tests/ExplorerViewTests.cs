@@ -125,8 +125,8 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Assert.True(ui.Bridge.ImportDroppedFiles(dropped));
         Pump();
         ImportConflictDialog dialog = Assert.IsType<ImportConflictDialog>(ui.Find<WorkspaceView>().ImportDialog);
-        Assert.Equal("3 of the 20 items are already here.", dialog.Question);
-        Assert.Equal("file000.txt, file001.txt, file002.txt", dialog.Names);
+        Assert.Equal("3 of the 20 items are already here.", dialog.Words.Question);
+        Assert.Equal(["file000.txt", "file001.txt", "file002.txt"], dialog.Names);
         Assert.False(File.Exists(Path.Combine(Work, "file019.txt")));
         if (Environment.GetEnvironmentVariable("HH_SHOT") is { } shot)
             using (var frame = ui.Window.CaptureRenderedFrame())
@@ -1586,8 +1586,11 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Key(ui.Window, PhysicalKey.Delete);
         WorkspaceView workspace = ui.Find<WorkspaceView>();
         DeleteEntriesDialog dialog = Assert.IsType<DeleteEntriesDialog>(workspace.DeleteDialog);
-        Assert.Equal($"Are you sure you want to delete “{ui.Bridge.SelectedName}”?", dialog.Question);
+        Assert.Equal($"Delete “{ui.Bridge.SelectedName}”?", dialog.Words.Question);
+        Assert.Equal("It is moved to the Recycle Bin.", dialog.Words.Detail);
         Assert.True(ModalOverlay.IsOpen(ui.Window));
+        // Its own buttons, in place of the sheets' Close.
+        Assert.Equal(["Cancel", "Delete"], dialog.GetVisualDescendants().OfType<ChromeToolButton>().Where(button => button.IsEffectivelyVisible && button.Text.Length > 0).Select(button => button.Text));
 
         // The modal blocks the window's shortcuts.
         int tabs = ui.Tabs.Tabs.Count;
@@ -1608,17 +1611,21 @@ public sealed class ExplorerViewTests : ExplorerTestBase
         Pump();
         ExplorerCreateDialog dialog = Assert.IsType<ExplorerCreateDialog>(workspace.CreateDialog);
         Assert.Equal("NEW FOLDER", dialog.Heading);
-        Assert.Equal(Hikari.Theme.SheetHeaderHeight + 112 + Hikari.Theme.DialogFooterHeight, dialog.Height);
+        // As tall as what it holds, a name and no more, and its edge.
+        Size plain = dialog.Bounds.Size;
+        Assert.Equal(new Size(Hikari.Theme.DialogWidth, Hikari.Theme.SheetHeaderHeight + 16 + 28 + 16 + Hikari.Theme.DialogFooterHeight + 2), plain);
         Assert.Equal("New folder", dialog.Field.SelectedText);
 
         dialog.Field.Text = "bad:name";
         Pump();
         Assert.NotEqual("", dialog.NameError);
-        Assert.Equal(Hikari.Theme.SheetHeaderHeight + 112 + 22 + Hikari.Theme.DialogFooterHeight, dialog.Height);
+        // What's wrong goes under the name, and the dialog grows by it.
+        Assert.InRange(dialog.Bounds.Height - plain.Height, 15, 40);
 
         dialog.Field.Text = "made";
         Pump();
         Assert.Equal("", dialog.NameError);
+        Assert.Equal(plain, dialog.Bounds.Size);
         Assert.True(dialog.Field.IsFocused, "name field focused");
         Key(ui.Window, PhysicalKey.Enter);
         Assert.False(ModalOverlay.IsOpen(ui.Window), ui.Bridge.Status);

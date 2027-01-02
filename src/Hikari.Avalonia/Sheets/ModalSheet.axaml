@@ -1,8 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:h="using:Hikari">
-  <!-- The modal card: a header with the heading and a close mark, the body, and a footer with the
-       footer text and Close, on a rounded surface with a soft shadow over the blurred window. -->
+  <!-- The modal card: its body in a frame, whose footer is the footer text and Close unless the sheet has its own. -->
   <ControlTheme x:Key="{x:Type h:ModalSheet}" TargetType="h:ModalSheet">
     <Setter Property="Background" Value="{x:Static h:Theme.AppBg}" />
     <Setter Property="FontFamily" Value="{x:Static h:Theme.UiFont}" />
@@ -10,45 +9,27 @@
     <Setter Property="Foreground" Value="{x:Static h:Theme.Text}" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="{TemplateBinding Background}" BorderBrush="{x:Static h:Theme.Border}" BorderThickness="1"
-                CornerRadius="{x:Static h:Theme.SheetCorner}" BoxShadow="{x:Static h:Theme.SheetShadow}">
-          <!-- An exact rounded clip: the header and footer have backgrounds of their own. -->
-          <h:RoundedClip Radius="{x:Static h:Theme.SheetInnerRadius}">
-            <DockPanel>
-              <Panel DockPanel.Dock="Top" Height="{x:Static h:Theme.SheetHeaderHeight}" Background="{x:Static h:Theme.ChromeRaised}">
-                <Border Height="1" VerticalAlignment="Bottom" Background="{x:Static h:Theme.BorderHard}" />
-                <TextBlock Name="PART_Heading" Margin="16,0,0,0" Text="{TemplateBinding Heading}"
-                           Foreground="{x:Static h:Theme.TextRow}"
-                           FontFamily="{x:Static h:Theme.MonoFont}" FontSize="{x:Static h:Theme.SmallFontSize}"
-                           FontWeight="Bold" LetterSpacing="1.2" VerticalAlignment="Center" />
-                <h:ChromeToolButton Name="PART_CloseMark" Width="26" Height="26" Margin="0,0,8,0"
-                                    HorizontalAlignment="Right" VerticalAlignment="Center" Bordered="False"
-                                    CornerRadius="{x:Static h:Theme.InnerCorner}" IconKind="close" IconSize="12" IconThickness="1.4"
-                                    AutomationProperties.Name="Close" />
-              </Panel>
-              <Border DockPanel.Dock="Bottom" Height="{x:Static h:Theme.DialogFooterHeight}" Background="{x:Static h:Theme.ChromeBg}">
-                <Panel>
-                  <Border Height="1" VerticalAlignment="Top" Background="{x:Static h:Theme.BorderHard}" />
-                  <!-- In the UI font: at this size the mono's thin strokes came out tinted, like a link. -->
-                  <TextBlock Margin="16,0,0,0" Text="{TemplateBinding FooterText}"
-                             Foreground="{x:Static h:Theme.TextFaint}"
-                             FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.SmallFontSize}"
-                             HorizontalAlignment="Left" VerticalAlignment="Center"
-                             IsVisible="{TemplateBinding Footer, Converter={x:Static ObjectConverters.IsNull}}" />
-                  <h:ChromeToolButton Name="PART_CloseButton" Width="88" Height="28" Margin="0,0,12,0"
-                                      HorizontalAlignment="Right" VerticalAlignment="Center"
-                                      Raised="True" Text="Close"
-                                      IsVisible="{TemplateBinding Footer, Converter={x:Static ObjectConverters.IsNull}}" />
-                  <ContentPresenter Margin="16,0,12,0" Content="{TemplateBinding Footer}" VerticalAlignment="Center" />
-                </Panel>
-              </Border>
-              <ContentPresenter Name="PART_ContentPresenter"
-                                Content="{TemplateBinding Content}"
-                                ContentTemplate="{TemplateBinding ContentTemplate}"
-                                Margin="{TemplateBinding BodyMargin}" />
-            </DockPanel>
-          </h:RoundedClip>
-        </Border>
+        <h:SheetFrame Name="PART_Frame" Background="{TemplateBinding Background}" Heading="{TemplateBinding Heading}">
+          <h:SheetFrame.Footer>
+            <Panel>
+              <!-- In the UI font: at this size the mono's thin strokes came out tinted, like a link. -->
+              <TextBlock Text="{TemplateBinding FooterText}"
+                         Foreground="{x:Static h:Theme.TextFaint}"
+                         FontFamily="{x:Static h:Theme.UiFont}" FontSize="{x:Static h:Theme.SmallFontSize}"
+                         HorizontalAlignment="Left" VerticalAlignment="Center"
+                         IsVisible="{TemplateBinding Footer, Converter={x:Static ObjectConverters.IsNull}}" />
+              <h:ChromeToolButton Name="PART_CloseButton" Width="88" Height="28"
+                                  HorizontalAlignment="Right" VerticalAlignment="Center"
+                                  Raised="True" Text="Close"
+                                  IsVisible="{TemplateBinding Footer, Converter={x:Static ObjectConverters.IsNull}}" />
+              <ContentPresenter Content="{TemplateBinding Footer}" VerticalAlignment="Center" />
+            </Panel>
+          </h:SheetFrame.Footer>
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Margin="{TemplateBinding BodyMargin}" />
+        </h:SheetFrame>
       </ControlTemplate>
     </Setter>
   </ControlTheme>

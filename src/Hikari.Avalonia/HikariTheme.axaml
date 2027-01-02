@@ -22,6 +22,7 @@
     <ResourceInclude Source="avares://Hikari.Avalonia/Controls/RetroMenuSection.axaml" />
     <ResourceInclude Source="avares://Hikari.Avalonia/Controls/RetroMenuSeparator.axaml" />
     <ResourceInclude Source="avares://Hikari.Avalonia/Controls/SplitViewHandle.axaml" />
+    <ResourceInclude Source="avares://Hikari.Avalonia/Sheets/SheetFrame.axaml" />
     <ResourceInclude Source="avares://Hikari.Avalonia/Sheets/ModalSheet.axaml" />
   </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

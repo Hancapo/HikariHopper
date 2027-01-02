@@ -170,6 +170,9 @@ public static class Theme
     /// <summary>A dialog's footer, with its buttons: the sheets' and the confirmation and tool dialogs'.</summary>
     public const double DialogFooterHeight = 48;
 
+    /// <summary>A sheet that asks something or takes a few fields.</summary>
+    public const double DialogWidth = 440;
+
     /// <summary>Small-caps section headings and field labels (mono, bold, spaced 1.2).</summary>
     public const double CapsFontSize = 9;
     public const double TabStripHeight = 36;

@@ -108,8 +108,7 @@ public class TextureToolDialog : TextureModalDialog
         base.OnApplyTemplate(e);
         if (e.NameScope.Find<ChromeToolButton>("PART_CancelButton") is { } cancel)
             cancel.Click += (_, _) => Reject();
-        if (e.NameScope.Find<ChromeToolButton>("PART_CloseMark") is { } close)
-            close.Click += (_, _) => Reject();
+        e.NameScope.Find<SheetFrame>("PART_Frame")?.CloseRequested += Reject;
         applyButton = e.NameScope.Find<ChromeToolButton>("PART_ApplyButton");
         if (applyButton is not null)
             applyButton.Click += (_, _) => Apply();
