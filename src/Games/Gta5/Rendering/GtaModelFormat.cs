@@ -1,6 +1,7 @@
 using System.Numerics;
 using CommonFury.Numerics;
 using FiveFury;
+using FiveFury.Assets;
 using FiveFury.Drawables;
 using FiveFury.Textures;
 using FiveFury.Ybn;
@@ -29,6 +30,9 @@ internal sealed class GtaModelFormat : RageModelFormat
     {
     }
 
+    // An edge more than two triangles share is left without neighbours, as the game has open ones.
+    private static readonly AssetRepairOptions Exported = new() { AmbiguousEdges = FiveFury.Bounds.AmbiguousEdgePolicy.LeaveBoundary };
+
     public override uint Magic => FiveFury.Resources.ResourceHeader.Magic;
 
     public override bool TakesTexturesBack => true;
@@ -48,9 +52,17 @@ internal sealed class GtaModelFormat : RageModelFormat
         };
         if (models is not null)
         {
-            // The file written again from what was read, in its own edition: what a save of its shader values writes.
-            Func<System.IO.Compression.CompressionLevel, byte[]> writer = drawable is not null ? level => drawable.Write(compression: level)
-                : drawables is not null ? level => drawables.Write(compression: level) : level => fragment!.Write(compression: level);
+            // What an exporter got wrong is put right as it's opened, before anything here has hold of it.
+            if (drawable is not null)
+                AssetRepair.Repair(drawable, options: Exported);
+            else if (drawables is not null)
+                AssetRepair.Repair(drawables, options: Exported);
+            else
+                AssetRepair.Repair(fragment!, options: Exported);
+            // The file written again from what was read, in its own edition: what a save of its shader values writes. What
+            // can't be put right is left as it was, and doesn't stop it.
+            Func<System.IO.Compression.CompressionLevel, byte[]> writer = drawable is not null ? level => AssetRepair.Write(drawable, level)
+                : drawables is not null ? level => AssetRepair.Write(drawables, level) : level => AssetRepair.Write(fragment!, level);
             Drawable[] own = [.. models.Select(model => model.Drawable)];
             var first = new Dictionary<TextureReference, (string Name, bool Own)>(ReferenceEqualityComparer.Instance);
             // Given other textures than the file's, they are its own from here on: what is drawn, listed and written.

@@ -129,6 +129,8 @@ internal sealed partial class WorldView
             // Its stamp is no file's: each change is told from the one before, and from the file.
             if (await edit.Write() is { } data)
                 edited[edit.Source] = (edit.Change, data, (data.Length, new DateTime(++editsRead)));
+            else
+                all!.Say($"Couldn’t show the changes to {ProjectFile.LeafOf(edit.Source)}: it can’t be written", failed: true);
         }
         return [.. found.Where(each => each.Game is not null && edited.ContainsKey(each.Edit.Source))
             .Select(each => each.Game! with { Edited = edited[each.Edit.Source].Data, Stamp = edited[each.Edit.Source].Stamp })];

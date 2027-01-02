@@ -119,11 +119,19 @@ public sealed record YtdSource(GameTarget Target) : TextureDictionarySource
     /// written bytes must read back strictly, validate and reproduce the textures.
     /// </summary>
     public override byte[] WriteQuickly(TextureSet dictionary) =>
-        new Ytd(Dictionary(dictionary.Textures), Target).Write(compression: System.IO.Compression.CompressionLevel.NoCompression);
+        Repaired(dictionary).Write(compression: System.IO.Compression.CompressionLevel.NoCompression);
+
+    // Textures as an exporter described them, put right: their pixels are as they were.
+    private Ytd Repaired(TextureSet dictionary)
+    {
+        Ytd model = new(Dictionary(dictionary.Textures), Target);
+        FiveFury.Assets.AssetRepair.Repair(model);
+        return model;
+    }
 
     public override byte[] Write(TextureSet dictionary)
     {
-        Ytd model = new(Dictionary(dictionary.Textures), Target);
+        Ytd model = Repaired(dictionary);
         if (dictionary.Textures.IsEmpty)
             return model.Write(allowEmpty: true);
         byte[] result = model.Write();

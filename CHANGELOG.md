@@ -98,6 +98,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 
 #### GTA V
 
+- Fixed models made by some exporters not saving, and their changes not showing in the world. What the exporter got wrong, such as broken collision data, is repaired as the model opens; the file changes only when you save it. ([#757](https://github.com/Hancapo/HikariHopper/pull/757))
 - Fixed the world showing objects the game only has at other hours or in other weathers, such as open and shut market stalls in the same place. 45 of the game’s YMAPs now come and go with the hour and the weather. ([#720](https://github.com/Hancapo/HikariHopper/pull/720))
 - Fixed the world drawing every version of a place at once, such as O’Neil’s farm whole and burnt. Of the YMAPs only scripts load, it now shows those the game has on as it starts, read from its own script. With nothing selected, the Inspector has a check box to show the others, and one each for Cayo Perico and North Yankton, which are in the same place. ([#721](https://github.com/Hancapo/HikariHopper/pull/721), [#722](https://github.com/Hancapo/HikariHopper/pull/722))
 - Fixed the city being dark from afar at night with the DLCs on: their 51,681 LOD lights were all missing. ([#723](https://github.com/Hancapo/HikariHopper/pull/723))

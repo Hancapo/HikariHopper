@@ -72,6 +72,34 @@ public sealed class ShaderSaveTests
     }
 
     [AvaloniaFact]
+    public void What_an_exporter_left_in_a_file_doesnt_stop_it_being_saved()
+    {
+        // Bytes after the model that nothing refers to, and a triangle too many.
+        FiveFury.Ydr.Ydr made = FiveFury.Ydr.Ydr.Read(ShaderValuesTests.Triangle());
+        var source = FiveFury.Resources.ResourceFile.Read(made.Write());
+        byte[] system = source.SystemData.ToArray();
+        system.AsSpan(^16..).Fill(0x42);
+        int count = system.AsSpan().IndexOf((ReadOnlySpan<byte>)[3, 0, 0, 0, 1, 0, 0, 0]);
+        Assert.True(count > 0);
+        system[count + 4] = 2;
+        byte[] ydr = FiveFury.Resources.ResourceFile.Create(source.Header.Version, system, source.GraphicsData, source.Header.SystemFlags, source.Header.GraphicsFlags).Write();
+        FiveFury.Ydr.Ydr broken = FiveFury.Ydr.Ydr.Read(ydr);
+        Assert.Equal(2u, broken.Drawable.Geometries.Single().PrimitiveCount);
+        Assert.Throws<CommonFury.ValidationException>(() => broken.Write());
+
+        byte[]? written = null;
+        Views.ModelViewer viewer = Open(ydr, new SaveTarget(bytes => written = bytes));
+        Assert.False(viewer.Dirty);
+        Bump(viewer, "2.5");
+        Assert.True(viewer.Command('S'));
+        Wait(viewer.Saving);
+        Assert.True(viewer.Saving.Result);
+        Assert.Equal(2.5f, BumpinessOf(written!));
+        Assert.True(FiveFury.Ydr.Ydr.Read(written!).Validate().IsValid);
+        viewer.Discard();
+    }
+
+    [AvaloniaFact]
     public void A_save_that_fails_says_why_and_keeps_the_changes()
     {
         var finished = new List<bool>();
