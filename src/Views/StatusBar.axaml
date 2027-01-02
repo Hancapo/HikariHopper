@@ -25,25 +25,22 @@
   <DockPanel Margin="8,0,14,0">
     <!-- On the World side, at the end, where the model viewer's footer has it: the time of day the world is lit at, on a
          small dial of the day, which opens the dial above it. -->
-    <Border Name="TimeWell" DockPanel.Dock="Right" Margin="14,0,-6,0" Padding="2" VerticalAlignment="Center" IsVisible="False"
-            Background="{x:Static h:Theme.InsetBg}" CornerRadius="{x:Static h:Theme.ControlCorner}">
+    <h:ToolWell Name="TimeWell" DockPanel.Dock="Right" Margin="14,0,-6,0" ToolHeight="18" IsVisible="False">
       <Panel>
-        <h:ChromeToolButton Name="TimeButton" Width="80" Height="18" Padding="14,0,10,0" Bordered="False" InWell="True"
-                            CornerRadius="{x:Static h:Theme.InnerCorner}" AutomationProperties.Name="Time of day" />
+        <h:ChromeToolButton Name="TimeButton" Width="80" Padding="14,0,10,0"
+                            AutomationProperties.Name="Time of day" />
         <v:TimeDial Name="TimeGlyph" Compact="True" Width="13" Height="13" Margin="8,0,0,0" Focusable="False"
                     HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" />
         <h:LucideIcon IconName="chevron-up" Width="9" Height="9" Margin="0,0,8,0" Weight="1.6"
                       HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False"
                       Stroke="{x:Static h:Theme.TextDim}" />
       </Panel>
-    </Border>
+    </h:ToolWell>
 
     <!-- On GTA V's World side, left of the time: the DLC level the world is shown at, which opens their menu above it. -->
-    <Border Name="LevelWell" DockPanel.Dock="Right" Margin="14,0,0,0" Padding="2" VerticalAlignment="Center" IsVisible="False"
-            Background="{x:Static h:Theme.InsetBg}" CornerRadius="{x:Static h:Theme.ControlCorner}">
+    <h:ToolWell Name="LevelWell" DockPanel.Dock="Right" Margin="14,0,0,0" ToolHeight="18" IsVisible="False">
       <Panel>
-        <h:ChromeToolButton Name="LevelButton" Height="18" Padding="27,0,21,0" Bordered="False" InWell="True"
-                            CornerRadius="{x:Static h:Theme.InnerCorner}" AutomationProperties.Name="DLC level" />
+        <h:ChromeToolButton Name="LevelButton" Padding="27,0,21,0" AutomationProperties.Name="DLC level" />
         <h:LucideIcon IconName="layers" Width="12" Height="12" Margin="9,0,0,0" Weight="1.6"
                       HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"
                       Stroke="{x:Static h:Theme.TextDim}" />
@@ -51,7 +48,7 @@
                       HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False"
                       Stroke="{x:Static h:Theme.TextDim}" />
       </Panel>
-    </Border>
+    </h:ToolWell>
 
     <!-- What is selected: how many, and how big. -->
     <TextBlock Name="SelectionText" DockPanel.Dock="Right" Margin="14,0,0,0" />
@@ -74,11 +71,9 @@
       <!-- For a game with a world: its tab's sides, Files and World, right after the game (F6 flips them). -->
       <h:SegmentedSwitch Name="FaceSwitch" Height="22" VerticalAlignment="Center" IsVisible="False" />
       <!-- On the World side, after its sides: the toolbar's switch (T), raised in its well while the toolbar shows. -->
-      <Border Name="ToolbarWell" Height="22" Padding="2" VerticalAlignment="Center" IsVisible="False"
-              Background="{x:Static h:Theme.InsetBg}" CornerRadius="{x:Static h:Theme.ControlCorner}">
-        <h:ChromeToolButton Name="ToolbarButton" Width="28" Height="18" Bordered="False" InWell="True" IconKind="toolbar"
-                            IconSize="13" CornerRadius="{x:Static h:Theme.InnerCorner}" AutomationProperties.Name="Toolbar" />
-      </Border>
+      <h:ToolWell Name="ToolbarWell" ToolHeight="18" IsVisible="False">
+        <h:ChromeToolButton Name="ToolbarButton" Width="28" IconKind="toolbar" IconSize="13" IconThickness="1.8" AutomationProperties.Name="Toolbar" />
+      </h:ToolWell>
       <Panel Name="Count">
         <TextBlock Name="ItemCountText" Text="{Binding VisibleCount, Converter={x:Static v:ViewConverters.ItemCount}}" />
         <TextBlock Name="WorldText" IsVisible="False" Text="{Binding WorldStatus}" />

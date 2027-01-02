@@ -1513,7 +1513,7 @@ public sealed class TextureWindowTests
         TexturePreview preview = harness.Window.Preview;
 
         // The grid, zoom and view lock have their own wells alongside the three switches.
-        Assert.Equal(3, toolbar.GetVisualDescendants().OfType<Border>().Count(border => border.Classes.Contains("well")));
+        Assert.Equal(3, toolbar.GetVisualDescendants().OfType<ToolWell>().Count());
         Assert.Equal(3, toolbar.GetVisualDescendants().OfType<SegmentedSwitch>().Count());
 
         // The channel: the raised segment under the one shown, each letter in its own colour, full strength

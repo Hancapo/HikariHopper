@@ -53,8 +53,8 @@ public partial class TextPage : UserControl
         TextViewer? before = Viewer;
         Viewer = new TextViewer(file, tab, before);
         before?.Discard();
-        before?.FilesHost.Children.Clear();
-        Viewer.FilesHost.Children.Add(filesButton);
+        before?.FilesHost.Tools.Clear();
+        Viewer.FilesHost.Tools.Add(filesButton);
         ViewerHost.Content = Viewer;
         FooterHost.Content = Viewer.DetachFooter();
         FocusText();

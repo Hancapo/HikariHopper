@@ -9,22 +9,6 @@
              Background="{x:Static h:Theme.NavigationBg}">
   <!-- Port of NavigationBar.qml. The active tab flows into this toolbar from above. -->
   <UserControl.Styles>
-    <!-- A sunken group: buttons sit inside it 2px apart, their corners stepped down to stay parallel. -->
-    <Style Selector="Border.well">
-      <Setter Property="Height" Value="{x:Static h:Theme.ToolbarControlHeight}" />
-      <Setter Property="Padding" Value="2" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="CornerRadius" Value="{x:Static h:Theme.ControlCorner}" />
-      <Setter Property="Background" Value="{x:Static h:Theme.InsetBg}" />
-    </Style>
-    <Style Selector="h|ChromeToolButton.segment">
-      <Setter Property="Width" Value="30" />
-      <Setter Property="Height" Value="26" />
-      <Setter Property="Bordered" Value="False" />
-      <Setter Property="InWell" Value="True" />
-      <Setter Property="CornerRadius" Value="{x:Static h:Theme.InnerCorner}" />
-      <Setter Property="IconThickness" Value="1.5" />
-    </Style>
     <Style Selector="h|ChromeToolButton.nav">
       <Setter Property="Foreground" Value="{x:Static h:Theme.TextRow}" />
     </Style>
@@ -42,16 +26,14 @@
 
     <!-- 8px between the parts, each part's own left margin, so the view switch's gap goes with it when it slides away. -->
     <Grid Margin="10,0" ColumnDefinitions="Auto,*,Auto,Auto">
-      <Border Grid.Column="0" Classes="well">
-        <StackPanel Orientation="Horizontal" Spacing="2">
-          <h:ChromeToolButton Classes="segment nav" Name="BackButton" IconKind="back" IsEnabled="{Binding CanGoBack}"
-                              AutomationProperties.Name="Back" Click="OnBack" />
-          <h:ChromeToolButton Classes="segment nav" Name="ForwardButton" IconKind="forward" IsEnabled="{Binding CanGoForward}"
-                              AutomationProperties.Name="Forward" Click="OnForward" />
-          <h:ChromeToolButton Name="UpButton" Classes="segment nav" IconKind="up" IconSize="15" IsEnabled="{Binding CanGoUp}"
-                              AutomationProperties.Name="Up one level" Click="OnUp" />
-        </StackPanel>
-      </Border>
+      <h:ToolWell Grid.Column="0" ToolHeight="26" IconSize="16">
+        <h:ChromeToolButton Classes="nav" Width="30" Name="BackButton" IconKind="back" IsEnabled="{Binding CanGoBack}"
+                            AutomationProperties.Name="Back" Click="OnBack" />
+        <h:ChromeToolButton Classes="nav" Width="30" Name="ForwardButton" IconKind="forward" IsEnabled="{Binding CanGoForward}"
+                            AutomationProperties.Name="Forward" Click="OnForward" />
+        <h:ChromeToolButton Name="UpButton" Classes="nav" Width="30" IconKind="up" IconSize="15" IsEnabled="{Binding CanGoUp}"
+                            AutomationProperties.Name="Up one level" Click="OnUp" />
+      </h:ToolWell>
 
       <!-- Address bar: just the path. It reads as separate clickable segments, and the segment
            that is an archive carries the blue package mark — the one place the UI says you have

@@ -17,27 +17,6 @@
            while it does; whether it orbits or flies; and, for a drawable, the time of day it is lit at. -->
       <Panel Name="Footer" DockPanel.Dock="Bottom" Height="{x:Static h:Theme.ExplorerStatusHeight}">
         <Panel.Styles>
-          <!-- The footer's wells and the buttons in them, as the texture viewer's toolbar's. -->
-          <Style Selector="Border.well">
-            <Setter Property="Background" Value="{x:Static h:Theme.InsetBg}" />
-            <Setter Property="CornerRadius" Value="{x:Static h:Theme.ControlCorner}" />
-            <Setter Property="Padding" Value="2" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-          </Style>
-          <Style Selector="Border.well > StackPanel">
-            <Setter Property="Orientation" Value="Horizontal" />
-            <Setter Property="Spacing" Value="2" />
-          </Style>
-          <Style Selector="h|ChromeToolButton.tool">
-            <Setter Property="Height" Value="20" />
-            <Setter Property="Width" Value="26" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Bordered" Value="False" />
-            <Setter Property="InWell" Value="True" />
-            <Setter Property="CornerRadius" Value="{x:Static h:Theme.InnerCorner}" />
-            <Setter Property="IconSize" Value="14" />
-            <Setter Property="IconThickness" Value="1.5" />
-          </Style>
           <Style Selector="h|LucideIcon.stat">
             <Setter Property="Width" Value="11" />
             <Setter Property="Height" Value="11" />
@@ -74,9 +53,9 @@
             </StackPanel>
             <h:SegmentedSwitch Name="CameraSwitch" Height="{x:Static h:Theme.ModelFooterControlHeight}" VerticalAlignment="Center" />
             <!-- The time of day the model is lit at, on a small dial of the day, which opens the dial above it. -->
-            <Border Name="TimeWell" Classes="well" IsVisible="False">
+            <h:ToolWell Name="TimeWell" ToolHeight="20" IsVisible="False">
               <Panel>
-                <h:ChromeToolButton Name="TimeButton" Classes="tool" Width="80" Padding="14,0,10,0"
+                <h:ChromeToolButton Name="TimeButton" Width="80" Padding="14,0,10,0"
                                     AutomationProperties.Name="Time of day" />
                 <v:TimeDial Name="TimeGlyph" Compact="True" Width="13" Height="13" Margin="8,0,0,0" Focusable="False"
                             HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" />
@@ -84,7 +63,7 @@
                               HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False"
                               Stroke="{x:Static h:Theme.TextDim}" />
               </Panel>
-            </Border>
+            </h:ToolWell>
           </StackPanel>
           <StackPanel Name="ModelTools" DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8" IsVisible="False">
             <!-- The level shown, led by a layers glyph as Paint is by its colours, with its triangles; a list of the four
@@ -122,11 +101,9 @@
               </StackPanel>
             </Border>
             <Border Width="1" Height="14" VerticalAlignment="Center" Background="{x:Static h:Theme.Border}" />
-            <Border Classes="well">
-              <StackPanel>
-                <h:ChromeToolButton Name="StatsButton" Classes="tool" IconKind="stats" AutomationProperties.Name="Mesh counts" />
-              </StackPanel>
-            </Border>
+            <h:ToolWell ToolHeight="20">
+              <h:ChromeToolButton Name="StatsButton" Width="26" IconKind="stats" AutomationProperties.Name="Mesh counts" />
+            </h:ToolWell>
             <!-- What is drawn: its triangles, vertices and edges, while the counts are on. -->
             <StackPanel Name="StatsPanel" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
               <StackPanel Name="TrianglesStat" Orientation="Horizontal" Spacing="4" Background="Transparent">
@@ -169,28 +146,12 @@
       <!-- The overlay toggles, joined into one rounded row with no panel behind them, as Blender's viewport
            buttons are: each a solid segment, the accent when on, its glyph faded when the model has nothing to
            show (its tooltip says so). -->
-      <Border Name="ToolStrip" TextElement.Foreground="{x:Static h:Theme.Text}">
-        <Border.Styles>
-          <Style Selector="h|ChromeToolButton.tool">
-            <Setter Property="Width" Value="30" />
-            <Setter Property="Height" Value="26" />
-            <Setter Property="Bordered" Value="False" />
-            <Setter Property="Segment" Value="True" />
-            <Setter Property="CornerRadius" Value="0" />
-            <Setter Property="IconSize" Value="14" />
-            <Setter Property="IconThickness" Value="1.5" />
-            <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
-          </Style>
-        </Border.Styles>
-        <h:RoundedClip Radius="{x:Static h:Theme.ControlRadius}">
-          <StackPanel Orientation="Horizontal" Spacing="1" Background="{x:Static h:Theme.BorderHard}">
-            <h:ChromeToolButton Name="ShadowsButton" Classes="tool" IconKind="shadows" AutomationProperties.Name="Shadows" />
-            <h:ChromeToolButton Name="SkeletonButton" Classes="tool" IconKind="skeleton" AutomationProperties.Name="Skeleton" />
-            <h:ChromeToolButton Name="SolidButton" Classes="tool" IconKind="collision" AutomationProperties.Name="Collision" />
-            <h:ChromeToolButton Name="LightsButton" Classes="tool" IconKind="lights" AutomationProperties.Name="Lights" />
-          </StackPanel>
-        </h:RoundedClip>
-      </Border>
+      <h:ToolStrip Name="ToolStrip">
+        <h:ChromeToolButton Name="ShadowsButton" IconKind="shadows" AutomationProperties.Name="Shadows" />
+        <h:ChromeToolButton Name="SkeletonButton" IconKind="skeleton" AutomationProperties.Name="Skeleton" />
+        <h:ChromeToolButton Name="SolidButton" IconKind="collision" AutomationProperties.Name="Collision" />
+        <h:ChromeToolButton Name="LightsButton" IconKind="lights" AutomationProperties.Name="Lights" />
+      </h:ToolStrip>
       <!-- The world's axes as the camera sees them, at the view's top right, beside the arrow: an axis clicked looks along it. -->
       <v:AxesGizmo Name="Gizmo" />
     </Panel>

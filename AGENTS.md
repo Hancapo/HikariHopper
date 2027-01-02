@@ -32,6 +32,7 @@ A Windows desktop tool for modders, in C# with Avalonia. It should feel like a n
 | A section's name | `SectionHeading` |
 | An object's properties | `InspectorSheet`, filled with `InspectorParts` and `InspectorFold`s |
 | A button | `ChromeToolButton`: `Raised` is plain, `Primary` what the dialog is for, `Destructive` what can't be undone |
+| A toolbar's buttons | `ToolWell` for each group, 8 px apart; `ToolStrip` over a 3D view |
 | On or off | `OnOffSwitch` in settings, `SquareCheckBox` in lists and properties |
 | One of two or three | `SegmentedSwitch` |
 | One of more | `FlatComboBox`, or `PickerField` over a 3D view |

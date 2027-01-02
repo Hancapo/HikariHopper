@@ -19,9 +19,13 @@ internal static class ButtonsPage
             Row("Destructive", "What can't be undone", Button(new() { Text = "Delete", Destructive = true, Width = 88 }), Off(new() { Text = "Delete", Destructive = true, Width = 88 })),
             Row("Bordered", "An outline and no fill", Button(new() { Text = "Browse…", Width = 88 }), Off(new() { Text = "Browse…", Width = 88 })),
             Row("Icon", "Without a border, for toolbars and headers", Icon("refresh"), Icon("copy"), Icon("funnel"), Icon("settings"), Off(new() { IconKind = "close", Bordered = false, Width = 28 })),
-            Row("Sunken", "On, for a button that stays down", Toggle(new() { IconKind = "panel", Bordered = false, Width = 30, Sunken = true }), Toggle(new() { IconKind = "bookmark", Bordered = false, Width = 30 })),
-            Row("InWell", "Segments of a sunken group: the one chosen is raised", Well()),
-            Row("Segment", "Joined over a 3D view: those on take the accent", Segments())),
+            Row("Sunken", "On, for a button that stays down", Toggle(new() { IconKind = "panel", Bordered = false, Width = 30, Sunken = true }), Toggle(new() { IconKind = "bookmark", Bordered = false, Width = 30 }))),
+        new([typeof(ToolWell)], "A group of a toolbar's buttons, sunken: one that's on is raised in it. Groups are 8 px apart. To choose one of two or three, SegmentedSwitch.",
+            Row("Tools", "An icon is enough, with its name on its tooltip", Well(24)),
+            Row("ToolHeight", "26 in a tab's own toolbar, 18 or 20 in a status bar", Well(26), Well(18))),
+        new([typeof(ToolStrip)], "A group of tools over a 3D view, joined: those on take the accent. Groups are 6 px apart.",
+            Row("Tools", "", Strip(Orientation.Horizontal)),
+            Row("Orientation", "Down a side of the view", Strip(Orientation.Vertical))),
         new([typeof(MenuBarButton)], "A menu's title. While its menu is open it joins it, its outline open at the foot.",
             Row("At rest and open", "", Title("File", false), Title("Edit", true))),
         new([typeof(WindowControlButton), typeof(WindowControlGlyph)], "The window's own buttons, drawn on whole pixels.",
@@ -58,28 +62,22 @@ internal static class ButtonsPage
         return Button(button);
     }
 
-    private static Border Well()
+    private static ToolWell Well(double height)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
-        foreach (string kind in (string[])["list", "grid"])
-        {
-            ChromeToolButton button = Button(new() { IconKind = kind, Bordered = false, InWell = true, Sunken = kind == "list", Width = 30, Height = 26, CornerRadius = T.InnerCorner });
-            button.Click += (_, _) =>
-            {
-                foreach (ChromeToolButton each in row.Children.OfType<ChromeToolButton>())
-                    each.Sunken = each == button;
-            };
-            row.Children.Add(button);
-        }
-        return new Border { Background = T.InsetBg, CornerRadius = T.ControlCorner, Padding = new Thickness(2), Child = row };
+        var well = new ToolWell { ToolHeight = height };
+        foreach (string kind in (string[])["minus", "plus", "checkerboard"])
+            well.Tools.Add(Toggle(new() { IconKind = kind, Sunken = kind == "checkerboard" }));
+        return well;
     }
 
-    private static RoundedClip Segments()
+    private static ToolStrip Strip(Orientation orientation)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 1, Background = T.BorderHard };
-        foreach (string kind in (string[])["sun", "shadows", "skeleton", "stats"])
-            row.Children.Add(Toggle(new() { IconKind = kind, Bordered = false, Segment = true, Sunken = kind == "sun", Width = 32, CornerRadius = default, IsEnabled = kind != "stats" }));
-        return new RoundedClip { Radius = T.ControlRadius, Child = row };
+        var strip = new ToolStrip { Orientation = orientation };
+        foreach ((string icon, string says) in ((string, string)[])[("shadows", "Shadows"), ("skeleton", "Skeleton"), ("lights", "Lights")])
+            strip.Tools.Add(Toggle(ToolStrip.Tool(icon, says, () => { })));
+        (strip.Tools[0] as ChromeToolButton)?.Sunken = true;
+        strip.Tools[2].IsEnabled = false;
+        return strip;
     }
 
     private static MenuBarButton Title(string text, bool open) => new() { Text = text, MenuOpen = open, Padding = new Thickness(10, 0), FontSize = 13, Height = T.MenuHeight };
