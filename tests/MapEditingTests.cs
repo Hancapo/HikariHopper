@@ -755,7 +755,10 @@ public sealed partial class MapEditingTests : ExplorerTestBase
 
         public override Func<WorldLodNode, CancellationToken, WorldLodNode>? CreateGrass() => null;
 
-        public override WorldFile? Locate(uint hash, byte extension) => null;
+        // Where its models are, by their names' hashes.
+        public Dictionary<uint, WorldFile> Files { get; } = [];
+
+        public override WorldFile? Locate(uint hash, byte extension) => Files.GetValueOrDefault(hash);
 
         public override WorldEnvironment CreateEnvironment() => WorldEnvironment.None;
 

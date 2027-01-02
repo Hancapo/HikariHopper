@@ -505,6 +505,11 @@ internal sealed partial class WorldView : UserControl
     private void AddModelItems(MenuRows items, ExplorerViewModel model, WorldFile? file)
     {
         items.Item("box", "Open model", () => OpenModel(model, file!), enabled: file is not null);
+        AddShowModel(items, model, file);
+    }
+
+    private void AddShowModel(MenuRows items, ExplorerViewModel model, WorldFile? file)
+    {
         if (file is { Loose: true })
             items.Item("external-link", "Show model in Explorer", () => Reveal(file.Path, select: true));
         else
