@@ -2,7 +2,7 @@ namespace HikariHopper.Core;
 
 /// <summary>
 /// How the 3D views draw, one set for every viewer: anti-aliasing, bloom, the size the drawables are drawn at,
-/// whether the frame rate is the display's or unlocked, the sun's shadows and their resolution, the reflections'
+/// the frame rate they keep to, in front and behind other programs, the sun's shadows and their resolution, the reflections'
 /// resolution, and how sharply textures are filtered at a slant. Saved as they change; <see cref="Changed"/> tells
 /// the open viewers, which draw with them at once.
 /// </summary>
@@ -16,7 +16,23 @@ public static class GraphicsSettings
     public const string AnisotropyKey = "graphics/anisotropy";
     public const string RenderScaleKey = "graphics/renderScale";
     public const string ReflectionWidthKey = "graphics/reflectionWidth";
-    public const string UnlockedFrameRateKey = "graphics/unlockedFrameRate";
+    public const string FrameRateKey = "graphics/frameRate";
+    public const string LimitInBackgroundKey = "graphics/limitInBackground";
+
+    // What was saved before there were limits: unlocked or not. Read while no frame rate has been chosen since.
+    private const string UnlockedFrameRateKey = "graphics/unlockedFrameRate";
+
+    /// <summary><see cref="FrameRate"/> in step with the display's refresh.</summary>
+    public const int DisplayFrameRate = 0;
+
+    /// <summary><see cref="FrameRate"/> as fast as the GPU can.</summary>
+    public const int UnlockedFrameRate = -1;
+
+    /// <summary>The frames a second the views keep to in the background, with <see cref="LimitInBackground"/>.</summary>
+    public const int BackgroundFrameRate = 15;
+
+    /// <summary>The frame rates to choose from: the display's, limits in frames a second, and unlocked.</summary>
+    public static IReadOnlyList<int> FrameRates { get; } = [DisplayFrameRate, 30, 60, 90, 120, UnlockedFrameRate];
 
     /// <summary>The render scales to choose from, in percent of the window's size.</summary>
     public static IReadOnlyList<int> RenderScales { get; } = [75, 100, 150, 200];
@@ -86,13 +102,24 @@ public static class GraphicsSettings
     }
 
     /// <summary>
-    /// Whether the views draw as fast as the GPU can, tearing allowed, rather than in step with the display's refresh (or
-    /// a whole fraction of it, as frames take longer); off by default.
+    /// How often the views draw, one of <see cref="FrameRates"/>: in step with the display's refresh (or a whole fraction
+    /// of it, as frames take longer), the default; at most so many frames a second, evenly apart; or as fast as the GPU
+    /// can, tearing allowed.
     /// </summary>
-    public static bool UnlockedFrameRate
+    public static int FrameRate
     {
-        get => AppSettings.GetInt(UnlockedFrameRateKey, 0) != 0;
-        set => SetFlag(UnlockedFrameRateKey, UnlockedFrameRate, value);
+        get => Nearest(FrameRates, AppSettings.GetInt(FrameRateKey, AppSettings.GetInt(UnlockedFrameRateKey, 0) != 0 ? UnlockedFrameRate : DisplayFrameRate));
+        set => SetNumber(FrameRateKey, FrameRate, Nearest(FrameRates, value));
+    }
+
+    /// <summary>
+    /// Whether the views draw only <see cref="BackgroundFrameRate"/> frames a second while another program is in front, to
+    /// leave it the GPU; on by default.
+    /// </summary>
+    public static bool LimitInBackground
+    {
+        get => AppSettings.GetInt(LimitInBackgroundKey, 1) != 0;
+        set => SetFlag(LimitInBackgroundKey, LimitInBackground, value);
     }
 
     /// <summary>The reflection map's width in texels: one of <see cref="ReflectionWidths"/>, 512 by default.</summary>

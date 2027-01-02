@@ -22,6 +22,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 - Moved things already in the world the way new ones are placed: they follow the pointer over whatever is under it, the wheel turns them, and a click puts them down. Select something and press the button under the tools, or G twice. ([#638](https://github.com/Hancapo/HikariHopper/pull/638))
 - Showed the angle of what you place or move in the world as the wheel turns it, on a dial round it with a tick at each step. An arrow keeps pointing the way it faces. ([#650](https://github.com/Hancapo/HikariHopper/pull/650))
 - Added the world camera’s speed, its speed with Shift, its field of view and the mouse’s sensitivity to Settings → World, with a switch to look around without holding a button. The wheel still changes the speed, which now shows on the view for a moment. ([#643](https://github.com/Hancapo/HikariHopper/pull/643), [#649](https://github.com/Hancapo/HikariHopper/pull/649), [#651](https://github.com/Hancapo/HikariHopper/pull/651), [#653](https://github.com/Hancapo/HikariHopper/pull/653))
+- Added limits of 30, 60, 90 and 120 FPS for the 3D views to Settings → Display, kept evenly paced on a display of any refresh rate. While another program is in front they draw 15 FPS, to leave it the GPU; a switch turns that off. ([#748](https://github.com/Hancapo/HikariHopper/pull/748))
 
 #### GTA V
 

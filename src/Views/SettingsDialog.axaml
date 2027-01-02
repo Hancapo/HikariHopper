@@ -44,7 +44,10 @@
               <h:SegmentedSwitch Name="ScaleSwitch" Height="26" />
             </h:SettingsRow>
             <h:SettingsRow Title="Frame rate">
-              <h:SegmentedSwitch Name="FrameRateSwitch" Height="26" />
+              <h:FlatComboBox Name="FrameRateCombo" Width="180" AutomationProperties.Name="Frame rate" />
+            </h:SettingsRow>
+            <h:SettingsRow Title="Limit to 15 FPS in the background">
+              <h:OnOffSwitch Name="BackgroundSwitch" AutomationProperties.Name="Limit to 15 FPS in the background" />
             </h:SettingsRow>
           </h:SettingsSection>
         </h:SettingsPage>

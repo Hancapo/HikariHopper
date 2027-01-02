@@ -102,7 +102,8 @@ internal sealed partial class ViewportHost
             });
         }
         (double Fps, double Milliseconds)? recent = frameTimes.Recent();
-        double refresh = pacer?.RefreshPeriod ?? 0;
+        // The graph's line: the limit there is, or the display's refresh.
+        double refresh = Math.Max(pacer?.RefreshPeriod ?? 0, pacer?.CurrentLimit ?? 0);
         performancePanel.Reading = new PerformanceReading(
             recent?.Fps, recent?.Milliseconds, frameTimes.Last(), refresh > 0 ? refresh * 1000 : 1000 / 60.0,
             usageRead?.Gpu, usageRead?.Cpu,
