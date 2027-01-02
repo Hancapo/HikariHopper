@@ -23,7 +23,8 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
         Assert.Equal(8, GraphicsSettings.Anisotropy);
         Assert.Equal(100, GraphicsSettings.RenderScale);
         Assert.Equal(512, GraphicsSettings.ReflectionWidth);
-        Assert.False(GraphicsSettings.UnlockedFrameRate);
+        Assert.Equal(GraphicsSettings.DisplayFrameRate, GraphicsSettings.FrameRate);
+        Assert.True(GraphicsSettings.LimitInBackground);
 
         int changes = 0;
         void Count() => changes++;
@@ -36,13 +37,14 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
             GraphicsSettings.Anisotropy = 16;
             GraphicsSettings.RenderScale = 150;
             GraphicsSettings.ReflectionWidth = 1024;
-            GraphicsSettings.UnlockedFrameRate = true;
-            Assert.Equal(7, changes);
+            GraphicsSettings.FrameRate = 90;
+            GraphicsSettings.LimitInBackground = false;
+            Assert.Equal(8, changes);
             // Setting what is there already tells no one.
             GraphicsSettings.Anisotropy = 16;
             GraphicsSettings.Bloom = false;
-            GraphicsSettings.UnlockedFrameRate = true;
-            Assert.Equal(7, changes);
+            GraphicsSettings.FrameRate = 90;
+            Assert.Equal(8, changes);
         }
         finally
         {
@@ -54,7 +56,8 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
         Assert.Equal(16, GraphicsSettings.Anisotropy);
         Assert.Equal(150, GraphicsSettings.RenderScale);
         Assert.Equal(1024, GraphicsSettings.ReflectionWidth);
-        Assert.True(GraphicsSettings.UnlockedFrameRate);
+        Assert.Equal(90, GraphicsSettings.FrameRate);
+        Assert.False(GraphicsSettings.LimitInBackground);
 
         // A value that isn't a choice, saved by hand, reads as the nearest one.
         AppSettings.SetInt(GraphicsSettings.ShadowResolutionKey, 3000);
@@ -64,6 +67,15 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
         // Even one as far off as a number goes.
         AppSettings.SetInt(GraphicsSettings.ShadowResolutionKey, int.MinValue + 1024);
         Assert.Equal(1024, GraphicsSettings.ShadowResolution);
+    }
+
+    [AvaloniaFact]
+    public void A_frame_rate_unlocked_before_there_were_limits_stays_so_until_another_is_chosen()
+    {
+        AppSettings.SetInt("graphics/unlockedFrameRate", 1);
+        Assert.Equal(GraphicsSettings.UnlockedFrameRate, GraphicsSettings.FrameRate);
+        GraphicsSettings.FrameRate = GraphicsSettings.DisplayFrameRate;
+        Assert.Equal(GraphicsSettings.DisplayFrameRate, GraphicsSettings.FrameRate);
     }
 
     [AvaloniaFact]
@@ -87,8 +99,10 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
         Assert.Equal(2, settings.FilteringSwitch.SelectedIndex);
         Assert.Equal(["75%", "100%", "150%", "200%"], settings.ScaleSwitch.Sides.Select(side => side.Text));
         Assert.Equal(1, settings.ScaleSwitch.SelectedIndex);
-        Assert.Equal(["Display", "Unlocked"], settings.FrameRateSwitch.Sides.Select(side => side.Text));
-        Assert.Equal(0, settings.FrameRateSwitch.SelectedIndex);
+        Assert.Equal(["Display refresh rate", "30 FPS", "60 FPS", "90 FPS", "120 FPS", "Unlocked"],
+            settings.FrameRateCombo.ItemsSource!.Cast<Hikari.FlatComboOption>().Select(option => option.Label));
+        Assert.Equal(0, settings.FrameRateCombo.SelectedIndex);
+        Assert.True(settings.BackgroundSwitch.IsOn);
         Assert.Equal(["Low", "Medium", "High"], settings.ReflectionSwitch.Sides.Select(side => side.Text));
         Assert.Equal(1, settings.ReflectionSwitch.SelectedIndex);
 
@@ -119,8 +133,13 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
         Assert.False(string.IsNullOrEmpty(settings.AdapterText.Text));
         Pick(settings.ScaleSwitch, 3);
         Assert.Equal(200, GraphicsSettings.RenderScale);
-        Pick(settings.FrameRateSwitch, 1);
-        Assert.True(GraphicsSettings.UnlockedFrameRate);
+        settings.FrameRateCombo.Focus();
+        Avalonia.Headless.HeadlessWindowExtensions.KeyPressQwerty(window, Avalonia.Input.PhysicalKey.ArrowDown, Avalonia.Input.RawInputModifiers.None);
+        Avalonia.Headless.HeadlessWindowExtensions.KeyPressQwerty(window, Avalonia.Input.PhysicalKey.ArrowDown, Avalonia.Input.RawInputModifiers.None);
+        TestWait.Settle();
+        Assert.Equal(60, GraphicsSettings.FrameRate);
+        settings.BackgroundSwitch.IsOn = false;
+        Assert.False(GraphicsSettings.LimitInBackground);
         window.Close();
 
         // Opened again, it shows them as they were left.
@@ -131,7 +150,8 @@ public sealed class GraphicsSettingsTests : ExplorerTestBase
         Assert.Equal(3, again.ShadowSwitch.SelectedIndex);
         Assert.Equal(0, again.FilteringSwitch.SelectedIndex);
         Assert.Equal(3, again.ScaleSwitch.SelectedIndex);
-        Assert.Equal(1, again.FrameRateSwitch.SelectedIndex);
+        Assert.Equal(2, again.FrameRateCombo.SelectedIndex);
+        Assert.False(again.BackgroundSwitch.IsOn);
         Assert.Equal(2, again.ReflectionSwitch.SelectedIndex);
 
         // A side clicked.

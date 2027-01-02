@@ -11,7 +11,7 @@ namespace HikariHopper.Views;
 /// <param name="Fps">Frames a second, over the last half second.</param>
 /// <param name="FrameMilliseconds">The frames' average time over the same frames.</param>
 /// <param name="FrameTimes">The last frames' times in milliseconds, oldest first, for the graph.</param>
-/// <param name="TargetMilliseconds">A frame's time at the display's refresh rate, the graph's line.</param>
+/// <param name="TargetMilliseconds">A frame's time at the limit, or at the display's refresh rate, the graph's line.</param>
 /// <param name="Gpu">How busy the app keeps the graphics card's 3D engine, in percent.</param>
 /// <param name="Cpu">The app's share of all the processor's cores, in percent.</param>
 /// <param name="Memory">The video memory the app holds on the card, and its budget there, in bytes.</param>

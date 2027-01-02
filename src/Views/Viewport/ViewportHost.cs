@@ -102,7 +102,7 @@ internal sealed partial class ViewportHost : NativeControlHost
 
     // The longest step the camera flies in a frame, as RedFury's: a slow frame doesn't throw it forward, and a pause
     // (a hidden viewport) doesn't fly it at all.
-    private const double LongestFlight = 1.0 / 30, Pause = .25;
+    private const double LongestFlight = 1.0 / 20, Pause = .25;
 
     /// <summary>The renderer, once the window exists and WebGPU has started.</summary>
     public ViewportRenderer? Renderer => renderer;
@@ -184,11 +184,22 @@ internal sealed partial class ViewportHost : NativeControlHost
         renderer.Anisotropy = Core.GraphicsSettings.Anisotropy;
         renderer.RenderScale = Core.GraphicsSettings.RenderScale / 100f;
         renderer.ReflectionWidth = (uint)Core.GraphicsSettings.ReflectionWidth;
-        renderer.UnlockedFrameRate = unlocked = Core.GraphicsSettings.UnlockedFrameRate;
+        renderer.UnlockedFrameRate = unlocked = Core.GraphicsSettings.FrameRate == Core.GraphicsSettings.UnlockedFrameRate;
+        LimitPacer();
     }
 
-    // Frames drawn one after another, as fast as they go, rather than at the pacer's ticks (GraphicsSettings.UnlockedFrameRate).
+    // Frames drawn one after another, as fast as they go, rather than at the pacer's ticks (GraphicsSettings.FrameRate),
+    // while the app is in front or may go as fast behind other programs.
     private volatile bool unlocked;
+
+    private bool Chains => unlocked && pacer is not { HeldBack: true };
+
+    private void LimitPacer()
+    {
+        int rate = Core.GraphicsSettings.FrameRate;
+        double front = rate > 0 ? 1.0 / rate : 0;
+        pacer?.Limit(front, Core.GraphicsSettings.LimitInBackground ? 1.0 / Core.GraphicsSettings.BackgroundFrameRate : front);
+    }
 
     // Some make the frame's targets or the materials again, which a GPU out of room or lost can't.
     private void OnGraphicsChanged()
@@ -707,6 +718,7 @@ internal sealed partial class ViewportHost : NativeControlHost
             else
                 renderer.Show(shown);
             pacer = new DisplayPacer(hwnd, RequestFrame);
+            LimitPacer();
             Started?.Invoke(renderer.AdapterName);
         }
         catch (Exception error) when (Rendering.GpuDevice.IsFailure(error) || error is NotSupportedException or DllNotFoundException
@@ -765,12 +777,12 @@ internal sealed partial class ViewportHost : NativeControlHost
         long start = Stopwatch.GetTimestamp();
         blankWhileDrawing = false;
         drawing = true;
-        bool drew = false, waits = false;
+        bool drew = false, waits = false, chains = Chains;
         try
         {
             if (stopped || renderer is null || !IsEffectivelyVisible)
                 wait.Forget();
-            else if (!renderer.WaitForRoom(wait.Next(unlocked)))
+            else if (!renderer.WaitForRoom(wait.Next(chains)))
             {
                 wait.GaveUp(start);
                 waits = true;
@@ -820,18 +832,24 @@ internal sealed partial class ViewportHost : NativeControlHost
         // No room for a frame: asked for again at the next tick, which comes on its own, or at once with no ticks to it.
         if (waits)
         {
-            chained = unlocked && !stopped;
+            chained = chains && !stopped;
             if (chained)
                 AskForNext();
+            else if (pacer is { CurrentLimit: > 0 } limited)
+                limited.Retry();
             return;
         }
         // The pacer's rate follows how long frames take. A frame slower than a tick asks for the next at once rather
         // than sleeping until the next; input still comes first, as WM_PAINT waits for the message queue to drain.
         // Unlocked, a frame drawn asks for the next at once, the pacer's ticks only starting them again after a pause.
         double took = Stopwatch.GetElapsedTime(start).TotalSeconds;
-        if (drew && !unlocked)
+        // At a limit, the ticks start over from a frame asked for so: the next would follow it at once otherwise.
+        if (drew && !chains)
             pacer?.FrameTook(took);
-        chained = !stopped && (unlocked && drew || pacer is { } p && (took >= p.Period || blankWhileDrawing));
+        bool limits = !chains && pacer is { CurrentLimit: > 0 };
+        chained = !stopped && (chains && drew || pacer is { } p && (took >= (limits ? p.Target : p.Period) || blankWhileDrawing));
+        if (chained && limits)
+            pacer!.Restart();
         if (chained)
             AskForNext();
     }
