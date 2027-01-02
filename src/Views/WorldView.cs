@@ -247,7 +247,7 @@ internal sealed partial class WorldView : UserControl
             {
                 shaders = GpuReady();
                 if (!shaders.IsCompleted)
-                    shaders.ContinueWith(_ => Dispatcher.UIThread.Post(Refresh), TaskScheduler.Default);
+                    shaders.ContinueWith(_ => Dispatcher.UIThread.Post(() => Refresh()), TaskScheduler.Default);
             }
             Refresh();
         };
@@ -548,12 +548,14 @@ internal sealed partial class WorldView : UserControl
             Follow();
             bridge.PropertyChanged -= OnBridgePropertyChanged;
             bridge.WorldSpotRequested -= OnWorldSpotRequested;
+            bridge.EditsDropped -= OnEditsDropped;
         }
         bridge = DataContext as ExplorerViewModel;
         if (bridge is not null)
         {
             bridge.PropertyChanged += OnBridgePropertyChanged;
             bridge.WorldSpotRequested += OnWorldSpotRequested;
+            bridge.EditsDropped += OnEditsDropped;
             // Another tab: its camera where it left it, at its time of day.
             Place();
             Viewport.SetTime(bridge.WorldHours);
@@ -1043,10 +1045,19 @@ internal sealed partial class WorldView : UserControl
         if (aside == value)
             return;
         aside = value;
-        Refresh();
+        Refresh(settled: true);
+        // Back from a file's tab: what was changed there is seen here, saved or not.
+        OnEditsDropped();
     }
 
-    private void Refresh()
+    private void OnEditsDropped()
+    {
+        if (!aside && watched is not null)
+            _ = UseAssets();
+    }
+
+    // Settled: nothing over the viewport is closing, which is shown at once.
+    private void Refresh(bool settled = false)
     {
         if (top is not null)
             bridge?.ResumeWorld();
@@ -1100,14 +1111,18 @@ internal sealed partial class WorldView : UserControl
         else if (!Viewport.IsVisible)
         {
             // Back once the cover has gone, unless something covered it again meanwhile.
-            DispatcherTimer.RunOnce(() =>
+            void Show()
             {
                 if (request != shownRequest)
                     return;
                 Viewport.IsVisible = true;
                 follow.Start();
                 Dispatcher.UIThread.Post(Viewport.FocusViewport, DispatcherPriority.Input);
-            }, SettleTime);
+            }
+            if (settled)
+                Show();
+            else
+                DispatcherTimer.RunOnce(Show, SettleTime);
         }
         else
         {

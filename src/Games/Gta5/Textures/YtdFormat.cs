@@ -118,6 +118,9 @@ public sealed record YtdSource(GameTarget Target) : TextureDictionarySource
     /// FiveFury writes empty dictionaries natively for both editions, and places every allocation within one page. The
     /// written bytes must read back strictly, validate and reproduce the textures.
     /// </summary>
+    public override byte[] WriteQuickly(TextureSet dictionary) =>
+        new Ytd(Dictionary(dictionary.Textures), Target).Write(compression: System.IO.Compression.CompressionLevel.NoCompression);
+
     public override byte[] Write(TextureSet dictionary)
     {
         Ytd model = new(Dictionary(dictionary.Textures), Target);

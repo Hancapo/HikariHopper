@@ -78,4 +78,7 @@ public abstract record TextureDictionarySource
     /// returned that doesn't read back as the editor has it.
     /// </summary>
     public abstract byte[] Write(TextureSet dictionary);
+
+    /// <summary>Writes it as fast as it can be, to be read again here and never kept: neither compressed nor read back.</summary>
+    public virtual byte[] WriteQuickly(TextureSet dictionary) => Write(dictionary);
 }

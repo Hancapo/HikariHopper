@@ -9,4 +9,7 @@ public static class YtdSaving
 
     /// <summary>Builds and verifies a dictionary's bytes, in its game's format, before any destination is touched.</summary>
     public static byte[] Serialize(TextureSet dictionary) => dictionary.Source.Write(dictionary);
+
+    /// <summary>A dictionary's bytes as it's now, to be shown and not kept (<see cref="TextureDictionaryFormat.WriteQuickly"/>).</summary>
+    public static byte[] SerializeQuickly(TextureSet dictionary) => dictionary.Source.WriteQuickly(dictionary);
 }

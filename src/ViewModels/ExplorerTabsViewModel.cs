@@ -289,6 +289,7 @@ public sealed partial class ExplorerTabsViewModel : ObservableObject
         EventHandler<FileTabRequest> fileTab = (_, request) => OpenFileTab(bridge, request);
         EventHandler<string?> folder = (_, address) => ShowFolderOf(bridge, address);
         bridge.FileTabRequested += fileTab;
+        bridge.EditsOpen = () => [.. tabs.Select(tab => tab.Edit).OfType<FileEdit>()];
         bridge.FolderRequested += folder;
         bridge.PropertyChanged += propertyChanged;
         bridge.GameOpened += gameOpened;
@@ -302,6 +303,7 @@ public sealed partial class ExplorerTabsViewModel : ObservableObject
         unsubscribers[bridge] = () =>
         {
             bridge.FileTabRequested -= fileTab;
+            bridge.EditsOpen = null;
             bridge.FolderRequested -= folder;
             bridge.PropertyChanged -= propertyChanged;
             bridge.GameOpened -= gameOpened;
@@ -410,6 +412,10 @@ public sealed partial class ExplorerTabsViewModel : ObservableObject
                 ? folder : Math.Min(row, tabs.Count - 1);
         foreach (ExplorerViewModel tab in tabs.Where(tab => tab.OpenedFrom == bridge))
             tab.OpenedFrom = null;
+        // What was changed in it goes with it, unless it was saved.
+        if (bridge.IsFileTab)
+            foreach (ExplorerViewModel tab in tabs)
+                tab.DropEdits();
         RaiseActiveTabChanged();
         bridge.TabActive = false;
         tabs[activeIndex].TabActive = true;

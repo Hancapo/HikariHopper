@@ -734,8 +734,13 @@ public sealed partial class MapEditingTests : ExplorerTestBase
         protected override bool Differs(WorldAssetKey key, ProjectAssets? before, ProjectAssets? after) =>
             GtaProjectAssets.Differs(key, before as GtaProjectAssets, after as GtaProjectAssets);
 
+        // One that can't be read.
+        public WorldAssetKey? Broken { get; set; }
+
         public override WorldAsset LoadAsset(WorldAssetKey key)
         {
+            if (key == Broken)
+                throw new InvalidDataException("Broken.");
             Loads.AddOrUpdate(key, 1, (_, count) => count + 1);
             FiveFury.Drawables.Drawable drawable = FiveFury.Ydr.Ydr.Read(TestDrawables.Triangle()).Drawable;
             if (Ends.Length > 0)

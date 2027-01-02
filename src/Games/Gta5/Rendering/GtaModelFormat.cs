@@ -49,7 +49,8 @@ internal sealed class GtaModelFormat : RageModelFormat
         if (models is not null)
         {
             // The file written again from what was read, in its own edition: what a save of its shader values writes.
-            Func<byte[]> writer = drawable is not null ? () => drawable.Write() : drawables is not null ? () => drawables.Write() : () => fragment!.Write();
+            Func<System.IO.Compression.CompressionLevel, byte[]> writer = drawable is not null ? level => drawable.Write(compression: level)
+                : drawables is not null ? level => drawables.Write(compression: level) : level => fragment!.Write(compression: level);
             Drawable[] own = [.. models.Select(model => model.Drawable)];
             var first = new Dictionary<TextureReference, (string Name, bool Own)>(ReferenceEqualityComparer.Instance);
             // Given other textures than the file's, they are its own from here on: what is drawn, listed and written.

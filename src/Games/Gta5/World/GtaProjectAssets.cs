@@ -14,7 +14,7 @@ internal sealed class GtaProjectAssets : ProjectAssets
     /// One of its files. <paramref name="Version"/> is another for each content a file has had, and never nought, which the
     /// game's own have: what's kept of one isn't taken for the other.
     /// </summary>
-    internal sealed record OwnFile(string Path, long Size, int Version);
+    internal sealed record OwnFile(string Path, long Size, int Version, byte[]? Edited = null);
 
     // How far an object is seen from whose archetype doesn't say, in metres.
     private const float UnsaidDistance = 100;
@@ -67,8 +67,8 @@ internal sealed class GtaProjectAssets : ProjectAssets
 
     private WorldMovingObject? MovesOf(WorldAssetKey key) => Moving.TryGetValue(key, out WorldMovingObject own) ? own : null;
 
-    /// <summary>Reads a file of its as it now is, whoever has it open.</summary>
-    internal static byte[] Read(OwnFile file) => Read(file.Path);
+    /// <summary>Reads a file of its as it now is, whoever has it open: with what's changed in it here, saved or not.</summary>
+    internal static byte[] Read(OwnFile file) => file.Edited ?? Read(file.Path);
 
     private static byte[] Read(string file)
     {
@@ -103,7 +103,7 @@ internal sealed class GtaProjectAssets : ProjectAssets
             if (file.Kind == ProjectFileKind.Archetypes)
                 types.Add(file);
             else if (type is { } known)
-                files.TryAdd((new Hash32(name).Value, known), new OwnFile(file.Path, file.Stamp.Size, HashCode.Combine(file.Path, file.Stamp) | 1));
+                files.TryAdd((new Hash32(name).Value, known), new OwnFile(file.Path, file.Stamp.Size, HashCode.Combine(file.Path, file.Stamp) | 1, file.Edited));
             if (type is not null)
                 names.TryAdd(new Hash32(name).Value, name);
         }
@@ -115,7 +115,7 @@ internal sealed class GtaProjectAssets : ProjectAssets
             Ytyp ytyp;
             try
             {
-                ytyp = Ytyp.Read(Read(file.Path));
+                ytyp = Ytyp.Read(file.Edited ?? Read(file.Path));
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException
                 or OverflowException or IndexOutOfRangeException)

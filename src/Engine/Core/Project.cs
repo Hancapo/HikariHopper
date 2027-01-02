@@ -23,6 +23,9 @@ internal sealed record ProjectFile(string Path, ProjectFileKind Kind, bool Outsi
     /// <summary>Which content it has: another when it's written again. A map has none, as it's open to be changed here.</summary>
     public (long Size, DateTime Written) Stamp { get; init; }
 
+    /// <summary>What's in it as it's being changed, while that isn't saved; null for what the file has.</summary>
+    public byte[]? Edited { get; init; }
+
     /// <summary>Its name, without the extension.</summary>
     public string Name { get; } = System.IO.Path.GetFileNameWithoutExtension(Path) is { Length: > 0 } name ? name : System.IO.Path.GetFileName(Path);
 
