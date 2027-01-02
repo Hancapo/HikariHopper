@@ -25,7 +25,7 @@ internal static class LayoutPage
             Row("Text", "", new SectionHeading { Text = "LIGHTING" })),
         new([typeof(SettingsPanelHeader)], "A panel's name, in a strip over it.",
             Wide(new SettingsPanelHeader { Label = "FOLDERS" })),
-        new([typeof(InspectorFold), typeof(InspectorParts)], "A section that folds, and the labelled rows the Inspector's sheets are made of.",
+        new([typeof(InspectorSheet), typeof(InspectorFold), typeof(InspectorParts)], "What the Inspector shows of one thing: its name and what can be done to it, over labelled rows and sections that fold.",
             Wide(Inspector())),
         new([typeof(SplitViewHandle)], "The line between two panels, dragged to share the room out. Its line is a pixel, what takes the pointer eight.",
             Row("ShowsLineAtRest", "", Split(true)),
@@ -78,23 +78,27 @@ internal static class LayoutPage
         return rail;
     }
 
-    private static StackPanel Inspector()
+    private static Border Inspector()
     {
         var name = InspectorParts.Kept("Name");
         name.Value = "prop_bench_01a";
         name.Edited += typed => name.Value = typed;
-        var place = InspectorParts.Fields([.. Enumerable.Range(0, 3).Select(axis => new ScrubField([("XYZ"[axis..(axis + 1)], ObjectProperties.AxisInks[axis])], "0.00", .05f) { Height = 26, Value = axis * 12.5f })]);
+        var place = InspectorParts.Fields([.. Enumerable.Range(0, 3).Select(axis => new ScrubField([("XYZ"[axis..(axis + 1)], T.AxisInks[axis])], "0.00", .05f) { Height = 26, Value = axis * 12.5f })]);
         foreach (ScrubField field in place.Children.OfType<ScrubField>())
             field.Edited += (value, _) => field.Value = value;
-        return new StackPanel
-        {
-            Width = 320, HorizontalAlignment = HorizontalAlignment.Left,
-            Children =
-            {
-                new InspectorFold("Placement", new StackPanel { Children = { InspectorParts.Row("Name", name, 200), InspectorParts.Caption("Position"), place } }) { IsOpen = true, Note = "3 values" },
-                new InspectorFold("Flags", new StackPanel { Children = { new SquareCheckBox { Text = "Casts shadows", IsChecked = true }, new SquareCheckBox { Text = "Static" } } }) { Note = "1 on" },
-            },
-        };
+        var sheet = new InspectorSheet("box", T.InkModel) { Title = "prop_bench_01a", Where = "in legion_square" };
+        sheet.Tool("focus", "Go to it", () => Events.Say("InspectorSheet.Tool  Go to it"));
+        sheet.Tool("trash-2", "Delete", () => Events.Say("InspectorSheet.Tool  Delete"));
+        sheet.Body.Children.AddRange(
+        [
+            InspectorParts.Section("ENTITY"),
+            InspectorParts.Row("Name", name, 200),
+            InspectorParts.Caption("Position"),
+            place,
+            new InspectorFold("Flags", new StackPanel { Children = { new SquareCheckBox { Text = "Casts shadows", IsChecked = true }, new SquareCheckBox { Text = "Static" } } }) { IsOpen = true, Note = "1 on", Margin = new Thickness(0, 16, 0, 0) },
+            new InspectorFold("Extensions", InspectorParts.Text("None")) { Note = "0" },
+        ]);
+        return new Border { Width = 296, HorizontalAlignment = HorizontalAlignment.Left, Background = T.SidebarBg, CornerRadius = T.ControlCorner, BorderBrush = T.BorderHard, BorderThickness = new Thickness(1), Child = sheet };
     }
 
     private static Border Split(bool line)

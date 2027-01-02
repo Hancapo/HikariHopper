@@ -25,7 +25,7 @@ internal static class FieldsPage
         new([typeof(ScrubField)], "A number dragged sideways, finely with Shift, or clicked and typed.",
             Row("Range", "A slider: the fill shows where the number is", Scrub([], "0.00", .01f, .6f, range: (0, 1))),
             Row("Unit", "", Scrub([], "0.0", .5f, 45, "°")),
-            Row("Axes", "", Scrub([("X", ObjectProperties.AxisInks[0])], "0.00", .05f, 128.5f), Scrub([("Y", ObjectProperties.AxisInks[1])], "0.00", .05f, -42), Scrub([("Z", ObjectProperties.AxisInks[2])], "0.00", .05f, 7.25f)),
+            Row("Axes", "", Scrub([("X", T.AxisInks[0])], "0.00", .05f, 128.5f), Scrub([("Y", T.AxisInks[1])], "0.00", .05f, -42), Scrub([("Z", T.AxisInks[2])], "0.00", .05f, 7.25f)),
             Row("Mixed", "More than one number: one can only be typed", Mixed())),
         new([typeof(TimeDial)], "The time of day round a ring, noon at the top. It is dragged, or stepped with the wheel and the arrow keys.",
             Row("Whole and Compact", "The small one is for the button that opens the other", Dials())),

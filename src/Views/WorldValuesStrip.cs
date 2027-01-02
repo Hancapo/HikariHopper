@@ -17,10 +17,6 @@ namespace HikariHopper.Views;
 /// </summary>
 internal sealed class WorldValuesStrip : Border
 {
-    private static readonly IBrush XInk = new SolidColorBrush(Color.Parse("#E5534B")).ToImmutable();
-    private static readonly IBrush YInk = new SolidColorBrush(Color.Parse("#7BC96F")).ToImmutable();
-    private static readonly IBrush ZInk = new SolidColorBrush(Color.Parse("#5E8BD0")).ToImmutable();
-
     private readonly TextBlock text = new()
     {
         FontFamily = Hikari.Theme.MonoFont,
@@ -63,7 +59,7 @@ internal sealed class WorldValuesStrip : Border
             _ => ("Position", position, "0.00"),
         };
         Add(label, Hikari.Theme.TextDim);
-        foreach ((string axis, float component, IBrush ink) in new[] { ("X", value.X, XInk), ("Y", value.Y, YInk), ("Z", value.Z, ZInk) })
+        foreach ((string axis, float component, IBrush ink) in new[] { ("X", value.X, Hikari.Theme.AxisX), ("Y", value.Y, Hikari.Theme.AxisY), ("Z", value.Z, Hikari.Theme.AxisZ) })
         {
             Gap();
             Add(axis + " ", ink);

@@ -89,7 +89,7 @@ internal abstract class DetailProperties : UserControl
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 4 };
         for (int i = 0; i < 3; i++)
         {
-            TextBlock letter = Line(ObjectProperties.AxisInks[i], Hikari.Theme.MonoFont, size: Hikari.Theme.SmallFontSize);
+            TextBlock letter = Line(Hikari.Theme.AxisInks[i], Hikari.Theme.MonoFont, size: Hikari.Theme.SmallFontSize);
             letter.Text = "XYZ"[i].ToString();
             letter.TextTrimming = TextTrimming.None;
             DockPanel.SetDock(letter, Dock.Left);

@@ -20,7 +20,7 @@ namespace HikariHopper.Views;
 /// Something a map has in it that isn't an object of its, in the Inspector while it's picked in the project's tree: an
 /// interior or a patch of grass, by the fields its game's maps have for its kind (<see cref="PartField"/>).
 /// </summary>
-internal sealed class PartProperties : DockPanel
+internal sealed class PartProperties : InspectorSheet
 {
     // A kind's fields, made the first time one of it is shown: what shows a value in each, and those that take numbers.
     private sealed record Sheet(StackPanel Content, List<Action<object>> Shows, List<ScrubField> Numbers, List<KeptTextField> Names, List<WholeNumberField> Wholes, List<Control> Others);
@@ -29,22 +29,14 @@ internal sealed class PartProperties : DockPanel
     private const double ValueWidth = 164;
 
     private readonly Dictionary<MapContent, Sheet> sheets = [];
-    private readonly TextBlock title = Line(Hikari.Theme.MonoFont, Hikari.Theme.FontSize, Hikari.Theme.Text, FontWeight.Bold);
-    private readonly TextBlock where = Line(Hikari.Theme.MonoFont, Hikari.Theme.SmallFontSize, Hikari.Theme.TextDim);
-    private readonly LucideIcon icon;
-    private readonly StackPanel body = new();
 
     // A rotation as it was typed, and what it is: the same one can be said in other angles.
     private (Quaternion Rotation, Vector3 Degrees)? typed;
 
-    public PartProperties()
+    public PartProperties() : base("box", Hikari.Theme.TextDim)
     {
-        Frame = Button("Go to it", () => FrameRequested?.Invoke());
-        Delete = Button("Delete", () => DeleteRequested?.Invoke());
-        DockPanel header = Header("box", Hikari.Theme.TextDim, title, where, With(Frame, "focus"), With(Delete, "trash-2"));
-        icon = (LucideIcon)header.Children[0];
-        Children.Add(new Border { [DockProperty] = Dock.Top, Child = header, Height = HeaderHeight, Padding = HeaderPadding, BorderBrush = Hikari.Theme.BorderHard, BorderThickness = new Thickness(0, 0, 0, 1) });
-        Children.Add(Scroller(body));
+        Frame = Tool("focus", "Go to it", () => FrameRequested?.Invoke());
+        Delete = Tool("trash-2", "Delete", () => DeleteRequested?.Invoke());
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
     }
 
@@ -73,9 +65,6 @@ internal sealed class PartProperties : DockPanel
     /// <summary>The part shown, and its map; null for none.</summary>
     internal (EditedMap Map, MapPart Part)? Shown { get; private set; }
 
-    /// <summary>What it's called.</summary>
-    internal string Title => title.Text ?? "";
-
     /// <summary>A field's control, by what it's called; a vector's or a rotation's by that and its letter.</summary>
     internal T Field<T>(string label) where T : Control => sheets[Shown!.Value.Part.Content] is var sheet
         ? sheet.Numbers.Concat<Control>(sheet.Names).Concat(sheet.Wholes).Concat(sheet.Others).OfType<T>().First(field => AutomationProperties.GetName(field) == label) : null!;
@@ -91,16 +80,15 @@ internal sealed class PartProperties : DockPanel
             return;
         }
         Shown = (map, part);
-        title.Text = name;
-        ThemedToolTip.Set(title, name);
-        where.Text = $"in {map.Name}";
-        (icon.IconName, icon.Stroke) = (MapsPanel.IconOf(part.Content), MapsPanel.InkOf(part.Content));
+        Title = name;
+        Where = $"in {map.Name}";
+        Mark(MapsPanel.IconOf(part.Content), MapsPanel.InkOf(part.Content));
         if (!sheets.TryGetValue(part.Content, out Sheet? sheet))
             sheets[part.Content] = sheet = Made(fields);
-        if (body.Children is not [var shown] || shown != sheet.Content)
+        if (Body.Children is not [var shown] || shown != sheet.Content)
         {
-            body.Children.Clear();
-            body.Children.Add(sheet.Content);
+            Body.Children.Clear();
+            Body.Children.Add(sheet.Content);
         }
         for (int i = 0; i < sheet.Shows.Count; i++)
             sheet.Shows[i](part.Values[i]);
@@ -165,7 +153,7 @@ internal sealed class PartProperties : DockPanel
                     for (int axis = 0; axis < 3; axis++)
                     {
                         int along = axis;
-                        ScrubField one = axes[axis] = Number(field, $"{field.Label} {field.Letters[axis]}", [(field.Letters[axis], field.Letters[0] == "X" ? ObjectProperties.AxisInks[axis] : Hikari.Theme.TextDim)]);
+                        ScrubField one = axes[axis] = Number(field, $"{field.Label} {field.Letters[axis]}", [(field.Letters[axis], field.Letters[0] == "X" ? Hikari.Theme.AxisInks[axis] : Hikari.Theme.TextDim)]);
                         Commit(one, value => Edit(at, before =>
                         {
                             Vector3 to = turns ? DegreesOf((Quaternion)before) : (Vector3)before;

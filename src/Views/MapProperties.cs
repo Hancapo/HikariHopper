@@ -19,15 +19,13 @@ namespace HikariHopper.Views;
 /// boxes its entities are in and it's loaded from, which can be worked out from what's in it; and folded away, its
 /// dictionaries of collisions and what made it.
 /// </summary>
-internal sealed class MapProperties : DockPanel
+internal sealed class MapProperties : InspectorSheet
 {
     // How wide a name's field is: they're long.
     private const double Wide = 200;
 
-    private readonly TextBlock title = Line(Hikari.Theme.MonoFont, Hikari.Theme.FontSize, Hikari.Theme.Text, Avalonia.Media.FontWeight.Bold);
     private readonly TextBlock content = Line(Hikari.Theme.MonoFont, Hikari.Theme.SmallFontSize, Hikari.Theme.TextRow);
     private readonly TextBlock problem = Text("");
-    private readonly LucideIcon eye;
     private readonly StackPanel flags = new() { Margin = new Thickness(0, 4, 0, 0) };
     private readonly List<(MapFlag Flag, SquareCheckBox Box)> checks = [];
 
@@ -37,13 +35,10 @@ internal sealed class MapProperties : DockPanel
     private readonly InspectorFold physicsFold, blockFold;
     private readonly KeptTextField[] block;
 
-    public MapProperties()
+    public MapProperties() : base("hh-ymap", Hikari.Theme.InkMap, where: "Map Data")
     {
-        Frame = Button("Go to it", () => FrameRequested?.Invoke());
-        Hide = Button("Hide", () => HideRequested?.Invoke());
-        Panel hide = With(Hide, "eye");
-        eye = (LucideIcon)hide.Children[1];
-        DockPanel header = Header("hh-ymap", Hikari.Theme.InkMap, title, Line(Hikari.Theme.MonoFont, Hikari.Theme.SmallFontSize, Hikari.Theme.TextDim, text: "Map Data"), With(Frame, "focus"), hide);
+        Frame = Tool("focus", "Go to it", () => FrameRequested?.Invoke());
+        Hide = Tool("eye", "Hide", () => HideRequested?.Invoke());
 
         Name = Kept("Name", name => Shown is { } shown ? NameProblem?.Invoke(shown.Map, name) : null);
         Name.Edited += name => Tell((map, _) => Renamed?.Invoke(map, name));
@@ -78,27 +73,23 @@ internal sealed class MapProperties : DockPanel
         blockFold = new InspectorFold("Block", said);
         physicsFold.Margin = new Thickness(0, 16, 0, 0);
 
-        Children.Add(new Border { [DockProperty] = Dock.Top, Child = header, Height = HeaderHeight, Padding = HeaderPadding, BorderBrush = Hikari.Theme.BorderHard, BorderThickness = new Thickness(0, 0, 0, 1) });
-        Children.Add(Scroller(new StackPanel
-        {
-            Children =
-            {
-                Section("MAP"),
-                Row("Name", Name, Wide),
-                problem,
-                Row("Parent", Parent, Wide),
-                Row("Content", Well(content), Wide),
-                flags,
-                measured,
-                Caption("Min"), Corner(0, "Entities min"),
-                Caption("Max"), Corner(3, "Entities max"),
-                Section("STREAMING EXTENTS"),
-                Caption("Min"), Corner(6, "Streaming min"),
-                Caption("Max"), Corner(9, "Streaming max"),
-                physicsFold,
-                blockFold,
-            },
-        }));
+        Body.Children.AddRange(
+        [
+            Section("MAP"),
+            Row("Name", Name, Wide),
+            problem,
+            Row("Parent", Parent, Wide),
+            Row("Content", Well(content), Wide),
+            flags,
+            measured,
+            Caption("Min"), Corner(0, "Entities min"),
+            Caption("Max"), Corner(3, "Entities max"),
+            Section("STREAMING EXTENTS"),
+            Caption("Min"), Corner(6, "Streaming min"),
+            Caption("Max"), Corner(9, "Streaming max"),
+            physicsFold,
+            blockFold,
+        ]);
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
     }
 
@@ -181,11 +172,8 @@ internal sealed class MapProperties : DockPanel
             FinishTyping();
         Shown = (map, sheet);
         MapValues values = sheet.Values;
-        title.Text = map.Name;
-        ThemedToolTip.Set(title, map.Name);
-        eye.IconName = map.Hidden ? "eye-off" : "eye";
-        ThemedToolTip.Set(Hide, map.Hidden ? "Show" : "Hide");
-        AutomationProperties.SetName(Hide, map.Hidden ? "Show" : "Hide");
+        Title = map.Name;
+        Retool(Hide, map.Hidden ? "eye-off" : "eye", map.Hidden ? "Show" : "Hide");
         Name.Value = map.Name;
         // The game knows its own by their names.
         Name.IsEnabled = map.Game is null;
@@ -250,7 +238,7 @@ internal sealed class MapProperties : DockPanel
         {
             int at = first + axis;
             string letter = "XYZ"[axis..(axis + 1)];
-            var field = corners[at] = new ScrubField([(letter, ObjectProperties.AxisInks[axis])], "0.00", .5f) { Height = 26 };
+            var field = corners[at] = new ScrubField([(letter, Hikari.Theme.AxisInks[axis])], "0.00", .5f) { Height = 26 };
             AutomationProperties.SetName(field, $"{label} {letter}");
             // Dragged, only the number changes until it's let go of.
             float? to = null;
