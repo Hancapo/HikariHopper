@@ -45,6 +45,12 @@ public sealed class GtaWorldIndexTests : IDisposable
             int doubled = downtown.GroupBy(node => (node.Asset, Vector3.Round(node.Center * 8))).Sum(same => same.Count() - 1);
             Assert.True(downtown.Length > 1000 && doubled < downtown.Length / 100, $"{doubled} of {downtown.Length} placed twice");
             Assert.Contains(index.Lod.Nodes, node => index.NameOf(node.Id.Map) == "farmint");
+            // A map the game has no more is known with the update's in its place; the others are in their own.
+            uint replaced = new CommonFury.Hashing.Hash32("ch1_01_grass_2").Value;
+            Assert.Empty(index.Lod.OfMap(replaced));
+            Assert.Equal("hei_ch1_01_grass_2", index.NameOf(index.InPlaceOf(replaced)));
+            Assert.Contains(index.Lod.OfMap(index.InPlaceOf(replaced)), node => node.Grass is not null);
+            Assert.All(new[] { "hei_ch1_01_grass_2", "sm_26_grass_0", "farmint" }, name => Assert.Equal(new CommonFury.Hashing.Hash32(name).Value, index.InPlaceOf(new CommonFury.Hashing.Hash32(name).Value)));
             // The newest update's LOD lights, in place of the base game's.
             int lights = LodLights();
             Assert.True(lights > 50_000, $"{lights} LOD lights");
