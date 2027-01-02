@@ -102,6 +102,13 @@ internal sealed class HeadingRow : LineRow
             Lines?.Click(line);
             e.Handled = true;
         };
+        PointerReleased += (_, e) =>
+        {
+            if (e.InitialPressMouseButton != MouseButton.Right || Line is not RootLine root || Lines is not { } panel)
+                return;
+            panel.OpenMenu(root, e.GetPosition(panel));
+            e.Handled = true;
+        };
     }
 
     public PanelLine? Line => DataContext as PanelLine;

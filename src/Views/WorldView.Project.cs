@@ -32,6 +32,7 @@ internal sealed partial class WorldView
         MapsPanel.CloseAllRequested += () => _ = CloseMaps();
         MapsPanel.FileRequested += OpenProjectFile;
         MapsPanel.FileMenuRequested += OpenFileMenu;
+        MapsPanel.RootMenuRequested += OpenRootMenu;
         MapsPanel.AddFilesRequested += () => _ = AddProjectFiles();
         MapsPanel.SettingsRequested += () => _ = EditProject();
         MapsPanel.RevealRequested += path => Reveal(path, select: false);
@@ -557,6 +558,54 @@ internal sealed partial class WorldView
                 items.Item("x", "Take out of the project", () => _ = TakeOut(file.Path));
             }
         });
+    }
+
+    // The project's own menu, or that of the maps open that aren't its own.
+    private void OpenRootMenu(RootLine root, Point at)
+    {
+        if (maps is not { } all || bridge is not { } model)
+            return;
+        HashSet<EditedMap> strays = [.. MapsPanel.Closable];
+        EditedMap[] own = [.. all.Maps.Where(map => root.Project is null == strays.Contains(map))];
+        bool shown = own.Any(map => !map.Hidden);
+        string folder = root.Project?.Folder ?? "";
+        OpenMenu(MapsPanel, at, root.Project?.Name ?? "Outside the project", root.Project is null ? own.Length == 1 ? "1 map" : $"{own.Length:N0} maps" : MapSaving.Shorten(folder, 40), items =>
+        {
+            items.Item("focus", "Go to it", () => FrameMaps(own), enabled: own.Any(map => map.Objects.Count + map.Parts.Count > 0));
+            items.Item(shown ? "eye-off" : "eye", shown ? "Hide maps" : "Show maps", () => all.Together(() =>
+            {
+                foreach (EditedMap map in own)
+                    all.Hide(map, shown);
+            }), enabled: own.Length > 0);
+            items.Separator();
+            if (root.Project is null)
+            {
+                items.Item("copy-x", "Close all", () => _ = CloseMaps());
+                return;
+            }
+            MapsPanel.AddNewFile(items, all);
+            items.Item("link", "Add files…", () => _ = AddProjectFiles());
+            items.Separator();
+            MapsPanel.AddSaving(items, all);
+            items.Separator();
+            items.Item("external-link", "Show in Explorer", () => Reveal(folder, select: false));
+            items.Item("copy", "Copy path", () => model.CopyWorldText(folder, "path"));
+            items.Item("chevrons-down-up", "Collapse all", MapsPanel.CollapseAll);
+            items.Separator();
+            items.Item("settings", "Project settings…", () => _ = EditProject());
+            items.Item("x", "Close project", () => _ = CloseProject());
+        });
+    }
+
+    // The camera at all there is in some maps.
+    private void FrameMaps(IEnumerable<EditedMap> of)
+    {
+        MapBox[] boxes = [.. of.SelectMany(map => map.Objects.Select(placed => MapBox.Around(placed.Transform.Translation, placed.Item.Radius))
+            .Concat(map.Parts.Select(map.BoxOf).OfType<MapBox>()))];
+        if (boxes.Length == 0)
+            return;
+        MapBox box = boxes.Aggregate((all, each) => all.With(each));
+        Frame((box.Min + box.Max) / 2, System.Numerics.Vector3.Distance(box.Min, box.Max) / 2, room: 1);
     }
 
     private void Reveal(string path, bool select)
