@@ -1378,7 +1378,7 @@ internal static class GtaWorldCatalog
         using var room = new SemaphoreSlim(DecodeAhead);
         var decoded = new TaskCompletionSource<T?>[files.Count];
         for (int i = 0; i < decoded.Length; i++)
-            decoded[i] = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            decoded[i] = new();
         int taken = -1;
         void Decode()
         {
@@ -1414,12 +1414,16 @@ internal static class GtaWorldCatalog
                 }
             }
         }
-        Task[] workers = [.. Enumerable.Range(0, Math.Min(Environment.ProcessorCount, files.Count)).Select(_ => Task.Run(Decode, CancellationToken.None))];
+        // On threads of their own, as they wait for room: on the pool's they'd keep every one of them from what the others wait for.
+        Task[] workers = [.. Enumerable.Range(0, Math.Min(Environment.ProcessorCount, files.Count))
+            .Select(_ => Task.Factory.StartNew(Decode, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default))];
         try
         {
             for (int i = 0; i < files.Count; i++)
             {
-                T? value = decoded[i].Task.WaitAsync(cancellation).GetAwaiter().GetResult();
+                // Not through the pool either, which may have no thread free to say it's done. What it threw is thrown below.
+                Task.WaitAny([decoded[i].Task], cancellation);
+                T? value = decoded[i].Task.GetAwaiter().GetResult();
                 decoded[i] = null!;
                 room.Release();
                 yield return (files[i], value);
