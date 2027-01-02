@@ -42,7 +42,7 @@ public sealed class GtaDlcLevelsTests
         {
             var keys = new Rpf7Keys(GameKeys.Load(Path.Combine(root, enhanced ? "GTA5_Enhanced.exe" : "GTA5.exe")));
             using GameInstallation game = GameInstallation.Open(root, enhanced ? FiveFury.GameTarget.Enhanced : FiveFury.GameTarget.Legacy, keys.Crypto);
-            IReadOnlyList<WorldLevel> levels = GtaDlcLevels.From(GtaDlcLevels.LoadOrder(game));
+            IReadOnlyList<WorldLevel> levels = GtaDlcLevels.From(GtaDlcLevels.LoadOrder(game.DlcLoadOrder));
             Assert.True(levels.Count > 40, $"{root}: {levels.Count} levels");
             Assert.Empty(levels.Where(level => level.Name == level.Folder).Select(level => level.Folder));
         }

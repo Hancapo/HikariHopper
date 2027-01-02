@@ -16,9 +16,9 @@ internal static class GtaDlcLevels
 {
     public static WorldLevel Base { get; } = new(WorldDlcLevel.Base, "Base game", "");
 
-    /// <summary>A mounted game's packs in its load order: each one's folder, and whether it's a content pack.</summary>
-    public static IReadOnlyList<(string Folder, bool Content)> LoadOrder(GameInstallation game) =>
-        [.. game.DlcLoadOrder.Select(pack => (pack.ListPath.TrimEnd('/').Split('/')[^1], IsContent(pack.Setup.EffectivePackType)))];
+    /// <summary>A game's packs, as it loads them: each one's folder, and whether it's a content pack.</summary>
+    public static IReadOnlyList<(string Folder, bool Content)> LoadOrder(IReadOnlyList<InstalledDlc> packs) =>
+        [.. packs.Select(pack => (pack.ListPath.TrimEnd('/').Split('/')[^1], IsContent(pack.Setup.EffectivePackType)))];
 
     /// <summary>
     /// The levels of a load order, oldest first: the base game, then each update. The latest mounts what all DLC does:

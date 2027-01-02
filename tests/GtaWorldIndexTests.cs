@@ -101,7 +101,7 @@ public sealed class GtaWorldIndexTests : IDisposable
     }
 
     [Fact]
-    public void The_base_game_s_maps_are_placed_around_Legion_Square_their_files_found_and_cached()
+    public async Task The_base_game_s_maps_are_placed_around_Legion_Square_their_files_found_and_cached()
     {
         string root = TestGames.Legacy();
         // HIKARI_TEST_LEGACY may name an Enhanced folder: its index is made the same way.
@@ -358,6 +358,7 @@ public sealed class GtaWorldIndexTests : IDisposable
         }
 
         // The second time reads the cache, the same placements.
+        await index.Caching;
         var read = Stopwatch.StartNew();
         GtaWorldIndex cached = GtaWorldIndex.Build(root, keys, WorldDlcLevel.Base, _ => { }, CancellationToken.None);
         read.Stop();
