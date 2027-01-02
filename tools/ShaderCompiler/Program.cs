@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -51,10 +52,11 @@ Parallel.ForEach(modules.Values.SelectMany(jobs => jobs).Distinct(), options, jo
         return;
 
     string temp = job.Output + $".{Environment.ProcessId}.tmp";
+    // Without what describes the shader to who would ask (its reflection): nothing does.
     var start = new ProcessStartInfo(dxc)
     {
         UseShellExecute = false,
-        ArgumentList = { "-nologo", "-Ges", "-WX", "-HV", "2021", "-T", job.Profile, "-E", job.Entry, "-Fo", temp, job.Source }
+        ArgumentList = { "-nologo", "-Ges", "-Qstrip_reflect", "-WX", "-HV", "2021", "-T", job.Profile, "-E", job.Entry, "-Fo", temp, job.Source }
     };
     if (job.Heap)
         start.ArgumentList.Add("-DHH_INDIRECT=1");
@@ -71,11 +73,14 @@ Parallel.ForEach(modules.Values.SelectMany(jobs => jobs).Distinct(), options, jo
 if (failed != 0)
     return 1;
 
-// See ShaderPack.Read. Only publish the pack once every entry has compiled.
+// See ShaderPack.Read. Only publish the pack once every entry has compiled. First what it has and where its code is, then
+// all the code, compressed as one, as the shaders are much alike; and the same code once, as modules share entry points.
 using (var writer = new BinaryWriter(File.Create(pack + ".tmp")))
 {
+    var code = new MemoryStream();
+    var placed = new Dictionary<string, int>();
     writer.Write("HHDX"u8);
-    writer.Write(3);
+    writer.Write(4);
     writer.Write(modules.Count);
     foreach ((string name, List<Job> jobs) in modules)
     {
@@ -85,11 +90,21 @@ using (var writer = new BinaryWriter(File.Create(pack + ".tmp")))
         {
             writer.Write(job.Entry);
             writer.Write(job.Heap);
-            byte[] code = File.ReadAllBytes(job.Output);
-            writer.Write(code.Length);
-            writer.Write(code);
+            byte[] compiled = File.ReadAllBytes(job.Output);
+            string hash = Convert.ToHexString(SHA256.HashData(compiled));
+            if (!placed.TryGetValue(hash, out int at))
+            {
+                placed.Add(hash, at = (int)code.Length);
+                code.Write(compiled);
+            }
+            writer.Write(at);
+            writer.Write(compiled.Length);
         }
     }
+    writer.Write((int)code.Length);
+    writer.Flush();
+    using var brotli = new BrotliStream(writer.BaseStream, CompressionLevel.SmallestSize, leaveOpen: true);
+    code.WriteTo(brotli);
 }
 File.Move(pack + ".tmp", pack, overwrite: true);
 return 0;
