@@ -25,7 +25,7 @@
 ## Getting started
 
 1. Extract the ZIP to a folder you can write to and run `HikariHopper.exe`. The app can update itself
-   and doesn't require a separate .NET installation.
+   and doesn't require a separate .NET installation. It needs a processor with AVX2 (most Intel ones since 2013 and AMD ones since 2015).
 2. Open **Settings → Games** and select the installation folder that contains the files listed below.
 3. Open the game from the start page. Press **F6** to switch between **Files** and **World**. The 3D views use Direct3D 12.
 
