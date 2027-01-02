@@ -90,21 +90,13 @@ internal sealed class ObjectProperties : Border
     // The flags' number, as wide as the other fields.
     private const double FlagsWidth = 142;
 
-    private static readonly IBrush XInk = new SolidColorBrush(Color.Parse("#E5534B"));
-    private static readonly IBrush YInk = new SolidColorBrush(Color.Parse("#7BC96F"));
-    private static readonly IBrush ZInk = new SolidColorBrush(Color.Parse("#5E8BD0"));
-
-    /// <summary>The colours of the letters X, Y and Z before a value.</summary>
-    internal static IReadOnlyList<IBrush> AxisInks { get; } = [XInk, YInk, ZInk];
-
     private readonly Dictionary<ObjectField, ScrubField> fields = [];
-    private readonly TextBlock name = Line(Hikari.Theme.MonoFont, Hikari.Theme.FontSize, Hikari.Theme.Text, FontWeight.Bold);
-    private readonly TextBlock where = Line(Hikari.Theme.MonoFont, Hikari.Theme.SmallFontSize, Hikari.Theme.TextDim);
+    private readonly InspectorSheet entity = new("box", Hikari.Theme.InkModel);
     private readonly TextBlock level = Line(Hikari.Theme.MonoFont, Hikari.Theme.SmallFontSize, Hikari.Theme.TextRow);
     private readonly TextBlock parent = Line(Hikari.Theme.MonoFont, Hikari.Theme.SmallFontSize, Hikari.Theme.TextRow);
     private readonly LucideIcon parentIcon = Icon("hh-low-detail", 13);
     private readonly Border parentWell;
-    private readonly Control body, mapped, guidRow;
+    private readonly Control mapped, guidRow;
     private readonly TextBlock unmapped, none;
 
     private readonly InspectorFold flagsFold, extensionsFold;
@@ -127,18 +119,9 @@ internal sealed class ObjectProperties : Border
         Part.Left += () => Left?.Invoke();
         World.Left += () => Left?.Invoke();
 
-        Frame = Button("Go to it", () => FrameRequested?.Invoke());
-        Copy = Button("Duplicate", () => CopyRequested?.Invoke());
-        Delete = Button("Delete", () => DeleteRequested?.Invoke());
-        var header = new Border
-        {
-            Height = HeaderHeight,
-            Padding = HeaderPadding,
-            BorderBrush = Hikari.Theme.BorderHard,
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            Child = Header("box", Hikari.Theme.InkModel, name, where, With(Frame, "focus"), With(Copy, "hh-duplicate"), With(Delete, "trash-2")),
-        };
-        DockPanel.SetDock(header, Dock.Top);
+        Frame = entity.Tool("focus", "Go to it", () => FrameRequested?.Invoke());
+        Copy = entity.Tool("hh-duplicate", "Duplicate", () => CopyRequested?.Invoke());
+        Delete = entity.Tool("trash-2", "Delete", () => DeleteRequested?.Invoke());
 
         parentIcon.HorizontalAlignment = HorizontalAlignment.Right;
         parentWell = Well(new Panel { Children = { parent, parentIcon } });
@@ -197,29 +180,25 @@ internal sealed class ObjectProperties : Border
         unmapped = Text("It isn’t in a map that can be changed: moving it is only to look, and isn’t saved.");
         unmapped.Margin = new Thickness(0, 18, 0, 0);
         guidRow = Row("GUID", Guid);
-        ScrollViewer scroller = Scroller(new StackPanel
-        {
-            Children =
-            {
-                Section("ENTITY"),
-                guidRow,
-                Caption("Position"),
-                Fields(Axis(ObjectField.PositionX, "Position X", "0.00", .05f, ("X", XInk)), Axis(ObjectField.PositionY, "Position Y", "0.00", .05f, ("Y", YInk)),
-                    Axis(ObjectField.PositionZ, "Position Z", "0.00", .05f, ("Z", ZInk))),
-                Caption("Rotation"),
-                Fields(Axis(ObjectField.RotationX, "Rotation X", "0.0", .5f, ("X", XInk)), Axis(ObjectField.RotationY, "Rotation Y", "0.0", .5f, ("Y", YInk)),
-                    Axis(ObjectField.RotationZ, "Rotation Z", "0.0", .5f, ("Z", ZInk))),
-                Caption("Scale"),
-                Fields(Axis(ObjectField.ScaleXY, "Scale X and Y", "0.00", .005f, ("X", XInk), ("Y", YInk)), Axis(ObjectField.ScaleZ, "Scale Z", "0.00", .005f, ("Z", ZInk))),
-                mapped,
-                unmapped,
-            },
-        });
-        body = new DockPanel { Children = { header, scroller } };
+        entity.Body.Children.AddRange(
+        [
+            Section("ENTITY"),
+            guidRow,
+            Caption("Position"),
+            Fields(Axis(ObjectField.PositionX, "Position X", "0.00", .05f, ("X", Hikari.Theme.AxisX)), Axis(ObjectField.PositionY, "Position Y", "0.00", .05f, ("Y", Hikari.Theme.AxisY)),
+                Axis(ObjectField.PositionZ, "Position Z", "0.00", .05f, ("Z", Hikari.Theme.AxisZ))),
+            Caption("Rotation"),
+            Fields(Axis(ObjectField.RotationX, "Rotation X", "0.0", .5f, ("X", Hikari.Theme.AxisX)), Axis(ObjectField.RotationY, "Rotation Y", "0.0", .5f, ("Y", Hikari.Theme.AxisY)),
+                Axis(ObjectField.RotationZ, "Rotation Z", "0.0", .5f, ("Z", Hikari.Theme.AxisZ))),
+            Caption("Scale"),
+            Fields(Axis(ObjectField.ScaleXY, "Scale X and Y", "0.00", .005f, ("X", Hikari.Theme.AxisX), ("Y", Hikari.Theme.AxisY)), Axis(ObjectField.ScaleZ, "Scale Z", "0.00", .005f, ("Z", Hikari.Theme.AxisZ))),
+            mapped,
+            unmapped,
+        ]);
         none = Text("Select an object or a map to see and change what it has.");
         none.Margin = new Thickness(14, 14);
         World.IsVisible = false;
-        Child = new Panel { Children = { body, Map, Part, World, none } };
+        Child = new Panel { Children = { entity, Map, Part, World, none } };
 
         // Tab goes on to the next number, open to type over; Enter and Escape give the keyboard back to the world.
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
@@ -420,15 +399,13 @@ internal sealed class ObjectProperties : Border
             Map.Show(null, null);
             Part.Show(null, null);
         }
-        body.IsVisible = sheet is not null;
+        entity.IsVisible = sheet is not null;
         Map.IsVisible = Part.IsVisible = World.IsVisible = false;
         none.IsVisible = sheet is null;
         if (sheet is null)
             return;
-        name.Text = sheet.Name;
-        where.Text = sheet.Where;
-        ThemedToolTip.Set(name, sheet.Name);
-        where.IsVisible = sheet.Where.Length > 0;
+        entity.Title = sheet.Name;
+        entity.Where = sheet.Where;
         foreach (var (field, box) in fields)
         {
             // What's being typed or dragged is the field's own.

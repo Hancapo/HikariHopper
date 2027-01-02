@@ -209,7 +209,7 @@ internal sealed class ShapeProperties : DetailProperties
     // The three axes' numbers, each led by its letter in its colour.
     private ScrubField[] Three(string name, float step, (float, float)? limits, Func<int, float, ShapeEdit> edit) => [.. Enumerable.Range(0, 3).Select(axis =>
     {
-        var field = new ScrubField([("XYZ"[axis].ToString(), ObjectProperties.AxisInks[axis])], "0.###", step)
+        var field = new ScrubField([("XYZ"[axis].ToString(), Hikari.Theme.AxisInks[axis])], "0.###", step)
         {
             Tight = true, Height = 22, CornerRadius = Hikari.Theme.ControlCorner, Limits = limits, VerticalAlignment = VerticalAlignment.Center,
         };

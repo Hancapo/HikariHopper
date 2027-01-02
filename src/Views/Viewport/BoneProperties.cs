@@ -146,7 +146,7 @@ internal sealed class BoneProperties : DetailProperties
                     for (int i = 0, at = 0; i < 3; i++)
                         if (Has(i))
                         {
-                            TextBlock letter = Line(ObjectProperties.AxisInks[i], Hikari.Theme.MonoFont, size: Hikari.Theme.SmallFontSize), range = Line(Hikari.Theme.TextRow, Hikari.Theme.MonoFont, size: Hikari.Theme.SmallFontSize);
+                            TextBlock letter = Line(Hikari.Theme.AxisInks[i], Hikari.Theme.MonoFont, size: Hikari.Theme.SmallFontSize), range = Line(Hikari.Theme.TextRow, Hikari.Theme.MonoFont, size: Hikari.Theme.SmallFontSize);
                             (letter.Text, letter.Width, range.Text) = ("XYZ"[i].ToString(), 14, said[at++]);
                             ranges.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), Children = { letter, range } });
                         }

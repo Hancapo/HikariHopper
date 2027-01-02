@@ -13,24 +13,6 @@ internal static class InspectorParts
 {
     internal const double HeaderHeight = 54;
 
-    internal static Thickness HeaderPadding { get; } = new(14, 0, 8, 0);
-
-    /// <summary>What's shown, over what's said of it: its icon, its name over what it is or where, and what can be done to it.</summary>
-    internal static DockPanel Header(string icon, IBrush ink, TextBlock name, TextBlock where, params Control[] buttons)
-    {
-        LucideIcon mark = Icon(icon, 15);
-        mark.Stroke = ink;
-        mark.Margin = new Thickness(0, 0, 10, 0);
-        DockPanel.SetDock(mark, Dock.Left);
-        var can = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        can.Children.AddRange(buttons);
-        DockPanel.SetDock(can, Dock.Right);
-        return new DockPanel
-        {
-            Children = { mark, can, new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), Children = { name, where } } },
-        };
-    }
-
     /// <summary>What scrolls under the header.</summary>
     internal static ScrollViewer Scroller(StackPanel content)
     {

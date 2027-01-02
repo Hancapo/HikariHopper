@@ -109,6 +109,14 @@ public static class Theme
     public static IImmutableSolidColorBrush InkNavmesh { get; } = Hex("#6CC7BE");
     public static IImmutableSolidColorBrush InkLight { get; } = Hex("#E8D88A");
 
+    // The axes, as 3D tools colour them: on the letter before a value, never on the value.
+    public static IImmutableSolidColorBrush AxisX { get; } = Hex("#E5534B");
+    public static IImmutableSolidColorBrush AxisY { get; } = Hex("#7BC96F");
+    public static IImmutableSolidColorBrush AxisZ { get; } = Hex("#5E8BD0");
+
+    /// <summary>X, Y and Z's, in that order.</summary>
+    public static IReadOnlyList<IBrush> AxisInks { get; } = [AxisX, AxisY, AxisZ];
+
     // Brass: the app emblem, and search matches.
     public static IImmutableSolidColorBrush Brass { get; } = Hex(ThemeColours.Brass);
     public static IImmutableSolidColorBrush BrassOnSelection { get; } = Hex("#A26207");
