@@ -694,6 +694,11 @@ public sealed partial class MapEditingTests : ExplorerTestBase
         public override ObjectTints Tints(WorldAssetKey key) => key == Bin.Asset
             ? new ObjectTints([new(0, [(0xFF0000, 1)]), new(2, [(0x00FF00, .7f), (0xFFFFFF, .3f)]), new(3, [(0x0000FF, 1)])], [0, 0, 1, 2]) : ObjectTints.None;
 
+        // The maps an update put others in the place of, each with its own.
+        public Dictionary<uint, uint> Successors { get; } = [];
+
+        public override uint InPlaceOf(uint map) => Successors.GetValueOrDefault(map, map);
+
         public override uint? FindMap(string name) => Maps.ContainsKey(Number(name)) ? Number(name) : null;
 
         // What's in each interior a map places, the open ones; as many as it has sets.

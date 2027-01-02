@@ -972,6 +972,28 @@ internal sealed class GtaWorldIndex : WorldIndex
             return Game.FileSystem.ResolveRegistered(hash, GameFileType.Ymap) is null ? null : hash.Value;
     }
 
+    // The online updates' maps, by the names of those they're in the place of: each has its own after "hei_", "apa_",
+    // "lr_" or "bkr_", and no two have the same.
+    private Dictionary<uint, uint>? successors;
+
+    public override uint InPlaceOf(uint map)
+    {
+        // Those only scripts load stay beside the update's.
+        if (!Game.ReplacedMaps.Contains(new Hash32(map)) || Lod.OfMap(map).Any())
+            return map;
+        lock (Gate)
+        {
+            if (successors is null)
+            {
+                successors = [];
+                foreach (GameFile file in Game.FileSystem.EnumerateFiles(GameFileType.Ymap))
+                    if (Path.GetFileNameWithoutExtension(file.VirtualPath) is var name && name.IndexOf('_') is var at and > 0 && !Game.ReplacedMaps.Contains(file.NameHash))
+                        successors.TryAdd(new Hash32(name[(at + 1)..]).Value, file.NameHash.Value);
+            }
+            return successors.GetValueOrDefault(map, map);
+        }
+    }
+
     public override byte[]? ReadMap(uint map)
     {
         lock (Gate)

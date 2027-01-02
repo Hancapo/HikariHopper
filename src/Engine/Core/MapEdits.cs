@@ -788,7 +788,7 @@ internal sealed class MapEdits
         replaced.Clear();
         foreach (EditedMap map in maps.Where(map => !map.Hidden && map.Game is not null && map.Inside))
             if (map.Interiors.All(interior => furnished[interior].Count > 0))
-                replaced.UnionWith(index.Lod.OfMap(map.Game!.Value).Where(index.IsInInterior).Select(node => node.Id));
+                replaced.UnionWith(index.Lod.OfMap(PlaceOf(map, index)).Where(index.IsInInterior).Select(node => node.Id));
             else
                 foreach (MapInterior interior in map.Interiors)
                 {
@@ -796,8 +796,12 @@ internal sealed class MapEdits
                     furnished[interior] = [];
                 }
         foreach (EditedMap map in maps.Where(map => map is { Hidden: false, Game: not null, Planted: true }))
-            replaced.UnionWith(index.Lod.OfMap(map.Game!.Value).Where(node => node.Grass is not null).Select(node => node.Id));
+            replaced.UnionWith(index.Lod.OfMap(PlaceOf(map, index)).Where(node => node.Grass is not null).Select(node => node.Id));
     }
+
+    // The map the world has that one is shown in the place of: a file of a map the game has no more, as an update put
+    // another in its place, is in that one's.
+    private static uint PlaceOf(EditedMap map, WorldIndex index) => map.File is null ? map.Game!.Value : index.InPlaceOf(map.Game!.Value);
 
     /// <summary>The map shown that places the interior a placement is in; null for one in none of theirs.</summary>
     public EditedMap? FurnishedBy(WorldLodNode node) => !node.Placed ? null
@@ -843,9 +847,15 @@ internal sealed class MapEdits
             }
             foreach (PlacedObject gone in map.removed)
                 hidden.Add(gone.Node.Id);
-            if (map is { Game: { } game, File: not null } && map.objects.Concat(map.removed).Any(placed => placed.Node.Placed && placed.Entity is not null))
-                for (int i = 0; i < map.Entities; i++)
-                    hidden.Add(new WorldEntityId(game, i));
+            if (world is { } index && map is { Game: { } game, File: not null } && map.objects.Concat(map.removed).Any(placed => placed.Node.Placed && placed.Entity is not null))
+            {
+                uint place = PlaceOf(map, index);
+                if (place == game)
+                    for (int i = 0; i < map.Entities; i++)
+                        hidden.Add(new WorldEntityId(game, i));
+                else
+                    hidden.UnionWith(index.Lod.OfMap(place).Where(node => node.Grass is null && node.Instances.Count == 0 && !index.IsInInterior(node)).Select(node => node.Id));
+            }
         }
         return (shown, hidden, looks);
     }

@@ -396,6 +396,33 @@ public sealed partial class MapEditingTests
     }
 
     [Fact]
+    public void A_file_of_a_map_an_update_replaces_is_shown_in_the_place_of_the_updates()
+    {
+        var made = new FiveFury.Ymap.Ymap { Name = new Hash32("field") };
+        made.Entities.Add(new FiveFury.Ymap.EntityDef { ArchetypeName = new Hash32(Bench.Hash), LodDistance = 60, LodLevel = FiveFury.Ymap.YmapLodLevel.OrphanHd });
+        var batch = new FiveFury.Ymap.GrassInstanceBatch { ArchetypeName = new Hash32(Bench.Hash), LodDistance = 100 };
+        batch.Instances.Add(new());
+        made.InstancedData.Grass.Add(batch);
+        byte[] data = made.Write(GameTarget.Legacy);
+        var format = new GtaMapFormat(GameTarget.Legacy);
+        WorldLodNode Game(string map, int index, bool grass = false) => new(new WorldEntityId(Number(map), index), null, Bench.Asset, At(0, 0, 0), default, 2, 60, 0, 0) { Grass = grass ? new WorldGrassBatch(0, 1, default, 1) : null };
+        // The update's has one more object, and what's in an interior.
+        var world = new Wall(Path.GetTempPath(), new WorldLodGraph([Game("new_field", 0), Game("new_field", 1), Game("new_field", 2, grass: true), Game("new_field", 100), Game("other", 0)]), Bench)
+        {
+            Successors = { [Number("field")] = Number("new_field") },
+        };
+        MapEdits edits = Edits();
+        EditedMap field = edits.Open("field", data, format.Read(data, world.FindObject), world, Number("field"), "field.ymap");
+        edits.Furnish(world);
+        Assert.Equal(2, edits.Drawn().Shown.Count);
+        Assert.Equal([0, 1, 2, 100], edits.Drawn().Hidden.Where(id => id.Map == Number("new_field")).Select(id => id.Index).Order());
+        Assert.DoesNotContain(edits.Drawn().Hidden, id => id.Map == Number("other"));
+        edits.Hide(field, true);
+        edits.Furnish(world);
+        Assert.Empty(edits.Drawn().Hidden);
+    }
+
+    [Fact]
     public void A_mods_files_change_the_assets_made_of_them_alone()
     {
         string folder = Directory.CreateTempSubdirectory("hikari-assets-").FullName;
