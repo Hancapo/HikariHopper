@@ -465,7 +465,7 @@ internal sealed class MapsPanel : Border
             none.Children.Clear();
             string[] folders = [.. WorldToolSettings.Projects(maps!.Edition.Id)];
             if (folders.Length > 0)
-                none.Children.Add(new SectionHeading { Text = "RECENT", Foreground = Hikari.Theme.TextDim, Margin = new Thickness(10, 6, 0, 6) });
+                none.Children.Add(new SectionHeading { Text = "RECENT", Margin = new Thickness(10, 6, 0, 6) });
             foreach (string folder in folders)
             {
                 // Beside another of its name, the folder it's in too.

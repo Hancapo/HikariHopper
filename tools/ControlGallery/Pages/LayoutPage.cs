@@ -23,8 +23,6 @@ internal static class LayoutPage
             Wide(Rail())),
         new([typeof(SectionHeading)], "What heads a section, in small capitals. Over what it names, never beside a field.",
             Row("Text", "", new SectionHeading { Text = "LIGHTING" })),
-        new([typeof(SettingsPanelHeader)], "A panel's name, in a strip over it.",
-            Wide(new SettingsPanelHeader { Label = "FOLDERS" })),
         new([typeof(InspectorSheet), typeof(InspectorFold), typeof(InspectorParts)], "What the Inspector shows of one thing: its name and what can be done to it, over labelled rows and sections that fold.",
             Wide(Inspector())),
         new([typeof(PanelList), typeof(FilterBar), typeof(PropertiesSplit)], "A list in a panel: a field over it that narrows it, rows made only as they come in sight, and under it, where there's something to say of the one picked, its properties.",

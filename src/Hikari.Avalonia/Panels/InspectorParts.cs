@@ -69,14 +69,7 @@ internal static class InspectorParts
         return field;
     }
 
-    internal static TextBlock Section(string text)
-    {
-        TextBlock line = Line(Hikari.Theme.UiFont, Hikari.Theme.SmallFontSize, Hikari.Theme.TextDim, FontWeight.Bold);
-        line.Text = text;
-        line.LetterSpacing = .8;
-        line.Margin = new Thickness(0, 16, 0, 2);
-        return line;
-    }
+    internal static SectionHeading Section(string text) => new() { Text = text, Margin = new Thickness(0, 16, 0, 2) };
 
     internal static TextBlock Caption(string text)
     {

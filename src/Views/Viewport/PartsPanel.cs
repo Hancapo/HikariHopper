@@ -648,7 +648,7 @@ internal sealed class PartsPanel : UserControl
                 [DockPanel.DockProperty] = Dock.Right,
                 Text = count,
                 FontFamily = Hikari.Theme.MonoFont,
-                FontSize = Hikari.Theme.CapsFontSize,
+                FontSize = Hikari.Theme.SmallFontSize,
                 Foreground = Hikari.Theme.TextFaint,
                 VerticalAlignment = VerticalAlignment.Center,
             },
