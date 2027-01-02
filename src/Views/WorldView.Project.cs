@@ -25,7 +25,8 @@ internal sealed partial class WorldView
 
     private void SetUpProject()
     {
-        MapsPanel.ProjectRequested += folder => _ = folder is null ? PickProject() : OpenProject(folder);
+        MapsPanel.ProjectRequested += path => _ = OpenProject(path);
+        MapsPanel.PickProjectRequested += folder => _ = PickProject(folder);
         MapsPanel.CloseProjectRequested += () => _ = CloseProject();
         MapsPanel.NewProjectRequested += () => _ = NewProject();
         MapsPanel.CloseAllRequested += () => _ = CloseMaps();
@@ -176,16 +177,19 @@ internal sealed partial class WorldView
 
     private void OnProjectStale() => Dispatcher.UIThread.Post(() => _ = ReadProject());
 
-    private async Task PickProject()
+    /// <summary>Asks for a project's own file, or for any folder, which is a project from then on, and opens it.</summary>
+    internal async Task PickProject(bool folder)
     {
         if (maps is not { } all)
             return;
         string? start = all.Project?.Folder ?? WorldToolSettings.Projects(all.Edition.Id).FirstOrDefault();
-        if (await AppServices.Dialogs.PickFolderAsync("Open a project's folder", start) is { Length: > 0 } folder && ReferenceEquals(maps, all))
-            await OpenProject(folder);
+        string? picked = folder ? await AppServices.Dialogs.PickFolderAsync("Open a folder as a project", start)
+            : (await AppServices.Dialogs.PickOpenFilesAsync("Open project", [new FileFilter("HikariHopper project", [$"*{ProjectSettings.Extension}"])], allowMultiple: false, startPath: start)).FirstOrDefault();
+        if (picked is { Length: > 0 } && ReferenceEquals(maps, all))
+            await OpenProject(picked);
     }
 
-    // Makes a project's folder, with its own file in it, and opens it.
+    // Makes a project's folder, with its own file in it, and opens it; one that's there already is opened.
     private async Task NewProject()
     {
         if (maps is not { } all)
@@ -196,11 +200,12 @@ internal sealed partial class WorldView
             await MakeProject(folder);
     }
 
-    /// <summary>Makes a project in a folder there isn't yet, for the game and the DLC level shown, and opens it. Whether it did.</summary>
+    /// <summary>Makes a project in a folder, made too if there isn't one, for the game and the DLC level shown, and opens it. Whether it did.</summary>
     internal async Task<bool> MakeProject(string folder)
     {
         if (maps is not { } all)
             return false;
+        bool there = Directory.Exists(folder);
         try
         {
             Directory.CreateDirectory(folder);
@@ -211,9 +216,11 @@ internal sealed partial class WorldView
             all.Say($"Couldn't make {Path.GetFileName(folder)}: {error.Message}", failed: true);
             return false;
         }
-        if (await OpenProject(folder) && all.Project is { } project && string.Equals(project.Folder, Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase))
-            return await SaveProject(all, project, project.SettingsIn(all.Edition, bridge?.WorldLevel?.Level));
+        if (await OpenProject(folder))
+            return true;
         // Not opened, as something of the one before wasn't saved, say: nothing is left of it.
+        if (there)
+            return false;
         try
         {
             Directory.Delete(folder);
@@ -226,25 +233,28 @@ internal sealed partial class WorldView
     }
 
     /// <summary>
-    /// Opens a mod's folder in the place of the one open, whose maps close first: with something not saved, as it's
-    /// answered. Whether it did; the status bar says what stopped it.
+    /// Opens a mod's folder, or a project's own file, in the place of the one open, whose maps close first: with something
+    /// not saved, as it's answered. A folder without a file of its own is given one. Whether it did; the status bar says
+    /// what stopped it.
     /// </summary>
-    internal async Task<bool> OpenProject(string folder)
+    internal async Task<bool> OpenProject(string path)
     {
         if (maps is not { } all || all.Edition.Game.Module.MapFormat(all.Edition) is not { } format)
             return false;
         Project opened;
         try
         {
-            opened = await Project.Open(folder, format);
+            opened = await Project.Open(path, format);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException)
         {
             Serilog.Log.Error(error, "Couldn't open the project");
-            all.Say($"Couldn't open {Path.GetFileName(Path.TrimEndingDirectorySeparator(folder))}: {error.Message}", failed: true);
+            all.Say($"Couldn't open {Path.GetFileName(Path.TrimEndingDirectorySeparator(path))}: {error.Message}", failed: true);
             return false;
         }
-        if (string.Equals(all.Project?.Folder, opened.Folder, StringComparison.OrdinalIgnoreCase))
+        // Opened by its folder again, it's the one open, whichever of its files that was by.
+        if (string.Equals(all.Project?.Folder, opened.Folder, StringComparison.OrdinalIgnoreCase)
+            && (!Project.IsOwnFile(path) || string.Equals(all.Project?.SettingsFile, opened.SettingsFile, StringComparison.OrdinalIgnoreCase)))
         {
             opened.Dispose();
             await ReadProject();
@@ -262,6 +272,23 @@ internal sealed partial class WorldView
             opened.Dispose();
             return false;
         }
+        string? unmade = null;
+        if (!opened.HasSettings)
+            try
+            {
+                await opened.Save(opened.SettingsIn(all.Edition, bridge?.WorldLevel?.Level));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // One that can't be written to can still be looked at.
+                Serilog.Log.Error(error, "Couldn't make the project's own file");
+                unmade = $"Couldn't make {Path.GetFileName(opened.SettingsFile)}: {error.Message}";
+            }
+        if (!ReferenceEquals(maps, all))
+        {
+            opened.Dispose();
+            return false;
+        }
         all.Together(() =>
         {
             // Maps open on their own stay when there was no project: they're saved into this one.
@@ -271,6 +298,7 @@ internal sealed partial class WorldView
         });
         WorldToolSettings.AddProject(all.Edition.Id, opened.Folder);
         WorldToolSettings.Maps = true;
+        unsaid = unmade;
         // At another level its maps come once that's shown.
         ShowProjectOf(all, open: !ShowLevelOf(opened));
         return true;

@@ -50,12 +50,14 @@ internal sealed class Project : IDisposable
     private const int Settle = 300;
 
     private readonly MapFormat format;
+    // Its own file, when it was the one opened: a folder can have several.
+    private readonly string? chosen;
     private readonly FileSystemWatcher? watcher;
     private readonly Timer settled;
 
-    private Project(string folder, MapFormat format, Contents contents)
+    private Project(string folder, MapFormat format, string? chosen, Contents contents)
     {
-        (Folder, this.format) = (folder, format);
+        (Folder, this.format, this.chosen) = (folder, format, chosen);
         Take(contents);
         settled = new Timer(_ => Stale?.Invoke());
         try
@@ -106,14 +108,19 @@ internal sealed class Project : IDisposable
     /// <summary>Files came, went or were written in the folder. Raised on a thread of the pool's.</summary>
     public event Action? Stale;
 
-    /// <summary>Opens a folder, read off this thread.</summary>
+    /// <summary>Opens a folder, or the one a project's own file is in, read off this thread.</summary>
     /// <exception cref="IOException">It can't be read, or has too much in it.</exception>
     /// <exception cref="InvalidDataException">Its own file can't be read.</exception>
-    public static async Task<Project> Open(string folder, MapFormat format)
+    public static async Task<Project> Open(string path, MapFormat format)
     {
-        folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
-        return new Project(folder, format, await Task.Run(() => Read(folder, format)));
+        path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        string? chosen = IsOwnFile(path) ? path : null;
+        string folder = chosen is null ? path : Path.GetDirectoryName(path)!;
+        return new Project(folder, format, chosen, await Task.Run(() => Read(folder, format, chosen)));
     }
+
+    /// <summary>Whether a path is a project's own file, and not its folder.</summary>
+    public static bool IsOwnFile(string path) => path.EndsWith(ProjectSettings.Extension, StringComparison.OrdinalIgnoreCase) && !Directory.Exists(path);
 
     /// <summary>
     /// Reads the folder again; whether it's other than it was. One that's gone, or can't be read, has no files; with its
@@ -124,7 +131,7 @@ internal sealed class Project : IDisposable
         Contents now;
         try
         {
-            now = await Task.Run(() => Read(Folder, format));
+            now = await Task.Run(() => Read(Folder, format, chosen));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -236,11 +243,11 @@ internal sealed class Project : IDisposable
     // What a save is written to first.
     private static bool IsTemporary(string name) => name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase);
 
-    private static Contents Read(string folder, MapFormat format)
+    private static Contents Read(string folder, MapFormat format, string? chosen)
     {
         string name = Path.GetFileName(folder) is { Length: > 0 } own ? own : "project";
-        // The one of its name, of several.
-        string? kept = Directory.EnumerateFiles(folder, "*" + ProjectSettings.Extension)
+        // The one opened, or the one of the folder's name, of several.
+        string? kept = File.Exists(chosen) ? chosen : Directory.EnumerateFiles(folder, "*" + ProjectSettings.Extension)
             .OrderByDescending(file => string.Equals(Path.GetFileNameWithoutExtension(file), name, StringComparison.OrdinalIgnoreCase)).ThenBy(file => file, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
         ProjectSettings settings;
         try
