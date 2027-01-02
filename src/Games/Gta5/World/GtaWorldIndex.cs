@@ -1,5 +1,7 @@
 using System.Collections.Frozen;
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using CommonFury.Numerics;
 using FiveFury;
 using FiveFury.Assets;
@@ -1022,6 +1024,9 @@ internal sealed class GtaWorldIndex : WorldIndex
         _ => null,
     };
 
+    /// <summary>Done once the index is in its level's cache, which is written after it's made.</summary>
+    internal Task Caching { get; private init; } = Task.CompletedTask;
+
     /// <summary>HikariHopper's GTA V world cache format: change it whenever what's cached changes.</summary>
     private const string CacheVersion = "hh-gta-world-29";
 
@@ -1042,19 +1047,28 @@ internal sealed class GtaWorldIndex : WorldIndex
         LoadedGame loaded = LoadedGame.Gta5(root, target, keys.Crypto);
         string key = WorldLevel.Key(level);
         string fingerprint = GameWorld.Fingerprint(root, $"{CacheVersion}|{target}|{key}"), cache = GameWorld.CachePath(root, $"gta-world-{key}");
-        var cached = Task.Run(() => File.Exists(cache) ? GtaWorldCache.Read(cache, fingerprint) : null, cancellation);
+        // The open water is read from the game each time: its placements are none of the cache's, but in the graph with them.
         Task<GtaWorldWater> reading = Task.Run(() => GtaWorldWater.Read(loaded), cancellation);
+        var cached = Task.Run(async () =>
+        {
+            if (!File.Exists(cache) || GtaWorldCache.Read(cache, fingerprint) is not { } kept)
+                return default;
+            GtaWorldWater water = await reading;
+            try
+            {
+                return (Catalog: kept, Lod: (WorldLodGraph?)new WorldLodGraph([.. kept.Nodes, .. water.Nodes()]));
+            }
+            catch (ArgumentException)
+            {
+                return default;
+            }
+        }, cancellation);
         var index = new GameIndexCache(GameTextures.IndexFolder);
-        // A level that goes up to an update mounts the packs released up to it, which the game's load order says (every
-        // listed pack, read from the base game alone).
-        IReadOnlyList<string>? packs = null;
-        if (level.Kind == WorldDlcKind.Through)
-            using (GameInstallation listed = GameInstallation.Open(root, target, keys.Crypto, new GameInstallationOptions { DlcLevel = DlcLevel.Base, IndexCache = index }))
-                packs = GtaDlcLevels.Packs(level.PackName!, GtaDlcLevels.LoadOrder(listed));
         GameInstallation game = GameInstallation.Open(root, target, keys.Crypto, new GameInstallationOptions
         {
             DlcLevel = level.Kind == WorldDlcKind.Base ? DlcLevel.Base : DlcLevel.All,
-            DlcPacks = packs,
+            // A level that goes up to an update mounts the packs released up to it, which the game's load order says.
+            SelectDlcPacks = level.Kind == WorldDlcKind.Through ? listed => GtaDlcLevels.Packs(level.PackName!, GtaDlcLevels.LoadOrder(listed)) : null,
             Groups = GameTextures.Tables.MountGroups,
             MapName = GameTextures.Tables.MapName,
             IndexCache = index,
@@ -1063,45 +1077,43 @@ internal sealed class GtaWorldIndex : WorldIndex
         {
             if (!cached.IsCompleted)
                 report(new WorldProgress("Reading the world from the cache", null));
-            var catalog = cached.GetAwaiter().GetResult();
-            // The open water, read from the game each time: its placements are none of the cache's, but in the graph with them.
+            var (catalog, lod) = cached.GetAwaiter().GetResult();
             GtaWorldWater water = reading.GetAwaiter().GetResult();
-            WorldLodGraph? lod = null;
-            if (catalog is not null)
-            {
-                try
-                {
-                    lod = new WorldLodGraph([.. catalog.Value.Nodes, .. water.Nodes()]);
-                }
-                catch (ArgumentException)
-                {
-                    catalog = null;
-                }
-            }
             GameTimecycle? timecycle = GameTimecycle.ForGame(loaded);
-            if (catalog is null)
+            Task caching = Task.CompletedTask;
+            if (lod is null)
             {
                 catalog = GtaWorldCatalog.Load(game.FileSystem, game.ReplacedMaps, timecycle, level.Kind != WorldDlcKind.Base, report, cancellation);
                 // Made into a graph before it's cached, so only a good index is.
-                lod = new WorldLodGraph([.. catalog.Value.Nodes, .. water.Nodes()]);
-                try
+                lod = new WorldLodGraph([.. catalog.Nodes, .. water.Nodes()]);
+                // While the world is already shown: nothing here changes what's written.
+                var made = catalog;
+                caching = Task.Run(() =>
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
-                    GtaWorldCache.Write(cache, fingerprint, catalog.Value.Maps, catalog.Value.Nodes, catalog.Value.Ambients, catalog.Value.Interiors,
-                        catalog.Value.Boxes, catalog.Value.Scales, catalog.Value.Objects, catalog.Value.Rooms, catalog.Value.Moving, catalog.Value.Schedules, catalog.Value.Unused);
-                }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-                {
-                }
+                    try
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
+                        GtaWorldCache.Write(cache, fingerprint, made.Maps, made.Nodes, made.Ambients, made.Interiors, made.Boxes, made.Scales, made.Objects,
+                            made.Rooms, made.Moving, made.Schedules, made.Unused);
+                        KeepLevelCaches(root, cache);
+                    }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                    {
+                    }
+                }, CancellationToken.None);
             }
-            KeepLevelCaches(root, cache);
+            else
+                KeepLevelCaches(root, cache);
             VisualSettings? visuals = GtaVisualSettings.Read(loaded);
             GameClouds? clouds = GameClouds.Read(loaded);
             report(new WorldProgress("Ready", 1));
-            return new GtaWorldIndex(root, catalog.Value.Maps, lod!, game, catalog.Value.Ambients, catalog.Value.Interiors, water, visuals, clouds, timecycle,
-                timecycle is null ? null : new Rendering.TimecycleZones(timecycle, catalog.Value.Boxes),
-                catalog.Value.Scales, GtaDlcLevels.From(GtaDlcLevels.LoadOrder(game)), catalog.Value.Objects,
-                catalog.Value.Rooms, catalog.Value.Moving, catalog.Value.Schedules, catalog.Value.Unused, fingerprint, loaded);
+            return new GtaWorldIndex(root, catalog.Maps, lod, game, catalog.Ambients, catalog.Interiors, water, visuals, clouds, timecycle,
+                timecycle is null ? null : new Rendering.TimecycleZones(timecycle, catalog.Boxes),
+                catalog.Scales, GtaDlcLevels.From(GtaDlcLevels.LoadOrder(game.DlcLoadOrder)), catalog.Objects,
+                catalog.Rooms, catalog.Moving, catalog.Schedules, catalog.Unused, fingerprint, loaded)
+            {
+                Caching = caching,
+            };
         }
         catch
         {
@@ -1162,6 +1174,8 @@ internal static class GtaWorldCatalog
                     winners.Add(winner);
             return winners;
         }
+        // With the online updates it's the online game's start. Before the files are listed: it mounts the scripts to read them.
+        HashSet<uint>? start = GtaScriptMaps.AtStart(files, online);
         List<GameFile> types = Winners(GameFileType.Ytyp), maps = Winners(GameFileType.Ymap);
         var archetypes = new Dictionary<uint, GtaArchetype>();
         var interiors = new Dictionary<uint, MloArchetypeDef>();
@@ -1171,7 +1185,7 @@ internal static class GtaWorldCatalog
             if (++done % 64 == 0 || done == total)
                 report(new WorldProgress(stage, Math.Clamp(done / (double)total, 0, 1)));
         }
-        foreach ((GameFile source, Ytyp? ytyp) in Decoded(types, data => Ytyp.Read(data), cancellation))
+        foreach ((GameFile source, Ytyp? ytyp) in Decoded(types, (_, data) => Ytyp.Read(data), cancellation))
         {
             Progress("Reading the archetypes");
             if (ytyp is null)
@@ -1189,67 +1203,35 @@ internal static class GtaWorldCatalog
                     archetypes[archetype.Name] = archetype;
             }
         }
+        // What doesn't need the maps is made while they're read.
+        Task<WorldObject[]> objects = Task.Run(() => Placeable(files, archetypes), cancellation);
+        Task<Dictionary<uint, WorldMapSchedule>> manifests = Task.Run(() => Schedules(files, cancellation), cancellation);
         var nodes = new List<WorldLodNode>();
         // The maps left out as an update's own replace them (the online updates' hei_, apa_ and lr_ maps, each with all
         // its area's again). Not the ones only scripts load, such as a mission's: those the game still has.
         var left = new HashSet<uint>();
         var scripted = new Dictionary<uint, GtaScriptMap>();
         int read = 0;
-        foreach ((GameFile file, Ymap? ymap) in Decoded(maps, data => Ymap.Read(data), cancellation))
+        foreach ((GameFile file, MapRead? found) in Decoded(maps, (file, data) => ReadMap(file, data, replaced, archetypes), cancellation))
         {
             Progress("Reading the maps");
-            if (ymap is null)
+            if (found is null)
                 continue;
-            // By its file's name, which finds it again: two files can carry the same name inside.
-            uint map = file.NameHash.Value, parentMap = ymap.Parent.Value;
-            if (replaced.Contains(file.NameHash) && (ymap.Flags & CommonFury.Assets.YmapFlags.ManualStreamOnly) == 0)
+            uint map = file.NameHash.Value;
+            if (found.Replaced)
             {
                 left.Add(map);
                 continue;
             }
             read++;
-            if ((ymap.Flags & CommonFury.Assets.YmapFlags.ManualStreamOnly) != 0)
-                scripted[map] = new(parentMap, (ymap.StreamingExtents.Minimum + ymap.StreamingExtents.Maximum) / 2, GtaScriptMaps.PackOf(file.SourcePath));
-            // Its timecycle modifier boxes, which the game adds as it loads the map (CMapData's timeCycleModifiers).
-            foreach (TimeCycleModifier modifier in ymap.TimeCycleModifiers)
-                boxes.Add(new TimecycleBox(modifier.Name.Value, modifier.Bounds.Minimum, modifier.Bounds.Maximum, modifier.Percentage,
-                    modifier.Range, (int)modifier.StartHour, (int)modifier.EndHour));
-            var placedInteriors = new List<(MloInstanceDef Instance, WorldEntityId? Parent)>();
-            // Each entity's place in its map, which a local LOD parent is found by.
-            var indexes = new Dictionary<YmapEntity, int>(ReferenceEqualityComparer.Instance);
-            for (int i = 0; i < ymap.Entities.Count; i++)
-                indexes[ymap.Entities[i]] = i;
-            for (int i = 0; i < ymap.Entities.Count; i++)
-            {
-                if (ymap.Entities[i] is MloInstanceDef instance)
-                {
-                    placedInteriors.Add((instance, LodParent(instance, map, parentMap, indexes)));
-                    continue;
-                }
-                if (ymap.Entities[i] is not EntityDef entity || !archetypes.TryGetValue(entity.ArchetypeName.Value, out GtaArchetype? type))
-                    continue;
-                if (Place(entity, type, Matrix4x4.Identity) is not var (transform, center, radius, distance))
-                    continue;
-                // The LOD parent: an entity of this map, or (flagged) of its parent map, by its place there.
-                uint flags = (uint)entity.Flags;
-                WorldEntityId? parent = LodParent(entity, map, parentMap, indexes);
-                float childDistance = float.IsFinite(entity.ChildLodDistance) ? entity.ChildLodDistance : 0;
-                nodes.Add(new WorldLodNode(new WorldEntityId(map, i), parent, type.Asset, transform, center, radius, distance,
-                    childDistance, checked((int)entity.NumberOfChildren))
-                {
-                    EntityFlags = flags,
-                    TintValue = entity.TintValue,
-                    ArchetypeFlags = (ulong)type.Flags,
-                    TimeFlags = type.TimeFlags,
-                });
-                // The map's own ambient scales, kept where the archetype takes them and the natural one isn't whole
-                // (whole leaves both to where it stands).
-                int natural = Math.Clamp(entity.AmbientOcclusionMultiplier, 0, 255);
-                if ((type.Flags & ArchetypeFlags.UseAmbientScale) != 0 && natural != 255)
-                    scales[new WorldEntityId(map, i)] = ((byte)natural, (byte)Math.Clamp(entity.ArtificialAmbientOcclusion, 0, 255));
-            }
-            int next = AddInstances(ymap, map, archetypes, nodes);
-            foreach (var (instance, parent) in placedInteriors)
+            if (found.Script is { } script)
+                scripted[map] = script;
+            boxes.AddRange(found.Boxes);
+            nodes.AddRange(found.Nodes);
+            foreach (var (id, scale) in found.Scales)
+                scales[id] = scale;
+            int next = found.Next;
+            foreach (var (instance, parent) in found.Interiors)
                 if (interiors.TryGetValue(instance.ArchetypeName.Value, out MloArchetypeDef? interior))
                     next = AddInterior(instance, interior, parent, map, next, archetypes.GetValueOrDefault, nodes, timecycle, ambients, adopted, interiorEntities,
                         (shapes, shapeOf, placedRooms));
@@ -1266,15 +1248,68 @@ internal static class GtaWorldCatalog
                 nodes[n] = nodes[n] with { Parent = null };
         if (nodes.Count == 0)
             throw new InvalidDataException("No readable world placements were found in the game's maps.");
-        Dictionary<uint, WorldMapSchedule> schedules = Schedules(files, cancellation);
+        Dictionary<uint, WorldMapSchedule> schedules = manifests.GetAwaiter().GetResult();
         GtaScriptMaps.ScheduleLods(schedules, scripted);
-        // With the online updates it's the online game's start.
-        Dictionary<uint, GtaMapGroup> unused = GtaScriptMaps.AtStart(files, online) is { } start
+        Dictionary<uint, GtaMapGroup> unused = start is not null
             ? GtaScriptMaps.Unused(start, scripted, schedules.Keys, nodes.Where(node => !interiorEntities.ContainsKey(node.Id))
                 .Select(node => (node.Id.Map, node.Instances.Count == 0 ? node.Transform.Translation : node.Center)))
             : [];
-        return (read, [.. nodes], ambients, interiorEntities, [.. boxes], scales, Placeable(files, archetypes), ([.. shapes], [.. placedRooms]),
+        return (read, [.. nodes], ambients, interiorEntities, [.. boxes], scales, objects.GetAwaiter().GetResult(), ([.. shapes], [.. placedRooms]),
             Moving(archetypes.Values), schedules, unused);
+    }
+
+    // What a map has on its own, which doesn't depend on the other maps: its entities and instanced data as nodes, and the
+    // interiors it places, numbered on from Next.
+    private sealed record MapRead(bool Replaced, int Next, GtaScriptMap? Script, TimecycleBox[] Boxes, List<WorldLodNode> Nodes,
+        List<(WorldEntityId Id, (byte Natural, byte Artificial) Scale)> Scales, List<(MloInstanceDef Instance, WorldEntityId? Parent)> Interiors);
+
+    // Runs on several threads at once, after every archetype is read.
+    private static MapRead ReadMap(GameFile file, ReadOnlySpan<byte> data, IReadOnlySet<Hash32> replaced, Dictionary<uint, GtaArchetype> archetypes)
+    {
+        Ymap ymap = Ymap.ReadWithoutGrassInstances(data);
+        // By its file's name, which finds it again: two files can carry the same name inside.
+        uint map = file.NameHash.Value, parentMap = ymap.Parent.Value;
+        bool manual = (ymap.Flags & CommonFury.Assets.YmapFlags.ManualStreamOnly) != 0;
+        if (replaced.Contains(file.NameHash) && !manual)
+            return new MapRead(true, 0, null, [], [], [], []);
+        GtaScriptMap? script = manual
+            ? new GtaScriptMap(parentMap, (ymap.StreamingExtents.Minimum + ymap.StreamingExtents.Maximum) / 2, GtaScriptMaps.PackOf(file.SourcePath)) : null;
+        // Its timecycle modifier boxes, which the game adds as it loads the map (CMapData's timeCycleModifiers).
+        TimecycleBox[] boxes = [.. ymap.TimeCycleModifiers.Select(modifier => new TimecycleBox(modifier.Name.Value, modifier.Bounds.Minimum, modifier.Bounds.Maximum,
+            modifier.Percentage, modifier.Range, (int)modifier.StartHour, (int)modifier.EndHour))];
+        var nodes = new List<WorldLodNode>(ymap.Entities.Count);
+        var scales = new List<(WorldEntityId Id, (byte Natural, byte Artificial) Scale)>();
+        var interiors = new List<(MloInstanceDef Instance, WorldEntityId? Parent)>();
+        for (int i = 0; i < ymap.Entities.Count; i++)
+        {
+            if (ymap.Entities[i] is MloInstanceDef instance)
+            {
+                interiors.Add((instance, LodParent(instance, map, parentMap)));
+                continue;
+            }
+            if (ymap.Entities[i] is not EntityDef entity || !archetypes.TryGetValue(entity.ArchetypeName.Value, out GtaArchetype? type))
+                continue;
+            if (Place(entity, type, Matrix4x4.Identity) is not var (transform, center, radius, distance))
+                continue;
+            // The LOD parent: an entity of this map, or (flagged) of its parent map, by its place there.
+            WorldEntityId? parent = LodParent(entity, map, parentMap);
+            float childDistance = float.IsFinite(entity.ChildLodDistance) ? entity.ChildLodDistance : 0;
+            nodes.Add(new WorldLodNode(new WorldEntityId(map, i), parent, type.Asset, transform, center, radius, distance,
+                childDistance, checked((int)entity.NumberOfChildren))
+            {
+                EntityFlags = (uint)entity.Flags,
+                TintValue = entity.TintValue,
+                ArchetypeFlags = (ulong)type.Flags,
+                TimeFlags = type.TimeFlags,
+            });
+            // The map's own ambient scales, kept where the archetype takes them and the natural one isn't whole
+            // (whole leaves both to where it stands).
+            int natural = Math.Clamp(entity.AmbientOcclusionMultiplier, 0, 255);
+            if ((type.Flags & ArchetypeFlags.UseAmbientScale) != 0 && natural != 255)
+                scales.Add((new WorldEntityId(map, i), ((byte)natural, (byte)Math.Clamp(entity.ArtificialAmbientOcclusion, 0, 255))));
+        }
+        int next = AddInstances(ymap, map, archetypes, nodes);
+        return new MapRead(false, next, script, boxes, nodes, scales, interiors);
     }
 
     /// <summary>
@@ -1284,7 +1319,7 @@ internal static class GtaWorldCatalog
     private static Dictionary<uint, WorldMapSchedule> Schedules(GameFileSystem files, CancellationToken cancellation)
     {
         var schedules = new Dictionary<uint, WorldMapSchedule>();
-        foreach ((_, Ymf? manifest) in Decoded([.. files.EnumerateFiles(GameFileType.Ymf)], data => Ymf.Read(data), cancellation))
+        foreach ((_, Ymf? manifest) in Decoded([.. files.EnumerateFiles(GameFileType.Ymf)], (_, data) => Ymf.Read(data), cancellation))
             foreach (MapDataGroup group in manifest?.MapDataGroups ?? [])
                 if (ScheduleOf(group) is { } schedule)
                     schedules.TryAdd(group.Name.Value, schedule);
@@ -1329,39 +1364,78 @@ internal static class GtaWorldCatalog
             .OrderBy(placeable => placeable.Name, StringComparer.Ordinal)];
     }
 
-    // How many files are decoded at once: enough to keep every core busy, few enough that their models don't pile up.
-    private const int DecodeChunk = 256;
+    // How far ahead of the one wanted files are decoded: enough to keep every core busy, few enough that they don't pile up.
+    private const int DecodeAhead = 512;
 
     /// <summary>
-    /// The files, each read and decoded (null where it can't be), in their order: a chunk at a time on every core, as
-    /// decoding is most of the work and the files don't depend on one another; what's made of them is made in order.
+    /// The files, each read and decoded (null where it can't be), in their order. Every core decodes the ones ahead
+    /// while the caller goes through them, as decoding is most of the work and the files don't depend on one another.
     /// </summary>
-    private static IEnumerable<(GameFile File, T? Value)> Decoded<T>(List<GameFile> files, Func<byte[], T> read, CancellationToken cancellation)
+    internal static IEnumerable<(TFile File, T? Value)> Decoded<TFile, T>(IReadOnlyList<TFile> files, Func<TFile, T> read, CancellationToken cancellation)
         where T : class
     {
-        var decoded = new T?[Math.Min(DecodeChunk, files.Count)];
-        for (int start = 0; start < files.Count; start += DecodeChunk)
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        using var room = new SemaphoreSlim(DecodeAhead);
+        var decoded = new TaskCompletionSource<T?>[files.Count];
+        for (int i = 0; i < decoded.Length; i++)
+            decoded[i] = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int taken = -1;
+        void Decode()
         {
-            int count = Math.Min(DecodeChunk, files.Count - start);
-            Parallel.For(0, count, new ParallelOptions { CancellationToken = cancellation }, i =>
+            while (true)
             {
                 try
                 {
-                    decoded[i] = read(files[start + i].ReadStandalone());
+                    room.Wait(stop.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                int i = Interlocked.Increment(ref taken);
+                if (i >= files.Count)
+                {
+                    // For the next one that waits, which is done too.
+                    room.Release();
+                    return;
+                }
+                try
+                {
+                    decoded[i].SetResult(read(files[i]));
                 }
                 catch (Exception error) when (error is IOException or InvalidDataException or ArgumentException or NotSupportedException or OverflowException
                     or InvalidOperationException)
                 {
-                    decoded[i] = null;
+                    decoded[i].SetResult(null);
                 }
-            });
-            for (int i = 0; i < count; i++)
-            {
-                yield return (files[start + i], decoded[i]);
-                decoded[i] = null;
+                catch (Exception error)
+                {
+                    decoded[i].SetException(error);
+                }
             }
         }
+        Task[] workers = [.. Enumerable.Range(0, Math.Min(Environment.ProcessorCount, files.Count)).Select(_ => Task.Run(Decode, CancellationToken.None))];
+        try
+        {
+            for (int i = 0; i < files.Count; i++)
+            {
+                T? value = decoded[i].Task.WaitAsync(cancellation).GetAwaiter().GetResult();
+                decoded[i] = null!;
+                room.Release();
+                yield return (files[i], value);
+            }
+        }
+        finally
+        {
+            stop.Cancel();
+            Task.WaitAll(workers, CancellationToken.None);
+        }
     }
+
+    private delegate T FileReader<T>(GameFile file, ReadOnlySpan<byte> data);
+
+    private static IEnumerable<(GameFile File, T? Value)> Decoded<T>(List<GameFile> files, FileReader<T> read, CancellationToken cancellation)
+        where T : class => Decoded<GameFile, T>(files, file => file.ReadStandalone(data => read(file, data)), cancellation);
 
     /// <summary>A batch of grass as a node, of so many plants; null for one with nothing to draw.</summary>
     internal static WorldLodNode? Grass(GrassInstanceBatch batch, int at, int plants, GtaArchetype type, WorldEntityId id)
@@ -1406,7 +1480,7 @@ internal static class GtaWorldCatalog
         for (int g = 0; g < ymap.InstancedData.Grass.Count; g++, index++)
         {
             GrassInstanceBatch batch = ymap.InstancedData.Grass[g];
-            if (archetypes.TryGetValue(batch.ArchetypeName.Value, out GtaArchetype? type) && Grass(batch, g, batch.Instances.Count, type, new WorldEntityId(map, index)) is { } node)
+            if (archetypes.TryGetValue(batch.ArchetypeName.Value, out GtaArchetype? type) && Grass(batch, g, batch.SourceInstanceCount, type, new WorldEntityId(map, index)) is { } node)
                 nodes.Add(node);
         }
         foreach (PropInstanceBatch batch in ymap.InstancedData.Props)
@@ -1574,16 +1648,8 @@ internal static class GtaWorldCatalog
     }
 
     // An entity's LOD parent: one of this map's, or (flagged) of its parent map, by its place there.
-    private static WorldEntityId? LodParent(EntityDef entity, uint map, uint parentMap, Dictionary<YmapEntity, int> indexes)
-    {
-        int parentIndex = entity.Parent.Kind switch
-        {
-            EntityParentKind.Local when entity.Parent.Entity is { } local && indexes.TryGetValue(local, out int at) => at,
-            EntityParentKind.ParentMap or EntityParentKind.Unresolved => entity.Parent.Index,
-            _ => -1,
-        };
-        return WorldLodGraph.ParentReference(map, parentMap, parentIndex, (uint)entity.Flags);
-    }
+    private static WorldEntityId? LodParent(EntityDef entity, uint map, uint parentMap) =>
+        WorldLodGraph.ParentReference(map, parentMap, entity.Parent.SourceIndex, (uint)entity.Flags);
 
     /// <summary>
     /// Where an entity is, as the game places it: its rotation decoded, scaled unless it's a fragment, then moved by
@@ -1644,8 +1710,7 @@ internal static class GtaWorldCache
                 }
                 Write(writer, node.Asset);
                 Matrix4x4 t = node.Transform;
-                foreach (float value in new[] { t.M11, t.M12, t.M13, t.M14, t.M21, t.M22, t.M23, t.M24, t.M31, t.M32, t.M33, t.M34, t.M41, t.M42, t.M43, t.M44 })
-                    writer.Write(value);
+                writer.Write(MemoryMarshal.AsBytes(new ReadOnlySpan<Matrix4x4>(in t)));
                 writer.Write(node.Center.X);
                 writer.Write(node.Center.Y);
                 writer.Write(node.Center.Z);
@@ -1821,9 +1886,91 @@ internal static class GtaWorldCache
         writer.Write(asset.TextureDictionary);
     }
 
-    private static WorldAssetKey ReadAsset(BinaryReader reader) => new(reader.ReadUInt32(), reader.ReadByte(), reader.ReadUInt32(), reader.ReadUInt32());
+    private const int AssetSize = 13, TransformSize = 64, InstanceSize = 64;
 
-    private static Vector3 Read(BinaryReader reader) => new(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+    // Past a node, as ReadNode reads it.
+    private static void SkipNode(CacheReader reader)
+    {
+        reader.Skip(8);
+        if (reader.ReadBoolean())
+            reader.Skip(8);
+        reader.Skip(AssetSize + TransformSize + 12 + 16 + 20);
+        if (reader.ReadBoolean())
+            reader.Skip(24);
+        int instances = reader.ReadInt32();
+        if (instances is < 0 or > 1_000_000)
+            throw new InvalidDataException("A cached node has no such number of placements.");
+        reader.Skip(instances * InstanceSize);
+    }
+
+    private static WorldLodNode ReadNode(CacheReader reader)
+    {
+        var id = new WorldEntityId(reader.ReadUInt32(), reader.ReadInt32());
+        WorldEntityId? parent = reader.ReadBoolean() ? new WorldEntityId(reader.ReadUInt32(), reader.ReadInt32()) : null;
+        WorldAssetKey asset = ReadAsset(reader);
+        var transform = reader.Read<Matrix4x4>();
+        var center = Read(reader);
+        float radius = reader.ReadSingle(), distance = reader.ReadSingle(), childDistance = reader.ReadSingle();
+        int children = reader.ReadInt32();
+        uint flags = reader.ReadUInt32(), tint = reader.ReadUInt32();
+        ulong archetypeFlags = reader.ReadUInt64();
+        uint timeFlags = reader.ReadUInt32();
+        WorldGrassBatch? grass = reader.ReadBoolean() ? new WorldGrassBatch(reader.ReadInt32(), reader.ReadInt32(), Read(reader), reader.ReadSingle()) : null;
+        WorldInstance[] placements = reader.ReadInt32() is > 0 and var instances ? new WorldInstance[instances] : [];
+        for (int i = 0; i < placements.Length; i++)
+            placements[i] = new WorldInstance(new Matrix3x4(reader.Read<Vector4>(), reader.Read<Vector4>(), reader.Read<Vector4>()), Read(reader), reader.ReadSingle());
+        return new WorldLodNode(id, parent, asset, transform, center, radius, distance, childDistance, children)
+        {
+            EntityFlags = flags,
+            TintValue = tint,
+            ArchetypeFlags = archetypeFlags,
+            TimeFlags = timeFlags,
+            Grass = grass,
+            Instances = placements,
+        };
+    }
+
+    // What BinaryWriter wrote, from memory: a value at a time through a stream took longer than making what's read of it.
+    private sealed class CacheReader(byte[] data, int position)
+    {
+        public int Position => position;
+
+        public void Skip(int bytes) => position = checked(position + bytes);
+
+        public T Read<T>()
+            where T : unmanaged
+        {
+            T value = MemoryMarshal.Read<T>(data.AsSpan(position));
+            position += Unsafe.SizeOf<T>();
+            return value;
+        }
+
+        public byte ReadByte() => Read<byte>();
+        public bool ReadBoolean() => Read<byte>() != 0;
+        public int ReadInt32() => Read<int>();
+        public uint ReadUInt32() => Read<uint>();
+        public ulong ReadUInt64() => Read<ulong>();
+        public float ReadSingle() => Read<float>();
+
+        public string ReadString()
+        {
+            int length = 0;
+            for (int shift = 0; shift < 35; shift += 7)
+            {
+                byte part = ReadByte();
+                length |= (part & 0x7F) << shift;
+                if (part < 0x80)
+                    break;
+            }
+            string text = System.Text.Encoding.UTF8.GetString(data.AsSpan(position, length));
+            position += length;
+            return text;
+        }
+    }
+
+    private static WorldAssetKey ReadAsset(CacheReader reader) => new(reader.ReadUInt32(), reader.ReadByte(), reader.ReadUInt32(), reader.ReadUInt32());
+
+    private static Vector3 Read(CacheReader reader) => reader.Read<Vector3>();
 
     /// <summary>The cached index; null when there's none for the game as it is, or it can't be read.</summary>
     public static (int Maps, WorldLodNode[] Nodes, Dictionary<WorldEntityId, Vector2> Ambients, Dictionary<WorldEntityId, (int Set, int Entity)> Interiors,
@@ -1834,50 +1981,36 @@ internal static class GtaWorldCache
     {
         try
         {
-            using var reader = new BinaryReader(File.OpenRead(path));
-            if (reader.ReadUInt32() != Magic || reader.ReadString() != fingerprint)
-                return null;
+            byte[] data;
+            using (FileStream file = File.OpenRead(path))
+            {
+                // What it starts with says whether it's this game's, before the rest is read.
+                using var start = new BinaryReader(file);
+                if (start.ReadUInt32() != Magic || start.ReadString() != fingerprint)
+                    return null;
+                data = GC.AllocateUninitializedArray<byte>(checked((int)(file.Length - file.Position)));
+                file.ReadExactly(data);
+            }
+            var reader = new CacheReader(data, 0);
             int maps = reader.ReadInt32(), count = reader.ReadInt32();
             if (count is < 0 or > 50_000_000)
                 return null;
-            var nodes = new WorldLodNode[count];
+            // Where each run of nodes starts, then the nodes, on every core: they're most of it.
+            const int Run = 16 * 1024;
+            var starts = new int[(count + Run - 1) / Run];
             for (int i = 0; i < count; i++)
             {
-                var id = new WorldEntityId(reader.ReadUInt32(), reader.ReadInt32());
-                WorldEntityId? parent = reader.ReadBoolean() ? new WorldEntityId(reader.ReadUInt32(), reader.ReadInt32()) : null;
-                WorldAssetKey asset = ReadAsset(reader);
-                var m = new float[16];
-                for (int k = 0; k < 16; k++)
-                    m[k] = reader.ReadSingle();
-                var transform = new Matrix4x4(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]);
-                var center = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
-                float radius = reader.ReadSingle(), distance = reader.ReadSingle(), childDistance = reader.ReadSingle();
-                int children = reader.ReadInt32();
-                var node = new WorldLodNode(id, parent, asset, transform, center, radius, distance, childDistance, children)
-                {
-                    EntityFlags = reader.ReadUInt32(),
-                    TintValue = reader.ReadUInt32(),
-                    ArchetypeFlags = reader.ReadUInt64(),
-                    TimeFlags = reader.ReadUInt32(),
-                };
-                if (reader.ReadBoolean())
-                    node = node with { Grass = new WorldGrassBatch(reader.ReadInt32(), reader.ReadInt32(), Read(reader), reader.ReadSingle()) };
-                int instances = reader.ReadInt32();
-                if (instances is < 0 or > 1_000_000)
-                    return null;
-                if (instances > 0)
-                {
-                    var placements = new WorldInstance[instances];
-                    for (int k = 0; k < instances; k++)
-                    {
-                        Vector4 Row() => new(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
-                        var rows = new Matrix3x4(Row(), Row(), Row());
-                        placements[k] = new WorldInstance(rows, Read(reader), reader.ReadSingle());
-                    }
-                    node = node with { Instances = placements };
-                }
-                nodes[i] = node;
+                if (i % Run == 0)
+                    starts[i / Run] = reader.Position;
+                SkipNode(reader);
             }
+            var nodes = new WorldLodNode[count];
+            Parallel.For(0, starts.Length, run =>
+            {
+                var own = new CacheReader(data, starts[run]);
+                for (int i = run * Run, end = Math.Min(i + Run, count); i < end; i++)
+                    nodes[i] = ReadNode(own);
+            });
             int rooms = reader.ReadInt32();
             if (rooms is < 0 or > 10_000_000)
                 return null;
@@ -1960,7 +2093,9 @@ internal static class GtaWorldCache
                 unused[reader.ReadUInt32()] = (GtaMapGroup)reader.ReadByte();
             return (maps, nodes, ambients, interiors, boxes, scales, objects, (shapes, placedInteriors), moving, schedules, unused);
         }
-        catch (Exception error) when (error is IOException or EndOfStreamException or UnauthorizedAccessException or ArgumentException or IndexOutOfRangeException)
+        // What a run of nodes throws comes together from all of them.
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or IndexOutOfRangeException
+            or OverflowException or AggregateException)
         {
             return null;
         }
