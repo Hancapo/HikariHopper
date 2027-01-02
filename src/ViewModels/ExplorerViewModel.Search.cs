@@ -457,6 +457,9 @@ public sealed partial class ExplorerViewModel
     private sealed record HitPlace(SearchHit Hit, string RootFull, string NestedPrefix, string InnerDirectory, string LocalPath, string FromRoot, string LooseFull)
     {
         public bool InArchive => RootFull.Length > 0;
+
+        /// <summary>Its full path, RPFs as folders.</summary>
+        public string FullPath => InArchive ? Path.Combine([RootFull, .. FromRoot.Split('/')]) : LooseFull;
     }
 
     // Set while the hits read are the game's own (the world's files), even in a tab showing a folder open with it.
@@ -674,6 +677,7 @@ public sealed partial class ExplorerViewModel
             : [];
         IReadOnlyList<string> namedFor = ModelFile.DictionaryNames(name);
         var named = new List<byte[]>();
+        var paths = new List<string>();
         foreach (string wanted in namedFor)
         {
             if (dictionaries.FirstOrDefault(sibling => string.Equals(sibling.Name, wanted, StringComparison.OrdinalIgnoreCase))
@@ -682,6 +686,7 @@ public sealed partial class ExplorerViewModel
             try
             {
                 named.Add(ReadHit(sibling).Data);
+                paths.Add(PlaceOf(sibling).FullPath);
             }
             catch (Exception error) when (OperationErrors.IsExpected(error))
             {
@@ -695,13 +700,14 @@ public sealed partial class ExplorerViewModel
         {
             Source = new(Provider.Game, PlaceOf(hit).RootFull),
             Dictionaries = named,
+            DictionaryPaths = paths,
             Nearby = [.. dictionaries.Where(sibling => !namedFor.Contains(sibling.Name, StringComparer.OrdinalIgnoreCase)).Select(sibling =>
             {
                 // Where it lives is worked out here, on the UI thread; the read runs on the viewer's, with a reader of its own.
                 HitPlace place = PlaceOf(sibling);
                 return new Rendering.NearbyDictionary(sibling.Name, sibling.Size,
                     () => RunReader([place], game, folder, (reader, records) => new[] { reader.ReadEntryBytes(records[0]) })[0],
-                    place.InArchive ? Rendering.NearbyDictionary.KeyFor(place.RootFull, place.FromRoot) : Rendering.NearbyDictionary.KeyFor(place.LooseFull, ""));
+                    place.InArchive ? Rendering.NearbyDictionary.KeyFor(place.RootFull, place.FromRoot) : Rendering.NearbyDictionary.KeyFor(place.LooseFull, "")) { Where = () => place.FullPath };
             })],
             SaveTarget = SaveTargetOf(file.Source, file.Target, name),
         }, Provider.Game, game is not null && folder is null ? hit.Path : null);

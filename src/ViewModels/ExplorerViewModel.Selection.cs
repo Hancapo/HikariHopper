@@ -550,12 +550,17 @@ public sealed partial class ExplorerViewModel
         return true;
     }
 
-    private ModelFile ModelFileOf(EntryRecord entry, byte[] data) => WithGameInputs(new ModelFile(entry.Name, data)
+    private ModelFile ModelFileOf(EntryRecord entry, byte[] data)
     {
-        Source = new(Provider.Game, entry.ArchiveItem?.Node.Root.SourcePath),
-        Dictionaries = DictionariesBeside(entry),
-        Nearby = NearbyDictionaries(entry),
-    }, Provider.Game, GamePathOf(entry));
+        var (dictionaries, paths) = DictionariesBeside(entry);
+        return WithGameInputs(new ModelFile(entry.Name, data)
+        {
+            Source = new(Provider.Game, entry.ArchiveItem?.Node.Root.SourcePath),
+            Dictionaries = dictionaries,
+            DictionaryPaths = paths,
+            Nearby = NearbyDictionaries(entry),
+        }, Provider.Game, GamePathOf(entry));
+    }
 
     /// <summary>
     /// Reads a dictionary of animation clips and hands it to its page, with the objects it animates: those whose models
@@ -655,9 +660,10 @@ public sealed partial class ExplorerViewModel
     /// (<see cref="ModelFile.DictionaryNames"/>), in that order; none for other files, and those that can't be read
     /// are left out.
     /// </summary>
-    private IReadOnlyList<byte[]> DictionariesBeside(EntryRecord entry)
+    private (IReadOnlyList<byte[]> Data, IReadOnlyList<string> Paths) DictionariesBeside(EntryRecord entry)
     {
         var found = new List<byte[]>();
+        var paths = new List<string>();
         List<EntryRecord> folder = FolderRecords();
         foreach (string wanted in ModelFile.DictionaryNames(entry.Name))
         {
@@ -667,12 +673,13 @@ public sealed partial class ExplorerViewModel
             try
             {
                 found.Add(Provider.ReadEntryBytes(sibling));
+                paths.Add(PathOf(sibling.Name));
             }
             catch (Exception error) when (OperationErrors.IsExpected(error))
             {
             }
         }
-        return found;
+        return (found, paths);
     }
 
     /// <summary>
@@ -690,8 +697,9 @@ public sealed partial class ExplorerViewModel
         RpfProvider provider = Provider;
         return [.. FolderRecords()
             .Where(sibling => !sibling.IsDirectory && Textures.TextureDictionaryFormat.IsDictionary(sibling.Name) && !named.Contains(sibling.Name))
-            .Select(sibling => new Rendering.NearbyDictionary(sibling.Name, sibling.Size,
-                () => Dispatcher.UIThread.CheckAccess() ? provider.ReadEntryBytes(sibling) : Dispatcher.UIThread.Invoke(() => provider.ReadEntryBytes(sibling))))];
+            .Select(sibling => (sibling, Path: PathOf(sibling.Name)))
+            .Select(each => new Rendering.NearbyDictionary(each.sibling.Name, each.sibling.Size,
+                () => Dispatcher.UIThread.CheckAccess() ? provider.ReadEntryBytes(each.sibling) : Dispatcher.UIThread.Invoke(() => provider.ReadEntryBytes(each.sibling))) { Where = () => each.Path })];
     }
 
     /// <summary>

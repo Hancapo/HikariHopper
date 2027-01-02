@@ -136,6 +136,30 @@ public sealed partial class TextureViewerViewModel
         SetTextureSelection(rows, current);
     }
 
+    // The texture to pick once the dictionary being read is.
+    private string wantedName = "";
+
+    /// <summary>Picks the texture of a name, once the dictionary is read; nothing for one it hasn't got.</summary>
+    internal void SelectNamed(string name)
+    {
+        if (name.Length == 0)
+            return;
+        if (loading)
+        {
+            wantedName = name;
+            return;
+        }
+        if (IndexOf(name) is not (var row and >= 0))
+            return;
+        // Not left out by what's being looked for.
+        if (ResultIndex(row) < 0)
+        {
+            ApplyFilters(default);
+            TextureSearch = "";
+        }
+        SelectTexture(row);
+    }
+
     private int FirstVisible(SortedSet<int> rows) => resultRows is null ? rows.Min : resultRows.First(rows.Contains);
 
     /// <summary>Right-click: keeps a selection that already contains <paramref name="row"/>, making it current.</summary>

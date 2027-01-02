@@ -115,6 +115,15 @@ internal sealed class PartsPanel : UserControl
     /// <summary>The menu's Shader values… was picked.</summary>
     internal event Action? ShaderValuesRequested;
 
+    /// <summary>
+    /// The textures the material picked is drawn with, each with what for; none for anything but one material, and null
+    /// where they aren't known (a collision, a game whose materials don't say). <see cref="TextureRequested"/> opens one.
+    /// </summary>
+    internal Func<IReadOnlyList<(string Name, string Roles)>?>? MaterialTextures { get; set; }
+
+    /// <summary>A texture was picked from the menu, by its name.</summary>
+    internal event Action<string>? TextureRequested;
+
     /// <summary>Closes the shader parameters card if it is open, and says whether it was: Escape closes it first.</summary>
     internal Func<bool>? CloseShaderValues { get; set; }
 
@@ -895,11 +904,18 @@ internal sealed class PartsPanel : UserControl
         var items = new MenuRows(200);
         // First, the shader values of the one geometry picked; there but off for anything else picked, and for a shader
         // with none to edit.
-        if (ShaderValues?.Invoke() is { } canShow)
-        {
-            items.Item("palette", "Shader parameters…", () => ShaderValuesRequested?.Invoke(), "M", canShow);
+        bool? canShow = ShaderValues?.Invoke();
+        IReadOnlyList<(string Name, string Roles)>? textures = MaterialTextures?.Invoke();
+        if (canShow is { } can)
+            items.Item("palette", "Shader parameters…", () => ShaderValuesRequested?.Invoke(), "M", can);
+        if (textures is not null)
+            items.Submenu("image", "Open texture", names =>
+            {
+                foreach ((string name, string roles) in textures)
+                    names.Item("image", name, () => TextureRequested?.Invoke(name), roles);
+            }, textures.Count > 0, 240);
+        if (canShow is not null || textures is not null)
             items.Separator();
-        }
         items.Item("eye", "Show only", () => ShowOnly(nodes), "Alt+click");
         if (allShown)
             items.Item("eye-off", "Hide", () => SetShown(nodes, false), "Del");

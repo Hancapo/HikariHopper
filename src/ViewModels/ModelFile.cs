@@ -17,6 +17,9 @@ public sealed record ModelFile(string Name, byte[] Data)
     /// <summary>The .ytd files named for a drawable (<see cref="DictionaryNames"/>), read, in that order.</summary>
     public IReadOnlyList<byte[]> Dictionaries { get; init; } = [];
 
+    /// <summary>Where each of <see cref="Dictionaries"/> is, RPFs as folders.</summary>
+    public IReadOnlyList<string> DictionaryPaths { get; init; } = [];
+
     /// <summary>
     /// The game's dictionaries for a drawable, as the game finds them: those its archetypes name and their parents
     /// (gtxd), searched after <see cref="Dictionaries"/> and before <see cref="Nearby"/>. Null outside a game; until the

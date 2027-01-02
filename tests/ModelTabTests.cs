@@ -342,4 +342,73 @@ public sealed class ModelTabTests : ExplorerTestBase
     }
 
     private static void Raise(ViewportHost view, string key) => view.ForwardKey(key);
+
+    [AvaloniaFact]
+    public void A_texture_of_the_material_picked_opens_in_the_dictionary_it_is_found_in()
+    {
+        Open("z.ydr");
+        File.WriteAllBytes(Path.Combine(Work, "a.ydr"), TestDrawables.Triangle(diffuseName: "wood"));
+        File.WriteAllBytes(Path.Combine(Work, "lost.ydr"), TestDrawables.Triangle(diffuseName: "gone"));
+        File.WriteAllBytes(Path.Combine(Work, "b.ytd"), Kit.Bytes(Kit.Dictionary("paint")));
+        File.WriteAllBytes(Path.Combine(Work, "c.ytd"), Kit.Bytes(Kit.Dictionary("metal", "Wood", "glass")));
+        Active.Refresh();
+        Settle(Active);
+        ExplorerViewModel folder = Active;
+        Activate(folder, "a.ydr");
+        ExplorerViewModel model = Active;
+
+        // Nothing picked, there are none; the geometry's are in the menu, with what each is for.
+        Assert.Empty(Viewer.MaterialTextures()!);
+        Assert.True(Viewer.PickAt(new System.Numerics.Vector3(.2f, .2f, 3), -System.Numerics.Vector3.UnitZ));
+        Viewer.Parts.OpenMenu(Viewer.Parts, new Point(10, 10));
+        MenuRowItem[] Rows(DropdownWindow? of) => [.. of?.GetVisualDescendants().OfType<MenuRowItem>() ?? []];
+        TestWait.Until(() => Rows(Viewer.Parts.Menu).Length > 0, "the menu's rows");
+        Rows(Viewer.Parts.Menu).Single(row => row.Text == "Open texture").Trigger();
+        TestWait.Until(() => Rows(Viewer.Parts.Menu!.Beside).Length > 0, "the textures");
+        MenuRowItem texture = Assert.Single(Rows(Viewer.Parts.Menu!.Beside));
+        Assert.Equal(("wood", "Diffuse"), (texture.Text, texture.Shortcut));
+        texture.Trigger();
+        TestWait.Until(() => Active.IsTextureTab, "the dictionary's tab");
+        Kit.Settle(Active.TextureViewer);
+        // The model's tab stays.
+        Assert.Equal("Home a.ydr >c.ytd~", Strip());
+        Assert.Equal("Wood", Picked(Active.TextureViewer));
+
+        // Open already, it's picked there, whatever is being looked for in it.
+        Active.TextureViewer.SelectTexture(0);
+        Active.TextureViewer.TextureSearch = "glass";
+        Tabs.ActivateTab(Tabs.Tabs.IndexOf(model));
+        Loaded();
+        Finished(Viewer.OpenTexture("wood"));
+        Assert.Equal(("Home a.ydr >c.ytd~", "Wood", ""), (Strip(), Picked(Active.TextureViewer), Active.TextureViewer.TextureSearch));
+
+        // One that none has is said, and nothing opens.
+        Tabs.ActivateTab(0);
+        Activate(folder, "lost.ydr");
+        Finished(Viewer.OpenTexture("gone"));
+        Assert.Equal("No texture dictionary has gone", Viewer.StatusText.Text);
+        Assert.True(Active.IsModelTab);
+    }
+
+    [AvaloniaFact]
+    public void A_texture_the_model_carries_is_shown_among_its_own()
+    {
+        ExplorerViewModel folder = Open("z.ydr");
+        var texture = Kit.Red("own");
+        File.WriteAllBytes(Path.Combine(Work, "a.ydr"), TestDrawables.Triangle(diffuse: texture));
+        folder.Refresh();
+        Settle(folder);
+        Activate(folder, "a.ydr");
+        Finished(Viewer.OpenTexture("own"));
+        Assert.True(Active.IsModelTab);
+        Assert.Equal((DetailsTab.Textures, "own"), (Viewer.Details.Tab, Picked(Viewer.Textures)));
+    }
+
+    private static string Picked(TextureViewerViewModel textures) => textures.TexturesModel[textures.SelectedIndex].Name;
+
+    private static void Finished(Task task)
+    {
+        TestWait.Until(() => task.IsCompleted, "it done");
+        task.GetAwaiter().GetResult();
+    }
 }

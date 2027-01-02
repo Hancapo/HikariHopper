@@ -61,7 +61,7 @@ internal static class GtaModelInputs
     private static HikariHopper.Rendering.NearbyDictionary GameFileDictionary(LoadedGame game, GameDictionary dictionary) =>
         new(Path.GetFileName(dictionary.Path), dictionary.Size, () => GameFiles.Read(game, dictionary.Path),
             HikariHopper.Rendering.NearbyDictionary.KeyForGameFile(game.Root, dictionary.Path))
-        { OwnHighDefinition = dictionary.OwnHighDefinition };
+        { OwnHighDefinition = dictionary.OwnHighDefinition, Where = () => Path.Combine([game.Root, .. dictionary.Path.Split('/')]) };
 
     /// <summary>How many of the dictionaries holding a texture of a name are tried for it, nearest first.</summary>
     internal const int HoldersTried = 4;

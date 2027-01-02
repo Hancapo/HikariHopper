@@ -54,6 +54,39 @@ public partial class ModelViewer
         };
     }
 
+    /// <summary>The textures the one material picked names, each with what it's for; none for several, null where they aren't known.</summary>
+    internal IReadOnlyList<(string Name, string Roles)>? MaterialTextures()
+    {
+        if (fileTab is null || surfaces is not { TexturesNamed: { } named } scene)
+            return null;
+        return Parts.Selection.SelectMany(node => node.Parts).Select(part => scene.Parts[part].Material).Distinct().ToArray() is not [int material] ? []
+            : [.. named(material).Where(texture => texture.Name.Length > 0).GroupBy(texture => texture.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(uses => (uses.Key, string.Join(", ", uses.Select(use => use.Role).Distinct())))];
+    }
+
+    /// <summary>
+    /// Shows a texture the model names where it's kept: among its own, in their tab, or picked in the texture dictionary
+    /// it's found in, which opens in a tab of its own.
+    /// </summary>
+    internal async Task OpenTexture(string name)
+    {
+        if (Textures.IndexOf(name) is var row and >= 0 && OpenTextures())
+        {
+            Textures.SelectTexture(row);
+            return;
+        }
+        if (fileTab is not { } own)
+            return;
+        Say($"Looking for {name}…");
+        IReadOnlyList<NearbyDictionary> game = gameDictionaries;
+        IReadOnlyList<string> project = own.ProjectDictionaries;
+        ModelFile model = file;
+        string? dictionary = await Task.Run(() => TextureFinder.Find(model, game, name, project));
+        if (closed)
+            return;
+        Say(dictionary is null ? $"No texture dictionary has {name}" : own.OpenTexture(dictionary, name) ?? Location);
+    }
+
     // The drawable was read for the first time: its textures are listed, to change where they can go back into it.
     private void ListTextures(DrawableScene scene)
     {

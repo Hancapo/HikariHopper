@@ -159,6 +159,25 @@ public sealed class GameTextureDirectoryTests : IDisposable
     }
 
     [Fact]
+    public void The_dictionary_a_texture_is_from_is_found_in_the_order_the_viewer_looks()
+    {
+        NearbyDictionary At(string name, params string[] textures) => Dictionary(name, [], textures) with { Where = () => name };
+        string loose = Path.Combine(Directory.CreateDirectory(Path.Combine(scratch, "project")).FullName, "mine.ytd");
+        File.WriteAllBytes(loose, Ytd(0, "mine", "wall"));
+        NearbyDictionary[] game = [At("high.ytd", "wall") with { OwnHighDefinition = true }, At("parent.ytd", "wall", "door", "floor")];
+        var model = new HikariHopper.ViewModels.ModelFile("house.ydr", [])
+        {
+            Dictionaries = [[1, 2, 3], Ytd(0, "wall", "door")],
+            DictionaryPaths = ["damaged.ytd", "house.ytd"],
+            GameHolding = name => name == "roof" ? [At("roofs.ytd", "roof")] : [],
+            Nearby = [At("beside.ytd", "roof", "fence")],
+        };
+        string? Find(string texture) => HikariHopper.ViewModels.TextureFinder.Find(model, game, texture, [loose]);
+        Assert.Equal(["high.ytd", "house.ytd", "parent.ytd", "roofs.ytd", "beside.ytd", loose, null],
+            new[] { "Wall", "DOOR", "floor", "roof", "fence", "mine", "none" }.Select(Find));
+    }
+
+    [Fact]
     public void A_missing_texture_is_looked_for_where_the_directory_says_and_beside_the_model_only_when_it_cant_say()
     {
         var reads = new List<string>();
