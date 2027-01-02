@@ -181,7 +181,7 @@ internal sealed class PaintPanel : Border
             var count = Small(Combination is { } at ? $"{at + 1} of {paints.Combinations.Count}" : "Your own", Hikari.Theme.TextFaint);
             DockPanel.SetDock(count, Dock.Right);
             head.Children.Add(count);
-            head.Children.Add(Caps("COMBINATIONS"));
+            head.Children.Add(Heading("COMBINATIONS"));
             body.Children.Add(head);
             var tiles = new WrapPanel { ItemWidth = TileSize, ItemHeight = 30 };
             for (int i = 0; i < paints.Combinations.Count; i++)
@@ -194,7 +194,7 @@ internal sealed class PaintPanel : Border
             body.Children.Add(new RetroMenuSeparator { Margin = new Thickness(-12, 2) });
         }
         else
-            body.Children.Add(Caps("PAINT"));
+            body.Children.Add(Heading("PAINT"));
         var slots = new StackPanel { Margin = new Thickness(-10, 0) };
         for (int slot = 0; slot < VehiclePaint.Slots.Length; slot++)
             slots.Children.Add(SlotRow(slot));
@@ -309,7 +309,7 @@ internal sealed class PaintPanel : Border
             Child = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 6,
-                Children = { new LucideIcon { IconName = "chevron-left", Width = 10, Height = 10, Weight = 1.7, Stroke = Hikari.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center }, Caps(VehiclePaint.Slots[slot].ToUpperInvariant()) },
+                Children = { new LucideIcon { IconName = "chevron-left", Width = 10, Height = 10, Weight = 1.7, Stroke = Hikari.Theme.TextDim, VerticalAlignment = VerticalAlignment.Center }, Heading(VehiclePaint.Slots[slot].ToUpperInvariant()) },
             },
         };
         Avalonia.Automation.AutomationProperties.SetName(back, "Back to the slots");
@@ -418,9 +418,5 @@ internal sealed class PaintPanel : Border
         Text = text, Foreground = ink, FontSize = Hikari.Theme.SmallFontSize, FontFamily = Hikari.Theme.MonoFont, VerticalAlignment = VerticalAlignment.Center,
     };
 
-    private static TextBlock Caps(string text) => new()
-    {
-        Text = text, Foreground = Hikari.Theme.TextDim, FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, FontWeight = FontWeight.Bold,
-        LetterSpacing = 1.2, VerticalAlignment = VerticalAlignment.Center,
-    };
+    private static SectionHeading Heading(string text) => new() { Text = text, VerticalAlignment = VerticalAlignment.Center };
 }

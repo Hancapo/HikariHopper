@@ -181,15 +181,12 @@ public static class Theme
     /// <summary>A sheet that asks something or takes a few fields.</summary>
     public const double DialogWidth = 440;
 
-    /// <summary>Small-caps section headings and field labels (mono, bold, spaced 1.2).</summary>
-    public const double CapsFontSize = 9;
     public const double TabStripHeight = 36;
     public const double TabHeight = 32;        // every tab; the active one merges into the toolbar below
     public const double TabWidth = 220;
     public const double NavigationHeight = 46;
     public const double ToolbarControlHeight = 30;
     public const double PanelGutter = 8;
-    public const double HeaderHeight = 24;
     public const double ListHeaderHeight = 30;
     public const double ListInset = 6;         // rows sit this far inside the panel edge
     public const double StatusHeight = 24;

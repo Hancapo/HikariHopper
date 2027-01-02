@@ -191,8 +191,7 @@
         <DockPanel>
           <Panel DockPanel.Dock="Top" Height="{x:Static h:Theme.ListHeaderHeight}" Background="{x:Static h:Theme.ListHeaderBg}">
             <h:LucideIcon IconName="library" Width="14" Height="14" Weight="1.5" Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" />
-            <TextBlock Classes="label" Text="DICTIONARIES" Margin="33,0,36,0" FontFamily="{x:Static h:Theme.MonoFont}"
-                       FontSize="{x:Static h:Theme.SmallFontSize}" FontWeight="Bold" LetterSpacing="1.2" />
+            <h:SectionHeading Text="DICTIONARIES" Margin="33,0,36,0" VerticalAlignment="Center" />
             <h:ChromeToolButton Name="Browse" Width="24" Height="24" Margin="0,0,6,0" HorizontalAlignment="Right" Bordered="False"
                                 IconKind="plus" IconSize="14" AutomationProperties.Name="Add dictionaries" />
           </Panel>

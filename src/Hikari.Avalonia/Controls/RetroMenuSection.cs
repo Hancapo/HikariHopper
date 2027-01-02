@@ -3,7 +3,7 @@ using Avalonia.Controls;
 
 namespace Hikari;
 
-/// <summary>A non-interactive mono caps heading inside a menu (port of <c>RetroMenuSection.qml</c>).</summary>
+/// <summary>A non-interactive caps heading inside a menu (port of <c>RetroMenuSection.qml</c>).</summary>
 public class RetroMenuSection : Separator
 {
     public static readonly StyledProperty<string> TextProperty =

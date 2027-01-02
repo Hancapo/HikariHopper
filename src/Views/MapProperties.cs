@@ -57,7 +57,7 @@ internal sealed class MapProperties : InspectorSheet
         Recalculate.Click += (_, _) => Edit(values => values with { Extents = MapExtents.Measured });
         TextBlock entities = Section("ENTITIES EXTENTS");
         var measured = new Panel { Margin = new Thickness(0, 16, 0, 2), Children = { entities, Recalculate } };
-        entities.Margin = default;
+        (entities.Margin, entities.VerticalAlignment) = (default, VerticalAlignment.Center);
 
         physics = new NamesField("Physics dictionary") { HashOf = name => HashOf!(name), NameOf = hash => NameOf!(hash) };
         physics.Edited += names => Edit(values => values with { Physics = names });

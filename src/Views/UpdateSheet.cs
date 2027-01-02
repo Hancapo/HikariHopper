@@ -139,11 +139,7 @@ public sealed class UpdateSheet : ModalSheet
         DockPanel.SetDock(rule, Dock.Top);
         body.Children.Add(rule);
         var notes = new StackPanel();
-        notes.Children.Add(new TextBlock
-        {
-            Text = "WHAT'S NEW", Foreground = T.TextDim, FontFamily = T.MonoFont, FontSize = T.SmallFontSize,
-            FontWeight = FontWeight.Bold, LetterSpacing = 1.2, Margin = new Thickness(0, 0, 0, 2),
-        });
+        notes.Children.Add(new SectionHeading { Text = "WHAT'S NEW", Margin = new Thickness(0, 0, 0, 2) });
         ChangelogDialog.AddGroups(notes, next);
         var scroller = new ScrollViewer
         {
