@@ -49,6 +49,9 @@ internal sealed class DropdownWindow : Window
                 (Beside ?? this).Close();
                 e.Handled = true;
             }
+            // A submenu doesn't take the keyboard: its keys come here, once the pointer or the keyboard is in it.
+            else if (Beside is { Rows: { Current: not null } beside } && beside.HandleKey(e.Key) || Rows?.HandleKey(e.Key) == true)
+                e.Handled = true;
         };
         Closed += (_, _) => ((Panel)Content!).Children.Remove(body);
     }
@@ -135,6 +138,12 @@ internal sealed class DropdownWindow : Window
     // How long the pointer rests on a row before its submenu opens, and how long off it before it closes: long enough to
     // reach it across the rows between.
     private static readonly TimeSpan OpenAfter = TimeSpan.FromMilliseconds(225), CloseAfter = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>The rows it has, when it's a menu of them.</summary>
+    internal MenuRows? Rows => body as MenuRows;
+
+    /// <summary>The menu this is a submenu of, or itself: closing it closes both.</summary>
+    internal DropdownWindow Whole => Owner is DropdownWindow { Rows: not null } under ? under.Whole : this;
 
     /// <summary>The submenu open beside this menu.</summary>
     internal DropdownWindow? Beside { get; private set; }

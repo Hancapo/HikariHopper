@@ -199,24 +199,21 @@ public partial class TabStrip : UserControl
         tabMenu?.Close();
         if (Tabs is not { } owner || owner.Tabs.IndexOf(tab) is not (var index and >= 0))
             return;
-        var items = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = Hikari.Theme.MenuMinimumWidth };
+        var items = new MenuRows();
         void Item(string icon, string text, string shortcut, Action<int> action)
         {
-            var row = new MenuRowItem(icon, text, shortcut);
-            row.Triggered += () =>
+            items.Item(icon, text, () =>
             {
-                tabMenu?.Close();
                 if (owner.Tabs.IndexOf(tab) is var now and >= 0)
                     action(now);
-            };
-            items.Children.Add(row);
+            }, shortcut);
         }
         if (tab.IsTemporary)
             Item("pin", "Keep open", "", owner.KeepTab);
         if (!tab.IsFileTab)
             Item("copy-plus", "Duplicate tab", "", owner.DuplicateTab);
         if (items.Children.Count > 0)
-            items.Children.Add(new RetroMenuSeparator());
+            items.Separator();
         // Ctrl+W closes the tab shown, so it is said on that one's.
         Item("x", "Close tab", tab.TabActive ? "Ctrl+W" : "", owner.CloseTab);
         if (owner.Tabs.Count > 1)
@@ -225,7 +222,7 @@ public partial class TabStrip : UserControl
             Item("arrow-right-to-line", "Close tabs to the right", "", owner.CloseTabsToTheRight);
         if (owner.CanReopenClosedTab)
         {
-            items.Children.Add(new RetroMenuSeparator());
+            items.Separator();
             Item("rotate-ccw", "Reopen closed tab", "Ctrl+Shift+T", _ => owner.ReopenClosedTab());
         }
         tabMenu = DropdownWindow.OpenAt(anchor, at, items);

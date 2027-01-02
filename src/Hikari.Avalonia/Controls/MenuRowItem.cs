@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -6,21 +7,24 @@ using Avalonia.Media;
 
 namespace Hikari;
 
-/// <summary>A row of the panel's menu, laid out as the app's menu items: an icon cell, the label, its key in faint mono.</summary>
+/// <summary>
+/// A row of a menu in a window of its own (<see cref="MenuRows"/>), laid out as <see cref="RetroMenuItem"/>: an icon cell, the
+/// label, its key in faint mono. Alone, it's what an empty list or the foot of one offers.
+/// </summary>
 internal sealed class MenuRowItem : Border
 {
     private readonly LucideIcon icon;
     private readonly TextBlock label;
     private readonly TextBlock key;
     private readonly IBrush? ink;
-    private bool open;
 
     /// <param name="ink">Its icon's own colour, a kind of file's; the menu's for none.</param>
     /// <param name="opens">Whether it opens a submenu (<see cref="DropdownWindow.Cascade"/>), which a chevron says.</param>
     public MenuRowItem(string iconName, string text, string shortcut, bool opens = false, IBrush? ink = null)
     {
         this.ink = ink;
-        Text = text;
+        (Text, Opens) = (text, opens);
+        AutomationProperties.SetName(this, text);
         Height = Hikari.Theme.MenuItemHeight;
         CornerRadius = Hikari.Theme.InnerCorner;
         Background = Brushes.Transparent;
@@ -33,9 +37,9 @@ internal sealed class MenuRowItem : Border
         if (opens)
             ((Panel)Child).Children.Add(new ChromeIcon { Kind = "chevron", Thickness = 1.5, Width = 12, Height = 12, Margin = new Thickness(0, 0, 8, 0), Stroke = Hikari.Theme.TextDim,
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
-        Paint(false);
-        PointerEntered += (_, _) => Paint(IsEnabled);
-        PointerExited += (_, _) => Paint(open);
+        Paint();
+        PointerEntered += (_, _) => Highlighted = IsEnabled;
+        PointerExited += (_, _) => Highlighted = false;
         PointerReleased += (_, e) =>
         {
             if (IsEnabled && e.InitialPressMouseButton == MouseButton.Left)
@@ -55,9 +59,27 @@ internal sealed class MenuRowItem : Border
     /// <summary>Whether its submenu is open, which keeps it lit.</summary>
     internal bool Open
     {
-        get => open;
-        set => Paint((open = value) || IsPointerOver);
+        get;
+        set
+        {
+            field = value;
+            Paint();
+        }
     }
+
+    /// <summary>Whether the pointer or the keyboard is on it.</summary>
+    internal bool Highlighted
+    {
+        get;
+        set
+        {
+            field = value;
+            Paint();
+        }
+    }
+
+    /// <summary>Whether it opens a submenu.</summary>
+    internal bool Opens { get; }
 
     /// <summary>The item's label.</summary>
     public string Text { get; }
@@ -74,8 +96,9 @@ internal sealed class MenuRowItem : Border
             Triggered?.Invoke();
     }
 
-    private void Paint(bool highlighted)
+    private void Paint()
     {
+        bool highlighted = Open || Highlighted;
         Background = highlighted ? Hikari.Theme.HoverChrome : Brushes.Transparent;
         icon.Stroke = ink ?? (highlighted ? Hikari.Theme.Text : Hikari.Theme.TextDim);
         label.Foreground = highlighted ? Hikari.Theme.Text : Hikari.Theme.TextRow;

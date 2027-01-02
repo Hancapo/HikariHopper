@@ -476,8 +476,8 @@ internal sealed partial class WorldView
             return;
         OpenMenu(MapsPanel, at, Path.GetFileName(file.Path), MapsPanel.PlaceIn(project, file), items =>
         {
-            items.Item("arrow-right-to-line", "Open", () => OpenProjectFile(file), MapsPanel.CanOpen(file));
-            items.Item("external-link", "Show in Explorer", () => Reveal(file.Path, select: true), !project.IsElsewhere(file.Path));
+            items.Item("arrow-right-to-line", "Open", () => OpenProjectFile(file), enabled: MapsPanel.CanOpen(file));
+            items.Item("external-link", "Show in Explorer", () => Reveal(file.Path, select: true), enabled: !project.IsElsewhere(file.Path));
             items.Item("copy", "Copy path", () => model.CopyWorldText(file.Path, "path"));
             if (file.Outside)
             {

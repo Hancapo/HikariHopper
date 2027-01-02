@@ -794,45 +794,40 @@ internal sealed class MapsPanel : Border
             return;
         }
         Project? project = all.Project;
-        var rows = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = 210 };
+        var rows = new MenuRows(210);
         if (project is not null)
-        {
-            rows.Children.Add(WorldView.MenuHeader(project.Name, ViewModels.MapSaving.Shorten(project.Folder, 40)));
-            rows.Children.Add(new RetroMenuSeparator());
-        }
-        if (project is null)
+            rows.Heading(project.Name, ViewModels.MapSaving.Shorten(project.Folder, 40));
+        else
         {
             Projects();
-            rows.Children.Add(new RetroMenuSeparator());
+            rows.Separator();
         }
-        Submenu("plus", "New file", () =>
+        rows.Submenu("plus", "New file", kinds =>
         {
-            var kinds = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = 210 };
-            Row(IconOf(ProjectFileKind.Map), "Map Data", NewMap, all.Edition.Game.Module.MapFormat(all.Edition)?.Extension ?? "", into: kinds, ink: InkOf(ProjectFileKind.Map));
+            kinds.Item(IconOf(ProjectFileKind.Map), "Map Data", NewMap, all.Edition.Game.Module.MapFormat(all.Edition)?.Extension ?? "", ink: InkOf(ProjectFileKind.Map));
             // There's no editor of them yet.
-            Row(IconOf(ProjectFileKind.Archetypes), "Archetype Definition", () => { }, ".ytyp", can: false, into: kinds, ink: InkOf(ProjectFileKind.Archetypes));
-            return kinds;
-        });
+            kinds.Item(IconOf(ProjectFileKind.Archetypes), "Archetype Definition", () => { }, ".ytyp", enabled: false, InkOf(ProjectFileKind.Archetypes));
+        }, least: 210);
         if (project is null)
-            Row("folder", "Open files…", () => OpenRequested?.Invoke());
+            rows.Item("folder", "Open files…", () => OpenRequested?.Invoke());
         else
         {
-            Row("link", "Add files…", () => AddFilesRequested?.Invoke());
-            Row("external-link", "Show in Explorer", () => RevealRequested?.Invoke(project.Folder));
+            rows.Item("link", "Add files…", () => AddFilesRequested?.Invoke());
+            rows.Item("external-link", "Show in Explorer", () => RevealRequested?.Invoke(project.Folder));
         }
-        rows.Children.Add(new RetroMenuSeparator());
-        Row("save", "Save all", () => _ = SaveMapsDialog.Save(this, all, direct: true), all.Unsaved > 0 ? $"{all.Unsaved} changed" : "", all.Unsaved > 0);
-        Row("folder-output", "Save to folder…", () => _ = SaveMapsDialog.Save(this, all, direct: false), "", all.Unsaved > 0);
+        rows.Separator();
+        rows.Item("save", "Save all", () => _ = SaveMapsDialog.Save(this, all, direct: true), all.Unsaved > 0 ? $"{all.Unsaved} changed" : "", all.Unsaved > 0);
+        rows.Item("folder-output", "Save to folder…", () => _ = SaveMapsDialog.Save(this, all, direct: false), enabled: all.Unsaved > 0);
         if (project is null)
-            Row("copy-x", "Close all", () => CloseAllRequested?.Invoke(), can: Closable.Count > 0);
+            rows.Item("copy-x", "Close all", () => CloseAllRequested?.Invoke(), enabled: Closable.Count > 0);
         else
         {
-            rows.Children.Add(new RetroMenuSeparator());
-            Row("settings", "Project settings…", () => SettingsRequested?.Invoke());
+            rows.Separator();
+            rows.Item("settings", "Project settings…", () => SettingsRequested?.Invoke());
             if (Closable.Count > 0)
-                Row("copy-x", "Close files outside the project", () => CloseAllRequested?.Invoke());
-            Row("x", "Close project", () => CloseProjectRequested?.Invoke());
-            rows.Children.Add(new RetroMenuSeparator());
+                rows.Item("copy-x", "Close files outside the project", () => CloseAllRequested?.Invoke());
+            rows.Item("x", "Close project", () => CloseProjectRequested?.Invoke());
+            rows.Separator();
             Projects();
         }
         ProjectMenu = DropdownWindow.OpenUnder(ProjectButton, rows, 4, left: true);
@@ -841,36 +836,16 @@ internal sealed class MapsPanel : Border
 
         void Projects()
         {
-            Row("package", "New project…", () => NewProjectRequested?.Invoke());
-            Row("folder-open", "Open project…", () => ProjectRequested?.Invoke(null));
+            rows.Item("package", "New project…", () => NewProjectRequested?.Invoke());
+            rows.Item("folder-open", "Open project…", () => ProjectRequested?.Invoke(null));
             string[] recent = [.. WorldToolSettings.Projects(all.Edition.Id).Where(folder => !string.Equals(folder, project?.Folder, StringComparison.OrdinalIgnoreCase))];
-            Submenu("clock", "Open recent", () =>
+            rows.Submenu("clock", "Open recent", submenu =>
             {
-                var submenu = new StackPanel { Margin = Hikari.Theme.MenuInset, MinWidth = 180 };
                 // Where one is, only beside another of its name: a tooltip would be cut off at the menu's edge.
                 foreach (string folder in recent)
-                    Row("package", Project.NameOf(folder), () => ProjectRequested?.Invoke(folder), recent.Count(other => Project.NameOf(other) == Project.NameOf(folder)) > 1
-                        ? ViewModels.MapSaving.Shorten(folder, 40) : "", into: submenu);
-                return submenu;
-            }, can: recent.Length > 0);
-        }
-
-        void Submenu(string icon, string text, Func<Control> body, bool can = true)
-        {
-            var row = new MenuRowItem(icon, text, "", opens: true) { IsEnabled = can };
-            rows.Children.Add(row);
-            DropdownWindow.Cascade(rows, row, body);
-        }
-
-        void Row(string icon, string text, Action action, string note = "", bool can = true, StackPanel? into = null, IBrush? ink = null)
-        {
-            var row = new MenuRowItem(icon, text, note, ink: ink) { IsEnabled = can };
-            row.Triggered += () =>
-            {
-                ProjectMenu?.Close();
-                action();
-            };
-            (into ?? rows).Children.Add(row);
+                    submenu.Item("package", Project.NameOf(folder), () => ProjectRequested?.Invoke(folder), recent.Count(other => Project.NameOf(other) == Project.NameOf(folder)) > 1
+                        ? ViewModels.MapSaving.Shorten(folder, 40) : "");
+            }, recent.Length > 0, 180);
         }
     }
 

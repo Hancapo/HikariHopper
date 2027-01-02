@@ -46,7 +46,7 @@ A Windows desktop tool for modders, in C# with Avalonia. It should feel like a n
 | One of more | `FlatComboBox`, or `PickerField` over a 3D view; `ChoiceWell` when a dialog is for that |
 | A number | `ScrubField`, or `WholeNumberField` for whole ones |
 | Text | `FlatTextField`, or `KeptTextField` when it's checked and kept with Enter |
-| A menu | `RetroMenu` |
+| A menu | `RetroMenu`, or `MenuRows` in a `DropdownWindow` over a 3D view |
 | An icon | `LucideIcon`, by name |
 
 All of it is in one namespace: `using Hikari;` in C#, `xmlns:h="using:Hikari"` in XAML. In C#, write `Hikari.Theme` in full: `Theme` alone is a property every control has.

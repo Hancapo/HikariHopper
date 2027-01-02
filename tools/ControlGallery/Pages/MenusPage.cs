@@ -20,7 +20,7 @@ internal static class MenusPage
             Row("Alone and under a title", "", Frame(0), Frame(48))),
         new([typeof(ViewerMenuRow), typeof(MenuBar)], "A menu bar whose menus are windows of their own, over a 3D view. MenuBar is what it does with the pointer and the keys: with one menu open, pointing at another title or pressing Left and Right moves to it.",
             Wide(Menus())),
-        new([typeof(MenuRowItem)], "A row of a menu that opens in a window of its own (DropdownWindow), as one for a list's rows does.",
+        new([typeof(MenuRows), typeof(MenuRowItem)], "The same menu in a window of its own, for over a 3D view: what it's for, its rows, and submenus beside them.",
             Row("OpenAt and Cascade", "With a submenu beside it", Opener("Open menu of rows", button => DropdownWindow.OpenAt(button, new Point(0, button.Bounds.Height + 4), Rows())))),
         new([typeof(DropdownWindow)], "A window that holds a menu or a panel and closes once something else is clicked. It keeps itself on the screen.",
             Row("OpenUnder", "", Opener("Open panel", button => DropdownWindow.OpenUnder(button, Panel(), 4))),
@@ -74,23 +74,21 @@ internal static class MenusPage
             ("View", [Item("Frame the model", "F"), Item("Skeleton", "B")]));
     }
 
-    private static StackPanel Rows()
+    private static MenuRows Rows()
     {
-        static MenuRowItem Item(string icon, string text, string keys = "", Avalonia.Media.IBrush? ink = null)
+        var rows = new MenuRows();
+        rows.Heading("prop_bench_01a", "v_props.ymap");
+        rows.Item("copy", "Copy name", Said("Copy name"), "Ctrl+C");
+        rows.Submenu("package", "Add", kinds =>
         {
-            var item = new MenuRowItem(icon, text, keys, ink: ink);
-            item.Triggered += () =>
-            {
-                Events.Say($"MenuRowItem.Triggered  {text}");
-                (TopLevel.GetTopLevel(item) as Window)?.Close();
-            };
-            return item;
-        }
-        MenuRowItem off = Item("trash-2", "Delete", "Del"), more = new("package", "Add", "", opens: true);
-        off.IsEnabled = false;
-        var rows = new StackPanel { Width = T.MenuWidth, Margin = T.MenuInset, Children = { Item("copy", "Copy name", "Ctrl+C"), more, off } };
-        DropdownWindow.Cascade(rows, more, () => new StackPanel { Width = 160, Margin = T.MenuInset, Children = { Item("box", "Model", ink: T.InkModel), Item("image", "Textures", ink: T.InkTextures) } });
+            kinds.Item("box", "Model", Said("Model"), ink: T.InkModel);
+            kinds.Item("image", "Textures", Said("Textures"), ink: T.InkTextures);
+        });
+        rows.Separator();
+        rows.Item("trash-2", "Delete", Said("Delete"), "Del", enabled: false);
         return rows;
+
+        static Action Said(string text) => () => Events.Say($"MenuRows.Item  {text}");
     }
 
     private static StackPanel Panel() => new()
