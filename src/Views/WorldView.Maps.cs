@@ -84,6 +84,13 @@ internal sealed partial class WorldView
         MapsPanel.PartDeleteRequested += Delete;
         MapsPanel.PartMenuRequested += (line, at) => OpenMenu(MapsPanel, at, maps?.NameOf(line.Part) ?? "", $"in {line.Map.Name}", items =>
         {
+            // What a batch is made of.
+            if (line.Part.Content is MapContent.GrassBatches or MapContent.PropBatches && bridge is { } model)
+            {
+                WorldFile? file = streamed?.FindObject(line.Part.Named(line.Part.Values)) is { } item ? ModelOf(item) : null;
+                items.Item("box", "Open model", () => OpenModel(model, file!), enabled: file is not null);
+                items.Separator();
+            }
             items.Item("focus", "Go to it", FrameMap);
             items.Item("trash-2", "Delete", () => Delete(line.Map, line.Part));
         });
@@ -749,15 +756,22 @@ internal sealed partial class WorldView
 
     private void OpenMapMenu(MapLine line, Point at)
     {
-        if (maps is not { } all)
+        if (maps is not { } all || bridge is not { } model)
             return;
         EditedMap map = line.Map;
         if (line.Object is { } placed)
         {
             IReadOnlyList<PlacedObject> objects = MapsPanel.Chosen.Count > 1 ? MapsPanel.Chosen : [placed];
             int among = objects.Select(each => each.Map).Distinct().Count();
+            WorldFile? file = objects.Count == 1 ? ModelOf(placed.Item) : null;
             OpenMenu(MapsPanel, at, objects.Count > 1 ? $"{objects.Count:N0} objects" : placed.Item.Name, among > 1 ? $"in {among} maps" : $"in {map.Name}", items =>
             {
+                // As the world's menu of it has them.
+                if (objects.Count == 1)
+                {
+                    items.Item("box", "Open model", () => OpenModel(model, file!), enabled: file is not null);
+                    items.Separator();
+                }
                 items.Item("focus", objects.Count > 1 ? "Go to them" : "Go to it", () =>
                 {
                     Select(objects);
@@ -765,6 +779,18 @@ internal sealed partial class WorldView
                 });
                 items.Item("hh-duplicate", "Duplicate", () => Duplicate([.. objects.Select(PickOf)]));
                 items.Item("trash-2", "Delete", () => Delete(objects));
+                items.Separator();
+                if (objects.Count > 1)
+                {
+                    items.Item("copy", "Copy names", () => model.CopyWorldText(string.Join(Environment.NewLine, objects.Select(each => each.Item.Name)), "names"));
+                    return;
+                }
+                items.Submenu("copy", "Copy", copies =>
+                {
+                    copies.Item("copy", "Name", () => model.CopyWorldText(placed.Item.Name, "name"));
+                    copies.Item("copy", "Coordinates", () => model.CopyWorldText(new WorldPlacement("", "", null, null, placed.Transform.Translation).Coordinates, "coordinates"));
+                });
+                AddShowModel(items, model, file);
             });
             return;
         }

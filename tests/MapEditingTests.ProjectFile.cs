@@ -216,6 +216,43 @@ public sealed partial class MapEditingTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void The_model_of_an_object_in_a_map_opens_from_the_panel()
+    {
+        var (window, tab, world) = Open(root => GameWorldOf(root, GameTarget.Legacy));
+        MapEdits maps = tab.Maps!;
+        string mod = Directory.CreateDirectory(Path.Combine(tab.Provider.GamePath, "..", "jetty")).FullName;
+        FileOf(mod, "jetty.ymap", MapOf(1, 2));
+        string bench = FileOf(mod, "bench.ydr", TestDrawables.Triangle());
+        ((Wall)tab.WorldIndex!).Files[Bench.Asset.Hash] = new WorldFile(bench, new FileInfo(bench).Length) { Loose = true };
+        Assert.True(Finished(world.OpenProject(mod)));
+        TestWait.Until(() => maps.Maps.Count == 1, "its map");
+        PlacedObject[] objects = [.. maps.Maps[0].Objects];
+        Hikari.MenuRowItem[] Rows(PlacedObject of)
+        {
+            world.MapsPanel.OpenMenu(new MapLine(of.Map!, of), new Avalonia.Point(20, 20));
+            Hikari.MenuRowItem[] rows = [];
+            TestWait.Until(() => (rows = [.. world.Menu!.GetVisualDescendants().OfType<Hikari.MenuRowItem>()]).Length > 0, "the menu's rows");
+            return rows;
+        }
+
+        // Several have no one model.
+        world.MapsPanel.Show(objects);
+        Assert.Equal(["Go to them", "Duplicate", "Delete", "Copy names"], Rows(objects[0]).Select(row => row.Text));
+        world.MapsPanel.Show([objects[0]]);
+        Hikari.MenuRowItem[] one = Rows(objects[0]);
+        Assert.Equal(["Open model", "Go to it", "Duplicate", "Delete", "Copy", "Show model in Explorer"], one.Select(row => row.Text));
+        one[0].Trigger();
+        TestWait.Until(() => session.Tabs.Tabs.Count == 2, "the model's tab");
+        Assert.Equal((Path.GetFullPath(bench), true), (Path.GetFullPath(session.Tabs.ActiveBridge.FilePath), session.Tabs.ActiveBridge.IsModelTab));
+        // One with no model to be found says so.
+        session.Tabs.ActivateTab(0);
+        ((Wall)tab.WorldIndex!).Files.Clear();
+        TestWait.Pump(50);
+        Assert.False(Rows(objects[0])[0].IsEnabled);
+        window.Close();
+    }
+
     private static bool Finished(Task<bool> task)
     {
         TestWait.Until(() => task.IsCompleted, "it done");
