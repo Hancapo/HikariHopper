@@ -176,6 +176,46 @@ public sealed partial class MapEditingTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void The_projects_row_has_a_menu_of_its_own()
+    {
+        var (window, tab, world) = Open(root => GameWorldOf(root, GameTarget.Legacy));
+        MapEdits maps = tab.Maps!;
+        string mod = Directory.CreateDirectory(Path.Combine(tab.Provider.GamePath, "..", "dock")).FullName;
+        FileOf(mod, "dock.ymap", MapOf(1, 2));
+        FileOf(mod, "signs.ytd");
+        string stray = Path.GetFullPath(FileOf(Path.Combine(mod, "..", "loose"), "stray.ymap", MapOf(3)));
+        Assert.True(Finished(world.OpenProject(mod)));
+        TestWait.Until(() => maps.Maps.Count == 1, "its map");
+        EditedMap own = maps.Maps[0], other = world.OpenMapFile(stray)!;
+        Hikari.MenuRowItem[] Rows(Project? of)
+        {
+            world.MapsPanel.OpenMenu(new RootLine(of), new Avalonia.Point(20, 20));
+            Hikari.MenuRowItem[] rows = [];
+            TestWait.Until(() => (rows = [.. world.Menu!.GetVisualDescendants().OfType<Hikari.MenuRowItem>()]).Length > 0, "the menu's rows");
+            return rows;
+        }
+        Hikari.MenuRowItem Row(Project? of, string text) => Rows(of).Single(row => row.Text == text);
+
+        Assert.Equal(["Go to it", "Hide maps", "New file", "Add files…", "Save all", "Save to folder…", "Show in Explorer", "Copy path", "Collapse all", "Project settings…", "Close project"],
+            Rows(maps.Project).Select(row => row.Text));
+        // Its maps hidden and shown together, and not the others; and the other way round.
+        Row(maps.Project, "Hide maps").Trigger();
+        Assert.Equal((true, false), (own.Hidden, other.Hidden));
+        Row(maps.Project, "Show maps").Trigger();
+        Row(null, "Hide maps").Trigger();
+        Assert.Equal((false, true), (own.Hidden, other.Hidden));
+        // Folded, only the headings are left.
+        world.MapsPanel.Click(world.MapsPanel.Lines.First(line => line.Map == own), chevron: true, twice: false);
+        Row(maps.Project, "Collapse all").Trigger();
+        Assert.Equal(["dock", "Map Data 1", "Texture Dictionaries 1", "Outside", "stray"], Read(world));
+        Row(null, "Close all").Trigger();
+        TestWait.Until(() => maps.Maps.Count == 1, "the other closed");
+        Row(maps.Project, "Close project").Trigger();
+        TestWait.Until(() => maps.Project is null, "the project closed");
+        window.Close();
+    }
+
     private static bool Finished(Task<bool> task)
     {
         TestWait.Until(() => task.IsCompleted, "it done");

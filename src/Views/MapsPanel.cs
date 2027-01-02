@@ -223,6 +223,9 @@ internal sealed class MapsPanel : Border
     /// <summary>Asks for a file's menu at a point of the panel.</summary>
     public event Action<ProjectFile, Point>? FileMenuRequested;
 
+    /// <summary>Asks for the menu of the project, or of the maps that aren't its own, at a point of the panel.</summary>
+    public event Action<RootLine, Point>? RootMenuRequested;
+
     /// <summary>Asks for a folder to be opened in Explorer.</summary>
     public event Action<string>? RevealRequested;
 
@@ -771,6 +774,20 @@ internal sealed class MapsPanel : Border
         FileMenuRequested?.Invoke(line.File, at);
     }
 
+    internal void OpenMenu(RootLine line, Point at)
+    {
+        GoTo(line);
+        RootMenuRequested?.Invoke(line, at);
+    }
+
+    /// <summary>Folds every kind of file and every map.</summary>
+    internal void CollapseAll()
+    {
+        folded.UnionWith(counts.Keys.OfType<KindLine>());
+        folded.UnionWith(maps?.Maps.Select(map => new MapLine(map, null)) ?? []);
+        Fill();
+    }
+
     internal void OpenMenu(PartLine line, Point at)
     {
         GoTo(line);
@@ -805,12 +822,7 @@ internal sealed class MapsPanel : Border
             Projects();
             rows.Separator();
         }
-        rows.Submenu("plus", "New file", kinds =>
-        {
-            kinds.Item(IconOf(ProjectFileKind.Map), "Map Data", NewMap, all.Edition.Game.Module.MapFormat(all.Edition)?.Extension ?? "", ink: InkOf(ProjectFileKind.Map));
-            // There's no editor of them yet.
-            kinds.Item(IconOf(ProjectFileKind.Archetypes), "Archetype Definition", () => { }, ".ytyp", enabled: false, InkOf(ProjectFileKind.Archetypes));
-        }, least: 210);
+        AddNewFile(rows, all);
         if (project is null)
             rows.Item("folder", "Open files…", () => OpenRequested?.Invoke());
         else
@@ -819,9 +831,7 @@ internal sealed class MapsPanel : Border
             rows.Item("external-link", "Show in Explorer", () => RevealRequested?.Invoke(project.Folder));
         }
         rows.Separator();
-        int changed = all.Unsaved + all.Files.Count;
-        rows.Item("save", "Save all", () => _ = SaveMapsDialog.Save(this, all, direct: true), changed > 0 ? $"{changed} changed" : "", changed > 0);
-        rows.Item("folder-output", "Save to folder…", () => _ = SaveMapsDialog.Save(this, all, direct: false), enabled: all.Unsaved > 0);
+        AddSaving(rows, all);
         if (project is null)
             rows.Item("copy-x", "Close all", () => CloseAllRequested?.Invoke(), enabled: Closable.Count > 0);
         else
@@ -852,6 +862,22 @@ internal sealed class MapsPanel : Border
                         ? ViewModels.MapSaving.Shorten(folder, 40) : "");
             }, recent.Length > 0, 180);
         }
+    }
+
+    /// <summary>The kinds of file there are to make, in a submenu.</summary>
+    internal void AddNewFile(MenuRows rows, MapEdits all) => rows.Submenu("plus", "New file", kinds =>
+    {
+        kinds.Item(IconOf(ProjectFileKind.Map), "Map Data", NewMap, all.Edition.Game.Module.MapFormat(all.Edition)?.Extension ?? "", ink: InkOf(ProjectFileKind.Map));
+        // There's no editor of them yet.
+        kinds.Item(IconOf(ProjectFileKind.Archetypes), "Archetype Definition", () => { }, ".ytyp", enabled: false, InkOf(ProjectFileKind.Archetypes));
+    }, least: 210);
+
+    /// <summary>What saves everything that's changed.</summary>
+    internal void AddSaving(MenuRows rows, MapEdits all)
+    {
+        int changed = all.Unsaved + all.Files.Count;
+        rows.Item("save", "Save all", () => _ = SaveMapsDialog.Save(this, all, direct: true), changed > 0 ? $"{changed} changed" : "", changed > 0);
+        rows.Item("folder-output", "Save to folder…", () => _ = SaveMapsDialog.Save(this, all, direct: false), enabled: all.Unsaved > 0);
     }
 
     /// <summary>Makes a map, its name ready to be typed over.</summary>
