@@ -23,6 +23,26 @@ public class GtaWorldCatalogTests
     }
 
     [Fact]
+    public async Task Files_are_decoded_with_no_thread_of_the_pool_free()
+    {
+        using var held = new ManualResetEventSlim();
+        Task[] holding = [.. Enumerable.Range(0, Environment.ProcessorCount * 8).Select(_ => Task.Run(held.Wait))];
+        try
+        {
+            Task<int> read = Task.Factory.StartNew(() => GtaWorldCatalog.Decoded(Enumerable.Range(0, 5000).ToArray(), file => "", CancellationToken.None).Count(),
+                CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            // It takes some milliseconds; the pool makes a thread or two a second.
+            Assert.True(read.Wait(TimeSpan.FromSeconds(3), CancellationToken.None));
+            Assert.Equal(5000, read.Result);
+        }
+        finally
+        {
+            held.Set();
+            await Task.WhenAll(holding);
+        }
+    }
+
+    [Fact]
     public void Stopping_early_or_failing_leaves_nothing_decoding()
     {
         int decoded = 0;

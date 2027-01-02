@@ -142,7 +142,7 @@ The changelog is release-oriented and uses a small fixed set of categories: `Add
 #### GTA V
 
 - Made moving and turning the camera in the world up to 1.4× faster with the frame rate unlocked. ([#585](https://github.com/Hancapo/HikariHopper/pull/585))
-- Made the world change its DLC level about 4× sooner the first time a level is picked, and 1.5× sooner after that. ([#763](https://github.com/Hancapo/HikariHopper/pull/763))
+- Made the world change its DLC level about 4× sooner the first time a level is picked, and 1.5× sooner after that. ([#763](https://github.com/Hancapo/HikariHopper/pull/763), [#764](https://github.com/Hancapo/HikariHopper/pull/764))
 
 #### Red Dead Redemption 2
 
