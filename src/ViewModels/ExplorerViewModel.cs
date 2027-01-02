@@ -65,7 +65,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
 
     public ExplorerViewModel()
     {
-        TextureViewer = new TextureViewerViewModel();
+        TextureViewer = new TextureViewerViewModel { CopyToProject = () => IsTextureTab ? CopyToProject : null };
         TextureViewer.SourceWriteFinished += OnTextureSourceWriteFinished;
         TextureViewer.PropertyChanged += OnTextureViewerPropertyChanged;
         archiveProbe.Found += OnArchiveProbeFound;

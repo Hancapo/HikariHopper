@@ -498,7 +498,7 @@ internal sealed class MapsPanel : Border
             var within = new List<PanelLine>();
             var kind = new KindLine(ProjectFileKind.Map);
             int count = List(maps.Maps.Where(map => !IsStray(map)), within, IsOpen(kind));
-            foreach (var files in project.Files.Where(file => !open.Contains(file.Path) && file.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)).GroupBy(file => file.Kind))
+            foreach (var files in project.Files.Concat(maps.Files.Where(file => file.FromGame).Select(file => file.File)).Where(file => !open.Contains(file.Path) && file.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)).GroupBy(file => file.Kind).OrderBy(files => files.Key))
             {
                 // Maps that couldn't be opened are after the others.
                 var heading = new KindLine(files.Key);
@@ -508,7 +508,7 @@ internal sealed class MapsPanel : Border
                     within.Add(heading);
                 counts[heading] = files.Count();
                 if (IsOpen(heading))
-                    within.AddRange(files.Select(file => new FileLine(file)));
+                    within.AddRange(files.OrderBy(file => file.Name, StringComparer.OrdinalIgnoreCase).Select(file => new FileLine(file)));
             }
             if (count > 0)
                 within.Insert(0, kind);
@@ -546,8 +546,8 @@ internal sealed class MapsPanel : Border
         bool nothing = maps is null or { Maps.Count: 0 };
         none.IsVisible = nothing && maps is { Project: null };
         ListRecent(filter);
-        empty.IsVisible = nothing && maps?.Project is { Files.Count: 0 };
-        unsaved.IsVisible = maps is { Unsaved: > 0 };
+        empty.IsVisible = nothing && maps is { Files.Count: 0, Project.Files.Count: 0 };
+        unsaved.IsVisible = maps is { Unsaved: > 0 } or { Files.Count: > 0 };
         Refresh();
 
         // Lists maps with what's in them, but for what the filter leaves out; how many.
@@ -816,7 +816,8 @@ internal sealed class MapsPanel : Border
             rows.Item("external-link", "Show in Explorer", () => RevealRequested?.Invoke(project.Folder));
         }
         rows.Separator();
-        rows.Item("save", "Save all", () => _ = SaveMapsDialog.Save(this, all, direct: true), all.Unsaved > 0 ? $"{all.Unsaved} changed" : "", all.Unsaved > 0);
+        int changed = all.Unsaved + all.Files.Count;
+        rows.Item("save", "Save all", () => _ = SaveMapsDialog.Save(this, all, direct: true), changed > 0 ? $"{changed} changed" : "", changed > 0);
         rows.Item("folder-output", "Save to folder…", () => _ = SaveMapsDialog.Save(this, all, direct: false), enabled: all.Unsaved > 0);
         if (project is null)
             rows.Item("copy-x", "Close all", () => CloseAllRequested?.Invoke(), enabled: Closable.Count > 0);

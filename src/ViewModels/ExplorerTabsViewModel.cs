@@ -268,6 +268,8 @@ public sealed partial class ExplorerTabsViewModel : ObservableObject
                 WorkspaceChanged(bridge);
             else if (e.PropertyName == nameof(ExplorerViewModel.EntryOperationBusy))
                 SynchronizeOperationState();
+            else if (e.PropertyName == nameof(ExplorerViewModel.FileModified) && bridge.IsFileTab && !bridge.FileModified)
+                DropEdits();
         };
         EventHandler<string> gameOpened = (_, path) =>
         {
@@ -289,7 +291,7 @@ public sealed partial class ExplorerTabsViewModel : ObservableObject
         EventHandler<FileTabRequest> fileTab = (_, request) => OpenFileTab(bridge, request);
         EventHandler<string?> folder = (_, address) => ShowFolderOf(bridge, address);
         bridge.FileTabRequested += fileTab;
-        bridge.EditsOpen = () => [.. tabs.Select(tab => tab.Edit).OfType<FileEdit>()];
+        bridge.EditsOpen = () => [.. tabs.Select(tab => tab.Edit is { } edit ? edit with { Show = () => ActivateTab(tabs.IndexOf(tab)) } : null).OfType<FileEdit>()];
         bridge.FolderRequested += folder;
         bridge.PropertyChanged += propertyChanged;
         bridge.GameOpened += gameOpened;
@@ -414,11 +416,16 @@ public sealed partial class ExplorerTabsViewModel : ObservableObject
             tab.OpenedFrom = null;
         // What was changed in it goes with it, unless it was saved.
         if (bridge.IsFileTab)
-            foreach (ExplorerViewModel tab in tabs)
-                tab.DropEdits();
+            DropEdits();
         RaiseActiveTabChanged();
         bridge.TabActive = false;
         tabs[activeIndex].TabActive = true;
+    }
+
+    private void DropEdits()
+    {
+        foreach (ExplorerViewModel tab in tabs.ToArray())
+            tab.DropEdits();
     }
 
     public void CloseActiveTab() => CloseTab(activeIndex);

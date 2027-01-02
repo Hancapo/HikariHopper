@@ -176,6 +176,12 @@ internal sealed class EditedMap
     public bool StandsForNothing(MapEntity entity) => entity.Children > 0 && childrenGone.GetValueOrDefault(entity.Index) >= entity.Children;
 }
 
+/// <summary>Where a file of the game's is saved in a project: as <paramref name="File"/>; or why it can't be.</summary>
+internal sealed record ProjectCopy(Project Project, ProjectFile Source, string File, string? Problem);
+
+/// <summary>A file changed in a tab of its own and not saved: the project's, or one of the game's, of which saving puts a copy in the project.</summary>
+internal sealed record UnsavedProjectFile(ProjectFile File, bool FromGame, Func<Task<bool>> Save, Action Show);
+
 /// <summary>
 /// The maps the user makes in a game's world, or opens to change: the objects in each, kept for as long as the app runs whichever
 /// tab shows the world, and what was done to them, to undo. One for each installation (<see cref="For"/>). For the UI
@@ -225,8 +231,42 @@ internal sealed class MapEdits
     {
         string key = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         if (!Shared.TryGetValue(key, out MapEdits? edits))
-            Shared[key] = edits = new MapEdits(edition);
+            Shared[key] = edits = new MapEdits(edition) { Root = key };
         return edits;
+    }
+
+    /// <summary>The installation's folder; empty for maps of none.</summary>
+    public string Root { get; private init; } = "";
+
+    /// <summary>
+    /// Where saving a texture dictionary or a model of a game's goes while a project for that game is open: to a copy in
+    /// the project, never into the game's files. Null for any other file, which is saved where it is.
+    /// </summary>
+    public static ProjectCopy? CopyOf(string source) => All.Select(edits => edits.CopyFor(source)).FirstOrDefault(copy => copy is not null);
+
+    /// <summary>As <see cref="CopyOf"/>, for this installation and its project.</summary>
+    public ProjectCopy? CopyFor(string source)
+    {
+        if (Project is not { } project || Root.Length == 0 || !source.StartsWith(Root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || project.Has(source))
+            return null;
+        ProjectFileKind known = Edition.Game.Module.MapFormat(Edition)?.KindOf(Path.GetExtension(source).ToLowerInvariant()) ?? ProjectFileKind.Other;
+        if (known is not (ProjectFileKind.Textures or ProjectFileKind.Drawable or ProjectFileKind.DrawableDictionary or ProjectFileKind.Fragment))
+            return null;
+        string name = ProjectFile.LeafOf(source), file = Path.Combine(project.FolderOf(known), name);
+        bool taken = File.Exists(file) || project.Files.Any(own => own.Kind == known && string.Equals(project.MapName(own), Path.GetFileNameWithoutExtension(name), StringComparison.OrdinalIgnoreCase));
+        return new ProjectCopy(project, new ProjectFile(source, known), file, taken ? $"{project.Name} already has one of that name" : null);
+    }
+
+    /// <summary>The project's files changed in tabs of their own and not saved, and the game's it's to have a copy of.</summary>
+    public IReadOnlyList<UnsavedProjectFile> Files { get; private set; } = [];
+
+    /// <summary>Says which files have changes not saved now.</summary>
+    public void SetFiles(IReadOnlyList<UnsavedProjectFile> files)
+    {
+        bool same = files.Select(file => file.File.Path).SequenceEqual(Files.Select(file => file.File.Path), StringComparer.OrdinalIgnoreCase);
+        Files = files;
+        if (!same)
+            Tell();
     }
 
     /// <summary>The maps open, in the order they were made.</summary>
