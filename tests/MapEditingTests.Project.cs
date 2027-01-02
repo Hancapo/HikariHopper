@@ -66,7 +66,7 @@ public sealed partial class MapEditingTests
         Assert.Empty(world.MapsPanel.Recent);
         Dialogs.Folders.Enqueue(mod);
         world.MapsPanel.ProjectButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        Hikari.MenuRowItem? OpenRow() => world.MapsPanel.ProjectMenu!.GetVisualDescendants().OfType<Hikari.MenuRowItem>().FirstOrDefault(row => row.Text == "Open project…");
+        Hikari.MenuRowItem? OpenRow() => world.MapsPanel.ProjectMenu!.GetVisualDescendants().OfType<Hikari.MenuRowItem>().FirstOrDefault(row => row.Text == "Open folder…");
         TestWait.Until(() => OpenRow() is not null, "the menu's rows");
         OpenRow()!.Trigger();
         TestWait.Until(() => maps.Project?.Problems.Count == 1 && maps.Failed, "the project opened");
@@ -195,7 +195,7 @@ public sealed partial class MapEditingTests
         world.MapsPanel.ProjectButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         menu = world.MapsPanel.ProjectMenu!;
         TestWait.Until(() => Row(menu, "New file") is not null, "the menu's rows");
-        Assert.Equal(["New file", "Add files…", "Show in Explorer", "Save all", "Save to folder…", "Project settings…", "Close project", "New project…", "Open project…", "Open recent"],
+        Assert.Equal(["New file", "Add files…", "Show in Explorer", "Save all", "Save to folder…", "Project settings…", "Close project", "New project…", "Open project…", "Open folder…", "Open recent"],
             menu.GetVisualDescendants().OfType<Hikari.MenuRowItem>().Select(row => row.Text));
         Row(menu, "New file")!.Trigger();
         TestWait.Until(() => Row(menu.Beside, "Map Data") is not null, "the kinds of file");
@@ -234,7 +234,12 @@ public sealed partial class MapEditingTests
         }
         Assert.Equal((false, ""), Of(""));
         Assert.Equal((true, ""), Of("my mod"));
-        Assert.Equal((false, "There's already a taken there"), Of("taken"));
+        Assert.Equal("Create", dialog.CreateButton.Text);
+        // A folder that's there is opened; a file's name can't be one's.
+        Assert.Equal((true, ""), Of("taken"));
+        Assert.Equal("Open", dialog.CreateButton.Text);
+        File.WriteAllText(Path.Combine(place, "file"), "");
+        Assert.Equal((false, "There's already a file called file there"), Of("file"));
         foreach (string wrong in new[] { "a/b", "a:b", "what?", "mod.", "..", "con" })
         {
             var (can, said) = Of(wrong);

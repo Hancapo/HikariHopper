@@ -63,9 +63,10 @@ public sealed partial class MapEditingTests
         string own = Path.Combine(mod, "pier.hhproj");
         Assert.True(Finished(world.OpenProject(mod)));
         TestWait.Until(() => maps.Maps.Count == 1, "its map");
-        Assert.False(File.Exists(own));
+        // A folder opened is a project from then on, for the game it's open in.
+        Assert.Equal((true, here), (maps.Project!.HasSettings, ProjectSettings.Read(own).Game));
 
-        // Files from elsewhere are named in its own file, made for the game it's open in; a map among them opens.
+        // Files from elsewhere are named in its own file; a map among them opens.
         Dialogs.OpenFiles.Enqueue([signs, extra, Path.Combine(mod, "pier.ymap")]);
         Finished(world.AddProjectFiles().ContinueWith(_ => true));
         TestWait.Until(() => maps.Maps.Count == 2, "the map from elsewhere");
@@ -128,6 +129,51 @@ public sealed partial class MapEditingTests
             TestWait.Until(() => (found = window.OwnedWindows.Prepend(window).SelectMany(each => each.GetVisualDescendants()).OfType<ProjectSettingsDialog>().LastOrDefault(each => each.IsOpen)) is not null, "the settings");
             return found!;
         }
+    }
+
+    [AvaloniaFact]
+    public void A_project_is_opened_by_its_own_file_or_by_any_folder()
+    {
+        var (window, tab, world) = Open(root => GameWorldOf(root, GameTarget.Legacy));
+        MapEdits maps = tab.Maps!;
+        string mod = Directory.CreateDirectory(Path.Combine(tab.Provider.GamePath, "..", "quay")).FullName;
+        string named = FileOf(mod, "named.hhproj", new ProjectSettings { Name = "The quay" }.Write());
+        FileOf(mod, "quay.hhproj", new ProjectSettings { Name = "Quay" }.Write());
+
+        // By its file, that one's settings, of several there; they're still its after it's read again, and what's saved goes in it.
+        Dialogs.OpenFiles.Enqueue([named]);
+        Finished(world.PickProject(folder: false).ContinueWith(_ => true));
+        Assert.Equal(("The quay", mod), (maps.Project?.Name, maps.Project!.Folder));
+        FileOf(mod, "note.txt");
+        TestWait.Until(() => maps.Project.Files.Count == 1, "the file that came");
+        Assert.Equal("The quay", maps.Project.Name);
+        // By its folder, it's the one open.
+        Project open = maps.Project;
+        Assert.True(Finished(world.OpenProject(mod)));
+        Assert.Same(open, maps.Project);
+        Assert.True(Finished(world.OpenProject(Path.Combine(mod, "quay.hhproj"))));
+        Assert.Equal("Quay", maps.Project.Name);
+
+        // Any folder is one from then on, with nothing else of it changed.
+        string plain = Directory.CreateDirectory(Path.Combine(mod, "..", "plain")).FullName;
+        FileOf(plain, "sign.ytd");
+        Dialogs.Folders.Enqueue(plain);
+        Finished(world.PickProject(folder: true).ContinueWith(_ => true));
+        Assert.Equal(("plain", true), (maps.Project.Name, maps.Project.HasSettings));
+        Assert.Equal(["plain.hhproj", "sign.ytd"], Directory.EnumerateFiles(plain).Select(file => Path.GetFileName(file)!).Order());
+        // As is one there already that a new one is made in.
+        string taken = Directory.CreateDirectory(Path.Combine(mod, "..", "taken")).FullName;
+        FileOf(taken, "sign.ytd");
+        Assert.True(Finished(world.MakeProject(taken)));
+        Assert.Equal((taken, 1, true), (maps.Project.Folder, maps.Project.Files.Count, File.Exists(Path.Combine(taken, "taken.hhproj"))));
+        // One whose file can't be made is open all the same, and it's said.
+        string shut = Directory.CreateDirectory(Path.Combine(mod, "..", "shut")).FullName;
+        Directory.CreateDirectory(Path.Combine(shut, "shut.hhproj"));
+        Assert.True(Finished(world.OpenProject(shut)));
+        TestWait.Until(() => maps.Note?.StartsWith("Couldn't make shut.hhproj") == true, "why it has none");
+        Assert.Equal((shut, false), (maps.Project.Folder, maps.Project.HasSettings));
+        Finished(world.CloseProject().ContinueWith(_ => true));
+        window.Close();
     }
 
     private static bool Finished(Task<bool> task)

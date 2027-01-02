@@ -196,8 +196,11 @@ internal sealed class MapsPanel : Border
     /// <summary>Asks for a map file to be opened.</summary>
     public event Action? OpenRequested;
 
-    /// <summary>Asks for a mod's folder to be opened: this one, or null for one to pick.</summary>
-    public event Action<string?>? ProjectRequested;
+    /// <summary>Asks for a mod's folder to be opened.</summary>
+    public event Action<string>? ProjectRequested;
+
+    /// <summary>Asks for a project to be picked and opened: by its folder, or by its own file.</summary>
+    public event Action<bool>? PickProjectRequested;
 
     /// <summary>Asks for the project to be closed.</summary>
     public event Action? CloseProjectRequested;
@@ -838,7 +841,8 @@ internal sealed class MapsPanel : Border
         void Projects()
         {
             rows.Item("package", "New project…", () => NewProjectRequested?.Invoke());
-            rows.Item("folder-open", "Open project…", () => ProjectRequested?.Invoke(null));
+            rows.Item("package-open", "Open project…", () => PickProjectRequested?.Invoke(false), ProjectSettings.Extension);
+            rows.Item("folder-open", "Open folder…", () => PickProjectRequested?.Invoke(true));
             string[] recent = [.. WorldToolSettings.Projects(all.Edition.Id).Where(folder => !string.Equals(folder, project?.Folder, StringComparison.OrdinalIgnoreCase))];
             rows.Submenu("clock", "Open recent", submenu =>
             {

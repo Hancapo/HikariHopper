@@ -7,7 +7,7 @@ using HikariHopper.Infrastructure;
 
 namespace HikariHopper.Views;
 
-/// <summary>Asks what a new project's folder is called and where it goes. It makes nothing: who asked does.</summary>
+/// <summary>Asks what a new project's folder is called and where it goes, or for one there already. It makes nothing: who asked does.</summary>
 public partial class NewProjectDialog : DialogSheet
 {
     private readonly TaskCompletionSource<string?> done = new();
@@ -77,6 +77,8 @@ public partial class NewProjectDialog : DialogSheet
         string? wrong = ProblemWith(name, place);
         WrongText.Text = wrong;
         WrongText.IsVisible = wrong is not null;
+        // A folder there already is the project, with what's in it.
+        CreateButton.Text = wrong is null && name.Length > 0 && place.Length > 0 && Directory.Exists(Path.Combine(place, name)) ? "Open" : "Create";
         CreateButton.IsEnabled = wrong is null && name.Length > 0 && place.Length > 0;
     }
 
@@ -96,6 +98,6 @@ public partial class NewProjectDialog : DialogSheet
         }
         if (place.Length > 0 && (!Path.IsPathFullyQualified(place) || !Directory.Exists(place)))
             return "There's no such folder to put it in";
-        return name.Length > 0 && place.Length > 0 && Path.Exists(Path.Combine(place, name)) ? $"There's already a {name} there" : null;
+        return name.Length > 0 && place.Length > 0 && File.Exists(Path.Combine(place, name)) ? $"There's already a file called {name} there" : null;
     }
 }
