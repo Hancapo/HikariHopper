@@ -53,6 +53,18 @@ public sealed class ControlGalleryTests
     }
 
     [AvaloniaFact]
+    public void ItsListSaysWhatEachControlIsForAndWhereItsUsed()
+    {
+        string all = ControlIndex.Of(""), one = ControlIndex.Of("toolwell");
+        Assert.All(GalleryPage.All.SelectMany(page => page.Build()).SelectMany(specimen => specimen.Shows), type => Assert.Contains(type.Name, all));
+        Assert.StartsWith("# Buttons", one);
+        Assert.Contains("ToolHeight: ", one);
+        Assert.Contains("src/Views/StatusBar.axaml:", one);
+        Assert.DoesNotContain("QuestionSheet", one);
+        Assert.StartsWith("No control", ControlIndex.Of("nothing like it"));
+    }
+
+    [AvaloniaFact]
     public void WhatItsButtonsOpenOpens()
     {
         var window = new GalleryWindow { Page = GalleryPage.All.Single(page => page.Name == "Menus") };
