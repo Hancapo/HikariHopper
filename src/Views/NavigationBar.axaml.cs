@@ -54,7 +54,7 @@ public partial class NavigationBar : UserControl
                 if (e.NameScope.Find<TextBlock>("PART_Text") is { } text)
                 {
                     text.FontFamily = Hikari.Theme.MonoFont;
-                    text.FontSize = 13;
+                    text.FontSize = Hikari.Theme.TitleFontSize;
                     text.FontWeight = FontWeight.Bold;
                 }
             };

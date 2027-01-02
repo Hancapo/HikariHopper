@@ -33,18 +33,18 @@ internal sealed class PlaybackBar : Border
     {
         Height = 38;
         Background = Hikari.Theme.SidebarBg;
-        CornerRadius = new CornerRadius(7);
+        CornerRadius = Hikari.Theme.PanelCorner;
         Padding = new Thickness(8, 0);
-        PlayButton = new ChromeToolButton { Width = 24, Height = 24, IconSize = 13, IconThickness = 2, Primary = true, Bordered = false, CornerRadius = Hikari.Theme.InnerCorner };
+        PlayButton = new ChromeToolButton { Width = 24, Height = Hikari.Theme.BarButtonHeight, IconSize = 13, IconThickness = 2, Primary = true, Bordered = false, CornerRadius = Hikari.Theme.InnerCorner };
         PlayButton.Click += (_, _) => Toggle();
-        LoopButton = new ChromeToolButton { Width = 24, Height = 24, IconSize = 13, IconKind = "loop", InWell = true, Bordered = false, CornerRadius = Hikari.Theme.InnerCorner };
+        LoopButton = new ChromeToolButton { Width = 24, Height = Hikari.Theme.BarButtonHeight, IconSize = 13, IconKind = "loop", InWell = true, Bordered = false, CornerRadius = Hikari.Theme.InnerCorner };
         LoopButton.Click += (_, _) =>
         {
             if (motion is not null)
                 motion.Loops = !motion.Loops;
             Refresh();
         };
-        speed = new ChromeToolButton { Width = 40, Height = 24, FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, Bordered = false, Foreground = Hikari.Theme.Text, CornerRadius = Hikari.Theme.InnerCorner };
+        speed = new ChromeToolButton { Width = 40, Height = Hikari.Theme.BarButtonHeight, FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, Bordered = false, Foreground = Hikari.Theme.Text, CornerRadius = Hikari.Theme.InnerCorner };
         speed.Click += (_, _) => ToggleSpeeds();
         AutomationProperties.SetName(LoopButton, "Loop");
         AutomationProperties.SetName(speed, "Speed");

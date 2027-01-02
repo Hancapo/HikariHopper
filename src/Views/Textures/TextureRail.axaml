@@ -72,7 +72,7 @@
   <DockPanel>
     <DockPanel DockPanel.Dock="Top" Background="{x:Static h:Theme.ChromeBg}">
     <!-- On a file's own tab: shows and hides the folder's other files. -->
-    <h:ChromeToolButton Name="FolderButton" DockPanel.Dock="Left" Margin="8,0,0,0" Width="26" Height="26"
+    <h:ChromeToolButton Name="FolderButton" DockPanel.Dock="Left" Margin="8,0,0,0" Width="26" Height="{x:Static h:Theme.ButtonHeight}"
                         VerticalAlignment="Center" Bordered="False" InWell="True" CornerRadius="{x:Static h:Theme.InnerCorner}"
                         IconKind="parts" IconSize="15" IconThickness="1.7" />
     <Grid ColumnDefinitions="*,Auto,Auto" Height="{x:Static h:Theme.TextureToolbarHeight}" Background="{x:Static h:Theme.ChromeBg}">
@@ -84,11 +84,11 @@
       <h:ChromeToolButton Name="ClearButton" Margin="0,0,9,0" Width="22" Height="{x:Static h:Theme.SmallButtonHeight}" Bordered="False"
                           HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="False"
                           IconKind="close" IconSize="12" AutomationProperties.Name="Clear texture search" />
-      <h:ChromeToolButton Name="FiltersButton" Grid.Column="1" Margin="0,0,4,0" Width="26" Height="26"
+      <h:ChromeToolButton Name="FiltersButton" Grid.Column="1" Margin="0,0,4,0" Width="26" Height="{x:Static h:Theme.ButtonHeight}"
                           VerticalAlignment="Center" Bordered="False" InWell="True" CornerRadius="{x:Static h:Theme.InnerCorner}"
                           IconKind="funnel" IconSize="15" IconThickness="1.7" AutomationProperties.Name="Texture filters"
                           IsEnabled="{Binding !OperationBusy}" />
-      <h:ChromeToolButton Name="SortButton" Grid.Column="2" Margin="0,0,8,0" Width="26" Height="26"
+      <h:ChromeToolButton Name="SortButton" Grid.Column="2" Margin="0,0,8,0" Width="26" Height="{x:Static h:Theme.ButtonHeight}"
                           VerticalAlignment="Center" Bordered="False" InWell="True" CornerRadius="{x:Static h:Theme.InnerCorner}"
                           IconKind="sort" IconSize="15" IconThickness="1.7" AutomationProperties.Name="Sort textures" />
     </Grid>
@@ -125,7 +125,7 @@
                   <v:TextureName Classes="name" Query="{Binding $parent[v:TextureRail].DataContext.TextureSearch}" />
                   <Panel Grid.Column="1" Width="18" Height="18" Background="Transparent" IsVisible="{Binding Modified}"
                          ToolTip.Tip="Unsaved changes" AutomationProperties.Name="Unsaved changes">
-                    <Border Classes="modified" Width="8" Height="8" CornerRadius="4" HorizontalAlignment="Right" Margin="0,0,2,0" />
+                    <Border Classes="modified" Width="8" Height="8" CornerRadius="{x:Static h:Theme.ItemCorner}" HorizontalAlignment="Right" Margin="0,0,2,0" />
                   </Panel>
                 </Grid>
                 <TextBlock Classes="dimensions" Margin="68,33,0,0" Text="{Binding Dimensions}" />

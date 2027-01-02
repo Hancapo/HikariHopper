@@ -14,10 +14,10 @@
         <!-- Switches: the channel, each letter in its own colour; the raised segment slides to the one shown. -->
         <h:SegmentedSwitch Name="ChannelSwitch">
           <h:SwitchSide Text="RGBA" Width="46" Label="All channels" />
-          <h:SwitchSide Text="R" Width="26" Label="Red channel" Ink="#E8837E" DimInk="#B8E8837E" />
-          <h:SwitchSide Text="G" Width="26" Label="Green channel" Ink="#98D684" DimInk="#B898D684" />
-          <h:SwitchSide Text="B" Width="26" Label="Blue channel" Ink="#7FAEEE" DimInk="#B87FAEEE" />
-          <h:SwitchSide Text="A" Width="26" Label="Alpha channel" Ink="#C6C8DA" DimInk="#B8C6C8DA" />
+          <h:SwitchSide Text="R" Width="26" Label="Red channel" Ink="{x:Static h:Theme.ChannelRed}" DimInk="{x:Static h:Theme.ChannelRedDim}" />
+          <h:SwitchSide Text="G" Width="26" Label="Green channel" Ink="{x:Static h:Theme.ChannelGreen}" DimInk="{x:Static h:Theme.ChannelGreenDim}" />
+          <h:SwitchSide Text="B" Width="26" Label="Blue channel" Ink="{x:Static h:Theme.ChannelBlue}" DimInk="{x:Static h:Theme.ChannelBlueDim}" />
+          <h:SwitchSide Text="A" Width="26" Label="Alpha channel" Ink="{x:Static h:Theme.ChannelAlpha}" DimInk="{x:Static h:Theme.ChannelAlphaDim}" />
         </h:SegmentedSwitch>
         <!-- A toggle of its own: the transparency grid is on or off. -->
         <h:ToolWell>

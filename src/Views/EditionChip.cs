@@ -14,7 +14,7 @@ internal sealed class EditionChip : Border
 
     private readonly TextBlock name = new()
     {
-        FontFamily = Hikari.Theme.MonoFont, FontSize = 11, Foreground = Hikari.Theme.TextRow, VerticalAlignment = VerticalAlignment.Center,
+        FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.NoteFontSize, Foreground = Hikari.Theme.TextRow, VerticalAlignment = VerticalAlignment.Center,
     };
 
     private ExplorerViewModel? tab;

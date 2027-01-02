@@ -20,7 +20,11 @@ internal static class ThemePage
             Row("UiFont", "FontSize, 12", InspectorParts.Line(T.UiFont, T.FontSize, T.Text, text: "The quick brown fox 0123456789")),
             Row("UiFont, small", "SmallFontSize, 10", InspectorParts.Line(T.UiFont, T.SmallFontSize, T.TextDim, text: "The quick brown fox 0123456789")),
             Row("MonoFont", "FontSize, 12", InspectorParts.Line(T.MonoFont, T.FontSize, T.Text, text: "prop_bench_01a.ydr")),
-            Row("MonoFont, small", "SmallFontSize, 10", InspectorParts.Line(T.MonoFont, T.SmallFontSize, T.TextDim, text: "0x1A2B3C4D  128.50"))),
+            Row("MonoFont, small", "SmallFontSize, 10", InspectorParts.Line(T.MonoFont, T.SmallFontSize, T.TextDim, text: "0x1A2B3C4D  128.50")),
+            Row("Badges", "BadgeFontSize, 9", InspectorParts.Line(T.MonoFont, T.BadgeFontSize, T.Text, FontWeight.Bold, "G  12")),
+            Row("Notes", "NoteFontSize, 11", InspectorParts.Line(T.MonoFont, T.NoteFontSize, T.TextDim, text: "Status bars, key hints, what goes with a larger line")),
+            Row("Titles", "TitleFontSize, 13", InspectorParts.Line(T.UiFont, T.TitleFontSize, T.Text, text: "The menus' titles, the name of a game or a path")),
+            Row("Headings", "HeadingFontSize, 14", InspectorParts.Line(T.UiFont, T.HeadingFontSize, T.Text, FontWeight.SemiBold, "What a whole sheet is about"))),
         new("Corners", "The radii, each for its own kind of thing.", Wide(Corners())),
     ];
 

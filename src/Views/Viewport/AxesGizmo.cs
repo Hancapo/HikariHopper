@@ -19,9 +19,11 @@ public sealed class AxesGizmo : Control
     private const double Arm = 24, Ball = 7.5;
     private const double DragStart = 3;
 
+#pragma warning disable HK002 // the theme's axes, lighter: they're drawn over a scene
     internal static readonly IImmutableSolidColorBrush XInk = new ImmutableSolidColorBrush(Color.FromRgb(0xE5, 0x64, 0x6B));
     internal static readonly IImmutableSolidColorBrush YInk = new ImmutableSolidColorBrush(Color.FromRgb(0x8F, 0xCB, 0x6B));
     internal static readonly IImmutableSolidColorBrush ZInk = new ImmutableSolidColorBrush(Color.FromRgb(0x6F, 0xA3, 0xE8));
+#pragma warning restore HK002
 
     private static readonly (Vector3 Axis, string Label, IImmutableSolidColorBrush Ink)[] Axes =
     [

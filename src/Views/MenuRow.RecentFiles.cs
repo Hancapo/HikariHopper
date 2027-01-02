@@ -12,7 +12,7 @@ namespace HikariHopper.Views;
 public partial class MenuRow
 {
     private const double RecentMenuWidth = 386;
-    private const double DetailSize = 11;
+    private const double DetailSize = T.NoteFontSize;
     private readonly RetroMenuItem openRecent;
 
     private void RefreshRecentFiles()

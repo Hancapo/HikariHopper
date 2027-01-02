@@ -29,9 +29,11 @@ public sealed class TimeDial : Control
     /// <summary>The game's sunrise and sunset, where the sun crosses the horizon.</summary>
     internal const float Sunrise = 6, Sunset = 20;
 
+#pragma warning disable HK002 // the sun, the night and the moon: what the dial is a picture of
     internal static readonly IImmutableSolidColorBrush Day = new ImmutableSolidColorBrush(Color.FromRgb(0xF2, 0xC2, 0x61));
     internal static readonly IImmutableSolidColorBrush Night = new ImmutableSolidColorBrush(Color.FromRgb(0x4A, 0x5C, 0x9A));
     private static readonly IImmutableSolidColorBrush Moon = new ImmutableSolidColorBrush(Color.FromRgb(0xD9, 0xDE, 0xF2));
+#pragma warning restore HK002
 
     private bool dragging;
 

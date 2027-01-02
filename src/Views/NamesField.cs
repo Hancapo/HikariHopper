@@ -65,7 +65,7 @@ internal sealed class NamesField : StackPanel
         };
         ChromeToolButton remove = InspectorParts.Button("Take it out", () => Edited?.Invoke([.. names.Where((_, i) => i != at)]));
         AutomationProperties.SetName(remove, "Take it out");
-        (remove.Width, remove.Height) = (22, 22);
+        (remove.Width, remove.Height) = (22, Hikari.Theme.SmallButtonHeight);
         Panel mark = InspectorParts.With(remove, "x");
         ((LucideIcon)mark.Children[1]).Width = ((LucideIcon)mark.Children[1]).Height = 12;
         (mark.HorizontalAlignment, mark.VerticalAlignment, mark.Margin) = (HorizontalAlignment.Right, VerticalAlignment.Center, new Thickness(0, 0, 2, 0));

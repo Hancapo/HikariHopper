@@ -312,7 +312,7 @@ internal sealed class TextureRow : Border
     private readonly LucideIcon waiting = new() { IconName = "image", Width = 14, Height = 14, Weight = 1.5, Stroke = Hikari.Theme.InkAsset };
     private readonly TextBlock name = new() { FontFamily = Hikari.Theme.MonoFont, FontSize = Hikari.Theme.SmallFontSize, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock size = Small(Hikari.Theme.TextDim), format = Small(Hikari.Theme.TextDim);
-    private readonly Border modified = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = Hikari.Theme.Brass, Margin = new Thickness(6, 0, 1, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Border modified = new() { Width = 8, Height = 8, CornerRadius = Hikari.Theme.ItemCorner, Background = Hikari.Theme.Brass, Margin = new Thickness(6, 0, 1, 0), VerticalAlignment = VerticalAlignment.Center };
     private TextureItem? shown;
 
     public TextureRow()

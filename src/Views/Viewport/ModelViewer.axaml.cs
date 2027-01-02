@@ -1348,7 +1348,7 @@ public partial class ModelViewer : UserControl
             return;
         Avalonia.Media.IBrush Chip(int slot) => carPaints.Colour(paintIndices[slot]) is { } colour
             ? new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromRgb((byte)(colour.Argb >> 16), (byte)(colour.Argb >> 8), (byte)colour.Argb))
-            : new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromRgb(150, 150, 150));
+            : PaintPanel.Grey;
         PaintChipPrimary.Background = Chip(0);
         PaintChipSecondary.Background = Chip(1);
         string Named(int slot) => carPaints.Colour(paintIndices[slot])?.Name ?? "the game's grey";

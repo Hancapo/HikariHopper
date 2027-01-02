@@ -90,7 +90,7 @@ internal sealed class ObjectShelf : Border
         count = new TextBlock
         {
             FontFamily = Hikari.Theme.MonoFont,
-            FontSize = 11,
+            FontSize = Hikari.Theme.NoteFontSize,
             Foreground = Hikari.Theme.TextFaint,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 6, 0),
@@ -715,7 +715,9 @@ internal sealed class ObjectPictureFrame : Border
 internal sealed class ObjectTile : Border
 {
     // What's behind the objects in their pictures, for a tile whose own isn't there yet.
+#pragma warning disable HK002 // where a picture is going to be: about as light as one
     private static readonly IBrush Empty = new SolidColorBrush(Color.FromRgb(0x6C, 0x6E, 0x85)).ToImmutable();
+#pragma warning restore HK002
 
     private readonly ObjectPictureFrame picture = new() { CornerRadius = Hikari.Theme.InnerCorner, Background = Empty };
 
@@ -948,7 +950,9 @@ internal sealed class ObjectMark : Panel
 internal sealed class ObjectStar : Panel
 {
     /// <summary>What's round it, to be seen on any picture.</summary>
+#pragma warning disable HK002 // over pictures of any colour
     internal static readonly IBrush Edge = new SolidColorBrush(Color.FromArgb(0x70, 0x12, 0x13, 0x1E)).ToImmutable();
+#pragma warning restore HK002
 
     private readonly LucideIcon edge = Mark(3.4, Edge);
     private readonly LucideIcon mark = Mark(1.5, Hikari.Theme.Text);

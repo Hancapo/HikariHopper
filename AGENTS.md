@@ -53,6 +53,28 @@ All of it is in one namespace: `using Hikari;` in C#, `xmlns:h="using:Hikari"` i
 
 Avalonia's own `Button`, `TextBox`, `ComboBox` and the like aren't used directly.
 
+### Checked by the build
+
+`tools/Hikari.Analyzers` fails the app's build, in C# and in XAML, and says what to use instead:
+
+| Rule | On |
+| --- | --- |
+| `HK001` | a control of Avalonia's that the library has its own for |
+| `HK002` | a literal colour |
+| `HK003` | a literal font or font size |
+| `HK004` | a literal corner |
+| `HK005` | a literal height of a `ChromeToolButton` |
+
+What is right as a literal, as a picture of the sun, is excepted where it is, with the reason; without one it's `HK000`. An exception isn't a way round a token that's missing: that is added to `Hikari.Theme`.
+
+```csharp
+#pragma warning disable HK002 // the system's pointer, in its colours
+```
+
+```xml
+<!-- HK003: the app's own name, larger than any title in it -->
+```
+
 ## The look
 
 - **Wells and raised segments.** What is typed in or chosen from is sunken (`InsetBg`); what is pressed is raised (`ChromeRaised`). A dark one-pixel seam parts things.
@@ -60,7 +82,7 @@ Avalonia's own `Button`, `TextBox`, `ComboBox` and the like aren't used directly
 - **Colour means something.** Green is a selection or the main action, blue is what is on, red is an error or what can't be undone. Nothing is coloured to decorate.
 - **Two fonts.** Archivo for the interface; Space Mono for names, numbers, paths and keys.
 - **Panels beside a view.** On `SidebarBg`, with rows of 24 px (`PanelRowHeight`) and names in Space Mono at `SmallFontSize`. What is picked has `SelectionWash` and `SelectionRing`, what is pointed at `HoverChrome`.
-- **Dense.** Rows are 26 px, and so are fields and the buttons in panels and beside fields (`ButtonHeight`). A dialog's footer and Settings have buttons of 28 (`DialogButtonHeight`); inside a row, a field or a heading they're 20 (`SmallButtonHeight`). In a bar they're as tall as it lets them. Rare things are folded, and a fact is said once.
+- **Dense.** Rows are 26 px, and so are fields and the buttons in panels and beside fields (`ButtonHeight`). A dialog's footer and Settings have buttons of 28 (`DialogButtonHeight`); inside a row, a field or a heading they're 20 (`SmallButtonHeight`). In a bar they're 24 (`BarButtonHeight`), or what the bar says. Rare things are folded, and a fact is said once.
 - **No label a field doesn't need.** What's in it, its placeholder or its icon says what it is: a name field holds a name. A label is for what those can't say ("Quality"). The automation name always says it.
 
 ## Rejected, not to be proposed again

@@ -297,7 +297,9 @@ internal sealed partial class WorldView : UserControl
         return new Panel
         {
             IsHitTestVisible = false,
+#pragma warning disable HK002 // white edged with black, to be seen over any scene
             Children = { Mark(4, new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Colors.Black, .45)), Mark(1.6, Avalonia.Media.Brushes.White) },
+#pragma warning restore HK002
         };
     }
 

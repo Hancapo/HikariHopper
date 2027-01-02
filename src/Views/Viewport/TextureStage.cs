@@ -42,7 +42,7 @@ internal sealed class TextureStage : UserControl
 
     internal ChromeToolButton CloseButton { get; } = new()
     {
-        Width = 28, Height = 28, Margin = new Thickness(8, 0, 0, 0), Bordered = false, CornerRadius = Hikari.Theme.ControlCorner, Focusable = false,
+        Width = 28, Height = Hikari.Theme.BarButtonHeight, Margin = new Thickness(8, 0, 0, 0), Bordered = false, CornerRadius = Hikari.Theme.ControlCorner, Focusable = false,
         IconKind = "close", IconSize = 15, IconThickness = 1.7, VerticalAlignment = VerticalAlignment.Center,
     };
 

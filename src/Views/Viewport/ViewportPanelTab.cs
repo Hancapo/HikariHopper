@@ -8,7 +8,9 @@ using Hikari;
 namespace HikariHopper.Views;
 
 /// <summary>A panel toggle flush against its edge of the viewport. The chevron indicates the next move.</summary>
+#pragma warning disable HK001 // draws all of itself: a tab on the view's edge, which no button of the library's is
 internal sealed class ViewportPanelTab : ToggleButton
+#pragma warning restore HK001
 {
     private const double Thickness = Hikari.Theme.ViewportTabThickness;
     private const double PaddingAlongEdge = 7;

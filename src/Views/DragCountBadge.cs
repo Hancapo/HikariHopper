@@ -79,7 +79,9 @@ internal static class DragCountBadge
                     Background = blocked ? Hikari.Theme.Border : Hikari.Theme.Selection,
                     BorderBrush = Hikari.Theme.WindowBg,
                     BorderThickness = new Thickness(1.5),
+#pragma warning disable HK004 // round at its ends, as the shell's own count
                     CornerRadius = new CornerRadius(9),
+#pragma warning restore HK004
                     Child = new TextBlock
                     {
                         Text = (folders + files).ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -117,8 +119,10 @@ internal static class DragCountBadge
                 {
                     // The classic pointer, tip at (0.5, 0.5) so its 1px outline lands on whole pixels.
                     Data = Geometry.Parse("M0.5,0.5 L0.5,16.5 L4.5,12.5 L7.5,18.5 L9.7,17.5 L6.8,11.5 L12,11.5 Z"),
+#pragma warning disable HK002 // the system's pointer, in its colours
                     Fill = Brushes.White,
                     Stroke = Brushes.Black,
+#pragma warning restore HK002
                     StrokeThickness = 1,
                 },
             },

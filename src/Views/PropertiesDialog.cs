@@ -57,7 +57,7 @@ public sealed class PropertiesDialog : ModalSheet
         var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, [Grid.ColumnProperty] = 1 };
         text.Children.Add(new SelectableTextBlock
         {
-            Text = properties.Name, Foreground = T.Text, FontFamily = T.UiFont, FontSize = 14, FontWeight = FontWeight.SemiBold,
+            Text = properties.Name, Foreground = T.Text, FontFamily = T.UiFont, FontSize = T.HeadingFontSize, FontWeight = FontWeight.SemiBold,
             TextWrapping = TextWrapping.Wrap,
         });
         text.Children.Add(new TextBlock
@@ -79,12 +79,12 @@ public sealed class PropertiesDialog : ModalSheet
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
             grid.Children.Add(new TextBlock
             {
-                Text = label, Foreground = T.TextDim, FontFamily = T.UiFont, FontSize = 12, LineHeight = 18,
+                Text = label, Foreground = T.TextDim, FontFamily = T.UiFont, FontSize = T.FontSize, LineHeight = 18,
                 Margin = new Thickness(0, 0, 8, 6), [Grid.RowProperty] = index,
             });
             grid.Children.Add(new SelectableTextBlock
             {
-                Text = value, Foreground = T.TextRow, FontFamily = T.MonoFont, FontSize = 11, LineHeight = 18,
+                Text = value, Foreground = T.TextRow, FontFamily = T.MonoFont, FontSize = T.NoteFontSize, LineHeight = 18,
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6),
                 [Grid.RowProperty] = index, [Grid.ColumnProperty] = 1,
             });

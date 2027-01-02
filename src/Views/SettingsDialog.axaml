@@ -34,9 +34,9 @@
           <h:SettingsSection Heading="OUTPUT">
             <h:SettingsRow Title="Graphics card">
               <StackPanel VerticalAlignment="Center" HorizontalAlignment="Right">
-                <TextBlock Name="AdapterText" HorizontalAlignment="Right" FontSize="12"
+                <TextBlock Name="AdapterText" HorizontalAlignment="Right" FontSize="{x:Static h:Theme.FontSize}"
                            Foreground="{x:Static h:Theme.TextDim}" />
-                <TextBlock Name="BackendText" HorizontalAlignment="Right" FontSize="10"
+                <TextBlock Name="BackendText" HorizontalAlignment="Right" FontSize="{x:Static h:Theme.SmallFontSize}"
                            Foreground="{x:Static h:Theme.TextFaint}" />
               </StackPanel>
             </h:SettingsRow>
